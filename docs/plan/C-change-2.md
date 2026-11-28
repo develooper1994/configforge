@@ -468,7 +468,7 @@ Shared by every card here:
 * **needs**: nothing (the profiles card builds on it)
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (b3182ed1)
 * **decided**:
   * **The function** (`configforge.h`, after `cf_builder_response_files`, line 126; the comment at lines 65-69, "cf_app reads no file. For files, start from cf_app_builder...", gains "or call cf_builder_app_files, which reads the platform's places"):
     ```c
