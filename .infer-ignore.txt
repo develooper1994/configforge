@@ -41,6 +41,9 @@ BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c cf_image_load
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_codecs_copy
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_document
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_dup
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_file
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_include
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_options
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot_mask
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_app_builder
@@ -52,7 +55,6 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dotenv
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_int
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_key

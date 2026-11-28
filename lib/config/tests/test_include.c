@@ -686,7 +686,7 @@ int main(void) {
 
 int main(void) {
     puts("skipped: no TOML in this build");
-    return 0;
+    return cf_test_done();
 }
 
 #endif
