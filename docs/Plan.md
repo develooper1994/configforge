@@ -305,7 +305,7 @@ of a card's CI.
 | 20 | [C-7](plan/C-change-2.md#c-7) Profiles: `--profile` or `NAME_PROFILE` adds `config.<profile>.<ext>` above the base file | 2.1.0 | medium | [C-11](plan/C-change-2.md#c-11) | waits: [C-11](plan/C-change-2.md#c-11) |
 | 21 | [C-10a](plan/C-change-2.md#c-10a) A running program asked for its report: the library answers one request on a descriptor | 2.1.0 | medium | nothing | done (5d0baa7) |
 | 22 | [F-1b](plan/F-files.md#f-1b) `cf_emit_file`: a configuration written to a file whole or not at all (the file layer's third part) | 2.1.0 | small | F-1a | done (bacd315) |
-| 23 | [Y-42](plan/Y-asked.md#y-42) Include and import, in standard syntax: `"$include"` and `"$import"`, a root, a depth, a loader that plugs in (D-228) | 2.1.0 | large | nothing | open |
+| 23 | [Y-42](plan/Y-asked.md#y-42) Include and import, in standard syntax: `"$include"` and `"$import"`, a root, a depth, a loader that plugs in (D-228) | 2.1.0 | large | nothing | done (4350203d) |
 | 24 | [Y-9](plan/Y-asked.md#y-9) A second `cf_live` driver refused, and D-48's sentence checked | 2.1.0 | small | [Y-1](plan/Y-asked.md#y-1) | waits: [Y-1](plan/Y-asked.md#y-1) |
 | 25 | [Y-10](plan/Y-asked.md#y-10) `cf_live_get` and `cf_config_free` under threads on the benchmark's page; `cf_live_generation` without the lock | 2.1.0 | medium | nothing | open |
 | 26 | [Y-1](plan/Y-asked.md#y-1) The Guide's "At the same time": what is guarded and what is not | 2.1.0 | small | nothing | open |
@@ -334,7 +334,7 @@ of a card's CI.
 | 49 | [C-10c-m](plan/C-change-2.md#c-10c-m) The report's channel on Windows: an `AF_UNIX` socket behind the platform's descriptor functions | 2.1.0 | medium | [C-10a](plan/C-change-2.md#c-10a), [C-10b](plan/C-change-2.md#c-10b) | waits: [C-10b](plan/C-change-2.md#c-10b) |
 | 50 | [C-10d-m](plan/C-change-2.md#c-10d-m) `configforge doctor pull` reads `http://` and `tcp:` targets, with a timeout and a size as options | 2.1.0 | medium | [C-10b](plan/C-change-2.md#c-10b) | waits: [C-10b](plan/C-change-2.md#c-10b) |
 | 51 | [F-4b](plan/F-files.md#f-4b) `configforge doctor graph`, built only for a want F-4a's filters do not meet | 2.1.0 | medium | [F-4a](plan/F-files.md#f-4a) | waits: [F-4a](plan/F-files.md#f-4a) |
-| 52 | [Y-41-m](plan/Y-asked.md#y-41-m) Simple expressions: `"${= 8000 + 80}"`, total, inside a string | 2.1.0 | medium | [Y-42](plan/Y-asked.md#y-42) | waits: [Y-42](plan/Y-asked.md#y-42) |
+| 52 | [Y-41-m](plan/Y-asked.md#y-41-m) Simple expressions: `"${= 8000 + 80}"`, total, inside a string | 2.1.0 | medium | [Y-42](plan/Y-asked.md#y-42) | open |
 | 53 | [Y-29](plan/Y-asked.md#y-29) The manifest: inputs and their digests, the contract's digest, version, profile, open keys, the output's digest | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24), [Y-25](plan/Y-asked.md#y-25), [M-34](plan/M-maintainer.md#m-34) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 54 | [M-32](plan/M-maintainer.md#m-32) One digest a purpose: SHA-256 as the fingerprint's option | 2.2.0 | large | nothing | open |
 | 55 | [M-33](plan/M-maintainer.md#m-33) A digest function the program gives | 2.2.0 | medium | [M-32](plan/M-maintainer.md#m-32) | waits: [M-32](plan/M-maintainer.md#m-32) |
@@ -397,7 +397,7 @@ of a card's CI.
 | 112 | [F-3h](plan/F-files.md#f-3h) Wave 6, TLV: a value changed, an entry added or removed, the bytes a layout skips kept | 2.3.0 | large | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
 | 113 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.3.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | waits: [F-3i](plan/F-files.md#f-3i) |
 | 114 | [Y-20](plan/Y-asked.md#y-20) Writing: cf_pack, deterministic gzip and zstd, `convert --compress`, a compressed image | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), [Y-19](plan/Y-asked.md#y-19), [F-1b](plan/F-files.md#f-1b) | waits: [Y-16](plan/Y-asked.md#y-16) |
-| 115 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.3.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | waits: [Y-42](plan/Y-asked.md#y-42) |
+| 115 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.3.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | open |
 | 116 | [F-2b](plan/F-files.md#f-2b) settings.c is the override source's example | 2.3.0 | small | [F-2a](plan/F-files.md#f-2a), [F-1b](plan/F-files.md#f-1b), [F-1b](plan/F-files.md#f-1b) | waits: [F-2a](plan/F-files.md#f-2a) |
 | 117 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | waits: [F-2a](plan/F-files.md#f-2a) |
 | 118 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.3.0 | small | [Y-9](plan/Y-asked.md#y-9) | waits: [Y-9](plan/Y-asked.md#y-9) |

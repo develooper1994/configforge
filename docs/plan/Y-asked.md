@@ -1531,7 +1531,7 @@ Approved in a side session ("I approve"). Copied into `docs/Decisions.md` by Y-4
 * **needs**: nothing
 * **size**: large
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (4350203d)
 * **decided**:
   * **The syntax (D-228 point 1).** A scalar member named exactly `$include` or `$import`, with a text value, in any table (the root too, and a table that is an array element). TOML `"$include" = "base.toml"`, JSON `"$include": "base.toml"`, YAML `$include: base.yaml`, INI and `.properties` `$include = base.ini` in a section. Nothing else is recognised: a member that is not a scalar, or has a number or a boolean value, keeps today's handling (a key the key rules refuse, `cf_key_valid`: with the extension off the key is refused exactly as before; the test records the message). The value of `$include` is a path; the value of `$import` is `path#pointer` or a bare `path`, which is the same as `$include`. A `#` in an `$include` value is refused (`CF_E_SOURCE`, `'$include' takes a document; use '$import' for a part`).
   * **Where it lands.** The referenced document's keys are added at the point of the `$include` member, as if the document had been written there, under the table that holds the member (the root: at the top). Every key arrives at the including source's rank, in document order, and within one source the later occurrence wins (`lib/config/src/core/keyspace.c`, the sort of candidates, "within one source the later occurrence wins"): a key set after the member in the including file overrides the included one, a key set before it loses to it. The Guide says so in one sentence and shows the usual order (the member first). `${key}` references in an included document are read as in any document, after precedence (nothing new).
