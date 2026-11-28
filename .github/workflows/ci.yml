@@ -254,6 +254,20 @@ jobs:
       - run: cmake --preset minimal && cmake --build --preset minimal
       - run: ctest --preset minimal
 
+  # AArch64 Linux on a hosted arm64 runner: unaligned access, long double
+  # and the varargs ABI run on the real thing, and the sanitize preset's
+  # alignment check would show a fault.
+  arm64:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-26.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: cmake --preset default && cmake --build --preset default
+      - run: ctest --preset default
+      - run: cmake --preset sanitize && cmake --build --preset sanitize
+      - run: ctest --preset sanitize
+
   # Byte order and word size (D-156): s390x is big endian, i386 and armv7 are
   # 32 bit, and the swaps in CBOR, TLV and the image header run on a host that
   # needs them. The distribution's cross compilers and qemu-user; the tests it

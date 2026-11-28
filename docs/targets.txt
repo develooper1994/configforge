@@ -1,6 +1,7 @@
 # target|how|job-or-board|date|commit|note
 x86-64 Linux, glibc|runner|gates|||
 x86-64 Linux, musl (Alpine)|runner|alpine|||
+arm64 Linux, glibc|runner|arm64|||
 x86-64 Windows, MSVC|runner|matrix|||
 arm64 macOS, Apple clang|runner|matrix|||
 x86-64 Linux, tcc and pcc|runner|compilers|||

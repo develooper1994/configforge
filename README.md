@@ -238,6 +238,7 @@ device or an emulator run becomes available (`docs/targets.txt`).
 | ------ | -------- | ----- | ---- |
 | x86-64 Linux, glibc | CI runner | job `gates` | - |
 | x86-64 Linux, musl (Alpine) | CI runner | job `alpine` | - |
+| arm64 Linux, glibc | CI runner | job `arm64` | - |
 | x86-64 Windows, MSVC | CI runner | job `matrix` | - |
 | arm64 macOS, Apple clang | CI runner | job `matrix` | - |
 | x86-64 Linux, tcc and pcc | CI runner | job `compilers` | - |
