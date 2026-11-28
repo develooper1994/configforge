@@ -17,7 +17,7 @@ JOBS=${JOBS:-2}
 tree=${TREE:-$(cd "$(dirname "$0")/../.." && pwd)}
 fc=${FC:-/root/fc}   # FC=<dir>: another copy, so two trees can be checked at once
 src=$fc/src
-self=$tree/scripts/work/check-all.sh
+self=$(cd "$(dirname "$0")" && pwd)/check-all.sh   # this script, whatever TREE is
 
 lane() {
     name=$1
