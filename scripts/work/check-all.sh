@@ -1,6 +1,6 @@
 #!/bin/sh
 # Every local check of the tree, its lanes in parallel: the organiser's, once a
-# group of cards is on the batch branch and before its full CI run. On Linux
+# group of cards is on dev and before its core CI run. On Linux
 # (WSL on Windows): sh scripts/work/check-all.sh; TREE=<dir> checks another tree.
 #
 # - The generated documents are written into the tree once, first; then the

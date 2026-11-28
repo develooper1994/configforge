@@ -1,0 +1,30 @@
+name: nightly
+# Every night the full tier of ci.yml runs on dev, the branch the cards land
+# on (docs/Plan.md, "The loop", step 12); a green run is what main may take.
+# A night when dev has not moved since the last green full run starts none.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/dev" --jq .commit.sha)
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=dev&event=workflow_dispatch&status=success&per_page=20" \
+            --jq '[.workflow_runs[] | select(.display_title | test("full"; "i")) | .head_sha][0] // empty') || last=
+          if [ "$head" = "$last" ]; then
+            echo "dev ($head) passed the full tier already"
+            exit 0
+          fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref dev -f tier=full
+          echo "full tier dispatched on dev ($head)"

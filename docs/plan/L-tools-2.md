@@ -472,7 +472,7 @@ section at its end).
   * **Stays out**: object-code coverage (DO-178C's level A extra); Clang's report; tests added to raise the number (other cards do that, and raise the floor).
 * **files**: `scripts/check/mcdc.py` (new), `tests/check/mcdc/` (new: a two-function C file and its `check.cmake`), `cmake/ConfigForgeAnalysis.cmake`, `CMakePresets.json`, `scripts/verify.cmake`, `.github/workflows/ci.yml`, `tests/CMakeLists.txt` (`add_subdirectory(check)` after `add_subdirectory(work)`, :37), `tests/check/CMakeLists.txt` (new, or the existing one if an earlier card made it: it registers `check.<x>`); last: `docs/Compliance.md`, `docs/Decisions.md`, `CHANGELOG.md`, `docs/Codemap.md`.
 * **steps**:
-  1. `git switch -c work/L-25` from `batch`. In WSL, prove the JSON shape first: compile `int f(int a,int b){return a&&b;}` plus a `main` calling `f(1,1)` with `gcc -fcondition-coverage --coverage`, run, `gcov --json-format --stdout --conditions t.gcda | python3 -m json.tool | grep -A4 conditions`: it shows `count` 4 and `covered` 2 (if the fields have other names, use the real ones and write them under notes; if `gcov` has no `--conditions`, stop).
+  1. `git switch -c work/L-25` from `dev`. In WSL, prove the JSON shape first: compile `int f(int a,int b){return a&&b;}` plus a `main` calling `f(1,1)` with `gcc -fcondition-coverage --coverage`, run, `gcov --json-format --stdout --conditions t.gcda | python3 -m json.tool | grep -A4 conditions`: it shows `count` 4 and `covered` 2 (if the fields have other names, use the real ones and write them under notes; if `gcov` has no `--conditions`, stop).
   2. Test first: `tests/check/mcdc/` builds exactly step 1's file (`t.c`: 2 of 4 outcomes, 50.0%) in a CMake script test `check.mcdc` (skipped with a message when the compiler is not GCC 14+), runs `mcdc.py` with `--filter 't\.c$'` and `--min 50` (exit 0), then `--min 51` (exit 1). **See it fail**: no script yet, exit 1.
   3. Write `mcdc.py`; `ctest -R check.mcdc` exits 0.
   4. The option, the preset and the verify branch; run `cmake -DEXTRA=mcdc -DMCDC_MIN=0 -DJOBS=4 -P scripts/verify.cmake` in WSL (own work dir `/root/L-25`); read the printed percent; set the default `MCDC_MIN` to it rounded down; run again without `-DMCDC_MIN`: exit 0.
@@ -500,7 +500,7 @@ section at its end).
   * **Stays out**: the cards' decisions not yet copied into Decisions.md (traced when copied); a test's own quality.
 * **files**: `scripts/check/trace.py` (new), `scripts/check/trace_todo.txt` (new), `cmake/gates/GateTrace.cmake` (new), `cmake/ConfigForgeGates.cmake`, `docs/Decisions.md`, `docs/compliance/Trace.md` (generated), `tests/check/trace/` (new: a three-section `Decisions.md`, a `ctest.txt`, a `todo.txt`, `check.cmake`), `tests/CMakeLists.txt` (`add_subdirectory(check)` after `add_subdirectory(work)`, :37), `tests/check/CMakeLists.txt` (new, or the existing one if an earlier card made it: it registers `check.<x>`); last: `docs/Compliance.md`, `CHANGELOG.md`, `docs/Codemap.md`.
 * **steps**:
-  1. `git switch -c work/L-26a` from `batch`.
+  1. `git switch -c work/L-26a` from `dev`.
   2. Test first: the fixture under `tests/check/trace/`: one section traced, one `none: <reason>`, one with a name ctest lacks; `check.trace` runs `trace.py` and expects exit 1 with exactly that one complaint, then with the bad name fixed expects exit 0. **See it fail**: no script, exit 1.
   3. Write `trace.py`; `ctest -R check.trace` exit 0.
   4. The 17 lines; the to-do list (`python scripts/check/trace.py . --ctest <file>` prints nothing); `--write`.
@@ -526,7 +526,7 @@ section at its end).
   * **The end**: when the list is empty, `trace.py` treats a missing list as empty; `docs/Compliance.md` may then say "every decision names the tests that hold it".
 * **files**: `docs/Decisions.md`, `scripts/check/trace_todo.txt` (emptied, then deleted), `docs/compliance/Trace.md` (generated), new tests where the first decided item allows; last: `docs/Compliance.md`, `CHANGELOG.md`.
 * **steps**:
-  1. `git switch -c work/L-26b` from `batch` (after L-26a lands).
+  1. `git switch -c work/L-26b` from `dev` (after L-26a lands).
   2. Blocks of 20 sections in order (the numbers have gaps); each: lines written, numbers removed from the list, `trace.py --write`, `ctest -R gate.trace` exit 0, commit `L-26b: D-<a> to D-<b> traced`.
   3. Delete the list; `ctest --preset default -R gate.trace` exit 0.
   4. Documents; format; ACCEPT.
@@ -551,7 +551,7 @@ section at its end).
   * **The gate**: `scripts/check/manual.py <root> --ctest <file>`: every backticked token in the manual that contains `/` or ends in `.md`, `.cmake`, `.txt`, `.h` or `.c` is a path that must exist under the root (a token with `<` or `*` is a pattern and is skipped); a backticked token with no `/`, no space and no file extension whose text before its first `.` is the prefix of some name in the ctest set (`gate`, `unit`, `work`, `codec`, ...) is a test name and must be in that set (from `ctest -N`, as `gate.trace` reads it). The script is `manual.py <root> --ctest <file> [--manual <file>]` (default `docs/compliance/safety-manual.md`). `cmake/gates/GateManual.cmake` takes `-DSRC` and `-DBIN`, runs `ctest -N` in `${BIN}` as `gate.trace` does, and is registered as `gate.manual` beside `gate.trace`; without Python it skips with a message.
 * **files**: `docs/compliance/safety-manual.md` (new), `scripts/check/manual.py` (new), `cmake/gates/GateManual.cmake` (new), `cmake/ConfigForgeGates.cmake`, `tests/check/manual/` (new: a manual citing one real and one missing path, `check.cmake`), `tests/CMakeLists.txt` (`add_subdirectory(check)` after `add_subdirectory(work)`, :37), `tests/check/CMakeLists.txt` (new, or the existing one if an earlier card made it: it registers `check.<x>`); last: `docs/Compliance.md`, `docs/Decisions.md`, `CHANGELOG.md`, `README.md` (one line under its compliance paragraph pointing at the manual), `docs/Codemap.md`.
 * **steps**:
-  1. `git switch -c work/L-27` from `batch` (after L-12c, L-25 and L-26a land).
+  1. `git switch -c work/L-27` from `dev` (after L-12c, L-25 and L-26a land).
   2. Test first: the fixture and `check.manual` expecting exit 1 naming the missing path. **See it fail**: no script.
   3. Write `manual.py`; `ctest -R check.manual` exit 0.
   4. Write the manual section by section; each assumption's evidence found by `grep`; `python scripts/check/manual.py . --ctest <file>` exit 0.
@@ -578,7 +578,7 @@ section at its end).
   * **Stays out**: CERT's recommendations (a card of their own if wanted); fixing a rule (a defect found while writing a row is a card of its own).
 * **files**: `docs/compliance/cert.txt` (new), `scripts/generate/cert_matrix.cmake` (new), `cmake/gates/GateCert.cmake` (new), `cmake/ConfigForgeGates.cmake`, `docs/compliance/Cert.md` (generated), `tests/check/cert/` (new fixture: three rules, one each of `clang-tidy`, `review`, `n/a`; its expected page; `check.cmake`), `tests/CMakeLists.txt` (`add_subdirectory(check)` after `add_subdirectory(work)`, :37), `tests/check/CMakeLists.txt` (new, or the existing one if an earlier card made it: it registers `check.<x>`); last: `docs/Compliance.md`, `docs/Decisions.md`, `CHANGELOG.md`, `docs/Codemap.md`.
 * **steps**:
-  1. `git switch -c work/L-28` from `batch`.
+  1. `git switch -c work/L-28` from `dev`.
   2. Test first: the fixture and `check.cert` comparing the generator's output with the expected page. **See it fail**: no generator.
   3. The generator; `ctest -R check.cert` exit 0.
   4. `cert.txt`: the clang-tidy rows first (from the check list), then each section's other rules by reading the code for the facility; `cmake -DWRITE=docs/compliance/Cert.md -P scripts/generate/cert_matrix.cmake`.

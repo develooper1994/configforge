@@ -41,24 +41,29 @@ nothing else:
       maintainer, 2026-11-27: "anlamli degisiklik olsun sonra CI ile
       ugras"). ACCEPT's local runs are the card's check.
 10. Only when the card is done - every step and ACCEPT green - squash it
-      onto the batch branch `batch` (cut from main when none exists) as
-      one commit:
-        git switch batch; git merge --squash work/<card id>
+      onto the development branch `dev` as one commit:
+        git switch dev; git merge --squash work/<card id>
         git commit    # subject "<card id>: <its goal>", body: the
                       # branch's commit subjects, in order
         python scripts/work/index.py --done <card id> <that commit>
         git commit -am "Plan: <card id> done (<that commit>)"
-        git push origin batch           # no CI either
+        git push origin dev             # no CI either
       Delete the branch here and on the remote. Now and then, `python
       scripts/work/index.py --archive` moves done cards to
       docs/plan/Done.md.
-11. The batch goes to main once it holds about a dozen cards, when a
-      module ends, before a release, or before the maintainer's stop
-      time: `gh workflow run ci --ref batch -f tier=full` (ACCEPT-CI),
-      one run for the whole batch. Red -> fix on `batch` with a commit
-      "Batch: <what>", run again. Green -> `git push origin batch:main`
-      (a fast-forward; main moved meanwhile -> merge origin/main into
-      batch and run again), then delete `batch`. Go to 1.
+11. A group of cards (four to eight, features first) on `dev` is checked
+      once: `sh scripts/work/check-all.sh` on Linux, then
+      `gh workflow run ci --ref dev -f tier=core`. Red -> fix on `dev`
+      with a commit "Dev: <what>", run again. Green -> the group is done
+      and the next one starts.
+12. The full tier runs on `dev` every night (`.github/workflows/nightly.yml`
+      dispatches `ci.yml` with `tier=full`). Green -> `promote.yml` pushes
+      that commit to main as a fast-forward (main moved meanwhile -> it
+      refuses: merge origin/main into dev first; a refused push changes
+      nothing, and the organiser pushes the commit by hand). Red -> the first work of the next
+      session, on `dev`. Main holds only commits the full tier passed
+      (the maintainer, 2026-11-28: `dev`, so that main carries less risk).
+      Go to 1.
 ```
 ```
 

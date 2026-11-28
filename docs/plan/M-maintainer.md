@@ -911,7 +911,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   * **Rejected**: links to GitHub URLs (they break on the site and on a fork); slugs of the full heading (the two renderers disagree).
 * **files**: `scripts/work/links.py` (new), `scripts/work/index.py`, `docs/plan/*.md` (anchors, written by the script), `docs/Plan.md` and `docs/Roadmap.md` (regenerated), a test beside the work scripts' tests (`git grep -n "index.py" tests/work`); last: `CHANGELOG.md` is not touched (a document change).
 * **steps**:
-  1. `git switch -c work/M-35` from `batch`. A test: a card file and a Roadmap fixture in a temporary directory; `links.py` makes the anchor and the link and leaves a code span and an existing link alone; a second run changes nothing; **see it fail** (no script).
+  1. `git switch -c work/M-35` from `dev`. A test: a card file and a Roadmap fixture in a temporary directory; `links.py` makes the anchor and the link and leaves a code span and an existing link alone; a second run changes nothing; **see it fail** (no script).
   2. The script; `index.py`'s cell and `--check`.
   3. Run it on the tree; `python scripts/work/index.py --check` exit 0; `mkdocs build --strict` where mkdocs is installed (else say so); ruff clean.
   4. Format; codemap and apiref last; ACCEPT.

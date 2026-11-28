@@ -22,15 +22,17 @@ the variable PUBLISH_CRATES is unset): do not chase it.
 Features first. Write the group's code first: each worker builds the
 default preset and runs only its card's tests and the `gate.*` tests. Then
 verify the group once: `sh scripts/work/check-all.sh` in WSL (every lane in
-parallel on a copy of the tree; MISRA records with
-D:/cf-work/misra-write.sh when counts move; README via
+parallel on a copy of the tree; MISRA records rewritten
+with `MISRA_WRITE=1` when counts move; README via
 scripts/generate/matrix.cmake when docs/sizes.txt moves, from CI's `sizes`
-artifact), then one core run (`gh workflow run ci --ref batch -f
+artifact), then one core run (`gh workflow run ci --ref dev -f
 tier=core`: the three-system matrix, clang, sanitize, minimal, lint,
-portable, cortex-m), fix, `git push origin <green hash>:main`. The full
-tier (fuzzers, msan, tsan, valgrind, sizes, old compilers, libyaml, ...)
-runs every night on main at 03:00 UTC (ci.yml's schedule): a red nightly
-run is the first thing a session fixes, on batch. Measured 2026-11-28:
+portable, cortex-m), fix. The full tier (fuzzers, msan, tsan, valgrind, sizes, old compilers,
+libyaml, ...) runs every night on `dev` at 03:00 UTC (nightly.yml
+dispatches ci.yml): green -> promote.yml fast-forwards main to it; red ->
+the first thing a session fixes, on `dev`. Main holds only what the full
+tier passed (the maintainer, 2026-11-28: `dev` instead of `batch`, so
+that main carries less risk). Measured 2026-11-28:
 the full tier is 52 jobs, 166 job-minutes, 16 minutes of wall clock (afl),
 and its random fuzz findings held a group back twice; the core tier and
 check-all.sh together caught this group's stack, MSVC and oom faults.
@@ -39,18 +41,13 @@ document or fix, not a block.
 
 ## In flight
 
-3. Group 2: Y-42 with a worker in D:/cf-work/Y-42 (branch work/Y-42), then
-   Y-1 (ready). C-11, C-7, L-17, L-19a, L-19b fail ready.py: cited lines
-   moved, and C-11, L-17 and L-19b have an `either` or a `?` in decided
-   that the organiser settles. L-19b needs L-17; L-17-m (three required
+3. Group 2 so far: Y-42 (4350203; the Codemap cap is 96 KiB) and Y-1
+   (f109d10), every check-all.sh lane clean after 0a100e3; full run
+   46174113540 was started on 0a100e3 under the old rule: green -> it may
+   go to main. Next: C-11, C-7, L-17, L-19a, L-19b fail ready.py only on
+   cited lines that moved (their `either` and `?` are settled, 3b83848);
+   refresh them, then carry them. L-19b needs L-17; L-17-m (three required
    checks on main) opens after L-17 is green.
-   On batch since: Y-42 (4350203, the Codemap cap raised to 96 KiB) and
-   Y-1 (f109d10). check-all.sh on them (312 s): default, ubsan, none,
-   clang, ruff green; to fix in lib/config/src/bridge/include.c: tidy
-   :696 (assignment in an if), iwyu (its includes), cppcheck (:245 a
-   condition always false: read it, it may be a real fault; :136 :511
-   scope; :346 :348 :374 :687 :930 const); then the MISRA records
-   (misra-write.sh) for flatten.c, dir.c, file.c.
 4. yamldiff.known has a new `to decide` rule (`&5?\n 1&:`, "mapping keys
    are not allowed in this context"): examine its cause in a later card.
 

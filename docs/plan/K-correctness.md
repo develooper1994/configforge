@@ -533,7 +533,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The check**: the 17-byte input, kept under notes as hex, run as `./fuzz_yamldiff <file>`: exit 0 after the change (the seeds are written by `tests/fuzz/CMakeLists.txt`, not kept as files, so no seed is added).
 * **files**: `tests/fuzz/yamldiff.known`, or `lib/serialize/src/yamlparse.c` with its test; last: `CHANGELOG.md` (only if the parser changes, "### Fixed").
 * **steps**:
-  1. `git switch -c work/K-8b` from `batch`. The facts (above), under notes.
+  1. `git switch -c work/K-8b` from `dev`. The facts (above), under notes.
   2. In WSL: `cmake --preset fuzz -B /root/K-8b/fuzz && cmake --build /root/K-8b/fuzz --target fuzz_yamldiff`; **see it fail**: `./fuzz_yamldiff <the input file>` aborts with "undocumented difference".
   3. The rule or the fix, as decided; the same command exits 0.
   4. Four minutes of fuzzing as CI runs it (`-max_total_time=240` with the job's seeds): a new finding goes under notes as the next card's input, not into this card.
@@ -737,7 +737,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The candidate case**: calls `cf_ks_add_candidate` directly on a key space made from the failing allocator (as `lib/config/tests/test_keyspace.c` makes one; find its helper with `grep -n "cf_ks_" lib/config/tests/test_keyspace.c`); after a refusal the candidate is looked up: absent, or present with `written` set. Present without `written` is the defect K-9f named: the fix adds the candidate only after its text is copied (the order of the two steps in `cf_ks_add_candidate`, `lib/config/src`; find with `grep -rn "cf_ks_add_candidate" lib/config/src`), and its guarantee in `cf_keyspace.h` becomes `strong`.
 * **files**: `lib/config/tests/test_oom_paths.c`, `lib/config/tests/oom_paths.txt`, the key-space source and `lib/config/include/configforge/cf_keyspace.h` if the defect is fixed; `CHANGELOG.md` ("### Fixed" when it is).
 * **steps**:
-  1. `git switch -c work/K-9j` from `batch`.
+  1. `git switch -c work/K-9j` from `dev`.
   2. The two cases; **see them fail** (or pass, and say so under notes).
   3. The fixes, each its own commit; `ctest --preset default -R "test_oom|gate.oom|gate.guarantees"` exit 0, and the same in `sanitize`.
   4. Format; codemap and apiref last; ACCEPT.
@@ -762,7 +762,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **D-239**: "**D-239 — The library writes a system error's text from its own table.** `strerror` may share one buffer between threads (CERT CON33-C); `strerror_r` differs between XSI, GNU and Windows. A fixed English table, `error <n>` beyond it. Rejected: `strerror_r` with feature macros (two signatures to test on every libc); a lock around `strerror` (a lock in a reader)."
 * **files**: `lib/platform/src/errno_text.c` (new), the platform's private header, `lib/platform/src/file_layer.c`, `lib/platform/src/posix/posix.c`, the CMake list of platform sources (`git grep -n "file_layer.c" -- "*.cmake" CMakeLists.txt`), `lib/platform/tests/` (a test of the table: `ENOENT`'s text, an unknown code's `error 99999`, a buffer of 8 bytes cut and terminated), `docs/compliance/cert.txt` and `docs/compliance/Cert.md` (generated); last: `CHANGELOG.md` ("### Fixed"), `docs/Decisions.md`.
 * **steps**:
-  1. `git switch -c work/K-9k` from `batch`. The test of the table; **see it fail** (no such function).
+  1. `git switch -c work/K-9k` from `dev`. The test of the table; **see it fail** (no such function).
   2. `errno_text.c`, the header line, the four call sites; `git grep -n "strerror" lib` prints nothing.
   3. The CON33-C row; regenerate `Cert.md`; `ctest --preset default -R "platform|file|gate.cert|gate.guarantees"` exit 0; the `none` preset builds and its tests pass.
   4. Format; codemap and apiref last; ACCEPT.
