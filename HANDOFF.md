@@ -22,21 +22,51 @@ the variable PUBLISH_CRATES is unset): do not chase it.
 Features first. Write the group's code first: each worker builds the
 default preset and runs only its card's tests and the `gate.*` tests. Then
 verify the group once: `sh scripts/work/check-all.sh` in WSL (every lane in
-parallel on a copy of the tree; MISRA records with
-D:/cf-work/misra-write.sh when counts move; README via
+parallel on a copy of the tree; MISRA records rewritten
+with `MISRA_WRITE=1` when counts move; README via
 scripts/generate/matrix.cmake when docs/sizes.txt moves, from CI's `sizes`
-artifact), then one full run (`gh workflow run ci --ref batch -f
-tier=full`), fix, `git push origin <green hash>:main`. The yamldiff job is
-not required: a red one is a new difference to document or fix, not a
-block.
+artifact), then one core run (`gh workflow run ci --ref dev -f
+tier=core`: the three-system matrix, clang, sanitize, minimal, lint,
+portable, cortex-m), fix. The full tier (fuzzers, msan, tsan, valgrind, sizes, old compilers,
+libyaml, ...) runs every night on `dev` at 03:00 UTC (nightly.yml
+dispatches ci.yml): green -> promote.yml fast-forwards main to it; red ->
+the first thing a session fixes, on `dev`. Main holds only what the full
+tier passed (the maintainer, 2026-11-28: `dev` instead of `batch`, so
+that main carries less risk). Measured 2026-11-28:
+the full tier is 52 jobs, 166 job-minutes, 16 minutes of wall clock (afl),
+and its random fuzz findings held a group back twice; the core tier and
+check-all.sh together caught this group's stack, MSVC and oom faults.
+The yamldiff job is not required: a red one is a new difference to
+document or fix, not a block.
 
 ## In flight
 
-3. Group 2: Y-42 with a worker in D:/cf-work/Y-42 (branch work/Y-42), then
-   Y-1 (ready). C-11, C-7, L-17, L-19a, L-19b fail ready.py: cited lines
-   moved, and C-11, L-17 and L-19b have an `either` or a `?` in decided
-   that the organiser settles. L-19b needs L-17; L-17-m (three required
-   checks on main) opens after L-17 is green.
+3. Group 2 is on dev (stopped 2026-11-28 evening, maintainer: "finish and
+   stop; Codex tomorrow"): Y-42, Y-1, the MC/DC tests for include.c,
+   C-11, C-7, L-17, L-19a, then check-all.sh's fixes (eb59f7d) and the
+   first full run's fixes (324d0f9). Nothing of group 2 is on main yet.
+   The full run 46185229321 (on eb59f7d) failed on: gate.fetches
+   (promote.yml's fetch, fixed), s390x's stack frame in
+   cf_builder_create (fixed: CF_NOINLINE on builder_define_profile),
+   i386's test_numeric under x87 (the i386 toolchain is SSE2 until card
+   K-12 fixes the double rounding), armv7's test_alloc (a real fault,
+   fixed: an arena block's payload starts after its rounded header),
+   Infer (two ignores), ruff (exec bits). Local lanes default, ubsan,
+   analyze, tidy pass on 324d0f9.
+   **First thing next session:** run the full tier on dev (`gh workflow
+   run ci --ref dev -f tier=full`; nightly.yml also does it at 03:00 UTC)
+   and read what is left. Not yet looked at: armv7's gate.install and
+   gate.amalgamation failures (they may be checks qemu-user cannot run:
+   then they go into scripts/check/targets-skip.txt with the reason), the
+   MC/DC measure after C-11 and C-7 (coverage job; the floor 81 is never
+   lowered, D-233: add tests), yamldiff (not required). A green full run
+   makes promote.yml fast-forward main to it (its first use: if main's
+   protection refuses the push, push the commit by hand).
+   L-17's `targets` job and L-19a's `arm64` job: when green, fill their
+   rows' date and commit in docs/targets.txt and regenerate README's block
+   (scripts/generate/matrix.cmake). L-19b (gate.matrix refuses a qemu row
+   without a date and commit) waits for those rows; L-17-m (three required
+   checks on main) opens after `targets` is green.
 4. yamldiff.known has a new `to decide` rule (`&5?\n 1&:`, "mapping keys
    are not allowed in this context"): examine its cause in a later card.
 
@@ -44,7 +74,13 @@ block.
 
 5. Beside-cards later: L-26a, L-26b (traces), L-27 (after L-12c).
 6. Codex's allowance returns 2026-11-29 09:47: give it most cards
-   (scripts/work/codex-card.sh).
+   (scripts/work/codex-card.sh), K-12 among them. The maintainer: code
+   for one platform or processor is allowed where it is really needed.
+7. Lessons of 2026-11-28 for workers (put them in briefs): a stack frame
+   under 2048 bytes on s390x too; Guarantee lines; oom_paths.txt; new .c
+   files in amalgamate.py; a skipped test returns cf_test_done(); MC/DC
+   both ways; no assignment in an if; const; narrow scope; format C with
+   WSL's clang-format 22 (D:/cf-work/fmt-wsl.sh), not Windows'.
 
 ## Budget
 
