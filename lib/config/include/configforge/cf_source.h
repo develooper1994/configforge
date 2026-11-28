@@ -351,7 +351,7 @@ cf_bool cfi_path_is_cfx(const char* path);
 /* Internal: turns include and import on for a file or document source made
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
    (0: unlimited), the root, the loader; all borrowed. */
-void cfi_source_file_include(cf_source* s, unsigned extensions, size_t max_depth,
+void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max_depth,
                              const char* root, const struct cf_include_loader* loader);
 
 #if CF_INTERNAL_API

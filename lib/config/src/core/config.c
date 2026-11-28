@@ -461,7 +461,7 @@ cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int argc,
    double extension of its name) ask: nothing at all when neither is on. */
 static void builder_include(cf_builder* b, const cf_file_source_options* o,
                             unsigned extensions) {
-    cf_source*               s;
+    const cf_source*         s;
     const cf_include_loader* loader = NULL;
 
     if ((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) == 0 || b->nsources == 0) {

@@ -29,9 +29,15 @@ lane() {
         default)
             cmake -S "$src" -B "$b" >/dev/null 2>&1
             cmake --build "$b" -j"$JOBS" 2>&1 | grep -E "error" | head -10
-            ctest --test-dir "$b" -j"$JOBS" 2>&1 | grep -E "tests passed|\*\*\*Failed|Failed  " | head -20 ;;
+            ctest --test-dir "$b" -j"$JOBS" 2>&1 | grep -E "tests passed|\*\*\*Failed|Failed  " | head -60 ;;
         misra)
             (cd "$src" && cmake --preset misra -B "$b" >/dev/null 2>&1)
+            # MISRA_WRITE=1: the records rewritten from this copy, and copied
+            # back into the tree, before the check.
+            if [ "${MISRA_WRITE:-0}" = 1 ]; then
+                cmake -DSRC="$src" -DBIN="$b" "-DDEFINES=-D__GNUC__=15|-D__GNUC_MINOR__=2" -DWRITE=ON -P "$src/cmake/gates/GateMisra.cmake" 2>&1 | tail -n 1
+                cp "$src/docs/compliance/deviations.txt" "$tree/docs/compliance/deviations.txt"
+            fi
             cmake -DSRC="$src" -DBIN="$b" "-DDEFINES=-D__GNUC__=15|-D__GNUC_MINOR__=2" -P "$src/cmake/gates/GateMisra.cmake" >"$b.out" 2>&1
             rc=$?
             grep -E "VIOLATION|mismatch|differ" "$b.out" | head -12
@@ -49,14 +55,14 @@ lane() {
             cmake --build "$b" -j"$JOBS" 2>&1 | grep -E "error:|warning:" | head -10 ;;
         iwyu)
             cmake -S "$src" -B "$b" -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_C_INCLUDE_WHAT_YOU_USE=include-what-you-use;-Xiwyu;--error;-Xiwyu;--mapping_file=$src/.iwyu.imp;-Wno-unknown-warning-option" >/dev/null 2>&1
-            cmake --build "$b" --target configforge configforge_serialize -j"$JOBS" 2>&1 | grep -E "should add|should remove|^#include|Error" | head -20 ;;
+            cmake --build "$b" --target configforge configforge_serialize -j"$JOBS" -- -k 2>&1 | grep -E "should add|should remove|^- #include|^#include|Error" | head -60 ;;
         ubsan)
             (cd "$src" && cmake --preset ubsan-strict -B "$b" >/dev/null 2>&1)
             cmake --build "$b" -j"$JOBS" 2>&1 | grep -E "error:" | head -5
             ctest --test-dir "$b" -j"$JOBS" 2>&1 | grep -E "tests passed|\*\*\*Failed|runtime error" | head -10 ;;
         analyze)
             (cd "$src" && cmake --preset analyze -B "$b" >/dev/null 2>&1)
-            cmake --build "$b" -j"$JOBS" 2>&1 | grep -E "style:|warning:|error:|Error [0-9]" | head -15 ;;
+            cmake --build "$b" -j"$JOBS" -- -k 2>&1 | grep -E "style:|warning:|error:|Error [0-9]" | head -60 ;;
         ruff)
             command -v ruff >/dev/null && ruff check "$src/scripts" 2>&1 | tail -3 ;;
         esac

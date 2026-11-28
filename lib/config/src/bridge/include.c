@@ -21,12 +21,9 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
-#include "configforge/cf_flatten.h"
 #include "configforge/cf_keyspace.h"
-#include "configforge/cf_platform.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_serialize.h"
-#include "configforge/cf_source.h"
 #include "configforge/cf_value.h"
 
 #include <stdarg.h>
@@ -133,7 +130,7 @@ static size_t inc_prefix(const char* s) {
 static char* inc_norm(cf_arena* ar, const char* s) {
     size_t  n   = strlen(s);
     size_t  pre = inc_prefix(s);
-    size_t  i, len = 0, top = 0;
+    size_t  i, len = 0;
     cf_bool abs    = CF_FALSE;
     char*   out    = (char*)cf_arena_alloc(ar, n + 4);
     size_t* starts = (size_t*)cf_arena_alloc(ar, (n / 2 + 2) * sizeof(size_t));
@@ -153,6 +150,7 @@ static char* inc_norm(cf_arena* ar, const char* s) {
     }
     {
         size_t base = len; /* what the components follow */
+        size_t top  = 0;
 
         while (i < n) {
             size_t b = i, clen;
@@ -241,8 +239,8 @@ static cf_bool inc_under(const char* root, const char* p) {
     size_t rl = strlen(root);
     size_t pl = strlen(p);
 
-    if (rl == 0) { /* the current directory: anything relative that stays */
-        if (inc_absolute(p) || inc_prefix(p) != 0) {
+    if (rl == 0) {             /* the current directory: anything relative that stays */
+        if (inc_absolute(p)) { /* a drive is absolute there too */
             return CF_FALSE;
         }
         return (p[0] == '.' && p[1] == '.' && (p[2] == '\0' || p[2] == '/')) ? CF_FALSE
@@ -343,9 +341,9 @@ static cf_bool inc_outside(cfi_include* inc, cf_error* err, const char* ref) {
 static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_arena* ar,
                              cf_blob* out, const char** name, cf_error* err) {
     cfi_include* inc = (cfi_include*)ctx;
-    char*        base;
+    const char*  base;
     char*        joined;
-    char*        norm;
+    const char*  norm;
     size_t       bl;
     cf_arena*    ks = inc->ar;
 
@@ -371,8 +369,8 @@ static cf_bool inc_file_load(void* ctx, const char* from, const char* ref, cf_ar
         }
         base = cf_arena_dup(ks, inc->root, strlen(inc->root));
     } else {
-        char* nf = inc_norm(ks, from);
-        base     = (nf != NULL) ? inc_dir(ks, nf) : NULL;
+        const char* nf = inc_norm(ks, from);
+        base           = (nf != NULL) ? inc_dir(ks, nf) : NULL;
     }
     if (base == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, ref, "no room to read '%s'", ref);
@@ -508,9 +506,8 @@ static cf_bool inc_pointer(cfi_include* inc, const char* from, unsigned line,
 static cf_bool ad_step(inc_adapter* a, const char* name, size_t n) {
     inc_level*     lv  = &a->lv[a->matched];
     const inc_seg* seg = &a->segs[a->matched];
-    char           idx[CF_I64_DIGITS];
-
     if (lv->is_array) {
+        char   idx[CF_I64_DIGITS];
         size_t k = cf_u64_to_text((cf_u64)lv->next, idx, sizeof idx);
         ++lv->next;
         return (k == seg->n && memcmp(idx, seg->p, k) == 0) ? CF_TRUE : CF_FALSE;
@@ -682,18 +679,20 @@ static void* ad_work(void* ctx, size_t n) {
  * ------------------------------------------------------------------ */
 
 /* The codec the name gives, else the content's, over the recoded bytes. */
-static cf_bool inc_codec(cfi_include* inc, const cf_blob* raw, const cf_codec** codec,
-                         cf_blob* text, cf_arena* bytes, cf_error* err) {
-    cfi_include_opts* io = inc->io;
-    unsigned          enc;
-    cf_bool           by_content;
-    const char*       fmt;
+static cf_bool inc_codec(const cfi_include* inc, const cf_blob* raw,
+                         const cf_codec** codec, cf_blob* text, cf_arena* bytes,
+                         cf_error* err) {
+    const cfi_include_opts* io = inc->io;
+    unsigned                enc;
+    cf_bool                 by_content;
+    const char*             fmt;
 
     *codec = cf_codec_among(io->own, io->nown, NULL, raw->name);
     if (*codec == NULL) {
         *codec = cf_codec_by_path(raw->name);
     }
-    if (*codec == NULL && (fmt = cf_format_of_path(raw->name)) != NULL) {
+    fmt = (*codec == NULL) ? cf_format_of_path(raw->name) : NULL;
+    if (fmt != NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
                             "source '%s' requires %s support; this build was compiled "
                             "without %s",
@@ -927,7 +926,7 @@ cfi_include* cfi_include_open(cf_arena* ar, cf_flatten* f, const char* path,
                               cfi_include_opts* io) {
     cfi_include* inc = (cfi_include*)cf_arena_calloc(ar, sizeof(cfi_include));
     inc_frame*   top;
-    char*        norm;
+    const char*  norm;
 
     if (inc == NULL) {
         return NULL;

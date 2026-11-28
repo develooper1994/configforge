@@ -15,18 +15,14 @@
  */
 
 #include "configforge/configforge.h"
-#include "configforge/cf_flatten.h"
 #include "configforge/cf_define.h"
-#include "configforge/cf_encoding.h"
 #include "configforge/cf_entry.h"
 #include "configforge/cf_platform.h"
-#include "configforge/cf_source.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 
 #include <string.h>
@@ -653,7 +649,7 @@ void cf_source_file_defs(cf_source* s, const cf_defset* ds) {
     }
 }
 
-void cfi_source_file_include(cf_source* s, unsigned extensions, size_t max_depth,
+void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max_depth,
                              const char* root, const struct cf_include_loader* loader) {
     file_state* st = file_state_of(s);
 

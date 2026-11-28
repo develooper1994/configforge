@@ -249,20 +249,20 @@
 - #define CF_SERVE_OPTIONS_INIT 971
 - typedef cf_watcher 1205
 `lib/config/src/bridge/dir.c`
-- struct dir_state 37-48
-- typedef dir_name 61
-- dir_sort 63-79
-- dir_note 88-118
-- dir_read 122-242
-- dir_load 244-262
-- dir_load 271-280
-- dir_destroy 284-286
-- dir_path 288-291
-- dir_extra_paths 294-299
-- cf_source_dir_state_size 305-307
-- cf_source_dir 309-330
-- cf_source_dir_error 332-340
-- cf_source_dir_codecs 342-352
+- struct dir_state 34-45
+- typedef dir_name 58
+- dir_sort 60-76
+- dir_note 85-115
+- dir_read 119-239
+- dir_load 241-259
+- dir_load 268-277
+- dir_destroy 281-283
+- dir_path 285-288
+- dir_extra_paths 291-296
+- cf_source_dir_state_size 302-304
+- cf_source_dir 306-327
+- cf_source_dir_error 329-337
+- cf_source_dir_codecs 339-349
 `lib/config/src/bridge/dotenv.c`
 - struct dotenv_state 21-27
 - dotenv_read 32-87
@@ -295,35 +295,35 @@
 - cf_emit 395-407
 - cf_emit_file 409-415
 `lib/config/src/bridge/file.c`
-- struct file_state 39-57
-- cf_file_read_stable 63-88
-- cf_source_read_blob 92-95
-- cfi_source_read 97-140
-- file_named 147-179
-- cf_source_by_content 185-210
-- file_declares 218-223
-- file_hex 226-234
-- file_refuse_at 238-269
-- file_mark 274-291
-- cfi_source_recode 293-350
-- cfi_source_text 352-400
-- file_hint 405-431
-- file_load 433-519
-- file_destroy 521-523
-- file_path 525-528
-- file_extra_paths 532-537
-- file_state_of 550-556
-- cf_source_file 558-580
-- cf_source_file_codec 582-593
-- cf_source_document 595-609
-- cf_source_env_document 611-624
-- cf_source_file_codecs 628-636
-- cf_source_file_format 638-645
-- cf_source_file_defs 650-654
-- cfi_source_file_include 656-666
-- cf_source_file_state_size 668-670
-- cf_source_file_error 672-676
-- cf_source_file_encoding 678-682
+- struct file_state 35-53
+- cf_file_read_stable 59-84
+- cf_source_read_blob 88-91
+- cfi_source_read 93-136
+- file_named 143-175
+- cf_source_by_content 181-206
+- file_declares 214-219
+- file_hex 222-230
+- file_refuse_at 234-265
+- file_mark 270-287
+- cfi_source_recode 289-346
+- cfi_source_text 348-396
+- file_hint 401-427
+- file_load 429-515
+- file_destroy 517-519
+- file_path 521-524
+- file_extra_paths 528-533
+- file_state_of 546-552
+- cf_source_file 554-576
+- cf_source_file_codec 578-589
+- cf_source_document 591-605
+- cf_source_env_document 607-620
+- cf_source_file_codecs 624-632
+- cf_source_file_format 634-641
+- cf_source_file_defs 646-650
+- cfi_source_file_include 652-662
+- cf_source_file_state_size 664-666
+- cf_source_file_error 668-672
+- cf_source_file_encoding 674-678
 `lib/config/src/bridge/flatten.c`
 - fl_fit 35-65
 - fl_name_valid 69-79
@@ -404,47 +404,47 @@
 - cf_source_image_file 800-807
 - cf_source_image_error 809-817
 `lib/config/src/bridge/include.c`
-- struct inc_frame 43-46
-- struct inc_seg 48-51
-- struct cfi_include 53-69
-- inc_sep 75-81
-- inc_alpha 83-85
-- inc_scheme 89-102
-- inc_absolute 106-116
-- inc_prefix 119-128
-- inc_norm 133-194
-- inc_dir 197-211
-- inc_same 213-235
-- inc_under 240-255
-- cfi_path_is_cfx 257-281
-- inc_fail 288-303
-- inc_adopt 306-318
-- inc_chain 322-330
-- inc_outside 336-341
-- inc_file_load 343-404
-- struct inc_level 410-413
-- struct inc_adapter 419-439
-- inc_pointer 441-504
-- ad_step 508-520
-- ad_index 523-527
-- ad_open 529-576
-- ad_table 578-580
-- ad_array 582-584
-- ad_scalar 586-610
-- ad_end 612-643
-- ad_text 645-672
-- ad_work 674-678
-- inc_codec 685-708
-- inc_decode 711-766
-- inc_note 768-792
-- inc_check 795-810
-- inc_one 812-867
-- inc_depth_ok 869-884
-- inc_member 887-920
-- cfi_include_open 926-966
-- cfi_include_done 968-975
-- cf_file_source_options_init 981-989
-- cf_extensions_parse 991-1034
+- struct inc_frame 40-43
+- struct inc_seg 45-48
+- struct cfi_include 50-66
+- inc_sep 72-78
+- inc_alpha 80-82
+- inc_scheme 86-99
+- inc_absolute 103-113
+- inc_prefix 116-125
+- inc_norm 130-192
+- inc_dir 195-209
+- inc_same 211-233
+- inc_under 238-253
+- cfi_path_is_cfx 255-279
+- inc_fail 286-301
+- inc_adopt 304-316
+- inc_chain 320-328
+- inc_outside 334-339
+- inc_file_load 341-402
+- struct inc_level 408-411
+- struct inc_adapter 417-437
+- inc_pointer 439-502
+- ad_step 506-517
+- ad_index 520-524
+- ad_open 526-573
+- ad_table 575-577
+- ad_array 579-581
+- ad_scalar 583-607
+- ad_end 609-640
+- ad_text 642-669
+- ad_work 671-675
+- inc_codec 682-707
+- inc_decode 710-765
+- inc_note 767-791
+- inc_check 794-809
+- inc_one 811-866
+- inc_depth_ok 868-883
+- inc_member 886-919
+- cfi_include_open 925-965
+- cfi_include_done 967-974
+- cf_file_source_options_init 980-988
+- cf_extensions_parse 990-1033
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73
