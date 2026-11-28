@@ -7,6 +7,7 @@
 
 #include <configforge/configforge.h>
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,6 +19,12 @@
 #if CF_WITH_TOML
 
 #define D "cf_inc/"
+
+#ifndef _WIN32
+/* Where the test runs, for the absolute names (the declaration is the
+   system's; C89 with -pedantic does not expose it from a header). */
+extern char* getcwd(char* buf, size_t size);
+#endif
 
 static char err_text[CF_MESSAGE_MAX];
 
@@ -44,6 +51,17 @@ static cf_config* load_flags(const char* path, const cf_file_source_options* o,
     cf_builder_text(b, "host", "none", 0);
     cf_builder_text(b, "db.host", "none", 0);
     cf_builder_int(b, "db.port", 0, 0, 100000, 0);
+    cf_builder_int(b, "db.count", -1, -1, 100000, 0);
+    cf_builder_text(b, "db.name", "none", 0);
+    cf_builder_text(b, "db.0", "none", 0);
+    cf_builder_text(b, "db.1", "none", 0);
+    cf_builder_text(b, "db.0.name", "none", 0);
+    cf_builder_text(b, "db.1.name", "none", 0);
+    cf_builder_text(b, "db.deep.k", "none", 0);
+    cf_builder_int(b, "db.deep.inner.z", 0, 0, 100, 0);
+    cf_builder_text(b, "db.arr.1", "none", 0);
+    cf_builder_text(b, "a.host", "none", 0);
+    cf_builder_text(b, "b.host", "none", 0);
     c           = cf_builder_create(b, err);
     err_text[0] = '\0';
     if (c == NULL) {
@@ -605,13 +623,34 @@ static void test_dropin(void) {
     check(spill(D "conf.d/10-app.cfx.toml", "\"$include\" = \"frag/f.toml\"\n"),
           "wrote the drop-in");
     check(spill(D "conf.d/frag/f.toml", "host = \"frag\"\n"), "wrote the fragment");
+    /* a second drop-in names the same fragment again and a dozen others:
+       the directory notes each file once, however many drop-ins read it */
+    {
+        static char text[1024];
+        char        name[64];
+        int         i;
+
+        text[0] = '\0';
+        strcat(text, "\"$include\" = \"frag/f.toml\"\n");
+        for (i = 0; i < 12; ++i) {
+            sprintf(name, D "conf.d/frag/m%d.toml", i);
+            check(spill(name, "v = \"many\"\n"), "wrote a fragment");
+            sprintf(text + strlen(text), "[s%d]\n\"$include\" = \"frag/m%d.toml\"\n", i,
+                    i);
+        }
+        check(spill(D "conf.d/20-many.cfx.toml", text), "wrote the second drop-in");
+    }
     b = cf_build(NULL);
     cf_builder_dir(b, "conf.d", CF_RANK_SYS_FILE, D "conf.d", NULL, 0);
     cf_builder_text(b, "host", "none", 0);
+    cf_builder_text(b, "s0.v", "none", 0);
+    cf_builder_text(b, "s11.v", "none", 0);
     c = cf_builder_create(b, &err);
     check(c != NULL, "a drop-in with the double extension includes");
     if (c != NULL) {
         check_text(cf_get_text(c, "host", ""), "frag", "its fragment");
+        check_text(cf_get_text(c, "s0.v", ""), "many", "and the first of a dozen");
+        check_text(cf_get_text(c, "s11.v", ""), "many", "and the last");
         cf_config_free(c);
     } else {
         printf("  %s\n", err.message);
@@ -650,6 +689,718 @@ static void test_budget(void) {
     has(err_text, "more than", "by the decode budget");
 }
 
+/* `file` holding `"$include" = '<ref>'` (or $import), read with `o`. */
+static cf_config* member_of(const char* file, const char* key, const char* ref,
+                            const cf_file_source_options* o, cf_error* err) {
+    char text[512];
+
+    sprintf(text, "\"%s\" = '%s'\n", key, ref);
+    if (!spill(file, text)) {
+        return NULL;
+    }
+    return load(file, o, err);
+}
+
+static void test_refs(void) {
+    static cf_error          err = CF_ERROR_INIT;
+    cf_file_source_options   o;
+    cf_config*               c;
+    size_t                   i;
+    static const char* const schemes[] = {"HTTPS://h/x.toml", "Zz://h/x",
+                                          "x1+-.y://h/x", "aa://h/x"};
+    static const char* const plain[]   = {"1x://h/x", "_x://h/x", "{x://h/x", "a://h/x",
+                                          "ab:/x",    "ab:x",     "ab"};
+
+    options(&o, CF_EXT_INCLUDE);
+    for (i = 0; i < sizeof schemes / sizeof schemes[0]; ++i) {
+        c = member_of(D "rs.toml", "$include", schemes[i], &o, &err);
+        check(c == NULL, "a reference with a scheme is refused");
+        has(err_text, "reads only files; a cf_include_loader can add others",
+            "with the loader sentence");
+        has(err_text, schemes[i], "naming the reference");
+    }
+    for (i = 0; i < sizeof plain / sizeof plain[0]; ++i) {
+        c = member_of(D "rp.toml", "$include", plain[i], &o, &err);
+        check(c == NULL, "a name that is no scheme is a file, and is missing");
+        lacks(err_text, "reads only files", "so the loader sentence is not said");
+        has(err_text, "rp.toml:1", "naming the including file and line");
+        if (c != NULL) {
+            cf_config_free(c);
+        }
+    }
+    c = member_of(D "re.toml", "$include", "", &o, &err);
+    check(c == NULL, "an empty name is refused");
+    has(err_text, "an empty name includes nothing", "and says so");
+}
+
+static void test_names(void) {
+    static cf_error          err = CF_ERROR_INIT;
+    cf_config*               c;
+    size_t                   i;
+    static const char* const nocfx[] = {D "n1.cfy.toml", D "n2.cfxx.toml",
+                                        D ".cfx.toml", D "n3.cfx.", D "n4.toml"};
+
+    /* only a name ending `.cfx.<format>` turns the extensions on */
+    for (i = 0; i < sizeof nocfx / sizeof nocfx[0]; ++i) {
+        check(spill(nocfx[i], "\"$include\" = \"base.toml\"\n"), "wrote a name");
+        c = load(nocfx[i], NULL, &err);
+        check(c == NULL, "a name that is not double-extension includes nothing");
+        if (c != NULL) {
+            cf_config_free(c);
+        }
+    }
+    check(spill(D "n5.cfx.toml", "\"$include\" = \"base.toml\"\n"), "wrote n5");
+    c = load(D "n5.cfx.toml", NULL, &err);
+    check(c != NULL, "while `.cfx.toml` after a name does");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "h", "its include is read");
+        cf_config_free(c);
+    }
+}
+
+static void test_lexical(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+
+    options(&o, CF_EXT_INCLUDE);
+    /* a file in the working directory: its root is "." */
+    check(spill("cf_top.toml", "\"$include\" = \"cf_inc/base.toml\"\n"), "wrote top");
+    c = load("cf_top.toml", &o, &err);
+    check(c != NULL, "a file in the working directory includes below it");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "h", "the file below");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    c = member_of("cf_topup.toml", "$include", "../x.toml", &o, &err);
+    check(c == NULL, "and not above");
+    has(err_text, "outside the directory this file may include from (.)",
+        "naming the working directory as '.'");
+    c = member_of("cf_topdd.toml", "$include", "..", &o, &err);
+    check(c == NULL, "'..' alone is above");
+    has(err_text, "outside the directory", "so outside");
+    c = member_of("cf_topdot.toml", "$include", ".", &o, &err);
+    check(c == NULL, "'.' is the directory itself");
+    has(err_text, "outside the directory", "no file");
+    check(spill("..cf_dots.toml", "host = \"dots\"\n"), "wrote dots");
+    c = member_of("cf_topdots.toml", "$include", "..cf_dots.toml", &o, &err);
+    check(c != NULL, "a name that merely starts with two dots is below");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "dots", "and read");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+
+    /* the lexical collapse */
+    c = member_of(D "lx1.toml", "$include", "./sub//./y.toml", &o, &err);
+    check(c != NULL, "'.' and repeated separators collapse");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "y", "to the file");
+        cf_config_free(c);
+    }
+    c = member_of(D "lx2.toml", "$include", "q/../base.toml", &o, &err);
+    check(c != NULL, "a one-letter directory is left again by '..'");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "h", "to the file");
+        cf_config_free(c);
+    }
+    c = member_of(D "lx3.toml", "$include", ".x/../ab/../base.toml", &o, &err);
+    check(c != NULL, "so are names of two characters");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "h", "to the file");
+        cf_config_free(c);
+    }
+
+    /* '..' above a relative start is kept, and stays outside a root of "." */
+    o.root = ".";
+    c      = member_of(D "deep/lx4.toml", "$include", "../../../../x.toml", &o, &err);
+    check(c == NULL, "a path that climbs out of the working directory");
+    has(err_text, "outside the directory this file may include from (.)", "is outside");
+    c = member_of(D "deep/lx5.toml", "$include", "../../../x.toml", &o, &err);
+    check(c == NULL, "also by one level less");
+    has(err_text, "../../../x.toml", "naming the reference as written");
+
+    /* the root's own spelling */
+    o.root = "cf_inc/sub/..";
+    c      = member_of(D "lx6.toml", "$include", "base.toml", &o, &err);
+    check(c != NULL, "a root that is spelt with '..' is collapsed");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "h", "and holds its files");
+        cf_config_free(c);
+    }
+    o.root = "cf_inc/sub";
+    c      = member_of(D "lx7.toml", "$include", "base.toml", &o, &err);
+    check(c == NULL, "a sibling of the root is outside it");
+    has(err_text, "outside the directory this file may include from (cf_inc/sub)",
+        "and the message names the root");
+    o.root = "cf_inc/su";
+    c      = member_of(D "lx8.toml", "$include", "sub/y.toml", &o, &err);
+    check(c == NULL, "a name that starts as the root but is not below it");
+    has(err_text, "(cf_inc/su)", "is outside");
+    o.root = "cf_inc/deep";
+    c      = member_of(D "deep/lx9.toml", "$include", ".", &o, &err);
+    check(c == NULL, "the root itself is no file");
+    has(err_text, "outside the directory", "so outside");
+}
+
+#ifndef _WIN32
+static void test_absolute(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+    static char            cwd[600];
+    static char            path[900], ref[1200], ups[200];
+    int                    i;
+
+    if (getcwd(cwd, sizeof cwd) == NULL || cwd[0] != '/') {
+        return;
+    }
+    options(&o, CF_EXT_INCLUDE);
+    /* the including file's own name is absolute */
+    sprintf(path, "%s/" D "base.toml", cwd);
+    sprintf(ref, "%s/" D "abs2.toml", cwd);
+    check(spill(ref, "\"$include\" = \"base.toml\"\n"), "wrote abs2");
+    c = load(ref, &o, &err);
+    check(c != NULL, "a file named by an absolute path includes below its directory");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "h", "its sibling");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    sprintf(ref, "%s/" D "abs3.toml", cwd);
+    check(spill(ref, "\"$include\" = \"../x.toml\"\n"), "wrote abs3");
+    c = load(ref, &o, &err);
+    check(c == NULL, "and not above it");
+    has(err_text, cwd, "the message names the absolute root");
+
+    /* with the root at "/", '..' cannot climb out of it */
+    ups[0] = '\0';
+    for (i = 0; i < 60; ++i) {
+        strcat(ups, "../");
+    }
+    sprintf(ref, "%s/" D "abs4.toml", cwd);
+    sprintf(path, "\"$include\" = \"%s%s/" D "x.toml\"\n", ups, cwd + 1);
+    check(spill(ref, path), "wrote abs4");
+    o.root = "/";
+    c      = load(ref, &o, &err);
+    check(c != NULL, "'..' above '/' stays at '/'");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "x", "and reads the file");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    o.root = NULL;
+    c      = load(ref, &o, &err);
+    check(c != NULL, "from the file's own directory the same name is below it");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+    sprintf(path, "%s/" D "sub", cwd);
+    o.root = path;
+    c      = load(ref, &o, &err);
+    check(c == NULL, "with the root at a sibling directory it is outside");
+    has(err_text, "abs4.toml:1", "naming the including file and line");
+    check(err.code == CF_E_SOURCE, "as a source error");
+    /* a root of "." is relative: an absolute name is never below it */
+    o.root = ".";
+    c      = load(ref, &o, &err);
+    check(c == NULL, "an absolute file name with a relative root");
+    check(err.code == CF_E_SOURCE, "includes nothing");
+    o.root = "";
+    c      = member_of(D "deep/abs5.toml", "$include", "../x.toml", &o, &err);
+    check(c != NULL, "a root of the empty text is the working directory");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "x", "and holds the parent");
+        cf_config_free(c);
+    }
+}
+#endif
+
+static cf_bool nameless_load(void* ctx, const char* from, const char* ref, cf_arena* ar,
+                             cf_blob* out, const char** name, cf_error* err) {
+    static const char text[] = "host = \"anon\"\n";
+    (void)ctx;
+    (void)from;
+    (void)ref;
+    (void)ar;
+    (void)name;
+    (void)err;
+    cf_blob_mem(out, text, sizeof text - 1, "anon");
+    return CF_TRUE;
+}
+
+static void test_loader_edges(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_include_loader      ld;
+    cf_file_source_options o;
+    cf_config*             c;
+
+    memset(&ld, 0, sizeof ld);
+    ld.size = sizeof ld;
+    ld.load = nameless_load;
+    options(&o, CF_EXT_INCLUDE);
+    o.loader = &ld;
+    c        = member_of(D "ld1.toml", "$include", "anything", &o, &err);
+    check(c == NULL, "a loader that names no document is refused");
+    has(err_text, "ld1.toml:1", "naming the including file and line");
+    has(err_text, "anything", "and the reference");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+}
+
+static void test_cycle_below_top(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+
+    check(spill(D "ytop.toml", "\"$include\" = \"ya.toml\"\n"), "wrote ytop");
+    options(&o, CF_EXT_INCLUDE);
+    check(load(D "ytop.toml", &o, &err) == NULL, "a cycle that does not hold the file");
+    has(err_text, "includes itself: " D "ya.toml -> " D "yb.toml -> " D "ya.toml",
+        "names only the links of the cycle");
+    lacks(err_text, "ytop.toml ->", "and not the way in");
+}
+
+static void test_deep_hard(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+
+    chain(260, "cd");
+    options(&o, CF_EXT_INCLUDE);
+    o.max_depth = 0;
+    check(load(D "cd0.toml", &o, &err) == NULL, "260 nested includes with no bound");
+    has(err_text, "includes nest deeper than 256", "stop at the hard limit");
+    o.max_depth = 1000;
+    check(load(D "cd0.toml", &o, &err) == NULL, "and a bound above it");
+    has(err_text, "includes nest deeper than 256", "does not raise it");
+}
+
+static void test_documents(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+
+    options(&o, CF_EXT_INCLUDE);
+    /* the included file's own mistakes name it, with their line */
+    check(spill(D "bad.toml", "host = \"h\"\n= = =\n"), "wrote bad");
+    c = member_of(D "doc1.toml", "$include", "bad.toml", &o, &err);
+    check(c == NULL, "an included file with a syntax error is refused");
+    has(err_text, "bad.toml", "naming it");
+    has(err_text, ":2", "and the line of the mistake");
+    /* a name with no format is read by its content */
+    check(spill(D "bycontent.conf", "host = \"byc\"\n"), "wrote bycontent");
+    c = member_of(D "doc2.toml", "$include", "bycontent.conf", &o, &err);
+    if (c != NULL) {
+        check_text(cf_get_text(c, "host", ""), "byc", "a document read by its content");
+        cf_config_free(c);
+    } else {
+        check(c != NULL, "a document with no extension is read by its content");
+        printf("  %s\n", err_text);
+    }
+    /* what has no format at all is refused, naming the includer */
+    check(spill_n(D "junk.zzz", "\x01\x02\x03\x04\x05\x06", 6), "wrote junk");
+    c = member_of(D "doc3.toml", "$include", "junk.zzz", &o, &err);
+    check(c == NULL, "bytes of no format are refused");
+    has(err_text, "doc3.toml:1", "naming the including file and line");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+    /* limits are the including document's: a key that is too long */
+    {
+        static char longkey[3000];
+
+        memset(longkey, 'k', 2500);
+        strcpy(longkey + 2500, " = 1\n");
+        check(spill(D "longkey.toml", longkey), "wrote longkey");
+        c = member_of(D "doc4.toml", "$include", "longkey.toml", &o, &err);
+        check(c == NULL, "an included key over the key limit is refused");
+        has(err_text, "longkey.toml:1", "naming the included file and line");
+        has(err_text, "the key is too long", "and why");
+        if (c != NULL) {
+            cf_config_free(c);
+        }
+    }
+    /* the same file twice is read twice and noted once */
+    check(spill(D "dup.toml", "[a]\n\"$include\" = \"base.toml\"\n[b]\n\"$include\" = "
+                              "\"base.toml\"\n"),
+          "wrote dup");
+    c = load(D "dup.toml", &o, &err);
+    check(c != NULL, "a file included twice");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a.host", ""), "h", "is there at its first place");
+        check_text(cf_get_text(c, "b.host", ""), "h", "and at its second");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+}
+
+#if CF_WITH_YAML
+static void test_import_edges(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+    size_t                 i;
+    static const struct {
+        const char* ptr;
+        const char* msg;
+    } bad[] = {
+        {"shared2.yaml#x", "is not a JSON Pointer"},
+        {"shared2.yaml#/a~2", "'~' is followed by 0 or 1"},
+        {"shared2.yaml#/a~", "'~' is followed by 0 or 1"},
+        {"shared2.yaml#/a.b", "is not a valid key"},
+        {"shared2.yaml#/a~0b", "'a~b' in '/a~0b' is not a valid key"},
+        {"shared2.yaml#/list/0/n", "is a value"},
+        {"shared2.yaml#/list/9", "matches nothing"},
+        {"shared2.yaml#/list/x", "matches nothing"},
+        {"shared2.yaml#/list/01", "matches nothing"},
+        {"shared2.yaml#/database/host/x", "matches nothing"},
+        {"toparr.yaml", "a configuration is a mapping at the top, not a sequence"},
+        {"topscalar.yaml",
+         "a configuration is a mapping at the top, not a single value"}};
+
+    options(&o, CF_EXT_INCLUDE | CF_EXT_IMPORT);
+    check(spill(D "shared2.yaml",
+                "other:\n  deep:\n    k: v\n    inner:\n      z: 1\n  arr: [1, 2]\n"
+                "database:\n  host: sh2\n  port: 7\n"
+                "a~b:\n  host: tilde\n"
+                "list:\n  - name: a\n    n: 1\n  - name: b\n"
+                "matrix:\n  - [1, 2]\n  - [3]\n"
+                "zeta:\n  q: 1\ntail: 5\n"),
+          "wrote shared2");
+    check(spill(D "toparr.yaml", "- a\n- b\n"), "wrote toparr");
+    check(spill(D "topscalar.yaml", "just text\n"), "wrote topscalar");
+    for (i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        c = member_of(D "ie.toml", "$import", bad[i].ptr, &o, &err);
+        check(c == NULL, bad[i].ptr);
+        has(err_text, bad[i].msg, "is refused with its reason");
+        has(err_text,
+            strstr(bad[i].msg, "mapping") != NULL ? "cf_inc/top" : "ie.toml:1",
+            "naming the including file and line");
+        if (c != NULL) {
+            cf_config_free(c);
+        }
+    }
+
+    check(spill(D "ie1.toml", "[db]\n\"$import\" = \"shared2.yaml#/database\"\n"),
+          "wrote ie1");
+    c = load(D "ie1.toml", &o, &err);
+    check(c != NULL, "a part between siblings that are skipped");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "db.host", ""), "sh2", "has its keys");
+        check(cf_get_int(c, "db.port", 0) == 7, "all of them");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    check(spill(D "ie6.toml", "[db]\n\"$import\" = \"shared2.yaml#/other\"\n"),
+          "wrote ie6");
+    c = load(D "ie6.toml", &o, &err);
+    check(c != NULL, "a part with tables and arrays inside it");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "db.deep.k", ""), "v", "keeps its depth");
+        check(cf_get_int(c, "db.deep.inner.z", 0) == 1, "to the bottom");
+        check_text(cf_get_text(c, "db.arr.1", ""), "2", "and its arrays");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    check(spill(D "ie2.toml", "[db]\n\"$import\" = \"shared2.yaml#/list\"\n"),
+          "wrote ie2");
+    c = load(D "ie2.toml", &o, &err);
+    check(c != NULL, "an array of tables is a part");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "db.0.name", ""), "a",
+                   "its elements are named by index");
+        check_text(cf_get_text(c, "db.1.name", ""), "b", "in order");
+        check(cf_get_int(c, "db.count", 0) == 2, "and counted");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    check(spill(D "ie3.toml", "[db]\n\"$import\" = \"shared2.yaml#/list/1\"\n"),
+          "wrote ie3");
+    c = load(D "ie3.toml", &o, &err);
+    check(c != NULL, "one element of an array is a part");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "db.name", ""), "b", "with its own keys");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    check(spill(D "ie4.toml", "[db]\n\"$import\" = \"shared2.yaml#/matrix\"\n"),
+          "wrote ie4");
+    c = load(D "ie4.toml", &o, &err);
+    check(c != NULL, "an array of arrays is a part");
+    if (c != NULL) {
+        check(cf_get_int(c, "db.count", 0) == 2, "counted at its top");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    check(spill(D "ie5.toml", "[db]\n\"$import\" = \"shared2.yaml#/matrix/0\"\n"),
+          "wrote ie5");
+    c = load(D "ie5.toml", &o, &err);
+    check(c != NULL, "a scalar array is a part");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "db.1", ""), "2", "its elements by index");
+        check(cf_get_int(c, "db.count", 0) == 2, "and counted");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+}
+#endif
+
+#if CF_WITH_CBOR
+/* "key": (_ <len bytes of fill>) appended to a CBOR map: a text of
+   indefinite length, in one chunk. */
+static size_t put_chunked(unsigned char* doc, size_t n, char key, size_t len,
+                          int fill) {
+    doc[n++] = 0x61;
+    doc[n++] = (unsigned char)key;
+    doc[n++] = 0x7F;
+    doc[n++] = 0x79;
+    doc[n++] = (unsigned char)(len >> 8);
+    doc[n++] = (unsigned char)(len & 0xFF);
+    memset(doc + n, fill, len);
+    n += len;
+    doc[n++] = 0xFF;
+    return n;
+}
+
+static void test_chunked_text(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_builder*            b;
+    cf_config*             c;
+    static unsigned char   doc[1500];
+    size_t                 n = 0;
+
+    /* a map of texts of indefinite length, which a reader joins in storage
+       the sink gives: short, then long (the storage grows once), then long
+       again (it is reused), then longer (it grows again) */
+    doc[n++] = 0xA4;
+    n        = put_chunked(doc, n, 'a', 3, 'x');
+    n        = put_chunked(doc, n, 'b', 300, 'q');
+    n        = put_chunked(doc, n, 'c', 280, 'r');
+    n        = put_chunked(doc, n, 'd', 600, 's');
+    check(spill_n(D "chunks.cbor", (const char*)doc, n), "wrote chunks");
+    check(spill(D "ck.toml", "\"$include\" = \"chunks.cbor\"\n"), "wrote ck");
+    options(&o, CF_EXT_INCLUDE);
+    b = cf_build(NULL);
+    (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "ck.toml", &o);
+    cf_builder_text(b, "a", "none", 0);
+    cf_builder_text(b, "b", "none", 0);
+    cf_builder_text(b, "c", "none", 0);
+    cf_builder_text(b, "d", "none", 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a binary document with chunked text is included");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), "xxx", "a short text");
+        check(strlen(cf_get_text(c, "b", "")) == 300, "a long one");
+        check(cf_get_text(c, "c", "")[279] == 'r', "one that reuses the storage");
+        check(strlen(cf_get_text(c, "d", "")) == 600 &&
+                  cf_get_text(c, "d", "")[599] == 's',
+              "and one that outgrows it");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    /* a text over the sizing cap is refused as a value of the including
+       document is */
+    n        = 0;
+    doc[n++] = 0xA1;
+    n        = put_chunked(doc, n, 'e', 1100, 't');
+    check(spill_n(D "chunks2.cbor", (const char*)doc, n), "wrote chunks2");
+    check(spill(D "ck2.toml", "\"$include\" = \"chunks2.cbor\"\n"), "wrote ck2");
+    {
+        cf_sizing_options so;
+
+        cf_sizing_options_init(&so);
+        so.mode = CF_SIZING_SEMI;
+        so.cap  = 1000;
+        b       = cf_build(NULL);
+        (void)cf_builder_sizing(b, &so);
+        (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "ck2.toml", &o);
+        cf_builder_text(b, "e", "none", 0);
+        c = cf_builder_create(b, &err);
+        check(c == NULL, "a chunked text over the cap is refused");
+        has(err.message, "a value is longer than the sizing cap", "saying why");
+        has(err.message, "ck2.toml", "and naming the including file");
+        if (c != NULL) {
+            cf_config_free(c);
+        }
+    }
+}
+#endif
+
+/* A options struct that ends where the program's was built: the members past
+   its size keep their defaults (D-51). */
+static void test_options_sizes(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_include_loader      ld;
+    cf_builder*            b;
+    cf_config*             c;
+    int                    calls = 0;
+
+    /* flags: past the size of `flags`, CF_OPTIONAL is not read */
+    cf_file_source_options_init(&o);
+    o.flags = CF_OPTIONAL;
+    o.size  = offsetof(cf_file_source_options, flags);
+    b       = cf_build(NULL);
+    (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "absent.toml", &o);
+    check(cf_builder_create(b, &err) == NULL,
+          "an options size that stops before flags");
+    o.size = offsetof(cf_file_source_options, extensions);
+    b      = cf_build(NULL);
+    (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "absent.toml", &o);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "and one that reaches them reads the missing file as optional");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+
+    /* extensions */
+    options(&o, CF_EXT_INCLUDE);
+    o.size = offsetof(cf_file_source_options, extensions);
+    c      = load(D "app.toml", &o, &err);
+    check(c == NULL, "an options size that stops before extensions includes nothing");
+    has(err_text, "not a valid key", "the member is refused as a key");
+    o.size = offsetof(cf_file_source_options, max_depth);
+    c      = load(D "app.toml", &o, &err);
+    check(c != NULL, "and one that reaches them includes");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+
+    /* max_depth */
+    options(&o, CF_EXT_INCLUDE);
+    o.max_depth = 0;
+    o.size      = offsetof(cf_file_source_options, max_depth);
+    check(load(D "ch0.toml", &o, &err) == NULL, "a size before max_depth keeps 16");
+    has(err_text, "includes nest deeper than 16", "as the default says");
+    o.size = offsetof(cf_file_source_options, root);
+    c      = load(D "ch0.toml", &o, &err);
+    check(c != NULL, "and one that reaches it reads 0 as unlimited");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+
+    /* root */
+    options(&o, CF_EXT_INCLUDE);
+    o.root = "cf_inc/sub";
+    o.size = offsetof(cf_file_source_options, root);
+    c      = load(D "app.toml", &o, &err);
+    check(c != NULL, "a size before root keeps the file's directory");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+    o.size = offsetof(cf_file_source_options, loader);
+    check(load(D "app.toml", &o, &err) == NULL, "and one that reaches it uses it");
+    has(err_text, "outside the directory this file may include from (cf_inc/sub)",
+        "naming it");
+
+    /* loader */
+    memset(&ld, 0, sizeof ld);
+    ld.size = sizeof ld;
+    ld.load = mem_load;
+    ld.ctx  = &calls;
+    options(&o, CF_EXT_INCLUDE);
+    o.loader = &ld;
+    check(spill(D "ldz.toml", "\"$include\" = \"mem:base\"\n"), "wrote ldz");
+    o.size = offsetof(cf_file_source_options, loader);
+    check(load(D "ldz.toml", &o, &err) == NULL, "a size before loader keeps the files");
+    has(err_text, "cannot open", "the file loader looks for a file of that name");
+    o.size = sizeof o;
+    c      = load(D "ldz.toml", &o, &err);
+    check(c != NULL, "and the whole struct uses the loader");
+    check(calls == 1, "which was called once");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+
+    /* what a struct may not hold */
+    options(&o, CF_EXT_INCLUDE | 0x80u);
+    check(load(D "app.toml", &o, &err) == NULL, "an extension bit nobody knows");
+    check(err.code == CF_E_DEFINITION, "is a definition error");
+    has(err_text, "extensions 0x80 are not extensions this library knows", "naming it");
+    options(&o, CF_EXT_INCLUDE);
+    ld.size  = 1;
+    o.loader = &ld;
+    check(load(D "app.toml", &o, &err) == NULL, "a loader with no size");
+    has(err_text, "the include loader has no size or no load function", "is refused");
+    ld.size = sizeof ld;
+    ld.load = NULL;
+    check(load(D "app.toml", &o, &err) == NULL, "a loader with no load function");
+    has(err_text, "the include loader has no size or no load function", "also");
+}
+
+static void test_document_refusals(void) {
+    static cf_error err = CF_ERROR_INIT;
+    cf_builder*     b;
+
+    b = cf_build(NULL);
+    (void)cf_builder_document(b, NULL, CF_RANK_USER_FILE, "a = 1\n", 6, NULL, 0);
+    check(cf_builder_create(b, &err) == NULL, "a document with no name");
+    has(err.message, "a document needs a name, and bytes where it has a length",
+        "is refused");
+    b = cf_build(NULL);
+    (void)cf_builder_document(b, "nobytes.toml", CF_RANK_USER_FILE, NULL, 6, NULL, 0);
+    check(cf_builder_create(b, &err) == NULL, "a length with no bytes");
+    has(err.message, "a document needs a name, and bytes where it has a length",
+        "is refused too");
+    b = cf_build(NULL);
+    (void)cf_builder_env_document(b, "env", CF_RANK_USER_FILE, "A=B", NULL, 0);
+    check(cf_builder_create(b, &err) == NULL, "a variable name with '='");
+    has(err.message, "'A=B' is not the name of an environment variable", "is refused");
+}
+
+static void test_options_edges(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    unsigned               bits = 99;
+
+    check(!cf_builder_file_with(NULL, "app", CF_RANK_USER_FILE, D "base.toml", NULL),
+          "no builder, no source");
+    cf_file_source_options_init(&o);
+    {
+        cf_config* c = member_of(D "dx.cfx.toml", "$include", "base.toml", &o, &err);
+
+        check(c != NULL, "the double extension turns include on over default options");
+        if (c != NULL) {
+            check_text(cf_get_text(c, "host", ""), "h", "and the file is read");
+            cf_config_free(c);
+        }
+    }
+    cf_file_source_options_init(NULL); /* ignored */
+    cf_file_source_options_init(&o);
+    check(o.size == sizeof o, "init after a NULL call still sets the size");
+    check(!cf_extensions_parse(NULL, &bits, &err), "no text is refused");
+    check(err.code == CF_E_DEFINITION, "as a definition");
+    has(err.message, "no extensions text to read", "saying so");
+    check(!cf_extensions_parse("include", NULL, &err), "no bits to write is refused");
+    check(err.code == CF_E_DEFINITION, "also as a definition");
+    check(bits == 99, "and nothing is written");
+    check(!cf_extensions_parse("impart", &bits, &err), "a near miss of 'import'");
+    has(err.message, "unknown extension 'impart'", "is unknown");
+    check(!cf_extensions_parse("inclode", &bits, &err), "a near miss of 'include'");
+    has(err.message, "unknown extension 'inclode'", "is unknown");
+    check(!cf_extensions_parse("alk", &bits, &err), "a near miss of 'all'");
+    check(!cf_extensions_parse("rex", &bits, &err), "a near miss of 'ref'");
+    check(!cf_extensions_parse("exps", &bits, &err), "a near miss of 'expr'");
+    check(!cf_extensions_parse("includes", &bits, &err), "'include' with more");
+    check(!cf_extensions_parse("imports", &bits, &err), "'import' with more");
+    check(cf_extensions_parse("include,,import ,", &bits, &err), "empty items");
+    check(bits == (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT), "are skipped");
+}
+
 int main(void) {
     if (!cf_platform_has_files() || !spill(D "probe", "x")) {
         puts("skipped: no files to write here");
@@ -666,8 +1417,27 @@ int main(void) {
     test_import();
 #endif
     test_paths();
+    test_refs();
+    test_names();
+    test_lexical();
+#ifndef _WIN32
+    test_absolute();
+#endif
     test_depth();
+    test_deep_hard();
     test_cycle();
+    test_cycle_below_top();
+    test_loader_edges();
+    test_documents();
+#if CF_WITH_YAML
+    test_import_edges();
+#endif
+#if CF_WITH_CBOR
+    test_chunked_text();
+#endif
+    test_options_edges();
+    test_options_sizes();
+    test_document_refusals();
     test_loader();
     test_missing();
     test_sensitive();
