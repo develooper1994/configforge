@@ -227,7 +227,7 @@ static cf_bool oom_store_write(const cf_source* s, const cf_write_item* items,
 
 static const cf_source_vtable oom_store_vt = {
     sizeof(cf_source_vtable), "test-store", oom_store_load, NULL, NULL,
-    oom_store_write};
+    oom_store_write,          NULL};
 
 /* The build function is the caller's, and "no builder" is all it can
    say to cf_live_reload when cf_build was refused: the library cannot

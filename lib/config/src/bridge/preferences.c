@@ -205,8 +205,13 @@ static void prefs_destroy(cf_source* s) {
     (void)s;
 }
 
-static const cf_source_vtable cf_prefs_vt = {
-    sizeof(cf_source_vtable), "preferences", prefs_load, prefs_destroy, NULL, NULL};
+static const cf_source_vtable cf_prefs_vt = {sizeof(cf_source_vtable),
+                                             "preferences",
+                                             prefs_load,
+                                             prefs_destroy,
+                                             NULL,
+                                             NULL,
+                                             NULL};
 
 size_t cfi_source_preferences_state_size(void) {
     return sizeof(prefs_state);

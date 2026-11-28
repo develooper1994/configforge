@@ -168,6 +168,87 @@ CF_API cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int arg
 CF_API cf_bool cf_builder_file(cf_builder* b, const char* name, int rank,
                                const char* path, const char* format, unsigned flags);
 
+/* The extensions a file source can turn on (D-228), bits of
+   cf_file_source_options.extensions. Each keeps the format standard: the
+   syntax is a plain key of TOML, JSON or YAML, so every other tool still
+   reads the file. CF_EXT_REF: ${key}, on by default, as it always was.
+   CF_EXT_INCLUDE: "$include", the whole of another document. CF_EXT_IMPORT:
+   "$import", a part of another, by a JSON Pointer. CF_EXT_EXPR: reserved for
+   simple expressions (Y-41-m). */
+#define CF_EXT_REF 1u
+#define CF_EXT_INCLUDE 2u
+#define CF_EXT_IMPORT 4u
+#define CF_EXT_EXPR 8u
+
+/* What reads a document an `$include` or `$import` names, so that a
+   program can serve one from memory, an archive or a store. `ref` is the
+   name as written, `from` the name of the document that holds it. The
+   function reads the document into `ar`, sets `out` (its bytes and the
+   name the places of its keys show) and `*name` to the real name, which
+   is what a document it includes is resolved against. CF_FALSE with `err`
+   set. NULL in the options: the file loader. */
+typedef struct cf_include_loader {
+    size_t size;
+    cf_bool (*load)(void* ctx, const char* from, const char* ref, cf_arena* ar,
+                    cf_blob* out, const char** name, cf_error* err);
+    void* ctx;
+} cf_include_loader;
+
+/* The options of a file source (D-51: `size` first, a member read only where
+   it reaches); cf_file_source_options_init sets every member to its default,
+   and a program sets the ones it wants.
+     size:       sizeof(cf_file_source_options), set by the init.
+     format:     as cf_builder_file's: NULL is the name's extension, then the
+                 content.
+     flags:      as cf_builder_file's (CF_OPTIONAL, the encoding bits); 0.
+     extensions: CF_EXT_* bits; CF_EXT_REF by default: include and import off.
+     max_depth:  how deep includes and imports nest; 16 by default, 0 is
+                 unlimited, chosen explicitly.
+     root:       the directory the file loader may reach; NULL by default: the
+                 source file's own directory (none for a document in memory).
+     loader:     what reads a referenced document; NULL by default: the file
+                 loader. */
+typedef struct cf_file_source_options {
+    size_t                   size;
+    const char*              format;
+    unsigned                 flags;
+    unsigned                 extensions;
+    size_t                   max_depth;
+    const char*              root;
+    const cf_include_loader* loader;
+} cf_file_source_options;
+
+/* Guarantee: nothrow. A NULL `o` is ignored. */
+CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o);
+
+/* clang-format off */
+/* A file as a source, with options. `o` NULL is cf_builder_file(b, name, rank, path,
+   NULL, 0); cf_builder_file is this call over the matching options. A path whose last
+   two extensions are `.cfx.` and a format's (`app.cfx.toml`) also turns CF_EXT_INCLUDE
+   and CF_EXT_IMPORT on, in either call. With include and import on, a table that holds
+   `"$include": "base.toml"` (the whole document) or `"$import": "shared.yaml#/db"` (a
+   part, by RFC 6901) reads that document at the member's place, from the file's own
+   directory and below (`root`), `max_depth` deep, a cycle always refused; a changed
+   included file is noticed by cf_changed and the watchers. An `extensions` that clears
+   CF_EXT_REF or sets CF_EXT_EXPR is refused (CF_E_CAPABILITY), as is an options `size`
+   that does not reach `flags` (a member is read only where `size` reaches it).
+   Guarantee: basic. the failure is held by the builder; cf_builder_create reports it. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
+    cf_builder* b, const char* name, int rank, const char* path,
+    const cf_file_source_options* o);
+/* clang-format on */
+
+/* The extensions a text names, as the bits of cf_file_source_options.extensions:
+   "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
+   and import; lowercase, separated by commas, spaces ignored). An unknown name is
+   CF_E_DEFINITION, listing the four; `expr` is CF_E_CAPABILITY until it is built. The
+   one place the names are read, for `configforge gen build --extensions` and every
+   binding.
+   Guarantee: strong. `*bits` is written only on success. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_extensions_parse(const char* text,
+                                                               unsigned*   bits,
+                                                               cf_error*   err);
+
 /* A document the program holds in memory - fetched from a server,
    embedded in the binary, read from a database - as a source (D-73).
    `format` is named, or NULL for the name's extension and then the

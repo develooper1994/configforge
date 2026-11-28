@@ -175,8 +175,21 @@ static const char* config_ghost_path(const cf_source* s) {
     return (const char*)s->ref;
 }
 
+/* The files a source's last load read besides its own path (an include's),
+   for a source whose table reaches the member (D-51); none for a stand-in. */
+static size_t source_extra(const cf_source* s, const char* const** list);
+
 static cf_bool config_is_ghost(const cf_source* s) {
     return (s->vt != NULL && s->vt->load == config_ghost_load) ? CF_TRUE : CF_FALSE;
+}
+
+static size_t source_extra(const cf_source* s, const char* const** list) {
+    *list = NULL;
+    if (s->vt == NULL || s->vt->size < sizeof(cf_source_vtable) ||
+        s->vt->extra_paths == NULL || config_is_ghost(s)) {
+        return 0;
+    }
+    return s->vt->extra_paths(s, list);
 }
 
 /* A list of borrowed codecs, element by element. */
@@ -444,8 +457,41 @@ cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int argc,
     return CF_TRUE;
 }
 
-cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* path,
-                        const char* format, unsigned flags) {
+/* Include and import on for the source just added, as the options (or the
+   double extension of its name) ask: nothing at all when neither is on. */
+static void builder_include(cf_builder* b, const cf_file_source_options* o,
+                            unsigned extensions) {
+    cf_source*               s;
+    const cf_include_loader* loader = NULL;
+
+    if ((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) == 0 || b->nsources == 0) {
+        return;
+    }
+    s = &b->sources[b->nsources - 1];
+    if (o->loader != NULL) {
+        /* Copied, as the names are: the program's struct may be gone when
+           the configuration reloads. What its `ctx` points at is its own. */
+        cf_include_loader* ld =
+            (cf_include_loader*)cf_arena_calloc(b->arena, sizeof *ld);
+
+        if (ld == NULL) {
+            cf_error e = CF_ERROR_INIT;
+            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for an include loader");
+            builder_fail(b, &e);
+            return;
+        }
+        ld->size = sizeof *ld;
+        ld->load = o->loader->load;
+        ld->ctx  = o->loader->ctx;
+        loader   = ld;
+    }
+    cfi_source_file_include(s, extensions, o->max_depth, builder_dup(b, o->root),
+                            loader);
+}
+
+static cf_bool builder_file(cf_builder* b, const char* name, int rank, const char* path,
+                            const char* format, unsigned flags,
+                            const cf_file_source_options* o, unsigned extensions) {
     cf_source*             s;
     void*                  st;
     const cf_codec*        own;
@@ -458,7 +504,11 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
        of the built-in one, which is what registering it asks for. */
     own = cf_codec_among(b->codecs, b->ncodecs, format, path);
     if (own != NULL) {
-        return cf_builder_file_codec(b, name, rank, path, own, flags);
+        cf_bool ok = cf_builder_file_codec(b, name, rank, path, own, flags);
+        if (ok) {
+            builder_include(b, o, extensions);
+        }
+        return ok;
     }
     s = builder_slot_file(b, name, flags);
     if (s == NULL) {
@@ -485,7 +535,96 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
     }
     cf_source_file_codecs(s, list, b->ncodecs);
     ++b->nsources;
+    builder_include(b, o, extensions);
     return CF_TRUE;
+}
+
+cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* path,
+                        const char* format, unsigned flags) {
+    cf_file_source_options o;
+
+    cf_file_source_options_init(&o);
+    return builder_file(b, name, rank, path, format, flags, &o,
+                        cfi_path_is_cfx(path)
+                            ? (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT)
+                            : CF_EXT_REF);
+}
+
+/* The options a caller's struct holds, member by member as far as its size
+   reaches (D-51), over the defaults. */
+static cf_bool builder_options(cf_builder* b, const char* path,
+                               const cf_file_source_options* in,
+                               cf_file_source_options*       use) {
+    cf_error e = CF_ERROR_INIT;
+
+    cf_file_source_options_init(use);
+    if (in == NULL) {
+        return CF_TRUE;
+    }
+    if (in->size < offsetof(cf_file_source_options, flags)) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "the file source options have no size: set it with "
+                     "cf_file_source_options_init (D-51)");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    use->format = in->format;
+    if (in->size >= offsetof(cf_file_source_options, extensions)) {
+        use->flags = in->flags;
+    }
+    if (in->size >= offsetof(cf_file_source_options, max_depth)) {
+        use->extensions = in->extensions;
+    }
+    if (in->size >= offsetof(cf_file_source_options, root)) {
+        use->max_depth = in->max_depth;
+    }
+    if (in->size >= offsetof(cf_file_source_options, loader)) {
+        use->root = in->root;
+    }
+    if (in->size >= sizeof(cf_file_source_options)) {
+        use->loader = in->loader;
+    }
+    if ((use->extensions & CF_EXT_REF) == 0) {
+        cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                     "extensions: references cannot be turned off yet");
+    } else if ((use->extensions & CF_EXT_EXPR) != 0) {
+        cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                     "extension 'expr' is not built yet");
+    } else if ((use->extensions &
+                ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "extensions 0x%x are not extensions this library knows: ref, "
+                     "include, import, expr",
+                     use->extensions &
+                         ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT));
+    } else if (use->loader != NULL &&
+               (use->loader->size < offsetof(cf_include_loader, ctx) ||
+                use->loader->load == NULL)) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "the include loader has no size or no load function: its first "
+                     "member is sizeof(cf_include_loader) (D-51)");
+    } else {
+        return CF_TRUE;
+    }
+    builder_fail(b, &e);
+    return CF_FALSE;
+}
+
+cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
+                             const char* path, const cf_file_source_options* o) {
+    cf_file_source_options use;
+
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    if (!builder_options(b, path, o, &use)) {
+        return CF_FALSE;
+    }
+    if (cfi_path_is_cfx(path)) {
+        use.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
+    }
+    return builder_file(b, name, rank, path, use.format, use.flags, &use,
+                        use.extensions);
 }
 
 /* A document as a source: the `n` bytes given, or - with `variable` - the
@@ -543,6 +682,14 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
     }
     cf_source_file_codecs(s, list, b->ncodecs);
     ++b->nsources;
+    if (variable == NULL && cfi_path_is_cfx(name)) {
+        /* app.cfx.toml as a name: include and import on, with no directory
+           to include from unless the program's loader serves them. */
+        cf_file_source_options o;
+
+        cf_file_source_options_init(&o);
+        builder_include(b, &o, CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT);
+    }
     return CF_TRUE;
 }
 
@@ -860,7 +1007,7 @@ cf_bool cf_builder_source(cf_builder* b, const cf_source* src) {
     if (slot == NULL || src == NULL || src->vt == NULL) {
         return CF_FALSE;
     }
-    if (src->vt->size < sizeof(cf_source_vtable)) {
+    if (src->vt->size < CF_SOURCE_VTABLE_SIZE_1_0) {
         cf_error e = CF_ERROR_INIT;
         cf_error_set(&e, CF_E_SOURCE, NULL, src->name,
                      "source '%s' has a table with no size: its first member is "
@@ -1500,12 +1647,6 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         c->log_min    = b->log_min;
         codecs_copy(c->codecs, b->codecs, b->ncodecs);
         c->ncodecs = b->ncodecs;
-        /* One slot per source; the ones that read no file stay unused,
-           which costs a pointer each and saves a second pass. */
-        c->watch_paths =
-            (const char**)cf_arena_calloc(b->arena, (b->nsources + 1) * sizeof(char*));
-        c->watch_stamps =
-            (cf_stamp*)cf_arena_calloc(b->arena, (b->nsources + 1) * sizeof(cf_stamp));
     }
     if (c == NULL) {
         cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the config");
@@ -1667,15 +1808,39 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
        changed while it was being read has already produced a
        configuration nobody asked for, and the stamp taken afterwards is
        the one that makes the next check notice. */
-    if (c->watch_paths != NULL && c->watch_stamps != NULL) {
+    {
+        /* One slot per source, the files its load read besides its own
+           (an include's), and the original's files for a derive; sized after
+           the load, which is when the files are known. */
+        size_t cap =
+            c->sv.count + 1 + ((b->inherit != NULL) ? b->inherit->watch_count : 0);
+
         for (i = 0; i < c->sv.count; ++i) {
-            const char* p = cf_source_path(&c->sources[i]);
-            if (p == NULL || config_is_ghost(&c->sources[i])) {
-                continue;
+            const char* const* list;
+            cap += source_extra(&c->sources[i], &list);
+        }
+        c->watch_paths  = (const char**)cf_arena_calloc(c->arena, cap * sizeof(char*));
+        c->watch_stamps = (cf_stamp*)cf_arena_calloc(c->arena, cap * sizeof(cf_stamp));
+        if (c->watch_paths == NULL || c->watch_stamps == NULL) {
+            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the watched files");
+            return create_failed(b, err, &e, &e);
+        }
+        for (i = 0; i < c->sv.count; ++i) {
+            const char*        p = cf_source_path(&c->sources[i]);
+            const char* const* list;
+            size_t             k, n = source_extra(&c->sources[i], &list);
+
+            if (p != NULL && !config_is_ghost(&c->sources[i])) {
+                c->watch_paths[c->watch_count] = p;
+                cf_platform_stamp(p, &c->watch_stamps[c->watch_count]);
+                ++c->watch_count;
             }
-            c->watch_paths[c->watch_count] = p;
-            cf_platform_stamp(p, &c->watch_stamps[c->watch_count]);
-            ++c->watch_count;
+            /* What an include read: watched beside the file that named it. */
+            for (k = 0; k < n; ++k) {
+                c->watch_paths[c->watch_count] = list[k];
+                cf_platform_stamp(list[k], &c->watch_stamps[c->watch_count]);
+                ++c->watch_count;
+            }
         }
         /* The original's files with the stamps they had when it was
            read, not now: a file that changed after the original was
@@ -1683,7 +1848,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
            as each of those files has a ghost among the sources. */
         if (b->inherit != NULL) {
             const cf_config* o = b->inherit;
-            for (i = 0; i < o->watch_count && c->watch_count < c->sv.count + 1; ++i) {
+            for (i = 0; i < o->watch_count && c->watch_count < cap; ++i) {
                 const char* p = cf_arena_dup(c->arena, o->watch_paths[i],
                                              strlen(o->watch_paths[i]));
                 if (p == NULL) {

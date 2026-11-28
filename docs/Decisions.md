@@ -6040,3 +6040,39 @@ The socket's access is the program's: a path in a directory only its
 operator can enter is the control; the library adds none.
 
 **Status.** Built: C-10a.
+
+## D-228 — Extensions keep the formats standard (the maintainer, 2026-11-26)
+
+Approved in a side session ("I approve"). Copied into this file by Y-42, the first card that lands under it. Cards: Y-42 (include and import), Y-41-m (simple expressions, off by default).
+
+1. The syntax always stays valid TOML, JSON or YAML: other tools read our files without an error.
+2. Each extension is enabled by an option of each source, `cf_file_source_options.extensions` (`include`, `import`, `ref`, `expr`), and `--extensions` in `gen build`. `${key}` stays on by default (as today); `include` and `import` are off by default (a file that makes the library read other files is a choice of security).
+3. A double extension, `app.cfx.toml`, turns the extensions on for that file while editors still see `.toml`; no new extensions such as `.tomlx`.
+
+**Status.** Built: `include` and `import`, Y-42 (D-240). `expr`: Y-41-m.
+
+## D-240 — A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in
+
+**Question.** A base file with per-environment overrides, or a fragment shared by several files, is the commonest reason to leave one file. How does a file name another, without a syntax of our own that other tools would refuse, and without making every configuration a way to make the library open files?
+
+**Options.**
+
+1. A directive of our own (`#include`, `<<:`). Rejected: not valid in all three formats, so another tool reads the file with an error (D-228 point 1).
+2. The including file's keys always winning. Rejected: it needs a second pass and a rule for keys before and after the member; the document order is one rule the key space already has (within one source the later occurrence wins).
+3. A registry of loaders. Rejected: no global state (D-101); the loader is an option.
+4. A plain key, `"$include"` or `"$import"`, a scalar member with a text value, read in the flattener where every document passes (decided).
+
+**Decision.** Option 4.
+
+* **Where it lands.** The referenced document's keys are added at the member's place, under the table that holds it, at the including source's rank, in document order: a key after the member overrides the included one, a key before it loses to it. The usual order is the member first. `${key}` references are read after precedence, as in any document.
+* **The part.** `"$import": "shared.yaml#/database"` takes the part a JSON Pointer (RFC 6901) addresses; the part's keys come without the pointer's own path. A part is a table or an array (its elements are named by their index, and a `count`); a pointer to a value, or to nothing, is refused.
+* **Off by default.** `cf_file_source_options.extensions` has `CF_EXT_INCLUDE` and `CF_EXT_IMPORT` (D-228), or the file's name has the double extension (`app.cfx.toml`, also a drop-in's, and the name of a document held in memory). With the defaults nothing changes: the member is refused by the key rules as it always was.
+* **Reached.** The file loader joins the reference to the including document's directory and collapses `.` and `..` lexically; the result must stay under `root` (default: the source file's own directory). An absolute reference, a drive, a UNC path and a scheme are refused. The check is of the path as written: symbolic links are not resolved, for want of a platform call, and `docs/Safety.md` says so. A document held in memory has no directory: an include in it needs a `root`.
+* **Depth, cycles, size.** `max_depth` (16 by default, 0 unlimited and chosen explicitly) counts from the top document; a cycle is always refused, whatever the depth, by the chain of resolved names; a chain is never deeper than 256 documents, since it is recursion. The decode budget of the including document (D-82) is shared by everything it includes.
+* **Provenance and watching.** A key's place is the included file's own `<file>:<line>`; the files an include read are watched beside the including one (`cf_source_vtable.extra_paths`, a member read only for a table that reaches it, D-51), so `cf_changed`, the watchers and `cf_live` notice a changed fragment, and a derived configuration keeps them.
+* **The loader plugs in.** `cf_include_loader` reads a referenced document from wherever a program keeps it (memory, an archive, a store): `cf_file_source_options.loader`; no registry.
+* **Names.** `cf_file_source_options`, `cf_file_source_options_init`, `cf_builder_file_with` and `cf_extensions_parse` (experimental in 2.1); `cf_builder_file` is `cf_builder_file_with` over the matching options. The options struct follows D-51: `size` first, a member read only where it reaches.
+
+**Held to.** `test_include` (every case above, the budget one included) and the wrapper tests of C++ and Rust.
+
+**Status.** Built: Y-42.

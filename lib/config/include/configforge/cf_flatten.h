@@ -61,6 +61,8 @@ typedef struct cf_flatten_frame {
     cf_u8          is_array;
 } cf_flatten_frame;
 
+struct cf_flatten_hook;
+
 typedef struct cf_flatten {
     cf_keyspace* ks;
     int          rank;
@@ -93,7 +95,27 @@ typedef struct cf_flatten {
     size_t  budget;
     size_t  spent;
     cf_bool over_budget; /* a key refused for it; sticky */
+
+    /* An extension of the document syntax (D-228): NULL, the default, reads
+       every member as a member. */
+    const struct cf_flatten_hook* hook;
 } cf_flatten;
+
+#if CF_INTERNAL_API
+/* What the flattener asks before it builds a member's key: a scalar member
+   named `$include` or `$import` whose value is text. `path` (n bytes) is the
+   key of the table that holds it. True when the member is dealt with - the
+   document it names was read at this place; false stops the decode, the
+   hook's own error kept by whoever installed it. */
+#define CF_HOOK_INCLUDE 1u
+#define CF_HOOK_IMPORT 2u
+typedef struct cf_flatten_hook {
+    unsigned kinds; /* CF_HOOK_*: the members the hook takes; others are members */
+    cf_bool (*member)(void* ctx, cf_flatten* f, const char* name, size_t n,
+                      const cf_value* v, const cf_loc* at);
+    void* ctx;
+} cf_flatten_hook;
+#endif /* CF_INTERNAL_API */
 
 #if CF_INTERNAL_API
 CF_NODISCARD CF_API cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank);

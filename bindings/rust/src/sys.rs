@@ -77,6 +77,18 @@ pub struct cf_error {
     pub reason: c_int,
 }
 
+/// 2.1 (experimental): the options of a file source (cf_file_source_options).
+#[repr(C)]
+pub struct cf_file_source_options {
+    pub size: usize,
+    pub format: *const c_char,
+    pub flags: u32,
+    pub extensions: u32,
+    pub max_depth: usize,
+    pub root: *const c_char,
+    pub loader: *const std::ffi::c_void,
+}
+
 #[repr(C)]
 pub struct cf_pair {
     pub key: *const c_char,
@@ -270,6 +282,18 @@ extern "C" {
         format: *const c_char,
         flags: u32,
     ) -> cf_bool;
+    /// 2.1 (experimental): a file with options, and the extensions a text
+    /// names (D-228).
+    pub fn cf_builder_file_with(
+        b: *mut cf_builder,
+        name: *const c_char,
+        rank: c_int,
+        path: *const c_char,
+        o: *const cf_file_source_options,
+    ) -> cf_bool;
+    pub fn cf_file_source_options_init(o: *mut cf_file_source_options);
+    pub fn cf_extensions_parse(text: *const c_char, bits: *mut u32, err: *mut cf_error)
+        -> cf_bool;
     /// 1.8: the flags' encoding for a name, and a name for the flags
     /// (cf_encoding.h), and the encoding a file source read (D-108).
     pub fn cf_encoding_by_name(name: *const c_char, flags: *mut u32) -> cf_bool;

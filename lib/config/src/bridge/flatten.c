@@ -291,6 +291,17 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     if (f->depth < 0) {
         return CF_FALSE;
     }
+    /* An extension of the syntax (D-228): `$include` and `$import` with a
+       text value are the hook's, before the member's key is built; with no
+       hook, or any other member, nothing here changes. */
+    if (f->hook != NULL && name != NULL && v->type == CF_TYPE_TEXT &&
+        ((n == 8 && (f->hook->kinds & CF_HOOK_INCLUDE) != 0 &&
+          memcmp(name, "$include", 8) == 0) ||
+         (n == 7 && (f->hook->kinds & CF_HOOK_IMPORT) != 0 &&
+          memcmp(name, "$import", 7) == 0)) &&
+        !f->stack[f->depth].is_array) {
+        return f->hook->member(f->hook->ctx, f, name, n, v, at);
+    }
     if (!fl_enter_member(f, name, n, &saved)) {
         return CF_FALSE;
     }

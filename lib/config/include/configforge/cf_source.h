@@ -75,7 +75,18 @@ typedef struct cf_source_vtable {
        both, and the contract, before this is called. */
     cf_bool (*write)(const cf_source* s, const cf_write_item* items, size_t count,
                      const char* meta, cf_error* err);
+
+    /* (2.1) Files this source read besides its path, as of its last load -
+       the ones an include or import named: the number, and in `*list` where
+       they are, valid until the configuration is freed. Read only for a
+       table that reaches it (D-51); NULL for a source with none, which is
+       every source but a file's. cf_changed and the watchers watch them. */
+    size_t (*extra_paths)(const cf_source* s, const char* const** list);
 } cf_source_vtable;
+
+/* The size 1.0's table ended at: what a program's own source may be
+   smaller than, and still be added (D-51). */
+#define CF_SOURCE_VTABLE_SIZE_1_0 offsetof(cf_source_vtable, extra_paths)
 
 typedef struct cf_pair {
     const char* key;
@@ -293,6 +304,55 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
                         const cf_codec** codec, const cf_blob* raw, cf_blob* text,
                         unsigned* used, cf_bool* by_content, cf_arena* arena,
                         cf_error* err);
+
+struct cf_include_loader;
+struct cf_flatten;
+
+/* Internal (Y-42, D-228): what a file or directory source keeps of
+   cf_file_source_options, what one read of a document needs of its
+   source, and what the read leaves for watching. `extensions` with
+   neither CF_EXT_INCLUDE nor CF_EXT_IMPORT set reads no member as
+   anything but a member. */
+typedef struct cfi_include_opts {
+    unsigned                        extensions; /* CF_EXT_* */
+    size_t                          max_depth;
+    const char*                     root;
+    const struct cf_include_loader* loader;
+    unsigned                        flags; /* the source's: the encoding bits */
+    const cf_codec* const*          own;   /* the program's codecs */
+    size_t                          nown;
+    cf_bool                         in_memory; /* a document with no directory */
+    const char* const*              files;     /* out: the files the last read took */
+    size_t                          nfiles;
+} cfi_include_opts;
+
+typedef struct cfi_include cfi_include;
+
+/* Internal: the state of one read with extensions on, from `ar`, hooked
+   into `f` (which it sets); NULL when `ar` is full. `path` names the
+   document being read. cfi_include_done after the read: on success the
+   files it took go to `io`, on failure the include's own refusal, when it
+   made one, to `err`. */
+cfi_include* cfi_include_open(cf_arena* ar, struct cf_flatten* f, const char* path,
+                              cfi_include_opts* io);
+void         cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err);
+
+/* Internal: cf_source_read_blob with the extensions of `io` (NULL: none). The
+   key space's arena holds what the include's own state needs and the list
+   of files it leaves in `io`. */
+cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
+                        const cf_blob* blob, const char* path, cfi_include_opts* io,
+                        cf_error* err);
+
+/* Internal: whether the last two extensions of `path` are `.cfx.` and a
+   format's: app.cfx.toml. */
+cf_bool cfi_path_is_cfx(const char* path);
+
+/* Internal: turns include and import on for a file or document source made
+   with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
+   (0: unlimited), the root, the loader; all borrowed. */
+void cfi_source_file_include(cf_source* s, unsigned extensions, size_t max_depth,
+                             const char* root, const struct cf_include_loader* loader);
 
 #if CF_INTERNAL_API
 /* cf_blob_file, but the file is stamped before and after the read and read

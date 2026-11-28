@@ -851,6 +851,59 @@ bases and bases that declare their own encoding keep their own rules.
 Composition is currently a C API. The C++, Rust and Python bindings
 will take these callbacks when the document events become public.
 
+### Files that include files
+
+A base file with per-environment overrides, or a fragment several files share,
+is one file reading another. The syntax is a plain key of each format, so every
+other tool still reads the file: `"$include"` takes the whole of a document and
+`"$import"` a part of it, addressed by a JSON Pointer (RFC 6901).
+
+```toml
+# app.cfx.toml
+"$include" = "base.toml"            # the whole of base.toml, here
+port = 9000                         # after the member: it overrides base.toml's
+
+[db]
+"$import" = "shared.yaml#/database" # the part, under [db]: db.host, not db.database.host
+```
+
+```json
+{ "$include": "base.toml", "port": 9000 }
+```
+
+It is off by default, because a configuration that makes the library open files is
+a security decision. A source turns it on with its options, or with its name:
+
+```c
+cf_file_source_options o;
+cf_file_source_options_init(&o);
+o.extensions = CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT; /* or cf_extensions_parse("all", ...) */
+cf_builder_file_with(b, "app", CF_RANK_USER_FILE, "app.toml", &o);
+cf_builder_file(b, "app", CF_RANK_USER_FILE, "app.cfx.toml", NULL, 0); /* the same, by its name */
+```
+
+A file named `app.cfx.toml` (or `.json`, `.yaml`: the last extension is still the
+format's, so editors keep their highlighting) includes and imports; so does a drop-in
+file named that way. `cf_extensions_parse("include,import", ...)` reads the names every
+binding and `gen build --extensions` use.
+
+* **Where the keys land.** At the member's place, as if the document had been
+  written there: a key after the member overrides the included one, a key before it
+  loses to it. Put the member first, as above.
+* **Formats mix.** The included document is read by its own name's format, else by
+  its content: a TOML file can include a JSON one.
+* **What it may reach.** The file's own directory and below (`root` moves it), a
+  depth of 16 (`max_depth`; 0 is unlimited), and never itself: a cycle is refused
+  whatever the depth. An absolute path or a `..` that leaves `root` is refused.
+* **Provenance.** `explain()` names the included file and line. A change in an
+  included file is seen by `cf_changed`, the watchers and `cf_live`.
+* **Another place to read from.** `cf_include_loader` replaces the file loader: a
+  function that gets the name as written and the including document's name and
+  returns the bytes, from memory, an archive or a store.
+
+C++ has `Builder::fileWithOptions(name, rank, path, "include,import", root, maxDepth)`
+and Rust `Builder::file_with(..., "include,import", root, max_depth)`.
+
 ### Files in another encoding
 
 Inside the library every text is UTF-8 (D-108). A file written in another

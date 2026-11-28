@@ -19,6 +19,7 @@ set(CF_UNIT_TESTS
     test_golden
     test_serialize
     test_file
+    test_include
     test_writefile
     test_lock
     test_cloexec
@@ -106,6 +107,16 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_detect.d)
 # And test_encoding's, whose files are in another encoding.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_encoding.d)
 
+# And test_include's, in a working directory of its own: the directories its
+# including and included files lie in.
+set(cf_include ${CMAKE_CURRENT_BINARY_DIR}/include)
+file(
+  MAKE_DIRECTORY
+  ${cf_include}/cf_inc
+  ${cf_include}/cf_inc/sub
+  ${cf_include}/cf_inc/deep
+  ${cf_include}/cf_inc/conf.d
+  ${cf_include}/cf_inc/conf.d/frag)
 # WebAssembly (WASI preview 1) has no file notification, so nothing for
 # test_watch to watch with; and no shell, so test_file's drop-in
 # directory is made here rather than by the test.
@@ -115,6 +126,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
 endif()
 
 cf_unit_tests(${CF_UNIT_TESTS})
+set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
+                                                  ${cf_include})
 
 # What configforge.h adds for a C11 program (D-53), where the compiler
 # can build one. CF_FORCE_PORTABLE turns every later-standard path off,

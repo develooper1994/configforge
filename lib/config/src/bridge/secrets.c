@@ -236,14 +236,22 @@ static const char* secrets_path(const cf_source* s) {
     return (st != NULL) ? st->path : NULL;
 }
 
-static const cf_source_vtable cf_secrets_vt = {
-    sizeof(cf_source_vtable), "secrets",    secrets_load,
-    secrets_destroy,          secrets_path, NULL};
+static const cf_source_vtable cf_secrets_vt = {sizeof(cf_source_vtable),
+                                               "secrets",
+                                               secrets_load,
+                                               secrets_destroy,
+                                               secrets_path,
+                                               NULL,
+                                               NULL};
 
 /* The same reading under its own kind, so a report says which it was. */
-static const cf_source_vtable cf_credentials_vt = {
-    sizeof(cf_source_vtable), "credentials", secrets_load,
-    secrets_destroy,          secrets_path,  NULL};
+static const cf_source_vtable cf_credentials_vt = {sizeof(cf_source_vtable),
+                                                   "credentials",
+                                                   secrets_load,
+                                                   secrets_destroy,
+                                                   secrets_path,
+                                                   NULL,
+                                                   NULL};
 
 size_t cf_source_secrets_state_size(void) {
     return sizeof(secrets_state);

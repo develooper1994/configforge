@@ -42,7 +42,7 @@ static const char* const git_scope_names[GIT_SCOPES] = {"command", "worktree", "
                                                         "global", "system"};
 
 static const cf_source_vtable git_vt = {
-    sizeof(cf_source_vtable), "git", NULL, NULL, NULL, NULL};
+    sizeof(cf_source_vtable), "git", NULL, NULL, NULL, NULL, NULL};
 
 static int git_scope(const char* s, size_t n) {
     int i;

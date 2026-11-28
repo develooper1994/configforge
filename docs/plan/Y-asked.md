@@ -1596,6 +1596,7 @@ Approved in a side session ("I approve"). Copied into `docs/Decisions.md` by Y-4
   * Turning `${key}` references off per source, and `expr`, are not built here: D-228 names the bits, and both are refused with `CF_E_CAPABILITY` until a card builds them (Y-41-m for `expr`) (the maintainer's standing approval, 2026-11-27).
   * Position decides precedence inside a document (the later occurrence wins, as the key space already decides for one source), so no second pass and no new rule (the maintainer's standing approval, 2026-11-27).
   * The path check is lexical; symbolic links are not resolved, for want of a platform call, and `docs/Safety.md` says so (the maintainer's standing approval, 2026-11-27).
+  * 2026-11-28, the worker (steps decided by the card's rules): the C++ wrapper's method is `Builder::fileWithOptions` (`fileWith` is the codec's); a document held in memory takes the double extension from its name (`cf_builder_document(b, "mem.cfx.toml", ...)`), which is the one way case (o) can be reached; a chain is never deeper than 256 documents even with `max_depth` 0 (it is C recursion); a part that is an array is added as table members named by index plus a `count`; `cf_builder_source` now takes a table of at least `CF_SOURCE_VTABLE_SIZE_1_0` (D-51), `extra_paths` read only where `size` reaches it; the Python binding follows with C-4c.
 
 <a id="y-41-m"></a>
 ## Y-41-m - Simple expressions: `"${= 8000 + 80}"`, total, inside a string

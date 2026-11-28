@@ -18,6 +18,7 @@
  */
 
 #include "configforge/cf_encoding.h"
+#include "configforge/configforge.h"
 #include "configforge/cf_flatten.h"
 #include "configforge/cf_platform.h"
 #include "configforge/cf_serialize.h"
@@ -41,6 +42,9 @@ typedef struct dir_state {
     cf_bool                failed;
     const cf_codec* const* codecs; /* the program's own, looked at first */
     size_t                 ncodecs;
+    const char**           files; /* what the includes of the last load read (Y-42) */
+    size_t                 nfiles;
+    size_t                 cap;
 } dir_state;
 
 #if CF_WITH_DIR
@@ -77,6 +81,41 @@ static void dir_sort(dir_name* names, int n) {
 /* ------------------------------------------------------------------ *
  * Loading
  * ------------------------------------------------------------------ */
+
+/* The files an include of one drop-in read, kept with the ones before it for
+   the watchers: from the key space's arena, which lives as long as they are
+   watched. False when it is full. */
+static cf_bool dir_note(dir_state* st, cf_arena* ar, const cfi_include_opts* io) {
+    size_t k, i;
+
+    for (k = 0; k < io->nfiles; ++k) {
+        cf_bool known = CF_FALSE;
+
+        for (i = 0; i < st->nfiles && !known; ++i) {
+            known = (strcmp(st->files[i], io->files[k]) == 0) ? CF_TRUE : CF_FALSE;
+        }
+        if (known) {
+            continue;
+        }
+        if (st->nfiles == st->cap) {
+            size_t       cap = (st->cap == 0) ? 8 : st->cap * 2;
+            const char** grown =
+                (const char**)cf_arena_alloc(ar, cap * sizeof(const char*));
+
+            if (grown == NULL) {
+                return CF_FALSE;
+            }
+            if (st->nfiles > 0) {
+                memcpy((void*)grown, (const void*)st->files,
+                       st->nfiles * sizeof(char*));
+            }
+            st->files = grown;
+            st->cap   = cap;
+        }
+        st->files[st->nfiles++] = io->files[k];
+    }
+    return CF_TRUE;
+}
 
 /* Every file of the directory, in order, its bytes and the listing in
    `scratch`. */
@@ -121,11 +160,12 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
     dir_sort(names, n);
 
     for (i = 0; i < n; ++i) {
-        const cf_codec* codec;
-        cf_blob         blob;
-        cf_blob         text;
-        unsigned        enc;
-        cf_bool         by_content;
+        const cf_codec*  codec;
+        cf_blob          blob;
+        cf_blob          text;
+        unsigned         enc;
+        cf_bool          by_content;
+        cfi_include_opts io;
 
         if (cf_fmt(full, sizeof full, "%s/%s", st->path, names[i]) >= sizeof full) {
             /* Named, not skipped, by the rule below: the file left out
@@ -176,9 +216,26 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
         /* The bytes as UTF-8 first (D-108), the encoding the source names
            for every file that has one to name. */
         if (!cfi_source_text(st->flags, st->codecs, st->ncodecs, &codec, &blob, &text,
-                             &enc, &by_content, scratch, &st->err) ||
-            !cf_source_read_blob(s, ks, codec, &text, full, &st->err)) {
+                             &enc, &by_content, scratch, &st->err)) {
             return CF_FALSE;
+        }
+        /* A file named app.cfx.toml includes and imports (D-228): from its
+           own directory, which is this one, and below. */
+        memset(&io, 0, sizeof io);
+        io.extensions = CF_EXT_REF;
+        if (cfi_path_is_cfx(full)) {
+            io.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
+            io.max_depth = 16;
+            io.flags     = st->flags;
+            io.own       = st->codecs;
+            io.nown      = st->ncodecs;
+        }
+        if (!cfi_source_read(s, ks, codec, &text, full, &io, &st->err)) {
+            return CF_FALSE;
+        }
+        if (!dir_note(st, cf_ks_arena(ks), &io)) {
+            return cf_error_set(&st->err, CF_E_MEMORY, NULL, full,
+                                "no room to read '%s'", full);
         }
     }
     return CF_TRUE;
@@ -193,6 +250,9 @@ static cf_bool dir_load(const cf_source* s, cf_keyspace* ks) {
     cf_bool   ok;
 
     st->failed = CF_FALSE;
+    st->files  = NULL;
+    st->nfiles = 0;
+    st->cap    = 0;
     ok         = dir_read(st, s, ks, scratch);
     cf_blob_arena_done(scratch, ar);
     if (!ok) {
@@ -230,8 +290,17 @@ static const char* dir_path(const cf_source* s) {
     return (st != NULL) ? st->path : NULL;
 }
 
+/* The files the includes of its drop-ins read (Y-42). */
+static size_t dir_extra_paths(const cf_source* s, const char* const** list) {
+    const dir_state* st = (const dir_state*)s->ext;
+
+    *list = st->files;
+    return (st->files != NULL) ? st->nfiles : 0;
+}
+
 static const cf_source_vtable cf_dir_vt = {
-    sizeof(cf_source_vtable), "dir", dir_load, dir_destroy, dir_path, NULL};
+    sizeof(cf_source_vtable), "dir", dir_load, dir_destroy, dir_path, NULL,
+    dir_extra_paths};
 
 size_t cf_source_dir_state_size(void) {
     return sizeof(dir_state);
