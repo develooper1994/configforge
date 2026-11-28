@@ -1,4 +1,5 @@
-# s390x Linux: big endian, 64 bit; the byte swaps of CBOR, TLV and the image header run here.
+# s390x Linux: big endian, 64 bit; the byte swaps of CBOR, TLV and the image
+# header run here.
 #
 #   cmake -S . -B build-s390x --toolchain cmake/toolchains/s390x-linux.cmake
 #

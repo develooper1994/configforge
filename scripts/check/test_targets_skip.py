@@ -54,25 +54,25 @@ class TargetsSkip(unittest.TestCase):
 
     def test_good_file_prints_joined_regex(self):
         code, out, _ = run(
-            "# comment\nunit\.watch\. | inotify is not emulated\n"
-            "unit\.lock\. | file locking\n"
+            "# comment\nunit\\.watch\\. | inotify is not emulated\n"
+            "unit\\.lock\\. | file locking\n"
         )
         self.assertEqual(code, 0)
-        self.assertEqual(out.strip(), "unit\.watch\.|unit\.lock\.")
+        self.assertEqual(out.strip(), "unit\\.watch\\.|unit\\.lock\\.")
 
     def test_entry_matching_no_test_fails(self):
-        code, _, err = run("unit\.gone\. | removed long ago\n")
+        code, _, err = run("unit\\.gone\\. | removed long ago\n")
         self.assertEqual(code, 1)
-        self.assertIn("unit\.gone\.", err)
+        self.assertIn("unit\\.gone\\.", err)
 
     def test_protected_names_are_refused(self):
-        for name in ("cbor", "tlv", "image", "unit.CBOR.read", "unit\.image\."):
+        for name in ("cbor", "tlv", "image", "unit.CBOR.read", "unit\\.image\\."):
             code, _, err = run(name + " | no\n")
             self.assertEqual(code, 1, name)
             self.assertIn(name, err)
 
     def test_entry_without_reason_fails(self):
-        code, _, err = run("unit\.lock\.\n")
+        code, _, err = run("unit\\.lock\\.\n")
         self.assertEqual(code, 1)
         self.assertIn("reason", err)
 

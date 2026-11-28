@@ -7,6 +7,7 @@
  * host; the builder cases read the fixtures CMake made in CF_APPFILES_DIR.
  */
 
+#include <configforge/cf_platform.h>
 #include <configforge/configforge.h>
 
 #include <stdio.h>
@@ -24,7 +25,7 @@ static char* g_vec[SLOTS][ITEMS + 1];
 static char* const* mkenv(int slot, const char* const* items) {
     int i;
 
-    for (i = 0; items[i] != NULL && i < ITEMS; ++i) {
+    for (i = 0; i < ITEMS && items[i] != NULL; ++i) {
         strcpy(g_text[slot][i], items[i]);
         g_vec[slot][i] = g_text[slot][i];
     }
@@ -301,7 +302,10 @@ static void case_builder(void) {
     cf_explain(c, "server.workers", buf, sizeof buf);
     has(buf, "home" SEP "myapp" SEP "config.ini", "f: explain names the user's file");
 #if !CF_PLATFORM_WIN32
-    has(buf, "10-a.ini", "f: explain names the drop-in it beat");
+    /* A target that cannot list a directory reads no drop-in. */
+    if (cf_platform_has_dir_list()) {
+        has(buf, "10-a.ini", "f: explain names the drop-in it beat");
+    }
 #endif
     cf_inspect(c, buf, sizeof buf);
     has(buf,
@@ -340,7 +344,8 @@ static void case_dropin(void) {
     c = contract_create(b, &err);
     check(c != NULL, "g: created");
     if (c != NULL) {
-        check(cf_get_int(c, "server.workers", -1) == 4,
+        check(cf_get_int(c, "server.workers", -1) ==
+                  (cf_platform_has_dir_list() ? 4 : 2),
               "g: the drop-in beats the file");
         cf_config_free(c);
     }

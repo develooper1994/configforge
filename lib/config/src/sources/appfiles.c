@@ -16,7 +16,9 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_entry.h"
-#include "configforge/cf_platform.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_platform_file.h"
+#include "configforge/cf_port.h"
 #include "configforge/cf_source.h"
 
 #include <string.h>
@@ -125,11 +127,11 @@ static cf_bool appf_add(appf_ctx* c, const char* base, size_t blen, appf_kind ki
     if (kind == APPF_DROPIN) {
         memcpy(leaf, "conf.d", 7);
     } else if (kind == APPF_FILE) {
-        memcpy(leaf, "config.", 7);
+        memcpy(leaf, "config.", 8);
         memcpy(leaf + 7, c->format, flen + 1);
     } else {
         const size_t plen = strlen(c->profile);
-        memcpy(leaf, "config.", 7);
+        memcpy(leaf, "config.", 8);
         memcpy(leaf + 7, c->profile, plen);
         leaf[7 + plen] = '.';
         memcpy(leaf + 8 + plen, c->format, flen + 1);
@@ -373,6 +375,7 @@ static const char* appf_env_profile(char* const* environment, const char* prefix
     }
     if (pl > 0) {
         memcpy(var, prefix, pl);
+        var[pl] = '\0';
     }
     memcpy(var + pl, "PROFILE", 8);
     return appf_env(

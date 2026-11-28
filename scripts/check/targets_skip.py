@@ -39,19 +39,18 @@ def read_entries(path):
             regex = regex.strip()
             if not bar or not reason.strip():
                 raise ValueError(
-                    "%s:%d: '%s' has no reason (`<regex> | <reason>`)"
-                    % (path, number, regex)
+                    f"{path}:{number}: '{regex}' has no reason (`<regex> | <reason>`)"
                 )
             word = protected(regex)
             if word:
                 raise ValueError(
-                    "%s:%d: '%s' names %s, whose tests run on every target"
-                    % (path, number, regex, word)
+                    f"{path}:{number}: '{regex}' names {word}, "
+                    "whose tests run on every target"
                 )
             try:
                 re.compile(regex)
             except re.error as err:
-                raise ValueError("%s:%d: '%s': %s" % (path, number, regex, err))
+                raise ValueError(f"{path}:{number}: '{regex}': {err}")
             entries.append((regex, reason.strip()))
     return entries
 
@@ -76,13 +75,13 @@ def main(argv):
     try:
         entries = read_entries(skip)
     except ValueError as err:
-        sys.stderr.write("targets_skip: %s\n" % err)
+        sys.stderr.write(f"targets_skip: {err}\n")
         return 1
     names = test_names(argv[0])
     for regex, _ in entries:
         if not any(re.search(regex, name) for name in names):
             sys.stderr.write(
-                "targets_skip: entry '%s' matches no test of the listing\n" % regex
+                f"targets_skip: entry '{regex}' matches no test of the listing\n"
             )
             return 1
     print("|".join(regex for regex, _ in entries) or "^$")

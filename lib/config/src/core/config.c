@@ -19,6 +19,7 @@
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_report.h"
 #include "configforge/cf_value.h"

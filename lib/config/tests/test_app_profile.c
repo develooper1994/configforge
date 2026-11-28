@@ -34,7 +34,7 @@ static char* g_vec[SLOTS][ITEMS + 1];
 static char* const* mkvec(int slot, const char* const* items, int* count) {
     int i;
 
-    for (i = 0; items[i] != NULL && i < ITEMS; ++i) {
+    for (i = 0; i < ITEMS && items[i] != NULL; ++i) {
         strcpy(g_text[slot][i], items[i]);
         g_vec[slot][i] = g_text[slot][i];
     }
