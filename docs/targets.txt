@@ -5,7 +5,8 @@ x86-64 Windows, MSVC|runner|matrix|||
 arm64 macOS, Apple clang|runner|matrix|||
 x86-64 Linux, tcc and pcc|runner|compilers|||
 wasm32-wasi (Node's WASI)|runner||||run by scripts/verify.cmake -DEXTRA=wasm, not by CI
-armv7 Linux|none||||planned (docs/Roadmap.md)
+armv7 Linux|qemu|targets|||
 Cortex-M|built|cortex-m|2026-11-27|b05e2a5|M4, soft float, minimal profile, library only
-s390x Linux (big-endian)|none||||planned (docs/Roadmap.md)
+s390x Linux (big-endian)|qemu|targets|||
+i386 Linux|qemu|targets|||
 riscv64 Linux|none||||planned (docs/Roadmap.md)

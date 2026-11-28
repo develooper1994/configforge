@@ -254,6 +254,32 @@ jobs:
       - run: cmake --preset minimal && cmake --build --preset minimal
       - run: ctest --preset minimal
 
+  # Byte order and word size (D-156): s390x is big endian, i386 and armv7 are
+  # 32 bit, and the swaps in CBOR, TLV and the image header run on a host that
+  # needs them. The distribution's cross compilers and qemu-user; the tests it
+  # cannot run are named, with a reason, in scripts/check/targets-skip.txt.
+  targets:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [s390x, i386, armv7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user gcc-s390x-linux-gnu gcc-i686-linux-gnu gcc-arm-linux-gnueabihf
+      - run: python3 -m unittest scripts/check/test_targets_skip.py
+      - run: cmake -S . -B build-${{ matrix.target }} --toolchain cmake/toolchains/${{ matrix.target }}-linux.cmake -DCMAKE_BUILD_TYPE=Release -DCF_WITH_CXX=OFF -DCF_BUILD_TOOLS=OFF -DCF_BUILD_EXAMPLES=OFF
+      - run: cmake --build build-${{ matrix.target }} -j 4
+      - run: ctest --test-dir build-${{ matrix.target }} -N > tests-${{ matrix.target }}.txt
+      - name: Run the tests qemu-user can run
+        run: |
+          # A failing checker must fail the step: a substitution in an
+          # argument would not.
+          skip=$(python3 scripts/check/targets_skip.py tests-${{ matrix.target }}.txt)
+          ctest --test-dir build-${{ matrix.target }} --output-on-failure -j 4 -E "$skip"
+
   cortex-m:
     needs: changes
     if: needs.changes.outputs.core == 'true'

@@ -1,0 +1,5 @@
+# Tests CI's `targets` job (s390x, i386, armv7 under qemu-user) leaves out.
+# One entry a line: <regex> | <reason>. A regex is searched in the test name
+# (`ctest -N`); an entry that matches no test fails the job, and so does one
+# naming cbor, tlv or image (scripts/check/targets_skip.py, D-156). Empty
+# until a run shows what qemu-user cannot do (inotify, a real clock, locking).

@@ -5733,6 +5733,28 @@ the call data (a race needs a race detector; `test_threads` holds the readers).
 
 **Status.** Built: K-9h.
 
+## D-156 — Other byte orders and word sizes run under qemu-user in one matrix job
+
+CI ran x86-64 and arm64, both little endian, so a wrong swap in CBOR, TLV or the
+image header, or a 32-bit `size_t` assumption, passed every job. Three ways to
+run a big-endian and two 32-bit targets: (1) emulated full systems (QEMU system
+mode); (2) qemu-user with the distribution's cross compilers, the tests run
+through `CMAKE_CROSSCOMPILING_EMULATOR`; (3) Docker images with `--platform`.
+
+**Decision.** Option 2: the cheapest to keep, one matrix entry a target
+(`s390x`, `i386`, `armv7` in the job `targets`), no image to keep. The
+toolchain files are `cmake/toolchains/<target>-linux.cmake`. Rejected: option 1
+(a disk image to maintain) and 3 (`binfmt` privileges on the runner and the
+image's own libc, so what is tested is the image).
+
+**Compatibility.** None. Tests that need what qemu-user lacks (inotify, a real
+clock, file locking) are skipped by name in one list,
+`scripts/check/targets-skip.txt`, with a reason each. `scripts/check/targets_skip.py`
+checks it: an entry that matches no test fails the job, and an entry naming
+`cbor`, `tlv` or `image` is refused, since those tests are what the job is for.
+
+**Status.** Built: L-17.
+
 ## D-157 — The Cortex-M numbers come from a cross build of the library alone
 
 The Cortex-M build is held to numbers although no device or emulator runs the

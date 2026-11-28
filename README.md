@@ -241,9 +241,10 @@ device or an emulator run becomes available (`docs/targets.txt`).
 | x86-64 Windows, MSVC | CI runner | job `matrix` | - |
 | arm64 macOS, Apple clang | CI runner | job `matrix` | - |
 | x86-64 Linux, tcc and pcc | CI runner | job `compilers` | - |
-| armv7 Linux | not tried | - | planned (docs/Roadmap.md) |
+| armv7 Linux | qemu | job `targets` | - |
 | Cortex-M | built only | job `cortex-m` | M4, soft float, minimal profile, library only |
-| s390x Linux (big-endian) | not tried | - | planned (docs/Roadmap.md) |
+| s390x Linux (big-endian) | qemu | job `targets` | - |
+| i386 Linux | qemu | job `targets` | - |
 | riscv64 Linux | not tried | - | planned (docs/Roadmap.md) |
 
 ### Run locally

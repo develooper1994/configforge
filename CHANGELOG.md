@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- CI runs the suite for s390x (big endian), i386 and armv7 under qemu-user (L-17, D-156)
 - `cf_builder_app_files(b, name, format)` (experimental in 2.1, C-11, D-124): a program's system file and `conf.d` and its user's file, read from where its platform keeps them (`$XDG_CONFIG_DIRS` or `/etc` and `$XDG_CONFIG_HOME` or `~/.config`; `%PROGRAMDATA%` and `%APPDATA%`; `/Library/Application Support` and `~/Library/Application Support`), a missing file no error and each path in the report; `cf_app` is unchanged; `examples/c/layers.c` uses it
 - cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - `cf_builder_track_misreads`, `cf_misreads` and `cf_misread_at` (experimental in 2.1, C-8a, D-121): a typed read of a key the contract does not define, or of another type, is recorded without a lock, and the report lists it under `"misreads"`
