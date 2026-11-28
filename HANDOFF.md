@@ -37,6 +37,13 @@ block.
    moved, and C-11, L-17 and L-19b have an `either` or a `?` in decided
    that the organiser settles. L-19b needs L-17; L-17-m (three required
    checks on main) opens after L-17 is green.
+   On batch since: Y-42 (4350203, the Codemap cap raised to 96 KiB) and
+   Y-1 (f109d10). check-all.sh on them (312 s): default, ubsan, none,
+   clang, ruff green; to fix in lib/config/src/bridge/include.c: tidy
+   :696 (assignment in an if), iwyu (its includes), cppcheck (:245 a
+   condition always false: read it, it may be a real fault; :136 :511
+   scope; :346 :348 :374 :687 :930 const); then the MISRA records
+   (misra-write.sh) for flatten.c, dir.c, file.c.
 4. yamldiff.known has a new `to decide` rule (`&5?\n 1&:`, "mapping keys
    are not allowed in this context"): examine its cause in a later card.
 
