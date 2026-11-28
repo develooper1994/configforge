@@ -393,7 +393,7 @@ section at its end).
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (dac30fec)
 * **decided**:
   * **The job**: `.github/workflows/ci.yml`, after `minimal`: `arm64` with `runs-on: ubuntu-26.04-arm` (the arm64 twin of the `ubuntu-26.04` the other jobs use). `gh api repos/develooper1994/configforge/actions/runners` lists self-hosted runners only, so the label is not looked up there: if the first run of the job does not start (no runner matches the label, shown by `gh run view`), the label is changed to `ubuntu-24.04-arm` and the label that ran is written under the card's notes; steps as the `matrix` job's Linux steps (`.github/workflows/ci.yml:134-153`: checkout, `cmake --preset default`, build, `ctest --preset default`) and a second `sanitize` run on it (`cmake --preset sanitize ...`), where alignment faults would show: the sanitize preset has UBSan's alignment check on (`CMakePresets.json`, `sanitize`).
   * **`docs/targets.txt`**: a new line `arm64 Linux, glibc|runner|arm64|<date>|<commit>|` (the file's header: `target|how|job-or-board|date|commit|note`); the README's targets block (`README.md:210-222`) is regenerated from it with `cmake -P scripts/generate/matrix.cmake`, and `ctest -R "matrix|gate.matrix"` holds both (the job name is checked against `ci.yml`).
