@@ -2201,9 +2201,9 @@ program runs at all: a listening port, a pool's size.
 replaces it rather than queueing behind it), `CF_LIVE_AUTO` swaps. A check, given the
 running snapshot and the next, sees every one before readers can - which is where a
 Doctor preflight goes. A failed build or check never replaces what is serving.
-`cf_live_get` takes a reference under a lock made of the port's one atomic (a count
-taken from 0 to 1), held for a pointer copy and an increment; the reloads belong to one
-thread. A rebuild that finds the same values refreshes the file stamps without counting
+`cf_live_get` takes a reference under a ticket lock made of the port's atomics (the first
+version took the count from 0 to 1 and livelocked under tcc; `lib/config/src/core/live.c`),
+held for a pointer copy and an increment; the reloads belong to one thread. A rebuild that finds the same values refreshes the file stamps without counting
 a new generation.
 
 **What cannot change live** is a definition flag, `CF_RESTART`. Refusing such a reload

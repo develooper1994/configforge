@@ -1846,3 +1846,40 @@ releases it. Change notification and reload are the program's to
 schedule - the library starts no thread and calls nobody back. D-14 has
 the full contract. Read tracking (`cf_builder_track_reads`, section 6)
 keeps it: the one write a read makes is an atomic flag, set once.
+
+### At the same time
+
+Three questions, three answers.
+
+**Several threads, one program.** Reading is guarded, by being
+immutable: a built configuration is a snapshot that nothing changes, so
+any number of threads read it with no lock, and a thread that reads
+while another reloads sees the old snapshot or the new one, never a
+mixture. A change is a new snapshot (`cf_derive`), and a reload through
+`cf_live` swaps the pointer under a lock held for a pointer copy and a
+count. `cf_live_get`, `cf_live_status_get` and `cf_live_last_error` may
+be called on any thread, and readers keep what they got.
+Not guarded: building and releasing (the program's to order), and the
+other `cf_live_*` calls, which belong to the one thread that drives the
+reloads. Two threads that both call `cf_live_poll` or `cf_live_reload`
+are outside the contract.
+
+**Several programs, one file.** Not guarded today, because the library
+writes no configuration file in a format of its own yet; when it does
+(wave 6 of the Roadmap: a file written back in its own format), it is
+replaced whole or not at all, so that a reader never sees half of it.
+What stays the program's: another program that edits the same file;
+a file on a network filesystem, whose locks and renames each
+filesystem keeps in its own way (the library does not detect it); and
+a program that needs several keys to change together, which puts them
+in one file or in the store.
+
+**A reader and a file being written.** A reader of a file written by
+the library opens a whole file, the old or the new. A reader of a file
+written by anything else (an editor, a deployment tool that writes in
+place) can read it half written; a reload that fails to read or to
+build keeps the running snapshot and tries at the next change, and
+`settle` waits for a burst of writes to end before reading.
+
+The store (SQLite) keeps its own locks: two writers do not corrupt it,
+and a second one that finds it locked is refused at once.
