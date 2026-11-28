@@ -306,9 +306,9 @@ of a card's CI.
 | 21 | [C-10a](plan/C-change-2.md#c-10a) A running program asked for its report: the library answers one request on a descriptor | 2.1.0 | medium | nothing | done (5d0baa7) |
 | 22 | [F-1b](plan/F-files.md#f-1b) `cf_emit_file`: a configuration written to a file whole or not at all (the file layer's third part) | 2.1.0 | small | F-1a | done (bacd315) |
 | 23 | [Y-42](plan/Y-asked.md#y-42) Include and import, in standard syntax: `"$include"` and `"$import"`, a root, a depth, a loader that plugs in (D-228) | 2.1.0 | large | nothing | done (4350203d) |
-| 24 | [Y-9](plan/Y-asked.md#y-9) A second `cf_live` driver refused, and D-48's sentence checked | 2.1.0 | small | [Y-1](plan/Y-asked.md#y-1) | waits: [Y-1](plan/Y-asked.md#y-1) |
+| 24 | [Y-9](plan/Y-asked.md#y-9) A second `cf_live` driver refused, and D-48's sentence checked | 2.1.0 | small | [Y-1](plan/Y-asked.md#y-1) | open |
 | 25 | [Y-10](plan/Y-asked.md#y-10) `cf_live_get` and `cf_config_free` under threads on the benchmark's page; `cf_live_generation` without the lock | 2.1.0 | medium | nothing | open |
-| 26 | [Y-1](plan/Y-asked.md#y-1) The Guide's "At the same time": what is guarded and what is not | 2.1.0 | small | nothing | open |
+| 26 | [Y-1](plan/Y-asked.md#y-1) The Guide's "At the same time": what is guarded and what is not | 2.1.0 | small | nothing | done (f109d10e) |
 | 27 | [C-1a](plan/C-change.md#c-1a) `configforge diff` over arrays of arrays | 2.1.0 | medium | nothing | open |
 | 28 | [C-1b](plan/C-change.md#c-1b) `configforge diff --schema`: units compared as values | 2.1.0 | medium | [C-2a](plan/C-change.md#c-2a), [C-2b](plan/C-change.md#c-2b), [C-1a](plan/C-change.md#c-1a) | waits: [C-2b](plan/C-change.md#c-2b) |
 | 29 | [C-3a](plan/C-change.md#c-3a) `configforge diff --schema` flags the keys out of range and the keys that touch a secret | 2.1.0 | medium | [C-1b](plan/C-change.md#c-1b) | waits: [C-1b](plan/C-change.md#c-1b) |
@@ -325,7 +325,7 @@ of a card's CI.
 | 40 | [Y-38](plan/Y-asked.md#y-38) Defined but never read, over a set of reports: CFD023 | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a), [C-8b](plan/C-change-2.md#c-8b) | waits: [C-8b](plan/C-change-2.md#c-8b) |
 | 41 | [F-4a](plan/F-files.md#f-4a) The references drawn, first by jq | 2.1.0 | small | nothing | open |
 | 42 | [C-4c](plan/C-change.md#c-4c) `doctor drift` from Python | 2.1.0 | small | [C-4a](plan/C-change.md#c-4a) | waits: [C-4a](plan/C-change.md#c-4a) |
-| 43 | [Y-7](plan/Y-asked.md#y-7) "Threads and processes" in the Guide: four recipes, compiled in CI, a `fork` test | 2.1.0 | medium | [Y-1](plan/Y-asked.md#y-1), Y-8 | waits: [Y-1](plan/Y-asked.md#y-1) |
+| 43 | [Y-7](plan/Y-asked.md#y-7) "Threads and processes" in the Guide: four recipes, compiled in CI, a `fork` test | 2.1.0 | medium | [Y-1](plan/Y-asked.md#y-1), Y-8 | open |
 | 44 | [Y-36](plan/Y-asked.md#y-36) Recipes: the contract's schema in yaml-language-server and Taplo, conftest over a report with places | 2.1.0 | small | [Y-34](plan/Y-asked.md#y-34) | waits: [Y-34](plan/Y-asked.md#y-34) |
 | 45 | [G-1a](plan/G-guides.md#g-1a) The tools that read a decision follow the split | 2.1.0 | medium | nothing | open |
 | 46 | [G-1b](plan/G-guides.md#g-1b) Decisions.md split into one file a decision | 2.1.0 | medium | [G-1a](plan/G-guides.md#g-1a) | waits: [G-1a](plan/G-guides.md#g-1a) |

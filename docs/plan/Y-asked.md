@@ -122,7 +122,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (f109d10e)
 * **decided**:
   * **Documentation only, straight to `main`** (CLAUDE.md, "Habits"). No code, no test, no D-number.
   * **Where.** A new `### At the same time` at the end of `docs/Guide.md`'s section 14 (the file's last section; its text ends at line 1680 with "set once."). The contents list at the top of the Guide (line 24) names sections only; it does not change.
