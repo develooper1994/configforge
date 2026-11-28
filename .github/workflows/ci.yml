@@ -1,11 +1,12 @@
 name: ci
+run-name: ci ${{ inputs.tier || github.event_name }}
 # bench-history is a branch of this repository that CI writes the benchmark's
 # numbers to (D-111): its commits must not run the suite.
 on:
   push:
-    # Cards and the batch run CI by hand, one full run a batch (docs/Plan.md,
-    # "The loop", steps 9-11).
-    branches-ignore: [bench-history, 'work/**', batch]
+    # Cards and dev run CI by hand: a core run a group, the full tier every
+    # night (nightly.yml; docs/Plan.md, "The loop", steps 9-12).
+    branches-ignore: [bench-history, 'work/**', dev]
     paths:
       - '**'
       - '!docs/**'
@@ -18,8 +19,6 @@ on:
       - 'docs/Limits.md'
       - 'README.md'
   pull_request: {}
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       tier:
