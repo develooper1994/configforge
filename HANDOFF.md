@@ -25,10 +25,17 @@ verify the group once: `sh scripts/work/check-all.sh` in WSL (every lane in
 parallel on a copy of the tree; MISRA records with
 D:/cf-work/misra-write.sh when counts move; README via
 scripts/generate/matrix.cmake when docs/sizes.txt moves, from CI's `sizes`
-artifact), then one full run (`gh workflow run ci --ref batch -f
-tier=full`), fix, `git push origin <green hash>:main`. The yamldiff job is
-not required: a red one is a new difference to document or fix, not a
-block.
+artifact), then one core run (`gh workflow run ci --ref batch -f
+tier=core`: the three-system matrix, clang, sanitize, minimal, lint,
+portable, cortex-m), fix, `git push origin <green hash>:main`. The full
+tier (fuzzers, msan, tsan, valgrind, sizes, old compilers, libyaml, ...)
+runs every night on main at 03:00 UTC (ci.yml's schedule): a red nightly
+run is the first thing a session fixes, on batch. Measured 2026-11-28:
+the full tier is 52 jobs, 166 job-minutes, 16 minutes of wall clock (afl),
+and its random fuzz findings held a group back twice; the core tier and
+check-all.sh together caught this group's stack, MSVC and oom faults.
+The yamldiff job is not required: a red one is a new difference to
+document or fix, not a block.
 
 ## In flight
 
