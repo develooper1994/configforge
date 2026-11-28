@@ -43,7 +43,7 @@ Shared by every card here:
 * **needs**: C-11 (the places, `cf_builder_app_files`, `cfi_app_places` with its `profile` parameter, `CF_RANK_USER_PROFILE` and `CF_RANK_SYS_PROFILE`, the builder's recorded environment)
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (803a0a5c)
 * **decided**:
   * **The profile is the text key `profile`.** `--profile NAME` and `--profile=NAME` on the command line and `<PREFIX>PROFILE` in the environment are that key's ordinary spellings (`lib/config/src/sources/cli.c:22-31` reads `--key value` for any non-boolean definition; the environment source maps `MYAPP_PROFILE` to `profile`), so it ranks CLI above environment like any key, and `explain("profile")` says which won.
   * **Found at the call, not at create.** The files must be added when `cf_builder_app_files` runs, before a source is read, so the profile is found then, by `cfi_app_profile` (new, `lib/config/src/sources/appfiles.c`), from the builder's own command line (`b->cli_argc`/`b->cli_argv`, set by `cf_app_builder`, `config.c:275-279`) and the environment the call uses. The rule: scan `argv[1..]` up to a `--`; `--profile=NAME` or `--profile` with the next argument is an occurrence, the last occurrence wins, an occurrence with an empty NAME is "no profile" and stops the search (an explicit empty value beats the environment); with no occurrence, `<prefix>PROFILE` of the environment (an empty value is "no profile"). The prefix is `b->prefix` when it is not empty (`config.c:61`), else `derive_prefix(name)` (`config.c:240-257`, `static` in the same file as `cfi_builder_app_files`, which passes the result in: `cfi_app_profile` never computes it).
