@@ -396,6 +396,28 @@ third's (34, 36). A program that adds sources of its own with ranks from 28
 to 36 shares that band with these. The environment is the builder's: the one
 `cf_builder_env` was given, or the process's.
 
+### Profiles
+
+A program that called `cf_builder_app_files` also reads a file per
+environment (D-120). The profile is the text key `profile`, given as
+`--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE` (`MYAPP_PROFILE`), so
+the command line beats the environment like any key and `explain("profile")`
+says which won. For each place above the library adds `config.<profile>.<ext>`
+beside the base file, ranked just above it: the user's at 19, a system's at
+29 (and 32, 35 for the later `$XDG_CONFIG_DIRS` entries). Both files are read,
+and the profile's wins; a profile has no `conf.d/`.
+
+```
+./myapp --profile production      # also reads config.production.toml
+```
+
+A name is 1 to 32 letters, digits, `_` or `-`; anything else (`../x`) fails the
+builder with `CF_E_POLICY`, so a profile never names a path. A program that
+defines the key `profile` itself keeps its definition. `cf_profile(cfg)`
+returns the name (NULL for none), a derived configuration keeps it, and the
+report's `"profile"` is it unless the program's own `cf_report_info.profile`
+names one.
+
 ## 5. Asking why
 
 This is the question the library exists to answer:

@@ -16,6 +16,7 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_entry.h"
+#include "configforge/cf_platform.h"
 #include "configforge/cf_source.h"
 
 #include <string.h>
@@ -307,4 +308,102 @@ size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* envir
         ok = appf_plan_posix(&c, environment);
     }
     return ok ? c.n : (size_t)-1;
+}
+
+/* ------------------------------------------------------------------ *
+ * The profile (D-120): a name found in the command line or the
+ * environment, which is read before any source is.
+ * ------------------------------------------------------------------ */
+
+#define APPF_PROFILE_MAX 32
+
+static cf_bool appf_name_ok(const char* t, size_t n) {
+    size_t i;
+
+    if (n < 1 || n > APPF_PROFILE_MAX) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        const int ch = (unsigned char)t[i];
+
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+              (ch >= '0' && ch <= '9') || ch == '_' || ch == '-')) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The value of the last --profile of argv[1..] before a `--`: NULL for no
+   occurrence. A `--profile` with nothing after it, or with `--` after it,
+   is no occurrence. */
+static const char* appf_cli_profile(int argc, char* const* argv) {
+    const char* val = NULL;
+    int         i;
+
+    if (argv == NULL) {
+        return NULL;
+    }
+    for (i = 1; i < argc && argv[i] != NULL; ++i) {
+        const char* a = argv[i];
+
+        if (strcmp(a, "--") == 0) {
+            break;
+        }
+        if (strncmp(a, "--profile=", 10) == 0) {
+            val = a + 10;
+        } else if (strcmp(a, "--profile") == 0 && i + 1 < argc && argv[i + 1] != NULL &&
+                   strcmp(argv[i + 1], "--") != 0) {
+            ++i;
+            val = argv[i];
+        }
+    }
+    return val;
+}
+
+/* <prefix>PROFILE of the environment; NULL for unset or empty. */
+static const char* appf_env_profile(char* const* environment, const char* prefix,
+                                    size_t* n) {
+    char         var[CF_SOURCE_MAX + 8];
+    const size_t pl = (prefix != NULL) ? strlen(prefix) : 0;
+
+    *n = 0;
+    if (environment == NULL || pl + 8 > sizeof var) {
+        return NULL;
+    }
+    if (pl > 0) {
+        memcpy(var, prefix, pl);
+    }
+    memcpy(var + pl, "PROFILE", 8);
+    return appf_env(
+#if CF_PLATFORM_WIN32
+        CF_APP_WINDOWS,
+#else
+        CF_APP_POSIX,
+#endif
+        environment, var, n);
+}
+
+int cfi_app_profile(int argc, char* const* argv, char* const* environment,
+                    const char* prefix, char* out, size_t cap) {
+    const char* val  = appf_cli_profile(argc, argv);
+    size_t      n    = 0;
+    size_t      room = 0;
+
+    if (out == NULL || cap == 0) {
+        return 0;
+    }
+    out[0] = '\0';
+    if (val != NULL) {
+        n = strlen(val);
+    } else {
+        val = appf_env_profile(environment, prefix, &n);
+    }
+    if (val == NULL || n == 0) {
+        return 0;
+    }
+    room = (n < cap - 1) ? n : cap - 1;
+    memcpy(out, val, room);
+    out[room] = '\0';
+    return appf_name_ok(val, n) ? 1 : -1;
 }

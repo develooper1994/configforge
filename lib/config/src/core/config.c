@@ -102,6 +102,11 @@ struct cf_builder {
     /* The environment the last cf_builder_env was given: what
        cf_builder_app_files reads (D-124). Borrowed; NULL for none. */
     char* const* env;
+
+    /* The profile cf_builder_app_files found (D-120): whether it ran, so
+       that create defines the key, and the name, NULL for none. */
+    cf_bool     profile_key;
+    const char* profile;
 };
 
 struct cf_config {
@@ -135,6 +140,9 @@ struct cf_config {
        accepted unknown keys the original refused would be a different
        contract wearing the same name. */
     cf_unknown_policy unknown;
+
+    /* The profile the program ran under (D-120), NULL for none. */
+    const char* profile;
 
     /* The files this configuration was read from, stamped as they were
        when it was built. Kept so a caller can ask whether any of them
@@ -309,6 +317,23 @@ cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
     return b;
 }
 
+const char* cf_profile(const cf_config* c) {
+    return (c != NULL) ? c->profile : NULL;
+}
+
+/* The key `profile` for a program that called cf_builder_app_files, unless its
+   contract defines it: --profile is never an unknown key. */
+static void builder_define_profile(cf_builder* b) {
+    cf_def d;
+
+    if (!b->profile_key || cf_defset_find(&b->defs, "profile", 7) != NULL) {
+        return;
+    }
+    cf_def_init(&d, CF_TYPE_TEXT, "profile");
+    d.description = "the configuration profile";
+    (void)cf_builder_define(b, &d);
+}
+
 cf_bool cf_builder_response_files(cf_builder* b) {
     cf_error e        = CF_ERROR_INIT;
     int      n        = 0;
@@ -373,8 +398,12 @@ static void app_files_refuse(cf_builder* b, const char* what, const char* fmt,
 cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* format,
                               cf_app_platform platform, char* const* environment) {
     cf_app_place places[CF_APP_PLACES_MAX];
+    char         pname[64];
+    char         prefix[CF_SOURCE_MAX];
+    const char*  profile = NULL;
     size_t       n;
     size_t       i;
+    int          found;
 
     if (b == NULL || b->failed) {
         return CF_FALSE;
@@ -393,7 +422,29 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
                          (format != NULL) ? format : "");
         return CF_FALSE;
     }
-    n = cfi_app_places(b->arena, platform, environment, name, format, NULL, places,
+    if (b->prefix[0] != '\0') {
+        memcpy(prefix, b->prefix, sizeof prefix);
+    } else {
+        derive_prefix(name, prefix, sizeof prefix);
+    }
+    found = cfi_app_profile(b->cli_argc, b->cli_argv, environment, prefix, pname,
+                            sizeof pname);
+    if (found < 0) {
+        app_files_refuse(b, name,
+                         "cf_builder_app_files: '%s' is not a profile name: letters, "
+                         "digits, '_' and '-', up to 32",
+                         pname);
+        return CF_FALSE;
+    }
+    if (found > 0) {
+        profile = cf_arena_dup(b->arena, pname, strlen(pname));
+        if (profile == NULL) {
+            app_files_refuse(b, name, "cf_builder_app_files: no memory for the '%s'",
+                             "profile");
+            return CF_FALSE;
+        }
+    }
+    n = cfi_app_places(b->arena, platform, environment, name, format, profile, places,
                        CF_APP_PLACES_MAX);
     if (n == (size_t)-1) {
         app_files_refuse(b, name,
@@ -411,6 +462,8 @@ cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* forma
                             CF_OPTIONAL);
         }
     }
+    b->profile_key = CF_TRUE;
+    b->profile     = profile;
     return !b->failed;
 }
 
@@ -1732,6 +1785,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_copy(err, &e);
         return NULL;
     }
+    builder_define_profile(b);
     if (b->failed) {
         return create_failed(b, err, &b->pending, &b->pending);
     }
@@ -1755,8 +1809,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the config");
         return create_failed(b, err, &e, &e);
     }
-    c->arena = b->arena;
-    c->defs  = b->defs;
+    c->arena   = b->arena;
+    c->defs    = b->defs;
+    c->profile = b->profile;
 
     for (i = 0; i < b->nsources; ++i) {
         c->sources[i] = b->sources[i];
@@ -2216,6 +2271,14 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
         cf_builder_open(b, base->defs.open_prefixes[i]);
     }
     cf_builder_unknown(b, base->unknown);
+    if (base->profile != NULL) {
+        b->profile = cf_arena_dup(b->arena, base->profile, strlen(base->profile));
+        if (b->profile == NULL) {
+            cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the profile");
+            cf_builder_abort(b);
+            return NULL;
+        }
+    }
     cf_builder_log(b, base->log, base->log_user, base->log_min);
     codecs_copy(b->codecs, base->codecs, base->ncodecs);
     b->ncodecs = base->ncodecs;
@@ -3028,6 +3091,19 @@ size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf,
             buf[0] = '\0';
         }
         return 0;
+    }
+    if (c->profile != NULL &&
+        (info == NULL ||
+         (info->profile == NULL && info->size >= sizeof(cf_report_info)))) {
+        /* The library knows the profile; a caller's own, above, wins. */
+        cf_report_info own = CF_REPORT_INFO_INIT;
+
+        if (info != NULL) {
+            own = *info;
+        }
+        own.profile = c->profile;
+        return cfi_report_reads(&c->keys, &c->defs, &c->sv, &own, c->reads, c->misreads,
+                                buf, cap);
     }
     return cfi_report_reads(&c->keys, &c->defs, &c->sv, info, c->reads, c->misreads,
                             buf, cap);

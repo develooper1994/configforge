@@ -126,6 +126,7 @@ gets reopened every six months.
 | D-111 | The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch | benchmark, CI | **Decided** |
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
+| D-120 | A profile is a name that adds a file above each base file | configuration, sources | **Decided** |
 | D-121 | A read that finds no definition, or another type, is recorded and reported | configuration, diagnostics | **Decided** |
 | D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | definitions, migration | **Decided** |
 | D-123 | A running program answers one request for its report on a descriptor its own loop accepted | diagnostics, platform | **Decided** |
@@ -6007,6 +6008,34 @@ Rejected: `strerror_r` with feature macros (two signatures, XSI and GNU, to
 test on every libc); a lock around `strerror` (a lock in a reader).
 
 **Status.** Built: K-9k.
+
+## D-120 — A profile is a name that adds a file above each base file
+
+**Question.** Programs run in environments that differ in a handful of
+keys. Where is that written, and who says which environment this run is?
+
+**Options.**
+
+1. Nothing: a program passes `--config <file>` and the operator keeps one
+   file per environment. Rejected: the library cannot tell the report which
+   environment it was.
+2. An overlay file per profile beside each base file, chosen by a key, as
+   .NET and Spring do (decided).
+3. Several profiles at once, merged in order. Rejected: a second precedence
+   rule, and not asked for.
+
+**Decision.** Option 2. The profile is the text key `profile`
+(`--profile NAME`, `<PREFIX>PROFILE`), a name of 1 to 32 bytes of letters,
+digits, `_` and `-`. For each place of `cf_builder_app_files` it adds
+`config.<profile>.<format>` at the base file's rank minus one (19 and 29), so
+a profile's file beats its own base file and nothing else changes order.
+The library keeps the name: `cf_profile` and the report's `profile`, which a
+caller's own `cf_report_info.profile` still overrides.
+
+**Consequence.** `profile` is a key every program that calls
+`cf_builder_app_files` has, defined for it unless it defines its own.
+
+**Status.** Built: C-7.
 
 ## D-121 — A read that finds no definition, or another type, is recorded and reported
 

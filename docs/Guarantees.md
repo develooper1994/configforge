@@ -383,6 +383,7 @@ allocation words (the default where its header says none).
 | `cf_platform_name` | `cf_platform.h` | nothrow | distinct objects | unsafe | may |
 | `cf_policy_text` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_port_description` | `cf_port.h` | nothrow | distinct objects | unsafe | may |
+| `cf_profile` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_read_count` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_reason_description` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_reason_name` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
@@ -497,7 +498,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 152, strong 111, basic 71, not yet 0
+nothrow 153, strong 111, basic 71, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 

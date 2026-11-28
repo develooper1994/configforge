@@ -161,6 +161,17 @@ CF_API cf_bool cf_builder_response_files(cf_builder* b);
 CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* name,
                                                    const char* format);
 
+/* The configuration profile the program ran under (D-120): the text key
+ * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
+ * when cf_builder_app_files was called, which then also reads
+ * config.<profile>.<format> beside each base file, ranked just above it (the
+ * user's at CF_RANK_USER_PROFILE, a system's at 29 + 3k). A name is 1 to 32
+ * bytes of letters, digits, '_' and '-'; another text fails the builder
+ * (CF_E_POLICY). The report's `profile` is this unless the caller's
+ * cf_report_info names one. NULL for none or a NULL `c`; owned by `c`.
+ * Guarantee: nothrow. A read; the pointer lives as long as `c`. */
+CF_EXPERIMENTAL(2, 1) const char* cf_profile(const cf_config* c);
+
 /* Frees a builder that will not be created; a cf_build_in arena is the
    caller's and is left alone.
    Guarantee: nothrow. A NULL builder is accepted; the builder is consumed. */

@@ -820,7 +820,7 @@ first user meets. In the order proposed:
   `explain()` names each path it looked at. Opt-in: `cf_app` stays as
   D-09 has it. Done when the three platforms' paths are tested with a
   fixed environment and `layers.c` uses it.
-* ⬜ **Profiles.** `--profile`, or `NAME_PROFILE`, adds
+* 🟩 **Profiles.** (D-120, [C-7](plan/C-change-2.md#c-7)) `--profile`, or `NAME_PROFILE`, adds
   `config.<profile>.<ext>` above the base file at each of the places
   above, as .NET's `appsettings.Production.json` and Spring's profiles
   do; the report's `profile` is then the library's, not only Doctor's.

@@ -397,6 +397,17 @@ CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b,
                                                   cf_app_platform platform,
                                                   char* const*    environment);
 
+/* The profile a program was started with (D-120): `--profile=NAME` or
+   `--profile NAME` in argv[1..] up to a `--` (the last wins, an empty NAME is
+   "no profile" and ends the search), else `<prefix>PROFILE` of `environment`.
+   A name is 1 to 32 bytes of letters, digits, `_` and `-`. Returns 1 with the
+   name in `out`, 0 for none, -1 for a text that is no name (cut to fit in
+   `out`). `cap` is the room of `out`; 0 finds nothing.
+   Guarantee: basic. Reads only its arguments; `out` is written only when `cap`
+   is above 0. */
+CF_API int cfi_app_profile(int argc, char* const* argv, char* const* environment,
+                           const char* prefix, char* out, size_t cap);
+
 /* cf_blob_file, but the file is stamped before and after the read and read
    again when the stamp moved (mtime, size or presence), up to `attempts`
    reads in all (0 reads as 3, the default); CF_E_SOURCE "'%s' changed while

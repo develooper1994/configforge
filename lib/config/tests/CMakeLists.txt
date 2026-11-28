@@ -93,6 +93,7 @@ set(CF_UNIT_TESTS
     test_reader_corpus
     test_places
     test_appfiles
+    test_app_profile
     test_serve
     test_misreads)
 
@@ -120,6 +121,17 @@ file(WRITE ${cf_appfiles}/sys2/myapp/config.ini
      "[server]\nworkers = 3\nhost = sys2\n")
 file(WRITE ${cf_appfiles}/home/myapp/config.ini "[server]\nworkers = 16\n")
 
+# And test_app_profile's: a base file and a profile file in a system place
+# and in the user's (D-120).
+set(cf_profile "${CMAKE_CURRENT_BINARY_DIR}/cf_profile.d")
+file(MAKE_DIRECTORY ${cf_profile}/sys1/myapp ${cf_profile}/home/myapp)
+file(WRITE ${cf_profile}/sys1/myapp/config.ini
+     "[log]\nlevel = warn\n[server]\nhost = sys\n")
+file(WRITE ${cf_profile}/sys1/myapp/config.prod.ini "[log]\nlevel = error\n")
+file(WRITE ${cf_profile}/home/myapp/config.ini "[server]\nworkers = 3\n")
+file(WRITE ${cf_profile}/home/myapp/config.prod.ini
+     "[server]\nhost = prod-home\n")
+
 # And test_include's, in a working directory of its own: the directories its
 # including and included files lie in.
 set(cf_include ${CMAKE_CURRENT_BINARY_DIR}/include)
@@ -141,6 +153,8 @@ endif()
 cf_unit_tests(${CF_UNIT_TESTS})
 target_compile_definitions(test_appfiles
                            PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
+target_compile_definitions(test_app_profile
+                           PRIVATE CF_PROFILE_DIR="${cf_profile}")
 set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
                                                   ${cf_include})
 
