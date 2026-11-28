@@ -41,13 +41,16 @@ document or fix, not a block.
 
 ## In flight
 
-3. Group 2 so far: Y-42 (4350203; the Codemap cap is 96 KiB) and Y-1
-   (f109d10), every check-all.sh lane clean after 0a100e3; full run
-   46174113540 was started on 0a100e3 under the old rule: green -> it may
-   go to main. Next: C-11, C-7, L-17, L-19a, L-19b fail ready.py only on
-   cited lines that moved (their `either` and `?` are settled, 3b83848);
-   refresh them, then carry them. L-19b needs L-17; L-17-m (three required
-   checks on main) opens after L-17 is green.
+3. Group 2 on dev: Y-42, Y-1, the MC/DC tests for include.c (81.5%
+   against the floor 81, measured before C-11; a margin of about 6
+   outcomes), C-11 (b3182ed), L-17 (c2eecc3), L-19a (dac30fe). C-7 with a
+   worker in D:/cf-work/C-7. Then: check-all.sh, an MC/DC measure, and a
+   full run (not core: the new `targets` and `arm64` jobs have never run).
+   L-17's `targets` job and L-19a's `arm64` job: when green, fill their
+   rows' date and commit in docs/targets.txt and regenerate README's block
+   (scripts/generate/matrix.cmake). L-19b (gate.matrix refuses a qemu row
+   without a date and commit) waits for those rows; L-17-m (three required
+   checks on main) opens after `targets` is green.
 4. yamldiff.known has a new `to decide` rule (`&5?\n 1&:`, "mapping keys
    are not allowed in this context"): examine its cause in a later card.
 
