@@ -98,6 +98,10 @@ struct cf_builder {
     char* const* cli_argv;
     cf_source*   cli_src;
     cf_bool      cli_expanded;
+
+    /* The environment the last cf_builder_env was given: what
+       cf_builder_app_files reads (D-124). Borrowed; NULL for none. */
+    char* const* env;
 };
 
 struct cf_config {
@@ -329,6 +333,104 @@ cf_bool cf_builder_response_files(cf_builder* b) {
     return CF_TRUE;
 }
 
+/* A program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - and not "." or
+   "..". */
+static cf_bool app_name_ok(const char* name) {
+    size_t n = (name != NULL) ? strlen(name) : 0;
+    size_t i;
+
+    if (n == 0 || n > 64 || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        const char c = name[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-')) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* A refusal of cf_builder_app_files, held for create like any other. */
+static void app_files_refuse(cf_builder* b, const char* what, const char* fmt,
+                             const char* arg) {
+    cf_error e = CF_ERROR_INIT;
+    char     cut[41];
+    size_t   n = (arg != NULL) ? strlen(arg) : 0;
+
+    if (n > 40) {
+        n = 40;
+    }
+    if (n > 0) {
+        memcpy(cut, arg, n);
+    }
+    cut[n] = '\0';
+    cf_error_set(&e, CF_E_POLICY, NULL, what, fmt, cut);
+    builder_fail(b, &e);
+}
+
+cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* format,
+                              cf_app_platform platform, char* const* environment) {
+    cf_app_place places[CF_APP_PLACES_MAX];
+    size_t       n;
+    size_t       i;
+
+    if (b == NULL || b->failed) {
+        return CF_FALSE;
+    }
+    if (!app_name_ok(name)) {
+        app_files_refuse(b, name,
+                         "cf_builder_app_files: '%s' is not a program name: "
+                         "letters, digits, '.', '_' and '-', up to 64",
+                         (name != NULL) ? name : "");
+        return CF_FALSE;
+    }
+    if (format == NULL ||
+        (cf_codec_among(b->codecs, b->ncodecs, format, NULL) == NULL &&
+         cf_codec_by_name(format) == NULL)) {
+        app_files_refuse(b, name, "cf_builder_app_files: this build has no format '%s'",
+                         (format != NULL) ? format : "");
+        return CF_FALSE;
+    }
+    n = cfi_app_places(b->arena, platform, environment, name, format, NULL, places,
+                       CF_APP_PLACES_MAX);
+    if (n == (size_t)-1) {
+        app_files_refuse(b, name,
+                         "cf_builder_app_files: the places of '%s' do not fit (a path "
+                         "past the path limit, or no memory)",
+                         name);
+        return CF_FALSE;
+    }
+    for (i = 0; i < n && !b->failed; ++i) {
+        if (places[i].dir) {
+            cf_builder_dir(b, places[i].path, places[i].rank, places[i].path, NULL,
+                           CF_OPTIONAL);
+        } else {
+            cf_builder_file(b, places[i].path, places[i].rank, places[i].path, format,
+                            CF_OPTIONAL);
+        }
+    }
+    return !b->failed;
+}
+
+cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format) {
+    const cf_app_platform platform =
+#if CF_PLATFORM_WIN32
+        CF_APP_WINDOWS;
+#elif CF_PLATFORM_MACOS
+        CF_APP_MACOS;
+#else
+        CF_APP_POSIX;
+#endif
+
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    return cfi_builder_app_files(b, name, format, platform,
+                                 (b->env != NULL) ? b->env : cf_environ());
+}
+
 /* A copy of a string the caller handed over, in the builder's arena: no
    name, path or prefix is borrowed past the call that took it, so a
    buffer the caller frees afterwards is never read - by create, by
@@ -443,6 +545,7 @@ cf_bool cf_builder_env(cf_builder* b, const char* name, int rank, const char* pr
                                     builder_dup(b, prefix), environment)) {
         return CF_FALSE;
     }
+    b->env = environment;
     ++b->nsources;
     return CF_TRUE;
 }

@@ -133,3 +133,5 @@ cf_text_utf8_decode
 cf_text_utf8_encode
 cf_text_utf8_valid
 cf_u64_to_text
+cfi_app_places
+cfi_builder_app_files

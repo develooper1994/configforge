@@ -41,6 +41,7 @@ cf_component(
   src/sources/cli.c
   src/sources/compat.c
   src/sources/snapshot.c
+  src/sources/appfiles.c
   src/diag/explain.c
   src/diag/report.c
   src/diag/diff.c

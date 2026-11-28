@@ -29,7 +29,16 @@ enum {
     CF_RANK_ENV       = 10,
     CF_RANK_USER_FILE = 20,
     CF_RANK_SYS_FILE  = 30,
-    CF_RANK_DEFAULT   = 40
+    CF_RANK_DEFAULT   = 40,
+
+    /* The ranks cf_builder_app_files gives what it adds beside the two
+       above, so that no two of its sources share one (explain() and the
+       report name a source by its rank): a profile file (D-120) is just
+       above the file it belongs to, a system drop-in directory just
+       below its file. */
+    CF_RANK_USER_PROFILE = 19,
+    CF_RANK_SYS_DROPIN   = 28,
+    CF_RANK_SYS_PROFILE  = 29
 };
 
 typedef struct cf_source cf_source;
@@ -355,6 +364,39 @@ void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max
                              const char* root, const struct cf_include_loader* loader);
 
 #if CF_INTERNAL_API
+/* The places cf_builder_app_files reads (D-124): a function of a platform and
+   an environment only, so that the paths of all three are tested on every
+   host. `dir` is a drop-in directory, else a file. */
+typedef enum cf_app_platform {
+    CF_APP_POSIX   = 0,
+    CF_APP_WINDOWS = 1,
+    CF_APP_MACOS   = 2
+} cf_app_platform;
+typedef struct cf_app_place {
+    const char* path;
+    int         rank;
+    cf_bool     dir;
+} cf_app_place;
+#define CF_APP_PLACES_MAX 16
+
+/* Writes at most `cap` (>= CF_APP_PLACES_MAX) places into `out`, in the order
+   they are added, their strings in `ar`; returns how many, or (size_t)-1 for
+   no room, a smaller `cap` or a path past CF_PATH_MAX. `profile` (NULL for
+   none) adds the profile files. Reads nothing but `environment`.
+   Guarantee: basic. A refusal leaves `out` unspecified. */
+CF_API size_t cfi_app_places(cf_arena* ar, cf_app_platform platform,
+                             char* const* environment, const char* name,
+                             const char* format, const char* profile, cf_app_place* out,
+                             size_t cap);
+
+struct cf_builder;
+/* cf_builder_app_files on a named platform and environment.
+   Guarantee: basic. As cf_builder_app_files. */
+CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b,
+                                                  const char* name, const char* format,
+                                                  cf_app_platform platform,
+                                                  char* const*    environment);
+
 /* cf_blob_file, but the file is stamped before and after the read and read
    again when the stamp moved (mtime, size or presence), up to `attempts`
    reads in all (0 reads as 3, the default); CF_E_SOURCE "'%s' changed while

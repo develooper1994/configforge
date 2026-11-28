@@ -92,6 +92,7 @@ set(CF_UNIT_TESTS
     test_utf8_refused
     test_reader_corpus
     test_places
+    test_appfiles
     test_serve
     test_misreads)
 
@@ -106,6 +107,18 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_codec.d)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_detect.d)
 # And test_encoding's, whose files are in another encoding.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_encoding.d)
+
+# And test_appfiles's: a system place with a drop-in directory, a second one,
+# and a user's, as a program's platform would keep them (D-124).
+set(cf_appfiles "${CMAKE_CURRENT_BINARY_DIR}/cf_appfiles.d")
+file(MAKE_DIRECTORY ${cf_appfiles}/sys1/myapp/conf.d ${cf_appfiles}/sys2/myapp
+     ${cf_appfiles}/home/myapp)
+file(WRITE ${cf_appfiles}/sys1/myapp/config.ini
+     "[server]\nworkers = 2\nhost = sys1\n[log]\nlevel = warn\n")
+file(WRITE ${cf_appfiles}/sys1/myapp/conf.d/10-a.ini "[server]\nworkers = 4\n")
+file(WRITE ${cf_appfiles}/sys2/myapp/config.ini
+     "[server]\nworkers = 3\nhost = sys2\n")
+file(WRITE ${cf_appfiles}/home/myapp/config.ini "[server]\nworkers = 16\n")
 
 # And test_include's, in a working directory of its own: the directories its
 # including and included files lie in.
@@ -126,6 +139,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
 endif()
 
 cf_unit_tests(${CF_UNIT_TESTS})
+target_compile_definitions(test_appfiles
+                           PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
 set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
                                                   ${cf_include})
 

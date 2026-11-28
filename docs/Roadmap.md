@@ -807,7 +807,7 @@ first user meets. In the order proposed:
   promise and marked so in `docs/API.md` and `gate.abi`. Done when
   `gate.abi` holds only the promised symbols and a consumer test that
   calls an internal one fails to compile.
-* ⬜ **A program's files where its platform keeps them.** Design.md
+* 🟩 **A program's files where its platform keeps them.** (D-124, [C-11](plan/C-change-2.md#c-11)) Design.md
   promised that `cf_app` would read the user's and the system's files
   from the platform's places; D-09 closed `cf_app` without them, so every
   program writes the XDG, `%APPDATA%` and `~/Library/Application

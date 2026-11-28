@@ -82,21 +82,33 @@ foreach(
   configforge_apply_analysis(${ex})
 endforeach()
 
+# layers.c points the platform's system place at the directory that holds
+# layers/ (cf_builder_app_files, D-124).
+target_compile_definitions(layers
+                           PRIVATE LAYERS_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+
 if(CF_WITH_TOML
    AND CF_WITH_INI
    AND CF_WITH_DIR
    AND CF_WITH_DOTENV)
-  # Read-only: it reads the files that ship beside it.
-  example_expect(
-    layers
-    ${CMAKE_CURRENT_SOURCE_DIR}/layers
-    "server.host = \"0.0.0.0\""
-    "server.port = 9443"
-    "server.workers = 12"
-    "conf.d +12 +selected +conf.d/90-local.ini"
-    "db.url = <sensitive"
-    "log.level = \"warn\""
-    "cache.size = 64")
+  # Read-only: it reads the files that ship beside it. macOS's system place is
+  # a fixed path that cannot be pointed here, so there only the clean exit is
+  # checked.
+  if(APPLE)
+    example_expect(layers ${CMAKE_CURRENT_SOURCE_DIR}/layers)
+  else()
+    example_expect(
+      layers
+      ${CMAKE_CURRENT_SOURCE_DIR}/layers
+      "server.host = \"0.0.0.0\""
+      "server.port = 9443"
+      "server.workers = 12"
+      "layers.conf.d +12 +selected +.*layers.conf.d.90-local.ini"
+      "db.url = <sensitive"
+      "log.level = \"warn\""
+      "cache.size = 64"
+      "source .*layers.config.toml. supplied nothing")
+  endif()
 endif()
 if(CF_WITH_TOML)
   example_expect(

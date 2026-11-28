@@ -363,6 +363,39 @@ in `cf_builder_create`: they have to stay valid until it returns, and no
 longer, because the configuration keeps its own copy of what it read.
 Names, paths and prefixes are copied as the call is made.
 
+### A program's files where the platform keeps them
+
+`cf_app` reads no file (D-09). A program that wants the user's and the
+system's file from the places its platform keeps them (D-124) adds them on
+the builder; it writes no XDG, `%APPDATA%` or `~/Library` code:
+
+```c
+cf_builder* b = cf_app_builder("myapp", argc, argv, &err);
+cf_builder_app_files(b, "myapp", "toml");     /* config.toml, conf.d/ */
+cf_config* c = cf_builder_create(b, &err);
+```
+
+| | system | user |
+| --- | --- | --- |
+| POSIX | each of the first three absolute entries of `$XDG_CONFIG_DIRS`, else `/etc` | `$XDG_CONFIG_HOME`, else `$HOME/.config` |
+| Windows | `%PROGRAMDATA%` | `%APPDATA%` |
+| macOS | `/Library/Application Support` | `$HOME/Library/Application Support` |
+
+Under a base the program has a directory of its own, `<base>/myapp/`, with
+`config.toml` in it and, for a system base, a `conf.d/` of drop-in files. A
+value that is not an absolute path is ignored (the XDG specification says so;
+it also keeps a daemon from reading `./config.toml` of the directory it was
+started in), and an empty one is unset.
+
+A file that is not there is no error, and it is not silence either: each
+path looked at is a source named by itself, so `cf_inspect` says
+`source '<path>' supplied nothing` and the report lists it. The order,
+the first of each pair winning: the user's file (rank 20); the first system
+base's `conf.d` (28), then its file (30); the second base's (31, 33); the
+third's (34, 36). A program that adds sources of its own with ranks from 28
+to 36 shares that band with these. The environment is the builder's: the one
+`cf_builder_env` was given, or the process's.
+
 ## 5. Asking why
 
 This is the question the library exists to answer:

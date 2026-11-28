@@ -129,6 +129,7 @@ gets reopened every six months.
 | D-121 | A read that finds no definition, or another type, is recorded and reported | configuration, diagnostics | **Decided** |
 | D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | definitions, migration | **Decided** |
 | D-123 | A running program answers one request for its report on a descriptor its own loop accepted | diagnostics, platform | **Decided** |
+| D-124 | A program's files are read from where its platform keeps them, on request | sources, platforms | **Decided** |
 | D-222 | A unit is an open value: a name, a parser, a formatter and its own options; a program defines its own | `cf_numeric.h`, `cf_def.unit` | **Decided** |
 | D-230 | Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default | public options structs, `gate.options` | **Decided** |
 | D-231 | The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY` | platform, build options, CI | **Decided** |
@@ -6040,6 +6041,43 @@ The socket's access is the program's: a path in a directory only its
 operator can enter is the control; the library adds none.
 
 **Status.** Built: C-10a.
+
+## D-124 — A program's files are read from where its platform keeps them, on request
+
+**Question.** Design.md promised that `cf_app` reads the user's and the
+system's files from the platform's places; D-09 closed `cf_app` without them.
+Every program now writes the XDG, `%APPDATA%` and `~/Library/Application
+Support` code itself. How does the library own it without `cf_app` reading
+files nobody named?
+
+**Options.**
+
+1. `cf_app` reads them. Rejected: a program that reads no file today
+   would start to, by the machine's directories, and D-09's Tier 0 would no
+   longer be the same on every machine.
+2. A builder call, opt-in, that adds them as ordinary file sources
+   (decided).
+3. Leave it to every program. Rejected: it is the repeated code.
+
+**Decision.** Option 2: `cf_builder_app_files(b, name, format)`. The system
+file at `CF_RANK_SYS_FILE` with its `conf.d` just above it, the user's file
+at `CF_RANK_USER_FILE`;
+POSIX: `$XDG_CONFIG_DIRS` (first three absolute entries) else `/etc`, and
+`$XDG_CONFIG_HOME` else `$HOME/.config`; Windows: `%PROGRAMDATA%` and
+`%APPDATA%`; macOS: `/Library/Application Support` and
+`~/Library/Application Support`. A value that is not an absolute path is
+ignored. Each path is a source named by itself, optional, so that a path
+looked at and empty is in the report, and each has a rank of its own
+(explain() and the report tell sources apart by rank): the system file is
+30 and its drop-in directory 28, the user's file 20, a later
+`$XDG_CONFIG_DIRS` entry 3 more each. A drop-in beats the file beside it,
+and an earlier entry beats a later.
+
+**Consequence.** `cf_app` is unchanged. The planner takes the platform and
+the environment as arguments, so every platform's paths are tested on every
+host. A profile (D-120) adds a file at the base file's rank minus one.
+
+**Status.** Built: C-11.
 
 ## D-228 — Extensions keep the formats standard (the maintainer, 2026-11-26)
 

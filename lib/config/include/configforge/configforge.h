@@ -64,7 +64,8 @@ typedef struct cf_config  cf_config;
  *
  * cf_app reads no file. For files, start from cf_app_builder, which
  * holds the same two sources, and add cf_builder_file at
- * CF_RANK_USER_FILE or CF_RANK_SYS_FILE. Both take the command line as
+ * CF_RANK_USER_FILE or CF_RANK_SYS_FILE, or call cf_builder_app_files,
+ * which reads the platform's places. Both take the command line as
  * UTF-8. Neither expands response files (@file): an argument that starts
  * with @ is an ordinary argument, so an untrusted one cannot inject
  * options or tell which files exist. Expansion is opt-in, on a builder:
@@ -135,6 +136,30 @@ CF_NODISCARD CF_API cf_builder* cf_app_builder(const char* name, int argc,
  for cf_builder_create. CF_FALSE with nothing held for a NULL builder or one with no
  command line. */
 CF_API cf_bool cf_builder_response_files(cf_builder* b);
+
+/* Adds a program's files from where its platform keeps them (2.1, D-124), as
+ * ordinary optional file sources, each named by its path, so that a path
+ * looked at and empty is in cf_inspect and the report. `name` is the
+ * program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - , not "." or "..";
+ * `format` is a name a codec of this build knows, and the extension: the
+ * file is config.<format>. The environment is the builder's (the one
+ * cf_builder_env was given, else the process's).
+ *
+ *   POSIX    system: each of the first three absolute entries of
+ *            $XDG_CONFIG_DIRS, else /etc; user: $XDG_CONFIG_HOME, else
+ *            $HOME/.config
+ *   Windows  %PROGRAMDATA% and %APPDATA%
+ *   macOS    /Library/Application Support and ~/Library/Application Support
+ *
+ * under <base>/<name>/: config.<format>, and for a system base conf.d/. A
+ * value that is not an absolute path is ignored. The k-th system file is
+ * rank CF_RANK_SYS_FILE + 3k, its conf.d CF_RANK_SYS_DROPIN + 3k; the
+ * user's file is CF_RANK_USER_FILE. A program that adds sources of its own
+ * between 28 and 36 shares that band. cf_app is unchanged.
+ * Guarantee: basic. A refused name or format fails the builder (CF_E_POLICY),
+ * which cf_builder_create reports; CF_FALSE for a NULL or failed builder. */
+CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* name,
+                                                   const char* format);
 
 /* Frees a builder that will not be created; a cf_build_in arena is the
    caller's and is left alone.
