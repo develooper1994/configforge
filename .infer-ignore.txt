@@ -38,7 +38,9 @@ USE_AFTER_FREE lib/platform/src/posix/file.c cf_platform_fopen
 # cf_error_copy, so every caller is reported with "Size: 8" or "Size: 32".
 BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c bad
 BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c cf_image_load
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c app_files_refuse
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_codecs_copy
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_define_profile
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_document
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_dup
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_file

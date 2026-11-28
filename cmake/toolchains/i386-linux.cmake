@@ -11,6 +11,10 @@ set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR i686)
 
 set(CMAKE_C_COMPILER i686-linux-gnu-gcc)
+# Floating point in SSE2: the job shows word size and byte order (D-156);
+# x87's 80-bit registers round twice and cf_text_to_f64 misreads "0.1"
+# there (K-12), a fault of its own.
+set(CMAKE_C_FLAGS_INIT "-msse2 -mfpmath=sse")
 set(CMAKE_CROSSCOMPILING_EMULATOR "qemu-i386;-L;/usr/i686-linux-gnu")
 
 # Programs (python, cmake scripts) are the host's, never the target's.

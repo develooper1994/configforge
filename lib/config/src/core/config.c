@@ -324,7 +324,9 @@ const char* cf_profile(const cf_config* c) {
 
 /* The key `profile` for a program that called cf_builder_app_files, unless its
    contract defines it: --profile is never an unknown key. */
-static void builder_define_profile(cf_builder* b) {
+/* Out of line: its cf_def would otherwise join cf_builder_create's frame,
+   which s390x's ABI puts over the 2048-byte budget (gate.stack). */
+CF_NOINLINE static void builder_define_profile(cf_builder* b) {
     cf_def d;
 
     if (!b->profile_key || cf_defset_find(&b->defs, "profile", 7) != NULL) {

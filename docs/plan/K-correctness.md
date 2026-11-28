@@ -850,6 +850,29 @@ feature is only a macro that is empty under C89.
    `bugprone-unused-return-value` on the library itself; K-9b's injected
    faults also check that each failure returns the right code.
 
+<a id="k-12"></a>
+## K-12 - A decimal read on x87 is rounded once, as on every other machine
+
+* **id**: K-12
+* **goal**: `cf_text_to_f64("0.1", 3, &d, NULL)` gives the double nearest 0.1 (and `"1E-3"` the one nearest 0.001) when the compiler keeps doubles in x87's 80-bit registers (i386 with `-mfpmath=387`, the default for `i686-linux-gnu-gcc`), as it does with SSE2 and on every 64-bit target.
+* **why**: CI's `targets` job (L-17, run 46185229321, 2026-11-28) ran `test_numeric` on i386 under qemu and two checks failed: `parse 0.1` and `parse 1E-3` (`lib/numeric/tests/test_numeric.c:100-104`). The arithmetic of `cf_text_to_f64` (`lib/numeric/src/numeric.c:725`) is done in registers wider than `double` and rounded a second time when stored, so a halfway case lands on the wrong neighbour. The `targets` job builds i386 with `-msse2 -mfpmath=sse` (cmake/toolchains/i386-linux.cmake) until this card lands, so that it shows word size and byte order meanwhile.
+* **needs**: L-17
+* **size**: medium
+* **version**: 2.1.0
+* **status**: open
+* **decided**:
+  * The fix is in `lib/numeric/src/numeric.c`: every intermediate of the decimal-to-binary conversion that must be a `double` is stored as one before it is used again (a `volatile double` store, or the conversion done in integers as the halfway path at `numeric.c:637` already does), so the result is the same bits with x87 and SSE2. No compiler flag in the library's own build is the fix: a program builds the library with its own flags.
+  * The test is the existing pair of checks, run in a build with `-m32 -mfpmath=387` on an x86-64 Linux host (no emulator needed): a new CI step in the `targets` job, or a `check.x87` test that builds `test_numeric` that way where the compiler accepts `-m32` (skipped with a reason elsewhere).
+  * When it passes, the i386 toolchain file's `CMAKE_C_FLAGS_INIT` line and its comment are removed.
+* **files**: `lib/numeric/src/numeric.c`, `lib/numeric/tests/test_numeric.c` (only if a case is added), `cmake/toolchains/i386-linux.cmake`, `.github/workflows/ci.yml` or `tests/check/x87/`, `CHANGELOG.md`.
+* **steps**:
+  1. `git switch -c work/K-12` from `dev`. Build `test_numeric` with `-m32 -mfpmath=387` (`gcc-multilib` in WSL if present, else in CI only): **see it fail** on `parse 0.1`.
+  2. Find the intermediate that is rounded twice (print `%a` of each step under both flag sets), store it as a `double`, and see both builds pass.
+  3. The CI step or check, the toolchain line removed, CHANGELOG under 2.1.0 "Fixed".
+* **accept**: `test_numeric` passes in the default preset and with `-m32 -mfpmath=387`; the `targets` job's i386 build has no `-mfpmath` flag and is green.
+* **stop if**: storing intermediates as `double` changes a result of the existing tests on x86-64 (the conversion is then wrong somewhere else: report it).
+* **docs**: CHANGELOG.md.
+
 <a id="k-10a"></a>
 ## K-10a - A number's text, kept when the program asks
 

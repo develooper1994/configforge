@@ -83,8 +83,14 @@ cmake -P scripts/generate/apiref.cmake >/dev/null 2>&1
 mkdir -p "$fc/log"
 rm -rf "$src"
 mkdir -p "$src"
-# The tree without its build directories.
-tar -C "$tree" --exclude='./build*' -cf - . | tar -C "$src" -xf -
+# The tree without its build directories and its git link (a worktree's
+# .git names a Windows path WSL cannot follow); the copy is a repository
+# of its own, so the gates that list files with git (gate.fetches, ...)
+# see them: before 2026-11-28 they saw none and passed in silence.
+tar -C "$tree" --exclude='./build*' --exclude='./.git' -cf - . | tar -C "$src" -xf -
+(cd "$src" && git init -q && git add -A >/dev/null 2>&1 &&
+    git -c user.name=check -c user.email=check@localhost commit -qm copy) ||
+    echo "check-all: the copy is not a git repository: the git-reading gates see nothing"
 
 lanes=${*:-"default misra clang none tidy iwyu ubsan analyze ruff"}
 start=$(date +%s)

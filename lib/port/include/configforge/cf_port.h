@@ -284,11 +284,15 @@ typedef int cf_bool;
 #define CF_UNUSED_RESULT __attribute__((warn_unused_result))
 #define CF_LIKELY(x) __builtin_expect(!!(x), 1)
 #define CF_UNLIKELY(x) __builtin_expect(!!(x), 0)
+/* A helper kept out of its caller, so that its locals are not added to the
+   caller's stack frame (gate.stack's budget). */
+#define CF_NOINLINE __attribute__((noinline))
 #else
 #define CF_PRINTFLIKE(fmt, first)
 #define CF_UNUSED_RESULT
 #define CF_LIKELY(x) (x)
 #define CF_UNLIKELY(x) (x)
+#define CF_NOINLINE
 #endif
 
 /* The one finding of MSVC's analyzer (/analyze) the library silences,
