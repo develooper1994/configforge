@@ -470,9 +470,9 @@ of a card's CI.
 | 180 | [L-13](plan/L-tools-2.md#l-13) verify sees the version CI sees | 2.1.0 | small | nothing | open |
 | 181 | [L-15a](plan/L-tools-2.md#l-15a) The comparison with whole configuration libraries: time to look up | 2.1.0 | medium | nothing | open |
 | 182 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | waits: [L-15a](plan/L-tools-2.md#l-15a) |
-| 183 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | open |
+| 183 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | done (c2eecc36) |
 | 184 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | open |
-| 185 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | waits: [L-17](plan/L-tools-2.md#l-17) |
+| 185 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | open |
 | 186 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | open |
 | 187 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | open |
 | 188 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | open |

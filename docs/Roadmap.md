@@ -854,7 +854,7 @@ first user meets. In the order proposed:
   image (always little endian, ImageFormat.md) never run on a host that
   needs them, and nothing 32-bit runs. Jobs under qemu-user for s390x
   (big endian) and i386 or armv7 (32 bit), running the suite (job
-  `targets`, L-17, D-156: written, not yet green); and an
+  `targets`, [L-17](plan/L-tools-2.md#l-17), D-156: written, not yet green); and an
   `arm-none-eabi` build of the `minimal` preset for a Cortex-M, with
   the size of each `CF_WITH_*` part from that build in the README's
   table. Done when the three jobs are green and required.

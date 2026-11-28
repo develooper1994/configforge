@@ -318,7 +318,7 @@ section at its end).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (c2eecc36)
 * **decided**:
   * **D-156 (copy into docs/Decisions.md, "Other byte orders and word sizes run under qemu-user in one matrix job")**: *Question*: how does CI run a big-endian and two 32-bit targets. *Options*: (1) emulated full systems (QEMU system mode); (2) qemu-user with the distribution's cross compilers, tests run through `CMAKE_CROSSCOMPILING_EMULATOR`; (3) Docker images with `--platform`. *Decision*: option 2: the cheapest to keep, one job a matrix entry, no image to keep. Rejected: option 1 (a disk image to maintain) and 3 (`binfmt` privileges on the runner and the image's own libc, so what is tested is the image). *Compatibility*: none. Tests that need what qemu-user lacks (inotify, a real clock, file locking) are skipped by name in one list, `scripts/check/targets-skip.txt`, with a reason each; the list is checked: an entry that matches no test fails the job.
   * **The toolchain files**: `cmake/toolchains/s390x-linux.cmake`, `i386-linux.cmake`, `armv7-linux.cmake`, in the form of `cmake/toolchains/wasm32-wasi.cmake`: `set(CMAKE_SYSTEM_NAME Linux)`, `CMAKE_SYSTEM_PROCESSOR` (`s390x`, `i686`, `armv7l`), the compilers `s390x-linux-gnu-gcc`, `i686-linux-gnu-gcc`, `arm-linux-gnueabihf-gcc`, `CMAKE_CROSSCOMPILING_EMULATOR` `qemu-s390x;-L;/usr/s390x-linux-gnu`, `qemu-i386;-L;/usr/i686-linux-gnu`, `qemu-arm;-L;/usr/arm-linux-gnueabihf`, `CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER`. Packages (Ubuntu 26.04): `gcc-s390x-linux-gnu gcc-i686-linux-gnu gcc-arm-linux-gnueabihf qemu-user`; the library path of each (`/usr/<triple>`) is checked by `ls` in step 2, not assumed.
