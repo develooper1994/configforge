@@ -53,6 +53,21 @@ document or fix, not a block.
    fixed: an arena block's payload starts after its rounded header),
    Infer (two ignores), ruff (exec bits). Local lanes default, ubsan,
    analyze, tidy pass on 324d0f9.
+   The nightly full run 46218571469 (2026-11-29, on 69966b3) failed on
+   eight jobs. Fixed in b6e866b: minimal and profiles (embedded-cbor)
+   (test_appfiles's case_refusals unused), targets (s390x) (test_serialize's
+   frame). Left, for Codex (one card each, read `gh run view 46218571469
+   --log-failed`):
+   - matrix/shared (windows-latest): unit.test_app_profile, case b and d:
+     the profile is never found ("got=\"\" want=\"prod\""); the test's
+     environment or path set-up does not reach the Windows code path.
+   - targets (i386): 14 file-reading tests (test_file, test_include,
+     test_appfiles, test_encoding, test_secretsdir, ...): one shared cause
+     to look for first (32-bit off_t or stat under qemu-i386).
+   - targets (armv7): gate.install, gate.amalgamation, unit.test_cloexec,
+     check.mcdc (qemu-user limits go to scripts/check/targets-skip.txt
+     with the reason; a real fault is fixed).
+   - yamldiff: not required.
    **First thing next session:** run the full tier on dev (`gh workflow
    run ci --ref dev -f tier=full`; nightly.yml also does it at 03:00 UTC)
    and read what is left. Not yet looked at: armv7's gate.install and
