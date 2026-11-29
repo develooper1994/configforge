@@ -620,7 +620,7 @@ static void test_json_roundtrip(cf_arena* ar) {
 
     cf_keyspace ks, ks2;
     cf_error    err = CF_ERROR_INIT;
-    char        buf[1024];
+    static char buf[1024]; /* static: two keyspaces and this exceed s390x's 2048-byte frame */
     size_t      n;
 
     cf_ks_init(&ks, ar, 16);

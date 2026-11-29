@@ -351,8 +351,6 @@ static void case_dropin(void) {
     }
 }
 
-#endif
-
 static void refused(const char* name, const char* format, const char* message,
                     const char* what) {
     cf_error    err = CF_ERROR_INIT;
@@ -382,8 +380,6 @@ static void case_refusals(void) {
     refused("myapp", "tmol", "this build has no format 'tmol'", "h: a typo");
     check(!cf_builder_app_files(NULL, "myapp", "ini"), "h: a NULL builder");
 }
-
-#if CF_WITH_INI && CF_WITH_DIR
 
 static void case_native(void) {
     static char              buf[16384];
