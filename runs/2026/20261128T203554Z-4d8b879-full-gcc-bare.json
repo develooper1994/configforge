@@ -1,0 +1,612 @@
+{
+ "schema": 1,
+ "kind": "full",
+ "commit": "4d8b879cee1742ce58f6bd270bdc182311d22503",
+ "committed_at": "2026-11-28T20:35:54Z",
+ "run_id": "46215760425",
+ "machine": {
+  "uname": "Linux 7.0.0-1020-azure",
+  "cpu": "AMD EPYC 9V45 96-Core Processor",
+  "cpus": 4,
+  "libc": "ldd (Ubuntu GLIBC 2.43-2ubuntu2.7) 2.43",
+  "image_os": "ubuntu26",
+  "image_version": "20261122.9.1",
+  "governor": "unknown"
+ },
+ "compiler": {
+  "id": "gcc",
+  "version": "c++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "flags": "bare"
+ },
+ "libraries": [
+  {
+   "name": "configforge",
+   "version": "2.1.0+4d8b879cee17",
+   "commit": ""
+  },
+  {
+   "name": "yyjson",
+   "version": "0.13.0",
+   "commit": "6447536015f3d600f3d65323b10976103b337ca7"
+  },
+  {
+   "name": "simdjson",
+   "version": "v5.0.5",
+   "commit": "9c003534b1be3bc4f1322bfa7a770a7ffbf247d9"
+  },
+  {
+   "name": "rapidjson",
+   "version": "2025-02-05@24b5e7a8b27f",
+   "commit": "24b5e7a8b27f42fa16b96fc70aade9106cf7102f"
+  },
+  {
+   "name": "cjson",
+   "version": "v1.7.19",
+   "commit": "c859b25da02955fef659d658b8f324b5cde87be3"
+  },
+  {
+   "name": "libyaml",
+   "version": "0.2.5",
+   "commit": "2c891fc7a770e8ba2fec34fc6b545c672beb37e6"
+  },
+  {
+   "name": "rapidyaml",
+   "version": "v0.16.0",
+   "commit": "f8ac8dd50f4f7916579d55a05ebf9c6488e52670"
+  },
+  {
+   "name": "tomlc17",
+   "version": "2026-10-22@4987cf895df6",
+   "commit": "4987cf895df61f702d19e3481f34b032ab29ed3a"
+  },
+  {
+   "name": "tomlpp",
+   "version": "v3.4.0",
+   "commit": "30172438cee64926dc41fdd9c11fb3ba5b2ba9de"
+  },
+  {
+   "name": "tinycbor",
+   "version": "v7.1",
+   "commit": "da6421f2b5b91e3468c0af7265117427ea73f19e"
+  },
+  {
+   "name": "inih",
+   "version": "r62",
+   "commit": "26254ee9de7681f8825433415443e7116ff24b98"
+  },
+  {
+   "name": "expat",
+   "version": "system",
+   "commit": ""
+  }
+ ],
+ "cells": [
+  {
+   "lib": "configforge",
+   "format": "cbor",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 192.2,
+   "best_mib_s": 196.43,
+   "reps": 9,
+   "inner": 3,
+   "bytes": 16777255,
+   "touch": {
+    "containers": 409446,
+    "strings": 1774266,
+    "string_bytes": 9167789,
+    "numbers": 818892,
+    "bools": 136482,
+    "nulls": 0,
+    "acc": 984056532275424067
+   },
+   "file": "cbor-mixed-16.cbor"
+  },
+  {
+   "lib": "tinycbor",
+   "format": "cbor",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 152.13,
+   "best_mib_s": 153.8,
+   "reps": 9,
+   "inner": 2,
+   "bytes": 16777255,
+   "touch": {
+    "containers": 409446,
+    "strings": 1774266,
+    "string_bytes": 9167789,
+    "numbers": 818892,
+    "bools": 136482,
+    "nulls": 0,
+    "acc": 984056532275424067
+   },
+   "file": "cbor-mixed-16.cbor"
+  },
+  {
+   "lib": "configforge",
+   "format": "ini",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 521.14,
+   "best_mib_s": 525.32,
+   "reps": 9,
+   "inner": 7,
+   "bytes": 16777237,
+   "touch": {
+    "containers": 261255,
+    "strings": 1741700,
+    "string_bytes": 8852502,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "ini-mixed-16.ini"
+  },
+  {
+   "lib": "inih",
+   "format": "ini",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 212.26,
+   "best_mib_s": 214.01,
+   "reps": 9,
+   "inner": 3,
+   "bytes": 16777237,
+   "touch": {
+    "containers": 261255,
+    "strings": 1741700,
+    "string_bytes": 8852502,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "ini-mixed-16.ini"
+  },
+  {
+   "lib": "configforge",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 224.26,
+   "best_mib_s": 226.33,
+   "reps": 9,
+   "inner": 3,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 12955427385080187054
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "yyjson",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 528.79,
+   "best_mib_s": 531.4,
+   "reps": 9,
+   "inner": 6,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 12955427385080187054
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "simdjson-dom",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 1116.01,
+   "best_mib_s": 1149.89,
+   "reps": 9,
+   "inner": 6,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 12955427385080187054
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "simdjson-ondemand",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 1302.68,
+   "best_mib_s": 1313.81,
+   "reps": 9,
+   "inner": 10,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 12955427385080187054
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "rapidjson",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 281.28,
+   "best_mib_s": 287.19,
+   "reps": 9,
+   "inner": 4,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 12955427385080187054
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "rapidjson-nocheck",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 312.96,
+   "best_mib_s": 319.29,
+   "reps": 9,
+   "inner": 4,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 12955427385080187054
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "cjson",
+   "format": "json",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 162.33,
+   "best_mib_s": 169.14,
+   "reps": 9,
+   "inner": 2,
+   "bytes": 16777272,
+   "touch": {
+    "containers": 325233,
+    "strings": 1409343,
+    "string_bytes": 7259010,
+    "numbers": 650466,
+    "bools": 108411,
+    "nulls": 0,
+    "acc": 2483386414465255638
+   },
+   "file": "json-mixed-16.json"
+  },
+  {
+   "lib": "configforge",
+   "format": "toml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 142.93,
+   "best_mib_s": 144.13,
+   "reps": 9,
+   "inner": 2,
+   "bytes": 16777354,
+   "touch": {
+    "containers": 319089,
+    "strings": 1382719,
+    "string_bytes": 7119822,
+    "numbers": 638178,
+    "bools": 106363,
+    "nulls": 0,
+    "acc": 7558610007635222678
+   },
+   "file": "toml-mixed-16.toml"
+  },
+  {
+   "lib": "tomlc17",
+   "format": "toml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": false,
+   "mib_s": 49.15,
+   "best_mib_s": 51.91,
+   "reps": 9,
+   "inner": 1,
+   "bytes": 16777354,
+   "touch": {
+    "containers": 0,
+    "strings": 0,
+    "string_bytes": 0,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "toml-mixed-16.toml"
+  },
+  {
+   "lib": "tomlpp",
+   "format": "toml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 24.25,
+   "best_mib_s": 24.62,
+   "reps": 9,
+   "inner": 1,
+   "bytes": 16777354,
+   "touch": {
+    "containers": 319089,
+    "strings": 1382719,
+    "string_bytes": 7119822,
+    "numbers": 638178,
+    "bools": 106363,
+    "nulls": 0,
+    "acc": 9087354204481569102
+   },
+   "file": "toml-mixed-16.toml"
+  },
+  {
+   "lib": "configforge",
+   "format": "xml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 66.6,
+   "best_mib_s": 68.3,
+   "reps": 9,
+   "inner": 1,
+   "bytes": 16777323,
+   "touch": {
+    "containers": 184755,
+    "strings": 1231700,
+    "string_bytes": 6257390,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "xml-mixed-16.xml"
+  },
+  {
+   "lib": "expat",
+   "format": "xml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 143.38,
+   "best_mib_s": 145.96,
+   "reps": 9,
+   "inner": 2,
+   "bytes": 16777323,
+   "touch": {
+    "containers": 184755,
+    "strings": 1231700,
+    "string_bytes": 6257390,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "xml-mixed-16.xml"
+  },
+  {
+   "lib": "configforge",
+   "format": "yaml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 138.35,
+   "best_mib_s": 140.29,
+   "reps": 9,
+   "inner": 2,
+   "bytes": 16777278,
+   "touch": {
+    "containers": 271098,
+    "strings": 1807320,
+    "string_bytes": 9186534,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "yaml-mixed-16.yaml"
+  },
+  {
+   "lib": "libyaml",
+   "format": "yaml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 104.58,
+   "best_mib_s": 107.12,
+   "reps": 9,
+   "inner": 2,
+   "bytes": 16777278,
+   "touch": {
+    "containers": 271098,
+    "strings": 1807320,
+    "string_bytes": 9186534,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "yaml-mixed-16.yaml"
+  },
+  {
+   "lib": "rapidyaml",
+   "format": "yaml",
+   "doc": "mixed",
+   "size_mib": 16,
+   "mode": "speed",
+   "accepted": true,
+   "mib_s": 44.33,
+   "best_mib_s": 44.84,
+   "reps": 9,
+   "inner": 1,
+   "bytes": 16777278,
+   "touch": {
+    "containers": 271098,
+    "strings": 1807320,
+    "string_bytes": 9186534,
+    "numbers": 0,
+    "bools": 0,
+    "nulls": 0,
+    "acc": 0
+   },
+   "file": "yaml-mixed-16.yaml"
+  }
+ ],
+ "sizes": [
+  {
+   "lib": "cjson",
+   "bytes_added": 4120
+  },
+  {
+   "lib": "configforge",
+   "bytes_added": 180224
+  },
+  {
+   "lib": "expat",
+   "bytes_added": 8192
+  },
+  {
+   "lib": "inih",
+   "bytes_added": 4096
+  },
+  {
+   "lib": "libyaml",
+   "bytes_added": 69632
+  },
+  {
+   "lib": "rapidjson",
+   "bytes_added": 61440
+  },
+  {
+   "lib": "rapidyaml",
+   "bytes_added": 262160
+  },
+  {
+   "lib": "simdjson",
+   "bytes_added": 353064
+  },
+  {
+   "lib": "tinycbor",
+   "bytes_added": 16384
+  },
+  {
+   "lib": "tomlc17",
+   "bytes_added": 36888
+  },
+  {
+   "lib": "tomlpp",
+   "bytes_added": 147456
+  },
+  {
+   "lib": "yyjson",
+   "bytes_added": 106496
+  }
+ ],
+ "probes": [
+  "configforge json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge json loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge yaml strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge yaml loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge toml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge toml loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge cbor strict invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge cbor loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "configforge ini strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read",
+  "configforge ini loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read",
+  "configforge xml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=refuse",
+  "configforge xml loose invalid-utf8=refuse duplicate-key=refuse int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=refuse",
+  "yyjson json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "yyjson json loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "simdjson-dom json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "simdjson-dom json loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "simdjson-ondemand json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "simdjson-ondemand json loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "rapidjson json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "rapidjson json loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "rapidjson-nocheck json strict invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "rapidjson-nocheck json loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "cjson json strict invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "cjson json loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=read nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "libyaml yaml strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "libyaml yaml loose invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "rapidyaml yaml strict invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=read nul-in-string=read",
+  "rapidyaml yaml loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=read nul-in-string=read",
+  "tomlc17 toml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "tomlc17 toml loose invalid-utf8=read duplicate-key=refuse int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read",
+  "tomlpp toml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "tomlpp toml loose invalid-utf8=refuse duplicate-key=refuse int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "tinycbor cbor strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read",
+  "tinycbor cbor loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=read nesting-100=read lone-surrogate=read nul-in-string=read",
+  "inih ini strict invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read",
+  "inih ini loose invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read",
+  "expat xml strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse",
+  "expat xml loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse"
+ ]
+}
