@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `configforge diff --schema S` compares a key whose definition has a unit by its value in the unit, so `30s` equals `30000ms` (C-1b, D-114).
 - `configforge_doctor.drift` runs `doctor drift` from Python and returns its findings, as `history` and `blame` do (C-4c).
 - jq filters in `docs/Doctor.md` that draw a report's references, renames and sources as Graphviz DOT and as Mermaid, run on a fixture by `doctor.graph_jq` (F-4a).
 - The benchmark times `cf_live_get` under threads, and the page shows readers under 1 to twice-the-cores threads (Y-10).

@@ -126,6 +126,7 @@ gets reopened every six months.
 | D-111 | The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch | benchmark, CI | **Decided** |
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
+| D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | D-120 | A profile is a name that adds a file above each base file | configuration, sources | **Decided** |
 | D-121 | A read that finds no definition, or another type, is recorded and reported | configuration, diagnostics | **Decided** |
 | D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | definitions, migration | **Decided** |
@@ -5196,6 +5197,23 @@ struct), a new `cf_type` (ABI), rounding, locale-dependent spellings.
 
 **Status.** Built: C-2a. The schema keyword, the report and `cf_emit` are
 C-2b.
+
+## D-114 — `configforge diff` reads the contract
+
+**Question.** Whether `configforge diff` can know that `30s` and `30000ms` are
+one value.
+
+**Decision.** Given `--schema S` it reads the contract as `gen check` does and
+compares a key whose definition has a unit by its value in the unit; a text
+that is not a duration or a size stays text.
+
+**Held to.** `tests/front/diff.cmake`; no value is printed.
+
+**Weighed and not taken.** Reading units from the files themselves (`ms` is a
+suffix and a name at once); comparing every typed string with its declared type
+(a wider change that makes `"1"` equal `1`).
+
+**Status.** Built: C-1b.
 
 ## D-222 — A unit is an open value: a name, a parser, a formatter and its own options (the maintainer, 2026-11-26)
 

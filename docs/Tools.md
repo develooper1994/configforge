@@ -63,7 +63,7 @@ the program's exit code.
 ## configforge diff
 
 ```text
-configforge diff [--as-left FORMAT] [--as-right FORMAT] [--] LEFT RIGHT
+configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
 ```
 
 Compare two files containing nested mappings of scalars and arrays. Arrays
@@ -109,6 +109,18 @@ by segment, each in unsigned byte order. Double quotes
 and backslashes are backslash-escaped. Bytes outside printable ASCII
 appear as `\xhh` in lowercase hex. Key names are visible. Scalar values
 and digests never appear in either stream.
+
+With `--schema S` (a JSON Schema, once, before the paths; D-114) the tool
+reads the contract as `configforge gen check` does, and compares a key whose
+definition has a unit (`x-unit`: `duration` or `size`) by its value in the
+unit, so `"30s"`, `"30000ms"` and `30000` are equal. The keys looked at are
+those whose path is all names with no `.` in any of them (nothing inside an
+array of tables or of arrays); a scalar or an array of scalars is read, each
+element alike. A text that does not parse stays text and so differs from every
+number, and types are otherwise as the readers delivered them: the contract
+does not make `"8080"` equal `8080`. A contract that cannot be read is
+`diff: schema refused: ...` and exit 2, before any file is read. Without
+`--schema` nothing changes, and the output has no new field.
 
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that

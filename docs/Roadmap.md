@@ -1399,8 +1399,8 @@ from parts that exist:
   compares arrays of tables element by element. [C-1a](plan/C-change.md#c-1a)
   compares arrays of arrays at one level. What is left: contract-aware
   secret digests.
-  With a contract, units compared as values (`30s` is `30000ms`, with 1.10.0's durations
-  and sizes), which plain semantic diffs (dyff, graphtage) do not do.
+  With a contract (`--schema`, card [C-1b](plan/C-change.md#c-1b)) units are compared as values (`30s` is `30000ms`,
+  durations and sizes), which plain semantic diffs (dyff, graphtage) do not do.
 * 🟩 **Git shows configuration changes by value** (card N-3: the difftool recipe). N-3 adds a
   [repository-local Git difftool recipe](Tools.md#git-difftool-for-json)
   for modified flat JSON mappings. It lists changed keys without values.

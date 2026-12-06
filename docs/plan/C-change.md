@@ -76,6 +76,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R front.diff` exit 0, including the case with no `--schema`.
 * **stop if**: C-2a or C-2b is not landed; `cf_defset_schema_file` refuses `units.schema.json` (the keyword name differs: read C-2b's); linking `configforge` into the diff tool changes `ctest -R front.git` (a size or a startup effect): stop and report which.
 * **docs**: `docs/Tools.md`, D-114, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1384-1395` (heading "`configforge diff a.yaml b.json`: two files, any formats, compared by value"), stays 🟨.
+* **Organiser's answers**: the YAML case reads `ul.yaml` against the JSON `ur.json` (same key); a repeated `--schema` is checked by the usage text on stderr; the "schema refused" case checks only the prefix (the rest is the library's message).
 
 <a id="c-2a"></a>
 ## C-2a - Durations and sizes: the unit on an int definition

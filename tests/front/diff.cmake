@@ -107,7 +107,7 @@ check(
   b.json)
 
 set(usage "usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] ")
-string(APPEND usage "[--] LEFT RIGHT\n")
+string(APPEND usage "[--schema SCHEMA] [--] LEFT RIGHT\n")
 check(0 "${usage}" "" --help)
 check(2 "" "${usage}")
 check(2 "" "${usage}" a.json)
@@ -464,3 +464,69 @@ foreach(
     matrix-bad.json
     matrix.json)
 endforeach()
+
+# --schema: a key the contract gives a unit is compared by its value in it.
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/units.schema.json" DESTINATION "${WORK}")
+function(unit_case expected stdout left right)
+  file(WRITE "${WORK}/ul.json" "${left}")
+  file(WRITE "${WORK}/ur.json" "${right}")
+  check(
+    ${expected}
+    "${stdout}"
+    ""
+    --schema
+    units.schema.json
+    ul.json
+    ur.json)
+endfunction()
+unit_case(0 "" [[{"timeout":"30s","x":"SENTINEL"}]] [[{"timeout":30000,"x":"SENTINEL"}]])
+unit_case(0 "" [[{"timeout":"30s"}]] [[{"timeout":"30000ms"}]])
+unit_case(0 "" [[{"timeout":"1m30s"}]] [[{"timeout":"90s"}]])
+unit_case(1 "changed\t$[\"timeout\"]\n" [[{"timeout":"30s"}]] [[{"timeout":"31s"}]])
+unit_case(0 "" [[{"cache":{"limit":"1MiB"}}]] [[{"cache":{"limit":1048576}}]])
+unit_case(1 "changed\t$[\"cache\"][\"limit\"]\n" [[{"cache":{"limit":"1MiB"}}]]
+          [[{"cache":{"limit":"1MB"}}]])
+unit_case(1 "changed\t$[\"timeout\"]\n" [[{"timeout":"soon"}]] [[{"timeout":30}]])
+unit_case(1 "changed\t$[\"retries\"]\n" [[{"retries":"3"}]] [[{"retries":3}]])
+# Without --schema nothing changes.
+file(WRITE "${WORK}/ul.json" [[{"timeout":"30s"}]])
+file(WRITE "${WORK}/ur.json" [[{"timeout":30000}]])
+check(
+  1
+  "changed\t$[\"timeout\"]\n"
+  ""
+  ul.json
+  ur.json)
+# An unreadable contract: refused before any file is read.
+execute_process(
+  COMMAND "${FRONT}" diff --schema nope.json ul.json ur.json
+  WORKING_DIRECTORY "${WORK}"
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE out
+  ERROR_VARIABLE err)
+if(NOT rc EQUAL 2
+   OR NOT out STREQUAL ""
+   OR NOT err MATCHES "^diff: schema refused: ")
+  message(FATAL_ERROR "diff --schema nope.json: rc=${rc} out=[${out}] err=[${err}]")
+endif()
+check(
+  2
+  ""
+  "${usage}"
+  --schema
+  units.schema.json
+  --schema
+  units.schema.json
+  ul.json
+  ur.json)
+if(HAVE_YAML)
+  file(WRITE "${WORK}/ul.yaml" "timeout: 30s\n")
+  check(
+    0
+    ""
+    ""
+    --schema
+    units.schema.json
+    ul.yaml
+    ur.json)
+endif()

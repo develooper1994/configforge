@@ -2,6 +2,8 @@
    or scalar arrays is compared by element: element i of the array a has
    path ["a"][i]. Each member of an indexed table is an entry, and each
    indexed array is one entry. Only one indexed level is supported. */
+#include "configforge/cf_define.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 
 #include <stdio.h>
@@ -451,22 +453,69 @@ static cf_bool write_change(const char* kind, const entry* e) {
     return putchar('\n') == EOF ? CF_FALSE : CF_TRUE;
 }
 
-static cf_bool entry_equal(const entry* a, const entry* b) {
+/* The contract's definition for an entry whose path is all names without a
+   dot (nothing inside an array of tables or of arrays), or NULL. */
+static const cf_def* entry_def(const cf_defset* ds, const entry* e) {
+    char   key[CF_KEY_MAX];
+    size_t len = 0, i;
+    if (ds == NULL || e->depth == 0) {
+        return NULL;
+    }
+    for (i = 0; i < e->depth; ++i) {
+        const seg* g = &e->path[i];
+        if (g->p == NULL || memchr(g->p, '.', g->n) != NULL ||
+            g->n + (i != 0 ? 1u : 0u) > sizeof key - len) {
+            return NULL;
+        }
+        if (i != 0) {
+            key[len++] = '.';
+        }
+        memcpy(key + len, g->p, g->n);
+        len += g->n;
+    }
+    return cf_defset_find(ds, key, len);
+}
+
+/* A text in the definition's unit becomes the int in its base; a text that
+   does not parse stays text. */
+static void unit_value(const cf_def* d, cf_value* v) {
+    cf_i64 out;
+    if (d != NULL && d->unit != NULL && d->type == CF_TYPE_INT &&
+        v->type == CF_TYPE_TEXT &&
+        cf_unit_parse(d->unit, v->u.t.p, v->u.t.n, &out, NULL)) {
+        cf_value_int(v, out);
+    }
+}
+
+static cf_bool value_equal(const cf_def* d, const cf_value* a, const cf_value* b) {
+    cf_value x = *a, y = *b;
+    unit_value(d, &x);
+    unit_value(d, &y);
+    return cf_value_equal(&x, &y);
+}
+
+static cf_bool entry_equal(const cf_defset* ds, const entry* a, const entry* b) {
     const array_item* x;
     const array_item* y;
+    const cf_def*     d;
     if (a->kind != b->kind) {
         return CF_FALSE;
     }
     if (a->kind == ENTRY_TABLES || a->kind == ENTRY_ARRAYS) {
         return CF_TRUE;
     }
+    d = entry_def(ds, a);
     if (a->kind == ENTRY_SCALAR) {
-        return cf_value_equal(&a->value.scalar, &b->value.scalar);
+        return value_equal(d != NULL && d->list_mode == CF_LIST_NONE ? d : NULL,
+                           &a->value.scalar, &b->value.scalar);
+    }
+    if (d != NULL && d->list_mode == CF_LIST_NONE) {
+        d = NULL;
     }
     x = a->value.items;
     y = b->value.items;
     while (x != NULL && y != NULL) {
-        if (!cf_value_equal(&x->value, &y->value)) {
+        if (!value_equal(d, &x->value, &y->value)) {
             return CF_FALSE;
         }
         x = x->next;
@@ -475,7 +524,7 @@ static cf_bool entry_equal(const entry* a, const entry* b) {
     return x == NULL && y == NULL;
 }
 
-static int compare(const side* left, const side* right) {
+static int compare(const cf_defset* ds, const side* left, const side* right) {
     size_t i = 0, j = 0;
     int    rc = 0;
     while (i < left->count || j < right->count) {
@@ -487,7 +536,7 @@ static int compare(const side* left, const side* right) {
             kind = "removed";
         } else if (order > 0) {
             kind = "added";
-        } else if (!entry_equal(a, b)) {
+        } else if (!entry_equal(ds, a, b)) {
             kind = "changed";
         }
         if (kind != NULL) {
@@ -508,13 +557,16 @@ static int compare(const side* left, const side* right) {
 
 static void usage(FILE* out) {
     (void)fputs("usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] "
-                "[--] LEFT RIGHT\n",
+                "[--schema SCHEMA] [--] LEFT RIGHT\n",
                 out);
 }
 
 int main(int argc, char** argv) {
     const char* formats[2] = {NULL, NULL};
+    const char* schema     = NULL;
     side        left, right;
+    cf_arena*   schema_arena = NULL;
+    cf_defset   ds;
     int         i = 1, ended = 0, rc = 2;
     if (argc == 2 && strcmp(argv[1], "--help") == 0) {
         usage(stdout);
@@ -535,6 +587,14 @@ int main(int argc, char** argv) {
             index = 0;
         } else if (strcmp(argv[i], "--as-right") == 0) {
             index = 1;
+        } else if (strcmp(argv[i], "--schema") == 0) {
+            ++i;
+            if (schema != NULL || i == argc || argv[i][0] == '-') {
+                usage(stderr);
+                return 2;
+            }
+            schema = argv[i++];
+            continue;
         } else {
             usage(stderr);
             return 2;
@@ -552,17 +612,29 @@ int main(int argc, char** argv) {
     }
     memset(&left, 0, sizeof left);
     memset(&right, 0, sizeof right);
+    if (schema != NULL) {
+        cf_error err = CF_ERROR_INIT;
+        schema_arena = cf_arena_new(NULL, 0);
+        if (schema_arena == NULL || !cf_defset_init(&ds, schema_arena, 0) ||
+            !cf_defset_schema_file(&ds, schema, &err)) {
+            (void)fprintf(stderr, "diff: schema refused: %s\n",
+                          schema_arena == NULL ? "cannot start" : err.message);
+            cf_arena_free(schema_arena);
+            return 2;
+        }
+    }
     if (!read_side(&left, argv[i], formats[0])) {
         (void)fputs("diff: left input refused\n", stderr);
     } else if (!read_side(&right, argv[i + 1], formats[1])) {
         (void)fputs("diff: right input refused\n", stderr);
     } else {
-        rc = compare(&left, &right);
+        rc = compare(schema != NULL ? &ds : NULL, &left, &right);
         if (rc == 2) {
             (void)fputs("diff: cannot write output\n", stderr);
         }
     }
     cf_arena_free(right.arena);
     cf_arena_free(left.arena);
+    cf_arena_free(schema_arena);
     return rc;
 }
