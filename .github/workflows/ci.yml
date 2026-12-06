@@ -144,11 +144,14 @@ jobs:
       # The configuration is named because Visual Studio is a
       # multi-config generator: without -C, ctest on Windows finds every
       # test "not available" and runs none of them.
-      - run: cmake --build build --config Debug
+      - run: cmake --build build --config Debug --parallel 2
       - run: ctest --test-dir build -C Debug --output-on-failure
       # The same driver a contributor runs, on the platform that would
       # otherwise have no way to run it.
       - run: cmake -DMODE=quick -P scripts/verify.cmake
+        env:
+          # Bound the Windows analyzer build; don't cap Ninja on Unix.
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}
 
   # A shared library on every system: a DLL exports only what CF_API
   # marks, and everywhere else -fvisibility=hidden keeps the internals
@@ -511,6 +514,8 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-26.04
     env:
+      # Same runner, never more than two readers; the driver checks CPU capacity.
+      CF_AFL_WORKERS: "2"
       FUZZ_SECONDS: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 60 || 15 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -808,6 +813,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-26.04
+    env:
+      # Bound compilation only; test settings and coverage stay unchanged.
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: sudo apt-get update; sudo apt-get install -y clang clang-tidy clang-format
