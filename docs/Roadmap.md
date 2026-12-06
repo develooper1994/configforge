@@ -1040,7 +1040,8 @@ first user meets. In the order proposed:
     compile alone, never edited.
   Before MISRA (`docs/Compliance.md`) and before the P cards: moving the
   code after they have touched it is moving it twice. First step: a
-  table of the duplicated helpers across the readers, with line counts.
+  table of the duplicated helpers across the readers, with line counts:
+  table done (`docs/Layout.md`, kept true by `gate.helpers`; [X-18](plan/X-formats.md#x-18)).
 * 🟨 **Infrastructure behind abstractions.** Decided on 2026-11-19,
   every layer at once, in `docs/plan/A-architecture.md` (D-100 to
   D-108: the components under `lib/`, the vector library, one copy of

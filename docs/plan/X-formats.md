@@ -525,6 +525,7 @@ Common to the codec cards (so a card need not say it again):
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R gate.helpers` exit 0; `python3 scripts/generate/helpers.py --check` exit 0.
 * **stop if**: the Codemap does not list a function that `grep` finds (a Codemap generator gap: note the symbol, stop); three failures on the same thing.
 * **docs**: `CHANGELOG.md` under `## 1.9.0 — unreleased` (1.8.0 is released, `CHANGELOG.md:76`; the card belongs to 1.8.0's theme and the heading is the open one), `### Added`: "`docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (D-150)"; `docs/Roadmap.md` "The serialization sources, laid out by what they share" (line 1013): "table done (X-18)", the mark stays until X-21; D-150's first paragraph and its row in the index after D-112.
+* **Organiser's answers** (2026-12-06, the worker): the Codemap writes a file as its path in backticks, not `### file`; the list takes a fifth field (the decision) and an optional sixth (a note), as the table's last column needs them; the gate is `cmake/gates/GateHelpers.cmake`, skipped without Python like `gate.perfpage`; the CHANGELOG heading is `## 2.1.0 — unreleased`.
 
 <a id="x-19"></a>
 ## X-19 - The printers apart: one file a format's writer

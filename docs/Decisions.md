@@ -125,6 +125,7 @@ gets reopened every six months.
 | D-110 | Generators outside the tree | generators | **Decided** |
 | D-111 | The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch | benchmark, CI | **Decided** |
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
+| D-150 | The serialization sources: one helper once, a printer apart | serialize, layout | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | D-115 | The flags of a changed key | diff, definitions | **Decided** |
@@ -5165,6 +5166,12 @@ The matrix of every rule, the compliance report and the public headers' zero
 are later cards.
 
 **Status.** Built: N-19.
+
+## D-150 — The serialization sources: one helper once, a printer apart
+
+**Question.** How `lib/serialize/src/`'s files are laid out. **Decision.** By what they share, measured: a helper written in more than one reader is held once in `lib/text` or `lib/numeric` unless it differs on purpose, and the table of what is still repeated is `docs/Layout.md`, kept true by `gate.helpers`.
+
+**Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
 
 ## D-113 — A unit on an int definition
 
