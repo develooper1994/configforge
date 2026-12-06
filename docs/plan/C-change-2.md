@@ -210,7 +210,7 @@ Shared by every card here:
 * **needs**: C-8a (the report's `"misreads"` array)
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (95011b6a)
 * **decided**:
   * **The rule.** CFD021, severity `warning` (the program does the wrong thing, which is more than CFD018's `info`; an `error` would fail a build for what a person may have meant), id name in the catalogue `Misread: a key read that the contract does not have, or as another type` (`tools/doctor/engine.c:1015-1042`, after the CFD019 entry; CFD020 is H-8b's and its place is left). One finding for each misread. Key: the misread's key; no `at`. Messages: kind `undefined` -> `read as <wanted>, and no key of that name is defined`; kind `type` -> `read as <wanted>, but the key is <found>`. A report without `"misreads"` (a program that did not track, or an older library) gives nothing, said by nothing.
   * **Reading it.** A new `rmis` (`const char* key; const char* kind; const char* wanted; const char* found;`) in `tools/doctor/engine.h` after `rsrc` (line 71), `report` gets `rmis* mis; size_t nmis;` (after `nsrc`, line 89); `doctor_load` (`engine.c`) counts then reads them after the sources (the block that ends at `r->nsrc = count;`, `engine.c:238`), as `sources` is read there: `while (text_at(&r->doc, "misreads.%zu.key", count) != NULL) ++count;`, then `misreads.%zu.key`, `.kind`, `.wanted`, `.found`. A `kind` that is neither `undefined` nor `type` is skipped, so a later library's kind is not misread as these.
