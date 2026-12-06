@@ -480,7 +480,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **decided**: the member `unsigned reads;` is added to `cf_format_info` (`lib/serialize/src/codec.c:300-307`), after `max_depth`, and `CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format, unsigned* reads);` after `cf_format_holds` (`lib/serialize/src/codec.c:354`; declared in `lib/serialize/include/configforge/cf_serialize.h` beside `cf_format_holds`, line 305), with the same contract (`CF_TRUE` and `*reads` for a format of the table, whether or not this build has its codec; `CF_FALSE`, `*reads` untouched, for a name it does not know). The bits, an enum beside `CF_HOLDS_*`: `CF_READS_EVENTS = 1u << 0` (every built-in reader), `CF_READS_STREAM = 1u << 1` (the codec has a native `decode_stream`: M-6 to M-9; the fallback that feeds a whole input does not count), `CF_READS_DOM = 1u << 2` (every codec: M-14 reads through the events), `CF_READS_LAZY = 1u << 3` (the codecs M-15 implements: `grep -n lazy lib/serialize/src/*.c`), `CF_READS_IN_SITU = 1u << 4` (the codecs M-16 implements: `grep -n in_situ lib/serialize/src/*.c`). Each entry is written from what those cards built, not from a guess: a test in `lib/serialize/tests/test_holds.c` asserts, for every format of the table whose codec the build has, that `reads` has exactly the bits the codec's members and the cards' entry points show (a native `decode_stream` set, a lazy or in-situ entry point present), so the table cannot drift from the code. `configforge codec formats` (`tools/codec/formats.c`) prints a `reads` column and its page (`docs/Limits.md`, generated) carries it; M-17's `docs/Formats.md` table is made from `cf_format_reads`, not from an array of its own. Rejected: adding `CF_READS_EVENTS` alone before the ways exist (a bit with one value), a function per way.
 * **files**: `lib/serialize/src/codec.c`, `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/tests/test_holds.c`, `tools/codec/formats.c`; last: `docs/Limits.md` (generated), `docs/Decisions.md`, `docs/API.md` (generated), `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/K-7b main`. In `test_holds.c`: for each format of the table, `cf_format_reads` is true, has `CF_READS_EVENTS` and `CF_READS_DOM`, and its stream, lazy and in-situ bits equal what the codec offers; an unknown name returns `CF_FALSE`; **see it fail** (no function).
+  1. `git switch -c work/K-7b dev`. In `test_holds.c`: for each format of the table, `cf_format_reads` is true, has `CF_READS_EVENTS` and `CF_READS_DOM`, and its stream, lazy and in-situ bits equal what the codec offers; an unknown name returns `CF_FALSE`; **see it fail** (no function).
   2. The member, the bits and the function; fill each entry.
   3. The `reads` column of `tools/codec/formats.c`; `ctest --preset default` (the page test holds `docs/Limits.md` to the tool: regenerate it with the command its header names).
   4. Format; generators last; ACCEPT.
@@ -572,7 +572,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Rejected**: a fourth word for "may leave the object unusable" (it is a defect); guarantees for the internal names (outside the promise); one word per header (a header mixes `nothrow` accessors and failing calls).
 * **files**: `scripts/check/guarantees.py` (new), `scripts/check/guarantees_todo.txt` (new, written by the script), `scripts/check/nonlocal.txt` (new, comment lines only), `cmake/gates/GateGuarantees.cmake` (new), `cmake/ConfigForgeGates.cmake`, `docs/Guarantees.md` (new), `mkdocs.yml`, `lib/base/include/configforge/cf_error.h`, `lib/base/include/configforge/cf_alloc.h`, then `CHANGELOG.md`, `docs/Decisions.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9a main`. Write `guarantees.py` (the checks, `--write`, `--baseline`, `--todo`), `docs/Guarantees.md` with the first part and empty markers, `GateGuarantees.cmake`, the registration.
+  1. `git switch -c work/K-9a dev`. Write `guarantees.py` (the checks, `--write`, `--baseline`, `--todo`), `docs/Guarantees.md` with the first part and empty markers, `GateGuarantees.cmake`, the registration.
   2. See it fail: `ctest --preset default -R gate.guarantees --output-on-failure | tail -n 8` lists the 309 names as `no guarantee` (the to-do file is not there yet).
   3. `python scripts/check/guarantees.py --baseline .` then `--write .`; `ctest --preset default -R gate.guarantees` exit 0.
   4. Annotate the three names; run the gate (it says to remove them from the list); `--baseline` and `--write` again; exit 0.
@@ -599,7 +599,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The list** is rewritten by `python scripts/check/guarantees.py --baseline .` and the table by `--write .` at the end; the gate refuses a name that has a line and is still listed.
 * **files**: the headers named in "The set" under `lib/base/include/configforge/`, `lib/port/include/configforge/`, `lib/platform/include/configforge/`, `lib/text/include/configforge/` and `lib/serialize/include/configforge/`; `scripts/check/guarantees_todo.txt` and `docs/Guarantees.md` (both rewritten by the script); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9d main`. Delete this card's names from `scripts/check/guarantees_todo.txt` (the lines of the headers above); see it fail: `ctest --preset default -R gate.guarantees --output-on-failure | tail -n 8` lists them as `no guarantee`.
+  1. `git switch -c work/K-9d dev`. Delete this card's names from `scripts/check/guarantees_todo.txt` (the lines of the headers above); see it fail: `ctest --preset default -R gate.guarantees --output-on-failure | tail -n 8` lists them as `no guarantee`.
   2. Per header: read the declarations (`sed -n` at most 120 lines at a time) and the bodies through `docs/Codemap.md`; write each `Guarantee:` line; one commit a component, `K-9d: <component> guarantees`.
   3. A defect found: the test first, the fix, its own commit.
   4. `python scripts/check/guarantees.py --baseline .` and `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0.
@@ -626,7 +626,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Defects**: as K-9d decides (fixed under 40 lines and no signature, else named under "notes").
 * **files**: `lib/config/include/configforge/configforge.h`; `scripts/check/guarantees_todo.txt` and `docs/Guarantees.md` (rewritten by the script); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9e main`. Delete the header's names from `scripts/check/guarantees_todo.txt`; see it fail as K-9d's step 1 does.
+  1. `git switch -c work/K-9e dev`. Delete the header's names from `scripts/check/guarantees_todo.txt`; see it fail as K-9d's step 1 does.
   2. Annotate in file order, one commit a section of the header (the banners): `K-9e: <section> guarantees`; a defect found: test first, fix, own commit.
   3. `python scripts/check/guarantees.py --baseline .` and `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0.
   4. `CHANGELOG.md`. Format; codemap and apiref last; ACCEPT; commit `K-9e: guarantees for configforge.h`.
@@ -650,7 +650,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Defects**: as K-9d decides.
 * **files**: the four headers above; `scripts/check/guarantees_todo.txt` and `docs/Guarantees.md` (rewritten by the script); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9f main`. Delete the four headers' names from the to-do list; see it fail.
+  1. `git switch -c work/K-9f dev`. Delete the four headers' names from the to-do list; see it fail.
   2. Annotate, one commit a header: `K-9f: <header> guarantees`; a defect: test first, fix, own commit.
   3. `python scripts/check/guarantees.py --baseline .` and `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0.
   4. `CHANGELOG.md`. Format; codemap and apiref last; ACCEPT; commit `K-9f: guarantees for sources and the key space`.
@@ -676,7 +676,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Defects**: as K-9d decides.
 * **files**: the headers above; `scripts/check/guarantees_todo.txt` (deleted), `scripts/check/guarantees.py` (the sentence about the list in its docstring), `docs/Guarantees.md` (rewritten); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9g main` (after K-9e and K-9f). Delete the remaining names from the list; see it fail.
+  1. `git switch -c work/K-9g dev` (after K-9e and K-9f). Delete the remaining names from the list; see it fail.
   2. Annotate, one commit a header: `K-9g: <header> guarantees`; a defect: test first, fix, own commit.
   3. `python scripts/check/guarantees.py --baseline .` (an empty list), delete the file, `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0; and `grep -c "not yet" docs/Guarantees.md` shows the count line `not yet 0`.
   4. A negative proof in a scratch copy: a new `CF_API` name with no line is refused now that the list is gone.
@@ -708,7 +708,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Rejected**: a hook in `cf_default_allocator()` or a linker interposer (a global mutable seam in the library, D-101; the allocator is an argument everywhere it matters, and K-9b makes the last two places so); injecting I/O failures here (a different card: this is memory); a randomised failure schedule (the sweep is exhaustive and so reproducible).
 * **files**: `tests/support/cf_oom.h` (new), `lib/config/tests/test_oom.c`, `lib/config/tests/test_oom_paths.c` (new), `lib/config/tests/oom_paths.txt` (new), `lib/config/tests/CMakeLists.txt`, `lib/serialize/tests/test_oom_decode.c` (new), `lib/serialize/tests/CMakeLists.txt`, `lib/platform/tests/test_oom_file.c` (new) and its `CMakeLists.txt`, `lib/config/src/core/edit.c`, `lib/platform/src/file_layer.c`, `lib/platform/include/configforge/cf_file.h`, `scripts/check/oom.py` (new), `cmake/gates/GateOom.cmake` (new), `cmake/ConfigForgeGates.cmake`, then `CHANGELOG.md`, `docs/Safety.md` (a paragraph "Memory that runs out"), `docs/Decisions.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9b main` (after K-9g). Write `cf_oom.h`; convert `test_oom.c`; `ctest --preset default -R test_oom` exit 0 with the same checks.
+  1. `git switch -c work/K-9b dev` (after K-9g). Write `cf_oom.h`; convert `test_oom.c`; `ctest --preset default -R test_oom` exit 0 with the same checks.
   2. Write `oom.py`, its gate and an empty `oom_paths.txt`; see it fail: `ctest --preset default -R gate.oom --output-on-failure | tail -n 20` lists each public load or write name as `no sweep case or excuse`.
   3. The three allocator places (test first: a case in `test_oom_paths.c` that edits a configuration built with the failing allocator and expects `live` to move; it fails while `edit.c` takes malloc), each in its own commit.
   4. The cases, one commit a file: serialize, platform, config; each `ctest --preset default -R "test_oom"` exit 0 and each defect as decided.
@@ -893,7 +893,7 @@ feature is only a macro that is empty under C89.
   * **Rejected**: keeping the text always (memory for every user who does not need it); a big-number type of our own (an external dependency or a library inside the library).
 * **files**: `lib/config/include/configforge/configforge.h`, the builder and store sources found by the grep above, `lib/config/tests/test_number_text.c` (new), the bindings' sources and tests, then `docs/Guide.md` (a section "Numbers beyond double"), `CHANGELOG.md`, `docs/API.md` and `docs/Codemap.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-10a main`. Test first: `test_number_text.c` reads `{"a": 6.62607015e-34, "b": 12345678901234567890, "c": 1_000}` (JSON for a and b as JSON allows, TOML for c) with `keep_text` on and off; asserts the texts, NULL with the defaults, and the arena size equal with the defaults.
+  1. `git switch -c work/K-10a dev`. Test first: `test_number_text.c` reads `{"a": 6.62607015e-34, "b": 12345678901234567890, "c": 1_000}` (JSON for a and b as JSON allows, TOML for c) with `keep_text` on and off; asserts the texts, NULL with the defaults, and the arena size equal with the defaults.
   2. See it fail: `ctest --preset default -R number_text --output-on-failure | tail -n 20`.
   3. The options struct and its init; the text carried and stored; the getter. `ctest --preset default` exit 0.
   4. Bindings and their tests; the Guide section.
@@ -918,7 +918,7 @@ feature is only a macro that is empty under C89.
   * **Rejected**: changing either default (the maintainer, 2026-11-27).
 * **files**: `lib/numeric/src/` (the float reader, found by `grep -rn "cf_text_to_f64" lib/numeric`), the TOML and YAML readers and writers in `lib/serialize/`, `lib/config/tests/test_number_options.c` (new), then `docs/Guide.md` ("Numbers beyond double"), `CHANGELOG.md`, generated docs.
 * **steps**:
-  1. `git switch -c work/K-10b main`. Test: `1e-400` with each underflow value; `inf`, `-inf`, `nan` in TOML and `.inf`, `.nan` in YAML with each nonfinite value; defaults equal to today's results.
+  1. `git switch -c work/K-10b dev`. Test: `1e-400` with each underflow value; `inf`, `-inf`, `nan` in TOML and `.inf`, `.nan` in YAML with each nonfinite value; defaults equal to today's results.
   2. See it fail: `ctest --preset default -R number_options --output-on-failure | tail -n 20`.
   3. The change; `ctest --preset default` exit 0; the conformance suites unchanged (`ctest --preset default -R conformance`).
   4. Format; codemap and apiref last; ACCEPT; commit `K-10b: underflow and infinity as options, the defaults as today`.
@@ -946,7 +946,7 @@ feature is only a macro that is empty under C89.
   * **Rejected**: a big-number type of our own (a library inside the library, or a dependency); reading such a number as a `double` (it loses digits and would change what a program is told); making this the default (the maintainer: defaults of numbers do not change).
 * **files**: `lib/config/include/configforge/configforge.h`, `lib/config/include/configforge/cf_keyspace.h`, the number readers found by `grep -rn "CF_REASON_NUMBER_RANGE" lib --include=*.c`, `lib/serialize/src/json.c`, `lib/serialize/src/toml.c`, `lib/serialize/src/yaml.c` and the emitters beside them, `lib/config/tests/test_number_overflow.c` (new), the bindings' sources and tests, then `docs/Guide.md` ("Numbers beyond double"), `CHANGELOG.md`, `docs/API.md` and `docs/Codemap.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-10c-m main` (after K-10a and K-10b). Test first: `test_number_overflow.c` reads `{"a": 123456789012345678901234567890, "b": 1e999, "c": -9223372036854775809, "d": 42}` as JSON and the same in TOML and YAML, with the default (refused: `CF_REASON_NUMBER_RANGE`, the same message as before this card, byte for byte), with `CF_OVERFLOW_TEXT` (a, b, c read as text and by `cf_get_number_text`, d an int), with a definition of type int on `a` (refused), with a text definition (accepted), and `cf_emit` back to JSON, TOML and YAML (the literal, bare) and to CBOR (`CF_E_CONVERT`).
+  1. `git switch -c work/K-10c-m dev` (after K-10a and K-10b). Test first: `test_number_overflow.c` reads `{"a": 123456789012345678901234567890, "b": 1e999, "c": -9223372036854775809, "d": 42}` as JSON and the same in TOML and YAML, with the default (refused: `CF_REASON_NUMBER_RANGE`, the same message as before this card, byte for byte), with `CF_OVERFLOW_TEXT` (a, b, c read as text and by `cf_get_number_text`, d an int), with a definition of type int on `a` (refused), with a text definition (accepted), and `cf_emit` back to JSON, TOML and YAML (the literal, bare) and to CBOR (`CF_E_CONVERT`).
   2. See it fail: `ctest --preset default -R number_overflow --output-on-failure | tail -n 20`.
   3. The member, the flag, the readers' branch, the emitters; `ctest --preset default` exit 0; `ctest --preset default -R conformance` unchanged.
   4. Bindings and their tests; the Guide section.

@@ -62,7 +62,7 @@ index (docs/Decisions.md:30-132).
   * **D-159, to be appended to `docs/Decisions.md` (and its index row, status **Decided**, blocks "documents"):** "## D-159 — One decision, one file. Question: how does a reader open one decision of 111 without scrolling past the rest? Options: keep one file and add an outline (the site already has one; the file stays 5,000 lines for an agent that reads by line); split by theme (a decision belongs to several themes); one file per decision. Trade-off: one file per decision costs 111 files and a link rewrite; it makes a decision's address its path, so a card cites it exactly and a worker reads it alone. Recommendation and decision: one file per decision, `docs/decisions/D-<n>.md`, the index kept in `docs/Decisions.md` with a link per row; the tools that find a decision by number (the card brief, the limits gate) follow, and `gate.decisions` keeps the index and the files together. Rejected: a generated single file (it would be the file this removes). Consequence: a new decision is a file and an index row."
 * **files**: `scripts/work/brief.py`, `tests/work/test_brief.py`, `tests/work/data/docs/decisions/D-71.md` (new), `tests/work/data/docs/plan/fixture.md`, `tests/work/CMakeLists.txt`, `cmake/gates/GateLimits.cmake`, `scripts/check/decisions.py` (new), `tests/work/test_decisions.py` (new), `cmake/ConfigForgeGates.cmake`, `docs/Decisions.md` (D-159 and its row), `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/G-1a main`.
+  1. `git switch -c work/G-1a dev`.
   2. Test first. The fixture is `tests/work/data/` (copied whole by `test_brief.py`, lines 15-22): add `tests/work/data/docs/decisions/D-71.md` (first line `## D-71 — Split`, one body line `Split decision content.`), cite `D-71` in `tests/work/data/docs/plan/fixture.md` where it cites `D-70` (read that file first), and add `"--- docs/Decisions.md, D-71"` and `"Split decision content."` to the `parts` list at `tests/work/test_brief.py:26-38`. D-70 stays in the fixture's `docs/Decisions.md` (the fallback).
   3. See it fail: `ctest --preset default -R work.brief --output-on-failure 2>&1 | tail -n 20` fails on D-71.
   4. Change `resolve` in `scripts/work/brief.py:69-92` as decided; run `ctest --preset default -R work.brief`: passes, and D-70 still passes.
@@ -95,7 +95,7 @@ index (docs/Decisions.md:30-132).
   * **Cards and notes** in `docs/plan/*.md`, `docs/research/*.md` and `HANDOFF.md` cite `docs/Decisions.md:<range>` (read cold 2026-11-26: 16 in docs/plan and HANDOFF, 10 in docs/research/concurrent-access.md and threads-and-processes.md): `grep -rn "Decisions\.md:[0-9]" docs HANDOFF.md`; each such citation is rewritten to `docs/decisions/D-<n>.md` by hand (the range's decision is the heading above it in the old file; `git show main:docs/Decisions.md | sed -n <range>p` finds it). If more than 40 are found, stop (a split card for the citations). `docs/plan/G-guides.md` itself cites Decisions.md ranges (`docs/Decisions.md:11-26`, `30-132`): rewrite those too, to `docs/Decisions.md` "the index" or the file named.
 * **files**: `scripts/docs/split_decisions.py` (new), `docs/decisions/*.md` (111 new), `docs/Decisions.md`, `scripts/generate/limits.cmake`, `docs/Limits.md` (generated), `docs/Maintaining.md`, `mkdocs.yml`, `docs/plan/*.md`, `docs/research/*.md` and `HANDOFF.md` (citations), `tests/work/test_split_decisions.py` (new), `tests/work/CMakeLists.txt`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/G-1b main` (after G-1a has landed).
+  1. `git switch -c work/G-1b dev` (after G-1a has landed).
   2. Record the oracle first: `git show main:docs/Decisions.md | grep -c "^## D-"` (the count of sections) and `git show main:docs/Decisions.md | wc -c`.
   3. Write `scripts/docs/split_decisions.py` with a `--check` mode that, from the new files, compares the total character count of the preface, the foot and the files with step 2's byte count, within the difference the rewritten links make (order is not compared: the old file's sections are not in numeric order): it prints `decisions: <n> moved, <m> links rewritten, <k> anchors unresolved`.
   4. Test first, `tests/work/test_split_decisions.py` (arguments `<scripts/docs/split_decisions.py> <build dir>`, registered as `work.split_decisions`; it imports `sections` from `scripts/work/brief.py` by path): a fixture `Decisions.md` of three decisions, the last followed by `---` and a `## Closing` heading (the foot stays in the index file) (one with a fenced block containing a `## D-99` line, one with a link `](Design.md)` and one with `](#d-02-title)`); expect three files, the fenced line kept inside its decision, the links rewritten, the index linked. See it fail, write the script, see it pass.
@@ -127,7 +127,7 @@ index (docs/Decisions.md:30-132).
   * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1514-1523`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed is rewritten to the new line numbers by `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
 * **files**: `scripts/docs/move_done.py` (new), `tests/work/test_move_done.py` (new), `docs/Done.md` (new), `docs/Roadmap.md`, `tests/work/CMakeLists.txt`, `mkdocs.yml` (nav: after the `Roadmap` entry, whichever group holds it: `grep -n Roadmap mkdocs.yml`; add `Done: docs/Done.md` beside it, same indent), `docs/Maintaining.md`, `docs/plan/*.md` and `HANDOFF.md` (citations), `CHANGELOG.md`.
 * **steps**:
-  1. `git switch -c work/G-2 main`.
+  1. `git switch -c work/G-2 dev`.
   2. Count first: `grep -c "^\* 🟩\|^### 🟩" docs/Roadmap.md` and `wc -l docs/Roadmap.md`; write both in the commit message.
   3. Test first, `tests/work/test_move_done.py` (arguments `<scripts/docs/move_done.py> <build dir>`, registered as `work.move_done`): a fixture Roadmap with a 🟩 bullet (two continuation lines), a 🟨 bullet, a `### 🟩 Heading` section and an "At a glance" row; expect the 🟩 pieces in the fixture Done page under their parent headings, the 🟨 bullet unmoved, the table untouched but for the link, a second run changing nothing, `--check` exit 1 before and 0 after. See it fail, write the script, see it pass.
   4. Run on the real file; `git diff --stat docs/Roadmap.md docs/Done.md`: the lines removed from the Roadmap equal the lines added to Done.md minus the headings and preface (print both in the script's last line).
@@ -157,7 +157,7 @@ index (docs/Decisions.md:30-132).
   * **D-160, text to be added (the file `docs/decisions/D-160.md`, G-1b having landed, and an index row `| [D-160](decisions/D-160.md) | A page's code is a tested file | documents | **Decided** |`; before G-1b this card does not open):** "## D-160 — A page's code is a tested file. Question: how does a short guide stay true? Options: code typed into the page; code extracted from the page into a test; the page includes regions of a file that a test builds and runs. Trade-off: the first rots; the second makes the test the page's hostage; the third keeps one source and one check. Decision: the page includes marked regions of an example, and `gate.start` compares them; the example is built and run by its own test, and the page's output block is the example's recorded output. Consequence: a change to an example that changes a region fails `gate.start` until the page follows."
 * **files**: `examples/c/start.c` (new), `examples/c/start.expected` (new), `examples/c/CMakeLists.txt`, `docs/start/c.md` (new), `scripts/check/start.py` (new), `tests/work/test_start.py` (new), `tests/work/CMakeLists.txt`, `cmake/ConfigForgeGates.cmake`, `mkdocs.yml`, `README.md` (one line), `docs/Guide.md` (one line near lines 1-10), `docs/decisions/D-160.md` (new) and its row in `docs/Decisions.md`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/G-3 main`.
+  1. `git switch -c work/G-3 dev`.
   2. Test first, `tests/work/test_start.py` (arguments `<scripts/check/start.py> <build dir>`, registered as `work.start`): a temp tree with `docs/start/x.md` and `examples/x.c`; cases: block equal passes; one line changed fails with the message above; a missing region fails; a page with no marker fails; an output block that differs from `.expected` fails; an empty `docs/start/` passes.
   3. See it fail (no script), write `scripts/check/start.py`, see it pass: `ctest --preset default -R work.start`.
   4. Write `examples/c/start.c` (at most 40 lines, C89, regions 1 to 5 as the page's headings 2 to 5 need) from `explain_demo.c`. Build and run: `cmake --preset default && cmake --build --preset default --target start && ctest --preset default -R "example\.start$"`; record the output into `examples/c/start.expected` (strip no line; the example prints no time or path that varies, else the example is changed so it does not).
@@ -184,7 +184,7 @@ index (docs/Decisions.md:30-132).
   * Built by `examples/cpp/CMakeLists.txt`: add `start` to the `foreach(ex tier0 tier1 layers ...)` list (lines 5-16; the target is `start_cpp`, C++98 with `-pedantic -Werror`, so the program is C++98: no `auto`, no `nullptr`), and run with `example_expect(start_cpp ${CMAKE_CURRENT_BINARY_DIR}/start-run <regex>...)` as G-3 does for C (the test is `example.start_cpp`; `tier0`/`tier1` use a bare `add_test`, not the model).
 * **files**: `examples/cpp/start.cpp`, `examples/cpp/start.expected`, `examples/cpp/CMakeLists.txt`, `docs/start/cpp.md`, `mkdocs.yml`, `README.md`, `docs/Guide.md`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/G-4 main`.
+  1. `git switch -c work/G-4 dev`.
   2. See it fail: write `docs/start/cpp.md` first with the markers pointing at `examples/cpp/start.cpp`; `ctest --preset default -R "gate\.start"` fails (no file).
   3. Write `examples/cpp/start.cpp` (at most 40 lines), build, run, record `start.expected`.
   4. `ctest --preset default -R "gate\.start|example\.start_cpp"` exit 0.
@@ -209,7 +209,7 @@ index (docs/Decisions.md:30-132).
   * Built and run as the other Rust examples are: cargo finds an example through a `[[example]]` entry in `bindings/rust/Cargo.toml` (lines 28-31 show `tier0`: `name = "start"`, `path = "../../examples/rust/start.rs"`), and `examples/rust/CMakeLists.txt` registers `rust_expect(start ${CMAKE_CURRENT_BINARY_DIR}/start-run <regex>...)` (test `example.start_rust`; `file(MAKE_DIRECTORY)` for the directory as `tier0-run` is made there), one regex a line of `start.expected`. A machine without cargo skips the example test as the others are; `gate.start` still checks the page against the file and the recorded output.
 * **files**: `examples/rust/start.rs`, `examples/rust/start.expected`, `bindings/rust/Cargo.toml`, `examples/rust/CMakeLists.txt`, `docs/start/rust.md`, `mkdocs.yml`, `README.md`, `docs/Guide.md`, `CHANGELOG.md`.
 * **steps**:
-  1. `git switch -c work/G-5 main`.
+  1. `git switch -c work/G-5 dev`.
   2. See it fail: page first, markers pointing at the missing file; `ctest --preset default -R "gate\.start"` fails.
   3. Write `examples/rust/start.rs` (at most 40 lines); `cargo fmt --check` and `cargo clippy` on it as the rust examples are checked (`grep -n "clippy\|fmt" .github/workflows/ci.yml | head`); run it; record `start.expected`.
   4. `ctest --preset default -R "gate\.start|example\.start_rust"` exit 0 (the preset needs `-DCF_RUST=ON`: `docs/Guide.md:1553`; without cargo the test is absent, say so).
@@ -234,7 +234,7 @@ index (docs/Decisions.md:30-132).
   * The item is marked 🟩 here, and `python scripts/docs/move_done.py` (G-2) moves it to `docs/Done.md`.
 * **files**: `examples/python/start.py`, `examples/python/start.expected`, `examples/python/CMakeLists.txt`, `docs/start/python.md`, `mkdocs.yml`, `README.md`, `docs/Guide.md`, `CHANGELOG.md`, `docs/Roadmap.md`, `docs/Done.md`.
 * **steps**:
-  1. `git switch -c work/G-6 main`.
+  1. `git switch -c work/G-6 dev`.
   2. See it fail: page first; `ctest --preset default -R "gate\.start"` fails.
   3. Write `examples/python/start.py` (at most 40 lines; `ruff check` and `ruff format --check` clean, as `gate.ruff`); run it; record `start.expected`.
   4. `ctest --preset default -R "gate\.(start|ruff)|example\.start_python"` exit 0.
@@ -262,7 +262,7 @@ index (docs/Decisions.md:30-132).
   * **No D-number**: a recipe decides nothing a reader of the code needs.
 * **files**: `examples/c/recipe_otel.c` (new), `examples/c/recipe_report.c` (new), `examples/c/CMakeLists.txt`, `docs/recipes/report.rego` (new), `docs/recipes/report.cue` (new), `docs/recipes/report-bad.json` and `report-good.json` (new, written by `recipe_report` and kept), `scripts/check/recipes.cmake` (new), `scripts/check/start.py`, `tests/work/test_start.py`, `examples/CMakeLists.txt` (the two recipe tests), `docs/Guide.md`, `CHANGELOG.md`, `docs/Roadmap.md`, `docs/Done.md`.
 * **steps**:
-  1. `git switch -c work/G-7 main` (after G-2 and G-3).
+  1. `git switch -c work/G-7 dev` (after G-2 and G-3).
   2. Test first: write `examples/c/recipe_report.c`, `scripts/check/recipes.cmake` and the two JSON reports from a real run of the example; `ctest -R recipes` fails (no rego, no cue).
   3. See it fail: run it; the failure names the missing file. Write `report.rego` and `report.cue`; both tests pass where `opa` and `cue` are installed (`opa version`, `cue version`); on a machine without them record in the commit message that the two were not run, and CI will not run them either (see decided).
   4. Write `examples/c/recipe_otel.c`; build and run; its output is a JSON line per event; the expect regex proves `"configforge.event"` is in it.
@@ -294,7 +294,7 @@ index (docs/Decisions.md:30-132).
   * **D-162, text to be added:** "## D-162 — The playground is the library, in the page, with no shim library. Question: how does a reader try the library with nothing installed? Options: a server that runs it (a service to run and secure); WebAssembly with a WASI shim from a package registry (a dependency and a supply chain for a page); WebAssembly with the 60 lines of imports this library needs, fed from memory. Decision: the third. The library takes its input from memory and prints to a buffer, so the page needs no file system; the wasm file is built with the site and never committed. Consequence: the playground is the library's own tier-2 build; if it breaks, the docs job fails."
 * **files**: `playground/playground.c`, `playground/CMakeLists.txt`, `playground/tests/test_play.c` (new), `CMakeLists.txt` (one `add_subdirectory`), `docs/playground.md`, `docs/playground/play.js`, `docs/playground/shim.js` (new), `scripts/check/playground_node.js`, `.github/workflows/docs.yml`, `scripts/check/check_docs.py`, `mkdocs.yml` (nav: Home group, `Playground: docs/playground.md`), `.gitignore`, `cmake/toolchains/wasm32-wasi.cmake` (comment: 18 to 21), `docs/decisions/D-162.md` (new) and its row in `docs/Decisions.md` (`| [D-162](decisions/D-162.md) | The playground is the library, in the page | documents | **Decided** |`), `docs/Dependencies.md` (clang, lld, wasi-libc already named at line 70: add "and the playground"), `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/G-8 main`.
+  1. `git switch -c work/G-8 dev`.
   2. Test first: `playground/tests/test_play.c` with the three cases; `cmake --preset default && ctest --preset default -R playground` fails (no source).
   3. See it fail: build errors name `playground.c`. Write `playground/playground.c`; the host test passes.
   4. The wasm build: `cmake -S . -B build-wasm --toolchain cmake/toolchains/wasm32-wasi.cmake -DCF_PROFILE=minimal -DCF_BUILD_TESTING=ON && cmake --build build-wasm --target playground`; `ls -l build-wasm/playground/playground.wasm` under 1 MiB. Where clang, wasm-ld or node is missing, say so and do the rest; CI judges (as `verify -DEXTRA=wasm` skips).
@@ -325,7 +325,7 @@ index (docs/Decisions.md:30-132).
   * **Publishing.** Pushing the fork to a public place and writing about it is the maintainer's, a card of its own: **G-9-m** (parked, 2.3.0, waits on "the maintainer publishes the fork and the text").
 * **files**: the clone (outside the tree); in this repository only `docs/plan/G-guides.md` (this card's notes), `docs/Roadmap.md` (the findings as ideas), `CHANGELOG.md` (nothing unless a fix lands).
 * **steps**:
-  1. `git switch -c work/G-9 main`.
+  1. `git switch -c work/G-9 dev`.
   2. `git clone https://github.com/tinyproxy/tinyproxy build-g9/tinyproxy && git -C build-g9/tinyproxy switch -c configforge-port`; build it unchanged; run it with its sample configuration and record what it does (`tinyproxy -h` or its log's first lines) into the card's notes.
   3. Write the contract for its keys in the daemon's own style, tied to the sample configuration (the "See it fail" is that the daemon, built against this library with the old parser removed, refuses the sample file until the contract matches: run it, see the refusal, fix the contract).
   4. Replace the parser by calls to this library (`add_subdirectory` of this repository's path in the clone's build, or `pkg-config configforge` from a local install: the card uses the second so the clone shows what a user sees).

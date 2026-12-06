@@ -54,7 +54,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Not in this card**: the C++, Rust and Python bindings. If a gate demands a wrapper for every public C function, stop and say which.
 * **files**: `lib/config/include/configforge/cf_emit.h`, `lib/config/src/bridge/emit.c`, `lib/config/tests/test_emit.c`, `examples/c/settings.c`, `docs/Guide.md` (lines 977-981: the paragraph that holds `cf_emit(cfg, "json", CF_EMIT_CONFIGURED`), `cmake/configforge.symbols` (`cf_emit_file`, after `cf_emit`, line 104: a public name, `gate.abi`), `CHANGELOG.md`; last: `docs/Codemap.md`, `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/F-1b main` (after F-1a has landed: `grep -n cf_file_replace lib/platform/include/configforge/cf_file.h` must find it, else stop).
+  1. `git switch -c work/F-1b dev` (after F-1a has landed: `grep -n cf_file_replace lib/platform/include/configforge/cf_file.h` must find it, else stop).
   2. In `test_emit.c` add `test_emit_file`: a configuration emitted to `cf_ef.json` with options NULL and read back by `cf_builder_file` gives the same `server.port`; `format` NULL with `.toml` writes TOML; a name with no known extension and NULL format fails with `cannot tell the format`; an `ini` file asked to hold an array is refused (`cf_emit`'s message) and a file `cf_ef.ini` written before holds its old bytes; a path in a directory that does not exist fails with `cannot write` and the path; with `cf_file_options` set to `CF_SYNC_PLATFORM` and `CF_BUF_FULL` the file reads back the same.
   3. See it fail: `cmake --build --preset default --target test_emit 2>&1 | tail -n 20` (undeclared `cf_emit_file`).
   4. Add the declaration, the function (inside `#if CF_WITH_EMIT`, and the fallback beside `emit.c:348`) and the line of `cmake/configforge.symbols`. `ctest --preset default -R "test_emit|gate.abi"`.
@@ -98,7 +98,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **D-128** (after D-127, "An override file is a file source that cf_write commits to"): Question: how a program keeps what its user changed when no store is there. Options: a writable file source (decided); a `cf_emit` call by the program (today; F-1b only makes it safe); wave 6's editing of the user's own file (a different thing: the user's layout kept). Decision: the bullets above, in the same order. Rejected: an implied grant, the format as an argument (it is an option), a flag in the file source's word, a lock file by existence, storing `meta`.
 * **files**: `lib/config/include/configforge/configforge.h`, `lib/config/include/configforge/cf_source.h`, `lib/config/include/configforge/cf_emit.h`, `lib/config/src/bridge/file.c`, `lib/config/src/bridge/emit.c`, `lib/config/src/core/config.c`, `lib/config/tests/test_overrides.c` (new), `lib/config/tests/CMakeLists.txt` (after `test_write`, line 54), `cmake/configforge.symbols` (`cf_builder_overrides`, public, after `cf_builder_file`, line 44), `cmake/configforge.internal.symbols` (`cfi_emit_keyspace`, `cf_source_file_overrides`, `cfi_overrides_write`, in sorted place); last: `CHANGELOG.md`, `docs/Decisions.md`, `docs/Guide.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-2a main` (after F-1a has landed).
+  1. `git switch -c work/F-2a dev` (after F-1a has landed).
   2. Write `test_overrides.c`, C89, after `test_write.c:1-60`'s way of building a configuration with a contract. Cases: (a) no file yet: `cf_write(cfg, "user", {server.port=9000, log.level="debug"}, 2, "t", &err)` creates `cf_ov.json`, a new `cf_builder_file` build reads both, and `cf_explain` of `server.port` names `user` and `cf_ov.json:` with a line and a column; (b) a second write that sets `log.level` and adds `tls.enabled` keeps `server.port`; (c) `CF_WRITE_DELETE` of `log.level` removes it from the file and a rebuilt configuration shows the default again; (d) not granted: `CF_E_POLICY`, the file as it was (absent, or its bytes); (e) the contract refuses `server.port` = 99999: `CF_E_VALIDATE`, the file's bytes unchanged; (f) the file holds `{ bad`: the write returns `CF_E_SOURCE` with `cf_ov.json:1` in the message and the file's bytes unchanged; (g) `cf_derive` a configuration, then `cf_write` through the derived one works; (h) by name: `cf_ov.toml`, `cf_ov.ini` (a dotted key is a section), `cf_ov.yaml`, `cf_ov.cbor` (`#if CF_WITH_CBOR`; read back with `cf_builder_file`), each guarded by its `CF_WITH_*`; (i) `cf_ov.xml` and `cf_ov.zzz` fail `cf_builder_create` with `CF_E_CAPABILITY` and the words above; (j) `CF_ENCODING_UTF16LE` in `encoding` fails the same way; (k) an emit refusal (`cf_ov.ini` and an array key) leaves the old bytes; (l) (amended 2026-11-26) `cfi_overrides_write` with a `between` that, the first time it is called, rewrites `cf_ov.json` through `fopen "wb"` to a document that holds `other.key`: the write returns `CF_TRUE`, and a rebuilt configuration shows both `other.key` and the written key; (m) a `between` that rewrites the file differently every time it is called: the write returns `CF_FALSE`, `err.code` is `CF_E_SOURCE`, the message contains `changed while it was written; try again`, `between` was called 3 times and the file holds the last rewrite. Add `test_overrides` to the test list.
   3. See it fail: `cmake --build --preset default --target test_overrides 2>&1 | tail -n 20` (undeclared `cf_builder_overrides`); say so in the commit message.
   4. Refactor `emit.c` as decided and run `ctest --preset default -R "emit|roundtrip|golden"`: unchanged results before anything else is added.
@@ -135,7 +135,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * No library change. If the example's output differs by one byte, the card changes the example, not the test.
 * **files**: `examples/c/settings.c`, `docs/Guide.md` (lines 44 and 977-981, where `settings.c` is described); last: `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/F-2b main` (after F-2a and F-1b).
+  1. `git switch -c work/F-2b dev` (after F-2a and F-1b).
   2. See the example's own test pass as it is: `ctest --preset default -R example.settings 2>&1 | tail -n 15` (the output it checks is this card's oracle).
   3. Make the change as decided; `cmake --build --preset default --target settings && ctest --preset default -R example.settings`.
   4. See it fail: make `load()` skip `cf_builder_writable`; `--set` must print the `may not be written: nothing granted it` message and the test must fail; put it back.
@@ -188,7 +188,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **D-129** (after D-128, "A document edit is a splice, and it is checked by reading it back"): Question: how to edit a hand-written file without destroying what a person wrote (`cf_emit.h:1-13`). Options: **a concrete syntax tree** every codec maintains (rejected: it is the reader's second copy, in every format, and "slightly wrong" is silent); **rewrite through the encoder** (rejected for text formats: comments and layout are lost; used for CBOR, which has neither); **a splice at the place the reader gives, checked by reading back** (decided). Decision: the bullets above. Held to: `test_docedit`'s checker cases, and each format's sweep (F-3b..g).
 * **files**: `lib/serialize/include/configforge/cf_docedit_engine.h` (new), `lib/serialize/src/docedit.c` (new), `lib/serialize/CMakeLists.txt` (sources), `lib/config/tests/test_docedit.c` (new: in config's tests because `tests/support/cf_kv_codec.h` includes `configforge.h`; it reaches the engine through `libconfigforge`, which carries the serialization sources, D-100), `lib/config/tests/CMakeLists.txt` (`test_docedit` after `test_write`, line 54), `cmake/configforge.internal.symbols`; last: `CHANGELOG.md`, `docs/Decisions.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3a main` (after F-1a and F-2a).
+  1. `git switch -c work/F-3a dev` (after F-1a and F-2a).
   2. Write `test_docedit.c`, C89, with a toy editor of its own over the `kv` codec of `tests/support/cf_kv_codec.h` (one `key: value` a line, `#` comments; "the shape of an integration with another parser"): `kv_apply` replaces the text after `: ` on the key's line (set), appends `key: value\n` (add), deletes the line (unset). Cases: (a) positions: `cfi_docedit` on `# c\nport: 8080\nhost: a\n` records `port` at line 2, col 7; (b) set keeps the comment and the other line byte for byte; (c) add appends; (d) unset removes one line; (e) the checker: a deliberately wrong editor (replaces a different line) is refused with `would change` and `*out == NULL`; an editor that returns a document the reader refuses is refused with the reader's message; (f) a change naming `a.count`, a table, or an array's end is refused with the words above (use a document in the JSON codec of the build for the array and table cases, `#if CF_WITH_JSON`, through a toy editor that must never be reached); (g) `cfi_docedit` on `cbor` (`#if CF_WITH_CBOR`, `CF_WITH_EMIT`): set one value of a document and see the others unchanged, with no editor; (h) `xml` is `CF_E_CAPABILITY` with the words above (`#if CF_WITH_XML`); (i) `cfi_doc_splice` with `to < from` is false.
   3. See it fail: `cmake --build --preset default --target test_docedit 2>&1 | tail -n 20` (no `cf_docedit_engine.h`); say so in the commit.
   4. Write the header and `docedit.c`: the recorder, the byte computation, the splice, the dispatch, the checker; cases (a) and (i) pass first, then the rest. `ctest --preset default -R "test_docedit|gate"`.
@@ -220,7 +220,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Refused**: a change inside an array beyond setting a member (F-3a's words).
 * **files**: `lib/serialize/src/json_edit.c` (new), `lib/serialize/src/json.c` (`cfi_json_put_value` factored out; no behaviour change), `lib/serialize/include/configforge/cf_docedit_engine.h`, `lib/serialize/CMakeLists.txt`, `lib/serialize/src/docedit.c` (the table of editors), `lib/config/tests/test_docedit.c` (the sweep, a new function `test_json`), `cmake/configforge.internal.symbols`; last: `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3b main` (after F-3a).
+  1. `git switch -c work/F-3b dev` (after F-3a).
   2. In `test_docedit.c` add `test_json` (`#if CF_WITH_JSON`): ten documents (compact; indented with 2 and with 4 spaces; tabs; CRLF; a member per line and several per line; a nested array of scalars; JSON5 with comments before, between and after members and a trailing comma; a string with escapes and a surrogate pair; numbers of every kind). **The sweep**: for every scalar of every document, `set` it to a text, an integer and `null` and see that the new document reads as the old with that value changed and that **every byte before the value's token and after it is as it was** (compared in the test, not by the checker); for every scalar, `unset` it and see the same of the rest; for a handful of absent keys (`x`, `a.x`, `a.b.x` into an existing and into a missing parent) `set` and see the member at the end of its object. Named cases for each rule above (the empty object, the one-line object, the comment after a removed member, the last member).
   3. See it fail: `cmake --build --preset default --target test_docedit && ctest --preset default -R test_docedit 2>&1 | tail -n 20` (no editor: `cannot be edited in place`).
   4. Write `json_edit.c`; register it; factor `cfi_json_put_value`. `ctest --preset default -R "test_docedit|test_json5|test_roundtrip"`.
@@ -250,7 +250,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * Neither format's `caps` change (`properties` stays "read" in `cf_codec_kind`; the editor table is separate from the codec's flags): `configforge codec formats` and the generated table in `docs/Formats.md:31-42` are untouched; the row "Write" of the `.properties` line of the hand-written table is `edited in place (wave 6)`.
 * **files**: `lib/serialize/src/ini_edit.c`, `lib/serialize/src/properties_edit.c` (new), `lib/serialize/src/ini.c` (factoring), `lib/serialize/include/configforge/cf_docedit_engine.h`, `lib/serialize/CMakeLists.txt`, `lib/serialize/src/docedit.c`, `lib/config/tests/test_docedit.c` (`test_ini`, `test_properties`), `cmake/configforge.internal.symbols`; last: `docs/Formats.md` (the `.properties` and INI rows), `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3c main` (after F-3a).
+  1. `git switch -c work/F-3c dev` (after F-3a).
   2. Add `test_ini` and `test_properties` with the sweep of F-3b (set, unset, every byte outside the token as it was) over eight documents each: comments with `#` and `;`, blank lines, CRLF, sections and root keys, `name[]` arrays, a value with trailing blanks; properties: `=`, `:` and blank separators, a continuation, escapes `é` and a UTF-8 character, a key with an escaped space. Named cases for add into an existing and a missing section and for the end-of-file line break.
   3. See it fail (no editor).
   4. Write the editors; factor `cfi_ini_put_value`. `ctest --preset default -R "test_docedit|test_properties|test_roundtrip"`.
@@ -280,7 +280,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Not here**: adding a key, or anything that needs an array of tables to change (a `set` of a value under `[[x]]` is only a replacement and is here): F-3e.
 * **files**: `lib/serialize/src/toml_edit.c` (new), `lib/serialize/src/toml.c` (factoring), `lib/serialize/include/configforge/cf_docedit_engine.h`, `lib/serialize/CMakeLists.txt`, `lib/serialize/src/docedit.c`, `lib/config/tests/test_docedit.c` (`test_toml`), `cmake/configforge.internal.symbols`; last: `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3d main` (after F-3a).
+  1. `git switch -c work/F-3d dev` (after F-3a).
   2. `test_toml` with the sweep of F-3b over ten documents: tables and dotted keys, inline tables, arrays over several lines, multi-line strings, `[[x]]`, dates, comments everywhere, CRLF; named cases for removing a key from an inline table, a multi-line value and a dotted key.
   3. See it fail (no editor).
   4. Write the editor; factor `cfi_toml_put_value`. `ctest --preset default -R "test_docedit|test_toml"`.
@@ -309,7 +309,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Refused by name** (`CF_E_CAPABILITY`): the parent is an inline table (`'<key>' is in an inline table; set the table whole`), the parent is an element of `[[x]]` (`'<key>' is in an array of tables; an array's length is changed by writing the array`), or the new key would be both a value and a table (`CF_E_KEY`).
 * **files**: `lib/serialize/src/toml_edit.c`, `lib/config/tests/test_docedit.c` (`test_toml_add`); last: `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3e main` (after F-3d).
+  1. `git switch -c work/F-3e dev` (after F-3d).
   2. `test_toml_add`: for each of the ten documents of F-3d and for keys `zz`, `a.zz`, `a.b.zz` (existing parents), `n.zz` and `n.m.zz` (missing parents), `set` a text and see the reread equal to the old plus the key, the bytes before the insertion and after it unchanged (compared in the test), and the key's own line where the rules above put it; the three refusals by name; a root key in a document that begins with a header.
   3. See it fail (the editor refuses to add).
   4. Add; `ctest --preset default -R "test_docedit|test_toml"`.
@@ -338,7 +338,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Unset**: a block mapping entry is the key's line and every line more indented than it (its children); a comment line after it that is less indented stays. An entry in a flow mapping or a sequence element is refused (`'<key>' is in a flow collection; set the collection whole`, `CF_E_CAPABILITY`). A block mapping emptied is written `key: {}` on the parent's line; if the reread differs from what was expected for that (the reader gives an empty table no key, or one), the card writes the removal of the emptied mapping's own entry instead, and puts what the reader does under notes.
 * **files**: `lib/serialize/src/yaml_edit.c` (new), `lib/serialize/src/yaml.c` (factoring), `lib/serialize/include/configforge/cf_docedit_engine.h`, `lib/serialize/CMakeLists.txt`, `lib/serialize/src/docedit.c`, `lib/config/tests/test_docedit.c` (`test_yaml`), `cmake/configforge.internal.symbols`; last: `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3f main` (after F-3a).
+  1. `git switch -c work/F-3f dev` (after F-3a).
   2. `test_yaml` with the sweep of F-3b over ten documents: nested mappings, sequences of scalars, flow collections, plain/quoted/block scalars, an anchor and its alias, a tag, comments at every level, CRLF, `---`. Named cases for the alias refusal, the anchor with an alias elsewhere, the emptied mapping and a block scalar replaced.
   3. See it fail (no editor).
   4. Write the editor; factor `cfi_yaml_put_value`. `ctest --preset default -R "test_docedit|test_yaml|conformance"`.
@@ -367,7 +367,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Refused** (`CF_E_CAPABILITY`): the parent is a flow mapping (`'<key>' is in a flow collection; set the collection whole`), an alias, or an element of a sequence of mappings (`'<key>' is in an array; an array's length is changed by writing the array`); a document of several documents is already refused by the reader (`docs/Formats.md`, YAML row).
 * **files**: `lib/serialize/src/yaml_edit.c`, `lib/config/tests/test_docedit.c` (`test_yaml_add`); last: `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3g main` (after F-3f).
+  1. `git switch -c work/F-3g dev` (after F-3f).
   2. `test_yaml_add`: the ten documents of F-3f and keys `zz`, `a.zz`, `a.b.zz`, `n.zz`, `n.m.zz`: the reread is the old plus the key, bytes before and after the insertion unchanged, the key at its mapping's indentation; the three refusals; a document ending without a line break and one with `...`.
   3. See it fail (the editor refuses to add).
   4. Add; `ctest --preset default -R "test_docedit|test_yaml"`.
@@ -399,7 +399,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **D-131** (after D-130, "A TLV document is edited by its bytes"): Question: Formats.md says TLV writing waits for wave 6 and D-93 says what a layout skips must be kept. Options: an encoder from the layout (rejected: it cannot know the skipped bytes); a splice by byte offset with the enclosing lengths fixed (decided). Decision: the bullets above.
 * **files**: `lib/serialize/src/tlv_edit.c` (new), `lib/serialize/include/configforge/cf_docedit_engine.h`, `lib/serialize/src/docedit.c`, `lib/serialize/CMakeLists.txt`, `lib/config/tests/test_docedit.c` (`test_tlv`), `cmake/configforge.internal.symbols`; last: `docs/Formats.md` (TLV row), `CHANGELOG.md`, `docs/Decisions.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3h main` (after F-3a).
+  1. `git switch -c work/F-3h dev` (after F-3a).
   2. In `test_docedit.c` add `test_tlv` (`#if CF_WITH_TLV`) over the three layouts of `test_tlv.c` (a device's fixed one; a network one with nests, a list, BCD and hex; an EMV record in BER-TLV with unknown tags kept and skipped): the documents `test_tlv.c` builds. Sweep: set every scalar to a value of its kind; remove every non-list entry; add each key of the layout that the document lacks; each time the reread is the old plus the change **and the bytes of every unknown or skipped entry are identical**, and every length of a nest is the number of bytes it holds (checked by the reader accepting it). Named refusals: a list entry, a value too long for a fixed length field, a key not in the layout, a wrong kind.
   3. See it fail (no editor for a TLV codec).
   4. Write the editor and `cfi_doc_editor_for`. `ctest --preset default -R "test_docedit|test_tlv"`.
@@ -437,7 +437,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * New file `tools/codec/edit.c` (after `convert.c`'s shape, `tools/codec/convert.c:1-294`); the program's source list in `tools/codec/CMakeLists.txt`.
 * **files**: `tools/codec/edit.c` (new), `tools/codec/codec.c`, `tools/codec/codec.h`, `tools/codec/CMakeLists.txt` (`edit.c` in the source list and its `CF_INTERNAL_API=1` definition), `tests/codec/edit.cmake` (new), `tests/codec/CMakeLists.txt` (the `cf_codec_scripts` list, lines 28-36: `edit` is appended beside `convert` in the `if(CF_WITH_EMIT)` block), `tests/codec/usage.cmake`, `docs/Tools.md`; last: `docs/Formats.md` (a sentence under the table), `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3i main` (after the cards it needs).
+  1. `git switch -c work/F-3i dev` (after the cards it needs).
   2. `tests/codec/edit.cmake`, in the style of `tests/codec/convert.cmake`: for JSON, TOML, YAML, INI and CBOR (each `skipped:` when the format is out of the build): write a document with a comment; `get` a value and compare; `set` an existing key and see only that line changed (`file(READ)` and a string compare of the rest); `set` a new key; `unset`; `set` a key into an array (exit 1, the words); `--out -` leaves the file as it was; a document with a syntax error exits 1 with the reader's message and the file is unchanged; `--type int` on `"x"` writes `x = 7`; `get` of an absent key exits 1; no arguments exits 2 with the usage.
   3. See it fail: `ctest --preset default -R codec.edit 2>&1 | tail -n 15` (the usage text answers).
   4. Write `edit.c` and the dispatch. `ctest --preset default -R "codec"`.
@@ -474,7 +474,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **Marks**: in `docs/Roadmap.md` the item headed "A file written whole or not at all" (line 714; the written-whole function and every example that saves use it: F-1a, F-1b, F-2b, F-3j), the table row "Every operation on a file's data, written back in its format" (line 55) and the list item "**Wave 6**" (line 144) become 🟩, each with the card ids.
 * **files**: `lib/config/include/configforge/cf_docedit.h` (new, public; the engine's own header is `cf_docedit_engine.h`, F-3a), `lib/platform/include/configforge/cf_file.h` (used, not changed), `lib/config/src/core/docedit.c` (new), `lib/config/CMakeLists.txt`, `lib/config/include/configforge/configforge.h` (include), `lib/config/tests/test_docedit_api.c` (new), `lib/config/tests/CMakeLists.txt`, `cmake/configforge.symbols` (the public `cf_docedit_*` names, sorted: it is the public list, not the internal one); last: `docs/Guide.md`, `docs/Roadmap.md`, `CHANGELOG.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps**:
-  1. `git switch -c work/F-3j main`.
+  1. `git switch -c work/F-3j dev`.
   2. Nothing to rename: the engine's header is `cf_docedit_engine.h` already.
   3. Write `test_docedit_api.c` after `test_edit.c`: `cf_docedit_bytes` first (a TOML text with a comment, one `set_int`: the comment and the other keys intact; `CF_COMMENTS_DROP`: no comment left and `*dropped` set; DROP on a format with no writer: `CF_E_CAPABILITY`; a JSON input: no comment to keep and no warning); then, through the layer, open a TOML file with a comment, `set_int`, `set_text`, `unset`, `commit`; the comment and the other members are intact; a second `commit` is refused (consumed); `abort` writes nothing; a file that does not exist, an unreadable one (`{ bad`) and a format without an editor fail at `open`; a change the check refuses leaves the bytes as they were.
   4. See it fail (no `cf_docedit_open`).
@@ -506,7 +506,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   * **The finding** (the card's output, written under its "notes" and in the report to the maintainer): the three wants of the Roadmap - "a cycle", "a long chain", "each key's sources" - are met or not by the filters: a **cycle** cannot be drawn from a report because the library refuses it before a report exists (D-10: `CF_REFUSAL_REFERENCE` is the report's `reason_kind`); a **long chain** is drawn (DOT lays it out); **sources** are drawn. If the filters meet all three, F-4b's condition is not met and F-4b closes with no code. If one is not met, the card says which and why.
 * **files**: `docs/Doctor.md`, `tests/doctor/fixtures.c`, `tests/doctor/graph_jq.cmake` (new), `tests/doctor/graph.expected` (new), `tests/doctor/CMakeLists.txt` (the script list, after the `severity` entry, line 171); last: `CHANGELOG.md`.
 * **steps**:
-  1. `git switch -c work/F-4a main`; `ctest --preset default -R doctor 2>&1 | tail -n 15` passes as it is.
+  1. `git switch -c work/F-4a dev`; `ctest --preset default -R doctor 2>&1 | tail -n 15` passes as it is.
   2. Add the fixture report to `fixtures.c` and the expected file by hand (what the filters must print for it).
   3. Write `graph_jq.cmake` and register it. See it fail: with jq installed the filters are not in Doctor.md yet and the script reads them from there: `ctest --preset default -R doctor.graph_jq` fails on a missing filter. Without jq it prints `skipped`: then run the filters by hand on a machine that has jq, once, and say so.
   4. Write the six filters into Doctor.md 7a, each introduced by the question it answers, and the sentence on blind reports. `ctest --preset default -R doctor`.
@@ -535,7 +535,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **files**: (A) `tools/doctor/doctor.c`, `tools/doctor/engine.c`, `tools/doctor/engine.h`, `tests/doctor/graph.cmake` (new), `tests/doctor/CMakeLists.txt`, `docs/Doctor.md` (section 7, the usage block), `docs/Tools.md` if Doctor's usage is repeated there; last: `docs/Decisions.md`, `CHANGELOG.md`, `docs/Roadmap.md`, `docs/Codemap.md`, `docs/API.md`.
 * **steps** (A):
   1. Read F-4a's finding (its notes). If it names no want the filters do not meet (B): write under "notes" `closed by F-4a, <date>`, mark the Roadmap item `🟩 (F-4a)`, commit both to `main` (documents only), and stop: the card is done. Otherwise (A) go on, for that want only.
-  2. `git switch -c work/F-4b main` (after F-4a).
+  2. `git switch -c work/F-4b dev` (after F-4a).
   3. `tests/doctor/graph.cmake` over F-4a's `graph.json`: DOT and Mermaid equal to the expected files; `--key` limits; a report with a marked secret prints no value (`doctor.marker`'s marker); an unreadable report exits 1; no arguments exits 2.
   4. See it fail (the usage answers).
   5. Write the command in the engine and the dispatch. `ctest --preset default -R doctor`.
