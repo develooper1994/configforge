@@ -1421,6 +1421,17 @@ void cf_builder_unknown(cf_builder* b, cf_unknown_policy policy) {
     }
 }
 
+void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode) {
+    size_t i;
+
+    if (b == NULL || (mode != CF_INVALID_STRICT && mode != CF_INVALID_FALLBACK)) {
+        return;
+    }
+    for (i = 0; i < b->defs.count; ++i) {
+        b->defs.defs[i].on_invalid = mode;
+    }
+}
+
 void cf_builder_track_reads(cf_builder* b) {
     if (b != NULL) {
         b->track_reads = CF_TRUE;
@@ -3097,12 +3108,18 @@ size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf,
     }
     if (c->profile != NULL &&
         (info == NULL ||
-         (info->profile == NULL && info->size >= sizeof(cf_report_info)))) {
+         (info->profile == NULL &&
+          info->size >= offsetof(cf_report_info, profile) + sizeof(const char*)))) {
         /* The library knows the profile; a caller's own, above, wins. */
         cf_report_info own = CF_REPORT_INFO_INIT;
 
         if (info != NULL) {
-            own = *info;
+            /* Only as far as the caller's struct reaches (an older caller's
+               is shorter), and `own` says so. */
+            size_t n = (info->size < sizeof own) ? info->size : sizeof own;
+
+            memcpy(&own, info, n);
+            own.size = n;
         }
         own.profile = c->profile;
         return cfi_report_reads(&c->keys, &c->defs, &c->sv, &own, c->reads, c->misreads,

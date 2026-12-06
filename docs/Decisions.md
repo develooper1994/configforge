@@ -6305,3 +6305,14 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 **Rejected.** A finding from one report; a count of reads; a higher severity (a set can still miss a way the program runs).
 
 **Status.** Built: Y-38.
+## D-214 — A predicted report is the contract's program's, and Doctor judges it
+
+**Question.** How a repository checks its configuration files before a release without running the program.
+
+**Options.** Recipes only (Y-36, always); a predicted report from `gen check` then Doctor; a new `configforge check`; Doctor reading files (breaks `docs/Doctor.md`, "Resolving configuration itself").
+
+**Decision.** `gen` resolves, Doctor judges. `configforge gen check --schema S --report out.json [--unknown warn|reject] <file>...` writes the report of what the files would configure, with `"predicted": true` (`cf_report_info.predicted`, an added last member, D-51), and exits 0 unless a file or the schema cannot be read or the report cannot be written (2). `--unknown warn` makes unknown keys candidates. A refused value is a refused candidate in the report: the builder for it is `cf_builder_on_invalid(b, CF_INVALID_FALLBACK)`, a new public call (the maintainer, 2026-12-06) that sets the choice of every definition the builder holds, a schema's included. **Rejected:** findings about the program's own codecs; a checker that touches the machine it runs on.
+
+**Held to.** `gen_check.report` and `test_config`, `test_report`.
+
+**Status.** Built: Y-34.

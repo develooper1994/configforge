@@ -14,6 +14,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge diff --all FILE...` lists, for each key that 2 to 1024 configuration files do not all agree on, the groups of files that agree, by position and smallest first; no value is printed (C-4b, D-117).
 - `configforge diff --schema S` ends a line with `out-of-range` when the new value is outside what the contract permits and `secret` when the key is sensitive; no value or bound is printed (C-3a, D-115).
 - `configforge diff --schema S` compares a key whose definition has a unit by its value in the unit, so `30s` equals `30000ms` (C-1b, D-114).
+- `configforge gen check --report`: a predicted, value-blind report from files and a contract, for `doctor lint` (Y-34, D-214). It needs `cf_builder_on_invalid`, a new call that makes a builder go on past a refused value, and `cf_report_info.predicted`, a new last member.
 - `configforge_doctor.drift` runs `doctor drift` from Python and returns its findings, as `history` and `blame` do (C-4c).
 - jq filters in `docs/Doctor.md` that draw a report's references, renames and sources as Graphviz DOT and as Mermaid, run on a fixture by `doctor.graph_jq` (F-4a).
 - The benchmark times `cf_live_get` under threads, and the page shows readers under 1 to twice-the-cores threads (Y-10).

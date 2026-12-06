@@ -4,6 +4,7 @@
 
 #include <configforge/configforge.h>
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -292,7 +293,7 @@ static void test_info_size(void) {
     memset(other, 'x', sizeof other);
     check(cf_report(cfg, &info, other, sizeof other) == 0 && other[0] == '\0',
           "an info that never had its size set writes nothing");
-    info.size = sizeof info - 1;
+    info.size = offsetof(cf_report_info, generated) + sizeof(const char*) - 1;
     memset(other, 'x', sizeof other);
     check(cf_report(cfg, &info, other, sizeof other) == 0 && other[0] == '\0',
           "nor does one a byte short of 1.0's");
@@ -305,6 +306,19 @@ static void test_info_size(void) {
     m = cf_report(cfg, &bigger.info, other, sizeof other);
     check(m == n && strcmp(blind, other) == 0,
           "an info longer than 1.0's is read as far as 1.0 reaches");
+
+    /* "predicted": true (D-214) only when set and covered by `size`. */
+    info           = init;
+    info.predicted = CF_TRUE;
+    memset(other, 'x', sizeof other);
+    m = cf_report(cfg, &info, other, sizeof other);
+    check(m > n && strstr(other, "\"predicted\": true") != NULL,
+          "a predicted report says so");
+    info.size = offsetof(cf_report_info, generated) + sizeof(const char*);
+    memset(other, 'x', sizeof other);
+    m = cf_report(cfg, &info, other, sizeof other);
+    check(m == n && strcmp(blind, other) == 0,
+          "an older caller's info, without the member, writes the same bytes");
     cf_config_free(cfg);
 }
 

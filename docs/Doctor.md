@@ -950,7 +950,9 @@ crippling replay or routinely writing secrets into CI artifacts.
 
 ## 13. Non-Goals
 
-* Resolving configuration itself, outside of reading reports.
+* Resolving configuration itself, outside of reading reports. A report of files
+  that no program has run is made by `configforge gen check --report` and carries
+  `"predicted": true`; Doctor judges it as it judges any report (D-214).
 * Storing secrets, or requiring access to them.
 * Reimplementing any other library's precedence rules.
 * Editing configuration. Doctor reports; it does not fix.

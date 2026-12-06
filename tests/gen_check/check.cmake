@@ -1,0 +1,91 @@
+# Y-34 (D-214): `gen check --report`, a predicted report from files and a
+# contract. Run with -DGEN=<configforge-gen> -DWORK=<a directory of its own>.
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+set(DIR "${CMAKE_CURRENT_LIST_DIR}")
+set(SCHEMA "${DIR}/app.schema.json")
+
+# gen_run(<name> <expected-exit> <arg>...): sets gen_out and gen_err.
+function(gen_run name expected)
+  execute_process(
+    COMMAND "${GEN}" check ${ARGN}
+    WORKING_DIRECTORY "${DIR}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+  if(NOT "${rc}" STREQUAL "${expected}")
+    message(
+      FATAL_ERROR "${name}: expected exit ${expected}, got ${rc}\n${out}${err}")
+  endif()
+  set(gen_out "${out}" PARENT_SCOPE)
+  set(gen_err "${err}" PARENT_SCOPE)
+endfunction()
+
+function(expect name text pattern)
+  if(NOT "${text}" MATCHES "${pattern}")
+    message(FATAL_ERROR "${name}: no match for ${pattern} in\n${text}")
+  endif()
+endfunction()
+
+function(expect_not name text pattern)
+  if("${text}" MATCHES "${pattern}")
+    message(FATAL_ERROR "${name}: unexpected ${pattern} in\n${text}")
+  endif()
+endfunction()
+
+# (a) without --report, as before.
+gen_run(a 0 --schema "${SCHEMA}" good.toml)
+expect(a "${gen_out}" "ok: 1 file\\(s\\)")
+gen_run(a_bad 1 --schema "${SCHEMA}" bad.toml)
+
+# (b) a predicted report, exit 0 whatever the findings.
+set(R "${WORK}/r.json")
+gen_run(b 0 --schema "${SCHEMA}" --report "${R}" --unknown warn bad.toml)
+file(READ "${R}" report)
+expect(b_mark "${report}" "\"predicted\": true")
+expect(b_unknown "${report}" "\"server.prot\"")
+expect(b_place "${report}" "bad.toml:1")
+# (c) a refused candidate for server.port, from line 2.
+expect(c "${report}" "bad.toml:2")
+expect(c_refused "${report}" "rejected")
+# (i) blind as every blind report is: a sensitive value is not written
+# (below, with good.toml's db.password); the others are, as in a report of a
+# running program.
+
+# (h) the same inputs, the same bytes.
+set(R2 "${WORK}/r2.json")
+gen_run(h 0 --schema "${SCHEMA}" --report "${R2}" --unknown warn bad.toml)
+execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files "${R}" "${R2}"
+                RESULT_VARIABLE same)
+if(NOT same EQUAL 0)
+  message(FATAL_ERROR "h: two reports of the same files differ")
+endif()
+
+# (d) --report - writes the report to stdout.
+gen_run(d 0 --schema "${SCHEMA}" --report - --unknown warn bad.toml)
+expect(d "${gen_out}" "\"predicted\": true")
+
+# (g) a duplicate key in YAML shows both places.
+gen_run(g 0 --schema "${SCHEMA}" --report - --unknown warn bad.yaml)
+expect(g1 "${gen_out}" "bad.yaml:3")
+expect(g2 "${gen_out}" "bad.yaml:4")
+
+# (e) a file that cannot be read: exit 2, no report.
+set(R3 "${WORK}/r3.json")
+gen_run(e 2 --schema "${SCHEMA}" --report "${R3}" --unknown warn none.toml)
+if(EXISTS "${R3}")
+  message(FATAL_ERROR "e: a report was written for a file that is not there")
+endif()
+
+# (f) an option twice, or without a path, is the usage.
+gen_run(f 2 --schema "${SCHEMA}" --report "${R3}" --report "${R3}" good.toml)
+gen_run(f_path 2 --schema "${SCHEMA}" good.toml --report)
+gen_run(f_unknown 2 --schema "${SCHEMA}" --unknown maybe good.toml)
+
+# A report of good.toml names no finding but is still marked.
+gen_run(ok 0 --schema "${SCHEMA}" --report - good.toml)
+expect(ok "${gen_out}" "\"predicted\": true")
+expect_not(ok_secret "${gen_out}" "hunter2")
+expect(ok_sensitive "${gen_out}" "\"sensitive\": true")
+
+file(REMOVE_RECURSE "${WORK}")

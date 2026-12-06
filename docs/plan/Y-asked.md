@@ -1327,6 +1327,8 @@ answer under "Organiser's answers"). Both are copied into
 
 ---
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "I approve your recommendations"): Decided 1 is **(a)**: `gen check --report`, then `doctor lint`; no new program.
+  * 2026-12-06, the maintainer: a builder that keeps going past a refused value is `cf_builder_on_invalid(b, CF_INVALID_FALLBACK)`, a new public call; gen check --report uses it under --unknown warn.
+  * 2026-12-06, the card's carrier: (1) `application` is NULL, since no public call gives a schema's title. (2) A "blind" report writes non-sensitive values (as for a running program), so test (i) holds that the sensitive `db.password` value is absent, not `70000`. (3) The tests are `tests/gen_check/check.cmake`, registered in `tests/gen/CMakeLists.txt` (where the gen tests are). (4) With `--report`, a build that still fails (an unreadable file, or `--unknown reject`) is exit 2. (5) `cf_report_info`'s 1.0 minimum size is now the end of `generated`, so an older caller's shorter struct is read as far as it reaches (`test_report`'s "a byte short" case follows it).
 
 <a id="y-35"></a>
 ## Y-35 - Doctor on a predicted report: the rules a running program is needed for are off and named; SARIF columns and fingerprints

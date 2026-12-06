@@ -433,7 +433,7 @@ It is built wherever Doctor is, and not where tools are off (WASI,
 ```text
 configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
                                the contract as code, C by default
-configforge gen check --schema <schema> <file>...
+configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] <file>...
                                files against the contract
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
@@ -458,6 +458,16 @@ hook it catches a misspelt key or a port out of range before a deploy does:
 $ configforge gen check --schema app.schema.json app.json
 unknown key 'server.prot'; did you mean 'server.port'?
 ```
+
+With `--report <path>` (or `-` for standard output) the command writes the
+report of what the files would configure, marked `"predicted": true`, instead
+of judging them: the same blind report a running program gives, with a place
+for every candidate, for `configforge doctor lint`. The exit is 0 whatever the
+findings, since Doctor judges them, and 2 when a file or the schema cannot be
+read or the report cannot be written; the file is written whole or not at all.
+`--unknown warn` makes keys the schema does not define candidates that Doctor
+reports (CFD005), and a value the schema refuses a refused candidate, instead
+of the end of the run (D-214). The same files give the same bytes.
 
 An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
 For an array of integers, put `x-unit` in `items`. Bounds and defaults are

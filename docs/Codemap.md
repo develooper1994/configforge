@@ -181,11 +181,11 @@
 - #define CONFIGFORGE_CF_REPORT_H 13
 - #define CF_REPORT_SCHEMA 24
 - enum cf_report_mode 26-38
-- struct cf_report_info 45-52
-- #define CF_REPORT_INFO_INIT 55
-- #define CF_MISREAD_SLOTS 75
-- struct cf_misread_slot 77-81
-- struct cf_misread_log 83-86
+- struct cf_report_info 45-53
+- #define CF_REPORT_INFO_INIT 56
+- #define CF_MISREAD_SLOTS 76
+- struct cf_misread_slot 78-82
+- struct cf_misread_log 84-87
 `lib/config/include/configforge/cf_source.h`
 - #define CONFIGFORGE_CF_SOURCE_H 12
 - typedef cf_source 44
@@ -236,22 +236,22 @@
 - #define CF_C11_CHECKED_ 599
 - #define CF_DEFINE_INT 606
 - #define CF_DEFINE_TEXT 611
-- enum cf_sizing 672-676
-- struct cf_sizing_options 678-683
-- cf_get_int_ 784-794
-- cf_get_long_ 795-805
-- cf_get_llong_ 806-813
-- cf_get_bool_ 814-821
-- cf_get_text_ 822-825
-- #define CF_GET_REAL_ 827
-- #define CF_GET_REAL_ 829
-- #define cf_get 831
-- enum cf_misread_kind 858-861
-- enum cf_change 913-918
-- typedef cf_diff_fn 925
-- struct cf_serve_options 1000-1004
-- #define CF_SERVE_OPTIONS_INIT 1007
-- typedef cf_watcher 1241
+- enum cf_sizing 683-687
+- struct cf_sizing_options 689-694
+- cf_get_int_ 795-805
+- cf_get_long_ 806-816
+- cf_get_llong_ 817-824
+- cf_get_bool_ 825-832
+- cf_get_text_ 833-836
+- #define CF_GET_REAL_ 838
+- #define CF_GET_REAL_ 840
+- #define cf_get 842
+- enum cf_misread_kind 869-872
+- enum cf_change 924-929
+- typedef cf_diff_fn 936
+- struct cf_serve_options 1011-1015
+- #define CF_SERVE_OPTIONS_INIT 1018
+- typedef cf_watcher 1252
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
@@ -596,80 +596,81 @@
 - key_bound 1347-1367
 - cf_builder_key 1369-1416
 - cf_builder_unknown 1418-1422
-- cf_builder_track_reads 1424-1428
-- cf_builder_track_misreads 1430-1434
-- cf_builder_digest_key 1436-1460
-- config_ks_sizing 1466-1479
-- cf_sizing_options_init 1481-1488
-- cf_builder_sizing 1490-1529
-- cf_config_sizing 1531-1539
-- cf_builder_log 1541-1547
-- cfi_builder_expect_like 1549-1553
-- config_log 1559-1577
-- config_log_events 1583-1635
-- cf_builder_writable 1637-1653
-- config_name_of_rank 1664-1677
-- create_failed 1682-1690
-- cf_memmem_ref 1693-1701
-- struct migrate_ctx 1704-1709
-- migrate_hook 1714-1776
-- cf_builder_create 1778-2137
-- cf_app 2139-2141
-- derive_ghost 2155-2183
-- derive_onto 2185-2302
-- cf_derive 2304-2324
-- cf_derive_in 2326-2333
-- cfi_config_allocator 2335-2337
-- cfi_config_keep_values 2339-2390
-- write_locked 2411-2423
-- write_authorized 2429-2526
-- write_local_keys 2532-2632
-- cf_write 2634-2683
-- cf_watch_count 2700-2702
-- cf_watch_path 2704-2709
-- cf_changed 2711-2730
-- cf_watcher_open 2734-2751
-- cf_watcher_fd 2753-2755
-- cf_watcher_handle 2757-2759
-- cf_watcher_drain 2761-2763
-- cf_watcher_wait 2765-2767
-- cf_watcher_close 2769-2771
-- cf_config_ref 2773-2777
-- cf_config_free 2779-2790
-- misread_judge 2798-2814
-- lookup_as 2818-2840
-- cf_get_bool 2842-2845
-- cf_get_int 2847-2850
-- cf_get_text 2852-2855
-- cf_get_text_n 2857-2871
-- cf_get_real 2874-2877
-- try_of 2880-2892
-- cf_try_bool 2894-2901
-- cf_try_int 2903-2910
-- cf_try_text 2912-2925
-- cf_try_real 2928-2935
-- cf_type_of 2938-2941
-- cf_has 2943-2945
-- cf_tracks_misreads 2947-2949
-- cf_misreads 2951-2953
-- cf_misread_at 2955-2979
-- cf_tracks_reads 2981-2983
-- cf_was_read 2985-2994
-- cf_read_count 2996-3008
-- cf_explain 3014-3023
-- cf_inspect 3025-3033
-- cf_schema 3035-3047
-- cf_digest 3049-3051
-- cf_fingerprint 3053-3056
-- cf_fingerprint_format 3058-3060
-- cf_count 3062-3064
-- cf_apply_stats 3066-3068
-- cf_sources 3070-3072
-- cf_defs 3074-3076
-- cf_explain_json 3078-3088
-- cf_report 3090-3113
-- cf_keys 3115-3117
-- cf_log_level_name 3119-3131
+- cf_builder_on_invalid 1424-1433
+- cf_builder_track_reads 1435-1439
+- cf_builder_track_misreads 1441-1445
+- cf_builder_digest_key 1447-1471
+- config_ks_sizing 1477-1490
+- cf_sizing_options_init 1492-1499
+- cf_builder_sizing 1501-1540
+- cf_config_sizing 1542-1550
+- cf_builder_log 1552-1558
+- cfi_builder_expect_like 1560-1564
+- config_log 1570-1588
+- config_log_events 1594-1646
+- cf_builder_writable 1648-1664
+- config_name_of_rank 1675-1688
+- create_failed 1693-1701
+- cf_memmem_ref 1704-1712
+- struct migrate_ctx 1715-1720
+- migrate_hook 1725-1787
+- cf_builder_create 1789-2148
+- cf_app 2150-2152
+- derive_ghost 2166-2194
+- derive_onto 2196-2313
+- cf_derive 2315-2335
+- cf_derive_in 2337-2344
+- cfi_config_allocator 2346-2348
+- cfi_config_keep_values 2350-2401
+- write_locked 2422-2434
+- write_authorized 2440-2537
+- write_local_keys 2543-2643
+- cf_write 2645-2694
+- cf_watch_count 2711-2713
+- cf_watch_path 2715-2720
+- cf_changed 2722-2741
+- cf_watcher_open 2745-2762
+- cf_watcher_fd 2764-2766
+- cf_watcher_handle 2768-2770
+- cf_watcher_drain 2772-2774
+- cf_watcher_wait 2776-2778
+- cf_watcher_close 2780-2782
+- cf_config_ref 2784-2788
+- cf_config_free 2790-2801
+- misread_judge 2809-2825
+- lookup_as 2829-2851
+- cf_get_bool 2853-2856
+- cf_get_int 2858-2861
+- cf_get_text 2863-2866
+- cf_get_text_n 2868-2882
+- cf_get_real 2885-2888
+- try_of 2891-2903
+- cf_try_bool 2905-2912
+- cf_try_int 2914-2921
+- cf_try_text 2923-2936
+- cf_try_real 2939-2946
+- cf_type_of 2949-2952
+- cf_has 2954-2956
+- cf_tracks_misreads 2958-2960
+- cf_misreads 2962-2964
+- cf_misread_at 2966-2990
+- cf_tracks_reads 2992-2994
+- cf_was_read 2996-3005
+- cf_read_count 3007-3019
+- cf_explain 3025-3034
+- cf_inspect 3036-3044
+- cf_schema 3046-3058
+- cf_digest 3060-3062
+- cf_fingerprint 3064-3067
+- cf_fingerprint_format 3069-3071
+- cf_count 3073-3075
+- cf_apply_stats 3077-3079
+- cf_sources 3081-3083
+- cf_defs 3085-3087
+- cf_explain_json 3089-3099
+- cf_report 3101-3130
+- cf_keys 3132-3134
+- cf_log_level_name 3136-3148
 `lib/config/src/core/define.c`
 - struct cf_list_projection 28-33
 - cf_def_init_sized 35-47
@@ -925,51 +926,51 @@
 - cf_ks_explain_redacted 163-184
 - cf_ks_inspect_redacted 186-274
 `lib/config/src/diag/report.c`
-- report_quote_z 42-48
-- report_digest 55-64
-- source_of 66-78
-- report_default 80-94
-- report_definition 96-162
-- report_file_of 166-186
-- report_format 192-210
-- report_candidate 212-312
-- report_key 319-382
-- cf_report_key_write 384-413
-- cf_report_write 420-424
-- cfi_report_reads 426-553
-- struct schema_ctx 571-577
-- schema_item 581-599
-- schema_under 602-608
-- schema_segment 610-620
-- schema_indent 622-627
-- schema_annotations 629-648
-- schema_scalar 650-687
-- schema_leaf 689-705
-- schema_object 712-811
-- cf_schema_write 813-847
-- cf_schema_write 851-863
-- cf_report_key_write 865-878
-- cf_report_write 882-886
-- cfi_report_reads 888-902
-- struct replay_state 910-915
-- replay_load 924-1047
-- replay_load 1051-1060
-- replay_destroy 1064-1066
-- cf_source_replay_state_size 1071-1073
-- cf_source_replay 1075-1093
-- cf_source_replay_error 1095-1103
+- report_quote_z 43-49
+- report_digest 56-65
+- source_of 67-79
+- report_default 81-95
+- report_definition 97-163
+- report_file_of 167-187
+- report_format 193-211
+- report_candidate 213-313
+- report_key 320-383
+- cf_report_key_write 385-414
+- cf_report_write 422-426
+- cfi_report_reads 428-558
+- struct schema_ctx 576-582
+- schema_item 586-604
+- schema_under 607-613
+- schema_segment 615-625
+- schema_indent 627-632
+- schema_annotations 634-653
+- schema_scalar 655-692
+- schema_leaf 694-710
+- schema_object 717-816
+- cf_schema_write 818-852
+- cf_schema_write 856-868
+- cf_report_key_write 870-883
+- cf_report_write 887-891
+- cfi_report_reads 893-907
+- struct replay_state 915-920
+- replay_load 929-1052
+- replay_load 1056-1065
+- replay_destroy 1069-1071
+- cf_source_replay_state_size 1076-1078
+- cf_source_replay 1080-1098
+- cf_source_replay_error 1100-1108
 `lib/config/src/diag/serve.c`
-- enum srv_verdict 25-30
-- srv_wipe 33-39
-- srv_has_blank 42-54
-- srv_read_request 59-79
-- srv_parse 82-129
-- srv_answer 132-147
-- srv_text 149-152
-- srv_report 155-189
-- srv_serve 191-229
-- cf_serve_options_init 231-238
-- cf_serve_report 240-293
+- enum srv_verdict 26-31
+- srv_wipe 34-40
+- srv_has_blank 43-55
+- srv_read_request 60-80
+- srv_parse 83-130
+- srv_answer 133-148
+- srv_text 150-153
+- srv_report 156-190
+- srv_serve 192-230
+- cf_serve_options_init 232-239
+- cf_serve_report 241-295
 `lib/config/src/diag/usage.c`
 - struct usage_items 30-33
 - item 35-39
@@ -2487,119 +2488,120 @@
 - systemd_key 73-89
 - doctor_import_systemd 91-311
 `tools/gen/contract.c`
-- contract_usage 37-44
-- gen_check 50-98
-- c_string 107-120
-- c_text 122-124
-- c_i64 128-146
-- c_type 148-162
-- c_value 165-193
-- c_flags 195-220
-- c_list_decl 223-234
-- c_lines 279-284
-- c_checks 289-316
-- gen_unit_comment 319-335
-- c_define 338-433
-- c_identifier 436-447
-- c_comment_name 452-464
-- gen_c_body 470-510
-- gen_has_reals 513-522
-- gen_need_reals 524-529
-- struct gen_lang 541-554
-- gen_c_file 557-581
-- gen_word_cmp 694-696
-- gen_reserved 698-702
-- gen_ident 706-726
-- gen_append 728-730
-- gen_struct_name 735-763
-- struct cx_table 766-773
-- struct cx_key 777-784
-- struct cx_model 786-793
-- cx_type 795-809
-- cx_table_of 812-830
-- cx_shape 835-855
-- cx_clash 857-861
-- cx_distinct_tables 865-889
-- cx_distinct 893-913
-- cx_default 916-950
-- cx_upper 952-956
-- cx_member 959-972
-- cx_keys 974-994
-- cx_structs 996-1020
-- cx_bind 1022-1053
-- cx_emit 1055-1100
-- cx_start 1105-1122
-- cx_finish 1124-1127
-- gen_cxx_file 1130-1140
-- rs_identifier 1164-1178
-- rs_string 1185-1208
-- gen_decimal 1212-1229
-- rs_i64 1232-1240
-- rs_type 1242-1255
-- rs_default 1258-1284
-- struct rs_key 1288-1293
-- rs_shape 1295-1323
-- rs_distinct 1327-1343
-- gen_slurp 1347-1374
-- gen_base 1378-1388
-- rs_keys 1390-1415
-- rs_struct 1417-1434
-- rs_emit 1436-1458
-- gen_rs_file 1461-1482
-- py_identifier 1507-1521
-- py_escape 1527-1548
-- py_string 1550-1554
-- py_schema 1558-1576
-- py_type 1578-1592
-- py_real 1596-1604
-- py_default 1608-1642
-- py_range 1645-1657
-- py_flags 1660-1684
-- py_arg 1688-1700
-- py_member 1703-1739
-- py_class 1743-1764
-- py_emit 1766-1793
-- gen_py_file 1796-1813
-- cj_member 1824-1833
-- cj_string 1835-1841
-- cj_text_list 1844-1860
-- cj_bound 1863-1872
-- cj_value 1876-1903
-- cj_flags 1905-1926
-- cj_range 1929-1947
-- cj_default 1949-1968
-- cj_list 1970-1986
-- cj_definition 1989-2055
-- gen_contract_json 2057-2103
-- gen_contract_bytes 2108-2130
-- gen_json_file 2133-2153
-- gen_any_name 2156-2159
-- gen_find 2179-2188
-- gen_lang_name 2192-2206
-- gen_no_language 2210-2227
-- gen_load 2231-2243
-- gen_ended 2246-2260
-- gen_outside 2265-2319
-- gen_code 2323-2387
-- sd_stdin 2396-2426
-- sd_not_compiled 2428-2431
-- sd_codec 2435-2464
-- gen_read_keys 2466-2526
-- struct sd_frame 2534-2537
-- struct sd_walk 2539-2555
-- sd_name 2558-2571
-- sd_type 2576-2598
-- sd_left_out 2600-2602
-- sd_define 2606-2615
-- sd_begin 2617-2650
-- sd_begin_table 2652-2654
-- sd_begin_array 2656-2658
-- sd_scalar 2660-2702
-- sd_end 2704-2732
-- sd_title 2735-2762
-- schema_usage 2764-2769
-- sd_write 2772-2808
-- gen_schema 2810-2892
+- contract_usage 37-45
+- check_report 53-78
+- gen_check 80-160
+- c_string 169-182
+- c_text 184-186
+- c_i64 190-208
+- c_type 210-224
+- c_value 227-255
+- c_flags 257-282
+- c_list_decl 285-296
+- c_lines 341-346
+- c_checks 351-378
+- gen_unit_comment 381-397
+- c_define 400-495
+- c_identifier 498-509
+- c_comment_name 514-526
+- gen_c_body 532-572
+- gen_has_reals 575-584
+- gen_need_reals 586-591
+- struct gen_lang 603-616
+- gen_c_file 619-643
+- gen_word_cmp 756-758
+- gen_reserved 760-764
+- gen_ident 768-788
+- gen_append 790-792
+- gen_struct_name 797-825
+- struct cx_table 828-835
+- struct cx_key 839-846
+- struct cx_model 848-855
+- cx_type 857-871
+- cx_table_of 874-892
+- cx_shape 897-917
+- cx_clash 919-923
+- cx_distinct_tables 927-951
+- cx_distinct 955-975
+- cx_default 978-1012
+- cx_upper 1014-1018
+- cx_member 1021-1034
+- cx_keys 1036-1056
+- cx_structs 1058-1082
+- cx_bind 1084-1115
+- cx_emit 1117-1162
+- cx_start 1167-1184
+- cx_finish 1186-1189
+- gen_cxx_file 1192-1202
+- rs_identifier 1226-1240
+- rs_string 1247-1270
+- gen_decimal 1274-1291
+- rs_i64 1294-1302
+- rs_type 1304-1317
+- rs_default 1320-1346
+- struct rs_key 1350-1355
+- rs_shape 1357-1385
+- rs_distinct 1389-1405
+- gen_slurp 1409-1436
+- gen_base 1440-1450
+- rs_keys 1452-1477
+- rs_struct 1479-1496
+- rs_emit 1498-1520
+- gen_rs_file 1523-1544
+- py_identifier 1569-1583
+- py_escape 1589-1610
+- py_string 1612-1616
+- py_schema 1620-1638
+- py_type 1640-1654
+- py_real 1658-1666
+- py_default 1670-1704
+- py_range 1707-1719
+- py_flags 1722-1746
+- py_arg 1750-1762
+- py_member 1765-1801
+- py_class 1805-1826
+- py_emit 1828-1855
+- gen_py_file 1858-1875
+- cj_member 1886-1895
+- cj_string 1897-1903
+- cj_text_list 1906-1922
+- cj_bound 1925-1934
+- cj_value 1938-1965
+- cj_flags 1967-1988
+- cj_range 1991-2009
+- cj_default 2011-2030
+- cj_list 2032-2048
+- cj_definition 2051-2117
+- gen_contract_json 2119-2165
+- gen_contract_bytes 2170-2192
+- gen_json_file 2195-2215
+- gen_any_name 2218-2221
+- gen_find 2241-2250
+- gen_lang_name 2254-2268
+- gen_no_language 2272-2289
+- gen_load 2293-2305
+- gen_ended 2308-2322
+- gen_outside 2327-2381
+- gen_code 2385-2449
+- sd_stdin 2458-2488
+- sd_not_compiled 2490-2493
+- sd_codec 2497-2526
+- gen_read_keys 2528-2588
+- struct sd_frame 2596-2599
+- struct sd_walk 2601-2617
+- sd_name 2620-2633
+- sd_type 2638-2660
+- sd_left_out 2662-2664
+- sd_define 2668-2677
+- sd_begin 2679-2712
+- sd_begin_table 2714-2716
+- sd_begin_array 2718-2720
+- sd_scalar 2722-2764
+- sd_end 2766-2794
+- sd_title 2797-2824
+- schema_usage 2826-2831
+- sd_write 2834-2870
+- gen_schema 2872-2954
 `tools/gen/gen.c`
 - usage 20-40
 - main 42-61
