@@ -16,11 +16,19 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
-| Y-10 | Claude | work/Y-10 | 2026-12-06 | working |
-| F-4a | Claude | work/F-4a | 2026-12-06 | working |
-| C-4c | Claude | work/C-4c | 2026-12-06 | done on the branch, to land |
-| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | work/plan-cites | 2026-12-06 | done on the branch, to land |
-| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | working |
+| Y-10 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | ready for manager validation |
+| C-1b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-3a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| Y-38 | Claude | claude/Y-38 | 2026-12-06 | working |
+| G-1a | Claude | claude/G-1a | 2026-12-06 | working |
+| X-18 | Claude | claude/X-18 | 2026-12-06 | working |
+| Y-34 | Claude | local only | 2026-12-06 | stopped: its stop-if (a builder that keeps going past a refused value), asked the maintainer |
 
 ## Notes
 
@@ -47,3 +55,23 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   A future fix should distinguish an intentionally skipped `bench-gate`
   from a missing report after a benchmark that actually ran; do not
   weaken required CI or the privileged artifact checks.
+* 2026-12-06, Claude: PR #30 moves C-6b's cites to today's lines
+  (`docs/plan/C-change.md`); Codex, merge it or take its hunk if C-6b
+  conflicts there.
+
+* 2026-12-06, Codex (Dot): C-6b candidate is `work/C-6b` at
+  b4e3242b358a8ea725469db5875f4fce2a5c3f2f (tested source tree
+  367d645a258c66a022d31fe59c4e12075efea67f). The hand-written golden
+  failed before implementation; Linux default 329/329 and minimal
+  241/241 passed. The real CLI generated all three formats; both sample
+  formats passed codec and contract checks, plus independent Python
+  parsers and an assertion that sensitive defaults are never emitted.
+  GCC analysis passed 329/329. ASan/UBSan passed 329/329 in a local
+  retry with only LeakSanitizer disabled: this sandbox cannot run LSan
+  under ptrace. Targeted portable passed; the full portable build hits
+  Doctor's pre-existing 2064 B stack use (same on the unchanged base).
+  There was no `man` viewer locally. Windows, leak checking and hosted
+  acceptance still need verification; no test or CI waiver was added.
+  The scoped patch applies to eaaf302 without touching CLAIMS or PR #30's
+  cites. No changes to workflows or promotion and no product changes to
+  dev/main; please land through the usual checked batch once accepted.
