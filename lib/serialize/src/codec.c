@@ -351,6 +351,15 @@ const char* cf_format_of_path(const char* path) {
     return NULL;
 }
 
+const char* cf_format_at(size_t i) {
+    size_t n = 0;
+
+    while (cf_formats[n].format != NULL) {
+        ++n;
+    }
+    return (i < n) ? cf_formats[i].format : NULL;
+}
+
 cf_bool cf_format_holds(const char* format, unsigned* holds) {
     size_t i;
 

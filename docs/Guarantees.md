@@ -302,6 +302,7 @@ allocation words (the default where its header says none).
 | `cf_fingerprint_step` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_fmt` | `cf_port.h` | nothrow | distinct objects | unsafe | may |
 | `cf_fmt_append` | `cf_port.h` | nothrow | distinct objects | unsafe | may |
+| `cf_format_at` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_format_holds` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_format_limits` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_format_of_path` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |

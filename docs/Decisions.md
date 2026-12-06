@@ -4796,6 +4796,16 @@ D-107 named the byte offset and left it in the message. D-223 gives `cf_error` i
 * Experimental in 2.0, not 1.9 as the card said: the tree is 2.0.0 and `gate.abi` refuses a name experimental since 1.9 (D-89).
 * Rejected: the offset inside `cf_loc` (every `cf_loc` grows: an ABI change in 1.x); `cf_error_offset()` parsing the message (a message is not an interface).
 
+## D-139 — One list of the formats, and who reads it (K-7a)
+
+The Roadmap said `detect.c`, Doctor, `codec convert` and the pair test read one table; two of them still spelled their formats by name. Decided:
+
+* `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i)`: the name of the i-th entry of `cf_formats[]`, `NULL` past the end, in table order, including a format this build left out (as `cf_format_option` knows them). One function, experimental as `cf_format_holds` and `cf_format_limits` are.
+* `configforge codec pairs` takes the formats with a nonzero `holds` from it, in table order (today `ini json json5 toml yaml cbor`, so its output does not change).
+* `detect.c`'s order tables are an ordered preference, not a list of formats: they stay, and `test_detect` holds each name in them to `cf_format_at` (through the internal `cfi_look_name`; a name left out fails).
+* Not copies of the table, so they stay: `convert.c`'s list of formats whose files hold comments (no column records it) and `version.c`'s build features (`lists` and `tlv` are not formats).
+* Rejected: a loop over `cf_codec_at` (built formats only: the pair table would change with the build); keeping the lists with a test against `cf_codec_at` (the copies stay).
+
 ## D-108 — Every text is UTF-8 inside; another encoding only by name
 
 Decided by the maintainer on 2026-11-19, after weighing what others do.

@@ -1324,7 +1324,7 @@ first user meets. In the order proposed:
   `lib/serialize/src/codec.c`, read through `cf_codec_by_name` and
   `cf_codec_at`). What is left is the capabilities beside each entry:
   the ways it can be read (DOM, events, in-situ, lazy) and what it
-  cannot hold. `detect.c`, Doctor, `codec convert` and the pair test
+  cannot hold (the pair test reads the list through `cf_format_at`, D-139; `detect.c`'s order tables are held to it by a test). `detect.c`, Doctor, `codec convert` and the pair test
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.

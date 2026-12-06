@@ -340,12 +340,26 @@ CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
 cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
                              const cf_doc_sink* out, cf_error* err);
 
+/* Internal: the name at place `i` of order `row` of detect.c's look
+   tables (an ordered preference, not a list of formats), NULL when `i` is
+   past the last place or the table has none there; `row` is below
+   cfi_look_rows. For test_detect, which holds each name to cf_format_at. */
+#define cfi_look_rows 5u
+const char* cfi_look_name(size_t row, size_t i);
+
 /* Names a format this library knows about whether or not it was
    compiled in, so the error can say which option to turn on.
    Guarantee: nothrow. */
 CF_API const char* cf_format_of_path(const char* path);
 /* Guarantee: nothrow. */
 CF_API const char* cf_format_option(const char* format);
+
+/* The name of the i-th format of the table, in table order, or NULL past
+   the end: every format this library knows about, whether or not this
+   build compiled its codec (cf_codec_at lists the built ones). The one
+   list the tools that print or test every format run through. (2.1)
+   Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 1) CF_API const char* cf_format_at(size_t i);
 
 /* CF_TRUE and *holds the bits of the format called `format`, whether
    or not this build has its codec; CF_FALSE, *holds untouched, for a

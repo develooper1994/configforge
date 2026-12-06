@@ -314,11 +314,36 @@ static void test_limits(void) {
           "an unknown name has no limits");
 }
 
+/* cf_format_at runs through the whole table (built or not) and ends. */
+static void test_format_at(void) {
+    size_t      i;
+    size_t      writers = 0;
+    unsigned    holds;
+    const char* name;
+
+    for (i = 0; (name = cf_format_at(i)) != NULL; ++i) {
+        check(cf_format_option(name) != NULL, "every listed format has an option");
+        if (cf_format_holds(name, &holds)) {
+            check(is_writer(name), "a listed format with holds is a writer");
+            ++writers;
+        }
+        check(i < 64u, "the table ends");
+        if (i >= 64u) {
+            break;
+        }
+    }
+    check(i >= WRITERS, "the table lists at least every writer");
+    check(writers == WRITERS, "exactly the writers have holds");
+    check(cf_format_at(i) == NULL && cf_format_at(i + 1u) == NULL,
+          "past the end is NULL");
+}
+
 int main(void) {
     test_known();
     test_caps();
     test_every_writer();
     test_limits();
+    test_format_at();
     if (g_failed) {
         return 1;
     }

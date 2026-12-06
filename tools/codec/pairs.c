@@ -13,10 +13,14 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char* const pr_formats[] = {"ini",  "json", "json5",
-                                         "toml", "yaml", "cbor"};
+/* The formats with a writer, in the table's order (cf_format_at), filled by
+   pr_load; PR_MAX is room, not a count. */
+#define PR_MAX 16u
 
-#define PR_N (sizeof pr_formats / sizeof pr_formats[0])
+static const char* pr_formats[PR_MAX];
+static size_t      pr_n;
+
+#define PR_N pr_n
 
 typedef struct pr_row {
     unsigned    bit;
@@ -57,16 +61,25 @@ static const char* pr_cell(unsigned bit, unsigned holds) {
     return ((holds & bit) != 0u) ? "yes" : pr_missing(bit, holds);
 }
 
-/* The bits of every format, or false (and the name) when the table has
-   no row for one. */
+/* The formats whose holds are nonzero, with their bits, in table order;
+   false when there are more than PR_MAX. */
 static cf_bool pr_load(unsigned* holds) {
-    size_t i;
+    size_t      i;
+    const char* name;
 
-    for (i = 0; i < PR_N; ++i) {
-        if (!cf_format_holds(pr_formats[i], &holds[i])) {
-            fprintf(stderr, "codec: no table for '%s'\n", pr_formats[i]);
+    pr_n = 0;
+    for (i = 0; (name = cf_format_at(i)) != NULL; ++i) {
+        unsigned bits;
+
+        if (!cf_format_holds(name, &bits)) {
+            continue;
+        }
+        if (pr_n == PR_MAX) {
+            fprintf(stderr, "codec: more than %u formats with a writer\n", PR_MAX);
             return CF_FALSE;
         }
+        pr_formats[pr_n] = name;
+        holds[pr_n++]    = bits;
     }
     return CF_TRUE;
 }
@@ -89,7 +102,7 @@ static void pr_lost(unsigned from, unsigned to) {
 }
 
 int codec_pairs(int argc, char** argv) {
-    unsigned holds[PR_N];
+    unsigned holds[PR_MAX];
     cf_bool  markdown = CF_FALSE;
     size_t   r;
     size_t   a;

@@ -1605,15 +1605,16 @@
 - struct cf_codec 263-287
 - #define CF_ENCODER_STATE_MAX 293
 - struct cf_encoder_head 300-302
-- struct cf_tlv_tag 437-453
-- struct cf_tlv_layout 458-471
-- #define CF_TLV_LAYOUT_INIT 473
-- #define cf_tlv_codec 492
-- struct cf_compose 496-505
-- #define CF_COMPOSE_INIT 507
-- #define cf_codec_compose 519
-- enum cf_detect_how 538-544
-- struct cf_detect 549-553
+- #define cfi_look_rows 347
+- struct cf_tlv_tag 451-467
+- struct cf_tlv_layout 472-485
+- #define CF_TLV_LAYOUT_INIT 487
+- #define cf_tlv_codec 506
+- struct cf_compose 510-519
+- #define CF_COMPOSE_INIT 521
+- #define cf_codec_compose 533
+- enum cf_detect_how 552-558
+- struct cf_detect 563-567
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1703,12 +1704,13 @@
 - cf_codec_decode 279-290
 - struct cf_format_info 300-307
 - cf_format_of_path 339-352
-- cf_format_holds 354-370
-- cf_format_limits 372-386
-- cf_format_option 388-400
-- sink_has_work 406-413
-- cf_sink_key_limit 415-422
-- cf_sink_grow 424-449
+- cf_format_at 354-361
+- cf_format_holds 363-379
+- cf_format_limits 381-395
+- cf_format_option 397-409
+- sink_has_work 415-422
+- cf_sink_key_limit 424-431
+- cf_sink_grow 433-458
 `lib/serialize/src/compose.c`
 - struct compose_frame 18-21
 - compose_table 25-29
@@ -1736,10 +1738,11 @@
 - trial_reserve_text 101-123
 - trial_reserve_work 125-128
 - trial_read 132-157
-- is_space 176-178
-- look_at 181-242
-- is_loose 246-249
-- cf_codec_detect 251-341
+- cfi_look_name 176-178
+- is_space 180-182
+- look_at 185-246
+- is_loose 250-253
+- cf_codec_detect 255-345
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
 - ini_emit_path 56-86
@@ -2218,12 +2221,12 @@
 - ext_list 16-28
 - codec_formats 30-68
 `tools/codec/pairs.c`
-- struct pr_row 21-24
-- pr_missing 46-54
-- pr_cell 56-58
-- pr_load 62-72
-- pr_lost 75-89
-- codec_pairs 91-157
+- struct pr_row 25-28
+- pr_missing 50-58
+- pr_cell 60-62
+- pr_load 66-85
+- pr_lost 88-102
+- codec_pairs 104-170
 `tools/codec/recode.c`
 - rc_usage 21-26
 - rc_is_utf16 28-33
