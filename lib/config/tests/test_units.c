@@ -538,7 +538,7 @@ static void test_schema_output(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_config*  c   = schema_from_doc("json",
                                       "{\"timeout\":\"1h30m\","
-                                         "\"bytes\":\"512MiB\"}",
+                                      "\"bytes\":\"512MiB\"}",
                                       &err);
 
     check(c != NULL, "the unit contract builds for output");
