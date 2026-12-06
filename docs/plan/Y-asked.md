@@ -299,7 +299,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-10
 * **goal**: `cf_bench` times the `cf_live_get` plus `cf_config_free` pair on 1, 2, 4 and so on up to twice the machine's cores, and `docs/Performance.md` shows the numbers in a part "Readers under threads"; and `cf_live_generation` reads an atomic instead of taking the lock.
-* **why**: the read path takes three shared writes on `get` and one on free, under a ticket lock with no pause and no yield (`lib/config/src/core/live.c:86-93`), and nobody has measured it under threads: the benchmark times a reload (`bench/bench.c:287-317`), not `cf_live_get` under contention (`docs/research/threads-and-processes.md:313-337`, items 2 and 3). A worker that asks "has it changed since I looked?" through `cf_live_generation` pays the same lock as a `get` (`cf_live_get` in `lib/config/src/core/live.c:754-762`). The numbers decide whether the reader handle of Y-11 is built.
+* **why**: the read path takes three shared writes on `get` and one on free, under a ticket lock with no pause and no yield (`lib/config/src/core/live.c:86-93`), and nobody has measured it under threads: the benchmark times a reload (`bench/bench.c:287-317`), not `cf_live_get` under contention (`docs/research/threads-and-processes.md:313-337`, items 2 and 3). A worker that asks "has it changed since I looked?" through `cf_live_generation` pays the same lock as a `get` (`cf_live_get` in `lib/config/src/core/live.c:775-783`). The numbers decide whether the reader handle of Y-11 is built.
 * **needs**: nothing
 * **size**: medium (a benchmark with threads, a page part, one small change in `live.c`)
 * **version**: 2.1.0
