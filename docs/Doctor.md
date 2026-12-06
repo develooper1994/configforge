@@ -284,6 +284,84 @@ jq -r '.keys | to_entries[] | select(.value.definition.sensitive == true)
 The shape they rely on: `keys` maps each key to its `definition` (or `null`), its
 `candidates` in precedence order - each with `source`, `at`, and an `outcome` unless it
 was selected - and the `selected` source, which is `null` for a key no candidate won.
+
+#### Drawing a report's references
+
+The edges of a report are three, and a report holds nothing else that is one: a
+reference (a candidate's `written`, the text as written, with `${a.b}` among it), a rename
+(a definition's `replaced_by`) and a source (a key's `selected.source`). Each filter
+below is a jq program of its own; save it to a file and run `jq -r -f FILE report.json`.
+Each writes a whole graph - Graphviz DOT (`dot -Tsvg`) or Mermaid - so the file can be
+given to the renderer as it is. They were run against a fixture report
+(`tests/doctor/graph_jq.cmake` runs them again on every build where jq is installed,
+and says `skipped` where it is not; `tests/doctor/graph.expected` holds what they print).
+
+Which keys does a value come from? A reference is `${key}`: keys, no nesting
+(Decisions.md, D-10), so one pattern finds them all:
+
+```jq
+# dot-references
+[ .keys | to_entries[] | .key as $k
+  | .value.candidates[]? | (.written // empty)
+  | scan("(?<![$])\\$\\{([^}]+)\\}") | "\($k | @json) -> \(.[0] | @json) [label=\"ref\"]" ]
+| unique | ["digraph references {"] + . + ["}"] | .[]
+```
+
+```jq
+# mermaid-references
+def id: gsub("[^A-Za-z0-9_]"; "_");
+def node: "\(id)[\(. | @json)]";
+[ .keys | to_entries[] | .key as $k
+  | .value.candidates[]? | (.written // empty)
+  | scan("(?<![$])\\$\\{([^}]+)\\}") | "\($k | node) -->|ref| \(.[0] | node)" ]
+| unique | ["graph LR"] + . | .[]
+```
+
+Which key replaced which? A key renamed, `old.name` by `new.name`, is a definition
+with `replaced_by`:
+
+```jq
+# dot-renames
+[ .keys | to_entries[] | select(.value.definition.replaced_by != null)
+  | "\(.key | @json) -> \(.value.definition.replaced_by | @json) [style=dashed,label=\"replaced_by\"]" ]
+| unique | ["digraph renames {"] + . + ["}"] | .[]
+```
+
+```jq
+# mermaid-renames
+def id: gsub("[^A-Za-z0-9_]"; "_");
+def node: "\(id)[\(. | @json)]";
+[ .keys | to_entries[] | select(.value.definition.replaced_by != null)
+  | "\(.key | node) -.->|replaced_by| \(.value.definition.replaced_by | node)" ]
+| unique | ["graph LR"] + . | .[]
+```
+
+Where did each key's value come from? The selected source of every key that has one:
+
+```jq
+# dot-sources
+[ .keys | to_entries[] | select(.value.selected != null)
+  | "\(.key | @json) -> \("source:\(.value.selected.source)" | @json) [style=dotted]" ]
+| unique | ["digraph sources {"] + . + ["}"] | .[]
+```
+
+```jq
+# mermaid-sources
+def id: gsub("[^A-Za-z0-9_]"; "_");
+def node: "\(id)[\(. | @json)]";
+[ .keys | to_entries[] | select(.value.selected != null)
+  | "\(.key | node) -.-> \("source:\(.value.selected.source)" | node)" ]
+| unique | ["graph LR"] + . | .[]
+```
+
+A blind report (the usual one) carries no `written` for a secret, as it carries no value: a
+sensitive key's references are not drawn, and a key that refers to a secret is drawn
+as any other. A template (`CF_CAND_TEMPLATE`) has no `written` either. What these
+filters do not draw is a cycle, and none can be drawn from a report: the library refuses
+one when the configuration is built (`cf_builder_create` fails, "its references lead back
+to it"), so no report of it exists. A reference to a key with no value is refused the same
+way; a text with a malformed `${` is refused as an invalid value (`reason_kind`
+`reference`), and has no edge.
 `sources` lists every source with its `kind` and `rank`.
 
 ---
