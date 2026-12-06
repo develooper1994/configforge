@@ -6038,6 +6038,19 @@ options are opt-in.
 so drift compares the kind of source. Each report is held in memory, which
 keeps the limit at 1024.
 
+## D-118 — Help files are languages of `configforge gen`
+
+**Decision.** Completions, the man page and a sample file belong in the
+`configforge gen` language table. Each represents the contract in a different
+format, and the generator already reads the schema. The library keeps `cf_usage`.
+
+**Held to.** `tests/gen/shells.cmake` compares a golden file for each shell,
+checks syntax with each available interpreter and runs Bash to complete
+permitted spellings.
+
+**Weighed and not taken.** A library function for each shell would make
+programs carry the scripts. Completing aliases would require schema aliases.
+
 ## D-120 — A profile is a name that adds a file above each base file
 
 **Question.** Programs run in environments that differ in a handful of

@@ -538,8 +538,6 @@ static void gen_need_reals(FILE* out) {
  * entry.
  * ------------------------------------------------------------------ */
 
-typedef struct gen_lang gen_lang;
-
 struct gen_lang {
     const char* name;
     /* The extension of its file: named by the table for the tools that name
@@ -2169,6 +2167,10 @@ static const gen_lang gen_langs[] = {
     {"python", ".py", "Settings", py_identifier, gen_py_reserved,
      sizeof gen_py_reserved / sizeof gen_py_reserved[0], gen_py_file},
     {"contract-json", ".json", NULL, gen_any_name, NULL, 0, gen_json_file},
+    {"bash", ".bash", "program", shell_program_name, NULL, 0, gen_bash_file},
+    {"zsh", ".zsh", "program", shell_program_name, NULL, 0, gen_zsh_file},
+    {"fish", ".fish", "program", shell_program_name, NULL, 0, gen_fish_file},
+    {"powershell", ".ps1", "program", shell_program_name, NULL, 0, gen_powershell_file},
 };
 
 #define GEN_LANGS (sizeof gen_langs / sizeof gen_langs[0])
@@ -2367,6 +2369,14 @@ int gen_code(int argc, char** argv) {
             return 2;
         }
     }
+#ifdef _WIN32
+    if (out == stdout && gl->identifier == shell_program_name &&
+        _setmode(_fileno(out), _O_BINARY) == -1) {
+        fputs("gen: cannot write shell script to standard output\n", stderr);
+        cf_arena_free(ar);
+        return 2;
+    }
+#endif
     rc = gl->write(out, &ds, schema, name, gl);
     if (path != NULL && (fclose(out) != 0 || rc != 0)) {
         (void)remove(path);

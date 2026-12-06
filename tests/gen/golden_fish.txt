@@ -1,0 +1,4 @@
+complete -c myapp -l log.level -d 'How much to log.' -x -a 'debug info warn "very quiet" "*.json"'
+complete -c myapp -l password -d 'password' -r
+complete -c myapp -l port -d 'The port to listen on: it\'s `[1..65535]`.' -r
+complete -c myapp -l verbose -d 'Say more.'

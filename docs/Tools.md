@@ -429,16 +429,13 @@ length and every int default and text default against its bounds, so a build
 with a smaller `CF_KEY_MAX`, or a schema whose default its own bounds refuse,
 does not compile. As C89 it is plain calls, checked by `cf_builder_create`.
 
-`--lang` names the language: `c` (the default, what is described above),
-`cpp`, `rust`, `python` and `contract-json` (the contract as JSON, below); the
-program's table of languages holds them. A name it does not hold is the name of
-a program, `configforge-gen-<name>`, and is refused with the names the table
-does hold when there is none (`gen: no language 'x'; there are: c, cpp, rust,
-python, contract-json; no configforge-gen-x in <dir> or on the PATH`, exit 2;
-"A generator of your own", below). `--name` is what the language calls
-the generated thing - for C the function, for C++ the namespace (both
-`cf_contract` unless named), for Rust and Python the struct (`Settings` unless
-named) - and must be an identifier of the language.
+`--lang` selects `c` (the default), `cpp`, `rust`, `python`, `contract-json`,
+`bash`, `zsh`, `fish` or `powershell`. Other names refer to external generators
+(see "A generator of your own" below). When the generator cannot be found,
+the error lists the built-in languages and exits 2. `--name` follows the
+selected language's identifier rules. It names the C function or C++
+namespace (default `cf_contract`), the Rust or Python struct (default
+`Settings`), or the command a shell script completes (default `program`).
 
 `--lang cpp` writes one header. It holds the same calls as the C file, whole
 - descriptions, enumerations, lengths, lists, aliases, policies and the
@@ -534,6 +531,19 @@ s = cf.read(cfg, app_contract.Settings)   # s.server.port ...
 its path, and reads a configuration through it (`gen.python`, in a shared
 build with a Python).
 
+`--lang bash`, `zsh`, `fish` and `powershell` write completion scripts for
+the contract's long flags. `--name` names the program to complete and
+accepts 1 to 64 ASCII letters, digits, dots, underscores or hyphens, starting
+with a letter or digit.
+
+```sh
+configforge gen --schema app.schema.json --lang bash --name myapp --out myapp.bash
+```
+
+Bash, Zsh and Fish complete permitted spellings for text keys. Bash includes
+only spellings made up of ASCII letters, digits and the characters
+`. _ - + : @ % / =`. PowerShell completes flag names only.
+
 `configforge gen schema --from app.toml --out app.schema.json` drafts a
 contract from a file you already have, for a program with configuration and
 no contract yet. Every value the file holds is a key, its type the value's:
@@ -563,7 +573,8 @@ A language the project does not ship is a program, not a change to it
 (D-110): `configforge gen --schema S --lang X`, when X is no language of the
 table, runs `configforge-gen-X`, as git runs `git-X`. The order of a `--lang`:
 
-1. a name the table holds (`c`, `cpp`, `rust`, `python`, `contract-json`) is
+1. a name the table holds (`c`, `cpp`, `rust`, `python`, `contract-json`,
+   `bash`, `zsh`, `fish`, `powershell`) is
    the table's writer, and nothing outside the tree is looked at: a program
    called `configforge-gen-c` on the PATH never replaces C;
 2. else the name must be 1 to 64 bytes of `a-z`, `0-9` and `-`, not starting
@@ -577,8 +588,8 @@ table, runs `configforge-gen-X`, as git runs `git-X`. The order of a `--lang`:
    through `cmd.exe` and its quoting (batch-file arguments have been
    injected through it); a generator written as a script needs an `.exe` to
    start it. Not found, `gen: no language 'X'; there are: c, cpp, rust,
-   python, contract-json; no configforge-gen-X in <dir> or on the PATH`, exit
-   2;
+   python, contract-json, bash, zsh, fish, powershell; no configforge-gen-X
+   in <dir> or on the PATH`, exit 2;
 4. else the schema is read as for any language (one that cannot be read is
    `gen: <message>`, exit 2, and nothing is started), and the program runs.
 

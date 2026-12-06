@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "log.level": {
+      "type": "string",
+      "enum": ["debug", "info", "warn", "very quiet", "*.json"],
+      "description": "How much to log."
+    },
+    "password": { "type": "string", "writeOnly": true },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "The port to listen on: it's `[1..65535]`."
+    },
+    "verbose": { "type": "boolean", "description": "Say more.\nSecond line." }
+  }
+}

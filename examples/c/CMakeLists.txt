@@ -42,7 +42,7 @@ set_tests_properties(example.tier1.range example.tier1.typo example.tier1.enum
 # --help is the contract's own text (cf_usage), so it is run and its lines
 # are checked rather than described.
 string(CONCAT tier1_help_expect
-              "Usage: tier1 .options.|||--server.port <int>|||"
+              "^Usage: tier1 \\[options\\]|||--help|||--server.port <int>|||"
               "range 1..65535|||--log.level <debug.info.warn>")
 add_test(
   NAME example.tier1.help

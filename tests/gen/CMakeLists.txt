@@ -43,6 +43,13 @@ add_test(
     -DINI=${CF_WITH_INI} -DUNIT_SCHEMA=${unit_contract} -P
     ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
 
+add_test(
+  NAME gen.shells
+  COMMAND
+    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/shells_work -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/shells.cmake)
+
 # An option it does not know is the usage.
 gen_case(usage 2 --nonsense)
 
