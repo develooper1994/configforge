@@ -292,6 +292,10 @@ rest in any order; the file lists the cards by Roadmap item.
 * **stop if**: holding 1024 sides exceeds what the sanitizer builds allow: lower the maximum and write it under notes, do not stream; the change passes ~400 lines of `main.c`.
 * **docs**: `docs/Tools.md`, D-117, `CHANGELOG.md` "### Added", Roadmap rows as step 6.
 
+---
+* **Organiser's answers**:
+  * 2026-12-06, the organiser: a tie among groups of equal size is ordered by the group's first file, as the output rule says; the test expects `3\t1,2\t4,5` where step 2's example implied otherwise.
+
 <a id="c-4c"></a>
 ## C-4c - `doctor drift` from Python
 
