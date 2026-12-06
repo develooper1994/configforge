@@ -10,7 +10,7 @@
  */
 
 #ifndef _WIN32
-#define _POSIX_C_SOURCE 200112L /* fileno, fcntl, system */
+#define _POSIX_C_SOURCE 200112L /* fileno, fcntl, fork */
 #endif
 
 #include <configforge/cf_file.h>
@@ -29,7 +29,10 @@
 #include <process.h>
 #include <stdlib.h>
 #else
+#include <errno.h>
 #include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 #include "cf_test.h"
@@ -95,21 +98,47 @@ static int listed(const char* file, int fd) {
     return found;
 }
 
-static int run_child(const char* self) {
+static int run_child(int argc, char** argv) {
 #ifdef _WIN32
-    return (int)_spawnl(_P_WAIT, self, self, "--fds", "cf_fds.txt", (char*)NULL);
+    (void)argc;
+    return (int)_spawnl(_P_WAIT, argv[0], argv[0], "--fds", "cf_fds.txt", (char*)NULL);
 #else
-    char cmd[1024];
+    char   list_arg[]  = "--fds";
+    char   list_path[] = "cf_fds.txt";
+    char** child       = (char**)malloc(((size_t)argc + 3u) * sizeof *child);
+    pid_t  pid;
+    pid_t  waited;
+    int    status;
+    int    i;
 
-    if (strlen(self) > 900) {
+    if (child == NULL) {
         return -1;
     }
-    sprintf(cmd, "\"%s\" --fds cf_fds.txt", self);
-    return system(cmd);
+    for (i = 1; i < argc; ++i) {
+        child[i - 1] = argv[i];
+    }
+    child[argc - 1] = argv[0];
+    child[argc]     = list_arg;
+    child[argc + 1] = list_path;
+    child[argc + 2] = NULL;
+
+    pid = fork();
+    if (pid == 0) {
+        execvp(child[0], child);
+        _exit(127);
+    }
+    free(child);
+    if (pid < 0) {
+        return -1;
+    }
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited < 0 && errno == EINTR);
+    return waited == pid && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 #endif
 }
 
-static void test_children(const char* self) {
+static void test_children(int argc, char** argv) {
     cf_error        err = CF_ERROR_INIT;
     FILE*           held;
     FILE*           control;
@@ -183,7 +212,7 @@ static void test_children(const char* self) {
     }
 
     check(list_fds("cf_fds_parent.txt"), "the parent lists its descriptors");
-    rc = run_child(self);
+    rc = run_child(argc, argv);
     check(rc == 0, "the child ran");
     check(listed("cf_fds.txt", fileno(control)),
           "the child's list is empty: the control descriptor was not seen");
@@ -226,6 +255,6 @@ int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "--fds") == 0) {
         return list_fds(argv[2]) ? 0 : 1;
     }
-    test_children(argv[0]);
+    test_children(argc, argv);
     return cf_test_done();
 }

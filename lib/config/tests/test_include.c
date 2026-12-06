@@ -1212,6 +1212,7 @@ static void test_chunked_text(void) {
     } else {
         printf("  %s\n", err.message);
     }
+#if !CF_FIXED_LIMITS
     /* a text over the sizing cap is refused as a value of the including
        document is */
     n        = 0;
@@ -1226,7 +1227,7 @@ static void test_chunked_text(void) {
         so.mode = CF_SIZING_SEMI;
         so.cap  = 1000;
         b       = cf_build(NULL);
-        (void)cf_builder_sizing(b, &so);
+        check(cf_builder_sizing(b, &so), "the builder accepts the sizing cap");
         (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "ck2.toml", &o);
         cf_builder_text(b, "e", "none", 0);
         c = cf_builder_create(b, &err);
@@ -1237,6 +1238,7 @@ static void test_chunked_text(void) {
             cf_config_free(c);
         }
     }
+#endif
 }
 #endif
 

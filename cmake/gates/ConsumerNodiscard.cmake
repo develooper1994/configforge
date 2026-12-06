@@ -14,13 +14,17 @@ if(NOT CC_ID MATCHES "^(GNU|Clang|AppleClang)$")
 endif()
 
 file(GLOB incs "${SRC}/lib/*/include")
-set(flags -std=c23 -Werror -fsyntax-only)
+set(flags -std=c23 -Werror)
+if(SYSROOT)
+  list(APPEND flags "--sysroot=${SYSROOT}")
+endif()
 foreach(inc ${incs} "${BIN}/generated")
   list(APPEND flags "-I${inc}")
 endforeach()
 
 execute_process(
-  COMMAND ${CC} ${flags} -x c "${SRC}/tests/consumer/nodiscard_c23.c"
+  COMMAND ${CC} ${flags} -fsyntax-only -x c
+          "${SRC}/tests/consumer/nodiscard_c23.c"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -35,7 +39,20 @@ if(NOT rc EQUAL 0)
 endif()
 
 execute_process(
-  COMMAND ${CC} ${flags} -x c "${SRC}/tests/consumer/nodiscard_ignored.c"
+  COMMAND ${CC} ${flags} -E -dM -x c "${SRC}/tests/consumer/nodiscard_c23.c"
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE macros)
+if(NOT rc EQUAL 0 OR NOT macros MATCHES "#define __STDC_VERSION__ ([0-9]+)L")
+  message(FATAL_ERROR "could not determine the compiler's C standard")
+endif()
+if(CMAKE_MATCH_1 LESS 202311)
+  message("consumer.nodiscard: skipped, ${CC} implements a draft of C23")
+  return()
+endif()
+
+execute_process(
+  COMMAND ${CC} ${flags} -fsyntax-only -x c
+          "${SRC}/tests/consumer/nodiscard_ignored.c"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)

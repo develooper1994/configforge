@@ -124,40 +124,41 @@ static char* const* fixture_env(const char* profile) {
     return v;
 }
 
-static cf_builder* contract(const char* flag, cf_bool app_files, char* const* e) {
-    static char  arg0[] = "app";
-    static char* av[3];
-    static char  flag_text[WIDTH];
-    cf_builder*  b;
-    int          argc = 1;
+static cf_config* made(int argc, char** argv, const char* env_profile, cf_error* err) {
+    cf_builder* b = cf_app_builder("myapp", argc, argv);
 
-    av[0] = arg0;
-    av[1] = NULL;
-    av[2] = NULL;
-    if (flag != NULL) {
-        strcpy(flag_text, flag);
-        av[1] = flag_text;
-        argc  = 2;
-    }
-    b = cf_app_builder("myapp", argc, av);
     cf_builder_text(b, "server.host", "dflt", 0);
     cf_builder_text(b, "log.level", "info", 0);
     cf_builder_int(b, "server.workers", 1, 1, 64, 0);
     cf_builder_unknown(b, CF_UNKNOWN_REJECT);
-    if (app_files) {
-        (void)cfi_builder_app_files(b, "myapp", "ini", PLAT, e);
+    (void)cfi_builder_app_files(b, "myapp", "ini", PLAT, fixture_env(env_profile));
+    return cf_builder_create(b, err);
+}
+
+#if CF_WITH_REPORT
+static void case_report(const cf_config* c, cf_bool prod) {
+    static char    rep[32768];
+    cf_report_info info = CF_REPORT_INFO_INIT;
+
+    if (prod) {
+        cf_report(c, NULL, rep, sizeof rep);
+        has(rep, "\"profile\": \"prod\"", "d: a NULL info");
+        cf_report(c, &info, rep, sizeof rep);
+        has(rep, "\"profile\": \"prod\"", "d: an info that names none");
+        info.profile = "staging";
+        cf_report(c, &info, rep, sizeof rep);
+        has(rep, "\"profile\": \"staging\"", "d: the caller's own wins");
+    } else {
+        cf_report(c, &info, rep, sizeof rep);
+        has(rep, "\"profile\": null", "d: no profile at all");
     }
-    return b;
 }
+#endif
 
-static cf_config* made(const char* flag, const char* env_profile, cf_error* err) {
-    return cf_builder_create(contract(flag, CF_TRUE, fixture_env(env_profile)), err);
-}
-
-static void case_prod(void) {
+static void case_prod(int argc, char** argv) {
     static char buf[8192];
     cf_error    err = CF_ERROR_INIT;
-    cf_config*  c   = made("--profile=prod", NULL, &err);
+    cf_config*  c   = made(argc, argv, NULL, &err);
 
     check(c != NULL, "b: created");
     if (c == NULL) {
@@ -175,12 +176,15 @@ static void case_prod(void) {
     has(buf, "config.prod.ini", "b: explain names the profile file");
     cf_explain(c, "profile", buf, sizeof buf);
     has(buf, "prod", "b: explain says which won");
+#if CF_WITH_REPORT
+    case_report(c, CF_TRUE);
+#endif
     cf_config_free(c);
 }
 
-static void case_none(void) {
+static void case_none(int argc, char** argv) {
     cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = made(NULL, NULL, &err);
+    cf_config* c   = made(argc, argv, NULL, &err);
 
     check(c != NULL, "c: created");
     if (c == NULL) {
@@ -192,42 +196,16 @@ static void case_none(void) {
     check_text(cf_get_text(c, "log.level", ""), "warn", "c: the base alone");
     check_text(cf_get_text(c, "profile", "none"), "none", "c: the key has no value");
     check(cf_profile(NULL) == NULL, "c: a NULL configuration");
-    cf_config_free(c);
-}
-
 #if CF_WITH_REPORT
-static void case_report(void) {
-    static char    rep[32768];
-    cf_error       err  = CF_ERROR_INIT;
-    cf_config*     c    = made("--profile=prod", NULL, &err);
-    cf_config*     n    = made(NULL, NULL, &err);
-    cf_report_info info = CF_REPORT_INFO_INIT;
-
-    check(c != NULL && n != NULL, "d: created");
-    if (c == NULL || n == NULL) {
-        cf_config_free(c);
-        cf_config_free(n);
-        return;
-    }
-    cf_report(c, NULL, rep, sizeof rep);
-    has(rep, "\"profile\": \"prod\"", "d: a NULL info");
-    cf_report(c, &info, rep, sizeof rep);
-    has(rep, "\"profile\": \"prod\"", "d: an info that names none");
-    info.profile = "staging";
-    cf_report(c, &info, rep, sizeof rep);
-    has(rep, "\"profile\": \"staging\"", "d: the caller's own wins");
-    info.profile = NULL;
-    cf_report(n, &info, rep, sizeof rep);
-    has(rep, "\"profile\": null", "d: no profile at all");
-    cf_config_free(c);
-    cf_config_free(n);
-}
+    case_report(c, CF_FALSE);
 #endif
+    cf_config_free(c);
+}
 
-static void case_derive(void) {
+static void case_derive(int argc, char** argv) {
     static const cf_pair pair = {"server.workers", "5"};
     cf_error             err  = CF_ERROR_INIT;
-    cf_config*           c    = made("--profile=prod", NULL, &err);
+    cf_config*           c    = made(argc, argv, NULL, &err);
     cf_config*           d;
 
     check(c != NULL, "e: created");
@@ -243,9 +221,9 @@ static void case_derive(void) {
     cf_config_free(c);
 }
 
-static void refused(const char* flag, const char* env_profile, const char* what) {
+static void refused(int argc, char** argv, const char* env_profile, const char* what) {
     cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = made(flag, env_profile, &err);
+    cf_config* c   = made(argc, argv, env_profile, &err);
 
     check(c == NULL, what);
     has(err.message, "is not a profile name", what);
@@ -255,21 +233,11 @@ static void refused(const char* flag, const char* env_profile, const char* what)
     cf_error_clear(&err);
 }
 
-static void case_refused(void) {
-    refused("--profile=../x", NULL, "f: a path as a name");
-    refused(NULL, "../x", "f: a path in the environment");
-}
+static void case_own_key(int argc, char** argv) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = cf_app_builder("myapp", argc, argv);
+    cf_config*  c;
 
-static void case_own_key(void) {
-    cf_error     err    = CF_ERROR_INIT;
-    static char  arg0[] = "app";
-    static char* av[2];
-    cf_builder*  b;
-    cf_config*   c;
-
-    av[0] = arg0;
-    av[1] = NULL;
-    b     = cf_app_builder("myapp", 1, av);
     cf_builder_text(b, "profile", "dev", 0);
     check(cfi_builder_app_files(b, "myapp", "ini", PLAT, fixture_env(NULL)),
           "g: app files");
@@ -286,18 +254,25 @@ static void case_own_key(void) {
 
 #endif
 
-int main(void) {
+int main(int argc, char** argv) {
 #if CF_WITH_INI && CF_WITH_DIR
-    case_find();
-    case_prod();
-    case_none();
-#if CF_WITH_REPORT
-    case_report();
-#endif
-    case_derive();
-    case_refused();
-    case_own_key();
+    /* cf_app_builder reads the actual wide command line on Windows. */
+    if (argc == 2 && strcmp(argv[1], "--profile=prod") == 0) {
+        case_prod(argc, argv);
+        case_derive(argc, argv);
+    } else if (argc == 2 && strcmp(argv[1], "--profile=../x") == 0) {
+        refused(argc, argv, NULL, "f: a path as a name");
+    } else if (argc == 1) {
+        case_find();
+        case_none(argc, argv);
+        refused(argc, argv, "../x", "f: a path in the environment");
+        case_own_key(argc, argv);
+    } else {
+        check(0, "unexpected test arguments");
+    }
 #else
+    (void)argc;
+    (void)argv;
     printf("skipped: no INI or no directory source in this build\n");
 #endif
     return cf_test_done();

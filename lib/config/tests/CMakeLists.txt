@@ -22,7 +22,6 @@ set(CF_UNIT_TESTS
     test_include
     test_writefile
     test_lock
-    test_cloexec
     test_fork
     test_stable
     test_report
@@ -97,6 +96,11 @@ set(CF_UNIT_TESTS
     test_serve
     test_misreads)
 
+# The descriptor test re-executes itself, so pass the emulator to its child.
+cf_unit_test_executable(test_cloexec ${CF_TEST_LIB})
+add_test(NAME unit.test_cloexec COMMAND test_cloexec
+                                        ${CMAKE_CROSSCOMPILING_EMULATOR})
+
 # The directories test_starve's every-source run reads. C89 has no mkdir.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_starve.d
      ${CMAKE_CURRENT_BINARY_DIR}/cf_starve_secrets)
@@ -155,6 +159,11 @@ target_compile_definitions(test_appfiles
                            PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
 target_compile_definitions(test_app_profile
                            PRIVATE CF_PROFILE_DIR="${cf_profile}")
+# Like test_lex below, these exercise the real process command line on Windows.
+add_test(NAME unit.test_app_profile.prod COMMAND test_app_profile
+                                                 --profile=prod)
+add_test(NAME unit.test_app_profile.invalid COMMAND test_app_profile
+                                                    --profile=../x)
 set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
                                                   ${cf_include})
 

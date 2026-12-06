@@ -4,6 +4,7 @@
 # a failure.
 #   cmake -DSRC=<source root> -DBIN=<dir> -DCC=<gcc> -DCC_ID=<id>
 #         -DCC_VER=<version> -DPY=<python or empty> -P check.cmake
+# Cross builds also pass SYSROOT and EMULATOR from their toolchain.
 cmake_minimum_required(VERSION 3.10)
 
 if(NOT CC_ID STREQUAL "GNU" OR CC_VER VERSION_LESS 14)
@@ -36,12 +37,16 @@ set(work "${BIN}/work")
 file(REMOVE_RECURSE "${work}")
 file(MAKE_DIRECTORY "${work}")
 file(COPY "${SRC}/tests/check/mcdc/t.c" DESTINATION "${work}")
+set(sysroot_flag "")
+if(SYSROOT)
+  set(sysroot_flag "--sysroot=${SYSROOT}")
+endif()
 # GCC's coverage library is the C library's guest: musl-gcc over glibc's
 # libgcov does not link (gcov_error). A program of nothing, built with
 # --coverage alone, tells that apart from a fixture that is wrong.
 file(WRITE "${work}/probe.c" "int main(void) { return 0; }\n")
 execute_process(
-  COMMAND "${CC}" --coverage -o probe probe.c
+  COMMAND "${CC}" ${sysroot_flag} --coverage -o probe probe.c
   WORKING_DIRECTORY "${work}"
   RESULT_VARIABLE rc
   OUTPUT_QUIET ERROR_QUIET)
@@ -51,13 +56,13 @@ if(NOT rc EQUAL 0)
   return()
 endif()
 execute_process(
-  COMMAND "${CC}" -fcondition-coverage --coverage -o t t.c
+  COMMAND "${CC}" ${sysroot_flag} -fcondition-coverage --coverage -o t t.c
   WORKING_DIRECTORY "${work}"
   RESULT_VARIABLE rc)
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "check.mcdc: the fixture did not build")
 endif()
-execute_process(COMMAND "${work}/t" RESULT_VARIABLE rc)
+execute_process(COMMAND ${EMULATOR} "${work}/t" RESULT_VARIABLE rc)
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "check.mcdc: the fixture did not run")
 endif()

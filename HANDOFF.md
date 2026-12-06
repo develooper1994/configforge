@@ -41,6 +41,37 @@ document or fix, not a block.
 
 ## In flight
 
+Local follow-up on `ca22b9d` (2026-12-06): the profile integration tests now
+pass real command-line arguments, as required by the Windows wide command
+line reader. The i386 toolchain uses the large-file ABI after QEMU reproduced
+`EOVERFLOW` in directory enumeration. Two armv7 image tests now supply aligned
+buffers. The install, amalgamation and MC/DC checks pass the cross-toolchain
+settings through to their probes. The descriptor test runs its child through
+the emulator. The C23 negative test detects compilers that advertise a draft
+standard. Local default Linux (323 CTest entries), i386 and armv7 QEMU
+(176 entries each), and s390x QEMU (177 entries) completed with exit 0.
+MC/DC ran on all three cross targets. The s390x build's largest stack frame
+was 1816 bytes against the 2048-byte limit.
+The cross GCC 14 runs skipped the final-C23 negative test; native Clang 19
+exercised it successfully.
+
+Linux shared (330 entries), portable (314 entries), none (201 entries), and
+minimal (238 entries) also completed with exit 0. The minimal include test
+had applied a semi-dynamic sizing cap in a profile with fixed limits. It now
+exercises the cap only in a build that supports it, and keeps the in-cap
+chunked CBOR coverage in both.
+
+The sanitizer preset (323 entries) and GCC analyzer build and test suite
+(323 entries) completed with exit 0. The analyzer build used GCC's analyzer.
+Cppcheck ran separately with exhaustive branch analysis on the five changed
+C tests.
+
+The latest nightly run inspected was `47601219084`. GitHub returned job
+statuses, but the Cloud network denied CONNECT to
+`results-receiver.actions.githubusercontent.com` with HTTP 403. The local
+patch is based on `ca22b9d` and still needs the Windows shared and full CI
+runs. The C-2b card's schema citations now pass `scripts/check/ready.py`.
+
 3. Group 2 is on dev (stopped 2026-11-28 evening, maintainer: "finish and
    stop; Codex tomorrow"): Y-42, Y-1, the MC/DC tests for include.c,
    C-11, C-7, L-17, L-19a, then check-all.sh's fixes (eb59f7d) and the

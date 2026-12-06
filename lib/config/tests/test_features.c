@@ -130,24 +130,27 @@ static void test_emit(void) {
 }
 
 static void test_image(void) {
-    cf_error    err = CF_ERROR_INIT;
-    cf_config*  c   = small(&err);
-    static char img[4096];
-    size_t      n;
-    cf_image    opened;
+    static union {
+        cf_i64 align;
+        char   b[4096];
+    } img;
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = small(&err);
+    size_t     n;
+    cf_image   opened;
 
     check(c != NULL, "a configuration from memory");
     if (c == NULL) {
         return;
     }
-    n = cf_image_write(cf_keys(c), NULL, 0, img, sizeof img);
+    n = cf_image_write(cf_keys(c), NULL, 0, img.b, sizeof img.b);
 #if CF_WITH_IMAGE
-    check(n > 0 && n <= sizeof img, "an image is written");
-    check(cf_image_open(&opened, img, n, &err) && cf_image_count(&opened) == 2,
+    check(n > 0 && n <= sizeof img.b, "an image is written");
+    check(cf_image_open(&opened, img.b, n, &err) && cf_image_count(&opened) == 2,
           "and read back");
 #else
     check(n == 0, "no image is written without CF_WITH_IMAGE");
-    check(!cf_image_open(&opened, img, sizeof img, &err), "and none is opened");
+    check(!cf_image_open(&opened, img.b, sizeof img.b, &err), "and none is opened");
     has(err.message, "CF_WITH_IMAGE", "and the error names the option");
 #endif
     cf_config_free(c);
