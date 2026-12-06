@@ -326,7 +326,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (da02045b)
 * **decided**:
   * **Languages.** Four entries in `gen_langs` (`contract.c:2163-2172`, the table of `struct gen_lang`, 515-528): `bash` (`.bash`), `zsh` (`.zsh`), `fish` (`.fish`), `powershell` (`.ps1`), default name `program`, identifier function `shell_program_name` (`[A-Za-z0-9][A-Za-z0-9._-]*`, 1 to 64 bytes; else the table's usual refusal, `contract.c:2278`), no reserved words, writers in a new file `tools/gen/shells.c` (added to `add_executable(configforge_gen gen.c contract.c ...)`, `tools/gen/CMakeLists.txt:17`; declared in `gen.h`); the entries follow `contract-json` in the table, in the order bash, zsh, fish, powershell, so the list in the refusal reads `c, cpp, rust, python, contract-json, bash, zsh, fish, powershell`. `--name` is the program the script completes. The help list of languages (`gen: no language 'x'; there are: ...`, `contract.c:2208-2225`) lists them from the table; the sentence in `docs/Tools.md:416-421` is updated.
   * **What is read.** Each definition from `cf_defset_at(ds, i)` (`cf_define.h:281-282`, the set's order, by key): `key`, `type`, `allowed`, `description`, `flags`. A definition with `CF_DEPRECATED` is left out; `CF_SENSITIVE` and `CF_TRANSIENT` keys are included (a flag's name is not secret). The schema has no alias keyword, so only `--key` is completed (an alias is a program's `cf_def.aliases`, not a contract's). A description is cut at its first `\n`; none is the key.
