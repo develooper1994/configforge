@@ -500,7 +500,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 154, strong 111, basic 71, not yet 0
+nothrow 155, strong 111, basic 71, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 
