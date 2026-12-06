@@ -413,6 +413,33 @@ static int taint(char* buf, size_t cap, const char* field) {
     return 1;
 }
 
+/* The blind report records both kinds of typed misread.
+   Guarantee: basic. */
+static int emit_misread(const char* out) {
+    cf_error       err = CF_ERROR_INIT;
+    cf_builder*    b   = cf_build(NULL);
+    cf_config*     c;
+    cf_report_info info = CF_REPORT_INFO_INIT;
+    static char    buf[65536];
+
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    cf_builder_text(b, "server.host", "h", 0);
+    cf_builder_track_misreads(b);
+    c = cf_builder_create(b, &err);
+    if (c == NULL) {
+        fprintf(stderr, "fixtures: %s: %s\n", out, err.message);
+        return 1;
+    }
+    (void)cf_get_int(c, "server.prot", 8080);
+    (void)cf_get_text(c, "server.port", "");
+    info.mode        = CF_REPORT_BLIND;
+    info.application = "myapp";
+    info.generated   = "2026-09-12T00:00:00Z";
+    cf_report(c, &info, buf, sizeof buf);
+    cf_config_free(c);
+    return spill(out, buf) ? 0 : 1;
+}
+
 int main(void) {
     static char  pe0[]    = "MYAPP_SERVER__PORT=9090";
     static char  pe1[]    = "MYAPP_DB__PASSWORD=prodsecret";
@@ -786,5 +813,5 @@ int main(void) {
                "{\"server\": {\"port\": 70000, \"token\": \"t\"}}\n")) {
         return 1;
     }
-    return 0;
+    return emit_misread("cf_fx_misread.json");
 }

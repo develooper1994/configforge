@@ -238,6 +238,31 @@ static cf_bool parse(report* r, const cf_blob* blob, cf_error* err) {
         r->nsrc = count;
     }
 
+    /* Reports from before misread tracking have no entries here. */
+    {
+        size_t count = 0;
+        while (text_at(&r->doc, "misreads.%zu.key", count) != NULL) {
+            ++count;
+        }
+        if (count > 0) {
+            if (count <= (size_t)-1 / sizeof *r->mis) {
+                r->mis = (rmis*)cf_arena_calloc(r->arena, count * sizeof *r->mis);
+            }
+            if (r->mis == NULL) {
+                return cf_error_set(err, CF_E_SOURCE, NULL, path,
+                                    "'%s' is too large to read", path);
+            }
+        }
+        for (i = 0; i < count; ++i) {
+            rmis* mis   = &r->mis[i];
+            mis->key    = text_at(&r->doc, "misreads.%zu.key", i);
+            mis->kind   = text_at(&r->doc, "misreads.%zu.kind", i);
+            mis->wanted = text_at(&r->doc, "misreads.%zu.wanted", i);
+            mis->found  = text_at(&r->doc, "misreads.%zu.found", i);
+        }
+        r->nmis = count;
+    }
+
     /* Every entry that entry_key_length() finds names one configuration
        key. Counted first so the array is allocated at exactly the size
        it needs, which is also the only way to have no arbitrary limit. */
@@ -958,7 +983,7 @@ static void vfinding(cf_doctor* D, const char* id, const char* sev, const char* 
     if (strcmp(level, "off") == 0) {
         return; /* a project said so, in a file somebody reviewed */
     }
-    if (D->touched != NULL && !only_touched(D, key)) {
+    if (D->touched != NULL && (strcmp(id, "CFD021") == 0 || !only_touched(D, key))) {
         ++D->unchanged; /* --only-changed: a key the change left alone */
         return;
     }
@@ -1036,6 +1061,8 @@ static const struct {
     {"CFD017", "Default drift: the default a key falls back to differs"},
     {"CFD018", "Set but never read"},
     {"CFD019", "Fingerprint does not match the report's keys"},
+    {"CFD021",
+     "Misread: a key read that the contract does not have, or as another type"},
     {"VALUE", "Value differs between environments"},
     {"HISTORY", "Changed between one report of a sequence and the next"},
     {"BLAME", "The report a key's present state dates from"},
@@ -1857,6 +1884,27 @@ static void rule_fingerprint(const report* r) {
     }
 }
 
+/* CFD021. A report records misreads without any values.
+   Guarantee: basic. */
+static void rule_misread(const report* r) {
+    size_t i;
+
+    for (i = 0; i < r->nmis; ++i) {
+        const rmis* mis = &r->mis[i];
+
+        if (mis->kind == NULL || mis->wanted == NULL) {
+            continue;
+        }
+        if (strcmp(mis->kind, "undefined") == 0) {
+            finding(r->D, "CFD021", "warning", mis->key,
+                    "read as %s, and no key of that name is defined", mis->wanted);
+        } else if (strcmp(mis->kind, "type") == 0 && mis->found != NULL) {
+            finding(r->D, "CFD021", "warning", mis->key,
+                    "read as %s, but the key is %s", mis->wanted, mis->found);
+        }
+    }
+}
+
 /* The rules run from tables, through a pointer, rather than as a list of
    calls. Called directly, each is called once, so a compiler may inline
    every one into the same frame without sharing their buffers: Alpine's
@@ -1869,7 +1917,7 @@ static const lint_rule g_lint_rules[] = {
     rule_refused,     rule_policy,      rule_sensitive_source,
     rule_inversion,   rule_undefined,   rule_deprecated,
     rule_empty,       rule_truncated,   rule_default_only,
-    rule_unread,      rule_fingerprint};
+    rule_unread,      rule_fingerprint, rule_misread};
 
 static const diff_rule g_diff_rules[] = {rule_origin_drift, rule_shadow_divergence,
                                          rule_default_drift, rule_value_diff};

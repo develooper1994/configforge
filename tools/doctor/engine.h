@@ -72,6 +72,14 @@ typedef struct rsrc {
     const char* format_how;
 } rsrc;
 
+/* One typed read recorded in the report's "misreads" list. */
+typedef struct rmis {
+    const char* key;
+    const char* kind;
+    const char* wanted;
+    const char* found;
+} rmis;
+
 typedef struct report {
     cf_doctor*  D; /* where its findings go */
     cf_arena*   arena;
@@ -89,6 +97,8 @@ typedef struct report {
     rkey_ref* byname;
     rsrc*     src;
     size_t    nsrc;
+    rmis*     mis;
+    size_t    nmis;
 } report;
 
 /* Findings already accepted, "CFD001 server.port" a line. */

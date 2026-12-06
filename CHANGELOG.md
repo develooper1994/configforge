@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Doctor's CFD021 (C-8b): a key a program read that its contract does not define, or read as another type, from a report that carries `misreads` (severity warning; `docs/Doctor.md`)
 - `configforge doctor drift` can compare source kinds with `--by-source` and read report paths from a file or standard input with `--files-from` (C-4a, D-116).
 - `configforge diff` compares arrays of arrays, with each inner array a value named by its index (C-1a).
 - CI runs the suite and the sanitizer preset on Linux arm64 (L-19a)

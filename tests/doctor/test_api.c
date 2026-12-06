@@ -1205,6 +1205,53 @@ static void test_unread(void) {
     }
 }
 
+/* CFD021 warns for both kinds of tracked misread.
+   Guarantee: basic. */
+static void test_misread(void) {
+    int scenario;
+
+    for (scenario = 0; scenario < 3; ++scenario) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_doctor*  d   = cf_doctor_new();
+        cf_config*  c;
+
+        cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+        cf_builder_text(b, "server.host", "h", 0);
+        if (scenario != 2) {
+            cf_builder_track_misreads(b);
+        }
+        c = cf_builder_create(b, &err);
+        check(c != NULL && d != NULL, err.message);
+        if (c == NULL || d == NULL) {
+            cf_config_free(c);
+            cf_doctor_free(d);
+            return;
+        }
+        if (scenario != 1) {
+            (void)cf_get_int(c, "server.prot", 8080);
+            (void)cf_get_text(c, "server.port", "");
+        } else {
+            (void)cf_get_int(c, "server.port", 8080);
+            (void)cf_get_text(c, "server.host", "");
+        }
+        check(cf_doctor_lint(d, c, NULL, &err), err.message);
+        if (scenario == 0) {
+            const cf_finding* undefined = find(d, "CFD021", "server.prot");
+            const cf_finding* mismatch  = find(d, "CFD021", "server.port");
+
+            check(undefined != NULL && strcmp(undefined->level, "warning") == 0,
+                  "CFD021 warns about the undefined key");
+            check(mismatch != NULL && strcmp(mismatch->level, "warning") == 0,
+                  "CFD021 warns about the wrong type");
+        } else {
+            check(count_rule(d, "CFD021", NULL) == 0, "CFD021 needs a tracked misread");
+        }
+        cf_doctor_free(d);
+        cf_config_free(c);
+    }
+}
+
 /* CFD019. A report's fingerprint is recomputed from its keys, in either
    mode: a good one passes, one value changed fails, a report without the
    field - written before 1.1 - is not an error. */
@@ -1427,6 +1474,7 @@ int main(int argc, char** argv) {
     test_default_drift();
     test_default_marks();
     test_unread();
+    test_misread();
     test_fingerprint();
 #else
     /* A configuration's report needs both; without them the library

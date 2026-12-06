@@ -825,7 +825,7 @@ first user meets. In the order proposed:
   above, as .NET's `appsettings.Production.json` and Spring's profiles
   do; the report's `profile` is then the library's, not only Doctor's.
   With the item above.
-* ⬜ **A read of a key the contract does not have, noticed.**
+* 🟩 **A read of a key the contract does not have, noticed.** (D-121, [C-8a](plan/C-change-2.md#c-8a) and [C-8b](plan/C-change-2.md#c-8b))
   `cf_get_int(cfg, "server.prot", 8080)` returns 8080 without a word,
   and so does reading a text key as an int, contract or not; C++ and
   Rust catch both with typed keys, C does not. Opt-in, beside

@@ -611,7 +611,8 @@ records each typed read of a key the contract does not define, or whose
 value has another type, once per key and type asked for: sixteen at most,
 claimed without a lock, with no value kept. `cf_has`, `cf_type_of` and
 `cf_explain` are probes, not reads. The report lists them under
-`"misreads"`. It is independent of `cf_builder_track_reads`.
+`"misreads"`, and `doctor lint` prints one CFD021 warning for each.
+It is independent of `cf_builder_track_reads`.
 
 ```c
 cf_builder_track_misreads(b);

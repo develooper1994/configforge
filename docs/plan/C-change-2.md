@@ -235,6 +235,8 @@ Shared by every card here:
 * **stop if**: C-8a has not landed; the array does not come out of `doctor_load` as `misreads.<i>.key` (the flatten spells arrays otherwise: read `sources.%zu.name` at `engine.c:217` and use what it does); a Doctor secret gate (`doctor.marker`) finds a marker in the new output.
 * **docs**: `CHANGELOG.md` under `## 1.9.0 — unreleased`, `### Added`: "Doctor's CFD021 (C-8b): a key a program read that its contract does not define, or read as another type, from a report that carries `misreads` (severity warning; `docs/Doctor.md`)"; the Roadmap's item at `docs/Roadmap.md:828`, "**A read of a key the contract does not have, noticed.**": `⬜` to `🟩` and `(D-121, C-8a and C-8b)` after the bold heading; `docs/Doctor.md` as step 6.
 
+* **Organiser's answers** (the deputy, by the card's rules): the wrong-type fixture names a report key, so the finding filter explicitly drops CFD021 with `--only-changed`; the changelog entry goes under the current unreleased heading, 2.1.0.
+
 <a id="c-9"></a>
 ## C-9 - Values migrated, not only renamed: a function on the old key's definition
 
