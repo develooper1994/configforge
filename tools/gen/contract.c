@@ -37,7 +37,7 @@
 static int contract_usage(void) {
     fputs("  configforge gen --schema <schema> [--lang <lang>] [--name "
           "<name>] "
-          "[--out <file>]\n"
+          "[--out <file>] [--env-prefix <prefix> (man only)]\n"
           "  configforge gen check --schema <schema> <file>...\n",
           stderr);
     return 2;
@@ -2158,6 +2158,15 @@ static cf_bool gen_any_name(const char* name) {
     return CF_TRUE;
 }
 
+/* man takes its additional option in gen_code, not through the other
+   writers' interface. */
+static int gen_man_file(FILE* out, const cf_defset* ds, const char* schema,
+                        const char* name, const gen_lang* self) {
+    (void)schema;
+    (void)self;
+    return gen_man(out, ds, name, NULL);
+}
+
 static const gen_lang gen_langs[] = {
     {"c", ".c", "cf_contract", c_identifier, NULL, 0, gen_c_file},
     {"cpp", ".hpp", "cf_contract", c_identifier, gen_cxx_reserved,
@@ -2171,6 +2180,9 @@ static const gen_lang gen_langs[] = {
     {"zsh", ".zsh", "program", shell_program_name, NULL, 0, gen_zsh_file},
     {"fish", ".fish", "program", shell_program_name, NULL, 0, gen_fish_file},
     {"powershell", ".ps1", "program", shell_program_name, NULL, 0, gen_powershell_file},
+    {"man", ".1", "program", shell_program_name, NULL, 0, gen_man_file},
+    {"sample-toml", ".toml", NULL, gen_any_name, NULL, 0, gen_sample_toml},
+    {"sample-yaml", ".yaml", NULL, gen_any_name, NULL, 0, gen_sample_yaml},
 };
 
 #define GEN_LANGS (sizeof gen_langs / sizeof gen_langs[0])
@@ -2321,10 +2333,11 @@ static int gen_outside(int argc, char** argv, const char* lang, const char* sche
 /* argv is the program's own: argv[0], then --schema, --lang, --name and
    --out, each with its value. */
 int gen_code(int argc, char** argv) {
-    const char*     schema = NULL;
-    const char*     name   = NULL;
-    const char*     path   = NULL;
-    const char*     lang   = "c";
+    const char*     schema     = NULL;
+    const char*     name       = NULL;
+    const char*     path       = NULL;
+    const char*     lang       = "c";
+    const char*     env_prefix = NULL;
     const gen_lang* gl;
     cf_arena*       ar;
     cf_defset       ds;
@@ -2339,13 +2352,16 @@ int gen_code(int argc, char** argv) {
             lang = argv[i + 1];
         } else if (strcmp(argv[i], "--name") == 0) {
             name = argv[i + 1];
+        } else if (strcmp(argv[i], "--env-prefix") == 0) {
+            env_prefix = argv[i + 1];
         } else if (strcmp(argv[i], "--out") == 0) {
             path = argv[i + 1];
         } else {
             return contract_usage();
         }
     }
-    if (i != argc || schema == NULL) {
+    if (i != argc || schema == NULL ||
+        (env_prefix != NULL && strcmp(lang, "man") != 0)) {
         return contract_usage();
     }
     gl = gen_find(lang);
@@ -2361,6 +2377,11 @@ int gen_code(int argc, char** argv) {
     if (gen_load(&ar, &ds, schema) != 0) {
         return 2;
     }
+    if (gl->write == gen_man_file || gl->write == gen_sample_toml ||
+        gl->write == gen_sample_yaml) {
+        /* As with cf_usage: key order and inherited sensitivity. */
+        cf_defset_seal(&ds);
+    }
     if (path != NULL) {
         out = fopen(path, "wb");
         if (out == NULL) {
@@ -2370,14 +2391,17 @@ int gen_code(int argc, char** argv) {
         }
     }
 #ifdef _WIN32
-    if (out == stdout && gl->identifier == shell_program_name &&
+    if (out == stdout &&
+        (gl->identifier == shell_program_name || gl->write == gen_sample_toml ||
+         gl->write == gen_sample_yaml) &&
         _setmode(_fileno(out), _O_BINARY) == -1) {
-        fputs("gen: cannot write shell script to standard output\n", stderr);
+        fputs("gen: cannot write to standard output\n", stderr);
         cf_arena_free(ar);
         return 2;
     }
 #endif
-    rc = gl->write(out, &ds, schema, name, gl);
+    rc = (env_prefix != NULL) ? gen_man(out, &ds, name, env_prefix)
+                              : gl->write(out, &ds, schema, name, gl);
     if (path != NULL && (fclose(out) != 0 || rc != 0)) {
         (void)remove(path);
         rc = (rc != 0) ? rc : 2;

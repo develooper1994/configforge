@@ -2562,37 +2562,39 @@
 - gen_contract_bytes 2108-2130
 - gen_json_file 2133-2153
 - gen_any_name 2156-2159
-- gen_find 2179-2188
-- gen_lang_name 2192-2206
-- gen_no_language 2210-2227
-- gen_load 2231-2243
-- gen_ended 2246-2260
-- gen_outside 2265-2319
-- gen_code 2323-2387
-- sd_stdin 2396-2426
-- sd_not_compiled 2428-2431
-- sd_codec 2435-2464
-- gen_read_keys 2466-2526
-- struct sd_frame 2534-2537
-- struct sd_walk 2539-2555
-- sd_name 2558-2571
-- sd_type 2576-2598
-- sd_left_out 2600-2602
-- sd_define 2606-2615
-- sd_begin 2617-2650
-- sd_begin_table 2652-2654
-- sd_begin_array 2656-2658
-- sd_scalar 2660-2702
-- sd_end 2704-2732
-- sd_title 2735-2762
-- schema_usage 2764-2769
-- sd_write 2772-2808
-- gen_schema 2810-2892
+- gen_man_file 2163-2168
+- gen_find 2191-2200
+- gen_lang_name 2204-2218
+- gen_no_language 2222-2239
+- gen_load 2243-2255
+- gen_ended 2258-2272
+- gen_outside 2277-2331
+- gen_code 2335-2411
+- sd_stdin 2420-2450
+- sd_not_compiled 2452-2455
+- sd_codec 2459-2488
+- gen_read_keys 2490-2550
+- struct sd_frame 2558-2561
+- struct sd_walk 2563-2579
+- sd_name 2582-2595
+- sd_type 2600-2622
+- sd_left_out 2624-2626
+- sd_define 2630-2639
+- sd_begin 2641-2674
+- sd_begin_table 2676-2678
+- sd_begin_array 2680-2682
+- sd_scalar 2684-2726
+- sd_end 2728-2756
+- sd_title 2759-2786
+- schema_usage 2788-2793
+- sd_write 2796-2832
+- gen_schema 2834-2916
 `tools/gen/gen.c`
 - usage 20-40
 - main 42-61
 `tools/gen/gen.h`
 - typedef gen_lang 35
+`tools/gen/helpfiles.c`
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39

@@ -50,6 +50,16 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/shells_work -P
     ${CMAKE_CURRENT_SOURCE_DIR}/shells.cmake)
 
+if(TARGET configforge_codec)
+  add_test(
+    NAME gen.helpfiles
+    COMMAND
+      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+      -DCODEC=$<TARGET_FILE:configforge_codec>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/helpfiles_work -DTOML=${CF_WITH_TOML}
+      -DYAML=${CF_WITH_YAML} -P ${CMAKE_CURRENT_SOURCE_DIR}/helpfiles.cmake)
+endif()
+
 # An option it does not know is the usage.
 gen_case(usage 2 --nonsense)
 

@@ -1,0 +1,471 @@
+/* A man page and sample configurations from a contract (D-119). */
+#include "gen.h"
+
+#include <configforge/cf_entry.h>
+
+#include <string.h>
+
+typedef enum help_format { HELP_MAN, HELP_TOML, HELP_YAML } help_format;
+
+static void roff(FILE* out, const char* s, size_t n, cf_bool line_start,
+                 cf_bool uppercase) {
+    while (n-- != 0) {
+        unsigned char c = (unsigned char)*s++;
+
+        if (line_start && (c == '.' || c == '\'')) {
+            fputs("\\&", out);
+        }
+        line_start = c == '\n';
+        if (c == '\\') {
+            fputs("\\e", out);
+        } else if (c == '-') {
+            fputs("\\-", out);
+        } else {
+            fputc(uppercase && c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c, out);
+        }
+    }
+}
+
+static void indent(FILE* out, size_t depth) {
+    while (depth-- != 0) {
+        fputs("  ", out);
+    }
+}
+
+static void description(FILE* out, const char* s, help_format fmt, size_t depth) {
+    for (; s != NULL && *s != '\0';) {
+        const char* end = strchr(s, '\n');
+        size_t      n   = end != NULL ? (size_t)(end - s) : strlen(s);
+
+        if (fmt == HELP_MAN) {
+            if (n == 0) {
+                fputs(".PP", out);
+            } else {
+                roff(out, s, n, CF_TRUE, CF_FALSE);
+            }
+        } else {
+            indent(out, depth);
+            fputs("# ", out);
+            (void)fwrite(s, 1, n, out);
+        }
+        fputc('\n', out);
+        s = end != NULL ? end + 1 : NULL;
+    }
+}
+
+/* Plain YAML text must not turn into a structural token or a typed value. */
+static cf_bool plain_yaml(const char* s, size_t n) {
+    cf_value inferred;
+    size_t   i;
+
+    if (n == 0 || strchr(" \t-?:,[]{}#&*!|>'\"%@\x60", s[0]) != NULL ||
+        s[n - 1] == ' ' || s[n - 1] == ':' || s[n - 1] == '\t' ||
+        (n == 1 && s[0] == '~') ||
+        (n == 4 && (memcmp(s, "null", 4) == 0 || memcmp(s, "Null", 4) == 0 ||
+                    memcmp(s, "NULL", 4) == 0)) ||
+        (cf_value_infer(s, n, &inferred) && inferred.type != CF_TYPE_TEXT)) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        if ((unsigned char)s[i] < 0x20u || s[i] == '#' ||
+            (s[i] == ':' && i + 1 < n && s[i + 1] == ' ')) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+static void quoted(FILE* out, const char* s, size_t n) {
+    size_t i;
+
+    fputc('"', out);
+    for (i = 0; i < n; ++i) {
+        unsigned char c = (unsigned char)s[i];
+
+        switch (c) {
+        case '"':
+        case '\\':
+            fputc('\\', out);
+            fputc(c, out);
+            break;
+        case '\n':
+            fputs("\\n", out);
+            break;
+        case '\r':
+            fputs("\\r", out);
+            break;
+        case '\t':
+            fputs("\\t", out);
+            break;
+        default:
+            if (c < 0x20u || c == 0x7fu) {
+                fprintf(out, "\\u%04x", (unsigned)c);
+            } else {
+                fputc(c, out);
+            }
+            break;
+        }
+    }
+    fputc('"', out);
+}
+
+static void yaml_text(FILE* out, const char* s, size_t n) {
+    if (plain_yaml(s, n)) {
+        (void)fwrite(s, 1, n, out);
+    } else {
+        quoted(out, s, n);
+    }
+}
+
+static void value(FILE* out, const cf_value* v, help_format fmt) {
+    char buf[CF_VALUE_TEXT_MAX + 1];
+
+    if (v->type == CF_TYPE_TEXT) {
+        if (fmt == HELP_MAN) {
+            fputc('"', out);
+            roff(out, v->u.t.p, v->u.t.n, CF_FALSE, CF_FALSE);
+            fputc('"', out);
+        } else if (fmt == HELP_YAML) {
+            yaml_text(out, v->u.t.p, v->u.t.n);
+        } else {
+            quoted(out, v->u.t.p, v->u.t.n);
+        }
+    } else if (cf_value_to_text(v, buf, sizeof buf) != 0) {
+        if (fmt == HELP_MAN) {
+            roff(out, buf, strlen(buf), CF_FALSE, CF_FALSE);
+        } else {
+            fputs(buf, out);
+#if CF_WITH_REAL
+            if (v->type == CF_TYPE_REAL && strpbrk(buf, ".eE") == NULL) {
+                fputs(".0", out);
+            }
+#endif
+        }
+    }
+}
+
+static cf_bool active(const cf_def* d) {
+    return d->has_default && (d->flags & CF_SENSITIVE) == 0;
+}
+
+static void inline_list(FILE* out, const cf_def* d, help_format fmt) {
+    size_t i;
+
+    fputc('[', out);
+    for (i = 0; i < d->list_default_count; ++i) {
+        if (i != 0) {
+            fputs(", ", out);
+        }
+        value(out, &d->list_defaults[i], fmt);
+    }
+    fputc(']', out);
+}
+
+static void fact(FILE* out, cf_bool* any, const char* label) {
+    fputs(*any ? ". " : ".br\n", out);
+    fputs(label, out);
+    *any = CF_TRUE;
+}
+
+static void range(FILE* out, const cf_def* d, cf_bool* any) {
+    cf_value lo, hi;
+
+    if (d->type == CF_TYPE_INT) {
+        cf_value_int(&lo, d->imin);
+        cf_value_int(&hi, d->imax);
+#if CF_WITH_REAL
+    } else if (d->type == CF_TYPE_REAL) {
+        cf_value_real(&lo, d->rmin);
+        cf_value_real(&hi, d->rmax);
+#endif
+    } else {
+        return;
+    }
+    fact(out, any, "Range ");
+    value(out, &lo, HELP_MAN);
+    fputs("..", out);
+    value(out, &hi, HELP_MAN);
+}
+
+static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {
+    cf_bool any = CF_FALSE;
+    char    env[256];
+
+    if ((d->flags & CF_REQUIRED) != 0) {
+        fact(out, &any, "Required");
+    }
+    if (active(d) && d->list_mode == CF_LIST_NONE) {
+        fact(out, &any, "Default ");
+        value(out, &d->default_value, HELP_MAN);
+    }
+    if (d->has_range) {
+        range(out, d, &any);
+    }
+    if (d->type == CF_TYPE_TEXT && d->max_len != 0) {
+        cf_value lo, hi;
+
+        fact(out, &any, "Length ");
+        cf_value_int(&lo, (cf_i64)d->min_len);
+        cf_value_int(&hi, (cf_i64)d->max_len);
+        value(out, &lo, HELP_MAN);
+        fputs("..", out);
+        value(out, &hi, HELP_MAN);
+    }
+    if (d->list_mode != CF_LIST_NONE) {
+        fact(out, &any, "Repeatable");
+    }
+    if ((d->flags & CF_DEPRECATED) != 0) {
+        fact(out, &any, "Deprecated");
+        if (d->replaced_by != NULL) {
+            fputs(", use \\-\\-", out);
+            roff(out, d->replaced_by, strlen(d->replaced_by), CF_FALSE, CF_FALSE);
+        }
+    }
+    if (map != NULL && cf_keymap_from_key(map, d->key, strlen(d->key), CF_FALSE, env,
+                                          sizeof env) != 0) {
+        fact(out, &any, "Environment ");
+        roff(out, env, strlen(env), CF_FALSE, CF_FALSE);
+    }
+    if ((d->flags & CF_SENSITIVE) != 0) {
+        fact(out, &any, "Sensitive");
+    }
+    if (any) {
+        fputs(".\n", out);
+    }
+}
+
+int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix) {
+    cf_keymap map;
+    size_t    i;
+
+    if (env_prefix != NULL) {
+        cf_keymap_init(&map, CF_KEYMAP_ENV, env_prefix);
+    }
+    fputs(".TH ", out);
+    roff(out, name, strlen(name), CF_FALSE, CF_TRUE);
+    fputs(" 1 \"\" \"ConfigForge\" \"User Commands\"\n.SH NAME\n", out);
+    roff(out, name, strlen(name), CF_TRUE, CF_FALSE);
+    fputs(" \\- a program configured with ConfigForge\n.SH OPTIONS\n", out);
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+
+        fputs(".TP\n.B \\-\\-", out);
+        roff(out, d->key, strlen(d->key), CF_FALSE, CF_FALSE);
+        if (d->type != CF_TYPE_BOOL) {
+            size_t      j;
+            const char* type = cf_type_name(d->type);
+
+            fputs(" \\fI", out);
+            if (d->allowed != NULL && d->allowed[0] != NULL) {
+                for (j = 0; d->allowed[j] != NULL; ++j) {
+                    if (j != 0) {
+                        fputc('|', out);
+                    }
+                    roff(out, d->allowed[j], strlen(d->allowed[j]), CF_FALSE, CF_FALSE);
+                }
+            } else {
+                roff(out, type, strlen(type), CF_FALSE, CF_FALSE);
+            }
+            fputs("\\fR", out);
+            if (d->list_mode != CF_LIST_NONE) {
+                fputs("...", out);
+            }
+        }
+        fputc('\n', out);
+        description(out, d->description, HELP_MAN, 0);
+        man_details(out, d, env_prefix != NULL ? &map : NULL);
+    }
+    return ferror(out) ? 2 : 0;
+}
+
+static void placeholder(FILE* out, const cf_def* d) {
+    if (d->list_mode != CF_LIST_NONE) {
+        fputs("[]", out);
+    } else if (d->type == CF_TYPE_BOOL) {
+        fputs("false", out);
+    } else if (d->type == CF_TYPE_INT) {
+        fputc('0', out);
+#if CF_WITH_REAL
+    } else if (d->type == CF_TYPE_REAL) {
+        fputs("0.0", out);
+#endif
+    } else if ((d->flags & CF_SENSITIVE) == 0 && d->allowed != NULL &&
+               d->allowed[0] != NULL) {
+        quoted(out, d->allowed[0], strlen(d->allowed[0]));
+    } else {
+        fputs("\"\"", out);
+    }
+}
+
+static void sample_key(FILE* out, const cf_def* d, const char* key, help_format fmt,
+                       size_t depth) {
+    cf_bool set = active(d);
+
+    description(out, d->description, fmt, depth);
+    if (!set && !d->has_default && (d->flags & CF_REQUIRED) != 0) {
+        indent(out, depth);
+        fputs("# Required.\n", out);
+    }
+    indent(out, depth);
+    if (!set) {
+        fputs("# ", out);
+    }
+    if (fmt == HELP_YAML) {
+        yaml_text(out, key, strlen(key));
+        fputc(':', out);
+    } else {
+        fprintf(out, "%s = ", key);
+    }
+    if (fmt == HELP_YAML && set && d->list_mode != CF_LIST_NONE &&
+        d->list_default_count > 0) {
+        size_t i;
+
+        for (i = 0; i < d->list_default_count; ++i) {
+            fputc('\n', out);
+            indent(out, depth + 1);
+            fputs("- ", out);
+            value(out, &d->list_defaults[i], fmt);
+        }
+    } else {
+        if (fmt == HELP_YAML) {
+            fputc(' ', out);
+        }
+        if (!set) {
+            placeholder(out, d);
+        } else if (d->list_mode != CF_LIST_NONE) {
+            inline_list(out, d, fmt);
+        } else {
+            value(out, &d->default_value, fmt);
+        }
+    }
+    fputc('\n', out);
+}
+
+static size_t parent_length(const char* key) {
+    const char* dot = strrchr(key, '.');
+
+    return dot != NULL ? (size_t)(dot - key) : 0;
+}
+
+static cf_bool under(const char* key, const char* parent, size_t len) {
+    return strncmp(key, parent, len) == 0 && key[len] == '.';
+}
+
+static void gap(FILE* out, cf_bool* first) {
+    if (!*first) {
+        fputc('\n', out);
+    }
+    *first = CF_FALSE;
+}
+
+static void sample_roots(FILE* out, const cf_defset* ds, help_format fmt,
+                         cf_bool* first) {
+    size_t i;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+
+        if (parent_length(d->key) == 0) {
+            gap(out, first);
+            sample_key(out, d, d->key, fmt, 0);
+        }
+    }
+}
+
+int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
+                    const char* name, const gen_lang* self) {
+    cf_bool first = CF_TRUE;
+    size_t  i, n = cf_defset_count(ds);
+
+    (void)schema;
+    (void)name;
+    (void)self;
+    sample_roots(out, ds, HELP_TOML, &first);
+    for (i = 0; i < n; ++i) {
+        const char* key = cf_defset_at(ds, i)->key;
+        size_t      len = parent_length(key);
+        size_t      j;
+
+        if (len == 0) {
+            continue;
+        }
+        for (j = i; j > 0; --j) {
+            const char* prior = cf_defset_at(ds, j - 1)->key;
+
+            if (!under(prior, key, len) || parent_length(prior) == len) {
+                break;
+            }
+        }
+        if (j > 0 && under(cf_defset_at(ds, j - 1)->key, key, len)) {
+            continue;
+        }
+        gap(out, &first);
+        fputc('[', out);
+        (void)fwrite(key, 1, len, out);
+        fputs("]\n", out);
+        for (j = i; j < n && under(cf_defset_at(ds, j)->key, key, len); ++j) {
+            const cf_def* d = cf_defset_at(ds, j);
+
+            if (parent_length(d->key) == len) {
+                if (j != i) {
+                    fputc('\n', out);
+                }
+                sample_key(out, d, d->key + len + 1, HELP_TOML, 0);
+            }
+        }
+    }
+    return ferror(out) ? 2 : 0;
+}
+
+static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* key,
+                        const char* segment, const char* end, size_t depth) {
+    size_t  len = (size_t)(end - key);
+    cf_bool set = CF_FALSE;
+
+    indent(out, depth);
+    for (; i < cf_defset_count(ds) && under(cf_defset_at(ds, i)->key, key, len); ++i) {
+        if (active(cf_defset_at(ds, i))) {
+            set = CF_TRUE;
+            break;
+        }
+    }
+    if (!set) {
+        /* YAML reads an active header with only comments as a null scalar. */
+        fputs("# ", out);
+    }
+    yaml_text(out, segment, (size_t)(end - segment));
+    fputs(":\n", out);
+}
+
+int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
+                    const char* name, const gen_lang* self) {
+    const char* prior = "";
+    cf_bool     first = CF_TRUE;
+    size_t      i;
+
+    (void)schema;
+    (void)name;
+    (void)self;
+    sample_roots(out, ds, HELP_YAML, &first);
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d       = cf_defset_at(ds, i);
+        const char*   segment = d->key;
+        const char*   end     = strchr(segment, '.');
+        size_t        depth   = 0;
+
+        if (end == NULL) {
+            continue;
+        }
+        gap(out, &first);
+        for (; end != NULL; end = strchr(segment, '.')) {
+            if (!under(prior, d->key, (size_t)(end - d->key))) {
+                yaml_parent(out, ds, i, d->key, segment, end, depth);
+            }
+            ++depth;
+            segment = end + 1;
+        }
+        sample_key(out, d, segment, HELP_YAML, depth);
+        prior = d->key;
+    }
+    return ferror(out) ? 2 : 0;
+}

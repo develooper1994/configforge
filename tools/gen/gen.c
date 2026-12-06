@@ -21,7 +21,7 @@ static int usage(void) {
     fputs("ConfigForge gen: the contract, and code from it\n\n", stderr);
     fputs("  configforge gen --schema <schema> [--lang <lang>] [--name "
           "<name>] "
-          "[--out <file>]\n",
+          "[--out <file>] [--env-prefix <prefix> (man only)]\n",
           stderr);
     fputs("                                 the contract as code, C by default\n",
           stderr);

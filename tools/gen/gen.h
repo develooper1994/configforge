@@ -43,6 +43,13 @@ int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char
 int gen_powershell_file(FILE* out, const cf_defset* ds, const char* schema,
                         const char* name, const gen_lang* self);
 
+/* A man page and sample configurations (D-119). */
+int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix);
+int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
+                    const char* name, const gen_lang* self);
+int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
+                    const char* name, const gen_lang* self);
+
 /* The contract as the JSON every generator outside the tree is
    given: version 1 of "configforge-contract" (D-110). `schema` is the
    schema file's name without its directories, `name` the --name given
