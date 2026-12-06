@@ -825,5 +825,7 @@ int main(void) {
 #endif
     test_watcher_open();
 
+    (void)remove("cf_oom_paths.env");
+    (void)remove("cf_oom_paths.json");
     return cf_test_done();
 }
