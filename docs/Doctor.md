@@ -76,7 +76,7 @@ library version
 timestamp
 policy summary                    effective precedence, per-parameter overrides
 per key (the key space is flat; see the value model)
-    definition    type, required, default, sensitive, deprecated, array mode
+    definition    type, required, default, sensitive, deprecated, unit, array mode
     candidates    per source: present, value or redacted form, rejection reason
                   and its kind (`reason_kind`; for a secret, a fixed wording)
     selected      source and reason
@@ -87,6 +87,9 @@ The report is also readable *by the library*, not only by Doctor. See Report Rep
 specification: a full report loaded as a source reproduces a production configuration
 locally. That is why the schema belongs to the library rather than to this tool, and why a
 value-blind report must be structurally distinguishable from a full one.
+
+If an integer definition has a unit, its definition object includes the
+`unit` name. The value and range are expressed in base units.
 
 Declared scalar lists retain the flat `<key>.<index>` and `<key>.count`
 entries. Their definition metadata adds a `list` object with `key`,

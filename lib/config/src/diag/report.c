@@ -137,6 +137,10 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"min\": %I, \"max\": %I", d->imin, d->imax);
     }
+    if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
+        cf_sink_puts(out, ", \"unit\": ");
+        report_quote_z(out, d->unit->name);
+    }
     if (d->description != NULL) {
         cf_sink_puts(out, ", \"description\": ");
         report_quote_z(out, d->description);
@@ -646,6 +650,10 @@ static void schema_annotations(cf_sink* out, const cf_def* d) {
 static void schema_scalar(schema_ctx* s, const cf_def* d) {
     cf_sink* out = s->out;
     cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
+    if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
+        cf_sink_puts(out, ", \"x-unit\": ");
+        report_quote_z(out, d->unit->name);
+    }
     schema_annotations(out, d);
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"minimum\": %I, \"maximum\": %I", d->imin, d->imax);

@@ -841,14 +841,14 @@ first user meets. In the order proposed:
   chosen format with each key's description as a comment. In the
   library for `--help` (`cf_usage`), in `doctor gen` for the rest. Done
   when tier1's `--help` is generated and a test holds it.
-* ⬜ **Durations and sizes.** `"30s"`, `"1h30m"`, `"512MiB"` are the
-  commonest values a configuration holds and here are text or a bare
-  int. A unit on an int definition, not a new `cf_type` (the enum is in
-  the ABI): the value is kept as milliseconds or bytes, the range is
-  given in the unit, the provenance keeps the text as written, and
-  `explain()` shows both. TOML's dates and YAML's timestamps after it,
-  as text with a checked form, if asked for. Done when a duration and a
-  size go through every reader, `cf_emit` and the report.
+* 🟩 **Durations and sizes.** An integer definition can use the built-in
+  `duration` or `size` unit. JSON Schema declares it with `x-unit`.
+  Readers accept text such as `"1h30m"` and `"512MiB"`, and store the
+  value as milliseconds or bytes. `cf_emit` writes the integer. The
+  report includes the definition's unit, and `explain()` shows the
+  original text. The [Guide](Guide.md#durations-and-sizes) lists the
+  abbreviations. TOML dates and YAML timestamps remain candidates if
+  requested.
 * ⬜ **Byte order, word size and a bare-metal target in CI.** CI runs
   x86-64 and arm64, both little endian: the swaps in CBOR, TLV and the
   image (always little endian, ImageFormat.md) never run on a host that

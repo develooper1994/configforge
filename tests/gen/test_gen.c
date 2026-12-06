@@ -89,8 +89,53 @@ static void test_same_refusals(void) {
     }
 }
 
+static void test_units_roundtrip(void) {
+    static const cf_pair pairs[] = {{"timeout", "1h30m"}, {"limit", "512MiB"}};
+    static char          first[4096], second[4096];
+    cf_error             err = CF_ERROR_INIT;
+    cf_builder*          b   = cf_build(NULL);
+    cf_config*           c;
+    size_t               n, m;
+
+    check(cf_builder_schema_file(b, CF_UNIT_SCHEMA), "the unit schema reads");
+    cf_builder_memory(b, "memory", CF_RANK_USER_FILE, pairs, 2);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "the unit schema builds");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        cf_error_clear(&err);
+        return;
+    }
+    n = cf_schema(c, "units", first, sizeof first);
+    cf_config_free(c);
+    check(n > 0 && n < sizeof first, "the unit schema fits");
+    if (n == 0 || n >= sizeof first) {
+        return;
+    }
+    has(first, "\"type\": \"integer\", \"x-unit\": \"duration\"",
+        "duration annotation");
+    has(first, "\"type\": \"integer\", \"x-unit\": \"size\"", "size annotation");
+    has(first, "\"items\": { \"type\": \"integer\", \"x-unit\": \"duration\"",
+        "list item annotation");
+
+    b = cf_build(NULL);
+    check(cf_builder_schema(b, first, n, "units"), "the written schema reads");
+    cf_builder_memory(b, "memory", CF_RANK_USER_FILE, pairs, 2);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "the written unit schema builds");
+    if (c != NULL) {
+        m = cf_schema(c, "units", second, sizeof second);
+        check(n == m && memcmp(first, second, n) == 0, "unit schema round trip");
+        check(cf_get_int(c, "timeout", -1) == 5400000, "duration after round trip");
+        check(cf_get_int(c, "limit", -1) == 536870912, "size after round trip");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+}
+
 int main(void) {
     test_same_schema();
     test_same_refusals();
+    test_units_roundtrip();
     return cf_test_done();
 }

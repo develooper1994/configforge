@@ -22,6 +22,7 @@ cf_defset_open
 cf_defset_schema
 cf_defset_schema_file
 cf_defset_seal
+cf_defset_unit
 cf_doc_emit
 cf_doc_emit_where
 cf_f64_bits real

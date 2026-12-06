@@ -249,6 +249,7 @@ typedef struct cf_defset {
 
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
+    struct cf_schema_unit* schema_units;
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -281,9 +282,15 @@ CF_API void cf_defset_seal(cf_defset* ds);
 CF_NODISCARD CF_API cf_bool cf_defset_open(cf_defset* ds, const char* prefix,
                                            cf_error* err);
 
+/* Register a named unit before reading a schema. The descriptor and its name
+   stay valid for the lifetime of definitions that use it. Duplicate names,
+   including duration and size, are refused.
+   Guarantee: strong. A refusal leaves the registrations unchanged. */
+CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* unit);
+
 /* Definitions from a JSON Schema (draft 2020-12 or 2019-09), the reverse
    of cf_schema_write: an object's properties are keys, a leaf's type,
-   range, length, enum, default, deprecated and writeOnly (sensitive) its
+   range, length, enum, default, x-unit, deprecated and writeOnly (sensitive) its
    definition, "required" CF_REQUIRED, an array of scalars a list, and
    additionalProperties true an open prefix. A keyword this library does
    not read - $ref, allOf, pattern and the rest - is refused by name and

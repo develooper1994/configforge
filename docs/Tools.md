@@ -408,6 +408,11 @@ $ configforge gen check --schema app.schema.json app.json
 unknown key 'server.prot'; did you mean 'server.port'?
 ```
 
+An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
+For an array of integers, put `x-unit` in `items`. Bounds and defaults are
+in milliseconds for durations and bytes for sizes. See [Durations and
+sizes](Guide.md#durations-and-sizes) for accepted spellings.
+
 `configforge gen --schema app.schema.json --name app_contract --out
 app_contract.c` writes one C89 function, `cf_bool app_contract(cf_builder*
 b)`, that defines every key with `cf_def` and `cf_builder_define` and opens
@@ -615,7 +620,8 @@ A definition has, in this order: `key`; `type`, `"bool"`, `"int"`, `"real"` or
 `"required"`, `"sensitive"`, `"deprecated"`, `"transient"`, `"restart"`;
 `on_invalid`, `"strict"` or `"fallback"`; `replaced_by`; `default`, `null`
 without one, else the value, for a list the array of its default values;
-`min` and `max`, the range of an int or a real, else `null`; `min_length` and
+`min` and `max`, the range of an int or a real, else `null`; `unit`, the
+unit name or `null`; `min_length` and
 `max_length`, the text bounds, `null` for none; `allowed`, `aliases` and
 `policy`, an array of text or `null`; and `list`, `null` for a scalar, else
 `{"mode": "replace"|"append", "separator": null|","}`. An integer is its exact

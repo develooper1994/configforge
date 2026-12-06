@@ -315,6 +315,25 @@ static void c_checks(FILE* out, const cf_def* d) {
     }
 }
 
+/* Keep a custom name inside one generated comment. */
+static void gen_unit_comment(FILE* out, const cf_unit* unit, const char* start,
+                             const char* end) {
+    const char* p;
+
+    if (unit == NULL) {
+        return;
+    }
+    fputs(start, out);
+    for (p = unit->name; *p != '\0'; ++p) {
+        const unsigned char ch = (unsigned char)*p;
+        const cf_bool       delimiter =
+            (ch == '*' && p[1] == '/') || (ch == '/' && p[1] == '*');
+
+        fputc(ch < 32u || delimiter ? '_' : (int)ch, out);
+    }
+    fputs(end, out);
+}
+
 /* What one definition says, past cf_def_init's zeros. */
 static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     char   target[64];
@@ -347,6 +366,15 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
         fputs(";\n    d.imax = ", out);
         c_i64(out, d->imax);
         fputs(";\n", out);
+    }
+    if (d->unit == cf_unit_duration_get()) {
+        fputs("    d.unit = cf_unit_duration_get();\n", out);
+    } else if (d->unit == cf_unit_size_get()) {
+        fputs("    d.unit = cf_unit_size_get();\n", out);
+    } else if (d->unit != NULL) {
+        fputs("    d.unit = NULL;", out);
+        gen_unit_comment(out, d->unit, " /* unit: ", " */");
+        fputc('\n', out);
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
@@ -939,7 +967,9 @@ static void cx_member(FILE* out, const cx_key* k) {
     } else if (k->skip == 2) {
         fprintf(out, "    /* %s: a type C++ does not read */\n", k->rest);
     } else {
-        fprintf(out, "    %s %s;\n", cx_type(k->def->type), k->field);
+        fprintf(out, "    %s %s;", cx_type(k->def->type), k->field);
+        gen_unit_comment(out, k->def->unit, " /* ", " */");
+        fputc('\n', out);
     }
 }
 
@@ -957,7 +987,9 @@ static void cx_keys(FILE* out, const cx_model* m) {
             c_text(out, k->def->key);
             fputs(", ", out);
             cx_default(out, k->def);
-            fputs(");\n", out);
+            fputs(");", out);
+            gen_unit_comment(out, k->def->unit, " /* ", " */");
+            fputc('\n', out);
         }
     }
     fputs("} /* namespace keys */\n\n", out);
@@ -1377,7 +1409,9 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n) {
             c_text(out, k->def->key);
             fputs(", ", out);
             rs_default(out, k->def);
-            fputs(");\n", out);
+            fputs(");", out);
+            gen_unit_comment(out, k->def->unit, " // ", "");
+            fputc('\n', out);
         }
     }
 }
@@ -1393,7 +1427,9 @@ static void rs_struct(FILE* out, const rs_key* keys, size_t n, const char* name)
             c_text(out, k->def->key);
             fputs(" => ", out);
             rs_default(out, k->def);
-            fputs(",\n", out);
+            fputc(',', out);
+            gen_unit_comment(out, k->def->unit, " // ", "");
+            fputc('\n', out);
         }
     }
     fputs("    }\n}\n", out);
@@ -1699,7 +1735,9 @@ static void py_member(FILE* out, const cx_key* k) {
         fputs("doc=", out);
         py_string(out, d->description, strlen(d->description));
     }
-    fputs(")\n", out);
+    fputc(')', out);
+    gen_unit_comment(out, d->unit, "  # ", "");
+    fputc('\n', out);
 }
 
 /* One dataclass: the table `t`, or the top class (CX_TOP), whose sections
@@ -1993,6 +2031,9 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
     if (!cj_range(s, d, CF_TRUE)) {
         return CF_FALSE;
     }
+    cf_sink_puts(s, ",\n");
+    cj_member(s, 3, "unit");
+    cj_string(s, (d->unit != NULL) ? d->unit->name : NULL);
     cf_sink_puts(s, ",\n");
     cj_member(s, 3, "min_length");
     cj_bound(s, d->min_len);

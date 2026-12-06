@@ -21,6 +21,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - MC/DC measured with GCC's condition coverage and held by a floor (EXTRA=mcdc, D-233)
 - `"$include"` and `"$import"` in a file's own syntax, off by default (`cf_file_source_options.extensions`, or the double extension `app.cfx.toml`), under a root and a depth, with the loader a part that plugs in; `cf_builder_file_with`, `cf_extensions_parse` and `cf_file_source_options_init` (experimental in 2.1), `cf_source_vtable.extra_paths` (Y-42, D-228, D-240)
 - A unit on an int definition, durations and sizes: `cf_def.unit` takes `cf_unit_duration_get()`, `cf_unit_size_get()` or a `cf_unit` of the program's own (a name, a parser, a formatter, options; `cf_unit_parse`, `cf_unit_format`, `cf_unit_table_parse`, `cf_unit_options_init`, experimental in 2.1), and a text such as `1h30m` or `512MiB` from any source is read as the int in the unit's base, with `explain()` showing it as written (C-2a, D-113, D-222)
+- JSON Schema definitions can name `duration` or `size` with `x-unit`. The schema writer preserves the name, reports and generated contracts include it, and `cf_emit` writes the base-unit integer (C-2b).
 
 ### Changed
 

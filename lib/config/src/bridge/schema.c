@@ -18,7 +18,7 @@
  *             deprecated, writeOnly (CF_SENSITIVE), default, $comment,
  *             examples, format, readOnly (annotations: kept or ignored,
  *             never enforced by a schema reader either)
- *   integer   minimum, maximum, exclusiveMinimum, exclusiveMaximum
+ *   integer   minimum, maximum, exclusiveMinimum, exclusiveMaximum, x-unit
  *   number    minimum, maximum
  *   string    minLength, maxLength, enum (of strings)
  *   boolean   -
@@ -35,10 +35,53 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
 #include <string.h>
+
+struct cf_schema_unit {
+    struct cf_schema_unit* next;
+    const cf_unit*         unit;
+};
+
+static const cf_unit* schema_unit(const cf_defset* ds, const char* name, size_t n) {
+    const cf_unit*               duration = cf_unit_duration_get();
+    const cf_unit*               size     = cf_unit_size_get();
+    const struct cf_schema_unit* entry;
+
+    if (n == strlen(duration->name) && memcmp(name, duration->name, n) == 0) {
+        return duration;
+    }
+    if (n == strlen(size->name) && memcmp(name, size->name, n) == 0) {
+        return size;
+    }
+    for (entry = ds->schema_units; entry != NULL; entry = entry->next) {
+        if (n == strlen(entry->unit->name) && memcmp(name, entry->unit->name, n) == 0) {
+            return entry->unit;
+        }
+    }
+    return NULL;
+}
+
+cf_bool cf_defset_unit(cf_defset* ds, const cf_unit* unit) {
+    struct cf_schema_unit* entry;
+
+    if (ds == NULL || ds->arena == NULL || ds->sealed || unit == NULL ||
+        unit->name == NULL || unit->name[0] == '\0' || unit->parse == NULL ||
+        schema_unit(ds, unit->name, strlen(unit->name)) != NULL) {
+        return CF_FALSE;
+    }
+    entry = (struct cf_schema_unit*)cf_arena_alloc(ds->arena, sizeof *entry);
+    if (entry == NULL) {
+        return CF_FALSE;
+    }
+    entry->next      = ds->schema_units;
+    entry->unit      = unit;
+    ds->schema_units = entry;
+    return CF_TRUE;
+}
 
 #if CF_WITH_JSON
 
@@ -304,15 +347,9 @@ static cf_bool sw_real(const snode* s, double* out) {
 /* The scalar part of a leaf - a property's, or its array's items' - its
    type and the constraints of that type, into d. */
 static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
-    static const char* const k_int[] = {"type",
-                                        "minimum",
-                                        "maximum",
-                                        "exclusiveMinimum",
-                                        "exclusiveMaximum",
-                                        "default",
-                                        "deprecated",
-                                        "writeOnly",
-                                        NULL};
+    static const char* const k_int[] = {
+        "type",   "minimum", "maximum",    "exclusiveMinimum", "exclusiveMaximum",
+        "x-unit", "default", "deprecated", "writeOnly",        NULL};
     static const char* const k_num[] = {"type",       "minimum",   "maximum", "default",
                                         "deprecated", "writeOnly", NULL};
     static const char* const k_str[] = {"type",    "minLength",  "maxLength", "enum",
@@ -328,6 +365,15 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         d->type     = CF_TYPE_INT;
         if (!sw_known(w, s, k_int)) {
             return CF_FALSE;
+        }
+        c = sn_child(s, "x-unit");
+        if (c != NULL) {
+            if (c->kind == SN_SCALAR && c->value.type == CF_TYPE_TEXT) {
+                d->unit = schema_unit(w->ds, c->value.u.t.p, c->value.u.t.n);
+            }
+            if (d->unit == NULL) {
+                return sw_fail(w, c, "an x-unit names a known unit", NULL, 0);
+            }
         }
         c = sn_child(s, "minimum");
         if (c != NULL) {
@@ -510,6 +556,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                                         "maximum",
                                         "exclusiveMinimum",
                                         "exclusiveMaximum",
+                                        "x-unit",
                                         "minLength",
                                         "maxLength",
                                         "enum",
