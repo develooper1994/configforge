@@ -6296,3 +6296,12 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 **Decision.** Option 3: `docs/decisions/D-<n>.md`, the index kept in `docs/Decisions.md` with a link per row. The tools that find a decision by number (the card brief, the limits gate) follow, and `gate.decisions` keeps the index and the files together. Rejected: a generated single file (it would be the file this removes).
 
 **Consequence.** A new decision is a file and an index row.
+## D-217 — Defined but never read needs a set of reports
+
+**Question.** CFD018 says "set but never read"; what of a definition the program stopped using?
+
+**Decision.** CFD023, `info`, in `doctor drift`: a key the first report defines that no report of the set read (the report's `keys.<key>.read`). It needs at least 3 reports, an option (`--min-reports <n>`, default 3, D-220), because one run cannot prove a key unused (failure mode 12). A report that does not record reads makes the rule decline with one note on stderr (`report <n> did not track reads`), as too few reports do; neither is a finding. Blind-safe: no value is read.
+
+**Rejected.** A finding from one report; a count of reads; a higher severity (a set can still miss a way the program runs).
+
+**Status.** Built: Y-38.

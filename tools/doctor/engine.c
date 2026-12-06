@@ -1063,6 +1063,7 @@ static const struct {
     {"CFD019", "Fingerprint does not match the report's keys"},
     {"CFD021",
      "Misread: a key read that the contract does not have, or as another type"},
+    {"CFD023", "Defined but never read, over a set of reports"},
     {"VALUE", "Value differs between environments"},
     {"HISTORY", "Changed between one report of a sequence and the next"},
     {"BLAME", "The report a key's present state dates from"},
@@ -2246,7 +2247,7 @@ static void drift_message(char* msg, size_t cap, const drift_work* w, size_t ng,
                           cf_bool hidden) {
     unsigned order[DRIFT_GROUPS];
     size_t   at   = cf_fmt(msg, cap, "%s",
-                           by_digest ? "differs (by digest): "
+                       by_digest ? "differs (by digest): "
                            : hidden  ? "differs (not shown: --redact-all): "
                                      : "differs: ");
     cf_bool  show = (by_digest || hidden) ? CF_FALSE : CF_TRUE;
@@ -2370,6 +2371,87 @@ static size_t drift_pass(const report* rs, size_t n, const char* key, drift_work
             if (e == i) {
                 count += drift_key(rs, n, k, w, record);
             }
+        }
+    }
+    return count;
+}
+
+/* CFD023. A key the first report defines and no report of the set read.
+   One run cannot prove a definition dead (failure mode 12): a way the
+   program runs that was not given may read it. So the rule needs a set of
+   at least `unread_min` reports (3 unless --min-reports says otherwise),
+   every one from a program that tracked reads; otherwise it declines with
+   one note and no finding. */
+#define UNREAD_MIN_DEFAULT 3
+
+static void note_set(cf_doctor* D, const char* fmt, ...) {
+    va_list ap;
+
+    if (D->note[0] != '\0') {
+        return;
+    }
+    va_start(ap, fmt);
+    (void)cf_vfmt(D->note, sizeof D->note, fmt, ap);
+    va_end(ap);
+}
+
+static size_t unread_pass(const report* rs, size_t n, const char* key, cf_bool record) {
+    size_t i, j, count = 0;
+    size_t min = (rs[0].D->unread_min > 0) ? rs[0].D->unread_min : UNREAD_MIN_DEFAULT;
+
+    if (n < min) {
+        if (record) {
+            note_set(rs[0].D,
+                     "CFD023 needs at least %zu reports (%zu given): one run cannot "
+                     "prove a definition is unused",
+                     min, n);
+        }
+        return 0;
+    }
+    for (i = 0; i < n; ++i) {
+        cf_bool tracks = CF_FALSE;
+
+        for (j = 0; j < rs[i].nkeys; ++j) {
+            if (rs[i].keys[j].read >= 0) {
+                tracks = CF_TRUE;
+                break;
+            }
+        }
+        if (!tracks) {
+            if (record) {
+                note_set(rs[0].D, "CFD023 declined: report %zu did not track reads",
+                         i + 1);
+            }
+            return 0;
+        }
+    }
+    for (j = 0; j < rs[0].nkeys; ++j) {
+        const rkey* k    = &rs[0].keys[j];
+        cf_bool     seen = CF_FALSE;
+        char        name[CF_KEY_MAX];
+
+        if (!k->defined) {
+            continue;
+        }
+        if (key != NULL &&
+            (strlen(key) != k->keylen || strncmp(k->key, key, k->keylen) != 0)) {
+            continue;
+        }
+        for (i = 0; i < n && !seen; ++i) {
+            const rkey* o = doctor_find_key(&rs[i], k->key, k->keylen);
+            seen          = (o != NULL && o->read > 0) ? CF_TRUE : CF_FALSE;
+        }
+        if (seen) {
+            continue;
+        }
+        ++count;
+        if (record) {
+            doctor_key_name(k, name, sizeof name);
+            finding(rs[0].D, "CFD023", "info", name,
+                    "'%s' is defined but no report read it (%d report(s) given); a "
+                    "run that never reads it cannot prove it is unused: give reports "
+                    "from every way the program runs",
+                    name, (int)n);
         }
     }
     return count;
@@ -2671,8 +2753,7 @@ static report* reports_load(cf_doctor* d, const char* const* paths, size_t n,
     memset(rs, 0, n * sizeof(report));
     for (i = 0; i < n; ++i) {
         if (paths[i] == NULL) {
-            cf_error_set(err, CF_E_SOURCE, NULL, NULL, "report %u has no path",
-                         (unsigned)(i + 1));
+            cf_error_set(err, CF_E_SOURCE, NULL, NULL, "report %u has no path", i + 1);
             reports_release(rs, i);
             return NULL;
         }
@@ -2862,7 +2943,12 @@ cf_bool cf_doctor_drift_files(cf_doctor* d, const char* const* paths, size_t n,
             cf_error_set(err, CF_E_MEMORY, key, NULL, "no room for the drift");
         } else {
             (void)drift_pass(rs, n, key, w, CF_TRUE);
-            ok = CF_TRUE;
+            if (!found_reserve(d, rs[0].nkeys)) {
+                cf_error_set(err, CF_E_MEMORY, key, NULL, "no room for the drift");
+            } else {
+                (void)unread_pass(rs, n, key, CF_TRUE);
+                ok = CF_TRUE;
+            }
         }
         a->release(a->ctx, w);
     }

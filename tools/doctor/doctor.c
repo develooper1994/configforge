@@ -380,7 +380,7 @@ static int usage(void) {
           "  configforge doctor history <report>... [--key <key>] [options]\n"
           "  configforge doctor blame   <key> <report>... [options]\n"
           "  configforge doctor drift   <report>... [--key <key>] [--by-source]"
-          " [--files-from <list>] [options]\n"
+          " [--files-from <list>] [--min-reports <n>] [options]\n"
           "  configforge doctor --version\n"
           "\n",
           stderr);
@@ -679,6 +679,12 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 }
             } else if ((is_history || is_drift) && strcmp(argv[i], "--key") == 0) {
                 key = argv[++i];
+            } else if (is_drift && strcmp(argv[i], "--min-reports") == 0) {
+                long m = strtol(argv[++i], NULL, 10);
+                if (m < 2) {
+                    return usage();
+                }
+                D->unread_min = (size_t)m;
             } else if (is_drift && strcmp(argv[i], "--files-from") == 0) {
                 list = argv[++i];
             } else {
@@ -719,6 +725,9 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 fprintf(stderr, "doctor: %s\n", err.message);
                 free((void*)listed);
                 return 2;
+            }
+            if (is_drift && D->note[0] != '\0') {
+                fprintf(stderr, "doctor: note: %s\n", D->note);
             }
         } else {
             if (!load(&a, D, argv[2]) || (is_diff && !load(&b, D, argv[3]))) {

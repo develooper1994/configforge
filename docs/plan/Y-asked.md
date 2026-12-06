@@ -1453,6 +1453,7 @@ answer under "Organiser's answers"). Both are copied into
 
 ---
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number.
+  * 2026-12-06, Y-38 worker: the "note" is one line on stderr (`doctor: note: ...`), kept in the Doctor object, not a finding; the floor option is `drift --min-reports <n>`; `read` is the report's `keys.<key>.read` member; the Roadmap item was left for the organiser (other cards may remain).
   * 2026-11-27, the organiser: question 4 is the recommendation, a rule over a set of reports, `info`; the 3-report floor is an option of the rule whose default is 3, by the answer above (the maintainer's standing approval, 2026-11-27).
 
 <a id="y-39-m"></a>

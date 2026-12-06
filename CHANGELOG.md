@@ -9,6 +9,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
 - `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).
+- Doctor's CFD023 (`info`): `configforge doctor drift` over 3 or more reports that tracked reads names a defined key that no report read; `--min-reports <n>` sets the floor (Y-38, D-217).
 - The Doctor action's `schema:` input names a contract in the repository; the changed-keys comment says per file how many keys are out of range and how many touch a secret, with the flags beside each key (C-3b).
 - `configforge diff --all FILE...` lists, for each key that 2 to 1024 configuration files do not all agree on, the groups of files that agree, by position and smallest first; no value is printed (C-4b, D-117).
 - `configforge diff --schema S` ends a line with `out-of-range` when the new value is outside what the contract permits and `secret` when the key is sensitive; no value or bound is printed (C-3a, D-115).

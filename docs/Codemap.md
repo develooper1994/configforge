@@ -2315,7 +2315,7 @@
 - load 425-432
 - read_list 441-508
 - main 510-547
-- run 549-778
+- run 549-787
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
@@ -2356,89 +2356,91 @@
 - vfinding 978-1013
 - finding 1015-1021
 - finding_at 1024-1030
-- doctor_key_name 1071-1075
-- rule_dead_source 1086-1154
-- rule_undefined 1161-1183
-- rule_deprecated 1188-1215
-- rule_empty 1221-1243
-- rule_unreachable 1258-1294
-- rule_sensitive_source 1307-1344
-- rule_inversion 1353-1375
-- rule_required 1378-1390
-- rule_refused 1393-1415
-- rule_policy 1423-1440
-- rule_default_only 1444-1460
-- rule_truncated 1469-1485
-- winner 1492-1501
-- typedef agreement 1503
-- digest_kind_end 1507-1511
-- digests_comparable 1516-1521
-- digests_apart 1525-1533
-- apart_text 1536-1542
-- values_agree 1550-1564
-- told_by_digest 1570-1575
-- origin_kind 1580-1584
-- rule_origin_drift 1591-1617
-- rule_shadow_divergence 1621-1650
-- rule_parity 1653-1665
-- rule_value_diff 1667-1710
-- default_of 1713-1722
-- rule_default_drift 1730-1783
-- rule_unread 1792-1811
-- rule_fingerprint 1822-1885
-- rule_misread 1889-1906
-- typedef lint_rule 1912
-- typedef diff_rule 1913
-- doctor_lint_reports 1925-1938
-- doctor_diff_reports 1940-1949
-- typedef step_result 1963
-- chosen 1965-1967
-- key_step 1975-2037
-- history_step 2040-2057
-- history_pass 2062-2089
-- blame_key 2094-2131
-- typedef drift_kind 2150
-- struct drift_state 2153-2158
-- struct drift_group 2160-2164
-- struct drift_work 2168-2172
-- drift_state_of 2174-2182
-- drift_agree 2187-2202
-- drift_group_text 2207-2240
-- drift_message 2244-2267
-- drift_key 2272-2340
-- drift_pass 2345-2376
-- cf_doctor_new 2382-2390
-- cf_doctor_free 2392-2404
-- cf_doctor_only_changed_file 2406-2430
-- cf_doctor_unchanged_count 2432-2434
-- cf_doctor_redact_all 2436-2440
-- cf_doctor_drift_by_source 2442-2446
-- cf_doctor_accept 2448-2458
-- cf_doctor_baseline 2460-2466
-- cf_doctor_severity 2468-2489
-- cf_doctor_severity_file 2491-2496
-- doctor_report_of 2500-2522
-- doctor_report_free 2524-2536
-- cf_doctor_lint_report 2538-2552
-- cf_doctor_lint_file 2554-2567
-- cf_doctor_lint 2569-2583
-- cf_doctor_diff_report 2585-2603
-- cf_doctor_diff_files 2605-2621
-- cf_doctor_diff 2623-2638
-- reports_release 2640-2648
-- reports_load 2653-2685
-- key_in_any 2687-2696
-- cf_doctor_history_files 2698-2716
-- cf_doctor_blame_files 2718-2740
-- cf_doctor_count 2742-2744
-- cf_doctor_finding 2746-2759
-- cf_doctor_count_at 2761-2778
-- cf_doctor_stale_count 2780-2792
-- cf_doctor_stale 2794-2813
-- cf_doctor_rule_count 2815-2817
-- cf_doctor_rule_id 2819-2821
-- cf_doctor_rule_text 2823-2832
-- cf_doctor_drift_files 2834-2871
+- doctor_key_name 1072-1076
+- rule_dead_source 1087-1155
+- rule_undefined 1162-1184
+- rule_deprecated 1189-1216
+- rule_empty 1222-1244
+- rule_unreachable 1259-1295
+- rule_sensitive_source 1308-1345
+- rule_inversion 1354-1376
+- rule_required 1379-1391
+- rule_refused 1394-1416
+- rule_policy 1424-1441
+- rule_default_only 1445-1461
+- rule_truncated 1470-1486
+- winner 1493-1502
+- typedef agreement 1504
+- digest_kind_end 1508-1512
+- digests_comparable 1517-1522
+- digests_apart 1526-1534
+- apart_text 1537-1543
+- values_agree 1551-1565
+- told_by_digest 1571-1576
+- origin_kind 1581-1585
+- rule_origin_drift 1592-1618
+- rule_shadow_divergence 1622-1651
+- rule_parity 1654-1666
+- rule_value_diff 1668-1711
+- default_of 1714-1723
+- rule_default_drift 1731-1784
+- rule_unread 1793-1812
+- rule_fingerprint 1823-1886
+- rule_misread 1890-1907
+- typedef lint_rule 1913
+- typedef diff_rule 1914
+- doctor_lint_reports 1926-1939
+- doctor_diff_reports 1941-1950
+- typedef step_result 1964
+- chosen 1966-1968
+- key_step 1976-2038
+- history_step 2041-2058
+- history_pass 2063-2090
+- blame_key 2095-2132
+- typedef drift_kind 2151
+- struct drift_state 2154-2159
+- struct drift_group 2161-2165
+- struct drift_work 2169-2173
+- drift_state_of 2175-2183
+- drift_agree 2188-2203
+- drift_group_text 2208-2241
+- drift_message 2245-2268
+- drift_key 2273-2341
+- drift_pass 2346-2377
+- note_set 2387-2396
+- unread_pass 2398-2458
+- cf_doctor_new 2464-2472
+- cf_doctor_free 2474-2486
+- cf_doctor_only_changed_file 2488-2512
+- cf_doctor_unchanged_count 2514-2516
+- cf_doctor_redact_all 2518-2522
+- cf_doctor_drift_by_source 2524-2528
+- cf_doctor_accept 2530-2540
+- cf_doctor_baseline 2542-2548
+- cf_doctor_severity 2550-2571
+- cf_doctor_severity_file 2573-2578
+- doctor_report_of 2582-2604
+- doctor_report_free 2606-2618
+- cf_doctor_lint_report 2620-2634
+- cf_doctor_lint_file 2636-2649
+- cf_doctor_lint 2651-2665
+- cf_doctor_diff_report 2667-2685
+- cf_doctor_diff_files 2687-2703
+- cf_doctor_diff 2705-2720
+- reports_release 2722-2730
+- reports_load 2735-2766
+- key_in_any 2768-2777
+- cf_doctor_history_files 2779-2797
+- cf_doctor_blame_files 2799-2821
+- cf_doctor_count 2823-2825
+- cf_doctor_finding 2827-2840
+- cf_doctor_count_at 2842-2859
+- cf_doctor_stale_count 2861-2873
+- cf_doctor_stale 2875-2894
+- cf_doctor_rule_count 2896-2898
+- cf_doctor_rule_id 2900-2902
+- cf_doctor_rule_text 2904-2913
+- cf_doctor_drift_files 2915-2957
 `tools/doctor/engine.h`
 - struct cand 21-33
 - struct rkey 35-54
@@ -2449,7 +2451,7 @@
 - struct baseline 109-115
 - struct severity_line 122-126
 - struct dfinding 129-138
-- struct cf_doctor 143-167
+- struct cf_doctor 143-172
 `tools/doctor/gate.c`
 - gate_stops 21-26
 - cf_doctor_live_check 35-78
