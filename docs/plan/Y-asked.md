@@ -288,6 +288,9 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R test_live` exit 0 and `ctest --preset tsan -R test_live` exit 0 on Linux.
 * **stop if**: Y-1 has not landed; an existing caller (a test, an example, a binding, `tools/`) calls a driving call from inside one of its own `build`, `check`, `health` or `log` callbacks and the suite fails because of the guard (report which: it is a use outside the contract, but the owner decides); a binding wraps `cf_live_*` and its test checks that a second thread can drive; `cf_ref_inc` does not return the new value on some port (read `cf_port.h` and the `CF_SINGLE_THREADED` fallback first).
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Changed": "a second thread driving a `cf_live` at the same time is refused with `CF_LIVE_FAILED` and `CF_E_POLICY` instead of corrupting its pending state; one atomic test-and-set per driving call (Y-9, D-191)". `docs/Decisions.md`: D-191. Roadmap: marked by Y-12.
+* **Organiser's answers**:
+  1. (2026-12-06) `cf_live_confirm` takes no `cf_error*` and its signature stays (no new public name): refused, it returns `CF_FALSE`, changes nothing, and reports through the same `driver` log event `cf_live_reject` uses, its message naming `cf_live_confirm`. The test checks `CF_FALSE` and that event, not an error code.
+  2. (2026-12-06) The CHANGELOG entry goes under the newest unreleased heading (today `## 2.1.0 — unreleased`), not 1.9.0.
 
 ---
 
