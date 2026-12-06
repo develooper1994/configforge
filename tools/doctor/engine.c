@@ -2096,7 +2096,6 @@ static void blame_key(const report* rs, size_t n, const char* key) {
  * they were compared.
  * ------------------------------------------------------------------ */
 
-#define DRIFT_MAX_REPORTS 1024
 #define DRIFT_GROUPS 16
 #define DRIFT_NAMES 5
 
@@ -2107,6 +2106,7 @@ typedef struct drift_state {
     drift_kind  kind;
     const rkey* k;
     const cand* c;
+    const char* origin;
 } drift_state;
 
 typedef struct drift_group {
@@ -2126,23 +2126,31 @@ typedef struct drift_work {
 static drift_state drift_state_of(const report* r, const char* key, size_t kl) {
     drift_state s;
 
-    s.k    = doctor_find_key(r, key, kl);
-    s.c    = chosen(s.k);
-    s.kind = (s.k == NULL) ? DRIFT_ABSENT : (s.c == NULL) ? DRIFT_UNSET : DRIFT_VALUE;
+    s.k      = doctor_find_key(r, key, kl);
+    s.c      = chosen(s.k);
+    s.kind   = (s.k == NULL) ? DRIFT_ABSENT : (s.c == NULL) ? DRIFT_UNSET : DRIFT_VALUE;
+    s.origin = (s.kind == DRIFT_VALUE) ? origin_kind(r, s.k) : NULL;
     return s;
 }
 
 /* Two states are the same when both are absent, both unset, or both
    hold a value that values_agree says is one. A state and a value are
    never the same, and two values it cannot compare are neither. */
-static agreement drift_agree(const drift_state* a, const drift_state* b) {
+static agreement drift_agree(const drift_state* a, const drift_state* b,
+                             cf_bool by_source) {
+    agreement agree;
+
     if (a->kind != b->kind) {
         return AGREE_NO;
     }
     if (a->c == NULL || b->c == NULL) {
         return AGREE_YES; /* both absent, or both unset */
     }
-    return values_agree(a->c, b->c);
+    agree = values_agree(a->c, b->c);
+    if (agree == AGREE_YES && by_source && strcmp(a->origin, b->origin) != 0) {
+        return AGREE_NO;
+    }
+    return agree;
 }
 
 /* What one group holds and the reports that hold it, appended at `at`:
@@ -2157,10 +2165,16 @@ static size_t drift_group_text(char* msg, size_t cap, size_t at, const drift_wor
         at = cf_fmt_append(msg, cap, at, "absent from ");
     } else if (gr->rep.c == NULL) {
         at = cf_fmt_append(msg, cap, at, "set by no source in ");
-    } else if (shown) {
-        at = cf_fmt_append(msg, cap, at, "'%s' in ", gr->rep.c->value);
     } else {
-        at = cf_fmt_append(msg, cap, at, "value %u in ", gr->number);
+        if (shown) {
+            at = cf_fmt_append(msg, cap, at, "'%s'", gr->rep.c->value);
+        } else {
+            at = cf_fmt_append(msg, cap, at, "value %u", gr->number);
+        }
+        if (rs[0].D->by_source) {
+            at = cf_fmt_append(msg, cap, at, " from %s", gr->rep.origin);
+        }
+        at = cf_fmt_append(msg, cap, at, " in ");
     }
     for (i = 0; i < n; ++i) {
         if (w->of[i] != g) {
@@ -2226,7 +2240,7 @@ static size_t drift_key(const report* rs, size_t n, const rkey* first, drift_wor
                     : CF_FALSE;
         }
         for (g = 0; g < ng; ++g) {
-            agreement a = drift_agree(&w->group[g].rep, &s);
+            agreement a = drift_agree(&w->group[g].rep, &s, rs[0].D->by_source);
 
             if (a == AGREE_YES) {
                 w->of[i] = g;
@@ -2374,6 +2388,12 @@ size_t cf_doctor_unchanged_count(const cf_doctor* d) {
 void cf_doctor_redact_all(cf_doctor* d, cf_bool on) {
     if (d != NULL) {
         d->redact_all = on ? CF_TRUE : CF_FALSE;
+    }
+}
+
+void cf_doctor_drift_by_source(cf_doctor* d, cf_bool on) {
+    if (d != NULL) {
+        d->by_source = on ? CF_TRUE : CF_FALSE;
     }
 }
 

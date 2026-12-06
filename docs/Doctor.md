@@ -231,7 +231,7 @@ configforge doctor blame <key> <report>...
     the report since which <key> has been as the last report has it, and what
     changed there; "at least" when an earlier step cannot be compared
 
-configforge doctor drift <report>... [--key K]
+configforge doctor drift <report>... [--key K] [--by-source] [--files-from LIST]
     one report a host, in no order: each key they do not all agree on, with
     the reports grouped by what they hold; a secret's value is never shown.
     Fails on a warning by default (section 7e)
@@ -389,11 +389,25 @@ names no one: a hostname is one finding, not a page. Findings come in the key
 order of the first report that has each key. `--key K` limits the run to one
 key; one that no report has is exit 2.
 
-What is compared is the value a key ends up with, as `diff` compares it, and
-whether the key is there. Where the value came from is not compared: a host
-that sets the port in a file and another that sets it in the environment agree
-if the port is the same (`doctor diff` says CFD002 for a pair). A default
-counts as a value.
+Drift compares whether the key is present and the value it ends up with,
+including a default. By default, a host that sets the port in a file and
+another that sets it in the environment agree if the port is the same.
+Add `--by-source` to compare and show each value's source kind, such as
+`file` or `env`.
+
+```text
+$ configforge doctor drift web-1.json web-2.json web-3.json --by-source
+DRIFT   warning log.level                    differs: 'info' from file in web-3.json; 'info' from env in web-1.json, web-2.json
+```
+
+`--files-from LIST` appends report paths to those on the command line. The
+list can supply all the paths, one per line, with either LF or CRLF endings.
+Blank lines and lines beginning with `#` are skipped. Paths may be up to
+4095 bytes. Use `--files-from -` to read the list from standard input.
+
+```sh
+configforge doctor drift --files-from hosts.txt
+```
 
 A secret is never shown. A key that is sensitive in any of the reports is
 compared by digest and its groups are "value 1", "value 2", numbered in the
@@ -414,8 +428,7 @@ otherwise (`--fail-on info` also fails on a set that cannot be compared;
 accepts a drift that is known. The formats are `--format text|sarif|markdown`;
 SARIF's artifact is the first report. Every report is held in memory while
 the run lasts, as `history` holds them: 1000 reports of 200 keys (20 MB of
-files) took 4 seconds and 243 MB in an unoptimised build. A list of more
-reports than the shell passes to a program is not supported yet.
+files) took 4 seconds and 243 MB in an unoptimised build.
 
 ## 8. Rule Catalogue
 

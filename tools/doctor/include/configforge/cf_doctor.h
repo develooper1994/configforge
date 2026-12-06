@@ -107,6 +107,10 @@ CF_DOCTOR_API size_t  cf_doctor_unchanged_count(const cf_doctor* d);
    pull-request comment. */
 CF_DOCTOR_API void cf_doctor_redact_all(cf_doctor* d, cf_bool on);
 
+/* Compare and show the kind of source of each value in drift findings.
+   Guarantee: nothrow. A null context is allowed. */
+CF_DOCTOR_API void cf_doctor_drift_by_source(cf_doctor* d, cf_bool on);
+
 /* Compare two: what one has and the other lacks, values from sources
    of different kinds, overrides in one and not the other, and every
    value that differs - `doctor diff`. */

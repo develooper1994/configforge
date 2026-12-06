@@ -141,6 +141,7 @@ static void test_redact_all(void) {
     check(a != NULL && b != NULL && d != NULL, "two configurations, redacted");
     if (a != NULL && b != NULL && d != NULL) {
         cf_doctor_redact_all(d, CF_TRUE);
+        cf_doctor_drift_by_source(d, CF_FALSE);
         check(cf_doctor_diff(d, a, b, &err), "are compared in-process");
         f = find(d, "VALUE", "server.port");
         check(f != NULL, "and the port that differs is still found");

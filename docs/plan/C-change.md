@@ -254,6 +254,12 @@ rest in any order; the file lists the cards by Roadmap item.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R doctor` exit 0.
 * **stop if**: a report with no `sources` table makes `origin_kind` fall back to the source's name (`engine.c:1555`): the comparison is then by name; write that under notes and go on; standard input cannot be given to a test on a platform: skip that case there with a note, never drop it.
 * **docs**: `docs/Doctor.md` 7e, D-116, `CHANGELOG.md` "### Added", Roadmap rows as step 6.
+* **Organiser's answers**: 2026-12-06. Write the CRLF fixture with
+  `file(CONFIGURE ... NEWLINE_STYLE CRLF)` so CMake on Windows does
+  not insert an extra carriage return.
+* **notes**: 2026-12-06. For reports without a matching entry in `sources`,
+  `origin_kind` falls back to the selected source name. The comparison and
+  the finding then use that name.
 
 <a id="c-4b"></a>
 ## C-4b - Drift across N configuration files: `configforge diff --all`

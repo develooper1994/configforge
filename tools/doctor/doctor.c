@@ -15,7 +15,8 @@
  *     configforge doctor diff    <a> <b>  [options]
  *     configforge doctor history <report>... [--key <key>] [options]
  *     configforge doctor blame   <key> <report>... [options]
- *     configforge doctor drift   <report>... [--key <key>] [options]
+ *     configforge doctor drift   <report>... [--key <key>]
+ *                                [--by-source] [--files-from <list>] [options]
  *
  *     --baseline <file>   findings already accepted, one per line
  *     --severity <file>   this project's severities, one per line
@@ -30,7 +31,13 @@
 #include "engine.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 /* One field of a line of text output, padded to `width` as printf's
    "%-*s" would be. Text from a report goes to a terminal and a CI log,
@@ -372,7 +379,8 @@ static int usage(void) {
           "  configforge doctor diff    <report-a> <report-b> [options]\n"
           "  configforge doctor history <report>... [--key <key>] [options]\n"
           "  configforge doctor blame   <key> <report>... [options]\n"
-          "  configforge doctor drift   <report>... [--key <key>] [options]\n"
+          "  configforge doctor drift   <report>... [--key <key>] [--by-source]"
+          " [--files-from <list>] [options]\n"
           "  configforge doctor --version\n"
           "\n",
           stderr);
@@ -424,6 +432,80 @@ static cf_bool load(report* r, cf_doctor* D, const char* path) {
 }
 
 static int run(cf_doctor* D, int argc, char** argv);
+
+#define DRIFT_PATH_CAP 4096
+
+/* Append paths from the list to the positionals. The caller frees the one
+   block holding both the pointers and the lines. Beyond the report limit,
+   reuse a scratch slot and keep counting for the library's diagnostic. */
+static char** read_list(const char* file, char* const* reports, size_t* count) {
+    const size_t slots = DRIFT_MAX_REPORTS + 1;
+    FILE*        input = (strcmp(file, "-") == 0) ? stdin : fopen(file, "rb");
+    char**       paths;
+    char*        line;
+    size_t       n     = 0;
+    const char*  error = NULL;
+    int          ch;
+
+    if (input == NULL) {
+        fprintf(stderr, "doctor: cannot read %s\n", file);
+        return NULL;
+    }
+#ifdef _WIN32
+    if (input == stdin) {
+        (void)_setmode(_fileno(stdin), _O_BINARY);
+    }
+#endif
+    paths = (char**)malloc(slots * (sizeof(*paths) + DRIFT_PATH_CAP));
+    if (paths == NULL) {
+        if (input != stdin) {
+            fclose(input);
+        }
+        fprintf(stderr, "doctor: no room for report paths\n");
+        return NULL;
+    }
+    for (n = 0; n < *count && n < DRIFT_MAX_REPORTS; ++n) {
+        paths[n] = reports[n];
+    }
+    line = (char*)(paths + slots);
+    n    = 0;
+    do {
+        ch = fgetc(input);
+        if (ch != EOF && ch != '\n' && n < DRIFT_PATH_CAP) {
+            line[n++] = (char)ch;
+            continue;
+        }
+        if (ch == '\n' && n > 0 && line[n - 1] == '\r') {
+            --n;
+        }
+        if (n == DRIFT_PATH_CAP) {
+            error = "a path is longer than 4095 bytes";
+            break;
+        }
+        if (n > 0 && line[0] != '#') {
+            if (*count < DRIFT_MAX_REPORTS) {
+                line[n]       = '\0';
+                paths[*count] = line;
+                line += DRIFT_PATH_CAP;
+            }
+            ++*count;
+        }
+        n = 0;
+    } while (ch != EOF);
+    if (ferror(input)) {
+        fprintf(stderr, "doctor: cannot read %s\n", file);
+        free(paths);
+        paths = NULL;
+    } else if (error != NULL) {
+        fprintf(stderr, "doctor: %s: %s\n", file, error);
+        free(paths);
+        paths = NULL;
+    }
+    if (input != stdin) {
+        fclose(input);
+    }
+    return paths;
+}
 
 int main(int argc, char** argv) {
     cf_doctor* D;
@@ -510,6 +592,10 @@ static int run(cf_doctor* D, int argc, char** argv) {
         int         first  = is_diff ? 4 : 3;
         int         pos    = 2; /* the first report */
         const char* key    = NULL;
+        const char* list   = NULL;
+        char**      listed = NULL;
+        char**      paths;
+        size_t      n;
         /* A drift is a warning, and "is the set the same" has to be
            answered by the status: so this command fails on a warning. */
         const char* fail_on      = is_drift ? "warning" : "error";
@@ -535,7 +621,20 @@ static int run(cf_doctor* D, int argc, char** argv) {
             while (first < argc && strncmp(argv[first], "--", 2) != 0) {
                 ++first;
             }
-            if (first == pos || (is_drift && first - pos < 2)) {
+            if (is_drift) {
+                for (i = first; i < argc; ++i) {
+                    if (strcmp(argv[i], "--files-from") == 0 && i + 1 < argc) {
+                        break;
+                    }
+                    if (strcmp(argv[i], "--by-source") != 0 &&
+                        strcmp(argv[i], "--redact-all") != 0) {
+                        ++i; /* skip the option's value */
+                    }
+                }
+                if (i >= argc && first - pos < 2) {
+                    return usage();
+                }
+            } else if (first == pos) {
                 return usage();
             }
         }
@@ -548,6 +647,10 @@ static int run(cf_doctor* D, int argc, char** argv) {
             }
             if (strcmp(argv[i], "--redact-all") == 0) {
                 D->redact_all = CF_TRUE; /* so is this one */
+                continue;
+            }
+            if (is_drift && strcmp(argv[i], "--by-source") == 0) {
+                cf_doctor_drift_by_source(D, CF_TRUE);
                 continue;
             }
             if (i + 1 >= argc) {
@@ -576,6 +679,8 @@ static int run(cf_doctor* D, int argc, char** argv) {
                 }
             } else if ((is_history || is_drift) && strcmp(argv[i], "--key") == 0) {
                 key = argv[++i];
+            } else if (is_drift && strcmp(argv[i], "--files-from") == 0) {
+                list = argv[++i];
             } else {
                 return usage();
             }
@@ -593,17 +698,26 @@ static int run(cf_doctor* D, int argc, char** argv) {
             }
         }
 
+        paths = argv + pos;
+        n     = (size_t)(first - pos);
+        if (list != NULL) {
+            listed = read_list(list, paths, &n);
+            if (listed == NULL) {
+                return 2;
+            }
+            paths = listed;
+        }
         if (is_row) {
             cf_error err = CF_ERROR_INIT;
             /* argv as the library takes it: C converts char** to
                const char* const* only when told to. */
-            const char* const* seq = (const char* const*)(argv + pos);
-            size_t             n   = (size_t)(first - pos);
+            const char* const* seq = (const char* const*)paths;
             cf_bool ok = is_history ? cf_doctor_history_files(D, seq, n, key, &err)
                          : is_drift ? cf_doctor_drift_files(D, seq, n, key, &err)
                                     : cf_doctor_blame_files(D, seq, n, key, &err);
             if (!ok) {
                 fprintf(stderr, "doctor: %s\n", err.message);
+                free(listed);
                 return 2;
             }
         } else {
@@ -622,10 +736,10 @@ static int run(cf_doctor* D, int argc, char** argv) {
         if (strcmp(format, "sarif") == 0) {
             /* A sequence's artifact is its latest report, a set's its
                first. */
-            print_sarif(D, argv[(is_history || is_blame) ? first - 1 : 2]);
+            print_sarif(D, paths[(is_history || is_blame) ? n - 1 : 0]);
         } else if (strcmp(format, "markdown") == 0) {
             int stale = D->base.loaded ? (int)cf_doctor_stale_count(D) : 0;
-            print_markdown(D, argv[1], argv + pos, first - pos, stale, a.fingerprint,
+            print_markdown(D, argv[1], paths, (int)n, stale, a.fingerprint,
                            is_diff ? b.fingerprint : NULL);
         } else {
             int stale = 0;
@@ -646,6 +760,7 @@ static int run(cf_doctor* D, int argc, char** argv) {
             }
             printf("\n");
         }
+        free(listed);
         doctor_release(&a);
         doctor_release(&b);
 

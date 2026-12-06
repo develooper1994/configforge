@@ -2289,22 +2289,23 @@
 - main 515-568
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
-- text_field 40-65
-- baseline_stale 67-81
-- sarif_quote 83-97
-- sarif_level 99-103
-- print_sarif 105-156
-- md_cell 167-190
-- print_markdown 195-254
-- print_text 256-265
-- cand_line 273-284
-- type_field 288-294
-- cmd_dump 296-329
-- cmd_explain 331-361
-- usage 363-414
-- load 417-424
-- main 428-465
-- run 467-663
+- text_field 47-72
+- baseline_stale 74-88
+- sarif_quote 90-104
+- sarif_level 106-110
+- print_sarif 112-163
+- md_cell 174-197
+- print_markdown 202-261
+- print_text 263-272
+- cand_line 280-291
+- type_field 295-301
+- cmd_dump 303-336
+- cmd_explain 338-368
+- usage 370-422
+- load 425-432
+- read_list 441-508
+- main 510-547
+- run 549-778
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
@@ -2385,57 +2386,58 @@
 - history_step 1992-2009
 - history_pass 2014-2041
 - blame_key 2046-2083
-- typedef drift_kind 2103
-- struct drift_state 2106-2110
+- typedef drift_kind 2102
+- struct drift_state 2105-2110
 - struct drift_group 2112-2116
 - struct drift_work 2120-2124
-- drift_state_of 2126-2133
-- drift_agree 2138-2146
-- drift_group_text 2151-2178
-- drift_message 2182-2205
-- drift_key 2210-2278
-- drift_pass 2283-2314
-- cf_doctor_new 2320-2328
-- cf_doctor_free 2330-2342
-- cf_doctor_only_changed_file 2344-2368
-- cf_doctor_unchanged_count 2370-2372
-- cf_doctor_redact_all 2374-2378
-- cf_doctor_accept 2380-2390
-- cf_doctor_baseline 2392-2398
-- cf_doctor_severity 2400-2421
-- cf_doctor_severity_file 2423-2428
-- doctor_report_of 2432-2454
-- doctor_report_free 2456-2468
-- cf_doctor_lint_report 2470-2484
-- cf_doctor_lint_file 2486-2499
-- cf_doctor_lint 2501-2515
-- cf_doctor_diff_report 2517-2535
-- cf_doctor_diff_files 2537-2553
-- cf_doctor_diff 2555-2570
-- reports_release 2572-2580
-- reports_load 2585-2617
-- key_in_any 2619-2628
-- cf_doctor_history_files 2630-2648
-- cf_doctor_blame_files 2650-2672
-- cf_doctor_count 2674-2676
-- cf_doctor_finding 2678-2691
-- cf_doctor_count_at 2693-2710
-- cf_doctor_stale_count 2712-2724
-- cf_doctor_stale 2726-2745
-- cf_doctor_rule_count 2747-2749
-- cf_doctor_rule_id 2751-2753
-- cf_doctor_rule_text 2755-2764
-- cf_doctor_drift_files 2766-2803
+- drift_state_of 2126-2134
+- drift_agree 2139-2154
+- drift_group_text 2159-2192
+- drift_message 2196-2219
+- drift_key 2224-2292
+- drift_pass 2297-2328
+- cf_doctor_new 2334-2342
+- cf_doctor_free 2344-2356
+- cf_doctor_only_changed_file 2358-2382
+- cf_doctor_unchanged_count 2384-2386
+- cf_doctor_redact_all 2388-2392
+- cf_doctor_drift_by_source 2394-2398
+- cf_doctor_accept 2400-2410
+- cf_doctor_baseline 2412-2418
+- cf_doctor_severity 2420-2441
+- cf_doctor_severity_file 2443-2448
+- doctor_report_of 2452-2474
+- doctor_report_free 2476-2488
+- cf_doctor_lint_report 2490-2504
+- cf_doctor_lint_file 2506-2519
+- cf_doctor_lint 2521-2535
+- cf_doctor_diff_report 2537-2555
+- cf_doctor_diff_files 2557-2573
+- cf_doctor_diff 2575-2590
+- reports_release 2592-2600
+- reports_load 2605-2637
+- key_in_any 2639-2648
+- cf_doctor_history_files 2650-2668
+- cf_doctor_blame_files 2670-2692
+- cf_doctor_count 2694-2696
+- cf_doctor_finding 2698-2711
+- cf_doctor_count_at 2713-2730
+- cf_doctor_stale_count 2732-2744
+- cf_doctor_stale 2746-2765
+- cf_doctor_rule_count 2767-2769
+- cf_doctor_rule_id 2771-2773
+- cf_doctor_rule_text 2775-2784
+- cf_doctor_drift_files 2786-2823
 `tools/doctor/engine.h`
-- struct cand 19-31
-- struct rkey 33-52
-- struct rkey_ref 56-58
-- struct rsrc 62-71
-- struct report 73-90
-- struct baseline 97-103
-- struct severity_line 110-114
-- struct dfinding 117-126
-- struct cf_doctor 131-154
+- struct cand 21-33
+- struct rkey 35-54
+- struct rkey_ref 58-60
+- struct rsrc 64-73
+- struct report 75-92
+- struct baseline 99-105
+- struct severity_line 112-116
+- struct dfinding 119-128
+- struct cf_doctor 133-157
 `tools/doctor/gate.c`
 - gate_stops 21-26
 - cf_doctor_live_check 35-78
@@ -2449,8 +2451,8 @@
 - #define CF_DOCTOR_API 42
 - typedef cf_doctor 44
 - struct cf_finding 50-56
-- struct cf_doctor_gate 191-197
-- #define CF_DOCTOR_GATE_INIT 200
+- struct cf_doctor_gate 195-201
+- #define CF_DOCTOR_GATE_INIT 204
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68

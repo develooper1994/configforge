@@ -10,6 +10,8 @@
 #include <configforge/cf_doctor.h>
 #include <configforge/configforge.h>
 
+#define DRIFT_MAX_REPORTS 1024
+
 /* Both arrays come from the report's own arena rather than sitting
    inside the struct. An earlier version held them inline and put 7.7
    megabytes on the stack, which the build's stack budget caught: that
@@ -151,6 +153,7 @@ struct cf_doctor {
 
     /* cf_doctor_redact_all: no value of any key is shown. */
     cf_bool redact_all;
+    cf_bool by_source;
 };
 
 /* Reading reports. False with `err` set, worded for a person. */

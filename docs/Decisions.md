@@ -6023,6 +6023,21 @@ test on every libc); a lock around `strerror` (a lock in a reader).
 
 **Status.** Built: K-9k.
 
+## D-116 — Drift can name the source, and take its reports from a list
+
+**Context.** Under N-17, two hosts with the same value agree even when the
+sources differ. A fleet can also have more reports than fit on a command line.
+
+**Decision.** `--by-source` adds the origin kind to what drift compares and
+shows. `--files-from` reads the paths from a file or standard input. Both
+options are opt-in.
+
+**Held to.** `tests/doctor/drift.cmake`.
+
+**Other options considered.** A path or host name can differ on every host,
+so drift compares the kind of source. Each report is held in memory, which
+keeps the limit at 1024.
+
 ## D-120 — A profile is a name that adds a file above each base file
 
 **Question.** Programs run in environments that differ in a handful of

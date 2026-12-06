@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `configforge doctor drift` can compare source kinds with `--by-source` and read report paths from a file or standard input with `--files-from` (C-4a, D-116).
 - `configforge diff` compares arrays of arrays, with each inner array a value named by its index (C-1a).
 - CI runs the suite and the sanitizer preset on Linux arm64 (L-19a)
 - CI runs the suite for s390x (big endian), i386 and armv7 under qemu-user (L-17, D-156)
