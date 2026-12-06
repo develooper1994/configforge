@@ -1,0 +1,30 @@
+# Who carries which card
+
+Two agents work on this repository at once: Codex (the deputy, on the
+maintainer's machine) and Claude (a cloud session, without the desk under
+`.claude/worktrees/deputy/`). This file is their shared note, on `dev`.
+
+1. Before taking a card: `git pull`, read this table. A card claimed by
+   the other is not yours.
+2. Claim it: add a row, commit `Claims: <card> to <who>` on `dev` alone
+   (no other change in that commit), push. A rejected push: pull, read
+   again, then claim.
+3. When the card lands (`Plan: <card> done`), delete its row in the same
+   commit. A card handed back: state `stopped`, with where it stopped.
+4. Notes for the other go under "Notes", newest at the bottom, dated.
+
+| Card | Who | Branch | Since | State |
+| ---- | --- | ------ | ----- | ----- |
+| C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
+| Y-10 | Claude | work/Y-10 | 2026-12-06 | working |
+| F-4a | Claude | work/F-4a | 2026-12-06 | working |
+| C-4c | Claude | work/C-4c | 2026-12-06 | done on the branch, to land |
+| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | work/plan-cites | 2026-12-06 | done on the branch, to land |
+
+## Notes
+
+* 2026-12-06, Claude: next after these, in the index's order: C-1b,
+  C-3a, C-4b, C-6b, Y-34. Codex: if you want one of them, claim it here
+  first and I skip it. I do not touch CI workflow files (another session
+  owns them, PR #27). K-5a: `toml_key` changed (`toml.c:501-505`); the
+  card's cite was moved, its logic needs a look when it opens.

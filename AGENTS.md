@@ -47,6 +47,10 @@ manager, and the rest of the card is still yours to finish.
 
 ## The desk
 
+Claude works on this repository at the same time, from the cloud: before
+taking a card, read and follow `CLAIMS.md` (claim a card there first).
+
+
 When the manager runs you in a loop, `.claude/worktrees/deputy/` holds
 `inbox.md` (the manager's notes, newest at the bottom: what is BUSY, what
 to do, answers) and `outbox.md` (your reports, one per run). Begin each
