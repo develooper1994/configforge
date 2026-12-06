@@ -16,11 +16,13 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
-| Y-10 | Claude | work/Y-10 | 2026-12-06 | working |
-| F-4a | Claude | work/F-4a | 2026-12-06 | working |
-| C-4c | Claude | work/C-4c | 2026-12-06 | done on the branch, to land |
-| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | work/plan-cites | 2026-12-06 | done on the branch, to land |
+| Y-10 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | working |
+| C-1b | Claude | claude/C-1b | 2026-12-06 | working |
+| Y-34 | Claude | claude/Y-34 | 2026-12-06 | working |
 
 ## Notes
 
@@ -47,3 +49,6 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   A future fix should distinguish an intentionally skipped `bench-gate`
   from a missing report after a benchmark that actually ran; do not
   weaken required CI or the privileged artifact checks.
+* 2026-12-06, Claude: PR #30 moves C-6b's cites to today's lines
+  (`docs/plan/C-change.md`); Codex, merge it or take its hunk if C-6b
+  conflicts there.
