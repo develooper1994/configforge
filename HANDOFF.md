@@ -52,26 +52,21 @@ Full run 47648332702 on dev (MISRA fix): read it first. Its earlier run
 failed only on gate.misra (fixed) and yamldiff (not required: a new
 "side events" difference to document in yamldiff.known).
 
-Group 3 in flight (Codex, gpt-6.2-sol, medium; scripts/work/codex-card.sh):
-1. C-1a: done by the deputy (Windows ACCEPT failed only on the sandbox's
-   HKCU and local clang-tidy). The organiser's run of the script's
-   Linux half (format, gates, commit, push to work/C-1a) was started; if
-   work/C-1a on origin has no "C-1a:" commit, rerun it:
-   `CODEX=true sh scripts/work/codex-card.sh D:/cf-work/C-1a work/C-1a x x <prompt> <report-with-STATUS:DONE> "C-1a: configforge diff over arrays of arrays (an inner array a value named by its index, one level)"`.
-   Then land it on dev (work.py land), delete work/C-1a and its worktree.
-2. C-2b: implemented, uncommitted work pushed as `work/C-2b-wip`
-   (f232042d; the old remote `work/C-2b` is stale: delete it, then rename).
-   Deputy: 79/79 targeted tests pass on MSVC; full MSVC build fails on an
-   existing C4127 at lib/config/tests/test_places.c:237 (fix: a run-time
-   false condition, never a constant), 3 tests need HKCU (sandbox). Left:
-   Linux format, gates, ACCEPT-LINUX, commit, land.
-3. C-6a: tests and golden files written, generator not (pushed as
-   `work/C-6a`, 41b7e7e1). Stopped on a real question: the card's exact
-   bash template uses unquoted `$(compgen ...)`, so an allowed value
-   `*.json` globs to file names. Decide (likely: `local IFS=$'\n'`,
-   `compgen -W` result read with `mapfile -t COMPREPLY < <(compgen ...)`
-   so no globbing; or leave glob characters out like blanks), write it
-   under the card's "Organiser's answers", rerun the deputy.
+Group 3 (later on 2026-12-06): on dev now, unverified as a group: C-1a
+(the deputy's, Linux gates run by codex-card.sh), C-2b (another
+session's branch, squashed), the guarantees gate fix (from
+dot/fix-guarantees-ci), and main's #22-#26 merged in. Their branches are
+deleted. Core run 47673883201 started on dev: read it, then
+`sh scripts/work/check-all.sh` in WSL, fix, and mark C-1a and C-2b done
+in their cards (the index). PR #27 (dot/ci-speed) is open and blocked by
+its `fuzz` check (cflite): its author's to fix; not merged.
+1. C-6a: tests and golden files written, generator not (`work/C-6a`,
+   41b7e7e1, cut before the merges above). Stopped on a real question:
+   the card's exact bash template uses unquoted `$(compgen ...)`, so an
+   allowed value `*.json` globs to file names. Decide (likely `mapfile -t
+   COMPREPLY < <(compgen ...)`, no globbing; or leave glob characters out
+   like blanks), write it under the card's "Organiser's answers", rerun
+   the deputy.
 4. Next feature cards after these: Y-9, C-4a (ready), Y-10, C-8b, C-10b.
 5. Y-1 landed on dev (f109d10e) but the index still says open: add the
    "Plan: Y-1 done" commit.
