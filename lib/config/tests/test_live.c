@@ -597,6 +597,7 @@ static void test_threads(void) {
           "and every swap counted");
     cf_live_close(g_shared);
 }
+
 #endif
 
 /* cf_live_open_with: each function gets its own `user`. */
@@ -957,6 +958,104 @@ static void test_settle(void) {
     remove("cf_settle.ini");
 }
 
+#if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
+/* The generation is read without the lock (D-192). What it counts is
+   tested here, from one thread, and then that four threads reading it
+   during reloads never see it go back. */
+static int g_gen_backwards;
+
+static void* gen_reader(void* arg) {
+    cf_u64 last = 0;
+    int    i;
+    (void)arg;
+    for (i = 0; i < 100000; ++i) {
+        cf_u64 g = cf_live_generation(g_shared);
+        if (g < last) {
+            ++g_gen_backwards;
+        }
+        last = g;
+    }
+    return NULL;
+}
+
+static void test_generation_lockfree(void) {
+    cf_error  err = CF_ERROR_INIT;
+    cf_live*  l;
+    cf_u64    g0;
+    pthread_t t[4];
+    int       i, started = 0;
+
+    g_pairs = g_info;
+    l       = cf_live_open(CF_LIVE_MANUAL, build, NULL, NULL, NULL, &err);
+    check(l != NULL, "generation: opens");
+    if (l == NULL) {
+        return;
+    }
+    g0 = cf_live_generation(l);
+    check(g0 == 1 && cf_live_generation(l) == g0,
+          "generation: 1 after open, and steady");
+    g_pairs = g_debug;
+    check(cf_live_reload(l, &err) == CF_LIVE_SWAPPED && cf_live_generation(l) == g0 + 1,
+          "generation: a reload that changes a value is one more");
+    check(cf_live_reload(l, &err) == CF_LIVE_UNCHANGED &&
+              cf_live_generation(l) == g0 + 1,
+          "generation: the same values leave it");
+    cf_live_close(l);
+
+    g_pairs = g_info;
+    l       = cf_live_open(CF_LIVE_APPROVE, build, NULL, NULL, NULL, &err);
+    check(l != NULL, "generation: approve opens");
+    if (l == NULL) {
+        return;
+    }
+    g0      = cf_live_generation(l);
+    g_pairs = g_debug;
+    check(cf_live_reload(l, &err) == CF_LIVE_PENDING && cf_live_generation(l) == g0,
+          "generation: pending leaves it");
+    check(cf_live_approve(l, &err) == CF_LIVE_SWAPPED &&
+              cf_live_generation(l) == g0 + 1,
+          "generation: approving adds one");
+    cf_live_close(l);
+
+    /* A rollback is a swap readers can see: it counts, as a swap does. */
+    g_pairs = g_info;
+    l       = open_probation(CF_LIVE_MANUAL, 3, NULL);
+    check(l != NULL, "generation: probation opens");
+    if (l != NULL) {
+        g0      = cf_live_generation(l);
+        g_pairs = g_debug;
+        check(cf_live_reload(l, &err) == CF_LIVE_SWAPPED &&
+                  cf_live_generation(l) == g0 + 1 &&
+                  cf_live_rollback(l, NULL, &err) == CF_LIVE_ROLLED_BACK &&
+                  cf_live_generation(l) == g0 + 2,
+              "generation: a rollback is one more");
+        cf_live_close(l);
+    }
+
+    g_pairs  = g_info;
+    g_shared = cf_live_open(CF_LIVE_MANUAL, build, NULL, NULL, NULL, &err);
+    check(g_shared != NULL, "generation: threads open");
+    if (g_shared == NULL) {
+        return;
+    }
+    g0 = cf_live_generation(g_shared);
+    for (i = 0; i < 4; ++i) {
+        started += pthread_create(&t[i], NULL, gen_reader, NULL) == 0 ? 1 : 0;
+    }
+    for (i = 0; i < 20; ++i) {
+        g_pairs = (i % 2 == 0) ? g_debug : g_info;
+        (void)cf_live_reload(g_shared, &err);
+    }
+    for (i = 0; i < started; ++i) {
+        pthread_join(t[i], NULL);
+    }
+    check(started == 4 && g_gen_backwards == 0, "generation: never seen to go back");
+    check(cf_live_generation(g_shared) == g0 + 20,
+          "generation: and 20 reloads counted");
+    cf_live_close(g_shared);
+}
+#endif
+
 int main(void) {
     if (can_stamp()) {
         test_settle();
@@ -991,6 +1090,7 @@ int main(void) {
 #if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
     test_second_driver_thread();
     test_threads();
+    test_generation_lockfree();
 #endif
     return cf_test_done();
 }

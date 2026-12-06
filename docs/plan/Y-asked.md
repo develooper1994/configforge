@@ -328,6 +328,7 @@ answer under "Organiser's answers"). Both are copied into
 ---
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number.
   * 2026-11-27, the organiser: question 1 is (b), the card's recommendation: `cf_live_generation` lock-free, no new name; the reader handle stays Y-11's (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-06, the worker (Linux container, 4 cores): the card's ACCEPT-WINDOWS and ACCEPT-CI were not run there. The CHANGELOG section is "2.1.0 — unreleased" (the card says 1.9.0). A rollback adds one to the generation (`live.c` rollback does `generation += 1`), so `test_generation_lockfree` says a rollback is one more and `gen32` is incremented there too (the card says it leaves it). A cell with more threads than cores does 2,000 pairs per thread instead of 1,000,000: it ran for minutes at 1,000,000 (the ticket lock stalls behind a switched-out holder); the rates are per pair.
 
 <a id="y-11"></a>
 ## Y-11 - `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers

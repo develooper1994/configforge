@@ -497,6 +497,20 @@ Each is chosen to hurt a reader. A letter says the document exists in that forma
 
 <!-- bench:static:end -->
 
+## Readers under threads
+
+`cf_bench live-get` times the pair `cfg = cf_live_get(live); cf_config_free(cfg);` on 1, 2, 4 and twice-the-cores threads, after a start barrier, as wall-clock time (Y-10). The control, `ref/1`, is `cf_config_ref` and `cf_config_free` on one snapshot from one thread, with no lock. Each cell is the median of three runs; a thread does 1,000,000 pairs, and 2,000 when there are more threads than cores (a cell there runs minutes at 1,000,000: the rates are per pair, so the cells compare). Not gated: the cell is wall-clock, and bench-gate gates instruction counts.
+
+| Cell | Threads | Pairs per second, all threads | ns per pair per thread |
+| ---- | ------: | ----------------------------: | ---------------------: |
+| ref/1 | 1 | 58,874,740 | 17.0 |
+| live-get/1 | 1 | 48,418,237 | 20.7 |
+| live-get/2 | 2 | 3,264,124 | 612.7 |
+| live-get/4 | 4 | 1,796,331 | 2,226.8 |
+| live-get/8 | 8 | 21,742 | 367,948.0 |
+
+Machine: Linux 6.18.44-fc-v1252 (a cloud container), 4 cores, GCC 13.3.0, Release. A knee is where the total at 2 threads is under 1.2 times that at 1, or the total falls from one count to the next. There is one: 2 threads give 0.07 times the total of 1, and the total falls at each count after (4 threads: 0.55 times that of 2; 8 threads, past the cores, 0.012 times that of 4, where a thread switched out holding its ticket stalls every waiter behind it). The lock costs next to nothing alone (20.7 ns against 17.0 ns for the bare count) and a great deal as soon as two threads meet it, so a knee at 2: Y-11, the reader handle, is the next card.
+
 ### The history
 
 <!-- bench:history:begin -->

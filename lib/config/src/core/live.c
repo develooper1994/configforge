@@ -36,6 +36,7 @@ struct cf_live {
     cf_refcount ticket_serving;
     cf_config*  current;
     cf_u64      generation;
+    cf_refcount gen32;    /* generation modulo 2^32, read without the lock (D-192) */
     char*       restarts; /* the CF_RESTART keys kept, a line each */
     size_t      restarts_len;
 
@@ -347,6 +348,9 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
     l->restarts     = list;
     l->restarts_len = list_len;
     l->generation += quiet ? 0u : 1u;
+    if (!quiet) {
+        (void)cf_ref_inc(&l->gen32);
+    }
     if (keep) {
         l->status.probation = CF_TRUE;
     }
@@ -575,6 +579,7 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
     l->restarts     = l->kept_restarts;
     l->restarts_len = l->kept_restarts_len;
     l->generation += 1u;
+    (void)cf_ref_inc(&l->gen32);
     l->status.probation = CF_FALSE;
     ++l->status.rollbacks;
     live_unlock(l);
@@ -728,6 +733,7 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
     }
     cf_ref_init(&l->ticket_next, 0);
     cf_ref_init(&l->ticket_serving, 0);
+    cf_ref_init(&l->gen32, 1);
     cf_ref_init(&l->driving, 0);
     l->current = live_build(l, NULL, &list, &list_len, err);
     if (l->current == NULL) {
@@ -1043,15 +1049,10 @@ cf_bool cf_live_last_error(cf_live* l, cf_error* err) {
 }
 
 cf_u64 cf_live_generation(cf_live* l) {
-    cf_u64 g;
-
     if (l == NULL) {
         return 0;
     }
-    live_lock(l);
-    g = l->generation;
-    live_unlock(l);
-    return g;
+    return (cf_u64)(cf_u32)cf_ref_get(&l->gen32);
 }
 
 size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap) {

@@ -5537,6 +5537,18 @@ Held to: `test_live`'s `test_second_driver` cases.
 
 ---
 
+## D-192 (Y-10) — The read path is measured; `cf_live_generation` takes no lock
+
+**Question.** Is the lock on `cf_live_get` a cost under threads, and what does a worker pay to ask only for the generation?
+
+**Options.** Nothing; a lock-free generation alone; a reader handle (`cf_live_reader`) at once; hazard pointers or liburcu.
+
+**Decision.** The measurement is on `docs/Performance.md` ("Readers under threads", `cf_bench live-get`). `cf_live_generation` reads an atomic (`gen32`, the generation modulo 2^32, incremented under the lock beside `generation`) and takes no lock; compare it for equality. `cf_live_get` is unchanged. A reader handle is Y-11 and waits for the page's numbers or a binding's request.
+
+**Rejected.** Hazard pointers and liburcu (the same handle as Y-11 at more code, or an LGPL dependency that fails `minimal` and `misra`); a pause or yield in the spin (the page's numbers decide); a 64-bit atomic (the port has 32-bit ones); changing the status field.
+
+Held to: `test_live`'s `test_generation_lockfree` and the page.
+
 ## D-231 — The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY`
 
 **Question.** D-220 says a feature the target platform cannot provide is

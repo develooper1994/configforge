@@ -268,6 +268,8 @@ CF_NODISCARD CF_API cf_bool cf_live_confirm(cf_live* l);
 
 /* How many snapshots readers have been given: 1 after open, one more a
    swap. A reader can tell that what it holds is no longer current.
+   Reads an atomic and takes no lock; compare it for equality: it counts
+   swaps modulo 2^32.
    Guarantee: nothrow. 0 for a NULL `l`. */
 CF_API cf_u64 cf_live_generation(cf_live* l);
 

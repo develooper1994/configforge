@@ -9,6 +9,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - `configforge_doctor.drift` runs `doctor drift` from Python and returns its findings, as `history` and `blame` do (C-4c).
 - jq filters in `docs/Doctor.md` that draw a report's references, renames and sources as Graphviz DOT and as Mermaid, run on a fixture by `doctor.graph_jq` (F-4a).
+- The benchmark times `cf_live_get` under threads, and the page shows readers under 1 to twice-the-cores threads (Y-10).
 - Doctor's CFD021 (C-8b): a key a program read that its contract does not define, or read as another type, from a report that carries `misreads` (severity warning; `docs/Doctor.md`)
 - `configforge doctor drift` can compare source kinds with `--by-source` and read report paths from a file or standard input with `--files-from` (C-4a, D-116).
 - `configforge diff` compares arrays of arrays, with each inner array a value named by its index (C-1a).
@@ -30,6 +31,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `cf_live_generation` reads an atomic and takes no lock (Y-10, D-192)
 - A second thread driving a `cf_live` at the same time is refused with `CF_LIVE_FAILED` and `CF_E_POLICY` instead of corrupting its pending state; one atomic increment per driving call (Y-9, D-191).
 
 - `cf_error_place_at`, experimental in 2.0, is promoted to `CF_API` and listed in
