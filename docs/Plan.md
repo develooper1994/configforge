@@ -303,7 +303,7 @@ of a card's CI.
 | 13 | [M-12](plan/M-maintainer.md#m-12) The image header's layout, version 2 | 2.0.0 | medium | nothing | done (c818cba) |
 | 14 | [M-13](plan/M-maintainer.md#m-13) 2.0, once: the list of what breaks, and the gate that holds it | 2.0.0 | small | [M-11b](plan/M-maintainer.md#m-11b), [M-12](plan/M-maintainer.md#m-12) | done (289121d) |
 | 15 | [C-2a](plan/C-change.md#c-2a) Durations and sizes: the unit on an int definition | 2.1.0 | large | nothing | done (5813086) |
-| 16 | [C-2b](plan/C-change.md#c-2b) Durations and sizes: the schema, the report, `cf_emit` and every reader | 2.1.0 | medium | [C-2a](plan/C-change.md#c-2a) | open |
+| 16 | [C-2b](plan/C-change.md#c-2b) Durations and sizes: the schema, the report, `cf_emit` and every reader | 2.1.0 | medium | [C-2a](plan/C-change.md#c-2a) | done (b68cf7ba) |
 | 17 | [C-8a](plan/C-change-2.md#c-8a) A read the contract does not have, noticed: the library records it | 2.1.0 | medium | nothing | done (d68b49e) |
 | 18 | [C-9](plan/C-change-2.md#c-9) Values migrated, not only renamed: a function on the old key's definition | 2.1.0 | medium | nothing | done (55574ca) |
 | 19 | [C-11](plan/C-change-2.md#c-11) A program's files where its platform keeps them: `cf_builder_app_files` | 2.1.0 | medium | nothing | done (b3182ed1) |
@@ -311,15 +311,15 @@ of a card's CI.
 | 21 | [C-10a](plan/C-change-2.md#c-10a) A running program asked for its report: the library answers one request on a descriptor | 2.1.0 | medium | nothing | done (5d0baa7) |
 | 22 | [F-1b](plan/F-files.md#f-1b) `cf_emit_file`: a configuration written to a file whole or not at all (the file layer's third part) | 2.1.0 | small | F-1a | done (bacd315) |
 | 23 | [Y-42](plan/Y-asked.md#y-42) Include and import, in standard syntax: `"$include"` and `"$import"`, a root, a depth, a loader that plugs in (D-228) | 2.1.0 | large | nothing | done (4350203d) |
-| 24 | [Y-9](plan/Y-asked.md#y-9) A second `cf_live` driver refused, and D-48's sentence checked | 2.1.0 | small | [Y-1](plan/Y-asked.md#y-1) | open |
+| 24 | [Y-9](plan/Y-asked.md#y-9) A second `cf_live` driver refused, and D-48's sentence checked | 2.1.0 | small | [Y-1](plan/Y-asked.md#y-1) | done (c8499e0a) |
 | 25 | [Y-10](plan/Y-asked.md#y-10) `cf_live_get` and `cf_config_free` under threads on the benchmark's page; `cf_live_generation` without the lock | 2.1.0 | medium | nothing | open |
 | 26 | [Y-1](plan/Y-asked.md#y-1) The Guide's "At the same time": what is guarded and what is not | 2.1.0 | small | nothing | done (f109d10e) |
-| 27 | [C-1a](plan/C-change.md#c-1a) `configforge diff` over arrays of arrays | 2.1.0 | medium | nothing | open |
-| 28 | [C-1b](plan/C-change.md#c-1b) `configforge diff --schema`: units compared as values | 2.1.0 | medium | [C-2a](plan/C-change.md#c-2a), [C-2b](plan/C-change.md#c-2b), [C-1a](plan/C-change.md#c-1a) | waits: [C-2b](plan/C-change.md#c-2b) |
+| 27 | [C-1a](plan/C-change.md#c-1a) `configforge diff` over arrays of arrays | 2.1.0 | medium | nothing | done (578d6d15) |
+| 28 | [C-1b](plan/C-change.md#c-1b) `configforge diff --schema`: units compared as values | 2.1.0 | medium | [C-2a](plan/C-change.md#c-2a), [C-2b](plan/C-change.md#c-2b), [C-1a](plan/C-change.md#c-1a) | open |
 | 29 | [C-3a](plan/C-change.md#c-3a) `configforge diff --schema` flags the keys out of range and the keys that touch a secret | 2.1.0 | medium | [C-1b](plan/C-change.md#c-1b) | waits: [C-1b](plan/C-change.md#c-1b) |
 | 30 | [C-3b](plan/C-change.md#c-3b) The pull request's comment says which keys are out of range and which touch a secret | 2.1.0 | small | [C-3a](plan/C-change.md#c-3a), N-15 | waits: [C-3a](plan/C-change.md#c-3a) |
 | 31 | [C-4a](plan/C-change.md#c-4a) `doctor drift`: the source of a value, and a list file | 2.1.0 | medium | nothing | open |
-| 32 | [C-4b](plan/C-change.md#c-4b) Drift across N configuration files: `configforge diff --all` | 2.1.0 | medium | [C-1a](plan/C-change.md#c-1a) | waits: [C-1a](plan/C-change.md#c-1a) |
+| 32 | [C-4b](plan/C-change.md#c-4b) Drift across N configuration files: `configforge diff --all` | 2.1.0 | medium | [C-1a](plan/C-change.md#c-1a) | open |
 | 33 | [C-6a](plan/C-change.md#c-6a) Shell completions from the contract: `configforge gen --lang bash\|zsh\|fish\|powershell` | 2.1.0 | medium | nothing | open |
 | 34 | [C-6b](plan/C-change.md#c-6b) A man page and a sample file from the contract: `configforge gen --lang man\|sample-toml\|sample-yaml` | 2.1.0 | medium | [C-6a](plan/C-change.md#c-6a) | waits: [C-6a](plan/C-change.md#c-6a) |
 | 35 | [C-8b](plan/C-change-2.md#c-8b) Doctor's CFD021: a read of a key the contract does not have, in `doctor lint` | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a) | open |
@@ -405,7 +405,7 @@ of a card's CI.
 | 115 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.3.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | open |
 | 116 | [F-2b](plan/F-files.md#f-2b) settings.c is the override source's example | 2.3.0 | small | [F-2a](plan/F-files.md#f-2a), [F-1b](plan/F-files.md#f-1b), [F-1b](plan/F-files.md#f-1b) | waits: [F-2a](plan/F-files.md#f-2a) |
 | 117 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | waits: [F-2a](plan/F-files.md#f-2a) |
-| 118 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.3.0 | small | [Y-9](plan/Y-asked.md#y-9) | waits: [Y-9](plan/Y-asked.md#y-9) |
+| 118 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.3.0 | small | [Y-9](plan/Y-asked.md#y-9) | open |
 | 119 | [F-3i](plan/F-files.md#f-3i) Wave 6, `configforge codec get`, `set` and `unset` | 2.3.0 | medium | F-1a, [F-3b](plan/F-files.md#f-3b), [F-3c](plan/F-files.md#f-3c), [F-3d](plan/F-files.md#f-3d), [F-3e](plan/F-files.md#f-3e), [F-3f](plan/F-files.md#f-3f), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | waits: [F-3b](plan/F-files.md#f-3b) |
 | 120 | [M-5](plan/M-maintainer.md#m-5) The stream: one interface for reading in pieces, with a fallback every codec has | 2.4.0 | large | nothing | open |
 | 121 | [M-6](plan/M-maintainer.md#m-6) The stream, native: CBOR and TLV (the length-prefixed formats first) | 2.4.0 | medium | [M-5](plan/M-maintainer.md#m-5) | waits: [M-5](plan/M-maintainer.md#m-5) |
