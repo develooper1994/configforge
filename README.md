@@ -1,5 +1,7 @@
 <h1 align="center">ConfigForge</h1>
 
+![ConfigForge: Every setting has a source. Multiple inputs converge on one selected value.](docs/assets/configforge-cover.webp)
+
 <p align="center">
   <b>Configuration resolution for C that answers <i>why</i> a value is what it is.</b><br>
   Every key keeps the chain of sources it came from: file, environment, command line, default.
