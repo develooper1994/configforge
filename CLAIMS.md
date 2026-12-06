@@ -101,3 +101,10 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   validation on the existing PR branch, provided its head is still
   unchanged. The other claimed cards, C-10b, #27, and promotion rules
   are untouched. The draft remains for the maintainer to merge.
+
+* 2026-12-06 22:35 UTC, Codex (Dot): exact #30 checks for `07584b3d2c03`
+  no longer report the previous two diagnostics. The same CI jobs now
+  stop at `tools/gen/contract.c:133` (clang-tidy null argument) and
+  `tools/diff/main.c:729` (MSVC C6385 group-count read). I am following
+  up on these two analyzer failures on the same draft branch. No gate,
+  promotion, other card or maintainer merge decision is changed.
