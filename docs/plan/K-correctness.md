@@ -366,6 +366,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **accept**: ACCEPT-LINUX with the conformance extra; ACCEPT-WINDOWS; ACCEPT-CI.
 * **stop if**: a toml-test document that was valid is refused (the floor falls): revert, the document under notes.
 * **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Changed": a TOML key line whose header and key together exceed the path limit is refused by name (it was read before and refused later by the key space). D-109's sentence. The Roadmap item "The YAML reader: no second document table" stays 🟨 until K-5b.
+* **Organiser's answers** (2026-12-06, the worker, by the card's rules): the fault stood (`toml_key`'s `used + 2 > k->cap` limits the key alone). The joined path is `s->nused + used - 1` after each segment (the segments' NULs count one more than the dots between them), refused above `CF_KEY_MAX - 2` only while `s->klimit` is the default (a raised cap of `cf_sink_key_limit` keeps its own bound, as `toml_push` does). `test_roundtrip.c`'s `test_long_keys` wrote and read 255-byte paths through TOML, which contradicts the card's rule; the rule wins and that test skips TOML for a path past `CF_KEY_MAX - 2`. `cf_serialize.h`'s comment of `cf_format_limits` (and so API.md) dropped "no one number is exact" with D-109. The conformance floor holds: `toml 218/218 502/502`.
 
 <a id="k-5b"></a>
 ## K-5b - INI's reader limits nesting as the others do

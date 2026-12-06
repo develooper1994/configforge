@@ -4921,8 +4921,9 @@ writes what its own reader refuses, and the readers disagree. Nesting
 below the document: JSON, JSON5, YAML and CBOR 31, XML 30 (its leaf is an element too), TOML 32, INI none
 in its reader. A joined path of names to a table, array or value: INI and
 TOML `CF_KEY_MAX - 2` (a length both the writer and the reader take, and
-not the first one refused: TOML's reader limits the dotted key of a line
-relative to its header, so no one number is exact), none for the others.
+not the first one refused; TOML's reader joins a header's path and the
+dotted key of a line, with a dot between, and refuses a joined path past
+that number, so the one number is exact), none for the others.
 Found by the first run of the pair test, which saw TOML's reader refuse a
 path its writer wrote; `test_holds` reads each depth at the limit and one
 past it.

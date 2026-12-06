@@ -40,6 +40,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- a TOML key line whose header path and dotted key together exceed `CF_KEY_MAX - 2` bytes is refused by name (`CF_REASON_TOO_LONG`, "the key is too long"); it was read before and refused later by the key space, and `cf_format_limits("toml")` is now exact (K-5a, D-109)
 - `cf_live_generation` reads an atomic and takes no lock (Y-10, D-192)
 - A second thread driving a `cf_live` at the same time is refused with `CF_LIVE_FAILED` and `CF_E_POLICY` instead of corrupting its pending state; one atomic increment per driving call (Y-9, D-191).
 
