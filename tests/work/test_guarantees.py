@@ -247,5 +247,17 @@ def main():
         assert code == 0, lines
 
 
+        # Generated build files and copied tests must not satisfy a claim.
+        doc = root / "docs/Guarantees.md"
+        doc.write_text(
+            doc.read_text(encoding="utf-8").replace("unit.test_p1", "unit.test_generated"),
+            encoding="utf-8",
+        )
+        put(root, "build/tests/CMakeLists.txt", "test_generated\n")
+        put(root, "build/tests/test_generated.c", "")
+        code, lines = run(script, root)
+        assert code == 1 and any("unit.test_generated" in line for line in lines), lines
+
+
 if __name__ == "__main__":
     main()
