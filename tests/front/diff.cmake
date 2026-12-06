@@ -488,6 +488,42 @@ unit_case(1 "changed\t$[\"cache\"][\"limit\"]\n" [[{"cache":{"limit":"1MiB"}}]]
           [[{"cache":{"limit":"1MB"}}]])
 unit_case(1 "changed\t$[\"timeout\"]\n" [[{"timeout":"soon"}]] [[{"timeout":30}]])
 unit_case(1 "changed\t$[\"retries\"]\n" [[{"retries":"3"}]] [[{"retries":3}]])
+# The flags (D-115): a third field says what the contract says of the key.
+function(flag_case line left right)
+  unit_case(1 "${line}" "${left}" "${right}")
+endfunction()
+flag_case("changed\t$[\"port\"]\tout-of-range\n" [[{"port":8080,"x":"SENTINEL"}]]
+          [[{"port":70000,"x":"SENTINEL"}]])
+flag_case("changed\t$[\"port\"]\n" [[{"port":8080,"x":"SENTINEL"}]]
+          [[{"port":9090,"x":"SENTINEL"}]])
+flag_case("added\t$[\"port\"]\tout-of-range\n" [[{"x":"SENTINEL"}]]
+          [[{"port":0,"x":"SENTINEL"}]])
+flag_case("removed\t$[\"port\"]\n" [[{"port":99999,"x":"SENTINEL"}]] [[{"x":"SENTINEL"}]])
+flag_case("changed\t$[\"level\"]\tout-of-range\n" [[{"level":"info","x":"SENTINEL"}]]
+          [[{"level":"trace","x":"SENTINEL"}]])
+flag_case("changed\t$[\"level\"]\n" [[{"level":"info","x":"SENTINEL"}]]
+          [[{"level":"warn","x":"SENTINEL"}]])
+flag_case("changed\t$[\"password\"]\tsecret\n" [[{"password":"SENTINEL-1"}]]
+          [[{"password":"SENTINEL-2"}]])
+flag_case("added\t$[\"password\"]\tsecret\n" [[{"x":"SENTINEL"}]] [[{"password":"SENTINEL","x":"SENTINEL"}]])
+flag_case("removed\t$[\"password\"]\tsecret\n" [[{"password":"SENTINEL","x":"SENTINEL"}]] [[{"x":"SENTINEL"}]])
+flag_case("changed\t$[\"pin\"]\tout-of-range,secret\n" [[{"pin":1234}]] [[{"pin":12}]])
+flag_case("changed\t$[\"pin\"]\tsecret\n" [[{"pin":1234}]] [[{"pin":4321}]])
+flag_case("changed\t$[\"timeout\"]\tout-of-range\n" [[{"timeout":"30s"}]] [[{"timeout":"25h"}]])
+flag_case("changed\t$[\"timeout\"]\n" [[{"timeout":"30s"}]] [[{"timeout":"soon"}]])
+flag_case("changed\t$[\"hosts\"]\tout-of-range\n" [[{"hosts":[1,2]}]] [[{"hosts":[1,20]}]])
+flag_case("changed\t$[\"hosts\"]\n" [[{"hosts":[1,2]}]] [[{"hosts":[1,3]}]])
+flag_case("changed\t$[\"other\"]\n" [[{"other":1,"x":"SENTINEL"}]] [[{"other":99999,"x":"SENTINEL"}]])
+flag_case("changed\t$[\"a.b\"]\n" [[{"a.b":1}]] [[{"a.b":99999}]])
+# The same files without --schema: no third field anywhere.
+file(WRITE "${WORK}/ul.json" [[{"port":8080,"pin":1234,"password":"SENTINEL-1"}]])
+file(WRITE "${WORK}/ur.json" [[{"port":70000,"pin":12,"password":"SENTINEL-2"}]])
+check(
+  1
+  "changed\t$[\"password\"]\nchanged\t$[\"pin\"]\nchanged\t$[\"port\"]\n"
+  ""
+  ul.json
+  ur.json)
 # Without --schema nothing changes.
 file(WRITE "${WORK}/ul.json" [[{"timeout":"30s"}]])
 file(WRITE "${WORK}/ur.json" [[{"timeout":30000}]])

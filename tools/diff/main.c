@@ -440,19 +440,6 @@ static cf_bool write_segment(const seg* g) {
     return fputs("\"]", stdout) == EOF ? CF_FALSE : CF_TRUE;
 }
 
-static cf_bool write_change(const char* kind, const entry* e) {
-    size_t i;
-    if (e == NULL || fputs(kind, stdout) == EOF || fputs("\t$", stdout) == EOF) {
-        return CF_FALSE;
-    }
-    for (i = 0; i < e->depth; ++i) {
-        if (!write_segment(&e->path[i])) {
-            return CF_FALSE;
-        }
-    }
-    return putchar('\n') == EOF ? CF_FALSE : CF_TRUE;
-}
-
 /* The contract's definition for an entry whose path is all names without a
    dot (nothing inside an array of tables or of arrays), or NULL. */
 static const cf_def* entry_def(const cf_defset* ds, const entry* e) {
@@ -485,6 +472,31 @@ static void unit_value(const cf_def* d, cf_value* v) {
         cf_unit_parse(d->unit, v->u.t.p, v->u.t.n, &out, NULL)) {
         cf_value_int(v, out);
     }
+}
+
+#define FLAG_RANGE 1u
+#define FLAG_SECRET 2u
+
+/* A third field naming what the contract says of the key, never a value or
+   a bound (D-115): the flags in a fixed order, joined by a comma. */
+static cf_bool write_change(const char* kind, const entry* e, unsigned flags) {
+    size_t i;
+    if (e == NULL || fputs(kind, stdout) == EOF || fputs("\t$", stdout) == EOF) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < e->depth; ++i) {
+        if (!write_segment(&e->path[i])) {
+            return CF_FALSE;
+        }
+    }
+    if (flags != 0 &&
+        (putchar('\t') == EOF ||
+         ((flags & FLAG_RANGE) != 0 && fputs("out-of-range", stdout) == EOF) ||
+         (flags == (FLAG_RANGE | FLAG_SECRET) && putchar(',') == EOF) ||
+         ((flags & FLAG_SECRET) != 0 && fputs("secret", stdout) == EOF))) {
+        return CF_FALSE;
+    }
+    return putchar('\n') == EOF ? CF_FALSE : CF_TRUE;
 }
 
 static cf_bool value_equal(const cf_def* d, const cf_value* a, const cf_value* b) {
@@ -524,6 +536,51 @@ static cf_bool entry_equal(const cf_defset* ds, const entry* a, const entry* b) 
     return x == NULL && y == NULL;
 }
 
+/* Whether a value of the right side is outside what the definition permits.
+   A text in the definition's unit is converted first; a value of another
+   type is not the contract's question. */
+static cf_bool value_refused(const cf_def* d, const cf_value* v) {
+    cf_value   x = *v;
+    cf_refusal k;
+    unit_value(d, &x);
+    k = cf_def_refusal(d, &x);
+    return (k == CF_REFUSAL_RANGE || k == CF_REFUSAL_ALLOWED ||
+            k == CF_REFUSAL_TOO_SHORT || k == CF_REFUSAL_TOO_LONG)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* What the contract says of an entry: out of range only for the right
+   side's value of an added or changed key, secret for every kind. */
+static unsigned entry_flags(const cf_defset* ds, const entry* e, cf_bool judge) {
+    const cf_def* d = (ds != NULL && e->kind != ENTRY_TABLES && e->kind != ENTRY_ARRAYS)
+                          ? entry_def(ds, e)
+                          : NULL;
+    unsigned      flags = 0;
+    if (d == NULL) {
+        return 0;
+    }
+    if (judge) {
+        if (e->kind == ENTRY_SCALAR) {
+            if (value_refused(d, &e->value.scalar)) {
+                flags |= FLAG_RANGE;
+            }
+        } else {
+            const array_item* x;
+            for (x = e->value.items; x != NULL; x = x->next) {
+                if (value_refused(d, &x->value)) {
+                    flags |= FLAG_RANGE;
+                    break;
+                }
+            }
+        }
+    }
+    if ((d->flags & CF_SENSITIVE) != 0) {
+        flags |= FLAG_SECRET;
+    }
+    return flags;
+}
+
 static int compare(const cf_defset* ds, const side* left, const side* right) {
     size_t i = 0, j = 0;
     int    rc = 0;
@@ -540,7 +597,9 @@ static int compare(const cf_defset* ds, const side* left, const side* right) {
             kind = "changed";
         }
         if (kind != NULL) {
-            if (!write_change(kind, order > 0 ? b : a)) {
+            if (!write_change(kind, order > 0 ? b : a,
+                              entry_flags(ds, order >= 0 ? b : a,
+                                          order >= 0 ? CF_TRUE : CF_FALSE))) {
                 return 2;
             }
             rc = 1;

@@ -87,9 +87,9 @@
 - #define CF_EXPAND_MAX 204
 - #define CF_EXPAND_TOTAL_MAX 214
 - struct cf_defset 221-253
-- enum cf_unknown_policy 378-382
-- struct cf_apply_report 384-390
-- struct cf_rank_names 407-410
+- enum cf_unknown_policy 384-388
+- struct cf_apply_report 390-396
+- struct cf_rank_names 413-416
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -859,36 +859,37 @@
 `lib/config/src/core/validate.c`
 - sealed 35-38
 - validate_value 40-116
-- ref_next 145-166
-- unescape 169-180
-- reference_syntax 186-229
-- unit_value 241-265
-- apply_candidate 269-330
-- reject 334-349
-- apply_entry 351-374
-- find_mut 381-386
-- ref_text 389-398
-- expand_fits 404-406
-- expand_build 415-477
-- struct expand_ctx 479-486
-- expand_no_value 491-499
-- expand_entry 505-612
-- expand_all 614-634
-- source_name 657-662
-- policy_index 665-677
-- cf_policy_text 679-692
-- apply_policy 697-756
-- array_member 791-806
-- index_reaches 812-821
-- cut_reason 828-852
-- cut_array 856-906
-- cut_arrays 912-935
-- struct validate_list_plan 937-944
-- validate_policies 946-956
-- validate_part_later 958-965
-- validate_append_lists 967-1085
-- validate_list_shape 1087-1126
-- cf_defs_apply 1128-1291
+- cf_def_refusal 121-129
+- ref_next 158-179
+- unescape 182-193
+- reference_syntax 199-242
+- unit_value 254-278
+- apply_candidate 282-343
+- reject 347-362
+- apply_entry 364-387
+- find_mut 394-399
+- ref_text 402-411
+- expand_fits 417-419
+- expand_build 428-490
+- struct expand_ctx 492-499
+- expand_no_value 504-512
+- expand_entry 518-625
+- expand_all 627-647
+- source_name 670-675
+- policy_index 678-690
+- cf_policy_text 692-705
+- apply_policy 710-769
+- array_member 804-819
+- index_reaches 825-834
+- cut_reason 841-865
+- cut_array 869-919
+- cut_arrays 925-948
+- struct validate_list_plan 950-957
+- validate_policies 959-969
+- validate_part_later 971-978
+- validate_append_lists 980-1098
+- validate_list_shape 1100-1139
+- cf_defs_apply 1141-1304
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19
@@ -2282,14 +2283,16 @@
 - no_repeated_tables 344-360
 - read_side 362-413
 - write_segment 415-441
-- write_change 443-454
-- entry_def 458-477
-- unit_value 481-488
-- value_equal 490-495
-- entry_equal 497-525
-- compare 527-556
-- usage 558-562
-- main 564-640
+- entry_def 445-464
+- unit_value 468-475
+- write_change 482-500
+- value_equal 502-507
+- entry_equal 509-537
+- value_refused 542-551
+- entry_flags 555-582
+- compare 584-615
+- usage 617-621
+- main 623-699
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 47-72

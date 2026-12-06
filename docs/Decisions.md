@@ -127,6 +127,7 @@ gets reopened every six months.
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
+| D-115 | The flags of a changed key | diff, definitions | **Decided** |
 | D-120 | A profile is a name that adds a file above each base file | configuration, sources | **Decided** |
 | D-121 | A read that finds no definition, or another type, is recorded and reported | configuration, diagnostics | **Decided** |
 | D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | definitions, migration | **Decided** |
@@ -5214,6 +5215,24 @@ suffix and a name at once); comparing every typed string with its declared type
 (a wider change that makes `"1"` equal `1`).
 
 **Status.** Built: C-1b.
+
+## D-115 — The flags of a changed key
+
+**Question.** What `configforge diff` may say of a key without printing its
+value.
+
+**Decision.** With a contract, a third field of two words, `out-of-range` and
+`secret`: the first when the new value is outside what the definition permits,
+judged by the library's own validation, the second when the key is marked
+sensitive. The path, the kind and a flag are all it says.
+
+**Held to.** `tests/front/diff.cmake`, a sentinel in every value.
+
+**Weighed and not taken.** Printing the bound or the value (a secret's range is
+the secret's, `validate.c:35`), a flag for a key the contract does not know
+(that is `gen check`'s question), a different exit status.
+
+**Status.** Built: C-3a.
 
 ## D-222 — A unit is an open value: a name, a parser, a formatter and its own options (the maintainer, 2026-11-26)
 

@@ -115,6 +115,19 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
     return NULL;
 }
 
+/* Whether a value of the definition's own type holds, as the kind of the
+   refusal and nothing else (D-115): CF_REFUSAL_NONE when it holds. The
+   caller has typed the value; no message leaves this function. */
+cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v) {
+    char       reason[CF_MESSAGE_MAX];
+    cf_refusal kind = CF_REFUSAL_NONE;
+    if (d == NULL || v == NULL || v->type != d->type) {
+        return CF_REFUSAL_NONE;
+    }
+    (void)validate_value(d, v, reason, sizeof reason, &kind);
+    return kind;
+}
+
 /* ------------------------------------------------------------------ *
  * References (D-10)
  *

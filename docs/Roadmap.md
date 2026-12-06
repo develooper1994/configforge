@@ -1388,7 +1388,7 @@ The lens is meaning: a diff of values rather than of text, provenance,
 the contract's checks, secrets kept out. Four first steps, each mostly
 from parts that exist:
 
-* 🟨 **`configforge diff a.yaml b.json`: two files, any formats, compared
+* 🟩 **`configforge diff a.yaml b.json`: two files, any formats, compared
   by value.** What exists: `configforge doctor diff` compares two
   *reports* (a program's resolved configuration, `cf_report`).
   **Flat slice built (N-1):** `configforge diff` compares two plain
@@ -1397,10 +1397,10 @@ from parts that exist:
   Nested tables, named by their whole path, were built in N-5. The first
   array slice compares named arrays of scalars (card N-8), and N-14
   compares arrays of tables element by element. [C-1a](plan/C-change.md#c-1a)
-  compares arrays of arrays at one level. What is left: contract-aware
-  secret digests.
-  With a contract (`--schema`, card [C-1b](plan/C-change.md#c-1b)) units are compared as values (`30s` is `30000ms`,
-  durations and sizes), which plain semantic diffs (dyff, graphtage) do not do.
+  compares arrays of arrays at one level.
+  With a contract (`--schema`, cards [C-1b](plan/C-change.md#c-1b), [C-3a](plan/C-change.md#c-3a)) units are compared as values (`30s` is `30000ms`,
+  durations and sizes) and a line says whether the new value is out of range and whether the key is a secret,
+  which plain semantic diffs (dyff, graphtage) do not do.
 * 🟩 **Git shows configuration changes by value** (card N-3: the difftool recipe). N-3 adds a
   [repository-local Git difftool recipe](Tools.md#git-difftool-for-json)
   for modified flat JSON mappings. It lists changed keys without values.
@@ -1493,8 +1493,8 @@ maintainer; each is a card to write.
    test that can be written.
 3. **`configforge diff` with the contract** (People who change
    configuration). Arrays of tables (N-14) and one level of arrays of
-   arrays ([C-1a](plan/C-change.md#c-1a)) are done. Units compared as
-   values (`30s` is `30000ms`) remain; N-1, N-5 and N-8 did the scalar cases.
+   arrays ([C-1a](plan/C-change.md#c-1a)) are done, and so are units compared as
+   values (`30s` is `30000ms`, [C-1b](plan/C-change.md#c-1b)) and the flags `out-of-range` and `secret` ([C-3a](plan/C-change.md#c-3a)); N-1, N-5 and N-8 did the scalar cases.
 4. **A pull request that changes configuration, reviewed without a
    report** (People who change configuration). Done in 1.9.0 (card N-15):
    the comment lists the changed keys. What waits is the contract read by

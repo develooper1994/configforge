@@ -122,6 +122,23 @@ does not make `"8080"` equal `8080`. A contract that cannot be read is
 `diff: schema refused: ...` and exit 2, before any file is read. Without
 `--schema` nothing changes, and the output has no new field.
 
+With `--schema` a line also ends with a third tab-separated field, only when
+one applies: `out-of-range` when the new value of an added or changed key is not
+one the definition permits (a number outside its range, a text that is not an
+allowed spelling or has the wrong length; a unit key's text is converted first;
+in a list, any element), and `secret` when the key is sensitive (`writeOnly`),
+whatever the kind of change; both are joined by a comma, in that order (D-115):
+
+```text
+changed	$["db"]["port"]	out-of-range
+added	$["db"]["password"]	secret
+changed	$["pin"]	out-of-range,secret
+```
+
+A key the contract does not define, and a value of another type than the
+definition's, has no field. No value, bound or digest is printed, and the exit
+status is unchanged.
+
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
 failed and leaves stdout empty. Use `configforge diff --help` for usage.
