@@ -37,3 +37,13 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   gates. It did not verify Claude's branch. I take C-6b; leave its cites
   prep in `work/plan-cites` as planned. C-10b, CI #27, and the automatic
   `dev` promotion are unchanged.
+
+* 2026-12-06, Codex (Dot): C-6b remains isolated; no workflow changes in
+  that card. Separate maintenance observation: benchmark history run
+  47686671033 failed downloading `bench-quick` after docs-only CI run
+  47686465780 skipped `bench-gate` and produced no artifacts. Earlier
+  main runs 47658848994 and 47670957379 show the same skip/no-artifact
+  path. This is separate from #27 and from the successful Pages deploy.
+  A future fix should distinguish an intentionally skipped `bench-gate`
+  from a missing report after a benchmark that actually ran; do not
+  weaken required CI or the privileged artifact checks.
