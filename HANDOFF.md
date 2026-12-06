@@ -52,24 +52,30 @@ Full run 47648332702 on dev (MISRA fix): read it first. Its earlier run
 failed only on gate.misra (fixed) and yamldiff (not required: a new
 "side events" difference to document in yamldiff.known).
 
-Group 3 (later on 2026-12-06): on dev now, unverified as a group: C-1a
-(the deputy's, Linux gates run by codex-card.sh), C-2b (another
-session's branch, squashed), the guarantees gate fix (from
-dot/fix-guarantees-ci), and main's #22-#26 merged in. Their branches are
-deleted. Core run 47673883201 started on dev: read it, then
-`sh scripts/work/check-all.sh` in WSL, fix, and mark C-1a and C-2b done
-in their cards (the index). PR #27 (dot/ci-speed) is open and blocked by
-its `fuzz` check (cflite): its author's to fix; not merged.
-1. C-6a: tests and golden files written, generator not (`work/C-6a`,
-   41b7e7e1, cut before the merges above). Stopped on a real question:
-   the card's exact bash template uses unquoted `$(compgen ...)`, so an
-   allowed value `*.json` globs to file names. Decide (likely `mapfile -t
-   COMPREPLY < <(compgen ...)`, no globbing; or leave glob characters out
-   like blanks), write it under the card's "Organiser's answers", rerun
-   the deputy.
-4. Next feature cards after these: Y-9, C-4a (ready), Y-10, C-8b, C-10b.
-5. Y-1 landed on dev (f109d10e) but the index still says open: add the
-   "Plan: Y-1 done" commit.
+Group 3 (evening of 2026-12-06): on dev and marked done: C-1a, C-2b
+(another session's branch, squashed), Y-9 (TSan test_live and 40 gates
+green on Linux), Y-1's done mark; with the guarantees gate fix, main's
+#22-#26, and gate.fetches without promote.yml's entry (#26 took its
+fetch out). Core run 47674960031 green before Y-9; core run 47676701260
+(with Y-9) started: read it, then `sh scripts/work/check-all.sh` in
+WSL, fix. The nightly full run decides promotion to main.
+PR #27 (dot/ci-speed) is open, blocked by its `fuzz` check: its author's.
+
+Codex hit its usage limit (back 20:17 local, 2026-12-06). Its two cards
+stopped half done, pushed:
+1. C-6a on `work/C-6a` (d4a2e5f0): the card's Organiser's answers 1-5
+   settle bash (a safe byte set only), PowerShell (every quote doubled)
+   and leave further quoting details to the carrier. Rerun the deputy
+   with the brief plus: "a quoting, escaping or fixture detail the card
+   leaves open is yours: decide, one line under Organiser's answers, go
+   on". The deputy stops too readily; that line is what moves it.
+2. C-4a on `work/C-4a` (474af785): stopped at the limit, not on a
+   question. Rerun the deputy on the same branch ("carry on from the
+   committed work").
+Running WSL checks on a worktree: copy it from Windows first (`git
+ls-files -z | tar ...` into D:/cf-work/<id>-src), since the worktree's
+.git points at a Windows path WSL git cannot read.
+3. Next feature cards: Y-10, C-8b, C-10b.
 Every work/* branch and D:/cf-work worktree is deleted once its card lands.
 
 ## In flight
