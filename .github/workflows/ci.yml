@@ -115,7 +115,7 @@ jobs:
       - name: Build
         run: cmake --build build
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: sh scripts/check/ctest_annotations.sh build --output-on-failure
 
   portable:
     needs: changes
@@ -145,7 +145,8 @@ jobs:
       # multi-config generator: without -C, ctest on Windows finds every
       # test "not available" and runs none of them.
       - run: cmake --build build --config Debug
-      - run: ctest --test-dir build -C Debug --output-on-failure
+      - run: sh scripts/check/ctest_annotations.sh build -C Debug --output-on-failure
+        shell: bash
       # The same driver a contributor runs, on the platform that would
       # otherwise have no way to run it.
       - run: cmake -DMODE=quick -P scripts/verify.cmake
@@ -164,7 +165,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: cmake -S . -B bs -DBUILD_SHARED_LIBS=ON
       - run: cmake --build bs --config Debug
-      - run: ctest --test-dir bs -C Debug --output-on-failure
+      - run: sh scripts/check/ctest_annotations.sh bs -C Debug --output-on-failure
+        shell: bash
       - name: Build source packages and test installed bindings
         shell: bash
         env:
@@ -292,7 +294,7 @@ jobs:
           # A failing checker must fail the step: a substitution in an
           # argument would not.
           skip=$(python3 scripts/check/targets_skip.py tests-${{ matrix.target }}.txt)
-          ctest --test-dir build-${{ matrix.target }} --output-on-failure -j 4 -E "$skip"
+          sh scripts/check/ctest_annotations.sh build-${{ matrix.target }} --output-on-failure -j 4 -E "$skip"
 
   cortex-m:
     needs: changes
