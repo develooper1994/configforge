@@ -197,6 +197,15 @@ Two consequences follow. The library needs a startup-time report emission hook, 
 is small and belongs to Phase 1. And the very first run has no baseline, which is what
 the baseline mechanism in section 9 handles.
 
+**From a running program.** The program accepts a Unix socket connection in
+its own `poll` loop and passes the accepted descriptor to `cf_serve_report`.
+See [the serving example](../examples/c/serve.c). Doctor writes the value-blind
+report to standard output.
+
+```sh
+configforge doctor pull unix:/run/myapp.sock > report.json
+```
+
 ---
 
 ## 7. Commands
@@ -212,6 +221,9 @@ report is written by the library's `cf_report`, in the program that
 resolved the configuration (section 6).
 
 ```text
+configforge doctor pull unix:<path>
+    read a value-blind report from a running program and write it to stdout
+
 configforge doctor explain <key> [--report R]
     single key, full candidate chain, selection reason
 

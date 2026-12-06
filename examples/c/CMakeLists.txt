@@ -82,6 +82,25 @@ foreach(
   configforge_apply_analysis(${ex})
 endforeach()
 
+if(UNIX
+   AND CF_WITH_INI
+   AND CF_WITH_REPORT)
+  add_executable(serve serve.c)
+  target_link_libraries(serve PRIVATE configforge)
+  set_target_properties(
+    serve
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(serve)
+  configforge_apply_analysis(serve)
+  file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/serve-run/serve.ini
+       "[server]\nport = 8080\n")
+  example_expect(
+    serve ${CMAKE_CURRENT_BINARY_DIR}/serve-run
+    "the loop served one request: HTTP/1.0 200 OK" "its first key: ")
+endif()
+
 # layers.c points the platform's system place at the directory that holds
 # layers/ (cf_builder_app_files, D-124).
 target_compile_definitions(layers

@@ -23,4 +23,7 @@ int doctor_import_dotnet(int argc, char** argv);
    stdout. */
 int doctor_import_systemd(int argc, char** argv);
 
+/* A running application's report, copied to stdout. */
+int doctor_pull(int argc, char** argv);
+
 #endif /* CONFIGFORGE_DOCTOR_ADAPTERS_H */

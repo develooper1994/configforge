@@ -211,3 +211,16 @@ add_test(NAME doctor.api COMMAND doctor_api)
 # slow checker and the msan shards can balance it.
 add_test(NAME doctor.api.scales COMMAND doctor_api scales)
 set_tests_properties(doctor.api.scales PROPERTIES LABELS slow)
+
+if(UNIX)
+  add_executable(doctor_pull_test test_pull.c)
+  target_link_libraries(doctor_pull_test PRIVATE configforge_doctor)
+  set_target_properties(
+    doctor_pull_test
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(doctor_pull_test)
+  configforge_apply_analysis(doctor_pull_test)
+  add_test(NAME doctor.pull COMMAND doctor_pull_test $<TARGET_FILE:doctor>)
+endif()

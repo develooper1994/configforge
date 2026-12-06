@@ -459,6 +459,8 @@ Shared by every card here:
 * **stop if**: C-10a has not landed; `fork` and `execv` are not usable in the test on a CI platform (then the test becomes a `cmake -P` that runs the example with `--listen` in the background through `execute_process` with `COMMAND_ECHO`: stop and write the platform); an `AF_UNIX` path in the build directory is longer than 103 bytes (CI's `$HOME/cfv` paths: the test uses the relative `cf_pull.sock` and the working directory is the test's, so it should not be; if it is, stop and write the length).
 * **docs**: `docs/Doctor.md` and `docs/Guide.md` as step 7; `CHANGELOG.md` under `## 1.9.0 — unreleased`, `### Added`: "`configforge doctor pull unix:<path>` (C-10b) asks a running program for its value-blind report over a socket and writes it to standard output; `examples/c/serve.c` answers it from a `poll` loop with `cf_serve_report`". Roadmap, the item at line 939 of `docs/Roadmap.md`: "**A running program asked for its report.**": `⬜` to `🟩` and `(D-123, C-10a and C-10b)` after the bold heading.
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "I approve your recommendations"): as C-10a's (D-229); `unix:` only; `http://` and `tcp:` are C-10d-m.
+* **Organiser's answers** (carrier, by the card's rules): wire Doctor's dispatch in step 3 so the red test exercises the stub; leave the help changes in step 4.
+* **Organiser's answers** (carrier, by the card's version): use the unreleased 2.1.0 changelog section alongside C-10a. The 1.9.0 section is already released.
 
 <a id="c-11"></a>
 ## C-11 - A program's files where its platform keeps them: `cf_builder_app_files`

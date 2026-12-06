@@ -1542,6 +1542,11 @@ of a sensitive value and never the value; a full one can be replayed
 with `cf_builder_replay` to reproduce, on a developer's machine, exactly
 what a production process was running.
 
+**From a running program.** [`examples/c/serve.c`](../examples/c/serve.c)
+accepts a Unix socket connection in its `poll` loop and calls `cf_serve_report`.
+Run `configforge doctor pull unix:/run/myapp.sock > report.json`
+to collect the value-blind report.
+
 **Doctor** (`tools/doctor`) reads reports and finds the mistakes no
 single process can see: a value set twice in one file, a source that
 never wins, a secret on the command line, two environments that drifted
