@@ -1,8 +1,7 @@
-/* Compare nested mappings of scalars, scalar arrays and arrays of tables by
-   their typed reader events. An array whose elements are all tables is
-   compared element by element: element i of the array a is the path segment
-   pair ["a"][i], and each member of it is an entry. One level only: an
-   element may hold scalar arrays and tables but no array of tables. */
+/* Compare nested mappings by their typed reader events. An array of tables
+   or scalar arrays is compared by element: element i of the array a has
+   path ["a"][i]. Each member of an indexed table is an entry, and each
+   indexed array is one entry. Only one indexed level is supported. */
 #include "configforge/cf_serialize.h"
 
 #include <stdio.h>
@@ -19,7 +18,7 @@ typedef struct seg {
     size_t      n;
 } seg;
 
-enum { ENTRY_SCALAR, ENTRY_ARRAY, ENTRY_TABLES };
+enum { ENTRY_SCALAR, ENTRY_ARRAY, ENTRY_TABLES, ENTRY_ARRAYS };
 
 typedef struct array_item {
     struct array_item* next;
@@ -50,6 +49,8 @@ typedef struct side {
     seg*         stack;
     array_item** array_next;
     entry*       array;
+    entry*       outer;
+    cf_bool      in_inner;
     cf_bool      in_element;
     size_t       element;
     size_t       element_tables;
@@ -83,7 +84,7 @@ static cf_bool begin_table(void* ctx, const char* name, size_t n) {
     side* s = (side*)ctx;
     if (name == NULL && s->array != NULL) {
         entry* a = s->array;
-        if (s->in_element || s->tables + 2 > DIFF_SEGMENTS) {
+        if (s->in_element || s->outer != NULL || s->tables + 2 > DIFF_SEGMENTS) {
             return CF_FALSE;
         }
         if (a->kind == ENTRY_ARRAY) {
@@ -125,14 +126,28 @@ static cf_bool begin_table(void* ctx, const char* name, size_t n) {
     return CF_TRUE;
 }
 
-static entry* record_entry(side* s, const char* name, size_t n) {
-    entry* e;
-    seg*   path;
-    if (s->tables == 0 || name == NULL) {
+/* Guarantee: link a completed path only when there is room for the entry. */
+static entry* append_entry(side* s, const seg* path, size_t depth) {
+    entry* e = (entry*)reserve_work(s, sizeof *e);
+    if (e == NULL) {
         return NULL;
     }
-    e = (entry*)reserve_work(s, sizeof *e);
-    if (e == NULL) {
+    e->path    = path;
+    e->depth   = depth;
+    e->ordinal = s->count++;
+    e->next    = NULL;
+    if (s->last != NULL) {
+        s->last->next = e;
+    } else {
+        s->first = e;
+    }
+    s->last = e;
+    return e;
+}
+
+static entry* record_entry(side* s, const char* name, size_t n) {
+    seg* path;
+    if (s->tables == 0 || name == NULL) {
         return NULL;
     }
     path = (seg*)reserve_work(s, s->tables * sizeof *path);
@@ -145,22 +160,49 @@ static entry* record_entry(side* s, const char* name, size_t n) {
         return NULL;
     }
     path[s->tables - 1].n = n;
-    e->path               = path;
-    e->depth              = s->tables;
-    e->ordinal            = s->count++;
-    e->next               = NULL;
-    if (s->last != NULL) {
-        s->last->next = e;
-    } else {
-        s->first = e;
+    return append_entry(s, path, s->tables);
+}
+
+/* Guarantee: extend the outer path by one segment within DIFF_SEGMENTS. */
+static entry* record_indexed(side* s, const entry* outer, size_t index) {
+    const size_t depth = outer->depth + 1;
+    seg*         path;
+    if (depth > DIFF_SEGMENTS) {
+        return NULL;
     }
-    s->last = e;
-    return e;
+    path = (seg*)reserve_work(s, depth * sizeof *path);
+    if (path == NULL) {
+        return NULL;
+    }
+    memcpy(path, outer->path, outer->depth * sizeof *path);
+    path[outer->depth].p = NULL;
+    path[outer->depth].n = index;
+    return append_entry(s, path, depth);
 }
 
 static cf_bool begin_array(void* ctx, const char* name, size_t n) {
     side*  s = (side*)ctx;
     entry* e;
+    if (name == NULL && s->array != NULL && !s->in_element && !s->in_inner) {
+        entry* a = s->array;
+        if (a->kind == ENTRY_ARRAY && a->value.items == NULL) {
+            a->kind    = ENTRY_ARRAYS;
+            s->outer   = a;
+            s->element = 0;
+        }
+        if (a->kind != ENTRY_ARRAYS) {
+            return CF_FALSE;
+        }
+        e = record_indexed(s, s->outer, s->element++);
+        if (e == NULL) {
+            return CF_FALSE;
+        }
+        e->kind        = ENTRY_ARRAY;
+        e->value.items = NULL;
+        s->array_next  = &e->value.items;
+        s->in_inner    = CF_TRUE;
+        return CF_TRUE;
+    }
     if (s->array_next != NULL || (s->array != NULL && !s->in_element)) {
         return CF_FALSE;
     }
@@ -179,6 +221,11 @@ static cf_bool begin_array(void* ctx, const char* name, size_t n) {
 
 static cf_bool end_container(void* ctx) {
     side* s = (side*)ctx;
+    if (s->in_inner) {
+        s->array_next = NULL;
+        s->in_inner   = CF_FALSE;
+        return CF_TRUE;
+    }
     if (s->array_next != NULL) {
         s->array_next = NULL;
         if (!s->in_element) {
@@ -193,6 +240,7 @@ static cf_bool end_container(void* ctx) {
     }
     if (s->array != NULL && !s->in_element) {
         s->array = NULL;
+        s->outer = NULL;
         return CF_TRUE;
     }
     if (s->tables == 0) {
@@ -230,6 +278,9 @@ static cf_bool scalar(void* ctx, const char* name, size_t n, const cf_value* v,
         *s->array_next = item;
         s->array_next  = &item->next;
         return CF_TRUE;
+    }
+    if (s->outer != NULL) {
+        return CF_FALSE;
     }
     e = record_entry(s, name, n);
     if (e == NULL) {
@@ -286,8 +337,8 @@ static size_t next_key(const side* s, size_t i) {
     return i;
 }
 
-/* A name that holds an array of tables is defined once: a repeat would leave
-   the earlier elements' members behind. */
+/* A name that holds an indexed array is defined once: a repeat would leave
+   earlier indexed entries behind. */
 static cf_bool no_repeated_tables(const side* s) {
     size_t i = 0;
     while (i < s->count) {
@@ -295,7 +346,8 @@ static cf_bool no_repeated_tables(const side* s) {
         if (next - i > 1) {
             size_t k;
             for (k = i; k < next; ++k) {
-                if (s->ordered[k]->kind == ENTRY_TABLES) {
+                const int kind = s->ordered[k]->kind;
+                if (kind == ENTRY_TABLES || kind == ENTRY_ARRAYS) {
                     return CF_FALSE;
                 }
             }
@@ -337,7 +389,8 @@ static cf_bool read_side(side* s, const char* path, const char* format) {
     sink.reserve_work = reserve_work;
     sink.reserve_text = reserve_text;
     if (!cf_codec_decode(codec, &blob, &sink, &err) || !s->seen || s->tables != 0 ||
-        s->array_next != NULL || s->array != NULL || s->in_element) {
+        s->array_next != NULL || s->array != NULL || s->outer != NULL || s->in_inner ||
+        s->in_element) {
         return CF_FALSE;
     }
     if (s->count == 0) {
@@ -404,7 +457,7 @@ static cf_bool entry_equal(const entry* a, const entry* b) {
     if (a->kind != b->kind) {
         return CF_FALSE;
     }
-    if (a->kind == ENTRY_TABLES) {
+    if (a->kind == ENTRY_TABLES || a->kind == ENTRY_ARRAYS) {
         return CF_TRUE;
     }
     if (a->kind == ENTRY_SCALAR) {

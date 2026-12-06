@@ -194,7 +194,7 @@ check(
   SENTINEL
   a.json
   b.json)
-foreach(bad IN ITEMS [[{"bad":SENTINEL}]] [=[{"a":[[]]}]=] "[]")
+foreach(bad IN ITEMS [[{"bad":SENTINEL}]] "[]")
   file(WRITE "${WORK}/bad.json" "${bad}")
   check(
     2
@@ -385,3 +385,82 @@ if(HAVE_YAML)
     ny.yaml
     nj.json)
 endif()
+
+# Each inner array is one value at its indexed path.
+file(WRITE "${WORK}/matrix.json" [=[{"m":[[1,2],[3]],"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-changed.json"
+     [=[{"m":[[1,2],[4]],"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-added.json"
+     [=[{"m":[[1,2],[3],[5]],"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-absent.json" [=[{"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-flat.json" [=[{"m":[1],"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-one.json" [=[{"m":[[1]],"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-empty.json" [=[{"m":[[]],"secret":"SENTINEL"}]=])
+file(WRITE "${WORK}/matrix-empty-two.json"
+     [=[{"m":[[],[]],"secret":"SENTINEL"}]=])
+
+check(
+  0
+  ""
+  ""
+  matrix.json
+  matrix.json)
+check(
+  1
+  "changed\t$[\"m\"][1]\n"
+  ""
+  matrix.json
+  matrix-changed.json)
+check(
+  1
+  "added\t$[\"m\"][2]\n"
+  ""
+  matrix.json
+  matrix-added.json)
+check(
+  1
+  "removed\t$[\"m\"]\nremoved\t$[\"m\"][0]\nremoved\t$[\"m\"][1]\n"
+  ""
+  matrix.json
+  matrix-absent.json)
+check(
+  1
+  "changed\t$[\"m\"]\nadded\t$[\"m\"][0]\n"
+  ""
+  matrix-flat.json
+  matrix-one.json)
+check(
+  1
+  "added\t$[\"m\"][1]\n"
+  ""
+  matrix-empty.json
+  matrix-empty-two.json)
+
+if(HAVE_YAML)
+  file(WRITE "${WORK}/matrix.yaml"
+       "m:\n  - [!!int 1, !!int 2]\n  - [!!int 3]\nsecret: SENTINEL\n")
+  check(
+    0
+    ""
+    ""
+    matrix.yaml
+    matrix.json)
+endif()
+
+foreach(
+  bad IN
+  ITEMS [=[{"m":[[1],2],"secret":"SENTINEL"}]=]
+        [=[{"m":[1,[2]],"secret":"SENTINEL"}]=]
+        [=[{"m":[[[1]]],"secret":"SENTINEL"}]=]
+        [=[{"m":[[{"a":1}]],"secret":"SENTINEL"}]=]
+        [=[{"a":[{"m":[[1]]}],"secret":"SENTINEL"}]=]
+        [=[[[1,"SENTINEL"]]]=]
+        [=[{"m":[[1]],"m":[[2]],"secret":"SENTINEL"}]=])
+  file(WRITE "${WORK}/matrix-bad.json" "${bad}")
+  check(
+    2
+    ""
+    "${lerr}"
+    matrix-bad.json
+    matrix.json)
+endforeach()

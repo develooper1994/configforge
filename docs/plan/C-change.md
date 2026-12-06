@@ -42,6 +42,8 @@ rest in any order; the file lists the cards by Roadmap item.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI (docs/Plan.md:69-114); `ctest --preset default -R front.diff` exit 0; `front.git_difftool` and `front.git_textconv` unchanged (`tests/front/CMakeLists.txt:34-58`).
 * **stop if**: a reader delivers an inner array in a way other than `begin_array` with a NULL name inside an array (step 1); a case of the unchanged tests (flat, nested, scalar arrays, tables) changes; the change passes ~200 lines of `main.c`.
 * **docs**: `docs/Tools.md` (section above), `CHANGELOG.md` "### Added", `docs/Roadmap.md:1384-1395` and `1484-1487` as step 6 says; no decision.
+* **Organiser's answers**:
+  1. (2026-12-06, the deputy, by the card's rules) The former refusal fixture for a nested empty array becomes the empty inner array comparisons; YAML numbers are tagged `!!int` to match JSON's integer events; both sides carry the same sentinel field, the side without the matrix too, and a root array's sentinel is inside it.
 
 <a id="c-1b"></a>
 ## C-1b - `configforge diff --schema`: units compared as values

@@ -2250,30 +2250,32 @@
 - front_run 347-370
 - typedef front_run_win32_unused 374
 `tools/diff/main.c`
-- struct seg 17-20
-- struct array_item 24-27
-- struct entry 29-39
-- struct side 41-56
-- reserve_work 58-68
-- reserve_text 70-72
-- copy_span 74-80
-- begin_table 82-126
-- record_entry 128-159
-- begin_array 161-178
-- end_container 180-203
-- copy_value 205-212
-- scalar 214-240
-- key_order 242-269
-- entry_order 271-279
-- next_key 281-287
-- no_repeated_tables 291-306
-- read_side 308-358
-- write_segment 360-386
-- write_change 388-399
-- entry_equal 401-423
-- compare 425-454
-- usage 456-460
-- main 462-515
+- struct seg 16-19
+- struct array_item 23-26
+- struct entry 28-38
+- struct side 40-57
+- reserve_work 59-69
+- reserve_text 71-73
+- copy_span 75-81
+- begin_table 83-127
+- append_entry 130-146
+- record_entry 148-164
+- record_indexed 167-181
+- begin_array 183-220
+- end_container 222-251
+- copy_value 253-260
+- scalar 262-291
+- key_order 293-320
+- entry_order 322-330
+- next_key 332-338
+- no_repeated_tables 342-358
+- read_side 360-411
+- write_segment 413-439
+- write_change 441-452
+- entry_equal 454-476
+- compare 478-507
+- usage 509-513
+- main 515-568
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 40-65

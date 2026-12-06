@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `configforge diff` compares arrays of arrays, with each inner array a value named by its index (C-1a).
 - CI runs the suite and the sanitizer preset on Linux arm64 (L-19a)
 - CI runs the suite for s390x (big endian), i386 and armv7 under qemu-user (L-17, D-156)
 - `--profile NAME` or `NAME_PROFILE` (experimental in 2.1, C-7, D-120): `cf_builder_app_files` also reads `config.<profile>.<ext>` beside each base file, ranked just above it (the user's at 19, a system's at 29); `cf_profile` and the report's `profile` are the library's, a `cf_report_info.profile` of the caller's still wins; a name is 1 to 32 letters, digits, `_` and `-`

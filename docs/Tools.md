@@ -66,8 +66,8 @@ the program's exit code.
 configforge diff [--as-left FORMAT] [--as-right FORMAT] [--] LEFT RIGHT
 ```
 
-Compare two files containing nested mappings of scalars, scalar arrays and
-arrays of tables.
+Compare two files containing nested mappings of scalars and arrays. Arrays
+can contain scalars, tables, or scalar arrays.
 Each side uses its file extension, then its content, to select a reader. To name
 a format explicitly, place its option before the paths. Use `--`
 before paths beginning with a dash. Both paths name files, even `-`.
@@ -91,11 +91,17 @@ any name. Elements are numbered from 0 in the order the reader delivers them,
 so reordering elements shows as changes. The array itself is one entry, so
 removing it prints `removed` for `$["hosts"]` and for each member; adding
 an element prints only its members. An empty element has no members, so
-`[{}]` equals `[{}, {}]`. Only one level is compared: an element may hold
-scalar arrays and tables, but an array of tables inside an element, arrays of
-arrays, arrays mixing tables and scalars, and root arrays are refused. A
-name that holds an array of tables and is defined twice in one table is
-refused as well, the one exception to last-wins.
+`[{}]` equals `[{}, {}]`. An element may hold scalar arrays and tables.
+
+An array whose elements are all arrays is compared by element. For example,
+`$["m"][1]` names the second inner array of `m`. Each inner array, including
+an empty one, is one value and produces one line when changed, added or removed.
+Adding or removing the outer array also produces a line for its own path.
+
+An inner array can hold only scalars. An array of tables or arrays inside
+an element of an array of tables is refused. Arrays that mix scalars,
+tables or arrays, and root arrays, are also refused. A name that holds an
+array of tables or arrays can be defined only once in the same table.
 
 Each output line gives `added`, `removed` or `changed`, a tab and a path
 such as `$["port"]` or `$["db"]["port"]`. Paths appear in order, segment
