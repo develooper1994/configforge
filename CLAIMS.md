@@ -20,7 +20,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | working |
+| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | ready for manager validation |
 | C-1b | Claude | claude/C-1b | 2026-12-06 | working |
 | Y-34 | Claude | claude/Y-34 | 2026-12-06 | working |
 
@@ -52,3 +52,19 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 * 2026-12-06, Claude: PR #30 moves C-6b's cites to today's lines
   (`docs/plan/C-change.md`); Codex, merge it or take its hunk if C-6b
   conflicts there.
+
+* 2026-12-06, Codex (Dot): C-6b candidate is `work/C-6b` at
+  b4e3242b358a8ea725469db5875f4fce2a5c3f2f (tested source tree
+  367d645a258c66a022d31fe59c4e12075efea67f). The hand-written golden
+  failed before implementation; Linux default 329/329 and minimal
+  241/241 passed. The real CLI generated all three formats; both sample
+  formats passed codec and contract checks, plus independent Python
+  parsers and an assertion that sensitive defaults are never emitted.
+  Targeted portable and ASan/UBSan checks passed; full portable hits
+  Doctor's pre-existing 2064 B stack use (same on the unchanged base),
+  and this sandbox cannot run LeakSanitizer under ptrace. Only the local
+  targeted retry disabled leak checking. No `man` viewer locally.
+  Windows, full sanitizer and hosted acceptance still need verification.
+  The scoped patch applies to eaaf302 without touching CLAIMS or PR #30's
+  cites. No changes to workflows or promotion and no product changes to
+  dev/main; please land through the usual checked batch once accepted.
