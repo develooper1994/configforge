@@ -8,6 +8,7 @@ on:
   workflow_run:
     workflows: [ci]
     types: [completed]
+    branches: [dev]
 
 permissions:
   contents: read
@@ -17,27 +18,38 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'dev' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
       github.event.workflow_run.event == 'workflow_dispatch' &&
       github.event.workflow_run.display_title == 'ci full'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-      - env:
+      # The tested SHA is data only. No checkout, artifact, or script from
+      # the triggering run is used by this contents:write job.
+      - name: Advance main to the tested dev commit
+        env:
+          GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor origin/main "$SHA"; then
-            echo "main holds a commit $SHA does not: merge origin/main into dev first"
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "The tested commit SHA is invalid." >&2
             exit 1
           fi
-          if [ "$(git rev-parse origin/main)" = "$SHA" ]; then
+          relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...dev" --jq .status)
+          case "$relation" in
+            ahead|identical) ;;
+            *)
+              echo "The tested commit is no longer on dev." >&2
+              exit 1
+              ;;
+          esac
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" == "$SHA" ]]; then
             echo "main is $SHA already"
             exit 0
           fi
-          git push origin "$SHA:refs/heads/main"
+          # GitHub itself checks the fast-forward against the current main tip.
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
+            -f sha="$SHA" -F force=false --silent
           echo "main is now $SHA"

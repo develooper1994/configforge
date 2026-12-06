@@ -49,22 +49,27 @@ jobs:
     steps:
       # This job holds a token that can write, so it runs only what is on main
       # now: no `ref`, so the checkout is the default branch's tip (GITHUB_SHA
-      # of a workflow_run), never the code of the run that triggered it. What
-      # that run made is data: one JSON file, read by page.py --validate (its
-      # shape, and every field publish.sh puts in a path or a commit message)
-      # and by publish.sh, never executed and never put in a shell line.
+      # of a workflow_run), never the code of the run that triggered it.
+      # Extract the other run's artifact outside the checkout. Only the one
+      # expected data file may be read by the trusted repository scripts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: bench-quick
+          path: ${{ runner.temp }}/bench-quick-results
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - name: Check the results, then add them to the branch
         run: |
-          python3 scripts/bench/page.py --validate bench-quick.json
-          bash scripts/bench/publish.sh bench-quick.json
+          report="$RUNNER_TEMP/bench-quick-results/bench-quick.json"
+          if [[ ! -f "$report" || -L "$report" ]]; then
+            echo "expected a regular bench-quick.json" >&2
+            exit 1
+          fi
+          python3 scripts/bench/page.py --validate "$report"
+          bash scripts/bench/publish.sh "$report"
 
   compare:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
