@@ -119,6 +119,11 @@ You carry out one card of docs/Plan.md, alone.
 
 ## Habits
 
+- Nothing unneeded (maintainer, 2026-12-06): no branch, file or code
+  that is not needed. A card's `work/*` branch and worktree are deleted
+  (local and remote) as soon as it lands; a test removes every file it
+  writes; a worker creates nothing its card does not ask for.
+
 - The checks and the landing are `scripts/work/` (`scripts/README.md`):
   a card's subagent runs `work.py win` and `work.py verify`; the
   organiser lands it with `work.py land` (the `.sh`/`.cmd` files are
