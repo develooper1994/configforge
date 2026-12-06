@@ -361,6 +361,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **Organiser's answers**:
   1. (2026-12-06) An `allowed` value that holds a blank, a quote, a backslash, `$` or a backquote is left out of bash's `compgen -W` list (bash splits that list on blanks before it removes quotes, so such a value cannot stay one word); zsh and fish list it, quoted by their own rules (PowerShell lists no values, as its template says). `docs/Tools.md` says so in one sentence, and the bash golden file holds one such value to show it left out.
   2. (2026-12-06) The same holds for a value with `*`, `?` or `[`: the template's unquoted `$(compgen ...)` would expand it as a file pattern, so bash's list leaves it out too, and the template stays as written. The bash golden file holds one such value (`*.json`) left out.
+  3. (2026-12-06, the deputy) The fixture adds `very quiet` to the three spellings in step 1. The bash golden omits it and the zsh and fish goldens include it, exercising answer 1 with the same schema.
   4. (2026-12-06, final for bash, replacing 1 and 2 there) Bash's `compgen -W` list holds an `allowed` value only when every byte of it is one of `A-Z a-z 0-9 . _ - + : @ % / =`; every other value (blanks, quotes, `\ $ \``, `* ? [`, `{ }`, `~`, `,`, `!`, `;`, `&`, `|`, `<`, `>`, `(`, `)`, `#`, any byte over 0x7F) is left out, and the template stays as written. A key whose every value is left out keeps no `case` branch. No further question about bash's characters: this rule decides them all.
 
 <a id="c-6b"></a>
