@@ -834,7 +834,7 @@ typedef struct cx_table {
     char        type[GEN_NAME_MAX];
 } cx_table;
 
-#define CX_TOP ((size_t) - 1)
+#define CX_TOP ((size_t)-1)
 
 typedef struct cx_key {
     const cf_def* def;
