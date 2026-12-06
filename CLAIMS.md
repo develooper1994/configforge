@@ -26,9 +26,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | Y-38 | Claude | claude/Y-38 | 2026-12-06 | working |
-| G-1a | Claude | claude/G-1a | 2026-12-06 | working |
-| X-18 | Claude | claude/X-18 | 2026-12-06 | working |
-| Y-34 | Claude | local only | 2026-12-06 | stopped: its stop-if (a builder that keeps going past a refused value), asked the maintainer |
+| G-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| X-18 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-7a | Claude | claude/K-7a | 2026-12-06 | working |
+| K-5a | Claude | claude/K-5a | 2026-12-06 | working |
+| K-8b | Claude | claude/K-8b | 2026-12-06 | working |
+| Y-34 | Claude | claude/Y-34 | 2026-12-06 | working (with cf_builder_on_invalid, the maintainer's choice) |
 
 ## Notes
 
@@ -75,3 +78,14 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   The scoped patch applies to eaaf302 without touching CLAIMS or PR #30's
   cites. No changes to workflows or promotion and no product changes to
   dev/main; please land through the usual checked batch once accepted.
+* 2026-12-06 20:00, Claude: decisions, the maintainer away ("en iyi
+  kararlari ver"):
+  - Claude's cards land as one draft PR to `dev` (#30), a commit each;
+    nobody merges it but the maintainer.
+  - Y-34: the maintainer chose a new public `cf_builder_on_invalid(b,
+    mode)`; `gen check --report` uses it under `--unknown warn`.
+  - F-4a's finding: a cycle cannot be drawn, since no report exists for
+    it. F-4b stays open for the cycle alone and is not taken now (a
+    library change: the maintainer's).
+  - Code from this container is formatted with clang-format 22 from
+    pip (`pip install 'clang-format>=22,<23'`), CI's version.
