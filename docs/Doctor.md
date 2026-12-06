@@ -719,9 +719,13 @@ found by its own marker, that lists the keys that changed, per file. It
 names keys only and never a value, so a secret cannot appear in it. A file
 the readers refuse (an array of tables, until the diff reads those) is
 listed as "could not be compared"; at most 50 files are shown and 100
-lines of each. Which keys are out of range or touch a secret is not
-checked yet, and the comment says so. `report:` may be left out when only
-`config:` is given:
+lines of each. With `schema:` (a JSON Schema in the repository, read at the
+head commit) each changed key is checked against that contract: a line
+beside a file's keys says how many are out of range and how many touch a
+secret, and the key's line ends with the flag (`out-of-range`, `secret`).
+A key the contract does not define has no flag; a missing or refused schema
+fails the step. Without `schema:` the comment says how to ask for it.
+`report:` may be left out when only `config:` is given:
 
 ```yaml
 on: pull_request                # not pull_request_target

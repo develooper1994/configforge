@@ -1407,15 +1407,15 @@ from parts that exist:
   The `textconv` driver for `git diff` and `git log -p` is built (card N-16:
   `configforge codec textconv`; values shown, unsorted, a refused file shown
   as it is). What is left: sorted output, and contract-aware redaction.
-* 🟨 **A pull request that changes configuration, reviewed without a
+* 🟩 **A pull request that changes configuration, reviewed without a
   report** (card N-15, dfc1fed). What exists: `actions/doctor` with `base` and
   `comment: true` diffs the base branch's report against the head's and
   keeps one comment on the pull request up to date; with `config:` it
   also diffs each matching file's base and head versions by the command
   above and keeps a second comment that lists the changed keys per file
-  (N-15, 1.9.0; keys only, never a value). What is left: checked against
-  the contract when one is in the repository, and the comment saying
-  which keys are out of range and which touch a secret.
+  (N-15, 1.9.0; keys only, never a value). With `schema:` (card [C-3b](plan/C-change.md#c-3b)) the
+  keys are checked against the contract in the repository, and the comment
+  says which are out of range and which touch a secret.
 * 🟨 **Drift across many hosts.** What exists: `doctor diff` compares
   two environments, origin drift is CFD002, and `doctor drift` (N-17,
   1.9.0) reads two to 1024 reports, one a host, and says for each key the
@@ -1497,9 +1497,9 @@ maintainer; each is a card to write.
    values (`30s` is `30000ms`, [C-1b](plan/C-change.md#c-1b)) and the flags `out-of-range` and `secret` ([C-3a](plan/C-change.md#c-3a)); N-1, N-5 and N-8 did the scalar cases.
 4. **A pull request that changes configuration, reviewed without a
    report** (People who change configuration). Done in 1.9.0 (card N-15):
-   the comment lists the changed keys. What waits is the contract read by
-   `configforge diff`: which keys are out of range and which touch a
-   secret.
+   the comment lists the changed keys. Done with `schema:` (card [C-3b](plan/C-change.md#c-3b)): the
+   contract read by `configforge diff` says which keys are out of range and
+   which touch a secret.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
