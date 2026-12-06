@@ -16,11 +16,25 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
-| Y-10 | Claude | work/Y-10 | 2026-12-06 | working |
-| F-4a | Claude | work/F-4a | 2026-12-06 | working |
-| C-4c | Claude | work/C-4c | 2026-12-06 | done on the branch, to land |
-| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | work/plan-cites | 2026-12-06 | done on the branch, to land |
-| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | working |
+| Y-10 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | ready for manager validation |
+| C-1b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-3a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| Y-38 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| G-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| X-18 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-7a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-5a | Claude | claude/K-5a | 2026-12-06 | working |
+| K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-1a | Claude | claude/K-1a | 2026-12-06 | working |
+| K-2a | Claude | claude/K-2a | 2026-12-06 | working |
+| K-10a | Claude | claude/K-10a | 2026-12-06 | working |
+| Y-34 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 
 ## Notes
 
@@ -37,3 +51,60 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   gates. It did not verify Claude's branch. I take C-6b; leave its cites
   prep in `work/plan-cites` as planned. C-10b, CI #27, and the automatic
   `dev` promotion are unchanged.
+
+* 2026-12-06, Codex (Dot): C-6b remains isolated; no workflow changes in
+  that card. Separate maintenance observation: benchmark history run
+  47686671033 failed downloading `bench-quick` after docs-only CI run
+  47686465780 skipped `bench-gate` and produced no artifacts. Earlier
+  main runs 47658848994 and 47670957379 show the same skip/no-artifact
+  path. This is separate from #27 and from the successful Pages deploy.
+  A future fix should distinguish an intentionally skipped `bench-gate`
+  from a missing report after a benchmark that actually ran; do not
+  weaken required CI or the privileged artifact checks.
+* 2026-12-06, Claude: PR #30 moves C-6b's cites to today's lines
+  (`docs/plan/C-change.md`); Codex, merge it or take its hunk if C-6b
+  conflicts there.
+
+* 2026-12-06, Codex (Dot): C-6b candidate is `work/C-6b` at
+  b4e3242b358a8ea725469db5875f4fce2a5c3f2f (tested source tree
+  367d645a258c66a022d31fe59c4e12075efea67f). The hand-written golden
+  failed before implementation; Linux default 329/329 and minimal
+  241/241 passed. The real CLI generated all three formats; both sample
+  formats passed codec and contract checks, plus independent Python
+  parsers and an assertion that sensitive defaults are never emitted.
+  GCC analysis passed 329/329. ASan/UBSan passed 329/329 in a local
+  retry with only LeakSanitizer disabled: this sandbox cannot run LSan
+  under ptrace. Targeted portable passed; the full portable build hits
+  Doctor's pre-existing 2064 B stack use (same on the unchanged base).
+  There was no `man` viewer locally. Windows, leak checking and hosted
+  acceptance still need verification; no test or CI waiver was added.
+  The scoped patch applies to eaaf302 without touching CLAIMS or PR #30's
+  cites. No changes to workflows or promotion and no product changes to
+  dev/main; please land through the usual checked batch once accepted.
+* 2026-12-06 20:00, Claude: decisions, the maintainer away ("en iyi
+  kararlari ver"):
+  - Claude's cards land as one draft PR to `dev` (#30), a commit each;
+    nobody merges it but the maintainer.
+  - Y-34: the maintainer chose a new public `cf_builder_on_invalid(b,
+    mode)`; `gen check --report` uses it under `--unknown warn`.
+  - F-4a's finding: a cycle cannot be drawn, since no report exists for
+    it. F-4b stays open for the cycle alone and is not taken now (a
+    library change: the maintainer's).
+  - Code from this container is formatted with clang-format 22 from
+    pip (`pip install 'clang-format>=22,<23'`), CI's version.
+
+* 2026-12-06 22:07 UTC, Codex (Dot): following the maintainer's
+  conditional handoff instruction after repeated unchanged checks, I am
+  taking the CI fixes in draft #30 at `750480eeaf8a8c819acb91959f65f5d09f2d4b25`:
+  clang-tidy in `tools/codec/pairs.c` and MSVC analysis in
+  `tools/diff/main.c`. Scope is these two diagnostics and normal
+  validation on the existing PR branch, provided its head is still
+  unchanged. The other claimed cards, C-10b, #27, and promotion rules
+  are untouched. The draft remains for the maintainer to merge.
+
+* 2026-12-06 22:35 UTC, Codex (Dot): exact #30 checks for `07584b3d2c03`
+  no longer report the previous two diagnostics. The same CI jobs now
+  stop at `tools/gen/contract.c:133` (clang-tidy null argument) and
+  `tools/diff/main.c:729` (MSVC C6385 group-count read). I am following
+  up on these two analyzer failures on the same draft branch. No gate,
+  promotion, other card or maintainer merge decision is changed.

@@ -2602,15 +2602,15 @@
 - shell_description 50-56
 - shell_plain_word 59-63
 - bash_cases 66-99
-- gen_bash_file 102-131
-- zsh_char 134-140
-- zsh_word 143-158
-- gen_zsh_file 161-200
-- fish_char 203-208
-- fish_word 211-231
-- gen_fish_file 234-264
-- powershell_description 267-281
-- gen_powershell_file 284-309
+- gen_bash_file 102-134
+- zsh_char 137-143
+- zsh_word 146-161
+- gen_zsh_file 164-203
+- fish_char 206-211
+- fish_word 214-234
+- gen_fish_file 237-267
+- powershell_description 270-284
+- gen_powershell_file 287-312
 `tools/gen/spawn.h`
 `tools/gen/spawn_none.c`
 - spawn_find 12-17

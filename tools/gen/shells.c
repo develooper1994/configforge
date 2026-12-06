@@ -110,7 +110,10 @@ int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char
     (void)self;
 
     for (i = 0; name[i] != '\0'; ++i) {
-        fn[i] = (name[i] == '-' || name[i] == '.') ? '_' : name[i];
+        fn[i] = name[i];
+        if (fn[i] == '-' || fn[i] == '.') {
+            fn[i] = '_';
+        }
     }
     fn[i] = '\0';
     fprintf(out,

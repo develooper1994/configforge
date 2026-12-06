@@ -494,11 +494,11 @@ static char** read_list(const char* file, char* const* reports, size_t* count) {
     } while (ch != EOF);
     if (ferror(input)) {
         fprintf(stderr, "doctor: cannot read %s\n", file);
-        free(paths);
+        free((void*)paths);
         paths = NULL;
     } else if (error != NULL) {
         fprintf(stderr, "doctor: %s: %s\n", file, error);
-        free(paths);
+        free((void*)paths);
         paths = NULL;
     }
     if (input != stdin) {
@@ -717,7 +717,7 @@ static int run(cf_doctor* D, int argc, char** argv) {
                                     : cf_doctor_blame_files(D, seq, n, key, &err);
             if (!ok) {
                 fprintf(stderr, "doctor: %s\n", err.message);
-                free(listed);
+                free((void*)listed);
                 return 2;
             }
         } else {
@@ -760,7 +760,7 @@ static int run(cf_doctor* D, int argc, char** argv) {
             }
             printf("\n");
         }
-        free(listed);
+        free((void*)listed);
         doctor_release(&a);
         doctor_release(&b);
 

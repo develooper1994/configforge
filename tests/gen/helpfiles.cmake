@@ -76,7 +76,8 @@ run(2
     MYAPP_)
 find_program(MAN man)
 if(MAN)
-  run(0 "${MAN}" -l "${CMAKE_CURRENT_LIST_DIR}/golden_man.1")
+  # A path works for both man-db and macOS man; BSD man has no -l flag.
+  run(0 "${MAN}" -P cat "${CMAKE_CURRENT_LIST_DIR}/golden_man.1")
 else()
   message(STATUS "man rendering skipped: man unavailable")
 endif()
