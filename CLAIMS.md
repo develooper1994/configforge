@@ -25,13 +25,16 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | C-3a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| Y-38 | Claude | claude/Y-38 | 2026-12-06 | working |
+| Y-38 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | G-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | X-18 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-7a | Claude | claude/K-7a | 2026-12-06 | working |
+| K-7a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-5a | Claude | claude/K-5a | 2026-12-06 | working |
-| K-8b | Claude | claude/K-8b | 2026-12-06 | working |
-| Y-34 | Claude | claude/Y-34 | 2026-12-06 | working (with cf_builder_on_invalid, the maintainer's choice) |
+| K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-1a | Claude | claude/K-1a | 2026-12-06 | working |
+| K-2a | Claude | claude/K-2a | 2026-12-06 | working |
+| K-10a | Claude | claude/K-10a | 2026-12-06 | working |
+| Y-34 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 
 ## Notes
 
