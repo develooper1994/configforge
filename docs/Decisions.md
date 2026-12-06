@@ -140,6 +140,7 @@ gets reopened every six months.
 | D-232 | Every public function states one failure guarantee; the library never ends the program | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-239 | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
+| D-159 | One decision, one file | documents | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -6277,3 +6278,21 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 **Held to.** `test_include` (every case above, the budget one included) and the wrapper tests of C++ and Rust.
 
 **Status.** Built: Y-42.
+
+---
+
+## D-159 — One decision, one file
+
+**Question.** How does a reader open one decision of 111 without scrolling past the rest?
+
+**Options.**
+
+1. Keep one file and add an outline (the site already has one; the file stays 5,000 lines for an agent that reads by line).
+2. Split by theme (a decision belongs to several themes).
+3. One file per decision.
+
+**Trade-off.** One file per decision costs 111 files and a link rewrite; it makes a decision's address its path, so a card cites it exactly and a worker reads it alone.
+
+**Decision.** Option 3: `docs/decisions/D-<n>.md`, the index kept in `docs/Decisions.md` with a link per row. The tools that find a decision by number (the card brief, the limits gate) follow, and `gate.decisions` keeps the index and the files together. Rejected: a generated single file (it would be the file this removes).
+
+**Consequence.** A new decision is a file and an index row.

@@ -74,6 +74,7 @@ index (docs/Decisions.md:30-132).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "work\.(brief|decisions)"` exit 0; `ctest --preset default -R "gate\.(decisions|limits)"` exit 0.
 * **stop if**: `gate.limits` cannot be made to accept both places without rewriting `limits.cmake`'s output; a tool (a script, a gate, a test; not prose) other than the five finds a decision by a line number into `docs/Decisions.md` (`grep -rn "Decisions\.md" scripts cmake tests .github`; the prose citations by line in `docs/plan`, `docs/research` and `HANDOFF.md` are G-1b's): list it under notes and stop; three failures on the same thing.
 * **docs**: D-159 (text above); CHANGELOG "## 1.9.0 — unreleased" "### Added"; Roadmap "Documents kept short" (the line above).
+* **Organiser's answers**: `gate.decisions` is `cmake/gates/GateDecisions.cmake` in the gates `foreach` (the pattern of the other Python gates), not a bare `add_test`; CHANGELOG goes under 2.1.0 (the open section).
 
 <a id="g-1b"></a>
 ## G-1b - Decisions.md split into one file a decision

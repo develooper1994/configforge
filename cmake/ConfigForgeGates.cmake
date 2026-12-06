@@ -130,6 +130,7 @@ function(configforge_add_gates tgt)
     Platforms
     Permissions
     Index
+    Decisions
     Dependencies)
     string(TOLOWER "${gate}" lower)
     add_test(NAME gate.${lower}
