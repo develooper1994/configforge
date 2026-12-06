@@ -61,11 +61,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   241/241 passed. The real CLI generated all three formats; both sample
   formats passed codec and contract checks, plus independent Python
   parsers and an assertion that sensitive defaults are never emitted.
-  Targeted portable and ASan/UBSan checks passed; full portable hits
-  Doctor's pre-existing 2064 B stack use (same on the unchanged base),
-  and this sandbox cannot run LeakSanitizer under ptrace. Only the local
-  targeted retry disabled leak checking. No `man` viewer locally.
-  Windows, full sanitizer and hosted acceptance still need verification.
+  GCC analysis passed 329/329. ASan/UBSan passed 329/329 in a local
+  retry with only LeakSanitizer disabled: this sandbox cannot run LSan
+  under ptrace. Targeted portable passed; the full portable build hits
+  Doctor's pre-existing 2064 B stack use (same on the unchanged base).
+  There was no `man` viewer locally. Windows, leak checking and hosted
+  acceptance still need verification; no test or CI waiver was added.
   The scoped patch applies to eaaf302 without touching CLAIMS or PR #30's
   cites. No changes to workflows or promotion and no product changes to
   dev/main; please land through the usual checked batch once accepted.
