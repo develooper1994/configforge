@@ -2060,10 +2060,10 @@
 - yp_same_seq 1381-1384
 - yp_none_here 1388-1391
 - yp_tab_before 1394-1403
-- yp_block_node 1405-1500
-- yp_directive 1507-1571
-- cf_yaml_parse 1573-1661
-- typedef cf_yamlparse_empty 1666
+- yp_block_node 1405-1503
+- yp_directive 1510-1574
+- cf_yaml_parse 1576-1664
+- typedef cf_yamlparse_empty 1669
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 27

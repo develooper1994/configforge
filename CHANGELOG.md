@@ -49,6 +49,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
+- the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 
 ## 2.0.0 — 2026-11-28
 

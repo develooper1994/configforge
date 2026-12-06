@@ -225,6 +225,10 @@ static void test_refuses(void) {
     refused("? [a, b]\n: 1\n", "a key has to be a scalar", "a complex key is refused");
     refused("a: [1, 2\n", "cf_yaml.yaml:", "a syntax error names the place");
     refused("Bad Key: 1\n", "not a valid key", "a key the library cannot hold");
+    refused("motd: |# comment: b\n  two\n", "block scalar's header",
+            "a comment glued to a block scalar's header, with a ': ' in it");
+    refused(":sw #1: 0\nb:1: 0\nb::\n", "a mapping at the top",
+            "a ' #' ends a plain scalar: the first line is one value");
 }
 
 /* "base: &b" and a quoted scalar of `len` A's, then `uses` aliases of it
