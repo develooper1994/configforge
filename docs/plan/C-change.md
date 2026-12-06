@@ -157,7 +157,7 @@ rest in any order; the file lists the cards by Roadmap item.
   * **Rejected**: a unit on `format: "duration"` (`format` is an annotation the reader keeps and ignores, `lib/config/src/bridge/schema.c:17-20`; ISO 8601 `PT1H30M` is read by `cf_unit_duration` itself, D-222); a closed `"ms"`/`"B"` keyword value (the first version of this card, before D-222).
 * **files**: `lib/config/src/bridge/schema.c`, `lib/config/src/diag/report.c`, `tools/gen/contract.c`, `tests/gen/golden_contract.json`, `lib/config/tests/test_units.c` (the reader matrix), `tests/gen/schema.cmake` (the round trip; find the file with `grep -ln "cf_schema" tests/gen/*.cmake`), then `docs/Tools.md`, `docs/Doctor.md` (the report's definition field, `grep -n '"sensitive"' docs/Doctor.md | head -3`), `CHANGELOG.md`, `docs/Roadmap.md`, `docs/Codemap.md`, `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/C-2b main` (after C-2a landed).
+  1. `git switch -c work/C-2b dev` (after C-2a landed; the cards land on `dev` since 2026-11-28).
   2. Tests first: in `lib/config/tests/test_units.c` the reader matrix above and the emit round trip; in `tests/gen` a schema with `"x-unit"` read, written and read again equal, `contract-json` with `unit`, the generated C holding `d.unit`; in `lib/config/tests/test_report.c` (find: `grep -n "\"min\"" lib/config/tests/test_report*.c | head -3`) the `"unit": "duration"` text in a definition's report.
   3. See it fail: `ctest --preset default -R "test_units|test_report|gen\." --output-on-failure | tail -n 40` exits non-zero.
   4. Make the changes as decided, the schema first.
@@ -167,6 +167,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "test_units|gen\.|doctor\."` exit 0.
 * **stop if**: a reader delivers the string `1h30m` for a unit key in a way C-2a's conversion does not reach (report which reader, and its test case); `golden_contract.json` changes beyond the `unit` member; the generators' other languages (C++, Rust, Python) fail to build their own tests with the comment added (`ctest -R "gen.rust|gen.python|gen.cpp"`).
 * **docs**: `docs/Tools.md`, `docs/Doctor.md`, `CHANGELOG.md` "### Added", `docs/Roadmap.md:839-846` (heading "**Durations and sizes.**") to 🟩, and the list item at `docs/Roadmap.md:1484-1487` (no change needed).
+* **Organiser's answers**:  1. (2026-12-06) The generated C names the built-in units the way the API gives them: `cf_unit_duration_get()` and `cf_unit_size_get()` (`lib/numeric/include/configforge/cf_numeric.h:174-175`), not `&cf_unit_duration` / `&cf_unit_size`, which C-2a made reachable only through those functions.
 
 <a id="c-3a"></a>
 ## C-3a - `configforge diff --schema` flags the keys out of range and the keys that touch a secret
