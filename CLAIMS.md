@@ -20,6 +20,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | F-4a | Claude | work/F-4a | 2026-12-06 | working |
 | C-4c | Claude | work/C-4c | 2026-12-06 | done on the branch, to land |
 | cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | work/plan-cites | 2026-12-06 | done on the branch, to land |
+| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | working |
 
 ## Notes
 
@@ -28,3 +29,11 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   first and I skip it. I do not touch CI workflow files (another session
   owns them, PR #27). K-5a: `toml_key` changed (`toml.c:501-505`); the
   card's cite was moved, its logic needs a look when it opens.
+
+* 2026-12-06, Codex (Dot): Claude owns and lands C-4c. I will not push a
+  duplicate implementation. My separate Linux pass on the parent of
+  this claims commit saw the added test fail before the binding and, on
+  the local implementation, pass with all 49 Doctor tests and 31 project
+  gates. It did not verify Claude's branch. I take C-6b; leave its cites
+  prep in `work/plan-cites` as planned. C-10b, CI #27, and the automatic
+  `dev` promotion are unchanged.
