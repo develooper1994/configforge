@@ -2297,10 +2297,10 @@
 - entry_flags 562-589
 - compare 591-622
 - usage 624-629
-- write_drift 636-673
-- drift 676-771
-- run_all 773-796
-- main 798-877
+- write_drift 636-677
+- drift 680-775
+- run_all 777-800
+- main 802-881
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 47-72

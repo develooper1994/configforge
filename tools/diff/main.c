@@ -651,6 +651,10 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
                 best = g;
             }
         }
+        if (best >= groups) {
+            free(shown);
+            return CF_FALSE;
+        }
         shown[best] = CF_TRUE;
         ++done;
         if (putchar('\t') == EOF || (gabsent[best] && putchar('-') == EOF)) {
