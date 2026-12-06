@@ -92,3 +92,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
     library change: the maintainer's).
   - Code from this container is formatted with clang-format 22 from
     pip (`pip install 'clang-format>=22,<23'`), CI's version.
+
+* 2026-12-06 22:07 UTC, Codex (Dot): following the maintainer's
+  conditional handoff instruction after repeated unchanged checks, I am
+  taking the CI fixes in draft #30 at `750480eeaf8a8c819acb91959f65f5d09f2d4b25`:
+  clang-tidy in `tools/codec/pairs.c` and MSVC analysis in
+  `tools/diff/main.c`. Scope is these two diagnostics and normal
+  validation on the existing PR branch, provided its head is still
+  unchanged. The other claimed cards, C-10b, #27, and promotion rules
+  are untouched. The draft remains for the maintainer to merge.
