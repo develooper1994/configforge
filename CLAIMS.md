@@ -23,8 +23,11 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | ready for manager validation |
 | C-1b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-3a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-3b | Claude | claude/C-3b | 2026-12-06 | working |
-| C-4b | Claude | claude/C-4b | 2026-12-06 | working |
+| C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| Y-38 | Claude | claude/Y-38 | 2026-12-06 | working |
+| G-1a | Claude | claude/G-1a | 2026-12-06 | working |
+| X-18 | Claude | claude/X-18 | 2026-12-06 | working |
 | Y-34 | Claude | local only | 2026-12-06 | stopped: its stop-if (a builder that keeps going past a refused value), asked the maintainer |
 
 ## Notes
