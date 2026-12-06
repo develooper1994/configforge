@@ -681,10 +681,10 @@ static int drift(const char* format, char** files, size_t n) {
     side*         sides   = (side*)calloc(n, sizeof *sides);
     size_t*       cur     = (size_t*)calloc(n, sizeof *cur);
     size_t*       gid     = (size_t*)calloc(n, sizeof *gid);
-    size_t*       gfirst  = (size_t*)calloc(n + 1, sizeof *gfirst);
-    size_t*       gsize   = (size_t*)calloc(n + 1, sizeof *gsize);
-    const entry** grep    = (const entry**)calloc(n + 1, sizeof *grep);
-    cf_bool*      gabsent = (cf_bool*)calloc(n + 1, sizeof *gabsent);
+    size_t*       gfirst  = (size_t*)calloc(n, sizeof *gfirst);
+    size_t*       gsize   = (size_t*)calloc(n, sizeof *gsize);
+    const entry** grep    = (const entry**)calloc(n, sizeof *grep);
+    cf_bool*      gabsent = (cf_bool*)calloc(n, sizeof *gabsent);
     size_t        k;
     int           rc = 2;
     if (sides == NULL || cur == NULL || gid == NULL || gfirst == NULL ||
@@ -701,7 +701,7 @@ static int drift(const char* format, char** files, size_t n) {
     rc = 0;
     for (;;) {
         const entry* least  = NULL;
-        size_t       groups = 0, absent = n + 1;
+        size_t       groups = 0, absent = n;
         for (k = 0; k < n; ++k) {
             if (cur[k] < sides[k].count &&
                 (least == NULL || key_order(sides[k].ordered[cur[k]], least) < 0)) {
@@ -718,32 +718,34 @@ static int drift(const char* format, char** files, size_t n) {
                 e = NULL;
             }
             if (e == NULL) {
-                if (absent == n + 1) {
-                    absent          = groups++;
-                    gfirst[absent]  = k;
-                    gsize[absent]   = 0;
-                    gabsent[absent] = CF_TRUE;
-                    grep[absent]    = NULL;
+                g = absent == n ? groups : absent;
+            } else {
+                for (g = 0; g < n && g < groups; ++g) {
+                    if (grep[g] != NULL && entry_equal(NULL, grep[g], e)) {
+                        break;
+                    }
                 }
-                gid[k] = absent;
-                ++gsize[absent];
-                continue;
             }
-            for (g = 0; g < groups; ++g) {
-                if (grep[g] != NULL && entry_equal(NULL, grep[g], e)) {
-                    break;
-                }
+            if (g >= n) {
+                rc = 2;
+                (void)fputs("diff: group limit exceeded\n", stderr);
+                goto done;
             }
             if (g == groups) {
                 ++groups;
                 gfirst[g]  = k;
                 gsize[g]   = 0;
-                gabsent[g] = CF_FALSE;
+                gabsent[g] = e == NULL ? CF_TRUE : CF_FALSE;
                 grep[g]    = e;
+                if (e == NULL) {
+                    absent = g;
+                }
             }
             gid[k] = g;
             ++gsize[g];
-            cur[k] = next_key(&sides[k], cur[k]);
+            if (e != NULL) {
+                cur[k] = next_key(&sides[k], cur[k]);
+            }
         }
         if (groups > 1) {
             if (!write_drift(least, gid, gfirst, gsize, gabsent, groups, n)) {

@@ -619,6 +619,13 @@ check(
   ""
   --all
   ${h})
+# One group per input, including an absent key at the last position.
+foreach(n RANGE 1 4)
+  file(WRITE "${WORK}/u${n}.json" "{\"k\":${n}}")
+endforeach()
+file(WRITE "${WORK}/u5.json" "{}")
+check(1 "drift\t$[\"k\"]\t1\t2\t3\t4\t-5\n" ""
+      --all u1.json u2.json u3.json u4.json u5.json)
 file(WRITE "${WORK}/t1.json" [=[{"a":[1,2],"h":[{"n":1}],"m":[[1],[2]],"s":"SENTINEL"}]=])
 file(WRITE "${WORK}/t2.json" [=[{"a":[1,2],"h":[{"n":1}],"m":[[1],[2]],"s":"SENTINEL"}]=])
 file(WRITE "${WORK}/t3.json" [=[{"a":[2,1],"h":[{"n":2}],"m":[[1],[3]],"s":"SENTINEL"}]=])

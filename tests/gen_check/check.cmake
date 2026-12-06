@@ -80,6 +80,8 @@ endif()
 # (f) an option twice, or without a path, is the usage.
 gen_run(f 2 --schema "${SCHEMA}" --report "${R3}" --report "${R3}" good.toml)
 gen_run(f_path 2 --schema "${SCHEMA}" good.toml --report)
+# Option values must not be registered as files when options follow inputs.
+gen_run(interleaved 0 good.toml --schema "${SCHEMA}" --unknown warn --report -)
 gen_run(f_unknown 2 --schema "${SCHEMA}" --unknown maybe good.toml)
 
 # A report of good.toml names no finding but is still marked.
