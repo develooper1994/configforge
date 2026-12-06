@@ -357,7 +357,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **stop if**: a layout above cannot be written byte for byte by a C89 `fprintf` program (a golden would then be written from the program: stop and say so); the `gen_lang` struct (`contract.c:515-528`) needs a field the card did not decide; `tools/gen` has no JSON reader where tools are built.
 * **docs**: `docs/Tools.md`, D-118, `CHANGELOG.md` "### Added", `docs/Roadmap.md:832-838` stays 🟨.
 * **Organiser's answers**:
-  1. (2026-12-06) An `allowed` value that holds a blank, a quote, a backslash, `$` or a backquote is left out of bash's `compgen -W` list (bash splits that list on blanks before it removes quotes, so such a value cannot stay one word); zsh, fish and PowerShell list it, quoted by their own rules. `docs/Tools.md` says so in one sentence, and the bash golden file holds one such value to show it left out.
+  1. (2026-12-06) An `allowed` value that holds a blank, a quote, a backslash, `$` or a backquote is left out of bash's `compgen -W` list (bash splits that list on blanks before it removes quotes, so such a value cannot stay one word); zsh and fish list it, quoted by their own rules (PowerShell lists no values, as its template says). `docs/Tools.md` says so in one sentence, and the bash golden file holds one such value to show it left out.
 
 <a id="c-6b"></a>
 ## C-6b - A man page and a sample file from the contract: `configforge gen --lang man|sample-toml|sample-yaml`
