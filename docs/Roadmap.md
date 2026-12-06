@@ -1422,9 +1422,11 @@ from parts that exist:
   hosts do not all agree on which reports hold which value, the odd ones
   first; a secret is never shown, and the exit status says whether the set
   is the same. [C-4a](plan/C-change.md#c-4a) adds `--by-source` to compare
-  source kinds and `--files-from` to read a list of reports. What is left
-  is drift across N configuration files ([C-4b](plan/C-change.md#c-4b));
-  ~~the Python binding~~ ([C-4c](plan/C-change.md#c-4c)) is done.
+  source kinds and `--files-from` to read a list of reports.
+  `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
+  over N configuration files; ~~the Python binding~~
+  ([C-4c](plan/C-change.md#c-4c)) is done. What is left: checking drift
+  against the contract.
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)
@@ -1512,8 +1514,8 @@ maintainer; each is a card to write.
 7. **Drift across many hosts** (People who change configuration).
    Done in 1.9.0 (card N-17): `doctor drift` groups N reports by value, per
    key. [C-4a](plan/C-change.md#c-4a) adds source-kind comparison and
-   report lists. What waits is drift across N configuration files
-   ([C-4b](plan/C-change.md#c-4b)); ~~the Python binding~~
+   report lists; `configforge diff --all` ([C-4b](plan/C-change.md#c-4b))
+   does it over N configuration files; ~~the Python binding~~
    ([C-4c](plan/C-change.md#c-4c)) is done.
 8. **Git's `textconv` driver for configuration** (card N-16) (People who change
    configuration). N-3 gave the difftool for flat JSON; a driver makes

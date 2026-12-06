@@ -2285,14 +2285,18 @@
 - write_segment 415-441
 - entry_def 445-464
 - unit_value 468-475
-- write_change 482-500
-- value_equal 502-507
-- entry_equal 509-537
-- value_refused 542-551
-- entry_flags 555-582
-- compare 584-615
-- usage 617-621
-- main 623-699
+- write_head 482-493
+- write_change 495-507
+- value_equal 509-514
+- entry_equal 516-544
+- value_refused 549-558
+- entry_flags 562-589
+- compare 591-622
+- usage 624-629
+- write_drift 636-673
+- drift 676-771
+- run_all 773-796
+- main 798-877
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 47-72

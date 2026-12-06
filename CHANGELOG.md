@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - The Doctor action's `schema:` input names a contract in the repository; the changed-keys comment says per file how many keys are out of range and how many touch a secret, with the flags beside each key (C-3b).
+- `configforge diff --all FILE...` lists, for each key that 2 to 1024 configuration files do not all agree on, the groups of files that agree, by position and smallest first; no value is printed (C-4b, D-117).
 - `configforge diff --schema S` ends a line with `out-of-range` when the new value is outside what the contract permits and `secret` when the key is sensitive; no value or bound is printed (C-3a, D-115).
 - `configforge diff --schema S` compares a key whose definition has a unit by its value in the unit, so `30s` equals `30000ms` (C-1b, D-114).
 - `configforge_doctor.drift` runs `doctor drift` from Python and returns its findings, as `history` and `blame` do (C-4c).

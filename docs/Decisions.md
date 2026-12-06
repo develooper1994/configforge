@@ -6087,6 +6087,20 @@ options are opt-in.
 so drift compares the kind of source. Each report is held in memory, which
 keeps the limit at 1024.
 
+## D-117 — `configforge diff --all`: drift over configuration files
+
+**Question.** Whether drift (N-17) can be asked of files rather than reports.
+
+**Decision.** `diff --all` compares N files by value as `diff` compares two,
+groups them per path and names the groups by position; it prints no value, as
+`diff` does not.
+
+**Held to.** `tests/front/diff.cmake`.
+
+**Weighed and not taken.** Printing a non-secret key's values (a file does not
+say which key is secret: that needs the contract, a later card), file names in
+the output (a name may hold a tab or a newline; positions are safe).
+
 ## D-118 — Help files are languages of `configforge gen`
 
 **Decision.** Completions, the man page and a sample file belong in the

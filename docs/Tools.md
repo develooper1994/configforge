@@ -64,6 +64,7 @@ the program's exit code.
 
 ```text
 configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
+configforge diff --all [--as FORMAT] [--] FILE...
 ```
 
 Compare two files containing nested mappings of scalars and arrays. Arrays
@@ -142,6 +143,27 @@ status is unchanged.
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
 failed and leaves stdout empty. Use `configforge diff --help` for usage.
+
+### Many files
+
+`configforge diff --all FILE...` takes 2 to 1024 files of any formats (`--all`
+is the first option; `--as FORMAT`, once, names one format for every file;
+`--as-left`, `--as-right` and `--schema` are usage errors with it). Values are
+compared as `diff` compares two. For each path the files do not all agree on,
+one line `drift`, a tab, the path as above, then one tab-separated field a
+group of agreeing files, smallest group first (ties by the group's first
+file). A group is the 1-based positions of its files joined by `,`, and a
+group of files without the key starts with `-`. A path every file agrees on
+prints nothing, and no value or file name is printed (D-117):
+
+```text
+drift	$["log"]["level"]	3	1,2,4,5
+drift	$["feature"]["flag"]	-5	1,2,3,4
+```
+
+Exit 0 means no path differs (empty output), 1 means one does, 2 means a
+usage or input error; a refused file is `diff: input K refused`, K its
+position. Every file is held in memory.
 
 ### Git difftool for JSON
 

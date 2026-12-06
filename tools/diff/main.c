@@ -479,7 +479,7 @@ static void unit_value(const cf_def* d, cf_value* v) {
 
 /* A third field naming what the contract says of the key, never a value or
    a bound (D-115): the flags in a fixed order, joined by a comma. */
-static cf_bool write_change(const char* kind, const entry* e, unsigned flags) {
+static cf_bool write_head(const char* kind, const entry* e) {
     size_t i;
     if (e == NULL || fputs(kind, stdout) == EOF || fputs("\t$", stdout) == EOF) {
         return CF_FALSE;
@@ -488,6 +488,13 @@ static cf_bool write_change(const char* kind, const entry* e, unsigned flags) {
         if (!write_segment(&e->path[i])) {
             return CF_FALSE;
         }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool write_change(const char* kind, const entry* e, unsigned flags) {
+    if (!write_head(kind, e)) {
+        return CF_FALSE;
     }
     if (flags != 0 &&
         (putchar('\t') == EOF ||
@@ -616,8 +623,176 @@ static int compare(const cf_defset* ds, const side* left, const side* right) {
 
 static void usage(FILE* out) {
     (void)fputs("usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] "
-                "[--schema SCHEMA] [--] LEFT RIGHT\n",
+                "[--schema SCHEMA] [--] LEFT RIGHT\n"
+                "       configforge diff --all [--as FORMAT] [--] FILE...\n",
                 out);
+}
+
+#define DRIFT_MAX 1024u
+
+/* One line for a path the files do not all agree on: the groups of files
+   (by 1-based position) that agree, smallest first, ties by first file; a
+   group of files without the key is marked "-". No value (D-117). */
+static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfirst,
+                           const size_t* gsize, const cf_bool* gabsent, size_t groups,
+                           size_t n) {
+    size_t   g, k, done = 0;
+    cf_bool* shown = (cf_bool*)calloc(groups, sizeof *shown);
+    if (shown == NULL || !write_head("drift", e)) {
+        free(shown);
+        return CF_FALSE;
+    }
+    while (done < groups) {
+        size_t  best  = groups;
+        cf_bool first = CF_TRUE;
+        for (g = 0; g < groups; ++g) {
+            if (!shown[g] && (best == groups || gsize[g] < gsize[best] ||
+                              (gsize[g] == gsize[best] && gfirst[g] < gfirst[best]))) {
+                best = g;
+            }
+        }
+        shown[best] = CF_TRUE;
+        ++done;
+        if (putchar('\t') == EOF || (gabsent[best] && putchar('-') == EOF)) {
+            free(shown);
+            return CF_FALSE;
+        }
+        for (k = 0; k < n; ++k) {
+            if (gid[k] == best) {
+                if ((!first && putchar(',') == EOF) ||
+                    fprintf(stdout, "%lu", (unsigned long)(k + 1)) < 0) {
+                    free(shown);
+                    return CF_FALSE;
+                }
+                first = CF_FALSE;
+            }
+        }
+    }
+    free(shown);
+    return putchar('\n') == EOF ? CF_FALSE : CF_TRUE;
+}
+
+/* N-way merge over the sorted entries: a cursor a file. */
+static int drift(const char* format, char** files, size_t n) {
+    side*         sides   = (side*)calloc(n, sizeof *sides);
+    size_t*       cur     = (size_t*)calloc(n, sizeof *cur);
+    size_t*       gid     = (size_t*)calloc(n, sizeof *gid);
+    size_t*       gfirst  = (size_t*)calloc(n + 1, sizeof *gfirst);
+    size_t*       gsize   = (size_t*)calloc(n + 1, sizeof *gsize);
+    const entry** grep    = (const entry**)calloc(n + 1, sizeof *grep);
+    cf_bool*      gabsent = (cf_bool*)calloc(n + 1, sizeof *gabsent);
+    size_t        k;
+    int           rc = 2;
+    if (sides == NULL || cur == NULL || gid == NULL || gfirst == NULL ||
+        gsize == NULL || grep == NULL || gabsent == NULL) {
+        (void)fputs("diff: out of memory\n", stderr);
+        goto done;
+    }
+    for (k = 0; k < n; ++k) {
+        if (!read_side(&sides[k], files[k], format)) {
+            (void)fprintf(stderr, "diff: input %lu refused\n", (unsigned long)(k + 1));
+            goto done;
+        }
+    }
+    rc = 0;
+    for (;;) {
+        const entry* least  = NULL;
+        size_t       groups = 0, absent = n + 1;
+        for (k = 0; k < n; ++k) {
+            if (cur[k] < sides[k].count &&
+                (least == NULL || key_order(sides[k].ordered[cur[k]], least) < 0)) {
+                least = sides[k].ordered[cur[k]];
+            }
+        }
+        if (least == NULL) {
+            break;
+        }
+        for (k = 0; k < n; ++k) {
+            const entry* e = cur[k] < sides[k].count ? sides[k].ordered[cur[k]] : NULL;
+            size_t       g;
+            if (e != NULL && key_order(e, least) != 0) {
+                e = NULL;
+            }
+            if (e == NULL) {
+                if (absent == n + 1) {
+                    absent          = groups++;
+                    gfirst[absent]  = k;
+                    gsize[absent]   = 0;
+                    gabsent[absent] = CF_TRUE;
+                    grep[absent]    = NULL;
+                }
+                gid[k] = absent;
+                ++gsize[absent];
+                continue;
+            }
+            for (g = 0; g < groups; ++g) {
+                if (grep[g] != NULL && entry_equal(NULL, grep[g], e)) {
+                    break;
+                }
+            }
+            if (g == groups) {
+                ++groups;
+                gfirst[g]  = k;
+                gsize[g]   = 0;
+                gabsent[g] = CF_FALSE;
+                grep[g]    = e;
+            }
+            gid[k] = g;
+            ++gsize[g];
+            cur[k] = next_key(&sides[k], cur[k]);
+        }
+        if (groups > 1) {
+            if (!write_drift(least, gid, gfirst, gsize, gabsent, groups, n)) {
+                rc = 2;
+                (void)fputs("diff: cannot write output\n", stderr);
+                goto done;
+            }
+            rc = 1;
+        }
+    }
+    if (fflush(stdout) == EOF) {
+        rc = 2;
+        (void)fputs("diff: cannot write output\n", stderr);
+    }
+done:
+    if (sides != NULL) {
+        for (k = 0; k < n; ++k) {
+            cf_arena_free(sides[k].arena);
+        }
+    }
+    free(sides);
+    free(cur);
+    free(gid);
+    free(gfirst);
+    free(gsize);
+    free((void*)grep);
+    free(gabsent);
+    return rc;
+}
+
+static int run_all(int argc, char** argv) {
+    const char* format = NULL;
+    int         i = 2, ended = 0;
+    while (i < argc && argv[i][0] == '-') {
+        if (strcmp(argv[i], "--") == 0) {
+            ++i;
+            ended = 1;
+            break;
+        }
+        if (strcmp(argv[i], "--as") != 0 || format != NULL || i + 1 == argc ||
+            argv[i + 1][0] == '-') {
+            usage(stderr);
+            return 2;
+        }
+        format = argv[i + 1];
+        i += 2;
+    }
+    (void)ended;
+    if (argc - i < 2 || argc - i > (int)DRIFT_MAX) {
+        (void)fputs("diff: at least 2 and at most 1024 files\n", stderr);
+        return 2;
+    }
+    return drift(format, argv + i, (size_t)(argc - i));
 }
 
 int main(int argc, char** argv) {
@@ -634,6 +809,9 @@ int main(int argc, char** argv) {
             return 2;
         }
         return 0;
+    }
+    if (argc >= 2 && strcmp(argv[1], "--all") == 0) {
+        return run_all(argc, argv);
     }
     while (i < argc && argv[i][0] == '-') {
         int index;
