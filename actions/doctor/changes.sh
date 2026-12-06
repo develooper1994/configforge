@@ -142,7 +142,7 @@ done < <(git diff --name-status --no-renames -z "$CF_BASE_SHA" "$head_sha" -- "$
   if [ -n "$shown_schema" ]; then
     echo "Keys only: no value is shown. Checked against \`$shown_schema\`: a key the contract does not define has no flag."
   else
-    echo 'Keys only: no value is shown. Give `schema:` to see which keys are out of range or touch a secret.'
+    echo "Keys only: no value is shown. Give \`schema:\` to see which keys are out of range or touch a secret."
   fi
 } >>"$out"
 echo "doctor: wrote the changed keys of ${listed:-0} file(s) to $out"
