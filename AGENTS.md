@@ -39,7 +39,11 @@ Known on the maintainer's workstation, not faults of the code: in the
 sandbox `unit.test_registry`, `example.policy` and `example.policy_cpp`
 cannot write HKCU; in a build with `CF_MESSAGE_MAX=128`,
 `unit.test_yaml` and `unit.test_compose` see messages cut because the
-temporary paths are long.
+temporary paths are long; `gate.cert` fails when the local clang-tidy
+lacks a CERT check CI's has. When these are the only failures, ACCEPT
+has passed: end with `STATUS: DONE`, and name them in the report. WSL
+and Linux are the manager's: a step that needs them is left to the
+manager, and the rest of the card is still yours to finish.
 
 ## The desk
 
