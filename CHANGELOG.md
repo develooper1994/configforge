@@ -25,6 +25,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- A second thread driving a `cf_live` at the same time is refused with `CF_LIVE_FAILED` and `CF_E_POLICY` instead of corrupting its pending state; one atomic increment per driving call (Y-9, D-191).
+
 - `cf_error_place_at`, experimental in 2.0, is promoted to `CF_API` and listed in
   `cmake/configforge.symbols` (D-89).
 

@@ -352,10 +352,195 @@ static void test_nothing(void) {
     cf_live_close(NULL);
 }
 
+struct second_driver {
+    cf_live* live;
+    cf_edit* edit;
+    unsigned calls;
+};
+
+static void check_driver_refusal(cf_live_result result, const cf_error* err,
+                                 const char* call) {
+    check(result == CF_LIVE_FAILED && err->code == CF_E_POLICY, call);
+    has(err->message, "another thread is driving", call);
+    has(err->message, call, call);
+}
+
+static cf_builder* build_with_second_driver(void* user) {
+    struct second_driver* driver = (struct second_driver*)user;
+    cf_live*              l      = driver->live;
+
+    if (l != NULL && driver->calls == 0) {
+        cf_error       err    = CF_ERROR_INIT;
+        cf_live_status before = {0}, after = {0};
+        cf_config*     current;
+
+        driver->calls = 1;
+        before.size   = sizeof before;
+        after.size    = sizeof after;
+        current       = cf_live_get(l);
+        check(current != NULL && cf_live_generation(l) > 0 &&
+                  cf_live_status_get(l, &before),
+              "reads work while a reload drives");
+        cf_config_free(current);
+
+        cf_live_reject(l);
+        check(cf_live_confirm(l) == CF_FALSE,
+              "cf_live_confirm refuses a second driver");
+        check(cf_live_status_get(l, &after) && after.pending == before.pending &&
+                  after.probation == before.probation && after.last == before.last,
+              "refused reject and confirm preserve status");
+        if (before.pending) {
+            check_text(cf_get_text(cf_live_pending(l), "log.level", ""), "trace",
+                       "refused reject and confirm preserve the pending snapshot");
+        }
+
+        check_driver_refusal(cf_live_poll(l, &err), &err, "cf_live_poll");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_reload(l, &err), &err, "cf_live_reload");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_wait(l, 0, &err), &err, "cf_live_wait");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_approve(l, &err), &err, "cf_live_approve");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_rollback(l, "x", &err), &err, "cf_live_rollback");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_commit(l, driver->edit, "note", &err), &err,
+                             "cf_live_commit");
+        driver->edit = NULL;
+        cf_error_clear(&err);
+    }
+    return build(NULL);
+}
+
+static void test_second_driver_mode(cf_live_mode mode, cf_live_result expected) {
+    struct second_driver driver = {NULL, NULL, 0};
+    cf_live_options      o      = CF_LIVE_OPTIONS_INIT;
+    cf_error             err    = CF_ERROR_INIT;
+    cf_live*             l;
+    cf_config*           current;
+
+    o.mode       = mode;
+    o.build      = build_with_second_driver;
+    o.build_user = &driver;
+    o.probation  = 3;
+    g_pairs      = g_info;
+    l            = cf_live_open_with(&o, &err);
+    check(l != NULL, "second driver: opens");
+    if (l == NULL) {
+        return;
+    }
+    g_pairs = g_debug;
+    if (mode == CF_LIVE_APPROVE) {
+        check(cf_live_reload(l, &err) == CF_LIVE_PENDING &&
+                  cf_live_approve(l, &err) == CF_LIVE_SWAPPED,
+              "second driver: a swap on probation");
+        g_pairs = g_trace;
+        check(cf_live_reload(l, &err) == CF_LIVE_PENDING,
+              "second driver: a snapshot pending");
+        g_pairs = g_info;
+    }
+    current     = cf_live_get(l);
+    driver.edit = cf_edit_begin(current, "mem", &err);
+    cf_config_free(current);
+    check(driver.edit != NULL, "second driver: an edit to consume");
+    driver.live = l;
+    check(cf_live_reload(l, &err) == expected && driver.calls == 1,
+          "the outer reload completes normally");
+    cf_edit_abort(driver.edit);
+    cf_error_clear(&err);
+    check(cf_live_poll(l, &err) == CF_LIVE_UNCHANGED && err.code != CF_E_POLICY,
+          "poll can drive after the reload");
+    cf_error_clear(&err);
+    cf_live_close(l);
+}
+
+static void test_second_driver(void) {
+    test_second_driver_mode(CF_LIVE_MANUAL, CF_LIVE_SWAPPED);
+    test_second_driver_mode(CF_LIVE_APPROVE, CF_LIVE_PENDING);
+}
+
 /* Not in a single-threaded build, which compiles the lock's atomic out
    and promises no thread anything. */
 #if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
 #include <pthread.h>
+
+struct driver_wait {
+    pthread_mutex_t mutex;
+    pthread_cond_t  cond;
+    int             entered;
+    int             released;
+    cf_live*        live;
+    cf_live_result  result;
+};
+
+static cf_bool wait_in_check(void* user, const cf_config* running,
+                             const cf_config* next, cf_error* err) {
+    struct driver_wait* wait = (struct driver_wait*)user;
+    (void)next;
+    (void)err;
+
+    if (running != NULL) {
+        pthread_mutex_lock(&wait->mutex);
+        if (!wait->entered) {
+            wait->entered = 1;
+            pthread_cond_signal(&wait->cond);
+            while (!wait->released) {
+                pthread_cond_wait(&wait->cond, &wait->mutex);
+            }
+        }
+        pthread_mutex_unlock(&wait->mutex);
+    }
+    return CF_TRUE;
+}
+
+static void* drive_reload(void* user) {
+    struct driver_wait* wait = (struct driver_wait*)user;
+    wait->result             = cf_live_reload(wait->live, NULL);
+    return NULL;
+}
+
+static void test_second_driver_thread(void) {
+    struct driver_wait wait = {PTHREAD_MUTEX_INITIALIZER,
+                               PTHREAD_COND_INITIALIZER,
+                               0,
+                               0,
+                               NULL,
+                               CF_LIVE_FAILED};
+    cf_error           err  = CF_ERROR_INIT;
+    pthread_t          thread;
+    int                started;
+
+    g_pairs   = g_info;
+    wait.live = cf_live_open(CF_LIVE_MANUAL, build, wait_in_check, &wait, NULL, &err);
+    check(wait.live != NULL, "second thread: opens");
+    if (wait.live != NULL) {
+        g_pairs = g_debug;
+        started = pthread_create(&thread, NULL, drive_reload, &wait);
+        check(started == 0, "second thread: starts");
+        if (started == 0) {
+            pthread_mutex_lock(&wait.mutex);
+            while (!wait.entered) {
+                pthread_cond_wait(&wait.cond, &wait.mutex);
+            }
+            pthread_mutex_unlock(&wait.mutex);
+
+            check_driver_refusal(cf_live_reload(wait.live, &err), &err,
+                                 "cf_live_reload");
+
+            pthread_mutex_lock(&wait.mutex);
+            wait.released = 1;
+            pthread_cond_signal(&wait.cond);
+            pthread_mutex_unlock(&wait.mutex);
+            pthread_join(thread, NULL);
+            check(wait.result == CF_LIVE_SWAPPED && cf_live_generation(wait.live) == 2,
+                  "the first thread's reload swaps once");
+        }
+        cf_live_close(wait.live);
+    }
+    cf_error_clear(&err);
+    pthread_cond_destroy(&wait.cond);
+    pthread_mutex_destroy(&wait.mutex);
+}
 
 /* Readers take and release snapshots while the main thread swaps them:
    under ThreadSanitizer this is the test of the lock, and anywhere it is
@@ -802,7 +987,9 @@ int main(void) {
     }
 #endif
     test_nothing();
+    test_second_driver();
 #if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
+    test_second_driver_thread();
     test_threads();
 #endif
     return cf_test_done();
