@@ -81,6 +81,46 @@ static void test_reads(void) {
     cf_config_free(c);
 }
 
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* An actual final line feed, unlike EOF alone, is subject to chomping
+   (YAML 1.2.2, section 8.1.1.2). */
+static void test_block_scalar_final_break(void) {
+    static const struct {
+        const char* doc;
+        const char* text;
+        const char* label;
+    } cases[] = {
+        {"note: |-\n  ready", "ready", "literal strip, no final line feed"},
+        {"note: |\n  ready", "ready", "literal clip, no final line feed"},
+        {"note: |+\n  ready", "ready", "literal keep, no final line feed"},
+        {"note: |-\n  ready\n", "ready", "literal strip, final line feed"},
+        {"note: |\n  ready\n", "ready\n", "literal clip, final line feed"},
+        {"note: |+\n  ready\n", "ready\n", "literal keep, final line feed"},
+        {"note: >-\n  all\n  ready", "all ready", "folded strip, no final line feed"},
+        {"note: >\n  all\n  ready", "all ready", "folded clip, no final line feed"},
+        {"note: >+\n  all\n  ready", "all ready", "folded keep, no final line feed"},
+        {"note: >-\n  all\n  ready\n", "all ready", "folded strip, final line feed"},
+        {"note: >\n  all\n  ready\n", "all ready\n", "folded clip, final line feed"},
+        {"note: >+\n  all\n  ready\n", "all ready\n", "folded keep, final line feed"},
+        {"note: |+\n  ready\n\n", "ready\n\n", "literal keep, trailing empty line"},
+        {"note: >+\n  all\n  ready\n\n", "all ready\n\n",
+         "folded keep, trailing empty line"},
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* c   = load(cases[i].doc, &err);
+
+        check(c != NULL && strcmp(cf_get_text(c, "note", ""), cases[i].text) == 0,
+              cases[i].label);
+        cf_config_free(c);
+    }
+}
+
+#endif
+
 /* With a contract, the definition types a plain scalar - and a quoted
    one says it is text, which a number definition refuses. */
 static void test_types(void) {
@@ -651,6 +691,10 @@ static void test_disabled(void) {
 int main(void) {
 #if CF_WITH_YAML
     test_reads();
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    test_block_scalar_final_break();
+#endif
     test_types();
     test_anchors();
     test_anchor_names();
