@@ -1,11 +1,11 @@
 /*
  * test_fork.c - after fork, the child reads a cf_config built before it
- * (K-9i, docs/Guarantees.md).
+ * (K-9i, docs/Guarantees.md; Y-7, docs/Guide.md).
  *
- * The parent builds a config, forks, and the child reads every key and
- * exits 0. The library does not detect a child (no pid check, so no
- * system call on every cf_live_* call): cf_live_* in a child is outside
- * the contract, and this test holds the reading half only.
+ * Before starting any threads, the parent builds a config and forks.
+ * Both processes keep reading it; the child exits 0 if every key agrees.
+ * The library does not detect a child: there is no pid check on live
+ * calls. The child uses only the snapshot, never the live handle.
  * POSIX only: elsewhere, and on none, it skips.
  */
 
@@ -21,6 +21,7 @@
 #include <string.h>
 
 #ifndef _WIN32
+#include <errno.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -46,21 +47,26 @@ static cf_builder* build(void* user) {
     return b;
 }
 
-/* The child: every key reads what the parent built. */
-static int child_reads(const cf_config* c) {
-    int bad = 0;
+/* Both processes: each key reads what the parent built. */
+static int reads_snapshot(const cf_config* c) {
+    int i;
 
-    bad += cf_get_int(c, "server.port", 0) != 9443;
-    bad += strcmp(cf_get_text(c, "server.host", ""), "web1") != 0;
-    bad += cf_get_bool(c, "tls.enabled", CF_FALSE) != CF_TRUE;
-    bad += strcmp(cf_get_text(c, "log.level", ""), "debug") != 0;
-    return bad;
+    for (i = 0; i < 1000; ++i) {
+        if (cf_get_int(c, "server.port", 0) != 9443 ||
+            strcmp(cf_get_text(c, "server.host", ""), "web1") != 0 ||
+            cf_get_bool(c, "tls.enabled", CF_FALSE) != CF_TRUE ||
+            strcmp(cf_get_text(c, "log.level", ""), "debug") != 0) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 static void test_child(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = cf_builder_create(build(NULL), &err);
     pid_t      pid;
+    pid_t      waited;
     int        status = -1;
 
     check(c != NULL, "the parent builds");
@@ -70,12 +76,16 @@ static void test_child(void) {
     (void)fflush(stdout);
     pid = fork();
     if (pid == 0) {
-        _exit(child_reads(c) == 0 ? 0 : 2);
+        _exit(reads_snapshot(c) ? 0 : 2);
     }
     check(pid > 0, "fork");
     if (pid > 0) {
-        check(waitpid(pid, &status, 0) == pid, "wait");
-        check(WIFEXITED(status) && WEXITSTATUS(status) == 0,
+        check(reads_snapshot(c), "the parent still reads its snapshot");
+        do {
+            waited = waitpid(pid, &status, 0);
+        } while (waited < 0 && errno == EINTR);
+        check(waited == pid, "wait");
+        check(waited == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0,
               "the child reads every key as the parent built it");
     }
     cf_config_free(c);

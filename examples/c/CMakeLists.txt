@@ -313,3 +313,40 @@ if(CF_WITH_INI)
     "serving on :8080, log info, 600 requests"
     "the same file again: unchanged")
 endif()
+
+# Guide: snapshot readers, signal handling, a pre-thread fork and an exec
+# handoff. Native examples check their own result before exiting.
+foreach(ex threads_requests sighup_reload fork_child image_child)
+  add_executable(${ex} ${ex}.c)
+  target_link_libraries(${ex} PRIVATE configforge)
+  set_target_properties(
+    ${ex}
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(${ex})
+  configforge_apply_analysis(${ex})
+endforeach()
+
+if(UNIX)
+  add_test(NAME example.fork_child COMMAND fork_child)
+  find_package(Threads QUIET)
+  if(CMAKE_USE_PTHREADS_INIT AND NOT CF_SINGLE_THREADED)
+    target_compile_definitions(threads_requests PRIVATE CF_EXAMPLE_PTHREADS=1)
+    target_link_libraries(threads_requests PRIVATE Threads::Threads)
+    add_test(NAME example.threads_requests COMMAND threads_requests)
+  endif()
+  if(CF_WITH_INI AND NOT CF_PLATFORM STREQUAL "none")
+    target_compile_definitions(sighup_reload PRIVATE CF_EXAMPLE_INI=1)
+    add_test(NAME example.sighup_reload COMMAND sighup_reload)
+  endif()
+  if(CF_WITH_IMAGE AND NOT CF_PLATFORM STREQUAL "none")
+    target_compile_definitions(image_child PRIVATE CF_EXAMPLE_IMAGE_FILE=1)
+    if(CMAKE_CROSSCOMPILING AND CMAKE_CROSSCOMPILING_EMULATOR)
+      add_test(NAME example.image_child
+               COMMAND image_child --emulator ${CMAKE_CROSSCOMPILING_EMULATOR})
+    elseif(NOT CMAKE_CROSSCOMPILING)
+      add_test(NAME example.image_child COMMAND image_child)
+    endif()
+  endif()
+endif()
