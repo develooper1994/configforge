@@ -2,18 +2,20 @@
 digraph references {
 "paths.cache" -> "paths.data" [label="ref"]
 "paths.data" -> "paths.root" [label="ref"]
+"paths_cache" -> "paths_root" [label="ref"]
 }
 == mermaid-references
 graph LR
-paths_cache["paths.cache"] -->|ref| paths_data["paths.data"]
-paths_data["paths.data"] -->|ref| paths_root["paths.root"]
+node_cGF0aHMuY2FjaGU["paths.cache"] -->|ref| node_cGF0aHMuZGF0YQ["paths.data"]
+node_cGF0aHMuZGF0YQ["paths.data"] -->|ref| node_cGF0aHMucm9vdA["paths.root"]
+node_cGF0aHNfY2FjaGU["paths_cache"] -->|ref| node_cGF0aHNfcm9vdA["paths_root"]
 == dot-renames
 digraph renames {
 "old.name" -> "new.name" [style=dashed,label="replaced_by"]
 }
 == mermaid-renames
 graph LR
-old_name["old.name"] -.->|replaced_by| new_name["new.name"]
+node_b2xkLm5hbWU["old.name"] -.->|replaced_by| node_bmV3Lm5hbWU["new.name"]
 == dot-sources
 digraph sources {
 "db.password" -> "source:env" [style=dotted]
@@ -22,14 +24,20 @@ digraph sources {
 "paths.cache" -> "source:cli" [style=dotted]
 "paths.data" -> "source:env" [style=dotted]
 "paths.root" -> "source:env" [style=dotted]
+"paths_cache" -> "source:cli" [style=dotted]
+"paths_root" -> "source:cli" [style=dotted]
 "server.port" -> "source:cli" [style=dotted]
+"source_env" -> "source:cli" [style=dotted]
 }
 == mermaid-sources
 graph LR
-db_password["db.password"] -.-> source_env["source:env"]
-new_name["new.name"] -.-> source_default["source:default"]
-old_name["old.name"] -.-> source_default["source:default"]
-paths_cache["paths.cache"] -.-> source_cli["source:cli"]
-paths_data["paths.data"] -.-> source_env["source:env"]
-paths_root["paths.root"] -.-> source_env["source:env"]
-server_port["server.port"] -.-> source_cli["source:cli"]
+node_ZGIucGFzc3dvcmQ["db.password"] -.-> node_c291cmNlOmVudg["source:env"]
+node_b2xkLm5hbWU["old.name"] -.-> node_c291cmNlOmRlZmF1bHQ["source:default"]
+node_bmV3Lm5hbWU["new.name"] -.-> node_c291cmNlOmRlZmF1bHQ["source:default"]
+node_c291cmNlX2Vudg["source_env"] -.-> node_c291cmNlOmNsaQ["source:cli"]
+node_c2VydmVyLnBvcnQ["server.port"] -.-> node_c291cmNlOmNsaQ["source:cli"]
+node_cGF0aHMuY2FjaGU["paths.cache"] -.-> node_c291cmNlOmNsaQ["source:cli"]
+node_cGF0aHMuZGF0YQ["paths.data"] -.-> node_c291cmNlOmVudg["source:env"]
+node_cGF0aHMucm9vdA["paths.root"] -.-> node_c291cmNlOmVudg["source:env"]
+node_cGF0aHNfY2FjaGU["paths_cache"] -.-> node_c291cmNlOmNsaQ["source:cli"]
+node_cGF0aHNfcm9vdA["paths_root"] -.-> node_c291cmNlOmNsaQ["source:cli"]
