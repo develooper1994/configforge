@@ -6,8 +6,8 @@ configforge toml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=
 configforge toml loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge cbor strict invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
 configforge cbor loose invalid-utf8=refuse duplicate-key=read int-past-int64=refuse truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=read
-configforge ini strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
-configforge ini loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
+configforge ini strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=n/a nul-in-string=read
+configforge ini loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=n/a nul-in-string=read
 configforge xml strict invalid-utf8=refuse duplicate-key=refuse int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=refuse
 configforge xml loose invalid-utf8=refuse duplicate-key=refuse int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=refuse lone-surrogate=refuse nul-in-string=refuse
 yyjson json strict invalid-utf8=refuse duplicate-key=read int-past-int64=read truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=read
