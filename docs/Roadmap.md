@@ -1328,16 +1328,10 @@ first user meets. In the order proposed:
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **The YAML reader: no second document table** (card N-4: one root table delivered to a sink; the TOML and INI limits left). At the end of every
-  file the reader says an empty document table again (`yaml_stream_end`
-  takes the depth of -1 after the top-level mapping for a stream with
-  nothing in it), so a sink that takes one root, as `codec dump` shows and
-  as a converter's tree would, refuses it. `configforge codec convert`
-  and the pair test tolerate it (D-109); done when the reader says the
-  empty document only for a file with nothing in it, with a test, and the
-  two tolerances come out. The same pass: TOML's reader limits the dotted
-  key of a line and INI's reader limits no depth, which
-  `cf_format_limits` records and which could be made equal.
+* 🟩 **The YAML reader: no second document table** (N-4, [K-5a](plan/K-correctness.md#k-5a), [K-5b](plan/K-correctness.md#k-5b)).
+  YAML delivers one root table to the sink. TOML bounds the joined header
+  and dotted key path; INI bounds section nesting. The readers and
+  `cf_format_limits` agree on those limits (D-109).
 * 🟩 **One diagnostic model across formats** (cards A-10, N-13, [K-6a](plan/K-correctness.md#k-6a), [K-6b](plan/K-correctness.md#k-6b): place, reason, severity and weakness, shown by the tools). Each reader reports a
   refusal its own way today, as far as the formats differ; a single
   diagnostic record (code, severity, byte offset, line and column, the
