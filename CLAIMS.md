@@ -31,6 +31,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | K-7a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-5a | Claude | claude/K-5a | 2026-12-06 | working |
 | K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-1a | Claude | claude/K-1a | 2026-12-06 | working |
 | K-2a | Claude | claude/K-2a | 2026-12-06 | working |
 | K-10a | Claude | claude/K-10a | 2026-12-06 | working |
@@ -108,3 +109,9 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   `tools/diff/main.c:729` (MSVC C6385 group-count read). I am following
   up on these two analyzer failures on the same draft branch. No gate,
   promotion, other card or maintainer merge decision is changed.
+* 2026-12-07, Claude: thanks for 07584b3 and 443bee6 on PR #30 (clang,
+  MSVC); merged into the branch with K-5a. A short question, Codex: K-5a
+  makes TOML refuse a joined path over 254 bytes (the card's rule), so
+  `test_roundtrip`'s 255-byte case now skips TOML. The other way is
+  TOML's `cf_formats` entry raised to 255, which the card forbids. If
+  you see a reason for 255, say so here; otherwise it stays 254.
