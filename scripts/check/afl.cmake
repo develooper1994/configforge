@@ -6,7 +6,8 @@
 #
 # Runs fuzz_seeds once, which writes the seeds as files (seed_<reader>,
 # seed_<reader>_utf8), then every fuzz_<reader> the build made for SECONDS
-# each, one after the other: afl-fuzz binds a core, and a runner has few.
+# each. A local run is serial. CI may request two, but only where at least
+# four logical CPUs are available to the process. Each afl-fuzz binds a core.
 # A file named id:* in <out>/<reader>/default/crashes/ fails the script,
 # which names it and leaves the directory.
 #
@@ -21,6 +22,7 @@ if(NOT DEFINED SECONDS)
   set(SECONDS 10)
 endif()
 
+get_filename_component(BUILD "${BUILD}" ABSOLUTE)
 get_filename_component(fuzzdir "${BUILD}/tests/fuzz" ABSOLUTE)
 get_filename_component(outroot "${BUILD}/afl-out" ABSOLUTE)
 get_filename_component(seedroot "${BUILD}/afl-seeds" ABSOLUTE)
@@ -31,45 +33,7 @@ find_program(AFL_FUZZ_EXE afl-fuzz)
 if(NOT AFL_FUZZ_EXE)
   message(FATAL_ERROR "afl.cmake: no afl-fuzz")
 endif()
-if(NOT EXISTS "${fuzzdir}/fuzz_seeds")
-  message(FATAL_ERROR "afl.cmake: ${fuzzdir}/fuzz_seeds is not built")
-endif()
-
-execute_process(
-  COMMAND "${fuzzdir}/fuzz_seeds"
-  WORKING_DIRECTORY "${fuzzdir}"
-  RESULT_VARIABLE rc
-  OUTPUT_VARIABLE out
-  ERROR_VARIABLE out)
-if(NOT rc EQUAL 0)
-  message(FATAL_ERROR "afl.cmake: fuzz_seeds failed (${rc}):\n${out}")
-endif()
-
-file(REMOVE_RECURSE "${outroot}" "${seedroot}")
-# afl-fuzz creates the last directory of -o and no more.
-file(MAKE_DIRECTORY "${outroot}")
-
-# The harnesses are the fuzz_* programs; the fuzz_seeds writer and the
-# fuzz_chain_seed<n> files its harness starts from are not, and neither is
-# fuzz_yamldiff (N-12), an exploratory target of the nightly yamldiff job:
-# a new class of difference there must not turn a per-push job red.
-file(GLOB candidates "${fuzzdir}/fuzz_*")
-set(targets)
-foreach(c ${candidates})
-  get_filename_component(name "${c}" NAME)
-  if(IS_DIRECTORY "${c}"
-     OR name MATCHES "_seed"
-     OR name STREQUAL "fuzz_yamldiff")
-    continue()
-  endif()
-  list(APPEND targets "${name}")
-endforeach()
-list(SORT targets)
-if(NOT targets)
-  message(FATAL_ERROR "afl.cmake: no fuzz_<reader> in ${fuzzdir}")
-endif()
-
-foreach(name ${targets})
+function(run_reader name)
   string(REGEX REPLACE "^fuzz_" "" reader "${name}")
   set(seeds "${seedroot}/${reader}")
   file(MAKE_DIRECTORY "${seeds}")
@@ -131,4 +95,101 @@ foreach(name ${targets})
     string(REGEX REPLACE " +" " " stats "${stats}")
     message("  ${stats}")
   endif()
+endfunction()
+
+if(DEFINED _AFL_TARGET)
+  if(NOT _AFL_TARGET MATCHES "^fuzz_[A-Za-z0-9_]+$"
+     OR NOT EXISTS "${fuzzdir}/${_AFL_TARGET}")
+    message(FATAL_ERROR "afl.cmake: no reader ${_AFL_TARGET}")
+  endif()
+  run_reader("${_AFL_TARGET}")
+  return()
+endif()
+
+if(NOT EXISTS "${fuzzdir}/fuzz_seeds")
+  message(FATAL_ERROR "afl.cmake: ${fuzzdir}/fuzz_seeds is not built")
+endif()
+
+execute_process(
+  COMMAND "${fuzzdir}/fuzz_seeds"
+  WORKING_DIRECTORY "${fuzzdir}"
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE out
+  ERROR_VARIABLE out)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "afl.cmake: fuzz_seeds failed (${rc}):\n${out}")
+endif()
+
+file(REMOVE_RECURSE "${outroot}" "${seedroot}")
+# afl-fuzz creates the last directory of -o and no more.
+file(MAKE_DIRECTORY "${outroot}")
+
+# The harnesses are the fuzz_* programs; the fuzz_seeds writer and the
+# fuzz_chain_seed<n> files its harness starts from are not, and neither is
+# fuzz_yamldiff (N-12), an exploratory target of the nightly yamldiff job:
+# a new class of difference there must not turn a per-push job red.
+file(GLOB candidates "${fuzzdir}/fuzz_*")
+set(targets)
+foreach(c ${candidates})
+  get_filename_component(name "${c}" NAME)
+  if(IS_DIRECTORY "${c}"
+     OR name MATCHES "_seed"
+     OR name STREQUAL "fuzz_yamldiff")
+    continue()
+  endif()
+  list(APPEND targets "${name}")
+endforeach()
+list(SORT targets)
+if(NOT targets)
+  message(FATAL_ERROR "afl.cmake: no fuzz_<reader> in ${fuzzdir}")
+endif()
+
+# Keep the existing serial path for local or small environments.
+if("$ENV{CF_AFL_WORKERS}" STREQUAL "2")
+  find_program(NPROC_EXE nproc)
+  if(NPROC_EXE)
+    execute_process(
+      COMMAND "${NPROC_EXE}"
+      OUTPUT_VARIABLE cores
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE nproc_rc)
+    if(nproc_rc STREQUAL "0"
+       AND cores MATCHES "^[0-9]+$"
+       AND cores GREATER_EQUAL 4)
+      # The helper uses f-strings and POSIX process groups. Check the
+      # interpreter, not just its name: some systems' python is Python 2.
+      find_program(PYTHON3_EXE NAMES python3)
+      find_program(PYTHON_EXE NAMES python)
+      string(CONCAT python_probe "import os, sys; "
+                    "ok = (3, 6) <= sys.version_info < (4,); "
+                    "sys.exit(not (ok and os.name == 'posix'))")
+      foreach(python "${PYTHON3_EXE}" "${PYTHON_EXE}")
+        if(NOT python)
+          continue()
+        endif()
+        execute_process(
+          COMMAND "${python}" -c "${python_probe}"
+          RESULT_VARIABLE python_rc
+          OUTPUT_QUIET ERROR_QUIET)
+        if(NOT python_rc STREQUAL "0")
+          continue()
+        endif()
+        message("afl-fuzz scheduling: 2 workers")
+        execute_process(
+          COMMAND
+            "${python}" "${CMAKE_CURRENT_LIST_DIR}/afl_jobs.py"
+            "${CMAKE_COMMAND}" "${CMAKE_CURRENT_LIST_FILE}" "${BUILD}"
+            "${SECONDS}" ${targets}
+          RESULT_VARIABLE rc)
+        if(NOT rc STREQUAL "0")
+          message(FATAL_ERROR "afl-fuzz workers exited ${rc}")
+        endif()
+        return()
+      endforeach()
+    endif()
+  endif()
+endif()
+message("afl-fuzz scheduling: 1 worker")
+foreach(name ${targets})
+  run_reader("${name}")
 endforeach()
