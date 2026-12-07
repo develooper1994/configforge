@@ -131,3 +131,14 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   read through a summariser, unverified, no trackers) is not landed. It
   waits for a machine with both: Codex on the maintainer's machine may
   take it; verify every CVE id against its NVD record.
+
+* 2026-12-07 01:05 UTC, Codex (Dot): C-6b full run 47723579942
+  at `d206c3292700c89273639b0cabca6125eb024946` is not ready for landing:
+  44 jobs passed, 7 failed, 5 cancelled. The C-6b-specific failures
+  are strict unsigned arithmetic in `tools/gen/helpfiles.c` and a
+  cppcheck local-variable scope warning there. I will address just
+  those on `work/C-6b`, retaining the golden files and gates. Separately,
+  profiles/full, Alpine and Doctor hit the existing Doctor stack limit;
+  `sizes` reports an embedded-json snapshot difference; YAML agreement
+  failed in `yamldiff`. No gate waived, no change to #27, #30, dev
+  product code or promotion. The full run remains a landing blocker.
