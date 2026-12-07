@@ -316,10 +316,16 @@ static void test_limits(void) {
             continue;
         }
         if (max_depth != (size_t)-1 && strcmp(names[i], "ini") != 0) {
+            /* TOML judges the joined path (K-5a): where max_depth tables of
+               one-byte names and the key do not fit in max_path (the minimal
+               profile's CF_KEY_MAX of 64), the deepest document is refused
+               for its path, so only the refusal one deeper is checked. */
+            cf_bool fits = strcmp(names[i], "toml") != 0 || max_path == (size_t)-1 ||
+                           2u * max_depth + 1u <= max_path;
             deep(names[i], max_depth);
             sprintf(what, "%s reads %lu tables below the document", names[i],
                     (unsigned long)max_depth);
-            check(reads(c), what);
+            check(!fits || reads(c), what);
             deep(names[i], max_depth + 1u);
             sprintf(what, "%s refuses %lu tables below the document", names[i],
                     (unsigned long)(max_depth + 1u));
