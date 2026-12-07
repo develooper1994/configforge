@@ -79,3 +79,8 @@ For an existing custom shared build, `CONFIGFORGE_LIB` still overrides
 the bundled library; the library's limits must match the binding.
 `configforge_doctor` drives a separately installed Doctor program from
 Python. See `docs/Guide.md`, section 13.
+
+The `configforge_doctor` module runs the `doctor` program and returns its
+findings: `lint`, `diff`, `history`, `blame` and `drift` (the last
+compares reports per key, also by source kind, or from a list of report
+paths with `files_from`).

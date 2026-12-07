@@ -48,6 +48,8 @@ def main():
         "--- docs/Decisions.md, D-70",
         "Decision content.",
         "Nested decision content.",
+        "--- docs/Decisions.md, D-71",
+        "Split decision content.",
         "--- docs/Guide.md, A heading",
         "Heading content.",
         "Heading detail.",

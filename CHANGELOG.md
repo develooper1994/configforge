@@ -7,6 +7,19 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
+- `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
+- `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
+- `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).
+- Doctor's CFD023 (`info`): `configforge doctor drift` over 3 or more reports that tracked reads names a defined key that no report read; `--min-reports <n>` sets the floor (Y-38, D-217).
+- The Doctor action's `schema:` input names a contract in the repository; the changed-keys comment says per file how many keys are out of range and how many touch a secret, with the flags beside each key (C-3b).
+- `configforge diff --all FILE...` lists, for each key that 2 to 1024 configuration files do not all agree on, the groups of files that agree, by position and smallest first; no value is printed (C-4b, D-117).
+- `configforge diff --schema S` ends a line with `out-of-range` when the new value is outside what the contract permits and `secret` when the key is sensitive; no value or bound is printed (C-3a, D-115).
+- `configforge diff --schema S` compares a key whose definition has a unit by its value in the unit, so `30s` equals `30000ms` (C-1b, D-114).
+- `configforge gen check --report`: a predicted, value-blind report from files and a contract, for `doctor lint` (Y-34, D-214). It needs `cf_builder_on_invalid`, a new call that makes a builder go on past a refused value, and `cf_report_info.predicted`, a new last member.
+- `configforge_doctor.drift` runs `doctor drift` from Python and returns its findings, as `history` and `blame` do (C-4c).
+- jq filters in `docs/Doctor.md` that draw a report's references, renames and sources as Graphviz DOT and as Mermaid, run on a fixture by `doctor.graph_jq` (F-4a).
+- The benchmark times `cf_live_get` under threads, and the page shows readers under 1 to twice-the-cores threads (Y-10).
 - Doctor's CFD021 (C-8b): a key a program read that its contract does not define, or read as another type, from a report that carries `misreads` (severity warning; `docs/Doctor.md`)
 - `configforge doctor drift` can compare source kinds with `--by-source` and read report paths from a file or standard input with `--files-from` (C-4a, D-116).
 - `configforge diff` compares arrays of arrays, with each inner array a value named by its index (C-1a).
@@ -28,6 +41,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- a TOML key line whose header path and dotted key together exceed `CF_KEY_MAX - 2` bytes is refused by name (`CF_REASON_TOO_LONG`, "the key is too long"); it was read before and refused later by the key space, and `cf_format_limits("toml")` is now exact (K-5a, D-109)
+- `cf_live_generation` reads an atomic and takes no lock (Y-10, D-192)
 - A second thread driving a `cf_live` at the same time is refused with `CF_LIVE_FAILED` and `CF_E_POLICY` instead of corrupting its pending state; one atomic increment per driving call (Y-9, D-191).
 
 - `cf_error_place_at`, experimental in 2.0, is promoted to `CF_API` and listed in
@@ -36,6 +51,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
+- the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 
 ## 2.0.0 — 2026-11-28
 

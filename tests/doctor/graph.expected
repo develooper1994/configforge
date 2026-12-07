@@ -1,0 +1,35 @@
+== dot-references
+digraph references {
+"paths.cache" -> "paths.data" [label="ref"]
+"paths.data" -> "paths.root" [label="ref"]
+}
+== mermaid-references
+graph LR
+paths_cache["paths.cache"] -->|ref| paths_data["paths.data"]
+paths_data["paths.data"] -->|ref| paths_root["paths.root"]
+== dot-renames
+digraph renames {
+"old.name" -> "new.name" [style=dashed,label="replaced_by"]
+}
+== mermaid-renames
+graph LR
+old_name["old.name"] -.->|replaced_by| new_name["new.name"]
+== dot-sources
+digraph sources {
+"db.password" -> "source:env" [style=dotted]
+"new.name" -> "source:default" [style=dotted]
+"old.name" -> "source:default" [style=dotted]
+"paths.cache" -> "source:cli" [style=dotted]
+"paths.data" -> "source:env" [style=dotted]
+"paths.root" -> "source:env" [style=dotted]
+"server.port" -> "source:cli" [style=dotted]
+}
+== mermaid-sources
+graph LR
+db_password["db.password"] -.-> source_env["source:env"]
+new_name["new.name"] -.-> source_default["source:default"]
+old_name["old.name"] -.-> source_default["source:default"]
+paths_cache["paths.cache"] -.-> source_cli["source:cli"]
+paths_data["paths.data"] -.-> source_env["source:env"]
+paths_root["paths.root"] -.-> source_env["source:env"]
+server_port["server.port"] -.-> source_cli["source:cli"]

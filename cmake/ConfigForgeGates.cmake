@@ -93,6 +93,12 @@ function(configforge_add_gates tgt)
       -DLAYERS=${CMAKE_BINARY_DIR}/layers.cmake -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateLayering.cmake)
 
+  # The table of the helpers the readers write again (docs/Layout.md) is the
+  # one helpers.py writes from the Codemap and helpers.txt (X-18, D-150).
+  add_test(NAME gate.helpers
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
+                   ${CMAKE_SOURCE_DIR}/cmake/gates/GateHelpers.cmake)
+
   # 2. Feature detection macros may appear only in the portability layer:
   #    gate.semgrep (cf-detect-compiler, cf-detect-platform; ConfigForgeFormat).
 
@@ -124,6 +130,7 @@ function(configforge_add_gates tgt)
     Platforms
     Permissions
     Index
+    Decisions
     Dependencies)
     string(TOLOWER "${gate}" lower)
     add_test(NAME gate.${lower}

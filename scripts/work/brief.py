@@ -72,7 +72,15 @@ def standard_brief():
 def resolve(match):
     """Return the source, bounds, label and excerpt, or None if unresolved."""
     decision = match["decision"]
-    path = "docs/Decisions.md" if decision else match["range_path"] or match["path"]
+    path = match["range_path"] or match["path"]
+    name = decision
+    if decision:
+        path = "docs/Decisions.md"
+        number = decision[2:]
+        for candidate in (decision, f"D-{number.zfill(2)}"):
+            if (ROOT / "docs" / "decisions" / f"{candidate}.md").is_file():
+                path, name = f"docs/decisions/{candidate}.md", candidate
+                break
     source = (ROOT / path).resolve()
     if ROOT not in source.parents:
         return None
@@ -90,13 +98,12 @@ def resolve(match):
     heading = " ".join(match["heading"].split()) if not decision else decision
     for title, start, end in sections(lines):
         if decision:
-            if not lines[start].startswith("## ") or not re.match(
-                rf"^{decision}\b", title
-            ):
+            if not lines[start].startswith("## ") or not re.match(rf"^{name}\b", title):
                 continue
         elif heading != title:
             continue
-        return source, start, end, f"{path}, {heading}", lines
+        label = "docs/Decisions.md" if decision else path
+        return source, start, end, f"{label}, {heading}", lines
     return None
 
 

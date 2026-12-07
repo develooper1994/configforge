@@ -125,7 +125,10 @@ gets reopened every six months.
 | D-110 | Generators outside the tree | generators | **Decided** |
 | D-111 | The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch | benchmark, CI | **Decided** |
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
+| D-150 | The serialization sources: one helper once, a printer apart | serialize, layout | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
+| D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
+| D-115 | The flags of a changed key | diff, definitions | **Decided** |
 | D-120 | A profile is a name that adds a file above each base file | configuration, sources | **Decided** |
 | D-121 | A read that finds no definition, or another type, is recorded and reported | configuration, diagnostics | **Decided** |
 | D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | definitions, migration | **Decided** |
@@ -137,6 +140,7 @@ gets reopened every six months.
 | D-232 | Every public function states one failure guarantee; the library never ends the program | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-239 | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
+| D-159 | One decision, one file | documents | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -4792,6 +4796,16 @@ D-107 named the byte offset and left it in the message. D-223 gives `cf_error` i
 * Experimental in 2.0, not 1.9 as the card said: the tree is 2.0.0 and `gate.abi` refuses a name experimental since 1.9 (D-89).
 * Rejected: the offset inside `cf_loc` (every `cf_loc` grows: an ABI change in 1.x); `cf_error_offset()` parsing the message (a message is not an interface).
 
+## D-139 — One list of the formats, and who reads it (K-7a)
+
+The Roadmap said `detect.c`, Doctor, `codec convert` and the pair test read one table; two of them still spelled their formats by name. Decided:
+
+* `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i)`: the name of the i-th entry of `cf_formats[]`, `NULL` past the end, in table order, including a format this build left out (as `cf_format_option` knows them). One function, experimental as `cf_format_holds` and `cf_format_limits` are.
+* `configforge codec pairs` takes the formats with a nonzero `holds` from it, in table order (today `ini json json5 toml yaml cbor`, so its output does not change).
+* `detect.c`'s order tables are an ordered preference, not a list of formats: they stay, and `test_detect` holds each name in them to `cf_format_at` (through the internal `cfi_look_name`; a name left out fails).
+* Not copies of the table, so they stay: `convert.c`'s list of formats whose files hold comments (no column records it) and `version.c`'s build features (`lists` and `tlv` are not formats).
+* Rejected: a loop over `cf_codec_at` (built formats only: the pair table would change with the build); keeping the lists with a test against `cf_codec_at` (the copies stay).
+
 ## D-108 — Every text is UTF-8 inside; another encoding only by name
 
 Decided by the maintainer on 2026-11-19, after weighing what others do.
@@ -4907,8 +4921,9 @@ writes what its own reader refuses, and the readers disagree. Nesting
 below the document: JSON, JSON5, YAML and CBOR 31, XML 30 (its leaf is an element too), TOML 32, INI none
 in its reader. A joined path of names to a table, array or value: INI and
 TOML `CF_KEY_MAX - 2` (a length both the writer and the reader take, and
-not the first one refused: TOML's reader limits the dotted key of a line
-relative to its header, so no one number is exact), none for the others.
+not the first one refused; TOML's reader joins a header's path and the
+dotted key of a line, with a dot between, and refuses a joined path past
+that number, so the one number is exact), none for the others.
 Found by the first run of the pair test, which saw TOML's reader refuse a
 path its writer wrote; `test_holds` reads each depth at the limit and one
 past it.
@@ -5164,6 +5179,22 @@ are later cards.
 
 **Status.** Built: N-19.
 
+## D-134 — `.properties` is held to Java's `Properties.load(Reader)` (K-1a)
+
+**Question.** `.properties` has a reference reader; what is the standard, and what differs on purpose?
+
+**Options.** Compare with `load(InputStream)` (Latin-1; rejected: the library reads UTF-8, as every format here does, D-108). Compare with `load(Reader)` over UTF-8 (decided).
+
+**Decision.** Java's `Properties.load(Reader)` is the standard; the library follows it everywhere except the rows of `PROPERTIES_CASES` marked by design (an empty key, a lone surrogate escape), each checked to still differ. K-1a measured that a table clash and an invalid UTF-8 byte need no row: the reader's keys agree with Java's (the model refuses the clash, not the reader) and D-108's refusal now covers `.properties`.
+
+**Consequence.** A new difference is a finding, not a note: it lowers the score and fails the floor (`properties-java` in `tests/conformance/floor.txt`).
+
+## D-150 — The serialization sources: one helper once, a printer apart
+
+**Question.** How `lib/serialize/src/`'s files are laid out. **Decision.** By what they share, measured: a helper written in more than one reader is held once in `lib/text` or `lib/numeric` unless it differs on purpose, and the table of what is still repeated is `docs/Layout.md`, kept true by `gate.helpers`.
+
+**Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
+
 ## D-113 — A unit on an int definition
 
 **Question.** The `30s` and `512MiB` of a configuration are held without a new
@@ -5196,6 +5227,41 @@ struct), a new `cf_type` (ABI), rounding, locale-dependent spellings.
 
 **Status.** Built: C-2a. The schema keyword, the report and `cf_emit` are
 C-2b.
+
+## D-114 — `configforge diff` reads the contract
+
+**Question.** Whether `configforge diff` can know that `30s` and `30000ms` are
+one value.
+
+**Decision.** Given `--schema S` it reads the contract as `gen check` does and
+compares a key whose definition has a unit by its value in the unit; a text
+that is not a duration or a size stays text.
+
+**Held to.** `tests/front/diff.cmake`; no value is printed.
+
+**Weighed and not taken.** Reading units from the files themselves (`ms` is a
+suffix and a name at once); comparing every typed string with its declared type
+(a wider change that makes `"1"` equal `1`).
+
+**Status.** Built: C-1b.
+
+## D-115 — The flags of a changed key
+
+**Question.** What `configforge diff` may say of a key without printing its
+value.
+
+**Decision.** With a contract, a third field of two words, `out-of-range` and
+`secret`: the first when the new value is outside what the definition permits,
+judged by the library's own validation, the second when the key is marked
+sensitive. The path, the kind and a flag are all it says.
+
+**Held to.** `tests/front/diff.cmake`, a sentinel in every value.
+
+**Weighed and not taken.** Printing the bound or the value (a secret's range is
+the secret's, `validate.c:35`), a flag for a key the contract does not know
+(that is `gen check`'s question), a different exit status.
+
+**Status.** Built: C-3a.
 
 ## D-222 — A unit is an open value: a name, a parser, a formatter and its own options (the maintainer, 2026-11-26)
 
@@ -5536,6 +5602,18 @@ Held to: `test_cloexec`: a child that lists its descriptors finds none of a `cf_
 Held to: `test_live`'s `test_second_driver` cases.
 
 ---
+
+## D-192 (Y-10) — The read path is measured; `cf_live_generation` takes no lock
+
+**Question.** Is the lock on `cf_live_get` a cost under threads, and what does a worker pay to ask only for the generation?
+
+**Options.** Nothing; a lock-free generation alone; a reader handle (`cf_live_reader`) at once; hazard pointers or liburcu.
+
+**Decision.** The measurement is on `docs/Performance.md` ("Readers under threads", `cf_bench live-get`). `cf_live_generation` reads an atomic (`gen32`, the generation modulo 2^32, incremented under the lock beside `generation`) and takes no lock; compare it for equality. `cf_live_get` is unchanged. A reader handle is Y-11 and waits for the page's numbers or a binding's request.
+
+**Rejected.** Hazard pointers and liburcu (the same handle as Y-11 at more code, or an LGPL dependency that fails `minimal` and `misra`); a pause or yield in the spin (the page's numbers decide); a 64-bit atomic (the port has 32-bit ones); changing the status field.
+
+Held to: `test_live`'s `test_generation_lockfree` and the page.
 
 ## D-231 — The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY`
 
@@ -6038,6 +6116,20 @@ options are opt-in.
 so drift compares the kind of source. Each report is held in memory, which
 keeps the limit at 1024.
 
+## D-117 — `configforge diff --all`: drift over configuration files
+
+**Question.** Whether drift (N-17) can be asked of files rather than reports.
+
+**Decision.** `diff --all` compares N files by value as `diff` compares two,
+groups them per path and names the groups by position; it prints no value, as
+`diff` does not.
+
+**Held to.** `tests/front/diff.cmake`.
+
+**Weighed and not taken.** Printing a non-secret key's values (a file does not
+say which key is secret: that needs the contract, a later card), file names in
+the output (a name may hold a tab or a newline; positions are safe).
+
 ## D-118 — Help files are languages of `configforge gen`
 
 **Decision.** Completions, the man page and a sample file belong in the
@@ -6207,3 +6299,41 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 **Held to.** `test_include` (every case above, the budget one included) and the wrapper tests of C++ and Rust.
 
 **Status.** Built: Y-42.
+
+---
+
+## D-159 — One decision, one file
+
+**Question.** How does a reader open one decision of 111 without scrolling past the rest?
+
+**Options.**
+
+1. Keep one file and add an outline (the site already has one; the file stays 5,000 lines for an agent that reads by line).
+2. Split by theme (a decision belongs to several themes).
+3. One file per decision.
+
+**Trade-off.** One file per decision costs 111 files and a link rewrite; it makes a decision's address its path, so a card cites it exactly and a worker reads it alone.
+
+**Decision.** Option 3: `docs/decisions/D-<n>.md`, the index kept in `docs/Decisions.md` with a link per row. The tools that find a decision by number (the card brief, the limits gate) follow, and `gate.decisions` keeps the index and the files together. Rejected: a generated single file (it would be the file this removes).
+
+**Consequence.** A new decision is a file and an index row.
+## D-217 — Defined but never read needs a set of reports
+
+**Question.** CFD018 says "set but never read"; what of a definition the program stopped using?
+
+**Decision.** CFD023, `info`, in `doctor drift`: a key the first report defines that no report of the set read (the report's `keys.<key>.read`). It needs at least 3 reports, an option (`--min-reports <n>`, default 3, D-220), because one run cannot prove a key unused (failure mode 12). A report that does not record reads makes the rule decline with one note on stderr (`report <n> did not track reads`), as too few reports do; neither is a finding. Blind-safe: no value is read.
+
+**Rejected.** A finding from one report; a count of reads; a higher severity (a set can still miss a way the program runs).
+
+**Status.** Built: Y-38.
+## D-214 — A predicted report is the contract's program's, and Doctor judges it
+
+**Question.** How a repository checks its configuration files before a release without running the program.
+
+**Options.** Recipes only (Y-36, always); a predicted report from `gen check` then Doctor; a new `configforge check`; Doctor reading files (breaks `docs/Doctor.md`, "Resolving configuration itself").
+
+**Decision.** `gen` resolves, Doctor judges. `configforge gen check --schema S --report out.json [--unknown warn|reject] <file>...` writes the report of what the files would configure, with `"predicted": true` (`cf_report_info.predicted`, an added last member, D-51), and exits 0 unless a file or the schema cannot be read or the report cannot be written (2). `--unknown warn` makes unknown keys candidates. A refused value is a refused candidate in the report: the builder for it is `cf_builder_on_invalid(b, CF_INVALID_FALLBACK)`, a new public call (the maintainer, 2026-12-06) that sets the choice of every definition the builder holds, a schema's included. **Rejected:** findings about the program's own codecs; a checker that touches the machine it runs on.
+
+**Held to.** `gen_check.report` and `test_config`, `test_report`.
+
+**Status.** Built: Y-34.

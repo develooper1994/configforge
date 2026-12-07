@@ -10,6 +10,7 @@
 #endif
 
 #include <configforge/configforge.h>
+#include <configforge/cf_serialize.h>
 #include <configforge/cf_source.h>
 
 #include <stdio.h>
@@ -675,7 +676,33 @@ static void test_report(void) {
 }
 #endif
 
+/* detect.c's order tables are a preference, not a list of formats, but a
+   name in them is a format of the table (K-7a): a name left out fails. */
+static void test_orders_in_table(void) {
+    size_t row;
+    size_t i;
+    size_t j;
+
+    for (row = 0; row < cfi_look_rows; ++row) {
+        for (i = 0; i < 16u; ++i) {
+            const char* name  = cfi_look_name(row, i);
+            int         found = 0;
+
+            if (name == NULL) {
+                continue;
+            }
+            for (j = 0; cf_format_at(j) != NULL; ++j) {
+                if (strcmp(cf_format_at(j), name) == 0) {
+                    found = 1;
+                }
+            }
+            check(found, name);
+        }
+    }
+}
+
 int main(void) {
+    test_orders_in_table();
 #if CF_WITH_DIR && CF_WITH_JSON && CF_WITH_TOML
     if (cf_platform_has_dir_list()) {
         test_dir();

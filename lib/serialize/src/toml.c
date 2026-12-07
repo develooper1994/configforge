@@ -512,6 +512,12 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k) {
         k->len[k->n] = (toml_len)n;
         ++k->n;
         used += n + 1;
+        /* The header's path and this key joined with dots are one byte less
+           than their segments and NULs: the last NUL has no dot after it. */
+        if (s->klimit <= (size_t)CF_KEY_MAX - 1u &&
+            s->nused + used - 1u > (size_t)CF_KEY_MAX - 2u) {
+            return toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long");
+        }
         toml_blank(s);
         if (s->p < s->end && *s->p == '.') {
             ++s->p;

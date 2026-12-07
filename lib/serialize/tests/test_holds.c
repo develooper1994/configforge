@@ -194,16 +194,16 @@ static void* on_work(void* ctx, size_t n) {
     return cf_arena_alloc((cf_arena*)ctx, n);
 }
 
-/* Whether `c` reads g_doc. */
-static int reads(const cf_codec* c) {
+/* Decodes g_doc with `c`; -1 when it reads, else the reason it was refused. */
+static int decode_reason(const cf_codec* c) {
     cf_arena*   ar = cf_arena_new(NULL, 0);
     cf_doc_sink sink;
     cf_blob     in;
     cf_error    err = CF_ERROR_INIT;
-    int         ok;
+    int         reason;
 
     if (ar == NULL) {
-        return 0;
+        return -2;
     }
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
@@ -215,9 +215,19 @@ static int reads(const cf_codec* c) {
     sink.reserve_text = on_text;
     sink.reserve_work = on_work;
     cf_blob_mem(&in, g_doc, g_len, "limit");
-    ok = cf_codec_decode(c, &in, &sink, &err) ? 1 : 0;
+    reason = cf_codec_decode(c, &in, &sink, &err) ? -1 : (int)err.reason;
     cf_arena_free(ar);
-    return ok;
+    return reason;
+}
+
+/* Whether `c` reads g_doc. */
+static int reads(const cf_codec* c) {
+    return decode_reason(c) == -1;
+}
+
+/* Whether `c` refuses g_doc for `reason`. */
+static int refused_with(const cf_codec* c, int reason) {
+    return decode_reason(c) == reason;
 }
 
 /* `count` tables one inside another below the document, in the syntax
@@ -272,6 +282,23 @@ static void header(size_t plen, int dotted) {
     put("]\nk = 1\n");
 }
 
+/* A key line whose header and dotted key together are `max_path` bytes
+   long, the header of `split` bytes (none for 0), with `extra` more bytes
+   in the key. */
+static void split_doc(size_t max_path, size_t split, size_t extra) {
+    g_len    = 0;
+    g_doc[0] = '\0';
+    if (split > 0) {
+        put("[");
+        put_name(split);
+        put("]\n");
+        put_name(max_path - split - 1u + extra);
+    } else {
+        put_name(max_path + extra);
+    }
+    put(" = 1\n");
+}
+
 static void test_limits(void) {
     static const char* const names[] = {"ini",  "json", "json5", "toml",
                                         "yaml", "cbor", "xml"};
@@ -289,10 +316,16 @@ static void test_limits(void) {
             continue;
         }
         if (max_depth != (size_t)-1 && strcmp(names[i], "ini") != 0) {
+            /* TOML judges the joined path (K-5a): where max_depth tables of
+               one-byte names and the key do not fit in max_path (the minimal
+               profile's CF_KEY_MAX of 64), the deepest document is refused
+               for its path, so only the refusal one deeper is checked. */
+            cf_bool fits = strcmp(names[i], "toml") != 0 || max_path == (size_t)-1 ||
+                           2u * max_depth + 1u <= max_path;
             deep(names[i], max_depth);
             sprintf(what, "%s reads %lu tables below the document", names[i],
                     (unsigned long)max_depth);
-            check(reads(c), what);
+            check(!fits || reads(c), what);
             deep(names[i], max_depth + 1u);
             sprintf(what, "%s refuses %lu tables below the document", names[i],
                     (unsigned long)(max_depth + 1u));
@@ -303,10 +336,31 @@ static void test_limits(void) {
             int dotted;
 
             for (dotted = 0; dotted < 2; ++dotted) {
-                header(max_path, dotted);
+                size_t plen = strcmp(names[i], "toml") == 0 ? max_path - 2u : max_path;
+
+                header(plen, dotted);
                 sprintf(what, "%s reads a header path of %lu bytes (dotted %d)",
-                        names[i], (unsigned long)max_path, dotted);
+                        names[i], (unsigned long)plen, dotted);
                 check(reads(c), what);
+            }
+        }
+        if (max_path != (size_t)-1 && strcmp(names[i], "toml") == 0) {
+            size_t splits[4];
+            size_t j;
+
+            splits[0] = 0u;
+            splits[1] = 1u;
+            splits[2] = max_path / 2u;
+            splits[3] = max_path - 2u;
+            for (j = 0; j < sizeof splits / sizeof splits[0]; ++j) {
+                split_doc(max_path, splits[j], 0);
+                sprintf(what, "toml reads a header of %lu bytes and a key to %lu",
+                        (unsigned long)splits[j], (unsigned long)max_path);
+                check(reads(c), what);
+                split_doc(max_path, splits[j], 1);
+                sprintf(what, "toml refuses one byte more after a header of %lu",
+                        (unsigned long)splits[j]);
+                check(refused_with(c, CF_REASON_TOO_LONG), what);
             }
         }
     }
@@ -314,11 +368,36 @@ static void test_limits(void) {
           "an unknown name has no limits");
 }
 
+/* cf_format_at runs through the whole table (built or not) and ends. */
+static void test_format_at(void) {
+    size_t      i;
+    size_t      writers = 0;
+    unsigned    holds;
+    const char* name;
+
+    for (i = 0; (name = cf_format_at(i)) != NULL; ++i) {
+        check(cf_format_option(name) != NULL, "every listed format has an option");
+        if (cf_format_holds(name, &holds)) {
+            check(is_writer(name), "a listed format with holds is a writer");
+            ++writers;
+        }
+        check(i < 64u, "the table ends");
+        if (i >= 64u) {
+            break;
+        }
+    }
+    check(i >= WRITERS, "the table lists at least every writer");
+    check(writers == WRITERS, "exactly the writers have holds");
+    check(cf_format_at(i) == NULL && cf_format_at(i + 1u) == NULL,
+          "past the end is NULL");
+}
+
 int main(void) {
     test_known();
     test_caps();
     test_every_writer();
     test_limits();
+    test_format_at();
     if (g_failed) {
         return 1;
     }

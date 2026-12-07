@@ -618,6 +618,17 @@ static inline cf_bool cf_define_tl_(cf_builder* b, const char* k, const char* d,
 /* Guarantee: nothrow. */
 CF_API void cf_builder_unknown(cf_builder* b, cf_unknown_policy policy);
 
+/* What a refused value does to every definition the builder holds, those a
+   schema loaded included: call it after they are defined. CF_INVALID_STRICT
+   (the default of a definition) fails cf_builder_create at the first refused
+   value; CF_INVALID_FALLBACK refuses the candidate, keeps it in the chain
+   with its reason, and goes on, so a report can say what was refused (D-214).
+   Definitions added afterwards keep their own choice. A NULL builder or a
+   mode that is neither is ignored. */
+
+/* Guarantee: nothrow. */
+CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
+
 /* Where what deserves a log line and is not an error goes (cf_log.h):
    unknown keys under CF_UNKNOWN_WARN, deprecated keys in use, values
    refused and fallen back from. Events below `min` are not made. A

@@ -63,7 +63,8 @@ the program's exit code.
 ## configforge diff
 
 ```text
-configforge diff [--as-left FORMAT] [--as-right FORMAT] [--] LEFT RIGHT
+configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
+configforge diff --all [--as FORMAT] [--] FILE...
 ```
 
 Compare two files containing nested mappings of scalars and arrays. Arrays
@@ -110,9 +111,59 @@ and backslashes are backslash-escaped. Bytes outside printable ASCII
 appear as `\xhh` in lowercase hex. Key names are visible. Scalar values
 and digests never appear in either stream.
 
+With `--schema S` (a JSON Schema, once, before the paths; D-114) the tool
+reads the contract as `configforge gen check` does, and compares a key whose
+definition has a unit (`x-unit`: `duration` or `size`) by its value in the
+unit, so `"30s"`, `"30000ms"` and `30000` are equal. The keys looked at are
+those whose path is all names with no `.` in any of them (nothing inside an
+array of tables or of arrays); a scalar or an array of scalars is read, each
+element alike. A text that does not parse stays text and so differs from every
+number, and types are otherwise as the readers delivered them: the contract
+does not make `"8080"` equal `8080`. A contract that cannot be read is
+`diff: schema refused: ...` and exit 2, before any file is read. Without
+`--schema` nothing changes, and the output has no new field.
+
+With `--schema` a line also ends with a third tab-separated field, only when
+one applies: `out-of-range` when the new value of an added or changed key is not
+one the definition permits (a number outside its range, a text that is not an
+allowed spelling or has the wrong length; a unit key's text is converted first;
+in a list, any element), and `secret` when the key is sensitive (`writeOnly`),
+whatever the kind of change; both are joined by a comma, in that order (D-115):
+
+```text
+changed	$["db"]["port"]	out-of-range
+added	$["db"]["password"]	secret
+changed	$["pin"]	out-of-range,secret
+```
+
+A key the contract does not define, and a value of another type than the
+definition's, has no field. No value, bound or digest is printed, and the exit
+status is unchanged.
+
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
 failed and leaves stdout empty. Use `configforge diff --help` for usage.
+
+### Many files
+
+`configforge diff --all FILE...` takes 2 to 1024 files of any formats (`--all`
+is the first option; `--as FORMAT`, once, names one format for every file;
+`--as-left`, `--as-right` and `--schema` are usage errors with it). Values are
+compared as `diff` compares two. For each path the files do not all agree on,
+one line `drift`, a tab, the path as above, then one tab-separated field a
+group of agreeing files, smallest group first (ties by the group's first
+file). A group is the 1-based positions of its files joined by `,`, and a
+group of files without the key starts with `-`. A path every file agrees on
+prints nothing, and no value or file name is printed (D-117):
+
+```text
+drift	$["log"]["level"]	3	1,2,4,5
+drift	$["feature"]["flag"]	-5	1,2,3,4
+```
+
+Exit 0 means no path differs (empty output), 1 means one does, 2 means a
+usage or input error; a refused file is `diff: input K refused`, K its
+position. Every file is held in memory.
 
 ### Git difftool for JSON
 
@@ -382,7 +433,7 @@ It is built wherever Doctor is, and not where tools are off (WASI,
 ```text
 configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
                                the contract as code, C by default
-configforge gen check --schema <schema> <file>...
+configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] <file>...
                                files against the contract
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
@@ -407,6 +458,16 @@ hook it catches a misspelt key or a port out of range before a deploy does:
 $ configforge gen check --schema app.schema.json app.json
 unknown key 'server.prot'; did you mean 'server.port'?
 ```
+
+With `--report <path>` (or `-` for standard output) the command writes the
+report of what the files would configure, marked `"predicted": true`, instead
+of judging them: the same blind report a running program gives, with a place
+for every candidate, for `configforge doctor lint`. The exit is 0 whatever the
+findings, since Doctor judges them, and 2 when a file or the schema cannot be
+read or the report cannot be written; the file is written whole or not at all.
+`--unknown warn` makes keys the schema does not define candidates that Doctor
+reports (CFD005), and a value the schema refuses a refused candidate, instead
+of the end of the run (D-214). The same files give the same bytes.
 
 An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
 For an array of integers, put `x-unit` in `items`. Bounds and defaults are

@@ -570,7 +570,38 @@ static void test_schema_output(void) {
 #endif
 #endif
 
+/* cf_def_refusal (D-115): the kind and nothing else; a wrong type holds. */
+static void test_def_refusal(void) {
+    cf_def   d;
+    cf_value v;
+
+    cf_def_init(&d, CF_TYPE_INT, "port");
+    d.has_range = CF_TRUE;
+    d.imin      = 1;
+    d.imax      = 65535;
+    cf_value_int(&v, 8080);
+    check(cf_def_refusal(&d, &v) == CF_REFUSAL_NONE, "a port in range holds");
+    cf_value_int(&v, 70000);
+    check(cf_def_refusal(&d, &v) == CF_REFUSAL_RANGE,
+          "a port above its range is refused");
+    cf_value_text(&v, "70000", 5);
+    check(cf_def_refusal(&d, &v) == CF_REFUSAL_NONE, "a text for an int is not judged");
+
+    cf_def_init(&d, CF_TYPE_TEXT, "level");
+    d.flags = CF_SENSITIVE;
+    {
+        static const char* const allowed[] = {"debug", "info", NULL};
+        d.allowed                          = allowed;
+        cf_value_text(&v, "info", 4);
+        check(cf_def_refusal(&d, &v) == CF_REFUSAL_NONE, "a permitted spelling holds");
+        cf_value_text(&v, "trace", 5);
+        check(cf_def_refusal(&d, &v) == CF_REFUSAL_ALLOWED,
+              "another spelling is refused, sensitive or not");
+    }
+}
+
 int main(void) {
+    test_def_refusal();
     test_textual();
     test_bare_and_default();
     test_typed();

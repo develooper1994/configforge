@@ -90,5 +90,28 @@ try:
 except doctor.DoctorError as e:
     check("none of the reports" in str(e), "a key in none of the reports is refused")
 
+# Drift: the same two reports as one set. The port and host differ.
+drifted = doctor.drift(seq, doctor=DOCTOR)
+check(any(f.rule == "DRIFT" and f.level == "warning" for f in drifted),
+      "reports that disagree are a DRIFT warning")
+check(doctor.drift([seq[0], seq[0]], doctor=DOCTOR) == [],
+      "the same report twice has no drift")
+try:
+    doctor.drift(seq, key="no.such.key", doctor=DOCTOR)
+    check(False, "a key in none of the reports is refused")
+except doctor.DoctorError:
+    check(True, "a key in none of the reports is refused")
+listing = os.path.join(FIXTURES, "drift_files.txt")
+with open(listing, "w") as fh:
+    fh.write("\n".join(seq) + "\n")
+try:
+    from_file = doctor.drift([], files_from=listing, doctor=DOCTOR)
+finally:
+    os.remove(listing)
+check(sorted((f.rule, f.key) for f in from_file) == sorted((f.rule, f.key) for f in drifted),
+      "files_from gives the findings the arguments give")
+doctor.drift(seq, by_source=True, doctor=DOCTOR)
+check(True, "by_source runs")
+
 print(f"{checks} checks, {failures} failures")
 sys.exit(1 if failures else 0)
