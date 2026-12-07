@@ -33,6 +33,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_builder_track_misreads`, `cf_misreads` and `cf_misread_at` (experimental in 2.1, C-8a, D-121): a typed read of a key the contract does not define, or of another type, is recorded without a lock, and the report lists it under `"misreads"`
 - A deprecated key's definition can carry a migration (`cf_def.migrate`, C-9): a function run on each value written under the old name, whose result reaches the new key at the same rank, so `timeout_s = 30` becomes `timeout_ms` 30000; `explain()` says `(from timeout_s, converted)`; `examples/c/migration.c` shows it (D-122)
 - `cf_serve_report` and `cf_serve_options_init` (experimental in 2.1, C-10a, D-123): one HTTP/1.0 `GET /report` answered on a socket the program's own loop accepted, with the value-blind report; no thread, no state, POSIX
+- `configforge doctor pull unix:<path>` (C-10b) asks a running program for its value-blind report over a socket and writes it to standard output. `examples/c/serve.c` answers it from a `poll` loop with `cf_serve_report`.
 - The CERT C matrix (docs/compliance/Cert.md): every rule with how it is checked, held by gate.cert (D-236).
 - The Guide's "At the same time": what is guarded for threads, for several programs and one file, and for a reader of a file being written (Y-1).
 - MC/DC measured with GCC's condition coverage and held by a floor (EXTRA=mcdc, D-233)

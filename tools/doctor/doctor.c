@@ -384,7 +384,9 @@ static int usage(void) {
           "  configforge doctor history <report>... [--key <key>] [options]\n"
           "  configforge doctor blame   <key> <report>... [options]\n"
           "  configforge doctor drift   <report>... [--key <key>] [--by-source]"
-          " [--files-from <list>] [--min-reports <n>] [options]\n"
+          " [--files-from <list>] [--min-reports <n>] [options]\n",
+          stderr);
+    fputs("  configforge doctor pull    unix:<path>\n"
           "  configforge doctor --version\n"
           "\n",
           stderr);
@@ -528,6 +530,9 @@ int main(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "import-systemd") == 0) {
         return doctor_import_systemd(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "pull") == 0) {
+        return doctor_pull(argc - 2, argv + 2);
     }
     /* The version, and the commit it was built from when the build knew
        it: two Doctors of one version can still differ. */

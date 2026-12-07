@@ -32,7 +32,7 @@ static void help(FILE* to) {
     fputs("ConfigForge\n"
           "\n"
           "  configforge doctor <command> ...   reports: explain, dump, lint, diff,\n"
-          "                                     history, blame, import-*\n"
+          "                                     history, blame, pull, import-*\n"
           "  configforge gen ...                the contract: check files, write code\n"
           "  configforge codec <command> ...    documents: formats, detect, check,\n"
           "                                     dump, convert, format\n",
