@@ -2428,7 +2428,6 @@ static size_t unread_pass(const report* rs, size_t n, const char* key, cf_bool r
     for (j = 0; j < rs[0].nkeys; ++j) {
         const rkey* k    = &rs[0].keys[j];
         cf_bool     seen = CF_FALSE;
-        char        name[CF_KEY_MAX];
 
         if (!k->defined) {
             continue;
@@ -2446,6 +2445,8 @@ static size_t unread_pass(const report* rs, size_t n, const char* key, cf_bool r
         }
         ++count;
         if (record) {
+            char name[CF_KEY_MAX];
+
             doctor_key_name(k, name, sizeof name);
             finding(rs[0].D, "CFD023", "info", name,
                     "'%s' is defined but no report read it (%d report(s) given); a "

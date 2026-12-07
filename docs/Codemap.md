@@ -1605,16 +1605,15 @@
 - struct cf_codec 263-287
 - #define CF_ENCODER_STATE_MAX 293
 - struct cf_encoder_head 300-302
-- #define cfi_look_rows 347
-- struct cf_tlv_tag 451-467
-- struct cf_tlv_layout 472-485
-- #define CF_TLV_LAYOUT_INIT 487
-- #define cf_tlv_codec 506
-- struct cf_compose 510-519
-- #define CF_COMPOSE_INIT 521
-- #define cf_codec_compose 533
-- enum cf_detect_how 552-558
-- struct cf_detect 563-567
+- struct cf_tlv_tag 444-460
+- struct cf_tlv_layout 465-478
+- #define CF_TLV_LAYOUT_INIT 480
+- #define cf_tlv_codec 499
+- struct cf_compose 503-512
+- #define CF_COMPOSE_INIT 514
+- #define cf_codec_compose 526
+- enum cf_detect_how 545-551
+- struct cf_detect 556-560
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1728,21 +1727,21 @@
 - cf_codec_compose_sized 191-249
 - cf_codec_compose_sized 253-266
 `lib/serialize/src/detect.c`
-- struct trial 30-37
-- trial_mix 39-47
-- trial_event 49-55
-- trial_table 57-60
-- trial_array 62-72
-- trial_scalar 76-94
-- trial_end 96-99
-- trial_reserve_text 101-123
-- trial_reserve_work 125-128
-- trial_read 132-157
-- cfi_look_name 176-178
-- is_space 180-182
-- look_at 185-246
-- is_loose 250-253
-- cf_codec_detect 255-345
+- struct trial 32-39
+- trial_mix 41-49
+- trial_event 51-57
+- trial_table 59-62
+- trial_array 64-74
+- trial_scalar 78-96
+- trial_end 98-101
+- trial_reserve_text 103-125
+- trial_reserve_work 127-130
+- trial_read 134-159
+- is_space 165-167
+- look_at 170-231
+- is_loose 235-238
+- cf_codec_detect 240-330
+`lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
 - ini_emit_path 56-86
@@ -2413,39 +2412,39 @@
 - drift_key 2273-2341
 - drift_pass 2346-2377
 - note_set 2387-2396
-- unread_pass 2398-2458
-- cf_doctor_new 2464-2472
-- cf_doctor_free 2474-2486
-- cf_doctor_only_changed_file 2488-2512
-- cf_doctor_unchanged_count 2514-2516
-- cf_doctor_redact_all 2518-2522
-- cf_doctor_drift_by_source 2524-2528
-- cf_doctor_accept 2530-2540
-- cf_doctor_baseline 2542-2548
-- cf_doctor_severity 2550-2571
-- cf_doctor_severity_file 2573-2578
-- doctor_report_of 2582-2604
-- doctor_report_free 2606-2618
-- cf_doctor_lint_report 2620-2634
-- cf_doctor_lint_file 2636-2649
-- cf_doctor_lint 2651-2665
-- cf_doctor_diff_report 2667-2685
-- cf_doctor_diff_files 2687-2703
-- cf_doctor_diff 2705-2720
-- reports_release 2722-2730
-- reports_load 2735-2766
-- key_in_any 2768-2777
-- cf_doctor_history_files 2779-2797
-- cf_doctor_blame_files 2799-2821
-- cf_doctor_count 2823-2825
-- cf_doctor_finding 2827-2840
-- cf_doctor_count_at 2842-2859
-- cf_doctor_stale_count 2861-2873
-- cf_doctor_stale 2875-2894
-- cf_doctor_rule_count 2896-2898
-- cf_doctor_rule_id 2900-2902
-- cf_doctor_rule_text 2904-2913
-- cf_doctor_drift_files 2915-2957
+- unread_pass 2398-2459
+- cf_doctor_new 2465-2473
+- cf_doctor_free 2475-2487
+- cf_doctor_only_changed_file 2489-2513
+- cf_doctor_unchanged_count 2515-2517
+- cf_doctor_redact_all 2519-2523
+- cf_doctor_drift_by_source 2525-2529
+- cf_doctor_accept 2531-2541
+- cf_doctor_baseline 2543-2549
+- cf_doctor_severity 2551-2572
+- cf_doctor_severity_file 2574-2579
+- doctor_report_of 2583-2605
+- doctor_report_free 2607-2619
+- cf_doctor_lint_report 2621-2635
+- cf_doctor_lint_file 2637-2650
+- cf_doctor_lint 2652-2666
+- cf_doctor_diff_report 2668-2686
+- cf_doctor_diff_files 2688-2704
+- cf_doctor_diff 2706-2721
+- reports_release 2723-2731
+- reports_load 2736-2767
+- key_in_any 2769-2778
+- cf_doctor_history_files 2780-2798
+- cf_doctor_blame_files 2800-2822
+- cf_doctor_count 2824-2826
+- cf_doctor_finding 2828-2841
+- cf_doctor_count_at 2843-2860
+- cf_doctor_stale_count 2862-2874
+- cf_doctor_stale 2876-2895
+- cf_doctor_rule_count 2897-2899
+- cf_doctor_rule_id 2901-2903
+- cf_doctor_rule_text 2905-2914
+- cf_doctor_drift_files 2916-2958
 `tools/doctor/engine.h`
 - struct cand 21-33
 - struct rkey 35-54
