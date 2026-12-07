@@ -935,7 +935,8 @@ first user meets. In the order proposed:
   be compared" covers two reports that differ. Done when a gate built on
   a SHA-256 fingerprint is in the Guide, and a test gives a digest
   function of its own and reads its name back from the report.
-* ⬜ **A running program asked for its report.** Spring Boot's
+* 🟩 **A running program asked for its report.** (D-123,
+  [C-10a](plan/C-change-2.md#c-10a) and [C-10b](plan/C-change-2.md#c-10b)) Spring Boot's
   `/actuator/env`, kept within the library's rule that it owns no
   thread: a function that answers one request on a descriptor the
   program's own loop accepted, with the value-blind report, and

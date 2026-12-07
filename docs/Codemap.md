@@ -2326,11 +2326,11 @@
 - type_field 299-305
 - cmd_dump 307-340
 - cmd_explain 342-372
-- usage 374-426
-- load 429-436
-- read_list 445-512
-- main 514-551
-- run 553-791
+- usage 374-428
+- load 431-438
+- read_list 447-514
+- main 516-556
+- run 558-796
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
@@ -2482,6 +2482,16 @@
 - struct cf_finding 50-56
 - struct cf_doctor_gate 195-201
 - #define CF_DOCTOR_GATE_INIT 204
+`tools/doctor/pull.c`
+- pull_connect 29-59
+- pull_refuse 62-65
+- pull_short 68-72
+- pull_status 75-78
+- pull_length 81-91
+- pull_body 94-140
+- pull_receive 143-166
+- pull_report 169-189
+- doctor_pull 193-237
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68

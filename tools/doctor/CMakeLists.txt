@@ -30,7 +30,8 @@ add_executable(
   git.c
   spring.c
   dotnet.c
-  systemd.c)
+  systemd.c
+  pull.c)
 target_link_libraries(doctor PRIVATE configforge_doctor)
 set_target_properties(
   doctor
