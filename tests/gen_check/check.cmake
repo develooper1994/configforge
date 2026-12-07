@@ -43,6 +43,7 @@ set(R "${WORK}/r.json")
 gen_run(b 0 --schema "${SCHEMA}" --report "${R}" --unknown warn bad.toml)
 file(READ "${R}" report)
 expect(b_mark "${report}" "\"predicted\": true")
+expect(b_application "${report}" "\"application\": [{] \"name\": \"checkapp\"")
 expect(b_unknown "${report}" "\"server.prot\"")
 expect(b_place "${report}" "bad.toml:1")
 # (c) a refused candidate for server.port, from line 2.
@@ -89,5 +90,16 @@ gen_run(ok 0 --schema "${SCHEMA}" --report - good.toml)
 expect(ok "${gen_out}" "\"predicted\": true")
 expect_not(ok_secret "${gen_out}" "hunter2")
 expect(ok_sensitive "${gen_out}" "\"sensitive\": true")
+
+# Non-text root titles and nested titles are not the application's name.
+file(READ "${SCHEMA}" schema_text)
+string(REPLACE "\"title\": \"checkapp\","
+               "\"title\": 42, \"description\": \"checkapp\","
+               schema_text "${schema_text}")
+string(REPLACE "\"port\": {\"type\"" "\"port\": {\"title\": \"nested\", \"type\""
+               schema_text "${schema_text}")
+file(WRITE "${WORK}/untitled.json" "${schema_text}")
+gen_run(untitled 0 --schema "${WORK}/untitled.json" --report - good.toml)
+expect(untitled "${gen_out}" "\"application\": [{] \"name\": null")
 
 file(REMOVE_RECURSE "${WORK}")
