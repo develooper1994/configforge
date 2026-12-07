@@ -162,6 +162,8 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
  * The look at the first bytes
  * ------------------------------------------------------------------ */
 
+static const char* const look_orders[][CF_DETECT_LOOK_FORMATS] = CF_DETECT_LOOK_ORDERS;
+
 static cf_bool is_space(char c) {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n') ? CF_TRUE : CF_FALSE;
 }
@@ -296,7 +298,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     }
     nown = n;
     look = look_at(in->p, in->n);
-    for (i = 0; i < LOOK_FORMATS; ++i) {
+    for (i = 0; i < CF_DETECT_LOOK_FORMATS; ++i) {
         const cf_codec* c = cf_codec_by_name(look_orders[look][i]);
         if (cf_codec_can_read(c)) {
             order[n++] = c;

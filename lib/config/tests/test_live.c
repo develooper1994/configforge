@@ -341,11 +341,25 @@ static void test_nothing(void) {
     check(cf_live_get(NULL) == NULL && cf_live_pending(NULL) == NULL &&
               cf_live_generation(NULL) == 0,
           "reads of nothing");
-    check(cf_live_poll(NULL, &err) == CF_LIVE_FAILED &&
-              cf_live_reload(NULL, &err) == CF_LIVE_FAILED &&
-              cf_live_approve(NULL, &err) == CF_LIVE_FAILED &&
-              cf_live_wait(NULL, 0, &err) == CF_LIVE_FAILED,
-          "and changes of nothing");
+    check(cf_live_poll(NULL, &err) == CF_LIVE_FAILED && err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to poll") == 0,
+          "null poll reports its original capability error");
+    check(cf_live_reload(NULL, &err) == CF_LIVE_FAILED && err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to reload") == 0,
+          "null reload reports its original capability error");
+    check(cf_live_approve(NULL, &err) == CF_LIVE_FAILED &&
+              err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to approve") == 0,
+          "null approve reports its original capability error");
+    check(cf_live_wait(NULL, 0, &err) == CF_LIVE_FAILED &&
+              err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to poll") == 0,
+          "null wait reports its original poll capability error");
+    check(cf_live_rollback(NULL, NULL, &err) == CF_LIVE_FAILED &&
+              err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to roll back") == 0,
+          "null rollback reports its original capability error");
+    check(!cf_live_confirm(NULL), "null confirm changes nothing");
     check(cf_live_restarts(NULL, buf, sizeof buf) == 0 && buf[0] == '\0',
           "no restarts of nothing");
     cf_live_reject(NULL);

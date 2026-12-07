@@ -1422,13 +1422,12 @@ void cf_builder_unknown(cf_builder* b, cf_unknown_policy policy) {
 }
 
 void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode) {
-    size_t i;
+    if ((b != NULL) && ((mode == CF_INVALID_STRICT) || (mode == CF_INVALID_FALLBACK))) {
+        size_t i;
 
-    if (b == NULL || (mode != CF_INVALID_STRICT && mode != CF_INVALID_FALLBACK)) {
-        return;
-    }
-    for (i = 0; i < b->defs.count; ++i) {
-        b->defs.defs[i].on_invalid = mode;
+        for (i = 0; i < b->defs.count; ++i) {
+            b->defs.defs[i].on_invalid = mode;
+        }
     }
 }
 
@@ -3106,10 +3105,10 @@ size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf,
         }
         return 0;
     }
-    if (c->profile != NULL &&
-        (info == NULL ||
-         (info->profile == NULL &&
-          info->size >= offsetof(cf_report_info, profile) + sizeof(const char*)))) {
+    if ((c->profile != NULL) &&
+        ((info == NULL) ||
+         ((info->size >= (offsetof(cf_report_info, profile) + sizeof(const char*))) &&
+          (info->profile == NULL)))) {
         /* The library knows the profile; a caller's own, above, wins. */
         cf_report_info own = CF_REPORT_INFO_INIT;
 
@@ -3118,7 +3117,7 @@ size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf,
                is shorter), and `own` says so. */
             size_t n = (info->size < sizeof own) ? info->size : sizeof own;
 
-            memcpy(&own, info, n);
+            (void)memcpy(&own, info, n);
             own.size = n;
         }
         own.profile = c->profile;
