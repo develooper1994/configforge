@@ -33,6 +33,8 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-5b | Claude | claude/K-5b | 2026-12-07 | working |
+| X-19 | Claude | claude/X-19 | 2026-12-07 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 | K-10a | Claude | claude/K-10a | 2026-12-06 | working |
 | Y-34 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
