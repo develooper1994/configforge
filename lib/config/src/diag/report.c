@@ -413,6 +413,41 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
     return out.len;
 }
 
+/* Required definitions with no candidate belong in a predicted report:
+   Doctor's existing required-key rule reads selected:null. This writes
+   metadata only; it never inserts a value into the configuration. */
+static void report_missing_required(cf_sink* out, const cf_keyspace* ks,
+                                    const cf_defset* ds, cf_report_mode mode) {
+    size_t  i;
+    cf_bool comma = cf_ks_count(ks) != 0;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+        size_t        n = strlen(d->key);
+
+        if ((d->flags & CF_REQUIRED) == 0 || cf_ks_find(ks, d->key, n) != NULL) {
+            continue;
+        }
+        if (d->list_mode != CF_LIST_NONE) {
+            char   key[CF_KEY_MAX];
+            size_t length = cf_fmt(key, sizeof key, "%s.count", d->key);
+
+            /* The projected definition on a list's count carries REQUIRED. */
+            if (length < sizeof key && cf_ks_find(ks, key, length) != NULL) {
+                continue;
+            }
+        }
+        if (comma) {
+            cf_sink_putc(out, ',');
+        }
+        cf_sink_puts(out, "\n    ");
+        cf_sink_json_string(out, d->key, n);
+        cf_sink_puts(out, ": ");
+        report_key(out, ks, NULL, d, ds, NULL, mode, "    ", -1);
+        comma = CF_TRUE;
+    }
+}
+
 /* cf_report_info as 1.0 has it: the smallest a caller may pass. A member
    after `generated` is read only where info->size reaches it. */
 #define REPORT_INFO_SIZE_1_0 (offsetof(cf_report_info, generated) + sizeof(const char*))
@@ -432,6 +467,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
     cf_sink        out;
     size_t         i;
     cf_report_mode mode;
+    cf_bool        predicted;
 
     cf_sink_init(&out, buf, cap);
     if (ks == NULL || (info != NULL && (info->size < REPORT_INFO_SIZE_1_0 ||
@@ -441,13 +477,15 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
         return 0;
     }
     mode = (info != NULL) ? info->mode : CF_REPORT_BLIND;
+    predicted =
+        info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted;
 
     cf_sink_fmt(&out, "{\n  \"configforge_report\": %d,\n", CF_REPORT_SCHEMA);
     cf_sink_fmt(&out, "  \"mode\": \"%s\",\n",
                 (mode == CF_REPORT_FULL) ? "full" : "blind");
     cf_sink_puts(&out, "  \"profile\": ");
     report_quote_z(&out, (info != NULL) ? info->profile : NULL);
-    if (info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted) {
+    if (predicted) {
         cf_sink_puts(&out, ",\n  \"predicted\": true");
     }
     cf_sink_puts(&out, ",\n  \"application\": { \"name\": ");
@@ -529,6 +567,9 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
         cf_sink_puts(&out, ": ");
         report_key(&out, ks, e, d, ds, sv, mode, "    ",
                    (reads == NULL) ? -1 : (cf_ref_get(&reads[i]) != 0));
+    }
+    if (predicted) {
+        report_missing_required(&out, ks, ds, mode);
     }
     cf_sink_puts(&out, "\n  }");
     if (misreads != NULL) {

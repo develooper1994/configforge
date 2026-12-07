@@ -424,6 +424,14 @@ CF_NODISCARD CF_API cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds,
                                           cf_unknown_policy    unknown,
                                           cf_apply_report* report, cf_error* err);
 
+#if CF_INTERNAL_API
+/* Applies the contract for a predicted report only. Closed unknowns cannot
+   win under REJECT, and missing required keys are left unselected. */
+cf_bool cfi_defs_apply_predicted(cf_keyspace* ks, const cf_defset* ds,
+                                 const cf_rank_names* names, cf_unknown_policy unknown,
+                                 cf_apply_report* report, cf_error* err);
+#endif
+
 /* Definition defaults, as an ordinary source. Declared here because
    it is the one source that reads a definition set; it is implemented
    with the others.

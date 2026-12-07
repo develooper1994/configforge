@@ -102,4 +102,55 @@ file(WRITE "${WORK}/untitled.json" "${schema_text}")
 gen_run(untitled 0 --schema "${WORK}/untitled.json" --report - good.toml)
 expect(untitled "${gen_out}" "\"application\": [{] \"name\": null")
 
+# Readable invalid values are refusals in a report, not an input error.
+file(WRITE "${WORK}/range.toml" "server.port = 70000\n")
+file(WRITE "${WORK}/lower.toml" "server.port = 8080\n")
+gen_run(range_strict 1 --schema "${SCHEMA}" "${WORK}/range.toml")
+gen_run(range_default 0 --schema "${SCHEMA}" --report - "${WORK}/range.toml")
+set(range_default "${gen_out}")
+gen_run(range_reject 0 --schema "${SCHEMA}" --report - --unknown reject
+        "${WORK}/range.toml")
+if(NOT gen_out STREQUAL range_default)
+  message(FATAL_ERROR "report with implicit and explicit reject should match")
+endif()
+expect(range_refused "${gen_out}"
+       "range.toml:1:[0-9]+\", \"outcome\": \"rejected\"")
+expect(range_no_value "${gen_out}" "\"selected\": null")
+gen_run(range_fallback 0 --schema "${SCHEMA}" --report - --unknown reject
+        "${WORK}/lower.toml" "${WORK}/range.toml")
+expect(fallback_refused "${gen_out}"
+       "range.toml:1:[0-9]+\", \"outcome\": \"rejected\"")
+expect(fallback_winner "${gen_out}"
+       "\"selected\": [{] \"source\": \"[^\"]*lower.toml\"")
+
+# Reject keeps the unknown candidate without selecting it; warn stays eligible.
+file(WRITE "${WORK}/unknown.toml" "server.prot = 1\n")
+gen_run(unknown_strict 1 --schema "${SCHEMA}" "${WORK}/unknown.toml")
+gen_run(unknown_reject 0 --schema "${SCHEMA}" --report - --unknown reject
+        "${WORK}/unknown.toml")
+expect(unknown_refused "${gen_out}"
+       "unknown.toml:1:[0-9]+\", \"outcome\": \"rejected\"")
+expect(unknown_no_value "${gen_out}" "\"selected\": null")
+gen_run(unknown_warn 0 --schema "${SCHEMA}" --report - --unknown warn
+        "${WORK}/unknown.toml")
+expect(unknown_warn_winner "${gen_out}"
+       "\"selected\": [{] \"source\": \"[^\"]*unknown.toml\"")
+
+# Required-but-absent keys have neither a synthetic candidate nor a winner.
+file(READ "${SCHEMA}" required_schema)
+string(REPLACE "\"server\": {" "\"server\": { \"required\": [\"port\"],"
+               required_schema "${required_schema}")
+file(WRITE "${WORK}/required.json" "${required_schema}")
+file(WRITE "${WORK}/missing.toml" "log.level = \"info\"\n")
+gen_run(required_strict 1 --schema "${WORK}/required.json" "${WORK}/missing.toml")
+foreach(mode reject warn)
+  gen_run(required_${mode} 0 --schema "${WORK}/required.json" --report - --unknown
+          "${mode}" "${WORK}/missing.toml")
+  string(REPLACE "\r" "" required_report "${gen_out}")
+  set(definition "\"definition\": [{] \"type\": \"int\", \"required\": true[^\n]*")
+  set(no_value "\"candidates\": [[]\n +[]],\n +\"selected\": null")
+  expect(required_no_value "${required_report}"
+         "\"server.port\": [{]\n +${definition}\n +${no_value}")
+endforeach()
+
 file(REMOVE_RECURSE "${WORK}")
