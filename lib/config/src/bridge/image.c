@@ -211,6 +211,11 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
     w.strings = 0;
     w.p       = &p;
 
+    /* Reserved fields and alignment padding are part of the image. */
+    if (w.cap > 0u) {
+        memset(w.buf, 0, (w.cap < p.total) ? w.cap : p.total);
+    }
+
     w_at(&w, 0, "CFGB", 4);
     {
         char t[2];

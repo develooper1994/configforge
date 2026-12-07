@@ -382,31 +382,31 @@
 - w_u32 172-176
 - w_u64 178-182
 - w_text 186-194
-- cf_image_write 196-348
-- bad 354-356
-- region_fits 359-361
-- records_fit 368-373
-- cf_image_open 375-489
-- cf_image_count 491-493
-- read_value 495-529
-- cf_image_at 531-564
-- cf_image_get 566-593
-- image_origin 602-639
-- cf_image_load 641-661
-- cf_image_write 667-676
-- cf_image_open 678-686
-- cf_image_count 688-691
-- cf_image_at 693-701
-- cf_image_get 703-709
-- cf_image_load 711-717
-- struct image_state 725-731
-- image_load_src 733-758
-- image_destroy 760-762
-- cf_source_image_state_size 767-769
-- image_source_init 771-785
-- cf_source_image_mem 787-798
-- cf_source_image_file 800-807
-- cf_source_image_error 809-817
+- cf_image_write 196-353
+- bad 359-361
+- region_fits 364-366
+- records_fit 373-378
+- cf_image_open 380-494
+- cf_image_count 496-498
+- read_value 500-534
+- cf_image_at 536-569
+- cf_image_get 571-598
+- image_origin 607-644
+- cf_image_load 646-666
+- cf_image_write 672-681
+- cf_image_open 683-691
+- cf_image_count 693-696
+- cf_image_at 698-706
+- cf_image_get 708-714
+- cf_image_load 716-722
+- struct image_state 730-736
+- image_load_src 738-763
+- image_destroy 765-767
+- cf_source_image_state_size 772-774
+- image_source_init 776-790
+- cf_source_image_mem 792-803
+- cf_source_image_file 805-812
+- cf_source_image_error 814-822
 `lib/config/src/bridge/include.c`
 - struct inc_frame 40-43
 - struct inc_seg 45-48

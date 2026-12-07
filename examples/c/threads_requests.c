@@ -26,6 +26,9 @@ typedef struct reader {
 static cf_builder* build(void* user) {
     settings*   s = (settings*)user;
     cf_builder* b = cf_build(NULL);
+
+    /* Only the owner thread prepares the source pairs for a reload. */
+    s->pairs[0].value = s->port;
     cf_builder_int(b, "server.port", 8000, 1, 65535, 0);
     cf_builder_text(b, "log.level", "info", 0);
     cf_builder_memory(b, "settings", CF_RANK_USER_FILE, s->pairs, 2);
@@ -62,8 +65,7 @@ int main(void) {
     int       ok = 1;
     cf_live*  live;
 
-    s.pairs[0].value = s.port;
-    live             = cf_live_open(CF_LIVE_MANUAL, build, NULL, &s, NULL, &err);
+    live = cf_live_open(CF_LIVE_MANUAL, build, NULL, &s, NULL, &err);
     if (live == NULL) {
         return 1;
     }
