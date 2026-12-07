@@ -7,6 +7,10 @@ on:
     workflows: [ci]
     types: [completed]
     branches: [dev]
+  # Retry a tested candidate that was held while the prior release was
+  # unpublished. Unlike nightly.yml, this never dispatches or reruns CI.
+  schedule:
+    - cron: '23 4 * * *'
 
 permissions:
   contents: read
@@ -18,12 +22,14 @@ concurrency:
 jobs:
   release-ready:
     if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'dev' &&
       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.head_repository.id == github.event.repository.id &&
       github.event.workflow_run.event == 'workflow_dispatch' &&
-      github.event.workflow_run.display_title == 'ci full'
+      github.event.workflow_run.display_title == 'ci full')
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -31,6 +37,7 @@ jobs:
     outputs:
       ready: ${{ steps.check.outputs.ready }}
       main_sha: ${{ steps.check.outputs.main_sha }}
+      candidate_sha: ${{ steps.check.outputs.candidate_sha }}
     steps:
       # Only the already-active main workflow's helper is executed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -41,11 +48,39 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_RUN: ${{ github.event.workflow_run.id }}
         run: |
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[0-9]+$ ]]
+          set -o pipefail
           api="repos/$GITHUB_REPOSITORY"
+          case "$GITHUB_EVENT_NAME" in
+            schedule)
+              SHA=$(gh api "$api/git/ref/heads/dev" --jq .object.sha)
+              ;;
+            workflow_run)
+              SHA=$EVENT_SHA
+              [[ "$EVENT_RUN" =~ ^[0-9]+$ ]]
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_REPOSITORY_ID" =~ ^[0-9]+$ ]]
+          # Rank matching runs before checking their conclusion. A new queued
+          # or failed full run must never fall back to an older green run.
+          RUN_ID=$(gh api --paginate --slurp \
+            "$api/actions/workflows/ci.yml/runs?branch=dev&event=workflow_dispatch&head_sha=$SHA&per_page=100" |
+            jq -r --arg sha "$SHA" --arg rid "$GITHUB_REPOSITORY_ID" '
+              [.[].workflow_runs[] | select(
+                .path == ".github/workflows/ci.yml" and .display_title == "ci full" and
+                .event == "workflow_dispatch" and .head_branch == "dev" and
+                .head_sha == $sha and (.head_repository.id | tostring) == $rid and
+                (.repository.id | tostring) == $rid
+              )] | max_by([.created_at, .id]) |
+              select(.status == "completed" and .conclusion == "success") | .id')
+          if [[ -z "$RUN_ID" || ( "$GITHUB_EVENT_NAME" == workflow_run && "$RUN_ID" != "$EVENT_RUN" ) ]]; then
+            echo "No current successful full CI run for this candidate."
+            exit 0
+          fi
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           current=$(gh api "$api/git/ref/heads/main" --jq .object.sha)
           [[ "$current" =~ ^[0-9a-f]{40}$ ]]
           published=$(gh api "$api/releases/latest" --jq .tag_name)
@@ -61,7 +96,7 @@ jobs:
           gh api --paginate --slurp "$api/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > jobs.json
           python3 "$GITHUB_WORKSPACE/scripts/work/release_ready.py" \
             candidate-changelog.md candidate-plan.md main-changelog.md main-plan.md jobs.json "$published"
-          echo "main_sha=$current" >> "$GITHUB_OUTPUT"
+          printf 'main_sha=%s\ncandidate_sha=%s\n' "$current" "$SHA" >> "$GITHUB_OUTPUT"
 
   promote:
     needs: release-ready
@@ -75,7 +110,7 @@ jobs:
       - name: Advance main to the tested dev commit
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ needs.release-ready.outputs.candidate_sha }}
           CHECKED_MAIN: ${{ needs.release-ready.outputs.main_sha }}
         run: |
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
