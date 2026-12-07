@@ -48,18 +48,126 @@ static int contract_usage(void) {
  * check
  * ------------------------------------------------------------------ */
 
+typedef struct check_title {
+    cf_arena*   arena;
+    const char* title;
+    char*       scratch;
+    size_t      scratch_cap;
+    size_t      depth;
+    cf_bool     seen;
+} check_title;
+
+static cf_bool check_title_member(check_title* title, const char* name, size_t n) {
+    if (title->depth == 1 && !title->seen && name != NULL && n == 5 &&
+        memcmp(name, "title", 5) == 0) {
+        title->seen = CF_TRUE;
+        return CF_TRUE;
+    }
+    return CF_FALSE;
+}
+
+static cf_bool check_title_open(void* ctx, const char* name, size_t n) {
+    check_title* title = (check_title*)ctx;
+
+    (void)check_title_member(title, name, n);
+    ++title->depth;
+    return CF_TRUE;
+}
+
+static cf_bool check_title_close(void* ctx) {
+    check_title* title = (check_title*)ctx;
+
+    --title->depth;
+    return CF_TRUE;
+}
+
+static cf_bool check_title_scalar(void* ctx, const char* name, size_t n,
+                                  const cf_value* value, cf_bool textual,
+                                  const cf_loc* at) {
+    check_title* title = (check_title*)ctx;
+
+    (void)textual;
+    (void)at;
+    /* application is a C string. Do not give an embedded NUL a new meaning. */
+    if (check_title_member(title, name, n) && value->type == CF_TYPE_TEXT &&
+        memchr(value->u.t.p, '\0', value->u.t.n) == NULL) {
+        title->title = cf_arena_dup(title->arena, value->u.t.p, value->u.t.n);
+        return title->title != NULL;
+    }
+    return CF_TRUE;
+}
+
+static char* check_title_scratch(void* ctx, size_t n) {
+    check_title* title = (check_title*)ctx;
+
+    if (n > title->scratch_cap) {
+        char* p = (char*)realloc(title->scratch, n);
+
+        if (p == NULL) {
+            return NULL;
+        }
+        title->scratch     = p;
+        title->scratch_cap = n;
+    }
+    return title->scratch;
+}
+
+static cf_bool check_schema_title(const cf_blob* blob, cf_arena* arena,
+                                  const char** application, cf_error* err) {
+    check_title     title;
+    cf_doc_sink     sink;
+    const cf_codec* json = cf_codec_by_name("json");
+    cf_bool         ok;
+
+    memset(&title, 0, sizeof title);
+    title.arena = arena;
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = check_title_open;
+    sink.begin_array  = check_title_open;
+    sink.scalar       = check_title_scalar;
+    sink.end          = check_title_close;
+    sink.ctx          = &title;
+    sink.reserve_text = check_title_scratch;
+    ok                = cf_codec_decode(json, blob, &sink, err);
+    *application      = title.title;
+    free(title.scratch);
+    return ok;
+}
+
+static cf_bool check_report_schema(cf_builder* b, const char* path, cf_arena* arena,
+                                   const char** application, cf_error* err) {
+    cf_blob blob;
+
+    if (!cf_blob_file(&blob, arena, path, err)) {
+        cf_builder_abort(b);
+        return CF_FALSE;
+    }
+    if (!cf_builder_schema(b, blob.p, blob.n, path)) {
+        (void)cf_builder_create(b, err);
+        return CF_FALSE;
+    }
+    /* Resolve the contract and read its annotation from the same file bytes. */
+    if (!check_schema_title(&blob, arena, application, err)) {
+        cf_builder_abort(b);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 /* The report of what the files would configure, marked predicted, written
    whole or not at all to `path` ("-" is standard output). 0, or 2. */
-static int check_report(const cf_config* c, const char* path) {
+static int check_report(const cf_config* c, const char* path, const char* application) {
     cf_report_info info = CF_REPORT_INFO_INIT;
     cf_error       err  = CF_ERROR_INIT;
     size_t         need;
     char*          buf;
     int            rc = 0;
 
-    info.predicted = CF_TRUE;
-    need           = cf_report(c, &info, NULL, 0);
-    buf            = (need != 0) ? (char*)malloc(need + 1u) : NULL;
+    info.predicted   = CF_TRUE;
+    info.application = application;
+    need             = cf_report(c, &info, NULL, 0);
+    buf              = (need != 0) ? (char*)malloc(need + 1u) : NULL;
     if (buf == NULL || cf_report(c, &info, buf, need + 1u) != need) {
         free(buf);
         fprintf(stderr, "gen: cannot write the report\n");
@@ -80,6 +188,8 @@ static int check_report(const cf_config* c, const char* path) {
 int gen_check(int argc, char** argv) {
     const char*       schema        = NULL;
     const char*       report        = NULL;
+    const char*       application   = NULL;
+    cf_arena*         schema_arena  = NULL;
     cf_unknown_policy unknown       = CF_UNKNOWN_REJECT;
     cf_bool           unknown_given = CF_FALSE;
     cf_builder*       b;
@@ -124,7 +234,19 @@ int gen_check(int argc, char** argv) {
     }
     /* A schema that cannot be read is unusable input, not a finding
        about the files. */
-    if (!cf_builder_schema_file(b, schema)) {
+    if (report != NULL) {
+        schema_arena = cf_arena_new(NULL, 0);
+        if (schema_arena == NULL) {
+            cf_builder_abort(b);
+            fprintf(stderr, "gen: cannot start\n");
+            return 2;
+        }
+        if (!check_report_schema(b, schema, schema_arena, &application, &err)) {
+            fprintf(stderr, "gen: %s\n", err.message);
+            cf_arena_free(schema_arena);
+            return 2;
+        }
+    } else if (!cf_builder_schema_file(b, schema)) {
         (void)cf_builder_create(b, &err);
         fprintf(stderr, "gen: %s\n", err.message);
         return 2;
@@ -139,6 +261,7 @@ int gen_check(int argc, char** argv) {
         const char* arg = argv[i];
         if (arg == NULL) {
             cf_builder_abort(b);
+            cf_arena_free(schema_arena);
             return contract_usage();
         }
         if (strcmp(arg, "--schema") == 0 || strcmp(arg, "--report") == 0 ||
@@ -154,15 +277,17 @@ int gen_check(int argc, char** argv) {
             /* Nothing to report: a file that cannot be read, or a value
                the mode does not let through. Never a pass. */
             fprintf(stderr, "gen: %s\n", err.message);
+            cf_arena_free(schema_arena);
             return 2;
         }
         printf("%s\n", err.message);
         return 1;
     }
     if (report != NULL) {
-        int rc = check_report(c, report);
+        int rc = check_report(c, report, application);
 
         cf_config_free(c);
+        cf_arena_free(schema_arena);
         return rc;
     }
     printf("ok: %d file(s) hold to %s\n", nfiles, schema);
