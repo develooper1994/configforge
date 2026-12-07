@@ -683,6 +683,42 @@ static void test_fingerprint(void) {
     a1[16] = '0';
 }
 
+static void test_predicted_refusal(void) {
+    static const cf_pair pairs[] = {{"server.port", "70000"}};
+    cf_error             err     = CF_ERROR_INIT;
+    cf_builder*          b       = cf_build(NULL);
+    cf_report_info       info    = CF_REPORT_INFO_INIT;
+    cf_config*           cfg;
+    static char          buf[16384];
+
+    check(b != NULL, "report test builder");
+    if (b == NULL) {
+        return;
+    }
+    cf_builder_memory(b, "file", CF_RANK_USER_FILE, pairs, 1);
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    cfg = cf_builder_create(b, &err);
+    check(cfg != NULL, "build for report modes");
+    if (cfg == NULL) {
+        return;
+    }
+
+    (void)cf_report(cfg, &info, buf, sizeof buf);
+    has(buf, "70000", "observed blind keeps non-sensitive refused values");
+    info.predicted = CF_TRUE;
+    (void)cf_report(cfg, &info, buf, sizeof buf);
+    lacks(buf, "70000", "predicted blind omits the refused value and raw reason");
+    has(buf, "\"reason\": \"out of range\"", "fixed reason remains");
+    has(buf, "\"reason_kind\": \"range\"", "typed reason remains");
+    has(buf, "\"outcome\": \"rejected\"", "refused candidate remains");
+    has(buf, "\"value\": 8080", "valid fallback remains");
+    info.mode = CF_REPORT_FULL;
+    (void)cf_report(cfg, &info, buf, sizeof buf);
+    has(buf, "70000", "predicted full still keeps values");
+    cf_config_free(cfg);
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 1 << 16);
 
@@ -695,6 +731,7 @@ int main(void) {
     test_default_marks();
     test_invalid_modes();
     test_info_size();
+    test_predicted_refusal();
     test_report_is_valid_json(ar);
     test_explain_json(ar);
     test_replay();

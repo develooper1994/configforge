@@ -943,33 +943,33 @@
 - report_definition 97-163
 - report_file_of 167-187
 - report_format 193-211
-- report_candidate 213-313
-- report_key 320-383
-- cf_report_key_write 385-414
-- report_missing_required 419-449
-- cf_report_write 457-461
-- cfi_report_reads 463-599
-- struct schema_ctx 617-623
-- schema_item 627-645
-- schema_under 648-654
-- schema_segment 656-666
-- schema_indent 668-673
-- schema_annotations 675-694
-- schema_scalar 696-733
-- schema_leaf 735-751
-- schema_object 758-857
-- cf_schema_write 859-893
-- cf_schema_write 897-909
-- cf_report_key_write 911-924
-- cf_report_write 928-932
-- cfi_report_reads 934-948
-- struct replay_state 956-961
-- replay_load 970-1093
-- replay_load 1097-1106
-- replay_destroy 1110-1112
-- cf_source_replay_state_size 1117-1119
-- cf_source_replay 1121-1139
-- cf_source_replay_error 1141-1149
+- report_candidate 213-319
+- report_key 326-390
+- cf_report_key_write 392-421
+- report_missing_required 426-456
+- cf_report_write 464-468
+- cfi_report_reads 470-606
+- struct schema_ctx 624-630
+- schema_item 634-652
+- schema_under 655-661
+- schema_segment 663-673
+- schema_indent 675-680
+- schema_annotations 682-701
+- schema_scalar 703-740
+- schema_leaf 742-758
+- schema_object 765-864
+- cf_schema_write 866-900
+- cf_schema_write 904-916
+- cf_report_key_write 918-931
+- cf_report_write 935-939
+- cfi_report_reads 941-955
+- struct replay_state 963-968
+- replay_load 977-1100
+- replay_load 1104-1113
+- replay_destroy 1117-1119
+- cf_source_replay_state_size 1124-1126
+- cf_source_replay 1128-1146
+- cf_source_replay_error 1148-1156
 `lib/config/src/diag/serve.c`
 - enum srv_verdict 26-31
 - srv_wipe 34-40

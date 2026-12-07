@@ -49,9 +49,9 @@ expect(b_place "${report}" "bad.toml:1")
 # (c) a refused candidate for server.port, from line 2.
 expect(c "${report}" "bad.toml:2")
 expect(c_refused "${report}" "rejected")
-# (i) blind as every blind report is: a sensitive value is not written
-# (below, with good.toml's db.password); the others are, as in a report of a
-# running program.
+# (i) Keep the refusal and its place, but neither the rejected value nor raw reason.
+expect(b_refusal_kind "${report}" "\"reason\": \"out of range\", \"reason_kind\": \"range\"")
+expect_not(b_refused_value "${report}" "70000")
 
 # (h) the same inputs, the same bytes.
 set(R2 "${WORK}/r2.json")
@@ -116,12 +116,14 @@ endif()
 expect(range_refused "${gen_out}"
        "range.toml:1:[0-9]+\", \"outcome\": \"rejected\"")
 expect(range_no_value "${gen_out}" "\"selected\": null")
+expect_not(range_refused_value "${gen_out}" "70000")
 gen_run(range_fallback 0 --schema "${SCHEMA}" --report - --unknown reject
         "${WORK}/lower.toml" "${WORK}/range.toml")
 expect(fallback_refused "${gen_out}"
        "range.toml:1:[0-9]+\", \"outcome\": \"rejected\"")
 expect(fallback_winner "${gen_out}"
        "\"selected\": [{] \"source\": \"[^\"]*lower.toml\"")
+expect(fallback_usable_value "${gen_out}" "\"value\": 8080")
 
 # Reject keeps the unknown candidate without selecting it; warn stays eligible.
 file(WRITE "${WORK}/unknown.toml" "server.prot = 1\n")
