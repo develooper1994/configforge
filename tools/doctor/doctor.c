@@ -87,8 +87,7 @@ static int baseline_stale(const cf_doctor* D) {
     return (int)i;
 }
 
-static void sarif_quote(const char* t) {
-    putchar('"');
+static void sarif_text(const char* t) {
     for (; *t != '\0'; ++t) {
         unsigned char ch = (unsigned char)*t;
         if (ch == '"' || ch == '\\') {
@@ -100,6 +99,11 @@ static void sarif_quote(const char* t) {
             putchar((int)ch);
         }
     }
+}
+
+static void sarif_quote(const char* t) {
+    putchar('"');
+    sarif_text(t);
     putchar('"');
 }
 
@@ -134,11 +138,11 @@ static void print_sarif(const cf_doctor* D, const char* report_path) {
         printf("%s\n      { \"ruleId\": \"%s\", \"level\": \"%s\", \"message\": { "
                "\"text\": ",
                (i > 0) ? "," : "", f->id, sarif_level(f->level));
-        {
-            char text[CF_KEY_MAX + 520];
-            cf_fmt(text, sizeof text, "%s: %s", f->key, f->msg);
-            sarif_quote(text);
-        }
+        putchar('"');
+        sarif_text(f->key);
+        fputs(": ", stdout);
+        sarif_text(f->msg);
+        putchar('"');
         printf(" }, \"locations\": [{ \"physicalLocation\": { \"artifactLocation\": { "
                "\"uri\": ");
         /* A file and a line when the value came from one; otherwise the

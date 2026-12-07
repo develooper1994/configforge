@@ -2305,21 +2305,22 @@
 `tools/doctor/doctor.c`
 - text_field 47-72
 - baseline_stale 74-88
-- sarif_quote 90-104
-- sarif_level 106-110
-- print_sarif 112-163
-- md_cell 174-197
-- print_markdown 202-261
-- print_text 263-272
-- cand_line 280-291
-- type_field 295-301
-- cmd_dump 303-336
-- cmd_explain 338-368
-- usage 370-422
-- load 425-432
-- read_list 441-508
-- main 510-547
-- run 549-787
+- sarif_text 90-102
+- sarif_quote 104-108
+- sarif_level 110-114
+- print_sarif 116-167
+- md_cell 178-201
+- print_markdown 206-265
+- print_text 267-276
+- cand_line 284-295
+- type_field 299-305
+- cmd_dump 307-340
+- cmd_explain 342-372
+- usage 374-426
+- load 429-436
+- read_list 445-512
+- main 514-551
+- run 553-791
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
