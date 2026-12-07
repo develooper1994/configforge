@@ -492,7 +492,7 @@ Each is chosen to hurt a reader. A letter says the document exists in that forma
 | tomlc17 | TOML | nothing ConfigForge checks |
 | tomlpp | TOML | nesting-100 |
 | tinycbor | CBOR | int-past-int64, nesting-100 |
-| inih | INI | invalid-utf8 |
+| inih | INI | invalid-utf8, nesting-100 |
 | expat | XML | duplicate-key, nesting-100 |
 
 <!-- bench:static:end -->
