@@ -70,6 +70,10 @@ INI has no standard and no suite. Its reader is compared with Python's
 more differ on purpose, each in a table in `scripts/check/conformance.py`
 with its reason (docs/Formats.md names them).
 
+`.properties` is compared the same way with Java's `Properties.load(Reader)`
+(`scripts/check/PropsDump.java`, needs a JDK; skipped without one) on 64
+documents, 60 of the 61 compared read the same, and 3 more differ on purpose.
+
 YAML's valid count leaves out the documents the configuration model
 refuses by name - a top level that is not a mapping, a second document,
 a key that is not a scalar, an empty key, a tag of the writing

@@ -318,3 +318,12 @@ if(NOT CMAKE_CROSSCOMPILING)
       "${gen_refusal}")
   endif()
 endif()
+
+# A predicted report from files and a contract (`gen check --report`, D-214);
+# the files are tests/gen_check's.
+add_test(
+  NAME gen_check.report
+  COMMAND
+    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_check_work -P
+    ${CMAKE_SOURCE_DIR}/tests/gen_check/check.cmake)

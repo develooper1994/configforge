@@ -49,10 +49,11 @@ typedef struct cf_report_info {
     const char*    application;
     const char*    app_version;
     const char*    generated; /* ISO 8601; the caller supplies it   */
+    cf_bool        predicted; /* made from files, not a running program */
 } cf_report_info;
 
 /* clang-format off */
-#define CF_REPORT_INFO_INIT {sizeof(cf_report_info), CF_REPORT_BLIND, NULL, NULL, NULL, NULL}
+#define CF_REPORT_INFO_INIT {sizeof(cf_report_info), CF_REPORT_BLIND, NULL, NULL, NULL, NULL, CF_FALSE}
 /* clang-format on */
 
 /* Render the report. Measure-or-write: with a NULL buffer nothing is

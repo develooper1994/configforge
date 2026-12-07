@@ -347,6 +347,12 @@ CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
    a contract rather than documentation. */
 CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key,
                                        size_t keylen, size_t* distance);
+
+/* Whether `v`, a value of the definition's own type, is one the definition
+   permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
+   spelling, length). A value of another type is CF_REFUSAL_NONE. The
+   library's own test, with no message and no bound (D-115). */
+CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
 #endif /* CF_INTERNAL_API */
 
 /* The CF_SENSITIVE definition nearest `key` within the cutoff

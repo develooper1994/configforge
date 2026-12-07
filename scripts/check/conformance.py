@@ -705,6 +705,147 @@ def ini_configparser(conform, wrong_out, design_out):
     return good, total
 
 
+# java.util.Properties.load(Reader) over UTF-8, run by scripts/check/PropsDump.java
+# (JDK 11 or later, one JVM start for every case) against the library's
+# `.properties` reader. As INI_CASES: small documents compared as text, the
+# same keys with the same text or both refusing; a case that differs by
+# design says why and is checked to still differ (D-134). A document may be
+# bytes, for the one that is not UTF-8. The Unicode escape (a backslash, u
+# and four hex digits) is spelt as two joined strings: the C sources never
+# spell it (lib/serialize/src/properties.c).
+_U = "\\" + "u"
+PROPERTIES_CASES = (
+    # name, document, why they differ (None: they should agree)
+    ("plain", "a=1\n", None),
+    ("colon", "a:1\n", None),
+    ("space", "a 1\n", None),
+    ("tab-separator", "a\t1\n", None),
+    ("formfeed-separator", "a\f1\n", None),
+    ("spaces-around-equals", "  a  =  1  \n", None),
+    ("no-value", "a\n", None),
+    ("empty-value", "a=\n", None),
+    ("equals-in-value", "a=b=c\n", None),
+    ("colon-in-value", "a:b:c\n", None),
+    ("double-separator", "a==1\n", None),
+    ("leading-blank-lines", "\n\n\na=1\n", None),
+    ("hash-comment", "#c\na=1\n", None),
+    ("bang-comment", "!c\na=1\n", None),
+    ("indented-comment", "   # c\na=1\n", None),
+    ("comment-not-continued", "# c \\\na=1\n", None),
+    ("trailing-blanks-kept", "a=b  \n", None),
+    ("leading-value-blanks-dropped", "a=   b\n", None),
+    ("continuation", "a=b\\\n   c\n", None),
+    ("continuation-two", "a=b\\\n   c\\\n   d\n", None),
+    ("continuation-crlf", "a=b\\\r\n   c\r\n", None),
+    ("continuation-cr", "a=b\\\r   c\r", None),
+    ("continuation-blank-next", "a=b\\\n\nc=d\n", None),
+    ("continuation-at-eof", "a=b\\", None),
+    ("even-backslashes", "a=b\\\\\nc=d\n", None),
+    ("three-backslashes", "a=b\\\\\\\nc\n", None),
+    ("key-continued", "a\\\nb=1\n", None),
+    ("escape-tab", "a=x\\ty\n", None),
+    ("escape-newline", "a=x\\ny\n", None),
+    ("escape-cr", "a=x\\ry\n", None),
+    ("escape-formfeed", "a=x\\fy\n", None),
+    ("escape-backslash", "a=x\\\\y\n", None),
+    ("escape-unknown", "a=\\q\n", None),
+    ("escape-equals-in-key", "a\\=b=1\n", None),
+    ("escape-colon-in-key", "a\\:b=1\n", None),
+    ("unicode-escape", "a=" + _U + "0041\n", None),
+    ("unicode-escape-lower-hex", "a=" + _U + "00e9\n", None),
+    ("surrogate-pair-escapes", "a=" + _U + "d83d" + _U + "de00\n", None),
+    ("unicode-escape-short", "a=" + _U + "12\n", None),
+    ("unicode-escape-bad-digit", "a=" + _U + "00zz\n", None),
+    ("utf8-value", "a=é中\n", None),
+    ("utf8-key", "é=1\n", None),
+    ("bom-first-line", "\ufeffa=1\n", None),
+    ("duplicate-key", "a=1\na=2\n", None),
+    ("crlf", "a=1\r\nb=2\r\n", None),
+    ("lone-cr", "a=1\rb=2\r", None),
+    ("mixed-endings", "a=1\nb=2\r\nc=3\rd=4\n", None),
+    ("last-line-no-newline", "a=1", None),
+    ("empty-document", "", None),
+    ("only-comments", "# a\n! b\n", None),
+    ("many-keys", "".join(f"k{i}={i}\n" for i in range(40)), None),
+    ("dotted-keys", "a.b=1\na.c=2\n", None),
+    ("deep-dots", "a.b.c.d=1\n", None),
+    ("value-with-hash", "a=b # not a comment\n", None),
+    ("value-with-bang", "a=b ! not a comment\n", None),
+    ("percent-and-braces", "a=%(x)s ${y}\n", None),
+    ("long-value", "a=" + "x" * 300 + "\n", None),
+    ("key-with-space", "a\\ b=1\n", None),
+    ("key-with-hyphen", "my-key=1\n", None),
+    # The model's refusal of a table that is also a value is not the reader's:
+    # `conform --keys` shows the reader's keys, which are Java's two.
+    ("table-clash", "a=1\na.b=2\n", None),
+    # D-108 now covers .properties: the reader refuses the byte, as Java does.
+    ("invalid-utf8", b"a=\xff\n", None),
+    ("empty-key-equals", "=v\n", 'the key space has no empty key (D-24); Java reads the key ""'),
+    ("empty-key-colon", ":v\n", 'the key space has no empty key (D-24); Java reads the key ""'),
+    ("lone-surrogate-escape", "a=" + _U + "d800x\n",
+     "a surrogate escape that is half a pair is refused; Java keeps a lone surrogate char"),
+)
+
+
+def properties_read_reference(docs, tmp):
+    """Java's Properties.load(Reader) of each document: [{key: text} or None]."""
+    paths = []
+    for i, (_, text, _) in enumerate(docs):
+        path = os.path.join(tmp, f"p{i}.properties")
+        data = text if isinstance(text, bytes) else text.encode("utf-8")
+        with open(path, "wb") as f:
+            f.write(data)
+        paths.append(path)
+    dump = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PropsDump.java")
+    p = subprocess.run(["java", dump] + paths, check=False, capture_output=True, timeout=120)
+    if p.returncode != 0:
+        raise RuntimeError("PropsDump failed: " + p.stderr.decode("utf-8", "replace")[-300:])
+    out, cur = [None] * len(docs), None
+    for line in p.stdout.decode("utf-8", "replace").split("\n"):
+        if line.startswith("== "):
+            cur = int(line[3:])
+        elif line == "REFUSED":
+            out[cur] = None
+        elif line == "OK":
+            out[cur] = {}
+        elif cur is not None and out[cur] is not None and "\t" in line:
+            k, v = line.split("\t", 1)
+            out[cur][unescape(k)] = unescape(v)
+    return out
+
+
+def properties_read_library(conform, text, tmp):
+    """The library's reader's document as {key: text}, or None."""
+    path = os.path.join(tmp, "doc.properties")
+    data = text if isinstance(text, bytes) else text.encode("utf-8")
+    with open(path, "wb") as f:
+        f.write(data)
+    got = keys_of(conform, "properties", path)
+    return None if got is None else {k: v[1] for k, v in got.items()}
+
+
+def properties_java(conform, wrong_out, design_out):
+    """(agreed, compared) as ini_configparser, against Java's Properties;
+    None where there is no java."""
+    if shutil.which("java") is None:
+        return None
+    good = total = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        wants = properties_read_reference(PROPERTIES_CASES, tmp)
+        for (name, text, why), want in zip(PROPERTIES_CASES, wants):
+            got = properties_read_library(conform, text, tmp)
+            agree = want == got
+            if why is not None:
+                design_out.append((name, why, agree))
+                continue
+            total += 1
+            if agree:
+                good += 1
+            else:
+                wrong_out.append((name, want, got))
+    return good, total
+
+
 def floors(path):
     """The floor file: "<format> <valid> <invalid>" a line."""
     out = {}
@@ -829,6 +970,30 @@ def score(tmp):
                 failed = True
             elif ini_good > fv:
                 print(f"  above the floor {fv}: raise it in tests/conformance/floor.txt")
+    if only is None:
+        props_wrong, props_design = [], []
+        pj = properties_java(conform, props_wrong, props_design)
+        if pj is None:
+            print("properties-java: skipped, no java")
+        else:
+            pj_good, pj_all = pj
+            print(f"properties-java: read as Java's Properties.load reads {pj_good}/{pj_all}"
+                  f" ({len(props_design)} more differ by design, listed in PROPERTIES_CASES)")
+            for name, want, got in props_wrong:
+                print(f"  read differently: {name}: Java {want}, library {got}")
+            for name, why, agree in props_design:
+                if agree:
+                    print(f"  BY-DESIGN CASE NOW AGREES: {name} ({why}); take it off the table")
+                    failed = True
+                elif verbose:
+                    print(f"  by design: {name}: {why}")
+            if "properties-java" in floor:
+                fv = floor["properties-java"][0]
+                if pj_good < fv or pj_all < floor["properties-java"][1]:
+                    print(f"  BELOW THE FLOOR {fv}/{floor['properties-java'][1]}")
+                    failed = True
+                elif pj_good > fv:
+                    print(f"  above the floor {fv}: raise it in tests/conformance/floor.txt")
     for name, g, nv, b, ni, wv, wi, nm in out:
         extra = f" ({nm} more refused by the configuration model, by name)" if nm else ""
         print(f"{name}: valid accepted {g}/{nv}, invalid refused {b}/{ni}{extra}")

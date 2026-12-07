@@ -11,6 +11,8 @@
 #   CF_BASE_SHA   the base commit (the checkout needs fetch-depth: 0)
 #   CF_HEAD_SHA   the head commit; default HEAD
 #   CF_FILES      the patterns, one per line, each a git pathspec
+#   CF_SCHEMA     optional: a JSON Schema in the repository, read at the
+#                 head commit; the changed keys are flagged against it
 #   CF_MARKDOWN   where to write the Markdown; default configforge-changes.md
 #
 # Exits 0 whatever the diff finds: whether a pull request may merge is not
@@ -46,6 +48,25 @@ tmp="$(mktemp -d)" || exit 2
 trap 'rm -rf "$tmp"' EXIT
 printf '{}' >"$tmp/empty.json"
 
+schema_opts=()
+shown_schema=""
+if [ -n "${CF_SCHEMA:-}" ]; then
+  shown_schema="$(printf '%s\n' "$CF_SCHEMA" | tr -d '`' | tr -d '[:cntrl:]')"
+  if ! git show "$head_sha:$CF_SCHEMA" >"$tmp/contract.json" 2>/dev/null; then
+    echo "doctor: the schema $shown_schema cannot be read at the head commit" >&2
+    exit 2
+  fi
+  rc=0
+  "$CF_DIFF" --schema "$tmp/contract.json" -- "$tmp/contract.json" "$tmp/contract.json" \
+    >/dev/null 2>"$tmp/schema.err" || rc=$?
+  if [ "$rc" -eq 2 ]; then
+    reason="$(head -n 1 "$tmp/schema.err" | tr -d '`' | tr -d '[:cntrl:]')"
+    echo "doctor: the schema is refused: $reason" >&2
+    exit 2
+  fi
+  schema_opts=(--schema "$tmp/contract.json")
+fi
+
 {
   echo "<!-- configforge-changes -->"
   echo "### ConfigForge: changed configuration keys"
@@ -66,16 +87,16 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
   esac
   left="$tmp/left$ext"
   right="$tmp/right$ext"
-  opts=()
+  opts=("${schema_opts[@]+"${schema_opts[@]}"}")
   case "$status" in
     A)
       left="$tmp/empty.json"
-      opts=(--as-left json)
+      opts+=(--as-left json)
       git show "$head_sha:$path" >"$right" 2>/dev/null || : >"$right"
       ;;
     D)
       right="$tmp/empty.json"
-      opts=(--as-right json)
+      opts+=(--as-right json)
       git show "$CF_BASE_SHA:$path" >"$left" 2>/dev/null || : >"$left"
       ;;
     *)
@@ -92,6 +113,9 @@ while IFS= read -r -d '' status && IFS= read -r -d '' path; do
     echo "#### \`$shown\`"
     if [ "$rc" -eq 1 ]; then
       total="$(printf '%s\n' "$lines" | wc -l | tr -d ' ')"
+      if [ -n "$shown_schema" ]; then
+        printf '%s\n' "$lines" | awk -F'\t' '$3 ~ /out-of-range/ {r++} $3 ~ /secret/ {s++} END {if (r + s > 0) printf "**%d out of range, %d touch a secret**\n", r, s}'
+      fi
       echo '```'
       printf '%s\n' "$lines" | head -n "$max_lines"
       echo '```'
@@ -115,6 +139,10 @@ done < <(git diff --name-status --no-renames -z "$CF_BASE_SHA" "$head_sha" -- "$
     echo "$skipped more files changed and are not listed."
   fi
   echo
-  echo "Keys only: no value is shown. Which keys are out of range or touch a secret is not checked here yet."
+  if [ -n "$shown_schema" ]; then
+    echo "Keys only: no value is shown. Checked against \`$shown_schema\`: a key the contract does not define has no flag."
+  else
+    echo "Keys only: no value is shown. Give \`schema:\` to see which keys are out of range or touch a secret."
+  fi
 } >>"$out"
 echo "doctor: wrote the changed keys of ${listed:-0} file(s) to $out"

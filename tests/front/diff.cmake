@@ -107,7 +107,8 @@ check(
   b.json)
 
 set(usage "usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] ")
-string(APPEND usage "[--] LEFT RIGHT\n")
+string(APPEND usage "[--schema SCHEMA] [--] LEFT RIGHT\n")
+string(APPEND usage "       configforge diff --all [--as FORMAT] [--] FILE...\n")
 check(0 "${usage}" "" --help)
 check(2 "" "${usage}")
 check(2 "" "${usage}" a.json)
@@ -464,3 +465,200 @@ foreach(
     matrix-bad.json
     matrix.json)
 endforeach()
+
+# --schema: a key the contract gives a unit is compared by its value in it.
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/units.schema.json" DESTINATION "${WORK}")
+function(unit_case expected stdout left right)
+  file(WRITE "${WORK}/ul.json" "${left}")
+  file(WRITE "${WORK}/ur.json" "${right}")
+  check(
+    ${expected}
+    "${stdout}"
+    ""
+    --schema
+    units.schema.json
+    ul.json
+    ur.json)
+endfunction()
+unit_case(0 "" [[{"timeout":"30s","x":"SENTINEL"}]] [[{"timeout":30000,"x":"SENTINEL"}]])
+unit_case(0 "" [[{"timeout":"30s"}]] [[{"timeout":"30000ms"}]])
+unit_case(0 "" [[{"timeout":"1m30s"}]] [[{"timeout":"90s"}]])
+unit_case(1 "changed\t$[\"timeout\"]\n" [[{"timeout":"30s"}]] [[{"timeout":"31s"}]])
+unit_case(0 "" [[{"cache":{"limit":"1MiB"}}]] [[{"cache":{"limit":1048576}}]])
+unit_case(1 "changed\t$[\"cache\"][\"limit\"]\n" [[{"cache":{"limit":"1MiB"}}]]
+          [[{"cache":{"limit":"1MB"}}]])
+unit_case(1 "changed\t$[\"timeout\"]\n" [[{"timeout":"soon"}]] [[{"timeout":30}]])
+unit_case(1 "changed\t$[\"retries\"]\n" [[{"retries":"3"}]] [[{"retries":3}]])
+# The flags (D-115): a third field says what the contract says of the key.
+function(flag_case line left right)
+  unit_case(1 "${line}" "${left}" "${right}")
+endfunction()
+flag_case("changed\t$[\"port\"]\tout-of-range\n" [[{"port":8080,"x":"SENTINEL"}]]
+          [[{"port":70000,"x":"SENTINEL"}]])
+flag_case("changed\t$[\"port\"]\n" [[{"port":8080,"x":"SENTINEL"}]]
+          [[{"port":9090,"x":"SENTINEL"}]])
+flag_case("added\t$[\"port\"]\tout-of-range\n" [[{"x":"SENTINEL"}]]
+          [[{"port":0,"x":"SENTINEL"}]])
+flag_case("removed\t$[\"port\"]\n" [[{"port":99999,"x":"SENTINEL"}]] [[{"x":"SENTINEL"}]])
+flag_case("changed\t$[\"level\"]\tout-of-range\n" [[{"level":"info","x":"SENTINEL"}]]
+          [[{"level":"trace","x":"SENTINEL"}]])
+flag_case("changed\t$[\"level\"]\n" [[{"level":"info","x":"SENTINEL"}]]
+          [[{"level":"warn","x":"SENTINEL"}]])
+flag_case("changed\t$[\"password\"]\tsecret\n" [[{"password":"SENTINEL-1"}]]
+          [[{"password":"SENTINEL-2"}]])
+flag_case("added\t$[\"password\"]\tsecret\n" [[{"x":"SENTINEL"}]] [[{"password":"SENTINEL","x":"SENTINEL"}]])
+flag_case("removed\t$[\"password\"]\tsecret\n" [[{"password":"SENTINEL","x":"SENTINEL"}]] [[{"x":"SENTINEL"}]])
+flag_case("changed\t$[\"pin\"]\tout-of-range,secret\n" [[{"pin":1234}]] [[{"pin":12}]])
+flag_case("changed\t$[\"pin\"]\tsecret\n" [[{"pin":1234}]] [[{"pin":4321}]])
+flag_case("changed\t$[\"timeout\"]\tout-of-range\n" [[{"timeout":"30s"}]] [[{"timeout":"25h"}]])
+flag_case("changed\t$[\"timeout\"]\n" [[{"timeout":"30s"}]] [[{"timeout":"soon"}]])
+flag_case("changed\t$[\"hosts\"]\tout-of-range\n" [[{"hosts":[1,2]}]] [[{"hosts":[1,20]}]])
+flag_case("changed\t$[\"hosts\"]\n" [[{"hosts":[1,2]}]] [[{"hosts":[1,3]}]])
+flag_case("changed\t$[\"other\"]\n" [[{"other":1,"x":"SENTINEL"}]] [[{"other":99999,"x":"SENTINEL"}]])
+flag_case("changed\t$[\"a.b\"]\n" [[{"a.b":1}]] [[{"a.b":99999}]])
+# The same files without --schema: no third field anywhere.
+file(WRITE "${WORK}/ul.json" [[{"port":8080,"pin":1234,"password":"SENTINEL-1"}]])
+file(WRITE "${WORK}/ur.json" [[{"port":70000,"pin":12,"password":"SENTINEL-2"}]])
+check(
+  1
+  "changed\t$[\"password\"]\nchanged\t$[\"pin\"]\nchanged\t$[\"port\"]\n"
+  ""
+  ul.json
+  ur.json)
+# Without --schema nothing changes.
+file(WRITE "${WORK}/ul.json" [[{"timeout":"30s"}]])
+file(WRITE "${WORK}/ur.json" [[{"timeout":30000}]])
+check(
+  1
+  "changed\t$[\"timeout\"]\n"
+  ""
+  ul.json
+  ur.json)
+# An unreadable contract: refused before any file is read.
+execute_process(
+  COMMAND "${FRONT}" diff --schema nope.json ul.json ur.json
+  WORKING_DIRECTORY "${WORK}"
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE out
+  ERROR_VARIABLE err)
+if(NOT rc EQUAL 2
+   OR NOT out STREQUAL ""
+   OR NOT err MATCHES "^diff: schema refused: ")
+  message(FATAL_ERROR "diff --schema nope.json: rc=${rc} out=[${out}] err=[${err}]")
+endif()
+check(
+  2
+  ""
+  "${usage}"
+  --schema
+  units.schema.json
+  --schema
+  units.schema.json
+  ul.json
+  ur.json)
+if(HAVE_YAML)
+  file(WRITE "${WORK}/ul.yaml" "timeout: 30s\n")
+  check(
+    0
+    ""
+    ""
+    --schema
+    units.schema.json
+    ul.yaml
+    ur.json)
+endif()
+
+# --all: drift over N files (D-117), positions never names, no value.
+function(hfile n level flag)
+  set(body "\"log\":{\"level\":\"${level}\"},\"s\":\"SENTINEL-H\"")
+  if(flag)
+    string(APPEND body ",\"feature\":{\"flag\":true}")
+  endif()
+  file(WRITE "${WORK}/h${n}.json" "{${body}}")
+endfunction()
+foreach(n 1 2 3 4 5)
+  hfile(${n} info ON)
+endforeach()
+set(h h1.json h2.json h3.json h4.json h5.json)
+check(0 "" "" --all ${h})
+hfile(3 debug ON)
+check(1 "drift\t$[\"log\"][\"level\"]\t3\t1,2,4,5\n" "" --all ${h})
+hfile(3 info ON)
+hfile(5 info OFF)
+check(1 "drift\t$[\"feature\"][\"flag\"]\t-5\t1,2,3,4\n" "" --all ${h})
+hfile(3 debug ON)
+check(
+  1
+  "drift\t$[\"feature\"][\"flag\"]\t-5\t1,2,3,4\ndrift\t$[\"log\"][\"level\"]\t3\t1,2,4,5\n"
+  ""
+  --all
+  ${h})
+hfile(4 warn ON)
+hfile(5 info ON)
+check(
+  1
+  "drift\t$[\"log\"][\"level\"]\t3\t4\t1,2,5\n"
+  ""
+  --all
+  ${h})
+hfile(5 warn ON)
+check(
+  1
+  "drift\t$[\"log\"][\"level\"]\t3\t1,2\t4,5\n"
+  ""
+  --all
+  ${h})
+hfile(2 debug ON)
+hfile(5 info ON)
+hfile(4 warn ON)
+hfile(1 info ON)
+# groups: 1,5 / 2,3 / 4 -> 4 first, then ties by first file
+check(
+  1
+  "drift\t$[\"log\"][\"level\"]\t4\t1,5\t2,3\n"
+  ""
+  --all
+  ${h})
+# One group per input, including an absent key at the last position.
+foreach(n RANGE 1 4)
+  file(WRITE "${WORK}/u${n}.json" "{\"k\":${n}}")
+endforeach()
+file(WRITE "${WORK}/u5.json" "{}")
+check(1 "drift\t$[\"k\"]\t1\t2\t3\t4\t-5\n" ""
+      --all u1.json u2.json u3.json u4.json u5.json)
+file(WRITE "${WORK}/t1.json" [=[{"a":[1,2],"h":[{"n":1}],"m":[[1],[2]],"s":"SENTINEL"}]=])
+file(WRITE "${WORK}/t2.json" [=[{"a":[1,2],"h":[{"n":1}],"m":[[1],[2]],"s":"SENTINEL"}]=])
+file(WRITE "${WORK}/t3.json" [=[{"a":[2,1],"h":[{"n":2}],"m":[[1],[3]],"s":"SENTINEL"}]=])
+check(
+  1
+  "drift\t$[\"a\"]\t3\t1,2\ndrift\t$[\"h\"][0][\"n\"]\t3\t1,2\ndrift\t$[\"m\"][1]\t3\t1,2\n"
+  ""
+  --all
+  t1.json
+  t2.json
+  t3.json)
+file(WRITE "${WORK}/c1.cfg" [[{"k":1}]])
+file(WRITE "${WORK}/c2.cfg" [[{"k":2}]])
+check(1 "drift\t$[\"k\"]\t1\t2\n" "" --all --as json c1.cfg c2.cfg)
+check(1 "drift\t$[\"k\"]\t1\t2\n" "" --all --as json -- c1.cfg c2.cfg)
+if(HAVE_YAML)
+  file(WRITE "${WORK}/y1.yaml" "k: 1\n")
+  file(WRITE "${WORK}/y2.json" [[{"k":"2"}]])
+  check(1 "drift\t$[\"k\"]\t1\t2\n" "" --all y1.yaml y2.json)
+endif()
+file(WRITE "${WORK}/bad3.json" "{")
+check(2 "" "diff: input 3 refused\n" --all h1.json h2.json bad3.json)
+check(2 "" "diff: input 3 refused\n" --all h1.json h2.json missing.json)
+check(2 "" "diff: at least 2 and at most 1024 files\n" --all h1.json)
+check(2 "" "diff: at least 2 and at most 1024 files\n" --all)
+set(many)
+foreach(n RANGE 1 1025)
+  list(APPEND many h1.json)
+endforeach()
+check(2 "" "diff: at least 2 and at most 1024 files\n" --all ${many})
+check(2 "" "${usage}" --all --schema x h1.json h2.json)
+check(2 "" "${usage}" --all --as-left json h1.json h2.json)
+check(2 "" "${usage}" --all --as-right json h1.json h2.json)
+check(2 "" "${usage}" --all --as json --as json h1.json h2.json)
+check(2 "" "${usage}" h1.json --all h2.json)
+check(2 "" "${usage}" --as json --all h1.json h2.json)

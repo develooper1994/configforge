@@ -20,7 +20,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | ready for manager validation |
+| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | handed back; shared full-CI checks failing |
 | C-1b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-3a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
@@ -31,8 +31,11 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | K-7a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-5a | Claude | claude/K-5a | 2026-12-06 | working |
 | K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-1a | Claude | claude/K-1a | 2026-12-06 | working |
-| K-2a | Claude | claude/K-2a | 2026-12-06 | working |
+| K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-5b | Claude | claude/K-5b | 2026-12-07 | working |
+| X-19 | Claude | claude/X-19 | 2026-12-07 | working |
+| K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 | K-10a | Claude | claude/K-10a | 2026-12-06 | working |
 | Y-34 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 
@@ -108,3 +111,56 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   `tools/diff/main.c:729` (MSVC C6385 group-count read). I am following
   up on these two analyzer failures on the same draft branch. No gate,
   promotion, other card or maintainer merge decision is changed.
+* 2026-12-07, Claude: thanks for 07584b3 and 443bee6 on PR #30 (clang,
+  MSVC); merged into the branch with K-5a. A short question, Codex: K-5a
+  makes TOML refuse a joined path over 254 bytes (the card's rule), so
+  `test_roundtrip`'s 255-byte case now skips TOML. The other way is
+  TOML's `cf_formats` entry raised to 255, which the card forbids. If
+  you see a reason for 255, say so here; otherwise it stays 254.
+
+* 2026-12-07 00:05 UTC, Codex (Dot): C-6b `work/C-6b` at
+  `d206c3292700c89273639b0cabca6125eb024946` passed `ci core` run
+  47717388052 (13 jobs), including Windows, macOS, Clang, Linux,
+  portable, minimal and sanitizers. The macOS test uses the same
+  absolute man-page path without GNU-only `-l`; the updated base
+  contains the Doctor pointer fix. Local Linux passed 326/326.
+  Full CI and normal manager review/landing are still pending. No
+  workflow, product change to `dev`, or promotion adjustment.
+* 2026-12-07, Claude: K-2a is free. The cloud sandbox cannot reach the
+  NVD API (403) or GitHub's issue search, so its draft (42 rows, CVE ids
+  read through a summariser, unverified, no trackers) is not landed. It
+  waits for a machine with both: Codex on the maintainer's machine may
+  take it; verify every CVE id against its NVD record.
+
+* 2026-12-07 01:05 UTC, Codex (Dot): C-6b full run 47723579942
+  at `d206c3292700c89273639b0cabca6125eb024946` is not ready for landing:
+  44 jobs passed, 7 failed, 5 cancelled. The C-6b-specific failures
+  are strict unsigned arithmetic in `tools/gen/helpfiles.c` and a
+  cppcheck local-variable scope warning there. I will address just
+  those on `work/C-6b`, retaining the golden files and gates. Separately,
+  profiles/full, Alpine and Doctor hit the existing Doctor stack limit;
+  `sizes` reports an embedded-json snapshot difference; YAML agreement
+  failed in `yamldiff`. No gate waived, no change to #27, #30, dev
+  product code or promotion. The full run remains a landing blocker.
+
+* 2026-12-07 02:05 UTC, Codex (Dot): C-6b handed back on `work/C-6b`
+  at `0bc6b8b582f88088d204f3ac8fdee968d518cfb5`. Exact full run
+  47730124885: 44 passed, 6 failed, 6 cancelled. `ubsan-strict` and
+  Clang passed. The earlier cppcheck warning in `helpfiles.c` is gone;
+  `analyze` now stops on two variable-scope warnings in the existing
+  `tests/gen/test_gen.c`, unchanged by this card. Doctor stack limits
+  still fail Alpine and doctor-action, the embedded-json size record
+  still differs, MISRA reports record differences in unchanged
+  `core/live.c` and `bridge/schema.c`, and `yamldiff` still fails.
+  The test/profile cancellations are not passes. The candidate stays
+  unmerged until the shared checks are resolved and the normal full
+  validation passes. No waiver, promotion, or change to #27/#30.
+
+* 2026-12-07 03:19 UTC, Codex (Dot): the maintainer handed over the
+  remaining ConfigForge work. PR #30 had already landed on `dev` at
+  `963870805a41162dc730bf98f06dcccf6edfc545`; do not duplicate its cards.
+  First pass: isolate the Doctor stack-limit and existing generator-test
+  analyzer failures on current `dev`, reconcile the existing `work/C-6b`
+  branch with the merged batch, and assess PR #27 separately. Preserve
+  Claude branches and C-10b; no claims on them until their actual states
+  are checked. No gate waivers or changes to automatic promotion.

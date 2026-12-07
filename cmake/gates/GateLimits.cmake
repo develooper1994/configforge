@@ -25,7 +25,8 @@ file(READ "${SRC}/docs/Decisions.md" decisions)
 string(REGEX MATCHALL "D-[0-9]+" references "${have}")
 list(REMOVE_DUPLICATES references)
 foreach(ref IN LISTS references)
-  if(NOT decisions MATCHES "(^|\n)## ${ref}([ \t\n]|$)")
+  if(NOT EXISTS "${SRC}/docs/decisions/${ref}.md"
+     AND NOT decisions MATCHES "(^|\n)## ${ref}([ \t\n]|$)")
     message(
       FATAL_ERROR
         "docs/Limits.md names ${ref}, which docs/Decisions.md does not have")

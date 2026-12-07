@@ -433,8 +433,33 @@ static void test_policy_reorders(void) {
     cf_config_free(cfg);
 }
 
+/* A builder that keeps going past a refused value (D-214). */
+static void test_on_invalid(void) {
+    static const cf_pair bad[] = {{"server.port", "70000"}};
+    cf_error             err   = CF_ERROR_INIT;
+    cf_builder*          b     = cf_build(NULL);
+    cf_config*           c;
+
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    cf_builder_memory(b, "file", CF_RANK_SYS_FILE, bad, 1);
+    check(cf_builder_create(b, &err) == NULL, "a refused value fails the build");
+
+    b = cf_build(NULL);
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    cf_builder_memory(b, "file", CF_RANK_SYS_FILE, bad, 1);
+    cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "with a fallback mode the build goes on");
+    if (c != NULL) {
+        check(cf_get_int(c, "server.port", 0) == 8080, "and the default holds");
+        cf_config_free(c);
+    }
+    cf_builder_on_invalid(NULL, CF_INVALID_FALLBACK);
+}
+
 int main(void) {
     test_tier0();
+    test_on_invalid();
     test_policy();
     test_policy_reorders();
     test_policy_typo();

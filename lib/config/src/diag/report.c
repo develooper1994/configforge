@@ -24,6 +24,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #if CF_WITH_REPORT
@@ -412,10 +413,11 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
     return out.len;
 }
 
-/* cf_report_info as 1.0 has it: the smallest a caller may pass. When a
-   member is added, this stays the offset just past `generated`, and a
-   member after it is read only where info->size reaches it. */
-#define REPORT_INFO_SIZE_1_0 sizeof(cf_report_info)
+/* cf_report_info as 1.0 has it: the smallest a caller may pass. A member
+   after `generated` is read only where info->size reaches it. */
+#define REPORT_INFO_SIZE_1_0 (offsetof(cf_report_info, generated) + sizeof(const char*))
+#define REPORT_INFO_SIZE_PREDICTED                                                     \
+    (offsetof(cf_report_info, predicted) + sizeof(cf_bool))
 
 size_t cf_report_write(const cf_keyspace* ks, const cf_defset* ds,
                        const cf_source_view* sv, const cf_report_info* info, char* buf,
@@ -445,6 +447,9 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
                 (mode == CF_REPORT_FULL) ? "full" : "blind");
     cf_sink_puts(&out, "  \"profile\": ");
     report_quote_z(&out, (info != NULL) ? info->profile : NULL);
+    if (info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted) {
+        cf_sink_puts(&out, ",\n  \"predicted\": true");
+    }
     cf_sink_puts(&out, ",\n  \"application\": { \"name\": ");
     report_quote_z(&out, (info != NULL) ? info->application : NULL);
     cf_sink_puts(&out, ", \"version\": ");

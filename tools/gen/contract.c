@@ -38,7 +38,8 @@ static int contract_usage(void) {
     fputs("  configforge gen --schema <schema> [--lang <lang>] [--name "
           "<name>] "
           "[--out <file>] [--env-prefix <prefix> (man only)]\n"
-          "  configforge gen check --schema <schema> <file>...\n",
+          "  configforge gen check --schema <schema> [--report <path>|-] "
+          "[--unknown warn|reject] <file>...\n",
           stderr);
     return 2;
 }
@@ -47,18 +48,67 @@ static int contract_usage(void) {
  * check
  * ------------------------------------------------------------------ */
 
+/* The report of what the files would configure, marked predicted, written
+   whole or not at all to `path` ("-" is standard output). 0, or 2. */
+static int check_report(const cf_config* c, const char* path) {
+    cf_report_info info = CF_REPORT_INFO_INIT;
+    cf_error       err  = CF_ERROR_INIT;
+    size_t         need;
+    char*          buf;
+    int            rc = 0;
+
+    info.predicted = CF_TRUE;
+    need           = cf_report(c, &info, NULL, 0);
+    buf            = (need != 0) ? (char*)malloc(need + 1u) : NULL;
+    if (buf == NULL || cf_report(c, &info, buf, need + 1u) != need) {
+        free(buf);
+        fprintf(stderr, "gen: cannot write the report\n");
+        return 2;
+    }
+    if (strcmp(path, "-") == 0) {
+        if (fwrite(buf, 1, need, stdout) != need) {
+            rc = 2;
+        }
+    } else if (!cf_file_replace(path, buf, need, NULL, &err)) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        rc = 2;
+    }
+    free(buf);
+    return rc;
+}
+
 int gen_check(int argc, char** argv) {
-    const char* schema = NULL;
-    cf_builder* b;
-    cf_config*  c;
-    cf_error    err    = CF_ERROR_INIT;
-    int         nfiles = 0;
-    int         i;
+    const char*       schema        = NULL;
+    const char*       report        = NULL;
+    cf_unknown_policy unknown       = CF_UNKNOWN_REJECT;
+    cf_bool           unknown_given = CF_FALSE;
+    cf_builder*       b;
+    cf_config*        c;
+    cf_error          err    = CF_ERROR_INIT;
+    int               nfiles = 0;
+    int               i;
 
     for (i = 0; i < argc; ++i) {
-        if (strcmp(argv[i], "--schema") == 0 && i + 1 < argc && schema == NULL) {
+        const char* arg = argv[i];
+        if (arg == NULL) {
+            return contract_usage();
+        }
+        if (strcmp(arg, "--schema") == 0 && i + 1 < argc && argv[i + 1] != NULL &&
+            schema == NULL) {
             schema = argv[++i];
-        } else if (strncmp(argv[i], "--", 2) == 0) {
+        } else if (strcmp(arg, "--report") == 0 && i + 1 < argc &&
+                   argv[i + 1] != NULL && report == NULL) {
+            report = argv[++i];
+        } else if (strcmp(arg, "--unknown") == 0 && i + 1 < argc &&
+                   argv[i + 1] != NULL && !unknown_given) {
+            ++i;
+            if (strcmp(argv[i], "warn") == 0) {
+                unknown = CF_UNKNOWN_WARN;
+            } else if (strcmp(argv[i], "reject") != 0) {
+                return contract_usage();
+            }
+            unknown_given = CF_TRUE;
+        } else if (strncmp(arg, "--", 2) == 0) {
             return contract_usage();
         } else {
             ++nfiles;
@@ -79,18 +129,41 @@ int gen_check(int argc, char** argv) {
         fprintf(stderr, "gen: %s\n", err.message);
         return 2;
     }
-    cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+    cf_builder_unknown(b, unknown);
+    if (report != NULL && unknown == CF_UNKNOWN_WARN) {
+        /* A refused value is a refused candidate in the report, not the
+           end of it (D-214). */
+        cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    }
     for (i = 0; i < argc; ++i) {
-        if (strcmp(argv[i], "--schema") == 0) {
+        const char* arg = argv[i];
+        if (arg == NULL) {
+            cf_builder_abort(b);
+            return contract_usage();
+        }
+        if (strcmp(arg, "--schema") == 0 || strcmp(arg, "--report") == 0 ||
+            strcmp(arg, "--unknown") == 0) {
             ++i;
         } else {
-            cf_builder_file(b, argv[i], CF_RANK_USER_FILE, argv[i], NULL, 0);
+            cf_builder_file(b, arg, CF_RANK_USER_FILE, arg, NULL, 0);
         }
     }
     c = cf_builder_create(b, &err);
     if (c == NULL) {
+        if (report != NULL) {
+            /* Nothing to report: a file that cannot be read, or a value
+               the mode does not let through. Never a pass. */
+            fprintf(stderr, "gen: %s\n", err.message);
+            return 2;
+        }
         printf("%s\n", err.message);
         return 1;
+    }
+    if (report != NULL) {
+        int rc = check_report(c, report);
+
+        cf_config_free(c);
+        return rc;
     }
     printf("ok: %d file(s) hold to %s\n", nfiles, schema);
     cf_config_free(c);

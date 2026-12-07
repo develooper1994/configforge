@@ -164,6 +164,11 @@ struct cf_doctor {
     /* cf_doctor_redact_all: no value of any key is shown. */
     cf_bool redact_all;
     cf_bool by_source;
+
+    /* CFD023: the fewest reports it needs (0: 3), and the one note it
+       leaves when it declines. */
+    size_t unread_min;
+    char   note[200];
 };
 
 /* Reading reports. False with `err` set, worded for a person. */

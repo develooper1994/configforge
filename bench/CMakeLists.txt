@@ -26,6 +26,13 @@ set_target_properties(
              C_EXTENSIONS OFF)
 configforge_apply_warnings(cf_bench)
 
+# `cf_bench live-get` needs threads; a build without them prints a skip.
+find_package(Threads QUIET)
+if(CMAKE_USE_PTHREADS_INIT AND NOT CF_SINGLE_THREADED)
+  target_compile_definitions(cf_bench PRIVATE CF_BENCH_PTHREADS=1)
+  target_link_libraries(cf_bench PRIVATE Threads::Threads)
+endif()
+
 # The documents are the ones committed (bench/docs-1mib.fnv), and the gate on
 # instructions has its own tests (scripts/bench/test_gate.py).
 add_test(

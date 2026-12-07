@@ -16,6 +16,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_report.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #define SRV_HEAD_MAX 4096
@@ -262,7 +263,8 @@ cf_bool cf_serve_report(const cf_config* c, int fd, const cf_serve_options* opt,
                             "cf_serve_report: options did not start from "
                             "CF_SERVE_OPTIONS_INIT");
     }
-    if (o->info != NULL && o->info->size >= sizeof(cf_report_info) &&
+    if (o->info != NULL &&
+        o->info->size >= offsetof(cf_report_info, mode) + sizeof(cf_report_mode) &&
         o->info->mode == CF_REPORT_FULL) {
         return cf_error_set(err, CF_E_POLICY, NULL, NULL,
                             "cf_serve_report: a report served on a descriptor is "

@@ -93,6 +93,10 @@ inputs:
     description: The base commit the config files are compared with
     required: false
     default: ${{ github.event.pull_request.base.sha }}
+  schema:
+    description: A JSON Schema in the repository that is the configuration's contract; the changed keys are checked against it
+    required: false
+    default: ""
   show-values:
     description: Show the reports' values in the log, the summary and the comment - true or false; a secret's is never shown
     required: false
@@ -165,6 +169,7 @@ runs:
         CF_BUILD: ${{ runner.temp }}/cf-doctor
         CF_FILES: ${{ inputs.config }}
         CF_BASE_SHA: ${{ inputs.base-sha }}
+        CF_SCHEMA: ${{ inputs.schema }}
         CF_MARKDOWN: ${{ runner.temp }}/configforge-changes.md
         CF_SUMMARY: ${{ inputs.summary }}
         CF_ACTION: ${{ github.action_path }}

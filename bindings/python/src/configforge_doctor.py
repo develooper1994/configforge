@@ -26,6 +26,7 @@ __all__ = [
     "Finding",
     "blame",
     "diff",
+    "drift",
     "find_doctor",
     "history",
     "lint",
@@ -153,3 +154,18 @@ def blame(key, reports, baseline=None, severity=None, fail_on=None, doctor=None)
 def version(doctor=None):
     """Doctor's version, and the commit it was built from."""
     return _run(["--version"], doctor).strip()
+
+
+def drift(reports, key=None, by_source=False, files_from=None, baseline=None,
+          severity=None, fail_on=None, doctor=None):
+    """Where the reports disagree, as `doctor drift` finds it: rule DRIFT,
+    one finding a key. `reports` may be empty only when `files_from`
+    names a file listing them."""
+    args = ["drift"] + list(reports)
+    if key:
+        args += ["--key", key]
+    if by_source:
+        args += ["--by-source"]
+    if files_from:
+        args += ["--files-from", files_from]
+    return _findings(_run(args + _options(baseline, severity, fail_on), doctor))

@@ -165,13 +165,17 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
    the bytes is taken before a loose one is tried. A NULL is no format and
    is passed over. */
 #define LOOK_FORMATS 7
-static const char* const look_orders[5][LOOK_FORMATS] = {
+static const char* const look_orders[cfi_look_rows][LOOK_FORMATS] = {
     {"json", "json5", "toml", "xml", "yaml", "ini", NULL}, /* { or [ of JSON */
     {"xml", "json", "json5", "toml", "yaml", "ini", NULL}, /* <              */
     {"toml", "json", "json5", "xml", "ini", "yaml", NULL}, /* [section], key = */
     {"json", "json5", "toml", "xml", "yaml", "ini", NULL}, /* key: or anything else */
     /* a CBOR map's head or the self-describe tag */
     {"cbor", "json", "json5", "toml", "xml", "yaml", "ini"}};
+
+const char* cfi_look_name(size_t row, size_t i) {
+    return (row < cfi_look_rows && i < LOOK_FORMATS) ? look_orders[row][i] : NULL;
+}
 
 static cf_bool is_space(char c) {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n') ? CF_TRUE : CF_FALSE;

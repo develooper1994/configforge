@@ -1016,6 +1016,7 @@ first user meets. In the order proposed:
   `docs/decisions/D-NN.md`, linked from the index, so a reader opens
   one decision rather than scrolls past ninety. The Roadmap's finished
   items move to a page of their own, the Roadmap keeping what is left.
+  [G-1a](plan/G-guides.md#g-1a): the tools follow; [G-1b](plan/G-guides.md#g-1b): the split; [G-2](plan/G-guides.md#g-2): the finished items.
 * ⬜ **The serialization sources, laid out by what they share.** Today
   `lib/serialize/src/` is one file per format (about 10,900 lines; `toml.c`,
   `yamlparse.c`, `yaml.c`, `json.c` and `tlv.c` over 1,100 each). To
@@ -1040,7 +1041,8 @@ first user meets. In the order proposed:
     compile alone, never edited.
   Before MISRA (`docs/Compliance.md`) and before the P cards: moving the
   code after they have touched it is moving it twice. First step: a
-  table of the duplicated helpers across the readers, with line counts.
+  table of the duplicated helpers across the readers, with line counts:
+  table done (`docs/Layout.md`, kept true by `gate.helpers`; [X-18](plan/X-formats.md#x-18)).
 * 🟨 **Infrastructure behind abstractions.** Decided on 2026-11-19,
   every layer at once, in `docs/plan/A-architecture.md` (D-100 to
   D-108: the components under `lib/`, the vector library, one copy of
@@ -1322,7 +1324,7 @@ first user meets. In the order proposed:
   `lib/serialize/src/codec.c`, read through `cf_codec_by_name` and
   `cf_codec_at`). What is left is the capabilities beside each entry:
   the ways it can be read (DOM, events, in-situ, lazy) and what it
-  cannot hold. `detect.c`, Doctor, `codec convert` and the pair test
+  cannot hold (the pair test reads the list through `cf_format_at`, D-139; `detect.c`'s order tables are held to it by a test). `detect.c`, Doctor, `codec convert` and the pair test
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
@@ -1388,7 +1390,7 @@ The lens is meaning: a diff of values rather than of text, provenance,
 the contract's checks, secrets kept out. Four first steps, each mostly
 from parts that exist:
 
-* 🟨 **`configforge diff a.yaml b.json`: two files, any formats, compared
+* 🟩 **`configforge diff a.yaml b.json`: two files, any formats, compared
   by value.** What exists: `configforge doctor diff` compares two
   *reports* (a program's resolved configuration, `cf_report`).
   **Flat slice built (N-1):** `configforge diff` compares two plain
@@ -1397,34 +1399,36 @@ from parts that exist:
   Nested tables, named by their whole path, were built in N-5. The first
   array slice compares named arrays of scalars (card N-8), and N-14
   compares arrays of tables element by element. [C-1a](plan/C-change.md#c-1a)
-  compares arrays of arrays at one level. What is left: contract-aware
-  secret digests.
-  With a contract, units compared as values (`30s` is `30000ms`, with 1.10.0's durations
-  and sizes), which plain semantic diffs (dyff, graphtage) do not do.
+  compares arrays of arrays at one level.
+  With a contract (`--schema`, cards [C-1b](plan/C-change.md#c-1b), [C-3a](plan/C-change.md#c-3a)) units are compared as values (`30s` is `30000ms`,
+  durations and sizes) and a line says whether the new value is out of range and whether the key is a secret,
+  which plain semantic diffs (dyff, graphtage) do not do.
 * 🟩 **Git shows configuration changes by value** (card N-3: the difftool recipe). N-3 adds a
   [repository-local Git difftool recipe](Tools.md#git-difftool-for-json)
   for modified flat JSON mappings. It lists changed keys without values.
   The `textconv` driver for `git diff` and `git log -p` is built (card N-16:
   `configforge codec textconv`; values shown, unsorted, a refused file shown
   as it is). What is left: sorted output, and contract-aware redaction.
-* 🟨 **A pull request that changes configuration, reviewed without a
+* 🟩 **A pull request that changes configuration, reviewed without a
   report** (card N-15, dfc1fed). What exists: `actions/doctor` with `base` and
   `comment: true` diffs the base branch's report against the head's and
   keeps one comment on the pull request up to date; with `config:` it
   also diffs each matching file's base and head versions by the command
   above and keeps a second comment that lists the changed keys per file
-  (N-15, 1.9.0; keys only, never a value). What is left: checked against
-  the contract when one is in the repository, and the comment saying
-  which keys are out of range and which touch a secret.
+  (N-15, 1.9.0; keys only, never a value). With `schema:` (card [C-3b](plan/C-change.md#c-3b)) the
+  keys are checked against the contract in the repository, and the comment
+  says which are out of range and which touch a secret.
 * 🟨 **Drift across many hosts.** What exists: `doctor diff` compares
   two environments, origin drift is CFD002, and `doctor drift` (N-17,
   1.9.0) reads two to 1024 reports, one a host, and says for each key the
   hosts do not all agree on which reports hold which value, the odd ones
   first; a secret is never shown, and the exit status says whether the set
   is the same. [C-4a](plan/C-change.md#c-4a) adds `--by-source` to compare
-  source kinds and `--files-from` to read a list of reports. What is left
-  is drift across N configuration files ([C-4b](plan/C-change.md#c-4b))
-  and the Python binding ([C-4c](plan/C-change.md#c-4c)).
+  source kinds and `--files-from` to read a list of reports.
+  `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
+  over N configuration files; ~~the Python binding~~
+  ([C-4c](plan/C-change.md#c-4c)) is done. What is left: checking drift
+  against the contract.
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)
@@ -1493,13 +1497,13 @@ maintainer; each is a card to write.
    test that can be written.
 3. **`configforge diff` with the contract** (People who change
    configuration). Arrays of tables (N-14) and one level of arrays of
-   arrays ([C-1a](plan/C-change.md#c-1a)) are done. Units compared as
-   values (`30s` is `30000ms`) remain; N-1, N-5 and N-8 did the scalar cases.
+   arrays ([C-1a](plan/C-change.md#c-1a)) are done, and so are units compared as
+   values (`30s` is `30000ms`, [C-1b](plan/C-change.md#c-1b)) and the flags `out-of-range` and `secret` ([C-3a](plan/C-change.md#c-3a)); N-1, N-5 and N-8 did the scalar cases.
 4. **A pull request that changes configuration, reviewed without a
    report** (People who change configuration). Done in 1.9.0 (card N-15):
-   the comment lists the changed keys. What waits is the contract read by
-   `configforge diff`: which keys are out of range and which touch a
-   secret.
+   the comment lists the changed keys. Done with `schema:` (card [C-3b](plan/C-change.md#c-3b)): the
+   contract read by `configforge diff` says which keys are out of range and
+   which touch a secret.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
@@ -1512,9 +1516,9 @@ maintainer; each is a card to write.
 7. **Drift across many hosts** (People who change configuration).
    Done in 1.9.0 (card N-17): `doctor drift` groups N reports by value, per
    key. [C-4a](plan/C-change.md#c-4a) adds source-kind comparison and
-   report lists. What waits is drift across N configuration files
-   ([C-4b](plan/C-change.md#c-4b)) and the Python binding
-   ([C-4c](plan/C-change.md#c-4c)).
+   report lists; `configforge diff --all` ([C-4b](plan/C-change.md#c-4b))
+   does it over N configuration files; ~~the Python binding~~
+   ([C-4c](plan/C-change.md#c-4c)) is done.
 8. **Git's `textconv` driver for configuration** (card N-16) (People who change
    configuration). N-3 gave the difftool for flat JSON; a driver makes
    `git diff` and `git log -p` show changes by value in every format.
