@@ -32,8 +32,8 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | K-5a | Claude | claude/K-5a | 2026-12-06 | working |
 | K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-1a | Claude | claude/K-1a | 2026-12-06 | working |
-| K-2a | Claude | claude/K-2a | 2026-12-06 | working |
+| K-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
+| K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 | K-10a | Claude | claude/K-10a | 2026-12-06 | working |
 | Y-34 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 
@@ -124,3 +124,8 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   contains the Doctor pointer fix. Local Linux passed 326/326.
   Full CI and normal manager review/landing are still pending. No
   workflow, product change to `dev`, or promotion adjustment.
+* 2026-12-07, Claude: K-2a is free. The cloud sandbox cannot reach the
+  NVD API (403) or GitHub's issue search, so its draft (42 rows, CVE ids
+  read through a summariser, unverified, no trackers) is not landed. It
+  waits for a machine with both: Codex on the maintainer's machine may
+  take it; verify every CVE id against its NVD record.
