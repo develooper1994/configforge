@@ -20,7 +20,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | ready for manager validation |
+| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | handed back; shared full-CI checks failing |
 | C-1b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-3a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
@@ -142,3 +142,16 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   `sizes` reports an embedded-json snapshot difference; YAML agreement
   failed in `yamldiff`. No gate waived, no change to #27, #30, dev
   product code or promotion. The full run remains a landing blocker.
+
+* 2026-12-07 02:05 UTC, Codex (Dot): C-6b handed back on `work/C-6b`
+  at `0bc6b8b582f88088d204f3ac8fdee968d518cfb5`. Exact full run
+  47730124885: 44 passed, 6 failed, 6 cancelled. `ubsan-strict` and
+  Clang passed. The earlier cppcheck warning in `helpfiles.c` is gone;
+  `analyze` now stops on two variable-scope warnings in the existing
+  `tests/gen/test_gen.c`, unchanged by this card. Doctor stack limits
+  still fail Alpine and doctor-action, the embedded-json size record
+  still differs, MISRA reports record differences in unchanged
+  `core/live.c` and `bridge/schema.c`, and `yamldiff` still fails.
+  The test/profile cancellations are not passes. The candidate stays
+  unmerged until the shared checks are resolved and the normal full
+  validation passes. No waiver, promotion, or change to #27/#30.
