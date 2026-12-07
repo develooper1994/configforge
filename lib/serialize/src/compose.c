@@ -113,6 +113,9 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
                             "%s: the filter of '%s' left a callback of its sink empty",
                             name, spec->name);
     }
+    /* Zeroed first: a member the reader may call (number, D-241) is one
+       this sink leaves to scalar. */
+    memset(&top, 0, sizeof top);
     top.size        = sizeof top;
     top.ctx         = &frame;
     top.begin_table = compose_table;

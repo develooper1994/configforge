@@ -19,6 +19,7 @@
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_report.h"
@@ -56,6 +57,7 @@ struct cf_builder {
     cf_bool           track_reads;
     cf_bool           track_misreads;
     cf_bool           predicted;
+    cf_bool           keep_numbers; /* cf_number_options.keep_text (D-241) */
 
     /* The first failure, held until create reports it. A definition
        block should read as a block rather than as an error check after
@@ -1434,6 +1436,35 @@ void cf_builder_track_reads(cf_builder* b) {
     }
 }
 
+void cf_number_options_init(cf_number_options* o) {
+    if (o != NULL) {
+        memset(o, 0, sizeof *o);
+        o->size      = sizeof(cf_number_options);
+        o->keep_text = CF_FALSE;
+        o->underflow = CF_UNDERFLOW_ZERO;
+        o->nonfinite = CF_NONFINITE_REFUSE;
+    }
+}
+
+cf_bool cf_builder_numbers(cf_builder* b, const cf_number_options* o) {
+    cf_error e = CF_ERROR_INIT;
+
+    if (b == NULL || b->failed) {
+        return CF_FALSE;
+    }
+    if (o == NULL) {
+        b->keep_numbers = CF_FALSE;
+        return CF_TRUE;
+    }
+    if (o->size < offsetof(cf_number_options, nonfinite) + sizeof(int)) {
+        cf_error_set(&e, CF_E_POLICY, NULL, NULL, "number options of an unknown size");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    b->keep_numbers = o->keep_text ? CF_TRUE : CF_FALSE;
+    return CF_TRUE;
+}
+
 void cf_builder_track_misreads(cf_builder* b) {
     if (b != NULL) {
         b->track_misreads = CF_TRUE;
@@ -1895,6 +1926,61 @@ static cf_bool config_rename_all(cf_config* c, cf_error* e) {
     return ok;
 }
 
+/* Whether `lit`, a text a textual source wrote, is the literal of the
+   number `v` its candidate became: it reads back as that same value. Not
+   so for a unit's text or a reference's (D-241). */
+static cf_bool number_text_is(const char* lit, const cf_value* v) {
+    cf_value back;
+
+    memset(&back, 0, sizeof back);
+    if (!cf_value_from_text(v->type, lit, strlen(lit), &back)) {
+        return CF_FALSE;
+    }
+    return cf_value_equal(&back, v);
+}
+
+/* Every selected number's text, when the builder kept them (D-241): the
+   literal its reader gave, the text its textual source wrote when that
+   reads back as the value, else the shortest text that reads back. */
+static cf_bool config_number_texts(cf_config* c) {
+    size_t i;
+
+    if (c->keys.number_text == NULL) {
+        return CF_TRUE;
+    }
+    for (i = 0; i < cf_ks_count(&c->keys); ++i) {
+        const cf_entry*     e     = cf_ks_at(&c->keys, i);
+        const cf_candidate* sc    = (e != NULL) ? e->selected : NULL;
+        cf_bool             typed = CF_FALSE;
+        const char*         lit;
+        char                buf[40];
+        size_t              n;
+
+        if (sc == NULL ||
+            (sc->value.type != CF_TYPE_INT && sc->value.type != CF_TYPE_REAL)) {
+            continue;
+        }
+        lit = cfi_ks_number_text(&c->keys, sc, &typed);
+        if (lit != NULL && (typed || number_text_is(lit, &sc->value))) {
+            continue;
+        }
+        if (sc->value.type == CF_TYPE_INT) {
+            n = cf_i64_to_text(sc->value.u.i, buf, sizeof buf);
+        } else {
+#if CF_WITH_REAL
+            n = cf_f64_to_text(sc->value.u.r, buf, sizeof buf);
+#else
+            n = 0;
+#endif
+        }
+        if (n == 0 || n >= sizeof buf ||
+            !cfi_ks_set_number_text(&c->keys, sc, buf, n)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
 cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     cf_error   e = CF_ERROR_INIT;
     cf_config* c;
@@ -2021,6 +2107,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
     cfi_ks_expect(&c->keys, b->expect); /* a reload's guess; zero for none */
     config_ks_sizing(&c->keys, &c->defs);
+    if (b->keep_numbers && !cfi_ks_keep_numbers(&c->keys)) {
+        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
+        return create_failed(b, err, &e, &e);
+    }
 
     /* A derived configuration's inheritance: every candidate the
        original held, at the rank it had. Loaded before the sources, not
@@ -2212,6 +2302,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
             return create_failed(b, err, &e, &e);
         }
     }
+    if (!config_number_texts(c)) {
+        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
+        return create_failed(b, err, &e, &e);
+    }
     /* After the definitions, which may add keys. One more than the
        count, so an empty configuration still says it tracks. */
     if (b->track_reads) {
@@ -2394,6 +2488,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     /* Tracking travels, the reads do not: each snapshot records what
        was read through it. */
     b->track_reads    = (base->reads != NULL) ? CF_TRUE : CF_FALSE;
+    b->keep_numbers   = (base->keys.number_text != NULL) ? CF_TRUE : CF_FALSE;
     b->track_misreads = (base->misreads != NULL) ? CF_TRUE : CF_FALSE;
     /* So does the digest key (D-85): a derived configuration's secrets
        are digested as the original's were. */
@@ -2974,6 +3069,27 @@ const char* cf_get_text_n(const cf_config* c, const char* key, size_t* len,
         *len = (fallback != NULL) ? strlen(fallback) : 0;
     }
     return fallback;
+}
+
+const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len) {
+    const cf_value*     v;
+    const cf_candidate* sc;
+    const char*         lit;
+
+    if (c == NULL || key == NULL || c->keys.number_text == NULL) {
+        return NULL;
+    }
+    v = lookup_as(c, key, CF_TYPE_NULL);
+    if (v == NULL || (v->type != CF_TYPE_INT && v->type != CF_TYPE_REAL)) {
+        return NULL;
+    }
+    sc  = (const cf_candidate*)(const void*)((const char*)v -
+                                             offsetof(cf_candidate, value));
+    lit = cfi_ks_number_text(&c->keys, sc, NULL);
+    if (lit != NULL && len != NULL) {
+        *len = strlen(lit);
+    }
+    return lit;
 }
 
 #if CF_WITH_REAL

@@ -280,9 +280,10 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     return f->failed ? CF_FALSE : CF_TRUE;
 }
 
-static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                         cf_bool textual, const cf_loc* at) {
-    cf_flatten* f = (cf_flatten*)ctx;
+/* A scalar; `lit` is a typed number's literal, or NULL (D-241). */
+static cf_bool fl_value(cf_flatten* f, const char* name, size_t n, const cf_value* v,
+                        cf_bool textual, const cf_loc* at, const char* lit,
+                        size_t litlen) {
     size_t      saved;
     char        where[CF_KEY_MAX];
     const char* at_text = NULL;
@@ -332,6 +333,9 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     if (textual) {
         ok = cf_ks_add_text(f->ks, f->path, f->plen, f->rank, v->u.t.p, v->u.t.n,
                             at_text);
+    } else if (lit != NULL) {
+        ok = cfi_ks_add_number(f->ks, f->path, f->plen, f->rank, v, lit, litlen,
+                               at_text);
     } else {
         /* Typed, and still written by somebody: a JSON string can
            carry ${ as easily as an environment variable can. */
@@ -342,6 +346,16 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         f->failed = CF_TRUE;
     }
     return ok;
+}
+
+static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual, const cf_loc* at) {
+    return fl_value((cf_flatten*)ctx, name, n, v, textual, at, NULL, 0);
+}
+
+static cf_bool fl_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                         const char* text, size_t len, const cf_loc* at) {
+    return fl_value((cf_flatten*)ctx, name, n, v, CF_FALSE, at, text, len);
 }
 
 static cf_bool fl_end(void* ctx) {
@@ -437,6 +451,7 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->sink.reserve_text = fl_reserve_text;
     f->sink.reserve_work = fl_reserve_work;
     f->sink.key_limit    = ks->key_limit;
+    f->sink.number       = fl_number;
     return CF_TRUE;
 }
 

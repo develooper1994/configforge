@@ -314,6 +314,16 @@ class cf_def(Structure):
     ]
 
 
+class cf_number_options(Structure):
+    _fields_ = [("size", c_size_t), ("keep_text", c_int),
+                ("underflow", c_int), ("nonfinite", c_int)]
+
+
+# Present from the library that keeps a number's text (K-10a, D-241).
+_declare("cf_number_options_init", None, POINTER(cf_number_options), optional=True)
+_declare("cf_builder_numbers", c_int, B, POINTER(cf_number_options), optional=True)
+_declare("cf_get_number_text", c_char_p, C, c_char_p, POINTER(c_size_t), optional=True)
+HAVE_NUMBER_TEXT = hasattr(lib, "cf_get_number_text")
 _declare("cf_def_init_sized", None, POINTER(cf_def), c_size_t, c_int, c_char_p)
 _declare("cf_builder_define", c_int, B, POINTER(cf_def))
 
