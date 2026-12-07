@@ -295,6 +295,9 @@ Each writes a whole graph - Graphviz DOT (`dot -Tsvg`) or Mermaid - so the file 
 given to the renderer as it is. They were run against a fixture report
 (`tests/doctor/graph_jq.cmake` runs them again on every build where jq is installed,
 and says `skipped` where it is not; `tests/doctor/graph.expected` holds what they print).
+Mermaid IDs encode the whole label with an identifier-safe Base64 spelling.
+Labels stay readable, and distinct keys such as `paths.root` and
+`paths_root` cannot share a node.
 
 Which keys does a value come from? A reference is `${key}`: keys, no nesting
 (Decisions.md, D-10), so one pattern finds them all:
@@ -309,7 +312,7 @@ Which keys does a value come from? A reference is `${key}`: keys, no nesting
 
 ```jq
 # mermaid-references
-def id: gsub("[^A-Za-z0-9_]"; "_");
+def id: "node_" + (@base64 | gsub("\\+"; "_p") | gsub("/"; "_s") | sub("=+$"; ""));
 def node: "\(id)[\(. | @json)]";
 [ .keys | to_entries[] | .key as $k
   | .value.candidates[]? | (.written // empty)
@@ -329,7 +332,7 @@ with `replaced_by`:
 
 ```jq
 # mermaid-renames
-def id: gsub("[^A-Za-z0-9_]"; "_");
+def id: "node_" + (@base64 | gsub("\\+"; "_p") | gsub("/"; "_s") | sub("=+$"; ""));
 def node: "\(id)[\(. | @json)]";
 [ .keys | to_entries[] | select(.value.definition.replaced_by != null)
   | "\(.key | node) -.->|replaced_by| \(.value.definition.replaced_by | node)" ]
@@ -347,7 +350,7 @@ Where did each key's value come from? The selected source of every key that has 
 
 ```jq
 # mermaid-sources
-def id: gsub("[^A-Za-z0-9_]"; "_");
+def id: "node_" + (@base64 | gsub("\\+"; "_p") | gsub("/"; "_s") | sub("=+$"; ""));
 def node: "\(id)[\(. | @json)]";
 [ .keys | to_entries[] | select(.value.selected != null)
   | "\(.key | node) -.-> \("source:\(.value.selected.source)" | node)" ]

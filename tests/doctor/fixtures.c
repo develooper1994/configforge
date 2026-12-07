@@ -804,8 +804,9 @@ int main(void) {
 
     /* References, a rename and two sources, for the jq filters that draw
        them (docs/Doctor.md 7a, tests/doctor/graph_jq.cmake): a chain of
-       three keys, each naming the one before it; a secret that refers to
-       a key, whose text a blind report does not carry; a key renamed. */
+       three keys, a second chain with colliding dotted/underscored
+       spellings, a key resembling a source label, a blind secret and a
+       renamed key. */
     {
         static char    ge0[]   = "MYAPP_PATHS__ROOT=/srv/app";
         static char    ge1[]   = "MYAPP_PATHS__DATA=${paths.root}/data";
@@ -813,7 +814,10 @@ int main(void) {
         static char*   genv[]  = {ge0, ge1, ge2, NULL};
         static char    ga1[]   = "--paths.cache=${paths.data}/cache";
         static char    ga2[]   = "--server.port=5000";
-        static char*   gargv[] = {a0, ga1, ga2, NULL};
+        static char    ga3[]   = "--paths_root=/srv/shared";
+        static char    ga4[]   = "--paths_cache=${paths_root}/cache";
+        static char    ga5[]   = "--source_env=local";
+        static char*   gargv[] = {a0, ga1, ga2, ga3, ga4, ga5, NULL};
         cf_error       err     = CF_ERROR_INIT;
         cf_builder*    b       = cf_build(NULL);
         cf_config*     c;
@@ -821,12 +825,15 @@ int main(void) {
         static char    buf[65536];
         cf_def         d;
 
-        cf_builder_cli(b, "cli", CF_RANK_CLI, 3, gargv);
+        cf_builder_cli(b, "cli", CF_RANK_CLI, 6, gargv);
         cf_builder_env(b, "env", CF_RANK_ENV, "MYAPP_", genv);
         cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
         cf_builder_text(b, "paths.root", "/", 0);
         cf_builder_text(b, "paths.data", "/data", 0);
         cf_builder_text(b, "paths.cache", "/cache", 0);
+        cf_builder_text(b, "paths_root", "/", 0);
+        cf_builder_text(b, "paths_cache", "/cache", 0);
+        cf_builder_text(b, "source_env", "", 0);
         cf_builder_text(b, "new.name", "x", 0);
         cf_def_init(&d, CF_TYPE_TEXT, "old.name");
         d.flags       = CF_DEPRECATED;
