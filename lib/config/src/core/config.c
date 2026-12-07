@@ -224,16 +224,16 @@ static void builder_fail(cf_builder* b, cf_error* e) {
     cf_error_clear(e);
 }
 
-/* A stateful source takes zeroed state in the builder's arena. Keep
-   the allocation failure and the builder's first-error rules together. */
+/* A stateful source takes zeroed state in the builder's arena. Store
+   its first allocation error directly: the builder owns the diagnostic.
+   No temporary error needs to be copied or cleared. */
 static void* builder_source_state(cf_builder* b, size_t bytes, const char* source,
                                   const char* message) {
     void* state = cf_arena_calloc(b->arena, bytes);
 
-    if (state == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        (void)cf_error_set(&e, CF_E_MEMORY, NULL, source, "%s", message);
-        builder_fail(b, &e);
+    if ((state == NULL) && (b->failed == CF_FALSE)) {
+        b->failed = CF_TRUE;
+        (void)cf_error_set(&b->pending, CF_E_MEMORY, NULL, source, "%s", message);
     }
     return state;
 }
