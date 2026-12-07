@@ -1750,30 +1750,30 @@
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
-- ini_emit_path 56-86
-- ini_bracket 90-116
-- struct ini_run 119-125
-- ini_run_close 127-133
-- ini_earlier_run 139-166
-- struct ini_name 176-181
-- struct ini_names 183-192
-- ini_names_init 194-211
-- ini_names_slot 216-227
-- ini_names_line 230-238
-- ini_names_grow 242-264
-- ini_names_add 266-284
-- ini_names_seen 290-298
-- ini_decode 300-536
-- struct ini_enc 548-559
-- typedef ini_enc_fits 562
-- ini_enc_push 564-581
-- ini_enc_header 583-590
-- ini_enc_table 595-601
-- ini_enc_array 606-622
-- ini_text_form 632-649
-- ini_enc_scalar 651-690
-- ini_enc_end 692-702
-- ini_encoder 704-720
+- ini_emit_path 56-90
+- ini_bracket 94-120
+- struct ini_run 123-129
+- ini_run_close 131-137
+- ini_earlier_run 143-170
+- struct ini_name 180-185
+- struct ini_names 187-196
+- ini_names_init 198-215
+- ini_names_slot 220-231
+- ini_names_line 234-242
+- ini_names_grow 246-268
+- ini_names_add 270-288
+- ini_names_seen 294-302
+- ini_decode 304-540
+- struct ini_enc 552-563
+- typedef ini_enc_fits 566
+- ini_enc_push 568-585
+- ini_enc_header 587-594
+- ini_enc_table 599-605
+- ini_enc_array 610-626
+- ini_text_form 636-653
+- ini_enc_scalar 655-694
+- ini_enc_end 696-706
+- ini_encoder 708-724
 `lib/serialize/src/json.c`
 - struct js_scan 41-55
 - js_loc 62-66
@@ -2590,37 +2590,39 @@
 - gen_contract_bytes 2181-2203
 - gen_json_file 2206-2226
 - gen_any_name 2229-2232
-- gen_find 2252-2261
-- gen_lang_name 2265-2279
-- gen_no_language 2283-2300
-- gen_load 2304-2316
-- gen_ended 2319-2333
-- gen_outside 2338-2392
-- gen_code 2396-2460
-- sd_stdin 2469-2499
-- sd_not_compiled 2501-2504
-- sd_codec 2508-2537
-- gen_read_keys 2539-2599
-- struct sd_frame 2607-2610
-- struct sd_walk 2612-2628
-- sd_name 2631-2644
-- sd_type 2649-2671
-- sd_left_out 2673-2675
-- sd_define 2679-2688
-- sd_begin 2690-2723
-- sd_begin_table 2725-2727
-- sd_begin_array 2729-2731
-- sd_scalar 2733-2775
-- sd_end 2777-2805
-- sd_title 2808-2835
-- schema_usage 2837-2842
-- sd_write 2845-2881
-- gen_schema 2883-2965
+- gen_man_file 2236-2241
+- gen_find 2264-2273
+- gen_lang_name 2277-2291
+- gen_no_language 2295-2312
+- gen_load 2316-2328
+- gen_ended 2331-2345
+- gen_outside 2350-2404
+- gen_code 2408-2484
+- sd_stdin 2493-2523
+- sd_not_compiled 2525-2528
+- sd_codec 2532-2561
+- gen_read_keys 2563-2623
+- struct sd_frame 2631-2634
+- struct sd_walk 2636-2652
+- sd_name 2655-2668
+- sd_type 2673-2695
+- sd_left_out 2697-2699
+- sd_define 2703-2712
+- sd_begin 2714-2747
+- sd_begin_table 2749-2751
+- sd_begin_array 2753-2755
+- sd_scalar 2757-2799
+- sd_end 2801-2829
+- sd_title 2832-2859
+- schema_usage 2861-2866
+- sd_write 2869-2905
+- gen_schema 2907-2989
 `tools/gen/gen.c`
 - usage 20-40
 - main 42-61
 `tools/gen/gen.h`
 - typedef gen_lang 35
+`tools/gen/helpfiles.c`
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39

@@ -1,0 +1,32 @@
+.TH MYAPP 1 "" "ConfigForge" "User Commands"
+.SH NAME
+myapp \- a program configured with ConfigForge
+.SH OPTIONS
+.TP
+.B \-\-db.password \fItext\fR
+The database password.
+.br
+Environment MYAPP_DB_PASSWORD. Sensitive.
+.TP
+.B \-\-log.level \fIdebug|info|warn\fR
+.br
+Default "info". Environment MYAPP_LOG_LEVEL.
+.TP
+.B \-\-name \fItext\fR
+Shown in logs.
+Second line.
+.br
+Environment MYAPP_NAME.
+.TP
+.B \-\-server.host \fItext\fR
+.br
+Default "0.0.0.0". Environment MYAPP_SERVER_HOST.
+.TP
+.B \-\-server.port \fIint\fR
+The port to listen on.
+.br
+Default 8080. Range 1..65535. Environment MYAPP_SERVER_PORT.
+.TP
+.B \-\-tags \fItext\fR...
+.br
+Repeatable. Environment MYAPP_TAGS.

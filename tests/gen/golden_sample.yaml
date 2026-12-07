@@ -1,0 +1,20 @@
+# Shown in logs.
+# Second line.
+# name: ""
+
+tags:
+  - a
+  - b
+
+# db:
+  # The database password.
+  # password: ""
+
+log:
+  level: info
+
+server:
+  host: 0.0.0.0
+
+  # The port to listen on.
+  port: 8080

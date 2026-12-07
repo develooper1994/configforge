@@ -160,7 +160,7 @@ gen("${with_ext}"
 expect_exit(missing 2)
 expect_err(
   missing
-  "gen: no language 'nosuch'; there are: c, cpp, rust, python, contract-json, bash, zsh, fish, powershell; no configforge-gen-nosuch in .+ or on the PATH"
+  "gen: no language 'nosuch'; there are: c, cpp, rust, python, contract-json, bash, zsh, fish, powershell, man, sample-toml, sample-yaml; no configforge-gen-nosuch in .+ or on the PATH"
 )
 
 # 6. name_rule

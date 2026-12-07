@@ -4918,8 +4918,8 @@ the comparison ignores it), a key that is not text (no reader gives one).
 What differs by number and not by kind is `cf_format_limits(format,
 &max_path, &max_depth)`, a second experimental function: a format never
 writes what its own reader refuses, and the readers disagree. Nesting
-below the document: JSON, JSON5, YAML and CBOR 31, XML 30 (its leaf is an element too), TOML 32, INI none
-in its reader. A joined path of names to a table, array or value: INI and
+below the document: INI, JSON, JSON5, YAML and CBOR 31, XML 30 (its leaf
+is an element too), TOML 32. A joined path of names to a table, array or value: INI and
 TOML `CF_KEY_MAX - 2` (a length both the writer and the reader take, and
 not the first one refused; TOML's reader joins a header's path and the
 dotted key of a line, with a dot between, and refuses a joined path past
@@ -6142,6 +6142,21 @@ permitted spellings.
 
 **Weighed and not taken.** A library function for each shell would make
 programs carry the scripts. Completing aliases would require schema aliases.
+
+## D-119 — The sample file and the man page are written from the contract
+
+**Question.** What does a sample configuration say of a key?
+
+**Decision.** Its description as a comment and its default as the value
+when it has one and is not a secret, a commented placeholder otherwise.
+The man page lists the facts used by `cf_usage`.
+
+**Held to.** `tests/gen/helpfiles.cmake` compares each output to a golden
+file and reads the samples with the format readers and contract check.
+
+**Weighed and not taken.** Setting every key, printing sensitive defaults,
+or building a sample for every format. INI, `.properties`, dotenv and
+JSON5 wait for someone who asks.
 
 ## D-120 — A profile is a name that adds a file above each base file
 

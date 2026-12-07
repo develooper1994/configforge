@@ -242,7 +242,7 @@ static void deep(const char* format, size_t count) {
         rep("\"a\":{", count);
         put("\"k\":1");
         rep("}", count + 1u);
-    } else if (strcmp(format, "toml") == 0) {
+    } else if (strcmp(format, "ini") == 0 || strcmp(format, "toml") == 0) {
         put("[a");
         rep(".a", count - 1u);
         put("]\nk = 1\n");
@@ -315,7 +315,7 @@ static void test_limits(void) {
         if (c == NULL || !cf_codec_can_read(c)) {
             continue;
         }
-        if (max_depth != (size_t)-1 && strcmp(names[i], "ini") != 0) {
+        if (max_depth != (size_t)-1) {
             /* TOML judges the joined path (K-5a): where max_depth tables of
                one-byte names and the key do not fit in max_path (the minimal
                profile's CF_KEY_MAX of 64), the deepest document is refused
@@ -329,7 +329,9 @@ static void test_limits(void) {
             deep(names[i], max_depth + 1u);
             sprintf(what, "%s refuses %lu tables below the document", names[i],
                     (unsigned long)(max_depth + 1u));
-            check(!reads(c), what);
+            check(strcmp(names[i], "ini") == 0 ? refused_with(c, CF_REASON_DEPTH)
+                                               : !reads(c),
+                  what);
         }
         if (max_path != (size_t)-1 &&
             (strcmp(names[i], "ini") == 0 || strcmp(names[i], "toml") == 0)) {

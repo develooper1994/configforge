@@ -75,6 +75,10 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
             return cf_text_fail_at(err, CF_E_KEY, file, line, 0, offset, CF_REASON_KEY,
                                    "empty section segment");
         }
+        if (*depth >= (int)(CF_MAX_DEPTH - 1)) {
+            return cf_text_fail_at(err, CF_E_SOURCE, file, line, 0, offset,
+                                   CF_REASON_DEPTH, "tables are nested too deeply");
+        }
         if (!out->begin_table(out->ctx, path + i, j - i)) {
             return cf_text_fail_at(err, CF_E_KEY, file, line, 0, offset, CF_REASON_KEY,
                                    "'%S' is not a valid key segment", path + i, j - i);

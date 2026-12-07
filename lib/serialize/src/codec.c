@@ -319,7 +319,7 @@ typedef struct cf_format_info {
 
 static const cf_format_info cf_formats[] = {
     {"ini", ".ini;.cfg;.conf", "CF_WITH_INI", CF_HOLDS_ARRAYS | CF_HOLDS_NUL,
-     (size_t)CF_KEY_MAX - 2u, NO_LIMIT},
+     (size_t)CF_KEY_MAX - 2u, DEPTH_MAX},
     {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {"toml", ".toml", "CF_WITH_TOML",
