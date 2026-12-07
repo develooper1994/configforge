@@ -56,7 +56,9 @@ typedef struct ini_scan {
 static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
                              int* depth, cf_error* err, const char* file,
                              unsigned int line, size_t offset) {
-    size_t i = 0;
+    const int max_depth = CF_MAX_DEPTH - 1;
+    cf_bool   result    = CF_TRUE;
+    size_t    i         = 0;
 
     while (*depth > 0) {
         if (!out->end(out->ctx)) {
@@ -75,9 +77,10 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
             return cf_text_fail_at(err, CF_E_KEY, file, line, 0, offset, CF_REASON_KEY,
                                    "empty section segment");
         }
-        if (*depth >= (int)(CF_MAX_DEPTH - 1)) {
-            return cf_text_fail_at(err, CF_E_SOURCE, file, line, 0, offset,
-                                   CF_REASON_DEPTH, "tables are nested too deeply");
+        if (*depth >= max_depth) {
+            result = cf_text_fail_at(err, CF_E_SOURCE, file, line, 0, offset,
+                                     CF_REASON_DEPTH, "tables are nested too deeply");
+            break;
         }
         if (!out->begin_table(out->ctx, path + i, j - i)) {
             return cf_text_fail_at(err, CF_E_KEY, file, line, 0, offset, CF_REASON_KEY,
@@ -86,7 +89,7 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
         ++*depth;
         i = (j < n) ? j + 1 : j;
     }
-    return CF_TRUE;
+    return result;
 }
 
 /* `name[]` (an element appended, *index 0) or `name[i]` (*index i+1):
