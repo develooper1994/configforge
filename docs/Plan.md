@@ -321,7 +321,7 @@ of a card's CI.
 | 31 | [C-4a](plan/C-change.md#c-4a) `doctor drift`: the source of a value, and a list file | 2.1.0 | medium | nothing | done (cabe0fb3) |
 | 32 | [C-4b](plan/C-change.md#c-4b) Drift across N configuration files: `configforge diff --all` | 2.1.0 | medium | [C-1a](plan/C-change.md#c-1a) | open |
 | 33 | [C-6a](plan/C-change.md#c-6a) Shell completions from the contract: `configforge gen --lang bash\|zsh\|fish\|powershell` | 2.1.0 | medium | nothing | done (da02045b) |
-| 34 | [C-6b](plan/C-change.md#c-6b) A man page and a sample file from the contract: `configforge gen --lang man\|sample-toml\|sample-yaml` | 2.1.0 | medium | [C-6a](plan/C-change.md#c-6a) | open |
+| 34 | [C-6b](plan/C-change.md#c-6b) A man page and a sample file from the contract: `configforge gen --lang man\|sample-toml\|sample-yaml` | 2.1.0 | medium | [C-6a](plan/C-change.md#c-6a) | done (57cbe70f) |
 | 35 | [C-8b](plan/C-change-2.md#c-8b) Doctor's CFD021: a read of a key the contract does not have, in `doctor lint` | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a) | done (95011b6a) |
 | 36 | [C-10b](plan/C-change-2.md#c-10b) `configforge doctor pull unix:<path>`, and an example that serves from a loop | 2.1.0 | medium | [C-10a](plan/C-change-2.md#c-10a) | open |
 | 37 | [Y-34](plan/Y-asked.md#y-34) `gen check --report`: a predicted, value-blind report from files and a contract | 2.1.0 | medium | nothing | open |
@@ -330,7 +330,7 @@ of a card's CI.
 | 40 | [Y-38](plan/Y-asked.md#y-38) Defined but never read, over a set of reports: CFD023 | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a), [C-8b](plan/C-change-2.md#c-8b) | open |
 | 41 | [F-4a](plan/F-files.md#f-4a) The references drawn, first by jq | 2.1.0 | small | nothing | open |
 | 42 | [C-4c](plan/C-change.md#c-4c) `doctor drift` from Python | 2.1.0 | small | [C-4a](plan/C-change.md#c-4a) | open |
-| 43 | [Y-7](plan/Y-asked.md#y-7) "Threads and processes" in the Guide: four recipes, compiled in CI, a `fork` test | 2.1.0 | medium | [Y-1](plan/Y-asked.md#y-1), Y-8 | open |
+| 43 | [Y-7](plan/Y-asked.md#y-7) "Threads and processes" in the Guide: four recipes, compiled in CI, a `fork` test | 2.1.0 | medium | [Y-1](plan/Y-asked.md#y-1), Y-8 | done (6e29aad3) |
 | 44 | [Y-36](plan/Y-asked.md#y-36) Recipes: the contract's schema in yaml-language-server and Taplo, conftest over a report with places | 2.1.0 | small | [Y-34](plan/Y-asked.md#y-34) | waits: [Y-34](plan/Y-asked.md#y-34) |
 | 45 | [G-1a](plan/G-guides.md#g-1a) The tools that read a decision follow the split | 2.1.0 | medium | nothing | open |
 | 46 | [G-1b](plan/G-guides.md#g-1b) Decisions.md split into one file a decision | 2.1.0 | medium | [G-1a](plan/G-guides.md#g-1a) | waits: [G-1a](plan/G-guides.md#g-1a) |
@@ -417,7 +417,7 @@ of a card's CI.
 | 127 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.4.0 | medium | nothing | open |
 | 128 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [K-7a](plan/K-correctness.md#k-7a) |
 | 129 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-9](plan/M-maintainer.md#m-9) |
-| 130 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.4.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | waits: [Y-7](plan/Y-asked.md#y-7) |
+| 130 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.4.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | open |
 | 131 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.5.0 | large | nothing | open |
 | 132 | [X-2](plan/X-formats.md#x-2) BSON | 2.5.0 | large | [X-1](plan/X-formats.md#x-1) | waits: [X-1](plan/X-formats.md#x-1) |
 | 133 | [X-3](plan/X-formats.md#x-3) UBJSON | 2.5.0 | medium | [X-2](plan/X-formats.md#x-2), [X-2](plan/X-formats.md#x-2) | waits: [X-2](plan/X-formats.md#x-2) |
