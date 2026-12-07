@@ -54,7 +54,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **needs**: C-2a and C-2b (the open `cf_unit` on a definition, its parser, the schema keyword; D-222), C-1a only for the file's line numbers
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (9638708)
 * **decided**:
   * **The option.** `--schema S` (once, before the paths, as `--as-left` is parsed, `tools/diff/main.c:534-548`); usage becomes `usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT` (`tools/diff/main.c:510-513`; the front door's help is this text). A missing or repeated `--schema`'s argument is a usage error (exit 2) as for `--as-left`.
   * **Reading the contract.** As `gen_load` does (`tools/gen/contract.c:2231-2242`): `cf_arena_new(NULL, 0)`, `cf_defset_init(&ds, ar, 0)`, `cf_defset_schema_file(&ds, path, &err)`. A refusal prints `diff: schema refused: <err.message>\n` and exits 2, before any file is read; in a build without the JSON reader the same line carries the library's own message (`lib/config/src/bridge/schema.c:836-851`).
