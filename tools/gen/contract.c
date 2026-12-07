@@ -89,12 +89,18 @@ int gen_check(int argc, char** argv) {
     int               i;
 
     for (i = 0; i < argc; ++i) {
-        if (strcmp(argv[i], "--schema") == 0 && i + 1 < argc && schema == NULL) {
+        const char* arg = argv[i];
+        if (arg == NULL) {
+            return contract_usage();
+        }
+        if (strcmp(arg, "--schema") == 0 && i + 1 < argc && argv[i + 1] != NULL &&
+            schema == NULL) {
             schema = argv[++i];
-        } else if (strcmp(argv[i], "--report") == 0 && i + 1 < argc && report == NULL) {
+        } else if (strcmp(arg, "--report") == 0 && i + 1 < argc &&
+                   argv[i + 1] != NULL && report == NULL) {
             report = argv[++i];
-        } else if (strcmp(argv[i], "--unknown") == 0 && i + 1 < argc &&
-                   !unknown_given) {
+        } else if (strcmp(arg, "--unknown") == 0 && i + 1 < argc &&
+                   argv[i + 1] != NULL && !unknown_given) {
             ++i;
             if (strcmp(argv[i], "warn") == 0) {
                 unknown = CF_UNKNOWN_WARN;
@@ -102,7 +108,7 @@ int gen_check(int argc, char** argv) {
                 return contract_usage();
             }
             unknown_given = CF_TRUE;
-        } else if (strncmp(argv[i], "--", 2) == 0) {
+        } else if (strncmp(arg, "--", 2) == 0) {
             return contract_usage();
         } else {
             ++nfiles;
@@ -130,11 +136,16 @@ int gen_check(int argc, char** argv) {
         cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
     }
     for (i = 0; i < argc; ++i) {
-        if (strcmp(argv[i], "--schema") == 0 || strcmp(argv[i], "--report") == 0 ||
-            strcmp(argv[i], "--unknown") == 0) {
+        const char* arg = argv[i];
+        if (arg == NULL) {
+            cf_builder_abort(b);
+            return contract_usage();
+        }
+        if (strcmp(arg, "--schema") == 0 || strcmp(arg, "--report") == 0 ||
+            strcmp(arg, "--unknown") == 0) {
             ++i;
         } else {
-            cf_builder_file(b, argv[i], CF_RANK_USER_FILE, argv[i], NULL, 0);
+            cf_builder_file(b, arg, CF_RANK_USER_FILE, arg, NULL, 0);
         }
     }
     c = cf_builder_create(b, &err);

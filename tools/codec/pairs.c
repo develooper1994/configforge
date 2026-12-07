@@ -102,8 +102,8 @@ static void pr_lost(unsigned from, unsigned to) {
 }
 
 int codec_pairs(int argc, char** argv) {
-    unsigned holds[PR_MAX];
-    cf_bool  markdown = CF_FALSE;
+    unsigned holds[PR_MAX] = {0u};
+    cf_bool  markdown      = CF_FALSE;
     size_t   r;
     size_t   a;
     size_t   b;
