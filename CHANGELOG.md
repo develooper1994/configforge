@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
 - `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
 - `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
 - `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).

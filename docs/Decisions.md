@@ -5179,6 +5179,16 @@ are later cards.
 
 **Status.** Built: N-19.
 
+## D-134 — `.properties` is held to Java's `Properties.load(Reader)` (K-1a)
+
+**Question.** `.properties` has a reference reader; what is the standard, and what differs on purpose?
+
+**Options.** Compare with `load(InputStream)` (Latin-1; rejected: the library reads UTF-8, as every format here does, D-108). Compare with `load(Reader)` over UTF-8 (decided).
+
+**Decision.** Java's `Properties.load(Reader)` is the standard; the library follows it everywhere except the rows of `PROPERTIES_CASES` marked by design (an empty key, a lone surrogate escape), each checked to still differ. K-1a measured that a table clash and an invalid UTF-8 byte need no row: the reader's keys agree with Java's (the model refuses the clash, not the reader) and D-108's refusal now covers `.properties`.
+
+**Consequence.** A new difference is a finding, not a note: it lowers the score and fails the floor (`properties-java` in `tests/conformance/floor.txt`).
+
 ## D-150 — The serialization sources: one helper once, a printer apart
 
 **Question.** How `lib/serialize/src/`'s files are laid out. **Decision.** By what they share, measured: a helper written in more than one reader is held once in `lib/text` or `lib/numeric` unless it differs on purpose, and the table of what is still repeated is `docs/Layout.md`, kept true by `gate.helpers`.
