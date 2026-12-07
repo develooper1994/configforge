@@ -1548,7 +1548,7 @@ of a sensitive value and never the value; a full one can be replayed
 with `cf_builder_replay` to reproduce, on a developer's machine, exactly
 what a production process was running.
 
-**From a running program.** [`examples/c/serve.c`](../examples/c/serve.c)
+**From a running program.** [`examples/c/serve.c`](https://github.com/develooper1994/configforge/blob/6b0728a1baf37ae4eef5089713e458a6171f6586/examples/c/serve.c)
 accepts a Unix socket connection in its `poll` loop and calls `cf_serve_report`.
 Run `configforge doctor pull unix:/run/myapp.sock > report.json`
 to collect the value-blind report.
