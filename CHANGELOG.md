@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- The Guide shows one snapshot per request, SIGHUP reload, a snapshot built before a single-threaded fork, and a private image handoff to an exec'd child, with C examples and a fork regression test (Y-7).
 - `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
 - `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
 - `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).

@@ -22,6 +22,7 @@ Internal is promised for 1.x.
 12. [Small targets](#12-small-targets)
 13. [C++](#13-c), [Rust](#rust) and [Python](#python)
 14. [Threads](#14-threads)
+15. [Threads and processes](#15-threads-and-processes)
 
 ### The examples, by what they show
 
@@ -43,6 +44,10 @@ lines.
 | `secrets.c` | a password only the environment may set, never printed, never in a report, wiped | 9 |
 | `settings.c` | read, explain, set, save, notice the file change | 10 |
 | `runtime.c`, `runtime.cpp`, `runtime.rs` | an admin changing a setting in a running service: readers unaffected, the change explained | 10 |
+| `threads_requests.c` | take one snapshot per request while another thread reloads | 15 |
+| `sighup_reload.c` | request a reload with a signal; perform it in the event loop | 15 |
+| `fork_child.c` | fork before starting threads; both processes read the same initial snapshot | 15 |
+| `image_child.c` | hand a private binary snapshot of non-secret values to an exec'd child | 15 |
 | `reload.c`, `reload.cpp` | watch a file, rebuild, log what changed | 10 |
 | `live.c`, `live.cpp`, `live.rs` | a gateway that reloads itself: applied, a port waiting for a restart, an operator's approval, a broken edit refused | 10 |
 | `schema.c` | the contract as a JSON Schema for editors | 11 |
@@ -1939,3 +1944,90 @@ build keeps the running snapshot and tries at the next change, and
 
 The store (SQLite) keeps its own locks: two writers do not corrupt it,
 and a second one that finds it locked is refused at once.
+
+## 15. Threads and processes
+
+These four POSIX recipes use only published interfaces. Configuration is
+a snapshot, not a service that starts threads or processes for you.
+
+### One snapshot per request
+
+In `threads_requests.c`, four threads read while the owner replaces the
+configuration. Take one reference per request; do not fetch the handle
+again for the next key of the same request.
+
+```c
+cf_config* cfg = cf_live_get(r->live);
+cf_i64 port = cf_get_int(cfg, "server.port", 0);
+const char* level = cf_get_text(cfg, "log.level", "");
+/* Use both values before releasing the snapshot. */
+cf_config_free(cfg);
+```
+
+Only the owner calls `cf_live_reload`. The port and log level vary
+together so the example checks that a reader never sees a mixture. A
+reader may finish with an older snapshot; a value borrowed from it must
+not outlive that snapshot.
+
+### Reload on SIGHUP
+
+In `sighup_reload.c`, a single-threaded event loop handles a file edit.
+The signal handler does one thing:
+
+```c
+static void request_reload(int signo) {
+    (void)signo;
+    reload_requested = 1;
+}
+```
+
+The loop blocks SIGHUP while it reads and clears the
+`volatile sig_atomic_t` flag. It restores the mask and calls `cf_live_reload`
+outside the handler: reload allocates memory, opens files and takes a
+lock. Signals can coalesce; this flag means "reload the current file,"
+not "one reload per signal." A threaded service should route signals to
+one owning thread (for example, block SIGHUP before creating workers,
+then have the owner consume it with `sigwait`).
+
+### Fork before starting threads
+
+In `fork_child.c`, build the snapshot before the first thread exists.
+The single-threaded process forks, and parent and child can independently
+read that same initial snapshot. Later changes are not shared. The child
+ends with `_exit` rather than running inherited cleanup callbacks.
+
+```c
+child = fork();
+if (child == 0) {
+    _exit(expected(cfg) ? 0 : 1);
+}
+```
+
+Do not use an inherited `cf_live` handle: a vanished thread could have
+held a lock, and the underlying watcher may be shared with the parent.
+When forking an already multithreaded process, do not call ConfigForge
+in the child before exec; restrict that interval to async-signal-safe
+operations. Start a new handle after exec if the child needs reloads.
+
+### Give an exec'd child a private image
+
+In `image_child.c`, the parent serializes non-secret values from its
+snapshot and writes them to an owner-only file made with `mkstemp` in a
+private temporary directory. It closes the file before starting the child. It passes the filename as an
+argument, not through a shell, and removes the file after the child
+exits. The child registers an image source and supplies its own
+definitions:
+
+```c
+cf_source_image_file(&src, "handoff", CF_RANK_USER_FILE, path, state, cap);
+cf_builder_source(b, &src);
+```
+
+The image carries values, not the child's contract. The child's
+definitions determine policies such as `CF_RESTART` and sensitivity.
+This handoff is a copy, not shared pages or a live link. Use trusted
+paths and non-secret values; do not treat an image as encryption.
+
+The application still owns when requests take snapshots, when to reload,
+which settings need a worker restart, and which files or handles reach a
+child. The library does not schedule those choices.
