@@ -97,16 +97,24 @@ static void live_unlock(cf_live* l) {
 }
 
 /* Guarantee: strong. Refusal backs out the increment and calls no callback. */
-static cf_bool live_enter(cf_live* l, const char* what, cf_error* err) {
-    if (cf_ref_inc(&l->driving) != 1) {
+static cf_bool live_enter(cf_live* l, const char* what, const char* missing,
+                          cf_error* err) {
+    cf_bool entered = CF_FALSE;
+
+    if (l == NULL) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to %s",
+                           missing != NULL ? missing : what);
+    } else if (cf_ref_inc(&l->driving) != 1) {
         (void)cf_ref_dec(&l->driving);
-        cf_error_set(err, CF_E_POLICY, NULL, NULL,
-                     "another thread is driving this cf_live: %s was called while it "
-                     "ran; its calls belong to one thread at a time",
-                     what);
-        return CF_FALSE;
+        (void)cf_error_set(
+            err, CF_E_POLICY, NULL, NULL,
+            "another thread is driving this cf_live: cf_live_%s was "
+            "called while it ran; its calls belong to one thread at a time",
+            what);
+    } else {
+        entered = CF_TRUE;
     }
-    return CF_TRUE;
+    return entered;
 }
 
 /* Guarantee: nothrow. Releases the driving guard. */
@@ -795,10 +803,6 @@ cf_config* cf_live_get(cf_live* l) {
 static cf_live_result live_poll_body(cf_live* l, cf_error* err) {
     const cf_config* watched;
 
-    if (l == NULL) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to poll");
-        return CF_LIVE_FAILED;
-    }
     /* Probation counts in every mode: a MANUAL program polls for it. */
     if (live_probation(l, err) == CF_LIVE_ROLLED_BACK) {
         return CF_LIVE_ROLLED_BACK;
@@ -833,59 +837,10 @@ static cf_live_result live_poll_body(cf_live* l, cf_error* err) {
 
 /* Guarantee: strong. A failed rebuild keeps the snapshot serving. */
 static cf_live_result live_reload_body(cf_live* l, cf_error* err) {
-    if (l == NULL) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to reload");
-        return CF_LIVE_FAILED;
-    }
     /* Asked for, so a retry: values a rollback came from may come back. */
     cf_config_free(l->rejected);
     l->rejected = NULL;
     return live_rebuild(l, err);
-}
-
-cf_live_result cf_live_poll(cf_live* l, cf_error* err) {
-    cf_live_result result;
-
-    if (l == NULL) {
-        return live_poll_body(l, err);
-    }
-    if (!live_enter(l, "cf_live_poll", err)) {
-        return CF_LIVE_FAILED;
-    }
-    result = live_poll_body(l, err);
-    live_leave(l);
-    return result;
-}
-
-cf_live_result cf_live_reload(cf_live* l, cf_error* err) {
-    cf_live_result result;
-
-    if (l == NULL) {
-        return live_reload_body(l, err);
-    }
-    if (!live_enter(l, "cf_live_reload", err)) {
-        return CF_LIVE_FAILED;
-    }
-    result = live_reload_body(l, err);
-    live_leave(l);
-    return result;
-}
-
-cf_live_result cf_live_wait(cf_live* l, long timeout_ms, cf_error* err) {
-    cf_live_result result;
-
-    if (l == NULL) {
-        return live_poll_body(l, err);
-    }
-    if (!live_enter(l, "cf_live_wait", err)) {
-        return CF_LIVE_FAILED;
-    }
-    if (l->watcher != NULL && l->mode != CF_LIVE_MANUAL) {
-        (void)cf_watcher_wait(l->watcher, timeout_ms);
-    }
-    result = live_poll_body(l, err);
-    live_leave(l);
-    return result;
 }
 
 const cf_config* cf_live_pending(const cf_live* l) {
@@ -894,10 +849,6 @@ const cf_config* cf_live_pending(const cf_live* l) {
 
 /* Guarantee: strong. A pending swap is whole. */
 static cf_live_result live_approve_body(cf_live* l, cf_error* err) {
-    if (l == NULL) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to approve");
-        return CF_LIVE_FAILED;
-    }
     if (l->pending == NULL) {
         return CF_LIVE_UNCHANGED;
     }
@@ -910,22 +861,19 @@ static cf_live_result live_approve_body(cf_live* l, cf_error* err) {
 
 /* Guarantee: nothrow. Drops the pending snapshot. */
 static void live_reject_body(cf_live* l) {
-    if (l != NULL) {
-        live_drop_pending(l);
-        live_lock(l);
-        l->status.pending = CF_FALSE;
-        l->status.last    = CF_LIVE_UNCHANGED;
-        live_unlock(l);
-    }
+    live_drop_pending(l);
+    live_lock(l);
+    l->status.pending = CF_FALSE;
+    l->status.last    = CF_LIVE_UNCHANGED;
+    live_unlock(l);
 }
 
 /* Guarantee: strong. The old snapshot is back whole on success. */
 static cf_live_result live_rollback_body(cf_live* l, const char* reason,
                                          cf_error* err) {
-    if (l == NULL || l->kept == NULL) {
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s",
-                     (l == NULL) ? "no reloads to roll back"
-                                 : "no swap is on probation, so none to roll back");
+    if (l->kept == NULL) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                           "no swap is on probation, so none to roll back");
         return CF_LIVE_FAILED;
     }
     return live_rollback(l, reason, err);
@@ -933,58 +881,119 @@ static cf_live_result live_rollback_body(cf_live* l, const char* reason,
 
 /* Guarantee: strong. False changes nothing. */
 static cf_bool live_confirm_body(cf_live* l) {
-    if (l == NULL || l->kept == NULL) {
+    if (l->kept == NULL) {
         return CF_FALSE;
     }
     live_confirm(l);
     return CF_TRUE;
 }
 
-cf_live_result cf_live_approve(cf_live* l, cf_error* err) {
-    cf_live_result result;
+/* One guarded dispatcher holds the full extent of each operation, including
+   watcher waits and callbacks. None of the bodies acquires the guard again. */
+typedef enum live_operation {
+    LIVE_POLL,
+    LIVE_WAIT,
+    LIVE_RELOAD,
+    LIVE_APPROVE,
+    LIVE_REJECT,
+    LIVE_ROLLBACK,
+    LIVE_CONFIRM,
+    LIVE_COMMIT
+} live_operation;
 
-    if (l == NULL) {
-        return live_approve_body(l, err);
+static cf_live_result live_edit(cf_live* l, cf_edit* e, const char* note,
+                                cf_error* err) {
+    cf_live_result r = CF_LIVE_FAILED;
+
+    if (cf_edit_commit(e, note, err) != CF_FALSE) {
+        r = live_reload_body(l, err);
+    } else {
+        live_log(l, CF_LOG_ERROR, "edit-refused",
+                 (err != NULL) ? (cf_code)err->code : CF_E_POLICY,
+                 (err != NULL && err->key[0] != 0) ? err->key : NULL,
+                 (err != NULL) ? err->message : "an edit was refused");
     }
-    if (!live_enter(l, "cf_live_approve", err)) {
-        return CF_LIVE_FAILED;
+    return r;
+}
+
+static cf_live_result live_drive(cf_live* l, live_operation op, long timeout_ms,
+                                 const char* text, cf_edit* e, cf_error* err) {
+    static const char* const name[] = {"poll",   "wait",     "reload",  "approve",
+                                       "reject", "rollback", "confirm", "commit"};
+    cf_live_result           r      = CF_LIVE_FAILED;
+
+    const char* missing = (op == LIVE_WAIT)       ? "poll"
+                          : (op == LIVE_ROLLBACK) ? "roll back"
+                                                  : NULL;
+
+    if (live_enter(l, name[op], missing, err) != CF_FALSE) {
+        switch (op) {
+        case LIVE_WAIT:
+        case LIVE_POLL:
+            if (op == LIVE_WAIT && l->watcher != NULL && l->mode != CF_LIVE_MANUAL) {
+                (void)cf_watcher_wait(l->watcher, timeout_ms);
+            }
+            r = live_poll_body(l, err);
+            break;
+        case LIVE_RELOAD:
+            r = live_reload_body(l, err);
+            break;
+        case LIVE_APPROVE:
+            r = live_approve_body(l, err);
+            break;
+        case LIVE_REJECT:
+            live_reject_body(l);
+            break;
+        case LIVE_ROLLBACK:
+            r = live_rollback_body(l, text, err);
+            break;
+        case LIVE_CONFIRM:
+            /* Only the wrapper reads this status; confirming does not swap. */
+            r = live_confirm_body(l) ? CF_LIVE_SWAPPED : CF_LIVE_UNCHANGED;
+            break;
+        case LIVE_COMMIT:
+            r = live_edit(l, e, text, err);
+            break;
+        default:
+            break;
+        }
+        live_leave(l);
+    } else if (op == LIVE_COMMIT) {
+        cf_edit_abort(e);
+    } else {
+        /* A refused drive has no edit to dispose of. */
     }
-    result = live_approve_body(l, err);
-    live_leave(l);
-    return result;
+    return r;
+}
+
+cf_live_result cf_live_poll(cf_live* l, cf_error* err) {
+    return live_drive(l, LIVE_POLL, 0L, NULL, NULL, err);
+}
+
+cf_live_result cf_live_reload(cf_live* l, cf_error* err) {
+    return live_drive(l, LIVE_RELOAD, 0L, NULL, NULL, err);
+}
+
+cf_live_result cf_live_wait(cf_live* l, long timeout_ms, cf_error* err) {
+    return live_drive(l, LIVE_WAIT, timeout_ms, NULL, NULL, err);
+}
+
+cf_live_result cf_live_approve(cf_live* l, cf_error* err) {
+    return live_drive(l, LIVE_APPROVE, 0L, NULL, NULL, err);
 }
 
 void cf_live_reject(cf_live* l) {
-    if (l == NULL || !live_enter(l, "cf_live_reject", NULL)) {
-        return;
-    }
-    live_reject_body(l);
-    live_leave(l);
+    (void)live_drive(l, LIVE_REJECT, 0L, NULL, NULL, NULL);
 }
 
 cf_live_result cf_live_rollback(cf_live* l, const char* reason, cf_error* err) {
-    cf_live_result result;
-
-    if (l == NULL) {
-        return live_rollback_body(l, reason, err);
-    }
-    if (!live_enter(l, "cf_live_rollback", err)) {
-        return CF_LIVE_FAILED;
-    }
-    result = live_rollback_body(l, reason, err);
-    live_leave(l);
-    return result;
+    return live_drive(l, LIVE_ROLLBACK, 0L, reason, NULL, err);
 }
 
 cf_bool cf_live_confirm(cf_live* l) {
-    cf_bool result;
-
-    if (l == NULL || !live_enter(l, "cf_live_confirm", NULL)) {
-        return CF_FALSE;
-    }
-    result = live_confirm_body(l);
-    live_leave(l);
-    return result;
+    return live_drive(l, LIVE_CONFIRM, 0L, NULL, NULL, NULL) == CF_LIVE_SWAPPED
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* cf_live_status as 1.0 has it: the smallest a caller may pass, the
@@ -992,27 +1001,15 @@ cf_bool cf_live_confirm(cf_live* l) {
 #define LIVE_STATUS_SIZE_1_0 offsetof(cf_live_status, rollbacks)
 
 cf_live_result cf_live_commit(cf_live* l, cf_edit* e, const char* note, cf_error* err) {
-    cf_live_result result = CF_LIVE_FAILED;
+    cf_live_result r = CF_LIVE_FAILED;
 
     if (l == NULL) {
         cf_edit_abort(e);
-        cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to commit to");
-        return CF_LIVE_FAILED;
-    }
-    if (!live_enter(l, "cf_live_commit", err)) {
-        cf_edit_abort(e);
-        return CF_LIVE_FAILED;
-    }
-    if (!cf_edit_commit(e, note, err)) {
-        live_log(l, CF_LOG_ERROR, "edit-refused",
-                 (err != NULL) ? (cf_code)err->code : CF_E_POLICY,
-                 (err != NULL && err->key[0] != 0) ? err->key : NULL,
-                 (err != NULL) ? err->message : "an edit was refused");
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no reloads to commit to");
     } else {
-        result = live_reload_body(l, err);
+        r = live_drive(l, LIVE_COMMIT, 0L, note, e, err);
     }
-    live_leave(l);
-    return result;
+    return r;
 }
 
 cf_bool cf_live_status_get(cf_live* l, cf_live_status* out) {

@@ -1468,7 +1468,7 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
     /* A block scalar's header is read before anything else: `|` and `>`
        cannot begin a plain key, and the rest of the line is the header's
        (a comment glued to it is its message, not a second `: `). */
-    if ((c == '|' || c == '>') && props_inline != 1) {
+    if (((c == '|') || (c == '>')) && (props_inline != 1)) {
         return yp_block_scalar(y, n, &pr);
     }
     if (props_inline != 2 && yp_is_key(y)) {

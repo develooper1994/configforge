@@ -486,7 +486,8 @@ static cf_bool toml_key_grow(toml_scan* s, toml_dkey* k, size_t used) {
 
 /* A dotted key into segments. */
 static cf_bool toml_key(toml_scan* s, toml_dkey* k) {
-    size_t used = 0;
+    size_t  used = 0;
+    cf_bool ok   = CF_TRUE;
 
     k->buf = k->inl;
     k->cap = sizeof k->inl;
@@ -514,17 +515,19 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k) {
         used += n + 1;
         /* The header's path and this key joined with dots are one byte less
            than their segments and NULs: the last NUL has no dot after it. */
-        if (s->klimit <= (size_t)CF_KEY_MAX - 1u &&
-            s->nused + used - 1u > (size_t)CF_KEY_MAX - 2u) {
-            return toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long");
+        if ((s->klimit <= ((size_t)CF_KEY_MAX - 1u)) &&
+            (((s->nused + used) - 1u) > ((size_t)CF_KEY_MAX - 2u))) {
+            ok = toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long");
+        } else {
+            toml_blank(s);
+            if ((s->p < s->end) && (*s->p == '.')) {
+                ++s->p;
+                continue;
+            }
         }
-        toml_blank(s);
-        if (s->p < s->end && *s->p == '.') {
-            ++s->p;
-            continue;
-        }
-        return CF_TRUE;
+        break;
     }
+    return ok;
 }
 
 /* ------------------------------------------------------------------ *

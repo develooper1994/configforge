@@ -231,6 +231,34 @@ static void test_refuses(void) {
             "a ' #' ends a plain scalar: the first line is one value");
 }
 
+/* The external scanners and the built-in reader agree on the
+   distinction between a header's comment and the same bytes as text. */
+static void test_block_header_comment(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("quoted: \"|# literal text\"\n"
+                          "# >-# ordinary comment\n"
+                          "motd: >- # >2-# just comment text\n"
+                          "  hello\n",
+                          &err);
+
+    check(c != NULL && strcmp(cf_get_text(c, "quoted", ""), "|# literal text") == 0 &&
+              strcmp(cf_get_text(c, "motd", ""), "hello") == 0,
+          "real header comments and indicator-like text stay distinct");
+    cf_config_free(c);
+    refused("title: \"caf\303\251\"\r\n"
+            "motd: &greeting >-2# comment\r\n  hello\r\n",
+            "block scalar's header",
+            "a folded header still needs separation after properties and indicators");
+    refused("title: \"caf\303\251\"\r"
+            "motd: &greeting >2-# comment\r  hello\r",
+            "block scalar's header",
+            "the other indicator order also needs separation after a lone CR");
+    refused("parts:\n  - >-# attached comment\n    hello\n", "block scalar's header",
+            "a list item uses the same header separation rule");
+    refused("motd: |-2# trailing comment", "block scalar's header",
+            "a header comment needs separation even without a final newline");
+}
+
 /* "base: &b" and a quoted scalar of `len` A's, then `uses` aliases of it
    in one flow sequence. */
 static const char* big_anchor(size_t len, unsigned uses) {
@@ -628,6 +656,7 @@ int main(void) {
     test_anchor_names();
     test_tags();
     test_refuses();
+    test_block_header_comment();
     test_cr_comment();
     test_alias_bytes();
     test_reanchor();

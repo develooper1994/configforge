@@ -19,6 +19,7 @@
 
 #include "cf_kv_codec.h"
 #include "cf_test.h"
+#include "../../serialize/src/detect_orders.h"
 
 /* A document whose format only its content tells, on its second line the
    key server.port = 9443, in the format the build has: TOML, else JSON.
@@ -679,13 +680,16 @@ static void test_report(void) {
 /* detect.c's order tables are a preference, not a list of formats, but a
    name in them is a format of the table (K-7a): a name left out fails. */
 static void test_orders_in_table(void) {
+    static const char* const test_look_orders[][CF_DETECT_LOOK_FORMATS] =
+        CF_DETECT_LOOK_ORDERS;
     size_t row;
     size_t i;
     size_t j;
 
-    for (row = 0; row < cfi_look_rows; ++row) {
-        for (i = 0; i < 16u; ++i) {
-            const char* name  = cfi_look_name(row, i);
+    for (row = 0; row < sizeof test_look_orders / sizeof test_look_orders[0]; ++row) {
+        for (i = 0; i < sizeof test_look_orders[row] / sizeof test_look_orders[row][0];
+             ++i) {
+            const char* name  = test_look_orders[row][i];
             int         found = 0;
 
             if (name == NULL) {

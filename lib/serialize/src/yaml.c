@@ -773,6 +773,64 @@ static void yaml_ev_init(yaml_ev* e, int kind, const char* tag, unsigned line,
     e->off   = (size_t)-1;
 }
 
+#if CF_YAML_LIBFYAML || CF_YAML_LIBYAML
+/* External scanners may accept a header comment without the separating
+   whitespace YAML 1.2 requires. A cheap candidate search avoids a second scanner in
+   the ordinary case; the scanner confirms actual block scalar tokens so
+   the same bytes inside quoted strings or comments are not rejected. */
+static size_t yaml_header_hash(const char* p, size_t n) {
+    size_t i = 1;
+
+    if (n == 0 || (*p != '|' && *p != '>')) {
+        return 0;
+    }
+    while (i < n && i <= 2u &&
+           (p[i] == '+' || p[i] == '-' || (p[i] >= '1' && p[i] <= '9'))) {
+        ++i;
+    }
+    return (i < n && p[i] == '#') ? i : 0;
+}
+
+static cf_bool yaml_header_candidate(const cf_blob* in) {
+    const char* p    = in->p;
+    size_t      left = in->n;
+
+    while (left > 0) {
+        const char* hash = (const char*)memchr(p, '#', left);
+        size_t      back;
+
+        if (hash == NULL) {
+            break;
+        }
+        for (back = 1; back <= 3u && back <= (size_t)(hash - in->p); ++back) {
+            if (yaml_header_hash(hash - back, back + 1u) != 0) {
+                return CF_TRUE;
+            }
+        }
+        left -= (size_t)(hash - p) + 1u;
+        p = hash + 1;
+    }
+    return CF_FALSE;
+}
+
+/* Use the same byte columns and CR/LF tracking as the built-in reader. */
+static cf_bool yaml_header_error(yaml_scan* s, const cf_blob* in, size_t hash) {
+    const char*   p  = in->p + cf_blob_skip_bom(in);
+    const char*   at = in->p + hash;
+    cf_text_track pos;
+
+    cf_text_track_init(&pos, p);
+    while ((p = cf_text_eol(CF_NL_ANY, p, at)) < at) {
+        p += cf_text_break(CF_NL_ANY, p, at);
+        cf_text_track_line(&pos, p);
+    }
+    return yaml_fail_off(s, pos.line, cf_text_track_col(&pos, at), hash,
+                         CF_REASON_SYNTAX,
+                         "a block scalar's header needs whitespace before a comment");
+}
+
+#endif
+
 #if CF_YAML_LIBFYAML
 
 /* ------------------------------------------------------------------ *
@@ -875,6 +933,14 @@ static cf_bool yaml_fy_fail(yaml_scan* s, struct fy_diag* diag) {
     if (d == NULL) {
         return yaml_fail_at(s, 1u, 1u, CF_REASON_SYNTAX, "not YAML");
     }
+    if (d->msg != NULL &&
+        strstr(d->msg,
+               "invalid comment without whitespace after block scalar indicator") !=
+            NULL) {
+        return yaml_fail_at(
+            s, (unsigned)d->line + 1u, (unsigned)d->column + 1u, CF_REASON_SYNTAX,
+            "a block scalar's header needs whitespace before a comment");
+    }
     return yaml_fail_at(s, (unsigned)d->line + 1u, (unsigned)d->column + 1u,
                         CF_REASON_SYNTAX, (d->msg != NULL) ? d->msg : "not YAML");
 }
@@ -920,6 +986,61 @@ static cf_bool yaml_fy_version_ok(const char** have) {
     return (v[2] >= CF_FYAML_MIN_PATCH) ? CF_TRUE : CF_FALSE;
 }
 
+/* The token start mark for a block scalar is just after its header.
+   The preceding token's end mark skips any key, anchor or tag. Between
+   them there can be separation and whole comment lines before the header. */
+static cf_bool yaml_fy_headers(yaml_scan* s, const cf_blob* in,
+                               const struct fy_parse_cfg* cfg) {
+    struct fy_parser* fyp = fy_parser_create(cfg);
+    struct fy_token*  token;
+    size_t            previous = cf_blob_skip_bom(in);
+    cf_bool           ok       = CF_TRUE;
+
+    if (fyp == NULL || fy_parser_set_string(fyp, in->p, in->n) != 0) {
+        if (fyp != NULL) {
+            fy_parser_destroy(fyp);
+        }
+        return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
+                            "no room for a YAML parser");
+    }
+    while (ok && (token = fy_scan(fyp)) != NULL) {
+        const struct fy_mark* start = fy_token_start_mark(token);
+        const struct fy_mark* end   = fy_token_end_mark(token);
+        enum fy_scalar_style  style = fy_token_scalar_style(token);
+
+        if ((style == FYSS_LITERAL || style == FYSS_FOLDED) && start != NULL &&
+            start->input_pos <= in->n && previous < start->input_pos) {
+            size_t p = previous;
+
+            while (p < start->input_pos) {
+                char c = in->p[p];
+
+                if (c == '#') {
+                    while (p < start->input_pos && in->p[p] != '\r' &&
+                           in->p[p] != '\n') {
+                        ++p;
+                    }
+                } else if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+                    ++p;
+                } else {
+                    size_t hash = yaml_header_hash(in->p + p, start->input_pos - p);
+
+                    if (hash != 0) {
+                        ok = yaml_header_error(s, in, p + hash);
+                    }
+                    break;
+                }
+            }
+        }
+        if (end != NULL && end->input_pos > previous) {
+            previous = end->input_pos;
+        }
+        fy_scan_token_free(fyp, token);
+    }
+    fy_parser_destroy(fyp);
+    return ok;
+}
+
 static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     struct fy_parse_cfg cfg;
     struct fy_diag_cfg  dcfg;
@@ -951,7 +1072,15 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     memset(&cfg, 0, sizeof cfg);
     cfg.flags = (enum fy_parse_cfg_flags)(FYPCF_QUIET | FYPCF_COLLECT_DIAG);
     cfg.diag  = diag;
-    fyp       = fy_parser_create(&cfg);
+    if (yaml_header_candidate(in)) {
+        ok = yaml_fy_headers(&s, in, &cfg);
+        if (!ok) {
+            fy_diag_destroy(diag);
+            return CF_FALSE;
+        }
+        fy_diag_reset_error(diag);
+    }
+    fyp = fy_parser_create(&cfg);
     if (fyp == NULL || fy_parser_set_string(fyp, in->p, in->n) != 0) {
         if (fyp != NULL) {
             fy_parser_destroy(fyp);
@@ -990,6 +1119,47 @@ static unsigned yaml_line(const yaml_mark_t* m) {
 }
 static unsigned yaml_col(const yaml_mark_t* m) {
     return (unsigned)m->column + 1u;
+}
+
+static cf_bool yaml_header_check(yaml_scan* s, const cf_blob* in,
+                                 yaml_parser_t* parser) {
+    yaml_token_t token;
+    size_t       byte  = cf_blob_skip_bom(in);
+    size_t       index = 0;
+    cf_bool      ok    = CF_TRUE;
+
+    while (ok && yaml_parser_scan(parser, &token)) {
+        cf_bool done = (token.type == YAML_STREAM_END_TOKEN) ? CF_TRUE : CF_FALSE;
+
+        if (token.type == YAML_SCALAR_TOKEN &&
+            (token.data.scalar.style == YAML_LITERAL_SCALAR_STYLE ||
+             token.data.scalar.style == YAML_FOLDED_SCALAR_STYLE)) {
+            size_t hash;
+
+            /* Libyaml counts decoded characters, not UTF-8 bytes. */
+            while (index < token.start_mark.index && byte < in->n) {
+                ++byte;
+                while (byte < in->n && ((unsigned char)in->p[byte] & 0xc0u) == 0x80u) {
+                    ++byte;
+                }
+                ++index;
+            }
+            hash = yaml_header_hash(in->p + byte, in->n - byte);
+            if (hash != 0) {
+                ok = yaml_header_error(s, in, byte + hash);
+            }
+        }
+        yaml_token_delete(&token);
+        if (done) {
+            break;
+        }
+    }
+    if (ok && parser->error == YAML_MEMORY_ERROR) {
+        return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
+                            "no room for a YAML parser");
+    }
+    /* Other scanner failures will be reported by the normal parse. */
+    return ok;
 }
 
 /* One event. Sets *done at the end of the stream. The tag is the one
@@ -1055,6 +1225,19 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     cf_bool       done = CF_FALSE;
 
     yaml_scan_init(&s, in, out, err);
+    if (yaml_header_candidate(in)) {
+        if (!yaml_parser_initialize(&parser)) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, s.file,
+                                "no room for a YAML parser");
+        }
+        yaml_parser_set_input_string(&parser, (const unsigned char*)in->p, in->n);
+        yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING);
+        ok = yaml_header_check(&s, in, &parser);
+        yaml_parser_delete(&parser);
+        if (!ok) {
+            return CF_FALSE;
+        }
+    }
     if (!yaml_parser_initialize(&parser)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, s.file,
                             "no room for a YAML parser");

@@ -91,11 +91,11 @@ static void test_same_refusals(void) {
 
 static void test_units_roundtrip(void) {
     static const cf_pair pairs[] = {{"timeout", "1h30m"}, {"limit", "512MiB"}};
-    static char          first[4096], second[4096];
+    static char          first[4096];
     cf_error             err = CF_ERROR_INIT;
     cf_builder*          b   = cf_build(NULL);
     cf_config*           c;
-    size_t               n, m;
+    size_t               n;
 
     check(cf_builder_schema_file(b, CF_UNIT_SCHEMA), "the unit schema reads");
     cf_builder_memory(b, "memory", CF_RANK_USER_FILE, pairs, 2);
@@ -124,7 +124,8 @@ static void test_units_roundtrip(void) {
     c = cf_builder_create(b, &err);
     check(c != NULL, "the written unit schema builds");
     if (c != NULL) {
-        m = cf_schema(c, "units", second, sizeof second);
+        static char second[4096];
+        size_t      m = cf_schema(c, "units", second, sizeof second);
         check(n == m && memcmp(first, second, n) == 0, "unit schema round trip");
         check(cf_get_int(c, "timeout", -1) == 5400000, "duration after round trip");
         check(cf_get_int(c, "limit", -1) == 536870912, "size after round trip");
