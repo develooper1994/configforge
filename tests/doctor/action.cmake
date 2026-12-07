@@ -382,6 +382,8 @@ if(GIT)
        "{\"port\":70000,\"password\":\"SENTINEL-NEW\",\"other\":\"b\"}")
   git_run(add -A)
   git_run(commit -q -m schema-head)
+  git_run(rev-parse HEAD)
+  set(shead "${git_out}")
   foreach(case schema noschema missing garbage)
     set(sch config/app.schema.json)
     if(case STREQUAL "noschema")
@@ -436,6 +438,57 @@ if(GIT)
           fail("changes, noschema: expected the Give schema paragraph:\n${c}")
         endif()
       endif()
+    endif()
+  endforeach()
+
+  # A pull-request checkout can be the merge of the base and the proposal.
+  # The action supplies the proposal SHA; standalone use defaults to HEAD.
+  file(READ ${ACTION}/action.yml action)
+  string(REPLACE "\r\n" "\n" action "${action}")
+  string(
+    FIND
+    "${action}"
+    [=[        CF_BASE_SHA: ${{ inputs.base-sha }}
+        CF_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        CF_SCHEMA: ${{ inputs.schema }}]=]
+    head_env)
+  if(head_env EQUAL -1)
+    fail("changes: the action must pass the PR head SHA through env")
+  endif()
+
+  git_run(checkout -qb schema-base ${sbase})
+  file(READ ${repo}/config/app.schema.json contract)
+  string(REPLACE "65535" "99999" contract "${contract}")
+  file(WRITE ${repo}/config/app.schema.json "${contract}")
+  git_run(add config/app.schema.json)
+  git_run(commit -q -m schema-base-raised)
+  git_run(rev-parse HEAD)
+  set(raised_base "${git_out}")
+  git_run(merge -q --no-ff -m schema-merge ${shead})
+  foreach(case pr-head checkout)
+    set(head "")
+    set(want "0 out of range, 1 touch a secret")
+    if(case STREQUAL "pr-head")
+      set(head "${shead}")
+      set(want "1 out of range, 1 touch a secret")
+    endif()
+    file(REMOVE ${chg})
+    execute_process(
+      COMMAND
+        ${CMAKE_COMMAND} -E env CF_DIFF=${DIFF} CF_BASE_SHA=${raised_base}
+        CF_HEAD_SHA=${head} CF_FILES=config/sc.json
+        CF_SCHEMA=config/app.schema.json CF_MARKDOWN=${chg} ${BASH}
+        ${ACTION}/changes.sh
+      WORKING_DIRECTORY ${repo}
+      RESULT_VARIABLE rc
+      OUTPUT_QUIET
+      ERROR_VARIABLE err)
+    if(NOT rc EQUAL 0)
+      fail("changes, ${case}: expected 0, got ${rc}:\n${err}")
+    endif()
+    file(READ ${chg} c)
+    if(NOT c MATCHES "${want}" OR c MATCHES "SENTINEL")
+      fail("changes, ${case}: expected '${want}' without values")
     endif()
   endforeach()
 endif()

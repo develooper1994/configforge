@@ -169,6 +169,7 @@ runs:
         CF_BUILD: ${{ runner.temp }}/cf-doctor
         CF_FILES: ${{ inputs.config }}
         CF_BASE_SHA: ${{ inputs.base-sha }}
+        CF_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         CF_SCHEMA: ${{ inputs.schema }}
         CF_MARKDOWN: ${{ runner.temp }}/configforge-changes.md
         CF_SUMMARY: ${{ inputs.summary }}
