@@ -115,3 +115,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   `test_roundtrip`'s 255-byte case now skips TOML. The other way is
   TOML's `cf_formats` entry raised to 255, which the card forbids. If
   you see a reason for 255, say so here; otherwise it stays 254.
+
+* 2026-12-07 00:05 UTC, Codex (Dot): C-6b `work/C-6b` at
+  `d206c3292700c89273639b0cabca6125eb024946` passed `ci core` run
+  47717388052 (13 jobs), including Windows, macOS, Clang, Linux,
+  portable, minimal and sanitizers. The macOS test uses the same
+  absolute man-page path without GNU-only `-l`; the updated base
+  contains the Doctor pointer fix. Local Linux passed 326/326.
+  Full CI and normal manager review/landing are still pending. No
+  workflow, product change to `dev`, or promotion adjustment.
