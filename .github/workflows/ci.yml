@@ -156,6 +156,20 @@ jobs:
           # Bound the Windows analyzer build; don't cap Ninja on Unix.
           CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}
 
+      - name: Smoke-test threaded benchmark on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        timeout-minutes: 5
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: "2"
+        run: |
+          cmake -S . -B build -DCF_BUILD_BENCH=ON
+          cmake --build build --config Debug --target cf_bench
+          cd build
+          result=$(bench/Debug/cf_bench.exe live-get 2)
+          printf '%s\n' "$result"
+          grep -Eq '^live-get/2[[:space:]]' <<< "$result"
+
   # A shared library on every system: a DLL exports only what CF_API
   # marks, and everywhere else -fvisibility=hidden keeps the internals
   # out of the dynamic symbol table. Every test links the shared build.
