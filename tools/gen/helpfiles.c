@@ -9,7 +9,7 @@ typedef enum help_format { HELP_MAN, HELP_TOML, HELP_YAML } help_format;
 
 static void roff(FILE* out, const char* s, size_t n, cf_bool line_start,
                  cf_bool uppercase) {
-    while (n-- != 0) {
+    for (; n != 0; --n) {
         unsigned char c = (unsigned char)*s++;
 
         if (line_start && (c == '.' || c == '\'')) {
@@ -27,7 +27,7 @@ static void roff(FILE* out, const char* s, size_t n, cf_bool line_start,
 }
 
 static void indent(FILE* out, size_t depth) {
-    while (depth-- != 0) {
+    for (; depth != 0; --depth) {
         fputs("  ", out);
     }
 }
@@ -252,11 +252,11 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
         fputs(".TP\n.B \\-\\-", out);
         roff(out, d->key, strlen(d->key), CF_FALSE, CF_FALSE);
         if (d->type != CF_TYPE_BOOL) {
-            size_t      j;
             const char* type = cf_type_name(d->type);
 
             fputs(" \\fI", out);
             if (d->allowed != NULL && d->allowed[0] != NULL) {
+                size_t j;
                 for (j = 0; d->allowed[j] != NULL; ++j) {
                     if (j != 0) {
                         fputc('|', out);
