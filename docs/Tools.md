@@ -605,6 +605,36 @@ Bash, Zsh and Fish complete permitted spellings for text keys. Bash includes
 only spellings made up of ASCII letters, digits and the characters
 `. _ - + : @ % / =`. PowerShell completes flag names only.
 
+`configforge gen --schema app.schema.json --lang man --name myapp --env-prefix MYAPP_ --out myapp.1`
+writes a section 1 man page from a contract. `--name` defaults to
+`program` and follows the same spelling rules as for completions.
+`--env-prefix` is accepted only for `man`; it prints environment names
+using the same mapping as `cf_usage`. Without the option, they are omitted.
+
+```roff
+.TH MYAPP 1 "" "ConfigForge" "User Commands"
+.SH NAME
+myapp \- a program configured with ConfigForge
+```
+
+Use `--lang sample-toml` or `--lang sample-yaml` for a sample file with
+descriptions as comments. The samples ignore `--name`. They set defaults
+where present, never disclose a sensitive default, and leave keys with no
+default commented out. Uncomment and fill in required keys before using
+the sample. INI, `.properties`, dotenv and JSON5 samples are not built.
+
+```toml
+[server]
+# The port to listen on.
+port = 8080
+```
+
+```yaml
+server:
+  # The port to listen on.
+  port: 8080
+```
+
 `configforge gen schema --from app.toml --out app.schema.json` drafts a
 contract from a file you already have, for a program with configuration and
 no contract yet. Every value the file holds is a key, its type the value's:

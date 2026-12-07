@@ -834,12 +834,12 @@ first user meets. In the order proposed:
   may be on any thread - and `cf_misreads()` and the report list them,
   and Doctor's CFD021 reports them (CFD020 is H-8b's). Done when both mistakes in a test
   program reach `doctor lint`.
-* 🟨 **Help, completions and a sample file from the contract**. The
-  library supplies `--help` through `cf_usage` (card N-6). Bash, Zsh,
-  Fish and PowerShell completions are built in `configforge gen`
-  (card [C-6a](plan/C-change.md#c-6a)). A man page and a sample file
-  with each key's description as a comment are card [C-6b](plan/C-change.md#c-6b)
-  (D-118).
+* 🟩 **Help, completions and a sample file from the contract**. The
+  library supplies `--help` through `cf_usage` (N-6), held to the contract
+  by tier 1's help test. `configforge gen` writes Bash, Zsh, Fish and
+  PowerShell completions ([C-6a](plan/C-change.md#c-6a)), a man page and
+  TOML and YAML samples ([C-6b](plan/C-change.md#c-6b), D-119). INI,
+  `.properties`, dotenv and JSON5 samples wait.
 * 🟩 **Durations and sizes.** An integer definition can use the built-in
   `duration` or `size` unit. JSON Schema declares it with `x-unit`.
   Readers accept text such as `"1h30m"` and `"512MiB"`, and store the

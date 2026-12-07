@@ -6143,6 +6143,21 @@ permitted spellings.
 **Weighed and not taken.** A library function for each shell would make
 programs carry the scripts. Completing aliases would require schema aliases.
 
+## D-119 — The sample file and the man page are written from the contract
+
+**Question.** What does a sample configuration say of a key?
+
+**Decision.** Its description as a comment and its default as the value
+when it has one and is not a secret, a commented placeholder otherwise.
+The man page lists the facts used by `cf_usage`.
+
+**Held to.** `tests/gen/helpfiles.cmake` compares each output to a golden
+file and reads the samples with the format readers and contract check.
+
+**Weighed and not taken.** Setting every key, printing sensitive defaults,
+or building a sample for every format. INI, `.properties`, dotenv and
+JSON5 wait for someone who asks.
+
 ## D-120 — A profile is a name that adds a file above each base file
 
 **Question.** Programs run in environments that differ in a handful of
