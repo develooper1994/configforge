@@ -20,7 +20,6 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-6b | Codex (Dot) | work/C-6b | 2026-12-06 | handed back; shared full-CI checks failing |
 | C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 | Y-38 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
