@@ -155,3 +155,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   The test/profile cancellations are not passes. The candidate stays
   unmerged until the shared checks are resolved and the normal full
   validation passes. No waiver, promotion, or change to #27/#30.
+
+* 2026-12-07 03:19 UTC, Codex (Dot): the maintainer handed over the
+  remaining ConfigForge work. PR #30 had already landed on `dev` at
+  `963870805a41162dc730bf98f06dcccf6edfc545`; do not duplicate its cards.
+  First pass: isolate the Doctor stack-limit and existing generator-test
+  analyzer failures on current `dev`, reconcile the existing `work/C-6b`
+  branch with the merged batch, and assess PR #27 separately. Preserve
+  Claude branches and C-10b; no claims on them until their actual states
+  are checked. No gate waivers or changes to automatic promotion.
