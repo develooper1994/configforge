@@ -16,7 +16,10 @@
 #include "cf_test.h"
 
 static char g_rep[1 << 16];
-static char g_img[1 << 16];
+static union {
+    cf_i64 align;
+    char   b[1 << 16];
+} g_img;
 
 static cf_config* rich(cf_error* err) {
     static const cf_pair mem[] = {
@@ -227,31 +230,32 @@ static void test_image(void) {
         return;
     }
     for (flags = 0; flags <= CF_IMAGE_PROVENANCE; flags += CF_IMAGE_PROVENANCE) {
-        n = cf_image_write(cf_keys(c), cf_sources(c), (unsigned)flags, g_img,
-                           sizeof g_img);
+        n = cf_image_write(cf_keys(c), cf_sources(c), (unsigned)flags, g_img.b,
+                           sizeof g_img.b);
         check(n > 0, "an image is written");
-        check(cf_image_write(cf_keys(c), cf_sources(c), (unsigned)flags, g_img, 8) == n,
+        check(cf_image_write(cf_keys(c), cf_sources(c), (unsigned)flags, g_img.b, 8) ==
+                  n,
               "and measured past a short buffer");
-        check(cf_image_open(&img, g_img, n, &err), "and opened");
+        check(cf_image_open(&img, g_img.b, n, &err), "and opened");
         check(cf_image_count(&img) == 4, "with every key");
         check(cf_image_at(&img, 0, &key, &klen, &v) &&
                   !cf_image_at(&img, 99, &key, &klen, &v),
               "read by index, and refused past the end");
         check(cf_image_get(&img, "t", 1, &v) && !cf_image_get(&img, "nope", 4, &v),
               "and by key");
-        check(!cf_image_open(&img, g_img, 8, &err) && err.message[0] != '\0',
+        check(!cf_image_open(&img, g_img.b, 8, &err) && err.message[0] != '\0',
               "a truncated image is refused");
     }
-    check(!cf_image_open(NULL, g_img, n, &err) && !cf_image_open(&img, NULL, 0, &err),
+    check(!cf_image_open(NULL, g_img.b, n, &err) && !cf_image_open(&img, NULL, 0, &err),
           "opening nothing");
     check(cf_image_count(NULL) == 0 && !cf_image_at(NULL, 0, &key, &klen, &v) &&
               !cf_image_get(NULL, "t", 1, &v) && !cf_image_get(&img, NULL, 0, &v),
           "reading nothing");
-    check(cf_image_write(NULL, NULL, 0, g_img, sizeof g_img) == 0,
+    check(cf_image_write(NULL, NULL, 0, g_img.b, sizeof g_img.b) == 0,
           "an image of nothing");
     check(!cf_image_load(NULL, NULL, 0, &err), "loading nothing");
-    memset(g_img, 'x', 64);
-    check(!cf_image_open(&img, g_img, 64, &err), "and bytes that are no image");
+    memset(g_img.b, 'x', 64);
+    check(!cf_image_open(&img, g_img.b, 64, &err), "and bytes that are no image");
     cf_config_free(c);
 }
 

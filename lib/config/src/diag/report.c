@@ -24,6 +24,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #if CF_WITH_REPORT
@@ -136,6 +137,10 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
     }
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"min\": %I, \"max\": %I", d->imin, d->imax);
+    }
+    if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
+        cf_sink_puts(out, ", \"unit\": ");
+        report_quote_z(out, d->unit->name);
     }
     if (d->description != NULL) {
         cf_sink_puts(out, ", \"description\": ");
@@ -408,10 +413,11 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
     return out.len;
 }
 
-/* cf_report_info as 1.0 has it: the smallest a caller may pass. When a
-   member is added, this stays the offset just past `generated`, and a
-   member after it is read only where info->size reaches it. */
-#define REPORT_INFO_SIZE_1_0 sizeof(cf_report_info)
+/* cf_report_info as 1.0 has it: the smallest a caller may pass. A member
+   after `generated` is read only where info->size reaches it. */
+#define REPORT_INFO_SIZE_1_0 (offsetof(cf_report_info, generated) + sizeof(const char*))
+#define REPORT_INFO_SIZE_PREDICTED                                                     \
+    (offsetof(cf_report_info, predicted) + sizeof(cf_bool))
 
 size_t cf_report_write(const cf_keyspace* ks, const cf_defset* ds,
                        const cf_source_view* sv, const cf_report_info* info, char* buf,
@@ -441,6 +447,9 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
                 (mode == CF_REPORT_FULL) ? "full" : "blind");
     cf_sink_puts(&out, "  \"profile\": ");
     report_quote_z(&out, (info != NULL) ? info->profile : NULL);
+    if (info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted) {
+        cf_sink_puts(&out, ",\n  \"predicted\": true");
+    }
     cf_sink_puts(&out, ",\n  \"application\": { \"name\": ");
     report_quote_z(&out, (info != NULL) ? info->application : NULL);
     cf_sink_puts(&out, ", \"version\": ");
@@ -646,6 +655,10 @@ static void schema_annotations(cf_sink* out, const cf_def* d) {
 static void schema_scalar(schema_ctx* s, const cf_def* d) {
     cf_sink* out = s->out;
     cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
+    if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
+        cf_sink_puts(out, ", \"x-unit\": ");
+        report_quote_z(out, d->unit->name);
+    }
     schema_annotations(out, d);
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"minimum\": %I, \"maximum\": %I", d->imin, d->imax);
@@ -1058,7 +1071,7 @@ static void replay_destroy(cf_source* s) {
 }
 
 static const cf_source_vtable cf_replay_vt = {
-    sizeof(cf_source_vtable), "replay", replay_load, replay_destroy, NULL, NULL};
+    sizeof(cf_source_vtable), "replay", replay_load, replay_destroy, NULL, NULL, NULL};
 
 size_t cf_source_replay_state_size(void) {
     return sizeof(replay_state);

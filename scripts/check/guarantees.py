@@ -501,17 +501,25 @@ def claim_faults(root, names, found, data):
 def ctest_names(root):
     """The unit tests the tree registers: a name of a CMakeLists.txt or .cmake
     word that is also a source file of a tests directory (test_x.c, .cpp)."""
+    # Only source definitions count: concurrent CMake tests create and
+    # remove scratch files in the build tree while this gate is running.
+    cmake_files = [os.path.join(root, "CMakeLists.txt")]
+    for source_dir in ("cmake", "lib", "tests"):
+        for pat in ("CMakeLists.txt", "*.cmake"):
+            cmake_files.extend(glob.glob(os.path.join(root, source_dir, "**", pat), recursive=True))
     words = set()
-    for pat in ("CMakeLists.txt", "*.cmake"):
-        for path in glob.glob(os.path.join(root, "**", pat), recursive=True):
+    for path in cmake_files:
+        if os.path.isfile(path):
             with open(path, encoding="utf-8", errors="replace") as f:
                 words.update(re.findall(r"test_\w+", f.read()))
     names = set()
-    for ext in ("c", "cpp"):
-        for path in glob.glob(os.path.join(root, "**", "tests", "**", "test_*." + ext), recursive=True):
-            stem = os.path.splitext(os.path.basename(path))[0]
-            if stem in words:
-                names.add("unit." + stem)
+    for source_dir in ("lib", "tests"):
+        for ext in ("c", "cpp"):
+            pat = os.path.join(root, source_dir, "**", "test_*." + ext)
+            for path in glob.glob(pat, recursive=True):
+                stem = os.path.splitext(os.path.basename(path))[0]
+                if stem in words:
+                    names.add("unit." + stem)
     return names
 
 

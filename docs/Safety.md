@@ -151,6 +151,32 @@ the live open, reload and commit, the watcher and the file writer. What the
 sweep does not do is fail an operating system call: a full disk or a refused
 `open` is a different card.
 
+## Includes
+
+`"$include"` and `"$import"` (D-228, D-240) make the library open other files, so
+they are off until a source asks for them (`cf_file_source_options.extensions`, or a
+name with the double extension, `app.cfx.toml`); with them off the member is refused
+as any key the key rules refuse, and nothing is opened. When they are on:
+
+* The file loader stays under a root: the including file's own directory unless the
+  program names another. The check is of the path **as written**, joined to the
+  including file's directory and collapsed lexically (`.` and `..`): an absolute
+  path, a drive, a UNC path, a scheme and a `..` that leaves the root are refused.
+  **Symbolic links are not resolved**: a link inside the root that points out of it
+  is followed, and that is the operator's choice, since no platform call that
+  resolves one is made.
+* A document nests at most `max_depth` deep (16 by default; 0 is unlimited, chosen
+  explicitly, and still no more than 256 documents, since a chain is recursion), and
+  a cycle is refused by the chain of resolved names, whatever the depth.
+* Everything one document includes counts against its decode budget (D-82): a file
+  that includes a big file many times is refused by the budget, not by running out
+  of memory.
+* An error names the including file, the line of the member and the reference as
+  written; an included file's text is never quoted, so a sensitive key's value does
+  not enter a message.
+* A loader a program plugs in (`cf_include_loader`) replaces the file loader and its
+  checks: what it serves is the program's responsibility.
+
 ## Serving a report
 
 `cf_serve_report` (D-123) answers one `GET /report` on a connected socket the

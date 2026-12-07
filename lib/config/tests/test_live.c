@@ -341,21 +341,220 @@ static void test_nothing(void) {
     check(cf_live_get(NULL) == NULL && cf_live_pending(NULL) == NULL &&
               cf_live_generation(NULL) == 0,
           "reads of nothing");
-    check(cf_live_poll(NULL, &err) == CF_LIVE_FAILED &&
-              cf_live_reload(NULL, &err) == CF_LIVE_FAILED &&
-              cf_live_approve(NULL, &err) == CF_LIVE_FAILED &&
-              cf_live_wait(NULL, 0, &err) == CF_LIVE_FAILED,
-          "and changes of nothing");
+    check(cf_live_poll(NULL, &err) == CF_LIVE_FAILED && err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to poll") == 0,
+          "null poll reports its original capability error");
+    check(cf_live_reload(NULL, &err) == CF_LIVE_FAILED && err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to reload") == 0,
+          "null reload reports its original capability error");
+    check(cf_live_approve(NULL, &err) == CF_LIVE_FAILED &&
+              err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to approve") == 0,
+          "null approve reports its original capability error");
+    check(cf_live_wait(NULL, 0, &err) == CF_LIVE_FAILED &&
+              err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to poll") == 0,
+          "null wait reports its original poll capability error");
+    check(cf_live_rollback(NULL, NULL, &err) == CF_LIVE_FAILED &&
+              err.code == CF_E_CAPABILITY &&
+              strcmp(err.message, "no reloads to roll back") == 0,
+          "null rollback reports its original capability error");
+    check(!cf_live_confirm(NULL), "null confirm changes nothing");
     check(cf_live_restarts(NULL, buf, sizeof buf) == 0 && buf[0] == '\0',
           "no restarts of nothing");
     cf_live_reject(NULL);
     cf_live_close(NULL);
 }
 
+struct second_driver {
+    cf_live* live;
+    cf_edit* edit;
+    unsigned calls;
+};
+
+static void check_driver_refusal(cf_live_result result, const cf_error* err,
+                                 const char* call) {
+    check(result == CF_LIVE_FAILED && err->code == CF_E_POLICY, call);
+    has(err->message, "another thread is driving", call);
+    has(err->message, call, call);
+}
+
+static cf_builder* build_with_second_driver(void* user) {
+    struct second_driver* driver = (struct second_driver*)user;
+    cf_live*              l      = driver->live;
+
+    if (l != NULL && driver->calls == 0) {
+        cf_error       err    = CF_ERROR_INIT;
+        cf_live_status before = {0}, after = {0};
+        cf_config*     current;
+
+        driver->calls = 1;
+        before.size   = sizeof before;
+        after.size    = sizeof after;
+        current       = cf_live_get(l);
+        check(current != NULL && cf_live_generation(l) > 0 &&
+                  cf_live_status_get(l, &before),
+              "reads work while a reload drives");
+        cf_config_free(current);
+
+        cf_live_reject(l);
+        check(cf_live_confirm(l) == CF_FALSE,
+              "cf_live_confirm refuses a second driver");
+        check(cf_live_status_get(l, &after) && after.pending == before.pending &&
+                  after.probation == before.probation && after.last == before.last,
+              "refused reject and confirm preserve status");
+        if (before.pending) {
+            check_text(cf_get_text(cf_live_pending(l), "log.level", ""), "trace",
+                       "refused reject and confirm preserve the pending snapshot");
+        }
+
+        check_driver_refusal(cf_live_poll(l, &err), &err, "cf_live_poll");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_reload(l, &err), &err, "cf_live_reload");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_wait(l, 0, &err), &err, "cf_live_wait");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_approve(l, &err), &err, "cf_live_approve");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_rollback(l, "x", &err), &err, "cf_live_rollback");
+        cf_error_clear(&err);
+        check_driver_refusal(cf_live_commit(l, driver->edit, "note", &err), &err,
+                             "cf_live_commit");
+        driver->edit = NULL;
+        cf_error_clear(&err);
+    }
+    return build(NULL);
+}
+
+static void test_second_driver_mode(cf_live_mode mode, cf_live_result expected) {
+    struct second_driver driver = {NULL, NULL, 0};
+    cf_live_options      o      = CF_LIVE_OPTIONS_INIT;
+    cf_error             err    = CF_ERROR_INIT;
+    cf_live*             l;
+    cf_config*           current;
+
+    o.mode       = mode;
+    o.build      = build_with_second_driver;
+    o.build_user = &driver;
+    o.probation  = 3;
+    g_pairs      = g_info;
+    l            = cf_live_open_with(&o, &err);
+    check(l != NULL, "second driver: opens");
+    if (l == NULL) {
+        return;
+    }
+    g_pairs = g_debug;
+    if (mode == CF_LIVE_APPROVE) {
+        check(cf_live_reload(l, &err) == CF_LIVE_PENDING &&
+                  cf_live_approve(l, &err) == CF_LIVE_SWAPPED,
+              "second driver: a swap on probation");
+        g_pairs = g_trace;
+        check(cf_live_reload(l, &err) == CF_LIVE_PENDING,
+              "second driver: a snapshot pending");
+        g_pairs = g_info;
+    }
+    current     = cf_live_get(l);
+    driver.edit = cf_edit_begin(current, "mem", &err);
+    cf_config_free(current);
+    check(driver.edit != NULL, "second driver: an edit to consume");
+    driver.live = l;
+    check(cf_live_reload(l, &err) == expected && driver.calls == 1,
+          "the outer reload completes normally");
+    cf_edit_abort(driver.edit);
+    cf_error_clear(&err);
+    check(cf_live_poll(l, &err) == CF_LIVE_UNCHANGED && err.code != CF_E_POLICY,
+          "poll can drive after the reload");
+    cf_error_clear(&err);
+    cf_live_close(l);
+}
+
+static void test_second_driver(void) {
+    test_second_driver_mode(CF_LIVE_MANUAL, CF_LIVE_SWAPPED);
+    test_second_driver_mode(CF_LIVE_APPROVE, CF_LIVE_PENDING);
+}
+
 /* Not in a single-threaded build, which compiles the lock's atomic out
    and promises no thread anything. */
 #if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
 #include <pthread.h>
+
+struct driver_wait {
+    pthread_mutex_t mutex;
+    pthread_cond_t  cond;
+    int             entered;
+    int             released;
+    cf_live*        live;
+    cf_live_result  result;
+};
+
+static cf_bool wait_in_check(void* user, const cf_config* running,
+                             const cf_config* next, cf_error* err) {
+    struct driver_wait* wait = (struct driver_wait*)user;
+    (void)next;
+    (void)err;
+
+    if (running != NULL) {
+        pthread_mutex_lock(&wait->mutex);
+        if (!wait->entered) {
+            wait->entered = 1;
+            pthread_cond_signal(&wait->cond);
+            while (!wait->released) {
+                pthread_cond_wait(&wait->cond, &wait->mutex);
+            }
+        }
+        pthread_mutex_unlock(&wait->mutex);
+    }
+    return CF_TRUE;
+}
+
+static void* drive_reload(void* user) {
+    struct driver_wait* wait = (struct driver_wait*)user;
+    wait->result             = cf_live_reload(wait->live, NULL);
+    return NULL;
+}
+
+static void test_second_driver_thread(void) {
+    struct driver_wait wait = {PTHREAD_MUTEX_INITIALIZER,
+                               PTHREAD_COND_INITIALIZER,
+                               0,
+                               0,
+                               NULL,
+                               CF_LIVE_FAILED};
+    cf_error           err  = CF_ERROR_INIT;
+    pthread_t          thread;
+    int                started;
+
+    g_pairs   = g_info;
+    wait.live = cf_live_open(CF_LIVE_MANUAL, build, wait_in_check, &wait, NULL, &err);
+    check(wait.live != NULL, "second thread: opens");
+    if (wait.live != NULL) {
+        g_pairs = g_debug;
+        started = pthread_create(&thread, NULL, drive_reload, &wait);
+        check(started == 0, "second thread: starts");
+        if (started == 0) {
+            pthread_mutex_lock(&wait.mutex);
+            while (!wait.entered) {
+                pthread_cond_wait(&wait.cond, &wait.mutex);
+            }
+            pthread_mutex_unlock(&wait.mutex);
+
+            check_driver_refusal(cf_live_reload(wait.live, &err), &err,
+                                 "cf_live_reload");
+
+            pthread_mutex_lock(&wait.mutex);
+            wait.released = 1;
+            pthread_cond_signal(&wait.cond);
+            pthread_mutex_unlock(&wait.mutex);
+            pthread_join(thread, NULL);
+            check(wait.result == CF_LIVE_SWAPPED && cf_live_generation(wait.live) == 2,
+                  "the first thread's reload swaps once");
+        }
+        cf_live_close(wait.live);
+    }
+    cf_error_clear(&err);
+    pthread_cond_destroy(&wait.cond);
+    pthread_mutex_destroy(&wait.mutex);
+}
 
 /* Readers take and release snapshots while the main thread swaps them:
    under ThreadSanitizer this is the test of the lock, and anywhere it is
@@ -412,6 +611,7 @@ static void test_threads(void) {
           "and every swap counted");
     cf_live_close(g_shared);
 }
+
 #endif
 
 /* cf_live_open_with: each function gets its own `user`. */
@@ -772,6 +972,104 @@ static void test_settle(void) {
     remove("cf_settle.ini");
 }
 
+#if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
+/* The generation is read without the lock (D-192). What it counts is
+   tested here, from one thread, and then that four threads reading it
+   during reloads never see it go back. */
+static int g_gen_backwards;
+
+static void* gen_reader(void* arg) {
+    cf_u64 last = 0;
+    int    i;
+    (void)arg;
+    for (i = 0; i < 100000; ++i) {
+        cf_u64 g = cf_live_generation(g_shared);
+        if (g < last) {
+            ++g_gen_backwards;
+        }
+        last = g;
+    }
+    return NULL;
+}
+
+static void test_generation_lockfree(void) {
+    cf_error  err = CF_ERROR_INIT;
+    cf_live*  l;
+    cf_u64    g0;
+    pthread_t t[4];
+    int       i, started = 0;
+
+    g_pairs = g_info;
+    l       = cf_live_open(CF_LIVE_MANUAL, build, NULL, NULL, NULL, &err);
+    check(l != NULL, "generation: opens");
+    if (l == NULL) {
+        return;
+    }
+    g0 = cf_live_generation(l);
+    check(g0 == 1 && cf_live_generation(l) == g0,
+          "generation: 1 after open, and steady");
+    g_pairs = g_debug;
+    check(cf_live_reload(l, &err) == CF_LIVE_SWAPPED && cf_live_generation(l) == g0 + 1,
+          "generation: a reload that changes a value is one more");
+    check(cf_live_reload(l, &err) == CF_LIVE_UNCHANGED &&
+              cf_live_generation(l) == g0 + 1,
+          "generation: the same values leave it");
+    cf_live_close(l);
+
+    g_pairs = g_info;
+    l       = cf_live_open(CF_LIVE_APPROVE, build, NULL, NULL, NULL, &err);
+    check(l != NULL, "generation: approve opens");
+    if (l == NULL) {
+        return;
+    }
+    g0      = cf_live_generation(l);
+    g_pairs = g_debug;
+    check(cf_live_reload(l, &err) == CF_LIVE_PENDING && cf_live_generation(l) == g0,
+          "generation: pending leaves it");
+    check(cf_live_approve(l, &err) == CF_LIVE_SWAPPED &&
+              cf_live_generation(l) == g0 + 1,
+          "generation: approving adds one");
+    cf_live_close(l);
+
+    /* A rollback is a swap readers can see: it counts, as a swap does. */
+    g_pairs = g_info;
+    l       = open_probation(CF_LIVE_MANUAL, 3, NULL);
+    check(l != NULL, "generation: probation opens");
+    if (l != NULL) {
+        g0      = cf_live_generation(l);
+        g_pairs = g_debug;
+        check(cf_live_reload(l, &err) == CF_LIVE_SWAPPED &&
+                  cf_live_generation(l) == g0 + 1 &&
+                  cf_live_rollback(l, NULL, &err) == CF_LIVE_ROLLED_BACK &&
+                  cf_live_generation(l) == g0 + 2,
+              "generation: a rollback is one more");
+        cf_live_close(l);
+    }
+
+    g_pairs  = g_info;
+    g_shared = cf_live_open(CF_LIVE_MANUAL, build, NULL, NULL, NULL, &err);
+    check(g_shared != NULL, "generation: threads open");
+    if (g_shared == NULL) {
+        return;
+    }
+    g0 = cf_live_generation(g_shared);
+    for (i = 0; i < 4; ++i) {
+        started += pthread_create(&t[i], NULL, gen_reader, NULL) == 0 ? 1 : 0;
+    }
+    for (i = 0; i < 20; ++i) {
+        g_pairs = (i % 2 == 0) ? g_debug : g_info;
+        (void)cf_live_reload(g_shared, &err);
+    }
+    for (i = 0; i < started; ++i) {
+        pthread_join(t[i], NULL);
+    }
+    check(started == 4 && g_gen_backwards == 0, "generation: never seen to go back");
+    check(cf_live_generation(g_shared) == g0 + 20,
+          "generation: and 20 reloads counted");
+    cf_live_close(g_shared);
+}
+#endif
+
 int main(void) {
     if (can_stamp()) {
         test_settle();
@@ -802,8 +1100,11 @@ int main(void) {
     }
 #endif
     test_nothing();
+    test_second_driver();
 #if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
+    test_second_driver_thread();
     test_threads();
+    test_generation_lockfree();
 #endif
     return cf_test_done();
 }

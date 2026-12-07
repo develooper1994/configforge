@@ -144,25 +144,48 @@ if(NOT targets)
   message(FATAL_ERROR "afl.cmake: no fuzz_<reader> in ${fuzzdir}")
 endif()
 
-
 # Keep the existing serial path for local or small environments.
 if("$ENV{CF_AFL_WORKERS}" STREQUAL "2")
   find_program(NPROC_EXE nproc)
-  find_program(PYTHON3_EXE NAMES python3 python)
-  if(NPROC_EXE AND PYTHON3_EXE)
-    execute_process(COMMAND "${NPROC_EXE}" OUTPUT_VARIABLE cores
-                    OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE nproc_rc)
-    if(nproc_rc EQUAL 0 AND cores MATCHES "^[0-9]+$" AND cores GREATER_EQUAL 4)
-      message("afl-fuzz scheduling: 2 workers")
-      execute_process(
-        COMMAND "${PYTHON3_EXE}" "${CMAKE_CURRENT_LIST_DIR}/afl_jobs.py"
-                "${CMAKE_COMMAND}" "${CMAKE_CURRENT_LIST_FILE}" "${BUILD}"
-                "${SECONDS}" ${targets}
-        RESULT_VARIABLE rc)
-      if(NOT rc STREQUAL "0")
-        message(FATAL_ERROR "afl-fuzz workers exited ${rc}")
-      endif()
-      return()
+  if(NPROC_EXE)
+    execute_process(
+      COMMAND "${NPROC_EXE}"
+      OUTPUT_VARIABLE cores
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      RESULT_VARIABLE nproc_rc)
+    if(nproc_rc STREQUAL "0"
+       AND cores MATCHES "^[0-9]+$"
+       AND cores GREATER_EQUAL 4)
+      # The helper uses f-strings and POSIX process groups. Check the
+      # interpreter, not just its name: some systems' python is Python 2.
+      find_program(PYTHON3_EXE NAMES python3)
+      find_program(PYTHON_EXE NAMES python)
+      string(CONCAT python_probe "import os, sys; "
+                    "ok = (3, 6) <= sys.version_info < (4,); "
+                    "sys.exit(not (ok and os.name == 'posix'))")
+      foreach(python "${PYTHON3_EXE}" "${PYTHON_EXE}")
+        if(NOT python)
+          continue()
+        endif()
+        execute_process(
+          COMMAND "${python}" -c "${python_probe}"
+          RESULT_VARIABLE python_rc
+          OUTPUT_QUIET ERROR_QUIET)
+        if(NOT python_rc STREQUAL "0")
+          continue()
+        endif()
+        message("afl-fuzz scheduling: 2 workers")
+        execute_process(
+          COMMAND
+            "${python}" "${CMAKE_CURRENT_LIST_DIR}/afl_jobs.py"
+            "${CMAKE_COMMAND}" "${CMAKE_CURRENT_LIST_FILE}" "${BUILD}"
+            "${SECONDS}" ${targets}
+          RESULT_VARIABLE rc)
+        if(NOT rc STREQUAL "0")
+          message(FATAL_ERROR "afl-fuzz workers exited ${rc}")
+        endif()
+        return()
+      endforeach()
     endif()
   endif()
 endif()

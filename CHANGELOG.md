@@ -7,15 +7,45 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `configforge gen` writes a section 1 man page and TOML and YAML sample files from JSON Schema (C-6b, D-119).
+- `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
+- `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
+- `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
+- `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).
+- Doctor's CFD023 (`info`): `configforge doctor drift` over 3 or more reports that tracked reads names a defined key that no report read; `--min-reports <n>` sets the floor (Y-38, D-217).
+- The Doctor action's `schema:` input names a contract in the repository; the changed-keys comment says per file how many keys are out of range and how many touch a secret, with the flags beside each key (C-3b).
+- `configforge diff --all FILE...` lists, for each key that 2 to 1024 configuration files do not all agree on, the groups of files that agree, by position and smallest first; no value is printed (C-4b, D-117).
+- `configforge diff --schema S` ends a line with `out-of-range` when the new value is outside what the contract permits and `secret` when the key is sensitive; no value or bound is printed (C-3a, D-115).
+- `configforge diff --schema S` compares a key whose definition has a unit by its value in the unit, so `30s` equals `30000ms` (C-1b, D-114).
+- `configforge gen check --report`: a predicted, value-blind report from files and a contract, for `doctor lint` (Y-34, D-214). It needs `cf_builder_on_invalid`, a new call that makes a builder go on past a refused value, and `cf_report_info.predicted`, a new last member.
+- `configforge_doctor.drift` runs `doctor drift` from Python and returns its findings, as `history` and `blame` do (C-4c).
+- jq filters in `docs/Doctor.md` that draw a report's references, renames and sources as Graphviz DOT and as Mermaid, run on a fixture by `doctor.graph_jq` (F-4a).
+- The benchmark times `cf_live_get` under threads, and the page shows readers under 1 to twice-the-cores threads (Y-10).
+- Doctor's CFD021 (C-8b): a key a program read that its contract does not define, or read as another type, from a report that carries `misreads` (severity warning; `docs/Doctor.md`)
+- `configforge doctor drift` can compare source kinds with `--by-source` and read report paths from a file or standard input with `--files-from` (C-4a, D-116).
+- `configforge diff` compares arrays of arrays, with each inner array a value named by its index (C-1a).
+- CI runs the suite and the sanitizer preset on Linux arm64 (L-19a)
+- CI runs the suite for s390x (big endian), i386 and armv7 under qemu-user (L-17, D-156)
+- `--profile NAME` or `NAME_PROFILE` (experimental in 2.1, C-7, D-120): `cf_builder_app_files` also reads `config.<profile>.<ext>` beside each base file, ranked just above it (the user's at 19, a system's at 29); `cf_profile` and the report's `profile` are the library's, a `cf_report_info.profile` of the caller's still wins; a name is 1 to 32 letters, digits, `_` and `-`
+- `cf_builder_app_files(b, name, format)` (experimental in 2.1, C-11, D-124): a program's system file and `conf.d` and its user's file, read from where its platform keeps them (`$XDG_CONFIG_DIRS` or `/etc` and `$XDG_CONFIG_HOME` or `~/.config`; `%PROGRAMDATA%` and `%APPDATA%`; `/Library/Application Support` and `~/Library/Application Support`), a missing file no error and each path in the report; `cf_app` is unchanged; `examples/c/layers.c` uses it
 - cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - `cf_builder_track_misreads`, `cf_misreads` and `cf_misread_at` (experimental in 2.1, C-8a, D-121): a typed read of a key the contract does not define, or of another type, is recorded without a lock, and the report lists it under `"misreads"`
 - A deprecated key's definition can carry a migration (`cf_def.migrate`, C-9): a function run on each value written under the old name, whose result reaches the new key at the same rank, so `timeout_s = 30` becomes `timeout_ms` 30000; `explain()` says `(from timeout_s, converted)`; `examples/c/migration.c` shows it (D-122)
 - `cf_serve_report` and `cf_serve_options_init` (experimental in 2.1, C-10a, D-123): one HTTP/1.0 `GET /report` answered on a socket the program's own loop accepted, with the value-blind report; no thread, no state, POSIX
 - The CERT C matrix (docs/compliance/Cert.md): every rule with how it is checked, held by gate.cert (D-236).
+- The Guide's "At the same time": what is guarded for threads, for several programs and one file, and for a reader of a file being written (Y-1).
 - MC/DC measured with GCC's condition coverage and held by a floor (EXTRA=mcdc, D-233)
+- `"$include"` and `"$import"` in a file's own syntax, off by default (`cf_file_source_options.extensions`, or the double extension `app.cfx.toml`), under a root and a depth, with the loader a part that plugs in; `cf_builder_file_with`, `cf_extensions_parse` and `cf_file_source_options_init` (experimental in 2.1), `cf_source_vtable.extra_paths` (Y-42, D-228, D-240)
 - A unit on an int definition, durations and sizes: `cf_def.unit` takes `cf_unit_duration_get()`, `cf_unit_size_get()` or a `cf_unit` of the program's own (a name, a parser, a formatter, options; `cf_unit_parse`, `cf_unit_format`, `cf_unit_table_parse`, `cf_unit_options_init`, experimental in 2.1), and a text such as `1h30m` or `512MiB` from any source is read as the int in the unit's base, with `explain()` showing it as written (C-2a, D-113, D-222)
+- JSON Schema definitions can name `duration` or `size` with `x-unit`. The schema writer preserves the name, reports and generated contracts include it, and `cf_emit` writes the base-unit integer (C-2b).
+- `configforge gen` writes Bash, Zsh, Fish and PowerShell completion scripts from JSON Schema (C-6a, D-118).
 
 ### Changed
+
+- INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
+- a TOML key line whose header path and dotted key together exceed `CF_KEY_MAX - 2` bytes is refused by name (`CF_REASON_TOO_LONG`, "the key is too long"); it was read before and refused later by the key space, and `cf_format_limits("toml")` is now exact (K-5a, D-109)
+- `cf_live_generation` reads an atomic and takes no lock (Y-10, D-192)
+- A second thread driving a `cf_live` at the same time is refused with `CF_LIVE_FAILED` and `CF_E_POLICY` instead of corrupting its pending state; one atomic increment per driving call (Y-9, D-191).
 
 - `cf_error_place_at`, experimental in 2.0, is promoted to `CF_API` and listed in
   `cmake/configforge.symbols` (D-89).
@@ -23,6 +53,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Fixed
 
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
+- the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 
 ## 2.0.0 — 2026-11-28
 

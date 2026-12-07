@@ -413,6 +413,33 @@ static int taint(char* buf, size_t cap, const char* field) {
     return 1;
 }
 
+/* The blind report records both kinds of typed misread.
+   Guarantee: basic. */
+static int emit_misread(const char* out) {
+    cf_error       err = CF_ERROR_INIT;
+    cf_builder*    b   = cf_build(NULL);
+    cf_config*     c;
+    cf_report_info info = CF_REPORT_INFO_INIT;
+    static char    buf[65536];
+
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    cf_builder_text(b, "server.host", "h", 0);
+    cf_builder_track_misreads(b);
+    c = cf_builder_create(b, &err);
+    if (c == NULL) {
+        fprintf(stderr, "fixtures: %s: %s\n", out, err.message);
+        return 1;
+    }
+    (void)cf_get_int(c, "server.prot", 8080);
+    (void)cf_get_text(c, "server.port", "");
+    info.mode        = CF_REPORT_BLIND;
+    info.application = "myapp";
+    info.generated   = "2026-09-12T00:00:00Z";
+    cf_report(c, &info, buf, sizeof buf);
+    cf_config_free(c);
+    return spill(out, buf) ? 0 : 1;
+}
+
 int main(void) {
     static char  pe0[]    = "MYAPP_SERVER__PORT=9090";
     static char  pe1[]    = "MYAPP_DB__PASSWORD=prodsecret";
@@ -775,6 +802,58 @@ int main(void) {
         }
     }
 
+    /* References, a rename and two sources, for the jq filters that draw
+       them (docs/Doctor.md 7a, tests/doctor/graph_jq.cmake): a chain of
+       three keys, each naming the one before it; a secret that refers to
+       a key, whose text a blind report does not carry; a key renamed. */
+    {
+        static char    ge0[]   = "MYAPP_PATHS__ROOT=/srv/app";
+        static char    ge1[]   = "MYAPP_PATHS__DATA=${paths.root}/data";
+        static char    ge2[]   = "MYAPP_DB__PASSWORD=${paths.root}-secret";
+        static char*   genv[]  = {ge0, ge1, ge2, NULL};
+        static char    ga1[]   = "--paths.cache=${paths.data}/cache";
+        static char    ga2[]   = "--server.port=5000";
+        static char*   gargv[] = {a0, ga1, ga2, NULL};
+        cf_error       err     = CF_ERROR_INIT;
+        cf_builder*    b       = cf_build(NULL);
+        cf_config*     c;
+        cf_report_info info = CF_REPORT_INFO_INIT;
+        static char    buf[65536];
+        cf_def         d;
+
+        cf_builder_cli(b, "cli", CF_RANK_CLI, 3, gargv);
+        cf_builder_env(b, "env", CF_RANK_ENV, "MYAPP_", genv);
+        cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+        cf_builder_text(b, "paths.root", "/", 0);
+        cf_builder_text(b, "paths.data", "/data", 0);
+        cf_builder_text(b, "paths.cache", "/cache", 0);
+        cf_builder_text(b, "new.name", "x", 0);
+        cf_def_init(&d, CF_TYPE_TEXT, "old.name");
+        d.flags       = CF_DEPRECATED;
+        d.replaced_by = "new.name";
+        d.has_default = CF_TRUE;
+        cf_value_text(&d.default_value, "", 0);
+        cf_builder_define(b, &d);
+        cf_def_init(&d, CF_TYPE_TEXT, "db.password");
+        d.flags = CF_SENSITIVE;
+        cf_builder_define(b, &d);
+
+        c = cf_builder_create(b, &err);
+        if (c == NULL) {
+            fprintf(stderr, "fixtures: graph: %s\n", err.message);
+            return 1;
+        }
+        info.mode        = CF_REPORT_BLIND;
+        info.profile     = "staging";
+        info.application = "myapp";
+        info.generated   = "2026-09-12T00:00:00Z";
+        cf_report(c, &info, buf, sizeof buf);
+        cf_config_free(c);
+        if (!spill("cf_fx_graph.json", buf)) {
+            return 1;
+        }
+    }
+
     /* Configuration files, not reports, for `doctor check` against
        contract.schema.json: one that holds to it, a misspelt key, and a
        port out of range. */
@@ -786,5 +865,5 @@ int main(void) {
                "{\"server\": {\"port\": 70000, \"token\": \"t\"}}\n")) {
         return 1;
     }
-    return 0;
+    return emit_misread("cf_fx_misread.json");
 }

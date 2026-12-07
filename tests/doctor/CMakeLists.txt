@@ -174,6 +174,16 @@ add_test(NAME doctor.severity
 set_tests_properties(doctor.severity PROPERTIES FIXTURES_REQUIRED
                                                 DOCTOR_REPORTS)
 
+# The jq filters of docs/Doctor.md that draw a report's references,
+# renames and sources; skipped where jq is not installed.
+add_test(NAME doctor.graph_jq
+         COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
+                 -DWORK=${CMAKE_CURRENT_BINARY_DIR} -P
+                 ${CMAKE_SOURCE_DIR}/tests/doctor/graph_jq.cmake)
+set_tests_properties(
+  doctor.graph_jq PROPERTIES FIXTURES_REQUIRED DOCTOR_REPORTS
+                             SKIP_REGULAR_EXPRESSION "skipped: jq")
+
 # No secret in any output, from a full report as from a blind one; and
 # text from a report kept from becoming a workflow command in a CI log,
 # or a mention or a link in a pull-request comment. "marker" is the gate:
@@ -186,7 +196,9 @@ foreach(
   escape
   redact
   keyed
-  drift)
+  drift
+  misread
+  unread)
   add_test(NAME doctor.${script}
            COMMAND ${CMAKE_COMMAND} -DDOCTOR=$<TARGET_FILE:doctor> -P
                    ${CMAKE_SOURCE_DIR}/tests/doctor/${script}.cmake)

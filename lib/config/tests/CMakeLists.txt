@@ -19,9 +19,9 @@ set(CF_UNIT_TESTS
     test_golden
     test_serialize
     test_file
+    test_include
     test_writefile
     test_lock
-    test_cloexec
     test_fork
     test_stable
     test_report
@@ -91,8 +91,15 @@ set(CF_UNIT_TESTS
     test_utf8_refused
     test_reader_corpus
     test_places
+    test_appfiles
+    test_app_profile
     test_serve
     test_misreads)
+
+# The descriptor test re-executes itself, so pass the emulator to its child.
+cf_unit_test_executable(test_cloexec ${CF_TEST_LIB})
+add_test(NAME unit.test_cloexec COMMAND test_cloexec
+                                        ${CMAKE_CROSSCOMPILING_EMULATOR})
 
 # The directories test_starve's every-source run reads. C89 has no mkdir.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_starve.d
@@ -106,6 +113,39 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_detect.d)
 # And test_encoding's, whose files are in another encoding.
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/cf_encoding.d)
 
+# And test_appfiles's: a system place with a drop-in directory, a second one,
+# and a user's, as a program's platform would keep them (D-124).
+set(cf_appfiles "${CMAKE_CURRENT_BINARY_DIR}/cf_appfiles.d")
+file(MAKE_DIRECTORY ${cf_appfiles}/sys1/myapp/conf.d ${cf_appfiles}/sys2/myapp
+     ${cf_appfiles}/home/myapp)
+file(WRITE ${cf_appfiles}/sys1/myapp/config.ini
+     "[server]\nworkers = 2\nhost = sys1\n[log]\nlevel = warn\n")
+file(WRITE ${cf_appfiles}/sys1/myapp/conf.d/10-a.ini "[server]\nworkers = 4\n")
+file(WRITE ${cf_appfiles}/sys2/myapp/config.ini
+     "[server]\nworkers = 3\nhost = sys2\n")
+file(WRITE ${cf_appfiles}/home/myapp/config.ini "[server]\nworkers = 16\n")
+
+# And test_app_profile's: a base file and a profile file in a system place
+# and in the user's (D-120).
+set(cf_profile "${CMAKE_CURRENT_BINARY_DIR}/cf_profile.d")
+file(MAKE_DIRECTORY ${cf_profile}/sys1/myapp ${cf_profile}/home/myapp)
+file(WRITE ${cf_profile}/sys1/myapp/config.ini
+     "[log]\nlevel = warn\n[server]\nhost = sys\n")
+file(WRITE ${cf_profile}/sys1/myapp/config.prod.ini "[log]\nlevel = error\n")
+file(WRITE ${cf_profile}/home/myapp/config.ini "[server]\nworkers = 3\n")
+file(WRITE ${cf_profile}/home/myapp/config.prod.ini
+     "[server]\nhost = prod-home\n")
+
+# And test_include's, in a working directory of its own: the directories its
+# including and included files lie in.
+set(cf_include ${CMAKE_CURRENT_BINARY_DIR}/include)
+file(
+  MAKE_DIRECTORY
+  ${cf_include}/cf_inc
+  ${cf_include}/cf_inc/sub
+  ${cf_include}/cf_inc/deep
+  ${cf_include}/cf_inc/conf.d
+  ${cf_include}/cf_inc/conf.d/frag)
 # WebAssembly (WASI preview 1) has no file notification, so nothing for
 # test_watch to watch with; and no shell, so test_file's drop-in
 # directory is made here rather than by the test.
@@ -115,6 +155,17 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
 endif()
 
 cf_unit_tests(${CF_UNIT_TESTS})
+target_compile_definitions(test_appfiles
+                           PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
+target_compile_definitions(test_app_profile
+                           PRIVATE CF_PROFILE_DIR="${cf_profile}")
+# Like test_lex below, these exercise the real process command line on Windows.
+add_test(NAME unit.test_app_profile.prod COMMAND test_app_profile
+                                                 --profile=prod)
+add_test(NAME unit.test_app_profile.invalid COMMAND test_app_profile
+                                                    --profile=../x)
+set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
+                                                  ${cf_include})
 
 # What configforge.h adds for a C11 program (D-53), where the compiler
 # can build one. CF_FORCE_PORTABLE turns every later-standard path off,

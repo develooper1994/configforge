@@ -10,6 +10,8 @@
 #include <configforge/cf_doctor.h>
 #include <configforge/configforge.h>
 
+#define DRIFT_MAX_REPORTS 1024
+
 /* Both arrays come from the report's own arena rather than sitting
    inside the struct. An earlier version held them inline and put 7.7
    megabytes on the stack, which the build's stack budget caught: that
@@ -70,6 +72,14 @@ typedef struct rsrc {
     const char* format_how;
 } rsrc;
 
+/* One typed read recorded in the report's "misreads" list. */
+typedef struct rmis {
+    const char* key;
+    const char* kind;
+    const char* wanted;
+    const char* found;
+} rmis;
+
 typedef struct report {
     cf_doctor*  D; /* where its findings go */
     cf_arena*   arena;
@@ -87,6 +97,8 @@ typedef struct report {
     rkey_ref* byname;
     rsrc*     src;
     size_t    nsrc;
+    rmis*     mis;
+    size_t    nmis;
 } report;
 
 /* Findings already accepted, "CFD001 server.port" a line. */
@@ -151,6 +163,12 @@ struct cf_doctor {
 
     /* cf_doctor_redact_all: no value of any key is shown. */
     cf_bool redact_all;
+    cf_bool by_source;
+
+    /* CFD023: the fewest reports it needs (0: 3), and the one note it
+       leaves when it declines. */
+    size_t unread_min;
+    char   note[200];
 };
 
 /* Reading reports. False with `err` set, worded for a person. */

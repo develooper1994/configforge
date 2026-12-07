@@ -58,8 +58,13 @@ static cf_bool target_write(const cf_source* s, const cf_write_item* items,
     return CF_TRUE;
 }
 
-static const cf_source_vtable target_vt = {
-    sizeof(cf_source_vtable), "target-store", target_load, NULL, NULL, target_write};
+static const cf_source_vtable target_vt = {sizeof(cf_source_vtable),
+                                           "target-store",
+                                           target_load,
+                                           NULL,
+                                           NULL,
+                                           target_write,
+                                           NULL};
 
 static cf_builder* target_build(const cf_allocator* alloc) {
     cf_builder* b = cf_build(alloc);
@@ -820,5 +825,7 @@ int main(void) {
 #endif
     test_watcher_open();
 
+    (void)remove("cf_oom_paths.env");
+    (void)remove("cf_oom_paths.json");
     return cf_test_done();
 }

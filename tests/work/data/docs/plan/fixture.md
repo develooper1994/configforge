@@ -1,6 +1,6 @@
 ## T-1 - Fixture card
 
-Read D-70, `docs/Guide.md` "A heading", then `docs/Guide.md:9-10`
+Read D-70, D-71, `docs/Guide.md` "A heading", then `docs/Guide.md:9-10`
 and `docs/Missing.md`, "Missing heading". Repeated: D-70,
 `docs/Guide.md` ("A heading") and `docs/Guide.md:9-10`.
 

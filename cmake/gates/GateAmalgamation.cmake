@@ -9,6 +9,12 @@ if(DEFINED WERROR AND NOT WERROR)
   set(werror "")
 endif()
 
+# These commands run outside CMake's target build and CTest's emulator.
+set(sysroot_flag "")
+if(SYSROOT)
+  set(sysroot_flag "--sysroot=${SYSROOT}")
+endif()
+
 # How the build is threaded: one without atomics compiles only
 # single-threaded (cf_port.h), and so does its amalgamation.
 set(THREAD_DEFS "")
@@ -71,8 +77,8 @@ int main(int argc, char** argv)
 ")
 execute_process(
   COMMAND
-    ${CC} -std=c89 -pedantic ${werror} -Wall -Wextra -Wshadow ${THREAD_DEFS} -I
-    "${BIN}/amalgamation" -o "${BIN}/amalgamation/smoke"
+    ${CC} ${sysroot_flag} -std=c89 -pedantic ${werror} -Wall -Wextra -Wshadow
+    ${THREAD_DEFS} -I "${BIN}/amalgamation" -o "${BIN}/amalgamation/smoke"
     "${BIN}/amalgamation/smoke.c" "${BIN}/amalgamation/configforge.c"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
@@ -96,9 +102,10 @@ if(NOT rc EQUAL 0 AND CC MATCHES "pcc")
          "/* moved for pcc's preprocessor (GateAmalgamation.cmake) */\n${body}")
     execute_process(
       COMMAND
-        ${CC} -std=c89 -pedantic ${werror} -Wall -Wextra -Wshadow ${THREAD_DEFS}
-        -I "${BIN}/amalgamation" -o "${BIN}/amalgamation/smoke"
-        "${BIN}/amalgamation/smoke.c" "${BIN}/amalgamation/configforge.c"
+        ${CC} ${sysroot_flag} -std=c89 -pedantic ${werror} -Wall -Wextra
+        -Wshadow ${THREAD_DEFS} -I "${BIN}/amalgamation" -o
+        "${BIN}/amalgamation/smoke" "${BIN}/amalgamation/smoke.c"
+        "${BIN}/amalgamation/configforge.c"
       RESULT_VARIABLE rc
       OUTPUT_VARIABLE out
       ERROR_VARIABLE out)
@@ -115,7 +122,8 @@ if(NOT rc EQUAL 0)
   message(FATAL_ERROR "the amalgamation does not compile as C89")
 endif()
 
-execute_process(COMMAND "${BIN}/amalgamation/smoke" RESULT_VARIABLE rc)
+execute_process(COMMAND ${EMULATOR} "${BIN}/amalgamation/smoke"
+                RESULT_VARIABLE rc)
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "the amalgamation compiles but does not work")
 endif()
@@ -229,9 +237,10 @@ endforeach()
 # all three have happened here, and a smoke test survives all three.
 execute_process(
   COMMAND
-    ${CC} ${amalg_std} ${DEFS} ${DEP_INC} -I "${BIN}/amalgamation" -o
-    "${BIN}/amalgamation/digest_amalg" "${SRC}/tests/consumer/digest.c"
-    "${BIN}/amalgamation/configforge.c" ${DEP_LIB} ${dep_rpath}
+    ${CC} ${sysroot_flag} ${amalg_std} ${DEFS} ${DEP_INC} -I
+    "${BIN}/amalgamation" -o "${BIN}/amalgamation/digest_amalg"
+    "${SRC}/tests/consumer/digest.c" "${BIN}/amalgamation/configforge.c"
+    ${DEP_LIB} ${dep_rpath}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -250,9 +259,9 @@ if(LIB MATCHES "\\.(so|dylib)(\\.[0-9.]+)?$")
 endif()
 execute_process(
   COMMAND
-    ${CC} -std=c89 -I "${BIN}/generated" -I "${BIN}/staged/include" -o
-    "${BIN}/amalgamation/digest_lib" "${SRC}/tests/consumer/digest.c" "${LIB}"
-    ${DEP_LIB} ${rpath} ${dep_rpath}
+    ${CC} ${sysroot_flag} -std=c89 -I "${BIN}/generated" -I
+    "${BIN}/staged/include" -o "${BIN}/amalgamation/digest_lib"
+    "${SRC}/tests/consumer/digest.c" "${LIB}" ${DEP_LIB} ${rpath} ${dep_rpath}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -263,11 +272,11 @@ if(NOT rc EQUAL 0)
 endif()
 
 execute_process(
-  COMMAND "${BIN}/amalgamation/digest_amalg"
+  COMMAND ${EMULATOR} "${BIN}/amalgamation/digest_amalg"
   OUTPUT_VARIABLE from_amalg
   RESULT_VARIABLE rc1)
 execute_process(
-  COMMAND "${BIN}/amalgamation/digest_lib"
+  COMMAND ${EMULATOR} "${BIN}/amalgamation/digest_lib"
   OUTPUT_VARIABLE from_lib
   RESULT_VARIABLE rc2)
 if(NOT rc1 EQUAL 0 OR NOT rc2 EQUAL 0)

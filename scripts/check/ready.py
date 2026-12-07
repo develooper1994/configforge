@@ -171,13 +171,13 @@ _BASENAMES = {}
 
 def basenames(root):
     """Every file of the tree by its name, for a citation that names a
-    file without its directory (`main.c:22`); the build trees are not the
-    tree."""
+    file without its directory (`main.c:22`); the build trees and the
+    agents' worktrees (.claude) are not the tree."""
     key = str(root)
     if key not in _BASENAMES:
         found = {}
         for top, dirs, files in os.walk(root):
-            dirs[:] = [d for d in dirs if d != ".git" and not d.startswith("build")]
+            dirs[:] = [d for d in dirs if d not in (".git", ".claude") and not d.startswith("build")]
             for name in files:
                 found.setdefault(name, []).append(Path(top) / name)
         _BASENAMES[key] = found

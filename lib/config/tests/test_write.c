@@ -43,7 +43,7 @@ static cf_bool local_write(const cf_source* s, const cf_write_item* items, size_
 }
 
 static const cf_source_vtable local_vt = {
-    sizeof(cf_source_vtable), "local", local_load, NULL, NULL, local_write};
+    sizeof(cf_source_vtable), "local", local_load, NULL, NULL, local_write, NULL};
 
 static const char* const only_env[]  = {"env", NULL};
 static const char* const local_too[] = {"local", "env", NULL};

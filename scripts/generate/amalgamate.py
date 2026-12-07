@@ -61,7 +61,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -84,8 +84,8 @@ SOURCES = [
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/json.c", "serialize/src/toml.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/version.c",
     "config/src/sources/entry.c", "config/src/sources/memory.c", "config/src/sources/defaults.c", "config/src/sources/env.c",
-    "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c",
-    "config/src/bridge/flatten.c", "config/src/bridge/file.c", "config/src/bridge/dotenv.c", "config/src/bridge/dir.c", "config/src/bridge/emit.c", "config/src/bridge/image.c", "config/src/bridge/store.c", "config/src/bridge/secrets.c", "config/src/bridge/registry.c", "config/src/bridge/preferences.c","config/src/bridge/schema.c",
+    "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c", "config/src/sources/appfiles.c",
+    "config/src/bridge/flatten.c", "config/src/bridge/include.c", "config/src/bridge/file.c", "config/src/bridge/dotenv.c", "config/src/bridge/dir.c", "config/src/bridge/emit.c", "config/src/bridge/image.c", "config/src/bridge/store.c", "config/src/bridge/secrets.c", "config/src/bridge/registry.c", "config/src/bridge/preferences.c","config/src/bridge/schema.c",
     "config/src/diag/explain.c", "config/src/diag/report.c", "config/src/diag/diff.c", "config/src/diag/usage.c", "config/src/diag/serve.c",
 ]
 
@@ -99,7 +99,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "confi
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?(file_prim\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

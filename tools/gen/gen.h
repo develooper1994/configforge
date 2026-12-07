@@ -12,6 +12,8 @@
 #include <configforge/cf_keyspace.h>
 #include <configforge/cf_serialize.h>
 
+#include <stdio.h>
+
 /* A document read as a configuration file is - its format named by
    `as`, else from its name and then its content (D-73) - into `ks`,
    resolved; `path` "-" is standard input. 0 when read, else the exit
@@ -28,6 +30,25 @@ int gen_check(int argc, char** argv);
    by default. argv is the program's own: argv[0], then --schema, --lang,
    --name, --out. */
 int gen_code(int argc, char** argv);
+
+/* Shell completion writers (D-118). */
+typedef struct gen_lang gen_lang;
+cf_bool                 shell_program_name(const char* name);
+int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+                  const gen_lang* self);
+int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+                 const gen_lang* self);
+int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char* name,
+                  const gen_lang* self);
+int gen_powershell_file(FILE* out, const cf_defset* ds, const char* schema,
+                        const char* name, const gen_lang* self);
+
+/* A man page and sample configurations (D-119). */
+int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_prefix);
+int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
+                    const char* name, const gen_lang* self);
+int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
+                    const char* name, const gen_lang* self);
 
 /* The contract as the JSON every generator outside the tree is
    given: version 1 of "configforge-contract" (D-110). `schema` is the

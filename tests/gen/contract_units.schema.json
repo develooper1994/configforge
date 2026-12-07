@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "timeout": {"type": "integer", "x-unit": "duration", "minimum": 0, "maximum": 7200000},
+    "limit": {"type": "integer", "x-unit": "size"},
+    "retries": {"type": "integer"},
+    "delays": {"type": "array", "items": {"type": "integer", "x-unit": "duration"}}
+  }
+}

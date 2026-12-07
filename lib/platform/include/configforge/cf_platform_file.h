@@ -46,6 +46,13 @@ extern "C" {
 #ifndef CF_PLATFORM_WIN32
 #define CF_PLATFORM_WIN32 0
 #endif
+
+/* macOS, where a program's files are kept under ~/Library (D-124). */
+#if defined(__APPLE__)
+#define CF_PLATFORM_MACOS 1
+#else
+#define CF_PLATFORM_MACOS 0
+#endif
 #ifndef CF_PLATFORM_POSIX
 #define CF_PLATFORM_POSIX 0
 #endif

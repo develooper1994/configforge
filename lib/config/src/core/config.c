@@ -19,6 +19,7 @@
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_report.h"
 #include "configforge/cf_value.h"
@@ -98,6 +99,15 @@ struct cf_builder {
     char* const* cli_argv;
     cf_source*   cli_src;
     cf_bool      cli_expanded;
+
+    /* The environment the last cf_builder_env was given: what
+       cf_builder_app_files reads (D-124). Borrowed; NULL for none. */
+    char* const* env;
+
+    /* The profile cf_builder_app_files found (D-120): whether it ran, so
+       that create defines the key, and the name, NULL for none. */
+    cf_bool     profile_key;
+    const char* profile;
 };
 
 struct cf_config {
@@ -131,6 +141,9 @@ struct cf_config {
        accepted unknown keys the original refused would be a different
        contract wearing the same name. */
     cf_unknown_policy unknown;
+
+    /* The profile the program ran under (D-120), NULL for none. */
+    const char* profile;
 
     /* The files this configuration was read from, stamped as they were
        when it was built. Kept so a caller can ask whether any of them
@@ -175,8 +188,21 @@ static const char* config_ghost_path(const cf_source* s) {
     return (const char*)s->ref;
 }
 
+/* The files a source's last load read besides its own path (an include's),
+   for a source whose table reaches the member (D-51); none for a stand-in. */
+static size_t source_extra(const cf_source* s, const char* const** list);
+
 static cf_bool config_is_ghost(const cf_source* s) {
     return (s->vt != NULL && s->vt->load == config_ghost_load) ? CF_TRUE : CF_FALSE;
+}
+
+static size_t source_extra(const cf_source* s, const char* const** list) {
+    *list = NULL;
+    if (s->vt == NULL || s->vt->size < sizeof(cf_source_vtable) ||
+        s->vt->extra_paths == NULL || config_is_ghost(s)) {
+        return 0;
+    }
+    return s->vt->extra_paths(s, list);
 }
 
 /* A list of borrowed codecs, element by element. */
@@ -196,6 +222,20 @@ static void builder_fail(cf_builder* b, cf_error* e) {
         cf_error_copy(&b->pending, e);
     }
     cf_error_clear(e);
+}
+
+/* A stateful source takes zeroed state in the builder's arena. Store
+   its first allocation error directly: the builder owns the diagnostic.
+   No temporary error needs to be copied or cleared. */
+static void* builder_source_state(cf_builder* b, size_t bytes, const char* source,
+                                  const char* message) {
+    void* state = cf_arena_calloc(b->arena, bytes);
+
+    if ((state == NULL) && (b->failed == CF_FALSE)) {
+        b->failed = CF_TRUE;
+        (void)cf_error_set(&b->pending, CF_E_MEMORY, NULL, source, "%s", message);
+    }
+    return state;
 }
 
 static cf_builder* builder_on(cf_arena* ar, cf_bool owns) {
@@ -292,6 +332,25 @@ cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
     return b;
 }
 
+const char* cf_profile(const cf_config* c) {
+    return (c != NULL) ? c->profile : NULL;
+}
+
+/* The key `profile` for a program that called cf_builder_app_files, unless its
+   contract defines it: --profile is never an unknown key. */
+/* Out of line: its cf_def would otherwise join cf_builder_create's frame,
+   which s390x's ABI puts over the 2048-byte budget (gate.stack). */
+CF_NOINLINE static void builder_define_profile(cf_builder* b) {
+    cf_def d;
+
+    if (!b->profile_key || cf_defset_find(&b->defs, "profile", 7) != NULL) {
+        return;
+    }
+    cf_def_init(&d, CF_TYPE_TEXT, "profile");
+    d.description = "the configuration profile";
+    (void)cf_builder_define(b, &d);
+}
+
 cf_bool cf_builder_response_files(cf_builder* b) {
     cf_error e        = CF_ERROR_INIT;
     int      n        = 0;
@@ -314,6 +373,132 @@ cf_bool cf_builder_response_files(cf_builder* b) {
     b->cli_src->u.cli.argc = n;
     b->cli_src->u.cli.argv = expanded;
     return CF_TRUE;
+}
+
+/* A program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - and not "." or
+   "..". */
+static cf_bool app_name_ok(const char* name) {
+    size_t n = (name != NULL) ? strlen(name) : 0;
+    size_t i;
+
+    if (n == 0 || n > 64 || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        const char c = name[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-')) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* A refusal of cf_builder_app_files, held for create like any other. */
+static void app_files_refuse(cf_builder* b, const char* what, const char* fmt,
+                             const char* arg) {
+    cf_error e = CF_ERROR_INIT;
+    char     cut[41];
+    size_t   n = (arg != NULL) ? strlen(arg) : 0;
+
+    if (n > 40) {
+        n = 40;
+    }
+    if (n > 0) {
+        memcpy(cut, arg, n);
+    }
+    cut[n] = '\0';
+    cf_error_set(&e, CF_E_POLICY, NULL, what, fmt, cut);
+    builder_fail(b, &e);
+}
+
+cf_bool cfi_builder_app_files(cf_builder* b, const char* name, const char* format,
+                              cf_app_platform platform, char* const* environment) {
+    cf_app_place places[CF_APP_PLACES_MAX];
+    char         pname[64];
+    char         prefix[CF_SOURCE_MAX];
+    const char*  profile = NULL;
+    size_t       n;
+    size_t       i;
+    int          found;
+
+    if (b == NULL || b->failed) {
+        return CF_FALSE;
+    }
+    if (!app_name_ok(name)) {
+        app_files_refuse(b, name,
+                         "cf_builder_app_files: '%s' is not a program name: "
+                         "letters, digits, '.', '_' and '-', up to 64",
+                         (name != NULL) ? name : "");
+        return CF_FALSE;
+    }
+    if (format == NULL ||
+        (cf_codec_among(b->codecs, b->ncodecs, format, NULL) == NULL &&
+         cf_codec_by_name(format) == NULL)) {
+        app_files_refuse(b, name, "cf_builder_app_files: this build has no format '%s'",
+                         (format != NULL) ? format : "");
+        return CF_FALSE;
+    }
+    if (b->prefix[0] != '\0') {
+        memcpy(prefix, b->prefix, sizeof prefix);
+    } else {
+        derive_prefix(name, prefix, sizeof prefix);
+    }
+    found = cfi_app_profile(b->cli_argc, b->cli_argv, environment, prefix, pname,
+                            sizeof pname);
+    if (found < 0) {
+        app_files_refuse(b, name,
+                         "cf_builder_app_files: '%s' is not a profile name: letters, "
+                         "digits, '_' and '-', up to 32",
+                         pname);
+        return CF_FALSE;
+    }
+    if (found > 0) {
+        profile = cf_arena_dup(b->arena, pname, strlen(pname));
+        if (profile == NULL) {
+            app_files_refuse(b, name, "cf_builder_app_files: no memory for the '%s'",
+                             "profile");
+            return CF_FALSE;
+        }
+    }
+    n = cfi_app_places(b->arena, platform, environment, name, format, profile, places,
+                       CF_APP_PLACES_MAX);
+    if (n == (size_t)-1) {
+        app_files_refuse(b, name,
+                         "cf_builder_app_files: the places of '%s' do not fit (a path "
+                         "past the path limit, or no memory)",
+                         name);
+        return CF_FALSE;
+    }
+    for (i = 0; i < n && !b->failed; ++i) {
+        if (places[i].dir) {
+            cf_builder_dir(b, places[i].path, places[i].rank, places[i].path, NULL,
+                           CF_OPTIONAL);
+        } else {
+            cf_builder_file(b, places[i].path, places[i].rank, places[i].path, format,
+                            CF_OPTIONAL);
+        }
+    }
+    b->profile_key = CF_TRUE;
+    b->profile     = profile;
+    return !b->failed;
+}
+
+cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format) {
+    const cf_app_platform platform =
+#if CF_PLATFORM_WIN32
+        CF_APP_WINDOWS;
+#elif CF_PLATFORM_MACOS
+        CF_APP_MACOS;
+#else
+        CF_APP_POSIX;
+#endif
+
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    return cfi_builder_app_files(b, name, format, platform,
+                                 (b->env != NULL) ? b->env : cf_environ());
 }
 
 /* A copy of a string the caller handed over, in the builder's arena: no
@@ -430,6 +615,7 @@ cf_bool cf_builder_env(cf_builder* b, const char* name, int rank, const char* pr
                                     builder_dup(b, prefix), environment)) {
         return CF_FALSE;
     }
+    b->env = environment;
     ++b->nsources;
     return CF_TRUE;
 }
@@ -444,8 +630,41 @@ cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int argc,
     return CF_TRUE;
 }
 
-cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* path,
-                        const char* format, unsigned flags) {
+/* Include and import on for the source just added, as the options (or the
+   double extension of its name) ask: nothing at all when neither is on. */
+static void builder_include(cf_builder* b, const cf_file_source_options* o,
+                            unsigned extensions) {
+    const cf_source*         s;
+    const cf_include_loader* loader = NULL;
+
+    if ((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) == 0 || b->nsources == 0) {
+        return;
+    }
+    s = &b->sources[b->nsources - 1];
+    if (o->loader != NULL) {
+        /* Copied, as the names are: the program's struct may be gone when
+           the configuration reloads. What its `ctx` points at is its own. */
+        cf_include_loader* ld =
+            (cf_include_loader*)cf_arena_calloc(b->arena, sizeof *ld);
+
+        if (ld == NULL) {
+            cf_error e = CF_ERROR_INIT;
+            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for an include loader");
+            builder_fail(b, &e);
+            return;
+        }
+        ld->size = sizeof *ld;
+        ld->load = o->loader->load;
+        ld->ctx  = o->loader->ctx;
+        loader   = ld;
+    }
+    cfi_source_file_include(s, extensions, o->max_depth, builder_dup(b, o->root),
+                            loader);
+}
+
+static cf_bool builder_file(cf_builder* b, const char* name, int rank, const char* path,
+                            const char* format, unsigned flags,
+                            const cf_file_source_options* o, unsigned extensions) {
     cf_source*             s;
     void*                  st;
     const cf_codec*        own;
@@ -458,7 +677,11 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
        of the built-in one, which is what registering it asks for. */
     own = cf_codec_among(b->codecs, b->ncodecs, format, path);
     if (own != NULL) {
-        return cf_builder_file_codec(b, name, rank, path, own, flags);
+        cf_bool ok = cf_builder_file_codec(b, name, rank, path, own, flags);
+        if (ok) {
+            builder_include(b, o, extensions);
+        }
+        return ok;
     }
     s = builder_slot_file(b, name, flags);
     if (s == NULL) {
@@ -466,11 +689,9 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
     }
     /* The file source keeps real state, so it comes from the arena
        rather than the inline union the simple sources use. */
-    st = cf_arena_calloc(b->arena, cf_source_file_state_size());
+    st = builder_source_state(b, cf_source_file_state_size(), path,
+                              "no room for a file source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a file source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_file(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -485,7 +706,96 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
     }
     cf_source_file_codecs(s, list, b->ncodecs);
     ++b->nsources;
+    builder_include(b, o, extensions);
     return CF_TRUE;
+}
+
+cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* path,
+                        const char* format, unsigned flags) {
+    cf_file_source_options o;
+
+    cf_file_source_options_init(&o);
+    return builder_file(b, name, rank, path, format, flags, &o,
+                        cfi_path_is_cfx(path)
+                            ? (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT)
+                            : CF_EXT_REF);
+}
+
+/* The options a caller's struct holds, member by member as far as its size
+   reaches (D-51), over the defaults. */
+static cf_bool builder_options(cf_builder* b, const char* path,
+                               const cf_file_source_options* in,
+                               cf_file_source_options*       use) {
+    cf_error e = CF_ERROR_INIT;
+
+    cf_file_source_options_init(use);
+    if (in == NULL) {
+        return CF_TRUE;
+    }
+    if (in->size < offsetof(cf_file_source_options, flags)) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "the file source options have no size: set it with "
+                     "cf_file_source_options_init (D-51)");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    use->format = in->format;
+    if (in->size >= offsetof(cf_file_source_options, extensions)) {
+        use->flags = in->flags;
+    }
+    if (in->size >= offsetof(cf_file_source_options, max_depth)) {
+        use->extensions = in->extensions;
+    }
+    if (in->size >= offsetof(cf_file_source_options, root)) {
+        use->max_depth = in->max_depth;
+    }
+    if (in->size >= offsetof(cf_file_source_options, loader)) {
+        use->root = in->root;
+    }
+    if (in->size >= sizeof(cf_file_source_options)) {
+        use->loader = in->loader;
+    }
+    if ((use->extensions & CF_EXT_REF) == 0) {
+        cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                     "extensions: references cannot be turned off yet");
+    } else if ((use->extensions & CF_EXT_EXPR) != 0) {
+        cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                     "extension 'expr' is not built yet");
+    } else if ((use->extensions &
+                ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "extensions 0x%x are not extensions this library knows: ref, "
+                     "include, import, expr",
+                     use->extensions &
+                         ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT));
+    } else if (use->loader != NULL &&
+               (use->loader->size < offsetof(cf_include_loader, ctx) ||
+                use->loader->load == NULL)) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "the include loader has no size or no load function: its first "
+                     "member is sizeof(cf_include_loader) (D-51)");
+    } else {
+        return CF_TRUE;
+    }
+    builder_fail(b, &e);
+    return CF_FALSE;
+}
+
+cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
+                             const char* path, const cf_file_source_options* o) {
+    cf_file_source_options use;
+
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    if (!builder_options(b, path, o, &use)) {
+        return CF_FALSE;
+    }
+    if (cfi_path_is_cfx(path)) {
+        use.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
+    }
+    return builder_file(b, name, rank, path, use.format, use.flags, &use,
+                        use.extensions);
 }
 
 /* A document as a source: the `n` bytes given, or - with `variable` - the
@@ -543,6 +853,14 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
     }
     cf_source_file_codecs(s, list, b->ncodecs);
     ++b->nsources;
+    if (variable == NULL && cfi_path_is_cfx(name)) {
+        /* app.cfx.toml as a name: include and import on, with no directory
+           to include from unless the program's loader serves them. */
+        cf_file_source_options o;
+
+        cf_file_source_options_init(&o);
+        builder_include(b, &o, CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT);
+    }
     return CF_TRUE;
 }
 
@@ -579,11 +897,9 @@ cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank,
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_file_state_size());
+    st = builder_source_state(b, cf_source_file_state_size(), path,
+                              "no room for a file source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a file source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_file_codec(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -602,11 +918,9 @@ cf_bool cf_builder_dotenv(cf_builder* b, const char* name, int rank, const char*
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_dotenv_state_size());
+    st = builder_source_state(b, cf_source_dotenv_state_size(), path,
+                              "no room for a .env source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a .env source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_dotenv(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -626,11 +940,9 @@ cf_bool cf_builder_secrets(cf_builder* b, const char* name, int rank, const char
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_secrets_state_size());
+    st = builder_source_state(b, cf_source_secrets_state_size(), path,
+                              "no room for a secrets source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a secrets source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_secrets(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -650,11 +962,9 @@ cf_bool cf_builder_credentials(cf_builder* b, const char* name, int rank,
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_secrets_state_size());
+    st = builder_source_state(b, cf_source_secrets_state_size(), name,
+                              "no room for a credentials source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, name, "no room for a credentials source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cfi_source_credentials(s, builder_dup(b, name), rank, builder_dup(b, prefix),
@@ -673,11 +983,9 @@ cf_bool cf_builder_registry(cf_builder* b, const char* name, int rank, const cha
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_registry_state_size());
+    st = builder_source_state(b, cf_source_registry_state_size(), root,
+                              "no room for a registry source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, root, "no room for a registry source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_registry(s, builder_dup(b, name), rank, builder_dup(b, root), flags,
@@ -696,12 +1004,9 @@ cf_bool cf_builder_preferences(cf_builder* b, const char* name, int rank,
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cfi_source_preferences_state_size());
+    st = builder_source_state(b, cfi_source_preferences_state_size(), domain,
+                              "no room for a user defaults source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, domain,
-                     "no room for a user defaults source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cfi_source_preferences(s, builder_dup(b, name), rank, builder_dup(b, domain),
@@ -720,11 +1025,9 @@ cf_bool cf_builder_store(cf_builder* b, const char* name, int rank, const char* 
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_store_state_size());
+    st = builder_source_state(b, cf_source_store_state_size(), path,
+                              "no room for a store source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a store source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_store(s, builder_dup(b, name), rank, builder_dup(b, path), flags, st,
@@ -755,11 +1058,9 @@ cf_bool cf_builder_dir(cf_builder* b, const char* name, int rank, const char* pa
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_dir_state_size());
+    st = builder_source_state(b, cf_source_dir_state_size(), path,
+                              "no room for a directory source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a directory source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_dir(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -839,11 +1140,9 @@ cf_bool cf_builder_replay(cf_builder* b, const char* name, int rank, const char*
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_replay_state_size());
+    st = builder_source_state(b, cf_source_replay_state_size(), path,
+                              "no room for a replay source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a replay source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_replay(s, builder_dup(b, name), rank, builder_dup(b, path), flags,
@@ -860,7 +1159,7 @@ cf_bool cf_builder_source(cf_builder* b, const cf_source* src) {
     if (slot == NULL || src == NULL || src->vt == NULL) {
         return CF_FALSE;
     }
-    if (src->vt->size < sizeof(cf_source_vtable)) {
+    if (src->vt->size < CF_SOURCE_VTABLE_SIZE_1_0) {
         cf_error e = CF_ERROR_INIT;
         cf_error_set(&e, CF_E_SOURCE, NULL, src->name,
                      "source '%s' has a table with no size: its first member is "
@@ -1112,6 +1411,16 @@ cf_bool cf_builder_key(cf_builder* b, const char* key, cf_type type, const char*
 void cf_builder_unknown(cf_builder* b, cf_unknown_policy policy) {
     if (b != NULL) {
         b->unknown = policy;
+    }
+}
+
+void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode) {
+    if ((b != NULL) && ((mode == CF_INVALID_STRICT) || (mode == CF_INVALID_FALLBACK))) {
+        size_t i;
+
+        for (i = 0; i < b->defs.count; ++i) {
+            b->defs.defs[i].on_invalid = mode;
+        }
     }
 }
 
@@ -1482,6 +1791,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_copy(err, &e);
         return NULL;
     }
+    builder_define_profile(b);
     if (b->failed) {
         return create_failed(b, err, &b->pending, &b->pending);
     }
@@ -1500,19 +1810,14 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         c->log_min    = b->log_min;
         codecs_copy(c->codecs, b->codecs, b->ncodecs);
         c->ncodecs = b->ncodecs;
-        /* One slot per source; the ones that read no file stay unused,
-           which costs a pointer each and saves a second pass. */
-        c->watch_paths =
-            (const char**)cf_arena_calloc(b->arena, (b->nsources + 1) * sizeof(char*));
-        c->watch_stamps =
-            (cf_stamp*)cf_arena_calloc(b->arena, (b->nsources + 1) * sizeof(cf_stamp));
     }
     if (c == NULL) {
         cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the config");
         return create_failed(b, err, &e, &e);
     }
-    c->arena = b->arena;
-    c->defs  = b->defs;
+    c->arena   = b->arena;
+    c->defs    = b->defs;
+    c->profile = b->profile;
 
     for (i = 0; i < b->nsources; ++i) {
         c->sources[i] = b->sources[i];
@@ -1667,15 +1972,39 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
        changed while it was being read has already produced a
        configuration nobody asked for, and the stamp taken afterwards is
        the one that makes the next check notice. */
-    if (c->watch_paths != NULL && c->watch_stamps != NULL) {
+    {
+        /* One slot per source, the files its load read besides its own
+           (an include's), and the original's files for a derive; sized after
+           the load, which is when the files are known. */
+        size_t cap =
+            c->sv.count + 1 + ((b->inherit != NULL) ? b->inherit->watch_count : 0);
+
         for (i = 0; i < c->sv.count; ++i) {
-            const char* p = cf_source_path(&c->sources[i]);
-            if (p == NULL || config_is_ghost(&c->sources[i])) {
-                continue;
+            const char* const* list;
+            cap += source_extra(&c->sources[i], &list);
+        }
+        c->watch_paths  = (const char**)cf_arena_calloc(c->arena, cap * sizeof(char*));
+        c->watch_stamps = (cf_stamp*)cf_arena_calloc(c->arena, cap * sizeof(cf_stamp));
+        if (c->watch_paths == NULL || c->watch_stamps == NULL) {
+            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the watched files");
+            return create_failed(b, err, &e, &e);
+        }
+        for (i = 0; i < c->sv.count; ++i) {
+            const char*        p = cf_source_path(&c->sources[i]);
+            const char* const* list;
+            size_t             k, n = source_extra(&c->sources[i], &list);
+
+            if (p != NULL && !config_is_ghost(&c->sources[i])) {
+                c->watch_paths[c->watch_count] = p;
+                cf_platform_stamp(p, &c->watch_stamps[c->watch_count]);
+                ++c->watch_count;
             }
-            c->watch_paths[c->watch_count] = p;
-            cf_platform_stamp(p, &c->watch_stamps[c->watch_count]);
-            ++c->watch_count;
+            /* What an include read: watched beside the file that named it. */
+            for (k = 0; k < n; ++k) {
+                c->watch_paths[c->watch_count] = list[k];
+                cf_platform_stamp(list[k], &c->watch_stamps[c->watch_count]);
+                ++c->watch_count;
+            }
         }
         /* The original's files with the stamps they had when it was
            read, not now: a file that changed after the original was
@@ -1683,7 +2012,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
            as each of those files has a ghost among the sources. */
         if (b->inherit != NULL) {
             const cf_config* o = b->inherit;
-            for (i = 0; i < o->watch_count && c->watch_count < c->sv.count + 1; ++i) {
+            for (i = 0; i < o->watch_count && c->watch_count < cap; ++i) {
                 const char* p = cf_arena_dup(c->arena, o->watch_paths[i],
                                              strlen(o->watch_paths[i]));
                 if (p == NULL) {
@@ -1948,6 +2277,14 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
         cf_builder_open(b, base->defs.open_prefixes[i]);
     }
     cf_builder_unknown(b, base->unknown);
+    if (base->profile != NULL) {
+        b->profile = cf_arena_dup(b->arena, base->profile, strlen(base->profile));
+        if (b->profile == NULL) {
+            cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the profile");
+            cf_builder_abort(b);
+            return NULL;
+        }
+    }
     cf_builder_log(b, base->log, base->log_user, base->log_min);
     codecs_copy(b->codecs, base->codecs, base->ncodecs);
     b->ncodecs = base->ncodecs;
@@ -2760,6 +3097,25 @@ size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf,
             buf[0] = '\0';
         }
         return 0;
+    }
+    if ((c->profile != NULL) &&
+        ((info == NULL) ||
+         ((info->size >= (offsetof(cf_report_info, profile) + sizeof(const char*))) &&
+          (info->profile == NULL)))) {
+        /* The library knows the profile; a caller's own, above, wins. */
+        cf_report_info own = CF_REPORT_INFO_INIT;
+
+        if (info != NULL) {
+            /* Only as far as the caller's struct reaches (an older caller's
+               is shorter), and `own` says so. */
+            size_t n = (info->size < sizeof own) ? info->size : sizeof own;
+
+            (void)memcpy(&own, info, n);
+            own.size = n;
+        }
+        own.profile = c->profile;
+        return cfi_report_reads(&c->keys, &c->defs, &c->sv, &own, c->reads, c->misreads,
+                                buf, cap);
     }
     return cfi_report_reads(&c->keys, &c->defs, &c->sv, info, c->reads, c->misreads,
                             buf, cap);

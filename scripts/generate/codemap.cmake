@@ -227,7 +227,9 @@ foreach(path IN LISTS code documents)
 endforeach()
 
 string(LENGTH "${page}" bytes)
-if(bytes GREATER 65536)
+# 96 KiB: a worker searches the map, never reads it whole (CLAUDE.md,
+# "Tokens"); raised from 64 KiB on 2026-11-28 as 2.1.0's features grew it.
+if(bytes GREATER 98304)
   list(SORT shares ORDER DESCENDING)
   set(largest "")
   foreach(index RANGE 0 4 1)
@@ -243,7 +245,7 @@ if(bytes GREATER 65536)
            "\n  ${directory}: ${bytes_${directory}} bytes")
   endforeach()
   message(
-    FATAL_ERROR "Codemap: ${bytes} bytes exceeds 65536 bytes.\n"
+    FATAL_ERROR "Codemap: ${bytes} bytes exceeds 98304 bytes.\n"
                 "Largest files:${largest}\n" "Directories:${directory_shares}")
 endif()
 

@@ -14,18 +14,15 @@
  * way of choosing a format and one of reading it.
  */
 
-#include "configforge/cf_flatten.h"
+#include "configforge/configforge.h"
 #include "configforge/cf_define.h"
-#include "configforge/cf_encoding.h"
 #include "configforge/cf_entry.h"
 #include "configforge/cf_platform.h"
-#include "configforge/cf_source.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 
 #include <string.h>
@@ -52,6 +49,7 @@ typedef struct file_state {
     const cf_codec*        used;          /* what the last load read with */
     cf_detect_how          how;           /* and how it was chosen */
     const char*            encoding;      /* the encoding it read, or NULL */
+    cfi_include_opts       inc; /* include and import (Y-42); none by default */
 } file_state;
 
 /* A file read and trusted only when it did not move while it was read: the
@@ -89,7 +87,15 @@ cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
    source's rank. Shared with the drop-in directory (dir.c). */
 cf_bool cf_source_read_blob(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
                             const cf_blob* blob, const char* path, cf_error* err) {
-    cf_flatten fl;
+    return cfi_source_read(s, ks, codec, blob, path, NULL, err);
+}
+
+cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
+                        const cf_blob* blob, const char* path, cfi_include_opts* io,
+                        cf_error* err) {
+    cf_flatten   fl;
+    cfi_include* inc = NULL;
+    cf_bool      ok;
 
     cfi_ks_expect_lines(ks, blob->p, blob->n); /* sizes the key space once; a guess */
     if (!cf_flatten_init(&fl, ks, s->rank)) {
@@ -99,7 +105,25 @@ cf_bool cf_source_read_blob(const cf_source* s, cf_keyspace* ks, const cf_codec*
     if ((codec->caps & CF_CODEC_TYPED) == 0 && s->ref != NULL) {
         cf_flatten_lists(&fl, (const cf_defset*)s->ref); /* the definitions decide */
     }
-    if (!cf_flatten_decode(&fl, codec, blob, path, err)) {
+    if (io != NULL) {
+        io->files  = NULL;
+        io->nfiles = 0;
+        if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+            inc = cfi_include_open(cf_ks_arena(ks), &fl, path, io);
+            if (inc == NULL) {
+                return cf_error_set(err, CF_E_MEMORY, NULL, path,
+                                    "no room to read '%s'", path);
+            }
+        }
+    }
+    ok = cf_flatten_decode(&fl, codec, blob, path, err);
+    if (inc != NULL) {
+        /* A budget or a key refused by the key space says so itself, naming
+           this document; every other refusal is the include's own. */
+        cfi_include_done(inc, ok,
+                         (fl.over_budget || fl.over_key || fl.over_text) ? NULL : err);
+    }
+    if (!ok) {
         return CF_FALSE;
     }
     if (fl.failed || fl.overflow) {
@@ -413,10 +437,12 @@ static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
     cf_bool         by_content;
     cf_bool         ok;
 
-    st->failed   = CF_TRUE; /* until it is read */
-    st->used     = NULL;
-    st->encoding = NULL;
-    st->how      = CF_DETECT_NONE;
+    st->failed     = CF_TRUE; /* until it is read */
+    st->inc.files  = NULL;
+    st->inc.nfiles = 0;
+    st->used       = NULL;
+    st->encoding   = NULL;
+    st->how        = CF_DETECT_NONE;
     cf_error_clear(&st->err);
 
     if (!file_named(st, &codec)) {
@@ -473,9 +499,13 @@ static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
     if (by_content) {
         st->how = CF_DETECT_CONTENT;
     }
-    st->used     = codec;
-    st->encoding = cf_encoding_name(enc);
-    ok           = cf_source_read_blob(s, ks, codec, &text, st->path, &st->err);
+    st->used          = codec;
+    st->encoding      = cf_encoding_name(enc);
+    st->inc.flags     = st->flags;
+    st->inc.own       = st->codecs;
+    st->inc.nown      = st->ncodecs;
+    st->inc.in_memory = (st->document || st->envvar != NULL) ? CF_TRUE : CF_FALSE;
+    ok = cfi_source_read(s, ks, codec, &text, st->path, &st->inc, &st->err);
     if (!ok && st->how != CF_DETECT_CONTENT) {
         file_hint(st, codec, &text, bytes);
     }
@@ -493,13 +523,24 @@ static const char* file_path(const cf_source* s) {
     return (st != NULL && !st->document) ? st->path : NULL;
 }
 
+/* The files an include or import of the last load read, the source's own
+   path excluded: the ones to watch beside it (Y-42). */
+static size_t file_extra_paths(const cf_source* s, const char* const** list) {
+    const file_state* st = (const file_state*)s->ext;
+
+    *list = st->inc.files;
+    return (st->inc.files != NULL) ? st->inc.nfiles : 0;
+}
+
 static const cf_source_vtable cf_file_vt = {
-    sizeof(cf_source_vtable), "file", file_load, file_destroy, file_path, NULL};
+    sizeof(cf_source_vtable), "file", file_load, file_destroy, file_path, NULL,
+    file_extra_paths};
 
 /* The same reading, from bytes held in memory: there is no file to stamp
    or to watch, so no path. */
 static const cf_source_vtable cf_document_vt = {
-    sizeof(cf_source_vtable), "document", file_load, file_destroy, file_path, NULL};
+    sizeof(cf_source_vtable), "document", file_load, file_destroy, file_path, NULL,
+    file_extra_paths};
 
 /* The state of a file or a document source, or NULL for any other. */
 static file_state* file_state_of(const cf_source* s) {
@@ -605,6 +646,18 @@ const char* cf_source_file_format(const cf_source* s, cf_detect_how* how) {
 void cf_source_file_defs(cf_source* s, const cf_defset* ds) {
     if (s != NULL) {
         s->ref = ds;
+    }
+}
+
+void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max_depth,
+                             const char* root, const struct cf_include_loader* loader) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->inc.extensions = extensions;
+        st->inc.max_depth  = max_depth;
+        st->inc.root       = root;
+        st->inc.loader     = loader;
     }
 }
 

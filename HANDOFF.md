@@ -1,4 +1,4 @@
-# HANDOFF (2026-11-28, 17:00 UTC)
+# HANDOFF (2026-12-06, 12:45 UTC)
 
 State: the plan runs from docs/Plan.md's generated index (order:
 docs/plan/Layout.md). No TO DECIDE is left in any card; only the
@@ -39,7 +39,77 @@ check-all.sh together caught this group's stack, MSVC and oom faults.
 The yamldiff job is not required: a red one is a new difference to
 document or fix, not a block.
 
+## Session of 2026-12-06 (stopped at 97% of the 5-hour window)
+
+Prompt for the next session (any account): "Read CLAUDE.md, then
+HANDOFF.md, and continue."
+
+Done on dev: gate.misra's alloc.c counts (5.9: 8, 18.4: 4); every card's
+step 1 branches from `dev`, not `main`; C-1a, C-4a, C-6a, Y-9 read cold
+(cites qualified); C-2b and C-6a "Organiser's answers"; test_oom_paths
+removes its two files; CLAUDE.md "Nothing unneeded" (merged from main).
+Full run 47648332702 on dev (MISRA fix): read it first. Its earlier run
+failed only on gate.misra (fixed) and yamldiff (not required: a new
+"side events" difference to document in yamldiff.known).
+
+Group 3 (evening of 2026-12-06): on dev and marked done: C-1a, C-2b
+(another session's branch, squashed), Y-9 (TSan test_live and 40 gates
+green on Linux), Y-1's done mark; with the guarantees gate fix, main's
+#22-#26, and gate.fetches without promote.yml's entry (#26 took its
+fetch out). Core run 47674960031 green before Y-9; core run 47676701260
+(with Y-9) started: read it, then `sh scripts/work/check-all.sh` in
+WSL, fix. The nightly full run decides promotion to main.
+PR #27 (dot/ci-speed) is open, blocked by its `fuzz` check: its author's.
+
+Codex hit its usage limit (back 20:17 local, 2026-12-06). Its two cards
+stopped half done, pushed:
+1. C-6a on `work/C-6a` (d4a2e5f0): the card's Organiser's answers 1-5
+   settle bash (a safe byte set only), PowerShell (every quote doubled)
+   and leave further quoting details to the carrier. Rerun the deputy
+   with the brief plus: "a quoting, escaping or fixture detail the card
+   leaves open is yours: decide, one line under Organiser's answers, go
+   on". The deputy stops too readily; that line is what moves it.
+2. C-4a on `work/C-4a` (474af785): stopped at the limit, not on a
+   question. Rerun the deputy on the same branch ("carry on from the
+   committed work").
+Running WSL checks on a worktree: copy it from Windows first (`git
+ls-files -z | tar ...` into D:/cf-work/<id>-src), since the worktree's
+.git points at a Windows path WSL git cannot read.
+3. Next feature cards: Y-10, C-8b, C-10b.
+Every work/* branch and D:/cf-work worktree is deleted once its card lands.
+
 ## In flight
+
+Local follow-up on `ca22b9d` (2026-12-06): the profile integration tests now
+pass real command-line arguments, as required by the Windows wide command
+line reader. The i386 toolchain uses the large-file ABI after QEMU reproduced
+`EOVERFLOW` in directory enumeration. Two armv7 image tests now supply aligned
+buffers. The install, amalgamation and MC/DC checks pass the cross-toolchain
+settings through to their probes. The descriptor test runs its child through
+the emulator. The C23 negative test detects compilers that advertise a draft
+standard. Local default Linux (323 CTest entries), i386 and armv7 QEMU
+(176 entries each), and s390x QEMU (177 entries) completed with exit 0.
+MC/DC ran on all three cross targets. The s390x build's largest stack frame
+was 1816 bytes against the 2048-byte limit.
+The cross GCC 14 runs skipped the final-C23 negative test; native Clang 19
+exercised it successfully.
+
+Linux shared (330 entries), portable (314 entries), none (201 entries), and
+minimal (238 entries) also completed with exit 0. The minimal include test
+had applied a semi-dynamic sizing cap in a profile with fixed limits. It now
+exercises the cap only in a build that supports it, and keeps the in-cap
+chunked CBOR coverage in both.
+
+The sanitizer preset (323 entries) and GCC analyzer build and test suite
+(323 entries) completed with exit 0. The analyzer build used GCC's analyzer.
+Cppcheck ran separately with exhaustive branch analysis on the five changed
+C tests.
+
+The latest nightly run inspected was `47601219084`. GitHub returned job
+statuses, but the Cloud network denied CONNECT to
+`results-receiver.actions.githubusercontent.com` with HTTP 403. The local
+patch is based on `ca22b9d` and still needs the Windows shared and full CI
+runs. The C-2b card's schema citations now pass `scripts/check/ready.py`.
 
 3. Group 2 is on dev (stopped 2026-11-28 evening, maintainer: "finish and
    stop; Codex tomorrow"): Y-42, Y-1, the MC/DC tests for include.c,
@@ -53,6 +123,21 @@ document or fix, not a block.
    fixed: an arena block's payload starts after its rounded header),
    Infer (two ignores), ruff (exec bits). Local lanes default, ubsan,
    analyze, tidy pass on 324d0f9.
+   The nightly full run 46218571469 (2026-11-29, on 69966b3) failed on
+   eight jobs. Fixed in b6e866b: minimal and profiles (embedded-cbor)
+   (test_appfiles's case_refusals unused), targets (s390x) (test_serialize's
+   frame). Left, for Codex (one card each, read `gh run view 46218571469
+   --log-failed`):
+   - matrix/shared (windows-latest): unit.test_app_profile, case b and d:
+     the profile is never found ("got=\"\" want=\"prod\""); the test's
+     environment or path set-up does not reach the Windows code path.
+   - targets (i386): 14 file-reading tests (test_file, test_include,
+     test_appfiles, test_encoding, test_secretsdir, ...): one shared cause
+     to look for first (32-bit off_t or stat under qemu-i386).
+   - targets (armv7): gate.install, gate.amalgamation, unit.test_cloexec,
+     check.mcdc (qemu-user limits go to scripts/check/targets-skip.txt
+     with the reason; a real fault is fixed).
+   - yamldiff: not required.
    **First thing next session:** run the full tier on dev (`gh workflow
    run ci --ref dev -f tier=full`; nightly.yml also does it at 03:00 UTC)
    and read what is left. Not yet looked at: armv7's gate.install and

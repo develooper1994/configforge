@@ -24,7 +24,7 @@ apt-get install -y --no-install-recommends \
   musl-tools tcc pcc afl++ \
   libyaml-dev libfyaml-dev libexpat1-dev libsqlite3-dev \
   qemu-system-x86 qemu-utils openssh-client \
-  podman uidmap fuse-overlayfs
+  default-jdk-headless podman uidmap fuse-overlayfs
 
 # Rust from rustup, not Ubuntu's 1.75, which cannot read the tree's
 # Cargo.lock (version 4). Pinned, so every machine has the same one:

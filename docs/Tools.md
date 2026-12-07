@@ -63,11 +63,12 @@ the program's exit code.
 ## configforge diff
 
 ```text
-configforge diff [--as-left FORMAT] [--as-right FORMAT] [--] LEFT RIGHT
+configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
+configforge diff --all [--as FORMAT] [--] FILE...
 ```
 
-Compare two files containing nested mappings of scalars, scalar arrays and
-arrays of tables.
+Compare two files containing nested mappings of scalars and arrays. Arrays
+can contain scalars, tables, or scalar arrays.
 Each side uses its file extension, then its content, to select a reader. To name
 a format explicitly, place its option before the paths. Use `--`
 before paths beginning with a dash. Both paths name files, even `-`.
@@ -91,11 +92,17 @@ any name. Elements are numbered from 0 in the order the reader delivers them,
 so reordering elements shows as changes. The array itself is one entry, so
 removing it prints `removed` for `$["hosts"]` and for each member; adding
 an element prints only its members. An empty element has no members, so
-`[{}]` equals `[{}, {}]`. Only one level is compared: an element may hold
-scalar arrays and tables, but an array of tables inside an element, arrays of
-arrays, arrays mixing tables and scalars, and root arrays are refused. A
-name that holds an array of tables and is defined twice in one table is
-refused as well, the one exception to last-wins.
+`[{}]` equals `[{}, {}]`. An element may hold scalar arrays and tables.
+
+An array whose elements are all arrays is compared by element. For example,
+`$["m"][1]` names the second inner array of `m`. Each inner array, including
+an empty one, is one value and produces one line when changed, added or removed.
+Adding or removing the outer array also produces a line for its own path.
+
+An inner array can hold only scalars. An array of tables or arrays inside
+an element of an array of tables is refused. Arrays that mix scalars,
+tables or arrays, and root arrays, are also refused. A name that holds an
+array of tables or arrays can be defined only once in the same table.
 
 Each output line gives `added`, `removed` or `changed`, a tab and a path
 such as `$["port"]` or `$["db"]["port"]`. Paths appear in order, segment
@@ -104,9 +111,59 @@ and backslashes are backslash-escaped. Bytes outside printable ASCII
 appear as `\xhh` in lowercase hex. Key names are visible. Scalar values
 and digests never appear in either stream.
 
+With `--schema S` (a JSON Schema, once, before the paths; D-114) the tool
+reads the contract as `configforge gen check` does, and compares a key whose
+definition has a unit (`x-unit`: `duration` or `size`) by its value in the
+unit, so `"30s"`, `"30000ms"` and `30000` are equal. The keys looked at are
+those whose path is all names with no `.` in any of them (nothing inside an
+array of tables or of arrays); a scalar or an array of scalars is read, each
+element alike. A text that does not parse stays text and so differs from every
+number, and types are otherwise as the readers delivered them: the contract
+does not make `"8080"` equal `8080`. A contract that cannot be read is
+`diff: schema refused: ...` and exit 2, before any file is read. Without
+`--schema` nothing changes, and the output has no new field.
+
+With `--schema` a line also ends with a third tab-separated field, only when
+one applies: `out-of-range` when the new value of an added or changed key is not
+one the definition permits (a number outside its range, a text that is not an
+allowed spelling or has the wrong length; a unit key's text is converted first;
+in a list, any element), and `secret` when the key is sensitive (`writeOnly`),
+whatever the kind of change; both are joined by a comma, in that order (D-115):
+
+```text
+changed	$["db"]["port"]	out-of-range
+added	$["db"]["password"]	secret
+changed	$["pin"]	out-of-range,secret
+```
+
+A key the contract does not define, and a value of another type than the
+definition's, has no field. No value, bound or digest is printed, and the exit
+status is unchanged.
+
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
 failed and leaves stdout empty. Use `configforge diff --help` for usage.
+
+### Many files
+
+`configforge diff --all FILE...` takes 2 to 1024 files of any formats (`--all`
+is the first option; `--as FORMAT`, once, names one format for every file;
+`--as-left`, `--as-right` and `--schema` are usage errors with it). Values are
+compared as `diff` compares two. For each path the files do not all agree on,
+one line `drift`, a tab, the path as above, then one tab-separated field a
+group of agreeing files, smallest group first (ties by the group's first
+file). A group is the 1-based positions of its files joined by `,`, and a
+group of files without the key starts with `-`. A path every file agrees on
+prints nothing, and no value or file name is printed (D-117):
+
+```text
+drift	$["log"]["level"]	3	1,2,4,5
+drift	$["feature"]["flag"]	-5	1,2,3,4
+```
+
+Exit 0 means no path differs (empty output), 1 means one does, 2 means a
+usage or input error; a refused file is `diff: input K refused`, K its
+position. Every file is held in memory.
 
 ### Git difftool for JSON
 
@@ -376,7 +433,7 @@ It is built wherever Doctor is, and not where tools are off (WASI,
 ```text
 configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
                                the contract as code, C by default
-configforge gen check --schema <schema> <file>...
+configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] <file>...
                                files against the contract
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
@@ -402,6 +459,21 @@ $ configforge gen check --schema app.schema.json app.json
 unknown key 'server.prot'; did you mean 'server.port'?
 ```
 
+With `--report <path>` (or `-` for standard output) the command writes the
+report of what the files would configure, marked `"predicted": true`, instead
+of judging them: the same blind report a running program gives, with a place
+for every candidate, for `configforge doctor lint`. The exit is 0 whatever the
+findings, since Doctor judges them, and 2 when a file or the schema cannot be
+read or the report cannot be written; the file is written whole or not at all.
+`--unknown warn` makes keys the schema does not define candidates that Doctor
+reports (CFD005), and a value the schema refuses a refused candidate, instead
+of the end of the run (D-214). The same files give the same bytes.
+
+An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
+For an array of integers, put `x-unit` in `items`. Bounds and defaults are
+in milliseconds for durations and bytes for sizes. See [Durations and
+sizes](Guide.md#durations-and-sizes) for accepted spellings.
+
 `configforge gen --schema app.schema.json --name app_contract --out
 app_contract.c` writes one C89 function, `cf_bool app_contract(cf_builder*
 b)`, that defines every key with `cf_def` and `cf_builder_define` and opens
@@ -418,16 +490,13 @@ length and every int default and text default against its bounds, so a build
 with a smaller `CF_KEY_MAX`, or a schema whose default its own bounds refuse,
 does not compile. As C89 it is plain calls, checked by `cf_builder_create`.
 
-`--lang` names the language: `c` (the default, what is described above),
-`cpp`, `rust`, `python` and `contract-json` (the contract as JSON, below); the
-program's table of languages holds them. A name it does not hold is the name of
-a program, `configforge-gen-<name>`, and is refused with the names the table
-does hold when there is none (`gen: no language 'x'; there are: c, cpp, rust,
-python, contract-json; no configforge-gen-x in <dir> or on the PATH`, exit 2;
-"A generator of your own", below). `--name` is what the language calls
-the generated thing - for C the function, for C++ the namespace (both
-`cf_contract` unless named), for Rust and Python the struct (`Settings` unless
-named) - and must be an identifier of the language.
+`--lang` selects `c` (the default), `cpp`, `rust`, `python`, `contract-json`,
+`bash`, `zsh`, `fish` or `powershell`. Other names refer to external generators
+(see "A generator of your own" below). When the generator cannot be found,
+the error lists the built-in languages and exits 2. `--name` follows the
+selected language's identifier rules. It names the C function or C++
+namespace (default `cf_contract`), the Rust or Python struct (default
+`Settings`), or the command a shell script completes (default `program`).
 
 `--lang cpp` writes one header. It holds the same calls as the C file, whole
 - descriptions, enumerations, lengths, lists, aliases, policies and the
@@ -523,6 +592,49 @@ s = cf.read(cfg, app_contract.Settings)   # s.server.port ...
 its path, and reads a configuration through it (`gen.python`, in a shared
 build with a Python).
 
+`--lang bash`, `zsh`, `fish` and `powershell` write completion scripts for
+the contract's long flags. `--name` names the program to complete and
+accepts 1 to 64 ASCII letters, digits, dots, underscores or hyphens, starting
+with a letter or digit.
+
+```sh
+configforge gen --schema app.schema.json --lang bash --name myapp --out myapp.bash
+```
+
+Bash, Zsh and Fish complete permitted spellings for text keys. Bash includes
+only spellings made up of ASCII letters, digits and the characters
+`. _ - + : @ % / =`. PowerShell completes flag names only.
+
+`configforge gen --schema app.schema.json --lang man --name myapp --env-prefix MYAPP_ --out myapp.1`
+writes a section 1 man page from a contract. `--name` defaults to
+`program` and follows the same spelling rules as for completions.
+`--env-prefix` is accepted only for `man`; it prints environment names
+using the same mapping as `cf_usage`. Without the option, they are omitted.
+
+```roff
+.TH MYAPP 1 "" "ConfigForge" "User Commands"
+.SH NAME
+myapp \- a program configured with ConfigForge
+```
+
+Use `--lang sample-toml` or `--lang sample-yaml` for a sample file with
+descriptions as comments. The samples ignore `--name`. They set defaults
+where present, never disclose a sensitive default, and leave keys with no
+default commented out. Uncomment and fill in required keys before using
+the sample. INI, `.properties`, dotenv and JSON5 samples are not built.
+
+```toml
+[server]
+# The port to listen on.
+port = 8080
+```
+
+```yaml
+server:
+  # The port to listen on.
+  port: 8080
+```
+
 `configforge gen schema --from app.toml --out app.schema.json` drafts a
 contract from a file you already have, for a program with configuration and
 no contract yet. Every value the file holds is a key, its type the value's:
@@ -552,7 +664,8 @@ A language the project does not ship is a program, not a change to it
 (D-110): `configforge gen --schema S --lang X`, when X is no language of the
 table, runs `configforge-gen-X`, as git runs `git-X`. The order of a `--lang`:
 
-1. a name the table holds (`c`, `cpp`, `rust`, `python`, `contract-json`) is
+1. a name the table holds (`c`, `cpp`, `rust`, `python`, `contract-json`,
+   `bash`, `zsh`, `fish`, `powershell`) is
    the table's writer, and nothing outside the tree is looked at: a program
    called `configforge-gen-c` on the PATH never replaces C;
 2. else the name must be 1 to 64 bytes of `a-z`, `0-9` and `-`, not starting
@@ -566,8 +679,8 @@ table, runs `configforge-gen-X`, as git runs `git-X`. The order of a `--lang`:
    through `cmd.exe` and its quoting (batch-file arguments have been
    injected through it); a generator written as a script needs an `.exe` to
    start it. Not found, `gen: no language 'X'; there are: c, cpp, rust,
-   python, contract-json; no configforge-gen-X in <dir> or on the PATH`, exit
-   2;
+   python, contract-json, bash, zsh, fish, powershell; no configforge-gen-X
+   in <dir> or on the PATH`, exit 2;
 4. else the schema is read as for any language (one that cannot be read is
    `gen: <message>`, exit 2, and nothing is started), and the program runs.
 
@@ -609,7 +722,8 @@ A definition has, in this order: `key`; `type`, `"bool"`, `"int"`, `"real"` or
 `"required"`, `"sensitive"`, `"deprecated"`, `"transient"`, `"restart"`;
 `on_invalid`, `"strict"` or `"fallback"`; `replaced_by`; `default`, `null`
 without one, else the value, for a list the array of its default values;
-`min` and `max`, the range of an int or a real, else `null`; `min_length` and
+`min` and `max`, the range of an int or a real, else `null`; `unit`, the
+unit name or `null`; `min_length` and
 `max_length`, the text bounds, `null` for none; `allowed`, `aliases` and
 `policy`, an array of text or `null`; and `list`, `null` for a scalar, else
 `{"mode": "replace"|"append", "separator": null|","}`. An integer is its exact

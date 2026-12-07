@@ -1,5 +1,7 @@
 <h1 align="center">ConfigForge</h1>
 
+![ConfigForge: Every setting has a source. Multiple inputs converge on one selected value.](docs/assets/configforge-cover.webp)
+
 <p align="center">
   <b>Configuration resolution for C that answers <i>why</i> a value is what it is.</b><br>
   Every key keeps the chain of sources it came from: file, environment, command line, default.
@@ -238,12 +240,14 @@ device or an emulator run becomes available (`docs/targets.txt`).
 | ------ | -------- | ----- | ---- |
 | x86-64 Linux, glibc | CI runner | job `gates` | - |
 | x86-64 Linux, musl (Alpine) | CI runner | job `alpine` | - |
+| arm64 Linux, glibc | CI runner | job `arm64` | - |
 | x86-64 Windows, MSVC | CI runner | job `matrix` | - |
 | arm64 macOS, Apple clang | CI runner | job `matrix` | - |
 | x86-64 Linux, tcc and pcc | CI runner | job `compilers` | - |
-| armv7 Linux | not tried | - | planned (docs/Roadmap.md) |
+| armv7 Linux | qemu | job `targets` | - |
 | Cortex-M | built only | job `cortex-m` | M4, soft float, minimal profile, library only |
-| s390x Linux (big-endian) | not tried | - | planned (docs/Roadmap.md) |
+| s390x Linux (big-endian) | qemu | job `targets` | - |
+| i386 Linux | qemu | job `targets` | - |
 | riscv64 Linux | not tried | - | planned (docs/Roadmap.md) |
 
 ### Run locally
@@ -299,13 +303,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 298.5 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 289.4 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 245.2 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 244.9 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 182.6 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 174.3 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 295.4 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 311.2 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 302.1 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 257.0 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 256.8 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 194.5 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 186.2 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 308.0 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -388,11 +392,11 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_REAL` | floating point and its exact formatter | 8.1 KB |
 | `CF_WITH_INI` | the INI codec | 5.7 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB |
-| `CF_WITH_DIR` | the drop-in directory source | 3.1 KB |
+| `CF_WITH_DIR` | the drop-in directory source | 3.6 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 289 KB to 230 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 302 KB to 242 KB.
 <!-- matrix:end parts -->
 
 A static link with `--gc-sections` already drops functions a program never

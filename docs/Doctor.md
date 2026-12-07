@@ -76,7 +76,7 @@ library version
 timestamp
 policy summary                    effective precedence, per-parameter overrides
 per key (the key space is flat; see the value model)
-    definition    type, required, default, sensitive, deprecated, array mode
+    definition    type, required, default, sensitive, deprecated, unit, array mode
     candidates    per source: present, value or redacted form, rejection reason
                   and its kind (`reason_kind`; for a secret, a fixed wording)
     selected      source and reason
@@ -87,6 +87,9 @@ The report is also readable *by the library*, not only by Doctor. See Report Rep
 specification: a full report loaded as a source reproduces a production configuration
 locally. That is why the schema belongs to the library rather than to this tool, and why a
 value-blind report must be structurally distinguishable from a full one.
+
+If an integer definition has a unit, its definition object includes the
+`unit` name. The value and range are expressed in base units.
 
 Declared scalar lists retain the flat `<key>.<index>` and `<key>.count`
 entries. Their definition metadata adds a `list` object with `key`,
@@ -228,7 +231,7 @@ configforge doctor blame <key> <report>...
     the report since which <key> has been as the last report has it, and what
     changed there; "at least" when an earlier step cannot be compared
 
-configforge doctor drift <report>... [--key K]
+configforge doctor drift <report>... [--key K] [--by-source] [--files-from LIST]
     one report a host, in no order: each key they do not all agree on, with
     the reports grouped by what they hold; a secret's value is never shown.
     Fails on a warning by default (section 7e)
@@ -281,6 +284,84 @@ jq -r '.keys | to_entries[] | select(.value.definition.sensitive == true)
 The shape they rely on: `keys` maps each key to its `definition` (or `null`), its
 `candidates` in precedence order - each with `source`, `at`, and an `outcome` unless it
 was selected - and the `selected` source, which is `null` for a key no candidate won.
+
+#### Drawing a report's references
+
+The edges of a report are three, and a report holds nothing else that is one: a
+reference (a candidate's `written`, the text as written, with `${a.b}` among it), a rename
+(a definition's `replaced_by`) and a source (a key's `selected.source`). Each filter
+below is a jq program of its own; save it to a file and run `jq -r -f FILE report.json`.
+Each writes a whole graph - Graphviz DOT (`dot -Tsvg`) or Mermaid - so the file can be
+given to the renderer as it is. They were run against a fixture report
+(`tests/doctor/graph_jq.cmake` runs them again on every build where jq is installed,
+and says `skipped` where it is not; `tests/doctor/graph.expected` holds what they print).
+
+Which keys does a value come from? A reference is `${key}`: keys, no nesting
+(Decisions.md, D-10), so one pattern finds them all:
+
+```jq
+# dot-references
+[ .keys | to_entries[] | .key as $k
+  | .value.candidates[]? | (.written // empty)
+  | scan("(?<![$])\\$\\{([^}]+)\\}") | "\($k | @json) -> \(.[0] | @json) [label=\"ref\"]" ]
+| unique | ["digraph references {"] + . + ["}"] | .[]
+```
+
+```jq
+# mermaid-references
+def id: gsub("[^A-Za-z0-9_]"; "_");
+def node: "\(id)[\(. | @json)]";
+[ .keys | to_entries[] | .key as $k
+  | .value.candidates[]? | (.written // empty)
+  | scan("(?<![$])\\$\\{([^}]+)\\}") | "\($k | node) -->|ref| \(.[0] | node)" ]
+| unique | ["graph LR"] + . | .[]
+```
+
+Which key replaced which? A key renamed, `old.name` by `new.name`, is a definition
+with `replaced_by`:
+
+```jq
+# dot-renames
+[ .keys | to_entries[] | select(.value.definition.replaced_by != null)
+  | "\(.key | @json) -> \(.value.definition.replaced_by | @json) [style=dashed,label=\"replaced_by\"]" ]
+| unique | ["digraph renames {"] + . + ["}"] | .[]
+```
+
+```jq
+# mermaid-renames
+def id: gsub("[^A-Za-z0-9_]"; "_");
+def node: "\(id)[\(. | @json)]";
+[ .keys | to_entries[] | select(.value.definition.replaced_by != null)
+  | "\(.key | node) -.->|replaced_by| \(.value.definition.replaced_by | node)" ]
+| unique | ["graph LR"] + . | .[]
+```
+
+Where did each key's value come from? The selected source of every key that has one:
+
+```jq
+# dot-sources
+[ .keys | to_entries[] | select(.value.selected != null)
+  | "\(.key | @json) -> \("source:\(.value.selected.source)" | @json) [style=dotted]" ]
+| unique | ["digraph sources {"] + . + ["}"] | .[]
+```
+
+```jq
+# mermaid-sources
+def id: gsub("[^A-Za-z0-9_]"; "_");
+def node: "\(id)[\(. | @json)]";
+[ .keys | to_entries[] | select(.value.selected != null)
+  | "\(.key | node) -.-> \("source:\(.value.selected.source)" | node)" ]
+| unique | ["graph LR"] + . | .[]
+```
+
+A blind report (the usual one) carries no `written` for a secret, as it carries no value: a
+sensitive key's references are not drawn, and a key that refers to a secret is drawn
+as any other. A template (`CF_CAND_TEMPLATE`) has no `written` either. What these
+filters do not draw is a cycle, and none can be drawn from a report: the library refuses
+one when the configuration is built (`cf_builder_create` fails, "its references lead back
+to it"), so no report of it exists. A reference to a key with no value is refused the same
+way; a text with a malformed `${` is refused as an invalid value (`reason_kind`
+`reference`), and has no edge.
 `sources` lists every source with its `kind` and `rank`.
 
 ---
@@ -386,11 +467,25 @@ names no one: a hostname is one finding, not a page. Findings come in the key
 order of the first report that has each key. `--key K` limits the run to one
 key; one that no report has is exit 2.
 
-What is compared is the value a key ends up with, as `diff` compares it, and
-whether the key is there. Where the value came from is not compared: a host
-that sets the port in a file and another that sets it in the environment agree
-if the port is the same (`doctor diff` says CFD002 for a pair). A default
-counts as a value.
+Drift compares whether the key is present and the value it ends up with,
+including a default. By default, a host that sets the port in a file and
+another that sets it in the environment agree if the port is the same.
+Add `--by-source` to compare and show each value's source kind, such as
+`file` or `env`.
+
+```text
+$ configforge doctor drift web-1.json web-2.json web-3.json --by-source
+DRIFT   warning log.level                    differs: 'info' from file in web-3.json; 'info' from env in web-1.json, web-2.json
+```
+
+`--files-from LIST` appends report paths to those on the command line. The
+list can supply all the paths, one per line, with either LF or CRLF endings.
+Blank lines and lines beginning with `#` are skipped. Paths may be up to
+4095 bytes. Use `--files-from -` to read the list from standard input.
+
+```sh
+configforge doctor drift --files-from hosts.txt
+```
 
 A secret is never shown. A key that is sensitive in any of the reports is
 compared by digest and its groups are "value 1", "value 2", numbered in the
@@ -411,8 +506,7 @@ otherwise (`--fail-on info` also fails on a set that cannot be compared;
 accepts a drift that is known. The formats are `--format text|sarif|markdown`;
 SARIF's artifact is the first report. Every report is held in memory while
 the run lasts, as `history` holds them: 1000 reports of 200 keys (20 MB of
-files) took 4 seconds and 243 MB in an unoptimised build. A list of more
-reports than the shell passes to a program is not supported yet.
+files) took 4 seconds and 243 MB in an unoptimised build.
 
 ## 8. Rule Catalogue
 
@@ -441,6 +535,8 @@ Each rule has a stable identifier so it can be suppressed individually. Rules ma
 | CFD018 | **Set but never read.** A source set the key and the program never read it: a setting that changes nothing, most often one the program has stopped reading. Only a report from a program that tracks its reads (`cf_builder_track_reads`) carries the evidence, and only for reads before the report was taken, so take it once the program has done its work. A key whose default won is not a setting and is not reported. | info | yes |
 | CFD019 | **Fingerprint mismatch.** The `fingerprint` a report states is not the one its own keys give. Doctor recomputes it as `cf_fingerprint` does - each selected value in key order, with its type, a secret by the digest a value-blind report carries - using the library's own steps (`cf_fingerprint_step`), so a report edited by hand, cut short, or written by a build that got it wrong says one thing and shows another. A report without the field (written before 1.1) is not an error, and neither is one it cannot check, such as a secret whose type it does not give. | error | yes |
 | CFD020 | **Digests not comparable.** Two reports carry a secret's digest made under different keys, or one under none (D-85), so whether the secret changed cannot be said. Give both programs the same digest key, or compare reports from one. | info | yes |
+| CFD023 | **Defined but never read, over a set of reports.** `drift` over reports that tracked reads (`cf_builder_track_reads`) names a key the first report defines and no report read. One run cannot prove a definition dead, so the rule needs at least 3 reports (`--min-reports <n>` changes the floor, 2 at least); with fewer, or with a report that did not track reads, it leaves one note on stderr and no finding. Give reports from every way the program runs. | info | yes |
+| CFD021 | **Read of a key the contract does not have.** A program that tracks its misreads (`cf_builder_track_misreads`) read a key it does not define, or read a key as another type than it has; the library returned the caller's default, and nobody was told. One finding a misread, from a report taken once the program has done its work (a misread is recorded when it happens). | warning | yes |
 
 `HISTORY` and `BLAME` are not rules of a configuration but records of a
 sequence (section 7c): each is `info`, and a severity file, a baseline or
@@ -624,9 +720,13 @@ found by its own marker, that lists the keys that changed, per file. It
 names keys only and never a value, so a secret cannot appear in it. A file
 the readers refuse (an array of tables, until the diff reads those) is
 listed as "could not be compared"; at most 50 files are shown and 100
-lines of each. Which keys are out of range or touch a secret is not
-checked yet, and the comment says so. `report:` may be left out when only
-`config:` is given:
+lines of each. With `schema:` (a JSON Schema in the repository, read at the
+head commit) each changed key is checked against that contract: a line
+beside a file's keys says how many are out of range and how many touch a
+secret, and the key's line ends with the flag (`out-of-range`, `secret`).
+A key the contract does not define has no flag; a missing or refused schema
+fails the step. Without `schema:` the comment says how to ask for it.
+`report:` may be left out when only `config:` is given:
 
 ```yaml
 on: pull_request                # not pull_request_target
@@ -850,7 +950,9 @@ crippling replay or routinely writing secrets into CI artifacts.
 
 ## 13. Non-Goals
 
-* Resolving configuration itself, outside of reading reports.
+* Resolving configuration itself, outside of reading reports. A report of files
+  that no program has run is made by `configforge gen check --report` and carries
+  `"predicted": true`; Doctor judges it as it judges any report (D-214).
 * Storing secrets, or requiring access to them.
 * Reimplementing any other library's precedence rules.
 * Editing configuration. Doctor reports; it does not fix.

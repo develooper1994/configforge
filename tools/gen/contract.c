@@ -37,8 +37,9 @@
 static int contract_usage(void) {
     fputs("  configforge gen --schema <schema> [--lang <lang>] [--name "
           "<name>] "
-          "[--out <file>]\n"
-          "  configforge gen check --schema <schema> <file>...\n",
+          "[--out <file>] [--env-prefix <prefix> (man only)]\n"
+          "  configforge gen check --schema <schema> [--report <path>|-] "
+          "[--unknown warn|reject] <file>...\n",
           stderr);
     return 2;
 }
@@ -47,18 +48,67 @@ static int contract_usage(void) {
  * check
  * ------------------------------------------------------------------ */
 
+/* The report of what the files would configure, marked predicted, written
+   whole or not at all to `path` ("-" is standard output). 0, or 2. */
+static int check_report(const cf_config* c, const char* path) {
+    cf_report_info info = CF_REPORT_INFO_INIT;
+    cf_error       err  = CF_ERROR_INIT;
+    size_t         need;
+    char*          buf;
+    int            rc = 0;
+
+    info.predicted = CF_TRUE;
+    need           = cf_report(c, &info, NULL, 0);
+    buf            = (need != 0) ? (char*)malloc(need + 1u) : NULL;
+    if (buf == NULL || cf_report(c, &info, buf, need + 1u) != need) {
+        free(buf);
+        fprintf(stderr, "gen: cannot write the report\n");
+        return 2;
+    }
+    if (strcmp(path, "-") == 0) {
+        if (fwrite(buf, 1, need, stdout) != need) {
+            rc = 2;
+        }
+    } else if (!cf_file_replace(path, buf, need, NULL, &err)) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        rc = 2;
+    }
+    free(buf);
+    return rc;
+}
+
 int gen_check(int argc, char** argv) {
-    const char* schema = NULL;
-    cf_builder* b;
-    cf_config*  c;
-    cf_error    err    = CF_ERROR_INIT;
-    int         nfiles = 0;
-    int         i;
+    const char*       schema        = NULL;
+    const char*       report        = NULL;
+    cf_unknown_policy unknown       = CF_UNKNOWN_REJECT;
+    cf_bool           unknown_given = CF_FALSE;
+    cf_builder*       b;
+    cf_config*        c;
+    cf_error          err    = CF_ERROR_INIT;
+    int               nfiles = 0;
+    int               i;
 
     for (i = 0; i < argc; ++i) {
-        if (strcmp(argv[i], "--schema") == 0 && i + 1 < argc && schema == NULL) {
+        const char* arg = argv[i];
+        if (arg == NULL) {
+            return contract_usage();
+        }
+        if (strcmp(arg, "--schema") == 0 && i + 1 < argc && argv[i + 1] != NULL &&
+            schema == NULL) {
             schema = argv[++i];
-        } else if (strncmp(argv[i], "--", 2) == 0) {
+        } else if (strcmp(arg, "--report") == 0 && i + 1 < argc &&
+                   argv[i + 1] != NULL && report == NULL) {
+            report = argv[++i];
+        } else if (strcmp(arg, "--unknown") == 0 && i + 1 < argc &&
+                   argv[i + 1] != NULL && !unknown_given) {
+            ++i;
+            if (strcmp(argv[i], "warn") == 0) {
+                unknown = CF_UNKNOWN_WARN;
+            } else if (strcmp(argv[i], "reject") != 0) {
+                return contract_usage();
+            }
+            unknown_given = CF_TRUE;
+        } else if (strncmp(arg, "--", 2) == 0) {
             return contract_usage();
         } else {
             ++nfiles;
@@ -79,18 +129,41 @@ int gen_check(int argc, char** argv) {
         fprintf(stderr, "gen: %s\n", err.message);
         return 2;
     }
-    cf_builder_unknown(b, CF_UNKNOWN_REJECT);
+    cf_builder_unknown(b, unknown);
+    if (report != NULL && unknown == CF_UNKNOWN_WARN) {
+        /* A refused value is a refused candidate in the report, not the
+           end of it (D-214). */
+        cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    }
     for (i = 0; i < argc; ++i) {
-        if (strcmp(argv[i], "--schema") == 0) {
+        const char* arg = argv[i];
+        if (arg == NULL) {
+            cf_builder_abort(b);
+            return contract_usage();
+        }
+        if (strcmp(arg, "--schema") == 0 || strcmp(arg, "--report") == 0 ||
+            strcmp(arg, "--unknown") == 0) {
             ++i;
         } else {
-            cf_builder_file(b, argv[i], CF_RANK_USER_FILE, argv[i], NULL, 0);
+            cf_builder_file(b, arg, CF_RANK_USER_FILE, arg, NULL, 0);
         }
     }
     c = cf_builder_create(b, &err);
     if (c == NULL) {
+        if (report != NULL) {
+            /* Nothing to report: a file that cannot be read, or a value
+               the mode does not let through. Never a pass. */
+            fprintf(stderr, "gen: %s\n", err.message);
+            return 2;
+        }
         printf("%s\n", err.message);
         return 1;
+    }
+    if (report != NULL) {
+        int rc = check_report(c, report);
+
+        cf_config_free(c);
+        return rc;
     }
     printf("ok: %d file(s) hold to %s\n", nfiles, schema);
     cf_config_free(c);
@@ -315,6 +388,25 @@ static void c_checks(FILE* out, const cf_def* d) {
     }
 }
 
+/* Keep a custom name inside one generated comment. */
+static void gen_unit_comment(FILE* out, const cf_unit* unit, const char* start,
+                             const char* end) {
+    const char* p;
+
+    if (unit == NULL) {
+        return;
+    }
+    fputs(start, out);
+    for (p = unit->name; *p != '\0'; ++p) {
+        const unsigned char ch = (unsigned char)*p;
+        const cf_bool       delimiter =
+            (ch == '*' && p[1] == '/') || (ch == '/' && p[1] == '*');
+
+        fputc(ch < 32u || delimiter ? '_' : (int)ch, out);
+    }
+    fputs(end, out);
+}
+
 /* What one definition says, past cf_def_init's zeros. */
 static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     char   target[64];
@@ -347,6 +439,15 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
         fputs(";\n    d.imax = ", out);
         c_i64(out, d->imax);
         fputs(";\n", out);
+    }
+    if (d->unit == cf_unit_duration_get()) {
+        fputs("    d.unit = cf_unit_duration_get();\n", out);
+    } else if (d->unit == cf_unit_size_get()) {
+        fputs("    d.unit = cf_unit_size_get();\n", out);
+    } else if (d->unit != NULL) {
+        fputs("    d.unit = NULL;", out);
+        gen_unit_comment(out, d->unit, " /* unit: ", " */");
+        fputc('\n', out);
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
@@ -509,8 +610,6 @@ static void gen_need_reals(FILE* out) {
  * writer, handed the definitions, the schema's path, `--name` and its own
  * entry.
  * ------------------------------------------------------------------ */
-
-typedef struct gen_lang gen_lang;
 
 struct gen_lang {
     const char* name;
@@ -939,7 +1038,9 @@ static void cx_member(FILE* out, const cx_key* k) {
     } else if (k->skip == 2) {
         fprintf(out, "    /* %s: a type C++ does not read */\n", k->rest);
     } else {
-        fprintf(out, "    %s %s;\n", cx_type(k->def->type), k->field);
+        fprintf(out, "    %s %s;", cx_type(k->def->type), k->field);
+        gen_unit_comment(out, k->def->unit, " /* ", " */");
+        fputc('\n', out);
     }
 }
 
@@ -957,7 +1058,9 @@ static void cx_keys(FILE* out, const cx_model* m) {
             c_text(out, k->def->key);
             fputs(", ", out);
             cx_default(out, k->def);
-            fputs(");\n", out);
+            fputs(");", out);
+            gen_unit_comment(out, k->def->unit, " /* ", " */");
+            fputc('\n', out);
         }
     }
     fputs("} /* namespace keys */\n\n", out);
@@ -1377,7 +1480,9 @@ static void rs_keys(FILE* out, const rs_key* keys, size_t n) {
             c_text(out, k->def->key);
             fputs(", ", out);
             rs_default(out, k->def);
-            fputs(");\n", out);
+            fputs(");", out);
+            gen_unit_comment(out, k->def->unit, " // ", "");
+            fputc('\n', out);
         }
     }
 }
@@ -1393,7 +1498,9 @@ static void rs_struct(FILE* out, const rs_key* keys, size_t n, const char* name)
             c_text(out, k->def->key);
             fputs(" => ", out);
             rs_default(out, k->def);
-            fputs(",\n", out);
+            fputc(',', out);
+            gen_unit_comment(out, k->def->unit, " // ", "");
+            fputc('\n', out);
         }
     }
     fputs("    }\n}\n", out);
@@ -1699,7 +1806,9 @@ static void py_member(FILE* out, const cx_key* k) {
         fputs("doc=", out);
         py_string(out, d->description, strlen(d->description));
     }
-    fputs(")\n", out);
+    fputc(')', out);
+    gen_unit_comment(out, d->unit, "  # ", "");
+    fputc('\n', out);
 }
 
 /* One dataclass: the table `t`, or the top class (CX_TOP), whose sections
@@ -1994,6 +2103,9 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
         return CF_FALSE;
     }
     cf_sink_puts(s, ",\n");
+    cj_member(s, 3, "unit");
+    cj_string(s, (d->unit != NULL) ? d->unit->name : NULL);
+    cf_sink_puts(s, ",\n");
     cj_member(s, 3, "min_length");
     cj_bound(s, d->min_len);
     cf_sink_puts(s, ",\n");
@@ -2119,6 +2231,15 @@ static cf_bool gen_any_name(const char* name) {
     return CF_TRUE;
 }
 
+/* man takes its additional option in gen_code, not through the other
+   writers' interface. */
+static int gen_man_file(FILE* out, const cf_defset* ds, const char* schema,
+                        const char* name, const gen_lang* self) {
+    (void)schema;
+    (void)self;
+    return gen_man(out, ds, name, NULL);
+}
+
 static const gen_lang gen_langs[] = {
     {"c", ".c", "cf_contract", c_identifier, NULL, 0, gen_c_file},
     {"cpp", ".hpp", "cf_contract", c_identifier, gen_cxx_reserved,
@@ -2128,6 +2249,13 @@ static const gen_lang gen_langs[] = {
     {"python", ".py", "Settings", py_identifier, gen_py_reserved,
      sizeof gen_py_reserved / sizeof gen_py_reserved[0], gen_py_file},
     {"contract-json", ".json", NULL, gen_any_name, NULL, 0, gen_json_file},
+    {"bash", ".bash", "program", shell_program_name, NULL, 0, gen_bash_file},
+    {"zsh", ".zsh", "program", shell_program_name, NULL, 0, gen_zsh_file},
+    {"fish", ".fish", "program", shell_program_name, NULL, 0, gen_fish_file},
+    {"powershell", ".ps1", "program", shell_program_name, NULL, 0, gen_powershell_file},
+    {"man", ".1", "program", shell_program_name, NULL, 0, gen_man_file},
+    {"sample-toml", ".toml", NULL, gen_any_name, NULL, 0, gen_sample_toml},
+    {"sample-yaml", ".yaml", NULL, gen_any_name, NULL, 0, gen_sample_yaml},
 };
 
 #define GEN_LANGS (sizeof gen_langs / sizeof gen_langs[0])
@@ -2278,10 +2406,11 @@ static int gen_outside(int argc, char** argv, const char* lang, const char* sche
 /* argv is the program's own: argv[0], then --schema, --lang, --name and
    --out, each with its value. */
 int gen_code(int argc, char** argv) {
-    const char*     schema = NULL;
-    const char*     name   = NULL;
-    const char*     path   = NULL;
-    const char*     lang   = "c";
+    const char*     schema     = NULL;
+    const char*     name       = NULL;
+    const char*     path       = NULL;
+    const char*     lang       = "c";
+    const char*     env_prefix = NULL;
     const gen_lang* gl;
     cf_arena*       ar;
     cf_defset       ds;
@@ -2296,13 +2425,16 @@ int gen_code(int argc, char** argv) {
             lang = argv[i + 1];
         } else if (strcmp(argv[i], "--name") == 0) {
             name = argv[i + 1];
+        } else if (strcmp(argv[i], "--env-prefix") == 0) {
+            env_prefix = argv[i + 1];
         } else if (strcmp(argv[i], "--out") == 0) {
             path = argv[i + 1];
         } else {
             return contract_usage();
         }
     }
-    if (i != argc || schema == NULL) {
+    if (i != argc || schema == NULL ||
+        (env_prefix != NULL && strcmp(lang, "man") != 0)) {
         return contract_usage();
     }
     gl = gen_find(lang);
@@ -2318,6 +2450,11 @@ int gen_code(int argc, char** argv) {
     if (gen_load(&ar, &ds, schema) != 0) {
         return 2;
     }
+    if (gl->write == gen_man_file || gl->write == gen_sample_toml ||
+        gl->write == gen_sample_yaml) {
+        /* As with cf_usage: key order and inherited sensitivity. */
+        cf_defset_seal(&ds);
+    }
     if (path != NULL) {
         out = fopen(path, "wb");
         if (out == NULL) {
@@ -2326,7 +2463,18 @@ int gen_code(int argc, char** argv) {
             return 2;
         }
     }
-    rc = gl->write(out, &ds, schema, name, gl);
+#ifdef _WIN32
+    if (out == stdout &&
+        (gl->identifier == shell_program_name || gl->write == gen_sample_toml ||
+         gl->write == gen_sample_yaml) &&
+        _setmode(_fileno(out), _O_BINARY) == -1) {
+        fputs("gen: cannot write to standard output\n", stderr);
+        cf_arena_free(ar);
+        return 2;
+    }
+#endif
+    rc = (env_prefix != NULL) ? gen_man(out, &ds, name, env_prefix)
+                              : gl->write(out, &ds, schema, name, gl);
     if (path != NULL && (fclose(out) != 0 || rc != 0)) {
         (void)remove(path);
         rc = (rc != 0) ? rc : 2;

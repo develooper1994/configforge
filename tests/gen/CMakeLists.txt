@@ -21,6 +21,7 @@ endfunction()
 # schema that is not there, which is unusable input. The files are
 # fixtures.c's.
 set(contract ${CMAKE_SOURCE_DIR}/tests/doctor/contract.schema.json)
+set(unit_contract ${CMAKE_CURRENT_SOURCE_DIR}/contract_units.schema.json)
 gen_case(check_ok 0 check|--schema|${contract}|cf_fx_contract_ok.json)
 gen_case(check_typo 1 check|--schema|${contract}|cf_fx_contract_typo.json)
 gen_case(check_range 1 check|--schema|${contract}|cf_fx_contract_range.json)
@@ -39,7 +40,25 @@ add_test(
   COMMAND
     ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/schema_work -DTOML=${CF_WITH_TOML}
-    -DINI=${CF_WITH_INI} -P ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
+    -DINI=${CF_WITH_INI} -DUNIT_SCHEMA=${unit_contract} -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
+
+add_test(
+  NAME gen.shells
+  COMMAND
+    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/shells_work -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/shells.cmake)
+
+if(TARGET configforge_codec)
+  add_test(
+    NAME gen.helpfiles
+    COMMAND
+      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+      -DCODEC=$<TARGET_FILE:configforge_codec>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/helpfiles_work -DTOML=${CF_WITH_TOML}
+      -DYAML=${CF_WITH_YAML} -P ${CMAKE_CURRENT_SOURCE_DIR}/helpfiles.cmake)
+endif()
 
 # An option it does not know is the usage.
 gen_case(usage 2 --nonsense)
@@ -176,7 +195,8 @@ if(NOT CMAKE_CROSSCOMPILING)
     DEPENDS configforge_gen ${contract}
     VERBATIM)
   add_executable(gen_c test_gen.c ${gen_c})
-  target_compile_definitions(gen_c PRIVATE CF_CONTRACT_SCHEMA="${contract}")
+  target_compile_definitions(gen_c PRIVATE CF_CONTRACT_SCHEMA="${contract}"
+                                           CF_UNIT_SCHEMA="${unit_contract}")
   target_link_libraries(gen_c PRIVATE configforge)
   set_target_properties(
     gen_c
@@ -298,3 +318,12 @@ if(NOT CMAKE_CROSSCOMPILING)
       "${gen_refusal}")
   endif()
 endif()
+
+# A predicted report from files and a contract (`gen check --report`, D-214);
+# the files are tests/gen_check's.
+add_test(
+  NAME gen_check.report
+  COMMAND
+    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_check_work -P
+    ${CMAKE_SOURCE_DIR}/tests/gen_check/check.cmake)

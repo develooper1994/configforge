@@ -73,6 +73,8 @@ directory, a second worktree).
 
 ## Where the work is
 
+- `CLAIMS.md`: which agent (Claude, Codex) carries which card; claim
+  a card there before taking it.
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
   index of cards in order. `docs/plan/*.md`: the cards.
   `docs/plan/A-architecture.md`: the layers decided on 2026-11-19

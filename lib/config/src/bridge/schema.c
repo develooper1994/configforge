@@ -18,7 +18,7 @@
  *             deprecated, writeOnly (CF_SENSITIVE), default, $comment,
  *             examples, format, readOnly (annotations: kept or ignored,
  *             never enforced by a schema reader either)
- *   integer   minimum, maximum, exclusiveMinimum, exclusiveMaximum
+ *   integer   minimum, maximum, exclusiveMinimum, exclusiveMaximum, x-unit
  *   number    minimum, maximum
  *   string    minLength, maxLength, enum (of strings)
  *   boolean   -
@@ -35,10 +35,68 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
 #include <string.h>
+
+struct cf_schema_unit {
+    struct cf_schema_unit* next;
+    const cf_unit*         unit;
+};
+
+/* Compare a counted string with a terminated one without scanning the
+   latter beyond its first terminator. A NUL in the counted string is data. */
+static cf_bool schema_name_eq(const char* p, size_t n, const char* name) {
+    size_t i = 0;
+
+    while ((i < n) && (name[i] != '\0') && (p[i] == name[i])) {
+        ++i;
+    }
+    return ((i == n) && (name[i] == '\0')) ? CF_TRUE : CF_FALSE;
+}
+
+static const cf_unit* schema_unit(const cf_defset* ds, const char* name, size_t n) {
+    const cf_unit* found = cf_unit_duration_get();
+
+    if (schema_name_eq(name, n, found->name) == CF_FALSE) {
+        found = cf_unit_size_get();
+        if (schema_name_eq(name, n, found->name) == CF_FALSE) {
+            const struct cf_schema_unit* entry = ds->schema_units;
+
+            found = NULL;
+            while (entry != NULL) {
+                const cf_unit* unit = entry->unit;
+                if (schema_name_eq(name, n, unit->name) != CF_FALSE) {
+                    found = unit;
+                    break;
+                }
+                entry = entry->next;
+            }
+        }
+    }
+    return found;
+}
+
+cf_bool cf_defset_unit(cf_defset* ds, const cf_unit* unit) {
+    cf_bool added = CF_FALSE;
+
+    if ((ds != NULL) && (ds->arena != NULL) && (ds->sealed == CF_FALSE) &&
+        (unit != NULL) && (unit->name != NULL) && (unit->name[0] != '\0') &&
+        (unit->parse != NULL) &&
+        (schema_unit(ds, unit->name, strlen(unit->name)) == NULL)) {
+        struct cf_schema_unit* entry =
+            (struct cf_schema_unit*)cf_arena_alloc(ds->arena, sizeof *entry);
+        if (entry != NULL) {
+            entry->next      = ds->schema_units;
+            entry->unit      = unit;
+            ds->schema_units = entry;
+            added            = CF_TRUE;
+        }
+    }
+    return added;
+}
 
 #if CF_WITH_JSON
 
@@ -105,15 +163,21 @@ static cf_bool st_open(stree* t, const char* name, size_t n, int kind) {
     return CF_TRUE;
 }
 
+/* The document sink passes back the stree installed as its context.
+   Keep that pointer conversion at the single callback boundary. */
+static stree* st_context(void* ctx) {
+    return (stree*)ctx;
+}
+
 static cf_bool st_table(void* ctx, const char* name, size_t n) {
-    return st_open((stree*)ctx, name, n, SN_OBJECT);
+    return st_open(st_context(ctx), name, n, SN_OBJECT);
 }
 static cf_bool st_array(void* ctx, const char* name, size_t n) {
-    return st_open((stree*)ctx, name, n, SN_ARRAY);
+    return st_open(st_context(ctx), name, n, SN_ARRAY);
 }
 static cf_bool st_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                          cf_bool textual, const cf_loc* at) {
-    stree* t = (stree*)ctx;
+    stree* t = st_context(ctx);
     snode* s = st_add(t, name, n, SN_SCALAR);
     snode* up;
     (void)textual;
@@ -142,7 +206,7 @@ static cf_bool st_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     return CF_TRUE;
 }
 static cf_bool st_end(void* ctx) {
-    stree* t = (stree*)ctx;
+    stree* t = st_context(ctx);
     if (t->cur == NULL) {
         return CF_FALSE;
     }
@@ -150,7 +214,7 @@ static cf_bool st_end(void* ctx) {
     return CF_TRUE;
 }
 static char* st_text(void* ctx, size_t n) {
-    stree* t = (stree*)ctx;
+    stree* t = st_context(ctx);
     if (n > t->text_cap) {
         size_t c = (t->text_cap == 0) ? 256u : t->text_cap;
         while (c < n) {
@@ -208,26 +272,23 @@ static cf_bool sw_fail(const swalk* w, const snode* at, const char* what,
 }
 
 static cf_bool sn_is(const snode* s, const char* name) {
-    return (s->name != NULL && s->nlen == strlen(name) &&
-            memcmp(s->name, name, s->nlen) == 0)
+    return ((s->name != NULL) && (schema_name_eq(s->name, s->nlen, name) != CF_FALSE))
                ? CF_TRUE
                : CF_FALSE;
 }
 
 static const snode* sn_child(const snode* s, const char* name) {
-    const snode* c;
-    for (c = s->first; c != NULL; c = c->next) {
-        if (sn_is(c, name)) {
-            return c;
-        }
+    const snode* c = s->first;
+
+    while ((c != NULL) && (sn_is(c, name) == CF_FALSE)) {
+        c = c->next;
     }
-    return NULL;
+    return c;
 }
 
 static cf_bool sn_text(const snode* s, const char* text) {
-    return (s != NULL && s->kind == SN_SCALAR && s->value.type == CF_TYPE_TEXT &&
-            s->value.u.t.n == strlen(text) &&
-            memcmp(s->value.u.t.p, text, s->value.u.t.n) == 0)
+    return ((s != NULL) && (s->kind == SN_SCALAR) && (s->value.type == CF_TYPE_TEXT) &&
+            (schema_name_eq(s->value.u.t.p, s->value.u.t.n, text) != CF_FALSE))
                ? CF_TRUE
                : CF_FALSE;
 }
@@ -304,15 +365,16 @@ static cf_bool sw_real(const snode* s, double* out) {
 /* The scalar part of a leaf - a property's, or its array's items' - its
    type and the constraints of that type, into d. */
 static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
-    static const char* const k_int[] = {"type",
-                                        "minimum",
-                                        "maximum",
-                                        "exclusiveMinimum",
-                                        "exclusiveMaximum",
-                                        "default",
-                                        "deprecated",
-                                        "writeOnly",
-                                        NULL};
+    enum {
+        SCHEMA_INT_TYPE,
+        SCHEMA_INT_MIN,
+        SCHEMA_INT_EXCLUSIVE_MIN,
+        SCHEMA_INT_MAX,
+        SCHEMA_INT_EXCLUSIVE_MAX
+    };
+    static const char* const k_int[] = {
+        "type",   "minimum", "exclusiveMinimum", "maximum",   "exclusiveMaximum",
+        "x-unit", "default", "deprecated",       "writeOnly", NULL};
     static const char* const k_num[] = {"type",       "minimum",   "maximum", "default",
                                         "deprecated", "writeOnly", NULL};
     static const char* const k_str[] = {"type",    "minLength",  "maxLength", "enum",
@@ -325,43 +387,50 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
     if (sn_text(type, "integer")) {
         cf_i64  lo = CF_I64_MIN, hi = CF_I64_MAX, v;
         cf_bool any = CF_FALSE;
-        d->type     = CF_TYPE_INT;
+        int     kind;
+        d->type = CF_TYPE_INT;
         if (!sw_known(w, s, k_int)) {
             return CF_FALSE;
         }
-        c = sn_child(s, "minimum");
+        c = sn_child(s, "x-unit");
         if (c != NULL) {
-            if (!sw_int(c, &v)) {
-                return sw_fail(w, c, "minimum of an integer is an integer", NULL, 0);
+            if (c->kind == SN_SCALAR && c->value.type == CF_TYPE_TEXT) {
+                d->unit = schema_unit(w->ds, c->value.u.t.p, c->value.u.t.n);
             }
-            lo  = v;
-            any = CF_TRUE;
+            if (d->unit == NULL) {
+                return sw_fail(w, c, "an x-unit names a known unit", NULL, 0);
+            }
         }
-        c = sn_child(s, "exclusiveMinimum");
-        if (c != NULL) {
-            if (!sw_int(c, &v) || v == CF_I64_MAX) {
-                return sw_fail(w, c, "exclusiveMinimum of an integer is an integer",
-                               NULL, 0);
+        for (kind = SCHEMA_INT_MIN; kind <= SCHEMA_INT_EXCLUSIVE_MAX; ++kind) {
+            c = sn_child(s, k_int[kind]);
+            if (c != NULL) {
+                if ((!sw_int(c, &v)) ||
+                    ((kind == SCHEMA_INT_EXCLUSIVE_MIN) && (v == CF_I64_MAX)) ||
+                    ((kind == SCHEMA_INT_EXCLUSIVE_MAX) && (v == CF_I64_MIN))) {
+                    char what[sizeof "exclusiveMinimum of an integer is an integer"];
+
+                    (void)cf_fmt(what, sizeof what, "%s of an integer is an integer",
+                                 k_int[kind]);
+                    return sw_fail(w, c, what, NULL, 0);
+                }
+                switch (kind) {
+                case SCHEMA_INT_MIN:
+                    lo = v;
+                    break;
+                case SCHEMA_INT_EXCLUSIVE_MIN:
+                    lo = ((v + 1) > lo) ? v + 1 : lo;
+                    break;
+                case SCHEMA_INT_MAX:
+                    hi = v;
+                    break;
+                case SCHEMA_INT_EXCLUSIVE_MAX:
+                    hi = ((v - 1) < hi) ? v - 1 : hi;
+                    break;
+                default:
+                    break;
+                }
+                any = CF_TRUE;
             }
-            lo  = (v + 1 > lo) ? v + 1 : lo;
-            any = CF_TRUE;
-        }
-        c = sn_child(s, "maximum");
-        if (c != NULL) {
-            if (!sw_int(c, &v)) {
-                return sw_fail(w, c, "maximum of an integer is an integer", NULL, 0);
-            }
-            hi  = v;
-            any = CF_TRUE;
-        }
-        c = sn_child(s, "exclusiveMaximum");
-        if (c != NULL) {
-            if (!sw_int(c, &v) || v == CF_I64_MIN) {
-                return sw_fail(w, c, "exclusiveMaximum of an integer is an integer",
-                               NULL, 0);
-            }
-            hi  = (v - 1 < hi) ? v - 1 : hi;
-            any = CF_TRUE;
         }
         if (any) {
             d->has_range = CF_TRUE;
@@ -510,6 +579,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                                         "maximum",
                                         "exclusiveMinimum",
                                         "exclusiveMaximum",
+                                        "x-unit",
                                         "minLength",
                                         "maxLength",
                                         "enum",

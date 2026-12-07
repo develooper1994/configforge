@@ -69,7 +69,9 @@
  * cf_live_get may be called from any thread, at any time - in a build
  * with threads: a CF_SINGLE_THREADED build (cf_has_feature reports
  * "single-threaded") has one. The others belong to one thread at a
- * time, the one that drives the reloads.
+ * time, the one that drives the reloads. A second one at the same
+ * moment is refused with CF_LIVE_FAILED and CF_E_POLICY, and changes
+ * nothing.
  */
 
 #ifndef CONFIGFORGE_CF_LIVE_H
@@ -244,6 +246,7 @@ CF_API const struct cf_config* cf_live_pending(const cf_live* l);
 CF_API cf_live_result cf_live_approve(cf_live* l, cf_error* err);
 
 /* Drops the pending snapshot; the running one is untouched.
+   Refused while another call drives: does nothing.
    Guarantee: nothrow. A NULL `l` is accepted. */
 CF_API void cf_live_reject(cf_live* l);
 
@@ -258,12 +261,15 @@ CF_API cf_live_result cf_live_rollback(cf_live* l, const char* reason, cf_error*
 
 /* Ends the probation: the snapshot readers have is the one to keep, and
    the one before it is released. False when none was on probation. A
-   "reload-confirmed" event. (1.1)
+   "reload-confirmed" event. (1.1) Refused while another call drives:
+   does nothing and returns CF_FALSE.
    Guarantee: strong. False changes nothing. */
 CF_NODISCARD CF_API cf_bool cf_live_confirm(cf_live* l);
 
 /* How many snapshots readers have been given: 1 after open, one more a
    swap. A reader can tell that what it holds is no longer current.
+   Reads an atomic and takes no lock; compare it for equality: it counts
+   swaps modulo 2^32.
    Guarantee: nothrow. 0 for a NULL `l`. */
 CF_API cf_u64 cf_live_generation(cf_live* l);
 

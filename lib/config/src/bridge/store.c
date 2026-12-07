@@ -339,7 +339,8 @@ static const cf_source_vtable cf_store_vt = {sizeof(cf_source_vtable),
                                              store_load,
                                              store_destroy,
                                              store_path,
-                                             store_write};
+                                             store_write,
+                                             NULL};
 
 size_t cf_source_store_state_size(void) {
     return sizeof(store_state);

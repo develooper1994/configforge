@@ -32,6 +32,12 @@ if(Python3_Interpreter_FOUND)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_guarantees.py"
       "${CMAKE_SOURCE_DIR}/scripts/check/guarantees.py"
       "${CMAKE_CURRENT_BINARY_DIR}")
+  add_test(
+    NAME work.decisions
+    COMMAND
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_decisions.py"
+      "${CMAKE_SOURCE_DIR}/scripts/check/decisions.py"
+      "${CMAKE_CURRENT_BINARY_DIR}")
 else()
   message(STATUS "work.brief skipped: Python 3 interpreter unavailable")
 endif()

@@ -10,6 +10,9 @@
  *     ./cf_bench docs [--large] [format ...]
  *                               large documents (P-1, below): MiB/s per
  *                               format at 1 and 16 MiB, and 256 with --large
+ *     ./cf_bench live-get [threads ...]
+ *                               cf_live_get + cf_config_free under threads
+ *                               (Y-10): 1, 2, 4 .. twice the cores, wall-clock
  *     ./cf_bench allocation     builder loads of mixed and many-tiny documents
  *     ./cf_bench --emit-docs <dir> [--size 1|16|256] [--only <format>]
  *                               the documents as files, for bench/compare/
@@ -22,8 +25,15 @@
  * per key, so a row that grows faster than N says so at a glance.
  */
 
+#if !defined(_WIN32)
+/* clock_gettime and sysconf for `live-get`; CMake sets CF_BENCH_PTHREADS. */
+#define _POSIX_C_SOURCE 200112L
+#endif
+
 #include <configforge/configforge.h>
 #include <configforge/cf_doctor.h>
+#include <configforge/cf_live.h>
+#include <configforge/cf_port.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -406,6 +416,202 @@ static int run_emit(size_t n) {
     free(sa);
     return 0;
 }
+
+/* ---- live-get: readers under threads (Y-10) ------------------------------
+   Each thread does LG_PAIRS times `cfg = cf_live_get(l); cf_config_free(cfg);`
+   after a start barrier; the control is the same count of cf_config_ref and
+   cf_config_free on one snapshot, which takes no lock. Wall-clock, not CPU
+   time: the point is what waiting costs. One small shim for threads. */
+#define LG_PAIRS 1000000L
+/* More threads than cores: the ticket lock can wait a time slice behind a
+   thread that was switched out, and a cell then runs minutes at LG_PAIRS
+   (measured, Y-10), so such a cell does a five-hundredth of the pairs. The
+   rates are per pair, so the cells stay comparable. */
+#define LG_PAIRS_OVER (LG_PAIRS / 500)
+#define LG_REPS 3
+
+#if defined(_WIN32)
+#include <process.h>
+#include <windows.h>
+#define BENCH_THREADS 1
+typedef HANDLE bench_thread;
+typedef unsigned(__stdcall* bench_fn)(void*);
+#define BENCH_THREAD_FN(name) static unsigned __stdcall name(void* arg)
+#define BENCH_THREAD_RET return 0u
+static int bench_thread_start(bench_thread* t, bench_fn fn, void* arg) {
+    *t = (HANDLE)_beginthreadex(NULL, 0, fn, arg, 0, NULL);
+    return *t != NULL;
+}
+static void bench_thread_join(bench_thread t) {
+    WaitForSingleObject(t, INFINITE);
+    CloseHandle(t);
+}
+static double bench_now(void) {
+    LARGE_INTEGER f, c;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart / (double)f.QuadPart;
+}
+static long bench_cores(void) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return (long)si.dwNumberOfProcessors;
+}
+#elif defined(CF_BENCH_PTHREADS)
+#include <pthread.h>
+#include <unistd.h>
+#define BENCH_THREADS 1
+typedef pthread_t bench_thread;
+typedef void* (*bench_fn)(void*);
+#define BENCH_THREAD_FN(name) static void* name(void* arg)
+#define BENCH_THREAD_RET return NULL
+static int bench_thread_start(bench_thread* t, bench_fn fn, void* arg) {
+    return pthread_create(t, NULL, fn, arg) == 0;
+}
+static void bench_thread_join(bench_thread t) {
+    pthread_join(t, NULL);
+}
+static double bench_now(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+static long bench_cores(void) {
+    return (long)sysconf(_SC_NPROCESSORS_ONLN);
+}
+#else
+#define BENCH_THREADS 0
+#endif
+
+#if BENCH_THREADS
+static long lg_pairs = LG_PAIRS;
+
+typedef struct {
+    cf_live*    l;
+    cf_config*  held; /* the control: ref and free this one */
+    cf_refcount ready;
+    cf_refcount go;
+} lg_shared;
+
+BENCH_THREAD_FN(lg_worker) {
+    lg_shared* s = (lg_shared*)arg;
+    long       i;
+
+    (void)cf_ref_inc(&s->ready);
+    while (cf_ref_get(&s->go) == 0) {
+    }
+    if (s->held != NULL) {
+        for (i = 0; i < lg_pairs; ++i) {
+            cf_config_ref(s->held);
+            cf_config_free(s->held);
+        }
+    } else {
+        for (i = 0; i < lg_pairs; ++i) {
+            cf_config* c = cf_live_get(s->l);
+            cf_config_free(c);
+        }
+    }
+    BENCH_THREAD_RET;
+}
+
+/* Wall seconds for `threads` threads to do LG_PAIRS pairs each; < 0 on failure. */
+static double lg_once(cf_live* l, int threads, int control) {
+    lg_shared    s;
+    bench_thread t[64];
+    int          i, started = 0;
+    double       t0 = 0.0;
+
+    s.l    = l;
+    s.held = control ? cf_live_get(l) : NULL;
+    cf_ref_init(&s.ready, 0);
+    cf_ref_init(&s.go, 0);
+    for (i = 0; i < threads && i < 64; ++i) {
+        started += bench_thread_start(&t[i], lg_worker, &s) ? 1 : 0;
+    }
+    if (started != threads) {
+        cf_ref_init(&s.go, 1);
+    } else {
+        while (cf_ref_get(&s.ready) != threads) {
+        }
+        t0 = bench_now();
+        cf_ref_init(&s.go, 1);
+    }
+    for (i = 0; i < started; ++i) {
+        bench_thread_join(t[i]);
+    }
+    if (s.held != NULL) {
+        cf_config_free(s.held);
+    }
+    return (started != threads) ? -1.0 : bench_now() - t0;
+}
+
+static int lg_cell(cf_live* l, int threads, int control, const char* label) {
+    double v[LG_REPS], m;
+    char   name[32];
+    int    r;
+
+    lg_pairs = (long)threads > bench_cores() ? LG_PAIRS_OVER : LG_PAIRS;
+
+    for (r = 0; r < LG_REPS; ++r) {
+        v[r] = lg_once(l, threads, control);
+        if (v[r] < 0.0) {
+            fprintf(stderr, "bench: cannot start %d threads\n", threads);
+            return 1;
+        }
+    }
+    m = median(v, LG_REPS);
+    sprintf(name, "%s/%d", label, threads);
+    printf("%-14s %7d  %12.0f pairs/s  %8.1f ns/pair/thread\n", name, threads,
+           (double)threads * (double)lg_pairs / m, m * 1e9 / (double)lg_pairs);
+    return 0;
+}
+
+static int run_live_get(int argc, char** argv) {
+    static char path[] = "cf_bench_liveget.ini";
+    cf_error    err    = CF_ERROR_INIT;
+    cf_live*    l;
+    int         counts[16], n = 0, j, bad = 0;
+    long        cores = bench_cores(), top;
+
+    if (!write_file(path, 100, 0)) {
+        return 1;
+    }
+    l = cf_live_open(CF_LIVE_MANUAL, live_builder, NULL, path, NULL, &err);
+    if (l == NULL) {
+        fprintf(stderr, "bench: %s\n", err.message);
+        remove(path);
+        return 1;
+    }
+    if (argc > 2) {
+        for (j = 2; j < argc && n < 16; ++j) {
+            counts[n++] = atoi(argv[j]);
+        }
+    } else {
+        top = (cores < 1 ? 1 : cores) * 2;
+        for (j = 1; j < top && n < 15; j *= 2) {
+            counts[n++] = j;
+        }
+        counts[n++] = (int)top;
+    }
+    printf("live-get: %ld cores online, %ld pairs per thread (%ld past the cores), "
+           "median of %d\n",
+           cores, LG_PAIRS, LG_PAIRS_OVER, LG_REPS);
+    bad = lg_cell(l, 1, 1, "ref");
+    for (j = 0; j < n && !bad; ++j) {
+        bad = lg_cell(l, counts[j], 0, "live-get");
+    }
+    cf_live_close(l);
+    remove(path);
+    return bad;
+}
+#else
+static int run_live_get(int argc, char** argv) {
+    (void)argc;
+    (void)argv;
+    puts("live-get: skipped (no threads)");
+    return 0;
+}
+#endif
 
 static int run_one(const char* what, size_t n) {
     int bad;
@@ -2395,6 +2601,9 @@ int main(int argc, char** argv) {
 
     if (argc == 2 && strcmp(argv[1], "allocation") == 0) {
         return run_allocation();
+    }
+    if (argc >= 2 && strcmp(argv[1], "live-get") == 0) {
+        return run_live_get(argc, argv);
     }
     if (argc >= 2 && strcmp(argv[1], "lanes") == 0) {
         return run_lanes(argc, argv);

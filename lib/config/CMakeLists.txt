@@ -41,12 +41,14 @@ cf_component(
   src/sources/cli.c
   src/sources/compat.c
   src/sources/snapshot.c
+  src/sources/appfiles.c
   src/diag/explain.c
   src/diag/report.c
   src/diag/diff.c
   src/diag/usage.c
   src/diag/serve.c
   src/bridge/flatten.c
+  src/bridge/include.c
   src/bridge/image.c
   src/bridge/file.c
   src/bridge/dotenv.c

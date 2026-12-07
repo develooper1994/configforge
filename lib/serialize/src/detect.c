@@ -17,6 +17,8 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include "detect_orders.h"
+
 #include <string.h>
 
 /* The builder's own codecs counted, at most. */
@@ -160,18 +162,7 @@ static cf_bool trial_read(const cf_codec* c, const cf_blob* in, cf_arena* ar,
  * The look at the first bytes
  * ------------------------------------------------------------------ */
 
-/* The built-in formats, in the order a first look puts them. The strict
-   ones come before the loose ones in each, so a strict format that reads
-   the bytes is taken before a loose one is tried. A NULL is no format and
-   is passed over. */
-#define LOOK_FORMATS 7
-static const char* const look_orders[5][LOOK_FORMATS] = {
-    {"json", "json5", "toml", "xml", "yaml", "ini", NULL}, /* { or [ of JSON */
-    {"xml", "json", "json5", "toml", "yaml", "ini", NULL}, /* <              */
-    {"toml", "json", "json5", "xml", "ini", "yaml", NULL}, /* [section], key = */
-    {"json", "json5", "toml", "xml", "yaml", "ini", NULL}, /* key: or anything else */
-    /* a CBOR map's head or the self-describe tag */
-    {"cbor", "json", "json5", "toml", "xml", "yaml", "ini"}};
+static const char* const look_orders[][CF_DETECT_LOOK_FORMATS] = CF_DETECT_LOOK_ORDERS;
 
 static cf_bool is_space(char c) {
     return (c == ' ' || c == '\t' || c == '\r' || c == '\n') ? CF_TRUE : CF_FALSE;
@@ -307,7 +298,7 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     }
     nown = n;
     look = look_at(in->p, in->n);
-    for (i = 0; i < LOOK_FORMATS; ++i) {
+    for (i = 0; i < CF_DETECT_LOOK_FORMATS; ++i) {
         const cf_codec* c = cf_codec_by_name(look_orders[look][i]);
         if (cf_codec_can_read(c)) {
             order[n++] = c;

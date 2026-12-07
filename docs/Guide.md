@@ -363,6 +363,61 @@ in `cf_builder_create`: they have to stay valid until it returns, and no
 longer, because the configuration keeps its own copy of what it read.
 Names, paths and prefixes are copied as the call is made.
 
+### A program's files where the platform keeps them
+
+`cf_app` reads no file (D-09). A program that wants the user's and the
+system's file from the places its platform keeps them (D-124) adds them on
+the builder; it writes no XDG, `%APPDATA%` or `~/Library` code:
+
+```c
+cf_builder* b = cf_app_builder("myapp", argc, argv, &err);
+cf_builder_app_files(b, "myapp", "toml");     /* config.toml, conf.d/ */
+cf_config* c = cf_builder_create(b, &err);
+```
+
+| | system | user |
+| --- | --- | --- |
+| POSIX | each of the first three absolute entries of `$XDG_CONFIG_DIRS`, else `/etc` | `$XDG_CONFIG_HOME`, else `$HOME/.config` |
+| Windows | `%PROGRAMDATA%` | `%APPDATA%` |
+| macOS | `/Library/Application Support` | `$HOME/Library/Application Support` |
+
+Under a base the program has a directory of its own, `<base>/myapp/`, with
+`config.toml` in it and, for a system base, a `conf.d/` of drop-in files. A
+value that is not an absolute path is ignored (the XDG specification says so;
+it also keeps a daemon from reading `./config.toml` of the directory it was
+started in), and an empty one is unset.
+
+A file that is not there is no error, and it is not silence either: each
+path looked at is a source named by itself, so `cf_inspect` says
+`source '<path>' supplied nothing` and the report lists it. The order,
+the first of each pair winning: the user's file (rank 20); the first system
+base's `conf.d` (28), then its file (30); the second base's (31, 33); the
+third's (34, 36). A program that adds sources of its own with ranks from 28
+to 36 shares that band with these. The environment is the builder's: the one
+`cf_builder_env` was given, or the process's.
+
+### Profiles
+
+A program that called `cf_builder_app_files` also reads a file per
+environment (D-120). The profile is the text key `profile`, given as
+`--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE` (`MYAPP_PROFILE`), so
+the command line beats the environment like any key and `explain("profile")`
+says which won. For each place above the library adds `config.<profile>.<ext>`
+beside the base file, ranked just above it: the user's at 19, a system's at
+29 (and 32, 35 for the later `$XDG_CONFIG_DIRS` entries). Both files are read,
+and the profile's wins; a profile has no `conf.d/`.
+
+```
+./myapp --profile production      # also reads config.production.toml
+```
+
+A name is 1 to 32 letters, digits, `_` or `-`; anything else (`../x`) fails the
+builder with `CF_E_POLICY`, so a profile never names a path. A program that
+defines the key `profile` itself keeps its definition. `cf_profile(cfg)`
+returns the name (NULL for none), a derived configuration keeps it, and the
+report's `"profile"` is it unless the program's own `cf_report_info.profile`
+names one.
+
 ## 5. Asking why
 
 This is the question the library exists to answer:
@@ -556,7 +611,8 @@ records each typed read of a key the contract does not define, or whose
 value has another type, once per key and type asked for: sixteen at most,
 claimed without a lock, with no value kept. `cf_has`, `cf_type_of` and
 `cf_explain` are probes, not reads. The report lists them under
-`"misreads"`. It is independent of `cf_builder_track_reads`.
+`"misreads"`, and `doctor lint` prints one CFD021 warning for each.
+It is independent of `cf_builder_track_reads`.
 
 ```c
 cf_builder_track_misreads(b);
@@ -850,6 +906,59 @@ bases and bases that declare their own encoding keep their own rules.
 `CF_WITH_COMPOSE=OFF` leaves a stub that reports `CF_E_CAPABILITY`.
 Composition is currently a C API. The C++, Rust and Python bindings
 will take these callbacks when the document events become public.
+
+### Files that include files
+
+A base file with per-environment overrides, or a fragment several files share,
+is one file reading another. The syntax is a plain key of each format, so every
+other tool still reads the file: `"$include"` takes the whole of a document and
+`"$import"` a part of it, addressed by a JSON Pointer (RFC 6901).
+
+```toml
+# app.cfx.toml
+"$include" = "base.toml"            # the whole of base.toml, here
+port = 9000                         # after the member: it overrides base.toml's
+
+[db]
+"$import" = "shared.yaml#/database" # the part, under [db]: db.host, not db.database.host
+```
+
+```json
+{ "$include": "base.toml", "port": 9000 }
+```
+
+It is off by default, because a configuration that makes the library open files is
+a security decision. A source turns it on with its options, or with its name:
+
+```c
+cf_file_source_options o;
+cf_file_source_options_init(&o);
+o.extensions = CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT; /* or cf_extensions_parse("all", ...) */
+cf_builder_file_with(b, "app", CF_RANK_USER_FILE, "app.toml", &o);
+cf_builder_file(b, "app", CF_RANK_USER_FILE, "app.cfx.toml", NULL, 0); /* the same, by its name */
+```
+
+A file named `app.cfx.toml` (or `.json`, `.yaml`: the last extension is still the
+format's, so editors keep their highlighting) includes and imports; so does a drop-in
+file named that way. `cf_extensions_parse("include,import", ...)` reads the names every
+binding and `gen build --extensions` use.
+
+* **Where the keys land.** At the member's place, as if the document had been
+  written there: a key after the member overrides the included one, a key before it
+  loses to it. Put the member first, as above.
+* **Formats mix.** The included document is read by its own name's format, else by
+  its content: a TOML file can include a JSON one.
+* **What it may reach.** The file's own directory and below (`root` moves it), a
+  depth of 16 (`max_depth`; 0 is unlimited), and never itself: a cycle is refused
+  whatever the depth. An absolute path or a `..` that leaves `root` is refused.
+* **Provenance.** `explain()` names the included file and line. A change in an
+  included file is seen by `cf_changed`, the watchers and `cf_live`.
+* **Another place to read from.** `cf_include_loader` replaces the file loader: a
+  function that gets the name as written and the including document's name and
+  returns the bytes, from memory, an archive or a store.
+
+C++ has `Builder::fileWithOptions(name, rank, path, "include,import", root, maxDepth)`
+and Rust `Builder::file_with(..., "include,import", root, max_depth)`.
 
 ### Files in another encoding
 
@@ -1793,3 +1902,40 @@ releases it. Change notification and reload are the program's to
 schedule - the library starts no thread and calls nobody back. D-14 has
 the full contract. Read tracking (`cf_builder_track_reads`, section 6)
 keeps it: the one write a read makes is an atomic flag, set once.
+
+### At the same time
+
+Three questions, three answers.
+
+**Several threads, one program.** Reading is guarded, by being
+immutable: a built configuration is a snapshot that nothing changes, so
+any number of threads read it with no lock, and a thread that reads
+while another reloads sees the old snapshot or the new one, never a
+mixture. A change is a new snapshot (`cf_derive`), and a reload through
+`cf_live` swaps the pointer under a lock held for a pointer copy and a
+count. `cf_live_get`, `cf_live_status_get` and `cf_live_last_error` may
+be called on any thread, and readers keep what they got.
+Not guarded: building and releasing (the program's to order), and the
+other `cf_live_*` calls, which belong to the one thread that drives the
+reloads. Two threads that both call `cf_live_poll` or `cf_live_reload`
+are outside the contract.
+
+**Several programs, one file.** Not guarded today, because the library
+writes no configuration file in a format of its own yet; when it does
+(wave 6 of the Roadmap: a file written back in its own format), it is
+replaced whole or not at all, so that a reader never sees half of it.
+What stays the program's: another program that edits the same file;
+a file on a network filesystem, whose locks and renames each
+filesystem keeps in its own way (the library does not detect it); and
+a program that needs several keys to change together, which puts them
+in one file or in the store.
+
+**A reader and a file being written.** A reader of a file written by
+the library opens a whole file, the old or the new. A reader of a file
+written by anything else (an editor, a deployment tool that writes in
+place) can read it half written; a reload that fails to read or to
+build keeps the running snapshot and tries at the next change, and
+`settle` waits for a burst of writes to end before reading.
+
+The store (SQLite) keeps its own locks: two writers do not corrupt it,
+and a second one that finds it locked is refused at once.

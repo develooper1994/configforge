@@ -31,6 +31,52 @@ set(prefix "${BIN}/install-check")
 set(work "${BIN}/consumer-check")
 file(REMOVE_RECURSE "${prefix}" "${work}")
 
+set(consumer_args "-DCMAKE_C_COMPILER=${CC}")
+set(compile_c "${CC}")
+set(link_c "${CC}")
+if(CROSS)
+  # The installed CMake package is in our staging prefix, outside any root
+  # used by the toolchain to look up the target's system packages.
+  list(
+    APPEND
+    consumer_args
+    "-DConfigForge_DIR=${prefix}/${INSTALL_LIBDIR}/cmake/ConfigForge"
+    "-DCMAKE_C_FLAGS=${C_FLAGS}"
+    "-DCMAKE_EXE_LINKER_FLAGS=${LINK_FLAGS}")
+  if(TOOLCHAIN)
+    list(APPEND consumer_args "-DCMAKE_TOOLCHAIN_FILE=${TOOLCHAIN}")
+  endif()
+  if(WITH_CXX)
+    list(APPEND consumer_args "-DCMAKE_CXX_COMPILER=${CXX}"
+         "-DCMAKE_CXX_FLAGS=${CXX_FLAGS}")
+  endif()
+  if(SYSROOT)
+    list(APPEND consumer_args "-DCMAKE_SYSROOT=${SYSROOT}")
+  endif()
+  if(SYSROOT_COMPILE)
+    list(APPEND consumer_args "-DCMAKE_SYSROOT_COMPILE=${SYSROOT_COMPILE}")
+  else()
+    set(SYSROOT_COMPILE "${SYSROOT}")
+  endif()
+  if(SYSROOT_LINK)
+    list(APPEND consumer_args "-DCMAKE_SYSROOT_LINK=${SYSROOT_LINK}")
+  else()
+    set(SYSROOT_LINK "${SYSROOT}")
+  endif()
+  if(SYSROOT_COMPILE)
+    list(APPEND compile_c "--sysroot=${SYSROOT_COMPILE}")
+  endif()
+  if(SYSROOT_LINK)
+    list(APPEND link_c "--sysroot=${SYSROOT_LINK}")
+  endif()
+  separate_arguments(c_flags UNIX_COMMAND "${C_FLAGS}")
+  separate_arguments(link_flags UNIX_COMMAND "${LINK_FLAGS}")
+  list(APPEND compile_c ${c_flags})
+  list(APPEND link_c ${c_flags} ${link_flags})
+else()
+  set(EMULATOR "")
+endif()
+
 execute_process(
   COMMAND ${CMAKE_COMMAND} --install "${BIN}" --prefix "${prefix}"
   RESULT_VARIABLE rc
@@ -44,8 +90,7 @@ endif()
 execute_process(
   COMMAND
     ${CMAKE_COMMAND} -S "${SRC}/tests/consumer" -B "${work}"
-    -DCMAKE_PREFIX_PATH=${prefix} -DCF_CONSUMER_CXX=${WITH_CXX}
-    -DCMAKE_C_COMPILER=${CC}
+    -DCMAKE_PREFIX_PATH=${prefix} -DCF_CONSUMER_CXX=${WITH_CXX} ${consumer_args}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -65,7 +110,7 @@ if(NOT rc EQUAL 0)
 endif()
 
 execute_process(
-  COMMAND "${work}/consumer"
+  COMMAND ${EMULATOR} "${work}/consumer"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -77,7 +122,7 @@ message("${out}")
 
 # The serialization library alone: linked without libconfigforge.
 execute_process(
-  COMMAND "${work}/consumer_serialize"
+  COMMAND ${EMULATOR} "${work}/consumer_serialize"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -89,7 +134,7 @@ message("${out}")
 
 if(WITH_CXX AND EXISTS "${work}/consumer_cpp")
   execute_process(
-    COMMAND "${work}/consumer_cpp"
+    COMMAND ${EMULATOR} "${work}/consumer_cpp"
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
@@ -103,7 +148,7 @@ endif()
 # Built as C23 with -Werror, every result checked (tests/consumer).
 if(EXISTS "${work}/consumer_nodiscard")
   execute_process(
-    COMMAND "${work}/consumer_nodiscard"
+    COMMAND ${EMULATOR} "${work}/consumer_nodiscard"
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
@@ -130,7 +175,7 @@ else()
 endif()
 execute_process(
   COMMAND
-    ${CC} -std=c89 -pedantic ${werror} -I "${prefix}/include"
+    ${link_c} -std=c89 -pedantic ${werror} -I "${prefix}/include"
     -DCF_EXPECT_REAL=${EXPECT_REAL} -DCF_EXPECT_JSON=${EXPECT_JSON} -o
     "${work}/options" "${SRC}/tests/consumer/options.c" ${installed_lib}
     ${YAML_LIB} ${XML_LIB} ${SQLITE_LIB} ${PREFS_LIB}
@@ -147,7 +192,7 @@ endif()
 # (D-88): the same source the unit test compiles must fail here, naming
 # the function.
 execute_process(
-  COMMAND ${CC} -std=c89 -c -o "${work}/fenced.o"
+  COMMAND ${compile_c} -std=c89 -c -o "${work}/fenced.o"
           "${SRC}/lib/config/tests/fenced.c" -I "${prefix}/include"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
@@ -159,7 +204,7 @@ if(rc EQUAL 0 OR NOT out MATCHES "cf_ks_count")
 endif()
 
 execute_process(
-  COMMAND "${work}/options"
+  COMMAND ${EMULATOR} "${work}/options"
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -192,9 +237,16 @@ if(PKG_CONFIG_EXE)
       set(dep_rpath "-Wl,-rpath,${yamldir}")
     endif()
   endif()
+  set(pc_env "PKG_CONFIG_PATH=${pcpath}")
+  if(CROSS)
+    # Use the staged package and the target dependency's metadata. The
+    # compiler searches its sysroot for system libraries; pkg-config must
+    # neither select host metadata nor prepend the sysroot to our stage.
+    list(APPEND pc_env "PKG_CONFIG_LIBDIR=" "PKG_CONFIG_SYSROOT_DIR=")
+  endif()
   execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env PKG_CONFIG_PATH=${pcpath} ${PKG_CONFIG_EXE}
-            --cflags --libs --static configforge
+    COMMAND ${CMAKE_COMMAND} -E env ${pc_env} ${PKG_CONFIG_EXE} --cflags --libs
+            --static configforge
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE flags
     ERROR_VARIABLE err
@@ -205,7 +257,7 @@ if(PKG_CONFIG_EXE)
   endif()
   separate_arguments(flags UNIX_COMMAND "${flags}")
   execute_process(
-    COMMAND ${CC} -std=c89 -pedantic ${werror} -o "${work}/consumer_pc"
+    COMMAND ${link_c} -std=c89 -pedantic ${werror} -o "${work}/consumer_pc"
             "${SRC}/tests/consumer/consumer.c" ${flags} ${dep_rpath}
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
@@ -220,7 +272,7 @@ if(PKG_CONFIG_EXE)
   get_filename_component(libdir "${pcdir}" DIRECTORY)
   execute_process(
     COMMAND ${CMAKE_COMMAND} -E env LD_LIBRARY_PATH=${libdir}
-            DYLD_LIBRARY_PATH=${libdir} "${work}/consumer_pc"
+            DYLD_LIBRARY_PATH=${libdir} ${EMULATOR} "${work}/consumer_pc"
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
@@ -235,8 +287,8 @@ if(PKG_CONFIG_EXE)
     message(FATAL_ERROR "no configforge_serialize.pc was installed")
   endif()
   execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env PKG_CONFIG_PATH=${pcpath} ${PKG_CONFIG_EXE}
-            --cflags --libs --static configforge_serialize
+    COMMAND ${CMAKE_COMMAND} -E env ${pc_env} ${PKG_CONFIG_EXE} --cflags --libs
+            --static configforge_serialize
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE sflags
     ERROR_VARIABLE err
@@ -251,7 +303,7 @@ if(PKG_CONFIG_EXE)
   endif()
   separate_arguments(sflags UNIX_COMMAND "${sflags}")
   execute_process(
-    COMMAND ${CC} -std=c89 -pedantic ${werror} -o "${work}/serialize_pc"
+    COMMAND ${link_c} -std=c89 -pedantic ${werror} -o "${work}/serialize_pc"
             "${SRC}/tests/consumer/serialize.c" ${sflags} ${dep_rpath}
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
@@ -262,7 +314,7 @@ if(PKG_CONFIG_EXE)
   endif()
   execute_process(
     COMMAND ${CMAKE_COMMAND} -E env LD_LIBRARY_PATH=${libdir}
-            DYLD_LIBRARY_PATH=${libdir} "${work}/serialize_pc"
+            DYLD_LIBRARY_PATH=${libdir} ${EMULATOR} "${work}/serialize_pc"
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)

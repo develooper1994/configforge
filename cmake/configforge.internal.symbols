@@ -8,6 +8,7 @@ cf_decode_budget
 cf_def_bool
 cf_def_int
 cf_def_real real
+cf_def_refusal
 cf_def_text
 cf_define
 cf_defset_at
@@ -22,6 +23,7 @@ cf_defset_open
 cf_defset_schema
 cf_defset_schema_file
 cf_defset_seal
+cf_defset_unit
 cf_doc_emit
 cf_doc_emit_where
 cf_f64_bits real
@@ -133,3 +135,6 @@ cf_text_utf8_decode
 cf_text_utf8_encode
 cf_text_utf8_valid
 cf_u64_to_text
+cfi_app_places
+cfi_app_profile
+cfi_builder_app_files

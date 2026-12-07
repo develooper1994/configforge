@@ -554,6 +554,43 @@ impl Builder {
         self
     }
 
+    /// A file whose `$include` and `$import` members read other files
+    /// (D-228; experimental in 2.1). `extensions` names what is on, as
+    /// `cf_extensions_parse` reads it ("include,import", "all"); `root`
+    /// is the directory the loader may reach (the file's own by default)
+    /// and `max_depth` how deep includes nest (0: unlimited; 16 is the
+    /// library's default). A name that is not an extension is the error
+    /// `create` returns.
+    pub fn file_with(
+        mut self,
+        name: &str,
+        rank: i32,
+        path: &str,
+        flags: u32,
+        extensions: &str,
+        root: Option<&str>,
+        max_depth: usize,
+    ) -> Builder {
+        let (n, p) = (self.keep.s(name), self.keep.s(path));
+        let ext = self.keep.s(extensions);
+        let root = root.map_or(ptr::null(), |r| self.keep.s(r));
+        let mut bits = 0u32;
+        if unsafe { sys::cf_extensions_parse(ext, &mut bits, ptr::null_mut()) } == 0 {
+            bits = 1 << 31; // a bit no extension has: the builder refuses it
+        }
+        let mut o = std::mem::MaybeUninit::<sys::cf_file_source_options>::uninit();
+        unsafe {
+            sys::cf_file_source_options_init(o.as_mut_ptr());
+            let o = &mut *o.as_mut_ptr();
+            o.flags = flags;
+            o.extensions = bits;
+            o.max_depth = max_depth;
+            o.root = root;
+            sys::cf_builder_file_with(self.b, n, rank, p, o);
+        }
+        self
+    }
+
     /// A drop-in directory: every file in byte order, at one rank.
     pub fn dir(mut self, name: &str, rank: i32, path: &str, flags: u32) -> Builder {
         let (n, p) = (self.keep.s(name), self.keep.s(path));
@@ -1398,5 +1435,37 @@ mod encoding_tests {
             Ok(_) => panic!("an encoding the library does not know was accepted"),
             Err(err) => assert!(err.message.contains("klingon"), "{}", err.message),
         }
+    }
+}
+
+#[cfg(test)]
+mod include_tests {
+    use super::{rank, Builder, Def};
+
+    #[test]
+    fn a_file_includes_another_when_the_extension_is_on() {
+        let dir = std::env::temp_dir().join(format!("cf_rust_inc_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("base.toml"), "port = 1\nhost = \"h\"\n").unwrap();
+        let app = dir.join("app.toml");
+        std::fs::write(&app, "\"$include\" = \"base.toml\"\nport = 9000\n").unwrap();
+        let app = app.to_str().unwrap();
+
+        let cfg = Builder::new()
+            .define(Def::int("port").default_int(1))
+            .define(Def::text("host").default_text("none"))
+            .file_with("app", rank::USER_FILE, app, 0, "include", None, 16)
+            .create()
+            .unwrap();
+        assert_eq!(cfg.int("port", -1), 9000);
+        assert_eq!(cfg.text("host").as_deref(), Some("h"));
+
+        // off by default: the same file is refused
+        let off = Builder::new()
+            .define(Def::int("port").default_int(1))
+            .file("app", rank::USER_FILE, app, 0, None)
+            .create();
+        assert!(off.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

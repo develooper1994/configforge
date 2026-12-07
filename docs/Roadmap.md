@@ -807,7 +807,7 @@ first user meets. In the order proposed:
   promise and marked so in `docs/API.md` and `gate.abi`. Done when
   `gate.abi` holds only the promised symbols and a consumer test that
   calls an internal one fails to compile.
-* ⬜ **A program's files where its platform keeps them.** Design.md
+* 🟩 **A program's files where its platform keeps them.** (D-124, [C-11](plan/C-change-2.md#c-11)) Design.md
   promised that `cf_app` would read the user's and the system's files
   from the platform's places; D-09 closed `cf_app` without them, so every
   program writes the XDG, `%APPDATA%` and `~/Library/Application
@@ -820,12 +820,12 @@ first user meets. In the order proposed:
   `explain()` names each path it looked at. Opt-in: `cf_app` stays as
   D-09 has it. Done when the three platforms' paths are tested with a
   fixed environment and `layers.c` uses it.
-* ⬜ **Profiles.** `--profile`, or `NAME_PROFILE`, adds
+* 🟩 **Profiles.** (D-120, [C-7](plan/C-change-2.md#c-7)) `--profile`, or `NAME_PROFILE`, adds
   `config.<profile>.<ext>` above the base file at each of the places
   above, as .NET's `appsettings.Production.json` and Spring's profiles
   do; the report's `profile` is then the library's, not only Doctor's.
   With the item above.
-* ⬜ **A read of a key the contract does not have, noticed.**
+* 🟩 **A read of a key the contract does not have, noticed.** (D-121, [C-8a](plan/C-change-2.md#c-8a) and [C-8b](plan/C-change-2.md#c-8b))
   `cf_get_int(cfg, "server.prot", 8080)` returns 8080 without a word,
   and so does reading a text key as an int, contract or not; C++ and
   Rust catch both with typed keys, C does not. Opt-in, beside
@@ -834,26 +834,26 @@ first user meets. In the order proposed:
   may be on any thread - and `cf_misreads()` and the report list them,
   and Doctor's CFD021 reports them (CFD020 is H-8b's). Done when both mistakes in a test
   program reach `doctor lint`.
-* 🟨 **Help, completions and a sample file from the contract** (card N-6: `cf_usage` only). A
-  definition has its description, aliases, permitted spellings, range,
-  default and environment name: enough for `--help`, completions for
-  bash, zsh, fish and PowerShell, a man page, and a sample file in a
-  chosen format with each key's description as a comment. In the
-  library for `--help` (`cf_usage`), in `doctor gen` for the rest. Done
-  when tier1's `--help` is generated and a test holds it.
-* ⬜ **Durations and sizes.** `"30s"`, `"1h30m"`, `"512MiB"` are the
-  commonest values a configuration holds and here are text or a bare
-  int. A unit on an int definition, not a new `cf_type` (the enum is in
-  the ABI): the value is kept as milliseconds or bytes, the range is
-  given in the unit, the provenance keeps the text as written, and
-  `explain()` shows both. TOML's dates and YAML's timestamps after it,
-  as text with a checked form, if asked for. Done when a duration and a
-  size go through every reader, `cf_emit` and the report.
+* 🟩 **Help, completions and a sample file from the contract**. The
+  library supplies `--help` through `cf_usage` (N-6), held to the contract
+  by tier 1's help test. `configforge gen` writes Bash, Zsh, Fish and
+  PowerShell completions ([C-6a](plan/C-change.md#c-6a)), a man page and
+  TOML and YAML samples ([C-6b](plan/C-change.md#c-6b), D-119). INI,
+  `.properties`, dotenv and JSON5 samples wait.
+* 🟩 **Durations and sizes.** An integer definition can use the built-in
+  `duration` or `size` unit. JSON Schema declares it with `x-unit`.
+  Readers accept text such as `"1h30m"` and `"512MiB"`, and store the
+  value as milliseconds or bytes. `cf_emit` writes the integer. The
+  report includes the definition's unit, and `explain()` shows the
+  original text. The [Guide](Guide.md#durations-and-sizes) lists the
+  abbreviations. TOML dates and YAML timestamps remain candidates if
+  requested.
 * ⬜ **Byte order, word size and a bare-metal target in CI.** CI runs
   x86-64 and arm64, both little endian: the swaps in CBOR, TLV and the
   image (always little endian, ImageFormat.md) never run on a host that
   needs them, and nothing 32-bit runs. Jobs under qemu-user for s390x
-  (big endian) and i386 or armv7 (32 bit), running the suite; and an
+  (big endian) and i386 or armv7 (32 bit), running the suite (job
+  `targets`, [L-17](plan/L-tools-2.md#l-17), D-156: written, not yet green); and an
   `arm-none-eabi` build of the `minimal` preset for a Cortex-M, with
   the size of each `CF_WITH_*` part from that build in the README's
   table. Done when the three jobs are green and required.
@@ -1016,6 +1016,7 @@ first user meets. In the order proposed:
   `docs/decisions/D-NN.md`, linked from the index, so a reader opens
   one decision rather than scrolls past ninety. The Roadmap's finished
   items move to a page of their own, the Roadmap keeping what is left.
+  [G-1a](plan/G-guides.md#g-1a): the tools follow; [G-1b](plan/G-guides.md#g-1b): the split; [G-2](plan/G-guides.md#g-2): the finished items.
 * ⬜ **The serialization sources, laid out by what they share.** Today
   `lib/serialize/src/` is one file per format (about 10,900 lines; `toml.c`,
   `yamlparse.c`, `yaml.c`, `json.c` and `tlv.c` over 1,100 each). To
@@ -1040,7 +1041,8 @@ first user meets. In the order proposed:
     compile alone, never edited.
   Before MISRA (`docs/Compliance.md`) and before the P cards: moving the
   code after they have touched it is moving it twice. First step: a
-  table of the duplicated helpers across the readers, with line counts.
+  table of the duplicated helpers across the readers, with line counts:
+  table done (`docs/Layout.md`, kept true by `gate.helpers`; [X-18](plan/X-formats.md#x-18)).
 * 🟨 **Infrastructure behind abstractions.** Decided on 2026-11-19,
   every layer at once, in `docs/plan/A-architecture.md` (D-100 to
   D-108: the components under `lib/`, the vector library, one copy of
@@ -1262,7 +1264,7 @@ first user meets. In the order proposed:
   Which formats support which mode is a table; a binary format (CBOR,
   TLV) is in-situ by nature.
 * ⬜ **Arm supported well, added as devices can be reached.** Today CI
-  runs arm64 only as macOS (`macos-latest`), no Linux arm64 job and the entry above adds armv7 and a
+  runs arm64 as macOS (`macos-latest`) and as Linux (the `arm64` job, the suite and the sanitizer preset), and the entry above adds armv7 and a
   Cortex-M build under qemu. The aim: AArch64 and 32-bit Arm (Cortex-A
   and Cortex-M) as first-class targets - NEON in the SIMD backend, SVE
   where present, unaligned access and alignment faults handled (the
@@ -1322,20 +1324,14 @@ first user meets. In the order proposed:
   `lib/serialize/src/codec.c`, read through `cf_codec_by_name` and
   `cf_codec_at`). What is left is the capabilities beside each entry:
   the ways it can be read (DOM, events, in-situ, lazy) and what it
-  cannot hold. `detect.c`, Doctor, `codec convert` and the pair test
+  cannot hold (the pair test reads the list through `cf_format_at`, D-139; `detect.c`'s order tables are held to it by a test). `detect.c`, Doctor, `codec convert` and the pair test
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **The YAML reader: no second document table** (card N-4: one root table delivered to a sink; the TOML and INI limits left). At the end of every
-  file the reader says an empty document table again (`yaml_stream_end`
-  takes the depth of -1 after the top-level mapping for a stream with
-  nothing in it), so a sink that takes one root, as `codec dump` shows and
-  as a converter's tree would, refuses it. `configforge codec convert`
-  and the pair test tolerate it (D-109); done when the reader says the
-  empty document only for a file with nothing in it, with a test, and the
-  two tolerances come out. The same pass: TOML's reader limits the dotted
-  key of a line and INI's reader limits no depth, which
-  `cf_format_limits` records and which could be made equal.
+* 🟩 **The YAML reader: no second document table** (N-4, [K-5a](plan/K-correctness.md#k-5a), [K-5b](plan/K-correctness.md#k-5b)).
+  YAML delivers one root table to the sink. TOML bounds the joined header
+  and dotted key path; INI bounds section nesting. The readers and
+  `cf_format_limits` agree on those limits (D-109).
 * 🟩 **One diagnostic model across formats** (cards A-10, N-13, [K-6a](plan/K-correctness.md#k-6a), [K-6b](plan/K-correctness.md#k-6b): place, reason, severity and weakness, shown by the tools). Each reader reports a
   refusal its own way today, as far as the formats differ; a single
   diagnostic record (code, severity, byte offset, line and column, the
@@ -1388,7 +1384,7 @@ The lens is meaning: a diff of values rather than of text, provenance,
 the contract's checks, secrets kept out. Four first steps, each mostly
 from parts that exist:
 
-* 🟨 **`configforge diff a.yaml b.json`: two files, any formats, compared
+* 🟩 **`configforge diff a.yaml b.json`: two files, any formats, compared
   by value.** What exists: `configforge doctor diff` compares two
   *reports* (a program's resolved configuration, `cf_report`).
   **Flat slice built (N-1):** `configforge diff` compares two plain
@@ -1396,33 +1392,37 @@ from parts that exist:
   scalar spelling. It lists changed keys without values or digests.
   Nested tables, named by their whole path, were built in N-5. The first
   array slice compares named arrays of scalars (card N-8), and N-14
-  compares arrays of tables element by element. What is left: arrays of
-  arrays, contract-aware secret digests.
-  With a contract, units compared as values (`30s` is `30000ms`, with 1.10.0's durations
-  and sizes), which plain semantic diffs (dyff, graphtage) do not do.
+  compares arrays of tables element by element. [C-1a](plan/C-change.md#c-1a)
+  compares arrays of arrays at one level.
+  With a contract (`--schema`, cards [C-1b](plan/C-change.md#c-1b), [C-3a](plan/C-change.md#c-3a)) units are compared as values (`30s` is `30000ms`,
+  durations and sizes) and a line says whether the new value is out of range and whether the key is a secret,
+  which plain semantic diffs (dyff, graphtage) do not do.
 * 🟩 **Git shows configuration changes by value** (card N-3: the difftool recipe). N-3 adds a
   [repository-local Git difftool recipe](Tools.md#git-difftool-for-json)
   for modified flat JSON mappings. It lists changed keys without values.
   The `textconv` driver for `git diff` and `git log -p` is built (card N-16:
   `configforge codec textconv`; values shown, unsorted, a refused file shown
   as it is). What is left: sorted output, and contract-aware redaction.
-* 🟨 **A pull request that changes configuration, reviewed without a
+* 🟩 **A pull request that changes configuration, reviewed without a
   report** (card N-15, dfc1fed). What exists: `actions/doctor` with `base` and
   `comment: true` diffs the base branch's report against the head's and
   keeps one comment on the pull request up to date; with `config:` it
   also diffs each matching file's base and head versions by the command
   above and keeps a second comment that lists the changed keys per file
-  (N-15, 1.9.0; keys only, never a value). What is left: checked against
-  the contract when one is in the repository, and the comment saying
-  which keys are out of range and which touch a secret.
+  (N-15, 1.9.0; keys only, never a value). With `schema:` (card [C-3b](plan/C-change.md#c-3b)) the
+  keys are checked against the contract in the repository, and the comment
+  says which are out of range and which touch a secret.
 * 🟨 **Drift across many hosts.** What exists: `doctor diff` compares
   two environments, origin drift is CFD002, and `doctor drift` (N-17,
   1.9.0) reads two to 1024 reports, one a host, and says for each key the
   hosts do not all agree on which reports hold which value, the odd ones
   first; a secret is never shown, and the exit status says whether the set
-  is the same. What is left: the source of a value is not compared, a list
-  file for more reports than a shell passes, configuration files rather
-  than reports (`configforge diff` over N files), and the Python binding.
+  is the same. [C-4a](plan/C-change.md#c-4a) adds `--by-source` to compare
+  source kinds and `--files-from` to read a list of reports.
+  `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
+  over N configuration files; ~~the Python binding~~
+  ([C-4c](plan/C-change.md#c-4c)) is done. What is left: checking drift
+  against the contract.
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)
@@ -1489,15 +1489,15 @@ maintainer; each is a card to write.
    (Suggestions of 2026-11-17). A-10 gave every refusal a place and a reason; the rest
    makes "the same bad input refused the same way in every format" a
    test that can be written.
-3. **`configforge diff` with the contract** (card N-14: arrays of
-   tables) (People who change configuration). Arrays of tables are done
-   (N-14); arrays of arrays, then units compared as values (`30s` is
-   `30000ms`) remain; N-1, N-5 and N-8 did the scalar cases.
+3. **`configforge diff` with the contract** (People who change
+   configuration). Arrays of tables (N-14) and one level of arrays of
+   arrays ([C-1a](plan/C-change.md#c-1a)) are done, and so are units compared as
+   values (`30s` is `30000ms`, [C-1b](plan/C-change.md#c-1b)) and the flags `out-of-range` and `secret` ([C-3a](plan/C-change.md#c-3a)); N-1, N-5 and N-8 did the scalar cases.
 4. **A pull request that changes configuration, reviewed without a
    report** (People who change configuration). Done in 1.9.0 (card N-15):
-   the comment lists the changed keys. What waits is the contract read by
-   `configforge diff`: which keys are out of range and which touch a
-   secret.
+   the comment lists the changed keys. Done with `schema:` (card [C-3b](plan/C-change.md#c-3b)): the
+   contract read by `configforge diff` says which keys are out of range and
+   which touch a secret.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
@@ -1509,8 +1509,10 @@ maintainer; each is a card to write.
    report.
 7. **Drift across many hosts** (People who change configuration).
    Done in 1.9.0 (card N-17): `doctor drift` groups N reports by value, per
-   key. What waits is the source of a value, a list file, N configuration
-   files and the Python binding.
+   key. [C-4a](plan/C-change.md#c-4a) adds source-kind comparison and
+   report lists; `configforge diff --all` ([C-4b](plan/C-change.md#c-4b))
+   does it over N configuration files; ~~the Python binding~~
+   ([C-4c](plan/C-change.md#c-4c)) is done.
 8. **Git's `textconv` driver for configuration** (card N-16) (People who change
    configuration). N-3 gave the difftool for flat JSON; a driver makes
    `git diff` and `git log -p` show changes by value in every format.

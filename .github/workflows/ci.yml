@@ -115,7 +115,7 @@ jobs:
       - name: Build
         run: cmake --build build
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: sh scripts/check/ctest_annotations.sh build --output-on-failure
 
   portable:
     needs: changes
@@ -144,8 +144,11 @@ jobs:
       # The configuration is named because Visual Studio is a
       # multi-config generator: without -C, ctest on Windows finds every
       # test "not available" and runs none of them.
-      - run: cmake --build build --config Debug --parallel 2
-      - run: ctest --test-dir build -C Debug --output-on-failure
+      - run: cmake --build build --config Debug
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}
+      - run: sh scripts/check/ctest_annotations.sh build -C Debug --output-on-failure
+        shell: bash
       # The same driver a contributor runs, on the platform that would
       # otherwise have no way to run it.
       - run: cmake -DMODE=quick -P scripts/verify.cmake
@@ -160,6 +163,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.full == 'true'
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-26.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -167,7 +171,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: cmake -S . -B bs -DBUILD_SHARED_LIBS=ON
       - run: cmake --build bs --config Debug
-      - run: ctest --test-dir bs -C Debug --output-on-failure
+      - run: sh scripts/check/ctest_annotations.sh bs -C Debug --output-on-failure
+        shell: bash
       - name: Build source packages and test installed bindings
         shell: bash
         env:
@@ -256,6 +261,46 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: cmake --preset minimal && cmake --build --preset minimal
       - run: ctest --preset minimal
+
+  # AArch64 Linux on a hosted arm64 runner: unaligned access, long double
+  # and the varargs ABI run on the real thing, and the sanitize preset's
+  # alignment check would show a fault.
+  arm64:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-26.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: cmake --preset default && cmake --build --preset default
+      - run: ctest --preset default
+      - run: cmake --preset sanitize && cmake --build --preset sanitize
+      - run: ctest --preset sanitize
+
+  # Byte order and word size (D-156): s390x is big endian, i386 and armv7 are
+  # 32 bit, and the swaps in CBOR, TLV and the image header run on a host that
+  # needs them. The distribution's cross compilers and qemu-user; the tests it
+  # cannot run are named, with a reason, in scripts/check/targets-skip.txt.
+  targets:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [s390x, i386, armv7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user gcc-s390x-linux-gnu gcc-i686-linux-gnu gcc-arm-linux-gnueabihf
+      - run: python3 -m unittest scripts/check/test_targets_skip.py
+      - run: cmake -S . -B build-${{ matrix.target }} --toolchain cmake/toolchains/${{ matrix.target }}-linux.cmake -DCMAKE_BUILD_TYPE=Release -DCF_WITH_CXX=OFF -DCF_BUILD_TOOLS=OFF -DCF_BUILD_EXAMPLES=OFF
+      - run: cmake --build build-${{ matrix.target }} -j 4
+      - run: ctest --test-dir build-${{ matrix.target }} -N > tests-${{ matrix.target }}.txt
+      - name: Run the tests qemu-user can run
+        run: |
+          # A failing checker must fail the step: a substitution in an
+          # argument would not.
+          skip=$(python3 scripts/check/targets_skip.py tests-${{ matrix.target }}.txt)
+          sh scripts/check/ctest_annotations.sh build-${{ matrix.target }} --output-on-failure -j 4 -E "$skip"
 
   cortex-m:
     needs: changes

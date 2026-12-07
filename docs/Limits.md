@@ -166,6 +166,7 @@ Read from `docs/targets.txt` (A-12); how a target is shown is the heading it is 
 | ------ | ---- |
 | x86-64 Linux, glibc | job `gates` |
 | x86-64 Linux, musl (Alpine) | job `alpine` |
+| arm64 Linux, glibc | job `arm64` |
 | x86-64 Windows, MSVC | job `matrix` |
 | arm64 macOS, Apple clang | job `matrix` |
 | x86-64 Linux, tcc and pcc | job `compilers` |
@@ -175,6 +176,14 @@ Read from `docs/targets.txt` (A-12); how a target is shown is the heading it is 
 | Target | Note |
 | ------ | ---- |
 | wasm32-wasi (Node's WASI) | run by scripts/verify.cmake -DEXTRA=wasm, not by CI |
+
+### Tested under qemu
+
+| Target | Note |
+| ------ | ---- |
+| armv7 Linux | job `targets` |
+| s390x Linux (big-endian) | job `targets` |
+| i386 Linux | job `targets` |
 
 ### Built, not run
 
@@ -186,8 +195,6 @@ Read from `docs/targets.txt` (A-12); how a target is shown is the heading it is 
 
 | Target | Note |
 | ------ | ---- |
-| armv7 Linux | planned (docs/Roadmap.md) |
-| s390x Linux (big-endian) | planned (docs/Roadmap.md) |
 | riscv64 Linux | planned (docs/Roadmap.md) |
 
 <!-- limits:7:end -->

@@ -1,0 +1,45 @@
+# The helpers the readers in lib/serialize/src/ write for themselves, one line
+# a copy (X-18, D-150). docs/Layout.md is made from this list and docs/Codemap.md
+# by helpers.py; gate.helpers fails when the page differs or a line here names
+# a function the Codemap does not list.
+#
+#   kind | file | function | held in lib/ by | decision | note
+#
+# kind:     utf8, escape, number, space or line
+# file:     path of the reader, as docs/Codemap.md writes it
+# function: the function that holds the copy (a note "inline" says the work is
+#           a block of a larger function, counted as that function's lines)
+# held:     the lib/text or lib/numeric function that does the same, or -
+# decision: move (does what lib/ does: X-20 takes it), keep (differs on
+#           purpose), shared (already one copy: a call into lib/)
+# note:     optional, written after the decision
+#
+utf8 | lib/serialize/src/blob.c | cf_text_is_utf8 | cf_text_utf8_valid | shared | public name over the one validator
+utf8 | lib/serialize/src/json.c | js_put_cp | cf_text_utf8_encode | shared
+utf8 | lib/serialize/src/toml.c | toml_string | cf_text_utf8_decode | shared | inline
+utf8 | lib/serialize/src/yaml.c | yaml_quote | cf_text_utf8_decode | shared | inline
+utf8 | lib/serialize/src/yamlparse.c | yp_put_cp | cf_text_utf8_encode | shared
+escape | lib/serialize/src/json.c | js_hex | cf_text_hex_value | move | a loop of k hex digits
+escape | lib/serialize/src/json.c | js_escape | cf_text_esc_decode | shared | the reader's own error mapping
+escape | lib/serialize/src/yamlparse.c | yp_escape | cf_text_esc_decode | shared | the reader's own error mapping
+number | lib/serialize/src/json.c | js_number_value | cf_text_to_i64 | shared | with cf_text_to_f64
+number | lib/serialize/src/json.c | js_number | - | keep | JSON's number grammar
+number | lib/serialize/src/toml.c | toml_digits | cf_text_hex_value | keep | underscores between digits, TOML's grammar
+number | lib/serialize/src/toml.c | toml_fixed | - | keep | fixed-width date and time digits
+number | lib/serialize/src/toml.c | toml_number | cf_text_to_i64 | keep | TOML's number grammar; converts with cf_text_to_f64
+number | lib/serialize/src/yaml.c | yaml_fy_version_ok | - | keep | a library version, not a configuration number; inline
+space | lib/serialize/src/json.c | js_space | cf_text_skip | shared
+space | lib/serialize/src/toml.c | toml_blank | cf_text_blanks | shared
+space | lib/serialize/src/toml.c | toml_comment | cf_text_comment | shared
+space | lib/serialize/src/toml.c | toml_space_lines | cf_text_skip | shared
+space | lib/serialize/src/toml.c | toml_end_of_line | cf_text_blanks | keep | TOML's rule: only a comment may follow
+space | lib/serialize/src/yamlparse.c | yp_blank | cf_text_blanks | move | one-byte test, CF_BLANK_SPTAB
+space | lib/serialize/src/yamlparse.c | yp_blanks | cf_text_blanks | shared
+space | lib/serialize/src/yamlparse.c | yp_comment | cf_text_comment | keep | a word at a time: the library's per-byte search costs far more
+space | lib/serialize/src/yamlparse.c | yp_skip | cf_text_skip | keep | YAML's comment rule (a '#' after white space)
+space | lib/serialize/src/yamlparse.c | yp_line_rest | cf_text_eol | keep | YAML's rule: nothing but a comment may follow
+space | lib/serialize/src/properties.c | prop_eol | cf_text_eol | shared
+space | lib/serialize/src/properties.c | prop_next_line | cf_text_break | shared
+line | lib/serialize/src/toml.c | toml_newline | cf_text_break | shared | TOML's two-byte break
+line | lib/serialize/src/yamlparse.c | yp_eat_break | cf_text_break | shared
+line | lib/serialize/src/ini.c | ini_decode | cf_text_track_line | shared | inline

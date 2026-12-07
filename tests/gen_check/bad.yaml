@@ -1,0 +1,8 @@
+server:
+  prot: 1
+  port: 70000
+  port: 80
+log:
+  level: loud
+old:
+  key: 1

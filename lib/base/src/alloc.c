@@ -70,8 +70,9 @@ typedef struct cf_block {
     struct cf_block* next;
     size_t           size;
     size_t           used;
-    /* Payload follows. char[1] rather than a flexible array member,
-       which is C99. */
+    /* Payload follows, at cf_block_data(): only sizeof reads this member.
+       char[1] rather than a flexible array member, which is C99. */
+    /* cppcheck-suppress unusedStructMember */
     char data[1];
 } cf_block;
 
@@ -94,6 +95,14 @@ static size_t cf_round_up(size_t n) {
 /* Header size excluding the one-byte payload placeholder. */
 static size_t cf_block_header(void) {
     return cf_round_up(sizeof(cf_block) - 1);
+}
+
+/* Where a block's payload starts: after the header rounded up, not at
+   `data`, whose offset is 12 on a 32-bit target (three 4-byte members), so
+   that every allocation is aligned to CF_ALIGN_TO there too (armv7 showed
+   it, CI's targets job, 2026-11-28). */
+static char* cf_block_data(cf_block* b) {
+    return (char*)b + cf_block_header();
 }
 
 cf_arena* cf_arena_new(const cf_allocator* a, size_t block_size) {
@@ -214,7 +223,7 @@ void cf_arena_wipe(cf_arena* ar) {
         return;
     }
     for (b = ar->head; b != NULL; b = b->next) {
-        cf_wipe(b->data, b->used);
+        cf_wipe(cf_block_data(b), b->used);
     }
 }
 
@@ -257,7 +266,7 @@ void* cf_arena_alloc(cf_arena* ar, size_t n) {
 
     b = ar->head;
     if (b != NULL && b->size - b->used >= need) {
-        char* p = b->data + b->used;
+        char* p = cf_block_data(b) + b->used;
         b->used += need;
         ar->total += need;
         return p;
@@ -287,7 +296,7 @@ void* cf_arena_alloc(cf_arena* ar, size_t n) {
         ar->head = nb;
         ar->capacity += bs;
         ar->total += need;
-        return nb->data;
+        return cf_block_data(nb);
     }
 }
 

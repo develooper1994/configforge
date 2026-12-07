@@ -1,0 +1,11 @@
+# bash completion for myapp, written by configforge gen
+_myapp_complete() {
+    local cur prev
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+    case "$prev" in
+        --log.level) COMPREPLY=( $(compgen -W "debug info warn" -- "$cur") ); return 0 ;;
+    esac
+    COMPREPLY=( $(compgen -W "--log.level --password --port --verbose" -- "$cur") )
+}
+complete -F _myapp_complete myapp

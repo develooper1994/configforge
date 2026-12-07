@@ -125,16 +125,22 @@ gets reopened every six months.
 | D-110 | Generators outside the tree | generators | **Decided** |
 | D-111 | The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch | benchmark, CI | **Decided** |
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
+| D-150 | The serialization sources: one helper once, a printer apart | serialize, layout | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
+| D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
+| D-115 | The flags of a changed key | diff, definitions | **Decided** |
+| D-120 | A profile is a name that adds a file above each base file | configuration, sources | **Decided** |
 | D-121 | A read that finds no definition, or another type, is recorded and reported | configuration, diagnostics | **Decided** |
 | D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | definitions, migration | **Decided** |
 | D-123 | A running program answers one request for its report on a descriptor its own loop accepted | diagnostics, platform | **Decided** |
+| D-124 | A program's files are read from where its platform keeps them, on request | sources, platforms | **Decided** |
 | D-222 | A unit is an open value: a name, a parser, a formatter and its own options; a program defines its own | `cf_numeric.h`, `cf_def.unit` | **Decided** |
 | D-230 | Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default | public options structs, `gate.options` | **Decided** |
 | D-231 | The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY` | platform, build options, CI | **Decided** |
 | D-232 | Every public function states one failure guarantee; the library never ends the program | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-239 | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
+| D-159 | One decision, one file | documents | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -2201,9 +2207,9 @@ program runs at all: a listening port, a pool's size.
 replaces it rather than queueing behind it), `CF_LIVE_AUTO` swaps. A check, given the
 running snapshot and the next, sees every one before readers can - which is where a
 Doctor preflight goes. A failed build or check never replaces what is serving.
-`cf_live_get` takes a reference under a lock made of the port's one atomic (a count
-taken from 0 to 1), held for a pointer copy and an increment; the reloads belong to one
-thread. A rebuild that finds the same values refreshes the file stamps without counting
+`cf_live_get` takes a reference under a ticket lock made of the port's atomics (the first
+version took the count from 0 to 1 and livelocked under tcc; `lib/config/src/core/live.c`),
+held for a pointer copy and an increment; the reloads belong to one thread. A driving call made while another runs is refused (D-191). A rebuild that finds the same values refreshes the file stamps without counting
 a new generation.
 
 **What cannot change live** is a definition flag, `CF_RESTART`. Refusing such a reload
@@ -4790,6 +4796,16 @@ D-107 named the byte offset and left it in the message. D-223 gives `cf_error` i
 * Experimental in 2.0, not 1.9 as the card said: the tree is 2.0.0 and `gate.abi` refuses a name experimental since 1.9 (D-89).
 * Rejected: the offset inside `cf_loc` (every `cf_loc` grows: an ABI change in 1.x); `cf_error_offset()` parsing the message (a message is not an interface).
 
+## D-139 — One list of the formats, and who reads it (K-7a)
+
+The Roadmap said `detect.c`, Doctor, `codec convert` and the pair test read one table; two of them still spelled their formats by name. Decided:
+
+* `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i)`: the name of the i-th entry of `cf_formats[]`, `NULL` past the end, in table order, including a format this build left out (as `cf_format_option` knows them). One function, experimental as `cf_format_holds` and `cf_format_limits` are.
+* `configforge codec pairs` takes the formats with a nonzero `holds` from it, in table order (today `ini json json5 toml yaml cbor`, so its output does not change).
+* `detect.c`'s order tables are an ordered preference, not a list of formats: they stay, and `test_detect` holds each name in them to `cf_format_at` (through the internal `cfi_look_name`; a name left out fails).
+* Not copies of the table, so they stay: `convert.c`'s list of formats whose files hold comments (no column records it) and `version.c`'s build features (`lists` and `tlv` are not formats).
+* Rejected: a loop over `cf_codec_at` (built formats only: the pair table would change with the build); keeping the lists with a test against `cf_codec_at` (the copies stay).
+
 ## D-108 — Every text is UTF-8 inside; another encoding only by name
 
 Decided by the maintainer on 2026-11-19, after weighing what others do.
@@ -4902,11 +4918,12 @@ the comparison ignores it), a key that is not text (no reader gives one).
 What differs by number and not by kind is `cf_format_limits(format,
 &max_path, &max_depth)`, a second experimental function: a format never
 writes what its own reader refuses, and the readers disagree. Nesting
-below the document: JSON, JSON5, YAML and CBOR 31, XML 30 (its leaf is an element too), TOML 32, INI none
-in its reader. A joined path of names to a table, array or value: INI and
+below the document: INI, JSON, JSON5, YAML and CBOR 31, XML 30 (its leaf
+is an element too), TOML 32. A joined path of names to a table, array or value: INI and
 TOML `CF_KEY_MAX - 2` (a length both the writer and the reader take, and
-not the first one refused: TOML's reader limits the dotted key of a line
-relative to its header, so no one number is exact), none for the others.
+not the first one refused; TOML's reader joins a header's path and the
+dotted key of a line, with a dot between, and refuses a joined path past
+that number, so the one number is exact), none for the others.
 Found by the first run of the pair test, which saw TOML's reader refuse a
 path its writer wrote; `test_holds` reads each depth at the limit and one
 past it.
@@ -5162,6 +5179,22 @@ are later cards.
 
 **Status.** Built: N-19.
 
+## D-134 — `.properties` is held to Java's `Properties.load(Reader)` (K-1a)
+
+**Question.** `.properties` has a reference reader; what is the standard, and what differs on purpose?
+
+**Options.** Compare with `load(InputStream)` (Latin-1; rejected: the library reads UTF-8, as every format here does, D-108). Compare with `load(Reader)` over UTF-8 (decided).
+
+**Decision.** Java's `Properties.load(Reader)` is the standard; the library follows it everywhere except the rows of `PROPERTIES_CASES` marked by design (an empty key, a lone surrogate escape), each checked to still differ. K-1a measured that a table clash and an invalid UTF-8 byte need no row: the reader's keys agree with Java's (the model refuses the clash, not the reader) and D-108's refusal now covers `.properties`.
+
+**Consequence.** A new difference is a finding, not a note: it lowers the score and fails the floor (`properties-java` in `tests/conformance/floor.txt`).
+
+## D-150 — The serialization sources: one helper once, a printer apart
+
+**Question.** How `lib/serialize/src/`'s files are laid out. **Decision.** By what they share, measured: a helper written in more than one reader is held once in `lib/text` or `lib/numeric` unless it differs on purpose, and the table of what is still repeated is `docs/Layout.md`, kept true by `gate.helpers`.
+
+**Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
+
 ## D-113 — A unit on an int definition
 
 **Question.** The `30s` and `512MiB` of a configuration are held without a new
@@ -5194,6 +5227,41 @@ struct), a new `cf_type` (ABI), rounding, locale-dependent spellings.
 
 **Status.** Built: C-2a. The schema keyword, the report and `cf_emit` are
 C-2b.
+
+## D-114 — `configforge diff` reads the contract
+
+**Question.** Whether `configforge diff` can know that `30s` and `30000ms` are
+one value.
+
+**Decision.** Given `--schema S` it reads the contract as `gen check` does and
+compares a key whose definition has a unit by its value in the unit; a text
+that is not a duration or a size stays text.
+
+**Held to.** `tests/front/diff.cmake`; no value is printed.
+
+**Weighed and not taken.** Reading units from the files themselves (`ms` is a
+suffix and a name at once); comparing every typed string with its declared type
+(a wider change that makes `"1"` equal `1`).
+
+**Status.** Built: C-1b.
+
+## D-115 — The flags of a changed key
+
+**Question.** What `configforge diff` may say of a key without printing its
+value.
+
+**Decision.** With a contract, a third field of two words, `out-of-range` and
+`secret`: the first when the new value is outside what the definition permits,
+judged by the library's own validation, the second when the key is marked
+sensitive. The path, the kind and a flag are all it says.
+
+**Held to.** `tests/front/diff.cmake`, a sentinel in every value.
+
+**Weighed and not taken.** Printing the bound or the value (a secret's range is
+the secret's, `validate.c:35`), a flag for a key the contract does not know
+(that is `gen check`'s question), a different exit status.
+
+**Status.** Built: C-3a.
 
 ## D-222 — A unit is an open value: a name, a parser, a formatter and its own options (the maintainer, 2026-11-26)
 
@@ -5521,6 +5589,32 @@ Held to: `test_cloexec`: a child that lists its descriptors finds none of a `cf_
 
 ---
 
+## D-191 (Y-9) — A second driver of a cf_live is refused
+
+**Question.** Two threads calling the reload calls at once is outside the contract, and nothing says so at run time: they corrupt `pending`, `kept` and `rejected`.
+
+**Options.** Nothing; a refusal; a lock that makes them wait.
+
+**Decision.** A refusal by one atomic increment, no new name, the guard held across a wait. A driving call (`cf_live_poll`, `_reload`, `_wait`, `_approve`, `_reject`, `_rollback`, `_confirm`, `_commit`) increments a counter; one that finds it above 1 backs out and is refused with `CF_LIVE_FAILED` and `CF_E_POLICY`, the message naming the call. A refused call reads and writes nothing of the `cf_live` but its guard and calls no callback: `cf_live_reject` does nothing, `cf_live_confirm` returns `CF_FALSE`, `cf_live_commit` aborts its edit. A callback that drives its own `cf_live` is refused too. `cf_live_get`, `_status_get`, `_generation` and the like are not guarded (D-14: reads are free).
+
+**Rejected.** A lock that waits (only a spin is available in C89, and a driver that waits is a program that has two drivers: it should know); a new `cf_live_result` value; guarding `cf_live_get`; a log event from the refused call (it would read state the driver writes, and a log callback that drove would recurse).
+
+Held to: `test_live`'s `test_second_driver` cases.
+
+---
+
+## D-192 (Y-10) — The read path is measured; `cf_live_generation` takes no lock
+
+**Question.** Is the lock on `cf_live_get` a cost under threads, and what does a worker pay to ask only for the generation?
+
+**Options.** Nothing; a lock-free generation alone; a reader handle (`cf_live_reader`) at once; hazard pointers or liburcu.
+
+**Decision.** The measurement is on `docs/Performance.md` ("Readers under threads", `cf_bench live-get`). `cf_live_generation` reads an atomic (`gen32`, the generation modulo 2^32, incremented under the lock beside `generation`) and takes no lock; compare it for equality. `cf_live_get` is unchanged. A reader handle is Y-11 and waits for the page's numbers or a binding's request.
+
+**Rejected.** Hazard pointers and liburcu (the same handle as Y-11 at more code, or an LGPL dependency that fails `minimal` and `misra`); a pause or yield in the spin (the page's numbers decide); a 64-bit atomic (the port has 32-bit ones); changing the status field.
+
+Held to: `test_live`'s `test_generation_lockfree` and the page.
+
 ## D-231 — The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY`
 
 **Question.** D-220 says a feature the target platform cannot provide is
@@ -5731,6 +5825,28 @@ trusting an indirect call (it hides the allocator); `Thread: safe` proved by
 the call data (a race needs a race detector; `test_threads` holds the readers).
 
 **Status.** Built: K-9h.
+
+## D-156 — Other byte orders and word sizes run under qemu-user in one matrix job
+
+CI ran x86-64 and arm64, both little endian, so a wrong swap in CBOR, TLV or the
+image header, or a 32-bit `size_t` assumption, passed every job. Three ways to
+run a big-endian and two 32-bit targets: (1) emulated full systems (QEMU system
+mode); (2) qemu-user with the distribution's cross compilers, the tests run
+through `CMAKE_CROSSCOMPILING_EMULATOR`; (3) Docker images with `--platform`.
+
+**Decision.** Option 2: the cheapest to keep, one matrix entry a target
+(`s390x`, `i386`, `armv7` in the job `targets`), no image to keep. The
+toolchain files are `cmake/toolchains/<target>-linux.cmake`. Rejected: option 1
+(a disk image to maintain) and 3 (`binfmt` privileges on the runner and the
+image's own libc, so what is tested is the image).
+
+**Compatibility.** None. Tests that need what qemu-user lacks (inotify, a real
+clock, file locking) are skipped by name in one list,
+`scripts/check/targets-skip.txt`, with a reason each. `scripts/check/targets_skip.py`
+checks it: an entry that matches no test fails the job, and an entry naming
+`cbor`, `tlv` or `image` is refused, since those tests are what the job is for.
+
+**Status.** Built: L-17.
 
 ## D-157 — The Cortex-M numbers come from a cross build of the library alone
 
@@ -5985,6 +6101,91 @@ test on every libc); a lock around `strerror` (a lock in a reader).
 
 **Status.** Built: K-9k.
 
+## D-116 — Drift can name the source, and take its reports from a list
+
+**Context.** Under N-17, two hosts with the same value agree even when the
+sources differ. A fleet can also have more reports than fit on a command line.
+
+**Decision.** `--by-source` adds the origin kind to what drift compares and
+shows. `--files-from` reads the paths from a file or standard input. Both
+options are opt-in.
+
+**Held to.** `tests/doctor/drift.cmake`.
+
+**Other options considered.** A path or host name can differ on every host,
+so drift compares the kind of source. Each report is held in memory, which
+keeps the limit at 1024.
+
+## D-117 — `configforge diff --all`: drift over configuration files
+
+**Question.** Whether drift (N-17) can be asked of files rather than reports.
+
+**Decision.** `diff --all` compares N files by value as `diff` compares two,
+groups them per path and names the groups by position; it prints no value, as
+`diff` does not.
+
+**Held to.** `tests/front/diff.cmake`.
+
+**Weighed and not taken.** Printing a non-secret key's values (a file does not
+say which key is secret: that needs the contract, a later card), file names in
+the output (a name may hold a tab or a newline; positions are safe).
+
+## D-118 — Help files are languages of `configforge gen`
+
+**Decision.** Completions, the man page and a sample file belong in the
+`configforge gen` language table. Each represents the contract in a different
+format, and the generator already reads the schema. The library keeps `cf_usage`.
+
+**Held to.** `tests/gen/shells.cmake` compares a golden file for each shell,
+checks syntax with each available interpreter and runs Bash to complete
+permitted spellings.
+
+**Weighed and not taken.** A library function for each shell would make
+programs carry the scripts. Completing aliases would require schema aliases.
+
+## D-119 — The sample file and the man page are written from the contract
+
+**Question.** What does a sample configuration say of a key?
+
+**Decision.** Its description as a comment and its default as the value
+when it has one and is not a secret, a commented placeholder otherwise.
+The man page lists the facts used by `cf_usage`.
+
+**Held to.** `tests/gen/helpfiles.cmake` compares each output to a golden
+file and reads the samples with the format readers and contract check.
+
+**Weighed and not taken.** Setting every key, printing sensitive defaults,
+or building a sample for every format. INI, `.properties`, dotenv and
+JSON5 wait for someone who asks.
+
+## D-120 — A profile is a name that adds a file above each base file
+
+**Question.** Programs run in environments that differ in a handful of
+keys. Where is that written, and who says which environment this run is?
+
+**Options.**
+
+1. Nothing: a program passes `--config <file>` and the operator keeps one
+   file per environment. Rejected: the library cannot tell the report which
+   environment it was.
+2. An overlay file per profile beside each base file, chosen by a key, as
+   .NET and Spring do (decided).
+3. Several profiles at once, merged in order. Rejected: a second precedence
+   rule, and not asked for.
+
+**Decision.** Option 2. The profile is the text key `profile`
+(`--profile NAME`, `<PREFIX>PROFILE`), a name of 1 to 32 bytes of letters,
+digits, `_` and `-`. For each place of `cf_builder_app_files` it adds
+`config.<profile>.<format>` at the base file's rank minus one (19 and 29), so
+a profile's file beats its own base file and nothing else changes order.
+The library keeps the name: `cf_profile` and the report's `profile`, which a
+caller's own `cf_report_info.profile` still overrides.
+
+**Consequence.** `profile` is a key every program that calls
+`cf_builder_app_files` has, defined for it unless it defines its own.
+
+**Status.** Built: C-7.
+
 ## D-121 — A read that finds no definition, or another type, is recorded and reported
 
 **Question.** `cf_get_int(cfg, "server.prot", 8080)` returns 8080. Reading
@@ -6040,3 +6241,114 @@ The socket's access is the program's: a path in a directory only its
 operator can enter is the control; the library adds none.
 
 **Status.** Built: C-10a.
+
+## D-124 — A program's files are read from where its platform keeps them, on request
+
+**Question.** Design.md promised that `cf_app` reads the user's and the
+system's files from the platform's places; D-09 closed `cf_app` without them.
+Every program now writes the XDG, `%APPDATA%` and `~/Library/Application
+Support` code itself. How does the library own it without `cf_app` reading
+files nobody named?
+
+**Options.**
+
+1. `cf_app` reads them. Rejected: a program that reads no file today
+   would start to, by the machine's directories, and D-09's Tier 0 would no
+   longer be the same on every machine.
+2. A builder call, opt-in, that adds them as ordinary file sources
+   (decided).
+3. Leave it to every program. Rejected: it is the repeated code.
+
+**Decision.** Option 2: `cf_builder_app_files(b, name, format)`. The system
+file at `CF_RANK_SYS_FILE` with its `conf.d` just above it, the user's file
+at `CF_RANK_USER_FILE`;
+POSIX: `$XDG_CONFIG_DIRS` (first three absolute entries) else `/etc`, and
+`$XDG_CONFIG_HOME` else `$HOME/.config`; Windows: `%PROGRAMDATA%` and
+`%APPDATA%`; macOS: `/Library/Application Support` and
+`~/Library/Application Support`. A value that is not an absolute path is
+ignored. Each path is a source named by itself, optional, so that a path
+looked at and empty is in the report, and each has a rank of its own
+(explain() and the report tell sources apart by rank): the system file is
+30 and its drop-in directory 28, the user's file 20, a later
+`$XDG_CONFIG_DIRS` entry 3 more each. A drop-in beats the file beside it,
+and an earlier entry beats a later.
+
+**Consequence.** `cf_app` is unchanged. The planner takes the platform and
+the environment as arguments, so every platform's paths are tested on every
+host. A profile (D-120) adds a file at the base file's rank minus one.
+
+**Status.** Built: C-11.
+
+## D-228 — Extensions keep the formats standard (the maintainer, 2026-11-26)
+
+Approved in a side session ("I approve"). Copied into this file by Y-42, the first card that lands under it. Cards: Y-42 (include and import), Y-41-m (simple expressions, off by default).
+
+1. The syntax always stays valid TOML, JSON or YAML: other tools read our files without an error.
+2. Each extension is enabled by an option of each source, `cf_file_source_options.extensions` (`include`, `import`, `ref`, `expr`), and `--extensions` in `gen build`. `${key}` stays on by default (as today); `include` and `import` are off by default (a file that makes the library read other files is a choice of security).
+3. A double extension, `app.cfx.toml`, turns the extensions on for that file while editors still see `.toml`; no new extensions such as `.tomlx`.
+
+**Status.** Built: `include` and `import`, Y-42 (D-240). `expr`: Y-41-m.
+
+## D-240 — A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in
+
+**Question.** A base file with per-environment overrides, or a fragment shared by several files, is the commonest reason to leave one file. How does a file name another, without a syntax of our own that other tools would refuse, and without making every configuration a way to make the library open files?
+
+**Options.**
+
+1. A directive of our own (`#include`, `<<:`). Rejected: not valid in all three formats, so another tool reads the file with an error (D-228 point 1).
+2. The including file's keys always winning. Rejected: it needs a second pass and a rule for keys before and after the member; the document order is one rule the key space already has (within one source the later occurrence wins).
+3. A registry of loaders. Rejected: no global state (D-101); the loader is an option.
+4. A plain key, `"$include"` or `"$import"`, a scalar member with a text value, read in the flattener where every document passes (decided).
+
+**Decision.** Option 4.
+
+* **Where it lands.** The referenced document's keys are added at the member's place, under the table that holds it, at the including source's rank, in document order: a key after the member overrides the included one, a key before it loses to it. The usual order is the member first. `${key}` references are read after precedence, as in any document.
+* **The part.** `"$import": "shared.yaml#/database"` takes the part a JSON Pointer (RFC 6901) addresses; the part's keys come without the pointer's own path. A part is a table or an array (its elements are named by their index, and a `count`); a pointer to a value, or to nothing, is refused.
+* **Off by default.** `cf_file_source_options.extensions` has `CF_EXT_INCLUDE` and `CF_EXT_IMPORT` (D-228), or the file's name has the double extension (`app.cfx.toml`, also a drop-in's, and the name of a document held in memory). With the defaults nothing changes: the member is refused by the key rules as it always was.
+* **Reached.** The file loader joins the reference to the including document's directory and collapses `.` and `..` lexically; the result must stay under `root` (default: the source file's own directory). An absolute reference, a drive, a UNC path and a scheme are refused. The check is of the path as written: symbolic links are not resolved, for want of a platform call, and `docs/Safety.md` says so. A document held in memory has no directory: an include in it needs a `root`.
+* **Depth, cycles, size.** `max_depth` (16 by default, 0 unlimited and chosen explicitly) counts from the top document; a cycle is always refused, whatever the depth, by the chain of resolved names; a chain is never deeper than 256 documents, since it is recursion. The decode budget of the including document (D-82) is shared by everything it includes.
+* **Provenance and watching.** A key's place is the included file's own `<file>:<line>`; the files an include read are watched beside the including one (`cf_source_vtable.extra_paths`, a member read only for a table that reaches it, D-51), so `cf_changed`, the watchers and `cf_live` notice a changed fragment, and a derived configuration keeps them.
+* **The loader plugs in.** `cf_include_loader` reads a referenced document from wherever a program keeps it (memory, an archive, a store): `cf_file_source_options.loader`; no registry.
+* **Names.** `cf_file_source_options`, `cf_file_source_options_init`, `cf_builder_file_with` and `cf_extensions_parse` (experimental in 2.1); `cf_builder_file` is `cf_builder_file_with` over the matching options. The options struct follows D-51: `size` first, a member read only where it reaches.
+
+**Held to.** `test_include` (every case above, the budget one included) and the wrapper tests of C++ and Rust.
+
+**Status.** Built: Y-42.
+
+---
+
+## D-159 — One decision, one file
+
+**Question.** How does a reader open one decision of 111 without scrolling past the rest?
+
+**Options.**
+
+1. Keep one file and add an outline (the site already has one; the file stays 5,000 lines for an agent that reads by line).
+2. Split by theme (a decision belongs to several themes).
+3. One file per decision.
+
+**Trade-off.** One file per decision costs 111 files and a link rewrite; it makes a decision's address its path, so a card cites it exactly and a worker reads it alone.
+
+**Decision.** Option 3: `docs/decisions/D-<n>.md`, the index kept in `docs/Decisions.md` with a link per row. The tools that find a decision by number (the card brief, the limits gate) follow, and `gate.decisions` keeps the index and the files together. Rejected: a generated single file (it would be the file this removes).
+
+**Consequence.** A new decision is a file and an index row.
+## D-217 — Defined but never read needs a set of reports
+
+**Question.** CFD018 says "set but never read"; what of a definition the program stopped using?
+
+**Decision.** CFD023, `info`, in `doctor drift`: a key the first report defines that no report of the set read (the report's `keys.<key>.read`). It needs at least 3 reports, an option (`--min-reports <n>`, default 3, D-220), because one run cannot prove a key unused (failure mode 12). A report that does not record reads makes the rule decline with one note on stderr (`report <n> did not track reads`), as too few reports do; neither is a finding. Blind-safe: no value is read.
+
+**Rejected.** A finding from one report; a count of reads; a higher severity (a set can still miss a way the program runs).
+
+**Status.** Built: Y-38.
+## D-214 — A predicted report is the contract's program's, and Doctor judges it
+
+**Question.** How a repository checks its configuration files before a release without running the program.
+
+**Options.** Recipes only (Y-36, always); a predicted report from `gen check` then Doctor; a new `configforge check`; Doctor reading files (breaks `docs/Doctor.md`, "Resolving configuration itself").
+
+**Decision.** `gen` resolves, Doctor judges. `configforge gen check --schema S --report out.json [--unknown warn|reject] <file>...` writes the report of what the files would configure, with `"predicted": true` (`cf_report_info.predicted`, an added last member, D-51), and exits 0 unless a file or the schema cannot be read or the report cannot be written (2). `--unknown warn` makes unknown keys candidates. A refused value is a refused candidate in the report: the builder for it is `cf_builder_on_invalid(b, CF_INVALID_FALLBACK)`, a new public call (the maintainer, 2026-12-06) that sets the choice of every definition the builder holds, a schema's included. **Rejected:** findings about the program's own codecs; a checker that touches the machine it runs on.
+
+**Held to.** `gen_check.report` and `test_config`, `test_report`.
+
+**Status.** Built: Y-34.

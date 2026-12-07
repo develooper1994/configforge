@@ -1,0 +1,4 @@
+server.port = 8080
+log.level = "info"
+db.password = "hunter2"
+old.key = 1

@@ -366,6 +366,78 @@ if(GIT)
   if(NOT rc EQUAL 0 OR NOT c MATCHES "`config/ab.json`")
     fail("changes: a backtick in a name should be removed:\n${c}")
   endif()
+
+  # C-3b: with CF_SCHEMA, the head's copy of the contract flags the keys.
+  file(WRITE ${repo}/config/app.schema.json
+       "{\"type\":\"object\",\"properties\":{\"port\":{\"type\":\"integer\","
+       "\"minimum\":1,\"maximum\":65535},\"password\":{\"type\":\"string\","
+       "\"writeOnly\":true}}}")
+  file(WRITE ${repo}/config/sc.json
+       "{\"port\":80,\"password\":\"SENTINEL-OLD\",\"other\":\"a\"}")
+  git_run(add -A)
+  git_run(commit -q -m schema-base)
+  git_run(rev-parse HEAD)
+  set(sbase "${git_out}")
+  file(WRITE ${repo}/config/sc.json
+       "{\"port\":70000,\"password\":\"SENTINEL-NEW\",\"other\":\"b\"}")
+  git_run(add -A)
+  git_run(commit -q -m schema-head)
+  foreach(case schema noschema missing garbage)
+    set(sch config/app.schema.json)
+    if(case STREQUAL "noschema")
+      set(sch "")
+    elseif(case STREQUAL "missing")
+      set(sch config/missing.json)
+    elseif(case STREQUAL "garbage")
+      file(WRITE ${repo}/config/garbage.schema.json "this is not json")
+      git_run(add -A)
+      git_run(commit -q -m garbage)
+      set(sch config/garbage.schema.json)
+    endif()
+    file(REMOVE ${chg})
+    execute_process(
+      COMMAND ${CMAKE_COMMAND} -E env CF_DIFF=${DIFF} CF_BASE_SHA=${sbase}
+              CF_FILES=config/sc.json CF_SCHEMA=${sch} CF_MARKDOWN=${chg}
+              ${BASH} ${ACTION}/changes.sh
+      WORKING_DIRECTORY ${repo}
+      RESULT_VARIABLE rc
+      OUTPUT_VARIABLE text
+      ERROR_VARIABLE err)
+    if(case STREQUAL "missing" OR case STREQUAL "garbage")
+      set(msg "cannot be read at the head commit")
+      if(case STREQUAL "garbage")
+        set(msg "the schema is refused")
+      endif()
+      if(NOT rc EQUAL 2 OR NOT err MATCHES "${msg}")
+        fail("changes, ${case}: expected 2 and '${msg}', got ${rc}:\n${err}")
+      endif()
+    else()
+      if(NOT rc EQUAL 0)
+        fail("changes, ${case}: expected 0, got ${rc}:\n${text}${err}")
+      endif()
+      file(READ ${chg} c)
+      if(c MATCHES "SENTINEL")
+        fail("changes, ${case}: a value is in the Markdown:\n${c}")
+      endif()
+      if(case STREQUAL "schema")
+        foreach(
+          want
+          "1 out of range, 1 touch a secret"
+          "changed${tab}$[\"port\"]${tab}out-of-range"
+          "Checked against `config/app.schema.json`")
+          string(FIND "${c}" "${want}" at)
+          if(at EQUAL -1)
+            fail("changes, schema: the Markdown lacks '${want}':\n${c}")
+          endif()
+        endforeach()
+      else()
+        string(FIND "${c}" "Give `schema:`" at)
+        if(at EQUAL -1 OR c MATCHES "out of range,")
+          fail("changes, noschema: expected the Give schema paragraph:\n${c}")
+        endif()
+      endif()
+    endif()
+  endforeach()
 endif()
 
 # comment.sh against a stub gh: the first push posts, a later one finds

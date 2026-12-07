@@ -14,7 +14,13 @@ elseif(WIN32)
 else()
   set(gen_spawn spawn_posix.c)
 endif()
-add_executable(configforge_gen gen.c contract.c ${gen_spawn})
+add_executable(
+  configforge_gen
+  gen.c
+  contract.c
+  shells.c
+  helpfiles.c
+  ${gen_spawn})
 if(WIN32)
   target_link_libraries(configforge_gen PRIVATE shell32)
 endif()

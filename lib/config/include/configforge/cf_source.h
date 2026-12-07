@@ -29,7 +29,16 @@ enum {
     CF_RANK_ENV       = 10,
     CF_RANK_USER_FILE = 20,
     CF_RANK_SYS_FILE  = 30,
-    CF_RANK_DEFAULT   = 40
+    CF_RANK_DEFAULT   = 40,
+
+    /* The ranks cf_builder_app_files gives what it adds beside the two
+       above, so that no two of its sources share one (explain() and the
+       report name a source by its rank): a profile file (D-120) is just
+       above the file it belongs to, a system drop-in directory just
+       below its file. */
+    CF_RANK_USER_PROFILE = 19,
+    CF_RANK_SYS_DROPIN   = 28,
+    CF_RANK_SYS_PROFILE  = 29
 };
 
 typedef struct cf_source cf_source;
@@ -75,7 +84,18 @@ typedef struct cf_source_vtable {
        both, and the contract, before this is called. */
     cf_bool (*write)(const cf_source* s, const cf_write_item* items, size_t count,
                      const char* meta, cf_error* err);
+
+    /* (2.1) Files this source read besides its path, as of its last load -
+       the ones an include or import named: the number, and in `*list` where
+       they are, valid until the configuration is freed. Read only for a
+       table that reaches it (D-51); NULL for a source with none, which is
+       every source but a file's. cf_changed and the watchers watch them. */
+    size_t (*extra_paths)(const cf_source* s, const char* const** list);
 } cf_source_vtable;
+
+/* The size 1.0's table ended at: what a program's own source may be
+   smaller than, and still be added (D-51). */
+#define CF_SOURCE_VTABLE_SIZE_1_0 offsetof(cf_source_vtable, extra_paths)
 
 typedef struct cf_pair {
     const char* key;
@@ -294,7 +314,100 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
                         unsigned* used, cf_bool* by_content, cf_arena* arena,
                         cf_error* err);
 
+struct cf_include_loader;
+struct cf_flatten;
+
+/* Internal (Y-42, D-228): what a file or directory source keeps of
+   cf_file_source_options, what one read of a document needs of its
+   source, and what the read leaves for watching. `extensions` with
+   neither CF_EXT_INCLUDE nor CF_EXT_IMPORT set reads no member as
+   anything but a member. */
+typedef struct cfi_include_opts {
+    unsigned                        extensions; /* CF_EXT_* */
+    size_t                          max_depth;
+    const char*                     root;
+    const struct cf_include_loader* loader;
+    unsigned                        flags; /* the source's: the encoding bits */
+    const cf_codec* const*          own;   /* the program's codecs */
+    size_t                          nown;
+    cf_bool                         in_memory; /* a document with no directory */
+    const char* const*              files;     /* out: the files the last read took */
+    size_t                          nfiles;
+} cfi_include_opts;
+
+typedef struct cfi_include cfi_include;
+
+/* Internal: the state of one read with extensions on, from `ar`, hooked
+   into `f` (which it sets); NULL when `ar` is full. `path` names the
+   document being read. cfi_include_done after the read: on success the
+   files it took go to `io`, on failure the include's own refusal, when it
+   made one, to `err`. */
+cfi_include* cfi_include_open(cf_arena* ar, struct cf_flatten* f, const char* path,
+                              cfi_include_opts* io);
+void         cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err);
+
+/* Internal: cf_source_read_blob with the extensions of `io` (NULL: none). The
+   key space's arena holds what the include's own state needs and the list
+   of files it leaves in `io`. */
+cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
+                        const cf_blob* blob, const char* path, cfi_include_opts* io,
+                        cf_error* err);
+
+/* Internal: whether the last two extensions of `path` are `.cfx.` and a
+   format's: app.cfx.toml. */
+cf_bool cfi_path_is_cfx(const char* path);
+
+/* Internal: turns include and import on for a file or document source made
+   with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
+   (0: unlimited), the root, the loader; all borrowed. */
+void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max_depth,
+                             const char* root, const struct cf_include_loader* loader);
+
 #if CF_INTERNAL_API
+/* The places cf_builder_app_files reads (D-124): a function of a platform and
+   an environment only, so that the paths of all three are tested on every
+   host. `dir` is a drop-in directory, else a file. */
+typedef enum cf_app_platform {
+    CF_APP_POSIX   = 0,
+    CF_APP_WINDOWS = 1,
+    CF_APP_MACOS   = 2
+} cf_app_platform;
+typedef struct cf_app_place {
+    const char* path;
+    int         rank;
+    cf_bool     dir;
+} cf_app_place;
+#define CF_APP_PLACES_MAX 16
+
+/* Writes at most `cap` (>= CF_APP_PLACES_MAX) places into `out`, in the order
+   they are added, their strings in `ar`; returns how many, or (size_t)-1 for
+   no room, a smaller `cap` or a path past CF_PATH_MAX. `profile` (NULL for
+   none) adds the profile files. Reads nothing but `environment`.
+   Guarantee: basic. A refusal leaves `out` unspecified. */
+CF_API size_t cfi_app_places(cf_arena* ar, cf_app_platform platform,
+                             char* const* environment, const char* name,
+                             const char* format, const char* profile, cf_app_place* out,
+                             size_t cap);
+
+struct cf_builder;
+/* cf_builder_app_files on a named platform and environment.
+   Guarantee: basic. As cf_builder_app_files. */
+CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b,
+                                                  const char* name, const char* format,
+                                                  cf_app_platform platform,
+                                                  char* const*    environment);
+
+/* The profile a program was started with (D-120): `--profile=NAME` or
+   `--profile NAME` in argv[1..] up to a `--` (the last wins, an empty NAME is
+   "no profile" and ends the search), else `<prefix>PROFILE` of `environment`.
+   A name is 1 to 32 bytes of letters, digits, `_` and `-`. Returns 1 with the
+   name in `out`, 0 for none, -1 for a text that is no name (cut to fit in
+   `out`). `cap` is the room of `out`; 0 finds nothing.
+   Guarantee: basic. Reads only its arguments; `out` is written only when `cap`
+   is above 0. */
+CF_API int cfi_app_profile(int argc, char* const* argv, char* const* environment,
+                           const char* prefix, char* out, size_t cap);
+
 /* cf_blob_file, but the file is stamped before and after the read and read
    again when the stamp moved (mtime, size or presence), up to `attempts`
    reads in all (0 reads as 3, the default); CF_E_SOURCE "'%s' changed while

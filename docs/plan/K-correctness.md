@@ -345,15 +345,15 @@ choices these cards left open were decided on 2026-11-27; D-138
 
 * **id**: K-5a
 * **goal**: TOML's reader refuses a key line whose header path and dotted key together are longer than `CF_KEY_MAX - 2` bytes, with the wording of a header too long, and `cf_format_limits("toml")` is exact: `test_holds` reads every tested split of a path at the limit and refuses one byte more.
-* **why**: today a header path and a dotted key are each limited to `CF_KEY_MAX` separately (`lib/serialize/src/toml.c:125`, `151`, `412-448`, `1359`), so "no one number is exact" (`docs/Decisions.md:4885-4890`); the pair test found a path the writer wrote and the reader refused.
+* **why**: today a header path and a dotted key are each limited to `CF_KEY_MAX` separately (`lib/serialize/src/toml.c:136`, `166`, `488-522`, `1424`), so "no one number is exact" (`docs/Decisions.md:4885-4890`); the pair test found a path the writer wrote and the reader refused.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.2.0
 * **status**: open
 * **decided**:
   * **The rule**: a key line `k = v` (and the member keys of an inline table, which join the same way) under a header whose path took `s->nused` bytes (`toml.c:126`: its segments plus one NUL each) joins to a path of `nused` plus the dotted key's own bytes, with a dot between the key's segments; the joined path may not exceed `CF_KEY_MAX - 2`, the number `cf_formats[]` records (`lib/serialize/src/codec.c:321-326`). One byte more: `toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long")`, at the key, the wording of `toml.c:420` and `446`.
-  * **Where**: in `toml_key` (`toml.c:434-461`): beside the check at `toml.c:445-446` (`used + 2 > sizeof k->buf`) a comparison of `s->nused + used` with `CF_KEY_MAX - 2`. The unit (whether the segment's NUL and the dot count as one byte each) is found by the test, which is written first: the constant is adjusted until the limit is the number `cf_formats[]` says.
-  * **`test_holds`** (`lib/serialize/tests/test_holds.c:275-316`): the TOML branch of `test_limits` reads today a header of `max_path` bytes in two spellings (`header(max_path, dotted)`, line 262) followed by `k = 1`; with the new rule that joins to `max_path + 2` bytes and is refused, so those two cases become `header(max_path - 2, dotted)` (the header and `.k` are exactly `max_path`; the first run of the test shows whether `- 2` is the right unit, and the constant in `toml_key` is adjusted until it is). The test gains a helper `static int refused_with(const cf_codec* c, int reason)` beside `reads` (line 198; the same body, returning 1 when decode fails with `err.reason == reason`) and, for the splits `s` = 0, 1, `max_path / 2` and `max_path - 2`, a document of a header of `s` bytes (no header for 0) and a key line `k... = 1` whose key has `max_path - s - 1` bytes (`max_path` bytes for `s` = 0): it reads; with the key one byte longer, `refused_with(c, CF_REASON_TOO_LONG)`.
+  * **Where**: in `toml_key` (`toml.c:488-522`): beside the check `used + 2 > k->cap` (`toml.c:504-505`) a comparison of `s->nused + used` with `CF_KEY_MAX - 2`. The unit (whether the segment's NUL and the dot count as one byte each) is found by the test, which is written first: the constant is adjusted until the limit is the number `cf_formats[]` says.
+  * **`test_limits`** (`lib/serialize/tests/test_holds.c:275-315`): the TOML branch of `test_limits` reads today a header of `max_path` bytes in two spellings (`header(max_path, dotted)`, line 262) followed by `k = 1`; with the new rule that joins to `max_path + 2` bytes and is refused, so those two cases become `header(max_path - 2, dotted)` (the header and `.k` are exactly `max_path`; the first run of the test shows whether `- 2` is the right unit, and the constant in `toml_key` is adjusted until it is). The test gains a helper `static int refused_with(const cf_codec* c, int reason)` beside `reads` (line 198; the same body, returning 1 when decode fails with `err.reason == reason`) and, for the splits `s` = 0, 1, `max_path / 2` and `max_path - 2`, a document of a header of `s` bytes (no header for 0) and a key line `k... = 1` whose key has `max_path - s - 1` bytes (`max_path` bytes for `s` = 0): it reads; with the key one byte longer, `refused_with(c, CF_REASON_TOO_LONG)`.
   * No change to `cf_formats[]` and no new public name.
 * **files**: `lib/serialize/tests/test_holds.c`, `lib/serialize/src/toml.c`; last: `docs/Decisions.md` (D-109's paragraph), `CHANGELOG.md`.
 * **steps**:
@@ -366,6 +366,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **accept**: ACCEPT-LINUX with the conformance extra; ACCEPT-WINDOWS; ACCEPT-CI.
 * **stop if**: a toml-test document that was valid is refused (the floor falls): revert, the document under notes.
 * **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Changed": a TOML key line whose header and key together exceed the path limit is refused by name (it was read before and refused later by the key space). D-109's sentence. The Roadmap item "The YAML reader: no second document table" stays 🟨 until K-5b.
+* **Organiser's answers** (2026-12-06, the worker, by the card's rules): the fault stood (`toml_key`'s `used + 2 > k->cap` limits the key alone). The joined path is `s->nused + used - 1` after each segment (the segments' NULs count one more than the dots between them), refused above `CF_KEY_MAX - 2` only while `s->klimit` is the default (a raised cap of `cf_sink_key_limit` keeps its own bound, as `toml_push` does). `test_roundtrip.c`'s `test_long_keys` wrote and read 255-byte paths through TOML, which contradicts the card's rule; the rule wins and that test skips TOML for a path past `CF_KEY_MAX - 2`. `cf_serialize.h`'s comment of `cf_format_limits` (and so API.md) dropped "no one number is exact" with D-109. The conformance floor holds: `toml 218/218 502/502`.
 
 <a id="k-5b"></a>
 ## K-5b - INI's reader limits nesting as the others do
@@ -377,7 +378,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **size**: small
 * **version**: 2.2.0
 * **status**: open
-* **decided**: in `ini_emit_path` (`lib/serialize/src/ini.c:56-86`), after `++*depth` (line 82), inside the segment loop: `if (*depth > (int)(CF_MAX_DEPTH - 1)) return cf_text_fail(err, CF_E_SOURCE, file, line, 0, CF_REASON_DEPTH, "tables are nested too deeply");` (the wording of `toml.c:1350`; `CF_E_SOURCE` as the storage refusal of this function, lines 62-66). `cf_formats[]`'s INI entry becomes `{"ini", ..., (size_t)CF_KEY_MAX - 2u, DEPTH_MAX}` (`codec.c:321-322`). The test: the INI branch of `test_limits` (`test_holds.c:289`: `strcmp(names[i], "ini") != 0` excludes it today) is included; `deep("ini", max_depth)` reads and `refused_with(c, CF_REASON_DEPTH)` holds for `deep("ini", max_depth + 1)` (`refused_with` is the helper K-5a adds; `deep`, line 225, has no INI branch: the card adds one, `[a` then `count - 1` times `.a` then `]\nk = 1\n`, as its TOML branch). The encoder side: INI's writer stops at its stack (`ini.c:554`, `cf_u16 stack[CF_MAX_DEPTH]`); the pair test (`verify`'s `conformance pairs` step) must stay green, which shows the writer never writes deeper than the reader reads.
+* **decided**: in `ini_emit_path` (`lib/serialize/src/ini.c:56-86`), after `++*depth` (line 82), inside the segment loop: `if (*depth > (int)(CF_MAX_DEPTH - 1)) return cf_text_fail(err, CF_E_SOURCE, file, line, 0, CF_REASON_DEPTH, "tables are nested too deeply");` (the wording of `toml.c:1350`; `CF_E_SOURCE` as the storage refusal of this function, lines 62-66). `cf_formats[]`'s INI entry becomes `{"ini", ..., (size_t)CF_KEY_MAX - 2u, DEPTH_MAX}` (`lib/serialize/src/codec.c:321-322`). The test: the INI branch of the limits test (`lib/serialize/tests/test_holds.c:318`: `strcmp(names[i], "ini") != 0` excludes it today) is included; `deep("ini", max_depth)` reads and `refused_with(c, CF_REASON_DEPTH)` holds for `deep("ini", max_depth + 1)` (`refused_with` is the helper K-5a adds; `deep`, line 225, has no INI branch: the card adds one, `[a` then `count - 1` times `.a` then `]\nk = 1\n`, as its TOML branch). The encoder side: INI's writer stops at its stack (`ini.c:554`, `cf_u16 stack[CF_MAX_DEPTH]`); the pair test (`verify`'s `conformance pairs` step) must stay green, which shows the writer never writes deeper than the reader reads.
 * **files**: `lib/serialize/tests/test_holds.c`, `lib/serialize/src/ini.c`, `lib/serialize/src/codec.c`; last: `docs/Decisions.md` (D-109), `docs/Limits.md` (generated: `cmake -P scripts/generate/limits.cmake`), `docs/Formats.md` (line 63), `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
   1. `git switch -c work/K-5b`.
@@ -448,13 +449,13 @@ choices these cards left open were decided on 2026-11-27; D-138
 
 * **id**: K-7a
 * **goal**: the places that spell a list of formats (`tools/codec/pairs.c:15-17`) takes its names from `cf_formats[]` in `lib/serialize/src/codec.c:320-336`, so that a format added to the table appears in it; and `detect.c`'s order tables (`lib/serialize/src/detect.c:169-176`) are checked against it.
-* **why**: the Roadmap's "`detect.c`, Doctor, `codec convert` and the pair test then read one table" is half true: the table has what a format holds and its limits (D-109) and the tools read those, but the pair test (`pairs.c`) and `detect.c` still list their formats by name. The two other lists are not copies of the table: `convert.c:68-81` lists the formats whose files can hold comments (a fact no column of the table records) and `version.c:36-60` lists build features (`lists` and `tlv` are not in the table); both stay.
+* **why**: the Roadmap's "`detect.c`, Doctor, `codec convert` and the pair test then read one table" is half true: the table has what a format holds and its limits (D-109) and the tools read those, but the pair test (`pairs.c`) and `detect.c` still list their formats by name. The two other lists are not copies of the table: `convert.c:68-81` lists the formats whose files can hold comments (a fact no column of the table records) and `lib/config/src/core/version.c:36-60` lists build features (`lists` and `tlv` are not in the table); both stay.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.2.0
 * **status**: open
-* **decided**: `detect.c`'s tables are an ordered preference, not a list of formats: they stay, with an assertion in `lib/config/tests/test_detect.c` that each name in them is in the table (a name left out fails the test). `pairs.c`'s formats are those with a nonzero `holds` (`cf_format_holds`, `codec.c:354`), which today are exactly its six (`ini json json5 toml yaml cbor`): a loop over `cf_format_at` (below) and that call, in table order.
-  * **The accessor** (decided 2026-11-27): `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);`, the format name or `NULL` past the end, in table order, including formats a build left out (as `cf_format_option` knows them, `codec.c:388`): one function, experimental as `cf_format_holds` and `cf_format_limits` are; the pair test and the detect test use it. Rejected: (B) a loop over `cf_codec_at(i)` (built formats only, `lib/serialize/include/configforge/cf_serialize.h:321`: the list would change with the build, which the pair test must not); (C) keeping the lists with a test against `cf_codec_at` (the copies stay, with the same build dependence).
+* **decided**: `detect.c`'s tables are an ordered preference, not a list of formats: they stay, with an assertion in `lib/config/tests/test_detect.c` that each name in them is in the table (a name left out fails the test). `pairs.c`'s formats are those with a nonzero `holds` (`cf_format_holds`, `lib/serialize/src/codec.c:354`), which today are exactly its six (`ini json json5 toml yaml cbor`): a loop over `cf_format_at` (below) and that call, in table order.
+  * **The accessor** (decided 2026-11-27): `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);`, the format name or `NULL` past the end, in table order, including formats a build left out (as `cf_format_option` knows them, `lib/serialize/src/codec.c:388`): one function, experimental as `cf_format_holds` and `cf_format_limits` are; the pair test and the detect test use it. Rejected: (B) a loop over `cf_codec_at(i)` (built formats only, `lib/serialize/include/configforge/cf_serialize.h:321`: the list would change with the build, which the pair test must not); (C) keeping the lists with a test against `cf_codec_at` (the copies stay, with the same build dependence).
 * **files**: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/codec.c`, `tools/codec/pairs.c`, `lib/serialize/tests/test_holds.c`, `lib/config/tests/test_detect.c`; last: `docs/Decisions.md` (D-139), `docs/API.md` (generated), `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
   1. `git switch -c work/K-7a`. In `test_holds.c`: `cf_format_at(i)` runs through every name of `cf_formats[]`, ends in `NULL`, and every name has a non-NULL `cf_format_option`; **see it fail** (no function).
@@ -480,7 +481,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **decided**: the member `unsigned reads;` is added to `cf_format_info` (`lib/serialize/src/codec.c:300-307`), after `max_depth`, and `CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format, unsigned* reads);` after `cf_format_holds` (`lib/serialize/src/codec.c:354`; declared in `lib/serialize/include/configforge/cf_serialize.h` beside `cf_format_holds`, line 305), with the same contract (`CF_TRUE` and `*reads` for a format of the table, whether or not this build has its codec; `CF_FALSE`, `*reads` untouched, for a name it does not know). The bits, an enum beside `CF_HOLDS_*`: `CF_READS_EVENTS = 1u << 0` (every built-in reader), `CF_READS_STREAM = 1u << 1` (the codec has a native `decode_stream`: M-6 to M-9; the fallback that feeds a whole input does not count), `CF_READS_DOM = 1u << 2` (every codec: M-14 reads through the events), `CF_READS_LAZY = 1u << 3` (the codecs M-15 implements: `grep -n lazy lib/serialize/src/*.c`), `CF_READS_IN_SITU = 1u << 4` (the codecs M-16 implements: `grep -n in_situ lib/serialize/src/*.c`). Each entry is written from what those cards built, not from a guess: a test in `lib/serialize/tests/test_holds.c` asserts, for every format of the table whose codec the build has, that `reads` has exactly the bits the codec's members and the cards' entry points show (a native `decode_stream` set, a lazy or in-situ entry point present), so the table cannot drift from the code. `configforge codec formats` (`tools/codec/formats.c`) prints a `reads` column and its page (`docs/Limits.md`, generated) carries it; M-17's `docs/Formats.md` table is made from `cf_format_reads`, not from an array of its own. Rejected: adding `CF_READS_EVENTS` alone before the ways exist (a bit with one value), a function per way.
 * **files**: `lib/serialize/src/codec.c`, `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/tests/test_holds.c`, `tools/codec/formats.c`; last: `docs/Limits.md` (generated), `docs/Decisions.md`, `docs/API.md` (generated), `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
-  1. `git switch -c work/K-7b main`. In `test_holds.c`: for each format of the table, `cf_format_reads` is true, has `CF_READS_EVENTS` and `CF_READS_DOM`, and its stream, lazy and in-situ bits equal what the codec offers; an unknown name returns `CF_FALSE`; **see it fail** (no function).
+  1. `git switch -c work/K-7b dev`. In `test_holds.c`: for each format of the table, `cf_format_reads` is true, has `CF_READS_EVENTS` and `CF_READS_DOM`, and its stream, lazy and in-situ bits equal what the codec offers; an unknown name returns `CF_FALSE`; **see it fail** (no function).
   2. The member, the bits and the function; fill each entry.
   3. The `reads` column of `tools/codec/formats.c`; `ctest --preset default` (the page test holds `docs/Limits.md` to the tool: regenerate it with the command its header names).
   4. Format; generators last; ACCEPT.
@@ -533,7 +534,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The check**: the 17-byte input, kept under notes as hex, run as `./fuzz_yamldiff <file>`: exit 0 after the change (the seeds are written by `tests/fuzz/CMakeLists.txt`, not kept as files, so no seed is added).
 * **files**: `tests/fuzz/yamldiff.known`, or `lib/serialize/src/yamlparse.c` with its test; last: `CHANGELOG.md` (only if the parser changes, "### Fixed").
 * **steps**:
-  1. `git switch -c work/K-8b` from `batch`. The facts (above), under notes.
+  1. `git switch -c work/K-8b` from `dev`. The facts (above), under notes.
   2. In WSL: `cmake --preset fuzz -B /root/K-8b/fuzz && cmake --build /root/K-8b/fuzz --target fuzz_yamldiff`; **see it fail**: `./fuzz_yamldiff <the input file>` aborts with "undocumented difference".
   3. The rule or the fix, as decided; the same command exits 0.
   4. Four minutes of fuzzing as CI runs it (`-max_total_time=240` with the job's seeds): a new finding goes under notes as the next card's input, not into this card.
@@ -544,6 +545,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **notes**: the input, hex: `0a 26 2d 2d 2d 2d 2d 2d 2d 2d 2d 2d 3f 2d 2d 2d 0a`.
   * A second yamldiff finding (full run 46087822464, 2026-11-28), side `bi-refuses`, the same cause as the rule added on 2026-11-28 for `d: |#` (a comment glued to a block scalar's header, YAML 1.2 8.1.1 and 6.6): the line `motd: |# commesnga: b` is refused with "a mapping cannot start on this line: a value with ': ' in it is quoted", because the check for a second `: ` runs before the block scalar's header is read. This card also takes it: the header is read first (so the refusal is the header's message, which `tests/fuzz/yamldiff.known` already documents), with a test of that line in the YAML reader's tests. Base64: `IyA4b21tZW50IyBjb21tZXNuZ2E6IGIjCToge29uCm5vdGhpbmc6IH4KbW90ZDogfCMgY29tbWVzbmdhOiBiCiAgdHdvIGRjZQ==`.
   * A third yamldiff finding (full run 46108613513, 2026-11-28), side `lib-refuses`: the input (hex `3a 73 77 20 23 31 3a 20 30 0a 62 3a 31 3a 20 30 0a 62 3a 3a`, the lines `:sw #1: 0`, `b:1: 0`, `b::`) is accepted by the built-in parser and refused by libyaml with "a configuration is a mapping at the top, not a single value". libyaml is right: ` #` ends a plain scalar and starts a comment (YAML 1.2 6.6), so the first line is the single value `:sw`. The built-in parser reads `:sw #1` as a key. This card also takes it: the key scan stops at a ` #`, with a test of that line in the YAML reader's tests; if the fix reaches beyond the plain scalar's scan, a rule in `tests/fuzz/yamldiff.known` instead and a line here.
+  * **Organiser's answers** (K-8b, 2026-12-06): the facts. Input `\n&----------?---\n`: built-in `codec dump` gives an empty table (anchor `----------?---` on an empty node, accepted); libyaml gives the anchor `----------` and the scalar `?---`, refused at 2:1 "a mapping at the top, not a single value". So the built-in parser is right and the rule is in `tests/fuzz/yamldiff.known`. Second finding: fixed in `yp_block_node` (the block scalar's header is read before the `is_key` check; test in `lib/config/tests/test_yaml.c`, failed first on the missing header message). Third finding: already agreed by both readers in this tree (both refuse with "a mapping at the top"); no parser change needed, the test was added. The fuzz build (libFuzzer) cannot link here (no compiler-rt), so the three inputs were run through a gcc driver on `LLVMFuzzerTestOneInput`: all exit 0 after the change; the 4-minute fuzz run was not done.
 
 <a id="k-9a"></a>
 ## K-9a - Three failure guarantees: written in every public function's header comment, listed in a table, and held by `gate.guarantees`
@@ -572,7 +574,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Rejected**: a fourth word for "may leave the object unusable" (it is a defect); guarantees for the internal names (outside the promise); one word per header (a header mixes `nothrow` accessors and failing calls).
 * **files**: `scripts/check/guarantees.py` (new), `scripts/check/guarantees_todo.txt` (new, written by the script), `scripts/check/nonlocal.txt` (new, comment lines only), `cmake/gates/GateGuarantees.cmake` (new), `cmake/ConfigForgeGates.cmake`, `docs/Guarantees.md` (new), `mkdocs.yml`, `lib/base/include/configforge/cf_error.h`, `lib/base/include/configforge/cf_alloc.h`, then `CHANGELOG.md`, `docs/Decisions.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9a main`. Write `guarantees.py` (the checks, `--write`, `--baseline`, `--todo`), `docs/Guarantees.md` with the first part and empty markers, `GateGuarantees.cmake`, the registration.
+  1. `git switch -c work/K-9a dev`. Write `guarantees.py` (the checks, `--write`, `--baseline`, `--todo`), `docs/Guarantees.md` with the first part and empty markers, `GateGuarantees.cmake`, the registration.
   2. See it fail: `ctest --preset default -R gate.guarantees --output-on-failure | tail -n 8` lists the 309 names as `no guarantee` (the to-do file is not there yet).
   3. `python scripts/check/guarantees.py --baseline .` then `--write .`; `ctest --preset default -R gate.guarantees` exit 0.
   4. Annotate the three names; run the gate (it says to remove them from the list); `--baseline` and `--write` again; exit 0.
@@ -599,7 +601,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The list** is rewritten by `python scripts/check/guarantees.py --baseline .` and the table by `--write .` at the end; the gate refuses a name that has a line and is still listed.
 * **files**: the headers named in "The set" under `lib/base/include/configforge/`, `lib/port/include/configforge/`, `lib/platform/include/configforge/`, `lib/text/include/configforge/` and `lib/serialize/include/configforge/`; `scripts/check/guarantees_todo.txt` and `docs/Guarantees.md` (both rewritten by the script); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9d main`. Delete this card's names from `scripts/check/guarantees_todo.txt` (the lines of the headers above); see it fail: `ctest --preset default -R gate.guarantees --output-on-failure | tail -n 8` lists them as `no guarantee`.
+  1. `git switch -c work/K-9d dev`. Delete this card's names from `scripts/check/guarantees_todo.txt` (the lines of the headers above); see it fail: `ctest --preset default -R gate.guarantees --output-on-failure | tail -n 8` lists them as `no guarantee`.
   2. Per header: read the declarations (`sed -n` at most 120 lines at a time) and the bodies through `docs/Codemap.md`; write each `Guarantee:` line; one commit a component, `K-9d: <component> guarantees`.
   3. A defect found: the test first, the fix, its own commit.
   4. `python scripts/check/guarantees.py --baseline .` and `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0.
@@ -626,7 +628,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Defects**: as K-9d decides (fixed under 40 lines and no signature, else named under "notes").
 * **files**: `lib/config/include/configforge/configforge.h`; `scripts/check/guarantees_todo.txt` and `docs/Guarantees.md` (rewritten by the script); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9e main`. Delete the header's names from `scripts/check/guarantees_todo.txt`; see it fail as K-9d's step 1 does.
+  1. `git switch -c work/K-9e dev`. Delete the header's names from `scripts/check/guarantees_todo.txt`; see it fail as K-9d's step 1 does.
   2. Annotate in file order, one commit a section of the header (the banners): `K-9e: <section> guarantees`; a defect found: test first, fix, own commit.
   3. `python scripts/check/guarantees.py --baseline .` and `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0.
   4. `CHANGELOG.md`. Format; codemap and apiref last; ACCEPT; commit `K-9e: guarantees for configforge.h`.
@@ -650,7 +652,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Defects**: as K-9d decides.
 * **files**: the four headers above; `scripts/check/guarantees_todo.txt` and `docs/Guarantees.md` (rewritten by the script); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9f main`. Delete the four headers' names from the to-do list; see it fail.
+  1. `git switch -c work/K-9f dev`. Delete the four headers' names from the to-do list; see it fail.
   2. Annotate, one commit a header: `K-9f: <header> guarantees`; a defect: test first, fix, own commit.
   3. `python scripts/check/guarantees.py --baseline .` and `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0.
   4. `CHANGELOG.md`. Format; codemap and apiref last; ACCEPT; commit `K-9f: guarantees for sources and the key space`.
@@ -676,7 +678,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Defects**: as K-9d decides.
 * **files**: the headers above; `scripts/check/guarantees_todo.txt` (deleted), `scripts/check/guarantees.py` (the sentence about the list in its docstring), `docs/Guarantees.md` (rewritten); then `CHANGELOG.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9g main` (after K-9e and K-9f). Delete the remaining names from the list; see it fail.
+  1. `git switch -c work/K-9g dev` (after K-9e and K-9f). Delete the remaining names from the list; see it fail.
   2. Annotate, one commit a header: `K-9g: <header> guarantees`; a defect: test first, fix, own commit.
   3. `python scripts/check/guarantees.py --baseline .` (an empty list), delete the file, `--write .`; `ctest --preset default -R "gate.guarantees|gate.apiref"` exit 0; and `grep -c "not yet" docs/Guarantees.md` shows the count line `not yet 0`.
   4. A negative proof in a scratch copy: a new `CF_API` name with no line is refused now that the list is gone.
@@ -708,7 +710,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **Rejected**: a hook in `cf_default_allocator()` or a linker interposer (a global mutable seam in the library, D-101; the allocator is an argument everywhere it matters, and K-9b makes the last two places so); injecting I/O failures here (a different card: this is memory); a randomised failure schedule (the sweep is exhaustive and so reproducible).
 * **files**: `tests/support/cf_oom.h` (new), `lib/config/tests/test_oom.c`, `lib/config/tests/test_oom_paths.c` (new), `lib/config/tests/oom_paths.txt` (new), `lib/config/tests/CMakeLists.txt`, `lib/serialize/tests/test_oom_decode.c` (new), `lib/serialize/tests/CMakeLists.txt`, `lib/platform/tests/test_oom_file.c` (new) and its `CMakeLists.txt`, `lib/config/src/core/edit.c`, `lib/platform/src/file_layer.c`, `lib/platform/include/configforge/cf_file.h`, `scripts/check/oom.py` (new), `cmake/gates/GateOom.cmake` (new), `cmake/ConfigForgeGates.cmake`, then `CHANGELOG.md`, `docs/Safety.md` (a paragraph "Memory that runs out"), `docs/Decisions.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-9b main` (after K-9g). Write `cf_oom.h`; convert `test_oom.c`; `ctest --preset default -R test_oom` exit 0 with the same checks.
+  1. `git switch -c work/K-9b dev` (after K-9g). Write `cf_oom.h`; convert `test_oom.c`; `ctest --preset default -R test_oom` exit 0 with the same checks.
   2. Write `oom.py`, its gate and an empty `oom_paths.txt`; see it fail: `ctest --preset default -R gate.oom --output-on-failure | tail -n 20` lists each public load or write name as `no sweep case or excuse`.
   3. The three allocator places (test first: a case in `test_oom_paths.c` that edits a configuration built with the failing allocator and expects `live` to move; it fails while `edit.c` takes malloc), each in its own commit.
   4. The cases, one commit a file: serialize, platform, config; each `ctest --preset default -R "test_oom"` exit 0 and each defect as decided.
@@ -737,7 +739,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The candidate case**: calls `cf_ks_add_candidate` directly on a key space made from the failing allocator (as `lib/config/tests/test_keyspace.c` makes one; find its helper with `grep -n "cf_ks_" lib/config/tests/test_keyspace.c`); after a refusal the candidate is looked up: absent, or present with `written` set. Present without `written` is the defect K-9f named: the fix adds the candidate only after its text is copied (the order of the two steps in `cf_ks_add_candidate`, `lib/config/src`; find with `grep -rn "cf_ks_add_candidate" lib/config/src`), and its guarantee in `cf_keyspace.h` becomes `strong`.
 * **files**: `lib/config/tests/test_oom_paths.c`, `lib/config/tests/oom_paths.txt`, the key-space source and `lib/config/include/configforge/cf_keyspace.h` if the defect is fixed; `CHANGELOG.md` ("### Fixed" when it is).
 * **steps**:
-  1. `git switch -c work/K-9j` from `batch`.
+  1. `git switch -c work/K-9j` from `dev`.
   2. The two cases; **see them fail** (or pass, and say so under notes).
   3. The fixes, each its own commit; `ctest --preset default -R "test_oom|gate.oom|gate.guarantees"` exit 0, and the same in `sanitize`.
   4. Format; codemap and apiref last; ACCEPT.
@@ -762,7 +764,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **D-239**: "**D-239 — The library writes a system error's text from its own table.** `strerror` may share one buffer between threads (CERT CON33-C); `strerror_r` differs between XSI, GNU and Windows. A fixed English table, `error <n>` beyond it. Rejected: `strerror_r` with feature macros (two signatures to test on every libc); a lock around `strerror` (a lock in a reader)."
 * **files**: `lib/platform/src/errno_text.c` (new), the platform's private header, `lib/platform/src/file_layer.c`, `lib/platform/src/posix/posix.c`, the CMake list of platform sources (`git grep -n "file_layer.c" -- "*.cmake" CMakeLists.txt`), `lib/platform/tests/` (a test of the table: `ENOENT`'s text, an unknown code's `error 99999`, a buffer of 8 bytes cut and terminated), `docs/compliance/cert.txt` and `docs/compliance/Cert.md` (generated); last: `CHANGELOG.md` ("### Fixed"), `docs/Decisions.md`.
 * **steps**:
-  1. `git switch -c work/K-9k` from `batch`. The test of the table; **see it fail** (no such function).
+  1. `git switch -c work/K-9k` from `dev`. The test of the table; **see it fail** (no such function).
   2. `errno_text.c`, the header line, the four call sites; `git grep -n "strerror" lib` prints nothing.
   3. The CON33-C row; regenerate `Cert.md`; `ctest --preset default -R "platform|file|gate.cert|gate.guarantees"` exit 0; the `none` preset builds and its tests pass.
   4. Format; codemap and apiref last; ACCEPT.
@@ -850,6 +852,29 @@ feature is only a macro that is empty under C89.
    `bugprone-unused-return-value` on the library itself; K-9b's injected
    faults also check that each failure returns the right code.
 
+<a id="k-12"></a>
+## K-12 - A decimal read on x87 is rounded once, as on every other machine
+
+* **id**: K-12
+* **goal**: `cf_text_to_f64("0.1", 3, &d, NULL)` gives the double nearest 0.1 (and `"1E-3"` the one nearest 0.001) when the compiler keeps doubles in x87's 80-bit registers (i386 with `-mfpmath=387`, the default for `i686-linux-gnu-gcc`), as it does with SSE2 and on every 64-bit target.
+* **why**: CI's `targets` job (L-17, run 46185229321, 2026-11-28) ran `test_numeric` on i386 under qemu and two checks failed: `parse 0.1` and `parse 1E-3` (`lib/numeric/tests/test_numeric.c:100-104`). The arithmetic of `cf_text_to_f64` (`lib/numeric/src/numeric.c:725`) is done in registers wider than `double` and rounded a second time when stored, so a halfway case lands on the wrong neighbour. The `targets` job builds i386 with `-msse2 -mfpmath=sse` (cmake/toolchains/i386-linux.cmake) until this card lands, so that it shows word size and byte order meanwhile.
+* **needs**: L-17
+* **size**: medium
+* **version**: 2.1.0
+* **status**: open
+* **decided**:
+  * The fix is in `lib/numeric/src/numeric.c`: every intermediate of the decimal-to-binary conversion that must be a `double` is stored as one before it is used again (a `volatile double` store, or the conversion done in integers as the halfway path at `numeric.c:637` already does), so the result is the same bits with x87 and SSE2. No compiler flag in the library's own build is the fix: a program builds the library with its own flags.
+  * The test is the existing pair of checks, run in a build with `-m32 -mfpmath=387` on an x86-64 Linux host (no emulator needed): a new CI step in the `targets` job, or a `check.x87` test that builds `test_numeric` that way where the compiler accepts `-m32` (skipped with a reason elsewhere).
+  * When it passes, the i386 toolchain file's `CMAKE_C_FLAGS_INIT` line and its comment are removed.
+* **files**: `lib/numeric/src/numeric.c`, `lib/numeric/tests/test_numeric.c` (only if a case is added), `cmake/toolchains/i386-linux.cmake`, `.github/workflows/ci.yml` or `tests/check/x87/`, `CHANGELOG.md`.
+* **steps**:
+  1. `git switch -c work/K-12` from `dev`. Build `test_numeric` with `-m32 -mfpmath=387` (`gcc-multilib` in WSL if present, else in CI only): **see it fail** on `parse 0.1`.
+  2. Find the intermediate that is rounded twice (print `%a` of each step under both flag sets), store it as a `double`, and see both builds pass.
+  3. The CI step or check, the toolchain line removed, CHANGELOG under 2.1.0 "Fixed".
+* **accept**: `test_numeric` passes in the default preset and with `-m32 -mfpmath=387`; the `targets` job's i386 build has no `-mfpmath` flag and is green.
+* **stop if**: storing intermediates as `double` changes a result of the existing tests on x86-64 (the conversion is then wrong somewhere else: report it).
+* **docs**: CHANGELOG.md.
+
 <a id="k-10a"></a>
 ## K-10a - A number's text, kept when the program asks
 
@@ -870,7 +895,7 @@ feature is only a macro that is empty under C89.
   * **Rejected**: keeping the text always (memory for every user who does not need it); a big-number type of our own (an external dependency or a library inside the library).
 * **files**: `lib/config/include/configforge/configforge.h`, the builder and store sources found by the grep above, `lib/config/tests/test_number_text.c` (new), the bindings' sources and tests, then `docs/Guide.md` (a section "Numbers beyond double"), `CHANGELOG.md`, `docs/API.md` and `docs/Codemap.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-10a main`. Test first: `test_number_text.c` reads `{"a": 6.62607015e-34, "b": 12345678901234567890, "c": 1_000}` (JSON for a and b as JSON allows, TOML for c) with `keep_text` on and off; asserts the texts, NULL with the defaults, and the arena size equal with the defaults.
+  1. `git switch -c work/K-10a dev`. Test first: `test_number_text.c` reads `{"a": 6.62607015e-34, "b": 12345678901234567890, "c": 1_000}` (JSON for a and b as JSON allows, TOML for c) with `keep_text` on and off; asserts the texts, NULL with the defaults, and the arena size equal with the defaults.
   2. See it fail: `ctest --preset default -R number_text --output-on-failure | tail -n 20`.
   3. The options struct and its init; the text carried and stored; the getter. `ctest --preset default` exit 0.
   4. Bindings and their tests; the Guide section.
@@ -895,7 +920,7 @@ feature is only a macro that is empty under C89.
   * **Rejected**: changing either default (the maintainer, 2026-11-27).
 * **files**: `lib/numeric/src/` (the float reader, found by `grep -rn "cf_text_to_f64" lib/numeric`), the TOML and YAML readers and writers in `lib/serialize/`, `lib/config/tests/test_number_options.c` (new), then `docs/Guide.md` ("Numbers beyond double"), `CHANGELOG.md`, generated docs.
 * **steps**:
-  1. `git switch -c work/K-10b main`. Test: `1e-400` with each underflow value; `inf`, `-inf`, `nan` in TOML and `.inf`, `.nan` in YAML with each nonfinite value; defaults equal to today's results.
+  1. `git switch -c work/K-10b dev`. Test: `1e-400` with each underflow value; `inf`, `-inf`, `nan` in TOML and `.inf`, `.nan` in YAML with each nonfinite value; defaults equal to today's results.
   2. See it fail: `ctest --preset default -R number_options --output-on-failure | tail -n 20`.
   3. The change; `ctest --preset default` exit 0; the conformance suites unchanged (`ctest --preset default -R conformance`).
   4. Format; codemap and apiref last; ACCEPT; commit `K-10b: underflow and infinity as options, the defaults as today`.
@@ -923,7 +948,7 @@ feature is only a macro that is empty under C89.
   * **Rejected**: a big-number type of our own (a library inside the library, or a dependency); reading such a number as a `double` (it loses digits and would change what a program is told); making this the default (the maintainer: defaults of numbers do not change).
 * **files**: `lib/config/include/configforge/configforge.h`, `lib/config/include/configforge/cf_keyspace.h`, the number readers found by `grep -rn "CF_REASON_NUMBER_RANGE" lib --include=*.c`, `lib/serialize/src/json.c`, `lib/serialize/src/toml.c`, `lib/serialize/src/yaml.c` and the emitters beside them, `lib/config/tests/test_number_overflow.c` (new), the bindings' sources and tests, then `docs/Guide.md` ("Numbers beyond double"), `CHANGELOG.md`, `docs/API.md` and `docs/Codemap.md` (generated).
 * **steps**:
-  1. `git switch -c work/K-10c-m main` (after K-10a and K-10b). Test first: `test_number_overflow.c` reads `{"a": 123456789012345678901234567890, "b": 1e999, "c": -9223372036854775809, "d": 42}` as JSON and the same in TOML and YAML, with the default (refused: `CF_REASON_NUMBER_RANGE`, the same message as before this card, byte for byte), with `CF_OVERFLOW_TEXT` (a, b, c read as text and by `cf_get_number_text`, d an int), with a definition of type int on `a` (refused), with a text definition (accepted), and `cf_emit` back to JSON, TOML and YAML (the literal, bare) and to CBOR (`CF_E_CONVERT`).
+  1. `git switch -c work/K-10c-m dev` (after K-10a and K-10b). Test first: `test_number_overflow.c` reads `{"a": 123456789012345678901234567890, "b": 1e999, "c": -9223372036854775809, "d": 42}` as JSON and the same in TOML and YAML, with the default (refused: `CF_REASON_NUMBER_RANGE`, the same message as before this card, byte for byte), with `CF_OVERFLOW_TEXT` (a, b, c read as text and by `cf_get_number_text`, d an int), with a definition of type int on `a` (refused), with a text definition (accepted), and `cf_emit` back to JSON, TOML and YAML (the literal, bare) and to CBOR (`CF_E_CONVERT`).
   2. See it fail: `ctest --preset default -R number_overflow --output-on-failure | tail -n 20`.
   3. The member, the flag, the readers' branch, the emitters; `ctest --preset default` exit 0; `ctest --preset default -R conformance` unchanged.
   4. Bindings and their tests; the Guide section.

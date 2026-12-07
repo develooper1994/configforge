@@ -1,0 +1,4 @@
+server.prot = 1
+server.port = 70000
+log.level = "loud"
+old.key = 1

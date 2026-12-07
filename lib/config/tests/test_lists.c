@@ -1001,7 +1001,7 @@ static cf_bool list_store_write(const cf_source* s, const cf_write_item* items,
 
 static const cf_source_vtable list_store_vt = {
     sizeof(cf_source_vtable), "test-store", list_store_load, NULL, NULL,
-    list_store_write};
+    list_store_write,         NULL};
 
 static cf_config* list_write_build(cf_bool rename, cf_error* err) {
     static const cf_pair file[] = {{"tags.count", "1"}, {"tags.0", "file"}};

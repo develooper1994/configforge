@@ -1056,6 +1056,37 @@ class Builder {
         return *this;
     }
 
+    /* A file whose "$include" and "$import" members read other files
+       (cf_builder_file_with, D-228; experimental in 2.1). `extensions`
+       names what is on, as cf_extensions_parse reads it ("include,import",
+       "all"); `root` is the directory the file loader may reach (0: the
+       file's own) and `maxDepth` how deep includes nest (0: unlimited; 16
+       is the library's default). A name that is not an extension is
+       refused by create(). Named as it is because fileWith is the codec's. */
+    Builder& fileWithOptions(const char* name, int rank, const char* path,
+                             const char* extensions, const char* root = 0,
+                             size_t maxDepth = 16, unsigned flags = 0,
+                             const char* format = 0) {
+        if (b_) {
+            cf_file_source_options o;
+            unsigned               bits = 0;
+
+            cf_file_source_options_init(&o);
+            /* A bit no extension has makes the builder refuse the call, with
+               its own message, for a name it could not read. */
+            o.extensions =
+                (extensions != 0 && cf_extensions_parse(extensions, &bits, 0))
+                    ? bits
+                    : 0x80000000u;
+            o.format    = format;
+            o.flags     = flags;
+            o.root      = root;
+            o.max_depth = maxDepth;
+            (void)cf_builder_file_with(b_, name, rank, path, &o);
+        }
+        return *this;
+    }
+
     /* A codec for the files and directories added after it, and for
        emit (cf_builder_codec, D-68). */
     Builder& codec(const struct cf_codec* c) {

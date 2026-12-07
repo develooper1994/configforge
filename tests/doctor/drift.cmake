@@ -2,7 +2,7 @@
 # The reports are written here, by hand, in the shape a report has; the one
 # case that needs digests made under different keys uses the fixtures'.
 
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.20)
 
 set(work "${CMAKE_CURRENT_BINARY_DIR}")
 set(dir "${work}/drift")
@@ -16,8 +16,12 @@ function(
   name
   value
   definition)
+  set(source "env")
+  if(ARGC GREATER 4)
+    set(source "${ARGV4}")
+  endif()
   set(${result}
-      "\"${name}\":{${definition}\"candidates\":[{\"source\":\"env\",\"value\":\"${value}\"}],\"selected\":{\"source\":\"env\"}}"
+      "\"${name}\":{${definition}\"candidates\":[{\"source\":\"${source}\",\"value\":\"${value}\"}],\"selected\":{\"source\":\"${source}\"}}"
       PARENT_SCOPE)
 endfunction()
 
@@ -30,15 +34,31 @@ function(
   pass
   flag)
   key(port server.port 8080 "")
-  key(lvl log.level "${level}" "")
-  key(pw db.password "${pass}"
-      "\"definition\":{\"type\":\"text\",\"sensitive\":true},")
+  set(source "env")
+  set(kind "env")
+  if(ARGC GREATER 4)
+    set(source "${ARGV4}")
+    set(kind "${ARGV5}")
+  endif()
+  key(lvl
+      log.level
+      "${level}"
+      ""
+      "${source}")
+  key(pw
+      db.password
+      "${pass}"
+      "\"definition\":{\"type\":\"text\",\"sensitive\":true},"
+      "${source}")
   set(keys "${port},${lvl},${pw}")
   if(NOT flag STREQUAL "")
     key(fl feature.flag "${flag}" "")
     set(keys "${keys},${fl}")
   endif()
-  file(WRITE "${dir}/${file}" "{\"configforge_report\":1,\"keys\":{${keys}}}")
+  file(
+    WRITE "${dir}/${file}"
+    "{\"configforge_report\":1,\"sources\":[{\"name\":\"${source}\",\"kind\":\"${kind}\",\"rank\":0}],\"keys\":{${keys}}}"
+  )
 endfunction()
 
 # Run Doctor in `wd`; leaves rc, out, err and all (both) set.
@@ -282,4 +302,99 @@ if(NOT rc EQUAL 1)
 endif()
 want("db\\.password +differs \\(by digest\\)")
 
+# 13. Equal values can drift by origin kind, including redacted values.
+host(
+  web-1.json
+  info
+  MARKER-FLEET-ONE
+  on
+  env-one
+  env)
+host(
+  web-2.json
+  info
+  MARKER-FLEET-ONE
+  on
+  env-two
+  env)
+host(
+  web-3.json
+  info
+  MARKER-FLEET-ONE
+  on
+  settings
+  file)
+set(hosts web-1.json web-2.json web-3.json)
+drift(0 ${hosts})
+refuse("log\\.level")
+drift(1 ${hosts} --by-source)
+want(
+  "DRIFT +warning +log\\.level +differs: 'info' from file in web-3\\.json; 'info' from env in web-1\\.json, web-2\\.json"
+)
+want("value 1 from env in web-1\\.json, web-2\\.json")
+refuse("MARKER")
+set(expected "${all}")
+
+# 14. The list can supply all reports, or follow the command-line paths.
+set(path "${dir}/hosts.txt")
+file(
+  CONFIGURE
+  OUTPUT
+  "${path}"
+  CONTENT
+  "# hosts\nweb-1.json\n\nweb-2.json\nweb-3.json\n"
+  NEWLINE_STYLE
+  CRLF)
+drift(1 --files-from hosts.txt --by-source)
+if(NOT all STREQUAL expected)
+  fail("drift from a list differs from drift over positional arguments")
+endif()
+execute_process(
+  COMMAND ${DOCTOR} drift --files-from - --by-source
+  INPUT_FILE "${path}"
+  WORKING_DIRECTORY "${dir}"
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE out
+  ERROR_VARIABLE err)
+set(all "${out}${err}")
+if(NOT rc EQUAL 1 OR NOT all STREQUAL expected)
+  fail("drift from standard input differs from drift over positional arguments")
+endif()
+file(WRITE "${path}" "web-2.json\nweb-3.json")
+drift(
+  1
+  web-1.json
+  --files-from
+  hosts.txt
+  --by-source)
+if(NOT all STREQUAL expected)
+  fail("drift from positional arguments followed by a list differs")
+endif()
+
+string(REPEAT "x" 5000 long_path)
+file(WRITE "${path}" "${long_path}\n")
+drift(2 --files-from hosts.txt)
+want("doctor: hosts\\.txt: a path is longer than 4095 bytes")
+drift(2 --files-from missing.txt)
+want("doctor: cannot read missing\\.txt")
+file(WRITE "${path}" "web-1.json\n")
+drift(2 --files-from hosts.txt)
+want("a set needs at least two reports")
+doctor_run(
+  "${dir}"
+  diff
+  web-1.json
+  web-2.json
+  --files-from
+  hosts.txt)
+if(NOT rc EQUAL 2)
+  fail("doctor diff --files-from: exit ${rc}, not 2")
+endif()
+want("ConfigForge Doctor")
+string(REPEAT "web-1.json\n" 1025 too_many)
+file(WRITE "${path}" "${too_many}")
+drift(2 --files-from hosts.txt)
+want("at most 1024 reports, not 1025")
+
+file(REMOVE_RECURSE "${dir}")
 message("doctor drift: clean")

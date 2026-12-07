@@ -396,7 +396,212 @@ static void test_own_unit(void) {
     cf_config_free(c);
 }
 
+#if CF_WITH_JSON
+static void test_schema_custom_unit(void) {
+    static const char schema[] =
+        "{\"type\":\"object\",\"properties\":{"
+        "\"clock\":{\"type\":\"integer\",\"x-unit\":\"tick\"}}}";
+    cf_arena*     ar = cf_arena_new(NULL, 0);
+    cf_defset     ds;
+    cf_unit       tick;
+    cf_error      err = CF_ERROR_INIT;
+    const cf_def* def;
+
+    if (ar == NULL || !cf_defset_init(&ds, ar, 0)) {
+        check(0, "the custom unit definition set is created");
+        cf_arena_free(ar);
+        return;
+    }
+    memset(&tick, 0, sizeof tick);
+    cf_unit_options_init(&tick.options);
+    tick.size   = sizeof tick;
+    tick.name   = "tick";
+    tick.parse  = tick_parse;
+    tick.format = tick_format;
+
+    check(!cf_defset_unit(&ds, cf_unit_duration_get()), "a built-in name is taken");
+    check(cf_defset_unit(&ds, &tick), "the custom unit is registered");
+    check(!cf_defset_unit(&ds, &tick), "a duplicate name is refused");
+    check(cf_defset_schema(&ds, schema, sizeof schema - 1, "tick.json", &err),
+          "the schema reads the registered unit");
+    def = cf_defset_find(&ds, "clock", 5);
+    check(def != NULL && def->unit == &tick, "the definition uses the registered unit");
+    cf_error_clear(&err);
+    cf_arena_free(ar);
+}
+
+static const char unit_schema[] =
+    "{\"type\":\"object\",\"properties\":{"
+    "\"timeout\":{\"type\":\"integer\",\"x-unit\":\"duration\"},"
+    "\"bytes\":{\"type\":\"integer\",\"x-unit\":\"size\"}}}";
+
+static cf_builder* schema_builder(void) {
+    cf_builder* b = cf_build(NULL);
+
+    check(cf_builder_schema(b, unit_schema, sizeof unit_schema - 1, "units.json"),
+          "the schema accepts both units");
+    return b;
+}
+
+static void check_unit_values(const cf_config* c, const char* source,
+                              const cf_error* err) {
+    if (c == NULL) {
+        printf("  %s: %s\n", source, err->message);
+    }
+    check(c != NULL, source);
+    if (c != NULL) {
+        check(cf_get_int(c, "timeout", 0) == 5400000, "the duration is 5400000 ms");
+        check(cf_get_int(c, "bytes", 0) == 536870912, "the size is 536870912 bytes");
+    }
+}
+
+static cf_config* schema_from_doc(const char* format, const char* doc, cf_error* e) {
+    cf_builder* b = schema_builder();
+
+    check(
+        cf_builder_document(b, format, CF_RANK_USER_FILE, doc, strlen(doc), format, 0),
+        "the reader accepts its document");
+    return cf_builder_create(b, e);
+}
+
+static void test_schema_readers(void) {
+    static const struct {
+        const char* format;
+        const char* doc;
+    } docs[] = {
+        {"json", "{\"timeout\":\"1h30m\",\"bytes\":\"512MiB\"}"},
+#if CF_WITH_TOML
+        {"toml", "timeout = \"1h30m\"\nbytes = \"512MiB\"\n"},
+#endif
+#if CF_WITH_YAML
+        {"yaml", "timeout: 1h30m\nbytes: 512MiB\n"},
+        {"yaml", "timeout: \"1h30m\"\nbytes: \"512MiB\"\n"},
+#endif
+#if CF_WITH_INI
+        {"ini", "timeout=1h30m\nbytes=512MiB\n"},
+#endif
+#if CF_WITH_PROPERTIES
+        {"properties", "timeout=1h30m\nbytes=512MiB\n"},
+#endif
+#if CF_WITH_XML
+        {"xml", "<config><timeout>1h30m</timeout><bytes>512MiB</bytes></config>"},
+#endif
+    };
+    static char  e0[] = "MYAPP_TIMEOUT=1h30m", e1[] = "MYAPP_BYTES=512MiB";
+    static char* env[]  = {e0, e1, NULL};
+    static char  cli0[] = "myapp", cli1[] = "--timeout", cli2[] = "1h30m";
+    static char  cli3[] = "--bytes", cli4[] = "512MiB";
+    static char* cli[] = {cli0, cli1, cli2, cli3, cli4, NULL};
+    cf_error     err   = CF_ERROR_INIT;
+    cf_builder*  b;
+    cf_config*   c;
+    size_t       i;
+
+    for (i = 0; i < sizeof docs / sizeof docs[0]; ++i) {
+        c = schema_from_doc(docs[i].format, docs[i].doc, &err);
+        check_unit_values(c, docs[i].format, &err);
+        cf_config_free(c);
+        cf_error_clear(&err);
+    }
+    b = schema_builder();
+    check(cf_builder_env(b, "env", CF_RANK_ENV, "MYAPP_", env), "the env is added");
+    c = cf_builder_create(b, &err);
+    check_unit_values(c, "environment units", &err);
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    b = schema_builder();
+    check(cf_builder_cli(b, "cli", CF_RANK_CLI, 5, cli), "the cli is added");
+    c = cf_builder_create(b, &err);
+    check_unit_values(c, "command line units", &err);
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+#if CF_WITH_DOTENV
+    check(spill("cf_units.env", "MYAPP_TIMEOUT=1h30m\nMYAPP_BYTES=512MiB\n"),
+          "wrote the dotenv fixture");
+    b = schema_builder();
+    check(
+        cf_builder_dotenv(b, "dotenv", CF_RANK_USER_FILE, "cf_units.env", "MYAPP_", 0),
+        "the dotenv file is added");
+    c = cf_builder_create(b, &err);
+    check_unit_values(c, "dotenv units", &err);
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)remove("cf_units.env");
+#endif
+}
+
+#if CF_WITH_EMIT || CF_WITH_REPORT
+static void test_schema_output(void) {
+    static char out[8192];
+    cf_error    err = CF_ERROR_INIT;
+    cf_config*  c   = schema_from_doc("json",
+                                      "{\"timeout\":\"1h30m\","
+                                      "\"bytes\":\"512MiB\"}",
+                                      &err);
+
+    check(c != NULL, "the unit contract builds for output");
+    if (c == NULL) {
+        cf_error_clear(&err);
+        return;
+    }
+#if CF_WITH_REPORT
+    check(cf_report(c, NULL, out, sizeof out) < sizeof out, "the report fits");
+    has(out, "\"unit\": \"duration\"", "the report gives the duration's unit");
+    has(out, "\"unit\": \"size\"", "the report gives the size's unit");
+#endif
+#if CF_WITH_EMIT
+    {
+        cf_config* back;
+
+        check(cf_emit(c, "json", CF_EMIT_ALL, 0, out, sizeof out, &err) < sizeof out,
+              "the emitted document fits");
+        has(out, "5400000", "the emitted duration is a base-unit integer");
+        has(out, "536870912", "the emitted size is a base-unit integer");
+        back = schema_from_doc("json", out, &err);
+        check_unit_values(back, "emitted units read back", &err);
+        cf_config_free(back);
+    }
+#endif
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+#endif
+#endif
+
+/* cf_def_refusal (D-115): the kind and nothing else; a wrong type holds. */
+static void test_def_refusal(void) {
+    cf_def   d;
+    cf_value v;
+
+    cf_def_init(&d, CF_TYPE_INT, "port");
+    d.has_range = CF_TRUE;
+    d.imin      = 1;
+    d.imax      = 65535;
+    cf_value_int(&v, 8080);
+    check(cf_def_refusal(&d, &v) == CF_REFUSAL_NONE, "a port in range holds");
+    cf_value_int(&v, 70000);
+    check(cf_def_refusal(&d, &v) == CF_REFUSAL_RANGE,
+          "a port above its range is refused");
+    cf_value_text(&v, "70000", 5);
+    check(cf_def_refusal(&d, &v) == CF_REFUSAL_NONE, "a text for an int is not judged");
+
+    cf_def_init(&d, CF_TYPE_TEXT, "level");
+    d.flags = CF_SENSITIVE;
+    {
+        static const char* const allowed[] = {"debug", "info", NULL};
+        d.allowed                          = allowed;
+        cf_value_text(&v, "info", 4);
+        check(cf_def_refusal(&d, &v) == CF_REFUSAL_NONE, "a permitted spelling holds");
+        cf_value_text(&v, "trace", 5);
+        check(cf_def_refusal(&d, &v) == CF_REFUSAL_ALLOWED,
+              "another spelling is refused, sensitive or not");
+    }
+}
+
 int main(void) {
+    test_def_refusal();
     test_textual();
     test_bare_and_default();
     test_typed();
@@ -409,5 +614,12 @@ int main(void) {
     test_definition();
     test_old_layout();
     test_own_unit();
+#if CF_WITH_JSON
+    test_schema_custom_unit();
+    test_schema_readers();
+#if CF_WITH_EMIT || CF_WITH_REPORT
+    test_schema_output();
+#endif
+#endif
     return cf_test_done();
 }

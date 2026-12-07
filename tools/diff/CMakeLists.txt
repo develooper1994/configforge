@@ -1,5 +1,7 @@
 add_executable(configforge_diff main.c)
-target_link_libraries(configforge_diff PRIVATE configforge_serialize)
+target_link_libraries(configforge_diff PRIVATE configforge)
+# The contract is read through the definition set (D-51, D-88).
+target_compile_definitions(configforge_diff PRIVATE CF_INTERNAL_API=1)
 set_target_properties(
   configforge_diff
   PROPERTIES C_STANDARD 90
@@ -19,7 +21,7 @@ if(WIN32 AND BUILD_SHARED_LIBS)
     POST_BUILD
     COMMAND
       ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge_serialize>
-      $<TARGET_FILE_DIR:configforge_diff>
+      $<TARGET_FILE:configforge> $<TARGET_FILE_DIR:configforge_diff>
     VERBATIM)
 endif()
 # An installed shared build finds the library by its run path.

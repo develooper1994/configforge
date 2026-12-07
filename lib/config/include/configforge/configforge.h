@@ -64,7 +64,8 @@ typedef struct cf_config  cf_config;
  *
  * cf_app reads no file. For files, start from cf_app_builder, which
  * holds the same two sources, and add cf_builder_file at
- * CF_RANK_USER_FILE or CF_RANK_SYS_FILE. Both take the command line as
+ * CF_RANK_USER_FILE or CF_RANK_SYS_FILE, or call cf_builder_app_files,
+ * which reads the platform's places. Both take the command line as
  * UTF-8. Neither expands response files (@file): an argument that starts
  * with @ is an ordinary argument, so an untrusted one cannot inject
  * options or tell which files exist. Expansion is opt-in, on a builder:
@@ -136,6 +137,41 @@ CF_NODISCARD CF_API cf_builder* cf_app_builder(const char* name, int argc,
  command line. */
 CF_API cf_bool cf_builder_response_files(cf_builder* b);
 
+/* Adds a program's files from where its platform keeps them (2.1, D-124), as
+ * ordinary optional file sources, each named by its path, so that a path
+ * looked at and empty is in cf_inspect and the report. `name` is the
+ * program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - , not "." or "..";
+ * `format` is a name a codec of this build knows, and the extension: the
+ * file is config.<format>. The environment is the builder's (the one
+ * cf_builder_env was given, else the process's).
+ *
+ *   POSIX    system: each of the first three absolute entries of
+ *            $XDG_CONFIG_DIRS, else /etc; user: $XDG_CONFIG_HOME, else
+ *            $HOME/.config
+ *   Windows  %PROGRAMDATA% and %APPDATA%
+ *   macOS    /Library/Application Support and ~/Library/Application Support
+ *
+ * under <base>/<name>/: config.<format>, and for a system base conf.d/. A
+ * value that is not an absolute path is ignored. The k-th system file is
+ * rank CF_RANK_SYS_FILE + 3k, its conf.d CF_RANK_SYS_DROPIN + 3k; the
+ * user's file is CF_RANK_USER_FILE. A program that adds sources of its own
+ * between 28 and 36 shares that band. cf_app is unchanged.
+ * Guarantee: basic. A refused name or format fails the builder (CF_E_POLICY),
+ * which cf_builder_create reports; CF_FALSE for a NULL or failed builder. */
+CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* name,
+                                                   const char* format);
+
+/* The configuration profile the program ran under (D-120): the text key
+ * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
+ * when cf_builder_app_files was called, which then also reads
+ * config.<profile>.<format> beside each base file, ranked just above it (the
+ * user's at CF_RANK_USER_PROFILE, a system's at 29 + 3k). A name is 1 to 32
+ * bytes of letters, digits, '_' and '-'; another text fails the builder
+ * (CF_E_POLICY). The report's `profile` is this unless the caller's
+ * cf_report_info names one. NULL for none or a NULL `c`; owned by `c`.
+ * Guarantee: nothrow. A read; the pointer lives as long as `c`. */
+CF_EXPERIMENTAL(2, 1) const char* cf_profile(const cf_config* c);
+
 /* Frees a builder that will not be created; a cf_build_in arena is the
    caller's and is left alone.
    Guarantee: nothrow. A NULL builder is accepted; the builder is consumed. */
@@ -167,6 +203,87 @@ CF_API cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int arg
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_file(cf_builder* b, const char* name, int rank,
                                const char* path, const char* format, unsigned flags);
+
+/* The extensions a file source can turn on (D-228), bits of
+   cf_file_source_options.extensions. Each keeps the format standard: the
+   syntax is a plain key of TOML, JSON or YAML, so every other tool still
+   reads the file. CF_EXT_REF: ${key}, on by default, as it always was.
+   CF_EXT_INCLUDE: "$include", the whole of another document. CF_EXT_IMPORT:
+   "$import", a part of another, by a JSON Pointer. CF_EXT_EXPR: reserved for
+   simple expressions (Y-41-m). */
+#define CF_EXT_REF 1u
+#define CF_EXT_INCLUDE 2u
+#define CF_EXT_IMPORT 4u
+#define CF_EXT_EXPR 8u
+
+/* What reads a document an `$include` or `$import` names, so that a
+   program can serve one from memory, an archive or a store. `ref` is the
+   name as written, `from` the name of the document that holds it. The
+   function reads the document into `ar`, sets `out` (its bytes and the
+   name the places of its keys show) and `*name` to the real name, which
+   is what a document it includes is resolved against. CF_FALSE with `err`
+   set. NULL in the options: the file loader. */
+typedef struct cf_include_loader {
+    size_t size;
+    cf_bool (*load)(void* ctx, const char* from, const char* ref, cf_arena* ar,
+                    cf_blob* out, const char** name, cf_error* err);
+    void* ctx;
+} cf_include_loader;
+
+/* The options of a file source (D-51: `size` first, a member read only where
+   it reaches); cf_file_source_options_init sets every member to its default,
+   and a program sets the ones it wants.
+     size:       sizeof(cf_file_source_options), set by the init.
+     format:     as cf_builder_file's: NULL is the name's extension, then the
+                 content.
+     flags:      as cf_builder_file's (CF_OPTIONAL, the encoding bits); 0.
+     extensions: CF_EXT_* bits; CF_EXT_REF by default: include and import off.
+     max_depth:  how deep includes and imports nest; 16 by default, 0 is
+                 unlimited, chosen explicitly.
+     root:       the directory the file loader may reach; NULL by default: the
+                 source file's own directory (none for a document in memory).
+     loader:     what reads a referenced document; NULL by default: the file
+                 loader. */
+typedef struct cf_file_source_options {
+    size_t                   size;
+    const char*              format;
+    unsigned                 flags;
+    unsigned                 extensions;
+    size_t                   max_depth;
+    const char*              root;
+    const cf_include_loader* loader;
+} cf_file_source_options;
+
+/* Guarantee: nothrow. A NULL `o` is ignored. */
+CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o);
+
+/* clang-format off */
+/* A file as a source, with options. `o` NULL is cf_builder_file(b, name, rank, path,
+   NULL, 0); cf_builder_file is this call over the matching options. A path whose last
+   two extensions are `.cfx.` and a format's (`app.cfx.toml`) also turns CF_EXT_INCLUDE
+   and CF_EXT_IMPORT on, in either call. With include and import on, a table that holds
+   `"$include": "base.toml"` (the whole document) or `"$import": "shared.yaml#/db"` (a
+   part, by RFC 6901) reads that document at the member's place, from the file's own
+   directory and below (`root`), `max_depth` deep, a cycle always refused; a changed
+   included file is noticed by cf_changed and the watchers. An `extensions` that clears
+   CF_EXT_REF or sets CF_EXT_EXPR is refused (CF_E_CAPABILITY), as is an options `size`
+   that does not reach `flags` (a member is read only where `size` reaches it).
+   Guarantee: basic. the failure is held by the builder; cf_builder_create reports it. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
+    cf_builder* b, const char* name, int rank, const char* path,
+    const cf_file_source_options* o);
+/* clang-format on */
+
+/* The extensions a text names, as the bits of cf_file_source_options.extensions:
+   "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
+   and import; lowercase, separated by commas, spaces ignored). An unknown name is
+   CF_E_DEFINITION, listing the four; `expr` is CF_E_CAPABILITY until it is built. The
+   one place the names are read, for `configforge gen build --extensions` and every
+   binding.
+   Guarantee: strong. `*bits` is written only on success. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_extensions_parse(const char* text,
+                                                               unsigned*   bits,
+                                                               cf_error*   err);
 
 /* A document the program holds in memory - fetched from a server,
    embedded in the binary, read from a database - as a source (D-73).
@@ -500,6 +617,17 @@ static inline cf_bool cf_define_tl_(cf_builder* b, const char* k, const char* d,
 
 /* Guarantee: nothrow. */
 CF_API void cf_builder_unknown(cf_builder* b, cf_unknown_policy policy);
+
+/* What a refused value does to every definition the builder holds, those a
+   schema loaded included: call it after they are defined. CF_INVALID_STRICT
+   (the default of a definition) fails cf_builder_create at the first refused
+   value; CF_INVALID_FALLBACK refuses the candidate, keeps it in the chain
+   with its reason, and goes on, so a report can say what was refused (D-214).
+   Definitions added afterwards keep their own choice. A NULL builder or a
+   mode that is neither is ignored. */
+
+/* Guarantee: nothrow. */
+CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
 
 /* Where what deserves a log line and is not an error goes (cf_log.h):
    unknown keys under CF_UNKNOWN_WARN, deprecated keys in use, values

@@ -1,0 +1,6 @@
+#compdef myapp
+_arguments \
+    '--log.level=[How much to log.]:VALUE:(debug info warn very\ quiet \*.json)' \
+    '--password=[password]:VALUE:' \
+    '--port=[The port to listen on\: it'\''s `\[1..65535\]`.]:VALUE:' \
+    '--verbose[Say more.]'

@@ -13,7 +13,8 @@ function(configforge_add_consumer_gates)
     NAME consumer.nodiscard
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
-      -DCC=${CMAKE_C_COMPILER} -DCC_ID=${CMAKE_C_COMPILER_ID} -P
+      -DCC=${CMAKE_C_COMPILER} -DCC_ID=${CMAKE_C_COMPILER_ID}
+      "-DSYSROOT=${CMAKE_SYSROOT}" -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/ConsumerNodiscard.cmake)
 endfunction()
 
@@ -92,6 +93,12 @@ function(configforge_add_gates tgt)
       -DLAYERS=${CMAKE_BINARY_DIR}/layers.cmake -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateLayering.cmake)
 
+  # The table of the helpers the readers write again (docs/Layout.md) is the
+  # one helpers.py writes from the Codemap and helpers.txt (X-18, D-150).
+  add_test(NAME gate.helpers
+           COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
+                   ${CMAKE_SOURCE_DIR}/cmake/gates/GateHelpers.cmake)
+
   # 2. Feature detection macros may appear only in the portability layer:
   #    gate.semgrep (cf-detect-compiler, cf-detect-platform; ConfigForgeFormat).
 
@@ -123,6 +130,7 @@ function(configforge_add_gates tgt)
     Platforms
     Permissions
     Index
+    Decisions
     Dependencies)
     string(TOLOWER "${gate}" lower)
     add_test(NAME gate.${lower}
@@ -240,17 +248,28 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
       -DCC=${CMAKE_C_COMPILER} -DLIB=$<TARGET_FILE:${tgt}>
+      "-DSYSROOT=${CMAKE_SYSROOT}"
+      "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
       -DSANITIZE=${CF_INSTRUMENTED} ${options} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateAmalgamation.cmake)
 
   # 5. No locale-sensitive C library function may be referenced, and
   #    every exported symbol must carry the cf_ prefix.
   if(UNIX)
+    include(GNUInstallDirs)
     add_test(
       NAME gate.install
       COMMAND
         ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
         -DCC=${CMAKE_C_COMPILER} -DWITH_CXX=${CF_WITH_CXX}
+        "-DCROSS=${CMAKE_CROSSCOMPILING}" "-DCXX=${CMAKE_CXX_COMPILER}"
+        "-DTOOLCHAIN=${CMAKE_TOOLCHAIN_FILE}" "-DSYSROOT=${CMAKE_SYSROOT}"
+        "-DSYSROOT_COMPILE=${CMAKE_SYSROOT_COMPILE}"
+        "-DSYSROOT_LINK=${CMAKE_SYSROOT_LINK}" "-DC_FLAGS=${CMAKE_C_FLAGS}"
+        "-DCXX_FLAGS=${CMAKE_CXX_FLAGS}"
+        "-DLINK_FLAGS=${CMAKE_EXE_LINKER_FLAGS}"
+        "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
+        "-DINSTALL_LIBDIR=${CMAKE_INSTALL_LIBDIR}"
         -DSANITIZE=${CF_INSTRUMENTED} -DEXPECT_REAL=$<BOOL:${CF_WITH_REAL}>
         -DEXPECT_JSON=$<BOOL:${CF_WITH_JSON}> -DYAML_LIB=${CF_YAML_LIBRARY}
         -DXML_LIB=${CF_EXPAT_LIBRARY} -DSQLITE_LIB=${CF_SQLITE_LIBRARY}

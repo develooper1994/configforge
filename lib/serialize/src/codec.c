@@ -319,7 +319,7 @@ typedef struct cf_format_info {
 
 static const cf_format_info cf_formats[] = {
     {"ini", ".ini;.cfg;.conf", "CF_WITH_INI", CF_HOLDS_ARRAYS | CF_HOLDS_NUL,
-     (size_t)CF_KEY_MAX - 2u, NO_LIMIT},
+     (size_t)CF_KEY_MAX - 2u, DEPTH_MAX},
     {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {"toml", ".toml", "CF_WITH_TOML",
@@ -349,6 +349,15 @@ const char* cf_format_of_path(const char* path) {
         }
     }
     return NULL;
+}
+
+const char* cf_format_at(size_t i) {
+    size_t n = 0;
+
+    while (cf_formats[n].format != NULL) {
+        ++n;
+    }
+    return (i < n) ? cf_formats[i].format : NULL;
 }
 
 cf_bool cf_format_holds(const char* format, unsigned* holds) {

@@ -34,7 +34,7 @@ set_tests_properties(
 
 # Changing and keeping, and reading without repeating a default,
 # through the wrapper, built the same way.
-foreach(t test_wrapper_write test_wrapper_access)
+foreach(t test_wrapper_write test_wrapper_access test_wrapper_include)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE ${CF_TEST_LIB})
   set_target_properties(

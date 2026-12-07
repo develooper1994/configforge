@@ -1465,6 +1465,12 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
         }
         return yp_block_map(y, (int)(y->p - y->tr.line_start), &pr);
     }
+    /* A block scalar's header is read before anything else: `|` and `>`
+       cannot begin a plain key, and the rest of the line is the header's
+       (a comment glued to it is its message, not a second `: `). */
+    if (((c == '|') || (c == '>')) && (props_inline != 1)) {
+        return yp_block_scalar(y, n, &pr);
+    }
     if (props_inline != 2 && yp_is_key(y)) {
         if (!fresh && !compact) {
             return yp_fail(y, CF_REASON_SYNTAX,
@@ -1475,9 +1481,6 @@ static cf_bool yp_block_node(yp* y, int n, int ctx) {
             return yp_fail(y, CF_REASON_SYNTAX, "a tab cannot indent");
         }
         return yp_block_map(y, (int)(entry - y->tr.line_start), &pr);
-    }
-    if (c == '|' || c == '>') {
-        return yp_block_scalar(y, n, &pr);
     }
     if (c == '*') {
         if (!yp_alias(y, &pr)) {
