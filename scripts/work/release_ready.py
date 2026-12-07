@@ -3,8 +3,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import re
+from pathlib import Path
 
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 BEGIN = "<!-- index begin (scripts/work/index.py) -->"
