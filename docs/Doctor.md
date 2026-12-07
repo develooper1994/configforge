@@ -199,7 +199,7 @@ the baseline mechanism in section 9 handles.
 
 **From a running program.** The program accepts a Unix socket connection in
 its own `poll` loop and passes the accepted descriptor to `cf_serve_report`.
-See [the serving example](../examples/c/serve.c). Doctor writes the value-blind
+See [the serving example](https://github.com/develooper1994/configforge/blob/6b0728a1baf37ae4eef5089713e458a6171f6586/examples/c/serve.c). Doctor writes the value-blind
 report to standard output.
 
 ```sh
