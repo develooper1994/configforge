@@ -66,9 +66,11 @@ static const cf_unit* schema_unit(const cf_defset* ds, const char* name, size_t 
             const struct cf_schema_unit* entry = ds->schema_units;
 
             found = NULL;
-            while ((entry != NULL) && (found == NULL)) {
-                if (schema_name_eq(name, n, entry->unit->name) != CF_FALSE) {
-                    found = entry->unit;
+            while (entry != NULL) {
+                const cf_unit* unit = entry->unit;
+                if (schema_name_eq(name, n, unit->name) != CF_FALSE) {
+                    found = unit;
+                    break;
                 }
                 entry = entry->next;
             }

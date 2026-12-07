@@ -352,7 +352,7 @@ CF_API const char* cf_format_option(const char* format);
    build compiled its codec (cf_codec_at lists the built ones). The one
    list the tools that print or test every format run through. (2.1)
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 1) CF_API const char* cf_format_at(size_t i);
+CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);
 
 /* CF_TRUE and *holds the bits of the format called `format`, whether
    or not this build has its codec; CF_FALSE, *holds untouched, for a

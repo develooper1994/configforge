@@ -224,6 +224,20 @@ static void builder_fail(cf_builder* b, cf_error* e) {
     cf_error_clear(e);
 }
 
+/* A stateful source takes zeroed state in the builder's arena. Keep
+   the allocation failure and the builder's first-error rules together. */
+static void* builder_source_state(cf_builder* b, size_t bytes, const char* source,
+                                  const char* message) {
+    void* state = cf_arena_calloc(b->arena, bytes);
+
+    if (state == NULL) {
+        cf_error e = CF_ERROR_INIT;
+        (void)cf_error_set(&e, CF_E_MEMORY, NULL, source, "%s", message);
+        builder_fail(b, &e);
+    }
+    return state;
+}
+
 static cf_builder* builder_on(cf_arena* ar, cf_bool owns) {
     cf_builder* b;
 
@@ -675,11 +689,9 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
     }
     /* The file source keeps real state, so it comes from the arena
        rather than the inline union the simple sources use. */
-    st = cf_arena_calloc(b->arena, cf_source_file_state_size());
+    st = builder_source_state(b, cf_source_file_state_size(), path,
+                              "no room for a file source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a file source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_file(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -885,11 +897,9 @@ cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank,
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_file_state_size());
+    st = builder_source_state(b, cf_source_file_state_size(), path,
+                              "no room for a file source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a file source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_file_codec(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -908,11 +918,9 @@ cf_bool cf_builder_dotenv(cf_builder* b, const char* name, int rank, const char*
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_dotenv_state_size());
+    st = builder_source_state(b, cf_source_dotenv_state_size(), path,
+                              "no room for a .env source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a .env source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_dotenv(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -932,11 +940,9 @@ cf_bool cf_builder_secrets(cf_builder* b, const char* name, int rank, const char
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_secrets_state_size());
+    st = builder_source_state(b, cf_source_secrets_state_size(), path,
+                              "no room for a secrets source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a secrets source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_secrets(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -956,11 +962,9 @@ cf_bool cf_builder_credentials(cf_builder* b, const char* name, int rank,
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_secrets_state_size());
+    st = builder_source_state(b, cf_source_secrets_state_size(), name,
+                              "no room for a credentials source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, name, "no room for a credentials source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cfi_source_credentials(s, builder_dup(b, name), rank, builder_dup(b, prefix),
@@ -979,11 +983,9 @@ cf_bool cf_builder_registry(cf_builder* b, const char* name, int rank, const cha
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_registry_state_size());
+    st = builder_source_state(b, cf_source_registry_state_size(), root,
+                              "no room for a registry source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, root, "no room for a registry source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_registry(s, builder_dup(b, name), rank, builder_dup(b, root), flags,
@@ -1002,12 +1004,9 @@ cf_bool cf_builder_preferences(cf_builder* b, const char* name, int rank,
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cfi_source_preferences_state_size());
+    st = builder_source_state(b, cfi_source_preferences_state_size(), domain,
+                              "no room for a user defaults source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, domain,
-                     "no room for a user defaults source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cfi_source_preferences(s, builder_dup(b, name), rank, builder_dup(b, domain),
@@ -1026,11 +1025,9 @@ cf_bool cf_builder_store(cf_builder* b, const char* name, int rank, const char* 
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_store_state_size());
+    st = builder_source_state(b, cf_source_store_state_size(), path,
+                              "no room for a store source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a store source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_store(s, builder_dup(b, name), rank, builder_dup(b, path), flags, st,
@@ -1061,11 +1058,9 @@ cf_bool cf_builder_dir(cf_builder* b, const char* name, int rank, const char* pa
         builder_fail(b, &e);
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_dir_state_size());
+    st = builder_source_state(b, cf_source_dir_state_size(), path,
+                              "no room for a directory source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a directory source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_dir(s, builder_dup(b, name), rank, builder_dup(b, path),
@@ -1145,11 +1140,9 @@ cf_bool cf_builder_replay(cf_builder* b, const char* name, int rank, const char*
     if (s == NULL) {
         return CF_FALSE;
     }
-    st = cf_arena_calloc(b->arena, cf_source_replay_state_size());
+    st = builder_source_state(b, cf_source_replay_state_size(), path,
+                              "no room for a replay source");
     if (st == NULL) {
-        cf_error e = CF_ERROR_INIT;
-        cf_error_set(&e, CF_E_MEMORY, NULL, path, "no room for a replay source");
-        builder_fail(b, &e);
         return CF_FALSE;
     }
     if (!cf_source_replay(s, builder_dup(b, name), rank, builder_dup(b, path), flags,

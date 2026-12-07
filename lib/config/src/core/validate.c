@@ -283,17 +283,27 @@ static const char* unit_value(const cf_def* d, cf_candidate* c, cf_value* conver
 static const char* apply_candidate(const cf_def* d, cf_candidate* c,
                                    cf_apply_report* rep, char* reason, size_t rcap,
                                    cf_refusal* kind) {
+    cf_bool textual;
+    cf_bool has_unit;
+
     if ((c->flags & CF_CAND_TEMPLATE) != 0) {
         return NULL;
     }
-    if ((c->flags & CF_CAND_TEXTUAL) != 0) {
+    textual = ((c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE : CF_FALSE;
+    /* A typed source's quoted string gets the same unit conversion as
+       plain text, but only when the definition gave it a unit. */
+    has_unit = ((d->type == CF_TYPE_INT) && (d->unit != NULL) &&
+                (textual || (c->value.type == CF_TYPE_TEXT)))
+                   ? CF_TRUE
+                   : CF_FALSE;
+    if (textual || has_unit) {
         cf_value converted;
         /* The struct's padding is stack, and the whole struct is copied
            into the candidate and from there into the arena: a program
            that reads the arena (the secrets example does) would read
            what the stack held. MemorySanitizer found it. */
         memset(&converted, 0, sizeof converted);
-        if (d->type == CF_TYPE_INT && d->unit != NULL) {
+        if (has_unit != CF_FALSE) {
             const char* why = unit_value(d, c, &converted, reason, rcap, kind);
             if (why != NULL) {
                 return why;
@@ -309,24 +319,10 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
             return reason;
         }
         /* The converted text is already in the arena when the type is
-           text; for the others the value is inline. */
+           text; for the others the value is inline. The flag was already
+           clear on a typed source, so clearing it there changes nothing. */
         c->value = converted;
         c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
-        ++rep->converted;
-    } else if (d->type == CF_TYPE_INT && d->unit != NULL &&
-               c->value.type == CF_TYPE_TEXT) {
-        /* A typed source's quoted string for a key whose contract gave a
-           unit: the one coercion a typed source gets, because the
-           definition asked for it. */
-        cf_value    converted;
-        const char* why;
-
-        memset(&converted, 0, sizeof converted);
-        why = unit_value(d, c, &converted, reason, rcap, kind);
-        if (why != NULL) {
-            return why;
-        }
-        c->value = converted;
         ++rep->converted;
     } else if (c->value.type != d->type) {
         /* A typed source said something different from the declaration.
