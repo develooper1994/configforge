@@ -54,3 +54,10 @@ add_test(
     "${CMAKE_COMMAND}" "-DSRC=${CMAKE_SOURCE_DIR}"
     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}" -P
     "${CMAKE_CURRENT_SOURCE_DIR}/gate_cversion.cmake")
+
+add_test(
+  NAME profile.stack_budget
+  COMMAND
+    "${CMAKE_COMMAND}" "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/stack-budget" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/stack_budget.cmake")
