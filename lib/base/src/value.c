@@ -10,7 +10,7 @@
 #include <string.h>
 
 const char* cf_type_name(cf_type t) {
-    const char* result = "?";
+    const char* result;
 
     switch (t) {
 #define CF_TYPE_X(sym, name, json)                                                     \
@@ -19,6 +19,9 @@ const char* cf_type_name(cf_type t) {
         break;
 #include "configforge/cf_type.def"
 #undef CF_TYPE_X
+    default:
+        result = "?";
+        break;
     }
     return result;
 }
@@ -26,7 +29,7 @@ const char* cf_type_name(cf_type t) {
 /* JSON Schema spells the same types differently, and the report and the
    schema generator both need that spelling. Two names, one list. */
 const char* cf_type_json_name(cf_type t) {
-    const char* result = "null";
+    const char* result;
 
     switch (t) {
 #define CF_TYPE_X(sym, name, json)                                                     \
@@ -35,6 +38,9 @@ const char* cf_type_json_name(cf_type t) {
         break;
 #include "configforge/cf_type.def"
 #undef CF_TYPE_X
+    default:
+        result = "null";
+        break;
     }
     return result;
 }

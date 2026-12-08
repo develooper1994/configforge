@@ -17,7 +17,7 @@
 #define ERROR_SIZE_HEAP (offsetof(cf_error, cfi_heap) + 3u * sizeof(char*))
 
 const char* cf_code_name(cf_code c) {
-    const char* result = "?";
+    const char* result;
 
     switch (c) {
 #define CF_CODE_X(sym, name, desc)                                                     \
@@ -26,12 +26,15 @@ const char* cf_code_name(cf_code c) {
         break;
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
+    default:
+        result = "?";
+        break;
     }
     return result;
 }
 
 const char* cf_code_description(cf_code c) {
-    const char* result = "unknown";
+    const char* result;
 
     switch (c) {
 #define CF_CODE_X(sym, name, desc)                                                     \
@@ -40,12 +43,15 @@ const char* cf_code_description(cf_code c) {
         break;
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
+    default:
+        result = "unknown";
+        break;
     }
     return result;
 }
 
 const char* cf_reason_name(int reason) {
-    const char* result = "?";
+    const char* result;
 
     switch (reason) {
 #define CF_REASON_X(sym, name, desc)                                                   \
@@ -55,6 +61,7 @@ const char* cf_reason_name(int reason) {
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
     default:
+        result = "?";
         break;
     }
     return result;
@@ -95,7 +102,7 @@ const char* cf_reason_weakness(int reason) {
 }
 
 const char* cf_reason_description(int reason) {
-    const char* result = "unknown";
+    const char* result;
 
     switch (reason) {
 #define CF_REASON_X(sym, name, desc)                                                   \
@@ -105,6 +112,7 @@ const char* cf_reason_description(int reason) {
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
     default:
+        result = "unknown";
         break;
     }
     return result;
