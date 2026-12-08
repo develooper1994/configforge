@@ -305,7 +305,7 @@ cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* sou
     if (e == NULL) {
         return CF_FALSE;
     }
-    tmp[0] = '\0';
+    (void)memset(tmp, 0, sizeof tmp);
     if (fmt != NULL) {
         va_list ap;
 
@@ -313,7 +313,10 @@ cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* sou
         cf_vfmt(tmp, sizeof tmp, fmt, ap);
         va_end(ap);
     }
-    e->code = (int)code;
+    /* The short error always owns an initialized, terminated buffer.
+       Keep the end bound explicit before taking its C-string length. */
+    tmp[(CF_MESSAGE_MAX - 1)] = '\0';
+    e->code                   = (int)code;
     text_put(e, TEXT_KEY, key, text_len(key, (size_t)CF_KEY_MAX - 1u), NULL);
     text_put(e, TEXT_SOURCE, source, text_len(source, (size_t)CF_SOURCE_MAX - 1u),
              NULL);

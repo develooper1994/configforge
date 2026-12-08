@@ -145,6 +145,10 @@ static void test_inline_alias(void) {
     check_text(e.key, "port", "the overlapping key keeps its suffix");
     check_text(e.source, "ini", "the overlapping source keeps its suffix");
     check_text(e.message, "detail", "a formatting argument may reuse the old detail");
+    (void)cf_error_set(&e, CF_E_SOURCE, "app", "file", "first%csecond", 0);
+    check_text(e.message, "first", "an embedded terminator ends the short detail");
+    (void)cf_error_set(&e, CF_E_SOURCE, "app", "file", NULL);
+    check_text(e.message, "", "no format leaves the short detail empty");
     cf_error_clear(&e);
 }
 

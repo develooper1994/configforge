@@ -57,8 +57,8 @@
 - text_len 260-264
 - cf_error_clear 266-275
 - cf_error_copy 277-296
-- cf_error_set 298-323
-- cf_error_set_long 325-366
+- cf_error_set 298-326
+- cf_error_set_long 328-369
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46
