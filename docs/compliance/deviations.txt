@@ -417,14 +417,10 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.4 | lib/serialize/src/tlv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/serialize/src/toml.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.4 | lib/serialize/src/yamlparse.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-15.5 | lib/base/include/configforge/cf_code.def | 11 | backlog | a public header takes no deviation (docs/Compliance.md, 'The public headers come first'), a later card fixes it
-15.5 | lib/base/include/configforge/cf_reason.def | 20 | backlog | a public header takes no deviation (docs/Compliance.md, 'The public headers come first'), a later card fixes it
-15.5 | lib/base/include/configforge/cf_type.def | 5 | backlog | a public header takes no deviation (docs/Compliance.md, 'The public headers come first'), a later card fixes it
 15.5 | lib/base/src/alloc.c | 17 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/base/src/error.c | 8 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/base/src/key.c | 4 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/base/src/value.c | 36 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/config/include/configforge/cf_outcome.def | 5 | backlog | a public header takes no deviation (docs/Compliance.md, 'The public headers come first'), a later card fixes it
 15.5 | lib/config/src/bridge/dir.c | 3 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/dotenv.c | 2 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/config/src/bridge/file.c | 39 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)

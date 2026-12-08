@@ -34,14 +34,17 @@ int cf_key_cmp(const char* a, size_t alen, const char* b, size_t blen) {
 }
 
 const char* cf_outcome_name(cf_outcome o) {
+    const char* result = "?";
+
     switch (o) {
 #define CF_OUTCOME_X(sym, name, wins)                                                  \
     case sym:                                                                          \
-        return name;
+        result = name;                                                                 \
+        break;
 #include "configforge/cf_outcome.def"
 #undef CF_OUTCOME_X
     }
-    return "?";
+    return result;
 }
 
 /* One row per kind, in the enum's order: the name the report writes and
@@ -71,14 +74,17 @@ const char* cf_refusal_text(cf_refusal k) {
 }
 
 cf_bool cf_outcome_can_win(cf_outcome o) {
+    cf_bool result = CF_FALSE;
+
     switch (o) {
 #define CF_OUTCOME_X(sym, name, wins)                                                  \
     case sym:                                                                          \
-        return (wins) ? CF_TRUE : CF_FALSE;
+        result = (wins) ? CF_TRUE : CF_FALSE;                                          \
+        break;
 #include "configforge/cf_outcome.def"
 #undef CF_OUTCOME_X
     }
-    return CF_FALSE;
+    return result;
 }
 
 /* ================================================================== *

@@ -42,40 +42,40 @@
 - cf_arena_capacity 332-334
 - cf_arena_is_fixed 336-338
 `lib/base/src/error.c`
-- cf_code_name 19-28
-- cf_code_description 30-39
-- cf_reason_name 41-52
-- typedef cf_reason_severity_size 65
-- typedef cf_reason_weakness_size 69
-- cf_reason_severity 74-79
-- cf_reason_weakness 81-86
-- cf_reason_description 88-99
-- cf_error_place_at 101-112
-- cf_error_place 114-116
-- text_block 131-143
-- text_release 145-153
-- text_put 159-224
-- text_len 227-231
-- cf_error_clear 233-242
-- cf_error_copy 244-263
-- cf_error_set 265-290
-- cf_error_set_long 292-333
+- cf_code_name 19-31
+- cf_code_description 33-45
+- cf_reason_name 47-61
+- typedef cf_reason_severity_size 74
+- typedef cf_reason_weakness_size 78
+- cf_reason_severity 83-88
+- cf_reason_weakness 90-95
+- cf_reason_description 97-111
+- cf_error_place_at 113-124
+- cf_error_place 126-128
+- text_block 143-155
+- text_release 157-165
+- text_put 171-236
+- text_len 239-243
+- cf_error_clear 245-254
+- cf_error_copy 256-275
+- cf_error_set 277-302
+- cf_error_set_long 304-345
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46
 `lib/base/src/value.c`
-- cf_type_name 12-21
-- cf_type_json_name 25-34
-- cf_value_null 36-39
-- cf_value_bool 41-44
-- cf_value_int 46-49
-- cf_value_real 52-55
-- cf_value_text 58-62
-- cf_value_from_text 64-118
-- cf_value_infer 120-139
-- cf_value_to_text 141-196
-- cf_value_cmp 198-229
-- cf_value_equal 231-233
+- cf_type_name 12-24
+- cf_type_json_name 28-40
+- cf_value_null 42-45
+- cf_value_bool 47-50
+- cf_value_int 52-55
+- cf_value_real 58-61
+- cf_value_text 64-68
+- cf_value_from_text 70-124
+- cf_value_infer 126-145
+- cf_value_to_text 147-202
+- cf_value_cmp 204-235
+- cf_value_equal 237-239
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -741,65 +741,65 @@
 `lib/config/src/core/keyspace.c`
 - cf_key_segments 18-30
 - cf_key_cmp 32-34
-- cf_outcome_name 36-45
-- cf_refusal_name 61-65
-- cf_refusal_text 67-71
-- cf_outcome_can_win 73-82
-- struct cf_cand_rec 88-93
-- cf_ks_init 95-118
-- cfi_ks_key_limit 120-122
-- cfi_ks_limits 124-129
-- refuse_text 132-140
-- cfi_ks_refuse 142-163
-- cfi_ks_refusal 165-167
-- cf_ks_arena 169-171
-- cf_ks_resize 176-186
-- cf_ks_grow 189-191
-- cfi_ks_expect 197-215
-- cfi_ks_expect_lines 231-255
-- cf_ks_push 257-310
-- cf_ks_add 312-315
-- cf_ks_add_text 317-327
-- cf_ks_add_authored 329-333
-- cf_ks_add_default 335-339
-- cf_ks_remember_original 341-363
-- cf_ks_rename_impl 365-438
-- cf_ks_rename 440-443
-- cf_ks_rename_with 445-449
-- cf_ks_rename_list 451-454
-- cf_ks_add_candidate 456-478
-- cf_ks_add_resolved 480-484
-- cfi_ks_add_pinned 486-490
-- cf_ks_original_key 492-518
-- cf_ks_replay 520-542
-- ks_fail 547-555
-- cf_ks_append_list 557-639
-- cf_ks_reject 641-644
-- cand_cmp 662-689
-- cand_merge 691-708
-- cand_sort 710-735
-- cf_ks_candidate_count 741-743
-- cf_ks_resolve 745-828
-- cf_ks_infer_untyped 832-851
-- cf_ks_at_mut 853-858
-- cf_ks_reselect 860-884
-- cf_ks_is_sorted 886-899
-- cf_ks_lower_bound 901-919
-- cf_ks_find 921-942
-- cf_ks_get 944-950
-- cf_ks_count 952-954
-- cf_ks_at 956-961
-- fnv1a 972-984
-- ks_value_bytes 988-995
-- cf_ks_value_digest 997-1003
-- cf_ks_digest_text 1007-1022
-- struct sip_state 1031-1033
-- sip_round 1035-1050
-- sip_word 1054-1065
-- cf_siphash24 1067-1101
-- ks_hex_digits 1105-1113
-- cf_ks_secret_digest_text 1115-1136
-- cf_ks_digest 1138-1171
+- cf_outcome_name 36-48
+- cf_refusal_name 64-68
+- cf_refusal_text 70-74
+- cf_outcome_can_win 76-88
+- struct cf_cand_rec 94-99
+- cf_ks_init 101-124
+- cfi_ks_key_limit 126-128
+- cfi_ks_limits 130-135
+- refuse_text 138-146
+- cfi_ks_refuse 148-169
+- cfi_ks_refusal 171-173
+- cf_ks_arena 175-177
+- cf_ks_resize 182-192
+- cf_ks_grow 195-197
+- cfi_ks_expect 203-221
+- cfi_ks_expect_lines 237-261
+- cf_ks_push 263-316
+- cf_ks_add 318-321
+- cf_ks_add_text 323-333
+- cf_ks_add_authored 335-339
+- cf_ks_add_default 341-345
+- cf_ks_remember_original 347-369
+- cf_ks_rename_impl 371-444
+- cf_ks_rename 446-449
+- cf_ks_rename_with 451-455
+- cf_ks_rename_list 457-460
+- cf_ks_add_candidate 462-484
+- cf_ks_add_resolved 486-490
+- cfi_ks_add_pinned 492-496
+- cf_ks_original_key 498-524
+- cf_ks_replay 526-548
+- ks_fail 553-561
+- cf_ks_append_list 563-645
+- cf_ks_reject 647-650
+- cand_cmp 668-695
+- cand_merge 697-714
+- cand_sort 716-741
+- cf_ks_candidate_count 747-749
+- cf_ks_resolve 751-834
+- cf_ks_infer_untyped 838-857
+- cf_ks_at_mut 859-864
+- cf_ks_reselect 866-890
+- cf_ks_is_sorted 892-905
+- cf_ks_lower_bound 907-925
+- cf_ks_find 927-948
+- cf_ks_get 950-956
+- cf_ks_count 958-960
+- cf_ks_at 962-967
+- fnv1a 978-990
+- ks_value_bytes 994-1001
+- cf_ks_value_digest 1003-1009
+- cf_ks_digest_text 1013-1028
+- struct sip_state 1037-1039
+- sip_round 1041-1056
+- sip_word 1060-1071
+- cf_siphash24 1073-1107
+- ks_hex_digits 1111-1119
+- cf_ks_secret_digest_text 1121-1142
+- cf_ks_digest 1144-1177
 `lib/config/src/core/live.c`
 - struct cf_live 22-79
 - live_lock 89-93

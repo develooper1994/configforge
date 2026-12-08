@@ -17,38 +17,47 @@
 #define ERROR_SIZE_HEAP (offsetof(cf_error, cfi_heap) + 3u * sizeof(char*))
 
 const char* cf_code_name(cf_code c) {
+    const char* result = "?";
+
     switch (c) {
 #define CF_CODE_X(sym, name, desc)                                                     \
     case sym:                                                                          \
-        return name;
+        result = name;                                                                 \
+        break;
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
     }
-    return "?";
+    return result;
 }
 
 const char* cf_code_description(cf_code c) {
+    const char* result = "unknown";
+
     switch (c) {
 #define CF_CODE_X(sym, name, desc)                                                     \
     case sym:                                                                          \
-        return desc;
+        result = desc;                                                                 \
+        break;
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
     }
-    return "unknown";
+    return result;
 }
 
 const char* cf_reason_name(int reason) {
+    const char* result = "?";
+
     switch (reason) {
 #define CF_REASON_X(sym, name, desc)                                                   \
     case sym:                                                                          \
-        return name;
+        result = name;                                                                 \
+        break;
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
     default:
         break;
     }
-    return "?";
+    return result;
 }
 
 /* One entry a reason, indexed by its value, in the order of cf_reason.def. */
@@ -86,16 +95,19 @@ const char* cf_reason_weakness(int reason) {
 }
 
 const char* cf_reason_description(int reason) {
+    const char* result = "unknown";
+
     switch (reason) {
 #define CF_REASON_X(sym, name, desc)                                                   \
     case sym:                                                                          \
-        return desc;
+        result = desc;                                                                 \
+        break;
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
     default:
         break;
     }
-    return "unknown";
+    return result;
 }
 
 void cf_error_place_at(cf_error* e, int reason, unsigned int line, unsigned int col,
