@@ -581,7 +581,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-20
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (284b3bffa8dc885cccfbb04f43163445de02f29a)
 * **decided**:
   * A job `evidence` in `release.yml` (`needs: [check]`, runs on `ubuntu-26.04`, same checkout and action pins as the file's other jobs, `release.yml:195-200`) runs `cmake -DEXTRA=coverage -DMODE=quick -P scripts/verify.cmake`-equivalent (`.github/workflows/ci.yml:466-476`: `apt-get install gcovr` then the same command) and `python scripts/release/evidence.py --out evidence --coverage-dir <that run's coverage output>`; uploads `evidence/` as an artifact `evidence`.
   * `publish` (`needs` gains `evidence`) downloads it with the others (`actions/download-artifact`, `merge-multiple: true`, `release.yml:210-213`), so `dist/*` includes `configforge-<v>-evidence.tar.gz`, which the existing steps already attest (`attest-build-provenance`, `subject-path: dist/*`) and checksum (`sha256sum ./*`). No new permission.
