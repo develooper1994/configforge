@@ -485,7 +485,7 @@ of a card's CI.
 | 190 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | waits: [P-11](plan/P-measured.md#p-11) |
 | 191 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | open |
 | 192 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
-| 193 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | open |
+| 193 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
 | 194 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
 | 195 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | open |
 | 196 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
@@ -495,8 +495,8 @@ of a card's CI.
 | 200 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
 | 201 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
 | 202 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
-| 203 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | open |
-| 204 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | waits: [L-26a](plan/L-tools-2.md#l-26a) |
+| 203 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
+| 204 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | open |
 | 205 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | waits: [L-12c](plan/L-tools-2.md#l-12c) |
 | 206 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
 | 207 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.1.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |

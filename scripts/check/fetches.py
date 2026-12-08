@@ -34,12 +34,21 @@ LIST = "scripts/check/fetches.txt"
 
 
 def tracked(root):
-    out = subprocess.run(
-        ["git", "-C", root, "ls-files", "-z"], check=False, capture_output=True
-    )
-    if out.returncode != 0:
-        return None
-    return [p for p in out.stdout.decode("utf-8", "replace").split("\0") if p]
+    manifest = os.environ.get("CF_VERIFY_FETCH_INDEX")
+    if manifest is None:
+        out = subprocess.run(
+            ["git", "-C", root, "ls-files", "-z"], check=False, capture_output=True
+        )
+        if out.returncode != 0:
+            return None
+        paths = out.stdout
+    else:
+        # verify.cmake writes this from the same Git tree as the staged archive.
+        with open(manifest, "rb") as index:
+            paths = index.read()
+        if not paths.endswith(b"\0"):
+            raise ValueError("the staged fetch index is empty or truncated")
+    return [p for p in paths.decode("utf-8", "replace").split("\0") if p]
 
 
 def searched(rel):
