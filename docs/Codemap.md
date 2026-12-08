@@ -53,12 +53,12 @@
 - cf_error_place 134-136
 - text_block 151-163
 - text_release 165-173
-- text_put 179-275
-- text_len 278-282
-- cf_error_clear 284-293
-- cf_error_copy 295-314
-- cf_error_set 316-344
-- cf_error_set_long 346-387
+- text_put 179-277
+- text_len 280-284
+- cf_error_clear 286-295
+- cf_error_copy 297-316
+- cf_error_set 318-346
+- cf_error_set_long 348-389
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46

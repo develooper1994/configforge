@@ -233,14 +233,16 @@ static void text_put(cf_error* e, int slot, const char* text, size_t n, char* bl
             /* A joined length estimate must not imply a read past the
                first NUL. Stage bytes before writing because the input
                may point into the error's own inline store. */
-            while ((len < n) && ((len + 1u) < room) && (len < max_count)) {
-                char ch = inline_text[len];
+            if (inline_text[0] != '\0') {
+                while ((len < n) && ((len + 1u) < room) && (len < max_count)) {
+                    char ch = inline_text[len];
 
-                if (ch == '\0') {
-                    break;
+                    if (ch == '\0') {
+                        break;
+                    }
+                    copy[len] = ch;
+                    ++len;
                 }
-                copy[len] = ch;
-                ++len;
             }
             if (slot == TEXT_KEY) {
                 count = (len < sizeof e->cfi_key) ? len : (sizeof e->cfi_key - 1u);
