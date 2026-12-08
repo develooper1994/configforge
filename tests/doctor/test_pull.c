@@ -135,24 +135,28 @@ static int exit_code(pid_t child) {
 }
 
 /* Guarantee: whenever accepted, the connection is closed before reaping Doctor. */
-enum pull_fixture { SERVE, CLOSE, IDLE, REDIRECT };
+enum pull_fixture { SERVE, CLOSE, IDLE, REDIRECT, OVER_LIMIT };
 
-static void reply_redirect(int fd) {
-    static const char response[] =
-        "HTTP/1.0 302 Found\r\nLocation: /report\r\nContent-Length: 0\r\n\r\n";
-    char   request[512];
+static void read_http_request(int fd, char* request, size_t cap) {
     size_t used = 0;
 
     request[0] = '\0';
-    while (strstr(request, "\r\n\r\n") == NULL && used < sizeof request - 1) {
-        long n =
-            cf_platform_fd_read(fd, request + used, sizeof request - 1 - used, 2000);
+    while (strstr(request, "\r\n\r\n") == NULL && used < cap - 1) {
+        long n = cf_platform_fd_read(fd, request + used, cap - 1 - used, 2000);
         if (n <= 0) {
             break;
         }
         used += (size_t)n;
         request[used] = '\0';
     }
+}
+
+static void reply_redirect(int fd) {
+    static const char response[] =
+        "HTTP/1.0 302 Found\r\nLocation: /report\r\nContent-Length: 0\r\n\r\n";
+    char request[512];
+
+    read_http_request(fd, request, sizeof request);
     check(strncmp(request, "GET /redirect HTTP/1.0\r\n",
                   sizeof "GET /redirect HTTP/1.0\r\n" - 1) == 0,
           "Doctor uses the chosen path in an HTTP/1.0 request");
@@ -161,6 +165,19 @@ static void reply_redirect(int fd) {
     has(request, "\r\nConnection: close\r\n", "Doctor asks the peer to close");
     check(cf_platform_fd_write(fd, response, sizeof response - 1, 2000),
           "serve the ordinary redirect response");
+}
+
+static void reply_over_limit(int fd) {
+    static const char header[] = "HTTP/1.0 200 OK\r\n\r\n";
+    char              request[512];
+    char response[101]; /* The 100-byte limit plus one, not a full report. */
+
+    read_http_request(fd, request, sizeof request);
+    has(request, "\r\n\r\n", "Doctor sends a complete request");
+    memset(response, ' ', sizeof response);
+    memcpy(response, header, sizeof header - 1);
+    check(cf_platform_fd_write(fd, response, sizeof response, 2000),
+          "serve the exact over-limit response");
 }
 
 static void run_request(char* doctor, char* target, int listener, const cf_config* cfg,
@@ -191,6 +208,8 @@ static void run_request(char* doctor, char* target, int listener, const cf_confi
             check(cf_serve_report(cfg, fd, NULL, &err), "serve the value-blind report");
         } else if (fixture == REDIRECT) {
             reply_redirect(fd);
+        } else if (fixture == OVER_LIMIT) {
+            reply_over_limit(fd);
         }
         close(fd);
     } else {
@@ -316,7 +335,7 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
         check_report();
         run_request(doctor, target, listener, cfg, IDLE, 2, timeout, one);
         check_error("no answer within 1 s");
-        run_request(doctor, target, listener, cfg, SERVE, 2, limit, small);
+        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, small);
         check_error("the answer is longer than 100");
         (void)snprintf(target, sizeof target, "http://127.0.0.1:%u/redirect", port);
         run_request(doctor, target, listener, cfg, REDIRECT, 2, NULL, NULL);
@@ -355,7 +374,7 @@ static void check_socket(char* doctor, const cf_config* cfg) {
         check_report();
         run_request(doctor, target, listener, NULL, CLOSE, 2, NULL, NULL);
         check_error("the answer is cut short");
-        run_request(doctor, target, listener, cfg, SERVE, 2, limit, small);
+        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, small);
         check_error("the answer is longer than 100");
         close(listener);
     }
