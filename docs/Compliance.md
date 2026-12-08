@@ -190,6 +190,16 @@ standard asks for can be prepared once here and reused by every user:
 * **Tool qualification**: not provided; the user's process qualifies the
   tools it relies on.
 
+### The evidence pack
+
+`python scripts/release/evidence.py --out <dir>` builds the archive and
+`MANIFEST.json` without publishing them (M-20). Present files carry their
+SHA-256; missing producers or inputs are named explicitly. The pack names
+its Git HEAD, but a file carries a verified commit only when read as a
+regular blob from that tree. Supplied attestations and other local evidence
+are labelled unverified. Corpus measurements record counts and sizes only.
+Release attachment and signing remain separate work (M-21).
+
 ## Order of work
 
 The maintainer's aim (2026-11-27): the library usable in the most
