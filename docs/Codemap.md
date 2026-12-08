@@ -880,27 +880,28 @@
 - ref_text 399-408
 - expand_fits 414-416
 - expand_build 425-487
-- struct expand_ctx 489-496
-- expand_no_value 501-509
-- expand_entry 515-622
-- expand_all 624-644
-- source_name 667-672
-- policy_index 675-687
-- cf_policy_text 689-702
-- apply_policy 707-766
-- array_member 801-816
-- index_reaches 822-831
-- cut_reason 838-862
-- cut_array 866-916
-- cut_arrays 922-945
-- struct validate_list_plan 947-954
-- validate_policies 956-966
-- validate_part_later 968-975
-- validate_append_lists 977-1095
-- validate_list_shape 1097-1136
-- defs_apply 1138-1309
-- cf_defs_apply 1311-1315
-- cfi_defs_apply_predicted 1317-1321
+- struct expand_ctx 489-497
+- expand_no_value 502-510
+- expand_next 513-523
+- expand_entry 529-639
+- expand_all 641-662
+- source_name 685-690
+- policy_index 693-705
+- cf_policy_text 707-720
+- apply_policy 725-784
+- array_member 819-834
+- index_reaches 840-849
+- cut_reason 856-880
+- cut_array 884-934
+- cut_arrays 940-963
+- struct validate_list_plan 965-972
+- validate_policies 974-984
+- validate_part_later 986-993
+- validate_append_lists 995-1113
+- validate_list_shape 1115-1154
+- defs_apply 1156-1327
+- cf_defs_apply 1329-1333
+- cfi_defs_apply_predicted 1335-1339
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19
