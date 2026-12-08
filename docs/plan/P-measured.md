@@ -48,7 +48,7 @@ Left out on purpose, with the reason:
 * **why**: a benchmark says how fast, a profile says where the time goes (Roadmap, "Profiling after every benchmark"); a change is made only where a profile shows the cost, and the next profile shows whether the cost moved. Today the profile is taken by hand (`scripts/work/profile.py`, L-5) and its tables are pasted into `docs/Performance.md:199-295`.
 * **needs**: nothing
 * **size**: medium
-* **status**: open
+* **status**: done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea)
 * **version**: 2.1.0
 * **decided**:
   * **D-164 (text to copy into docs/Decisions.md).** "D-164 — The profile follows the benchmark. Each scheduled or manual run of `.github/workflows/bench.yml` ends with a profile of the reader of each format that `cf_bench docs` has a document for (JSON, YAML, TOML, CBOR, INI) on the documents `cf_bench docs <format>` makes (1 MiB and 16 MiB, as `scripts/work/profile.py` takes them), uploaded as the artifact `bench-profile` (JSON, 90 days). Only callgrind's tables are compared: a hosted runner gives `perf` no counters, and the cachegrind and massif output that `profile.py` also takes where valgrind is installed travels in the JSON but `profdiff.py` ignores it. A profile is never a gate: `bench-gate` counts instructions for pass and fail (D-111); the profile says where, and `scripts/bench/profdiff.py` says what moved. Rejected: comparing perf, cachegrind or heaptrack output in CI (it is not stable between runs on a shared machine)."
@@ -70,6 +70,8 @@ Left out on purpose, with the reason:
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `python3 -m unittest scripts/bench/test_profdiff.py` exit 0. The first scheduled run after the merge uploads `bench-profile` (not an acceptance condition: the triggers exist only from the default branch, `bench.yml:20-22`).
 * **stop if**: profile.py's `Report.table` is no longer the one place every table passes (then a table is missing from the JSON): stop and write what writes tables elsewhere; callgrind cannot run on the runner image (the first dispatched run fails on it twice): leave the job out, keep the script and test, and write why under notes.
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Added": "The weekly benchmark is followed by a callgrind profile of every format (artifact `bench-profile`), and `scripts/bench/profdiff.py` shows what moved between two (D-164, P-5)." `docs/Decisions.md`: D-164 as above. `docs/Roadmap.md`: the item "Profiling after every benchmark, and the optimisations it points to" gets 🟨 (the profile is kept; the optimisations are P-7, P-8, P-9).
+
+* **notes**: Implemented in [#79](https://github.com/develooper1994/configforge/pull/79). `bench.profdiff` passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48155772487/job/147794661935), [Windows](https://github.com/develooper1994/configforge/actions/runs/48155772487/job/147794661859), and [macOS](https://github.com/develooper1994/configforge/actions/runs/48155772487/job/147794661893). The native Linux JSON acceptance run (Valgrind 3.24.0, unchanged profiler at `ad469e2`) produced schema 1 and six rows in the `linux: json` Callgrind table; comparison with itself printed nothing. This was the card's one-format local check, not a five-format scheduled artifact run.
 
 ---
 
