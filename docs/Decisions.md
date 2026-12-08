@@ -142,6 +142,7 @@ gets reopened every six months.
 | D-239 | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
 | D-182 | The evidence pack lists what is absent | release evidence | **Decided** |
 | D-158 | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
+| D-234 | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | D-159 | One decision, one file | documents | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
@@ -2624,6 +2625,8 @@ time (stream). Which, and when?
    earlier array run, YAML's implicit keys look ahead along a line - is
    reworked. It is the first item of 2.0, with the sizing modes.
 
+**Tests.** `unit.test_file`, `unit.test_wipe`.
+
 **Held to.** Tier 1's sanitised builds read every file through the
 transient arena, so a value left pointing into the freed bytes is an
 error there, not a guess; the bytes are wiped before they are freed, so
@@ -2684,6 +2687,8 @@ program's choice: a check that turned every `static const` Key into a
 compile error would change what a C++11 program that builds already
 says (D-72).
 
+**Tests.** `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`, `unit.test_wrapper_cxx20`, `gen.refused.c11`, `gen.refused.cxx11`.
+
 **Held to.** `test_wrapper_access` compares `cf::key_is_valid` with
 `cf_key_valid` key by key, and is compiled as C++98, 11, 14 and 17; the
 C++17 and C++20 tests declare constant field lists and a `constinit`
@@ -2735,6 +2740,8 @@ calls stay (D-56). Cumulative, as D-72 is for C++:
 Inference only from a default the program wrote, never from a value a
 file supplies: a contract that changed type because a file did would
 not be one.
+
+**Tests.** `unit.test_define`.
 
 **Held to.** Each spelling's tests declare the same keys as the typed
 calls and compare the two configurations' `cf_schema` output, which
@@ -2803,6 +2810,8 @@ tried, `cf_source_file_format` says which was taken and how (named,
 extension, content), and Doctor's `explain` prints it beside the file.
 `cf_codec_detect` is public, for a program that reads bytes of its own.
 
+**Tests.** `unit.test_detect`, `codec.detect`.
+
 **Held to.** Tests per format with the extension removed; a file that
 two loose formats read differently, refused; an empty file, refused;
 and the conformance suites' valid files, renamed without extension, each
@@ -2829,6 +2838,8 @@ into the lowest layer that can say it, and a layer above adds only what
 that layer's language makes possible: `std::optional` returns at 17,
 concepts at 20, `std::expected` at 23, and the C++98 spelling of each
 stays beside it.
+
+**Tests.** `gate.headers`, `unit.test_wrapper_access`.
 
 **Held to.** The header gate compiles the header standalone with
 `-pedantic -Werror` as C++98, 11, 14, 17, 20 and 23, and fails a level
@@ -2875,6 +2886,8 @@ schema's tags and the refusals of what a configuration has no place for
 are one implementation, whichever parser reads. It allocates nothing of
 its own: a scalar is decoded into one buffer the length of the document,
 which the sink lends, and its recursion is bounded by the nesting limit.
+
+**Tests.** `unit.test_yaml`.
 
 **Held to.** yaml-test-suite twice over. Apart from the library, its
 events against the suite's own (`test.event`): all 308 valid cases event
@@ -2958,6 +2971,8 @@ refusal (exit 1) or `ok` (exit 0); a schema it cannot read is exit 2.
 with `cf_def` and `cf_builder_define` and opens the schema's prefixes,
 so an embedded build has the contract from the same file. A hook,
 `configforge-check`, runs the first on each staged file.
+
+**Tests.** `gen.c`, `gen.schema`, `gen.check_ok`, `gen.check_typo`.
 
 **Held to.** The generated function and the schema write the same JSON
 Schema back through `cf_schema`, and refuse the same files; the test
@@ -3234,6 +3249,8 @@ the argument as a positional, and its options are not read. It must use
 `cf_builder_create`. Nothing in the repository's examples or in Doctor
 relied on it.
 
+**Tests.** `unit.test_lex.rsp`, `unit.test_lex.rsp_absent`, `unit.test_wrapper_write.rsp`, `unit.test_wrapper_write.rsp_absent`.
+
 **Held to.** `test_lex` runs twice with a real `@` argument (the library
 reads the process's own command line on Windows, so an invented argv would
 be ignored there): with the file present, the default leaves its key unset
@@ -3334,6 +3351,8 @@ duplicate is reported and the order of output come from the document.
 
 **Compatibility.** None; no signature, output or message changes.
 
+**Tests.** `unit.test_serialize`, `unit.test_toml`, `unit.test_yaml`.
+
 **Held to.** Each reader's test reads one document twice through two
 arenas at different addresses and compares keys, values, places and order;
 a TOML document of 20,000 keys builds. With the seed helper returning a
@@ -3381,6 +3400,8 @@ or repeats, so none can make more than a few times its size.
 is refused; none is known. `cf_flatten` is internal (D-51) and gains three
 fields, and three functions are added: `cf_decode_budget`,
 `cf_flatten_budget` and `cf_flatten_decode`.
+
+**Tests.** `unit.test_budget`, `unit.test_yaml`.
 
 **Held to.** `test_budget` reads a small document of each format under a
 small budget and sees it refused by name, and a YAML document of thirty
@@ -3470,6 +3491,8 @@ to, or holding a file they can, is refused where it was read;
 `CF_ANY_WRITER` reads it as before. A drop-in directory is unchanged
 unless `CF_TRUSTED_DIR`. Two functions and two flags are added.
 
+**Tests.** `unit.test_trusted`.
+
 **Held to.** `test_trusted` reads a secrets directory of each shape -
 0755 with a 0644 file, 0777 with and without `CF_ANY_WRITER`, 01777 of
 the program's own file, a 0666 file, 0775 of the owner's own group - a
@@ -3518,6 +3541,8 @@ only and is unchanged.
 **Compatibility.** A blind report, an explanation and a diff of such a
 key show a digest or nothing where they showed its value; a fingerprint
 of a configuration holding one changes once.
+
+**Tests.** `unit.test_secretlike`, `unit.test_marker`, `doctor.secrets`.
 
 **Held to.** `test_secretlike` (report, explanation, diff, fingerprint,
 a malformed reference, an open prefix), a scenario row in `test_marker`,
@@ -3578,6 +3603,8 @@ the cautious answer (H-8b teaches Doctor to say "cannot be compared").
 A full report holds a `"digest"` where it held none, which also lets
 Doctor compare a secret in a full report with the same secret in a blind
 one.
+
+**Tests.** `unit.test_digestkey`, `unit.test_marker`, `doctor.keyed`.
 
 **Held to.** Doctor compares two digests only when their kinds - the text
 up to the last `:`, `fnv1a` or `sip24:<id>` - are equal; otherwise `diff`,
@@ -3678,6 +3705,8 @@ the Registry.
 
 **Compatibility.** Additive: one symbol, `cf_builder_preferences`.
 Nothing changes unless the option is on.
+
+**Tests.** `unit.test_preferences`.
 
 **Held to.** CI's `macos-preferences` job builds with
 `CF_WITH_PREFERENCES=ON` on macOS and runs the whole suite. Its
@@ -3928,6 +3957,8 @@ functions that serve it and the readers after it - `cf_text_is_utf8`
 copies of the first two are gone. Writing adds `CF_CODEC_BINARY` and
 `cf_encoder_head`, which a codec of one's own may use or ignore.
 
+**Tests.** `unit.test_cbor`.
+
 **Held to.** The reader's own test, `test_cbor`, covers each decision and
 each refusal above, with the documents written as hex, and the option off.
 RFC 8949's Appendix A, through the vectors of `cbor/test-vectors` at the
@@ -4099,6 +4130,8 @@ places.
 
 Writing is wave 6's: what a layout skips must be kept to write the file
 back.
+
+**Tests.** `unit.test_tlv`.
 
 **Held to.** `test_tlv`'s three layouts - a device's fixed one, a
 network one with nests, a list, BCD and hex, and an EMV record in
@@ -5210,6 +5243,8 @@ unit's grammar and keeps the int in the unit's base; the range is in the base;
 the provenance keeps the text as written; a typed source's string is converted
 for such a key and for no other.
 
+**Tests.** `unit.test_numeric`, `unit.test_units`.
+
 **Held to.** `lib/numeric/tests/test_numeric.c` for the grammar and
 `lib/config/tests/test_units.c` for the contract.
 
@@ -5239,6 +5274,8 @@ one value.
 compares a key whose definition has a unit by its value in the unit; a text
 that is not a duration or a size stays text.
 
+**Tests.** `front.diff`.
+
 **Held to.** `tests/front/diff.cmake`; no value is printed.
 
 **Weighed and not taken.** Reading units from the files themselves (`ms` is a
@@ -5256,6 +5293,8 @@ value.
 `secret`: the first when the new value is outside what the definition permits,
 judged by the library's own validation, the second when the key is marked
 sensitive. The path, the kind and a flag are all it says.
+
+**Tests.** `front.diff`.
 
 **Held to.** `tests/front/diff.cmake`, a sentinel in every value.
 
@@ -5887,6 +5926,8 @@ ordinary runner tests and build-only targets without stale dates in the table.
 
 **Status.** Built: L-19b.
 
+**Tests.** `gate.matrix`, `matrix.script`.
+
 ## D-60 — Arrays in INI are the ones INI files already have
 
 **Question.** INI had no arrays here: a configuration with one could not
@@ -6125,6 +6166,8 @@ sources differ. A fleet can also have more reports than fit on a command line.
 shows. `--files-from` reads the paths from a file or standard input. Both
 options are opt-in.
 
+**Tests.** `doctor.drift`.
+
 **Held to.** `tests/doctor/drift.cmake`.
 
 **Other options considered.** A path or host name can differ on every host,
@@ -6139,6 +6182,8 @@ keeps the limit at 1024.
 groups them per path and names the groups by position; it prints no value, as
 `diff` does not.
 
+**Tests.** `front.diff`.
+
 **Held to.** `tests/front/diff.cmake`.
 
 **Weighed and not taken.** Printing a non-secret key's values (a file does not
@@ -6150,6 +6195,8 @@ the output (a name may hold a tab or a newline; positions are safe).
 **Decision.** Completions, the man page and a sample file belong in the
 `configforge gen` language table. Each represents the contract in a different
 format, and the generator already reads the schema. The library keeps `cf_usage`.
+
+**Tests.** `gen.shells`.
 
 **Held to.** `tests/gen/shells.cmake` compares a golden file for each shell,
 checks syntax with each available interpreter and runs Bash to complete
@@ -6165,6 +6212,8 @@ programs carry the scripts. Completing aliases would require schema aliases.
 **Decision.** Its description as a comment and its default as the value
 when it has one and is not a secret, a commented placeholder otherwise.
 The man page lists the facts used by `cf_usage`.
+
+**Tests.** `gen.helpfiles`.
 
 **Held to.** `tests/gen/helpfiles.cmake` compares each output to a golden
 file and reads the samples with the format readers and contract check.
@@ -6326,6 +6375,8 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 * **The loader plugs in.** `cf_include_loader` reads a referenced document from wherever a program keeps it (memory, an archive, a store): `cf_file_source_options.loader`; no registry.
 * **Names.** `cf_file_source_options`, `cf_file_source_options_init`, `cf_builder_file_with` and `cf_extensions_parse` (experimental in 2.1); `cf_builder_file` is `cf_builder_file_with` over the matching options. The options struct follows D-51: `size` first, a member read only where it reaches.
 
+**Tests.** `unit.test_include`, `unit.test_wrapper_include`.
+
 **Held to.** `test_include` (every case above, the budget one included) and the wrapper tests of C++ and Rust.
 
 **Status.** Built: Y-42.
@@ -6380,6 +6431,25 @@ substituting a general compliance statement for evidence that was not made.
 
 **Predicted report diagnostics.** Refused candidates with a typed validation reason omit the value and its raw reason in predicted blind reports; the place, outcome and reason kind are retained. Missing required definitions are shown without a value. With `--unknown reject`, candidates outside closed definitions are retained as refused but cannot win. An unresolved list shape, reference or policy that prevents resolution still gives exit 2 and no report, rather than a report that invents a value. Observed reports and full reports keep their existing value policy.
 
+**Tests.** `gen_check.report`, `unit.test_config`, `unit.test_report`.
+
 **Held to.** `gen_check.report` and `test_config`, `test_report`.
 
 **Status.** Built: Y-34.
+
+## D-234 — A decision names its tests on one line, and a gate holds the names
+
+**Question.** Where should decisions record the tests that exercise them?
+
+**Decision.** Use a Tests line beside each decision, naming tests present in
+the default CTest inventory. State a reason when no executable test applies.
+`gate.trace` rejects absent or stale names and checks the generated table;
+unfinished mappings are explicitly listed as to do. A mapping identifies a
+check, not a certification or the result of a specific run.
+
+**Rejected.** Tags scattered through test sources, or a manually maintained
+second table, both separate the evidence from the decision it exercises.
+
+**Status.** Checker and initial mappings built (L-26a); the rest is L-26b.
+
+**Tests.** `check.trace`.
