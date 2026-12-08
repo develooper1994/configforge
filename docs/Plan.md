@@ -479,7 +479,7 @@ of a card's CI.
 | 184 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | done (dac30fec) |
 | 185 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9) |
 | 186 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | open |
-| 187 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | open |
+| 187 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea) |
 | 188 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
 | 189 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | open |
 | 190 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | waits: [P-11](plan/P-measured.md#p-11) |
