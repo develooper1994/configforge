@@ -81,7 +81,7 @@ Left out on purpose, with the reason:
 * **why**: "The profile is also read for the library's own faults: a cost that should not be there is a bug before it is an optimisation" (Roadmap); P-word-at-a-time's preamble says a scan whose cost grows faster than its input is a fault, fixed when found. The quick baseline already holds one that looks like it: `json/numbers-edge/4` is 8.86e9 instructions and `toml/numbers-edge/4` 8.92e9 (`bench/baseline/instructions.json:16,21`) against 4.6e8 to 5.0e8 for `yaml/numbers-edge/4` and `cbor/numbers-edge/4` (lines 31 and 10): about 19 times the others on the same document name. P-7 looks into it; this card makes the finding automatic from now on.
 * **needs**: nothing
 * **size**: medium
-* **status**: open
+* **status**: done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4)
 * **version**: 2.1.0
 * **decided**:
   * **D-165 (text to copy).** "D-165 — Outliers are reported, and the known ones are listed. `scripts/bench/scaling.py` flags a speed cell of ConfigForge whose MiB/s at 256 MiB is below 70% of its MiB/s at 1 MiB (the cost grows with the size: memory, a quadratic loop, a cache), and a quick or full instruction cell whose instructions per byte of the document are five times the median of the same document name in the other formats. A flagged cell that is in `bench/compare/scaling.expected` with a reason is not an error; one that is not there fails the unit test `bench.scaling` on its own fixtures only, never CI's benchmark (which informs, D-111). Rejected: failing the weekly run on a flag (a shared runner's speed varies by tens of percent; the instruction rule alone is stable, and a flag on it is a finding for a card, not a build)."
@@ -103,6 +103,8 @@ Left out on purpose, with the reason:
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `python3 -m unittest scripts/bench/test_scaling.py` exit 0; the step-5 run exits 0 with the expected file in place and 1 with it removed.
 * **stop if**: the `bytes` field is not on a `count` cell of a real results file (check `bench/compare/main.cpp`'s count output: `"bytes"` at line 342): then the per-byte rule divides by the document's size from `size_mib` instead, and the card writes that under "decided" as an Organiser's answer; no flag appears on the numbers-edge cells (then the rule's five is wrong: stop and write the ratios under notes).
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Added": "`scripts/bench/scaling.py` reports the benchmark cells whose cost per byte grows with size or stands out among the formats (D-165, P-6)." `docs/Decisions.md`: D-165. `docs/Roadmap.md`: "Profiling after every benchmark, and the optimisations it points to" stays 🟨.
+
+* **notes**: Implemented in [#80](https://github.com/develooper1994/configforge/pull/80). `bench.scaling` passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48159759276/job/147808892106), [Windows](https://github.com/develooper1994/configforge/actions/runs/48159759276/job/147808892172), and [macOS](https://github.com/develooper1994/configforge/actions/runs/48159759276/job/147808892130); the committed instruction baseline reported JSON and TOML `numbers-edge` and XML `whitespace`, exiting 1 without the expected list and 0 with it. This verifies reporting, not the causes of the outliers or a scheduled benchmark run.
 
 ---
 
