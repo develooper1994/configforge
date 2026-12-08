@@ -6687,8 +6687,10 @@ their results are not stable across shared runners. The profile explains
 where time goes; only the separate instruction-count gate (D-111) tests
 for pass or fail.
 
-**Status.** Implemented in P-5. The comparison's `bench.profdiff` test
-is registered when the benchmark is built, not in every default build.
+**Tests.** `bench.profdiff`.
+
+**Status.** Implemented in P-5. The comparison's offline test runs even
+when the optional benchmark executable is not built.
 
 ## D-170 — The Scorecard is read from its API
 
