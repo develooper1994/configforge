@@ -179,14 +179,15 @@ static void check_refused(char* doctor, char* target, const char* message) {
 
 /* Guarantee: both socket cases share a listener, which is closed before return. */
 static void check_socket(char* doctor, const cf_config* cfg) {
-    static char capture[65536];
-    cf_error    err      = CF_ERROR_INIT;
-    cf_doctor*  lint     = cf_doctor_new();
-    int         listener = open_listener();
+    cf_error   err      = CF_ERROR_INIT;
+    cf_doctor* lint     = cf_doctor_new();
+    int        listener = open_listener();
 
     check(lint != NULL, "create a Doctor for linting");
     check(listener >= 0, "listen on " PULL_SOCKET);
     if (listener >= 0) {
+        static char capture[65536];
+
         run_request(doctor, listener, cfg, 0);
         read_capture(PULL_OUTPUT, capture, sizeof capture);
         check(capture[0] == '{', "stdout starts with the JSON object");
@@ -211,12 +212,13 @@ static void check_socket(char* doctor, const cf_config* cfg) {
 /* Guarantee: the test removes the socket and the captures before returning. */
 int main(int argc, char** argv) {
 #if CF_PLATFORM_POSIX && CF_WITH_REPORT
-    char       empty[] = "unix:";
-    char       tcp[]   = "tcp:1";
-    cf_config* cfg;
+    char empty[] = "unix:";
+    char tcp[]   = "tcp:1";
 
     check(argc == 2, "pass the path to Doctor");
     if (argc == 2) {
+        cf_config* cfg;
+
         unlink(PULL_SOCKET);
         cfg = make_config();
         check(cfg != NULL, "build a report fixture");
