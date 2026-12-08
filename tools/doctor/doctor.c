@@ -386,10 +386,13 @@ static int usage(void) {
           "  configforge doctor drift   <report>... [--key <key>] [--by-source]"
           " [--files-from <list>] [--min-reports <n>] [options]\n",
           stderr);
-    fputs("  configforge doctor pull    unix:<path>\n"
-          "  configforge doctor --version\n"
-          "\n",
-          stderr);
+    fputs(
+        "  configforge doctor pull    [--timeout <seconds>] [--max-size <bytes>] "
+        "<target>\n"
+        "    target: unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>\n"
+        "  configforge doctor --version\n"
+        "\n",
+        stderr);
     fputs("  configforge doctor import-git [--full]     < git config output\n"
           "  configforge doctor import-spring           < /actuator/env JSON\n"
           "  configforge doctor import-dotnet [--full]  < GetDebugView() text\n"

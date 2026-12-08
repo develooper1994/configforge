@@ -197,14 +197,31 @@ Two consequences follow. The library needs a startup-time report emission hook, 
 is small and belongs to Phase 1. And the very first run has no baseline, which is what
 the baseline mechanism in section 9 handles.
 
-**From a running program.** The program accepts a Unix socket connection in
-its own `poll` loop and passes the accepted descriptor to `cf_serve_report`.
+**From a running program.** On POSIX, Doctor can read from a Unix socket or
+a program listening on loopback or a private network. The program accepts a
+connection and passes the descriptor to `cf_serve_report`.
 See [the serving example](https://github.com/develooper1994/configforge/blob/6b0728a1baf37ae4eef5089713e458a6171f6586/examples/c/serve.c). Doctor writes the value-blind
 report to standard output.
 
 ```sh
 configforge doctor pull unix:/run/myapp.sock > report.json
+configforge doctor pull --timeout 5 http://127.0.0.1:8080/report > report.json
+configforge doctor pull --max-size 1048576 'tcp:[::1]:8080' > report.json
 ```
+
+`http://` defaults to port 80 and path `/report`; `tcp:` requires a
+port and always requests `/report`. Doctor connects only to resolved
+loopback, RFC 1918 IPv4, and unique-local IPv6 addresses, including
+IPv4-mapped IPv6 addresses in the allowed IPv4 ranges. It does not use TLS,
+credentials, or proxies, and does not follow redirects. Do not expose the
+report endpoint on an untrusted network.
+
+Place both options before the target. `--timeout <seconds>` defaults to
+10 seconds and applies to connecting and each wait for the response;
+synchronous system name resolution happens first and is not bounded by
+this option. `--max-size <bytes>` defaults to 16777216 (16 MiB) and counts
+the entire response, including headers. A value of `0` explicitly
+disables the respective limit.
 
 ---
 
@@ -221,8 +238,9 @@ report is written by the library's `cf_report`, in the program that
 resolved the configuration (section 6).
 
 ```text
-configforge doctor pull unix:<path>
-    read a value-blind report from a running program and write it to stdout
+configforge doctor pull [--timeout <seconds>] [--max-size <bytes>] <target>
+    read a value-blind report from a POSIX program and write it to stdout
+    target: unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>
 
 configforge doctor explain <key> [--report R]
     single key, full candidate chain, selection reason
