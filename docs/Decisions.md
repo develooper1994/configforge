@@ -708,6 +708,10 @@ it needs. Revisit only if the policy layer approach proves clumsy in real use.
 **Consequence.** Determines whether `explain()` output mentions a profile, and shapes
 the report schema in D-16.
 
+D-120 supersedes the convention-only overlay choice. The test below holds the profile label in the report.
+
+**Tests.** `unit.test_report`.
+
 ---
 
 ## D-13 — Sensitivity and Redaction
@@ -814,6 +818,10 @@ everywhere, with one exception that matters: `cf_platform_args` reads the wide c
 line on Windows, because `argv` there arrives in the active code page and what the code
 page dropped cannot be converted back. JSON `\u` escapes are decoded to UTF-8 including
 surrogate pairs; a lone surrogate is refused.
+
+D-108 supersedes the original placement of validation. These tests hold the current UTF-8 boundary and named decoding.
+
+**Tests.** `unit.test_encoding`, `unit.test_utf8_refused`.
 
 ---
 
@@ -1161,6 +1169,8 @@ has encountered and describes the project accurately.
 directory `configforge/`, the CMake package name `ConfigForge` and the namespace alias
 `cf::`. All of these are now expensive to change, which is the point of having decided it
 before the first public commit.
+
+**Tests.** none: Historical project naming decision; a build cannot establish a name's availability at that time.
 
 ---
 
@@ -1943,6 +1953,10 @@ value.
 **What it costs.** Without a contract, Tier 0 inference applies, and a plain `3.10` is the
 number it looks like - quote what is meant as text. That is INI's behaviour, stated rather
 than inherited.
+
+D-63 and D-69 supersede the original reader limits and backend default. The tests below hold the remaining scalar, null and output behavior.
+
+**Tests.** `unit.test_yaml`, `unit.test_emit`.
 
 ---
 
@@ -2945,6 +2959,8 @@ gate checks both that every standard compiles and that C++11 without
 the macro is told. In 2.0 the C++03 core goes, and `std::optional`,
 `std::string_view` and structured bindings simplify what is left; C++20
 modules come where the compilers in the matrix build them.
+
+**Tests.** none: Replaced by D-72 before any release; no shipped deprecation behavior remains to test.
 
 ---
 
