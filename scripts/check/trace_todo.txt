@@ -1,12 +1,10 @@
 # Decisions whose executable mappings still need review (L-26b).
-D-01
 D-102
 D-104
 D-111
 D-12
 D-123
 D-134
-D-14
 D-15
 D-150
 D-156
@@ -21,20 +19,15 @@ D-21
 D-22
 D-223
 D-228
-D-23
 D-231
 D-24
 D-26
-D-27
 D-30
 D-31
 D-32
 D-36
-D-37
-D-38
 D-39
 D-44
-D-46
 D-47
 D-49
 D-50

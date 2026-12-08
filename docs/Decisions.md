@@ -193,6 +193,8 @@ Introduces the array truncation hazard handled in D-02. Costs one convenience: p
 a whole struct in a single call now belongs to an optional binding layer, exactly as it
 does in .NET and Spring.
 
+**Tests.** `unit.test_keyspace`, `unit.test_serialize`, `unit.test_lists`, `unit.test_null`.
+
 ---
 
 ## D-02 — Resolution Granularity and Arrays
@@ -790,6 +792,8 @@ read path twice and compares the whole snapshot, provenance chain included, byte
 byte. That proves the property the contract rests on without needing a second thread,
 and where pthreads are present it also runs eight readers over sixteen thousand rounds.
 
+**Tests.** `unit.test_threads`.
+
 ---
 
 ## D-15 — Text Encoding Boundary
@@ -1000,6 +1004,8 @@ for it resolve to the same digest.
 **Consequence.** Adds one internal interface and one shared flattener to Phase 1 that would
 not otherwise exist. Pays for itself at the second format.
 
+**Tests.** `unit.test_codec`, `unit.test_serialize`, `unit.test_features`, `unit.test_report`.
+
 ---
 
 ## D-24 — Type Inference for Typeless Sources
@@ -1139,7 +1145,10 @@ nothing that is needed today.
 
 ---
 
+D-90 supersedes the internal-only packaging choice; the test below holds
+the surviving dependency boundary.
 
+**Tests.** `gate.layering`.
 
 ---
 
@@ -1856,6 +1865,8 @@ TOML reader had held a key or a header to eight parts, so tables nested nine dee
 more were written and could not be read back. The emitter now refuses the level after the
 last before any format sees it, with the same error for all of them.
 
+**Tests.** `profile.stack_budget`, `unit.test_serialize`.
+
 ---
 
 ## D-38 — Leaving Parts Out
@@ -1893,6 +1904,8 @@ amalgamation, and code reached through a table, as every codec's encoder is.
 `lib/config/tests/test_features.c` checks each part in both directions - working when it is
 on, refusing by name when it is off - and the `minimal` preset turns them all off, so
 both directions run on every verify.
+
+**Tests.** `unit.test_features`.
 
 ---
 
@@ -2198,6 +2211,8 @@ wrapper's explicit specializations `get<long>` and `get<cf_i64>` were one specia
 twice. The header had compiled only as C++98, the one standard every example and test
 built it with. The reads are now an overload set with `cf_i64`'s overload present only
 where it is a type of its own, and a test builds the header as C++17 as well.
+
+**Tests.** `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`.
 
 ---
 
