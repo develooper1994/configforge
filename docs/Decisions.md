@@ -3231,6 +3231,8 @@ is refused instead, with the same error.
 1 MiB, or with expansions adding up to more than 16 MiB, is now refused.
 None is known.
 
+**Tests.** `unit.test_interpolate`.
+
 ---
 
 ## D-78 — A directory that cannot be read whole is an error, optional or not
@@ -3265,6 +3267,8 @@ directories are used.
 
 **Compatibility.** A directory with more than 256 files, which read
 partly before, is an error. That is the change, and the reason for it.
+
+**Tests.** `unit.test_dirlimits`.
 
 ---
 
@@ -3826,6 +3830,8 @@ compiles; it links and runs as before, since nothing exported changed.
 It may define `CF_INTERNAL_API` to 1 and keep those calls, outside the
 1.x promise.
 
+**Tests.** `unit.internal_fenced`, `gate.abi`.
+
 ## D-89 — The experimental tier
 
 **Question.** With the internal tier fenced (D-88), every exported
@@ -3859,6 +3865,8 @@ read on one line, as `CF_API`'s are.
 as a new function.
 
 **Compatibility.** Additive; no function is experimental yet.
+
+**Tests.** `gate.abi`.
 
 ## D-90 — The serialization library, a target of its own
 
@@ -3900,6 +3908,8 @@ package and from pkg-config.
 
 **Compatibility.** Nothing a 1.6 program sees changes; two functions
 are added.
+
+**Tests.** `unit.serialize_alone`, `gate.abi.serialize`, `gate.version`.
 
 ## D-91 — CBOR, the JSON model in binary
 
@@ -4266,6 +4276,8 @@ encoders too. Comments are said once and lost: no reader keeps them.
 **Compatibility.** Additive: new commands of `configforge-codec`;
 nothing else changes.
 
+**Tests.** `codec.convert`.
+
 ## D-95 — Code for each binding from a contract
 
 **Question.** The contract is written once, in a schema. A C++ program
@@ -4622,6 +4634,8 @@ A dependency may be spelled `<component>:<header>` (serialize's
 `platform:cf_platform_file.h`): the build needs the component, and the
 source may include that header of it and no other.
 
+**Tests.** `gate.layering`.
+
 ## D-101 — The vector library, not ConfigForge's
 
 The word-at-a-time and SIMD work (docs/plan/P-word-at-a-time.md) is a
@@ -4780,6 +4794,8 @@ Its repair and filter are the program's code, named in every report.
 
 Built: A-9. The examples are in the Guide, “Reading what is almost a format”.
 
+**Tests.** `unit.test_compose`.
+
 ## D-104 — Work moved to build time, in layers
 
 The core stays C89 and is always there. Work that can be done when the
@@ -4847,6 +4863,8 @@ in CI. ("Profile" here is a build's; the platform's file locations
 
 Built: A-11.
 
+**Tests.** `gate.profiles`.
+
 ## D-106 — A newer C only where a file needs it, and said so
 
 C89 stays the floor. A file that needs more - a dependency's header
@@ -4864,6 +4882,8 @@ newer standard unless it has to be.
 **Status.** Decided, 2026-11-19.
 
 Built: A-11.
+
+**Tests.** `profile.cversion.gnu`, `profile.cversion.other`, `profile.cversion.msvc-old`, `profile.cversion.refused`, `profile.cversion.noreason`, `profile.gate_cversion`.
 
 ## D-107 — One refusal, the same in every format
 
@@ -4912,6 +4932,8 @@ The Roadmap said `detect.c`, Doctor, `codec convert` and the pair test read one 
 * `detect.c`'s order tables are an ordered preference, not a list of formats: they stay, and `test_detect` holds each name in them to `cf_format_at` (through the internal `cfi_look_name`; a name left out fails).
 * Not copies of the table, so they stay: `convert.c`'s list of formats whose files hold comments (no column records it) and `version.c`'s build features (`lists` and `tlv` are not formats).
 * Rejected: a loop over `cf_codec_at` (built formats only: the pair table would change with the build); keeping the lists with a test against `cf_codec_at` (the copies stay).
+
+**Tests.** `unit.test_detect`, `codec.pairs_page`.
 
 ## D-108 — Every text is UTF-8 inside; another encoding only by name
 
@@ -5068,6 +5090,8 @@ from its first rewrite, not from its first write: a typed source's `1` is
 table, a name that is empty, a path too long, nesting too deep) and counts a
 YAML null no longer as text.
 
+**Tests.** `codec.pairs`, `unit.test_holds`.
+
 ## D-110 — Generators outside the tree
 
 **Question.** `configforge gen` writes the contract in the languages the
@@ -5147,6 +5171,8 @@ would sit in memory.
 absent still writes C; a name that is in the table is still its writer.
 
 **Status.** Decided and built: W5-G4.
+
+**Tests.** `gen.external`.
 
 ## D-111 — The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch
 
@@ -5288,6 +5314,8 @@ are later cards.
 
 **Status.** Built: N-19.
 
+**Tests.** `misra.compare`.
+
 ## D-134 — `.properties` is held to Java's `Properties.load(Reader)` (K-1a)
 
 **Question.** `.properties` has a reference reader; what is the standard, and what differs on purpose?
@@ -5408,6 +5436,8 @@ abbreviations".
 
 **Status.** Built: C-2a (the unit and the field); C-2b (the schema, the report,
 `cf_emit`).
+
+**Tests.** `unit.test_units`.
 
 ## D-224 — The file layer: options, a writer, a replace, and an emit on top
 
@@ -5620,6 +5650,8 @@ every limit of every call.
 
 **Status.** Built: K-11a.
 
+**Tests.** `gate.options`.
+
 ## D-186 — A write checks that the file is still what it was read from
 
 **Question.** Two programs that read, change and replace one file lose one
@@ -5683,6 +5715,8 @@ Held to: `test_lock`.
 
 **Status.** Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`).
 
+**Tests.** `unit.test_lock`.
+
 ---
 ## D-189 (Y-6 part) — Windows readers that share delete access: measured, a rename over one still fails
 
@@ -5696,6 +5730,8 @@ Option R5 of `docs/research/concurrent-access.md` (open reads with `FILE_SHARE_D
 
 Held to: `test_stable`.
 
+**Tests.** `unit.test_stable`.
+
 ---
 
 ## D-190 (Y-8) — Every descriptor the library keeps is close-on-exec
@@ -5707,6 +5743,8 @@ Held to: `test_stable`.
 **Rejected.** `fopen` with `e` (a mode string the C standard does not know, and new to the macOS C library); `O_CLOEXEC` alone where `fcntl` would do (a platform without the flag gets the two-call form, not a refusal).
 
 Held to: `test_cloexec`: a child that lists its descriptors finds none of a `cf_platform_fopen` file, a watcher, a file writer and a sidecar lock, and finds a control opened with plain `fopen`.
+
+**Tests.** `unit.test_cloexec`.
 
 ---
 
@@ -5806,6 +5844,8 @@ drifts); a fourth word for "may leave the object unusable" (it is a defect);
 guarantees for the internal names (outside the promise); one word per header.
 
 **Status.** Built: K-9a.
+
+**Tests.** `gate.guarantees`, `work.guarantees`.
 
 ## D-233 — MC/DC is measured with GCC and held by a floor
 
