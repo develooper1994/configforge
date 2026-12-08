@@ -284,9 +284,9 @@ jobs:
               cat "buildinfo/buildinfo-$j.md"
               printf '\n'
             done
+            printf '\n'
+            cat evidence-notes.md
           } >> notes.md
-          printf '\n' >> notes.md
-          cat evidence-notes.md >> notes.md
           (cd dist && sha256sum ./* > SHA256SUMS)
           # Each release opens its discussion under Announcements.
           gh release create "$GITHUB_REF_NAME" dist/* --title "ConfigForge $v"             --notes-file notes.md --discussion-category Announcements

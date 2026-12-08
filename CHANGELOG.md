@@ -7,8 +7,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Tagged releases build and attach a checksummed evidence archive; their notes use its manifest to list what is present or absent (M-21).
 - `scripts/release/evidence.py` assembles a deterministic evidence pack with a manifest that records missing and unverified inputs (M-20, D-182).
 - The target matrix requires a CI job, date and commit for every QEMU test record (L-19b, D-158).
+- `gate.trace` checks named decision tests and their generated trace table; missing mappings stay visible (L-26a, D-234).
 - `configforge gen` writes a section 1 man page and TOML and YAML sample files from JSON Schema (C-6b, D-119).
 - The Guide shows one snapshot per request, SIGHUP reload, a snapshot built before a single-threaded fork, and a private image handoff to an exec'd child, with C examples and a fork regression test (Y-7).
 - `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).

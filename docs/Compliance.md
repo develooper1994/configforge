@@ -165,9 +165,10 @@ a free checker", not "compliant".
 A library is not certified on its own, but the evidence a process
 standard asks for can be prepared once here and reused by every user:
 
-* **Requirements traced to tests**: every rule in `docs/Decisions.md`
-  (the D-numbers) names the tests that hold it; a generated table from
-  each D-number to its tests is planned.
+* **Requirements traced to tests**: the [decision-to-test table](compliance/Trace.md)
+  lists actual CTest names checked by `gate.trace`. Unmapped decisions remain
+  explicitly marked to do (L-26a/L-26b); this table is not a claim that the
+  tests cover every requirement.
 * **Structural coverage**: statement and branch coverage are measured by
   the `coverage` build; MC/DC, which DO-178C level A and ISO 26262 ASIL D
   ask for, is measured with GCC 14's `-fcondition-coverage` by the `mcdc`
@@ -198,7 +199,12 @@ SHA-256; missing producers or inputs are named explicitly. The pack names
 its Git HEAD, but a file carries a verified commit only when read as a
 regular blob from that tree. Supplied attestations and other local evidence
 are labelled unverified. Corpus measurements record counts and sizes only.
-Release attachment and signing remain separate work (M-21).
+The tag-gated release path builds the archive in a read-only job and
+checks that its manifest matches the checkout before attesting and
+checksumming the archive (M-21). Release notes list present and missing
+inputs from the manifest. A branch dry run can verify the archive without
+publishing a release or changing a registry. The release attestation
+covers the archive, not the provenance of every included file.
 
 ## Order of work
 

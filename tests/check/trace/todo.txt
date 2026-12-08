@@ -1,0 +1,1 @@
+# There are no untraced decisions in the base fixture.

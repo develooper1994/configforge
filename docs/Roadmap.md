@@ -1362,9 +1362,10 @@ first user meets. In the order proposed:
   report crashes privately, and give a public, checkable "fuzzed by
   OSS-Fuzz", a claim the README can make. An application to the
   project, with the existing fuzz targets and their build script.
-* ⬜ **An evidence pack with each release.** The local assembler and
-  manifest exist ([M-20](plan/M-maintainer.md#m-20)); release attachment is still [M-21](plan/M-maintainer.md#m-21). One archive attached to a
-  release: the MISRA compliance summary and deviation records, the CERT,
+* 🟨 **An evidence pack with each release.** The local assembler and
+  manifest exist ([M-20](plan/M-maintainer.md#m-20)). The tag-gated attachment
+  path is implemented ([M-21](plan/M-maintainer.md#m-21)); the first real
+  tagged publication is still pending. The archive is designed to collect the MISRA compliance summary and deviation records, the CERT,
   CWE and known-weakness tables, statement, branch and MC/DC coverage,
   the mutation score, fuzzing hours and corpora sizes, the benchmark
   against the other libraries, the safety manual, and the provenance

@@ -165,6 +165,28 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateLimits.cmake)
+  # Only a build with the default test surface can check default-test names.
+  cf_profile_parse("${CMAKE_SOURCE_DIR}/cmake/profiles/default.cmake"
+                   trace_default)
+  set(trace_ready TRUE)
+  foreach(feature IN LISTS trace_default_NAMES)
+    if(feature MATCHES "^CF_WITH_" AND trace_default_${feature} AND NOT ${feature})
+      set(trace_ready FALSE)
+    endif()
+  endforeach()
+  if(trace_ready
+     AND CF_BUILD_TESTING
+     AND CF_BUILD_TOOLS
+     AND TARGET configforge_front
+     AND NOT CF_NO_STDIO
+     AND NOT CF_NO_STDLIB
+     AND NOT CMAKE_CROSSCOMPILING)
+    add_test(
+      NAME gate.trace
+      COMMAND
+        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateTrace.cmake)
+  endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).
   add_test(
