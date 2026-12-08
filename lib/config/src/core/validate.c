@@ -491,6 +491,7 @@ typedef struct expand_ctx {
     const cf_defset* ds;
     cf_apply_report* rep;
     cf_error*        err;
+    cf_bool          predicted;
     size_t           total;                  /* bytes every expansion so far has made */
     char             reason[CF_MESSAGE_MAX]; /* one, not one a level */
 } expand_ctx;
@@ -508,6 +509,19 @@ static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_def* d
                         "%s: ${%S} names a key with no value", e->key, name, nlen);
 }
 
+/* Move to the next eligible candidate after the current winner is refused. */
+static void expand_next(cf_entry* e, const cf_candidate* rejected) {
+    cf_candidate* k;
+
+    for (k = rejected->next; k != NULL && !cf_outcome_can_win(k->outcome);
+         k = k->next) {
+    }
+    if (k != NULL) {
+        k->outcome = CF_OUT_SELECTED;
+    }
+    e->selected = k;
+}
+
 /* Finish `e`: its winner's references replaced, each key they name
    finished first, and the result typed and validated. A result the
    contract refuses hands over to the next candidate, as any refused
@@ -521,7 +535,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         const char*   why;
         cf_refusal    kind = CF_REFUSAL_NONE;
         size_t        i = 0, nlen = 0, left, cap;
-        cf_candidate* k;
+        cf_bool       missing = CF_FALSE;
         int           built;
 
         if (c == NULL || (c->flags & CF_CAND_TEMPLATE) == 0) {
@@ -543,29 +557,38 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             const cf_def* td =
                 (t != NULL) ? cf_defset_find(x->ds, t->key, t->keylen) : NULL;
 
+            if (t != NULL && t->selected != NULL) {
+                if (td != NULL && (td->flags & CF_SENSITIVE) != 0 &&
+                    (d == NULL || (d->flags & CF_SENSITIVE) == 0)) {
+                    return cf_error_set(
+                        x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
+                        "%s refers to the sensitive %S and is not sensitive "
+                        "itself, so it would show the secret",
+                        e->key, name, nlen);
+                }
+                if (!expand_entry(x, t, depth + 1)) {
+                    return CF_FALSE;
+                }
+            }
+            /* Its own selected candidate may have been refused, too. */
             if (t == NULL || t->selected == NULL) {
-                return expand_no_value(x, e, d, c, name, nlen);
-            }
-            if (td != NULL && (td->flags & CF_SENSITIVE) != 0 &&
-                (d == NULL || (d->flags & CF_SENSITIVE) == 0)) {
-                return cf_error_set(
-                    x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
-                    "%s refers to the sensitive %S and is not sensitive "
-                    "itself, so it would show the secret",
-                    e->key, name, nlen);
-            }
-            if (!expand_entry(x, t, depth + 1)) {
-                return CF_FALSE;
-            }
-            /* Finishing it can leave it with nothing: its own result
-               refused under fallback, and no candidate below to take
-               over. That is a key with no value as much as one never
-               set, and reading it would read through NULL. */
-            if (t->selected == NULL) {
-                return expand_no_value(x, e, d, c, name, nlen);
+                if (!x->predicted || d == NULL || d->list_mode != CF_LIST_NONE ||
+                    cf_defset_list(x->ds, e->key, e->keylen) != NULL) {
+                    return expand_no_value(x, e, d, c, name, nlen);
+                }
+                missing = CF_TRUE;
+                break;
             }
         }
         c->flags &= ~(unsigned)CF_CAND_EXPANDING;
+        if (missing) {
+            kind = CF_REFUSAL_NO_VALUE;
+            if (!reject(x->ks, d, c, cf_refusal_text(kind), kind, x->rep, x->err)) {
+                return CF_FALSE;
+            }
+            expand_next(e, c);
+            continue;
+        }
 
         /* Each key is held to CF_EXPAND_MAX and all of them together to
            CF_EXPAND_TOTAL_MAX: one value just under the first, named by
@@ -611,18 +634,12 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         if (!reject(x->ks, d, c, why, kind, x->rep, x->err)) {
             return CF_FALSE;
         }
-        /* Fallback: the next candidate down that may still win. */
-        for (k = c->next; k != NULL && !cf_outcome_can_win(k->outcome); k = k->next) {
-        }
-        if (k != NULL) {
-            k->outcome = CF_OUT_SELECTED;
-        }
-        e->selected = k;
+        expand_next(e, c);
     }
 }
 
 static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report* rep,
-                          cf_error* err) {
+                          cf_error* err, cf_bool predicted) {
     expand_ctx* x = (expand_ctx*)cf_arena_calloc(ks->arena, sizeof *x);
     size_t      i;
 
@@ -630,10 +647,11 @@ static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report*
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
                             "no room to replace references");
     }
-    x->ks  = ks;
-    x->ds  = ds;
-    x->rep = rep;
-    x->err = err;
+    x->ks        = ks;
+    x->ds        = ds;
+    x->rep       = rep;
+    x->err       = err;
+    x->predicted = predicted;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry* e = cf_ks_at_mut(ks, i);
         if (e != NULL && !expand_entry(x, e, 0)) {
@@ -1271,7 +1289,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
 
     /* References last: every winner is chosen, so a reference reads what
        a program reading that key would. */
-    if (!expand_all(ks, ds, report, err)) {
+    if (!expand_all(ks, ds, report, err, predicted)) {
         return CF_FALSE;
     }
 

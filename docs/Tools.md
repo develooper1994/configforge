@@ -463,14 +463,16 @@ With `--report <path>` (or `-` for standard output) the command writes the
 report of what the files would configure, marked `"predicted": true`, instead
 of judging them: a blind report for `configforge doctor lint`, with locations
 for supplied candidates. A refused value with a typed validation reason keeps
-its location, outcome and reason kind, but not the raw value. A missing
-required key has no selected value. For a key outside the closed contract,
+its location, outcome and reason kind, but not the raw value. A declared
+scalar reference with no target value is a refusal at its authored location;
+an eligible lower-priority candidate can still win. A missing required key
+has no selected value. For a key outside the closed contract,
 the default `--unknown reject` records the refusal without selecting a value;
 `--unknown warn` keeps it eligible.
 Exit 0 means the report was written, not that there are no findings. Exit 2
 means no report could be made: a file or the schema could not be read, the
-structure could not be resolved (for example, an inconsistent list or a
-reference or policy that prevents resolution), or the report could not be
+structure could not be resolved (for example, a reference cycle, an
+inconsistent list or a policy that prevents resolution), or the report could not be
 written. A report file is written whole or not at all. The same files give
 the same bytes (D-214).
 

@@ -185,4 +185,70 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "/dev/full")
   endif()
 endif()
 
+# A decoded reference with no value keeps its authored place in a report.
+set(ref_schema "${WORK}/ref.schema.json")
+set(ref_ok "${WORK}/ref-ok.toml")
+set(ref_upper "${WORK}/ref-upper.toml")
+set(ref_lower "${WORK}/ref-lower.toml")
+file(WRITE "${ref_schema}" [=[{"type":"object","properties":{
+  "alias":{"type":"string"}, "consumer":{"type":"string"},
+  "origin":{"type":"string"}, "unset":{"type":"string"}}}
+]=])
+file(WRITE "${ref_ok}" [=[origin = "upstream"
+alias = "${origin}"
+consumer = "${alias}"
+]=])
+file(WRITE "${ref_upper}" [=[alias = "${unset}"
+consumer = "${alias}"
+]=])
+file(WRITE "${ref_lower}" "alias = \"lower value\"\n")
+
+function(expect_ref name report key pattern)
+  string(REPLACE "\r" "" report "${report}")
+  string(REGEX MATCH "\n    \"${key}\": [{](\n      [^\n]*)*\n    [}]" entry "${report}")
+  expect("${name}" "${entry}" "${pattern}")
+endfunction()
+
+gen_run(ref_valid 0 --schema "${ref_schema}" --report - "${ref_ok}")
+expect_ref(ref_valid_alias "${gen_out}" alias "\"value\": \"upstream\"")
+expect_ref(ref_valid_consumer "${gen_out}" consumer "\"value\": \"upstream\"")
+gen_run(ref_strict 1 --schema "${ref_schema}" "${ref_upper}")
+gen_run(ref_strict_fallback 1 --schema "${ref_schema}" "${ref_lower}" "${ref_upper}")
+gen_run(ref_missing 0 --schema "${ref_schema}" --report - "${ref_upper}")
+foreach(key alias consumer)
+  expect_ref("ref_${key}_reason" "${gen_out}" "${key}" "\"reason_kind\": \"no-value\"")
+  expect_ref("ref_${key}_not_selected" "${gen_out}" "${key}" "\"selected\": null")
+endforeach()
+expect_ref(ref_alias_place "${gen_out}" alias
+           "ref-upper.toml:1:[0-9]+\", \"outcome\": \"rejected\"")
+expect_ref(ref_consumer_place "${gen_out}" consumer
+           "ref-upper.toml:2:[0-9]+\", \"outcome\": \"rejected\"")
+gen_run(ref_fallback 0 --schema "${ref_schema}" --report - "${ref_lower}" "${ref_upper}")
+expect_ref(ref_fallback_rejected "${gen_out}" alias "\"reason_kind\": \"no-value\"")
+expect_ref(ref_fallback_winner "${gen_out}" alias
+           "\"selected\": [{] \"source\": \"[^\"]*ref-lower.toml\"")
+expect_ref(ref_fallback_consumer "${gen_out}" consumer "\"value\": \"lower value\"")
+
+# Unresolved structural problems still fail rather than writing a partial report.
+set(structural_report "${WORK}/structural.json")
+file(WRITE "${WORK}/ref-cycle.toml" [=[alias = "${consumer}"
+consumer = "${alias}"
+]=])
+gen_run(ref_cycle 2 --schema "${ref_schema}" --report "${structural_report}"
+        "${WORK}/ref-cycle.toml")
+expect(ref_cycle_diagnostic "${gen_err}" "references lead back to it")
+file(WRITE "${WORK}/list.schema.json" [=[{"type":"object","properties":{
+  "items":{"type":"array","items":{"type":"string"}}}}
+]=])
+file(WRITE "${WORK}/list.toml" [=[[items]
+count = 2
+0 = "one"
+]=])
+gen_run(list_shape 2 --schema "${WORK}/list.schema.json" --report "${structural_report}"
+        "${WORK}/list.toml")
+expect(list_shape_diagnostic "${gen_err}" "list count 2 has only 1 selected elements")
+if(EXISTS "${structural_report}")
+  message(FATAL_ERROR "a structural failure wrote an incomplete report")
+endif()
+
 file(REMOVE_RECURSE "${WORK}")
