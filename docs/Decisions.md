@@ -140,6 +140,7 @@ gets reopened every six months.
 | D-232 | Every public function states one failure guarantee; the library never ends the program | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-239 | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
+| D-182 | The evidence pack lists what is absent | release evidence | **Decided** |
 | D-158 | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | D-159 | One decision, one file | documents | **Decided** |
 
@@ -6330,6 +6331,20 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 **Status.** Built: Y-42.
 
 ---
+
+## D-182 — The evidence pack lists what is absent
+
+**Question.** How can an integrator tell which evidence exists for a release?
+
+**Decision.** List files by path and SHA-256, and name missing inputs rather
+than supplying placeholders. A tracked blob belongs to its immutable Git
+commit; supplied and generated local inputs are marked unverified. Archive
+entries are sorted with fixed ownership, modes and timestamps.
+
+**Rejected.** Treating any collected file as proof of a current run, or
+substituting a general compliance statement for evidence that was not made.
+
+**Status.** Assembler built (M-20); release attachment is separate (M-21).
 
 ## D-159 — One decision, one file
 
