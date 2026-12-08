@@ -262,11 +262,13 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           v="${v//\//-}"
           python3 scripts/release/evidence.py --notes "dist/configforge-$v-evidence.tar.gz" > evidence-notes.md
+      - name: Checksum the release payloads
+        run: (cd dist && test ! -e SHA256SUMS && sha256sum -- ./* > SHA256SUMS)
       - name: Provenance for every file published
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: "dist/*"
-      - name: Notes, checksums, release
+      - name: Notes and release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -287,7 +289,6 @@ jobs:
             printf '\n'
             cat evidence-notes.md
           } >> notes.md
-          (cd dist && sha256sum ./* > SHA256SUMS)
           # Each release opens its discussion under Announcements.
           gh release create "$GITHUB_REF_NAME" dist/* --title "ConfigForge $v"             --notes-file notes.md --discussion-category Announcements
 

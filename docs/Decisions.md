@@ -148,6 +148,7 @@ gets reopened every six months.
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
 decided independently.
+| D-170 | Public Scorecard result | Repository evidence | **Decided** |
 
 ---
 
@@ -6653,3 +6654,14 @@ second table, both separate the evidence from the decision it exercises.
 **Status.** Checker and initial mappings built (L-26a); the rest is L-26b.
 
 **Tests.** `check.trace`.
+
+---
+
+## D-170 — The Scorecard is read from its API
+
+`scripts/work/scorecard.py` prints each published check, its score and
+the first line of its reason. The dated review in `docs/Scorecard.md`
+distinguishes source-controlled safeguards from GitHub settings and
+historical scores. No score is inferred when the public data is absent.
+
+**Tests.** `gate.scorecard`.
