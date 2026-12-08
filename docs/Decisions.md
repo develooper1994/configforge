@@ -320,6 +320,8 @@ from a binary image is borrowed, so the image must outlive the configuration - w
 the point on a target where the image is a `const char[]` in flash. Snapshots are
 reference counted (D-14) so a reader can hold one while another is built.
 
+**Tests.** `unit.test_lifetime`.
+
 ---
 
 ## D-04 — Definition Representation in C
@@ -372,6 +374,8 @@ be added without changing a signature or a layout - `aliases` and `policy` were 
 added that way after the struct shipped. Builder helpers cover the common shapes;
 `cf_builder_define` takes the struct for everything else.
 
+**Tests.** `unit.test_define`.
+
 ---
 
 ## D-05 — Validation Failure Behaviour
@@ -403,6 +407,8 @@ with a reason and stays in the chain; the next candidate is selected, which is u
 the default. Construction fails only when nothing usable is left and the parameter is
 required. The rejected value and the reason both appear in `explain()`, which is what
 makes "why is this the default" answerable.
+
+**Tests.** `unit.test_define`, `unit.test_config`.
 
 ---
 
@@ -455,6 +461,8 @@ The mapping lives in `cf_keymap`, separate from the lexers, precisely so the rev
 direction exists: given a key, ask a source what *it* would call it. Without that
 separation the natural spelling could not have been added without editing the
 environment parser.
+
+**Tests.** `unit.test_sources`, `unit.test_lex`, `unit.test_config`.
 
 ---
 
@@ -559,6 +567,8 @@ forbidding convenience constructors.
 the environment with the derived prefix, and the definition defaults, and now also
 expands `@file` response files and takes UTF-8 arguments on Windows. Tier 0 needs no
 definitions at all.
+
+**Tests.** `unit.test_usage`.
 
 ---
 
@@ -665,6 +675,8 @@ every source has. Feeds rule CFD005 in Doctor.
 be in the program's contract when the plugin is not in the program either; without that,
 strict rejection and a dynamic key space were mutually exclusive.
 
+**Tests.** `unit.test_define`, `unit.test_config`.
+
 ---
 
 ## D-12 — Profiles as a Core Concept
@@ -722,6 +734,8 @@ value-blind report, which keeps presence, origin, length and a digest - everythi
 audit needs and nothing a leak would want. The digest distinguishes: there is a test that
 a different secret gives a different one, written after many commits in which every digest
 was the literal format string and the test only checked the prefix.
+
+**Tests.** `unit.test_secrets`, `unit.test_report`.
 
 ---
 
@@ -869,6 +883,8 @@ library itself because Report Replay consumes it.
 ConfigForge and any foreign-ecosystem adapter, and — through Report Replay — a source
 format the library must be able to read. That last point pulls a small JSON reader into
 Phase 1. Changing the schema later breaks all three consumers.
+
+**Tests.** `unit.test_report`.
 
 ---
 
@@ -1067,6 +1083,8 @@ need it.
 set that includes the subnormal minimum, `DBL_MAX`, and the powers of ten at both extremes.
 Integer conversion is exact and was never affected.
 
+**Tests.** `unit.test_numeric`.
+
 ---
 
 ## D-26 — External Dependency Policy per Format
@@ -1219,6 +1237,8 @@ infallible reads truthful.
 This is the largest single simplicity decision in the design: a status on every read
 costs three lines of ceremony per parameter, which is why typed configuration libraries
 feel heavy.
+
+**Tests.** `unit.test_config`, `unit.test_usage`.
 
 ---
 
@@ -1632,6 +1652,8 @@ irrelevant — and was not. Deriving twice puts two candidates at the same overr
 where the later one wins, and adding the new one first made the *inherited* override the
 later of the two. A second change to the same key did nothing.
 
+**Tests.** `unit.test_derive`.
+
 ---
 
 ## D-35 — Change Notification
@@ -1971,6 +1993,8 @@ leaves it out by name.
 **What it costs.** A context holds its baseline inline - 512 entries, about 140 KB - which
 a program linting itself pays once, on the heap.
 
+**Tests.** `doctor.api`.
+
 ---
 
 ## D-42 — Authorization for persistent writes
@@ -2026,6 +2050,8 @@ configuration exists - an installer, a migration. It is documented as asking not
 this does not compile until it says NULL - which `-Wmissing-field-initializers` was there
 to make a decision rather than a default. Before 1.0, that is the time to add it.
 
+**Tests.** `unit.test_write`.
+
 ---
 
 ## D-43 — A renamed key
@@ -2056,6 +2082,8 @@ A replacement needs `CF_DEPRECATED` and another valid key, refused at definition
 otherwise. A derived configuration makes the copies again from the old key's inherited
 values rather than inheriting them, so each value has one. The report records
 `replaced_by` as an added field.
+
+**Tests.** `unit.test_rename`.
 
 ---
 
@@ -2231,6 +2259,8 @@ new one shadowed - why the value is what it is stays answerable - and
 `cf_live_restarts` lists the keys waiting for the restart. A `CF_RESTART` key that had
 no value when the program started had nothing in use to keep and takes the new one.
 
+**Tests.** `unit.test_live`.
+
 ---
 
 ## D-49 — Python reaches the library through ctypes
@@ -2391,6 +2421,8 @@ builder its build function returns. The library never writes anywhere on its own
 secret's value never reaches a message: a refusal's reason is left out for a sensitive
 key, though the reasons are written to carry no value anyway.
 
+**Tests.** `unit.test_log`.
+
 ---
 
 ## D-53 — C89 inside, the program's own standard at the interface
@@ -2441,6 +2473,8 @@ than `CF_WRITE_SET` and `CF_WRITE_DELETE` is refused, so an uninitialised one fa
 instead of deleting. A snapshot never changes; `cf_live_commit` commits and reloads, so
 an administrator's change reaches readers the way an edited file does, through the
 build, the check and the mode.
+
+**Tests.** `unit.test_edit`.
 
 ---
 
@@ -2529,6 +2563,8 @@ asked to accept duplicate member names.
 characters, fixed-arena exhaustion, old and partially sized sinks,
 encoder output-prefix canaries, literal references through construction,
 every output capacity, and filtered collisions.
+
+**Tests.** `unit.test_roundtrip`.
 
 ---
 
@@ -3038,6 +3074,8 @@ need Unicode's tables in the library; ASCII is exact.
 (the JVM's), plist (with native OS sources), KDL, RON, CUE, Dhall and
 Pkl (young or narrow). With JSON5 the format set is enough.
 
+**Tests.** `unit.test_json5`.
+
 ---
 
 ## D-65 — CI and the development environment on Ubuntu 26.04 LTS, together
@@ -3101,6 +3139,8 @@ so the meaning is the same), which is what the reader opens.
 RFC 8259, D-62) into a small tree in the definitions' arena, then
 walked. In the bridge layer, since it joins a reader and the
 definitions; a build without JSON gets `CF_E_CAPABILITY`.
+
+**Tests.** `unit.test_schema`.
 
 ---
 
