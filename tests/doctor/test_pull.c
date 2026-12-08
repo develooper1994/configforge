@@ -16,10 +16,11 @@
 
 #if CF_PLATFORM_POSIX && CF_WITH_REPORT
 
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <poll.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -273,10 +274,13 @@ static int open_tcp(int family, unsigned* port) {
         size           = (socklen_t)sizeof v6;
     } else {
         memset(&v4, 0, sizeof v4);
-        v4.sin_family      = AF_INET;
-        v4.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        addr               = (struct sockaddr*)&v4;
-        size               = (socklen_t)sizeof v4;
+        v4.sin_family = AF_INET;
+        if (inet_pton(AF_INET, "127.0.0.1", &v4.sin_addr) != 1) {
+            close(fd);
+            return -1;
+        }
+        addr = (struct sockaddr*)&v4;
+        size = (socklen_t)sizeof v4;
     }
     if (bind(fd, addr, size) != 0 || listen(fd, 1) != 0 ||
         getsockname(fd, addr, &size) != 0) {

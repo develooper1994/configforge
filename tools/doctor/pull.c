@@ -423,13 +423,15 @@ static int pull_private_ipv4(const unsigned char* ip) {
 static int pull_private(const struct addrinfo* entry) {
     if (entry->ai_family == AF_INET &&
         entry->ai_addrlen >= sizeof(struct sockaddr_in)) {
-        const struct sockaddr_in* addr = (const struct sockaddr_in*)entry->ai_addr;
-        return pull_private_ipv4((const unsigned char*)&addr->sin_addr.s_addr);
+        struct sockaddr_in addr;
+        memcpy(&addr, entry->ai_addr, sizeof addr);
+        return pull_private_ipv4((const unsigned char*)&addr.sin_addr.s_addr);
     }
     if (entry->ai_family == AF_INET6 &&
         entry->ai_addrlen >= sizeof(struct sockaddr_in6)) {
-        const struct sockaddr_in6* addr = (const struct sockaddr_in6*)entry->ai_addr;
-        const struct in6_addr*     ip   = &addr->sin6_addr;
+        struct sockaddr_in6    addr;
+        const struct in6_addr* ip = &addr.sin6_addr;
+        memcpy(&addr, entry->ai_addr, sizeof addr);
         return IN6_IS_ADDR_V4MAPPED(ip)
                    ? pull_private_ipv4(ip->s6_addr + 12)
                    : IN6_IS_ADDR_LOOPBACK(ip) || (ip->s6_addr[0] & 0xfeU) == 0xfcU;

@@ -3,6 +3,13 @@ find_package(
   COMPONENTS Interpreter
   QUIET)
 if(Python3_Interpreter_FOUND)
+  find_package(Git QUIET)
+  if(GIT_FOUND)
+    add_test(
+      NAME work.evidence
+      COMMAND "${Python3_EXECUTABLE}"
+              "${CMAKE_SOURCE_DIR}/scripts/release/test_evidence.py")
+  endif()
   add_test(
     NAME work.brief
     COMMAND

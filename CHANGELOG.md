@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `scripts/release/evidence.py` assembles a deterministic evidence pack with a manifest that records missing and unverified inputs (M-20, D-182).
 - The target matrix requires a CI job, date and commit for every QEMU test record (L-19b, D-158).
 - `configforge gen` writes a section 1 man page and TOML and YAML sample files from JSON Schema (C-6b, D-119).
 - The Guide shows one snapshot per request, SIGHUP reload, a snapshot built before a single-threaded fork, and a private image handoff to an exec'd child, with C examples and a fork regression test (Y-7).

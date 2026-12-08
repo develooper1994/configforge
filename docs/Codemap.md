@@ -2510,13 +2510,13 @@
 - pull_network_target 323-389
 - pull_parse_target 391-414
 - pull_private_ipv4 416-420
-- pull_private 423-438
-- pull_open 440-454
-- pull_connection_refused 456-459
-- pull_connected 461-480
-- pull_unix 482-503
-- pull_network 505-552
-- doctor_pull 556-584
+- pull_private 423-440
+- pull_open 442-456
+- pull_connection_refused 458-461
+- pull_connected 463-482
+- pull_unix 484-505
+- pull_network 507-554
+- doctor_pull 558-586
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68
