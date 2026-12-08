@@ -907,8 +907,9 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
                 return CF_FALSE;
             }
         }
-        leading_break = 1; /* the input's end ends the last line too */
-        if (y->p >= y->end) {
+        /* EOF terminates the line but supplies no line feed to chomp. */
+        leading_break = (y->p < y->end);
+        if (!leading_break) {
             break;
         }
         yp_eat_break(y);
