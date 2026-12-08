@@ -149,9 +149,10 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}
       - run: sh scripts/check/ctest_annotations.sh build -C Debug --output-on-failure
         shell: bash
-      # The same driver a contributor runs, on the platform that would
-      # otherwise have no way to run it.
-      - run: cmake -DMODE=quick -P scripts/verify.cmake
+      # Linux exercises the staged contributor path, including gen.version.id,
+      # without adding a build. Keep the working-tree path on macOS and Windows.
+      - name: Verify the contributor quick build
+        run: cmake -DMODE=quick -DSOURCE=${{ runner.os == 'Linux' && 'index' || 'tree' }} -P scripts/verify.cmake
         env:
           # Bound the Windows analyzer build; don't cap Ninja on Unix.
           CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}

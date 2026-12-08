@@ -336,6 +336,18 @@ if(SOURCE STREQUAL "index")
                   WORKING_DIRECTORY "${incoming}")
   file(REMOVE "${work_dir}/staged.tar" "${work_dir}/index")
   unset(ENV{GIT_INDEX_FILE})
+  # The archive is not a Git worktree. Keep the exact staged path list for
+  # the fetches gate; querying Git from inside it finds the enclosing checkout.
+  set(fetch_index "${work_dir}/staged-fetch-index")
+  execute_process(
+    COMMAND "${GIT_EXE}" ls-tree -r --name-only -z "${tree}"
+    WORKING_DIRECTORY "${REPO}"
+    OUTPUT_FILE "${fetch_index}"
+    RESULT_VARIABLE rc)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "git ls-tree failed for the staged fetches gate")
+  endif()
+  set(ENV{CF_VERIFY_FETCH_INDEX} "${fetch_index}")
   # A tree archive has no commit to substitute into build-id.txt. Stamp
   # the commit the staged work stands on; its own commit does not exist yet.
   execute_process(
