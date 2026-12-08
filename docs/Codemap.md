@@ -23,24 +23,23 @@
 - cf_default_allocator 33-35
 - cf_default_allocator 39-41
 - typedef p 53
-- struct cf_block 69-77
-- struct cf_arena 79-88
-- cf_round_up 90-93
+- struct cf_block 69-76
+- struct cf_arena 78-87
+- cf_round_up 89-92
 - cf_block_header 96-98
-- cf_block_data 104-106
-- cf_arena_new 108-138
-- cf_arena_fixed 140-193
-- cfi_arena_refused 195-197
-- cf_arena_allocator 199-201
-- cf_wipe 213-217
-- cf_arena_wipe 219-228
-- cf_arena_free 230-251
-- cf_arena_alloc 253-301
-- cf_arena_calloc 303-309
-- cf_arena_dup 311-326
-- cf_arena_used 328-330
-- cf_arena_capacity 332-334
-- cf_arena_is_fixed 336-338
+- cf_arena_new 100-130
+- cf_arena_fixed 132-186
+- cfi_arena_refused 188-190
+- cf_arena_allocator 192-194
+- cf_wipe 206-210
+- cf_arena_wipe 212-221
+- cf_arena_free 223-244
+- cf_arena_alloc 246-295
+- cf_arena_calloc 297-303
+- cf_arena_dup 305-320
+- cf_arena_used 322-324
+- cf_arena_capacity 326-328
+- cf_arena_is_fixed 330-332
 `lib/base/src/error.c`
 - cf_code_name 19-34
 - cf_code_description 36-51
@@ -54,12 +53,12 @@
 - cf_error_place 134-136
 - text_block 151-163
 - text_release 165-173
-- text_put 179-244
-- text_len 247-251
-- cf_error_clear 253-262
-- cf_error_copy 264-283
-- cf_error_set 285-310
-- cf_error_set_long 312-353
+- text_put 179-257
+- text_len 260-264
+- cf_error_clear 266-275
+- cf_error_copy 277-296
+- cf_error_set 298-323
+- cf_error_set_long 325-366
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46

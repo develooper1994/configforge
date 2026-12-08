@@ -7,6 +7,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- The benchmark reports costs that grow with size or stand out among formats (P-6, D-165).
+- The weekly benchmark keeps a callgrind profile for five formats (artifact `bench-profile`); `profdiff.py` shows what moved between two reports (P-5, D-164).
+- The OpenSSF Scorecard review and its reporting tool show each published check; tagged releases also attest the checksum manifest (P-14, D-170).
 - Tagged releases build and attach a checksummed evidence archive; their notes use its manifest to list what is present or absent (M-21).
 - `scripts/release/evidence.py` assembles a deterministic evidence pack with a manifest that records missing and unverified inputs (M-20, D-182).
 - The target matrix requires a CI job, date and commit for every QEMU test record (L-19b, D-158).

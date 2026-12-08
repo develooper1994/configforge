@@ -144,10 +144,13 @@ gets reopened every six months.
 | D-158 | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | D-234 | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | D-159 | One decision, one file | documents | **Decided** |
+| D-164 | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
+| D-165 | Benchmark outliers are reported | benchmark, diagnosis | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
 decided independently.
+| D-170 | Public Scorecard result | Repository evidence | **Decided** |
 
 ---
 
@@ -192,6 +195,8 @@ Makes the snapshot a sorted array that serialises directly into the provenance r
 Introduces the array truncation hazard handled in D-02. Costs one convenience: populating
 a whole struct in a single call now belongs to an optional binding layer, exactly as it
 does in .NET and Spring.
+
+**Tests.** `unit.test_keyspace`, `unit.test_serialize`, `unit.test_lists`, `unit.test_null`.
 
 ---
 
@@ -706,6 +711,10 @@ it needs. Revisit only if the policy layer approach proves clumsy in real use.
 **Consequence.** Determines whether `explain()` output mentions a profile, and shapes
 the report schema in D-16.
 
+D-120 supersedes the convention-only overlay choice. The test below holds the profile label in the report.
+
+**Tests.** `unit.test_report`.
+
 ---
 
 ## D-13 — Sensitivity and Redaction
@@ -790,6 +799,8 @@ read path twice and compares the whole snapshot, provenance chain included, byte
 byte. That proves the property the contract rests on without needing a second thread,
 and where pthreads are present it also runs eight readers over sixteen thousand rounds.
 
+**Tests.** `unit.test_threads`.
+
 ---
 
 ## D-15 — Text Encoding Boundary
@@ -810,6 +821,10 @@ everywhere, with one exception that matters: `cf_platform_args` reads the wide c
 line on Windows, because `argv` there arrives in the active code page and what the code
 page dropped cannot be converted back. JSON `\u` escapes are decoded to UTF-8 including
 surrogate pairs; a lone surrogate is refused.
+
+D-108 supersedes the original placement of validation. These tests hold the current UTF-8 boundary and named decoding.
+
+**Tests.** `unit.test_encoding`, `unit.test_utf8_refused`.
 
 ---
 
@@ -1000,6 +1015,8 @@ for it resolve to the same digest.
 **Consequence.** Adds one internal interface and one shared flattener to Phase 1 that would
 not otherwise exist. Pays for itself at the second format.
 
+**Tests.** `unit.test_codec`, `unit.test_serialize`, `unit.test_features`, `unit.test_report`.
+
 ---
 
 ## D-24 — Type Inference for Typeless Sources
@@ -1019,13 +1036,16 @@ without a definition    "true"/"false" exactly -> BOOL
 
 `yes`, `no`, `on`, `off`, `y`, `n` stay text. YAML 1.1 reads `NO` as boolean false, which
 turns the country code for Norway into `false`. Leading zeros stay text, so `08` is not an
-octal accident and the version string `1.10` does not become the number `1.1`.
+octal accident. A token such as `1.10` matches the real grammar; a dotted
+token such as `1.2.3` stays text.
 
 The principle: **a value a human would have to stop and think about is left alone.**
 
 **Consequence.** Tier 0 behaviour is predictable without a contract, and Tier 1 removes
 inference entirely. Requires the conservative rule to be a documented, fixture-tested
 contract rather than a parser detail.
+
+**Tests.** `unit.test_numeric`, `unit.test_define`, `unit.test_config`.
 
 ---
 
@@ -1139,7 +1159,10 @@ nothing that is needed today.
 
 ---
 
+D-90 supersedes the internal-only packaging choice; the test below holds
+the surviving dependency boundary.
 
+**Tests.** `gate.layering`.
 
 ---
 
@@ -1152,6 +1175,8 @@ has encountered and describes the project accurately.
 directory `configforge/`, the CMake package name `ConfigForge` and the namespace alias
 `cf::`. All of these are now expensive to change, which is the point of having decided it
 before the first public commit.
+
+**Tests.** none: Historical project naming decision; a build cannot establish a name's availability at that time.
 
 ---
 
@@ -1856,6 +1881,8 @@ TOML reader had held a key or a header to eight parts, so tables nested nine dee
 more were written and could not be read back. The emitter now refuses the level after the
 last before any format sees it, with the same error for all of them.
 
+**Tests.** `profile.stack_budget`, `unit.test_serialize`.
+
 ---
 
 ## D-38 — Leaving Parts Out
@@ -1894,6 +1921,8 @@ amalgamation, and code reached through a table, as every codec's encoder is.
 on, refusing by name when it is off - and the `minimal` preset turns them all off, so
 both directions run on every verify.
 
+**Tests.** `unit.test_features`.
+
 ---
 
 ## D-39 — YAML
@@ -1930,6 +1959,10 @@ value.
 **What it costs.** Without a contract, Tier 0 inference applies, and a plain `3.10` is the
 number it looks like - quote what is meant as text. That is INI's behaviour, stated rather
 than inherited.
+
+D-63 and D-69 supersede the original reader limits and backend default. The tests below hold the remaining scalar, null and output behavior.
+
+**Tests.** `unit.test_yaml`, `unit.test_emit`.
 
 ---
 
@@ -2199,6 +2232,8 @@ twice. The header had compiled only as C++98, the one standard every example and
 built it with. The reads are now an overload set with `cf_i64`'s overload present only
 where it is a type of its own, and a test builds the header as C++17 as well.
 
+**Tests.** `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`.
+
 ---
 
 ## D-47 — One C++ header, whatever the standard
@@ -2406,6 +2441,12 @@ The same review found the rest of what 1.x would have been stuck with, decided h
 
 Rejected: a version number instead of a size. A size says the same and also says how
 far it is safe to write, which a version would need a table to say.
+
+The tests exercise the shared size rule on three public structures: a short
+error destination keeps its tail, an older definition does not read the later
+unit, and a short live-status buffer keeps its tail.
+
+**Tests.** `unit.test_reason`, `unit.test_units`, `unit.test_live`.
 
 ---
 
@@ -2930,6 +2971,8 @@ gate checks both that every standard compiles and that C++11 without
 the macro is told. In 2.0 the C++03 core goes, and `std::optional`,
 `std::string_view` and structured bindings simplify what is left; C++20
 modules come where the compilers in the matrix build them.
+
+**Tests.** none: Replaced by D-72 before any release; no shipped deprecation behavior remains to test.
 
 ---
 
@@ -6520,6 +6563,12 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 
 **Status.** Built: `include` and `import`, Y-42 (D-240). `expr`: Y-41-m.
 
+The tests exercise the shipped include/import extension (D-240), including
+explicit opt-in and the double extension; they do not cover the parked
+expression extension.
+
+**Tests.** `unit.test_include`, `unit.test_wrapper_include`.
+
 ## D-240 — A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in
 
 **Question.** A base file with per-environment overrides, or a fragment shared by several files, is the commonest reason to leave one file. How does a file name another, without a syntax of our own that other tools would refuse, and without making every configuration a way to make the library open files?
@@ -6622,3 +6671,47 @@ second table, both separate the evidence from the decision it exercises.
 **Status.** Checker and initial mappings built (L-26a); the rest is L-26b.
 
 **Tests.** `check.trace`.
+
+---
+
+## D-164 — The profile follows the benchmark
+
+**Decision.** Each scheduled or manual benchmark run takes a callgrind
+profile of the JSON, YAML, TOML, CBOR and INI readers on the 1 and 16 MiB
+documents made by `cf_bench docs`. The workflow retains the JSON as
+`bench-profile` for 90 days. Cachegrind and massif results may be present,
+but `profdiff.py` compares only the callgrind tables and reports movements
+of at least five percentage points, or entries entering or leaving a table.
+
+**Rejected.** Comparing perf, cachegrind or heaptrack between hosted runs:
+their results are not stable across shared runners. The profile explains
+where time goes; only the separate instruction-count gate (D-111) tests
+for pass or fail.
+
+**Tests.** `bench.profdiff`.
+
+**Status.** Implemented in P-5. The comparison's offline test runs even
+when the optional benchmark executable is not built.
+
+## D-165 — Benchmark outliers are reported
+
+**Decision.** Report ConfigForge speed cells below 70% of their 1 MiB
+throughput at 256 MiB and count cells with an instruction cost per actual
+byte at least five times the median of the same document and size in the
+other formats. The per-byte comparison requires three measured formats.
+Missing or refused measurements do not represent zero cost.
+
+**Rejected.** Failing weekly CI on an observation. Shared-runner speed
+varies; this report guides investigation without replacing the
+instruction-count gate (D-111).
+
+**Tests.** `bench.scaling`.
+
+## D-170 — The Scorecard is read from its API
+
+`scripts/work/scorecard.py` prints each published check, its score and
+the first line of its reason. The dated review in `docs/Scorecard.md`
+distinguishes source-controlled safeguards from GitHub settings and
+historical scores. No score is inferred when the public data is absent.
+
+**Tests.** `gate.scorecard`.

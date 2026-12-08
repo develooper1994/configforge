@@ -1,0 +1,4 @@
+# Observations in the committed 4 MiB instruction baseline.
+json/numbers-edge per-byte not examined, P-7
+toml/numbers-edge per-byte not examined, P-7
+xml/whitespace per-byte not examined, P-9

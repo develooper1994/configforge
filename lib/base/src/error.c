@@ -177,49 +177,39 @@ static void text_release(char* block) {
    last, so that a text that points into it can be copied. An error whose
    `size` does not reach the blocks keeps its text inline, cut. */
 static void text_put(cf_error* e, int slot, const char* text, size_t n, char* block) {
-    char*        store;
     size_t       room;
     const char** at;
-    char*        old   = NULL;
-    cf_bool      owner = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
+    char*        old         = NULL;
+    const char*  inline_text = NULL;
+    cf_bool      owner       = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
 
     switch (slot) {
     case TEXT_KEY:
-        store = e->cfi_key;
-        room  = sizeof e->cfi_key;
-        at    = &e->key;
+        room = sizeof e->cfi_key;
+        at   = &e->key;
         break;
     case TEXT_SOURCE:
-        store = e->cfi_source;
-        room  = sizeof e->cfi_source;
-        at    = &e->source;
+        room = sizeof e->cfi_source;
+        at   = &e->source;
         break;
     default:
-        store = e->cfi_message;
-        room  = sizeof e->cfi_message;
-        at    = &e->message;
+        room = sizeof e->cfi_message;
+        at   = &e->message;
         break;
     }
-    if (owner) {
+    if (owner != CF_FALSE) {
         old = e->cfi_heap[slot];
-    } else if (block != NULL) {
-        /* A block made for an error that cannot own it: the inline store
-           takes what fits and the block goes. */
-        if (n >= room) {
-            n = room - 1u;
-        }
-        memcpy(store, block, n);
-        store[n] = '\0';
-        *at      = store;
-        text_release(block);
-        return;
     }
     if (block != NULL) {
-        *at = block;
+        if (owner != CF_FALSE) {
+            *at = block;
+        } else {
+            inline_text = block;
+        }
     } else if (n == 0) {
         *at = "";
     } else {
-        if (n >= room && owner) {
+        if ((n >= room) && (owner != CF_FALSE)) {
             block = text_block(n + 1u);
         }
         if (block != NULL) {
@@ -227,19 +217,42 @@ static void text_put(cf_error* e, int slot, const char* text, size_t n, char* bl
             block[n] = '\0';
             *at      = block;
         } else {
-            if (n >= room) {
-                n = room - 1u;
-            }
-            memmove(store, text, n);
-            store[n] = '\0';
-            *at      = store;
+            inline_text = text;
         }
     }
-    if (owner) {
+    if (inline_text != NULL) {
+        size_t count;
+
+        /* The source can overlap the destination. Keep each move paired
+           with the capacity of the actual destination array. */
+        switch (slot) {
+        case TEXT_KEY:
+            count = (n < sizeof e->cfi_key) ? n : (sizeof e->cfi_key - 1u);
+            (void)memmove(e->cfi_key, inline_text, count);
+            e->cfi_key[count] = '\0';
+            e->key            = e->cfi_key;
+            break;
+        case TEXT_SOURCE:
+            count = (n < sizeof e->cfi_source) ? n : (sizeof e->cfi_source - 1u);
+            (void)memmove(e->cfi_source, inline_text, count);
+            e->cfi_source[count] = '\0';
+            e->source            = e->cfi_source;
+            break;
+        default:
+            count = (n < sizeof e->cfi_message) ? n : (sizeof e->cfi_message - 1u);
+            (void)memmove(e->cfi_message, inline_text, count);
+            e->cfi_message[count] = '\0';
+            e->message            = e->cfi_message;
+            break;
+        }
+    }
+    if (owner != CF_FALSE) {
         e->cfi_heap[slot] = block;
         if (old != block) {
             text_release(old);
         }
+    } else {
+        text_release(block);
     }
 }
 

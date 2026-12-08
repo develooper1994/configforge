@@ -136,6 +136,18 @@ static void test_size(void) {
     check_text(cf_reason_weakness(last + 1), "", "unknown reason weakness");
 }
 
+/* Replacing an error may use a suffix of its own inline text. */
+static void test_inline_alias(void) {
+    cf_error e = CF_ERROR_INIT;
+
+    (void)cf_error_set(&e, CF_E_SOURCE, "app.port", "file.ini", "%s", "old detail");
+    (void)cf_error_set(&e, CF_E_SOURCE, e.key + 4, e.source + 5, "%s", e.message + 4);
+    check_text(e.key, "port", "the overlapping key keeps its suffix");
+    check_text(e.source, "ini", "the overlapping source keeps its suffix");
+    check_text(e.message, "detail", "a formatting argument may reuse the old detail");
+    cf_error_clear(&e);
+}
+
 #if CF_WITH_TLV
 static const cf_tlv_tag tags[] = {
     {0x0001, "name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL}};
@@ -607,6 +619,7 @@ int main(int argc, char** argv) {
     const char* only = argc > 1 ? argv[1] : NULL;
 
     test_size();
+    test_inline_alias();
     if (only == NULL || strcmp(only, "size") != 0) {
         test_rows(only);
     }

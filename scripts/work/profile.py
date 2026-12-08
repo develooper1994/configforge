@@ -32,6 +32,7 @@ CF_PROFILE_TIMEOUT (seconds, default 1800) limits each tool run.
 
 import argparse
 import contextlib
+import json
 import os
 import re
 import shlex
@@ -106,19 +107,37 @@ def archive(work, stamp):
 class Report:
     """The Markdown file and the stdout summary."""
 
-    def __init__(self, path):
+    def __init__(self, path, json_path=None):
         self.path = path
+        self.json_path = json_path
+        self.section = ""
+        self.tables = []
         self.lines = ["# Profile of cf_bench", ""]
         self.taken = 0
 
     def add(self, *lines):
         self.lines.extend(lines)
+        for line in lines:
+            if line.startswith("### "):
+                self.section = line[4:]
+
+    def record(self, title, rows, columns):
+        if self.json_path is not None:
+            self.tables.append(
+                {
+                    "section": self.section,
+                    "title": title,
+                    "columns": list(columns),
+                    "rows": [list(row) for row in rows],
+                }
+            )
 
     def table(self, title, rows, columns=("Function", "Share")):
         """rows: (name, share...) tuples, the largest first column of share on top."""
         if not rows:
             return
         rows = sorted(rows, key=lambda r: -r[1])[:6]
+        self.record(title, rows, columns)
         self.add("", f"**{title}**", "")
         self.add("| " + " | ".join(columns) + " |")
         self.add(
@@ -132,6 +151,10 @@ class Report:
         self.path.write_text(
             "\n".join(self.lines) + "\n", encoding="utf-8", newline="\n"
         )
+        if self.json_path is not None:
+            with self.json_path.open("w", encoding="utf-8", newline="\n") as stream:
+                json.dump({"schema": 1, "tables": self.tables}, stream, indent=1)
+                stream.write("\n")
 
 
 def brief(rows, n=3):
@@ -316,7 +339,12 @@ class Linux:
         have = {}
         probes = {
             "perf": ("perf record -e cpu-clock -F 4000 -g -o p.data true", "perf"),
-            "valgrind": ("valgrind -q true", "valgrind"),
+            # Probe the selected profiler, not Valgrind's default Memcheck.
+            # Memcheck can require libc debug symbols that Callgrind does not.
+            "valgrind": (
+                "valgrind --tool=callgrind -q --callgrind-out-file=/dev/null true",
+                "valgrind",
+            ),
             "heaptrack": (
                 "heaptrack -o hp-probe $(command -v ls) && ls hp-probe*",
                 "heaptrack",
@@ -426,10 +454,15 @@ class Linux:
                         int(x)
                         for x in re.findall(r"^mem_heap_B=(\d+)", out, re.MULTILINE)
                     ]
-                    mib = max(peaks or [0]) // 1048576
+                    peak = max(peaks or [0])
+                    mib = peak // 1048576
+                    if peaks:
+                        report.record(
+                            "massif, peak heap", [("heap", peak)], ("Metric", "Bytes")
+                        )
                     report.add(
                         "",
-                        f"**massif**: peak heap {max(peaks or [0])} bytes ({mib} MiB)",
+                        f"**massif**: peak heap {peak} bytes ({mib} MiB)",
                     )
                     summary.append(f"massif [peak {mib} MiB]")
                 else:
@@ -670,6 +703,9 @@ def main():
     ap.add_argument(
         "--local", action="store_true", help="this machine's own Linux tools"
     )
+    ap.add_argument(
+        "--json", type=Path, metavar="path", help="also write the tables as JSON"
+    )
     a = ap.parse_args()
     for f in a.formats:
         if not re.fullmatch(r"[a-z0-9]+", f):
@@ -678,7 +714,7 @@ def main():
     chosen = a.host or a.wsl or a.windows or a.local
     work = work_dir()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    report = Report(work / f"profile-{stamp}.md")
+    report = Report(work / f"profile-{stamp}.md", a.json)
     places = []  # (what, a function that profiles)
     wsl_name = distro()
 

@@ -70,10 +70,9 @@ typedef struct cf_block {
     struct cf_block* next;
     size_t           size;
     size_t           used;
-    /* Payload follows, at cf_block_data(): only sizeof reads this member.
-       char[1] rather than a flexible array member, which is C99. */
-    /* cppcheck-suppress unusedStructMember */
-    char data[1];
+    /* Set from the byte buffer when the block is laid out. The payload
+       starts after the header rounded up to CF_ALIGN_TO. */
+    char* data;
 } cf_block;
 
 struct cf_arena {
@@ -92,17 +91,10 @@ static size_t cf_round_up(size_t n) {
     return (r == 0) ? n : n + (CF_ALIGN_TO - r);
 }
 
-/* Header size excluding the one-byte payload placeholder. */
+/* Keep the payload aligned even when the fields alone are not; armv7
+   exposed the need to round rather than using the old 12-byte offset. */
 static size_t cf_block_header(void) {
-    return cf_round_up(sizeof(cf_block) - 1);
-}
-
-/* Where a block's payload starts: after the header rounded up, not at
-   `data`, whose offset is 12 on a 32-bit target (three 4-byte members), so
-   that every allocation is aligned to CF_ALIGN_TO there too (armv7 showed
-   it, CI's targets job, 2026-11-28). */
-static char* cf_block_data(cf_block* b) {
-    return (char*)b + cf_block_header();
+    return cf_round_up(sizeof(cf_block));
 }
 
 cf_arena* cf_arena_new(const cf_allocator* a, size_t block_size) {
@@ -180,6 +172,7 @@ cf_arena* cf_arena_fixed(void* buffer, size_t size) {
     b->next = NULL;
     b->size = size - need;
     b->used = 0;
+    b->data = &base[need];
 
     ar->alloc      = NULL;
     ar->head       = b;
@@ -223,7 +216,7 @@ void cf_arena_wipe(cf_arena* ar) {
         return;
     }
     for (b = ar->head; b != NULL; b = b->next) {
-        cf_wipe(cf_block_data(b), b->used);
+        cf_wipe(b->data, b->used);
     }
 }
 
@@ -266,7 +259,7 @@ void* cf_arena_alloc(cf_arena* ar, size_t n) {
 
     b = ar->head;
     if (b != NULL && b->size - b->used >= need) {
-        char* p = cf_block_data(b) + b->used;
+        char* p = b->data + b->used;
         b->used += need;
         ar->total += need;
         return p;
@@ -290,13 +283,14 @@ void* cf_arena_alloc(cf_arena* ar, size_t n) {
             ar->refused = CF_TRUE;
             return NULL;
         }
+        nb->data = &((char*)nb)[cf_block_header()];
         nb->next = ar->head;
         nb->size = bs;
         nb->used = need;
         ar->head = nb;
         ar->capacity += bs;
         ar->total += need;
-        return cf_block_data(nb);
+        return nb->data;
     }
 }
 

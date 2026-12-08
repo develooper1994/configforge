@@ -71,4 +71,5 @@ nav:
       - Market: docs/Market.md
       - Changelog: CHANGELOG.md
       - Security: SECURITY.md
+      - OpenSSF Scorecard: docs/Scorecard.md
       - Code of conduct: CODE_OF_CONDUCT.md

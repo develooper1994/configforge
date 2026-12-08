@@ -137,6 +137,26 @@ function(configforge_add_gates tgt)
              COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
                      ${CMAKE_SOURCE_DIR}/cmake/gates/Gate${gate}.cmake)
   endforeach()
+  find_package(
+    Python3
+    COMPONENTS Interpreter
+    QUIET)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME gate.scorecard COMMAND "${Python3_EXECUTABLE}" -m unittest
+                                         scripts/work/test_scorecard.py)
+    set_tests_properties(gate.scorecard PROPERTIES WORKING_DIRECTORY
+                                                   "${CMAKE_SOURCE_DIR}")
+    # The comparator uses only Python fixtures, not a benchmark executable.
+    add_test(
+      NAME bench.profdiff
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    add_test(
+      NAME bench.scaling
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endif()
+
   # Every public function states a guarantee, and the Signal: safe and
   # Alloc: none lines hold against the compiler's call data under the build
   # directory (scripts/check/guarantees.py).
@@ -170,7 +190,9 @@ function(configforge_add_gates tgt)
                    trace_default)
   set(trace_ready TRUE)
   foreach(feature IN LISTS trace_default_NAMES)
-    if(feature MATCHES "^CF_WITH_" AND trace_default_${feature} AND NOT ${feature})
+    if(feature MATCHES "^CF_WITH_"
+       AND trace_default_${feature}
+       AND NOT ${feature})
       set(trace_ready FALSE)
     endif()
   endforeach()
