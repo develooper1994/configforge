@@ -151,6 +151,10 @@ function(configforge_add_gates tgt)
       NAME bench.profdiff
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    add_test(
+      NAME bench.scaling
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endif()
 
   # Every public function states a guarantee, and the Signal: safe and

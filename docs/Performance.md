@@ -345,6 +345,13 @@ and the SWAR and SIMD backend, are held to the numbers it produces.
 
 ### How it is measured
 
+The weekly comparison reports two kinds of outlier: throughput dropping
+below 70% from 1 MiB to 256 MiB, and instruction cost per byte at least five
+times the median in other formats for the same document and size. Run
+`python3 scripts/bench/scaling.py results.json --expected bench/compare/scaling.expected`
+to repeat the check. A finding starts an investigation; it does not fail
+the weekly benchmark.
+
 * **The same bytes.** `cf_bench --emit-docs <dir>` writes every document
   as a file, deterministic (a fixed seed, mixed with the document's
   number, so one document does not change when another is added), and

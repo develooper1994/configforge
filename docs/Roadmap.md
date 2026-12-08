@@ -1549,7 +1549,8 @@ After the features above (the maintainer, 2026-11-24):
   profile shows the cost and kept only if the benchmark shows the win (as
   P-4 found the wipe, not the allocator, was 70% of a small load). The
   profile is also read for the library's own faults: a cost that should
-  not be there is a bug before it is an optimisation.
+  not be there is a bug before it is an optimisation. The comparison reports
+  size and per-byte outliers ([P-6](plan/P-measured.md#p-6)).
 * 🟨 **The OpenSSF Scorecard score raised** (low priority). The weekly
   [Scorecard review](Scorecard.md) records each published check, the release
   workflow change and the settings that remain with the maintainer ([P-14](plan/P-measured.md#p-14)).

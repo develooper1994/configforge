@@ -107,6 +107,9 @@ jobs:
           --sizes "${{ inputs.sizes || '1,16,256' }}"
           --build build-cfb --cfbench build-bench/bench/cf_bench
           --out bench-full-${{ matrix.compiler }}.json
+      - name: Report scaling outliers
+        continue-on-error: true
+        run: python3 scripts/bench/scaling.py "bench-full-${CC}.json" --expected bench/compare/scaling.expected
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: bench-full-${{ matrix.compiler }}
