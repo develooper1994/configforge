@@ -177,6 +177,7 @@ function(configforge_add_gates tgt)
   if(trace_ready
      AND CF_BUILD_TESTING
      AND CF_BUILD_TOOLS
+     AND TARGET configforge_front
      AND NOT CF_NO_STDIO
      AND NOT CF_NO_STDLIB
      AND NOT CMAKE_CROSSCOMPILING)

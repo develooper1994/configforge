@@ -519,18 +519,21 @@ from the agents' cards, with status "parked". An agent card never holds
 such a step: its agent part is written to stand alone, or it is parked
 too. A parked card opens only when the maintainer says it can be done;
 one that cannot be done is dropped and recorded under "Done" as dropped.
+The linked cards give a start condition, preparation without external changes,
+and evidence to close. Writing that plan does not open the card or change the
+release gate.
 
 | Card | Version | Waits on | Status |
 | ---- | ------- | -------- | ------ |
-| L-17-m | 1.9.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| L-19-m | 1.9.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| G-9-m | 2.3.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| P-15-m | 1.9.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| M-19-m | 1.9.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| M-23-m | 1.10.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| M-25-m | 1.10.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| M-29-m | 2.3.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
-| M-30-m | 2.3.0 | the maintainer's own access, or a user's ask (the card's needs) | parked |
+| [L-17-m](plan/L-tools-2.md#l-17-m) | 2.1.0 | maintainer ruleset decision and evidence from active target checks | parked |
+| [L-19-m](plan/L-tools-2.md#l-19-m) | 2.1.0 | approved pilot hardware, toolchain and a test window | parked |
+| [G-9-m](plan/G-guides.md#g-9-m) | 2.3.0 | completed port, licence clearance and an approved public location | parked |
+| [P-15-m](plan/P-measured.md#p-15-m) | 2.1.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
+| [M-19-m](plan/M-maintainer.md#m-19-m) | 2.1.0 | M-18, approved contact and authorization to submit | parked |
+| [M-23-m](plan/M-maintainer.md#m-23-m) | 2.6.0 | M-22 and an explicit end to the registry publishing deferral | parked |
+| [M-25-m](plan/M-maintainer.md#m-25-m) | 2.6.0 | tested recipes, a tagged artifact and upstream submission authorization | parked |
+| [M-29-m](plan/M-maintainer.md#m-29-m) | 2.3.0 | staged packages, a tagged release and chosen registry channels | parked |
+| [M-30-m](plan/M-maintainer.md#m-30-m) | 2.3.0 | maintainer repository and Marketplace decisions | parked |
 
 ## Done, their cards removed
 

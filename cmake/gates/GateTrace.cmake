@@ -8,8 +8,11 @@ if(NOT Python3_Interpreter_FOUND)
   return()
 endif()
 
-set(inventory "${BIN}/trace-ctest.txt")
-set(fresh "${BIN}/Trace.md")
+string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef token)
+set(scratch "${BIN}/trace-gate-${token}")
+file(MAKE_DIRECTORY "${scratch}")
+set(inventory "${scratch}/ctest.txt")
+set(fresh "${scratch}/Trace.md")
 set(config "")
 if(NOT "${CONFIG}" STREQUAL "")
   set(config -C "${CONFIG}")
@@ -20,6 +23,7 @@ execute_process(
   OUTPUT_FILE "${inventory}"
   RESULT_VARIABLE rc)
 if(NOT rc STREQUAL "0")
+  file(REMOVE_RECURSE "${scratch}")
   message(FATAL_ERROR "trace gate: ctest -N failed (${rc})")
 endif()
 
@@ -28,15 +32,17 @@ execute_process(
           --ctest "${inventory}" --out "${fresh}" --write
   RESULT_VARIABLE rc)
 if(NOT rc STREQUAL "0")
+  file(REMOVE_RECURSE "${scratch}")
   message(FATAL_ERROR "trace gate: evidence check failed")
 endif()
 
 file(READ "${SRC}/docs/compliance/Trace.md" have)
 file(READ "${fresh}" want)
+file(REMOVE_RECURSE "${scratch}")
 string(REPLACE "\r\n" "\n" have "${have}")
 if(NOT have STREQUAL want)
   message(
     FATAL_ERROR
-      "docs/compliance/Trace.md is stale: run python scripts/check/trace.py . --ctest ${inventory} --write"
+      "docs/compliance/Trace.md is stale: save the default build's ctest -N output and pass it to scripts/check/trace.py with --ctest and --write"
   )
 endif()

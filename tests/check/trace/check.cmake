@@ -5,6 +5,15 @@ if("${PY}" STREQUAL "")
   return()
 endif()
 
+function(trace_cleanup)
+  file(REMOVE "${BIN}/Decisions.md" "${BIN}/todo.txt" "${BIN}/Trace.md")
+endfunction()
+
+function(trace_fail diagnostic)
+  trace_cleanup()
+  message(FATAL_ERROR "${diagnostic}")
+endfunction()
+
 function(trace expect diagnostic)
   execute_process(
     COMMAND "${PY}" "${SRC}/scripts/check/trace.py" "${SRC}" --decisions
@@ -15,9 +24,8 @@ function(trace expect diagnostic)
     ERROR_VARIABLE err)
   string(STRIP "${err}" err)
   if(NOT rc STREQUAL expect OR NOT err STREQUAL diagnostic OR NOT out STREQUAL "")
-    message(
-      FATAL_ERROR
-        "check.trace: expected (${expect}, '${diagnostic}'), got (${rc}, '${err}', '${out}')"
+    trace_fail(
+      "check.trace: expected (${expect}, '${diagnostic}'), got (${rc}, '${err}', '${out}')"
     )
   endif()
 endfunction()
@@ -29,14 +37,14 @@ file(WRITE "${BIN}/Decisions.md" "${fixture}")
 file(REMOVE "${BIN}/Trace.md")
 trace(1 "D-7: CTest has no test named unit.missing" --write)
 if(EXISTS "${BIN}/Trace.md")
-  message(FATAL_ERROR "check.trace: invalid evidence wrote the output")
+  trace_fail("check.trace: invalid evidence wrote the output")
 endif()
 
 string(REPLACE "unit.missing" "unit.example" fixed "${fixture}")
 file(WRITE "${BIN}/Decisions.md" "${fixed}")
 trace(0 "")
 if(EXISTS "${BIN}/Trace.md")
-  message(FATAL_ERROR "check.trace: validation without --write wrote the output")
+  trace_fail("check.trace: validation without --write wrote the output")
 endif()
 trace(0 "" --write)
 file(READ "${BIN}/Trace.md" first)
@@ -45,11 +53,11 @@ file(READ "${BIN}/Trace.md" second)
 if(NOT first STREQUAL second
    OR NOT first MATCHES "3 decisions, 2 traced to tests, 1 with none, 0 to do"
    OR NOT first MATCHES "D-2 [^\n]*\n[^\n]*D-7 [^\n]*\n[^\n]*D-10 ")
-  message(FATAL_ERROR "check.trace: wrong trace summary or row order")
+  trace_fail("check.trace: wrong trace summary or row order")
 endif()
 string(FIND "${first}" "Exempt \\| rationale" escaped)
 if(escaped LESS 0)
-  message(FATAL_ERROR "check.trace: an embedded pipe broke the table")
+  trace_fail("check.trace: an embedded pipe broke the table")
 endif()
 
 file(APPEND "${BIN}/Decisions.md" "**Tests.** `unit.example`.\n")
@@ -72,5 +80,6 @@ trace(0 "" --write)
 file(READ "${BIN}/Trace.md" pending)
 if(NOT pending MATCHES "4 decisions, 2 traced to tests, 1 with none, 1 to do"
    OR NOT pending MATCHES "Not yet traced [^\n]*to do")
-  message(FATAL_ERROR "check.trace: to-do decision was not rendered")
+  trace_fail("check.trace: to-do decision was not rendered")
 endif()
+trace_cleanup()
