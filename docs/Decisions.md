@@ -1034,13 +1034,16 @@ without a definition    "true"/"false" exactly -> BOOL
 
 `yes`, `no`, `on`, `off`, `y`, `n` stay text. YAML 1.1 reads `NO` as boolean false, which
 turns the country code for Norway into `false`. Leading zeros stay text, so `08` is not an
-octal accident and the version string `1.10` does not become the number `1.1`.
+octal accident. A token such as `1.10` matches the real grammar; a dotted
+token such as `1.2.3` stays text.
 
 The principle: **a value a human would have to stop and think about is left alone.**
 
 **Consequence.** Tier 0 behaviour is predictable without a contract, and Tier 1 removes
 inference entirely. Requires the conservative rule to be a documented, fixture-tested
 contract rather than a parser detail.
+
+**Tests.** `unit.test_numeric`, `unit.test_define`, `unit.test_config`.
 
 ---
 
@@ -2436,6 +2439,12 @@ The same review found the rest of what 1.x would have been stuck with, decided h
 
 Rejected: a version number instead of a size. A size says the same and also says how
 far it is safe to write, which a version would need a table to say.
+
+The tests exercise the shared size rule on three public structures: a short
+error destination keeps its tail, an older definition does not read the later
+unit, and a short live-status buffer keeps its tail.
+
+**Tests.** `unit.test_reason`, `unit.test_units`, `unit.test_live`.
 
 ---
 
@@ -6551,6 +6560,12 @@ Approved in a side session ("I approve"). Copied into this file by Y-42, the fir
 3. A double extension, `app.cfx.toml`, turns the extensions on for that file while editors still see `.toml`; no new extensions such as `.tomlx`.
 
 **Status.** Built: `include` and `import`, Y-42 (D-240). `expr`: Y-41-m.
+
+The tests exercise the shipped include/import extension (D-240), including
+explicit opt-in and the double extension; they do not cover the parked
+expression extension.
+
+**Tests.** `unit.test_include`, `unit.test_wrapper_include`.
 
 ## D-240 — A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in
 
