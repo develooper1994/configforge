@@ -275,6 +275,8 @@ are refused rather than guessed. Count-free stores can set and remove
 final-index patches. Complete source-local structural updates remain
 provisioning operations, outside `cf_write`.
 
+**Tests.** `unit.test_iterate`.
+
 ---
 
 ## D-03 — Snapshot Ownership and String Lifetime
@@ -630,6 +632,8 @@ not `CF_SENSITIVE` referring to one that is, because its value would show the se
 sensitive key may refer to another, and neither its value nor its template is shown.
 Only the winner is expanded; a template that lost stays in the chain as written. A
 replayed or derived value was expanded once and is not read again.
+
+**Tests.** `unit.test_interpolate`, `unit.test_reserved`.
 
 ---
 
@@ -1582,6 +1586,8 @@ inherited candidates now carry what they were (`cf_ks_add_candidate`).
 view over sources belongs; having it in the diagnostics header meant nothing below could
 name a source without including the top layer.
 
+**Tests.** `unit.test_config`.
+
 ---
 
 ## D-34 — Setting a Value
@@ -2114,6 +2120,8 @@ siblings return the build's values, so a consumer that cannot see the headers th
 library was built with can ask: the Rust binding compares all three with the sizes it
 mirrors, once, before the first call that fills an error, and refuses a library built
 otherwise. `cf_error.size` stays what lets the struct grow at its end.
+
+**Tests.** `unit.test_features`.
 
 ---
 
@@ -2959,6 +2967,8 @@ library is not built position-independent, so the module is built where
 the library is shared, which is also how a program and its plugin share
 one copy of it.
 
+**Tests.** `unit.test_codec`.
+
 ---
 
 ## D-67 — Doctor reads files against a schema, and writes the schema as C
@@ -3140,6 +3150,8 @@ space from the input or the previous generation. Measure each proposed
 optimisation separately. The [roadmap](Roadmap.md) records which estimates
 were kept and which were left after measurement.
 
+**Tests.** `unit.test_predict`.
+
 ## D-77 — A reference's expansion is bounded, by a constant and not a build limit
 
 **Question.** `${}` expansion (D-10) had no bound: two dozen lines, each
@@ -3316,6 +3328,8 @@ apply is the secrets directory's own: under `CF_WITH_DIR`, refused by
 name without it (D-38).
 
 **Compatibility.** Additive: one function, one line in the symbol list.
+
+**Tests.** `unit.test_credentials`.
 
 ---
 
@@ -4032,6 +4046,8 @@ detection by not being listed.
 flag. A 1.4 codec is read as before. A 1.5 codec passed to 1.4 is refused
 only when it has no `decode`, since 1.4 asks for one.
 
+**Tests.** `unit.test_codec`.
+
 ---
 
 ## D-93 — TLV, a codec from a layout
@@ -4370,6 +4386,8 @@ and has not, and that it is to be reviewed before it is the contract.
 **Compatibility.** Additive: a new command of `configforge-gen`; Doctor
 never had it, so there is no alias.
 
+**Tests.** `gen.schema`.
+
 ---
 
 ## D-97 — What kind of format a codec is, told to the program
@@ -4412,6 +4430,8 @@ Rejected: a registry of descriptions, above.
 command. A program's own codec that sets no SCHEMA is self-describing,
 which is what it was assumed to be. The C++, Rust and Python bindings
 come later.
+
+**Tests.** `unit.test_kinds`.
 
 ---
 
@@ -4458,6 +4478,8 @@ them in 1.7.x and say so on stderr. The aliases and the old name went in
 1.8.0: Doctor answers `check`, `gen` and `formats` as it answers any
 command it does not know (usage, exit 2), no program is built, installed
 or shipped as `doctor`, and the Python module no longer looks for one.
+
+**Tests.** `front.run`.
 
 ## D-100 — One directory per component
 
@@ -4822,6 +4844,8 @@ form a program can test rather than read:
 * Additive in 1.x. A reader that today puts the place only in the
   message keeps the message as it is and fills `where` too.
 
+**Tests.** `unit.test_reason`.
+
 **Status.** Decided, 2026-11-19.
 
 Built: A-10. `where` holds line and column; the byte offset D-107 first
@@ -4836,6 +4860,8 @@ D-107 named the byte offset and left it in the message. D-223 gives `cf_error` i
 * The offset is the index, from 0 from the first byte of the input (a byte order mark included), of the byte the column names: the same pointer as `col` in the text readers, the item's start (the number its message names) in CBOR and TLV, expat's byte index in XML. A refusal from the sink, and YAML's document and alias events, have none: `(size_t)-1`.
 * Experimental in 2.0, not 1.9 as the card said: the tree is 2.0.0 and `gate.abi` refuses a name experimental since 1.9 (D-89).
 * Rejected: the offset inside `cf_loc` (every `cf_loc` grows: an ABI change in 1.x); `cf_error_offset()` parsing the message (a message is not an interface).
+
+**Tests.** `unit.test_reason`.
 
 ## D-139 — One list of the formats, and who reads it (K-7a)
 
@@ -4910,6 +4936,8 @@ docs/Maintaining.md allows in a minor. One step, not a warning first:
 the refusal names the one setting that reads the file again, so a
 warning period would only keep an inconsistent and attackable
 behaviour longer, while the users who would be broken are still few.
+
+**Tests.** `unit.test_encoding`, `unit.test_utf8_refused`.
 
 **Status.** Decided, 2026-11-19.
 
@@ -5430,6 +5458,8 @@ reference is refused, not passed on unconverted.
 **Consequence.** `cf_def` grows by two members (D-51). Splitting one key
 in two is not covered; it is the maintainer's to ask for.
 
+**Tests.** `unit.test_migrate`.
+
 ## D-127 — A file is replaced whole or not at all
 
 **Question.** How does `cf_file_replace` make a file hold exactly the bytes
@@ -5479,6 +5509,8 @@ caller names the target); a lock file by existence (one writer is the rule, D-12
 D-187 holds the kernel lock a program chooses); cleaning an old temporary (it may be
 another process's live one); a fixed retry bound (D-220: it is `retry_ms`); a
 default of `CF_SYNC_PLATFORM` for `cf_file_replace`.
+
+**Tests.** `unit.test_writefile`.
 
 **Status.** Built: F-1a. Held to: `test_writefile` fails each step.
 
@@ -5569,6 +5601,8 @@ forever never settles; the third refusal is the answer); a lock for this (Y-3 is
 for the program that asks for one).
 
 Held to: `test_writefile` cases (l) to (q).
+
+**Tests.** `unit.test_writefile`.
 
 **Status.** Built: Y-2 (the check; `overrides_write` uses it in F-2a).
 
@@ -5973,6 +6007,8 @@ text, as it always was.
 **Compatibility.** Additive: a key with `[` in it was refused before,
 and no file that read before reads differently.
 
+**Tests.** `unit.test_serialize`, `unit.test_emit`.
+
 ---
 
 ## D-62 — Each reader held to its format's standard, by the standard's suite
@@ -6123,6 +6159,8 @@ reason, and the specification has been updated to match.
 At that point the specification is frozen. Any new section afterwards has to be paid
 for with code.
 
+**Tests.** `unit.test_sizing`.
+
 ---
 
 ## D-176 — Sizing grows what the allocator holds, and `cf_error` owns its text
@@ -6132,11 +6170,16 @@ Under `SEMI` and `DYNAMIC` the readers' scratch and the key space's keys follow 
 M-11a's part: the loader tells a reader how long a key it may build through a new last member of `cf_doc_sink`, `key_limit` (0, the zeroed default, is the build's `CF_KEY_MAX - 1`, so a sink of one's own, and `MANUAL`, read as before); the JSON, TOML, INI and YAML readers grow their key buffers from `reserve_work`, doubled, and refuse a key past the limit with the reason "budget". The key space and the loader check a key with `cfi_key_valid_n(key, len, limit)`; the public `cf_key_valid` keeps the build's limit. A cap below the build's key limit leaves the build's, so a mode never refuses what `MANUAL` takes; a value is held to the cap.
 
 M-11b's part: `cf_error`'s `key`, `source` and `message` are `const char*`, "" when unset (NULL only in a struct of zeros before its first use). A text that fits the old arrays lives in an inline store (`cfi_key`, `cfi_source`, `cfi_message`, in the place the arrays had, so that they stay 1.0's region and are written whatever `size` says); a longer one goes to one block each from `cf_default_allocator()`, held in `cfi_heap`, the one member added behind `offset`: an error whose `size` does not reach it (the Rust and Python bindings' views, which end at `reason`) keeps every text inline and cut, as before. `cf_error_clear` frees the blocks; `cf_error_copy` copies a text into the destination's own store, so a copy never points into its source; a build with `CF_FIXED_LIMITS`, a target with no allocator and a failed allocation cut the text at the old array's size. `cf_error_set` is unchanged (key at `CF_KEY_MAX - 1`, source at `CF_SOURCE_MAX - 1`, message at `CF_MESSAGE_MAX - 1`); `cf_error_set_long(e, code, key, source, cap, fmt, ...)` allows each text `cap` bytes, 0 for none. The key space's list-append errors and the emitter's key-bearing ones call it under `SEMI` and `DYNAMIC` and keep `cf_error_set` under `MANUAL`. A `cf_error` is not copied by value (a cleared one may be, once, to start another: its texts are literals); the C++ `Error` has a copy constructor, an assignment and a destructor for it. The builder, the live reader and the key space's refusal release or avoid a block an arena would not.
+
+**Tests.** `unit.test_sizing`.
+
 ---
 
 ## D-177 — Image major 2: a 128-byte header with the build's limits and id
 
 The 12 reserved bytes could not hold them; offsets stay 32-bit; a major 1 image loads (`build_id` NULL); a major 2 image from a build with longer keys is refused naming both limits. Rejected: 64-bit offsets, a section table. Bytes 104-111 are kept for the manifest.
+
+**Tests.** `unit.test_image`.
 
 ## D-178 — 2.0 breaks once, and says so
 
@@ -6160,6 +6203,8 @@ is the same on every platform and in every locale, which a test can compare.
 
 Rejected: `strerror_r` with feature macros (two signatures, XSI and GNU, to
 test on every libc); a lock around `strerror` (a lock in a reader).
+
+**Tests.** `unit.test_errno_text`.
 
 **Status.** Built: K-9k.
 
@@ -6254,6 +6299,8 @@ caller's own `cf_report_info.profile` still overrides.
 **Consequence.** `profile` is a key every program that calls
 `cf_builder_app_files` has, defined for it unless it defines its own.
 
+**Tests.** `unit.test_app_profile`, `unit.test_app_profile.prod`, `unit.test_app_profile.invalid`.
+
 **Status.** Built: C-7.
 
 ## D-121 — A read that finds no definition, or another type, is recorded and reported
@@ -6282,6 +6329,8 @@ distinct (key, kind, wanted) entries, claimed without a lock and
 published when whole; the rest are lost. No value is recorded.
 
 **Consequence.** Doctor's CFD021 (C-8b) reads the array.
+
+**Tests.** `unit.test_misreads`.
 
 **Status.** Built: C-8a.
 
@@ -6346,6 +6395,8 @@ and an earlier entry beats a later.
 **Consequence.** `cf_app` is unchanged. The planner takes the platform and
 the environment as arguments, so every platform's paths are tested on every
 host. A profile (D-120) adds a file at the base file's rank minus one.
+
+**Tests.** `unit.test_appfiles`.
 
 **Status.** Built: C-11.
 
@@ -6425,6 +6476,8 @@ substituting a general compliance statement for evidence that was not made.
 **Decision.** CFD023, `info`, in `doctor drift`: a key the first report defines that no report of the set read (the report's `keys.<key>.read`). It needs at least 3 reports, an option (`--min-reports <n>`, default 3, D-220), because one run cannot prove a key unused (failure mode 12). A report that does not record reads makes the rule decline with one note on stderr (`report <n> did not track reads`), as too few reports do; neither is a finding. Blind-safe: no value is read.
 
 **Rejected.** A finding from one report; a count of reads; a higher severity (a set can still miss a way the program runs).
+
+**Tests.** `doctor.unread`.
 
 **Status.** Built: Y-38.
 ## D-214 — A predicted report is the contract's program's, and Doctor judges it
