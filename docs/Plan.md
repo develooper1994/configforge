@@ -50,24 +50,29 @@ nothing else:
         git push origin dev             # no CI either
       Delete the branch here and on the remote. Now and then, `python
       scripts/work/index.py --archive` moves done cards to
-      docs/plan/Done.md.
+      docs/plan/Done.md. Leave unpublished version cards in the index
+      until that version has a release.
 11. A group of cards (four to eight, features first) on `dev` is checked
       once: `sh scripts/work/check-all.sh` on Linux, then
       `gh workflow run ci --ref dev -f tier=core`. Red -> fix on `dev`
       with a commit "Dev: <what>", run again. Green -> the group is done
       and the next one starts.
-12. The full tier runs on `dev` every night (`.github/workflows/nightly.yml`
-      dispatches `ci.yml` with `tier=full`). Green -> `promote.yml` pushes
-      that commit to main as a fast-forward (main moved meanwhile -> it
-      refuses: merge origin/main into dev first; a refused push changes
-      nothing, and the organiser pushes the commit by hand). Red -> the first work of the next
-      session, on `dev`. Main holds only commits the full tier passed
-      (the maintainer, 2026-11-28: `dev`, so that main carries less risk).
+12. The full tier runs on dev every night (.github/workflows/nightly.yml).
+      A green run alone does not move main. The promotion workflow checks
+      the tested commit's changelog and plan: all cards for the next
+      unpublished version, including any parked ones, must be done. Full
+      CI must pass; an executed failed job still holds promotion if the
+      workflow treated it as exploratory. Only then may main fast-forward
+      to that exact commit without bypassing branch protection.
+      Hold main on that snapshot until its security/quality checks and
+      publication finish; dev can continue with the next version.
+      A hotfix for a released version takes the existing protected main
+      path and is brought back to dev.
       Go to 1.
 ```
 ```
 
-A card is one commit on main; a batch of cards reaches main only as the tree CI passed. Work that is not
+A release reaches main only as the ready tree CI passed. Work that is not
 done is never squashed: a branch that stops or is handed back keeps its
 commits. The cards on main before this rule (T-3 and earlier) keep
 their commits: main's history is never rewritten.
