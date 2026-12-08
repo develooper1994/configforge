@@ -55,6 +55,7 @@ struct cf_builder {
     cf_unknown_policy unknown;
     cf_bool           track_reads;
     cf_bool           track_misreads;
+    cf_bool           predicted;
 
     /* The first failure, held until create reports it. A definition
        block should read as a block rather than as an error check after
@@ -1778,7 +1779,7 @@ static int migrate_hook(void* ctx, cf_candidate* c) {
     return CF_KS_CONV_OK;
 }
 
-static cf_config* builder_create(cf_builder* b, cf_error* err, cf_bool predicted) {
+cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     cf_error   e = CF_ERROR_INIT;
     cf_config* c;
     size_t     i;
@@ -2115,10 +2116,13 @@ static cf_config* builder_create(cf_builder* b, cf_error* err, cf_bool predicted
 
         names.name_of = config_name_of_rank;
         names.ctx     = &c->sv;
-        applied = predicted ? cfi_defs_apply_predicted(&c->keys, &c->defs, &names,
-                                                       b->unknown, &c->report, &e)
-                            : cf_defs_apply(&c->keys, &c->defs, &names, b->unknown,
-                                            &c->report, &e);
+        if (b->predicted != CF_FALSE) {
+            applied = cfi_defs_apply_predicted(&c->keys, &c->defs, &names, b->unknown,
+                                               &c->report, &e);
+        } else {
+            applied =
+                cf_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, &e);
+        }
         if (!applied) {
             return create_failed(b, err, &e, &e);
         }
@@ -2145,13 +2149,12 @@ static cf_config* builder_create(cf_builder* b, cf_error* err, cf_bool predicted
     return c;
 }
 
-cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
-    return builder_create(b, err, CF_FALSE);
-}
-
 cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error* err) {
-    cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
-    return builder_create(b, err, CF_TRUE);
+    if (b != NULL) {
+        b->predicted = CF_TRUE;
+        cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    }
+    return cf_builder_create(b, err);
 }
 
 cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) {

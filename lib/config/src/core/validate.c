@@ -557,7 +557,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             const cf_def* td =
                 (t != NULL) ? cf_defset_find(x->ds, t->key, t->keylen) : NULL;
 
-            if (t != NULL && t->selected != NULL) {
+            if ((t != NULL) && (t->selected != NULL)) {
                 if (td != NULL && (td->flags & CF_SENSITIVE) != 0 &&
                     (d == NULL || (d->flags & CF_SENSITIVE) == 0)) {
                     return cf_error_set(
@@ -572,8 +572,8 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             }
             /* Its own selected candidate may have been refused, too. */
             if (t == NULL || t->selected == NULL) {
-                if (!x->predicted || d == NULL || d->list_mode != CF_LIST_NONE ||
-                    cf_defset_list(x->ds, e->key, e->keylen) != NULL) {
+                if (!x->predicted || (d == NULL) || (d->list_mode != CF_LIST_NONE) ||
+                    (cf_defset_list(x->ds, e->key, e->keylen) != NULL)) {
                     return expand_no_value(x, e, d, c, name, nlen);
                 }
                 missing = CF_TRUE;
@@ -581,7 +581,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             }
         }
         c->flags &= ~(unsigned)CF_CAND_EXPANDING;
-        if (missing) {
+        if (missing != CF_FALSE) {
             kind = CF_REFUSAL_NO_VALUE;
             if (!reject(x->ks, d, c, cf_refusal_text(kind), kind, x->rep, x->err)) {
                 return CF_FALSE;
@@ -1203,8 +1203,12 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
         }
         if (d == NULL) {
             cf_candidate* c;
-            cf_bool       closed_unknown = unknown == CF_UNKNOWN_REJECT &&
-                                           !cf_defset_is_open(ds, e->key, e->keylen);
+            cf_bool       closed_unknown = CF_FALSE;
+
+            if ((unknown == CF_UNKNOWN_REJECT) &&
+                !cf_defset_is_open(ds, e->key, e->keylen)) {
+                closed_unknown = CF_TRUE;
+            }
 
             ++report->unknown;
             /* A typo of a secret's name is kept as that secret (D-84). */
