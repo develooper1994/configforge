@@ -252,11 +252,6 @@ int gen_check(int argc, char** argv) {
         return 2;
     }
     cf_builder_unknown(b, unknown);
-    if (report != NULL && unknown == CF_UNKNOWN_WARN) {
-        /* A refused value is a refused candidate in the report, not the
-           end of it (D-214). */
-        cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
-    }
     for (i = 0; i < argc; ++i) {
         const char* arg = argv[i];
         if (arg == NULL) {
@@ -271,11 +266,10 @@ int gen_check(int argc, char** argv) {
             cf_builder_file(b, arg, CF_RANK_USER_FILE, arg, NULL, 0);
         }
     }
-    c = cf_builder_create(b, &err);
+    c = (report != NULL) ? cfi_builder_create_predicted(b, &err)
+                         : cf_builder_create(b, &err);
     if (c == NULL) {
         if (report != NULL) {
-            /* Nothing to report: a file that cannot be read, or a value
-               the mode does not let through. Never a pass. */
             fprintf(stderr, "gen: %s\n", err.message);
             cf_arena_free(schema_arena);
             return 2;

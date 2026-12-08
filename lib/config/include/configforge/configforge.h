@@ -719,6 +719,14 @@ CF_NODISCARD CF_API cf_bool cf_config_sizing(const cf_config* c, cf_sizing_optio
  * half-made configuration exists. */
 CF_NODISCARD CF_API cf_config* cf_builder_create(cf_builder* b, cf_error* err);
 
+#if CF_INTERNAL_API
+/* Builds only for gen's predicted report (D-214), not to run a program.
+   Keeps rejected candidates and missing required definitions for reporting;
+   unreadable sources still fail. Consumes the builder as cf_builder_create. */
+CF_NODISCARD CF_API cf_config* cfi_builder_create_predicted(cf_builder* b,
+                                                            cf_error*   err);
+#endif
+
 /* ------------------------------------------------------------------ *
  * Reading
  *
