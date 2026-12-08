@@ -16,20 +16,30 @@
 static void test_names(void) {
     int c;
 
-    for (c = CF_OK; c <= CF_E_MEMORY; ++c) {
+    for (c = CF_OK; c <= CF_E_BUSY; ++c) {
         check(cf_code_name((cf_code)c) != NULL && cf_code_name((cf_code)c)[0] != '\0',
               "every code has a name");
         check(cf_code_description((cf_code)c) != NULL, "and a description");
     }
-    check(cf_code_name((cf_code)999) != NULL, "an unknown code still has a name");
+    check(strcmp(cf_code_name((cf_code)999), "?") == 0 &&
+              strcmp(cf_code_description((cf_code)999), "unknown") == 0,
+          "an unknown code keeps both fallback strings");
     for (c = CF_TYPE_NULL; c <= CF_TYPE_TEXT; ++c) {
         check(cf_type_name((cf_type)c) != NULL && cf_type_json_name((cf_type)c) != NULL,
               "every type has both names");
     }
-    check(cf_type_name((cf_type)99) != NULL, "an unknown type too");
+    check(strcmp(cf_type_name((cf_type)99), "?") == 0 &&
+              strcmp(cf_type_json_name((cf_type)99), "null") == 0,
+          "an unknown type keeps both fallback strings");
     for (c = CF_OUT_PENDING; c <= CF_OUT_TRUNCATED; ++c) {
         check(cf_outcome_name((cf_outcome)c) != NULL, "every outcome has a name");
     }
+    check(cf_outcome_can_win(CF_OUT_SELECTED) == CF_TRUE &&
+              cf_outcome_can_win(CF_OUT_TRUNCATED) == CF_FALSE,
+          "only winning outcomes are marked as such");
+    check(strcmp(cf_outcome_name((cf_outcome)99), "?") == 0 &&
+              cf_outcome_can_win((cf_outcome)99) == CF_FALSE,
+          "an unknown outcome keeps its fallback name and cannot win");
 }
 
 static void test_values(void) {

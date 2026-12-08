@@ -17,38 +17,54 @@
 #define ERROR_SIZE_HEAP (offsetof(cf_error, cfi_heap) + 3u * sizeof(char*))
 
 const char* cf_code_name(cf_code c) {
+    const char* result;
+
     switch (c) {
 #define CF_CODE_X(sym, name, desc)                                                     \
     case sym:                                                                          \
-        return name;
+        result = name;                                                                 \
+        break;
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
+    default:
+        result = "?";
+        break;
     }
-    return "?";
+    return result;
 }
 
 const char* cf_code_description(cf_code c) {
+    const char* result;
+
     switch (c) {
 #define CF_CODE_X(sym, name, desc)                                                     \
     case sym:                                                                          \
-        return desc;
+        result = desc;                                                                 \
+        break;
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
+    default:
+        result = "unknown";
+        break;
     }
-    return "unknown";
+    return result;
 }
 
 const char* cf_reason_name(int reason) {
+    const char* result;
+
     switch (reason) {
 #define CF_REASON_X(sym, name, desc)                                                   \
     case sym:                                                                          \
-        return name;
+        result = name;                                                                 \
+        break;
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
     default:
+        result = "?";
         break;
     }
-    return "?";
+    return result;
 }
 
 /* One entry a reason, indexed by its value, in the order of cf_reason.def. */
@@ -86,16 +102,20 @@ const char* cf_reason_weakness(int reason) {
 }
 
 const char* cf_reason_description(int reason) {
+    const char* result;
+
     switch (reason) {
 #define CF_REASON_X(sym, name, desc)                                                   \
     case sym:                                                                          \
-        return desc;
+        result = desc;                                                                 \
+        break;
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
     default:
+        result = "unknown";
         break;
     }
-    return "unknown";
+    return result;
 }
 
 void cf_error_place_at(cf_error* e, int reason, unsigned int line, unsigned int col,
@@ -157,49 +177,39 @@ static void text_release(char* block) {
    last, so that a text that points into it can be copied. An error whose
    `size` does not reach the blocks keeps its text inline, cut. */
 static void text_put(cf_error* e, int slot, const char* text, size_t n, char* block) {
-    char*        store;
     size_t       room;
     const char** at;
-    char*        old   = NULL;
-    cf_bool      owner = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
+    char*        old         = NULL;
+    const char*  inline_text = NULL;
+    cf_bool      owner       = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
 
     switch (slot) {
     case TEXT_KEY:
-        store = e->cfi_key;
-        room  = sizeof e->cfi_key;
-        at    = &e->key;
+        room = sizeof e->cfi_key;
+        at   = &e->key;
         break;
     case TEXT_SOURCE:
-        store = e->cfi_source;
-        room  = sizeof e->cfi_source;
-        at    = &e->source;
+        room = sizeof e->cfi_source;
+        at   = &e->source;
         break;
     default:
-        store = e->cfi_message;
-        room  = sizeof e->cfi_message;
-        at    = &e->message;
+        room = sizeof e->cfi_message;
+        at   = &e->message;
         break;
     }
-    if (owner) {
+    if (owner != CF_FALSE) {
         old = e->cfi_heap[slot];
-    } else if (block != NULL) {
-        /* A block made for an error that cannot own it: the inline store
-           takes what fits and the block goes. */
-        if (n >= room) {
-            n = room - 1u;
-        }
-        memcpy(store, block, n);
-        store[n] = '\0';
-        *at      = store;
-        text_release(block);
-        return;
     }
     if (block != NULL) {
-        *at = block;
+        if (owner != CF_FALSE) {
+            *at = block;
+        } else {
+            inline_text = block;
+        }
     } else if (n == 0) {
         *at = "";
     } else {
-        if (n >= room && owner) {
+        if ((n >= room) && (owner != CF_FALSE)) {
             block = text_block(n + 1u);
         }
         if (block != NULL) {
@@ -207,19 +217,62 @@ static void text_put(cf_error* e, int slot, const char* text, size_t n, char* bl
             block[n] = '\0';
             *at      = block;
         } else {
-            if (n >= room) {
-                n = room - 1u;
-            }
-            memmove(store, text, n);
-            store[n] = '\0';
-            *at      = store;
+            inline_text = text;
         }
     }
-    if (owner) {
+    if (inline_text != NULL) {
+        size_t count;
+
+        switch (slot) {
+        case TEXT_KEY:
+        case TEXT_SOURCE: {
+            char copy[(CF_KEY_MAX > CF_SOURCE_MAX) ? CF_KEY_MAX : CF_SOURCE_MAX] = {0};
+            size_t len                                                           = 0u;
+            size_t max_count = (sizeof copy) - 1u;
+
+            /* A joined length estimate must not imply a read past the
+               first NUL. Stage bytes before writing because the input
+               may point into the error's own inline store. */
+            if (inline_text[0] != '\0') {
+                while ((len < n) && ((len + 1u) < room) && (len < max_count)) {
+                    char ch = inline_text[len];
+
+                    if (ch == '\0') {
+                        break;
+                    }
+                    copy[len] = ch;
+                    ++len;
+                }
+            }
+            if (slot == TEXT_KEY) {
+                count = (len < sizeof e->cfi_key) ? len : (sizeof e->cfi_key - 1u);
+                (void)memcpy(e->cfi_key, copy, count);
+                e->cfi_key[count] = '\0';
+                e->key            = e->cfi_key;
+            } else {
+                count =
+                    (len < sizeof e->cfi_source) ? len : (sizeof e->cfi_source - 1u);
+                (void)memcpy(e->cfi_source, copy, count);
+                e->cfi_source[count] = '\0';
+                e->source            = e->cfi_source;
+            }
+            break;
+        }
+        default:
+            count = (n < sizeof e->cfi_message) ? n : (sizeof e->cfi_message - 1u);
+            (void)memmove(e->cfi_message, inline_text, count);
+            e->cfi_message[count] = '\0';
+            e->message            = e->cfi_message;
+            break;
+        }
+    }
+    if (owner != CF_FALSE) {
         e->cfi_heap[slot] = block;
         if (old != block) {
             text_release(old);
         }
+    } else {
+        text_release(block);
     }
 }
 
@@ -272,7 +325,7 @@ cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* sou
     if (e == NULL) {
         return CF_FALSE;
     }
-    tmp[0] = '\0';
+    (void)memset(tmp, 0, sizeof tmp);
     if (fmt != NULL) {
         va_list ap;
 
@@ -280,7 +333,10 @@ cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* sou
         cf_vfmt(tmp, sizeof tmp, fmt, ap);
         va_end(ap);
     }
-    e->code = (int)code;
+    /* The short error always owns an initialized, terminated buffer.
+       Keep the end bound explicit before taking its C-string length. */
+    tmp[(CF_MESSAGE_MAX - 1)] = '\0';
+    e->code                   = (int)code;
     text_put(e, TEXT_KEY, key, text_len(key, (size_t)CF_KEY_MAX - 1u), NULL);
     text_put(e, TEXT_SOURCE, source, text_len(source, (size_t)CF_SOURCE_MAX - 1u),
              NULL);

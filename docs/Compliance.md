@@ -221,9 +221,10 @@ CERT C matrix, `gate.cert`), written 2026-11-28.
 
 1. The MISRA profile preset, and cppcheck's addon run against it to
    count what there is. Done (A-11, N-19).
-2. The public headers with no violation, and the gate on them. Open: 33
-   record lines (131 reports) in `include/` directories; the card that takes
-   them to zero lets the gate refuse any `backlog` in one.
+2. The public headers with no violation, and the gate on them. Open: 30
+   backlog lines (93 reports) in `include/` directories. Rule 15.5 reports
+   from the shared enum definitions are gone; L-12a keeps the rest open
+   until the gate can refuse any `backlog` in a public header.
 3. The deviation records for the conflicts above, and `gate.misra` on
    the sources. Done (N-19): 6,337 reports in 613 lines, 33 of them lines
    in `include/` directories, all `backlog`; the four deviations above are
