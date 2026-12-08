@@ -19,10 +19,11 @@ passes without an answer, say so on the advisory: it has been missed.
 
 ## Verifying a release
 
-Every file a release uploads, the Linux archive's SBOM
-(`configforge-<v>-linux-x86_64-musl.spdx.json`) included, is listed in
-`SHA256SUMS` and carries a build provenance attestation:
-`gh attestation verify <file> -R develooper1994/configforge`.
+The release workflow lists each payload, including the Linux SBOM, in
+`SHA256SUMS`. It then attests every uploaded file, including `SHA256SUMS`
+itself. Verify a file's build provenance with
+`gh attestation verify <file> -R develooper1994/configforge`. Older releases
+can predate this workflow; a checksum file alone is not an attestation.
 
 ## Supported versions
 

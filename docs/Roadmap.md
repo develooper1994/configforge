@@ -1550,11 +1550,9 @@ After the features above (the maintainer, 2026-11-24):
   P-4 found the wipe, not the allocator, was 70% of a small load). The
   profile is also read for the library's own faults: a cost that should
   not be there is a bug before it is an optimisation.
-* **The OpenSSF Scorecard score raised** (low priority). `scorecard.yml`
-  runs weekly (L-2); its findings (branch protection, signed releases,
-  pinned dependencies, a security policy, code review) are read one by
-  one, the ones the project can meet are met, and the rest are written
-  down with why.
+* 🟨 **The OpenSSF Scorecard score raised** (low priority). The weekly
+  [Scorecard review](Scorecard.md) records each published check, the release
+  workflow change and the settings that remain with the maintainer ([P-14](plan/P-measured.md#p-14)).
 
 Left for the maintainer, because each needs a decision: OSS-Fuzz (an
 application to Google), the evidence pack with each release (a release
