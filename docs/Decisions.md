@@ -2839,7 +2839,9 @@ that layer's language makes possible: `std::optional` returns at 17,
 concepts at 20, `std::expected` at 23, and the C++98 spelling of each
 stays beside it.
 
-**Tests.** `gate.headers`, `unit.test_wrapper_access`.
+The standalone header gate is registered only on supported compiler/platform
+lanes. The wrapper test alone is not evidence for every C++ standard, so
+the portable trace leaves this decision on its TODO list.
 
 **Held to.** The header gate compiles the header standalone with
 `-pedantic -Werror` as C++98, 11, 14, 17, 20 and 23, and fails a level

@@ -2332,11 +2332,11 @@
 - type_field 299-305
 - cmd_dump 307-340
 - cmd_explain 342-372
-- usage 374-428
-- load 431-438
-- read_list 447-514
-- main 516-556
-- run 558-796
+- usage 374-431
+- load 434-441
+- read_list 450-517
+- main 519-559
+- run 561-799
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
@@ -2489,15 +2489,34 @@
 - struct cf_doctor_gate 195-201
 - #define CF_DOCTOR_GATE_INIT 204
 `tools/doctor/pull.c`
-- pull_connect 29-59
-- pull_refuse 62-65
-- pull_short 68-72
-- pull_status 75-78
-- pull_length 81-91
-- pull_body 94-140
-- pull_receive 143-166
-- pull_report 169-189
-- doctor_pull 193-237
+- struct pull_options 35-38
+- struct pull_target 40-48
+- pull_remaining 50-68
+- pull_connect 71-103
+- pull_refuse 106-109
+- pull_short 112-116
+- pull_status 119-122
+- pull_length 125-135
+- pull_body 138-184
+- pull_timeout 186-189
+- pull_cannot_start 191-194
+- pull_oversize 196-203
+- pull_receive 206-256
+- pull_report 258-268
+- pull_number 270-279
+- pull_parse_options 281-305
+- pull_valid_host 307-311
+- pull_valid_path 313-321
+- pull_network_target 323-389
+- pull_parse_target 391-414
+- pull_private_ipv4 416-420
+- pull_private 423-440
+- pull_open 442-456
+- pull_connection_refused 458-461
+- pull_connected 463-482
+- pull_unix 484-505
+- pull_network 507-554
+- doctor_pull 558-586
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68
