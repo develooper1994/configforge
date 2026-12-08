@@ -388,6 +388,17 @@ Left out on purpose, with the reason:
 * **needs**: P-14 (its table names the scores)
 * **size**: small (the maintainer's, by hand; no agent card)
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** P-14's baseline is current and the maintainer has chosen which
+    changes are compatible with the current release rules. The solo-maintainer review
+    constraint stays explicit.
+  * **Prepare in the repository.** Compare read-only settings where available to
+    actual promotion behaviour. Prepare one recommendation at a time, with the
+    expected Scorecard effect and how to reverse it. Do not change settings, add
+    bypasses or reclassify findings.
+  * **Record to close.** Record the next Scorecard result for each change and verify
+    normal promotion still works. Record unavailable checks separately; activity-
+    based scores are observations, not settings.
 * **version**: 2.1.0
 * **decided**:
   * **Parked: the loop skips it** (docs/Plan.md, "Waits on the maintainer"). P-14 stands alone.
