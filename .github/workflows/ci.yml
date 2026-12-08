@@ -657,8 +657,8 @@ jobs:
 
   # The built-in YAML parser against libyaml on the same bytes (card N-12).
   # Exploratory, so only on schedule or by hand, never a required check: a
-  # new class of difference is a finding to sort, not a red push. A finding
-  # leaves its input as crash-<hash>, kept as an artifact.
+  # new class of difference is a finding to sort, not a red push. Report
+  # coarse failure categories without publishing input or crash output.
   yamldiff:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -669,17 +669,38 @@ jobs:
       - run: sudo apt-get update; sudo apt-get install -y clang libyaml-dev
       - run: cmake --preset fuzz -B build-yamldiff
       - run: cmake --build build-yamldiff --target fuzz_seeds fuzz_yamldiff -j4
-      - name: Seeds, then ten minutes of fuzzing
+      - name: Prepare YAML reader comparison seeds
         working-directory: build-yamldiff/tests/fuzz
         run: |
-          ./fuzz_seeds
+          ./fuzz_seeds >/dev/null 2>&1 || {
+            status=$?
+            echo "::error::YAML comparison seed generation failed"
+            exit "$status"
+          }
           mkdir -p corpus_yamldiff
-          ./fuzz_yamldiff corpus_yamldiff -max_total_time=600 -max_len=8192 -seed_inputs=seed_yaml,seed_yaml_utf8,seed_yamldiff
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: failure()
-        with:
-          name: yamldiff-findings
-          path: build-yamldiff/tests/fuzz/crash-*
+      - name: Compare YAML readers (ten minutes)
+        working-directory: build-yamldiff/tests/fuzz
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          status=0
+          ./fuzz_yamldiff corpus_yamldiff -max_total_time=600 -max_len=8192 \
+            -seed_inputs=seed_yaml,seed_yaml_utf8,seed_yamldiff \
+            -artifact_prefix="$scratch/" >"$scratch/output" 2>&1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            category=comparison-runtime
+            if grep -a -qxF 'yamldiff: undocumented difference, side lib-refuses' "$scratch/output"; then
+              category=lib-refuses
+            elif grep -a -qxF 'yamldiff: undocumented difference, side bi-refuses' "$scratch/output"; then
+              category=bi-refuses
+            elif grep -a -qxF 'yamldiff: undocumented difference, side events' "$scratch/output"; then
+              category=events
+            elif grep -a -qE '^yamldiff: .*: line [0-9]+:' "$scratch/output"; then
+              category=rules
+            fi
+            echo "::error::YAML reader comparison failed ($category)"
+            exit "$status"
+          fi
 
   # Which lines no test reaches, and a floor under the number: a ratchet
   # in verify.cmake (COVERAGE_MIN), raised as tests are added.
