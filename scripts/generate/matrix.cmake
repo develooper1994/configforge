@@ -19,6 +19,9 @@ function(cf_targets_read file workflow out)
     endif()
   endforeach()
 
+  string(CONCAT commit_pattern
+                "^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]"
+                "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]+$")
   file(READ "${file}" contents)
   string(REPLACE "\r" "" contents "${contents}")
   string(APPEND contents "\n")
@@ -56,15 +59,21 @@ function(cf_targets_read file workflow out)
     endif()
     set(seen_${key} ON)
     if(how STREQUAL "hardware")
-      string(CONCAT commit_pattern
-                    "^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]"
-                    "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]+$")
       if(where STREQUAL ""
          OR NOT date MATCHES "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$"
          OR NOT commit MATCHES "${commit_pattern}")
         message(
           FATAL_ERROR
             "${location}: a hardware line needs a board, a date YYYY-MM-DD and "
+            "a commit")
+      endif()
+    elseif(how STREQUAL "qemu")
+      if(NOT where IN_LIST jobs
+         OR NOT date MATCHES "^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$"
+         OR NOT commit MATCHES "${commit_pattern}")
+        message(
+          FATAL_ERROR
+            "${location}: a qemu line needs a job, a date YYYY-MM-DD and "
             "a commit")
       endif()
     elseif(how STREQUAL "none")

@@ -141,6 +141,7 @@ gets reopened every six months.
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
 | D-239 | The library writes a system error's text from its own table | `lib/platform/src/errno_text.c`, `gate.cert` | **Decided** |
 | D-182 | The evidence pack lists what is absent | release evidence | **Decided** |
+| D-158 | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | D-159 | One decision, one file | documents | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
@@ -5872,6 +5873,19 @@ exists).
 **Compatibility.** None.
 
 **Status.** Built: L-18a.
+
+## D-158 — A QEMU line is recorded with its commit
+
+**Question.** Which evidence in `docs/targets.txt` needs an explicit date and
+commit? The options were hardware only, hardware and QEMU, or every record
+other than an untested target.
+
+**Decision.** Hardware and QEMU tests are repeatable at a named commit.
+`gate.matrix` requires each QEMU row to name a CI job, date and commit; the
+hardware rule still requires a board, date and commit. CI job history records
+ordinary runner tests and build-only targets without stale dates in the table.
+
+**Status.** Built: L-19b.
 
 ## D-60 — Arrays in INI are the ones INI files already have
 
