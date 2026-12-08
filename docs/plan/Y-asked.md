@@ -1435,7 +1435,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: C-8a, C-8b (the reports that record reads)
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (9638708)
 * **decided**:
   * **Decided 4: a rule over a set of reports, severity `info`** (the recommendation). **Rejected:** not at all (the contract's dead code stays invisible); a higher severity (a set of reports can still miss a way the program runs).
   * **The rule**: in `tools/doctor/engine.c`, over the set `drift` already reads (find the set command with `grep -n "drift" tools/doctor/doctor.c | head -5`): for each key in the contract of the first report (its `definitions`, i.e. keys with a default or required flag) such that no report in the set holds a read of it (the report member C-8a adds, which records reads; read C-8a's "decided" for the member's name and copy it), a finding `info`, id `CFD023`, key, and the text `'%s' is defined but no report read it (%d report(s) given); a run that never reads it cannot prove it is unused: give reports from every way the program runs`. It never fires with fewer than 3 reports (the text then says `needs at least 3 reports`: one note, no findings: one run cannot prove it, failure mode 12). A report that does not track reads (no member) makes the rule decline with a note `report <n> did not track reads`, no findings.
@@ -1458,6 +1458,7 @@ answer under "Organiser's answers"). Both are copied into
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number.
   * 2026-12-06, Y-38 worker: the "note" is one line on stderr (`doctor: note: ...`), kept in the Doctor object, not a finding; the floor option is `drift --min-reports <n>`; `read` is the report's `keys.<key>.read` member; the Roadmap item was left for the organiser (other cards may remain).
   * 2026-11-27, the organiser: question 4 is the recommendation, a rule over a set of reports, `info`; the 3-report floor is an option of the rule whose default is 3, by the answer above (the maintainer's standing approval, 2026-11-27).
+* **Verification**: [47988457275](https://github.com/develooper1994/configforge/actions/runs/47988457275) ran and passed `doctor.unread` on Linux, macOS and Windows. The fixture checks unread and read keys, too few reports, missing read tracking and the configurable report floor.
 
 <a id="y-39-m"></a>
 ## Y-39-m - Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired`
