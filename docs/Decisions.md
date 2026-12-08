@@ -502,6 +502,8 @@ caller's buffer and fails cleanly when it runs out, and `CF_PLATFORM_NONE` repor
 platform capability as absent rather than pretending. The binary image (D-28) is the
 artifact that makes a filesystem-free target work at all.
 
+**Tests.** `unit.test_alloc`, `unit.test_oom`, `unit.test_image`.
+
 ---
 
 ## D-08 — Error Model Shape
@@ -538,6 +540,8 @@ not an allocation, because the failure path has to work in the fixed-capacity pr
 which is exactly where allocation fails. `cf_error_set` returns `CF_FALSE` so a call
 site reads `return cf_error_set(...)`, and is safe with a NULL error so no call site
 needs a guard.
+
+**Tests.** `unit.test_config`, `unit.test_oom`.
 
 ---
 
@@ -1367,6 +1371,8 @@ that bypasses the event model. Adds a build-time story the freestanding profile 
 missing. Does not add CBOR: the codec seam accepts one later if a real need appears
 rather than a suspected one.
 
+**Tests.** `unit.test_image`.
+
 ---
 
 ## D-29 — Command Line Portability
@@ -1413,6 +1419,8 @@ know why.
 **Consequence.** The command-line lexer gains a definition-aware mode, which means the
 source has to see the definition set — the same wiring the environment source already
 needed for D-06.
+
+**Tests.** `unit.test_lex`.
 
 ---
 
@@ -1743,6 +1751,8 @@ So `cf_changed` is documented as a *hint that is worth acting on*, not a guarant
 Describing it as exact would be the more attractive sentence and the one that produces a
 bug report about a change nobody saw.
 
+**Tests.** `unit.test_watch`.
+
 ---
 
 ## D-36 — Licence
@@ -1961,6 +1971,8 @@ out of `cf_version()`, so that two builds of a version still compare equal.
 places (CMake, the recipe); the gate is what notices if its form changes. The provenance
 report does not yet record the build id - adding it changes the report schema, and is
 listed in the Roadmap.
+
+**Tests.** `gate.version`, `unit.test_features`.
 
 ---
 
@@ -2521,6 +2533,8 @@ compared by libabigail's `abidiff` against the public headers. An incompatible c
 within one major version fails the run; across a major version, and before 1.0, the
 report is printed and the run goes on. A change abidiff calls compatible - a function
 added - is printed either way, so the release notes can name it.
+
+**Tests.** `gate.abi`.
 
 ---
 
@@ -3180,6 +3194,8 @@ honour, and is refused by name.
 **Still refused, as the configuration model has it:** a top level that
 is not a mapping, a second document, a key that is not a scalar, an
 empty key. The conformance run counts these apart from the grammar's.
+
+**Tests.** `unit.test_yaml`.
 
 ---
 
@@ -4383,6 +4399,8 @@ it; `typing.get_type_hints` finds the classes in the module's own globals, as
 for byte, what `configforge gen` wrote; `--name` is, for C, the function
 as it was, for Rust and Python, `Settings`.
 
+**Tests.** `gen.c`, `gen.cpp`, `gen.rust`, `gen.lang_python`, `gen.lang_none`, `gen.lang_name`.
+
 ---
 
 ## D-96 — A contract drafted from a sample
@@ -4717,6 +4735,8 @@ what this one is.
 **Status.** Decided, 2026-11-19.
 
 Built: A-2 (da0dd49); the word-at-a-time backend, `lanes_swar()`: P-2 (the commit is in docs/Plan.md).
+
+**Tests.** `unit.test_lanes`, `unit.test_lanes_prefix`.
 
 ## D-102 — One copy of each text and number helper
 
@@ -5502,6 +5522,8 @@ for the replace.
 
 **Status.** Built: F-1a (the layer); F-1b (`cf_emit_file`).
 
+**Tests.** `unit.test_writefile`, `unit.test_emit`.
+
 ## D-122 — A migration is a function on the deprecated key's definition, run on each value as it is copied
 
 **Question.** `replaced_by` moves a value to a new name and converts
@@ -5760,6 +5782,8 @@ Held to: `test_cloexec`: a child that lists its descriptors finds none of a `cf_
 
 Held to: `test_live`'s `test_second_driver` cases.
 
+**Tests.** `unit.test_live`.
+
 ---
 
 ## D-192 (Y-10) — The read path is measured; `cf_live_generation` takes no lock
@@ -5952,6 +5976,8 @@ built a configuration with its own now has the edit's memory from it too.
 
 **Status.** Built: K-9b.
 
+**Tests.** `gate.oom`, `unit.test_oom_paths`, `unit.test_oom_file`.
+
 ## D-238 — Thread, signal and allocation claims beside the guarantee, the weakest by default
 
 **Question.** "There are many safety notions: thread-safe, signal-safe,
@@ -5986,6 +6012,8 @@ trusting an indirect call (it hides the allocator); `Thread: safe` proved by
 the call data (a race needs a race detector; `test_threads` holds the readers).
 
 **Status.** Built: K-9h.
+
+**Tests.** `work.guarantees`, `gate.guarantees`.
 
 ## D-156 — Other byte orders and word sizes run under qemu-user in one matrix job
 
@@ -6264,6 +6292,8 @@ The 12 reserved bytes could not hold them; offsets stay 32-bit; a major 1 image 
 ## D-178 — 2.0 breaks once, and says so
 
 The breaks are those D-176 and D-177 name, listed in `docs/Migrating-2.0.md` with before and after; `gate.abi`'s baseline is the 2.0 interface; nothing else breaks in 2.0.
+
+**Tests.** `gate.abi`, `unit.test_image`, `unit.test_sizing`.
 
 ---
 
