@@ -48,6 +48,11 @@ static void report_quote_z(cf_sink* out, const char* z) {
     }
 }
 
+static void report_z_field(cf_sink* out, const char* prefix, const char* value) {
+    cf_sink_puts(out, prefix);
+    report_quote_z(out, value);
+}
+
 /* FNV-1a over the value's canonical text, or SipHash-2-4 of it under
    the program's digest key (D-85). Its job is to answer "did this
    secret change" without revealing what it changed to, in a report
@@ -59,9 +64,7 @@ static void report_digest(cf_sink* out, const cf_value* v, const cf_defset* ds) 
        report shows of one is all the fingerprint does. */
     size_t n = cf_ks_secret_digest_text(v, (ds != NULL) ? ds->digest_key : NULL, text,
                                         sizeof text);
-    cf_sink_putc(out, '"');
-    cf_sink_write(out, text, n);
-    cf_sink_putc(out, '"');
+    cf_sink_fmt(out, ", \"digest\": \"%S\"", text, n);
 }
 
 static const cf_source* source_of(const cf_source_view* sv, int rank) {
@@ -100,25 +103,23 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
         cf_sink_puts(out, "null");
         return;
     }
-    cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_name(d->type));
-    cf_sink_fmt(out, ", \"required\": %s",
-                ((d->flags & CF_REQUIRED) != 0) ? "true" : "false");
-    cf_sink_fmt(out, ", \"sensitive\": %s",
-                ((d->flags & CF_SENSITIVE) != 0) ? "true" : "false");
-    cf_sink_fmt(out, ", \"deprecated\": %s",
+    cf_sink_fmt(out,
+                "{ \"type\": \"%s\", \"required\": %s, \"sensitive\": %s, "
+                "\"deprecated\": %s",
+                cf_type_name(d->type),
+                ((d->flags & CF_REQUIRED) != 0) ? "true" : "false",
+                ((d->flags & CF_SENSITIVE) != 0) ? "true" : "false",
                 ((d->flags & CF_DEPRECATED) != 0) ? "true" : "false");
     if (d->replaced_by != NULL) {
         /* An added field, as "written" is: schema 1 readers skip it. */
-        cf_sink_puts(out, ", \"replaced_by\": ");
-        report_quote_z(out, d->replaced_by);
+        report_z_field(out, ", \"replaced_by\": ", d->replaced_by);
     }
     if (d->has_default && (mode == CF_REPORT_FULL || (d->flags & CF_SENSITIVE) == 0)) {
         cf_sink_puts(out, ", \"default\": ");
         report_default(out, d);
     }
     if (list != NULL) {
-        cf_sink_puts(out, ", \"list\": { \"key\": ");
-        report_quote_z(out, list->key);
+        report_z_field(out, ", \"list\": { \"key\": ", list->key);
         cf_sink_fmt(out, ", \"merge\": \"%s\", \"separator\": ",
                     list->list_mode == CF_LIST_APPEND ? "append" : "replace");
         if (list->list_separator == 0) {
@@ -130,8 +131,7 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
             report_quote_z(out, separator);
         }
         if (list->replaced_by != NULL) {
-            cf_sink_puts(out, ", \"replaced_by\": ");
-            report_quote_z(out, list->replaced_by);
+            report_z_field(out, ", \"replaced_by\": ", list->replaced_by);
         }
         cf_sink_puts(out, " }");
     }
@@ -139,12 +139,10 @@ static void report_definition(cf_sink* out, const cf_def* d, const cf_def* list,
         cf_sink_fmt(out, ", \"min\": %I, \"max\": %I", d->imin, d->imax);
     }
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
-        cf_sink_puts(out, ", \"unit\": ");
-        report_quote_z(out, d->unit->name);
+        report_z_field(out, ", \"unit\": ", d->unit->name);
     }
     if (d->description != NULL) {
-        cf_sink_puts(out, ", \"description\": ");
-        report_quote_z(out, d->description);
+        report_z_field(out, ", \"description\": ", d->description);
     }
     if (d->policy != NULL) {
         /* The policy travels with the report so an audit can answer
@@ -199,14 +197,12 @@ static void report_format(cf_sink* out, const cf_source* s) {
     if (format == NULL || (int)how < 1 || (int)how > 3) {
         return;
     }
-    cf_sink_puts(out, ", \"format\": ");
-    report_quote_z(out, format);
-    cf_sink_fmt(out, ", \"format_how\": \"%s\"", how_names[(int)how]);
+    report_z_field(out, ", \"format\": ", format);
+    report_z_field(out, ", \"format_how\": ", how_names[(int)how]);
     /* Only when it is not UTF-8, so the report of a UTF-8 file is what it
        was (D-108). */
     if (encoding != NULL && strcmp(encoding, "utf-8") != 0) {
-        cf_sink_puts(out, ", \"encoding\": ");
-        report_quote_z(out, encoding);
+        report_z_field(out, ", \"encoding\": ", encoding);
     }
 }
 
@@ -226,8 +222,7 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
     cf_bool mask_refusal = predicted && mode == CF_REPORT_BLIND && d != NULL &&
                            c->outcome == CF_OUT_REJECTED && refusal != CF_REFUSAL_NONE;
 
-    cf_sink_puts(out, "{ \"source\": ");
-    report_quote_z(out, (s != NULL) ? s->name : "?");
+    report_z_field(out, "{ \"source\": ", (s != NULL) ? s->name : "?");
     cf_sink_puts(out, ", \"present\": true");
     if ((c->flags & CF_CAND_LIST_RESULT) != 0) {
         cf_sink_puts(out, ", \"synthesized\": true");
@@ -244,8 +239,7 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
         cf_sink_puts(out, ", \"declared_default\": true");
     }
     if (original != NULL) {
-        cf_sink_puts(out, ", \"written_key\": ");
-        report_quote_z(out, original);
+        report_z_field(out, ", \"written_key\": ", original);
     }
 
     if (redact) {
@@ -256,9 +250,7 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
         size_t n = c->value.type == CF_TYPE_TEXT
                        ? c->value.u.t.n
                        : cf_value_to_text(&c->value, tmp, sizeof tmp);
-        cf_sink_puts(out, ", \"redacted\": true");
-        cf_sink_fmt(out, ", \"length\": %zu", n);
-        cf_sink_puts(out, ", \"digest\": ");
+        cf_sink_fmt(out, ", \"redacted\": true, \"length\": %zu", n);
         report_digest(out, &c->value, ds);
     } else if (!mask_refusal) {
         cf_sink_puts(out, ", \"value\": ");
@@ -266,13 +258,11 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
         if (secret) {
             /* A full report carries the digest too, so that Doctor never
                has to make one it has no key for. */
-            cf_sink_puts(out, ", \"digest\": ");
             report_digest(out, &c->value, ds);
         }
     }
     if (c->at != NULL) {
-        cf_sink_puts(out, ", \"at\": ");
-        report_quote_z(out, c->at);
+        report_z_field(out, ", \"at\": ", c->at);
     }
     /* For a secret that came from a file: whether everyone on the
        machine can read that file. Recorded here because this is the
@@ -292,28 +282,25 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
         }
     }
     if (c->outcome != CF_OUT_SELECTED) {
-        cf_sink_puts(out, ", \"outcome\": ");
-        report_quote_z(out, cf_outcome_name(c->outcome));
+        report_z_field(out, ", \"outcome\": ", cf_outcome_name(c->outcome));
     }
     if (c->reason != NULL) {
-        cf_sink_puts(out, ", \"reason\": ");
-        report_quote_z(out, mask_refusal ? cf_refusal_text(refusal) : c->reason);
+        report_z_field(
+            out, ", \"reason\": ", mask_refusal ? cf_refusal_text(refusal) : c->reason);
         /* The kind, where the library decided one. A reader that sees it
            knows the reason is the library's own for that kind - for a
            sensitive key a fixed wording that quotes nothing - which a
            reason from a 1.4.0 library, or earlier, cannot promise. An
            added field: schema 1 readers ignore it. */
         if (refusal != CF_REFUSAL_NONE) {
-            cf_sink_puts(out, ", \"reason_kind\": ");
-            report_quote_z(out, cf_refusal_name(refusal));
+            report_z_field(out, ", \"reason_kind\": ", cf_refusal_name(refusal));
         }
     }
     /* What a value with references was written as (D-10), redacted with
        the value it made. An added field: schema 1 readers ignore it. */
     if (c->written != NULL && (c->flags & CF_CAND_TEMPLATE) == 0 && !redact &&
         !mask_refusal) {
-        cf_sink_puts(out, ", \"written\": ");
-        report_quote_z(out, c->written);
+        report_z_field(out, ", \"written\": ", c->written);
     }
     cf_sink_putc(out, '}');
 }
@@ -354,8 +341,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
         if (like != NULL) {
             cf_sink_puts(out, ",\n");
             cf_sink_puts(out, indent);
-            cf_sink_puts(out, "  \"like\": ");
-            report_quote_z(out, like->key);
+            report_z_field(out, "  \"like\": ", like->key);
         }
     }
     cf_sink_fmt(out, ",\n%s  \"candidates\": [", indent);
@@ -373,12 +359,11 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
     cf_sink_fmt(out, "\n%s  ],\n%s  \"selected\": ", indent, indent);
     if (e != NULL && e->selected != NULL) {
         const cf_source* s = source_of(sv, e->selected->source);
-        cf_sink_puts(out, "{ \"source\": ");
-        report_quote_z(out, (s != NULL) ? s->name : "?");
-        cf_sink_puts(out, ", \"reason\": ");
-        report_quote_z(out, (e->selected->flags & CF_CAND_LIST_RESULT) != 0
-                                ? e->selected->reason
-                                : "highest precedence with a usable value");
+        report_z_field(out, "{ \"source\": ", (s != NULL) ? s->name : "?");
+        report_z_field(out, ", \"reason\": ",
+                       (e->selected->flags & CF_CAND_LIST_RESULT) != 0
+                           ? e->selected->reason
+                           : "highest precedence with a usable value");
         cf_sink_puts(out, " }");
     } else {
         cf_sink_puts(out, "null");
@@ -409,8 +394,7 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
             break;
         }
     }
-    cf_sink_puts(&out, "{ \"configforge_key\": ");
-    cf_sink_fmt(&out, "%d, \"key\": ", CF_REPORT_SCHEMA);
+    cf_sink_fmt(&out, "{ \"configforge_key\": %d, \"key\": ", CF_REPORT_SCHEMA);
     cf_sink_json_string(&out, key, keylen);
     cf_sink_puts(&out, ", \"value\": ");
     report_key(&out, ks, e, (ds != NULL) ? cf_defset_find(ds, key, keylen) : NULL, ds,
@@ -423,15 +407,13 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
 /* Required definitions with no candidate belong in a predicted report:
    Doctor's existing required-key rule reads selected:null. This writes
    metadata only; it never inserts a value into the configuration. */
-static void report_missing_required(cf_sink* out, const cf_keyspace* ks,
-                                    const cf_defset* ds, cf_report_mode mode) {
-    size_t  i;
-    cf_bool comma = cf_ks_count(ks) != 0;
-
-    for (i = 0; i < cf_defset_count(ds); ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+static const cf_def* report_next_missing(const cf_keyspace* ks, const cf_defset* ds,
+                                         size_t* index) {
+    while (*index < cf_defset_count(ds)) {
+        const cf_def* d = cf_defset_at(ds, *index);
         size_t        n = strlen(d->key);
 
+        ++*index;
         if ((d->flags & CF_REQUIRED) == 0 || cf_ks_find(ks, d->key, n) != NULL) {
             continue;
         }
@@ -444,15 +426,9 @@ static void report_missing_required(cf_sink* out, const cf_keyspace* ks,
                 continue;
             }
         }
-        if (comma) {
-            cf_sink_putc(out, ',');
-        }
-        cf_sink_puts(out, "\n    ");
-        cf_sink_json_string(out, d->key, n);
-        cf_sink_puts(out, ": ");
-        report_key(out, ks, NULL, d, ds, NULL, mode, "    ", -1, CF_TRUE);
-        comma = CF_TRUE;
+        return d;
     }
+    return NULL;
 }
 
 /* cf_report_info as 1.0 has it: the smallest a caller may pass. A member
@@ -487,18 +463,15 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
     predicted =
         info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted;
 
-    cf_sink_fmt(&out, "{\n  \"configforge_report\": %d,\n", CF_REPORT_SCHEMA);
-    cf_sink_fmt(&out, "  \"mode\": \"%s\",\n",
-                (mode == CF_REPORT_FULL) ? "full" : "blind");
-    cf_sink_puts(&out, "  \"profile\": ");
-    report_quote_z(&out, (info != NULL) ? info->profile : NULL);
+    cf_sink_fmt(&out, "{\n  \"configforge_report\": %d,\n  \"mode\": \"%s\",\n",
+                CF_REPORT_SCHEMA, (mode == CF_REPORT_FULL) ? "full" : "blind");
+    report_z_field(&out, "  \"profile\": ", (info != NULL) ? info->profile : NULL);
     if (predicted) {
         cf_sink_puts(&out, ",\n  \"predicted\": true");
     }
-    cf_sink_puts(&out, ",\n  \"application\": { \"name\": ");
-    report_quote_z(&out, (info != NULL) ? info->application : NULL);
-    cf_sink_puts(&out, ", \"version\": ");
-    report_quote_z(&out, (info != NULL) ? info->app_version : NULL);
+    report_z_field(&out, ",\n  \"application\": { \"name\": ",
+                   (info != NULL) ? info->application : NULL);
+    report_z_field(&out, ", \"version\": ", (info != NULL) ? info->app_version : NULL);
     cf_sink_puts(&out, " },\n");
 
     /* The compiled-in format set, so a report from a restricted build
@@ -511,8 +484,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
     cf_sink_fmt(&out,
                 "  \"library\": { \"version\": \"%s\", \"build\": ", cf_version());
     report_quote_z(&out, cf_build_id());
-    cf_sink_puts(&out, ", \"build_profile\": ");
-    report_quote_z(&out, cf_build_profile());
+    report_z_field(&out, ", \"build_profile\": ", cf_build_profile());
     cf_sink_puts(&out, ", \"features\": [");
     for (i = 0; i < cf_codec_count(); ++i) {
         if (i > 0) {
@@ -528,8 +500,8 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
                 "\"depth\": %d }",
                 (int)CF_KEY_MAX, (int)CF_MESSAGE_MAX, (int)CF_PATH_MAX,
                 (int)CF_MAX_DEPTH);
-    cf_sink_puts(&out, " },\n  \"generated\": ");
-    report_quote_z(&out, (info != NULL) ? info->generated : NULL);
+    report_z_field(&out,
+                   " },\n  \"generated\": ", (info != NULL) ? info->generated : NULL);
     /* The configuration's fingerprint (cf_fingerprint): one field to match
        a report to a log line or a trace. Added beside the others, which
        no reader of schema 1 objects to. */
@@ -551,8 +523,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
             if (i > 0) {
                 cf_sink_puts(&out, ", ");
             }
-            cf_sink_puts(&out, "{ \"name\": ");
-            report_quote_z(&out, sv->items[i]->name);
+            report_z_field(&out, "{ \"name\": ", sv->items[i]->name);
             cf_sink_fmt(&out, ", \"kind\": \"%s\", \"rank\": %d",
                         (sv->items[i]->vt != NULL) ? sv->items[i]->vt->kind : "?",
                         sv->items[i]->rank);
@@ -562,21 +533,41 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
     }
     cf_sink_puts(&out, "],\n  \"keys\": {");
 
-    for (i = 0; i < cf_ks_count(ks); ++i) {
-        const cf_entry* e = cf_ks_at(ks, i);
-        const cf_def*   d = (ds != NULL) ? cf_defset_find(ds, e->key, e->keylen) : NULL;
+    {
+        size_t missing = 0;
+        size_t nkeys   = cf_ks_count(ks);
+        for (i = 0;; ++i) {
+            const cf_entry* e;
+            const cf_def*   d;
+            const char*     key;
+            size_t          n;
+            int             read = -1;
 
-        if (i > 0) {
-            cf_sink_putc(&out, ',');
+            if (i < nkeys) {
+                e   = cf_ks_at(ks, i);
+                key = e->key;
+                n   = e->keylen;
+                d   = (ds != NULL) ? cf_defset_find(ds, key, n) : NULL;
+                if (reads != NULL) {
+                    read = (cf_ref_get(&reads[i]) != 0) ? 1 : 0;
+                }
+            } else {
+                d = predicted ? report_next_missing(ks, ds, &missing) : NULL;
+                if (d == NULL) {
+                    break;
+                }
+                e   = NULL;
+                key = d->key;
+                n   = strlen(key);
+            }
+            if (i > 0) {
+                cf_sink_putc(&out, ',');
+            }
+            cf_sink_puts(&out, "\n    ");
+            cf_sink_json_string(&out, key, n);
+            cf_sink_puts(&out, ": ");
+            report_key(&out, ks, e, d, ds, sv, mode, "    ", read, predicted);
         }
-        cf_sink_puts(&out, "\n    ");
-        cf_sink_json_string(&out, e->key, e->keylen);
-        cf_sink_puts(&out, ": ");
-        report_key(&out, ks, e, d, ds, sv, mode, "    ",
-                   (reads == NULL) ? -1 : (cf_ref_get(&reads[i]) != 0), predicted);
-    }
-    if (predicted) {
-        report_missing_required(&out, ks, ds, mode);
     }
     cf_sink_puts(&out, "\n  }");
     if (misreads != NULL) {
@@ -683,8 +674,7 @@ static void schema_annotations(cf_sink* out, const cf_def* d) {
     cf_bool secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
 
     if (d->description != NULL) {
-        cf_sink_puts(out, ", \"description\": ");
-        report_quote_z(out, d->description);
+        report_z_field(out, ", \"description\": ", d->description);
     }
     if ((d->flags & CF_DEPRECATED) != 0) {
         cf_sink_puts(out, ", \"deprecated\": true");
@@ -704,8 +694,7 @@ static void schema_scalar(schema_ctx* s, const cf_def* d) {
     cf_sink* out = s->out;
     cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
-        cf_sink_puts(out, ", \"x-unit\": ");
-        report_quote_z(out, d->unit->name);
+        report_z_field(out, ", \"x-unit\": ", d->unit->name);
     }
     schema_annotations(out, d);
     if (d->has_range && d->type == CF_TYPE_INT) {
@@ -883,8 +872,7 @@ size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
     cf_sink_puts(
         &out, "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n");
     if (title != NULL) {
-        cf_sink_puts(&out, "  \"title\": ");
-        report_quote_z(&out, title);
+        report_z_field(&out, "  \"title\": ", title);
         cf_sink_puts(&out, ",\n");
     }
     schema_object(&s, "", 0, CF_FALSE, 0);
