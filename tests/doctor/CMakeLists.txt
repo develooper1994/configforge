@@ -235,4 +235,9 @@ if(UNIX)
   configforge_apply_warnings(doctor_pull_test)
   configforge_apply_analysis(doctor_pull_test)
   add_test(NAME doctor.pull COMMAND doctor_pull_test $<TARGET_FILE:doctor>)
+  # Each transport fixture owns its captures, including under parallel CTest.
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pull-tcp")
+  add_test(NAME doctor.pull.tcp COMMAND doctor_pull_test $<TARGET_FILE:doctor> tcp
+           WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pull-tcp")
+  set_tests_properties(doctor.pull doctor.pull.tcp PROPERTIES TIMEOUT 90)
 endif()

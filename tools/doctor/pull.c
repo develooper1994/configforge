@@ -12,31 +12,74 @@
 #if CF_PLATFORM_POSIX && !defined(__wasi__)
 #include <configforge/cf_platform.h>
 
+#include <arpa/inet.h>
 #include <errno.h>
+#include <limits.h>
+#include <netdb.h>
 #include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <time.h>
 #include <unistd.h>
 
-#define PULL_TIMEOUT 10000
+#define PULL_TIMEOUT 10UL
 #define PULL_LIMIT (16UL * 1024 * 1024)
 #define PULL_PATH_MAX 103
+#define PULL_HOST_MAX 253
+#define PULL_REQUEST_MAX 4096
+#define PULL_CHUNK 8192
 
-/* Guarantee: a timed-out connection leaves errno set to ETIMEDOUT. */
-static int pull_connect(int fd, const char* path, size_t length) {
-    struct sockaddr_un address;
-    struct pollfd      pending;
-    int                status;
-    int                error = 0;
-    socklen_t          size  = (socklen_t)sizeof error;
+struct pull_options {
+    unsigned long seconds;
+    size_t        limit;
+};
 
-    memset(&address, 0, sizeof address);
-    address.sun_family = AF_UNIX;
-    memcpy(address.sun_path, path, length + 1);
-    status = connect(fd, (struct sockaddr*)&address, (socklen_t)sizeof address);
+struct pull_target {
+    const char* text;
+    const char* path;
+    const char* service;
+    char        host[PULL_HOST_MAX + 2];
+    char        authority[PULL_HOST_MAX + 9];
+    int         literal_v6;
+    int         local_socket;
+};
+
+static int pull_remaining(const struct timespec* start, int timeout_ms) {
+    struct timespec now;
+    long            seconds;
+    long            remaining;
+
+    if (timeout_ms < 0) {
+        return -1;
+    }
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return 0;
+    }
+    seconds = (long)(now.tv_sec - start->tv_sec);
+    if (seconds > timeout_ms / 1000 + 1) {
+        return 0;
+    }
+    remaining =
+        (long)timeout_ms - seconds * 1000L - (now.tv_nsec - start->tv_nsec) / 1000000L;
+    return remaining > 0 ? (int)remaining : 0;
+}
+
+/* A single monotonic deadline is shared by all non-blocking connect attempts. */
+static int pull_connect(int fd, const struct sockaddr* address, socklen_t length,
+                        const struct timespec* start, int timeout_ms) {
+    struct pollfd pending;
+    int           status;
+    int           error = 0;
+    socklen_t     size  = (socklen_t)sizeof error;
+
+    if (pull_remaining(start, timeout_ms) == 0) {
+        errno = ETIMEDOUT;
+        return -1;
+    }
+    status = connect(fd, address, length);
     if (status == 0 || (errno != EINPROGRESS && errno != EINTR)) {
         return status;
     }
@@ -45,7 +88,8 @@ static int pull_connect(int fd, const char* path, size_t length) {
     pending.events  = POLLOUT;
     pending.revents = 0;
     do {
-        status = poll(&pending, 1, PULL_TIMEOUT);
+        int left = pull_remaining(start, timeout_ms);
+        status   = left == 0 ? 0 : poll(&pending, 1, left);
     } while (status < 0 && errno == EINTR);
     if (status == 0) {
         errno = ETIMEDOUT;
@@ -139,95 +183,398 @@ static int pull_body(char* answer, size_t used) {
     return 0;
 }
 
-/* Guarantee: buffers at most one byte beyond the limit to distinguish EOF. */
-static int pull_receive(int fd, char* answer) {
-    size_t used = 0;
+static int pull_timeout(unsigned long seconds) {
+    fprintf(stderr, "doctor: pull: no answer within %lu s\n", seconds);
+    return 2;
+}
 
+static int pull_cannot_start(void) {
+    fputs("doctor: pull: cannot start\n", stderr);
+    return 3;
+}
+
+static int pull_oversize(size_t limit) {
+    if (limit == PULL_LIMIT) {
+        return pull_refuse("the answer is longer than 16 MiB");
+    }
+    fprintf(stderr, "doctor: pull: the answer is longer than %lu bytes\n",
+            (unsigned long)limit);
+    return 2;
+}
+
+/* Grow only as the answer arrives. Keep space for EOF detection and the NUL. */
+static int pull_receive(int fd, const struct pull_options* options, int timeout_ms) {
+    size_t maxcap = options->limit == 0 ? (size_t)-1 : options->limit + 1;
+    size_t cap    = maxcap < PULL_CHUNK ? maxcap : PULL_CHUNK;
+    size_t used   = 0;
+    char*  answer = (char*)malloc(cap);
+    int    status;
+
+    if (answer == NULL) {
+        return pull_cannot_start();
+    }
     for (;;) {
-        long n =
-            cf_platform_fd_read(fd, answer + used, PULL_LIMIT + 1 - used, PULL_TIMEOUT);
+        size_t room;
+        long   n;
+
+        if (used == cap) {
+            size_t next  = cap <= maxcap / 2 ? cap * 2 : maxcap;
+            char*  grown = next > cap ? (char*)realloc(answer, next) : NULL;
+            if (grown == NULL) {
+                status = pull_cannot_start();
+                break;
+            }
+            answer = grown;
+            cap    = next;
+        }
+        room = cap - used;
+        if (room > PULL_CHUNK) {
+            room = PULL_CHUNK;
+        }
+        n = cf_platform_fd_read(fd, answer + used, room, timeout_ms);
         if (n == -2) {
-            return pull_refuse("no answer within 10 s");
+            status = pull_timeout(options->seconds);
+            break;
         }
         if (n == 0) {
             answer[used] = '\0';
-            return pull_body(answer, used);
+            status       = pull_body(answer, used);
+            break;
         }
         if (n < 0) {
-            /* A reset when the peer closes without reading the request is
-               also a short answer. A complete answer requires EOF. */
-            return pull_short(0, 1);
+            status = pull_short(0, 1);
+            break;
         }
         used += (size_t)n;
-        if (used > PULL_LIMIT) {
-            return pull_refuse("the answer is longer than 16 MiB");
+        if (options->limit != 0 && used > options->limit) {
+            status = pull_oversize(options->limit);
+            break;
         }
-    }
-}
-
-/* Guarantee: the response buffer is freed before returning. */
-static int pull_report(int fd) {
-    static const char request[] =
-        "GET /report HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n";
-    char* answer = (char*)malloc(PULL_LIMIT + 1);
-    int   status;
-
-    if (answer == NULL) {
-        fputs("doctor: pull: cannot start\n", stderr);
-        return 3;
-    }
-    errno = 0;
-    if (cf_platform_fd_write(fd, request, sizeof request - 1, PULL_TIMEOUT)) {
-        status = pull_receive(fd, answer);
-    } else if (errno == 0 || errno == EAGAIN) {
-        status = pull_refuse("no answer within 10 s");
-    } else {
-        status = pull_short(0, 1);
     }
     free(answer);
     return status;
+}
+
+static int pull_report(int fd, const char* request, size_t length,
+                       const struct pull_options* options, int timeout_ms) {
+    errno = 0;
+    if (cf_platform_fd_write(fd, request, length, timeout_ms)) {
+        return pull_receive(fd, options, timeout_ms);
+    }
+    if (errno == 0 || errno == EAGAIN) {
+        return pull_timeout(options->seconds);
+    }
+    return pull_short(0, 1);
+}
+
+static int pull_number(const char* text, unsigned long max, unsigned long* number) {
+    char* end;
+
+    if (*text < '0' || *text > '9') {
+        return 0;
+    }
+    errno   = 0;
+    *number = strtoul(text, &end, 10);
+    return *end == '\0' && errno == 0 && *number <= max;
+}
+
+static int pull_parse_options(int argc, char** argv, struct pull_options* options) {
+    int i;
+    int have_limit   = 0;
+    int have_timeout = 0;
+
+    options->seconds = PULL_TIMEOUT;
+    options->limit   = PULL_LIMIT;
+    for (i = 0; i + 2 < argc; i += 2) {
+        unsigned long number;
+        if (!have_timeout && strcmp(argv[i], "--timeout") == 0 &&
+            pull_number(argv[i + 1], (unsigned long)(INT_MAX / 1000 - 1), &number)) {
+            options->seconds = number;
+            have_timeout     = 1;
+        } else if (!have_limit && strcmp(argv[i], "--max-size") == 0 &&
+                   pull_number(argv[i + 1], ULONG_MAX, &number) &&
+                   (size_t)number < (size_t)-1 &&
+                   (unsigned long)(size_t)number == number) {
+            options->limit = (size_t)number;
+            have_limit     = 1;
+        } else {
+            return -1;
+        }
+    }
+    return i + 1 == argc ? i : -1;
+}
+
+static int pull_valid_host(const char* host) {
+    static const char chars[] =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-";
+    return *host != '\0' && strspn(host, chars) == strlen(host);
+}
+
+static int pull_valid_path(const char* path) {
+    const unsigned char* p = (const unsigned char*)path;
+    for (; *p != '\0'; ++p) {
+        if (*p < 0x21U || *p > 0x7eU || *p == '#' || *p == '\\') {
+            return 0;
+        }
+    }
+    return (size_t)(p - (const unsigned char*)path) < PULL_REQUEST_MAX;
+}
+
+static const char* pull_network_target(struct pull_target* target, const char* start,
+                                       int tcp) {
+    const char*   end   = tcp ? start + strlen(start) : strchr(start, '/');
+    const char*   first = start;
+    const char*   last;
+    const char*   port_text;
+    unsigned long port;
+
+    if (end == NULL) {
+        end = start + strlen(start);
+    }
+    if (memchr(start, '@', (size_t)(end - start)) != NULL) {
+        return "credentials in the address are not sent";
+    }
+    if ((size_t)(end - start) >= sizeof target->authority) {
+        return "the host or port is too long";
+    }
+    memcpy(target->authority, start, (size_t)(end - start));
+    target->authority[end - start] = '\0';
+    target->path                   = *end == '/' ? end : "/report";
+    if (!pull_valid_path(target->path)) {
+        return "invalid HTTP request path";
+    }
+    if (strlen(target->path) + strlen(target->authority) +
+            sizeof "GET  HTTP/1.0\r\nHost: \r\nConnection: close\r\n\r\n" >
+        PULL_REQUEST_MAX) {
+        return "HTTP request is too long";
+    }
+    if (*first == '[') {
+        last = memchr(first, ']', (size_t)(end - first));
+        if (last == NULL || (last + 1 < end && last[1] != ':')) {
+            return "invalid bracketed IPv6 address";
+        }
+        target->literal_v6 = 1;
+        ++first;
+    } else {
+        last = memchr(first, ':', (size_t)(end - first));
+        if (last == NULL) {
+            last = end;
+        }
+    }
+    if (last == first || (size_t)(last - first) >= sizeof target->host) {
+        return "invalid host";
+    }
+    memcpy(target->host, first, (size_t)(last - first));
+    target->host[last - first] = '\0';
+    if (target->literal_v6) {
+        struct in6_addr parsed;
+        if (inet_pton(AF_INET6, target->host, &parsed) != 1) {
+            return "invalid bracketed IPv6 address";
+        }
+    } else if (!pull_valid_host(target->host)) {
+        return "invalid host";
+    }
+    port_text = last + (target->literal_v6 ? 1 : 0);
+    if (port_text < end) {
+        target->service = target->authority + (port_text - start) + 1;
+        if (!pull_number(target->service, 65535UL, &port) || port == 0UL) {
+            return "port must be 1 to 65535";
+        }
+    } else if (tcp) {
+        return "tcp needs a port";
+    } else {
+        target->service = "80";
+    }
+    return NULL;
+}
+
+static const char* pull_parse_target(struct pull_target* target, const char* text) {
+    memset(target, 0, sizeof *target);
+    target->text = text;
+    if (strncmp(text, "unix:", 5) == 0 && text[5] != '\0') {
+        target->local_socket = 1;
+        target->text         = text + 5;
+        target->path         = "/report";
+        memcpy(target->authority, "localhost", sizeof "localhost");
+        return strlen(target->text) <= PULL_PATH_MAX
+                   ? NULL
+                   : "the path is longer than 103 bytes";
+    }
+    if (strncmp(text, "https://", 8) == 0) {
+        return "https is not supported; reach the program on a private address or "
+               "terminate TLS in front of it";
+    }
+    if (strncmp(text, "http://", 7) == 0) {
+        return pull_network_target(target, text + 7, 0);
+    }
+    if (strncmp(text, "tcp:", 4) == 0) {
+        return pull_network_target(target, text + 4, 1);
+    }
+    return "use unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>";
+}
+
+static int pull_private_ipv4(const unsigned char* ip) {
+    return ip[0] == 127U || ip[0] == 10U ||
+           (ip[0] == 172U && ip[1] >= 16U && ip[1] <= 31U) ||
+           (ip[0] == 192U && ip[1] == 168U);
+}
+
+/* Check the actual sockaddr used by connect; never trust only the spelling. */
+static int pull_private(const struct addrinfo* entry) {
+    if (entry->ai_family == AF_INET &&
+        entry->ai_addrlen >= sizeof(struct sockaddr_in)) {
+        const struct sockaddr_in* addr = (const struct sockaddr_in*)entry->ai_addr;
+        return pull_private_ipv4((const unsigned char*)&addr->sin_addr.s_addr);
+    }
+    if (entry->ai_family == AF_INET6 &&
+        entry->ai_addrlen >= sizeof(struct sockaddr_in6)) {
+        const struct sockaddr_in6* addr = (const struct sockaddr_in6*)entry->ai_addr;
+        const struct in6_addr*     ip   = &addr->sin6_addr;
+        return IN6_IS_ADDR_V4MAPPED(ip)
+                   ? pull_private_ipv4(ip->s6_addr + 12)
+                   : IN6_IS_ADDR_LOOPBACK(ip) || (ip->s6_addr[0] & 0xfeU) == 0xfcU;
+    }
+    return 0;
+}
+
+static int pull_open(const struct sockaddr* addr, socklen_t size,
+                     const struct timespec* start, int timeout_ms, int* status) {
+    int fd = socket(addr->sa_family, SOCK_STREAM, 0);
+    if (fd < 0) {
+        *status = 3;
+    } else if (cf_platform_fd_nonblock(fd, 1) < 0 ||
+               pull_connect(fd, addr, size, start, timeout_ms) < 0) {
+        int saved = errno;
+        close(fd);
+        errno   = saved;
+        fd      = -1;
+        *status = 2;
+    }
+    return fd;
+}
+
+static int pull_connection_refused(const char* target, const char* reason, int status) {
+    fprintf(stderr, "doctor: pull: cannot connect to %s: %s\n", target, reason);
+    return status;
+}
+
+static int pull_connected(int fd, const struct pull_target* target,
+                          const struct pull_options* options, int timeout_ms) {
+    char* request = (char*)malloc(PULL_REQUEST_MAX);
+    int   status;
+    if (request == NULL) {
+        status = pull_cannot_start();
+    } else {
+        int n = snprintf(request, PULL_REQUEST_MAX,
+                         "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n",
+                         target->path, target->authority);
+        if (n < 0 || n >= PULL_REQUEST_MAX) {
+            status = pull_refuse("HTTP request is too long");
+        } else {
+            status = pull_report(fd, request, (size_t)n, options, timeout_ms);
+        }
+        free(request);
+    }
+    close(fd);
+    return status;
+}
+
+static int pull_unix(const struct pull_target*  target,
+                     const struct pull_options* options, int timeout_ms) {
+    struct sockaddr_un address;
+    struct timespec    start;
+    int                status = 2;
+    int                fd;
+
+    memset(&address, 0, sizeof address);
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, target->text, strlen(target->text) + 1);
+    if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
+        return pull_cannot_start();
+    }
+    fd = pull_open((const struct sockaddr*)&address, (socklen_t)sizeof address, &start,
+                   timeout_ms, &status);
+    if (fd >= 0) {
+        return pull_connected(fd, target, options, timeout_ms);
+    }
+    return errno == ETIMEDOUT
+               ? pull_timeout(options->seconds)
+               : pull_connection_refused(target->text, strerror(errno), status);
+}
+
+static int pull_network(const struct pull_target*  target,
+                        const struct pull_options* options, int timeout_ms) {
+    struct addrinfo        hints;
+    struct addrinfo*       results = NULL;
+    const struct addrinfo* entry;
+    struct timespec        start;
+    int                    fd     = -1;
+    int                    status = 2;
+    int                    error  = 0;
+    int                    resolved;
+
+    memset(&hints, 0, sizeof hints);
+    hints.ai_family   = target->literal_v6 ? AF_INET6 : AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+    hints.ai_flags    = AI_NUMERICSERV | (target->literal_v6 ? AI_NUMERICHOST : 0);
+    /* The POSIX resolver is synchronous. The connect deadline starts after it. */
+    resolved = getaddrinfo(target->host, target->service, &hints, &results);
+    if (resolved != 0) {
+        return pull_connection_refused(target->text, gai_strerror(resolved), 2);
+    }
+    if (clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
+        freeaddrinfo(results);
+        return pull_cannot_start();
+    }
+    for (entry = results; entry != NULL; entry = entry->ai_next) {
+        if (pull_private(entry)) {
+            fd = pull_open(entry->ai_addr, entry->ai_addrlen, &start, timeout_ms,
+                           &status);
+            if (fd >= 0) {
+                break;
+            }
+            error = errno;
+            if (error == ETIMEDOUT) {
+                break;
+            }
+        }
+    }
+    freeaddrinfo(results);
+    if (fd >= 0) {
+        return pull_connected(fd, target, options, timeout_ms);
+    }
+    if (error == ETIMEDOUT) {
+        return pull_timeout(options->seconds);
+    }
+    return pull_connection_refused(
+        target->text, error == 0 ? "not a private address" : strerror(error), status);
 }
 #endif
 
 /* Guarantee: closes its socket and validates the entire answer before printing. */
 int doctor_pull(int argc, char** argv) {
 #if CF_PLATFORM_POSIX && !defined(__wasi__)
-    const char* path;
-    size_t      length;
-    int         fd;
-    int         status;
+    struct pull_options options;
+    struct pull_target  target;
+    const char*         problem;
+    int                 timeout_ms;
+    int                 i = pull_parse_options(argc, argv, &options);
 
-    if (argc != 1) {
-        return pull_refuse("usage: configforge doctor pull unix:<path>");
+    if (i < 0) {
+        return pull_refuse("usage: configforge doctor pull [--timeout <seconds>] "
+                           "[--max-size <bytes>] <target>");
     }
-    if (strncmp(argv[0], "unix:", 5) != 0 || argv[0][5] == '\0') {
-        fprintf(stderr, "doctor: pull: '%s' is not unix:<path>\n", argv[0]);
-        return 2;
+    if (strcmp(argv[i], "unix:") == 0) {
+        return pull_refuse("'unix:' is not unix:<path>");
     }
-    path   = argv[0] + 5;
-    length = strlen(path);
-    if (length > PULL_PATH_MAX) {
-        return pull_refuse("the path is longer than 103 bytes");
+    problem = pull_parse_target(&target, argv[i]);
+    if (problem != NULL) {
+        return pull_refuse(problem);
     }
-    fd = socket(AF_UNIX, SOCK_STREAM, 0);
-    if (fd < 0) {
-        fprintf(stderr, "doctor: pull: cannot connect to %s: %s\n", path,
-                strerror(errno));
-        return 3;
-    }
-    if (cf_platform_fd_nonblock(fd, 1) < 0 || pull_connect(fd, path, length) < 0) {
-        if (errno == ETIMEDOUT) {
-            status = pull_refuse("no answer within 10 s");
-        } else {
-            fprintf(stderr, "doctor: pull: cannot connect to %s: %s\n", path,
-                    strerror(errno));
-            status = 2;
-        }
-    } else {
-        status = pull_report(fd);
-    }
-    close(fd);
-    return status;
+    timeout_ms = options.seconds == 0 ? -1 : (int)(options.seconds * 1000UL);
+    return target.local_socket ? pull_unix(&target, &options, timeout_ms)
+                               : pull_network(&target, &options, timeout_ms);
 #else
     (void)argc;
     (void)argv;

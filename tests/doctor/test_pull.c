@@ -1,5 +1,6 @@
 /*
- * test_pull.c - Doctor reads the report from an accepted Unix socket (C-10b).
+ * test_pull.c - Doctor reads the report from accepted Unix and TCP sockets (C-10b,
+ * C-10d-m).
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -7,6 +8,7 @@
 #endif
 
 #include <configforge/cf_doctor.h>
+#include <configforge/cf_platform.h>
 #include <configforge/cf_platform_file.h>
 #include <configforge/configforge.h>
 
@@ -17,6 +19,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -79,16 +82,18 @@ static int redirect(int dest, const char* path) {
 }
 
 /* Guarantee: the child closes its copy of the listener before exec. */
-static pid_t start_doctor(char* doctor, char* target, int listener,
-                          int capture_errors) {
+static pid_t start_doctor(char* doctor, char* target, int listener, char* flag,
+                          char* value) {
     char  command[] = "pull";
-    char* args[4];
+    char* args[6];
     pid_t child;
 
     args[0] = doctor;
     args[1] = command;
-    args[2] = target;
-    args[3] = NULL;
+    args[2] = flag != NULL ? flag : target;
+    args[3] = value;
+    args[4] = target;
+    args[5] = NULL;
     child   = fork();
     if (child == 0) {
         int output;
@@ -101,18 +106,14 @@ static pid_t start_doctor(char* doctor, char* target, int listener,
         if (output < 0) {
             _exit(125);
         }
-        if (capture_errors) {
-            errors = redirect(STDERR_FILENO, PULL_ERRORS);
-            if (errors < 0) {
-                close(output);
-                _exit(125);
-            }
+        errors = redirect(STDERR_FILENO, PULL_ERRORS);
+        if (errors < 0) {
+            close(output);
+            _exit(125);
         }
         execv(doctor, args);
         close(output);
-        if (errors >= 0) {
-            close(errors);
-        }
+        close(errors);
         _exit(127);
     }
     return child;
@@ -133,9 +134,37 @@ static int exit_code(pid_t child) {
 }
 
 /* Guarantee: whenever accepted, the connection is closed before reaping Doctor. */
-static void run_request(char* doctor, int listener, const cf_config* cfg, int want) {
-    char          target[] = "unix:" PULL_SOCKET;
-    pid_t         child    = start_doctor(doctor, target, listener, 0);
+enum pull_fixture { SERVE, CLOSE, IDLE, REDIRECT };
+
+static void reply_redirect(int fd) {
+    static const char response[] =
+        "HTTP/1.0 302 Found\r\nLocation: /report\r\nContent-Length: 0\r\n\r\n";
+    char   request[512];
+    size_t used = 0;
+
+    request[0] = '\0';
+    while (strstr(request, "\r\n\r\n") == NULL && used < sizeof request - 1) {
+        long n =
+            cf_platform_fd_read(fd, request + used, sizeof request - 1 - used, 2000);
+        if (n <= 0) {
+            break;
+        }
+        used += (size_t)n;
+        request[used] = '\0';
+    }
+    check(strncmp(request, "GET /redirect HTTP/1.0\r\n",
+                  sizeof "GET /redirect HTTP/1.0\r\n" - 1) == 0,
+          "Doctor uses the chosen path in an HTTP/1.0 request");
+    has(request,
+        "\r\nHost: 127.0.0.1:", "Doctor addresses the requested host and port");
+    has(request, "\r\nConnection: close\r\n", "Doctor asks the peer to close");
+    check(cf_platform_fd_write(fd, response, sizeof response - 1, 2000),
+          "serve the ordinary redirect response");
+}
+
+static void run_request(char* doctor, char* target, int listener, const cf_config* cfg,
+                        enum pull_fixture fixture, int want, char* flag, char* value) {
+    pid_t         child = start_doctor(doctor, target, listener, flag, value);
     struct pollfd ready;
     int           fd = -1;
 
@@ -151,9 +180,16 @@ static void run_request(char* doctor, int listener, const cf_config* cfg, int wa
     }
     check(fd >= 0, "Doctor connects within 10 seconds");
     if (fd >= 0) {
-        if (cfg != NULL) {
+        if (fixture == IDLE) {
+            check(exit_code(child) == want, "Doctor times out with a connected peer");
+            close(fd);
+            return;
+        }
+        if (fixture == SERVE) {
             cf_error err = CF_ERROR_INIT;
             check(cf_serve_report(cfg, fd, NULL, &err), "serve the value-blind report");
+        } else if (fixture == REDIRECT) {
+            reply_redirect(fd);
         }
         close(fd);
     } else {
@@ -179,7 +215,7 @@ static void read_capture(const char* path, char* out, size_t cap) {
 /* Guarantee: a rejected target leaves stdout empty and explains the refusal. */
 static void check_refused(char* doctor, char* target, const char* message) {
     char  capture[256];
-    pid_t child = start_doctor(doctor, target, -1, 1);
+    pid_t child = start_doctor(doctor, target, -1, NULL, NULL);
 
     check(child >= 0, "fork Doctor for an invalid target");
     if (child < 0) {
@@ -193,57 +229,188 @@ static void check_refused(char* doctor, char* target, const char* message) {
 }
 
 /* Guarantee: both socket cases share a listener, which is closed before return. */
-static void check_socket(char* doctor, const cf_config* cfg) {
-    cf_error   err      = CF_ERROR_INIT;
-    cf_doctor* lint     = cf_doctor_new();
-    int        listener = open_listener();
+static void check_report(void) {
+    static char capture[65536];
+    cf_error    err  = CF_ERROR_INIT;
+    cf_doctor*  lint = cf_doctor_new();
 
+    read_capture(PULL_OUTPUT, capture, sizeof capture);
+    check(capture[0] == '{', "stdout starts with the JSON object");
+    has(capture, "\"configforge_report\": 1", "stdout contains a report");
+    has(capture, "\"server.port\"", "the report contains server.port");
+    lacks(capture, PULL_MARKER, "the report omits the sensitive value");
     check(lint != NULL, "create a Doctor for linting");
-    check(listener >= 0, "listen on " PULL_SOCKET);
-    if (listener >= 0) {
-        static char capture[65536];
-
-        run_request(doctor, listener, cfg, 0);
-        read_capture(PULL_OUTPUT, capture, sizeof capture);
-        check(capture[0] == '{', "stdout starts with the JSON object");
-        has(capture, "\"configforge_report\": 1", "stdout contains a report");
-        has(capture, "\"server.port\"", "the report contains server.port");
-        lacks(capture, PULL_MARKER, "the report omits the sensitive value");
-        if (lint != NULL) {
-            check(cf_doctor_lint_file(lint, PULL_OUTPUT, &err),
-                  "Doctor can lint the report");
-        }
-        run_request(doctor, listener, NULL, 2);
-        read_capture(PULL_OUTPUT, capture, sizeof capture);
-        check_text(capture, "",
-                   "a peer that closes without answering leaves stdout empty");
-        close(listener);
+    if (lint != NULL) {
+        check(cf_doctor_lint_file(lint, PULL_OUTPUT, &err),
+              "Doctor can lint the report");
     }
     cf_doctor_free(lint);
 }
 
+static void check_error(const char* message) {
+    char capture[256];
+    read_capture(PULL_OUTPUT, capture, sizeof capture);
+    check_text(capture, "", "no partial report on stdout");
+    read_capture(PULL_ERRORS, capture, sizeof capture);
+    has(capture, message, "the refusal is on stderr");
+}
+
+static int open_tcp(int family, unsigned* port) {
+    struct sockaddr_in  v4;
+    struct sockaddr_in6 v6;
+    struct sockaddr*    addr;
+    socklen_t           size;
+    int                 fd = socket(family, SOCK_STREAM, 0);
+
+    if (fd < 0) {
+        return -1;
+    }
+    if (family == AF_INET6) {
+        memset(&v6, 0, sizeof v6);
+        v6.sin6_family = AF_INET6;
+        v6.sin6_addr   = in6addr_loopback;
+        addr           = (struct sockaddr*)&v6;
+        size           = (socklen_t)sizeof v6;
+    } else {
+        memset(&v4, 0, sizeof v4);
+        v4.sin_family      = AF_INET;
+        v4.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr               = (struct sockaddr*)&v4;
+        size               = (socklen_t)sizeof v4;
+    }
+    if (bind(fd, addr, size) != 0 || listen(fd, 1) != 0 ||
+        getsockname(fd, addr, &size) != 0) {
+        close(fd);
+        return -1;
+    }
+    *port = ntohs(family == AF_INET6 ? v6.sin6_port : v4.sin_port);
+    return fd;
+}
+
+static void check_tcp(char* doctor, const cf_config* cfg) {
+    char     target[80];
+    char     timeout[] = "--timeout";
+    char     limit[]   = "--max-size";
+    char     one[]     = "1";
+    char     small[]   = "100";
+    char     zero[]    = "0";
+    unsigned port;
+    int      listener = open_tcp(AF_INET, &port);
+
+    check(listener >= 0, "listen on IPv4 loopback");
+    if (listener >= 0) {
+        pid_t child;
+
+        (void)snprintf(target, sizeof target, "http://127.0.0.1:%u/report", port);
+        run_request(doctor, target, listener, cfg, SERVE, 0, NULL, NULL);
+        check_report();
+        (void)snprintf(target, sizeof target, "tcp:127.0.0.1:%u", port);
+        run_request(doctor, target, listener, cfg, SERVE, 0, limit, zero);
+        check_report();
+        (void)snprintf(target, sizeof target, "http://localhost:%u", port);
+        run_request(doctor, target, listener, cfg, SERVE, 0, timeout, zero);
+        check_report();
+        run_request(doctor, target, listener, cfg, IDLE, 2, timeout, one);
+        check_error("no answer within 1 s");
+        run_request(doctor, target, listener, cfg, SERVE, 2, limit, small);
+        check_error("the answer is longer than 100");
+        (void)snprintf(target, sizeof target, "http://127.0.0.1:%u/redirect", port);
+        run_request(doctor, target, listener, cfg, REDIRECT, 2, NULL, NULL);
+        check_error("the program answered HTTP/1.0 302 Found");
+        close(listener);
+        (void)snprintf(target, sizeof target, "tcp:127.0.0.1:%u", port);
+        child = start_doctor(doctor, target, -1, NULL, NULL);
+        check(child > 0 && exit_code(child) == 2, "Doctor refuses a closed port");
+        check_error("cannot connect to ");
+    }
+    listener = open_tcp(AF_INET6, &port);
+    if (listener >= 0) {
+        char link_local[] = "tcp:[::ffff:169.254.1.1]:1";
+
+        check_refused(doctor, link_local,
+                      "doctor: pull: cannot connect to tcp:[::ffff:169.254.1.1]:1: "
+                      "not a private address\n");
+        (void)snprintf(target, sizeof target, "http://[::1]:%u/report", port);
+        run_request(doctor, target, listener, cfg, SERVE, 0, NULL, NULL);
+        check_report();
+        close(listener);
+    } else {
+        puts("IPv6 loopback unavailable; skipping bracketed IPv6");
+    }
+}
+
+static void check_socket(char* doctor, const cf_config* cfg) {
+    char target[] = "unix:" PULL_SOCKET;
+    char limit[]  = "--max-size";
+    char small[]  = "100";
+    int  listener = open_listener();
+
+    check(listener >= 0, "listen on " PULL_SOCKET);
+    if (listener >= 0) {
+        run_request(doctor, target, listener, cfg, SERVE, 0, NULL, NULL);
+        check_report();
+        run_request(doctor, target, listener, NULL, CLOSE, 2, NULL, NULL);
+        check_error("the answer is cut short");
+        run_request(doctor, target, listener, cfg, SERVE, 2, limit, small);
+        check_error("the answer is longer than 100");
+        close(listener);
+    }
+}
+
 #endif
 
-/* Guarantee: the test removes the socket and the captures before returning. */
+#if CF_PLATFORM_POSIX && CF_WITH_REPORT
+static void check_targets(char* doctor) {
+    char empty[]       = "unix:";
+    char tcp[]         = "tcp:localhost";
+    char tls[]         = "https://h";
+    char auth[]        = "http://u:p@h/";
+    char port[]        = "http://h:99999/";
+    char space[]       = "http://127.0.0.1:1/not a path";
+    char scheme[]      = "ftp://h/";
+    char unspecified[] = "tcp:0.0.0.0:1";
+
+    check_refused(doctor, empty, "doctor: pull: 'unix:' is not unix:<path>\n");
+    check_refused(doctor, tcp, "doctor: pull: tcp needs a port\n");
+    check_refused(doctor, tls,
+                  "doctor: pull: https is not supported; reach the program on a "
+                  "private address or terminate TLS in front of it\n");
+    check_refused(doctor, auth,
+                  "doctor: pull: credentials in the address are not sent\n");
+    check_refused(doctor, port, "doctor: pull: port must be 1 to 65535\n");
+    check_refused(doctor, space, "doctor: pull: invalid HTTP request path\n");
+    check_refused(doctor, scheme,
+                  "doctor: pull: use unix:<path>, http://<host>[:<port>][/path], or "
+                  "tcp:<host>:<port>\n");
+    check_refused(
+        doctor, unspecified,
+        "doctor: pull: cannot connect to tcp:0.0.0.0:1: not a private address\n");
+}
+#endif
+
+/* Guarantee: the tests remove their socket and captures before returning. */
 int main(int argc, char** argv) {
 #if CF_PLATFORM_POSIX && CF_WITH_REPORT
-    char empty[] = "unix:";
-    char tcp[]   = "tcp:1";
+    int tcp   = argc == 3 && strcmp(argv[2], "tcp") == 0;
+    int valid = argc == 2 || tcp;
 
-    check(argc == 2, "pass the path to Doctor");
-    if (argc == 2) {
-        cf_config* cfg;
-
-        unlink(PULL_SOCKET);
-        cfg = make_config();
+    check(valid, "pass the path to Doctor and optionally tcp");
+    if (valid) {
+        cf_config* cfg = make_config();
         check(cfg != NULL, "build a report fixture");
         if (cfg != NULL) {
-            check_socket(argv[1], cfg);
+            if (tcp) {
+                check_tcp(argv[1], cfg);
+            } else {
+                unlink(PULL_SOCKET);
+                check_socket(argv[1], cfg);
+                unlink(PULL_SOCKET);
+            }
             cf_config_free(cfg);
         }
-        check_refused(argv[1], empty, "doctor: pull: 'unix:' is not unix:<path>\n");
-        check_refused(argv[1], tcp, "doctor: pull: 'tcp:1' is not unix:<path>\n");
-        unlink(PULL_SOCKET);
+        if (tcp) {
+            check_targets(argv[1]);
+        }
         unlink(PULL_OUTPUT);
         unlink(PULL_ERRORS);
     }
