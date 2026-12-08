@@ -399,7 +399,8 @@ from `origin/main`; a pull request, from its base) and each other job
 has an `if:` on its output:
 
 * **gates**: `gates` alone, always (it runs `work.*` and `gate.*`), so a
-  change to `scripts/` or `tests/work/` costs one job.
+  change to `scripts/` or `tests/work/` costs one job. `gate.matrix` requires a
+  named CI job, date and commit for each QEMU target record.
 * **core**: the six required checks (`gates`, `matrix` on three systems,
   `sanitize`, `clang`) with `portable`, `minimal`, `lint` and
   `format-patch`, when a path under `lib/ tools/ bindings/ cmake/
@@ -433,6 +434,8 @@ required check that never starts waits for ever.
   updates it). Linux verify:
   `wsl -d configforge-dev -- cmake -DSOURCE=index -DJOBS=4 -DWORK=/root/cfv -P scripts/verify.cmake`
   run from the checkout under `/mnt/c/...`; `CARGO_TARGET_DIR=/root/rt`.
+  The staged copy carries the base Git commit ID, which `gen.version.id`
+  checks; the pending index changes themselves have not been committed.
   With `$` variables in the command use `wsl -d configforge-dev -e bash -lc '...'`:
   `wsl --` hands the line to a shell that expands them first, to nothing.
 * **Windows verify** with temporary files on D::

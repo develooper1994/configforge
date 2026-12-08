@@ -336,6 +336,18 @@ if(SOURCE STREQUAL "index")
                   WORKING_DIRECTORY "${incoming}")
   file(REMOVE "${work_dir}/staged.tar" "${work_dir}/index")
   unset(ENV{GIT_INDEX_FILE})
+  # A tree archive has no commit to substitute into build-id.txt. Stamp
+  # the commit the staged work stands on; its own commit does not exist yet.
+  execute_process(
+    COMMAND "${GIT_EXE}" -C "${REPO}" rev-parse --short=7 HEAD
+    OUTPUT_VARIABLE staged_base
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+    RESULT_VARIABLE rc)
+  if(rc EQUAL 0 AND staged_base MATCHES "^[0-9a-f]+$")
+    file(WRITE "${incoming}/cmake/build-id.txt" "${staged_base}\n")
+  endif()
+  set(ENV{CF_REQUIRE_BUILD_ID} 1)
   # A kept build directory keeps its cache, and a cache keeps an option's
   # old value when its default changes: YAML went on by default and the
   # kept builds went on without it. A change to the options or the presets
