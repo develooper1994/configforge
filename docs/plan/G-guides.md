@@ -350,6 +350,18 @@ index (docs/Decisions.md:30-132).
 * **size**: small (the maintainer's own steps)
 * **version**: 2.3.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** G-9's evidence is complete, the upstream licence and attribution
+    have been checked, and the maintainer approves the publication location and
+    public content.
+  * **Prepare in the repository.** Prepare the write-up privately: ConfigForge
+    version/commit, setup, findings and limitations. Check the proposed tree and
+    narrative for credentials, private URLs and unpublished data; do not push or
+    contact upstream during preparation.
+  * **Record to close.** Record the public immutable fork ref and
+    licence/attribution, then verify the Guide/Roadmap link and run the documentation
+    link gate. Keep findings tied to the measured example; do not infer wider
+    compatibility.
 * **decided**: a public repository under the maintainer's account, a README of the fork stating what changed and what was found (G-9's notes), a link from the Roadmap and the Guide's examples list (docs/Guide.md:26-54). Waits on: the maintainer's account and the choice of place.
 * **files**: none in this repository but `docs/Guide.md` and `docs/Roadmap.md` (a link).
 * **steps**:

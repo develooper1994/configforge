@@ -347,6 +347,17 @@ section at its end).
 * **size**: small
 * **version**: 2.1.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The current `main` ruleset and its promotion path have been
+    reviewed by the maintainer; the three checks have recently passed for the exact
+    same protected-branch candidate and will run on future candidates without path
+    skips.
+  * **Prepare in the repository.** A worker collects the job names, producing
+    workflow, and run/SHA evidence; then documents whether the promotion path can
+    satisfy all three without a bypass. No settings are changed during preparation.
+  * **Record to close.** Keep the read-back of the required contexts and a succeeding
+    candidate run. If a required context is missing or could be skipped, keep this
+    card parked instead of breaking promotion.
 * **decided**: the maintainer's step, in the repository's Settings, Branches, the rule for `main`, "Require status checks", add the three names exactly as the job lists them in the Actions tab (`gh run view <id> --json jobs --jq '.jobs[].name'` prints them). No agent does it: it is a security setting of a repository (docs/Plan.md, "Waits on the maintainer"). The agent part of this item is L-17, which stands alone.
 * **files**: none (a setting).
 * **steps**:
@@ -444,6 +455,17 @@ section at its end).
 * **size**: small
 * **version**: 2.1.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** One maintainer-approved pilot board, SDK/toolchain and non-
+    production test window are available. Start with one board; expand one board at a
+    time.
+  * **Prepare in the repository.** Provide a reproducible build/test checklist and
+    evidence template. Record board model, architecture, toolchain, commit, date and
+    test summary; do not record hostnames, credentials or licensed SDK files.
+  * **Record to close.** An ARM Linux board runs the suite for the named commit. A
+    Cortex-M result names the board and the exact subset actually run. Emulators and
+    build-only jobs remain labelled as such; failed or unreproducible results stay
+    out of the hardware rows.
 * **decided**: the maintainer's step. On a board with a C compiler and CMake (a Raspberry Pi, an Apple-silicon Linux VM is not "hardware" for this list: it is a virtual machine and is `runner`-like: the maintainer says which word fits): `cmake --preset default && cmake --build --preset default && ctest --preset default` exit 0 on the commit named; for a Cortex-M board, the library built by L-18a's toolchain file plus the maintainer's own test program linked for the board's vendor SDK (the project ships none: **the agent part, L-18a, stands alone**).
 * **files**: `docs/targets.txt` (the maintainer's line, replacing the target's `none` line), `README.md` (regenerated).
 * **steps**:

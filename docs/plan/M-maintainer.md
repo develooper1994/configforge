@@ -528,6 +528,15 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **size**: small (the maintainer's)
 * **version**: 2.1.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** M-18 is complete, and the maintainer chooses a contact and
+    explicitly authorizes submission to OSS-Fuzz.
+  * **Prepare in the repository.** Prepare a local submission checklist and verify
+    the upstream-required files and ordinary build coverage, without opening an
+    external PR or disclosing contact details.
+  * **Record to close.** Track the upstream decision and the first successful
+    upstream build and started fuzzing run. Until then, keep the current local
+    coverage described accurately and do not add an OSS-Fuzz badge.
 * **decided**: **Waits on**: the maintainer: a pull request to `google/oss-fuzz` adding `projects/configforge/` with the three files of `oss-fuzz/` (copied as they are, the contact filled), an email address Google accepts for reports (a Google account's address is required for the private bug view), and the application's review by Google. No agent step. When accepted: the README's badge and one line in `docs/Compliance.md` ("What may be said, and when", line 210) naming the date.
 * **files**: none in this repository by an agent; after acceptance the maintainer (or a card) edits `README.md` and `docs/Compliance.md`.
 * **steps**: the maintainer opens the pull request at `google/oss-fuzz`, answers its review, and tells the organiser when it is merged.
@@ -627,6 +636,18 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **size**: small (the maintainer's)
 * **version**: 2.6.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The maintainer explicitly lifts the publishing deferral; M-22,
+    package names, account ownership and the intended release are verified again at
+    that time.
+  * **Prepare in the repository.** Prepare a release manifest for each registry
+    (package/version, repository, workflow, environment, permissions); validate the
+    staged packages without publishing or enabling publisher variables. Do not assume
+    an old failed run is the target.
+  * **Record to close.** Verify publisher identity against the chosen release, then
+    verify exact package versions and artifacts on both registries; track each
+    independently. If either fails, preserve the ordinary GitHub release path and
+    leave that registry incomplete.
 * **decided**: **Waits on**: the maintainer. (1) PyPI: create the project `configforge` (or a "pending publisher" for a new name) with publisher GitHub, owner `develooper1994`, repository `configforge`, workflow `release.yml`, environment `pypi`. (2) crates.io: the first release of a crate cannot be published by OIDC: the maintainer publishes `0.x` or the current version once by hand with `cargo publish` from the staged package (`scripts/release/package_rust.cmake`), then adds the trusted publisher (repository, workflow `release.yml`, environment `crates-io`). (3) GitHub: create environments `pypi` and `crates-io` (with required reviewers if wished), and repository variables `PUBLISH_PYPI=true`, `PUBLISH_CRATES=true`. (4) The name `configforge` is checked free on both registries first; if taken, a TO DECIDE for the name (the maintainer's) and M-22's package names change.
 * **files**: none by an agent.
 * **steps**: the maintainer does (1) to (3) and tells the organiser; the organiser opens M-24.
@@ -672,6 +693,15 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **size**: small (the maintainer's)
 * **version**: 2.6.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** M-22 recipes pass clean in-tree installs, a tagged artifact with
+    a stable checksum exists, and the maintainer authorizes each upstream submission.
+  * **Prepare in the repository.** Prepare a local submission diff per upstream,
+    referencing the same immutable release artifact. Validate recipe updates locally;
+    no external PR or repository variable changes in preparation.
+  * **Record to close.** Keep the two upstream results separate. Record each accepted
+    PR and a clean registry install for that version; enable downstream checks only
+    after the corresponding upstream acceptance is verified.
 * **decided**: **Waits on**: the maintainer and the upstream reviewers. A pull request to `microsoft/vcpkg` adding `ports/configforge` from `packaging/vcpkg/configforge` (with the `versions/` database entry made by `vcpkg x-add-version configforge`), and one to `conan-io/conan-center-index` adding `recipes/configforge` from `packaging/conan` (its `config.yml`, `conandata.yml` with the release's URL and SHA-256 from `SHA256SUMS`). Upstream's reviewers' changes are folded back into `packaging/` by an agent card opened then.
 * **files**: none by an agent now.
 * **steps**: the maintainer opens both pull requests after a release; each upstream's CI must pass.
@@ -764,6 +794,16 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **size**: small (the maintainer's)
 * **version**: 2.3.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** M-27 and M-28 produce clean staging trees, a stable release
+    exists, and the maintainer chooses which channels to submit first.
+  * **Prepare in the repository.** Use one checklist item per channel: source
+    commit/release, artifact digest, local install, owner action and submission link.
+    Use an ordinary installation test for Zephyr rather than assuming a registry
+    listing.
+  * **Record to close.** Record a clean install, exact version and evidence URL
+    independently for each chosen channel. Do not mark pending reviewers or accounts
+    as successful; record declined channels explicitly.
 * **decided**: **Waits on**: the maintainer and each registry's reviewers. Pull requests to `mesonbuild/wrapdb` (the wrap), `bazelbuild/bazel-central-registry` (`modules/configforge/<v>/`), and `conda-forge/staged-recipes` (`recipes/configforge/meta.yaml`); `compote publish` (ESP-IDF) and `pio pkg publish` (PlatformIO) with the maintainer's accounts and tokens, run by the maintainer from the generated trees; the Zephyr module is listed by a pull request to the Zephyr modules list or used by `west.yml` entry (no registry), documented in `docs/Guide.md`.
 * **files**: none by an agent now.
 * **steps**: the maintainer submits each; reviewers' changes are folded back by an agent card.
@@ -781,6 +821,16 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **size**: small (the maintainer's)
 * **version**: 2.3.0
 * **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The maintainer chooses the repository and distribution model, and
+    separately authorizes any Marketplace submission or repository changes.
+  * **Prepare in the repository.** Draft the Action contract, an external test
+    consumer, a compatibility/migration note and options for maintaining the mirror.
+    Keep publishing/sync manual unless a separately reviewed, narrowly scoped
+    automation is approved; do not add credentials in preparation.
+  * **Record to close.** Record the Marketplace listing, a successful external
+    workflow using the tagged action, and the source commit behind the release.
+    Preserve the in-tree Action until the new route is verified.
 * **decided**: **Waits on**: the maintainer. Steps for the maintainer: create the repository; the organiser then opens an agent card M-30a that copies `actions/doctor/*` into a staging directory, rewrites its self-references (`uses: ./actions/doctor` in `.github/workflows/ci.yml:478-505`'s job becomes the new repository at a tag), and adds a workflow to this repository that syncs the directory to the new repository's `main` on each release (deploy key or fine-grained token: a secret the maintainer creates). That card is not written until the repository exists.
 * **files**: none now.
 * **steps**: as above.
