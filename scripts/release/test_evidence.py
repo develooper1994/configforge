@@ -80,6 +80,25 @@ class EvidenceTests(unittest.TestCase):
                 len(tar.extractfile("README.txt").read().splitlines()), len(manifest["items"])
             )
 
+    def test_release_notes_use_the_manifest_without_extracting_files(self):
+        archive, _ = self.pack(self.write("coverage/index.html", b"coverage").parent)
+        before = sorted(archive.parent.iterdir())
+        notes = evidence.release_notes(self.root, archive)
+        self.assertIn("deviations: present", notes)
+        self.assertIn("coverage: present (--coverage-dir/cobertura.xml)", notes)
+        self.assertIn("mutation score: absent (not found:", notes)
+        self.assertEqual(sorted(archive.parent.iterdir()), before)
+        self.git("commit", "--allow-empty", "-qm", "another commit")
+        with self.assertRaisesRegex(ValueError, "does not match this checkout"):
+            evidence.release_notes(self.root, archive)
+
+    def test_release_notes_fail_without_deviations(self):
+        self.git("rm", "docs/compliance/deviations.txt")
+        self.git("commit", "-qm", "no deviations")
+        archive, _ = self.pack()
+        with self.assertRaisesRegex(ValueError, "must contain deviations"):
+            evidence.release_notes(self.root, archive)
+
     def test_archive_is_reproducible_and_hashes_archived_bytes(self):
         a, manifest = self.pack()
         first = a.read_bytes()
