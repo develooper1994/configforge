@@ -428,7 +428,7 @@ section at its end).
 * **needs**: L-17 (its three `qemu` lines are the ones the rule holds)
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9)
 * **decided**:
   * **D-158 (copy into docs/Decisions.md, "A qemu line is recorded with its commit")**: *Question*: which lines of `docs/targets.txt` need a date and a commit. *Options*: (1) only `hardware`, as now; (2) `hardware` and `qemu`; (3) every line but `none`. *Decision*: option 2: both are runs of a named commit that a person can repeat; a `runner` or `built` line names a CI job whose own history is the record, and its date and commit would only go stale. *Rejected*: option 3 (a `runner` line's date goes stale with every push) and a separate gate (`gate.matrix` already reads the file). *Compatibility*: none: L-17's lines already carry both.
   * **The rule**: in `cf_targets_read`, the `hardware` branch (`scripts/generate/matrix.cmake:55-67`) gains a branch beside it for `qemu`: `where` must be non-empty and in `jobs` (the check the last branch makes for `built`), `date` must match `YYYY-MM-DD` and `commit` the same pattern as `hardware`'s; the message is `a qemu line needs a job, a date YYYY-MM-DD and a commit`. The `hardware` message is unchanged.
