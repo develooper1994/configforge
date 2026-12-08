@@ -58,6 +58,11 @@ else()
   check_case(targets job "job 'nosuchjob' is not in ci.yml")
   check_case(targets date
              "a hardware line needs a board, a date YYYY-MM-DD and a commit")
+  foreach(case qemu_no_job qemu_unknown_job qemu_no_date qemu_no_commit)
+    check_case(
+      targets "${case}"
+      "a qemu line needs a job, a date YYYY-MM-DD and a commit")
+  endforeach()
   check_case(targets none "a 'none' line names no job")
   check_case(targets duplicate "target 'x' is there twice")
   check_case(targets no_note "a runner line with no job needs a note")

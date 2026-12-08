@@ -999,11 +999,10 @@ first user meets. In the order proposed:
 
 ### Suggestions of 2026-11-17 (not yet cards)
 
-* ⬜ **verify sees the version CI sees.** The staged copy verify builds
-  has no git directory, so a version string carries no commit id there
-  and a test of it passes locally while failing in CI (`gen.version`,
-  2026-11-17). The copy is given the commit id of what was staged, the
-  way the build reads it in a checkout.
+* 🟩 **verify sees the version CI sees.** A staged `verify` copy carries
+  its base commit ID before pending changes are committed, and
+  `gen.version.id` requires it. A plain directory copy can still report
+  no Git ID ([L-13](plan/L-tools-2.md#l-13)).
 * ⬜ **Tests that are known to catch.** Coverage says a line ran, not
   that a wrong line would fail a test. Mutation testing (mull, for C
   through LLVM) on the core and the readers, its score reported beside
@@ -1275,7 +1274,8 @@ first user meets. In the order proposed:
   how it was shown: **tested on hardware** (named board, date),
   **tested under qemu**, **built only**, **not tried**. A target moves
   up the list as a device or an emulator run becomes available, and a
-  test run on hardware is recorded with the commit it ran. Built-only
+  test run on hardware or under QEMU is recorded with its date and the
+  commit it ran ([L-19b](plan/L-tools-2.md#l-19b), D-158). Built-only
   targets are still built in CI so they do not rot. Its per-target list is
   `docs/targets.txt`.
 * 🟨 **Small embedded systems: everything optional, a minimal build

@@ -149,6 +149,15 @@ set_tests_properties(
     PASS_REGULAR_EXPRESSION
     "^ConfigForge gen ${PROJECT_VERSION}( \\([0-9a-f]+(-dirty)?\\))?\n$")
 
+if(DEFINED ENV{CF_REQUIRE_BUILD_ID})
+  add_test(NAME gen.version.id COMMAND configforge_gen --version)
+  set_tests_properties(
+    gen.version.id
+    PROPERTIES
+      PASS_REGULAR_EXPRESSION
+      "^ConfigForge gen ${PROJECT_VERSION} \\([0-9a-f]+(-dirty)?\\)\n$")
+endif()
+
 # The contract as Rust (`--lang rust`, D-95) against the golden file checked
 # in: the crate compiles and runs that file (bindings/rust/tests/
 # gen_contract.rs, under rust.cargo_test), so what is checked here is that
