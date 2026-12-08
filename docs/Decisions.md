@@ -145,6 +145,7 @@ gets reopened every six months.
 | D-234 | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | D-159 | One decision, one file | documents | **Decided** |
 | D-164 | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
+| D-165 | Benchmark outliers are reported | benchmark, diagnosis | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -6691,6 +6692,20 @@ for pass or fail.
 
 **Status.** Implemented in P-5. The comparison's offline test runs even
 when the optional benchmark executable is not built.
+
+## D-165 — Benchmark outliers are reported
+
+**Decision.** Report ConfigForge speed cells below 70% of their 1 MiB
+throughput at 256 MiB and count cells with an instruction cost per actual
+byte at least five times the median of the same document and size in the
+other formats. The per-byte comparison requires three measured formats.
+Missing or refused measurements do not represent zero cost.
+
+**Rejected.** Failing weekly CI on an observation. Shared-runner speed
+varies; this report guides investigation without replacing the
+instruction-count gate (D-111).
+
+**Tests.** `bench.scaling`.
 
 ## D-170 — The Scorecard is read from its API
 

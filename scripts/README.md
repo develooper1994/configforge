@@ -143,6 +143,7 @@ one line and a non-zero exit.
 | `bench/page.py --check\|--write <page>`, `--history <checkout> --out <dir>`, `--validate <results>` | `docs/Performance.md`'s generated blocks and the charts (`gate.perfpage` runs `--check`); the history is the branch `bench-history`, read when the site is built |
 | `bench/changed.py`, `bench/publish.sh`, `bench/check_docs.cmake` | whether the comparison's files changed (CI's `bench-smoke`); adding results to `bench-history`; the check `bench.docs` of the documents' checksums |
 | `bench/profdiff.py old.json new.json` | compare the stored callgrind tables: shifts of five percentage points or more, appearances and disappearances |
+| `bench/scaling.py results.json --expected bench/compare/scaling.expected` | report cost growth and per-byte outliers; exit 1 for a new finding or 2 for malformed input |
 | `work/profile.py [--host H]... [--wsl] [--windows] [--json path] <format>...` | the profile of `cf_bench docs <format>` from HEAD, on every place it can reach (this machine, WSL, each ssh host; on Windows MSVC with Visual Studio's collector and xperf): perf, callgrind, cachegrind, heaptrack or massif and GCC's missed-vectorization notes where present; a missing tool or host is one `skipped:` line. One Markdown file in `CF_WORK`, optional JSON tables, one summary line per format; exit 1 when no profile was taken |
 
 ## buildenv: the environment, as a file
