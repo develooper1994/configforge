@@ -49,7 +49,7 @@ index (docs/Decisions.md:30-132).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (9638708)
 * **decided**:
   * **Layout (D-159, text below).** One decision, one file: `docs/decisions/D-<n>.md`, `<n>` exactly as the heading writes it (`D-01`, `D-70`, `D-112`; two digits at least, as now). The file begins with the decision's own `## D-<n> — <title>` line and holds its text unchanged. `docs/Decisions.md` keeps its title, "How to Use This Document" and "Decision Index" (lines 1-133); each index row's ID cell becomes a link `[D-01](decisions/D-01.md)`; the sections themselves leave. A section with no index row is a G-1b stop (D-18 to D-22 have rows, `docs/Decisions.md:51-55`; the sections are not in numeric order in the file: D-60 and D-62 come after D-112, so no tool may assume order).
   * **The five readers, and how each follows.**
@@ -75,6 +75,7 @@ index (docs/Decisions.md:30-132).
 * **stop if**: `gate.limits` cannot be made to accept both places without rewriting `limits.cmake`'s output; a tool (a script, a gate, a test; not prose) other than the five finds a decision by a line number into `docs/Decisions.md` (`grep -rn "Decisions\.md" scripts cmake tests .github`; the prose citations by line in `docs/plan`, `docs/research` and `HANDOFF.md` are G-1b's): list it under notes and stop; three failures on the same thing.
 * **docs**: D-159 (text above); CHANGELOG "## 1.9.0 — unreleased" "### Added"; Roadmap "Documents kept short" (the line above).
 * **Organiser's answers**: `gate.decisions` is `cmake/gates/GateDecisions.cmake` in the gates `foreach` (the pattern of the other Python gates), not a bare `add_test`; CHANGELOG goes under 2.1.0 (the open section).
+* **Verification**: [47988457275](https://github.com/develooper1994/configforge/actions/runs/47988457275) ran and passed `work.brief`, `work.decisions`, `gate.decisions` and `gate.limits` on Linux, macOS and Windows. The fixtures exercise both split lookup and fallback; the decision files themselves are not split by this card.
 
 <a id="g-1b"></a>
 ## G-1b - Decisions.md split into one file a decision

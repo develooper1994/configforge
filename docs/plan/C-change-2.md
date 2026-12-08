@@ -439,7 +439,7 @@ Shared by every card here:
 * **needs**: C-10a
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (6b0728a)
 * **decided**:
   * **The command.** `configforge-doctor pull unix:<path>`, dispatched with the adapters before the report argument is expected (`tools/doctor/doctor.c:430-446`, beside `import-systemd`): `doctor_pull(argc - 2, argv + 2)`, declared in `tools/doctor/adapters.h`, in `tools/doctor/pull.c` (new, in the `doctor` target's source list, `tools/doctor/CMakeLists.txt:29-35`). It takes exactly one argument. No flag: the wait is 10 seconds for the connection and for each part of the answer, a report is bounded at 16 MiB. The `configforge` front door passes `doctor` through (`tools/configforge/main.c`); its help line (`tools/configforge/main.c:33-36`) and `usage()` in `doctor.c` gain `pull`.
   * **What it does.** The argument must start `unix:`; the rest is a socket path of 1 to 103 bytes (macOS and the BSDs have a `sun_path` of 104 bytes, Linux 108: the shortest, so that one command means the same everywhere). It connects (`AF_UNIX`, `SOCK_STREAM`), writes `GET /report HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n`, reads to the end of the stream, requires `HTTP/1.` and a `200` status, checks the body is as long as `Content-Length` says when it says, and writes the body to stdout, nothing else, newline unchanged. Exit codes are Doctor's (docs/Doctor.md, section 10): 0 done, 2 unusable input (a refusal below), 3 cannot start. Refusals, each on stderr with `doctor: pull: ` in front: `'<arg>' is not unix:<path>`; `the path is longer than 103 bytes`; `cannot connect to <path>: <strerror>`; `the program answered <status line>`; `the answer is cut short (<got> of <want> bytes)`; `no answer within 10 s`; `the answer is longer than 16 MiB`. Nothing is written to stdout on a refusal.
@@ -463,6 +463,7 @@ Shared by every card here:
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "I approve your recommendations"): as C-10a's (D-229); `unix:` only; `http://` and `tcp:` are C-10d-m.
 * **Organiser's answers** (carrier, by the card's rules): wire Doctor's dispatch in step 3 so the red test exercises the stub; leave the help changes in step 4.
 * **Organiser's answers** (carrier, by the card's version): use the unreleased 2.1.0 changelog section alongside C-10a. The 1.9.0 section is already released.
+* **Verification**: Linux and macOS each passed `doctor.pull` and `example.serve` in [47988457275](https://github.com/develooper1994/configforge/actions/runs/47988457275), including the Linux analyzer after #56. The Windows matrix and `doctor.version` passed; the socket tests are POSIX-only. On FreeBSD 14.4, [47928044520](https://github.com/develooper1994/configforge/actions/runs/47928044520) ran both socket tests successfully on the merged implementation.
 
 <a id="c-11"></a>
 ## C-11 - A program's files where its platform keeps them: `cf_builder_app_files`

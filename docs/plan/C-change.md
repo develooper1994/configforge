@@ -307,7 +307,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **needs**: C-4a
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (9638708)
 * **decided**:
   * Signature: `def drift(reports, key=None, by_source=False, files_from=None, baseline=None, severity=None, fail_on=None, doctor=None)`; `reports` may be empty only when `files_from` is given. Arguments: `["drift"] + list(reports)`, then `--key K`, `--by-source`, `--files-from F`, then `_options(...)` (lines 109-117); the result is `_findings(_run(args, doctor))` (rule `DRIFT`, `warning`; `CFD020`, `info`). A drift is exit 1 under the default `--fail-on warning`: `_run` (75-85) returns the output on exit 0 and on 1 and raises `DoctorError` only for other codes, so nothing special is done for a drift (exit 1) and `fail_on` goes through `_options` as `history` does.
   * `__all__` (26-33) gains `"drift"`; the module docstring and `bindings/python/README.md` (`grep -n "blame" bindings/python/README.md`) gain a line.
@@ -323,6 +323,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS (the test needs Python and is skipped without it, as `tests/doctor/CMakeLists.txt:121-134` decides), ACCEPT-CI; `ctest --preset default -R doctor.python` exit 0.
 * **stop if**: `doctor drift --format sarif` does not accept `--key`, `--by-source` and `--files-from` in the order the arguments are built (run it once by hand first).
 * **docs**: `bindings/python/README.md`, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1411-1418` (heading "**Drift across many hosts.**") to 🟩 when all three cards are in; no decision.
+* **Verification**: [47988457275](https://github.com/develooper1994/configforge/actions/runs/47988457275) ran and passed `doctor.python` on Linux, macOS and Windows, including warnings, identical inputs, key errors and the list-file and source options.
 
 <a id="c-6a"></a>
 ## C-6a - Shell completions from the contract: `configforge gen --lang bash|zsh|fish|powershell`
