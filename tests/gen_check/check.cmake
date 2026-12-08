@@ -155,4 +155,34 @@ foreach(mode reject warn)
          "\"server.port\": [{]\n +${definition}\n +${no_value}")
 endforeach()
 
+# A short stdout report can fit in stdio's buffer before the first write.
+# On Linux use a real failing sink, only when it is a writable device.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "/dev/full")
+  find_program(DEVICE_TEST test)
+  if(DEVICE_TEST)
+    execute_process(COMMAND "${DEVICE_TEST}" -c /dev/full
+                    RESULT_VARIABLE sink_device)
+    execute_process(COMMAND "${DEVICE_TEST}" -w /dev/full
+                    RESULT_VARIABLE sink_writable)
+    if(sink_device EQUAL 0 AND sink_writable EQUAL 0)
+      set(stdout_schema "${WORK}/stdout.schema.json")
+      set(stdout_config "${WORK}/stdout.toml")
+      file(WRITE "${stdout_schema}"
+           "{\"type\":\"object\",\"properties\":{\"port\":{\"type\":\"integer\"}}}\n")
+      file(WRITE "${stdout_config}" "port = 42\n")
+      gen_run(stdout_control 0 --schema "${stdout_schema}" --report - "${stdout_config}")
+      expect(stdout_control "${gen_out}" "\"predicted\": true")
+      execute_process(
+        COMMAND "${GEN}" check --schema "${stdout_schema}" --report - "${stdout_config}"
+        OUTPUT_FILE "/dev/full"
+        RESULT_VARIABLE stdout_rc
+        ERROR_VARIABLE stdout_err)
+      if(NOT "${stdout_rc}" STREQUAL "2")
+        message(FATAL_ERROR "stdout write failure: expected exit 2, got ${stdout_rc}")
+      endif()
+      expect(stdout_error "${stdout_err}" "gen: cannot write the report to standard output")
+    endif()
+  endif()
+endif()
+
 file(REMOVE_RECURSE "${WORK}")

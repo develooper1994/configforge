@@ -174,7 +174,8 @@ static int check_report(const cf_config* c, const char* path, const char* applic
         return 2;
     }
     if (strcmp(path, "-") == 0) {
-        if (fwrite(buf, 1, need, stdout) != need) {
+        if (fwrite(buf, 1, need, stdout) != need || fflush(stdout) != 0) {
+            fputs("gen: cannot write the report to standard output\n", stderr);
             rc = 2;
         }
     } else if (!cf_file_replace(path, buf, need, NULL, &err)) {
