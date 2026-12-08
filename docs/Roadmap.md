@@ -1542,10 +1542,10 @@ After the features above (the maintainer, 2026-11-24):
   the baseline of their targets, so no detection is needed there), which
   is the `CF_WITH_SIMD` decision listed below as the maintainer's. The
   numbers decide each step, as for P-4.
-* **Profiling after every benchmark, and the optimisations it points to.**
+* 🟨 **Profiling after every benchmark, and the optimisations it points to.**
   A benchmark says how fast; a profile says where the time goes. Each
-  benchmark run is followed by `scripts/work/profile.py` (perf, callgrind,
-  heaptrack) on the same documents, and a change is made only where the
+  weekly benchmark keeps a callgrind profile on the same documents
+  ([P-5](plan/P-measured.md#p-5)), and a change is made only where the
   profile shows the cost and kept only if the benchmark shows the win (as
   P-4 found the wipe, not the allocator, was 70% of a small load). The
   profile is also read for the library's own faults: a cost that should

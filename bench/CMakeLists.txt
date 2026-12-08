@@ -51,4 +51,8 @@ if(Python3_Interpreter_FOUND)
     NAME bench.gate
     COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_gate.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(
+    NAME bench.profdiff
+    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endif()
