@@ -110,7 +110,7 @@ section at its end).
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (59927b4a2ad2afd66767f2079ad0682433460827)
 * **decided**:
   * **The id**: right after `unset(ENV{GIT_INDEX_FILE})` (`scripts/verify.cmake:334`, the extraction is done and the tree is still in `${incoming}`: the copy that follows carries the file into `${ROOT}`, a fresh tree and a kept one alike), the script writes `${incoming}/cmake/build-id.txt` (the staged tree is made at `:281-372` and copied over a kept one at `:373-`), with the output of `git -C "${REPO}" rev-parse --short=7 HEAD` (the length `buildid.cmake` uses) (the commit the staged work stands on: the new commit does not exist yet, and the file says so in a comment of `verify.cmake`). The file's one line must match `^[0-9a-f]+$` (`buildid.cmake:60-64`). Nothing is written when `git rev-parse` fails; the test below then fails, loudly.
   * **The test**: in `tests/gen/CMakeLists.txt`, after `gen.version` (`:124-131`), `if(DEFINED ENV{CF_REQUIRE_BUILD_ID})` adds `gen.version.id`: `COMMAND configforge_gen --version` with `PASS_REGULAR_EXPRESSION "^ConfigForge gen ${PROJECT_VERSION} \\([0-9a-f]+(-dirty)?\\)\n$"` (the parenthesis is no longer optional). `scripts/verify.cmake` does `set(ENV{CF_REQUIRE_BUILD_ID} 1)` in its `SOURCE STREQUAL "index"` branch, so every preset it configures inherits it. Nobody else sets it: a plain copy of the tree builds with no id and no failure, as before.
