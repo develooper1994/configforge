@@ -31,10 +31,16 @@ on:
       - CMakeLists.txt
       - cmake/**
       - scripts/release/linux_musl.sh
+      - scripts/release/evidence.py
       - tools/**
       - tests/doctor/**
       - tests/front/**
   workflow_dispatch:
+    inputs:
+      evidence_only:
+        description: "Only build and validate the evidence archive; no platform builds"
+        type: boolean
+        default: false
 
 # The build jobs read the repository; only `publish` writes, and asks for
 # that itself.
@@ -62,6 +68,7 @@ jobs:
 
   amalgamation:
     needs: check
+    if: github.event_name != 'workflow_dispatch' || !inputs.evidence_only
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -84,6 +91,7 @@ jobs:
 
   linux-musl:
     needs: check
+    if: github.event_name != 'workflow_dispatch' || !inputs.evidence_only
     runs-on: ubuntu-26.04
     container: alpine:3.20
     steps:
@@ -145,6 +153,7 @@ jobs:
 
   windows:
     needs: check
+    if: github.event_name != 'workflow_dispatch' || !inputs.evidence_only
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -182,6 +191,7 @@ jobs:
 
   macos:
     needs: check
+    if: github.event_name != 'workflow_dispatch' || !inputs.evidence_only
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -204,8 +214,28 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: macos, path: dist/* }
 
+  evidence:
+    needs: check
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build and validate the release evidence archive
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcovr
+          evidence_dir="$RUNNER_TEMP/release-evidence"
+          python3 scripts/release/evidence.py --coverage --out "$evidence_dir"
+          version=$(cmake -P scripts/release/version.cmake)
+          python3 scripts/release/evidence.py --notes "$evidence_dir/configforge-$version-evidence.tar.gz" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-evidence
+          path: ${{ runner.temp }}/release-evidence/configforge-*-evidence.tar.gz
+          if-no-files-found: error
+
   publish:
-    needs: [amalgamation, linux-musl, windows, macos]
+    needs: [amalgamation, linux-musl, windows, macos, evidence]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     # The attestation below: a signed statement of which workflow, commit
@@ -227,6 +257,11 @@ jobs:
         run: |
           mkdir buildinfo
           mv dist/buildinfo-*.md buildinfo/
+      - name: Validate the evidence archive before attesting it
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          v="${v//\//-}"
+          python3 scripts/release/evidence.py --notes "dist/configforge-$v-evidence.tar.gz" > evidence-notes.md
       - name: Provenance for every file published
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -250,6 +285,8 @@ jobs:
               printf '\n'
             done
           } >> notes.md
+          printf '\n' >> notes.md
+          cat evidence-notes.md >> notes.md
           (cd dist && sha256sum ./* > SHA256SUMS)
           # Each release opens its discussion under Announcements.
           gh release create "$GITHUB_REF_NAME" dist/* --title "ConfigForge $v"             --notes-file notes.md --discussion-category Announcements

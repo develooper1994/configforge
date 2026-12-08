@@ -336,9 +336,71 @@ def assemble(root, args, coverage_dir, identity=None):
     return pack.finish(args.out, epoch)
 
 
+def release_notes(root, archive):
+    commit, _, version = checkout(root)
+    expected = f"configforge-{version}-evidence.tar.gz"
+    info = checked_stat(archive)
+    if archive.name != expected or info is None or not stat.S_ISREG(info.st_mode):
+        raise ValueError("not the evidence archive for this version")
+    if info.st_size > MAX_PACK + 1024 * 1024:
+        raise ValueError("evidence archive exceeds the pack size limit")
+    # The deterministic producer writes MANIFEST.json first. Read it as
+    # bounded data; never expand archive members into the publish workspace.
+    with tarfile.open(archive, mode="r|gz") as pack:
+        member = pack.next()
+        if (
+            member is None
+            or member.name != "MANIFEST.json"
+            or not member.isreg()
+            or not 0 < member.size <= 64 * 1024
+        ):
+            raise ValueError("missing or oversized evidence manifest")
+        stream = pack.extractfile(member)
+        if stream is None:
+            raise ValueError("cannot read the evidence manifest")
+        with stream:
+            manifest = json.load(stream)
+    items = manifest.get("items") if isinstance(manifest, dict) else None
+    names = set(TRACKED) | set(GENERATED) | {"coverage", "fuzzing", "provenance"}
+    if (
+        not isinstance(items, dict)
+        or set(items) != names
+        or manifest.get("schema") != 1
+        or manifest.get("commit") != commit
+        or manifest.get("version") != version
+    ):
+        raise ValueError("evidence manifest does not match this checkout")
+    lines = ["## Release evidence pack", ""]
+    for name, item in sorted(items.items()):
+        if not isinstance(item, dict) or item.get("status") not in ("present", "absent"):
+            raise ValueError("invalid evidence status for " + name)
+        status = item["status"]
+        reasons = []
+        if status == "absent":
+            reasons.append(item.get("reason"))
+        else:
+            files = item.get("files")
+            missing = item.get("missing", [])
+            if not isinstance(files, list) or not files or not isinstance(missing, list):
+                raise ValueError("invalid evidence inventory for " + name)
+            for entry in missing:
+                if not isinstance(entry, dict) or entry.get("status") != "absent":
+                    raise ValueError("invalid missing evidence for " + name)
+                reasons.append(entry.get("reason"))
+        if any(not isinstance(reason, str) or not reason or not reason.isprintable() for reason in reasons):
+            raise ValueError("invalid evidence reason for " + name)
+        suffix = f" ({'; '.join(reasons)})" if reasons else ""
+        lines.append(f"- {name.replace('_', ' ')}: {status}{suffix}")
+    if items["deviations"]["status"] != "present":
+        raise ValueError("the release evidence archive must contain deviations")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--out", type=Path, help="assemble an evidence archive")
+    mode.add_argument("--notes", type=Path, help="read release notes from this checkout's archive")
     coverage = parser.add_mutually_exclusive_group()
     coverage.add_argument("--coverage", action="store_true", help="generate fresh gcovr evidence")
     coverage.add_argument("--coverage-dir", type=Path, help="directory with index.html and cobertura.xml")
@@ -350,6 +412,11 @@ def main(argv=None):
     parser.add_argument("--attestation", type=Path, help="explicitly supplied public attestation bundle")
     args = parser.parse_args(argv)
     try:
+        if args.notes:
+            if any((args.coverage, args.coverage_dir, args.corpus_dir, args.fuzz_log, args.attestation)):
+                parser.error("--notes does not collect new evidence")
+            print(release_notes(ROOT, args.notes), end="")
+            return 0
         if args.coverage:
             # Refuse tracked and untracked source edits before building.
             # Ignored inputs may still affect a local build; its artifacts remain
@@ -363,7 +430,7 @@ def main(argv=None):
                 archive = assemble(ROOT, args, generated, identity)
         else:
             archive = assemble(ROOT, args, args.coverage_dir)
-    except (OSError, subprocess.SubprocessError, ValueError) as error:
+    except (OSError, subprocess.SubprocessError, tarfile.TarError, ValueError) as error:
         parser.exit(2, f"evidence: {error}\n")
     print(archive)
     return 0
