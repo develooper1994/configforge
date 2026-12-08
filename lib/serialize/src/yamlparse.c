@@ -908,7 +908,7 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             }
         }
         /* EOF terminates the line but supplies no line feed to chomp. */
-        leading_break = (y->p < y->end);
+        leading_break = (y->p < y->end) ? 1 : 0;
         if (!leading_break) {
             break;
         }
