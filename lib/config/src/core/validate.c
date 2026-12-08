@@ -1135,9 +1135,9 @@ static cf_bool validate_list_shape(const cf_keyspace* ks, const cf_def* d,
     return CF_TRUE;
 }
 
-cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names,
-                      cf_unknown_policy unknown, cf_apply_report* report,
-                      cf_error* err) {
+static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
+                          const cf_rank_names* names, cf_unknown_policy unknown,
+                          cf_apply_report* report, cf_error* err, cf_bool predicted) {
     cf_apply_report local;
     size_t          i;
 
@@ -1185,6 +1185,9 @@ cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names*
         }
         if (d == NULL) {
             cf_candidate* c;
+            cf_bool       closed_unknown = unknown == CF_UNKNOWN_REJECT &&
+                                           !cf_defset_is_open(ds, e->key, e->keylen);
+
             ++report->unknown;
             /* A typo of a secret's name is kept as that secret (D-84). */
             if (cfi_defset_nearest_secret(ds, e->key, e->keylen) != NULL) {
@@ -1200,6 +1203,12 @@ cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names*
                 char       why[CF_MESSAGE_MAX];
                 cf_refusal kind = CF_REFUSAL_NONE; /* no candidate to carry it */
                 cf_bool    like = ((c->flags & CF_CAND_SECRET_LIKE) != 0);
+
+                if (predicted && closed_unknown && cf_outcome_can_win(c->outcome)) {
+                    c->outcome = CF_OUT_REJECTED;
+                    c->reason  = "unknown key outside the closed contract";
+                    ++report->rejected;
+                }
                 /* No definition, so no fallback to ask for: the
                    reserved syntax fails construction, as any invalid
                    value does by default (D-05). */
@@ -1220,8 +1229,7 @@ cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names*
                     c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
                 }
             }
-            if (unknown == CF_UNKNOWN_REJECT &&
-                !cf_defset_is_open(ds, e->key, e->keylen)) {
+            if (closed_unknown && !predicted) {
                 size_t        dist = 0;
                 const cf_def* near = cf_defset_nearest(ds, e->key, e->keylen, &dist);
                 const char*   at =
@@ -1284,7 +1292,7 @@ cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names*
         }
 
         if (e == NULL || e->selected == NULL) {
-            if ((d->flags & CF_REQUIRED) != 0) {
+            if ((d->flags & CF_REQUIRED) != 0 && !predicted) {
                 return cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
                                     "'%s' is required and has no value", d->key);
             }
@@ -1298,4 +1306,16 @@ cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names*
         }
     }
     return CF_TRUE;
+}
+
+cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names,
+                      cf_unknown_policy unknown, cf_apply_report* report,
+                      cf_error* err) {
+    return defs_apply(ks, ds, names, unknown, report, err, CF_FALSE);
+}
+
+cf_bool cfi_defs_apply_predicted(cf_keyspace* ks, const cf_defset* ds,
+                                 const cf_rank_names* names, cf_unknown_policy unknown,
+                                 cf_apply_report* report, cf_error* err) {
+    return defs_apply(ks, ds, names, unknown, report, err, CF_TRUE);
 }

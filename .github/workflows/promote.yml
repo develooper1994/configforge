@@ -1,26 +1,106 @@
 name: promote
-# When the full tier of ci.yml passes on dev, that commit becomes main
-# (docs/Plan.md, "The loop", step 12; the maintainer, 2026-11-28): only the
-# commit the run tested, and only as a fast-forward. A main that holds a
-# commit dev does not is left alone: a session merges it into dev first.
-# A refused push (main's protection) fails this job and changes nothing.
+# Nightly still tests dev. Only a release-ready, fully tested commit becomes
+# main, and only as a fast-forward. During publication, keep main on that
+# snapshot while dev moves on. Existing branch protections still apply.
 on:
   workflow_run:
     workflows: [ci]
     types: [completed]
     branches: [dev]
+  # Retry a tested candidate that was held while the prior release was
+  # unpublished. Unlike nightly.yml, this never dispatches or reruns CI.
+  schedule:
+    - cron: '23 4 * * *'
 
 permissions:
   contents: read
 
+concurrency:
+  group: promote-main
+  cancel-in-progress: false
+
 jobs:
-  promote:
+  release-ready:
     if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'dev' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.head_repository.id == github.event.repository.id &&
       github.event.workflow_run.event == 'workflow_dispatch' &&
-      github.event.workflow_run.display_title == 'ci full'
+      github.event.workflow_run.display_title == 'ci full')
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      main_sha: ${{ steps.check.outputs.main_sha }}
+      candidate_sha: ${{ steps.check.outputs.candidate_sha }}
+    steps:
+      # Only the already-active main workflow's helper is executed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Check cards and full CI for the exact tested commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -o pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          case "$GITHUB_EVENT_NAME" in
+            schedule)
+              SHA=$(gh api "$api/git/ref/heads/dev" --jq .object.sha)
+              ;;
+            workflow_run)
+              SHA=$EVENT_SHA
+              [[ "$EVENT_RUN" =~ ^[0-9]+$ ]]
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ && "$GITHUB_REPOSITORY_ID" =~ ^[0-9]+$ ]]
+          # Rank matching runs before checking their conclusion. A new queued
+          # or failed full run must never fall back to an older green run.
+          RUN_ID=$(gh api --paginate --slurp \
+            "$api/actions/workflows/ci.yml/runs?branch=dev&event=workflow_dispatch&head_sha=$SHA&per_page=100" |
+            jq -r --arg sha "$SHA" --arg rid "$GITHUB_REPOSITORY_ID" '
+              [.[].workflow_runs[] | select(
+                .path == ".github/workflows/ci.yml" and .display_title == "ci full" and
+                .event == "workflow_dispatch" and .head_branch == "dev" and
+                .head_sha == $sha and (.head_repository.id | tostring) == $rid and
+                (.repository.id | tostring) == $rid
+              )] | max_by([.created_at, .id]) |
+              select(.status == "completed" and .conclusion == "success") | .id')
+          if [[ -z "$RUN_ID" || ( "$GITHUB_EVENT_NAME" == workflow_run && "$RUN_ID" != "$EVENT_RUN" ) ]]; then
+            echo "No current successful full CI run for this candidate."
+            exit 0
+          fi
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          current=$(gh api "$api/git/ref/heads/main" --jq .object.sha)
+          [[ "$current" =~ ^[0-9a-f]{40}$ ]]
+          published=$(gh api "$api/releases/latest" --jq .tag_name)
+          get_file() {
+            gh api --header 'Accept: application/vnd.github.raw+json' \
+              "$api/contents/$1?ref=$2"
+          }
+          cd "$RUNNER_TEMP"
+          get_file CHANGELOG.md "$SHA" > candidate-changelog.md
+          get_file docs/Plan.md "$SHA" > candidate-plan.md
+          get_file CHANGELOG.md "$current" > main-changelog.md
+          get_file docs/Plan.md "$current" > main-plan.md
+          gh api --paginate --slurp "$api/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > jobs.json
+          python3 "$GITHUB_WORKSPACE/scripts/work/release_ready.py" \
+            candidate-changelog.md candidate-plan.md main-changelog.md main-plan.md jobs.json "$published"
+          printf 'main_sha=%s\ncandidate_sha=%s\n' "$current" "$SHA" >> "$GITHUB_OUTPUT"
+
+  promote:
+    needs: release-ready
+    if: needs.release-ready.outputs.ready == 'true'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -30,7 +110,8 @@ jobs:
       - name: Advance main to the tested dev commit
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
+          SHA: ${{ needs.release-ready.outputs.candidate_sha }}
+          CHECKED_MAIN: ${{ needs.release-ready.outputs.main_sha }}
         run: |
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "The tested commit SHA is invalid." >&2
@@ -48,6 +129,10 @@ jobs:
           if [[ "$current" == "$SHA" ]]; then
             echo "main is $SHA already"
             exit 0
+          fi
+          if [[ "$current" != "$CHECKED_MAIN" ]]; then
+            echo "Main changed after the release-readiness check." >&2
+            exit 1
           fi
           # GitHub itself checks the fast-forward against the current main tip.
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \

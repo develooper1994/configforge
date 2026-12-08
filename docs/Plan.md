@@ -50,24 +50,29 @@ nothing else:
         git push origin dev             # no CI either
       Delete the branch here and on the remote. Now and then, `python
       scripts/work/index.py --archive` moves done cards to
-      docs/plan/Done.md.
+      docs/plan/Done.md. Leave unpublished version cards in the index
+      until that version has a release.
 11. A group of cards (four to eight, features first) on `dev` is checked
       once: `sh scripts/work/check-all.sh` on Linux, then
       `gh workflow run ci --ref dev -f tier=core`. Red -> fix on `dev`
       with a commit "Dev: <what>", run again. Green -> the group is done
       and the next one starts.
-12. The full tier runs on `dev` every night (`.github/workflows/nightly.yml`
-      dispatches `ci.yml` with `tier=full`). Green -> `promote.yml` pushes
-      that commit to main as a fast-forward (main moved meanwhile -> it
-      refuses: merge origin/main into dev first; a refused push changes
-      nothing, and the organiser pushes the commit by hand). Red -> the first work of the next
-      session, on `dev`. Main holds only commits the full tier passed
-      (the maintainer, 2026-11-28: `dev`, so that main carries less risk).
+12. The full tier runs on dev every night (.github/workflows/nightly.yml).
+      A green run alone does not move main. The promotion workflow checks
+      the tested commit's changelog and plan: all cards for the next
+      unpublished version, including any parked ones, must be done. Full
+      CI must pass; an executed failed job still holds promotion if the
+      workflow treated it as exploratory. Only then may main fast-forward
+      to that exact commit without bypassing branch protection.
+      Hold main on that snapshot until its security/quality checks and
+      publication finish; dev can continue with the next version.
+      A hotfix for a released version takes the existing protected main
+      path and is brought back to dev.
       Go to 1.
 ```
 ```
 
-A card is one commit on main; a batch of cards reaches main only as the tree CI passed. Work that is not
+A release reaches main only as the ready tree CI passed. Work that is not
 done is never squashed: a branch that stops or is handed back keeps its
 commits. The cards on main before this rule (T-3 and earlier) keep
 their commits: main's history is never rewritten.
@@ -312,14 +317,14 @@ of a card's CI.
 | 22 | [F-1b](plan/F-files.md#f-1b) `cf_emit_file`: a configuration written to a file whole or not at all (the file layer's third part) | 2.1.0 | small | F-1a | done (bacd315) |
 | 23 | [Y-42](plan/Y-asked.md#y-42) Include and import, in standard syntax: `"$include"` and `"$import"`, a root, a depth, a loader that plugs in (D-228) | 2.1.0 | large | nothing | done (4350203d) |
 | 24 | [Y-9](plan/Y-asked.md#y-9) A second `cf_live` driver refused, and D-48's sentence checked | 2.1.0 | small | [Y-1](plan/Y-asked.md#y-1) | done (c8499e0a) |
-| 25 | [Y-10](plan/Y-asked.md#y-10) `cf_live_get` and `cf_config_free` under threads on the benchmark's page; `cf_live_generation` without the lock | 2.1.0 | medium | nothing | open |
+| 25 | [Y-10](plan/Y-asked.md#y-10) `cf_live_get` and `cf_config_free` under threads on the benchmark's page; `cf_live_generation` without the lock | 2.1.0 | medium | nothing | done (9638708) |
 | 26 | [Y-1](plan/Y-asked.md#y-1) The Guide's "At the same time": what is guarded and what is not | 2.1.0 | small | nothing | done (f109d10e) |
 | 27 | [C-1a](plan/C-change.md#c-1a) `configforge diff` over arrays of arrays | 2.1.0 | medium | nothing | done (578d6d15) |
 | 28 | [C-1b](plan/C-change.md#c-1b) `configforge diff --schema`: units compared as values | 2.1.0 | medium | [C-2a](plan/C-change.md#c-2a), [C-2b](plan/C-change.md#c-2b), [C-1a](plan/C-change.md#c-1a) | done (9638708) |
 | 29 | [C-3a](plan/C-change.md#c-3a) `configforge diff --schema` flags the keys out of range and the keys that touch a secret | 2.1.0 | medium | [C-1b](plan/C-change.md#c-1b) | done (9638708) |
-| 30 | [C-3b](plan/C-change.md#c-3b) The pull request's comment says which keys are out of range and which touch a secret | 2.1.0 | small | [C-3a](plan/C-change.md#c-3a), N-15 | open |
+| 30 | [C-3b](plan/C-change.md#c-3b) The pull request's comment says which keys are out of range and which touch a secret | 2.1.0 | small | [C-3a](plan/C-change.md#c-3a), N-15 | done (3f59c67) |
 | 31 | [C-4a](plan/C-change.md#c-4a) `doctor drift`: the source of a value, and a list file | 2.1.0 | medium | nothing | done (cabe0fb3) |
-| 32 | [C-4b](plan/C-change.md#c-4b) Drift across N configuration files: `configforge diff --all` | 2.1.0 | medium | [C-1a](plan/C-change.md#c-1a) | open |
+| 32 | [C-4b](plan/C-change.md#c-4b) Drift across N configuration files: `configforge diff --all` | 2.1.0 | medium | [C-1a](plan/C-change.md#c-1a) | done (9638708) |
 | 33 | [C-6a](plan/C-change.md#c-6a) Shell completions from the contract: `configforge gen --lang bash\|zsh\|fish\|powershell` | 2.1.0 | medium | nothing | done (da02045b) |
 | 34 | [C-6b](plan/C-change.md#c-6b) A man page and a sample file from the contract: `configforge gen --lang man\|sample-toml\|sample-yaml` | 2.1.0 | medium | [C-6a](plan/C-change.md#c-6a) | done (57cbe70f) |
 | 35 | [C-8b](plan/C-change-2.md#c-8b) Doctor's CFD021: a read of a key the contract does not have, in `doctor lint` | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a) | done (95011b6a) |
@@ -462,7 +467,7 @@ of a card's CI.
 | 172 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.7.0 | small | nothing | open |
 | 173 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.7.0 | small | nothing | open |
 | 174 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
-| 175 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | waits: [Y-10](plan/Y-asked.md#y-10) |
+| 175 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
 | 176 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | open |
 | 177 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | open |
 | 178 | [L-12b](plan/L-tools-2.md#l-12b) The matrix of every MISRA rule, made from the record | 2.1.0 | medium | [L-12a](plan/L-tools-2.md#l-12a) | waits: [L-12a](plan/L-tools-2.md#l-12a) |
