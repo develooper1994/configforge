@@ -210,7 +210,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **needs**: C-3a; N-15 (landed, dfc1fed)
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (3f59c67)
 * **decided**:
   * **Input.** `actions/doctor/action.yml` (inputs at 88-96, beside `config` and `base-sha`) gains `schema`: "A JSON Schema in the repository that is the configuration's contract; the changed keys are checked against it", default empty, passed to `changes.sh` as `CF_SCHEMA` through `env:` in the step that sets `CF_FILES` (`grep -n "CF_FILES" actions/doctor/action.yml`), never pasted into `run:` text.
   * **The schema is the head's.** `changes.sh` reads it with `git show "$head_sha:$CF_SCHEMA" > "$tmp/contract.json"` (a `rev:path` argument is never an option). The schema is checked once, before the file loop (the loop discards the tool's stderr, `changes.sh:87`): a path absent at the head ends the script with exit 2 and `doctor: the schema $CF_SCHEMA cannot be read at the head commit` (as `shown` is made at `changes.sh:89`: backticks and control characters removed; make `shown_schema` the same way); a schema the tool refuses ends it: the check runs `"$CF_DIFF" --schema "$tmp/contract.json" -- "$tmp/contract.json" "$tmp/contract.json" 2>"$tmp/schema.err"` (the schema is read before any file, C-1b, so a refusal is the first line of stderr; equal inputs print nothing), and exit 2 means refused with exit 2 and `doctor: the schema is refused: <that line>`; neither prints a value.
@@ -227,6 +227,7 @@ rest in any order; the file lists the cards by Roadmap item.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS (the action test runs where bash and git are, as `tests/doctor/action.cmake` already decides), ACCEPT-CI; `ctest --preset default -R doctor.action` exit 0.
 * **stop if**: the action's step does not pass its inputs through `env:` the way `CF_FILES` is passed (a value in `run:` text is injectable); the action's build of `configforge-diff` (`action.yml:120`) has no JSON reader.
 * **docs**: the action's page, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1402-1410` to 🟩; no decision.
+* **Verification**: Full hosted CI [47918530426](https://github.com/develooper1994/configforge/actions/runs/47918530426) tested the proposed-head fix with byte-identical action and regression files. Linux `doctor.action`, the hosted Doctor action and the Windows matrix passed; `doctor.action` is registered only on Unix hosts. The separately exploratory YAML job failed; this is not evidence of a release-ready full suite.
 
 <a id="c-4a"></a>
 ## C-4a - `doctor drift`: the source of a value, and a list file
@@ -271,12 +272,12 @@ rest in any order; the file lists the cards by Roadmap item.
 * **needs**: C-1a
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (9638708)
 * **decided**:
   * **Command.** `configforge diff --all [--as FORMAT] [--] FILE...`: `--all` is the first option; `--as` (once) names one format for every file; `--as-left`, `--as-right` and `--schema` with `--all` are usage errors (exit 2); fewer than 2 or more than 1024 files: `diff: at least 2 and at most 1024 files`, exit 2. The usage text (`tools/diff/main.c:510-513`) gains a second line `       configforge diff --all [--as FORMAT] [--] FILE...`.
   * **Output.** One line a differing path, `drift TAB path TAB group...`, the path written by `write_segment` as `write_change` does (`tools/diff/main.c:482-500`), one tab-separated field per group, smallest group first (ties by the group's first file), a group being the 1-based positions of its files joined by `,`, and a group of files without the key prefixed by `-`: `drift\t$["log"]["level"]\t3\t1,2,4,5` and `drift\t$["feature"]["flag"]\t-5\t1,2,3,4`. An empty table and no table agree (`docs/Tools.md:70-71`). A key every file agrees on: nothing.
   * **Equality** is `entry_equal` (401-423); groups are first fit in the order of the files, as Doctor's (`engine.c:2210-2245`). No unit rule (no `--schema` here).
-  * **How.** Each file a `side` (`read_side`, 308-358) in a `calloc`ed array; a refused file: `diff: input <k> refused` (k 1-based), exit 2, stdout empty. An N-way merge over `ordered` (sorted by `key_order`, 242-269): a cursor a side; at each step the least key among the cursors (linear in N); the sides at that key are present (`next_key`, 281-287, advances them), the rest absent; group and print. O(keys x N). Memory: every side is held (`DIFF_FLOOR` and `DIFF_FACTOR`, `tools/diff/main.c:11-12`).
+  * **How.** Each file a `side` (`read_side`, 308-358) in a `calloc`ed array; a refused file: `diff: input <k> refused` (k 1-based), exit 2, stdout empty. An N-way merge over `ordered` (sorted by `key_order`, 242-269): a cursor a side; at each step the least key among the cursors (linear in N); the sides at that key are present (`next_key`, 281-287, advances them), the rest absent; group and print. Cursor selection is O(N) per path; first-fit grouping and ordered emission can be O(N²) per path when many files differ. Memory: every side is held (`DIFF_FLOOR` and `DIFF_FACTOR`, `tools/diff/main.c:11-12`).
   * **Exit** as `diff`: 0 no path differs (empty output), 1 one does, 2 usage or input.
   * **Decision D-117** ("## D-117 — `configforge diff --all`: drift over configuration files"): "Question. Whether drift (N-17) can be asked of files rather than reports. Decision. `diff --all` compares N files by value as `diff` compares two, groups them per path and names the groups by position; it prints no value, as `diff` does not. Held to. `tests/front/diff.cmake`. Weighed and not taken. Printing a non-secret key's values (a file does not say which key is secret: that needs the contract, a later card), file names in the output (a name may hold a tab or a newline; positions are safe)."
 * **files**: `tools/diff/main.c`, `tests/front/diff.cmake`, then `docs/Tools.md`, `docs/Decisions.md`, `CHANGELOG.md`, `docs/Roadmap.md`, `docs/Codemap.md`, `docs/API.md` (generated).
@@ -295,6 +296,7 @@ rest in any order; the file lists the cards by Roadmap item.
 ---
 * **Organiser's answers**:
   * 2026-12-06, the organiser: a tie among groups of equal size is ordered by the group's first file, as the output rule says; the test expects `3\t1,2\t4,5` where step 2's example implied otherwise.
+* **Verification**: Hosted CI [47804214257](https://github.com/develooper1994/configforge/actions/runs/47804214257) ran `front.diff` on Linux and Windows and under strict UBSan and analysis, against the unchanged comparator and test sources. Five Linux Debug runs at 56a9d2f over 1024 small JSON files took 0.035–0.041 seconds each, including a key with 1024 distinct groups; every result matched the expected value-blind output. The separately exploratory YAML job failed; this is not evidence of a release-ready full suite.
 
 <a id="c-4c"></a>
 ## C-4c - `doctor drift` from Python

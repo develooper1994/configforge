@@ -461,13 +461,18 @@ unknown key 'server.prot'; did you mean 'server.port'?
 
 With `--report <path>` (or `-` for standard output) the command writes the
 report of what the files would configure, marked `"predicted": true`, instead
-of judging them: the same blind report a running program gives, with a place
-for every candidate, for `configforge doctor lint`. The exit is 0 whatever the
-findings, since Doctor judges them, and 2 when a file or the schema cannot be
-read or the report cannot be written; the file is written whole or not at all.
-`--unknown warn` makes keys the schema does not define candidates that Doctor
-reports (CFD005), and a value the schema refuses a refused candidate, instead
-of the end of the run (D-214). The same files give the same bytes.
+of judging them: a blind report for `configforge doctor lint`, with locations
+for supplied candidates. A refused value with a typed validation reason keeps
+its location, outcome and reason kind, but not the raw value. A missing
+required key has no selected value. For a key outside the closed contract,
+the default `--unknown reject` records the refusal without selecting a value;
+`--unknown warn` keeps it eligible.
+Exit 0 means the report was written, not that there are no findings. Exit 2
+means no report could be made: a file or the schema could not be read, the
+structure could not be resolved (for example, an inconsistent list or a
+reference or policy that prevents resolution), or the report could not be
+written. A report file is written whole or not at all. The same files give
+the same bytes (D-214).
 
 An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
 For an array of integers, put `x-unit` in `items`. Bounds and defaults are

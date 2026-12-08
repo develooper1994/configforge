@@ -1778,7 +1778,7 @@ static int migrate_hook(void* ctx, cf_candidate* c) {
     return CF_KS_CONV_OK;
 }
 
-cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
+static cf_config* builder_create(cf_builder* b, cf_error* err, cf_bool predicted) {
     cf_error   e = CF_ERROR_INIT;
     cf_config* c;
     size_t     i;
@@ -2111,9 +2111,15 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
 
     {
         cf_rank_names names;
+        cf_bool       applied;
+
         names.name_of = config_name_of_rank;
         names.ctx     = &c->sv;
-        if (!cf_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, &e)) {
+        applied = predicted ? cfi_defs_apply_predicted(&c->keys, &c->defs, &names,
+                                                       b->unknown, &c->report, &e)
+                            : cf_defs_apply(&c->keys, &c->defs, &names, b->unknown,
+                                            &c->report, &e);
+        if (!applied) {
             return create_failed(b, err, &e, &e);
         }
     }
@@ -2137,6 +2143,15 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
     config_log_events(c);
     return c;
+}
+
+cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
+    return builder_create(b, err, CF_FALSE);
+}
+
+cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error* err) {
+    cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    return builder_create(b, err, CF_TRUE);
 }
 
 cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) {

@@ -213,13 +213,18 @@ static void report_format(cf_sink* out, const cf_source* s) {
 static void report_candidate(cf_sink* out, const cf_candidate* c,
                              const cf_source_view* sv, const cf_def* d,
                              cf_report_mode mode, const cf_keyspace* ks,
-                             const cf_defset* ds) {
+                             const cf_defset* ds, cf_bool predicted) {
     const cf_source* s        = source_of(sv, c->source);
     const char*      original = cf_ks_original_key(ks, c);
     cf_bool          defined  = (d != NULL && (d->flags & CF_SENSITIVE) != 0);
     cf_bool          like     = (d == NULL && (c->flags & CF_CAND_SECRET_LIKE) != 0);
     cf_bool          secret   = (defined || like);
     cf_bool          redact   = (mode == CF_REPORT_BLIND) && (secret);
+    cf_refusal       refusal  = CF_CAND_REFUSAL(c);
+    /* A predicted blind report needs what failed and where, not an
+       unusable value. Leave accepted values and observed reports alone. */
+    cf_bool mask_refusal = predicted && mode == CF_REPORT_BLIND && d != NULL &&
+                           c->outcome == CF_OUT_REJECTED && refusal != CF_REFUSAL_NONE;
 
     cf_sink_puts(out, "{ \"source\": ");
     report_quote_z(out, (s != NULL) ? s->name : "?");
@@ -255,7 +260,7 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
         cf_sink_fmt(out, ", \"length\": %zu", n);
         cf_sink_puts(out, ", \"digest\": ");
         report_digest(out, &c->value, ds);
-    } else {
+    } else if (!mask_refusal) {
         cf_sink_puts(out, ", \"value\": ");
         cf_sink_json_value(out, &c->value);
         if (secret) {
@@ -292,20 +297,21 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
     }
     if (c->reason != NULL) {
         cf_sink_puts(out, ", \"reason\": ");
-        report_quote_z(out, c->reason);
+        report_quote_z(out, mask_refusal ? cf_refusal_text(refusal) : c->reason);
         /* The kind, where the library decided one. A reader that sees it
            knows the reason is the library's own for that kind - for a
            sensitive key a fixed wording that quotes nothing - which a
            reason from a 1.4.0 library, or earlier, cannot promise. An
            added field: schema 1 readers ignore it. */
-        if (CF_CAND_REFUSAL(c) != CF_REFUSAL_NONE) {
+        if (refusal != CF_REFUSAL_NONE) {
             cf_sink_puts(out, ", \"reason_kind\": ");
-            report_quote_z(out, cf_refusal_name(CF_CAND_REFUSAL(c)));
+            report_quote_z(out, cf_refusal_name(refusal));
         }
     }
     /* What a value with references was written as (D-10), redacted with
        the value it made. An added field: schema 1 readers ignore it. */
-    if (c->written != NULL && (c->flags & CF_CAND_TEMPLATE) == 0 && !redact) {
+    if (c->written != NULL && (c->flags & CF_CAND_TEMPLATE) == 0 && !redact &&
+        !mask_refusal) {
         cf_sink_puts(out, ", \"written\": ");
         report_quote_z(out, c->written);
     }
@@ -319,7 +325,8 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
    it does not. */
 static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
                        const cf_def* d, const cf_defset* ds, const cf_source_view* sv,
-                       cf_report_mode mode, const char* indent, int read) {
+                       cf_report_mode mode, const char* indent, int read,
+                       cf_bool predicted) {
     const cf_candidate* c;
     cf_bool             first = CF_TRUE;
     cf_def              projected;
@@ -360,7 +367,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
             cf_sink_putc(out, ',');
         }
         cf_sink_fmt(out, "\n%s    ", indent);
-        report_candidate(out, c, sv, d, mode, ks, ds);
+        report_candidate(out, c, sv, d, mode, ks, ds, predicted);
         first = CF_FALSE;
     }
     cf_sink_fmt(out, "\n%s  ],\n%s  \"selected\": ", indent, indent);
@@ -407,10 +414,45 @@ size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
     cf_sink_json_string(&out, key, keylen);
     cf_sink_puts(&out, ", \"value\": ");
     report_key(&out, ks, e, (ds != NULL) ? cf_defset_find(ds, key, keylen) : NULL, ds,
-               sv, mode, "", -1);
+               sv, mode, "", -1, CF_FALSE);
     cf_sink_puts(&out, " }\n");
     cf_sink_terminate(&out);
     return out.len;
+}
+
+/* Required definitions with no candidate belong in a predicted report:
+   Doctor's existing required-key rule reads selected:null. This writes
+   metadata only; it never inserts a value into the configuration. */
+static void report_missing_required(cf_sink* out, const cf_keyspace* ks,
+                                    const cf_defset* ds, cf_report_mode mode) {
+    size_t  i;
+    cf_bool comma = cf_ks_count(ks) != 0;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+        size_t        n = strlen(d->key);
+
+        if ((d->flags & CF_REQUIRED) == 0 || cf_ks_find(ks, d->key, n) != NULL) {
+            continue;
+        }
+        if (d->list_mode != CF_LIST_NONE) {
+            char   key[CF_KEY_MAX];
+            size_t length = cf_fmt(key, sizeof key, "%s.count", d->key);
+
+            /* The projected definition on a list's count carries REQUIRED. */
+            if (length < sizeof key && cf_ks_find(ks, key, length) != NULL) {
+                continue;
+            }
+        }
+        if (comma) {
+            cf_sink_putc(out, ',');
+        }
+        cf_sink_puts(out, "\n    ");
+        cf_sink_json_string(out, d->key, n);
+        cf_sink_puts(out, ": ");
+        report_key(out, ks, NULL, d, ds, NULL, mode, "    ", -1, CF_TRUE);
+        comma = CF_TRUE;
+    }
 }
 
 /* cf_report_info as 1.0 has it: the smallest a caller may pass. A member
@@ -432,6 +474,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
     cf_sink        out;
     size_t         i;
     cf_report_mode mode;
+    cf_bool        predicted;
 
     cf_sink_init(&out, buf, cap);
     if (ks == NULL || (info != NULL && (info->size < REPORT_INFO_SIZE_1_0 ||
@@ -441,13 +484,15 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
         return 0;
     }
     mode = (info != NULL) ? info->mode : CF_REPORT_BLIND;
+    predicted =
+        info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted;
 
     cf_sink_fmt(&out, "{\n  \"configforge_report\": %d,\n", CF_REPORT_SCHEMA);
     cf_sink_fmt(&out, "  \"mode\": \"%s\",\n",
                 (mode == CF_REPORT_FULL) ? "full" : "blind");
     cf_sink_puts(&out, "  \"profile\": ");
     report_quote_z(&out, (info != NULL) ? info->profile : NULL);
-    if (info != NULL && info->size >= REPORT_INFO_SIZE_PREDICTED && info->predicted) {
+    if (predicted) {
         cf_sink_puts(&out, ",\n  \"predicted\": true");
     }
     cf_sink_puts(&out, ",\n  \"application\": { \"name\": ");
@@ -528,7 +573,10 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
         cf_sink_json_string(&out, e->key, e->keylen);
         cf_sink_puts(&out, ": ");
         report_key(&out, ks, e, d, ds, sv, mode, "    ",
-                   (reads == NULL) ? -1 : (cf_ref_get(&reads[i]) != 0));
+                   (reads == NULL) ? -1 : (cf_ref_get(&reads[i]) != 0), predicted);
+    }
+    if (predicted) {
+        report_missing_required(&out, ks, ds, mode);
     }
     cf_sink_puts(&out, "\n  }");
     if (misreads != NULL) {
