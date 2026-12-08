@@ -65,16 +65,17 @@ static int open_listener(void) {
     return fd;
 }
 
-/* Guarantee: a failed redirection prevents execution of Doctor. */
-static void redirect(int dest, const char* path) {
+/* Guarantee: on success the caller owns the redirected descriptor. */
+static int redirect(int dest, const char* path) {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int redirected;
 
-    if (fd < 0 || dup2(fd, dest) < 0) {
-        _exit(125);
+    if (fd < 0 || fd == dest) {
+        return fd;
     }
-    if (fd != dest) {
-        close(fd);
-    }
+    redirected = dup2(fd, dest);
+    close(fd);
+    return redirected;
 }
 
 /* Guarantee: the child closes its copy of the listener before exec. */
@@ -90,14 +91,28 @@ static pid_t start_doctor(char* doctor, char* target, int listener,
     args[3] = NULL;
     child   = fork();
     if (child == 0) {
+        int output;
+        int errors = -1;
+
         if (listener >= 0) {
             close(listener);
         }
-        redirect(STDOUT_FILENO, PULL_OUTPUT);
+        output = redirect(STDOUT_FILENO, PULL_OUTPUT);
+        if (output < 0) {
+            _exit(125);
+        }
         if (capture_errors) {
-            redirect(STDERR_FILENO, PULL_ERRORS);
+            errors = redirect(STDERR_FILENO, PULL_ERRORS);
+            if (errors < 0) {
+                close(output);
+                _exit(125);
+            }
         }
         execv(doctor, args);
+        close(output);
+        if (errors >= 0) {
+            close(errors);
+        }
         _exit(127);
     }
     return child;
