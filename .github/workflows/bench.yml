@@ -164,6 +164,25 @@ jobs:
           path: bench-full-gcc-*.json
           retention-days: 90
 
+  profile:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Valgrind
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Profile the five benchmark formats
+        run: python3 scripts/work/profile.py --local --json bench-profile.json json yaml toml cbor ini
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: bench-profile
+          path: bench-profile.json
+          retention-days: 90
+          if-no-files-found: error
+
   publish-full:
     needs: [compare, variants]
     if: >-

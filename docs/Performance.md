@@ -284,6 +284,12 @@ MSVC keeps `js_put` - the append of each byte to the value - a call of
 its own, a quarter of the time, where GCC and Clang inline it into
 `js_string`: part of why MSVC reads JSON at 200 MiB/s and GCC at 290.
 
+The weekly benchmark profiles JSON, YAML, TOML, CBOR and INI. Download
+the run's `bench-profile` artifact, then run
+`python3 scripts/bench/profdiff.py old.json new.json` to see which
+functions' shares moved. The comparison covers the displayed rows only;
+an appeared or gone row can mean the function moved across the top-six cut.
+
 What it answers for P-3: in JSON and TOML four fifths of the work is the
 string scan - the search for a quote, a backslash and a control byte -
 and in YAML the quoted scan and the key test are three fifths: those are

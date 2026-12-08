@@ -144,6 +144,7 @@ gets reopened every six months.
 | D-158 | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | D-234 | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | D-159 | One decision, one file | documents | **Decided** |
+| D-164 | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -6671,6 +6672,25 @@ second table, both separate the evidence from the decision it exercises.
 **Tests.** `check.trace`.
 
 ---
+
+## D-164 — The profile follows the benchmark
+
+**Decision.** Each scheduled or manual benchmark run takes a callgrind
+profile of the JSON, YAML, TOML, CBOR and INI readers on the 1 and 16 MiB
+documents made by `cf_bench docs`. The workflow retains the JSON as
+`bench-profile` for 90 days. Cachegrind and massif results may be present,
+but `profdiff.py` compares only the callgrind tables and reports movements
+of at least five percentage points, or entries entering or leaving a table.
+
+**Rejected.** Comparing perf, cachegrind or heaptrack between hosted runs:
+their results are not stable across shared runners. The profile explains
+where time goes; only the separate instruction-count gate (D-111) tests
+for pass or fail.
+
+**Tests.** `bench.profdiff`.
+
+**Status.** Implemented in P-5. The comparison's offline test runs even
+when the optional benchmark executable is not built.
 
 ## D-170 — The Scorecard is read from its API
 
