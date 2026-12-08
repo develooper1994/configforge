@@ -223,21 +223,39 @@ static void text_put(cf_error* e, int slot, const char* text, size_t n, char* bl
     if (inline_text != NULL) {
         size_t count;
 
-        /* The source can overlap the destination. Keep each move paired
-           with the capacity of the actual destination array. */
         switch (slot) {
         case TEXT_KEY:
-            count = (n < sizeof e->cfi_key) ? n : (sizeof e->cfi_key - 1u);
-            (void)memmove(e->cfi_key, inline_text, count);
-            e->cfi_key[count] = '\0';
-            e->key            = e->cfi_key;
+        case TEXT_SOURCE: {
+            char copy[(CF_KEY_MAX > CF_SOURCE_MAX) ? CF_KEY_MAX : CF_SOURCE_MAX] = {0};
+            size_t len                                                           = 0u;
+            size_t max_count = (sizeof copy) - 1u;
+
+            /* A joined length estimate must not imply a read past the
+               first NUL. Stage bytes before writing because the input
+               may point into the error's own inline store. */
+            while ((len < n) && ((len + 1u) < room) && (len < max_count)) {
+                char ch = inline_text[len];
+
+                if (ch == '\0') {
+                    break;
+                }
+                copy[len] = ch;
+                ++len;
+            }
+            if (slot == TEXT_KEY) {
+                count = (len < sizeof e->cfi_key) ? len : (sizeof e->cfi_key - 1u);
+                (void)memcpy(e->cfi_key, copy, count);
+                e->cfi_key[count] = '\0';
+                e->key            = e->cfi_key;
+            } else {
+                count =
+                    (len < sizeof e->cfi_source) ? len : (sizeof e->cfi_source - 1u);
+                (void)memcpy(e->cfi_source, copy, count);
+                e->cfi_source[count] = '\0';
+                e->source            = e->cfi_source;
+            }
             break;
-        case TEXT_SOURCE:
-            count = (n < sizeof e->cfi_source) ? n : (sizeof e->cfi_source - 1u);
-            (void)memmove(e->cfi_source, inline_text, count);
-            e->cfi_source[count] = '\0';
-            e->source            = e->cfi_source;
-            break;
+        }
         default:
             count = (n < sizeof e->cfi_message) ? n : (sizeof e->cfi_message - 1u);
             (void)memmove(e->cfi_message, inline_text, count);

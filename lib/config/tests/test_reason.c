@@ -139,6 +139,8 @@ static void test_size(void) {
 /* Replacing an error may use a suffix of its own inline text. */
 static void test_inline_alias(void) {
     cf_error e = CF_ERROR_INIT;
+    char     key[CF_KEY_MAX + 1];
+    char     source[CF_SOURCE_MAX + 1];
 
     (void)cf_error_set(&e, CF_E_SOURCE, "app.port", "file.ini", "%s", "old detail");
     (void)cf_error_set(&e, CF_E_SOURCE, e.key + 4, e.source + 5, "%s", e.message + 4);
@@ -149,6 +151,20 @@ static void test_inline_alias(void) {
     check_text(e.message, "first", "an embedded terminator ends the short detail");
     (void)cf_error_set(&e, CF_E_SOURCE, "app", "file", NULL);
     check_text(e.message, "", "no format leaves the short detail empty");
+    (void)memset(key, 'k', sizeof key);
+    (void)memset(source, 's', sizeof source);
+    key[sizeof key - 1u]       = '\0';
+    source[sizeof source - 1u] = '\0';
+    (void)cf_error_set(&e, CF_E_SOURCE, key, source, NULL);
+    check(strlen(e.key) == (size_t)CF_KEY_MAX - 1u,
+          "short key is capped and terminated");
+    check(strlen(e.source) == (size_t)CF_SOURCE_MAX - 1u,
+          "short source is capped and terminated");
+    (void)cf_error_set(&e, CF_E_SOURCE, e.key, e.source, NULL);
+    check(strlen(e.key) == (size_t)CF_KEY_MAX - 1u,
+          "a full inline key can alias itself");
+    check(strlen(e.source) == (size_t)CF_SOURCE_MAX - 1u,
+          "a full inline source can alias itself");
     cf_error_clear(&e);
 }
 
