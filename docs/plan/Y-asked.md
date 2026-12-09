@@ -1342,7 +1342,8 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-34
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (5bb80d3773b10a07c4e0906f0cf6218c734f746c)
+* **verified** (2026-12-09): [CI 48231686243](https://github.com/develooper1994/configforge/actions/runs/48231686243) ran the predicted notice, fingerprint and location test on Linux, macOS and Windows. Ordinary Unix-socket and TCP pull passed in the Linux and macOS jobs.
 * **decided**:
   * **Which rules are off** on a predicted report: CFD018 (set but never read: nothing ran), CFD008 (default-only in production: no profile is known), and CFD007's half about files readable by every user of the machine (the machine is not the program's: only its command-line half, which a predicted report cannot have either, so CFD007 is off whole). Everything else runs: CFD001, 004, 005, 006, 009, 010, 011, 013, 015, 016, 019. Each off rule is named once in the output as `note: CFD018 is off: the report is predicted from files, not observed`; in `--format sarif` the notes are in `runs[0].invocations[0].toolExecutionNotifications` (`level: "note"`, `message.text` the same sentence).
   * **Where**: `tools/doctor/engine.c`: the rule tables `g_lint_rules` (line 1867) are run by `doctor_lint_reports` (line 1880); the `report` struct (read at 209: `r->profile = text_at(&r->doc, "profile")`) gains `int predicted` read from `"predicted"`; `doctor_lint_reports` skips the three rules when it is set and prints the notes before the findings. A rule skipped this way never appears as a finding; a `--severity` or profile line naming it is ignored with the same note.
@@ -1372,7 +1373,8 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: nothing (the report example is clearer after Y-34)
 * **size**: small (documentation and examples)
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (343375a631d8744f238d81cb813d373db14995c7)
+* **verified** (2026-12-09): [CI 48239358306](https://github.com/develooper1994/configforge/actions/runs/48239358306) passed the Linux and Windows gates and generated schema check. Local testing of the exact merged tree ran and passed all five recipes with YAML LS 1.22.0, Taplo 0.9.3, jq and Conftest 0.71.1; absent optional tools in hosted jobs were reported as skips.
 * **decided**:
   * **Where**: `docs/Guide.md`, a new section after "11. The editor, the report and Doctor" (heading at line 1315) as a subsection `### Checking files before they ship`; examples in `examples/recipes/` (new): `app.schema.json` (written once with `configforge gen schema --schema <contract>` and committed), `app.yaml` with the modeline `# yaml-language-server: $schema=app.schema.json`, `app.toml` with `#:schema ./app.schema.json` (Taplo's directive), `.taplo.toml` with `[[rule]] include = ["*.toml"] schema.path = "app.schema.json"`, and `policy.rego` for conftest.
   * **conftest over a report**: the recipe converts a report with `jq` so that every candidate carries `_loc` from its `at` (`jq '.keys |= map(. + {_loc: .at})'`: check the report's real member names first with `configforge gen check --report` from Y-34 on a fixture, or with an existing report in `tests/`), then `conftest test --policy policy.rego report.json`; `policy.rego` holds one rule: `deny[msg] { ... }` "`pool.max` is at least `pool.min`" with `msg` formatted with `_loc`. The Guide says what conftest cannot see (a rule that errors passes: research section 3, failure mode 8: write the recipe's rule with a test input that must be denied).
