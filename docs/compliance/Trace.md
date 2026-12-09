@@ -126,7 +126,7 @@
 | D-119 | The sample file and the man page are written from the contract | `gen.helpfiles`. |
 | D-120 | A profile is a name that adds a file above each base file | `unit.test_app_profile`, `unit.test_app_profile.prod`, `unit.test_app_profile.invalid`. |
 | D-121 | A read that finds no definition, or another type, is recorded and reported | `unit.test_misreads`. |
-| D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | `unit.test_migrate`. |
+| D-122 | A migration is a function on the deprecated key's definition, run on each value as it is copied | `unit.test_migrate`, `example.migration`. |
 | D-123 | A running program answers one request for its report on a descriptor its own loop accepted | `unit.test_serve`. |
 | D-124 | A program's files are read from where its platform keeps them, on request | `unit.test_appfiles`. |
 | D-127 | A file is replaced whole or not at all | `unit.test_writefile`. |

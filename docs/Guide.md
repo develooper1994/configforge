@@ -224,7 +224,15 @@ unit, and `explain()` says `(from database.timeout_s, converted)`. It sets
 which fails the build with the old key and the line (never the value of a
 sensitive key). It must be pure and cheap: it runs again at every create and
 every derive. A value that holds a `${reference}` is refused, not passed on
-unconverted. Splitting one key into two is not covered.
+unconverted.
+
+When a deprecated scalar is split, leave its definition in place without
+`replaced_by`. Each new scalar definition sets `migrate_from_key` and its
+own `migrate_from` function. In the fourth scene of `examples/c/migration.c`,
+an old `address = db3.internal:6432` supplies `database.host` and
+`database.port` at its original rank; the old setting still reads as
+written. A direct setting at a higher rank wins, a failed conversion
+rejects the whole build, and split chains are not allowed.
 
 A prefix you cannot know in advance - a plugin's settings - is exempted
 from unknown-key rejection with `cf_builder_open(b, "plugins")`. A builder

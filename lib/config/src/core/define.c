@@ -24,6 +24,8 @@
 #define DEF_SIZE_UNIT (offsetof(cf_def, unit) + sizeof(const struct cf_unit*))
 #define DEF_SIZE_MIGRATE                                                               \
     (offsetof(cf_def, migrate_user) + sizeof(((cf_def*)0)->migrate_user))
+#define DEF_SIZE_MIGRATE_FROM                                                          \
+    (offsetof(cf_def, migrate_from_user) + sizeof(((cf_def*)0)->migrate_from_user))
 
 struct cf_list_projection {
     cf_def                     count;
@@ -209,6 +211,19 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
         return cf_error_set(
             err, CF_E_DEFINITION, d->key, NULL,
             "'%s': migrate needs CF_DEPRECATED, replaced_by and a scalar key", d->key);
+    }
+    if ((d->migrate_from != NULL && d->migrate_from_key == NULL) ||
+        (d->migrate_from_key != NULL &&
+         (d->list_mode != CF_LIST_NONE ||
+          !cf_key_valid(d->migrate_from_key, strlen(d->migrate_from_key)) ||
+          strcmp(d->key, d->migrate_from_key) == 0 ||
+          (d->replaced_by != NULL &&
+           strcmp(d->replaced_by, d->migrate_from_key) == 0)))) {
+        return cf_error_set(
+            err, CF_E_DEFINITION, d->key, NULL,
+            "'%s': migrate_from needs a deprecated, defined, scalar old key without "
+            "replaced_by, not itself",
+            d->key);
     }
     if (d->replaced_by != NULL) {
         size_t rlen = strlen(d->replaced_by);
@@ -402,6 +417,9 @@ static cf_bool defset_project_list(cf_defset* ds, const cf_def* d, size_t klen) 
     p->item.replaced_by        = NULL;
     p->item.migrate            = NULL;
     p->item.migrate_user       = NULL;
+    p->item.migrate_from_key   = NULL;
+    p->item.migrate_from       = NULL;
+    p->item.migrate_from_user  = NULL;
     p->item.list_mode          = CF_LIST_NONE;
     p->item.list_separator     = 0;
     p->item.list_defaults      = NULL;
@@ -419,6 +437,7 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     cf_bool     copied = CF_TRUE;
     cf_def*     kept;
     cf_def      normalized;
+    size_t      bytes;
 
     if (ds == NULL || ds->defs == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
@@ -433,7 +452,11 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
                             "descriptor was not initialised with cf_def_init");
     }
     memset(&normalized, 0, sizeof normalized);
-    memcpy(&normalized, d, (d->size < sizeof normalized) ? d->size : sizeof normalized);
+    bytes = (d->size < sizeof normalized) ? d->size : sizeof normalized;
+    if (bytes > DEF_SIZE_MIGRATE && bytes < DEF_SIZE_MIGRATE_FROM) {
+        bytes = DEF_SIZE_MIGRATE;
+    }
+    memcpy(&normalized, d, bytes);
     if (d->size < DEF_SIZE_LIST) {
         normalized.list_mode          = CF_LIST_NONE;
         normalized.list_separator     = 0;
@@ -517,11 +540,12 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     /* Nothing the caller handed over is borrowed past this call: a
        description, a new name, the lists - each copied, so a buffer the
        caller frees afterwards is never read. */
-    kept->description = defset_dup(ds->arena, d->description, &copied);
-    kept->replaced_by = defset_dup(ds->arena, d->replaced_by, &copied);
-    kept->allowed     = defset_dup_list(ds->arena, d->allowed, &copied);
-    kept->aliases     = defset_dup_list(ds->arena, d->aliases, &copied);
-    kept->policy      = defset_dup_list(ds->arena, d->policy, &copied);
+    kept->description      = defset_dup(ds->arena, d->description, &copied);
+    kept->replaced_by      = defset_dup(ds->arena, d->replaced_by, &copied);
+    kept->migrate_from_key = defset_dup(ds->arena, d->migrate_from_key, &copied);
+    kept->allowed          = defset_dup_list(ds->arena, d->allowed, &copied);
+    kept->aliases          = defset_dup_list(ds->arena, d->aliases, &copied);
+    kept->policy           = defset_dup_list(ds->arena, d->policy, &copied);
     if (!copied) {
         return cf_error_set(err, CF_E_MEMORY, d->key, NULL,
                             "no room to copy the definition");
@@ -754,14 +778,22 @@ static void defset_inherit_sensitive(cf_defset* ds) {
         changed = CF_FALSE;
         for (i = 0; i < ds->count; ++i) {
             cf_def*       d = &ds->defs[i];
+            const char*   related;
             const cf_def* r;
-            if ((d->flags & CF_SENSITIVE) != 0 || (d->flags & CF_DEPRECATED) == 0 ||
-                d->replaced_by == NULL) {
+            cf_bool       sensitive = (d->flags & CF_SENSITIVE) != 0;
+            if (sensitive) {
+                /* A sensitive split part protects the combined old value. */
+                related = (d->migrate_from != NULL) ? d->migrate_from_key : NULL;
+            } else {
+                related = ((d->flags & CF_DEPRECATED) != 0) ? d->replaced_by : NULL;
+            }
+            if (related == NULL) {
                 continue;
             }
-            r = defset_exact(ds, d->replaced_by, strlen(d->replaced_by));
-            if (r != NULL && (r->flags & CF_SENSITIVE) != 0) {
-                d->flags |= CF_SENSITIVE;
+            r = defset_exact(ds, related, strlen(related));
+            if (r != NULL && sensitive != ((r->flags & CF_SENSITIVE) != 0)) {
+                cf_def* receiver = sensitive ? &ds->defs[r - ds->defs] : d;
+                receiver->flags |= CF_SENSITIVE;
                 changed = CF_TRUE;
             }
         }

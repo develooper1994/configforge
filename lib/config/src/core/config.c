@@ -119,6 +119,9 @@ struct cf_config {
     const cf_source* view[CF_BUILDER_SOURCES];
     cf_source_view   sv;
     cf_apply_report  report;
+    /* A null-terminated order of split targets; kept through derive so
+       the first failure is the first declared conversion. */
+    const char** split_order;
 
     /* Shared ownership, so a reader can hold a snapshot while another
        is built. Atomic because the threading contract (D-14) says reads
@@ -1710,6 +1713,9 @@ typedef struct migrate_ctx {
     const cf_def* repl; /* the new key's definition, or NULL */
     cf_arena*     arena;
     cf_error*     err;
+    const char*   target;
+    cf_migrate_fn run;
+    void*         user;
 } migrate_ctx;
 
 /* Run on each candidate of a deprecated key as the rename copies it: the
@@ -1744,23 +1750,21 @@ static int migrate_hook(void* ctx, cf_candidate* c) {
     memset(&out, 0, sizeof out);
     cf_value_null(&out);
     why[0] = 0;
-    if (!old->migrate(&in, &out, old->migrate_user, why, sizeof why)) {
+    if (!m->run(&in, &out, m->user, why, sizeof why)) {
         why[sizeof why - 1] = 0;
-        if ((old->flags & CF_SENSITIVE) != 0 ||
-            (nw != NULL && (nw->flags & CF_SENSITIVE) != 0)) {
+        {
+            cf_bool redact = (old->flags & CF_SENSITIVE) != 0 ||
+                             (nw != NULL && (nw->flags & CF_SENSITIVE) != 0);
             cf_error_set(m->err, CF_E_VALIDATE, old->key, c->at,
-                         "%s: the migration to %s failed", old->key, old->replaced_by);
-        } else {
-            cf_error_set(m->err, CF_E_VALIDATE, old->key, c->at,
-                         "%s: the migration to %s failed: %s", old->key,
-                         old->replaced_by, why);
+                         "%s: the migration to %s failed%s%s", old->key, m->target,
+                         redact ? "" : ": ", redact ? "" : why);
         }
         return CF_KS_CONV_FAIL;
     }
     if (nw != NULL && out.type != nw->type) {
         cf_error_set(m->err, CF_E_VALIDATE, old->key, c->at,
                      "%s: the migration to %s produced %s where %s was declared",
-                     old->key, old->replaced_by, cf_type_name(out.type),
+                     old->key, m->target, cf_type_name(out.type),
                      cf_type_name(nw->type));
         return CF_KS_CONV_FAIL;
     }
@@ -1777,6 +1781,84 @@ static int migrate_hook(void* ctx, cf_candidate* c) {
     c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
     c->written = NULL;
     return CF_KS_CONV_OK;
+}
+
+/* A split relationship is checked against the whole contract, before
+   loading sources, so the old and new keys may be declared in any order. */
+static cf_bool config_split_order(cf_config* c, const cf_config* base, cf_error* e) {
+    size_t i, n = 0;
+    for (i = 0; i < c->defs.count; ++i) {
+        const cf_def* d = &c->defs.defs[i];
+        const cf_def* old;
+        size_t        old_len;
+        if (d->migrate_from_key == NULL) {
+            continue;
+        }
+        old_len = strlen(d->migrate_from_key);
+        old     = cf_defset_find(&c->defs, d->migrate_from_key, old_len);
+        if (old == NULL ||
+            cf_defset_list(&c->defs, d->migrate_from_key, old_len) != NULL ||
+            strcmp(old->key, d->migrate_from_key) != 0 ||
+            (old->flags & CF_DEPRECATED) == 0 || old->replaced_by != NULL ||
+            old->migrate_from_key != NULL) {
+            return cf_error_set(e, CF_E_DEFINITION, d->key, NULL,
+                                "'%s': migrate_from needs a deprecated, defined, "
+                                "scalar old key without "
+                                "replaced_by, not itself",
+                                d->key);
+        }
+        if (d->migrate_from != NULL) {
+            ++n;
+        }
+    }
+    if (n == 0) {
+        return CF_TRUE;
+    }
+    c->split_order = (const char**)cf_arena_calloc(c->arena, (n + 1) * sizeof(char*));
+    if (c->split_order == NULL) {
+        return cf_error_set(e, CF_E_MEMORY, NULL, NULL,
+                            "no room for the split migration order");
+    }
+    if (base != NULL && base->split_order != NULL) {
+        for (i = 0; i < n; ++i) {
+            const char*   key = base->split_order[i];
+            const cf_def* d   = cf_defset_find(&c->defs, key, strlen(key));
+            c->split_order[i] = d->key;
+        }
+    } else {
+        n = 0;
+        for (i = 0; i < c->defs.count; ++i) {
+            const cf_def* d = &c->defs.defs[i];
+            if (d->migrate_from != NULL) {
+                c->split_order[n++] = d->key;
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool config_apply_splits(cf_config* c, cf_error* e) {
+    const char** k;
+    for (k = c->split_order; k != NULL && *k != NULL; ++k) {
+        migrate_ctx m;
+        m.repl   = cf_defset_find(&c->defs, *k, strlen(*k));
+        m.old    = cf_defset_find(&c->defs, m.repl->migrate_from_key,
+                                  strlen(m.repl->migrate_from_key));
+        m.target = m.repl->key;
+        m.run    = m.repl->migrate_from;
+        m.user   = m.repl->migrate_from_user;
+        m.arena  = c->arena;
+        m.err    = e;
+        if (!cf_ks_rename_with(&c->keys, m.old->key, strlen(m.old->key), m.target,
+                               strlen(m.target), migrate_hook, &m)) {
+            if (e->code == CF_OK) {
+                cf_error_set(e, CF_E_MEMORY, m.old->key, NULL,
+                             "no room to migrate '%s'", m.old->key);
+            }
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
 }
 
 cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
@@ -1858,6 +1940,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         }
     }
 
+    if (!config_split_order(c, b->inherit, &e)) {
+        return create_failed(b, err, &e, &e);
+    }
     cf_defset_seal(&c->defs);
 
     /* Hand the key list to the sources that can use it: the
@@ -2041,10 +2126,13 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
             /* The function's own error, not a second one: two would put
                the frame over the stack budget (gate.stack). */
             migrate_ctx m;
-            m.old   = d;
-            m.repl  = cf_defset_find(&c->defs, d->replaced_by, strlen(d->replaced_by));
-            m.arena = c->arena;
-            m.err   = &e;
+            m.old    = d;
+            m.repl   = cf_defset_find(&c->defs, d->replaced_by, strlen(d->replaced_by));
+            m.arena  = c->arena;
+            m.err    = &e;
+            m.target = d->replaced_by;
+            m.run    = d->migrate;
+            m.user   = d->migrate_user;
             renamed =
                 cf_ks_rename_with(&c->keys, d->key, strlen(d->key), d->replaced_by,
                                   strlen(d->replaced_by), migrate_hook, &m);
@@ -2063,6 +2151,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                          d->key);
             return create_failed(b, err, &e, &e);
         }
+    }
+
+    if (!config_apply_splits(c, &e)) {
+        return create_failed(b, err, &e, &e);
     }
 
     if (!cf_ks_resolve(&c->keys)) {

@@ -167,6 +167,14 @@ typedef struct cf_def {
        configuration. A descriptor built before these members has none. */
     cf_migrate_fn migrate;
     void*         migrate_user;
+
+    /* A split migration: this scalar gets a converted copy from a
+       deprecated scalar definition, without removing that old key.
+       Several definitions can use the same old key. The function has
+       the same purity and lifetime contract as migrate. */
+    const char*   migrate_from_key;
+    cf_migrate_fn migrate_from;
+    void*         migrate_from_user;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
