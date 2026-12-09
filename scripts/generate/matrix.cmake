@@ -19,8 +19,7 @@ function(cf_targets_read file workflow out)
     endif()
   endforeach()
 
-  string(CONCAT commit_pattern
-                "^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]"
+  string(CONCAT commit_pattern "^[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]"
                 "[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]+$")
   file(READ "${file}" contents)
   string(REPLACE "\r" "" contents "${contents}")
@@ -285,9 +284,12 @@ function(cf_matrix_parts out)
   else()
     set(title "Code it saves")
   endif()
-  string(CONCAT parts
-                "| Option | What goes | ${title} |\n| ------ | --------- | "
-                "------------------------------: |\n")
+  string(
+    CONCAT parts
+           "| Option | What goes | ${title} | "
+           "Code it saves (Cortex-M4, soft float, `-Os`) |\n"
+           "| ------ | --------- | ------------------------------: | "
+           "-----------------------------------------: |\n")
   set(pending "${size_parts}")
   list(SORT pending)
   # The first of equal savings is already first alphabetically. Unknowns go
@@ -304,7 +306,12 @@ function(cf_matrix_parts out)
     list(REMOVE_ITEM pending "${best}")
     cf_option_help("${best}" help)
     cf_matrix_kb("${size_off_${best}}" kb)
-    string(APPEND parts "| `${best}` | ${help} | ${kb} |\n")
+    if(DEFINED cortex_off_${best})
+      cf_matrix_kb("${cortex_off_${best}}" cortex_kb)
+    else()
+      cf_matrix_kb("-" cortex_kb)
+    endif()
+    string(APPEND parts "| `${best}` | ${help} | ${kb} | ${cortex_kb} |\n")
   endwhile()
   if(arch)
     math(EXPR before "(${size_base_default} + 500) / 1000")
@@ -393,6 +400,14 @@ function(cf_matrix_tables root prefix)
     set(size_parts "${CF_SIZE_PARTS}")
     foreach(name IN LISTS size_parts)
       set(size_off_${name} "-")
+    endforeach()
+  endif()
+  if(EXISTS "${root}/docs/sizes-cortexm.txt")
+    file(STRINGS "${root}/docs/sizes-cortexm.txt" lines REGEX "^off[|]")
+    foreach(line IN LISTS lines)
+      if(line MATCHES "^off[|]([^|]+)[|](-?[0-9]+|-)$")
+        set("cortex_off_${CMAKE_MATCH_1}" "${CMAKE_MATCH_2}")
+      endif()
     endforeach()
   endif()
   cf_matrix_profiles("${root}")

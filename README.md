@@ -380,21 +380,21 @@ drop-in directory a build cannot read never looks like an empty one
 (D-38).
 
 <!-- matrix:begin parts -->
-| Option | What goes | Code it saves (x86_64, `-Os`) |
-| ------ | --------- | ------------------------------: |
-| `CF_WITH_YAML` | the YAML codec | 24.3 KB |
-| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.8 KB |
-| `CF_WITH_TOML` | the TOML codec | 15.9 KB |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 12.6 KB |
-| `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB |
-| `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 10.7 KB |
-| `CF_WITH_CBOR` | the CBOR codec | 8.6 KB |
-| `CF_WITH_REAL` | floating point and its exact formatter | 8.1 KB |
-| `CF_WITH_INI` | the INI codec | 5.7 KB |
-| `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB |
-| `CF_WITH_DIR` | the drop-in directory source | 3.6 KB |
-| `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB |
-| `CF_WITH_DOTENV` | the .env source | 1.5 KB |
+| Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
+| ------ | --------- | ------------------------------: | -----------------------------------------: |
+| `CF_WITH_YAML` | the YAML codec | 24.3 KB | 16.4 KB |
+| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.8 KB | 11.6 KB |
+| `CF_WITH_TOML` | the TOML codec | 15.9 KB | 10.8 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 12.6 KB | 7.9 KB |
+| `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB | 8.6 KB |
+| `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 10.7 KB | 7.6 KB |
+| `CF_WITH_CBOR` | the CBOR codec | 8.6 KB | 6.0 KB |
+| `CF_WITH_REAL` | floating point and its exact formatter | 8.1 KB | 5.5 KB |
+| `CF_WITH_INI` | the INI codec | 5.7 KB | 3.5 KB |
+| `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
+| `CF_WITH_DIR` | the drop-in directory source | 3.6 KB | 2.2 KB |
+| `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
+| `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
 Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 302 KB to 242 KB.
 <!-- matrix:end parts -->

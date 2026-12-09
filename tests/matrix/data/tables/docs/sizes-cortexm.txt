@@ -1,0 +1,3 @@
+# Synthetic matrix fixture, not a benchmark baseline.
+tool|arm|GNU 14.2.1|MinSizeRel|1234567|2026-01-01
+off|CF_Z|400

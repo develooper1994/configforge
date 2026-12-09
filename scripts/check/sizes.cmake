@@ -8,16 +8,18 @@ function(read_sizes path prefix)
   file(STRINGS "${path}" lines)
   set(keys "")
   set(compiler "")
+  set(processor "")
   foreach(line IN LISTS lines)
     if(line STREQUAL "" OR line MATCHES "^#")
       continue()
     elseif(
       line MATCHES
-      "^tool[|][^|]+[|]([^| ]+ ([0-9]+)([.][^|]+)?)[|][^|]+[|][^|]+[|][^|]+$")
+      "^tool[|]([^|]+)[|]([^| ]+ ([0-9]+)([.][^|]+)?)[|][^|]+[|][^|]+[|][^|]+$")
       if(compiler)
         message(FATAL_ERROR "${path}: duplicate tool line")
       endif()
-      set(compiler "${CMAKE_MATCH_1}")
+      set(processor "${CMAKE_MATCH_1}")
+      set(compiler "${CMAKE_MATCH_2}")
       string(REGEX REPLACE "^([^ ]+ [0-9]+).*" "\\1" family "${compiler}")
     elseif(line MATCHES "^(base|off|all|profile)[|]([^|]+)[|](-?[0-9]+|-)$")
       set(key "${CMAKE_MATCH_1}|${CMAKE_MATCH_2}")
@@ -39,6 +41,9 @@ function(read_sizes path prefix)
   set(${prefix}_keys
       "${keys}"
       PARENT_SCOPE)
+  set(${prefix}_processor
+      "${processor}"
+      PARENT_SCOPE)
   set(${prefix}_compiler
       "${compiler}"
       PARENT_SCOPE)
@@ -51,6 +56,14 @@ endfunction()
 function(compare_sizes recorded measured)
   read_sizes("${recorded}" old)
   read_sizes("${measured}" new)
+  if(NOT old_processor STREQUAL new_processor)
+    message(FATAL_ERROR "sizes: target mismatch: recorded ${old_processor}, "
+                        "measured ${new_processor}")
+  endif()
+  if(old_processor STREQUAL "arm" AND NOT old_compiler STREQUAL new_compiler)
+    message(FATAL_ERROR "sizes: Cortex-M compiler mismatch: "
+                        "recorded ${old_compiler}, measured ${new_compiler}")
+  endif()
   if(NOT old_family STREQUAL new_family)
     message(
       STATUS
@@ -95,7 +108,7 @@ function(build_size name profile out)
       "${CMAKE_COMMAND}" -S "${root}" -B "${dir}" "-UCF_*"
       -DCMAKE_BUILD_TYPE=MinSizeRel -DCF_BUILD_TESTING=OFF
       -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF -DCF_ENABLE_GATES=OFF
-      "-DCF_PROFILE=${profile}" ${ARGN}
+      "-DCF_PROFILE=${profile}" ${configure_args} ${ARGN}
     RESULT_VARIABLE result)
   if(result EQUAL 0)
     execute_process(
@@ -122,9 +135,33 @@ function(build_size name profile out)
       PARENT_SCOPE)
 endfunction()
 
+# Measure the profiles supported by the selected toolchain.
+function(measure_profiles out)
+  set(lines "")
+  # The bare-metal target has no dependency SDK for host-only profiles.
+  set(profiles "${CF_PROFILES}")
+  if(TOOLCHAIN)
+    set(profiles minimal)
+  endif()
+  foreach(profile IN LISTS profiles)
+    build_size("profile-${profile}" "${profile}" bytes)
+    if(TOOLCHAIN AND bytes STREQUAL "-")
+      message(FATAL_ERROR "sizes: could not build the Cortex-M minimal library")
+    endif()
+    string(APPEND lines "profile|${profile}|${bytes}\n")
+  endforeach()
+  set(${out}
+      "${lines}"
+      PARENT_SCOPE)
+endfunction()
+
 # Measure the default build, the profiles and the optional parts.
 function(measure_sizes out)
-  find_program(size_program NAMES size)
+  set(size_program "${SIZE_PROGRAM}")
+  if(NOT size_program)
+    unset(size_program)
+    find_program(size_program NAMES size)
+  endif()
   if(NOT size_program)
     message(FATAL_ERROR "sizes: GNU binutils size is required")
   endif()
@@ -137,6 +174,9 @@ function(measure_sizes out)
   set(info "${WORK}/base/CMakeFiles/${CMAKE_VERSION}")
   include("${info}/CMakeSystem.cmake")
   include("${info}/CMakeCCompiler.cmake")
+  if(TOOLCHAIN AND NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm")
+    message(FATAL_ERROR "sizes: Cortex-M toolchain did not build an arm target")
+  endif()
   if(NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
     message(
       FATAL_ERROR "sizes: requires GCC or Clang, got ${CMAKE_C_COMPILER_ID}")
@@ -174,7 +214,7 @@ function(measure_sizes out)
     string(APPEND lines "off|${part}|${saving}\n")
   endforeach()
   list(LENGTH unavailable count)
-  if(count GREATER 3)
+  if(count GREATER 3 OR (TOOLCHAIN AND count GREATER 0))
     message(FATAL_ERROR "sizes: off builds failed for ${unavailable}")
   endif()
   build_size(
@@ -193,10 +233,8 @@ function(measure_sizes out)
     message(FATAL_ERROR "sizes: could not build with the eight parts disabled")
   endif()
   string(APPEND lines "all|parts|${bytes}\n")
-  foreach(profile IN LISTS CF_PROFILES)
-    build_size("profile-${profile}" "${profile}" bytes)
-    string(APPEND lines "profile|${profile}|${bytes}\n")
-  endforeach()
+  measure_profiles(profile_lines)
+  string(APPEND lines "${profile_lines}")
   include("${root}/cmake/ConfigForgeVersion.cmake")
   configforge_write_lf("${out}" "${lines}")
 endfunction()
@@ -204,24 +242,50 @@ endfunction()
 if((WRITE AND CHECK) OR (NOT WRITE AND NOT CHECK))
   message(FATAL_ERROR "sizes: choose -DWRITE=ON or -DCHECK=ON")
 endif()
+set(size_variant "")
+if(TOOLCHAIN)
+  set(size_variant "-cortexm")
+endif()
 if(NOT DEFINED WORK)
-  set(WORK "${root}/build-sizes")
+  set(WORK "${root}/build-sizes${size_variant}")
 endif()
 get_filename_component(WORK "${WORK}" ABSOLUTE)
+if(TOOLCHAIN)
+  get_filename_component(
+    TOOLCHAIN
+    "${TOOLCHAIN}"
+    ABSOLUTE
+    BASE_DIR
+    "${root}")
+  if(NOT EXISTS "${TOOLCHAIN}" OR NOT SIZE_PROGRAM)
+    message(
+      FATAL_ERROR "sizes: Cortex-M requires a toolchain file and SIZE_PROGRAM")
+  endif()
+  set(configure_args "-DCMAKE_TOOLCHAIN_FILE=${TOOLCHAIN}")
+endif()
 if(WRITE)
   if(NOT DEFINED OUT)
-    set(OUT "${root}/docs/sizes.txt")
+    set(OUT "${root}/docs/sizes${size_variant}.txt")
   endif()
   measure_sizes("${OUT}")
 else()
+  if(DEFINED BASELINE)
+    if(DEFINED FILE AND NOT FILE STREQUAL BASELINE)
+      message(FATAL_ERROR "sizes: choose one baseline (BASELINE or FILE)")
+    endif()
+    set(FILE "${BASELINE}")
+  endif()
   if(NOT DEFINED FILE)
-    set(FILE "${root}/docs/sizes.txt")
-    if(NOT EXISTS "${FILE}")
+    set(FILE "${root}/docs/sizes${size_variant}.txt")
+    if(NOT EXISTS "${FILE}" AND NOT TOOLCHAIN)
       message(
         STATUS "sizes: the first CI artifact will supply docs/sizes.txt; not "
                "compared")
       return()
     endif()
+  endif()
+  if(NOT EXISTS "${FILE}")
+    message(FATAL_ERROR "sizes: missing baseline ${FILE}")
   endif()
   if(NOT DEFINED MEASURED)
     set(MEASURED "${WORK}/measured.txt")
