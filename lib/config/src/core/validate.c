@@ -248,14 +248,16 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
 
 cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
                               const char** why) {
+    cf_bool ok;
     if (d->unit == NULL) {
-        return cf_value_from_text(d->type, text->p, text->n, out);
+        ok = cf_value_from_text(d->type, text->p, text->n, out);
+    } else {
+        ok = cf_unit_parse(d->unit, text->p, text->n, &out->u.i, why);
+        if (ok != CF_FALSE) {
+            out->type = CF_TYPE_INT;
+        }
     }
-    if (!cf_unit_parse(d->unit, text->p, text->n, &out->u.i, why)) {
-        return CF_FALSE;
-    }
-    out->type = CF_TYPE_INT;
-    return CF_TRUE;
+    return ok;
 }
 
 /* One candidate against its definition: converted, type-checked and
@@ -272,7 +274,8 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
     textual = ((c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE : CF_FALSE;
     /* A typed source's quoted string gets the same unit conversion as
        plain text, but only when the definition gave it a unit. */
-    has_unit = (d->unit != NULL && (textual || c->value.type == CF_TYPE_TEXT))
+    has_unit = ((d->unit != NULL) &&
+                ((textual != CF_FALSE) || (c->value.type == CF_TYPE_TEXT)))
                    ? CF_TRUE
                    : CF_FALSE;
     if (textual || has_unit) {
@@ -293,11 +296,11 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
                     why       = "";
                 }
                 cf_fmt(reason, rcap, "\"%s\" is not a valid %s%s%s", c->value.u.t.p,
-                       type != NULL ? type : "unit", separator, why);
+                       (type != NULL) ? type : "unit", separator, why);
             }
             return reason;
         }
-        if (has_unit && c->written == NULL) {
+        if ((has_unit != CF_FALSE) && (c->written == NULL)) {
             c->written = c->value.u.t.p;
         }
         /* The converted text is already in the arena when the type is

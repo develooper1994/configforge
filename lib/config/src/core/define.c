@@ -24,8 +24,7 @@
 #define DEF_SIZE_UNIT (offsetof(cf_def, unit) + sizeof(const struct cf_unit*))
 #define DEF_SIZE_MIGRATE                                                               \
     (offsetof(cf_def, migrate_user) + sizeof(((cf_def*)0)->migrate_user))
-#define DEF_SIZE_MIGRATE_FROM                                                          \
-    (offsetof(cf_def, migrate_from_user) + sizeof(((cf_def*)0)->migrate_from_user))
+#define DEF_SIZE_MIGRATE_FROM (offsetof(cf_def, migrate_from_user) + sizeof(void*))
 
 struct cf_list_projection {
     cf_def                     count;
@@ -138,11 +137,11 @@ static cf_bool index_reserve(cf_defset* ds, size_t need) {
     return CF_TRUE;
 }
 
-static const cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
+static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
     size_t mask = ds->index_cap - 1;
     size_t at   = index_hash(key, n) & mask;
     while (ds->index[at] != 0) {
-        const cf_def* d = &ds->defs[ds->index[at] - 1];
+        cf_def* d = &ds->defs[ds->index[at] - 1];
         if (cf_key_cmp(d->key, strlen(d->key), key, n) == 0) {
             return d;
         }
@@ -182,7 +181,8 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
 }
 
 static cf_bool def_check(const cf_def* d, cf_error* err) {
-    size_t klen, i;
+    size_t  klen, i;
+    cf_bool migration_ok = CF_TRUE;
 
     if (d == NULL || d->key == NULL) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL, "definition has no key");
@@ -208,18 +208,23 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
     if (d->migrate != NULL &&
         ((d->flags & CF_DEPRECATED) == 0 || d->replaced_by == NULL ||
          d->list_mode != CF_LIST_NONE)) {
-        return cf_error_set(
+        migration_ok = cf_error_set(
             err, CF_E_DEFINITION, d->key, NULL,
             "'%s': migrate needs CF_DEPRECATED, replaced_by and a scalar key", d->key);
+    } else if (((d->migrate_from != NULL) && (d->migrate_from_key == NULL)) ||
+               ((d->migrate_from_key != NULL) &&
+                ((d->list_mode != CF_LIST_NONE) ||
+                 (cf_key_valid(d->migrate_from_key, strlen(d->migrate_from_key)) ==
+                  CF_FALSE) ||
+                 (strcmp(d->key, d->migrate_from_key) == 0) ||
+                 ((d->replaced_by != NULL) &&
+                  (strcmp(d->replaced_by, d->migrate_from_key) == 0))))) {
+        migration_ok = cfi_split_error(err, d->key);
+    } else {
+        /* No invalid migration relationship in this descriptor. */
     }
-    if ((d->migrate_from != NULL && d->migrate_from_key == NULL) ||
-        (d->migrate_from_key != NULL &&
-         (d->list_mode != CF_LIST_NONE ||
-          !cf_key_valid(d->migrate_from_key, strlen(d->migrate_from_key)) ||
-          strcmp(d->key, d->migrate_from_key) == 0 ||
-          (d->replaced_by != NULL &&
-           strcmp(d->replaced_by, d->migrate_from_key) == 0)))) {
-        return cfi_split_error(err, d->key);
+    if (migration_ok == CF_FALSE) {
+        return CF_FALSE;
     }
     if (d->replaced_by != NULL) {
         size_t rlen = strlen(d->replaced_by);
@@ -449,10 +454,10 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
     }
     memset(&normalized, 0, sizeof normalized);
     bytes = (d->size < sizeof normalized) ? d->size : sizeof normalized;
-    if (bytes > DEF_SIZE_MIGRATE && bytes < DEF_SIZE_MIGRATE_FROM) {
+    if ((bytes > DEF_SIZE_MIGRATE) && (bytes < DEF_SIZE_MIGRATE_FROM)) {
         bytes = DEF_SIZE_MIGRATE;
     }
-    memcpy(&normalized, d, bytes);
+    (void)memcpy(&normalized, d, bytes);
     if (d->size < DEF_SIZE_LIST) {
         normalized.list_mode          = CF_LIST_NONE;
         normalized.list_separator     = 0;
@@ -736,14 +741,15 @@ static int def_order(const void* a, const void* b) {
     return cf_key_cmp(x->key, strlen(x->key), y->key, strlen(y->key));
 }
 
-static const cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen);
-static void          defset_inherit_sensitive(cf_defset* ds);
+static cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen);
+static void    defset_inherit_sensitive(cf_defset* ds);
 
 const cf_def* cfi_split_source(const cf_defset* ds, const char* key) {
     const cf_def* d = defset_exact(ds, key, strlen(key));
-    if (d == NULL || d->list_mode != CF_LIST_NONE || (d->flags & CF_DEPRECATED) == 0 ||
-        d->replaced_by != NULL || d->migrate_from_key != NULL) {
-        return NULL;
+    if ((d == NULL) || (d->list_mode != CF_LIST_NONE) ||
+        ((d->flags & CF_DEPRECATED) == 0u) || (d->replaced_by != NULL) ||
+        (d->migrate_from_key != NULL)) {
+        d = NULL;
     }
     return d;
 }
@@ -789,11 +795,11 @@ static void defset_inherit_sensitive(cf_defset* ds) {
     while (changed) {
         changed = CF_FALSE;
         for (i = 0; i < ds->count; ++i) {
-            cf_def*       d = &ds->defs[i];
-            const char*   related;
-            const cf_def* r;
-            cf_bool       sensitive = (d->flags & CF_SENSITIVE) != 0;
-            if (sensitive) {
+            cf_def*     d = &ds->defs[i];
+            const char* related;
+            cf_def*     r;
+            cf_bool sensitive = ((d->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+            if (sensitive != CF_FALSE) {
                 /* A sensitive split part protects the combined old value. */
                 related = (d->migrate_from != NULL) ? d->migrate_from_key : NULL;
             } else {
@@ -803,10 +809,14 @@ static void defset_inherit_sensitive(cf_defset* ds) {
                 continue;
             }
             r = defset_exact(ds, related, strlen(related));
-            if (r != NULL && sensitive != ((r->flags & CF_SENSITIVE) != 0)) {
-                cf_def* receiver = sensitive ? &ds->defs[r - ds->defs] : d;
-                receiver->flags |= CF_SENSITIVE;
-                changed = CF_TRUE;
+            if (r != NULL) {
+                cf_bool related_sensitive =
+                    ((r->flags & CF_SENSITIVE) != 0u) ? CF_TRUE : CF_FALSE;
+                if (sensitive != related_sensitive) {
+                    cf_def* receiver = (sensitive != CF_FALSE) ? r : d;
+                    receiver->flags |= CF_SENSITIVE;
+                    changed = CF_TRUE;
+                }
             }
         }
     }
@@ -821,7 +831,7 @@ static void defset_inherit_sensitive(cf_defset* ds) {
     }
 }
 
-static const cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
+static cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen) {
     size_t lo, hi;
 
     if (ds == NULL || ds->count == 0 || key == NULL) {
