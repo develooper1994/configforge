@@ -99,7 +99,7 @@ enum {
     LANES_ISA_AVX2   = 1u << 5,
     LANES_ISA_AVX512 = 1u << 6,
     LANES_ISA_NEON   = 1u << 7,
-    LANES_ISA_SVE    = 1u << 8
+    LANES_ISA_SVE    = 0x100u
 };
 
 typedef struct lanes_ops {
