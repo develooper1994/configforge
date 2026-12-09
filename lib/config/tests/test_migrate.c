@@ -4,6 +4,7 @@
  * written under the old name into the value of the key that replaced it.
  */
 
+#include <configforge/cf_numeric.h>
 #include <configforge/configforge.h>
 
 #include <stddef.h>
@@ -550,6 +551,50 @@ static void test_split_old_descriptor(void) {
     cf_config_free(c);
 }
 
+static cf_bool copy_split_int(const cf_value* in, cf_value* out, void* user, char* why,
+                              size_t cap) {
+    (void)user;
+    (void)why;
+    (void)cap;
+    cf_value_int(out, in->u.i);
+    return CF_TRUE;
+}
+
+static void check_split_units(const char* doc) {
+    static const cf_pair input[] = {{"old", "1s"}};
+    cf_error             err     = CF_ERROR_INIT;
+    cf_builder*          b       = cf_build(NULL);
+    cf_config *          c, *d;
+    cf_def               def;
+    if (doc != NULL) {
+        check(cf_builder_document(b, "file.json", CF_RANK_USER_FILE, doc, strlen(doc),
+                                  "json", 0),
+              "typed unit document");
+    } else {
+        cf_builder_memory(b, "file", CF_RANK_USER_FILE, input, 1);
+    }
+    cf_def_init(&def, CF_TYPE_INT, "old");
+    def.flags = CF_DEPRECATED;
+    def.unit  = cf_unit_duration_get();
+    check(cf_builder_define(b, &def), "unit split old definition");
+    cf_def_init(&def, CF_TYPE_INT, "next");
+    def.migrate_from_key = "old";
+    def.migrate_from     = copy_split_int;
+    check(cf_builder_define(b, &def), "unit split new definition");
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_get_int(c, "old", -1) == 1000,
+          "old unit is stored in base units");
+    check(c != NULL && cf_get_int(c, "next", -1) == 1000,
+          "split receives the old value in base units on create");
+    if (c != NULL) {
+        d = cf_derive(c, "unchanged", NULL, 0, &err);
+        check(d != NULL && cf_get_int(d, "next", -1) == 1000,
+              "an unchanged derive preserves the unit split");
+        cf_config_free(d);
+    }
+    cf_config_free(c);
+}
+
 int main(void) {
     test_converted();
     test_plain_rename();
@@ -567,5 +612,9 @@ int main(void) {
     test_split_failures();
     test_split_definitions();
     test_split_old_descriptor();
+    check_split_units(NULL);
+#if CF_WITH_JSON
+    check_split_units("{\"old\":\"1s\"}");
+#endif
     return cf_test_done();
 }

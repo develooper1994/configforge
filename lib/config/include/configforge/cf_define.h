@@ -363,6 +363,14 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key,
 CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
 #endif /* CF_INTERNAL_API */
 
+/* An existing deprecated scalar that may feed a split. Internal (D-122). */
+const cf_def* cfi_split_source(const cf_defset* ds, const char* key);
+cf_bool       cfi_split_error(cf_error* err, const char* key);
+
+/* Read textual input as declared, including an integer's optional unit. */
+cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
+                              const char** why);
+
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
    cf_defset_nearest uses, or NULL. Only the secrets are compared, so
    an undefined key costs as many comparisons as there are secrets,

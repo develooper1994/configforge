@@ -246,36 +246,16 @@ static const char* reference_syntax(cf_arena* ar, cf_candidate* c, cf_bool secre
  * Applying the whole contract
  * ------------------------------------------------------------------ */
 
-/* A text read in the unit of an int definition (D-113): "1h30m" is 5400000
-   when the unit is a duration. *converted is the int; the text stays as the
-   candidate's `written`, unless a template is already there. A refusal is
-   of kind CF_REFUSAL_TYPE, said as "<text>" is not a valid <unit>, with the
-   unit's own reason after a colon, and for a sensitive key as the kind's
-   fixed wording. */
-static const char* unit_value(const cf_def* d, cf_candidate* c, cf_value* converted,
-                              char* reason, size_t rcap, cf_refusal* kind) {
-    const char* why  = NULL;
-    const char* name = (d->unit->name != NULL) ? d->unit->name : "unit";
-    cf_i64      v    = 0;
-
-    if (!cf_unit_parse(d->unit, c->value.u.t.p, c->value.u.t.n, &v, &why)) {
-        *kind = CF_REFUSAL_TYPE;
-        if ((d->flags & CF_SENSITIVE) != 0) {
-            return sealed(*kind, reason, rcap);
-        }
-        if (why != NULL) {
-            cf_fmt(reason, rcap, "\"%s\" is not a valid %s: %s", c->value.u.t.p, name,
-                   why);
-        } else {
-            cf_fmt(reason, rcap, "\"%s\" is not a valid %s", c->value.u.t.p, name);
-        }
-        return reason;
+cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
+                              const char** why) {
+    if (d->unit == NULL) {
+        return cf_value_from_text(d->type, text->p, text->n, out);
     }
-    if (c->written == NULL) {
-        c->written = c->value.u.t.p;
+    if (!cf_unit_parse(d->unit, text->p, text->n, &out->u.i, why)) {
+        return CF_FALSE;
     }
-    cf_value_int(converted, v);
-    return NULL;
+    out->type = CF_TYPE_INT;
+    return CF_TRUE;
 }
 
 /* One candidate against its definition: converted, type-checked and
@@ -292,31 +272,33 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
     textual = ((c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE : CF_FALSE;
     /* A typed source's quoted string gets the same unit conversion as
        plain text, but only when the definition gave it a unit. */
-    has_unit = ((d->type == CF_TYPE_INT) && (d->unit != NULL) &&
-                (textual || (c->value.type == CF_TYPE_TEXT)))
+    has_unit = (d->unit != NULL && (textual || c->value.type == CF_TYPE_TEXT))
                    ? CF_TRUE
                    : CF_FALSE;
     if (textual || has_unit) {
-        cf_value converted;
-        /* The struct's padding is stack, and the whole struct is copied
-           into the candidate and from there into the arena: a program
-           that reads the arena (the secrets example does) would read
-           what the stack held. MemorySanitizer found it. */
+        cf_value    converted;
+        const char* why = NULL;
+        /* Values are copied wholesale; clear the padding before conversion. */
         memset(&converted, 0, sizeof converted);
-        if (has_unit != CF_FALSE) {
-            const char* why = unit_value(d, c, &converted, reason, rcap, kind);
-            if (why != NULL) {
-                return why;
-            }
-        } else if (!cf_value_from_text(d->type, c->value.u.t.p, c->value.u.t.n,
-                                       &converted)) {
+        if (!cfi_read_defined_text(d, &c->value.u.t, &converted, &why)) {
             *kind = CF_REFUSAL_TYPE;
             if ((d->flags & CF_SENSITIVE) != 0) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_fmt(reason, rcap, "\"%s\" is not a valid %s", c->value.u.t.p,
-                   cf_type_name(d->type));
+            {
+                const char* type = has_unit ? d->unit->name : cf_type_name(d->type);
+                const char* separator = ": ";
+                if (why == NULL) {
+                    separator = "";
+                    why       = "";
+                }
+                cf_fmt(reason, rcap, "\"%s\" is not a valid %s%s%s", c->value.u.t.p,
+                       type != NULL ? type : "unit", separator, why);
+            }
             return reason;
+        }
+        if (has_unit && c->written == NULL) {
+            c->written = c->value.u.t.p;
         }
         /* The converted text is already in the arena when the type is
            text; for the others the value is inline. The flag was already

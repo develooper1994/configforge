@@ -219,11 +219,7 @@ static cf_bool def_check(const cf_def* d, cf_error* err) {
           strcmp(d->key, d->migrate_from_key) == 0 ||
           (d->replaced_by != NULL &&
            strcmp(d->replaced_by, d->migrate_from_key) == 0)))) {
-        return cf_error_set(
-            err, CF_E_DEFINITION, d->key, NULL,
-            "'%s': migrate_from needs a deprecated, defined, scalar old key without "
-            "replaced_by, not itself",
-            d->key);
+        return cfi_split_error(err, d->key);
     }
     if (d->replaced_by != NULL) {
         size_t rlen = strlen(d->replaced_by);
@@ -742,6 +738,22 @@ static int def_order(const void* a, const void* b) {
 
 static const cf_def* defset_exact(const cf_defset* ds, const char* key, size_t keylen);
 static void          defset_inherit_sensitive(cf_defset* ds);
+
+const cf_def* cfi_split_source(const cf_defset* ds, const char* key) {
+    const cf_def* d = defset_exact(ds, key, strlen(key));
+    if (d == NULL || d->list_mode != CF_LIST_NONE || (d->flags & CF_DEPRECATED) == 0 ||
+        d->replaced_by != NULL || d->migrate_from_key != NULL) {
+        return NULL;
+    }
+    return d;
+}
+
+cf_bool cfi_split_error(cf_error* err, const char* key) {
+    return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                        "'%s': migrate_from needs a deprecated, defined, "
+                        "scalar old key without replaced_by, not itself",
+                        key);
+}
 
 /* Sorted for the binary search lookups use from now on. qsort, not the
    insertion sort this was: "definition counts are in the tens" was the
