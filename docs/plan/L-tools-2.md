@@ -376,7 +376,7 @@ section at its end).
 * **needs**: L-18a
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (163a1a956cfde700efa6e95d46dcba118486fad3)
 * **decided**:
   * **Reuse, no second tool**: `scripts/check/sizes.cmake` is run with the cross toolchain: its `size_program` (`:112`, `${size_program} -t libconfigforge.a`) is set by a new argument `-DSIZE_PROGRAM=arm-none-eabi-size` (default: the host's `size`, as now), the `tool|...` line (`docs/sizes.txt:2`, `tool|x86_64|GNU 15.2.0|MinSizeRel|03634e2|2026-11-23`, read by the pattern at `sizes.cmake:14-16`) is written with the target's processor and the cross compiler's family and version: `tool|arm|GNU <version>|MinSizeRel|<commit>|<date>`, and the builds it makes use `-DTOOLCHAIN=cmake/toolchains/arm-none-eabi.cmake` (a new argument, passed to each configure as `--toolchain`). The file is `docs/sizes-cortexm.txt`, written by `-DWRITE=ON -DOUT=docs/sizes-cortexm.txt` and read by `-DCHECK=ON -DBASELINE=docs/sizes-cortexm.txt` (the argument `BASELINE` is added; default `docs/sizes.txt`).
   * **The limit**: a part's `.text` may exceed its recorded number by 2% or 64 bytes, whichever is larger (the rule `sizes.cmake`'s check already has: read it at its top, `scripts/check/sizes.cmake:1-60`; if it differs, the file's rule wins and this line is corrected in the commit message).
@@ -394,6 +394,8 @@ section at its end).
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI with `sizes` green, both checks on; `ctest -R sizes.arm-args` exit 0.
 * **stop if**: `sizes.cmake`'s per-part builds cannot be made with a toolchain file without a restructure of the script (report the lines); the Thumb numbers differ by more than 5% between two CI runs of the same commit (the gate cannot be written: report).
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Added": "The Cortex-M4 size of each part is in docs/sizes-cortexm.txt and the README, and CI holds it"; `docs/Roadmap.md` item "Small embedded systems, everything optional" marked 🟩 (the `.text` gate was the last thing remaining: the item's own text says so); no new decision (D-157).
+
+* **notes**: Implemented in [#83](https://github.com/develooper1994/configforge/pull/83). The [first hosted measurement](https://github.com/develooper1994/configforge/actions/runs/48200437189/job/147951155538) supplied the Cortex-M4 record; the [second measurement](https://github.com/develooper1994/configforge/actions/runs/48206308309/job/147971029928) matched all 16 values. The [final size job](https://github.com/develooper1994/configforge/actions/runs/48207295438/job/147974421567) passed both the original host check and the separate Cortex-M4 check (Arm GNU 14.2.1, minimal total 164,485 bytes). The existing 3% comparison is unchanged, as required when the script and the draft limit differ. A 5% regression in the INI fixture was rejected. The Cortex-M4 library was built, not executed on hardware.
 
 <a id="l-19a"></a>
 ## L-19a - A Linux arm64 job

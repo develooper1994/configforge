@@ -1278,8 +1278,9 @@ first user meets. In the order proposed:
   commit it ran ([L-19b](plan/L-tools-2.md#l-19b), D-158). Built-only
   targets are still built in CI so they do not rot. Its per-target list is
   `docs/targets.txt`.
-* 🟨 **Small embedded systems: everything optional, a minimal build
-  that stays minimal** (card A-11, b837c23: the `minimal`, `embedded-json` and `embedded-cbor` profiles exist; the Cortex-M stack gate is a CI job, L-18a, D-157; the `.text` gate remains). The library will gain many features (the modes
+* 🟩 **Small embedded systems: everything optional, a minimal build
+  that stays minimal** (card A-11, D-157, L-18a and [L-18b](plan/L-tools-2.md#l-18b)). CI checks
+  both Cortex-M4 code size and stack use. The library will gain many features (the modes
   above, SWAR and SIMD, gen's languages, every format); each one is a
   `CF_WITH_*` option, and none is required by the core. The `minimal`
   preset (today: codecs only, short limits, a 1 KiB stack budget,
@@ -1287,8 +1288,8 @@ first user meets. In the order proposed:
   its `.text` and largest stack frame on a Cortex-M build are gated,
   so a new feature that leaks into it fails. Beyond `minimal`, presets
   by need (`embedded-json`, `embedded-cbor`: one format, DOM or SAX,
-  fixed arena, no heap, no stdio), and the README's table gives each
-  part's size, so a user adds up their build before making it.
+  fixed arena, no heap, no stdio). The README reports each part's
+  measured savings on x86-64 and Cortex-M4; the parts can overlap.
 * 🟩 **Profiles: features turned on and off by name** (card A-11, D-105). The options
   grow (`CF_WITH_*` for each format, mode, backend and source), and a
   user should not have to learn forty switches to get a sensible build.
