@@ -1590,10 +1590,10 @@
 - cf_is_lower 382-384
 - cf_is_alpha 385-387
 - cf_is_alnum 388-390
-- cf_is_space 391-393
-- cf_to_lower 394-396
-- cf_to_upper 397-399
-- #define CF_I64_DIGITS 412
+- cf_is_space 391-394
+- cf_to_lower 395-397
+- cf_to_upper 398-400
+- #define CF_I64_DIGITS 413
 `lib/port/src/port.c`
 - cf_ref_init 23-25
 - cf_ref_inc 27-41
