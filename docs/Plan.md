@@ -487,7 +487,7 @@ of a card's CI.
 | 192 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
 | 193 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
 | 194 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
-| 195 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | open |
+| 195 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
 | 196 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
 | 197 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
 | 198 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
