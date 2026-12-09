@@ -255,7 +255,7 @@ enum {
        Registry key, a store, a replayed report - is not an error when it
        is. It is also not silence: it shows up in explain() as a source
        that supplied nothing. */
-    CF_OPTIONAL = 1u << 16,
+    CF_OPTIONAL = 0x00010000u,
 
     /* The first spelling, from when every such source was a file: the
        same flag, kept so that nothing written against it changes. */
@@ -264,12 +264,12 @@ enum {
     /* A drop-in directory held to D-83: nobody but its owner and root
        may be able to change what it hands over. A secrets or
        credentials directory is held to it without asking. */
-    CF_TRUSTED_DIR = 1u << 17,
+    CF_TRUSTED_DIR = 0x00020000u,
 
     /* A secrets or credentials directory that others may write to,
        read all the same: the program says who may write to it is
        known and accepted (D-83). */
-    CF_ANY_WRITER = 1u << 18,
+    CF_ANY_WRITER = 0x00040000u,
 
     /* Every flag a directory source knows. */
     CF_DIR_SOURCE_FLAGS = CF_OPTIONAL | CF_TRUSTED_DIR | CF_ANY_WRITER,

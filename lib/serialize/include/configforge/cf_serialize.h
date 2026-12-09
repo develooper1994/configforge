@@ -222,7 +222,7 @@ enum {
        a program that names an encoding for it is refused. (1.8, D-108)
        Also a composed codec with a repair, which checks the repaired
        bytes itself (cf_codec_compose). */
-    CF_CODEC_SELF_ENCODED = 1u << 8
+    CF_CODEC_SELF_ENCODED = 0x0100u
 };
 
 /* What a format's syntax can carry, the words `holds` of
@@ -244,19 +244,19 @@ enum {
     /* an array inside an array */
     CF_HOLDS_NESTED_ARRAYS = 1u << 7,
     /* a table with nothing in it, as a member of a table */
-    CF_HOLDS_EMPTY_TABLE = 1u << 8,
+    CF_HOLDS_EMPTY_TABLE = 0x0100u,
     /* a name that is not only A-Z a-z 0-9 _ and - */
-    CF_HOLDS_ANY_NAME   = 1u << 9,
-    CF_HOLDS_EMPTY_NAME = 1u << 10,
+    CF_HOLDS_ANY_NAME   = 0x0200u,
+    CF_HOLDS_EMPTY_NAME = 0x0400u,
     /* a line feed in a text */
-    CF_HOLDS_LINE_BREAK = 1u << 11,
+    CF_HOLDS_LINE_BREAK = 0x0800u,
     /* a NUL byte in a text */
-    CF_HOLDS_NUL = 1u << 12,
-    CF_HOLDS_ALL = (1u << 13) - 1u,
+    CF_HOLDS_NUL = 0x1000u,
+    CF_HOLDS_ALL = 0x1fffu,
     /* Set when a format that lacks CF_HOLDS_NULL refuses a null
        outright (TOML); without it a null is written as the text
        `null` (INI). */
-    CF_REFUSES_NULL = 1u << 16
+    CF_REFUSES_NULL = 0x10000u
 };
 
 /* `size` is sizeof(cf_codec) where the codec was compiled (D-51). */
