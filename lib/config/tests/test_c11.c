@@ -125,9 +125,10 @@ int main(void) {
     cf_builder*          b       = cf_build(NULL);
     cf_config*           c;
     int                  port = 0, small = 7;
-    long long            wide = 0;
-    bool                 tls  = false;
-    const char*          host = NULL;
+    long                 medium = 0;
+    long long            wide   = 0;
+    bool                 tls    = false;
+    const char*          host   = NULL;
 
     test_one_define();
     test_bounded_text();
@@ -138,6 +139,7 @@ int main(void) {
     c = cf_builder_create(b, &err);
     check(c != NULL, "created");
     check(cf_get(c, "server.port", &port) == CF_OK && port == 8080, "an int");
+    check(cf_get(c, "server.port", &medium) == CF_OK && medium == 8080L, "a long");
     check(cf_get(c, "big", &small) == CF_E_CONVERT && small == 7,
           "too big for an int: refused, and the int left alone");
     check(cf_get(c, "big", &wide) == CF_OK && wide == 5000000000LL,

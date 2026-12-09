@@ -2603,6 +2603,12 @@ the same ABI.
 The header gate compiles every public header standalone as C89, C11 and C23, where the
 compiler knows them.
 
+**Tests.** `unit.test_c11` [c-eleven-nonportable], `gate.headers` [non-msvc].
+
+These tests cover the C11 typed accessors and standalone header compilation.
+They do not establish the `stdatomic.h` fallback or diagnostic parity for
+`[[nodiscard]]` across compiler versions.
+
 ---
 
 ## D-54 — Create, update, delete: one edit, one transaction
