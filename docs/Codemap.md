@@ -41,24 +41,24 @@
 - cf_arena_capacity 326-328
 - cf_arena_is_fixed 330-332
 `lib/base/src/error.c`
-- cf_code_name 19-34
-- cf_code_description 36-51
-- cf_reason_name 53-68
-- typedef cf_reason_severity_size 81
-- typedef cf_reason_weakness_size 85
-- cf_reason_severity 90-95
-- cf_reason_weakness 97-102
-- cf_reason_description 104-119
-- cf_error_place_at 121-132
-- cf_error_place 134-136
-- text_block 151-163
-- text_release 165-173
-- text_put 179-277
-- text_len 280-284
-- cf_error_clear 286-295
-- cf_error_copy 297-316
-- cf_error_set 318-346
-- cf_error_set_long 348-389
+- cf_code_name 20-30
+- cf_code_description 32-42
+- cf_reason_name 44-54
+- typedef cf_reason_severity_size 67
+- typedef cf_reason_weakness_size 71
+- cf_reason_severity 76-81
+- cf_reason_weakness 83-88
+- cf_reason_description 90-100
+- cf_error_place_at 102-113
+- cf_error_place 115-117
+- text_block 132-144
+- text_release 146-154
+- text_put 160-258
+- text_len 261-265
+- cf_error_clear 267-276
+- cf_error_copy 278-297
+- cf_error_set 299-327
+- cf_error_set_long 329-370
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46

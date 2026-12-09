@@ -136,6 +136,25 @@ static void test_size(void) {
     check_text(cf_reason_weakness(last + 1), "", "unknown reason weakness");
 }
 
+/* The compact tables must preserve every public label and the fallbacks. */
+static void test_labels(void) {
+#define CF_CODE_X(sym, label, detail)                                                  \
+    check_text(cf_code_name(sym), label, "code name");                                 \
+    check_text(cf_code_description(sym), detail, "code description");
+#include "configforge/cf_code.def"
+#undef CF_CODE_X
+#define CF_REASON_X(sym, label, detail)                                                \
+    check_text(cf_reason_name(sym), label, "reason name");                             \
+    check_text(cf_reason_description(sym), detail, "reason description");
+#include "configforge/cf_reason.def"
+#undef CF_REASON_X
+    check_text(cf_code_name((cf_code)-1), "?", "invalid code name");
+    check_text(cf_code_description((cf_code)220), "unknown",
+               "invalid code description");
+    check_text(cf_reason_name(-1), "?", "invalid reason name");
+    check_text(cf_reason_description(220), "unknown", "invalid reason description");
+}
+
 /* Replacing an error may use a suffix of its own inline text. */
 static void test_inline_alias(void) {
     cf_error e = CF_ERROR_INIT;
@@ -639,6 +658,7 @@ int main(int argc, char** argv) {
     const char* only = argc > 1 ? argv[1] : NULL;
 
     test_size();
+    test_labels();
     test_inline_alias();
     if (only == NULL || strcmp(only, "size") != 0) {
         test_rows(only);

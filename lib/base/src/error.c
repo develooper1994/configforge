@@ -16,55 +16,41 @@
 #define ERROR_SIZE_2_0 (offsetof(cf_error, offset) + sizeof(size_t))
 #define ERROR_SIZE_HEAP (offsetof(cf_error, cfi_heap) + 3u * sizeof(char*))
 
+/* These contiguous enums and their tables use the same ordered definitions. */
 const char* cf_code_name(cf_code c) {
-    const char* result;
-
-    switch (c) {
-#define CF_CODE_X(sym, name, desc)                                                     \
-    case sym:                                                                          \
-        result = name;                                                                 \
-        break;
+    static const char* const labels[] = {
+#define CF_CODE_X(sym, name, desc) name,
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
-    default:
-        result = "?";
-        break;
-    }
-    return result;
+    };
+    const unsigned int index = (unsigned int)c;
+    const size_t       count = (sizeof labels) / (sizeof labels[0]);
+
+    return (index < count) ? labels[index] : "?";
 }
 
 const char* cf_code_description(cf_code c) {
-    const char* result;
-
-    switch (c) {
-#define CF_CODE_X(sym, name, desc)                                                     \
-    case sym:                                                                          \
-        result = desc;                                                                 \
-        break;
+    static const char* const labels[] = {
+#define CF_CODE_X(sym, name, desc) desc,
 #include "configforge/cf_code.def"
 #undef CF_CODE_X
-    default:
-        result = "unknown";
-        break;
-    }
-    return result;
+    };
+    const unsigned int index = (unsigned int)c;
+    const size_t       count = (sizeof labels) / (sizeof labels[0]);
+
+    return (index < count) ? labels[index] : "unknown";
 }
 
 const char* cf_reason_name(int reason) {
-    const char* result;
-
-    switch (reason) {
-#define CF_REASON_X(sym, name, desc)                                                   \
-    case sym:                                                                          \
-        result = name;                                                                 \
-        break;
+    static const char* const labels[] = {
+#define CF_REASON_X(sym, name, desc) name,
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
-    default:
-        result = "?";
-        break;
-    }
-    return result;
+    };
+    const unsigned int index = (unsigned int)reason;
+    const size_t       count = (sizeof labels) / (sizeof labels[0]);
+
+    return (index < count) ? labels[index] : "?";
 }
 
 /* One entry a reason, indexed by its value, in the order of cf_reason.def. */
@@ -102,20 +88,15 @@ const char* cf_reason_weakness(int reason) {
 }
 
 const char* cf_reason_description(int reason) {
-    const char* result;
-
-    switch (reason) {
-#define CF_REASON_X(sym, name, desc)                                                   \
-    case sym:                                                                          \
-        result = desc;                                                                 \
-        break;
+    static const char* const labels[] = {
+#define CF_REASON_X(sym, name, desc) desc,
 #include "configforge/cf_reason.def"
 #undef CF_REASON_X
-    default:
-        result = "unknown";
-        break;
-    }
-    return result;
+    };
+    const unsigned int index = (unsigned int)reason;
+    const size_t       count = (sizeof labels) / (sizeof labels[0]);
+
+    return (index < count) ? labels[index] : "unknown";
 }
 
 void cf_error_place_at(cf_error* e, int reason, unsigned int line, unsigned int col,
