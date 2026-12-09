@@ -1088,6 +1088,7 @@ static const struct {
     {"CFD019", "Fingerprint does not match the report's keys"},
     {"CFD021",
      "Misread: a key read that the contract does not have, or as another type"},
+    {"CFD022", "Sensitive value in a checked configuration file"},
     {"CFD023", "Defined but never read, over a set of reports"},
     {"VALUE", "Value differs between environments"},
     {"HISTORY", "Changed between one report of a sequence and the next"},
@@ -1400,6 +1401,38 @@ static void rule_sensitive_source(const report* r) {
                            "machine can read",
                            where);
             }
+        }
+    }
+}
+
+/* CFD022 works from origin and presence only. A checked file candidate
+   counts even if another value won or policy rejected it. Reuse the
+   sensitivity (including D-84) already carried by the report. */
+static void rule_secret_in_checked_file(const report* r) {
+    size_t i, j;
+
+    if (!r->predicted) {
+        return;
+    }
+    for (i = 0; i < r->nkeys; ++i) {
+        const rkey* k = &r->keys[i];
+        char        name[CF_KEY_MAX];
+
+        if (!k->sensitive) {
+            continue;
+        }
+        doctor_key_name(k, name, sizeof name);
+        for (j = 0; j < k->nc; ++j) {
+            const cand* c = &k->c[j];
+            const rsrc* s = doctor_find_source(r, c->source);
+            if (c->synthesized || c->is_default || s == NULL || s->kind == NULL ||
+                strcmp(s->kind, "file") != 0) {
+                continue;
+            }
+            finding_at(r->D, "CFD022", "error", name, c->at,
+                       "sensitive value supplied by a checked file at %s; use the "
+                       "environment, a secrets directory or a credentials source",
+                       (c->at != NULL) ? c->at : s->name);
         }
     }
 }
@@ -1986,7 +2019,7 @@ static const lint_entry g_lint_rules[] = {
     {rule_deprecated, NULL},  {rule_empty, NULL},
     {rule_truncated, NULL},   {rule_default_only, "CFD008"},
     {rule_unread, "CFD018"},  {rule_fingerprint, NULL},
-    {rule_misread, NULL}};
+    {rule_misread, NULL},     {rule_secret_in_checked_file, NULL}};
 
 const char* doctor_predicted_rule(size_t index) {
     size_t i;

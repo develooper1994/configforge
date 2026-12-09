@@ -189,3 +189,67 @@ check_sarif("${out}" 3 0)
 if(NOT fingerprint STREQUAL first)
   message(FATAL_ERROR "moving a line changed the finding identity")
 endif()
+
+# Y-37: only file-origin presence is reported, even for a shadowed value.
+file(WRITE "${WORK}/secrets.toml"
+     "db.password = \"synthetic-value-a\"\ndb.pasword = \"synthetic-value-b\"\nserver.port = 80\n")
+file(WRITE "${WORK}/override.toml" "db.password = \"synthetic-value-c\"\n")
+execute_process(
+  COMMAND "${GEN}" check --schema "${schema}" --report secrets.json
+          --unknown warn secrets.toml override.toml
+  WORKING_DIRECTORY "${WORK}" RESULT_VARIABLE rc OUTPUT_VARIABLE out
+  ERROR_VARIABLE err)
+if(NOT rc EQUAL 0 OR "${out}${err}" MATCHES "synthetic-value-")
+  message(FATAL_ERROR "predicted report generation failed or disclosed a value")
+endif()
+execute_process(
+  COMMAND "${DOCTOR}" lint secrets.json
+  WORKING_DIRECTORY "${WORK}" RESULT_VARIABLE rc OUTPUT_VARIABLE out
+  ERROR_VARIABLE err)
+if(NOT rc EQUAL 1 OR "${out}${err}" MATCHES "synthetic-value-")
+  message(FATAL_ERROR "expected a nonzero finding exit without disclosed values")
+endif()
+foreach(case "db.password;secrets;1" "db.pasword;secrets;2"
+             "db.password;override;1")
+  list(GET case 0 key)
+  list(GET case 1 file)
+  list(GET case 2 line)
+  if(NOT out MATCHES "CFD022 +error[^\n]*${key}[^\n]*${file}[.]toml:${line}")
+    message(FATAL_ERROR "missing CFD022 for ${key} at ${file}:${line}")
+  endif()
+endforeach()
+if(out MATCHES "CFD022[^\n]*server[.]port")
+  message(FATAL_ERROR "CFD022 warned about a public setting")
+endif()
+file(WRITE "${WORK}/warning.txt" "CFD022 warning\n")
+execute_process(
+  COMMAND "${DOCTOR}" lint secrets.json --severity warning.txt --fail-on never
+  WORKING_DIRECTORY "${WORK}" RESULT_VARIABLE rc OUTPUT_VARIABLE out
+  ERROR_VARIABLE err)
+if(NOT rc EQUAL 0 OR err MATCHES "synthetic-value-")
+  message(FATAL_ERROR "expected a successful override without disclosed values")
+endif()
+if(NOT out MATCHES "CFD022 +warning" OR out MATCHES "CFD022 +error|synthetic-value-")
+  message(FATAL_ERROR "CFD022 ignored severity override or disclosed a value")
+endif()
+file(READ "${WORK}/secrets.json" report)
+if(report MATCHES "synthetic-value-")
+  message(FATAL_ERROR "the blind report disclosed a value")
+endif()
+string(REGEX REPLACE "\"predicted\"[ \t]*:[ \t]*true" "\"predicted\":false"
+                     observed "${report}")
+file(WRITE "${WORK}/observed-secrets.json" "${observed}")
+run_doctor(observed-secrets.json)
+if(out MATCHES "CFD022|synthetic-value-")
+  message(FATAL_ERROR "CFD022 ran on an observed report or disclosed a value")
+endif()
+string(REGEX REPLACE "\"kind\"[ \t]*:[ \t]*\"file\"" "\"kind\":\"env\""
+                     env "${report}")
+if(env STREQUAL report)
+  message(FATAL_ERROR "did not exercise the source-kind exclusion")
+endif()
+file(WRITE "${WORK}/env-secrets.json" "${env}")
+run_doctor(env-secrets.json)
+if(out MATCHES "CFD022|synthetic-value-")
+  message(FATAL_ERROR "CFD022 treated an environment source as a checked file")
+endif()
