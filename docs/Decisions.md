@@ -6727,3 +6727,15 @@ distinguishes source-controlled safeguards from GitHub settings and
 historical scores. No score is inferred when the public data is absent.
 
 **Tests.** `gate.scorecard`.
+
+## D-216 — A sensitive value in a checked file has its own finding
+
+A predicted report can show that a checked file supplied a candidate for a
+key marked sensitive or kept as a sensitive typo under [D-84](#d-84-an-undefined-key-named-like-a-secret-is-kept-as-one).
+CFD022 is an error even if the file candidate did not win. It uses source
+kind and presence, so defaults, synthesized candidates, non-file sources
+and observed reports are excluded. It prints only the key and location,
+never a value, digest or length. It does not guess about version control
+or scan values for patterns. Repository-wide secret scanning is separate.
+
+**Tests.** `doctor.predicted`.

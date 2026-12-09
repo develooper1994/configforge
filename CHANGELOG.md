@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Doctor reports checked-file candidates for sensitive settings without disclosing their values (Y-37, D-216).
 - Doctor names the rules disabled for predicted reports; SARIF includes available columns and stable partial fingerprints (Y-35, D-215).
 - CI checks Cortex-M4 component sizes against a dedicated baseline; the README shows the per-part savings on Cortex-M4 and x86-64 (L-18b, D-157).
 - The benchmark reports costs that grow with size or stand out among formats (P-6, D-165).
