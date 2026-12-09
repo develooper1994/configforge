@@ -5,6 +5,9 @@
 #include "touch.h"
 
 #include <configforge/cf_serialize.h>
+#ifdef CFB_CONFIG_LOOKUP
+#include <configforge/configforge.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -149,15 +152,90 @@ bool parse_xml(const char* p, size_t n, bool s, Touch& t) {
 }
 #endif
 
+#ifdef CFB_CONFIG_LOOKUP
+// This measures the ordinary snapshot used by clients, not the raw event
+// reader above. A build includes all the work needed to serve lookups.
+bool lookup_scalar(const cf_config* c, const LookupKey& key, Touch& t) {
+    const char* path = key.path.c_str();
+    switch (key.kind) {
+    case SK_STR: {
+        const char* value;
+        size_t      len;
+        if (cf_try_text(c, path, &value, &len) != CF_OK)
+            return false;
+        touch_string(t, len);
+        return true;
+    }
+    case SK_INT: {
+        cf_i64 value;
+        if (cf_try_int(c, path, &value) != CF_OK)
+            return false;
+        touch_int(t, (int64_t)value);
+        return true;
+    }
+    case SK_REAL: {
+        double value;
+        if (cf_try_real(c, path, &value) != CF_OK)
+            return false;
+        touch_real(t, value);
+        return true;
+    }
+    case SK_BOOL: {
+        cf_bool value;
+        if (cf_try_bool(c, path, &value) != CF_OK)
+            return false;
+        ++t.bools;
+        return true;
+    }
+    case SK_NULL:
+        if (cf_type_of(c, path) != CF_TYPE_NULL || !cf_has(c, path))
+            return false;
+        ++t.nulls;
+        return true;
+    }
+    return false;
+}
+
+template <const char* Format>
+size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys,
+              Touch& t) {
+    cf_builder* b = cf_build(nullptr);
+    if (!b || !cf_builder_document(b, "bench", CF_RANK_USER_FILE, p, n, Format, 0)) {
+        cf_builder_abort(b);
+        return SIZE_MAX;
+    }
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = cf_builder_create(b, &err);
+    if (!c)
+        return SIZE_MAX;
+    size_t found = 0;
+    for (size_t i = 0; i < nkeys; ++i)
+        if (lookup_scalar(c, keys[i], t))
+            ++found;
+    cf_config_free(c);
+    return found;
+}
+
+constexpr char fmt_json[] = "json";
+constexpr char fmt_yaml[] = "yaml";
+constexpr char fmt_toml[] = "toml";
+constexpr char fmt_cbor[] = "cbor";
+#define CFB_LOOKUP(format) , lookup<fmt_##format>
+#else
+#define CFB_LOOKUP(format)
+#endif
+
 const Adapter a_json = {"configforge", "configforge", "json", CFB_CF_VERSION,
-                        parse_json};
+                        parse_json CFB_LOOKUP(json)};
 const Adapter a_yaml = {"configforge", "configforge", "yaml", CFB_CF_VERSION,
-                        parse_yaml};
+                        parse_yaml CFB_LOOKUP(yaml)};
 const Adapter a_toml = {"configforge", "configforge", "toml", CFB_CF_VERSION,
-                        parse_toml};
+                        parse_toml CFB_LOOKUP(toml)};
 const Adapter a_cbor = {"configforge", "configforge", "cbor", CFB_CF_VERSION,
-                        parse_cbor};
-const Adapter a_ini  = {"configforge", "configforge", "ini", CFB_CF_VERSION, parse_ini};
+                        parse_cbor CFB_LOOKUP(cbor)};
+// INI/XML codecs expose text; a normal snapshot infers untyped values, so
+// it cannot be compared against the leaf kinds from those document codecs.
+const Adapter a_ini = {"configforge", "configforge", "ini", CFB_CF_VERSION, parse_ini};
 Registrar     r1(&a_json), r2(&a_yaml), r3(&a_toml), r4(&a_cbor), r5(&a_ini);
 #if CFB_WITH_XML
 const Adapter a_xml = {"configforge", "configforge", "xml", CFB_CF_VERSION, parse_xml};

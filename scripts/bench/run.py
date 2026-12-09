@@ -74,12 +74,17 @@ def utc(ts=None):
 
 # ---- the documents --------------------------------------------------------
 
-def emit_docs(cfbench, docs, sizes):
+def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False):
     """Writes the documents of `sizes` into `docs`; {file: (bytes, fnv)}."""
     os.makedirs(docs, exist_ok=True)
     lines = {}
     for s in sizes:
-        r = sh([cfbench, "--emit-docs", docs, "--size", str(s)])
+        cmd = [cfbench, "--emit-docs", docs, "--size", str(s)]
+        if lookup and s == 16:
+            cmd.append("--lookup-keys")
+        if lookup_only:
+            cmd.extend(("--only-doc", "mixed"))
+        r = sh(cmd)
         if r.returncode != 0:
             sys.exit(f"run: cf_bench --emit-docs failed: {r.stderr.strip()}")
         for ln in r.stdout.splitlines():
@@ -101,10 +106,10 @@ def doc_info(file):
     return fmt, name, size
 
 
-def adapters_of(compare):
-    r = sh([compare, "--list"])
+def adapters_of(compare, list_option="--list"):
+    r = sh([compare, list_option])
     if r.returncode != 0:
-        sys.exit("run: cfb_compare --list failed")
+        sys.exit(f"run: cfb_compare {list_option} failed")
     return [json.loads(ln) for ln in r.stdout.splitlines() if ln.strip()]
 
 
@@ -145,13 +150,15 @@ def cell(adapter, fmt, doc, size, mode):
     return {"lib": adapter, "format": fmt, "doc": doc, "size_mib": size, "mode": mode}
 
 
-def run_cells(args, compare, docs, adapters, kind):
+def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_only=False):
     cells = []
     work = tempfile.mkdtemp(prefix="cfb-run-")
-    files = sorted(f for f in os.listdir(docs) if not f.endswith(".idx"))
+    files = sorted(f for f in os.listdir(docs) if not f.endswith((".idx", ".keys")))
     sizes = [int(s) for s in args.sizes.split(",")]
     for f in files:
         fmt, name, size = doc_info(f)
+        if lookup_only and (size != 16 or name != "mixed"):
+            continue
         if size not in sizes and not (size == 1 and name == "yaml-aliases"):
             continue
         if kind == "quick":
@@ -185,6 +192,11 @@ def run_cells(args, compare, docs, adapters, kind):
                     modes.append("cold")
             if args.mixed_only:
                 modes = [m for m in modes if m in ("speed", "cold")]
+            if (kind == "full" and size == 16 and name == "mixed"
+                    and (ad["adapter"], fmt) in lookup_adapters):
+                modes.append("lookup")
+            if lookup_only:
+                modes = [mode for mode in modes if mode == "lookup"]
             for mode in modes:
                 c = cell(ad["adapter"], fmt, name, size, mode)
                 if mode == "speed" or mode == "cold":
@@ -200,6 +212,10 @@ def run_cells(args, compare, docs, adapters, kind):
                     c["instructions"] = instructions(compare, ad["adapter"], path, work)
                 elif mode == "memory":
                     c.update(run_json([compare, "--lib", ad["adapter"], "--doc", path, "--mode", "memory"]))
+                elif mode == "lookup":
+                    cmd = [compare, "--lib", ad["adapter"], "--doc", path, "--mode", "lookup",
+                           "--keys", path + ".keys", "--reps", str(args.reps or 9)]
+                    c.update(run_json(cmd))
                 c.pop("strict", None)
                 c.update({"lib": ad["adapter"], "format": fmt, "doc": name, "file": f,
                           "size_mib": size, "mode": mode})
@@ -387,9 +403,17 @@ def main(argv):
     ap.add_argument("--flags", default="shipped")
     ap.add_argument("--only", default="")
     ap.add_argument("--mixed-only", action="store_true")
+    ap.add_argument("--lookup-only", action="store_true",
+                    help="validate only typed lookup on mixed 16 MiB, without size or probe runs")
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--keep-docs", action="store_true")
     args = ap.parse_args(argv)
+    if args.lookup_only:
+        if args.scope != "full" or args.check or args.write_probes or args.cold:
+            ap.error("--lookup-only requires --scope full without probe or cold options")
+        if args.sizes not in (None, "16"):
+            ap.error("--lookup-only uses exactly the mixed 16 MiB documents")
+        args.sizes = "16"
 
     compare = args.compare or (os.path.join(args.build, "cfb_compare") if args.build else None)
     if args.write_probes:
@@ -413,7 +437,14 @@ def main(argv):
         args.sizes = "1,4" if args.scope == "quick" else "1,16,256"
     sizes = [int(s) for s in args.sizes.split(",")]
     need = sorted(set(([1, 4] if args.scope == "quick" else sizes) + ([1] if args.scope == "full" else [])))
-    emit_docs(args.cfbench, docs, need)
+    if args.lookup_only:
+        need = [16]
+    emit_docs(args.cfbench, docs, need, lookup=args.scope == "full",
+              lookup_only=args.lookup_only)
+    lookup_adapters = (
+        {(ad["adapter"], ad["format"]) for ad in adapters_of(compare, "--list-lookup")}
+        if args.scope == "full" else ()
+    )
 
     result = {
         "schema": 1,
@@ -424,14 +455,17 @@ def main(argv):
         "machine": machine(),
         "compiler": compiler_info(build, args.flags),
         "libraries": libraries(adapters),
-        "cells": run_cells(args, compare, docs, adapters, args.scope),
+        "cells": run_cells(args, compare, docs, adapters, args.scope, lookup_adapters,
+                           lookup_only=args.lookup_only),
     }
-    if args.scope == "full":
+    if args.lookup_only:
+        result["selection"] = "lookup-only"
+    elif args.scope == "full":
         result["sizes"] = size_rows(build)
         result["probes"] = probes(compare)
     if not args.keep_docs and not args.docs:
         shutil.rmtree(docs, ignore_errors=True)
-    out = args.out or f"results-{args.scope}.json"
+    out = args.out or ("results-lookup.json" if args.lookup_only else f"results-{args.scope}.json")
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(result, f, indent=1)
         f.write("\n")

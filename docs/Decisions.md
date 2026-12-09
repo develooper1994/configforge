@@ -171,6 +171,7 @@ gets reopened every six months.
 | D-134 | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
 | D-138 | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
 | D-139 | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
+| D-155 | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | D-156 | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | D-157 | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
 | D-175 | Sizing is a mode of the builder | — | **Decided**; built in M-10. |
@@ -6185,6 +6186,24 @@ the call data (a race needs a race detector; `test_threads` holds the readers).
 **Status.** Built: K-9h.
 
 **Tests.** `work.guarantees`, `gate.guarantees`.
+
+## D-155 — Lookup is measured on the keys of the document, parse included
+
+**Decision.** Benchmark parse plus native lookup against the same adapter's
+parse-only path, warmed and timed separately. Full runs sample at most 1,000
+scalar paths from each emitted `mixed` 16 MiB document, without changing quick
+cells. The key file has one dotted path and expected kind per line. Arrays use
+decimal path components, and a literal dot in a member is not representable
+in this manifest. Every requested scalar must be found with the stated kind.
+A negative timing difference is noise; a refusal gets no timing on the page.
+
+**Rejected.** Timing in a prebuilt tree can hide lazy indexing. An event
+reader that walks the document or a parser that loses the requested scalar
+kinds is not a native typed lookup adapter.
+
+**Status.** Decided; L-15a acceptance is tracked separately.
+
+**Tests.** `bench.page`.
 
 ## D-156 — Other byte orders and word sizes run under qemu-user in one matrix job
 

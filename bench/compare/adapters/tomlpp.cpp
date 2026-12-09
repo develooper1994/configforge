@@ -51,7 +51,53 @@ bool parse(const char* p, size_t n, bool, Touch& t) {
     return true;
 }
 
-const Adapter a = {"tomlpp", "tomlpp", "toml", CFB_VERSION, parse};
+const toml::node* find(const toml::node* n, std::string_view path) {
+    while (n != nullptr) {
+        size_t dot  = path.find('.');
+        auto   part = path.substr(0, dot);
+        if (part.empty())
+            return nullptr;
+        if (const auto* tab = n->as_table()) {
+            n = tab->get(part);
+        } else if (const auto* arr = n->as_array()) {
+            size_t index;
+            if (!cfb_lookup_index(part, index))
+                return nullptr;
+            n = arr->get(index);
+        } else {
+            return nullptr;
+        }
+        if (dot == std::string_view::npos)
+            return n;
+        path.remove_prefix(dot + 1);
+    }
+    return nullptr;
+}
+
+size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys,
+              Touch& t) {
+    auto r = toml::parse(std::string_view(p, n));
+    if (!r)
+        return SIZE_MAX;
+    size_t found = 0;
+    for (size_t i = 0; i < nkeys; ++i) {
+        const auto* node = find(&r.table(), keys[i].path);
+        if (node == nullptr)
+            continue;
+        const auto kind = keys[i].kind;
+        if ((kind == SK_STR && node->is_string()) ||
+            (kind == SK_BOOL && node->is_boolean()) ||
+            (kind == SK_INT && node->is_integer()) ||
+            (kind == SK_REAL && node->is_floating_point())) {
+            ++found;
+            walk(*node, t); // proven scalar, so no traversal
+        }
+    }
+    return found;
+}
+
+const Adapter a = {"tomlpp", "tomlpp", "toml", CFB_VERSION,
+                   parse CFB_LOOKUP_CALLBACK(lookup)};
 Registrar     r(&a);
 
 } // namespace

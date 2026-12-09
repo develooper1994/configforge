@@ -5,6 +5,7 @@
 # libraries. A row is its file size less that of the same program with an
 # empty adapter. Read by scripts/bench/run.py.
 set(size_flags -Wl,--gc-sections -Wl,-s)
+add_compile_definitions(CFB_PARSE_ONLY=1)
 
 add_executable(size_empty main.cpp empty.cpp ../registry.cpp)
 target_include_directories(size_empty PRIVATE ..)
