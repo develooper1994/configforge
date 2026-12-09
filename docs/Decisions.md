@@ -6259,6 +6259,13 @@ checks it: an entry that matches no test fails the job, and an entry naming
 
 **Status.** Built: L-17.
 
+**Tests.** `unit.test_cbor`, `unit.test_tlv`, `unit.test_image`.
+
+The native suite checks the same formats. The cross-target jobs run these
+tests on s390x, i386 and armv7 under qemu-user. The separate skip-list
+checker tests which exclusions are allowed; a native pass alone does not
+establish emulated coverage.
+
 ## D-157 — The Cortex-M numbers come from a cross build of the library alone
 
 The Cortex-M build is held to numbers although no device or emulator runs the
