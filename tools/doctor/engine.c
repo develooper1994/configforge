@@ -12,6 +12,7 @@
 
 #include "engine.h"
 
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -208,6 +209,13 @@ static cf_bool parse(report* r, const cf_blob* blob, cf_error* err) {
     r->mode        = text_at(&r->doc, "mode");
     r->profile     = text_at(&r->doc, "profile");
     r->fingerprint = text_at(&r->doc, "fingerprint");
+    {
+        const cf_value* predicted = cf_ks_get(&r->doc, "predicted", 9);
+        r->predicted =
+            (predicted != NULL && predicted->type == CF_TYPE_BOOL && predicted->u.b)
+                ? CF_TRUE
+                : CF_FALSE;
+    }
 
     /* The sources, so a rule can ask what kind a source is and where it
        ranks. Counted first, like everything else here, so there is no
@@ -528,14 +536,32 @@ const rsrc* doctor_find_source(const report* r, const char* name) {
     return NULL;
 }
 
+/* Read a bounded decimal coordinate without overflowing a signed long. */
+static cf_bool place_decimal(const char* start, const char* end, long* number) {
+    long value = 0;
+    for (; start != end; ++start) {
+        int digit = *start - '0';
+        if (!cf_is_digit(*start) || value > (LONG_MAX - digit) / 10L) {
+            return CF_FALSE;
+        }
+        value = value * 10L + digit;
+    }
+    *number = value;
+    return CF_TRUE;
+}
+
 /* Where inside its origin a candidate was set: "app.ini:14:3" is
    app.ini at line 14, "argv[3]" is the command line at position 3. The
    origin's length is returned through `len`. False for an origin with
    no position in it, such as an environment variable, which can occur
    only once. Read from the right, so "C:\app.ini:14:3" keeps its
    drive letter. */
-cf_bool doctor_place_of(const char* at, size_t* len, long* pos) {
-    size_t n, i, colon = 0, seen = 0;
+cf_bool doctor_place_of(const char* at, size_t* len, long* pos, long* column) {
+    size_t n, i, colon = 0, last = 0, seen = 0;
+
+    if (column != NULL) {
+        *column = 0;
+    }
 
     if (at == NULL) {
         return CF_FALSE;
@@ -543,14 +569,7 @@ cf_bool doctor_place_of(const char* at, size_t* len, long* pos) {
     n = strlen(at);
     if (n > 6 && memcmp(at, "argv[", 5) == 0 && at[n - 1] == ']') {
         *len = 4;
-        *pos = 0;
-        for (i = 5; i + 1 < n; ++i) {
-            if (!cf_is_digit(at[i])) {
-                return CF_FALSE;
-            }
-            *pos = *pos * 10 + (at[i] - '0');
-        }
-        return CF_TRUE;
+        return place_decimal(at + 5, at + n - 1, pos);
     }
     /* Up to two numeric fields at the end, line and then column. The
        line is the leftmost of them. */
@@ -565,15 +584,21 @@ cf_bool doctor_place_of(const char* at, size_t* len, long* pos) {
         }
         --i;
         colon = i;
+        if (seen == 0) {
+            last = i;
+        }
         ++seen;
     }
     if (seen == 0) {
         return CF_FALSE;
     }
     *len = colon;
-    *pos = 0;
-    for (i = colon + 1; i < n && cf_is_digit(at[i]); ++i) {
-        *pos = *pos * 10 + (at[i] - '0');
+    if (!place_decimal(at + colon + 1, at + ((seen == 2) ? last : n), pos)) {
+        return CF_FALSE;
+    }
+    if (seen == 2 && column != NULL) {
+        /* A column out of range does not make a valid line unusable. */
+        (void)place_decimal(at + last + 1, at + n, column);
     }
     return CF_TRUE;
 }
@@ -1160,7 +1185,9 @@ static void rule_dead_source(const report* r) {
    then a key outside them is either a typo or a setting the program
    stopped reading. */
 static void rule_undefined(const report* r) {
-    size_t i, defined = 0;
+    size_t    i, defined = 0;
+    size_t    hint_budget = 32;
+    cf_defset hints;
 
     for (i = 0; i < r->nkeys; ++i) {
         if (r->keys[i].defined) {
@@ -1170,16 +1197,49 @@ static void rule_undefined(const report* r) {
     if (defined == 0) {
         return; /* Tier 0: there is no contract to be outside of. */
     }
+    /* A predicted report can guide the author to a likely spelling.
+       Reuse the contract's distance calculation, but keep the optional
+       work bounded and never suggest a hidden name. Only key fields are
+       needed by cf_defset_nearest. Larger reports keep the usual finding. */
+    memset(&hints, 0, sizeof hints);
+    if (r->predicted && defined <= 64) {
+        hints.defs = (cf_def*)cf_arena_alloc(r->arena, defined * sizeof hints.defs[0]);
+        if (hints.defs != NULL) {
+            memset(hints.defs, 0, defined * sizeof hints.defs[0]);
+            for (i = 0; i < r->nkeys; ++i) {
+                if (r->keys[i].defined && !r->keys[i].hidden &&
+                    r->keys[i].keylen <= 128) {
+                    size_t n   = r->keys[i].keylen;
+                    char*  key = (char*)cf_arena_alloc(r->arena, n + 1);
+                    if (key != NULL) {
+                        memcpy(key, r->keys[i].key, n);
+                        key[n]                        = '\0';
+                        hints.defs[hints.count++].key = key;
+                    }
+                }
+            }
+        }
+    }
     for (i = 0; i < r->nkeys; ++i) {
-        char name[CF_KEY_MAX];
-        if (r->keys[i].defined) {
+        const rkey*   k    = &r->keys[i];
+        const cf_def* near = NULL;
+        char          name[CF_KEY_MAX];
+        if (k->defined) {
             continue;
         }
-        doctor_key_name(&r->keys[i], name, sizeof name);
-        finding_at(r->D, "CFD005", "warning", name,
-                   (r->keys[i].nc > 0) ? r->keys[i].c[0].at : NULL,
-                   "no definition for this key; either it is a typo or the "
-                   "program stopped reading it");
+        doctor_key_name(k, name, sizeof name);
+        if (hints.count != 0 && hint_budget != 0 && !k->hidden && k->keylen <= 128) {
+            --hint_budget;
+            near = cf_defset_nearest(&hints, k->key, k->keylen, NULL);
+        }
+        if (near != NULL) {
+            finding_at(r->D, "CFD005", "warning", name, (k->nc > 0) ? k->c[0].at : NULL,
+                       "no definition for this key; did you mean '%s'?", near->key);
+        } else {
+            finding_at(r->D, "CFD005", "warning", name, (k->nc > 0) ? k->c[0].at : NULL,
+                       "no definition for this key; either it is a typo or the "
+                       "program stopped reading it");
+        }
     }
 }
 
@@ -1270,7 +1330,7 @@ static void rule_unreachable(const report* r) {
 
             if (c->synthesized || c->outcome == NULL ||
                 strcmp(c->outcome, "shadowed") != 0 ||
-                !doctor_place_of(c->at, &clen, &cpos)) {
+                !doctor_place_of(c->at, &clen, &cpos, NULL)) {
                 continue;
             }
             for (m = 0; m < k->nc; ++m) {
@@ -1279,7 +1339,7 @@ static void rule_unreachable(const report* r) {
                 long        dpos;
                 if (m == j || d->synthesized || d->source == NULL ||
                     c->source == NULL || strcmp(d->source, c->source) != 0 ||
-                    !doctor_place_of(d->at, &dlen, &dpos) || dlen != clen ||
+                    !doctor_place_of(d->at, &dlen, &dpos, NULL) || dlen != clen ||
                     memcmp(d->at, c->at, clen) != 0 || dpos <= cpos) {
                     continue;
                 }
@@ -1913,12 +1973,33 @@ static void rule_misread(const report* r) {
 typedef void (*lint_rule)(const report*);
 typedef void (*diff_rule)(const report*, const report*);
 
-static const lint_rule g_lint_rules[] = {
-    rule_unreachable, rule_dead_source, rule_required,
-    rule_refused,     rule_policy,      rule_sensitive_source,
-    rule_inversion,   rule_undefined,   rule_deprecated,
-    rule_empty,       rule_truncated,   rule_default_only,
-    rule_unread,      rule_fingerprint, rule_misread};
+typedef struct lint_entry {
+    lint_rule   run;
+    const char* observed_only;
+} lint_entry;
+
+static const lint_entry g_lint_rules[] = {
+    {rule_unreachable, NULL}, {rule_dead_source, NULL},
+    {rule_required, NULL},    {rule_refused, NULL},
+    {rule_policy, NULL},      {rule_sensitive_source, "CFD007"},
+    {rule_inversion, NULL},   {rule_undefined, NULL},
+    {rule_deprecated, NULL},  {rule_empty, NULL},
+    {rule_truncated, NULL},   {rule_default_only, "CFD008"},
+    {rule_unread, "CFD018"},  {rule_fingerprint, NULL},
+    {rule_misread, NULL}};
+
+const char* doctor_predicted_rule(size_t index) {
+    size_t i;
+    for (i = 0; i < sizeof g_lint_rules / sizeof g_lint_rules[0]; ++i) {
+        if (g_lint_rules[i].observed_only != NULL) {
+            if (index == 0) {
+                return g_lint_rules[i].observed_only;
+            }
+            --index;
+        }
+    }
+    return NULL;
+}
 
 static const diff_rule g_diff_rules[] = {rule_origin_drift, rule_shadow_divergence,
                                          rule_default_drift, rule_value_diff};
@@ -1932,7 +2013,9 @@ void doctor_lint_reports(const report* r) {
         (void)only_prepare(r->D, r);
     }
     for (i = 0; i < sizeof g_lint_rules / sizeof g_lint_rules[0]; ++i) {
-        g_lint_rules[i](r);
+        if (!r->predicted || g_lint_rules[i].observed_only == NULL) {
+            g_lint_rules[i].run(r);
+        }
     }
     only_done(r->D);
     r->D->profile = NULL;
