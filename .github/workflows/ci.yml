@@ -56,6 +56,7 @@ jobs:
       core: ${{ steps.what.outputs.core }}
       full: ${{ steps.what.outputs.full }}
       arm_sizes: ${{ steps.what.outputs.arm_sizes }}
+      x87: ${{ steps.what.outputs.x87 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -67,7 +68,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          code=false; workflows=false; full=false; skip=false; arm_sizes=false
+          code=false; workflows=false; full=false; skip=false; arm_sizes=false; x87=false
           case "$GITHUB_EVENT_NAME" in
             schedule)
               last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || last=
@@ -96,6 +97,10 @@ jobs:
                  grep -Eq '^(scripts/check/sizes\.cmake|docs/sizes-cortexm\.txt|cmake/toolchains/arm-none-eabi\.cmake|tests/matrix/sizes-arm\.cmake)$' "$RUNNER_TEMP/changed"; then
                 arm_sizes=true
               fi
+              if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+                 grep -Eq '^(lib/numeric/(src/numeric\.c|tests/test_numeric\.c)|cmake/toolchains/i386-linux\.cmake)$' "$RUNNER_TEMP/changed"; then
+                x87=true
+              fi
             else
               code=true
             fi
@@ -103,7 +108,7 @@ jobs:
           core=false
           if [ "$code" = true ] || [ "$workflows" = true ] || [ "$full" = true ]; then core=true; fi
           gates=true; [ "$skip" = true ] && gates=false
-          { echo "gates=$gates"; echo "core=$core"; echo "full=$full"; echo "arm_sizes=$arm_sizes"; } >> "$GITHUB_OUTPUT"
+          { echo "gates=$gates"; echo "core=$core"; echo "full=$full"; echo "arm_sizes=$arm_sizes"; echo "x87=$x87"; } >> "$GITHUB_OUTPUT"
           echo "gates=$gates core=$core full=$full (code=$code workflows=$workflows)"
   gates:
     needs: changes
@@ -302,15 +307,24 @@ jobs:
   # cannot run are named, with a reason, in scripts/check/targets-skip.txt.
   targets:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.x87 == 'true'
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        target: [s390x, i386, armv7]
+        target: ${{ fromJSON(needs.changes.outputs.full == 'true' && '["s390x","i386","armv7"]' || '["i386"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: sudo apt-get update && sudo apt-get install -y qemu-user gcc-s390x-linux-gnu gcc-i686-linux-gnu gcc-arm-linux-gnueabihf
+      - env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          case "$TARGET" in
+            i386) cc=gcc-i686-linux-gnu ;;
+            s390x) cc=gcc-s390x-linux-gnu ;;
+            armv7) cc=gcc-arm-linux-gnueabihf ;;
+            *) exit 1 ;;
+          esac
+          sudo apt-get update && sudo apt-get install -y qemu-user "$cc"
       - run: python3 -m unittest scripts/check/test_targets_skip.py
       - run: cmake -S . -B build-${{ matrix.target }} --toolchain cmake/toolchains/${{ matrix.target }}-linux.cmake -DCMAKE_BUILD_TYPE=Release -DCF_WITH_CXX=OFF -DCF_BUILD_TOOLS=OFF -DCF_BUILD_EXAMPLES=OFF
       - run: cmake --build build-${{ matrix.target }} -j 4
@@ -321,6 +335,16 @@ jobs:
           # argument would not.
           skip=$(python3 scripts/check/targets_skip.py tests-${{ matrix.target }}.txt)
           sh scripts/check/ctest_annotations.sh build-${{ matrix.target }} --output-on-failure -j 4 -E "$skip"
+      - name: Run the i386 numeric test with explicit x87 evaluation
+        if: matrix.target == 'i386'
+        run: |
+          printf '\n' | i686-linux-gnu-gcc -mfpmath=387 -dM -E -x c - |
+            grep -Fx '#define __FLT_EVAL_METHOD__ 2'
+          cmake -S . -B build-x87 --toolchain cmake/toolchains/i386-linux.cmake \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-mfpmath=387 -D_FILE_OFFSET_BITS=64" \
+            -DCF_WITH_CXX=OFF -DCF_BUILD_TOOLS=OFF -DCF_BUILD_EXAMPLES=OFF
+          cmake --build build-x87 --target test_numeric -j 4
+          ctest --test-dir build-x87 --no-tests=error --output-on-failure -R '^unit.test_numeric$'
 
   cortex-m:
     needs: changes

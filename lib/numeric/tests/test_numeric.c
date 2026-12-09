@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <locale.h>
+#include <math.h>
 
 #include "cf_test.h"
 
@@ -95,13 +96,25 @@ static void test_f64_format(void) {
 }
 
 static void test_f64_parse(void) {
-    double d;
+    double          d;
+    volatile double tenth      = 0.1;
+    volatile double thousandth = 0.001;
+    /* This product rounds down with a 64-bit intermediate and up with
+       a single binary64 rounding. The reference has an exact significand. */
+    const double      once       = ldexp(6848000846785127.0, 73);
+    const double      quotient   = ldexp(4768933587769379.0, -39);
+    static const char sample[]   = "6467753934704206e22";
+    static const char division[] = "8674639662366425e-12";
 
-    check(cf_text_to_f64("0.1", 3, &d, NULL) && d == 0.1, "parse 0.1");
+    check(cf_text_to_f64("0.1", 3, &d, NULL) && d == tenth, "parse 0.1");
     check(cf_text_to_f64("1.0", 3, &d, NULL) && d == 1.0, "parse 1.0");
     check(cf_text_to_f64("-2.5", 4, &d, NULL) && d == -2.5, "parse -2.5");
     check(cf_text_to_f64("1e3", 3, &d, NULL) && d == 1000.0, "parse 1e3");
-    check(cf_text_to_f64("1E-3", 4, &d, NULL) && d == 0.001, "parse 1E-3");
+    check(cf_text_to_f64("1E-3", 4, &d, NULL) && d == thousandth, "parse 1E-3");
+    check(cf_text_to_f64(sample, sizeof sample - 1u, &d, NULL) && d == once,
+          "round large decimal once");
+    check(cf_text_to_f64(division, sizeof division - 1u, &d, NULL) && d == quotient,
+          "round decimal quotient once");
     check(cf_text_to_f64(".5", 2, &d, NULL) && d == 0.5, "parse .5");
     check(cf_text_to_f64("5.", 2, &d, NULL) && d == 5.0, "parse 5.");
     check(!cf_text_to_f64("", 0, &d, NULL), "reject empty");
