@@ -554,8 +554,8 @@ Each rule has a stable identifier so it can be suppressed individually. Rules ma
 | CFD004 | **Missing required.** Required key resolves to nothing. | error | yes |
 | CFD005 | **Undefined key present.** A source key matches no definition; nearest match suggested. | warning | yes |
 | CFD006 | **Contract violation.** Value fails type or range. | error | no |
-| CFD007 | **Sensitive value from an unsafe source.** Key marked sensitive is supplied on the command line, or by a file every user of the machine can read. Whether a file is committed to version control is deliberately out of scope: that is the repository's business, not the configuration's. | error | yes |
-| CFD008 | **Default-only in production.** Key resolves to its built-in default with no source supplying it. Benign in development, worth knowing in production, so its severity follows the report's profile. | info; warning in `production` | yes |
+| CFD007 | **Sensitive value from an unsafe source.** Key marked sensitive is supplied on the command line, or by a file every user of the machine can read. Whether a file is committed to version control is deliberately out of scope: that is the repository's business, not the configuration's. Off on predicted reports. | error | yes |
+| CFD008 | **Default-only in production.** Key resolves to its built-in default with no source supplying it. Benign in development, worth knowing in production, so its severity follows the report's profile. Off on predicted reports. | info; warning in `production` | yes |
 | CFD009 | **Deprecated key still set.** | warning | yes |
 | CFD010 | **Dead source.** A configured source wins for no key at all; everything it sets lost to precedence. A warning rather than an error, because a system file wholly overridden by a user's is often what somebody meant. | warning | yes |
 | CFD011 | **Present but empty.** Distinguishes empty from absent. | warning | yes |
@@ -565,7 +565,7 @@ Each rule has a stable identifier so it can be suppressed individually. Rules ma
 | CFD015 | **Array truncation hazard.** An element lies at or beyond the length the winning `<key>.count` gives its array - most often a longer list in a lower-precedence file under a shorter count from the command line - and was discarded. The finding names the count and where it came from. | warning | yes |
 | CFD016 | **Policy violation.** A source outside the key's per-parameter policy supplied it. The library rejected the candidate (D-33); this is where that becomes loud. | error | yes |
 | CFD017 | **Default drift.** In a diff, a key takes its declared default on one side or both, and the two defaults differ, or one side has none. A program's new default reaches every deployment that never set the key, and no configuration file shows it: `configforge doctor diff deployed.json upgrade.json` names those keys before the upgrade does. Where both sides take their defaults, this is the finding and the value difference is not repeated. | warning | yes |
-| CFD018 | **Set but never read.** A source set the key and the program never read it: a setting that changes nothing, most often one the program has stopped reading. Only a report from a program that tracks its reads (`cf_builder_track_reads`) carries the evidence, and only for reads before the report was taken, so take it once the program has done its work. A key whose default won is not a setting and is not reported. | info | yes |
+| CFD018 | **Set but never read.** A source set the key and the program never read it: a setting that changes nothing, most often one the program has stopped reading. Only a report from a program that tracks its reads (`cf_builder_track_reads`) carries the evidence, and only for reads before the report was taken, so take it once the program has done its work. A key whose default won is not a setting and is not reported. Off on predicted reports. | info | yes |
 | CFD019 | **Fingerprint mismatch.** The `fingerprint` a report states is not the one its own keys give. Doctor recomputes it as `cf_fingerprint` does - each selected value in key order, with its type, a secret by the digest a value-blind report carries - using the library's own steps (`cf_fingerprint_step`), so a report edited by hand, cut short, or written by a build that got it wrong says one thing and shows another. A report without the field (written before 1.1) is not an error, and neither is one it cannot check, such as a secret whose type it does not give. | error | yes |
 | CFD020 | **Digests not comparable.** Two reports carry a secret's digest made under different keys, or one under none (D-85), so whether the secret changed cannot be said. Give both programs the same digest key, or compare reports from one. | info | yes |
 | CFD023 | **Defined but never read, over a set of reports.** `drift` over reports that tracked reads (`cf_builder_track_reads`) names a key the first report defines and no report read. One run cannot prove a definition dead, so the rule needs at least 3 reports (`--min-reports <n>` changes the floor, 2 at least); with fewer, or with a report that did not track reads, it leaves one note on stderr and no finding. Give reports from every way the program runs. | info | yes |
@@ -858,8 +858,18 @@ be a GitHub Actions workflow command - is written as an escape (`\n`,
 SARIF matters
 more than it looks: it makes findings appear inline on a pull request in most forges
 without any per-forge integration work. A finding that knows where its value was set
-carries the file and line; one that does not - a variable, a command-line argument -
-points at the report itself, which is still the artifact the finding is about.
+carries the file and one-based line, plus `startColumn` when the report supplies a
+column. A variable or command-line argument still points at the report itself.
+The result's `partialFingerprints.configforge/v1` hashes the rule, key and artifact
+with FNV-1a, without the line or column. Moving a setting inside the same file
+does not change that identity.
+
+When `doctor lint` reads a report marked `"predicted": true`, it switches off
+CFD007, CFD008 and CFD018: file permissions, the production profile and reads by
+the running program are not evidence a prediction can supply. The other rules
+run normally. Doctor names each disabled rule once, in SARIF invocation
+notifications or as a note in text and Markdown. Severity overrides do not
+re-enable these rules on a predicted report.
 
 ---
 
@@ -985,7 +995,7 @@ crippling replay or routinely writing secrets into CI artifacts.
 
 * Resolving configuration itself, outside of reading reports. A report of files
   that no program has run is made by `configforge gen check --report` and carries
-  `"predicted": true`; Doctor judges it as it judges any report (D-214).
+  `"predicted": true`; Doctor judges it without the observed-only rules (D-214, D-215).
 * Storing secrets, or requiring access to them.
 * Reimplementing any other library's precedence rules.
 * Editing configuration. Doctor reports; it does not fix.

@@ -113,7 +113,25 @@ static const char* sarif_level(const char* l) {
                                          : "note";
 }
 
-static void print_sarif(const cf_doctor* D, const char* report_path) {
+static void predicted_note(const char* id, char* note, size_t cap) {
+    (void)cf_fmt(note, cap,
+                 "note: %s is off: the report is predicted from files, not observed",
+                 id);
+}
+
+static void print_predicted_notes(void) {
+    size_t      i;
+    const char* id;
+    for (i = 0; (id = doctor_predicted_rule(i)) != NULL; ++i) {
+        char note[128];
+        predicted_note(id, note, sizeof note);
+        puts(note);
+    }
+    putchar('\n');
+}
+
+static void print_sarif(const cf_doctor* D, const char* report_path,
+                        cf_bool predicted) {
     size_t i;
 
     printf("{\n  \"$schema\": \"https://json.schemastore.org/sarif-2.1.0.json\",\n");
@@ -128,12 +146,30 @@ static void print_sarif(const cf_doctor* D, const char* report_path) {
         sarif_quote(cf_doctor_rule_text(cf_doctor_rule_id(i)));
         printf(" } }");
     }
-    printf("] } },\n    \"results\": [");
+    printf("] } },\n");
+    if (predicted) {
+        const char* id;
+        printf("    \"invocations\": [{ \"executionSuccessful\": true, "
+               "\"toolExecutionNotifications\": [");
+        for (i = 0; (id = doctor_predicted_rule(i)) != NULL; ++i) {
+            char note[128];
+            predicted_note(id, note, sizeof note);
+            printf("%s{ \"level\": \"note\", \"message\": { \"text\": ",
+                   i > 0 ? ", " : "");
+            sarif_quote(note);
+            printf(" } }");
+        }
+        printf("] }],\n");
+    }
+    printf("    \"results\": [");
     for (i = 0; i < D->nfound; ++i) {
         const dfinding* f = &D->found[i];
         size_t          plen;
-        long            line;
+        long            line, column;
         char            uri[256];
+        const char*     artifact = report_path;
+        char            digest[23];
+        cf_u64          hash;
 
         printf("%s\n      { \"ruleId\": \"%s\", \"level\": \"%s\", \"message\": { "
                "\"text\": ",
@@ -148,7 +184,7 @@ static void print_sarif(const cf_doctor* D, const char* report_path) {
         /* A file and a line when the value came from one; otherwise the
            report itself, which is still the artifact the finding is
            about. argv[3] is a place, but not one a forge can show. */
-        if (doctor_place_of(f->at, &plen, &line) &&
+        if (doctor_place_of(f->at, &plen, &line, &column) && line > 0 &&
             !(plen == 4 && memcmp(f->at, "argv", 4) == 0) && plen + 1 < sizeof uri) {
             size_t k;
             for (k = 0; k < plen; ++k) {
@@ -156,12 +192,24 @@ static void print_sarif(const cf_doctor* D, const char* report_path) {
                 uri[k] = (char)((f->at[k] == '\\') ? '/' : f->at[k]);
             }
             uri[plen] = '\0';
-            sarif_quote(uri);
-            printf(" }, \"region\": { \"startLine\": %ld } } }] }", line);
+            artifact  = uri;
+            sarif_quote(artifact);
+            printf(" }, \"region\": { \"startLine\": %ld", line);
+            if (column > 0) {
+                printf(", \"startColumn\": %ld", column);
+            }
+            printf(" } } }]");
         } else {
             sarif_quote(report_path);
-            printf(" } } }] }");
+            printf(" } } }]");
         }
+        /* Identity depends on the rule, key and artifact, not a position
+           inside it or any part of the finding's message. */
+        hash = cf_fingerprint_step(cf_fingerprint_seed(), f->id, strlen(f->id), f->key,
+                                   artifact, strlen(artifact));
+        (void)cf_ks_digest_text(hash, digest, sizeof digest);
+        printf(", \"partialFingerprints\": { \"configforge/v1\": \"%s\" } }",
+               digest + 6);
     }
     printf("\n    ]\n  }]\n}\n");
 }
@@ -754,10 +802,14 @@ static int run(cf_doctor* D, int argc, char** argv) {
             }
         }
 
+        if (strcmp(format, "sarif") != 0 && !is_row && !is_diff && a.predicted) {
+            print_predicted_notes();
+        }
         if (strcmp(format, "sarif") == 0) {
             /* A sequence's artifact is its latest report, a set's its
                first. */
-            print_sarif(D, paths[(is_history || is_blame) ? n - 1 : 0]);
+            print_sarif(D, paths[(is_history || is_blame) ? n - 1 : 0],
+                        (!is_row && !is_diff) ? a.predicted : CF_FALSE);
         } else if (strcmp(format, "markdown") == 0) {
             int stale = D->base.loaded ? (int)cf_doctor_stale_count(D) : 0;
             print_markdown(D, argv[1], paths, (int)n, stale, a.fingerprint,
