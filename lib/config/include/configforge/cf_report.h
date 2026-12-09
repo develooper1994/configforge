@@ -77,7 +77,9 @@ CF_API size_t cf_report_write(const cf_keyspace* ks, const cf_defset* ds,
 
 typedef struct cf_misread_slot {
     cf_refcount   ready; /* 0 until the slot is whole */
-    unsigned char kind, wanted, found;
+    unsigned char kind;
+    unsigned char wanted;
+    unsigned char found;
     char          key[CF_KEY_MAX]; /* cut at CF_KEY_MAX - 1 bytes */
 } cf_misread_slot;
 

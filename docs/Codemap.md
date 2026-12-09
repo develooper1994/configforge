@@ -80,15 +80,15 @@
 - enum cf_on_invalid 45-53
 - enum cf_list_mode 55-59
 - typedef cf_migrate_fn 70
-- struct cf_def 80-178
-- #define cf_def_init 188
-- #define CF_MAX_OPEN_PREFIXES 202
-- #define CF_EXPAND_MAX 212
-- #define CF_EXPAND_TOTAL_MAX 222
-- struct cf_defset 229-261
-- enum cf_unknown_policy 400-404
-- struct cf_apply_report 406-412
-- struct cf_rank_names 429-432
+- struct cf_def 80-180
+- #define cf_def_init 190
+- #define CF_MAX_OPEN_PREFIXES 204
+- #define CF_EXPAND_MAX 214
+- #define CF_EXPAND_TOTAL_MAX 224
+- struct cf_defset 231-263
+- enum cf_unknown_policy 402-406
+- struct cf_apply_report 408-414
+- struct cf_rank_names 431-434
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -183,8 +183,8 @@
 - struct cf_report_info 45-53
 - #define CF_REPORT_INFO_INIT 56
 - #define CF_MISREAD_SLOTS 76
-- struct cf_misread_slot 78-82
-- struct cf_misread_log 84-87
+- struct cf_misread_slot 78-84
+- struct cf_misread_log 86-89
 `lib/config/include/configforge/cf_source.h`
 - #define CONFIGFORGE_CF_SOURCE_H 12
 - typedef cf_source 44
@@ -1639,8 +1639,8 @@
 - #define CONFIGFORGE_CF_YAMLPARSE_H 14
 - #define CF_YAML_LIBFYAML 21
 - #define CF_YAML_LIBYAML 24
-- struct cf_yp_node 33-44
-- struct cf_yp_events 46-56
+- struct cf_yp_node 33-45
+- struct cf_yp_events 47-57
 `lib/serialize/src/blob.c`
 - cf_blob_mem 21-28
 - cf_blob_skip_bom 30-36

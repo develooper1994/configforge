@@ -95,11 +95,13 @@ typedef struct cf_def {
     cf_value default_value;
 
     cf_bool has_range;
-    cf_i64  imin, imax;
+    cf_i64  imin;
+    cf_i64  imax;
 #if CF_WITH_REAL
     double rmin, rmax;
 #endif
-    size_t min_len, max_len; /* CF_TYPE_TEXT                    */
+    size_t min_len; /* CF_TYPE_TEXT */
+    size_t max_len; /* CF_TYPE_TEXT */
 
     /* NULL-terminated list of permitted spellings, for CF_TYPE_TEXT. */
     const char* const* allowed;
