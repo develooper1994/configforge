@@ -340,7 +340,7 @@ of a card's CI.
 | 45 | [G-1a](plan/G-guides.md#g-1a) The tools that read a decision follow the split | 2.1.0 | medium | nothing | done (9638708) |
 | 46 | [G-1b](plan/G-guides.md#g-1b) Decisions.md split into one file a decision | 2.1.0 | medium | [G-1a](plan/G-guides.md#g-1a) | open |
 | 47 | [G-2](plan/G-guides.md#g-2) The Roadmap's finished items on a page of their own | 2.1.0 | medium | [G-1b](plan/G-guides.md#g-1b), [G-2](plan/G-guides.md#g-2) | waits: [G-1b](plan/G-guides.md#g-1b) |
-| 48 | [C-9-m](plan/C-change-2.md#c-9-m) One key split into two: `migrate_from` on the new key's definition | 2.1.0 | medium | [C-9](plan/C-change-2.md#c-9) | open |
+| 48 | [C-9-m](plan/C-change-2.md#c-9-m) One key split into two: `migrate_from` on the new key's definition | 2.1.0 | medium | [C-9](plan/C-change-2.md#c-9) | done (08776aa58c4d74aac346322538a40406fcd9ae84) |
 | 49 | [C-10c-m](plan/C-change-2.md#c-10c-m) The report's channel on Windows: an `AF_UNIX` socket behind the platform's descriptor functions | 2.1.0 | medium | [C-10a](plan/C-change-2.md#c-10a), [C-10b](plan/C-change-2.md#c-10b) | open |
 | 50 | [C-10d-m](plan/C-change-2.md#c-10d-m) `configforge doctor pull` reads `http://` and `tcp:` targets, with a timeout and a size as options | 2.1.0 | medium | [C-10b](plan/C-change-2.md#c-10b) | open |
 | 51 | [F-4b](plan/F-files.md#f-4b) `configforge doctor graph`, built only for a want F-4a's filters do not meet | 2.1.0 | medium | [F-4a](plan/F-files.md#f-4a) | open |

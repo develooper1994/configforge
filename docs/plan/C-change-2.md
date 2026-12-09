@@ -583,7 +583,7 @@ Shared by every card here:
 * **needs**: C-9
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (08776aa58c4d74aac346322538a40406fcd9ae84)
 * **decided**:
   * **The members.** Three appended to `cf_def` after C-9's `migrate_user` (D-51: a descriptor smaller than they are has them NULL, as `DEF_SIZE_MIGRATE` handles C-9's two): `const char* migrate_from_key;` (the old key's dotted name), `cf_migrate_fn migrate_from;` (C-9's function type, unchanged: `in` is the old key's value as the old key declares it, `out` a value of this key's type), `void* migrate_from_user;` (borrowed, as `migrate_user` is). `cf_def_init` sets all three NULL; no default of any existing definition changes.
   * **When it is allowed.** `migrate_from != NULL` needs `migrate_from_key != NULL`, a scalar key (`list_mode == CF_LIST_NONE`), an old key that is defined, `CF_DEPRECATED`, scalar, not itself and not the new key's own `replaced_by`, and that has no `migrate_from_key` of its own (no chains: one step, so that the order of the passes never matters); the old key has no `replaced_by` (a key that is replaced by two keys is replaced by neither). `def_check` refuses otherwise: `CF_E_DEFINITION`, `'<key>': migrate_from needs a deprecated, defined, scalar old key without replaced_by, not itself`. Several new keys may name the same old key: that is the split.
@@ -597,6 +597,7 @@ Shared by every card here:
   3. The members and `def_check`; the loop in `config.c` over the definitions with `migrate_from`; `ctest --preset default -R "test_migrate|test_rename|test_define|test_derive"` exit 0.
   4. The example's scene; the Guide paragraph. Format; codemap and apiref last; ACCEPT; commit `C-9-m: one key split into two, migrate_from on the new key`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "test_migrate|example.migration"` exit 0; every existing test unchanged; `gate.abi` shows no change to the promised list beyond `cf_def`'s three members.
+* **verified** (2026-12-09): [PR #93](https://github.com/develooper1994/configforge/pull/93) merged to dev. [Core CI](https://github.com/develooper1994/configforge/actions/runs/48256746019) passed all 13 selected jobs, including split/rename/derive, units, both ABI gates, and C/C++ migration examples on Linux, Windows, and macOS. [Frama-C EVA](https://github.com/develooper1994/configforge/actions/runs/48256745851) passed without new allowances. The identical tree passed pinned Cppcheck 2.19 MISRA and unchanged stock size matrices for x86-64 and cross-built Cortex-M4; no hardware run claimed.
 * **stop if**: C-9's rename pass cannot run a second hook for the same old key without a second copy appearing in an existing test (`test_rename`'s one copy for each value: report); `gate.abi` reports a change to an existing symbol.
 * **docs**: `CHANGELOG.md`, "### Added": "`cf_def.migrate_from_key` and `migrate_from`: a key split in two, each new key converting the old key's value (C-9-m)"; `docs/Decisions.md`: D-122 extended ("a split is a function on each new key's definition").
 * **Organiser's answers**:
