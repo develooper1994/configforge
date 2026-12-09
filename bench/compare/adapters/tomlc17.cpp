@@ -117,7 +117,8 @@ size_t lookup(const char* p, size_t n, bool strict, const LookupKey* keys, size_
     return found;
 }
 
-const Adapter a = {"tomlc17", "tomlc17", "toml", CFB_VERSION, parse, lookup};
+const Adapter a = {"tomlc17", "tomlc17", "toml", CFB_VERSION,
+                   parse CFB_LOOKUP_CALLBACK(lookup)};
 Registrar     r(&a);
 
 } // namespace

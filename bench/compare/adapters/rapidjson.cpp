@@ -140,9 +140,10 @@ size_t lookup_nocheck(const char* p, size_t n, bool, const LookupKey* keys,
     return lookup_run<kParseDefaultFlags>(p, n, keys, nkeys, t);
 }
 
-const Adapter a = {"rapidjson", "rapidjson", "json", CFB_VERSION, parse, lookup};
-const Adapter b = {"rapidjson-nocheck", "rapidjson",   "json",
-                   CFB_VERSION,         parse_nocheck, lookup_nocheck};
+const Adapter a = {"rapidjson", "rapidjson", "json", CFB_VERSION,
+                   parse CFB_LOOKUP_CALLBACK(lookup)};
+const Adapter b = {"rapidjson-nocheck", "rapidjson", "json", CFB_VERSION,
+                   parse_nocheck CFB_LOOKUP_CALLBACK(lookup_nocheck)};
 Registrar     r(&a), r2(&b);
 
 } // namespace

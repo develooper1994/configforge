@@ -2605,8 +2605,9 @@ static CF_NOINLINE int emit_lookup_keys(const char* dir, const char* name,
 /* `--emit-docs <dir> [--size 1|16|256] [--only <format>]`: every document
    that exists, as `<format>-<doc>-<size>.<ext>`, and a line each. */
 static int run_emit_docs(int argc, char** argv) {
-    const char* dir  = NULL;
-    const char* only = NULL;
+    const char* dir      = NULL;
+    const char* only     = NULL;
+    const char* only_doc = NULL;
     size_t      sizes[3];
     size_t      nsize = 0, s;
     int         j, f, d, lookup = 0;
@@ -2618,6 +2619,8 @@ static int run_emit_docs(int argc, char** argv) {
             }
         } else if (strcmp(argv[j], "--only") == 0 && j + 1 < argc) {
             only = argv[++j];
+        } else if (strcmp(argv[j], "--only-doc") == 0 && j + 1 < argc) {
+            only_doc = argv[++j];
         } else if (strcmp(argv[j], "--lookup-keys") == 0) {
             lookup = 1;
         } else if (dir == NULL) {
@@ -2626,7 +2629,7 @@ static int run_emit_docs(int argc, char** argv) {
     }
     if (dir == NULL) {
         fprintf(stderr, "usage: cf_bench --emit-docs <dir> [--size 1|16|256] [--only "
-                        "<format>] [--lookup-keys]\n");
+                        "<format>] [--only-doc <name>] [--lookup-keys]\n");
         return 2;
     }
     if (nsize == 0) {
@@ -2644,7 +2647,8 @@ static int run_emit_docs(int argc, char** argv) {
                 size_t         n = 0;
                 char           name[128];
 
-                if (!doc_exists(f, d)) {
+                if ((only_doc != NULL && strcmp(only_doc, dname[d]) != 0) ||
+                    !doc_exists(f, d)) {
                     continue;
                 }
                 if (d == D_ALIASES && sizes[s] != 1) {

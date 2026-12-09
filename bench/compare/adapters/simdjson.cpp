@@ -194,8 +194,8 @@ size_t lookup_dom(const char* p, size_t n, bool, const LookupKey* keys, size_t n
     return found;
 }
 
-const Adapter a = {"simdjson-dom", "simdjson", "json",
-                   CFB_VERSION,    parse_dom,  lookup_dom};
+const Adapter a = {"simdjson-dom", "simdjson", "json", CFB_VERSION,
+                   parse_dom CFB_LOOKUP_CALLBACK(lookup_dom)};
 const Adapter b = {"simdjson-ondemand", "simdjson", "json", CFB_VERSION, parse_od};
 Registrar     r(&a), r2(&b);
 

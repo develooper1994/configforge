@@ -161,6 +161,7 @@ function(cfb_adapter id source)
     target_compile_definitions(${kind}_${id} PRIVATE CFB_ADAPTER_ID="${id}"
                                                      CFB_VERSION="${ver}")
     if(kind STREQUAL "sizead")
+      target_compile_definitions(${kind}_${id} PRIVATE CFB_PARSE_ONLY=1)
       target_compile_options(${kind}_${id} PRIVATE -ffunction-sections
                                                    -fdata-sections)
     endif()

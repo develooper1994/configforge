@@ -13,6 +13,11 @@ name: bench
 # These triggers exist only from the default branch: the first real run of this
 # file is after the merge.
 on:
+  pull_request:
+    paths:
+      - 'bench/**'
+      - 'scripts/bench/**'
+      - '.github/workflows/bench.yml'
   workflow_run:
     workflows: [ci]
     types: [completed]
@@ -32,6 +37,60 @@ permissions:
   contents: read
 
 jobs:
+  lookup-check:
+    # Read-only and standard inputs only. Never feed these timing results to
+    # the scheduled/history writer, or run the comparison's probe suite.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install the benchmark build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libexpat1-dev
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/cfb-libs
+          key: cfb-libs-${{ hashFiles('bench/compare/libraries.cmake') }}
+      - name: Fetch the pinned libraries and build the comparators
+        run: |
+          cmake -DLIBS="$HOME/cfb-libs" -P scripts/bench/fetch.cmake
+          cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DCF_BUILD_BENCH=ON
+          cmake --build build-bench --target cf_bench --parallel
+          cmake -S bench/compare -B build-cfb -DCMAKE_BUILD_TYPE=Release \
+            -DCF_BENCH_LIBS="$HOME/cfb-libs"
+          cmake --build build-cfb --target cfb_compare --parallel
+      - name: Validate native typed lookups of ordinary mixed documents
+        run: |
+          python3 scripts/bench/run.py --scope full --lookup-only \
+            --build build-cfb --cfbench build-bench/bench/cf_bench --out bench-lookup.json
+          python3 scripts/bench/page.py --validate bench-lookup.json
+          python3 - <<'PY'
+          import json
+          with open("bench-lookup.json", encoding="utf-8") as source:
+              results = json.load(source)
+          expected = {
+              ("configforge", "cbor"), ("configforge", "json"),
+              ("configforge", "toml"), ("configforge", "yaml"), ("inih", "ini"),
+              ("rapidyaml", "yaml"), ("rapidjson", "json"),
+              ("rapidjson-nocheck", "json"), ("simdjson-dom", "json"),
+              ("tomlpp", "toml"), ("yyjson", "json"),
+          }
+          cells = results["cells"]
+          assert results["selection"] == "lookup-only" and len(cells) == len(expected) + 1
+          for cell in cells:
+              assert (cell["mode"], cell["doc"], cell["size_mib"]) == ("lookup", "mixed", 16), cell
+              name = (cell["lib"], cell["format"])
+              if name == ("tomlc17", "toml"):
+                  # The stock corpus exceeds the pinned library's table limit.
+                  assert cell.get("accepted") is False and cell.get("found") == 0, cell
+              else:
+                  expected.remove(name)
+                  assert cell.get("accepted") is True and cell.get("found") == cell.get("lookups") == 1000, cell
+          assert not expected, expected
+          PY
+
   history:
     if: >-
       github.event_name == 'workflow_run' &&

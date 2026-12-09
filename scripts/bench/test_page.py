@@ -117,6 +117,18 @@ class ValidateTest(unittest.TestCase):
 
 
 class LookupRunTest(unittest.TestCase):
+    @mock.patch.object(run, "sh", return_value=SimpleNamespace(
+        returncode=0, stdout="json-mixed-16.json 16777216 deadbeef\n", stderr=""))
+    def test_lookup_only_generates_no_other_documents(self, call):
+        with tempfile.TemporaryDirectory() as docs:
+            run.emit_docs("bench", docs, [16], lookup=True, lookup_only=True)
+            call.assert_called_once_with(
+                ["bench", "--emit-docs", docs, "--size", "16",
+                 "--lookup-keys", "--only-doc", "mixed"])
+            call.reset_mock()
+            run.emit_docs("bench", docs, [4])
+            call.assert_called_once_with(["bench", "--emit-docs", docs, "--size", "4"])
+
     @mock.patch.object(run, "taskset", return_value=[])
     @mock.patch.object(run, "run_json", return_value={})
     def test_lookup_runs_only_for_full_mixed16_and_supported_adapters(self, call, _taskset):
@@ -137,6 +149,11 @@ class LookupRunTest(unittest.TestCase):
             lookup_commands = [c.args[0] for c in call.call_args_list if "--keys" in c.args[0]]
             self.assertEqual(len(lookup_commands), 1)
             self.assertIn(os.path.join(docs, "json-mixed-16.json.keys"), lookup_commands[0])
+            call.reset_mock()
+            just_lookup = run.run_cells(args, "compare", docs, adapters, "full",
+                                        listed, lookup_only=True)
+            self.assertEqual([c["mode"] for c in just_lookup], ["lookup"])
+            call.assert_called_once()
 
 
 if __name__ == "__main__":

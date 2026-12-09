@@ -71,11 +71,20 @@ struct Adapter {
     const char* format;  // "json", "yaml", "toml", "cbor", "ini", "xml"
     const char* version; // the pinned tag or date
     bool (*parse)(const char* p, size_t n, bool strict, Touch& t);
+#ifndef CFB_PARSE_ONLY
     // SIZE_MAX denotes parse refusal; otherwise the count of exact scalar-kind
     // matches. With no keys, run the same parse and teardown as the baseline.
     size_t (*lookup)(const char* p, size_t n, bool strict, const LookupKey* keys,
                      size_t nkeys, Touch& t) = nullptr;
+#endif
 };
+
+// Size probes deliberately retain only the original parse ABI.
+#ifdef CFB_PARSE_ONLY
+#define CFB_LOOKUP_CALLBACK(fn)
+#else
+#define CFB_LOOKUP_CALLBACK(fn) , fn
+#endif
 
 struct Registrar {
     explicit Registrar(const Adapter* a);
