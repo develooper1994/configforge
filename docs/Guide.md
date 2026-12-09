@@ -1561,11 +1561,14 @@ accepts a Unix socket connection in its `poll` loop and calls `cf_serve_report`.
 Run `configforge doctor pull unix:/run/myapp.sock > report.json`
 to collect the value-blind report on POSIX. For a service on a trusted
 loopback or private network, use `configforge doctor pull http://127.0.0.1:8080/report`
-or `configforge doctor pull tcp:127.0.0.1:8080`. Put `--timeout` and
-`--max-size` before the target to change the default 10-second socket
-wait and 16 MiB response cap; `0` removes the corresponding limit. Host
-resolution runs before the socket timeout. See [Doctor's address and
-transport limits](Doctor.md).
+or `configforge doctor pull tcp:127.0.0.1:8080`. Both request `/report`
+by default; `http://` allows another path and defaults to port 80,
+while `tcp:` requires an explicit port. Put `--timeout <seconds>`
+and `--max-size <bytes>` before any target, including `unix:`, to
+change the default 10-second socket wait and 16 MiB response cap
+(including headers). A value of `0` disables the corresponding limit.
+Host resolution happens before the socket timer starts. See [Doctor's
+address and transport limits](Doctor.md).
 
 **Doctor** (`tools/doctor`) reads reports and finds the mistakes no
 single process can see: a value set twice in one file, a source that
