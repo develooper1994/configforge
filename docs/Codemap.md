@@ -2085,16 +2085,16 @@
 - typedef cf_yamlparse_empty 1670
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
-- #define CF_ENCODING_SHIFT 27
-- #define CF_ENCODING_MASK 28
+- #define CF_ENCODING_SHIFT 29
+- #define CF_ENCODING_MASK 30
 `lib/text/include/configforge/cf_text.h`
 - #define CONFIGFORGE_CF_TEXT_H 13
 - struct cf_text_esc_simple 23-26
 - struct cf_text_esc_family 40-49
 - struct cf_text_esc 63-70
-- struct cf_text_escaper 80-85
-- struct cf_text_track 105-108
-- struct cf_text_syntax 117-121
+- struct cf_text_escaper 80-86
+- struct cf_text_track 106-109
+- struct cf_text_syntax 118-122
 `lib/text/src/encoding.c`
 - struct enc_name 80-84
 - enc_same 100-112
