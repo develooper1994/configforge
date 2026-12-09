@@ -330,13 +330,13 @@ of a card's CI.
 | 35 | [C-8b](plan/C-change-2.md#c-8b) Doctor's CFD021: a read of a key the contract does not have, in `doctor lint` | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a) | done (95011b6a) |
 | 36 | [C-10b](plan/C-change-2.md#c-10b) `configforge doctor pull unix:<path>`, and an example that serves from a loop | 2.1.0 | medium | [C-10a](plan/C-change-2.md#c-10a) | done (6b0728a) |
 | 37 | [Y-34](plan/Y-asked.md#y-34) `gen check --report`: a predicted, value-blind report from files and a contract | 2.1.0 | medium | nothing | done (863eb51acc03d8e7703ca9f56a2cd39612d1fc99) |
-| 38 | [Y-35](plan/Y-asked.md#y-35) Doctor on a predicted report: the rules a running program is needed for are off and named; SARIF columns and fingerprints | 2.1.0 | small | [Y-34](plan/Y-asked.md#y-34) | open |
-| 39 | [Y-37](plan/Y-asked.md#y-37) A secret written in a checked file: CFD022 | 2.1.0 | small | [Y-35](plan/Y-asked.md#y-35), [C-8b](plan/C-change-2.md#c-8b), [C-8b](plan/C-change-2.md#c-8b) | waits: [Y-35](plan/Y-asked.md#y-35) |
+| 38 | [Y-35](plan/Y-asked.md#y-35) Doctor on a predicted report: the rules a running program is needed for are off and named; SARIF columns and fingerprints | 2.1.0 | small | [Y-34](plan/Y-asked.md#y-34) | done (5bb80d3773b10a07c4e0906f0cf6218c734f746c) |
+| 39 | [Y-37](plan/Y-asked.md#y-37) A secret written in a checked file: CFD022 | 2.1.0 | small | [Y-35](plan/Y-asked.md#y-35), [C-8b](plan/C-change-2.md#c-8b), [C-8b](plan/C-change-2.md#c-8b) | open |
 | 40 | [Y-38](plan/Y-asked.md#y-38) Defined but never read, over a set of reports: CFD023 | 2.1.0 | small | [C-8a](plan/C-change-2.md#c-8a), [C-8b](plan/C-change-2.md#c-8b) | done (9638708) |
 | 41 | [F-4a](plan/F-files.md#f-4a) The references drawn, first by jq | 2.1.0 | small | nothing | done (608e449) |
 | 42 | [C-4c](plan/C-change.md#c-4c) `doctor drift` from Python | 2.1.0 | small | [C-4a](plan/C-change.md#c-4a) | done (9638708) |
 | 43 | [Y-7](plan/Y-asked.md#y-7) "Threads and processes" in the Guide: four recipes, compiled in CI, a `fork` test | 2.1.0 | medium | [Y-1](plan/Y-asked.md#y-1), Y-8 | done (6e29aad3) |
-| 44 | [Y-36](plan/Y-asked.md#y-36) Recipes: the contract's schema in yaml-language-server and Taplo, conftest over a report with places | 2.1.0 | small | [Y-34](plan/Y-asked.md#y-34) | open |
+| 44 | [Y-36](plan/Y-asked.md#y-36) Recipes: the contract's schema in yaml-language-server and Taplo, conftest over a report with places | 2.1.0 | small | [Y-34](plan/Y-asked.md#y-34) | done (343375a631d8744f238d81cb813d373db14995c7) |
 | 45 | [G-1a](plan/G-guides.md#g-1a) The tools that read a decision follow the split | 2.1.0 | medium | nothing | done (9638708) |
 | 46 | [G-1b](plan/G-guides.md#g-1b) Decisions.md split into one file a decision | 2.1.0 | medium | [G-1a](plan/G-guides.md#g-1a) | open |
 | 47 | [G-2](plan/G-guides.md#g-2) The Roadmap's finished items on a page of their own | 2.1.0 | medium | [G-1b](plan/G-guides.md#g-1b), [G-2](plan/G-guides.md#g-2) | waits: [G-1b](plan/G-guides.md#g-1b) |
@@ -359,7 +359,7 @@ of a card's CI.
 | 64 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 65 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 66 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-30-m](plan/Y-asked.md#y-30-m) |
-| 67 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.3.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-36](plan/Y-asked.md#y-36) |
+| 67 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.3.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | open |
 | 68 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.2.0 | medium | nothing | open |
 | 69 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | waits: [X-18](plan/X-formats.md#x-18) |
 | 70 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
