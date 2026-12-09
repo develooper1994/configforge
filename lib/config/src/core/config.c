@@ -1887,8 +1887,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_clear(err);
     }
     if (b == NULL) {
-        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "the builder could not be created");
-        cf_error_copy(err, &e);
+        cf_error_set(err, CF_E_MEMORY, NULL, NULL, "the builder could not be created");
         return NULL;
     }
     builder_define_profile(b);

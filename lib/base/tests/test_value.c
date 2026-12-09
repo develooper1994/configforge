@@ -1,4 +1,5 @@
 /* test_value.c - the five types and their canonical text form. */
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_value.h"
 #include <stdio.h>
 #include <string.h>
@@ -32,6 +33,7 @@ static void test_roundtrip(void) {
     check(cf_value_from_text(CF_TYPE_INT, "-42", 3, &v) && v.u.i == -42, "int parses");
     text_is(&v, "-42", "int prints");
     check(!cf_value_from_text(CF_TYPE_INT, "4.2", 3, &v), "int rejects fraction");
+    check(v.type == CF_TYPE_INT && v.u.i == -42, "a refused integer leaves the value");
 
     check(cf_value_from_text(CF_TYPE_NULL, "null", 4, &v), "null parses");
     text_is(&v, "null", "null prints");
@@ -46,6 +48,8 @@ static void test_real(void) {
     check(cf_value_from_text(CF_TYPE_REAL, "0.1", 3, &v), "real parses");
     text_is(&v, "0.1", "real prints shortest");
     check(!cf_value_from_text(CF_TYPE_REAL, "1,5", 3, &v), "comma rejected");
+    check(v.type == CF_TYPE_REAL && cf_f64_bits(v.u.r) == cf_f64_bits(0.1),
+          "a refused real leaves the value");
 }
 #endif
 
