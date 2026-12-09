@@ -96,7 +96,7 @@ endif()
 # limited by platform, compiler or linkage, but still has the ordinary tests.
 file(REMOVE "${BIN}/todo.txt")
 set(scope_tests
-    "`gate.cversion` [non-msvc], `gate.headers` [non-msvc], `gate.amalgamation` [non-msvc], `gate.install` [non-msvc-unix], `doctor.action` [unix-bash], `check.warning_flags` [native-gnu-warnings], `python.binding` [shared-python-ini]"
+    "`gate.cversion` [non-msvc], `gate.headers` [non-msvc], `gate.amalgamation` [non-msvc], `gate.install` [non-msvc-unix], `doctor.action` [unix-bash], `check.warning_flags` [native-gnu-warnings], `python.binding` [shared-python-ini], `unit.test_c11` [c-eleven-nonportable]"
 )
 file(
   WRITE "${BIN}/Decisions.md"
@@ -115,7 +115,8 @@ D-8: CTest has no test named gate.amalgamation
 D-8: CTest has no test named gate.install
 D-8: CTest has no test named doctor.action
 D-8: CTest has no test named check.warning_flags
-D-8: CTest has no test named python.binding")
+D-8: CTest has no test named python.binding
+D-8: CTest has no test named unit.test_c11")
 
 # Existing unqualified references to limited tests retain strict semantics.
 file(WRITE "${BIN}/Decisions.md"
@@ -130,6 +131,8 @@ trace(1 "D-8: CTest has no test named check.warning_flags"
       --scopes=native-gnu-warnings)
 trace(1 "D-8: CTest has no test named python.binding"
       --scopes=shared-python-ini)
+trace(1 "D-8: CTest has no test named unit.test_c11"
+      --scopes=c-eleven-nonportable)
 file(
   APPEND "${BIN}/ctest.txt"
   "
@@ -140,11 +143,12 @@ file(
   Test  #7: doctor.action
   Test  #8: check.warning_flags
   Test  #9: python.binding
+  Test #10: unit.test_c11
 ")
 trace(
   0
   ""
-  --scopes=non-msvc,non-msvc-unix,unix-bash,native-gnu-warnings,shared-python-ini
+  --scopes=non-msvc,non-msvc-unix,unix-bash,native-gnu-warnings,shared-python-ini,c-eleven-nonportable
   --write)
 file(READ "${BIN}/Trace.md" unix)
 if(NOT windows STREQUAL unix OR NOT unix MATCHES "doctor.action")
