@@ -861,7 +861,7 @@ feature is only a macro that is empty under C89.
 * **needs**: L-17
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (4d6d5d761e0c7f96a9c37731a202532bd2026425)
 * **decided**:
   * The fix is in `lib/numeric/src/numeric.c`: every intermediate of the decimal-to-binary conversion that must be a `double` is stored as one before it is used again (a `volatile double` store, or the conversion done in integers as the halfway path at `numeric.c:637` already does), so the result is the same bits with x87 and SSE2. No compiler flag in the library's own build is the fix: a program builds the library with its own flags.
   * The test is the existing pair of checks, run in a build with `-m32 -mfpmath=387` on an x86-64 Linux host (no emulator needed): a new CI step in the `targets` job, or a `check.x87` test that builds `test_numeric` that way where the compiler accepts `-m32` (skipped with a reason elsewhere).
@@ -874,6 +874,7 @@ feature is only a macro that is empty under C89.
 * **accept**: `test_numeric` passes in the default preset and with `-m32 -mfpmath=387`; the `targets` job's i386 build has no `-mfpmath` flag and is green.
 * **stop if**: storing intermediates as `double` changes a result of the existing tests on x86-64 (the conversion is then wrong somewhere else: report it).
 * **docs**: CHANGELOG.md.
+* **verified** (2026-12-09): [CI 48224122671](https://github.com/develooper1994/configforge/actions/runs/48224122671) passed the ordinary i386 QEMU suite, the separate native 32-bit x87 numeric regression, and the Windows contributor build. The original two literals compared widened expectations with a stored double; the added scaled multiply/divide cases exercise actual rounding changes. The i386 toolchain keeps its large-file flag, not a floating-point override.
 
 <a id="k-10a"></a>
 ## K-10a - A number's text, kept when the program asks

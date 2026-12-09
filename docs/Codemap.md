@@ -1151,49 +1151,49 @@
 - cf_gen_digits 378-512
 - put 524-529
 - cf_f64_to_text 531-620
-- cf_slow_path 647-711
-- cf_text_to_f64 725-884
-- cf_f64_bits 889-893
-- cf_f64_from_bits 895-899
-- cf_f64_from_f16_bits 904-919
-- cf_f64_from_f32_bits 921-936
-- cf_looks_real 949-997
-- cf_has_leading_zero 999-1012
-- cf_infer_scalar 1014-1036
-- struct ubig 1053-1055
-- ubig_zero 1057-1063
-- ubig_muladd 1066-1077
-- ubig_add 1079-1090
-- ubig_mul64 1093-1107
-- ubig_divmod 1110-1121
-- ubig_to_i64 1123-1138
-- struct unit_num 1154-1159
-- unit_digit 1161-1163
-- unit_push 1165-1177
-- unit_number 1180-1223
-- unit_add 1227-1246
-- unit_finish 1249-1254
-- unit_refuse 1256-1261
-- unit_failed 1263-1268
-- unit_is_bare 1271-1284
-- unit_find 1286-1297
-- cf_unit_table_parse 1299-1355
-- cf_unit_options_init 1361-1370
-- cf_unit_parse 1372-1381
-- cf_unit_format 1383-1391
-- unit_put_num 1397-1412
-- unit_put_str 1414-1419
-- unit_hand_over 1421-1428
-- unit_put_negative 1431-1435
-- duration_base 1469-1486
-- iso_designator 1490-1533
-- duration_iso 1538-1589
-- duration_parse 1591-1615
-- duration_format 1631-1664
-- size_parse 1696-1714
-- size_format 1724-1744
-- cf_unit_duration_get 1764-1766
-- cf_unit_size_get 1768-1770
+- cf_slow_path 662-726
+- cf_text_to_f64 740-901
+- cf_f64_bits 906-910
+- cf_f64_from_bits 912-916
+- cf_f64_from_f16_bits 921-936
+- cf_f64_from_f32_bits 938-953
+- cf_looks_real 966-1014
+- cf_has_leading_zero 1016-1029
+- cf_infer_scalar 1031-1053
+- struct ubig 1070-1072
+- ubig_zero 1074-1080
+- ubig_muladd 1083-1094
+- ubig_add 1096-1107
+- ubig_mul64 1110-1124
+- ubig_divmod 1127-1138
+- ubig_to_i64 1140-1155
+- struct unit_num 1171-1176
+- unit_digit 1178-1180
+- unit_push 1182-1194
+- unit_number 1197-1240
+- unit_add 1244-1263
+- unit_finish 1266-1271
+- unit_refuse 1273-1278
+- unit_failed 1280-1285
+- unit_is_bare 1288-1301
+- unit_find 1303-1314
+- cf_unit_table_parse 1316-1372
+- cf_unit_options_init 1378-1387
+- cf_unit_parse 1389-1398
+- cf_unit_format 1400-1408
+- unit_put_num 1414-1429
+- unit_put_str 1431-1436
+- unit_hand_over 1438-1445
+- unit_put_negative 1448-1452
+- duration_base 1486-1503
+- iso_designator 1507-1550
+- duration_iso 1555-1606
+- duration_parse 1608-1632
+- duration_format 1648-1681
+- size_parse 1713-1731
+- size_format 1741-1761
+- cf_unit_duration_get 1781-1783
+- cf_unit_size_get 1785-1787
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
@@ -2323,155 +2323,160 @@
 - sarif_text 90-102
 - sarif_quote 104-108
 - sarif_level 110-114
-- print_sarif 116-167
-- md_cell 178-201
-- print_markdown 206-265
-- print_text 267-276
-- cand_line 284-295
-- type_field 299-305
-- cmd_dump 307-340
-- cmd_explain 342-372
-- usage 374-431
-- load 434-441
-- read_list 450-517
-- main 519-559
-- run 561-799
+- predicted_note 116-120
+- print_predicted_notes 122-131
+- print_sarif 133-215
+- md_cell 226-249
+- print_markdown 254-313
+- print_text 315-324
+- cand_line 332-343
+- type_field 347-353
+- cmd_dump 355-388
+- cmd_explain 390-420
+- usage 422-479
+- load 482-489
+- read_list 498-565
+- main 567-607
+- run 609-851
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
 - dotnet_provider 86-110
 - doctor_import_dotnet 112-327
 `tools/doctor/engine.c`
-- text_at 28-60
-- flag_at 66-77
-- read_at 80-93
-- entry_key_length 102-121
-- defaults_by_source 128-146
-- key_order 152-156
-- index_keys 159-173
-- parse 175-410
-- doctor_load 415-429
-- doctor_load_text 431-447
-- doctor_release 449-454
-- doctor_find_key 456-481
-- doctor_shown 487-489
-- doctor_reason 501-516
-- doctor_find_source 518-529
-- doctor_place_of 537-579
-- baseline_load 603-638
-- baseline_accepts 642-652
-- doctor_level_known 673-678
-- severity_load 683-740
-- severity_of 742-764
-- doctor_level_rank 766-777
-- found_push 788-809
-- found_reserve 814-839
-- found_release 841-848
-- same_text 860-865
-- same_candidates 867-881
-- source_note 883-894
-- only_prepare 899-946
-- only_done 948-960
-- only_touched 964-976
-- vfinding 978-1013
-- finding 1015-1021
-- finding_at 1024-1030
-- doctor_key_name 1072-1076
-- rule_dead_source 1087-1155
-- rule_undefined 1162-1184
-- rule_deprecated 1189-1216
-- rule_empty 1222-1244
-- rule_unreachable 1259-1295
-- rule_sensitive_source 1308-1345
-- rule_inversion 1354-1376
-- rule_required 1379-1391
-- rule_refused 1394-1416
-- rule_policy 1424-1441
-- rule_default_only 1445-1461
-- rule_truncated 1470-1486
-- winner 1493-1502
-- typedef agreement 1504
-- digest_kind_end 1508-1512
-- digests_comparable 1517-1522
-- digests_apart 1526-1534
-- apart_text 1537-1543
-- values_agree 1551-1565
-- told_by_digest 1571-1576
-- origin_kind 1581-1585
-- rule_origin_drift 1592-1618
-- rule_shadow_divergence 1622-1651
-- rule_parity 1654-1666
-- rule_value_diff 1668-1711
-- default_of 1714-1723
-- rule_default_drift 1731-1784
-- rule_unread 1793-1812
-- rule_fingerprint 1823-1886
-- rule_misread 1890-1907
-- typedef lint_rule 1913
-- typedef diff_rule 1914
-- doctor_lint_reports 1926-1939
-- doctor_diff_reports 1941-1950
-- typedef step_result 1964
-- chosen 1966-1968
-- key_step 1976-2038
-- history_step 2041-2058
-- history_pass 2063-2090
-- blame_key 2095-2132
-- typedef drift_kind 2151
-- struct drift_state 2154-2159
-- struct drift_group 2161-2165
-- struct drift_work 2169-2173
-- drift_state_of 2175-2183
-- drift_agree 2188-2203
-- drift_group_text 2208-2241
-- drift_message 2245-2268
-- drift_key 2273-2341
-- drift_pass 2346-2377
-- note_set 2387-2396
-- unread_pass 2398-2459
-- cf_doctor_new 2465-2473
-- cf_doctor_free 2475-2487
-- cf_doctor_only_changed_file 2489-2513
-- cf_doctor_unchanged_count 2515-2517
-- cf_doctor_redact_all 2519-2523
-- cf_doctor_drift_by_source 2525-2529
-- cf_doctor_accept 2531-2541
-- cf_doctor_baseline 2543-2549
-- cf_doctor_severity 2551-2572
-- cf_doctor_severity_file 2574-2579
-- doctor_report_of 2583-2605
-- doctor_report_free 2607-2619
-- cf_doctor_lint_report 2621-2635
-- cf_doctor_lint_file 2637-2650
-- cf_doctor_lint 2652-2666
-- cf_doctor_diff_report 2668-2686
-- cf_doctor_diff_files 2688-2704
-- cf_doctor_diff 2706-2721
-- reports_release 2723-2731
-- reports_load 2736-2767
-- key_in_any 2769-2778
-- cf_doctor_history_files 2780-2798
-- cf_doctor_blame_files 2800-2822
-- cf_doctor_count 2824-2826
-- cf_doctor_finding 2828-2841
-- cf_doctor_count_at 2843-2860
-- cf_doctor_stale_count 2862-2874
-- cf_doctor_stale 2876-2895
-- cf_doctor_rule_count 2897-2899
-- cf_doctor_rule_id 2901-2903
-- cf_doctor_rule_text 2905-2914
-- cf_doctor_drift_files 2916-2958
+- text_at 29-61
+- flag_at 67-78
+- read_at 81-94
+- entry_key_length 103-122
+- defaults_by_source 129-147
+- key_order 153-157
+- index_keys 160-174
+- parse 176-418
+- doctor_load 423-437
+- doctor_load_text 439-455
+- doctor_release 457-462
+- doctor_find_key 464-489
+- doctor_shown 495-497
+- doctor_reason 509-524
+- doctor_find_source 526-537
+- place_decimal 540-551
+- doctor_place_of 559-604
+- baseline_load 628-663
+- baseline_accepts 667-677
+- doctor_level_known 698-703
+- severity_load 708-765
+- severity_of 767-789
+- doctor_level_rank 791-802
+- found_push 813-834
+- found_reserve 839-864
+- found_release 866-873
+- same_text 885-890
+- same_candidates 892-906
+- source_note 908-919
+- only_prepare 924-971
+- only_done 973-985
+- only_touched 989-1001
+- vfinding 1003-1038
+- finding 1040-1046
+- finding_at 1049-1055
+- doctor_key_name 1097-1101
+- rule_dead_source 1112-1180
+- rule_undefined 1187-1244
+- rule_deprecated 1249-1276
+- rule_empty 1282-1304
+- rule_unreachable 1319-1355
+- rule_sensitive_source 1368-1405
+- rule_inversion 1414-1436
+- rule_required 1439-1451
+- rule_refused 1454-1476
+- rule_policy 1484-1501
+- rule_default_only 1505-1521
+- rule_truncated 1530-1546
+- winner 1553-1562
+- typedef agreement 1564
+- digest_kind_end 1568-1572
+- digests_comparable 1577-1582
+- digests_apart 1586-1594
+- apart_text 1597-1603
+- values_agree 1611-1625
+- told_by_digest 1631-1636
+- origin_kind 1641-1645
+- rule_origin_drift 1652-1678
+- rule_shadow_divergence 1682-1711
+- rule_parity 1714-1726
+- rule_value_diff 1728-1771
+- default_of 1774-1783
+- rule_default_drift 1791-1844
+- rule_unread 1853-1872
+- rule_fingerprint 1883-1946
+- rule_misread 1950-1967
+- typedef lint_rule 1973
+- typedef diff_rule 1974
+- struct lint_entry 1976-1979
+- doctor_predicted_rule 1991-2002
+- doctor_lint_reports 2007-2022
+- doctor_diff_reports 2024-2033
+- typedef step_result 2047
+- chosen 2049-2051
+- key_step 2059-2121
+- history_step 2124-2141
+- history_pass 2146-2173
+- blame_key 2178-2215
+- typedef drift_kind 2234
+- struct drift_state 2237-2242
+- struct drift_group 2244-2248
+- struct drift_work 2252-2256
+- drift_state_of 2258-2266
+- drift_agree 2271-2286
+- drift_group_text 2291-2324
+- drift_message 2328-2351
+- drift_key 2356-2424
+- drift_pass 2429-2460
+- note_set 2470-2479
+- unread_pass 2481-2542
+- cf_doctor_new 2548-2556
+- cf_doctor_free 2558-2570
+- cf_doctor_only_changed_file 2572-2596
+- cf_doctor_unchanged_count 2598-2600
+- cf_doctor_redact_all 2602-2606
+- cf_doctor_drift_by_source 2608-2612
+- cf_doctor_accept 2614-2624
+- cf_doctor_baseline 2626-2632
+- cf_doctor_severity 2634-2655
+- cf_doctor_severity_file 2657-2662
+- doctor_report_of 2666-2688
+- doctor_report_free 2690-2702
+- cf_doctor_lint_report 2704-2718
+- cf_doctor_lint_file 2720-2733
+- cf_doctor_lint 2735-2749
+- cf_doctor_diff_report 2751-2769
+- cf_doctor_diff_files 2771-2787
+- cf_doctor_diff 2789-2804
+- reports_release 2806-2814
+- reports_load 2819-2850
+- key_in_any 2852-2861
+- cf_doctor_history_files 2863-2881
+- cf_doctor_blame_files 2883-2905
+- cf_doctor_count 2907-2909
+- cf_doctor_finding 2911-2924
+- cf_doctor_count_at 2926-2943
+- cf_doctor_stale_count 2945-2957
+- cf_doctor_stale 2959-2978
+- cf_doctor_rule_count 2980-2982
+- cf_doctor_rule_id 2984-2986
+- cf_doctor_rule_text 2988-2997
+- cf_doctor_drift_files 2999-3041
 `tools/doctor/engine.h`
 - struct cand 21-33
 - struct rkey 35-54
 - struct rkey_ref 58-60
 - struct rsrc 64-73
 - struct rmis 76-81
-- struct report 83-102
-- struct baseline 109-115
-- struct severity_line 122-126
-- struct dfinding 129-138
-- struct cf_doctor 143-172
+- struct report 83-103
+- struct baseline 110-116
+- struct severity_line 123-127
+- struct dfinding 130-139
+- struct cf_doctor 144-173
 `tools/doctor/gate.c`
 - gate_stops 21-26
 - cf_doctor_live_check 35-78

@@ -94,8 +94,9 @@ static void test_reads(void) {
 
 #if CF_WITH_REAL
 static void test_floats(void) {
-    cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = load("ratio = 0.75\nbig = 1e3\nsmall = -2.5E-3\n", &err);
+    cf_error              err = CF_ERROR_INIT;
+    cf_config*            c = load("ratio = 0.75\nbig = 1e3\nsmall = -2.5E-3\n", &err);
+    const volatile double small = -0.0025;
 
     check(c != NULL, "floats parse");
     if (c == NULL) {
@@ -104,7 +105,7 @@ static void test_floats(void) {
     }
     check(cf_get_real(c, "ratio", 0.0) == 0.75, "a fraction");
     check(cf_get_real(c, "big", 0.0) == 1000.0, "an exponent");
-    check(cf_get_real(c, "small", 0.0) == -0.0025, "a negative exponent");
+    check(cf_get_real(c, "small", 0.0) == small, "a negative exponent");
     cf_config_free(c);
 }
 #else

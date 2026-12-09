@@ -123,9 +123,10 @@ static const char* lex_edges_long(const char* head, char c, size_t n, const char
    more digits than the big integer can carry still reads as what it
    says, not as what is left after the carry fell off the top. */
 static void test_real_ranges(void) {
-    double      r = 0.0;
-    size_t      n = 0;
-    const char* s;
+    double                r = 0.0;
+    size_t                n = 0;
+    const char*           s;
+    const volatile double third = 1.0 / 3.0;
 
     check(!cf_text_to_f64("1e309", 5, &r, NULL), "1e309 is past the range");
     check(!cf_text_to_f64("1e400", 5, &r, NULL), "1e400 is past the range");
@@ -144,7 +145,7 @@ static void test_real_ranges(void) {
           "zero is zero at any scale");
 
     s = lex_edges_long("0.", '3', 700, "", &n);
-    check(cf_text_to_f64(s, n, &r, NULL) && r == 1.0 / 3.0,
+    check(cf_text_to_f64(s, n, &r, NULL) && r == third,
           "seven hundred threes are one third");
     s = lex_edges_long("1", '0', 700, "e-700", &n);
     check(cf_text_to_f64(s, n, &r, NULL) && r == 1.0,
@@ -168,9 +169,10 @@ static void test_real_ranges(void) {
    holds cannot overflow them. Thousands of digits on either side of the
    ones that matter read exactly as before. */
 static void test_real_long_runs(void) {
-    double      r = 0.0;
-    size_t      n = 0;
-    const char* s;
+    double                r = 0.0;
+    size_t                n = 0;
+    const char*           s;
+    const volatile double sixteen_ninths = 16.0 / 9.0;
 
     s = lex_edges_long("", '0', 4000, "1.5", &n);
     check(cf_text_to_f64(s, n, &r, NULL) && r == 1.5, "four thousand leading zeros");
@@ -188,7 +190,7 @@ static void test_real_long_runs(void) {
     s = lex_edges_long("1", '0', 4000, "", &n);
     check(!cf_text_to_f64(s, n, &r, NULL), "and unscaled is past the range");
     s = lex_edges_long("1.", '7', 4000, "", &n);
-    check(cf_text_to_f64(s, n, &r, NULL) && r == 16.0 / 9.0,
+    check(cf_text_to_f64(s, n, &r, NULL) && r == sixteen_ninths,
           "four thousand sevens after the point");
 }
 

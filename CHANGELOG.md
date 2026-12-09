@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Doctor names the rules disabled for predicted reports; SARIF includes available columns and stable partial fingerprints (Y-35, D-215).
 - CI checks Cortex-M4 component sizes against a dedicated baseline; the README shows the per-part savings on Cortex-M4 and x86-64 (L-18b, D-157).
 - The benchmark reports costs that grow with size or stand out among formats (P-6, D-165).
 - The weekly benchmark keeps a callgrind profile for five formats (artifact `bench-profile`); `profdiff.py` shows what moved between two reports (P-5, D-164).
@@ -63,6 +64,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
