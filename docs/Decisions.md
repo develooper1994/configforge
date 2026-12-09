@@ -1829,6 +1829,11 @@ excluding GPLv2-only users and burdening embedded ones.
 has no dependencies at all. `docs/Dependencies.md` lists every optional and build-time
 one with its licence, so the obligations of a given build can be read off one page.
 
+**Tests.** `gate.sbom`.
+
+This gate asserts the Zlib declaration in generated SPDX metadata;
+it does not verify distribution notices.
+
 ---
 
 ## D-37 — Limits and the Stack Budget
@@ -2277,6 +2282,12 @@ and a header that failed there would be worse than one offering C++17's part. MS
 `_MSVC_LANG` is read where `__cplusplus` is left at 199711L. `find<T>` reads through
 `cf_try_*` and returns nothing for an integer `T` cannot represent - a value is the
 configured one or absent, never a different number.
+
+**Tests.** `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`.
+
+Both targets compile and exercise the same public header. The standalone
+multi-standard header sweep is a separate check on GCC-style compiler
+lanes; that check is not registered on MSVC.
 
 ---
 
