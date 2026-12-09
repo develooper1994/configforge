@@ -343,6 +343,23 @@ inih, under one set of flags and the same work, and reports speed,
 instructions, peak memory and code size (D-111). Later cards, P-2 and P-3
 and the SWAR and SIMD backend, are held to the numbers it produces.
 
+### Lookup after parsing
+
+Full runs measure native lookups on the generated `mixed` 16 MiB documents.
+For each format, the reference codec selects up to 1,000 evenly spaced scalar
+paths from the actual document. The `.keys` file records one dotted path and
+its expected scalar kind per line. Adapters must find every requested path
+and match its kind, including the distinction between integers and reals.
+The quick comparison and its baselines are unchanged.
+
+The measurement subtracts a warmed parse-only run through the same adapter
+from parse plus lookup, then divides by the number of paths. It includes
+any native index work required by the lookups; negative differences are
+noise, not zero-cost lookups. The generated history table shows accepted
+rows from a full run, leaves refusals un-timed, and omits readers that do
+not retain a native lookup structure or preserve the required kinds (for
+example, cJSON does not preserve integer versus real in its tree).
+
 ### How it is measured
 
 The weekly comparison reports two kinds of outlier: throughput dropping

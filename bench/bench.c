@@ -2420,14 +2420,197 @@ static int emit_file(const char* dir, const char* name, const unsigned char* p,
     return 0;
 }
 
+/* The lookup comparison uses actual leaves of the emitted document, not paths
+   guessed from the generator. Decode twice: count them, then sample with an
+   deterministically spaced quota, using bounded storage regardless of size.
+   An integer accumulator avoids locking step to a repeated record width. */
+typedef struct lookup_keys {
+    size_t        length, depth, seen, count, quota, phase;
+    size_t        end[WR_MAXD];
+    unsigned long next[WR_MAXD];
+    cf_bool       array[WR_MAXD], valid[WR_MAXD];
+    char          path[512];
+    FILE*         file;
+    tally         workspace;
+    cf_bool       infer_plain;
+} lookup_keys;
+
+static cf_bool lookup_part(lookup_keys* k, const char* name, size_t n) {
+    size_t parent = k->depth - 1u;
+    char   index[3 * sizeof(unsigned long) + 1];
+    if (!k->valid[parent])
+        return CF_FALSE;
+    if (k->array[parent]) {
+        sprintf(index, "%lu", k->next[parent]++);
+        name = index;
+        n    = strlen(index);
+    }
+    if (name == NULL || n == 0 || memchr(name, '.', n) != NULL ||
+        memchr(name, '\t', n) != NULL || memchr(name, '\n', n) != NULL ||
+        memchr(name, '\r', n) != NULL || memchr(name, '\0', n) != NULL ||
+        n >= sizeof k->path - k->length - 1u)
+        return CF_FALSE;
+    if (k->length != 0)
+        k->path[k->length++] = '.';
+    memcpy(k->path + k->length, name, n);
+    k->length += n;
+    return CF_TRUE;
+}
+
+static cf_bool lookup_push(void* ctx, const char* name, size_t n, cf_bool array) {
+    lookup_keys* k = (lookup_keys*)ctx;
+    size_t       d = k->depth;
+    if (d == WR_MAXD)
+        return CF_FALSE;
+    k->end[d]   = k->length;
+    k->valid[d] = d == 0 ? CF_TRUE : lookup_part(k, name, n);
+    k->array[d] = array;
+    k->next[d]  = 0;
+    ++k->depth;
+    return CF_TRUE;
+}
+
+static cf_bool lookup_table(void* ctx, const char* name, size_t n) {
+    return lookup_push(ctx, name, n, CF_FALSE);
+}
+
+static cf_bool lookup_array(void* ctx, const char* name, size_t n) {
+    return lookup_push(ctx, name, n, CF_TRUE);
+}
+
+static cf_bool lookup_end(void* ctx) {
+    lookup_keys* k = (lookup_keys*)ctx;
+    if (k->depth == 0)
+        return CF_FALSE;
+    k->length = k->end[--k->depth];
+    return CF_TRUE;
+}
+
+static int lookup_kind(cf_type type) {
+    switch (type) {
+    case CF_TYPE_TEXT:
+        return 's';
+    case CF_TYPE_NULL:
+        return 'n';
+    case CF_TYPE_BOOL:
+        return 'b';
+    case CF_TYPE_INT:
+        return 'i';
+    case CF_TYPE_REAL:
+        return 'r';
+    }
+    return EOF;
+}
+
+static cf_bool lookup_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                             cf_bool textual, const cf_loc* at) {
+    lookup_keys* k     = (lookup_keys*)ctx;
+    size_t       prior = k->length;
+    cf_bool      ok    = CF_TRUE;
+    (void)at;
+    if (k->depth != 0 && lookup_part(k, name, n)) {
+        if (k->file != NULL && k->phase >= k->count - k->quota) {
+            cf_type  type = v->type;
+            cf_value inferred;
+            /* YAML delivers unquoted scalar syntax as text. The generated
+               mixed corpus uses the shared decimal/boolean subset; quoted
+               YAML and INI values remain strings. */
+            if (k->infer_plain && textual && type == CF_TYPE_TEXT) {
+                if (!cf_value_infer(v->u.t.p, v->u.t.n, &inferred))
+                    return CF_FALSE;
+                type = inferred.type;
+            }
+            k->phase -= k->count - k->quota;
+            ok = fwrite(k->path, 1, k->length, k->file) == k->length &&
+                         fputc('\t', k->file) != EOF &&
+                         fputc(lookup_kind(type), k->file) != EOF &&
+                         fputc('\n', k->file) != EOF
+                     ? CF_TRUE
+                     : CF_FALSE;
+        } else {
+            k->phase += k->quota;
+        }
+        ++k->seen;
+    }
+    k->length = prior;
+    return ok;
+}
+
+static char* lookup_text(void* ctx, size_t n) {
+    lookup_keys* k = (lookup_keys*)ctx;
+    return t_text(&k->workspace, n);
+}
+
+static void* lookup_work(void* ctx, size_t n) {
+    lookup_keys* k = (lookup_keys*)ctx;
+    return t_work(&k->workspace, n);
+}
+
+static cf_bool lookup_decode(const cf_codec* codec, const cf_blob* blob,
+                             lookup_keys* keys) {
+    cf_doc_sink sink;
+    cf_error    err = CF_ERROR_INIT;
+    cf_bool     ok;
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = lookup_table;
+    sink.begin_array  = lookup_array;
+    sink.scalar       = lookup_scalar;
+    sink.end          = lookup_end;
+    sink.ctx          = keys;
+    sink.reserve_text = lookup_text;
+    sink.reserve_work = lookup_work;
+    ok                = cf_codec_decode(codec, blob, &sink, &err);
+    t_done(&keys->workspace);
+    free(keys->workspace.room);
+    return ok;
+}
+
+static CF_NOINLINE int emit_lookup_keys(const char* dir, const char* name,
+                                        const unsigned char* p, size_t n,
+                                        const char* format) {
+    const cf_codec* codec = cf_codec_by_name(format);
+    cf_blob         blob;
+    lookup_keys*    keys;
+    char            path[1024];
+    size_t          count;
+    int             failed = 1;
+    if (codec == NULL || !cf_codec_can_read(codec) ||
+        strlen(dir) + strlen(name) + sizeof "/.keys" > sizeof path)
+        return 1;
+    keys = (lookup_keys*)calloc(1, sizeof *keys);
+    if (keys == NULL)
+        return 1;
+    cf_blob_mem(&blob, (const char*)p, n, name);
+    if (lookup_decode(codec, &blob, keys) && keys->seen != 0) {
+        count = keys->seen;
+        sprintf(path, "%s/%s.keys", dir, name);
+        memset(keys, 0, sizeof *keys);
+        keys->infer_plain = strcmp(format, "yaml") == 0 ? CF_TRUE : CF_FALSE;
+        keys->count       = count;
+        keys->quota       = count < 1000u ? count : 1000u;
+        keys->file        = fopen(path, "wb");
+        if (keys->file != NULL) {
+            failed = !lookup_decode(codec, &blob, keys) || keys->seen != count;
+            if (fclose(keys->file) != 0)
+                failed = 1;
+            if (failed)
+                (void)remove(path);
+        }
+    }
+    free(keys);
+    return failed;
+}
+
 /* `--emit-docs <dir> [--size 1|16|256] [--only <format>]`: every document
    that exists, as `<format>-<doc>-<size>.<ext>`, and a line each. */
 static int run_emit_docs(int argc, char** argv) {
-    const char* dir  = NULL;
-    const char* only = NULL;
+    const char* dir      = NULL;
+    const char* only     = NULL;
+    const char* only_doc = NULL;
     size_t      sizes[3];
     size_t      nsize = 0, s;
-    int         j, f, d;
+    int         j, f, d, lookup = 0;
 
     for (j = 2; j < argc; ++j) {
         if (strcmp(argv[j], "--size") == 0 && j + 1 < argc) {
@@ -2436,14 +2619,17 @@ static int run_emit_docs(int argc, char** argv) {
             }
         } else if (strcmp(argv[j], "--only") == 0 && j + 1 < argc) {
             only = argv[++j];
+        } else if (strcmp(argv[j], "--only-doc") == 0 && j + 1 < argc) {
+            only_doc = argv[++j];
+        } else if (strcmp(argv[j], "--lookup-keys") == 0) {
+            lookup = 1;
         } else if (dir == NULL) {
             dir = argv[j];
         }
     }
     if (dir == NULL) {
-        fprintf(
-            stderr,
-            "usage: cf_bench --emit-docs <dir> [--size 1|16|256] [--only <format>]\n");
+        fprintf(stderr, "usage: cf_bench --emit-docs <dir> [--size 1|16|256] [--only "
+                        "<format>] [--only-doc <name>] [--lookup-keys]\n");
         return 2;
     }
     if (nsize == 0) {
@@ -2461,7 +2647,8 @@ static int run_emit_docs(int argc, char** argv) {
                 size_t         n = 0;
                 char           name[128];
 
-                if (!doc_exists(f, d)) {
+                if ((only_doc != NULL && strcmp(only_doc, dname[d]) != 0) ||
+                    !doc_exists(f, d)) {
                     continue;
                 }
                 if (d == D_ALIASES && sizes[s] != 1) {
@@ -2497,6 +2684,12 @@ static int run_emit_docs(int argc, char** argv) {
                             (unsigned long)sizes[s], fext[f]);
                 }
                 if (emit_file(dir, name, p, n) != 0) {
+                    free(p);
+                    return 1;
+                }
+                if (lookup && d == D_MIXED && f != F_XML &&
+                    emit_lookup_keys(dir, name, p, n, fname[f]) != 0) {
+                    fprintf(stderr, "bench: cannot make lookup keys for %s\n", name);
                     free(p);
                     return 1;
                 }

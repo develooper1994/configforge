@@ -17,10 +17,13 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import page
+import run
 
 GOOD = {
     "schema": 1,
@@ -56,6 +59,39 @@ class ValidateTest(unittest.TestCase):
         full = changed(kind="full", compiler={"id": "clang", "version": "x", "flags": "native"})
         self.assertEqual(validate(full), 0)
 
+    def test_an_accepted_lookup_counts_every_requested_key(self):
+        cell = dict(GOOD["cells"][0], mode="lookup", accepted=True,
+                    lookups=3, found=3, ns_per_lookup=12.5, parse_ms=40.0)
+        self.assertEqual(validate(changed(kind="full", cells=[cell])), 0)
+        for counts in ({"found": 2}, {"found": 3.0}, {"found": None},
+                       {"lookups": True, "found": True},
+                       {"lookups": 0, "found": 0}):
+            with self.subTest(counts=counts):
+                self.assertEqual(validate(changed(kind="full", cells=[dict(cell, **counts)])), 1)
+
+    def test_accepted_lookup_requires_measured_fields(self):
+        cell = dict(GOOD["cells"][0], mode="lookup", accepted=True, lookups=3, found=3,
+                    ns_per_lookup=12.5, parse_ms=40.0)
+        for fields in ({"parse_ms": None}, {"ns_per_lookup": -1},
+                       {"ns_per_lookup": float("nan")},
+                       {"ns_per_lookup": float("inf")}):
+            with self.subTest(fields=fields):
+                self.assertEqual(validate(changed(kind="full", cells=[dict(cell, **fields)])), 1)
+
+    def test_lookup_table_does_not_print_noise_or_refusal_as_fast(self):
+        cell = dict(GOOD["cells"][0], mode="lookup", size_mib=16, accepted=True,
+                    lookups=3, found=3, ns_per_lookup=0, parse_ms=10.0, noise=True)
+        rejected = dict(cell, lib="another", accepted=False, found=2)
+        table = "\n".join(page.lookup_table({"cells": [cell, rejected]}))
+        self.assertIn("| 3/3 | - (noise) | 10.00 |", table)
+        self.assertIn("| 2/3 | - | - |", table)
+        self.assertEqual(page.lookup_table(GOOD), [])
+
+    def test_a_refused_lookup_can_report_partial_counts(self):
+        cell = dict(GOOD["cells"][0], mode="lookup", accepted=False,
+                    lookups=3, found=2)
+        self.assertEqual(validate(changed(kind="full", cells=[cell])), 0)
+
     def test_a_time_that_is_a_path_is_refused(self):
         self.assertEqual(validate(changed(committed_at="../../../etc/x")), 1)
         self.assertEqual(validate(changed(committed_at="2026-11-24T10:20:30Z/../x")), 1)
@@ -73,8 +109,51 @@ class ValidateTest(unittest.TestCase):
     def test_a_commit_that_is_not_forty_hex_digits_is_refused(self):
         self.assertEqual(validate(changed(commit="$(id)" + "0" * 36)), 1)
 
+    def test_a_cell_must_be_an_object(self):
+        self.assertEqual(validate(changed(cells=[3])), 1)
+
     def test_cells_that_are_not_a_list_are_refused(self):
         self.assertEqual(validate(changed(cells={"lib": "x"})), 1)
+
+
+class LookupRunTest(unittest.TestCase):
+    @mock.patch.object(run, "sh", return_value=SimpleNamespace(
+        returncode=0, stdout="json-mixed-16.json 16777216 deadbeef\n", stderr=""))
+    def test_lookup_only_generates_no_other_documents(self, call):
+        with tempfile.TemporaryDirectory() as docs:
+            run.emit_docs("bench", docs, [16], lookup=True, lookup_only=True)
+            call.assert_called_once_with(
+                ["bench", "--emit-docs", docs, "--size", "16",
+                 "--lookup-keys", "--only-doc", "mixed"])
+            call.reset_mock()
+            run.emit_docs("bench", docs, [4])
+            call.assert_called_once_with(["bench", "--emit-docs", docs, "--size", "4"])
+
+    @mock.patch.object(run, "taskset", return_value=[])
+    @mock.patch.object(run, "run_json", return_value={})
+    def test_lookup_runs_only_for_full_mixed16_and_supported_adapters(self, call, _taskset):
+        args = SimpleNamespace(sizes="4,16", mixed_only=True, only="", cold=False, reps=1)
+        adapters = [{"adapter": lib, "lib": lib, "format": "json"}
+                    for lib in ("configforge", "yyjson")]
+        listed = {("yyjson", "json")}
+        with tempfile.TemporaryDirectory() as docs:
+            for name in ("json-mixed-4.json", "json-mixed-16.json",
+                         "json-mixed-16.json.keys"):
+                open(os.path.join(docs, name), "wb").close()
+            quick = run.run_cells(args, "compare", docs, adapters, "quick", listed)
+            self.assertEqual([(c["lib"], c["mode"]) for c in quick],
+                             [("configforge", "speed")])
+            full = run.run_cells(args, "compare", docs, adapters, "full", listed)
+            cells = [c for c in full if c["mode"] == "lookup"]
+            self.assertEqual([(c["lib"], c["size_mib"]) for c in cells], [("yyjson", 16)])
+            lookup_commands = [c.args[0] for c in call.call_args_list if "--keys" in c.args[0]]
+            self.assertEqual(len(lookup_commands), 1)
+            self.assertIn(os.path.join(docs, "json-mixed-16.json.keys"), lookup_commands[0])
+            call.reset_mock()
+            just_lookup = run.run_cells(args, "compare", docs, adapters, "full",
+                                        listed, lookup_only=True)
+            self.assertEqual([c["mode"] for c in just_lookup], ["lookup"])
+            call.assert_called_once()
 
 
 if __name__ == "__main__":
