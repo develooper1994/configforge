@@ -40,7 +40,7 @@ void walk(const toml_datum_t& d, Touch& t) {
     }
 }
 
-bool parse(const char* p, size_t n, bool strict, Touch& t) {
+void set_strict(bool strict) {
     static bool have = false, was = false;
     if (!have || was != strict) {
         toml_option_t opt = toml_default_option();
@@ -49,6 +49,10 @@ bool parse(const char* p, size_t n, bool strict, Touch& t) {
         have = true;
         was  = strict;
     }
+}
+
+bool parse(const char* p, size_t n, bool strict, Touch& t) {
+    set_strict(strict);
     toml_result_t r = toml_parse(p, (int)n);
     if (!r.ok) {
         if (std::getenv("CFB_DEBUG"))
@@ -65,7 +69,54 @@ bool parse(const char* p, size_t n, bool strict, Touch& t) {
     return true;
 }
 
-const Adapter a = {"tomlc17", "tomlc17", "toml", CFB_VERSION, parse};
+toml_datum_t find(toml_datum_t d, std::string_view path) {
+    for (;;) {
+        size_t dot = path.find('.');
+        auto part = path.substr(0, dot);
+        if (part.empty())
+            return {};
+        if (d.type == TOML_TABLE) {
+            const std::string name(part);
+            d = toml_get(d, name.c_str());
+        } else if (d.type == TOML_ARRAY) {
+            size_t index;
+            if (!cfb_lookup_index(part, index) || index >= static_cast<size_t>(d.u.arr.size))
+                return {};
+            d = d.u.arr.elem[index];
+        } else {
+            return {};
+        }
+        if (dot == std::string_view::npos)
+            return d;
+        path.remove_prefix(dot + 1);
+    }
+}
+
+size_t lookup(const char* p, size_t n, bool strict, const LookupKey* keys, size_t nkeys,
+              Touch& t) {
+    if (n > static_cast<size_t>(std::numeric_limits<int>::max()))
+        return SIZE_MAX;
+    set_strict(strict);
+    toml_result_t r = toml_parse(p, static_cast<int>(n));
+    size_t found = r.ok ? 0 : SIZE_MAX;
+    if (r.ok) {
+        for (size_t i = 0; i < nkeys; ++i) {
+            const auto d = find(r.toptab, keys[i].path);
+            const auto kind = keys[i].kind;
+            if ((kind == SK_STR && d.type == TOML_STRING) ||
+                (kind == SK_BOOL && d.type == TOML_BOOLEAN) ||
+                (kind == SK_INT && d.type == TOML_INT64) ||
+                (kind == SK_REAL && d.type == TOML_FP64)) {
+                ++found;
+                walk(d, t); // proven scalar, so no traversal
+            }
+        }
+    }
+    toml_free(r);
+    return found;
+}
+
+const Adapter a = {"tomlc17", "tomlc17", "toml", CFB_VERSION, parse, lookup};
 Registrar     r(&a);
 
 } // namespace

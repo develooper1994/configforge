@@ -67,7 +67,8 @@ string(REPLACE ";" " " CF_BENCH_FLAGS_STR "${CF_BENCH_FLAGS}")
 
 # ---- ConfigForge, configured and built on its own ------------------------
 set(cf_bin "${CMAKE_BINARY_DIR}/configforge")
-if(NOT EXISTS "${cf_bin}/libconfigforge_serialize.a")
+if(NOT EXISTS "${cf_bin}/libconfigforge_serialize.a" OR
+   NOT EXISTS "${cf_bin}/libconfigforge.a")
   message(STATUS "bench/compare: configuring ConfigForge in ${cf_bin}")
   execute_process(
     COMMAND
@@ -86,7 +87,7 @@ if(NOT EXISTS "${cf_bin}/libconfigforge_serialize.a")
   endif()
   execute_process(
     COMMAND "${CMAKE_COMMAND}" --build "${cf_bin}" --target
-            configforge_serialize --parallel
+            configforge_serialize configforge --parallel
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
@@ -192,7 +193,16 @@ set_target_properties(
 add_library(sizelib_configforge INTERFACE)
 target_link_libraries(sizelib_configforge INTERFACE lib_configforge)
 
+# Only the lookup executable needs the configuration core. The size probe
+# keeps the same serialize-only adapter and link inputs.
+add_library(cfb_config_core STATIC IMPORTED)
+set_target_properties(
+  cfb_config_core
+  PROPERTIES IMPORTED_LOCATION "${cf_bin}/libconfigforge.a"
+             INTERFACE_LINK_LIBRARIES "expat;m")
+
 cfb_adapter(configforge adapters/configforge.cpp LIBS configforge)
+target_compile_definitions(ad_configforge PRIVATE CFB_CONFIG_LOOKUP=1)
 foreach(kind ad sizead)
   target_compile_definitions(
     ${kind}_configforge PRIVATE CFB_WITH_XML=1
@@ -218,6 +228,7 @@ endif()
 add_executable(cfb_compare main.cpp registry.cpp)
 cfb_flags(cfb_compare)
 target_include_directories(cfb_compare PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(cfb_compare PRIVATE cfb_config_core)
 if(CFB_NO_NOINLINE)
   target_compile_definitions(cfb_compare PRIVATE CFB_NO_NOINLINE=1)
 endif()

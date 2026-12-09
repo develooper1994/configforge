@@ -67,9 +67,82 @@ bool parse_nocheck(const char* p, size_t n, bool, Touch& t) {
     return run<kParseDefaultFlags>(p, n, t);
 }
 
-const Adapter a = {"rapidjson", "rapidjson", "json", CFB_VERSION, parse};
-const Adapter b = {"rapidjson-nocheck", "rapidjson", "json", CFB_VERSION,
-                   parse_nocheck};
+const Value* find_leaf(const Value* v, std::string_view path) {
+    for (;;) {
+        const auto dot  = path.find('.');
+        const auto part = path.substr(0, dot);
+        if (part.empty())
+            return nullptr;
+        if (v->IsObject()) {
+            if (part.size() > std::numeric_limits<SizeType>::max())
+                return nullptr;
+            const Value key(StringRef(part.data(), static_cast<SizeType>(part.size())));
+            auto        it = v->FindMember(key);
+            if (it == v->MemberEnd())
+                return nullptr;
+            v = &it->value;
+        } else if (v->IsArray()) {
+            size_t index;
+            if (!cfb_lookup_index(part, index) || index >= v->Size())
+                return nullptr;
+            v = &(*v)[static_cast<SizeType>(index)];
+        } else {
+            return nullptr;
+        }
+        if (dot == std::string_view::npos)
+            return v;
+        path.remove_prefix(dot + 1);
+    }
+}
+
+bool matches(const Value& v, ScalarKind k) {
+    switch (k) {
+    case SK_STR:
+        return v.IsString();
+    case SK_NULL:
+        return v.IsNull();
+    case SK_BOOL:
+        return v.IsBool();
+    case SK_INT:
+        return v.IsInt64() || v.IsUint64();
+    case SK_REAL:
+        return v.IsDouble();
+    }
+    return false;
+}
+
+template <unsigned Flags>
+size_t lookup_run(const char* p, size_t n, const LookupKey* keys, size_t nkeys,
+                  Touch& t) {
+    Document d;
+    d.Parse<Flags>(p, n);
+    if (d.HasParseError())
+        return SIZE_MAX;
+    size_t found = 0;
+    for (size_t i = 0; i < nkeys; ++i) {
+        if (const auto* v = find_leaf(&d, keys[i].path);
+            v && matches(*v, keys[i].kind)) {
+            walk(*v, t);
+            ++found;
+        }
+    }
+    return found;
+}
+
+size_t lookup(const char* p, size_t n, bool strict, const LookupKey* keys, size_t nkeys,
+              Touch& t) {
+    return strict ? lookup_run<kParseValidateEncodingFlag>(p, n, keys, nkeys, t)
+                  : lookup_run<kParseDefaultFlags>(p, n, keys, nkeys, t);
+}
+
+size_t lookup_nocheck(const char* p, size_t n, bool, const LookupKey* keys,
+                      size_t nkeys, Touch& t) {
+    return lookup_run<kParseDefaultFlags>(p, n, keys, nkeys, t);
+}
+
+const Adapter a = {"rapidjson", "rapidjson", "json", CFB_VERSION, parse, lookup};
+const Adapter b = {"rapidjson-nocheck", "rapidjson",   "json",
+                   CFB_VERSION,         parse_nocheck, lookup_nocheck};
 Registrar     r(&a), r2(&b);
 
 } // namespace

@@ -68,7 +68,63 @@ bool parse(const char* p, size_t n, bool, Touch& t) {
     return true;
 }
 
-const Adapter a = {"yyjson", "yyjson", "json", CFB_VERSION, parse};
+yyjson_val* find_leaf(yyjson_val* v, std::string_view path) {
+    while (v != nullptr) {
+        const auto dot  = path.find('.');
+        const auto part = path.substr(0, dot);
+        if (part.empty())
+            return nullptr;
+        if (yyjson_is_obj(v)) {
+            v = yyjson_obj_getn(v, part.data(), part.size());
+        } else if (yyjson_is_arr(v)) {
+            size_t index;
+            if (!cfb_lookup_index(part, index))
+                return nullptr;
+            v = yyjson_arr_get(v, index);
+        } else {
+            return nullptr;
+        }
+        if (dot == std::string_view::npos)
+            return v;
+        path.remove_prefix(dot + 1);
+    }
+    return nullptr;
+}
+
+bool matches(yyjson_val* v, ScalarKind k) {
+    switch (k) {
+    case SK_STR:
+        return yyjson_is_str(v);
+    case SK_NULL:
+        return yyjson_is_null(v);
+    case SK_BOOL:
+        return yyjson_is_bool(v);
+    case SK_INT:
+        return yyjson_is_int(v);
+    case SK_REAL:
+        return yyjson_is_real(v);
+    }
+    return false;
+}
+
+size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys,
+              Touch& t) {
+    yyjson_doc* doc = yyjson_read(p, n, 0);
+    if (!doc)
+        return SIZE_MAX;
+    yyjson_val* root  = yyjson_doc_get_root(doc);
+    size_t      found = 0;
+    for (size_t i = 0; i < nkeys; ++i) {
+        if (auto* v = find_leaf(root, keys[i].path); v && matches(v, keys[i].kind)) {
+            walk(v, t);
+            ++found;
+        }
+    }
+    yyjson_doc_free(doc);
+    return found;
+}
+
+const Adapter a = {"yyjson", "yyjson", "json", CFB_VERSION, parse, lookup};
 Registrar     r(&a);
 
 } // namespace

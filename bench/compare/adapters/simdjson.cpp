@@ -135,7 +135,67 @@ bool parse_od(const char* p, size_t n, bool, Touch& t) {
     }
 }
 
-const Adapter a = {"simdjson-dom", "simdjson", "json", CFB_VERSION, parse_dom};
+bool find_leaf(dom::element v, std::string_view path, dom::element& leaf) {
+    for (;;) {
+        const auto dot  = path.find('.');
+        const auto part = path.substr(0, dot);
+        if (part.empty())
+            return false;
+        dom::element child;
+        if (v.type() == dom::element_type::OBJECT) {
+            if (v.at_key(part).get(child) != SUCCESS)
+                return false;
+        } else if (v.type() == dom::element_type::ARRAY) {
+            size_t index;
+            if (!cfb_lookup_index(part, index) || v.at(index).get(child) != SUCCESS)
+                return false;
+        } else {
+            return false;
+        }
+        if (dot == std::string_view::npos) {
+            leaf = child;
+            return true;
+        }
+        path.remove_prefix(dot + 1);
+        v = child;
+    }
+}
+
+bool matches(dom::element_type value, ScalarKind k) {
+    switch (k) {
+    case SK_STR:
+        return value == dom::element_type::STRING;
+    case SK_NULL:
+        return value == dom::element_type::NULL_VALUE;
+    case SK_BOOL:
+        return value == dom::element_type::BOOL;
+    case SK_INT:
+        return value == dom::element_type::INT64 || value == dom::element_type::UINT64;
+    case SK_REAL:
+        return value == dom::element_type::DOUBLE;
+    }
+    return false;
+}
+
+size_t lookup_dom(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys,
+                  Touch& t) {
+    static dom::parser parser;
+    dom::element       root;
+    if (parser.parse(p, n, false).get(root) != SUCCESS)
+        return SIZE_MAX;
+    size_t found = 0;
+    for (size_t i = 0; i < nkeys; ++i) {
+        dom::element v;
+        if (find_leaf(root, keys[i].path, v) && matches(v.type(), keys[i].kind)) {
+            walk_dom(v, t);
+            ++found;
+        }
+    }
+    return found;
+}
+
+const Adapter a = {"simdjson-dom", "simdjson", "json",
+                   CFB_VERSION,    parse_dom,  lookup_dom};
 const Adapter b = {"simdjson-ondemand", "simdjson", "json", CFB_VERSION, parse_od};
 Registrar     r(&a), r2(&b);
 

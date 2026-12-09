@@ -23,6 +23,7 @@ Python 3 standard library only: the docs environment has no plotting library.
 import glob
 import html
 import json
+import math
 import os
 import re
 import statistics
@@ -215,10 +216,22 @@ def validate(path):
     if not isinstance(r.get("cells", []), list):
         bad.append("cells is not a list")
     for c in r.get("cells", []) if isinstance(r.get("cells", []), list) else []:
+        if not isinstance(c, dict):
+            bad.append("a cell is not an object")
+            continue
         for k in ("lib", "format", "doc", "size_mib", "mode"):
             if k not in c:
                 bad.append("a cell has no " + k)
                 break
+        if c.get("mode") == "lookup" and c.get("accepted") is True:
+            lookups, found = c.get("lookups"), c.get("found")
+            if (type(lookups) is not int or type(found) is not int
+                    or not 1 <= lookups <= 1000 or found != lookups):
+                bad.append("an accepted lookup cell must find every requested key")
+            for metric in ("ns_per_lookup", "parse_ms"):
+                value = c.get(metric)
+                if (type(value) not in (int, float) or not 0 <= value < math.inf):
+                    bad.append("an accepted lookup cell has invalid " + metric)
     if bad:
         print("page: {}: {}".format(path, "; ".join(bad)))
         return 1
@@ -392,6 +405,32 @@ def ratios(runs):
     return rows
 
 
+def lookup_table(run):
+    lookup = [c for c in run.get("cells", [])
+              if c.get("mode") == "lookup" and c.get("doc") == "mixed"
+              and c.get("size_mib") == 16 and c.get("format") in FORMAT_NAMES
+              and re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(c.get("lib", "")))]
+    if not lookup:
+        return []
+    out = ["#### Lookup after one parse (mixed, 16 MiB)", "",
+           "Each supported adapter uses the same per-format paths and must return "
+           "every requested scalar kind. The table subtracts the best identical "
+           "parse-only run and divides by the number of paths. A negative difference "
+           "is reported as noise, not a fast lookup. Streaming readers and parsers "
+           "that do not retain the required scalar kinds are not compared.", "",
+           "| Format | Library | Paths matched | ns per lookup | Parse ms |",
+           "| ------ | ------- | ------------: | ------------: | -------: |"]
+    for c in sorted(lookup, key=lambda x: (x["format"], x["lib"])):
+        accepted = c.get("accepted") is True
+        counts = (f'{c["found"]}/{c["lookups"]}' if type(c.get("found")) is int
+                  and type(c.get("lookups")) is int else "-")
+        lookup_ns = (("- (noise)" if c.get("noise") else f'{c["ns_per_lookup"]:.1f}')
+                     if accepted else "-")
+        parse_ms = f'{c["parse_ms"]:.2f}' if accepted else "-"
+        out.append(f'| {FORMAT_NAMES[c["format"]]} | {c["lib"]} | {counts} | {lookup_ns} | {parse_ms} |')
+    return out + [""]
+
+
 def history_block(runs, base, outdir):
     if not runs:
         return NO_HISTORY + "\n"
@@ -439,6 +478,7 @@ def history_block(runs, base, outdir):
     fulls = [r for r in runs if r["kind"] == "full" and headline(r)]
     if fulls:
         last = fulls[-1]
+        out.extend(lookup_table(last))
         out.append("#### Size and memory\n")
         sizes = {s["lib"]: s["bytes_added"] for s in last.get("sizes", [])}
         mem = {}

@@ -14,6 +14,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
+#include <string>
+#include <string_view>
 
 struct Touch {
     uint64_t containers = 0, strings = 0, string_bytes = 0, numbers = 0, bools = 0,
@@ -37,6 +40,28 @@ inline void touch_real(Touch& t, double d) {
     t.acc = t.acc * 1099511628211ull + b;
 }
 
+enum ScalarKind { SK_STR, SK_NULL, SK_BOOL, SK_INT, SK_REAL };
+
+struct LookupKey {
+    std::string path;
+    ScalarKind  kind;
+};
+
+inline bool cfb_lookup_index(std::string_view part, size_t& index) {
+    index = 0;
+    if (part.empty())
+        return false;
+    for (char c : part) {
+        if (c < '0' || c > '9')
+            return false;
+        size_t digit = static_cast<size_t>(c - '0');
+        if (index > (std::numeric_limits<size_t>::max() - digit) / 10)
+            return false;
+        index = index * 10 + digit;
+    }
+    return true;
+}
+
 // One adapter: a library, the format it reads, and one parse. `parse` returns
 // whether the library accepted the document; `strict` turns on every check the
 // library offers that ConfigForge makes, otherwise the library's own default.
@@ -46,6 +71,10 @@ struct Adapter {
     const char* format;  // "json", "yaml", "toml", "cbor", "ini", "xml"
     const char* version; // the pinned tag or date
     bool (*parse)(const char* p, size_t n, bool strict, Touch& t);
+    // SIZE_MAX denotes parse refusal; otherwise the count of exact scalar-kind
+    // matches. With no keys, run the same parse and teardown as the baseline.
+    size_t (*lookup)(const char* p, size_t n, bool strict, const LookupKey* keys,
+                     size_t nkeys, Touch& t) = nullptr;
 };
 
 struct Registrar {
@@ -54,7 +83,6 @@ struct Registrar {
 
 // YAML 1.2 core schema, for the readers that give plain scalars as text
 // (libyaml, rapidyaml): the value is told, converted, and folded.
-enum ScalarKind { SK_STR, SK_NULL, SK_BOOL, SK_INT, SK_REAL };
 
 inline ScalarKind resolve_plain(const char* s, size_t n, int64_t* iv, double* dv) {
     char  buf[64];

@@ -7,6 +7,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Full comparisons can measure typed native lookup on a deterministic sample
+  of mixed-document scalar paths (L-15a); quick comparison cells are unchanged.
 - A scalar definition can convert one part of a deprecated setting with `migrate_from_key` and `migrate_from` (C-9-m).
 - Doctor reports checked-file candidates for sensitive settings without disclosing their values (Y-37, D-216).
 - Doctor names the rules disabled for predicted reports; SARIF includes available columns and stable partial fingerprints (Y-35, D-215).

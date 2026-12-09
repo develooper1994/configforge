@@ -146,6 +146,10 @@ function(configforge_add_gates tgt)
                                          scripts/work/test_scorecard.py)
     set_tests_properties(gate.scorecard PROPERTIES WORKING_DIRECTORY
                                                    "${CMAKE_SOURCE_DIR}")
+    add_test(
+      NAME bench.page
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_page.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # The comparator uses only Python fixtures, not a benchmark executable.
     add_test(
       NAME bench.profdiff

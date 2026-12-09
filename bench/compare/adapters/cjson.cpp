@@ -55,6 +55,10 @@ bool parse(const char* p, size_t n, bool strict, Touch& t) {
     return true;
 }
 
+// No typed lookup row: cJSON_Number stores a double and a saturated integer
+// projection, not the original JSON number kind. Its native tree cannot
+// distinguish a real such as 1.0 from the integer 1.
+
 const Adapter a = {"cjson", "cjson", "json", CFB_VERSION, parse};
 Registrar     r(&a);
 

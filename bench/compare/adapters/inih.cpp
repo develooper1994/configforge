@@ -10,6 +10,8 @@
 
 #include <cstdio>
 #include <string>
+#include <unordered_map>
+#include <utility>
 
 namespace {
 
@@ -64,7 +66,55 @@ bool parse(const char* p, size_t n, bool, Touch& t) {
     return ini_parse_string(copy.c_str(), handler, &s) == 0;
 }
 
-const Adapter a = {"inih", "inih", "ini", CFB_VERSION, parse};
+struct LookupTable {
+    std::unordered_map<std::string, std::string> values;
+    std::string array;
+    size_t next = 0;
+};
+
+int index_value(void* user, const char* section, const char* name, const char* value) {
+    auto& state = *static_cast<LookupTable*>(user);
+    std::string path(section);
+    if (!path.empty())
+        path += '.';
+    std::string_view key(name);
+    if (key.size() >= 2 && key.substr(key.size() - 2) == "[]") {
+        path.append(key.substr(0, key.size() - 2));
+        if (state.array != path) {
+            state.array = path;
+            state.next = 0;
+        }
+        path += '.';
+        path += std::to_string(state.next++);
+    } else {
+        state.array.clear();
+        path.append(key);
+    }
+    // Duplicate flattened keys are ambiguous; don't silently count one.
+    return state.values.emplace(std::move(path), value).second ? 1 : 0;
+}
+
+size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys,
+              Touch& t) {
+    LookupTable state;
+    if (ini_parse_string_length(p, n, index_value, &state) != 0)
+        return SIZE_MAX;
+    size_t found = 0;
+    for (size_t i = 0; i < nkeys; ++i) {
+        // INI's codec emits text, even for numbers and booleans. Do not
+        // synthesize a type from a particular benchmark key or its spelling.
+        if (keys[i].kind != SK_STR)
+            continue;
+        const auto it = state.values.find(keys[i].path);
+        if (it == state.values.end())
+            continue;
+        ++found;
+        touch_string(t, it->second.size());
+    }
+    return found;
+}
+
+const Adapter a = {"inih", "inih", "ini", CFB_VERSION, parse, lookup};
 Registrar     r(&a);
 
 } // namespace

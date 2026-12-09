@@ -17,6 +17,9 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <set>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -269,18 +272,104 @@ int do_probe(const std::string& lib) {
     return 0;
 }
 
+constexpr size_t MAX_LOOKUP_KEYS = 1000;
+
+bool read_lookup_keys(const std::string& path, std::vector<LookupKey>& keys) {
+    std::ifstream         file(path, std::ios::binary);
+    std::set<std::string> seen;
+    std::string           line;
+    while (std::getline(file, line)) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        size_t tab = line.find('\t');
+        if (keys.size() == MAX_LOOKUP_KEYS || tab == std::string::npos || tab == 0 ||
+            tab > 511 || tab + 2 != line.size() || line.front() == '.' ||
+            line[tab - 1] == '.' || line.find("..") < tab ||
+            line.find('\0') != std::string::npos)
+            return false;
+        ScalarKind kind;
+        switch (line.back()) {
+        case 's':
+            kind = SK_STR;
+            break;
+        case 'n':
+            kind = SK_NULL;
+            break;
+        case 'b':
+            kind = SK_BOOL;
+            break;
+        case 'i':
+            kind = SK_INT;
+            break;
+        case 'r':
+            kind = SK_REAL;
+            break;
+        default:
+            return false;
+        }
+        std::string key = line.substr(0, tab);
+        if (!seen.insert(key).second)
+            return false;
+        keys.push_back({std::move(key), kind});
+    }
+    return file.eof() && !file.bad() && !keys.empty();
+}
+
+int lookup_cell(const Adapter* a, const Input& in, bool strict, int reps,
+                const std::vector<LookupKey>& keys) {
+    Touch  warm;
+    size_t found = a->lookup(in.data, in.n, strict, keys.data(), keys.size(), warm);
+    bool   ok    = found == keys.size();
+    double best_parse  = std::numeric_limits<double>::infinity();
+    double best_lookup = std::numeric_limits<double>::infinity();
+    if (reps <= 0)
+        reps = 9;
+    for (int r = 0; r < reps && ok; ++r) {
+        // Alternate which measurement goes first; parsing and teardown are
+        // identical in both runs, with file IO and key validation outside.
+        for (int pass = 0; pass < 2 && ok; ++pass) {
+            bool   lookup = ((r % 2) != pass);
+            Touch  t;
+            double start = now();
+            size_t got =
+                a->lookup(in.data, in.n, strict, lookup ? keys.data() : nullptr,
+                          lookup ? keys.size() : 0, t);
+            double elapsed = now() - start;
+            if (lookup) {
+                found       = got;
+                ok          = got == keys.size();
+                best_lookup = std::min(best_lookup, elapsed);
+            } else {
+                ok         = got == 0;
+                best_parse = std::min(best_parse, elapsed);
+            }
+        }
+    }
+    double delta = ok ? best_lookup - best_parse : 0;
+    std::printf("\"mode\":\"lookup\",\"accepted\":%s,\"lookups\":%zu,\"found\":%zu,"
+                "\"ns_per_lookup\":%.2f,\"parse_ms\":%.6f,\"noise\":%s,",
+                ok ? "true" : "false", keys.size(), found == SIZE_MAX ? 0 : found,
+                std::max(0.0, delta) * 1e9 / static_cast<double>(keys.size()),
+                ok ? best_parse * 1000.0 : 0.0, delta < 0 ? "true" : "false");
+    print_touch(warm);
+    std::printf("}\n");
+    return 0;
+}
+
 void usage() {
-    std::fprintf(stderr,
-                 "usage: cfb_compare --list | --lib <name> --doc <file> --mode "
-                 "speed|count|memory|probe [--reps N] [--strict|--loose] [--cold]\n");
+    std::fprintf(
+        stderr,
+        "usage: cfb_compare --list | --list-lookup | --lib <name> --doc <file> --mode "
+        "speed|count|memory|probe|lookup [--keys <file>] [--reps N] "
+        "[--strict|--loose] [--cold]\n");
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string lib, doc, mode = "speed";
+    std::string lib, doc, keyfile, mode = "speed";
     int         reps   = 0;
-    bool        strict = true, cold = false, list = false;
+    bool        strict = true, cold = false, list = false, list_lookup = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -290,6 +379,8 @@ int main(int argc, char** argv) {
             doc = argv[++i];
         else if (a == "--mode" && i + 1 < argc)
             mode = argv[++i];
+        else if (a == "--keys" && i + 1 < argc)
+            keyfile = argv[++i];
         else if (a == "--reps" && i + 1 < argc)
             reps = std::atoi(argv[++i]);
         else if (a == "--strict")
@@ -300,16 +391,21 @@ int main(int argc, char** argv) {
             cold = true;
         else if (a == "--list")
             list = true;
+        else if (a == "--list-lookup")
+            list_lookup = true;
         else {
             usage();
             return 2;
         }
     }
-    if (list) {
-        for (const Adapter* a : cfb_registry())
+    if (list || list_lookup) {
+        for (const Adapter* a : cfb_registry()) {
+            if (list_lookup && a->lookup == nullptr)
+                continue;
             std::printf("{\"adapter\":\"%s\",\"lib\":\"%s\",\"format\":\"%s\","
                         "\"version\":\"%s\"}\n",
                         a->name, a->lib, a->format, a->version);
+        }
         return 0;
     }
     if (mode == "probe")
@@ -330,11 +426,20 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "cfb_compare: cannot read %s\n", doc.c_str());
         return 3;
     }
+    std::vector<LookupKey> lookup_keys;
+    if (mode == "lookup" && (!a->lookup || !in.lens.empty() || cold ||
+                             !read_lookup_keys(keyfile, lookup_keys))) {
+        std::fprintf(stderr,
+                     "cfb_compare: lookup needs a supported adapter and a key file\n");
+        return 3;
+    }
     int size_mib = size_of_name(b);
     std::printf("{\"lib\":\"%s\",\"format\":\"%s\",\"doc\":\"%s\",\"size_mib\":%d,"
                 "\"strict\":%s,",
                 a->name, a->format, b.c_str(), size_mib, strict ? "true" : "false");
 
+    if (mode == "lookup")
+        return lookup_cell(a, in, strict, reps, lookup_keys);
     if (mode == "count") {
         Touch warm, t;
         cfb_warm(a, &in, strict, &warm);
