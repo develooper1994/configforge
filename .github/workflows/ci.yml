@@ -418,6 +418,11 @@ jobs:
             -DSIZE_PROGRAM=arm-none-eabi-size -DWORK="$RUNNER_TEMP/size-cm" \
             -DOUT="$RUNNER_TEMP/sizes-cortexm.txt" -P scripts/check/sizes.cmake
           cat "$RUNNER_TEMP/sizes-cortexm.txt"
+      - name: Check Cortex-M4 size baseline
+        if: "!cancelled() && steps.measure_arm.outcome == 'success'"
+        run: >
+          cmake -DCHECK=ON -DBASELINE=docs/sizes-cortexm.txt
+          -DMEASURED="$RUNNER_TEMP/sizes-cortexm.txt" -P scripts/check/sizes.cmake
       - if: "!cancelled() && steps.measure_arm.outcome == 'success'"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
