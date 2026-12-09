@@ -22,7 +22,7 @@ This is the tool's assessment of that snapshot, not a certification.
 | Pinned-Dependencies | 10 | Met in result | Scorecard found dependencies pinned; the repository also audits fetches with `gate.fetches`. |
 | SAST | 10 | Met | [CodeQL](https://github.com/develooper1994/configforge/blob/main/.github/workflows/codeql.yml) and ordinary static-analysis jobs are configured. |
 | Security-Policy | 10 | Met | [SECURITY.md](https://github.com/develooper1994/configforge/blob/main/SECURITY.md) gives a private contact route and expected response times. |
-| Signed-Releases | 0 | Changed here; awaits a future release | Scorecard did not detect signatures or provenance and flagged release immutability in its sample. The tag-only workflow now includes the checksum manifest among the attested assets. No change to old releases or repository settings, and no new score claimed. |
+| Signed-Releases | 0 | Changed here; awaits a future release | Scorecard did not detect signatures or provenance and flagged release immutability in its sample. [The tag-only workflow change](https://github.com/develooper1994/configforge/commit/d5d7a98a5645add81106987da7b2548eb789038d) includes the checksum manifest among the attested assets. No change to old releases or repository settings, and no new score claimed. |
 | Token-Permissions | 10 | Met | Workflows declare permissions; `gate.permissions` checks the repository policy. |
 | Vulnerabilities | 10 | Met in result | The published scan reported zero; it is not a guarantee of absence. |
 | Contributors | 3 | Not a repository-file change | Scorecard counted one contributing organization. This is a historical measurement. |

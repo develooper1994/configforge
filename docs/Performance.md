@@ -360,6 +360,34 @@ rows from a full run, leaves refusals un-timed, and omits readers that do
 not retain a native lookup structure or preserve the required kinds (for
 example, cJSON does not preserve integer versus real in its tree).
 
+#### A local lookup sample (L-15a)
+
+Debian 13 container, AMD EPYC 9V74 80-Core Processor, GCC 14.2, Release
+`-O3 -DNDEBUG`, [`4490adc`](https://github.com/develooper1994/configforge/commit/4490adcc61beae9ef3c408f8c96292fd50a2ed07).
+The repository-pinned comparison adapters were built in Release mode.
+This is one bounded local run of normal mixed documents, not the weekly
+comparison or a performance guarantee. Shared CPU load affects small
+differences. A separate [Ubuntu CI check](https://github.com/develooper1994/configforge/actions/runs/48275452675)
+verified the same accepted and refused row counts.
+
+| Format | Library | Paths matched | ns per lookup | Parse ms |
+| ------ | ------- | ------------: | ------------: | -------: |
+| CBOR | configforge | 1000/1000 | 39825.7 | 1313.60 |
+| INI | inih | 1000/1000 | - (noise) | 871.42 |
+| JSON | configforge | 1000/1000 | - (noise) | 1097.01 |
+| JSON | rapidjson | 1000/1000 | 143324.8 | 72.14 |
+| JSON | rapidjson-nocheck | 1000/1000 | 144987.1 | 61.57 |
+| JSON | simdjson-dom | 1000/1000 | 427342.4 | 12.17 |
+| JSON | yyjson | 1000/1000 | 266482.0 | 25.55 |
+| TOML | configforge | 1000/1000 | - (noise) | 1190.92 |
+| TOML | tomlc17 | 0/1000 | - | - |
+| TOML | tomlpp | 1000/1000 | 3382.4 | 969.32 |
+| YAML | configforge | 1000/1000 | 35711.5 | 1123.74 |
+| YAML | rapidyaml | 1000/1000 | 471803.6 | 370.10 |
+
+The pinned tomlc17 refuses this corpus at its native table limit, so it
+has no timing result. cJSON and streaming-only readers have no row.
+
 ### How it is measured
 
 The weekly comparison reports two kinds of outlier: throughput dropping
