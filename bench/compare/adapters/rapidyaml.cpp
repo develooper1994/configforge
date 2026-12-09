@@ -68,8 +68,8 @@ ryml::id_type find(const ryml::Tree& tr, std::string_view path) {
         return ryml::NONE;
     ryml::id_type id = tr.root_id();
     while (id != ryml::NONE) {
-        size_t dot = path.find('.');
-        auto part = path.substr(0, dot);
+        size_t dot  = path.find('.');
+        auto   part = path.substr(0, dot);
         if (part.empty())
             return ryml::NONE;
         if (tr.is_map(id)) {
@@ -93,27 +93,40 @@ size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys
               Touch& t) {
     install();
     try {
-        ryml::Tree tr = ryml::parse_in_arena(ryml::csubstr(p, n));
-        size_t found = 0;
+        ryml::Tree tr    = ryml::parse_in_arena(ryml::csubstr(p, n));
+        size_t     found = 0;
         for (size_t i = 0; i < nkeys; ++i) {
             const auto id = find(tr, keys[i].path);
             if (id == ryml::NONE || !tr.has_val(id) || tr.is_container(id) ||
                 tr.is_val_ref(id) || tr.has_val_tag(id))
                 continue;
             const auto val = tr.val(id);
-            int64_t iv = 0;
-            double dv = 0;
-            const auto kind = tr.is_val_quoted(id) ? SK_STR :
-                (tr.val_is_null(id) ? SK_NULL : resolve_plain(val.str, val.len, &iv, &dv));
+            int64_t    iv  = 0;
+            double     dv  = 0;
+            const auto kind =
+                tr.is_val_quoted(id)
+                    ? SK_STR
+                    : (tr.val_is_null(id) ? SK_NULL
+                                          : resolve_plain(val.str, val.len, &iv, &dv));
             if (kind != keys[i].kind)
                 continue;
             ++found;
             switch (kind) {
-            case SK_STR: touch_string(t, val.len); break;
-            case SK_NULL: ++t.nulls; break;
-            case SK_BOOL: ++t.bools; break;
-            case SK_INT: touch_int(t, iv); break;
-            case SK_REAL: touch_real(t, dv); break;
+            case SK_STR:
+                touch_string(t, val.len);
+                break;
+            case SK_NULL:
+                ++t.nulls;
+                break;
+            case SK_BOOL:
+                ++t.bools;
+                break;
+            case SK_INT:
+                touch_int(t, iv);
+                break;
+            case SK_REAL:
+                touch_real(t, dv);
+                break;
             }
         }
         return found;

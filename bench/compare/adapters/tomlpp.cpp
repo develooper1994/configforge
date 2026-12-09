@@ -53,8 +53,8 @@ bool parse(const char* p, size_t n, bool, Touch& t) {
 
 const toml::node* find(const toml::node* n, std::string_view path) {
     while (n != nullptr) {
-        size_t dot = path.find('.');
-        auto part = path.substr(0, dot);
+        size_t dot  = path.find('.');
+        auto   part = path.substr(0, dot);
         if (part.empty())
             return nullptr;
         if (const auto* tab = n->as_table()) {

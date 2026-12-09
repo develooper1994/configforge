@@ -71,8 +71,8 @@ bool parse(const char* p, size_t n, bool strict, Touch& t) {
 
 toml_datum_t find(toml_datum_t d, std::string_view path) {
     for (;;) {
-        size_t dot = path.find('.');
-        auto part = path.substr(0, dot);
+        size_t dot  = path.find('.');
+        auto   part = path.substr(0, dot);
         if (part.empty())
             return {};
         if (d.type == TOML_TABLE) {
@@ -80,7 +80,8 @@ toml_datum_t find(toml_datum_t d, std::string_view path) {
             d = toml_get(d, name.c_str());
         } else if (d.type == TOML_ARRAY) {
             size_t index;
-            if (!cfb_lookup_index(part, index) || index >= static_cast<size_t>(d.u.arr.size))
+            if (!cfb_lookup_index(part, index) ||
+                index >= static_cast<size_t>(d.u.arr.size))
                 return {};
             d = d.u.arr.elem[index];
         } else {
@@ -97,11 +98,11 @@ size_t lookup(const char* p, size_t n, bool strict, const LookupKey* keys, size_
     if (n > static_cast<size_t>(std::numeric_limits<int>::max()))
         return SIZE_MAX;
     set_strict(strict);
-    toml_result_t r = toml_parse(p, static_cast<int>(n));
-    size_t found = r.ok ? 0 : SIZE_MAX;
+    toml_result_t r     = toml_parse(p, static_cast<int>(n));
+    size_t        found = r.ok ? 0 : SIZE_MAX;
     if (r.ok) {
         for (size_t i = 0; i < nkeys; ++i) {
-            const auto d = find(r.toptab, keys[i].path);
+            const auto d    = find(r.toptab, keys[i].path);
             const auto kind = keys[i].kind;
             if ((kind == SK_STR && d.type == TOML_STRING) ||
                 (kind == SK_BOOL && d.type == TOML_BOOLEAN) ||

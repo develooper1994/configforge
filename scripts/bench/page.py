@@ -413,11 +413,11 @@ def lookup_table(run):
     if not lookup:
         return []
     out = ["#### Lookup after one parse (mixed, 16 MiB)", "",
-           "Each supported adapter uses the same per-format paths and must return "
-           "every requested scalar kind. The table subtracts the best identical "
-           "parse-only run and divides by the number of paths. A negative difference "
-           "is reported as noise, not a fast lookup. Streaming readers and parsers "
-           "that do not retain the required scalar kinds are not compared.", "",
+           ("Each supported adapter uses the same per-format paths and must return "
+            "every requested scalar kind. The table subtracts the best identical "
+            "parse-only run and divides by the number of paths. A negative difference "
+            "is reported as noise, not a fast lookup. Streaming readers and parsers "
+            "that do not retain the required scalar kinds are not compared."), "",
            "| Format | Library | Paths matched | ns per lookup | Parse ms |",
            "| ------ | ------- | ------------: | ------------: | -------: |"]
     for c in sorted(lookup, key=lambda x: (x["format"], x["lib"])):

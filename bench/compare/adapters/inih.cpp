@@ -68,12 +68,12 @@ bool parse(const char* p, size_t n, bool, Touch& t) {
 
 struct LookupTable {
     std::unordered_map<std::string, std::string> values;
-    std::string array;
-    size_t next = 0;
+    std::string                                  array;
+    size_t                                       next = 0;
 };
 
 int index_value(void* user, const char* section, const char* name, const char* value) {
-    auto& state = *static_cast<LookupTable*>(user);
+    auto&       state = *static_cast<LookupTable*>(user);
     std::string path(section);
     if (!path.empty())
         path += '.';
@@ -82,7 +82,7 @@ int index_value(void* user, const char* section, const char* name, const char* v
         path.append(key.substr(0, key.size() - 2));
         if (state.array != path) {
             state.array = path;
-            state.next = 0;
+            state.next  = 0;
         }
         path += '.';
         path += std::to_string(state.next++);
