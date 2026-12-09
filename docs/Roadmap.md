@@ -1576,17 +1576,14 @@ Go or .NET binding (a new binding).
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
   composed codec (D-103) so no reader changes; a new optional dependency
   each, behind its own build option.
-* 🟨 **An analysis tool for configuration files.** Editor-schema checks and
-  a Conftest policy over a predicted report are documented and tested
-  ([Y-36](plan/Y-asked.md#y-36)). Doctor already lints a report, diffs two
-  and finds drift; the remaining work includes static analysis
-  of configuration files (unused keys, keys the contract lacks, values a
-  rule forbids, secrets in plain text, what one file overrides in
-  another) and dynamic (what a running program read, misread or never
-  read). Research first: what exists (conftest/OPA, cue vet, kubeconform,
-  yamllint, checkov, Spring Boot's configuration processor, systemd's
-  `analyze verify`), what each finds, then the same first and what only
-  the contract can add after.
+* 🟩 **An analysis tool for configuration files.** `gen check --report`
+  builds a predicted report from the contract and the supplied files;
+  Doctor lints it without assuming what a running program read. The same
+  tool reports contract violations, overrides and checked-file candidates
+  for sensitive settings without showing their values. Observed reports
+  record reads and misreads; Doctor drift finds definitions no supplied
+  report read. The Guide also includes editor schema and Conftest recipes.
+  See [Y-34 through Y-38](plan/Y-asked.md#y-34).
 * ⬜ **A configuration compiler.** Not only merge, parse and convert,
   but compile: sources, contract and rules in, one checked artifact out,
   with what a compiler gives (a front end, an intermediate form, passes
