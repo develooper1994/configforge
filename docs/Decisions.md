@@ -146,6 +146,54 @@ gets reopened every six months.
 | D-159 | One decision, one file | documents | **Decided** |
 | D-164 | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
 | D-165 | Benchmark outliers are reported | benchmark, diagnosis | **Decided** |
+| D-46 | Reading a value without repeating its default | — | **Decided** |
+| D-47 | One C++ header, whatever the standard | — | **Decided** |
+| D-48 | Reloading: who decides, and what cannot change live | — | **Decided** |
+| D-49 | Python reaches the library through ctypes | — | **Decided** |
+| D-50 | Platforms in tiers, and a verify that is fast enough to run every time | — | **Decided** |
+| D-51 | How the interface grows in 1.x | — | **Decided** |
+| D-52 | What is not an error goes to a log the program gives | — | **Decided** |
+| D-53 | C89 inside, the program's own standard at the interface | — | **Decided** |
+| D-54 | Create, update, delete: one edit, one transaction | — | **Decided** |
+| D-55 | WebAssembly as a tier-2 target | — | **Decided** |
+| D-56 | What 1.x promises, and the check that holds it | — | **Decided** |
+| D-57 | Written configurations preserve their values | — | **Decided**; the round-trip fixes are recorded in `90968e4` and held by `unit.test_roundtrip`. |
+| D-58 | Language packages carry the native library | — | **Decided** |
+| D-59 | The documentation site reads the source documents | — | **Decided** |
+| D-92 | A codec carries its own data | — | **Decided** |
+| D-93 | TLV, a codec from a layout | — | **Decided** |
+| D-94 | Converting between formats | — | **Decided** |
+| D-116 | Drift can name the source, and take its reports from a list | — | **Decided** |
+| D-117 | `configforge diff --all`: drift over configuration files | — | **Decided** |
+| D-118 | Help files are languages of `configforge gen` | — | **Decided** |
+| D-119 | The sample file and the man page are written from the contract | — | **Decided** |
+| D-127 | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
+| D-134 | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
+| D-138 | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
+| D-139 | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
+| D-156 | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
+| D-157 | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
+| D-175 | Sizing is a mode of the builder | — | **Decided**; built in M-10. |
+| D-176 | Sizing grows what the allocator holds, and `cf_error` owns its text | — | **Decided**; sizing was built in M-11a and error-owned text in M-11b. |
+| D-177 | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |
+| D-178 | 2.0 breaks once, and says so | — | **Decided**; built in M-13. |
+| D-186 | A write checks that the file is still what it was read from | — | Built: Y-2 (the check; `overrides_write` uses it in F-2a). |
+| D-187 | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`). |
+| D-189 | Windows readers that share delete access: measured, a rename over one still fails | — | **Decided** |
+| D-190 | Every descriptor the library keeps is close-on-exec | — | **Decided** |
+| D-191 | A second driver of a cf_live is refused | — | **Decided** |
+| D-192 | The read path is measured; `cf_live_generation` takes no lock | — | **Decided** |
+| D-214 | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
+| D-215 | A predicted report switches off what only a running program can say | — | Built: Y-35. |
+| D-216 | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |
+| D-217 | Defined but never read needs a set of reports | — | Built: Y-38. |
+| D-223 | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
+| D-224 | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
+| D-228 | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions remain open in Y-41-m. |
+| D-233 | MC/DC is measured with GCC and held by a floor | — | Built: L-25. |
+| D-236 | The CERT C matrix is generated, and says what no tool sees | — | Built: L-28. |
+| D-237 | Out of memory returns `CF_E_MEMORY` on every path, proved by an exhaustive allocation sweep | — | Built: K-9b. |
+| D-240 | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | — | Built: Y-42. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -2213,6 +2261,8 @@ otherwise. `cf_error.size` stays what lets the struct grow at its end.
 
 ## D-46 — Reading a value without repeating its default
 
+**Status.** Decided.
+
 **Question.** A defined key has a default, and `cfg.get<int>("server.port", 8080)`
 writes it a second time, where the two can drift. Wanted: `cfg.server.port`, where
 the program names a key and gets its value, whatever source set it. What can each
@@ -2250,6 +2300,8 @@ where it is a type of its own, and a test builds the header as C++17 as well.
 ---
 
 ## D-47 — One C++ header, whatever the standard
+
+**Status.** Decided.
 
 **Question.** C++03 has no move, no `optional`, no `string_view`, no concepts; C++20
 has all of them, ranges and `std::format`. Since the standards differ so much, should
@@ -2293,6 +2345,8 @@ lanes; that check is not registered on MSVC.
 
 ## D-48 — Reloading: who decides, and what cannot change live
 
+**Status.** Decided.
+
 **Question.** `cf_changed` and the watcher say that a file moved on. Every program then
 writes the same loop - rebuild, check, swap - and the swap is where it goes wrong: a
 reader on another thread takes the pointer as it is freed. Programs want automatic,
@@ -2331,6 +2385,8 @@ no value when the program started had nothing in use to keep and takes the new o
 
 ## D-49 — Python reaches the library through ctypes
 
+**Status.** Decided.
+
 **Question.** Python had Doctor (over its SARIF) and not the library. How should a
 Python program call it?
 
@@ -2356,6 +2412,8 @@ shared job.
 ---
 
 ## D-50 — Platforms in tiers, and a verify that is fast enough to run every time
+
+**Status.** Decided.
 
 **Question.** A full verify with every extra step took hours on the development
 workstation and held everything else up: Linux and Windows could not run at once,
@@ -2392,6 +2450,8 @@ change is when it is looked for, not whether.
 ---
 
 ## D-51 — How the interface grows in 1.x
+
+**Status.** Decided.
 
 **Question.** From 1.0 a program built against one 1.x must run against every later 1.x.
 A review of the interface before the freeze (2026-10-30) found that the promise in
@@ -2471,6 +2531,8 @@ unit, and a short live-status buffer keeps its tail.
 
 ## D-52 — What is not an error goes to a log the program gives
 
+**Status.** Decided.
+
 **Question.** An error stops a configuration and is reported once, in a `cf_error`.
 `CF_UNKNOWN_WARN` existed and warned nobody: it counted. A deprecated key in use, a
 value refused and fallen back from, a reload that failed at three in the morning - each
@@ -2499,6 +2561,8 @@ key, though the reasons are written to carry no value anyway.
 
 ## D-53 — C89 inside, the program's own standard at the interface
 
+**Status.** Decided.
+
 **Question.** C has versions too: should the library use what a later one offers where
 it is supported? The library is C89 so that it builds with every
 compiler in the matrix, pcc and TinyCC among them; a program compiled as C11 or C23
@@ -2524,6 +2588,8 @@ compiler knows them.
 ---
 
 ## D-54 — Create, update, delete: one edit, one transaction
+
+**Status.** Decided.
 
 **Question.** What accessor layer makes CRUD easy? Reading was
 already easy; the rest was `cf_write` over an array of items built by hand, with no way
@@ -2552,6 +2618,8 @@ build, the check and the mode.
 
 ## D-55 — WebAssembly as a tier-2 target
 
+**Status.** Decided.
+
 **Question.** Should WebAssembly be a target - a configuration library in an edge
 runtime, a plugin host, a browser - and what would it take?
 
@@ -2570,6 +2638,8 @@ platform, never on 64-bit.
 ---
 
 ## D-56 — What 1.x promises, and the check that holds it
+
+**Status.** Decided.
 
 **Question.** From 1.0 a program built against one 1.x release must keep working with a
 later one, without a rebuild. What exactly is promised, and what keeps the promise
@@ -2600,6 +2670,8 @@ added - is printed either way, so the release notes can name it.
 
 
 ## D-57 — Written configurations preserve their values
+
+**Status.** Decided; the round-trip fixes are recorded in `90968e4` and held by `unit.test_roundtrip`.
 
 **Question.** The 1.0.0 release left three known round-trip defects:
 long JSON/TOML strings, literal references on write, and names that are
@@ -2644,6 +2716,8 @@ every output capacity, and filtered collisions.
 
 ## D-58 — Language packages carry the native library
 
+**Status.** Decided.
+
 **Decision.** Use each language's packaging tools over the existing
 CMake build, without introducing runtime dependencies or maintaining a
 second native implementation.
@@ -2679,6 +2753,8 @@ read-only makes pip use the user site, which Python's `-I` correctly
 excludes. Do not weaken the isolation to accommodate that installation.
 
 ## D-59 — The documentation site reads the source documents
+
+**Status.** Decided.
 
 **Decision.** Build with MkDocs, its bundled Read the Docs theme and search, and
 Pygments for build-time highlighting. A small file hook retains the
@@ -4126,6 +4202,8 @@ that holds each kind of item it takes, and the libFuzzer harness
 
 ## D-92 — A codec carries its own data
 
+**Status.** Decided.
+
 **Question.** A codec made at run time from a description - a TLV layout
 (D-93), or a binding's codec written in Rust or Python - has to reach that
 description when it reads. `decode(in, out, err)` has no argument to reach
@@ -4179,6 +4257,8 @@ only when it has no `decode`, since 1.4 asks for one.
 ---
 
 ## D-93 — TLV, a codec from a layout
+
+**Status.** Decided.
 
 **Question.** Tag, length, value has a standard only as ASN.1's BER; a
 device's own `.cfg` of two-byte tags and lengths follows no document but
@@ -4296,6 +4376,8 @@ under the bound on what an input may cost (D-82); and
 (`CF_WITH_TLV`; without it the function refuses by name, D-38).
 
 ## D-94 — Converting between formats
+
+**Status.** Decided.
 
 **Question.** A configuration moved from INI to TOML by hand, or by a
 script that drops what it does not understand, arrives with values
@@ -4997,6 +5079,8 @@ named stays in the message until D-138, which builds it.
 
 ## D-138 — A refusal's byte offset (K-6a)
 
+**Status.** Decided; built in K-6a.
+
 D-107 named the byte offset and left it in the message. D-223 gives `cf_error` its place, so the offset joins it once, as a number a program reads:
 
 * `size_t offset;` after `reason` in `cf_error`, `(size_t)-1` when the reader has none (`CF_ERROR_INIT` and `cf_error_set` set it so). Added through `size` as D-51 adds members: written and copied only where `size` reaches it.
@@ -5008,6 +5092,8 @@ D-107 named the byte offset and left it in the message. D-223 gives `cf_error` i
 **Tests.** `unit.test_reason`.
 
 ## D-139 — One list of the formats, and who reads it (K-7a)
+
+**Status.** Decided; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open.
 
 The Roadmap said `detect.c`, Doctor, `codec convert` and the pair test read one table; two of them still spelled their formats by name. Decided:
 
@@ -5402,6 +5488,8 @@ are later cards.
 
 ## D-134 — `.properties` is held to Java's `Properties.load(Reader)` (K-1a)
 
+**Status.** Decided.
+
 **Question.** `.properties` has a reference reader; what is the standard, and what differs on purpose?
 
 **Options.** Compare with `load(InputStream)` (Latin-1; rejected: the library reads UTF-8, as every format here does, D-108). Compare with `load(Reader)` over UTF-8 (decided).
@@ -5679,6 +5767,8 @@ default of `CF_SYNC_PLATFORM` for `cf_file_replace`.
 
 ## D-223 — One error model (the maintainer, 2026-11-26, relayed from a side session: "I like the error model"; "the core uses the C89 standard")
 
+**Status.** Decided; approved by the maintainer on 2026-11-26.
+
 It answers K-6a's and K-6b's TO DECIDE and Y-28's TO DECIDE C, and K-9c
 follows it, so that `cf_error` changes shape once. K-6a, K-6b and Y-28
 are rewritten to it before they open; each carries it under
@@ -5815,6 +5905,8 @@ Held to: `test_lock`.
 ---
 ## D-189 (Y-6 part) — Windows readers that share delete access: measured, a rename over one still fails
 
+**Status.** Decided.
+
 Option R5 of `docs/research/concurrent-access.md` (open reads with `FILE_SHARE_DELETE`) was measured on 2026-11-27, Windows 11 build 10.0.26300.10075, `cl` of Visual Studio 18: `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` over a file held open by `CreateFileW` with read, write and delete sharing fails with `ERROR_ACCESS_DENIED` (5), exactly as over a `_wfopen` reader (the control, also 5); with no reader open it succeeds. Rejected: `cf_platform_fopen` is unchanged. The `retry_ms` wait of F-1a stays the answer. The rest of D-189 is Y-5's:
 
 **Question.** A reader of a file that something else (an editor, a deployment tool) is writing in place can read half of it, and no lock can stop that, because the writer takes none. What does the reader do?
@@ -5831,6 +5923,8 @@ Held to: `test_stable`.
 
 ## D-190 (Y-8) — Every descriptor the library keeps is close-on-exec
 
+**Status.** Decided.
+
 **Question.** A child started by another thread while the library has a file open inherits the descriptor, and a secret file read by a library should not reach a stranger's child.
 
 **Decision.** `cf_platform_fopen` on POSIX is `open` then `fdopen`, the mode string mapped as C says (`r`, `w`, `a`, a `+` for read and write, `b` ignored, anything else refused), close-on-exec from the open (`O_CLOEXEC`, or `fcntl` with `FD_CLOEXEC` right after where the flag is not declared: a window of two calls remains, and the file says so). On Windows the mode gets an `N` (`_wfopen`), so the C runtime opens it not inheritable. `cf_platform_create_private` opens with `O_CLOEXEC` or the `fcntl` form. The `kqueue` descriptor is marked with `fcntl` after `kqueue()`. F-1a's writer and temporary and Y-3's sidecar lock are born close-on-exec; the watcher's `inotify` descriptor and the files it watches already were. A directory scan is not changed: the C library's `opendir` marks its descriptor and the scan closes it before it returns.
@@ -5844,6 +5938,8 @@ Held to: `test_cloexec`: a child that lists its descriptors finds none of a `cf_
 ---
 
 ## D-191 (Y-9) — A second driver of a cf_live is refused
+
+**Status.** Decided.
 
 **Question.** Two threads calling the reload calls at once is outside the contract, and nothing says so at run time: they corrupt `pending`, `kept` and `rejected`.
 
@@ -5860,6 +5956,8 @@ Held to: `test_live`'s `test_second_driver` cases.
 ---
 
 ## D-192 (Y-10) — The read path is measured; `cf_live_generation` takes no lock
+
+**Status.** Decided.
 
 **Question.** Is the lock on `cf_live_get` a cost under threads, and what does a worker pay to ask only for the generation?
 
@@ -6328,6 +6426,8 @@ half the entries are wrong teaches a reader not to trust the column.
 
 ## D-175 — Sizing is a mode of the builder
 
+**Status.** Decided; built in M-10.
+
 `MANUAL` is the build's limits, as before, and the only mode of a `minimal` build; `SEMI` grows a buffer from the allocator up to the program's cap; `DYNAMIC` has no cap but memory. The mode is stored with the definitions and kept by a derived configuration. What each mode lets grow is D-176.
 
 ---
@@ -6346,6 +6446,8 @@ for with code.
 
 ## D-176 — Sizing grows what the allocator holds, and `cf_error` owns its text
 
+**Status.** Decided; sizing was built in M-11a and error-owned text in M-11b.
+
 Under `SEMI` and `DYNAMIC` the readers' scratch and the key space's keys follow the mode's cap; `cf_error`'s texts are owned and freed by `cf_error_clear`, so a long message round-trips. `MANUAL` is unchanged. Rejected: bigger stack buffers, a second error struct, arrays kept beside a long-message pointer.
 
 M-11a's part: the loader tells a reader how long a key it may build through a new last member of `cf_doc_sink`, `key_limit` (0, the zeroed default, is the build's `CF_KEY_MAX - 1`, so a sink of one's own, and `MANUAL`, read as before); the JSON, TOML, INI and YAML readers grow their key buffers from `reserve_work`, doubled, and refuse a key past the limit with the reason "budget". The key space and the loader check a key with `cfi_key_valid_n(key, len, limit)`; the public `cf_key_valid` keeps the build's limit. A cap below the build's key limit leaves the build's, so a mode never refuses what `MANUAL` takes; a value is held to the cap.
@@ -6358,11 +6460,15 @@ M-11b's part: `cf_error`'s `key`, `source` and `message` are `const char*`, "" w
 
 ## D-177 — Image major 2: a 128-byte header with the build's limits and id
 
+**Status.** Decided; built in M-12.
+
 The 12 reserved bytes could not hold them; offsets stay 32-bit; a major 1 image loads (`build_id` NULL); a major 2 image from a build with longer keys is refused naming both limits. Rejected: 64-bit offsets, a section table. Bytes 104-111 are kept for the manifest.
 
 **Tests.** `unit.test_image`.
 
 ## D-178 — 2.0 breaks once, and says so
+
+**Status.** Decided; built in M-13.
 
 The breaks are those D-176 and D-177 name, listed in `docs/Migrating-2.0.md` with before and after; `gate.abi`'s baseline is the 2.0 interface; nothing else breaks in 2.0.
 
@@ -6393,6 +6499,8 @@ test on every libc); a lock around `strerror` (a lock in a reader).
 
 ## D-116 — Drift can name the source, and take its reports from a list
 
+**Status.** Decided.
+
 **Context.** Under N-17, two hosts with the same value agree even when the
 sources differ. A fleet can also have more reports than fit on a command line.
 
@@ -6410,6 +6518,8 @@ keeps the limit at 1024.
 
 ## D-117 — `configforge diff --all`: drift over configuration files
 
+**Status.** Decided.
+
 **Question.** Whether drift (N-17) can be asked of files rather than reports.
 
 **Decision.** `diff --all` compares N files by value as `diff` compares two,
@@ -6426,6 +6536,8 @@ the output (a name may hold a tab or a newline; positions are safe).
 
 ## D-118 — Help files are languages of `configforge gen`
 
+**Status.** Decided.
+
 **Decision.** Completions, the man page and a sample file belong in the
 `configforge gen` language table. Each represents the contract in a different
 format, and the generator already reads the schema. The library keeps `cf_usage`.
@@ -6440,6 +6552,8 @@ permitted spellings.
 programs carry the scripts. Completing aliases would require schema aliases.
 
 ## D-119 — The sample file and the man page are written from the contract
+
+**Status.** Decided.
 
 **Question.** What does a sample configuration say of a key?
 
@@ -6763,6 +6877,8 @@ historical scores. No score is inferred when the public data is absent.
 **Tests.** `gate.scorecard`.
 
 ## D-216 — A sensitive value in a checked file has its own finding
+
+**Status.** Decided; built in Y-37.
 
 A predicted report can show that a checked file supplied a candidate for a
 key marked sensitive or kept as a sensitive typo under [D-84](#d-84-an-undefined-key-named-like-a-secret-is-kept-as-one).
