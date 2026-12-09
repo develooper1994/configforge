@@ -8,7 +8,16 @@ from pathlib import Path
 HEADING = re.compile(r"^## D-([0-9]+)\b")
 MARKER = "**Tests.**"
 TEST_NAME = r"`([^`\s]+)`"
-TEST_LIST = re.compile(rf"{TEST_NAME}(?:, {TEST_NAME})*\.")
+TEST_REF = rf"{TEST_NAME}(?: \[([a-z][a-z-]*)\])?"
+TEST_LIST = re.compile(rf"{TEST_REF}(?:, {TEST_REF})*\.")
+SCOPED_TESTS = {
+    "gate.cversion": "non-msvc",
+    "gate.headers": "non-msvc",
+    "gate.amalgamation": "non-msvc",
+    "gate.install": "non-msvc-unix",
+    "doctor.action": "unix-bash",
+}
+SCOPES = frozenset(SCOPED_TESTS.values())
 TEST_RECORD = re.compile(r"^ *Test\s+#\d+:\s+(\S+)", re.MULTILINE)
 
 
@@ -48,7 +57,7 @@ def todo_ids(path):
     return ids
 
 
-def validate(decisions, registered, todo):
+def validate(decisions, registered, todo, active_scopes=SCOPES):
     errors = []
     rows = {}
     traced = none = 0
@@ -77,8 +86,10 @@ def validate(decisions, registered, todo):
                 errors.append(f"{label}: none reason must have at least 12 characters")
             none += 1
         elif line.startswith(" ") and TEST_LIST.fullmatch(line[1:]):
-            for name in re.findall(TEST_NAME, line):
-                if name not in registered:
+            for name, scope in re.findall(TEST_REF, line):
+                if scope and SCOPED_TESTS.get(name) != scope:
+                    errors.append(f"{label}: scope [{scope}] is not allowed for {name}")
+                elif name not in registered and (not scope or scope in active_scopes):
                     errors.append(f"{label}: CTest has no test named {name}")
             traced += 1
         else:
@@ -118,7 +129,15 @@ def main():
     parser.add_argument("--todo", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--write", action="store_true")
+    parser.add_argument(
+        "--scopes",
+        help="configured CTest scopes, comma-separated; omitted requires every scoped test",
+    )
     args = parser.parse_args()
+    scope_list = args.scopes.split(",") if args.scopes else []
+    active_scopes = SCOPES if args.scopes is None else set(scope_list)
+    if not active_scopes <= SCOPES or len(scope_list) != len(set(scope_list)):
+        parser.error("--scopes must name distinct known scopes")
 
     decisions = args.decisions or args.root / "docs/Decisions.md"
     todo = args.todo or args.root / "scripts/check/trace_todo.txt"
@@ -132,6 +151,7 @@ def main():
             sections(paths or [decisions]),
             set(TEST_RECORD.findall(read(args.ctest))),
             todo_ids(todo),
+            active_scopes,
         )
         if errors:
             print("\n".join(errors), file=sys.stderr)

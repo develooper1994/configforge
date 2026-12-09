@@ -1285,6 +1285,8 @@ the support matrix in the specification is the bounded version of it.
 **Consequence.** Fixes the language subset, the portability layer, the support matrix, the
 repository layout, the test gates and the shape of every example in the specification.
 
+**Tests.** `gate.cversion` [non-msvc], `gate.headers` [non-msvc].
+
 ---
 
 ## D-20 — Location of the Error Surface
@@ -1347,6 +1349,8 @@ two files, any compiler, no build system - generated from the real sources and c
 and run by `gate.amalgamation`. And the binary image for a target that cannot compile
 anything at all. The hand-written `Makefile` was deleted (D-31) because the amalgamation
 is a better answer to the same question and is tested rather than asserted.
+
+**Tests.** `gate.install` [non-msvc-unix], `gate.amalgamation` [non-msvc], `unit.test_image`.
 
 ---
 
@@ -1569,6 +1573,8 @@ in step.
 
 **Consequence.** One fewer place to forget a file. The claim "works without CMake" is now
 checked by a test instead of asserted by a file nobody runs.
+
+**Tests.** `gate.amalgamation` [non-msvc].
 
 ---
 
@@ -3038,14 +3044,16 @@ that layer's language makes possible: `std::optional` returns at 17,
 concepts at 20, `std::expected` at 23, and the C++98 spelling of each
 stays beside it.
 
-The standalone header gate is registered only on supported compiler/platform
-lanes. The wrapper test alone is not evidence for every C++ standard, so
-the portable trace leaves this decision on its TODO list.
+The standalone header gate is registered on non-MSVC lanes. Its trace
+requires it there; the wrapper test alone is not evidence for every C++
+standard on other lanes.
 
 **Held to.** The header gate compiles the header standalone with
 `-pedantic -Werror` as C++98, 11, 14, 17, 20 and 23, and fails a level
 that reports itself above the standard it was compiled as. The C++98
 consumer and wrapper tests are C++98 on purpose.
+
+**Tests.** `gate.headers` [non-msvc].
 
 ---
 
@@ -3873,6 +3881,8 @@ developer's own machine and posts nothing.
 lose their plain values on upgrade; `show-values: true` brings them
 back. Doctor on the command line and the library behave as before
 unless asked.
+
+**Tests.** `doctor.action` [unix-bash], `doctor.redact`, `doctor.api`.
 
 ## D-87 — macOS's user defaults, an optional source over the flattener
 
