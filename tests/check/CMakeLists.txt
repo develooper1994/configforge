@@ -34,3 +34,18 @@ add_test(
     -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/trace
     -DBIN=${CMAKE_CURRENT_BINARY_DIR}/trace -DPY=${_cf_py} -P
     ${CMAKE_CURRENT_SOURCE_DIR}/trace/check.cmake)
+
+# Decision D-32: probe GNU-style compilers, not MSVC or cross toolchains.
+if(NOT CMAKE_CROSSCOMPILING
+   AND NOT MSVC
+   AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/warnings")
+  add_test(
+    NAME check.warning_flags
+    COMMAND
+      ${CMAKE_COMMAND} -G "${CMAKE_GENERATOR}"
+      "-DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+      "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}" "-DCF_SRC=${CMAKE_SOURCE_DIR}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/warnings"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/warnings")
+endif()
