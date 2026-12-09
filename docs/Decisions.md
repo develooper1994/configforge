@@ -2422,6 +2422,11 @@ carries the library is a packaging step, not a code change. A test of it runs on
 against a shared build, so `verify` gained `EXTRA=shared`, the local twin of CI's
 shared job.
 
+**Tests.** `python.binding` [shared-python-ini].
+
+This exercises ctypes against the configured shared library with INI and Python
+enabled. It does not verify the package-local or system library fallback.
+
 ---
 
 ## D-50 — Platforms in tiers, and a verify that is fast enough to run every time

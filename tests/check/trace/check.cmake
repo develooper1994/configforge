@@ -92,11 +92,11 @@ if(NOT pending MATCHES "4 decisions, 2 traced to tests, 1 with none, 1 to do"
   trace_fail("check.trace: to-do decision was not rendered")
 endif()
 
-# Deliberately synthetic Windows/MSVC inventory. It omits all six tests
-# limited by the Unix/non-MSVC predicates, but still has the ordinary tests.
+# Deliberately synthetic static Windows/MSVC inventory. It omits tests
+# limited by platform, compiler or linkage, but still has the ordinary tests.
 file(REMOVE "${BIN}/todo.txt")
 set(scope_tests
-    "`gate.cversion` [non-msvc], `gate.headers` [non-msvc], `gate.amalgamation` [non-msvc], `gate.install` [non-msvc-unix], `doctor.action` [unix-bash], `check.warning_flags` [native-gnu-warnings]"
+    "`gate.cversion` [non-msvc], `gate.headers` [non-msvc], `gate.amalgamation` [non-msvc], `gate.install` [non-msvc-unix], `doctor.action` [unix-bash], `check.warning_flags` [native-gnu-warnings], `python.binding` [shared-python-ini]"
 )
 file(
   WRITE "${BIN}/Decisions.md"
@@ -114,7 +114,8 @@ D-8: CTest has no test named gate.headers
 D-8: CTest has no test named gate.amalgamation
 D-8: CTest has no test named gate.install
 D-8: CTest has no test named doctor.action
-D-8: CTest has no test named check.warning_flags")
+D-8: CTest has no test named check.warning_flags
+D-8: CTest has no test named python.binding")
 
 # Existing unqualified references to limited tests retain strict semantics.
 file(WRITE "${BIN}/Decisions.md"
@@ -127,6 +128,8 @@ file(WRITE "${BIN}/Decisions.md"
 trace(1 "D-8: CTest has no test named doctor.action" --scopes=unix-bash)
 trace(1 "D-8: CTest has no test named check.warning_flags"
       --scopes=native-gnu-warnings)
+trace(1 "D-8: CTest has no test named python.binding"
+      --scopes=shared-python-ini)
 file(
   APPEND "${BIN}/ctest.txt"
   "
@@ -136,9 +139,13 @@ file(
   Test  #6: gate.install
   Test  #7: doctor.action
   Test  #8: check.warning_flags
+  Test  #9: python.binding
 ")
-trace(0 "" --scopes=non-msvc,non-msvc-unix,unix-bash,native-gnu-warnings
-      --write)
+trace(
+  0
+  ""
+  --scopes=non-msvc,non-msvc-unix,unix-bash,native-gnu-warnings,shared-python-ini
+  --write)
 file(READ "${BIN}/Trace.md" unix)
 if(NOT windows STREQUAL unix OR NOT unix MATCHES "doctor.action")
   trace_fail("check.trace: platform evidence was rendered differently by lane")

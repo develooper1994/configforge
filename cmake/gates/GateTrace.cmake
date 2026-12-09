@@ -50,6 +50,6 @@ string(REPLACE "\r\n" "\n" have "${have}")
 if(NOT have STREQUAL want)
   message(
     FATAL_ERROR
-      "docs/compliance/Trace.md is stale: save a default Linux build's ctest -N output and pass it to scripts/check/trace.py with --ctest and --write"
+      "docs/compliance/Trace.md is stale: save a default Linux shared build's ctest -N output and pass it to scripts/check/trace.py with --ctest and --write"
   )
 endif()
