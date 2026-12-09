@@ -6655,6 +6655,18 @@ substituting a general compliance statement for evidence that was not made.
 
 **Status.** Built: Y-34.
 
+## D-215 — A predicted report switches off what only a running program can say
+
+**Question.** Which Doctor rules can judge a predicted report, and what lets SARIF keep a finding's identity after an edit?
+
+**Decision.** On `doctor lint` of a predicted report, disable CFD007, CFD008 and CFD018; report the disabled rules once. In SARIF put the notes in the invocation's notifications. For a finding with a column, include `startColumn` with `startLine`. Identify each result with a `configforge/v1` partial fingerprint over rule, key and artifact, not the line or column.
+
+**Rejected.** Running the observed-only rules and labelling the findings; including source coordinates in the fingerprint.
+
+**Tests.** `doctor.predicted`.
+
+**Status.** Built: Y-35.
+
 ## D-234 — A decision names its tests on one line, and a gate holds the names
 
 **Question.** Where should decisions record the tests that exercise them?

@@ -87,6 +87,7 @@ typedef struct report {
     const char* path;
     const char* mode;
     const char* profile;
+    cf_bool     predicted;
     const char* fingerprint; /* cf_fingerprint's text, or NULL before 1.1 */
     rkey*       keys;
     size_t      nkeys;
@@ -189,12 +190,13 @@ const char* doctor_shown(const rkey* k, const cand* c);
 const char* doctor_reason(const rkey* k, const cand* c);
 /* The report's entry for the source called `name`, or NULL. */
 const rsrc* doctor_find_source(const report* r, const char* name);
-cf_bool     doctor_place_of(const char* at, size_t* len, long* pos);
+cf_bool     doctor_place_of(const char* at, size_t* len, long* pos, long* column);
 void        doctor_key_name(const rkey* k, char* buf, size_t cap);
 
 /* The rules over one report, and over two. */
-void doctor_lint_reports(const report* r);
-void doctor_diff_reports(const report* a, const report* b);
+void        doctor_lint_reports(const report* r);
+const char* doctor_predicted_rule(size_t index);
+void        doctor_diff_reports(const report* a, const report* b);
 
 cf_bool doctor_level_known(const char* l);
 int     doctor_level_rank(const char* l);

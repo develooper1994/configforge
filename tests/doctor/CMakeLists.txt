@@ -174,6 +174,18 @@ add_test(NAME doctor.severity
 set_tests_properties(doctor.severity PROPERTIES FIXTURES_REQUIRED
                                                 DOCTOR_REPORTS)
 
+if(CF_WITH_TOML)
+  add_test(
+    NAME doctor.predicted
+    COMMAND
+      ${CMAKE_COMMAND} -DDOCTOR=$<TARGET_FILE:doctor>
+      -DGEN=$<TARGET_FILE:configforge_gen>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/predicted -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/predicted.cmake)
+  set_tests_properties(doctor.predicted PROPERTIES FIXTURES_REQUIRED
+                                                   DOCTOR_REPORTS)
+endif()
+
 # The jq filters of docs/Doctor.md that draw a report's references,
 # renames and sources; skipped where jq is not installed.
 add_test(NAME doctor.graph_jq
