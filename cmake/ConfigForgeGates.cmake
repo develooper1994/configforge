@@ -219,6 +219,11 @@ function(configforge_add_gates tgt)
     if(NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
       list(APPEND trace_scopes native-gnu-warnings)
     endif()
+    if(BUILD_SHARED_LIBS
+       AND CF_WITH_INI
+       AND Python3_Interpreter_FOUND)
+      list(APPEND trace_scopes shared-python-ini)
+    endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)
       list(APPEND trace_scopes unix-bash)
