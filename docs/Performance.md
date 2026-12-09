@@ -362,9 +362,14 @@ example, cJSON does not preserve integer versus real in its tree).
 
 #### A local lookup sample (L-15a)
 
-Debian 13 container, AMD EPYC 9V74 80-Core Processor, GCC 14.2, Release
-`-O3 -DNDEBUG`, [`4490adc`](https://github.com/develooper1994/configforge/commit/4490adcc61beae9ef3c408f8c96292fd50a2ed07).
-The repository-pinned comparison adapters were built in Release mode.
+Debian 13 container, AMD EPYC 9V74 80-Core Processor, GCC 14.2,
+[`4490adc`](https://github.com/develooper1994/configforge/commit/4490adcc61beae9ef3c408f8c96292fd50a2ed07).
+The timed comparator and its ConfigForge build used the Release
+`CF_BENCH_FLAGSET=shipped` preset: `-O2 -fstack-protector-strong
+-fstack-clash-protection -fcf-protection=full -U_FORTIFY_SOURCE
+-D_FORTIFY_SOURCE=3`. The comparator clears CMake's default Release
+`-O3 -DNDEBUG`; those defaults belong to the separate, untimed document
+generator, not the timed comparison.
 This is one bounded local run of normal mixed documents, not the weekly
 comparison or a performance guarantee. Shared CPU load affects small
 differences. A separate [Ubuntu CI check](https://github.com/develooper1994/configforge/actions/runs/48275452675)

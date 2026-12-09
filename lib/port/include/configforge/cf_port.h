@@ -184,7 +184,7 @@ typedef int cf_bool;
 #define CF_INLINE static inline
 #elif defined(_MSC_VER)
 #define CF_INLINE static __inline
-#elif CF_GNUC
+#elif (CF_GNUC != 0)
 #define CF_INLINE static __inline__
 #else
 #define CF_INLINE static
@@ -374,13 +374,13 @@ CF_API cf_i32 cf_ref_get(const cf_refcount* rc);
  * ------------------------------------------------------------------ */
 
 CF_INLINE int cf_is_digit(int c) {
-    return c >= '0' && c <= '9';
+    return (c >= (int)'0') && (c <= (int)'9');
 }
 CF_INLINE int cf_is_upper(int c) {
-    return c >= 'A' && c <= 'Z';
+    return (c >= (int)'A') && (c <= (int)'Z');
 }
 CF_INLINE int cf_is_lower(int c) {
-    return c >= 'a' && c <= 'z';
+    return (c >= (int)'a') && (c <= (int)'z');
 }
 CF_INLINE int cf_is_alpha(int c) {
     return cf_is_upper(c) || cf_is_lower(c);
@@ -389,13 +389,14 @@ CF_INLINE int cf_is_alnum(int c) {
     return cf_is_alpha(c) || cf_is_digit(c);
 }
 CF_INLINE int cf_is_space(int c) {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+    return (c == (int)' ') || (c == (int)'\t') || (c == (int)'\n') ||
+           (c == (int)'\r') || (c == (int)'\f') || (c == (int)'\v');
 }
 CF_INLINE int cf_to_lower(int c) {
-    return cf_is_upper(c) ? c + ('a' - 'A') : c;
+    return cf_is_upper(c) ? c + ((int)'a' - (int)'A') : c;
 }
 CF_INLINE int cf_to_upper(int c) {
-    return cf_is_lower(c) ? c - ('a' - 'A') : c;
+    return cf_is_lower(c) ? c - ((int)'a' - (int)'A') : c;
 }
 
 /* Byte-wise comparison. Never strcoll: ordering must be reproducible. */
