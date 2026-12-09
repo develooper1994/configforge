@@ -207,11 +207,26 @@ function(configforge_add_gates tgt)
      AND NOT CF_NO_STDIO
      AND NOT CF_NO_STDLIB
      AND NOT CMAKE_CROSSCOMPILING)
+    # Match the registration predicates, not the CTest inventory: a test
+    # accidentally removed on an applicable lane must still fail the gate.
+    set(trace_scopes "")
+    if(NOT MSVC)
+      list(APPEND trace_scopes non-msvc)
+      if(UNIX)
+        list(APPEND trace_scopes non-msvc-unix)
+      endif()
+    endif()
+    # tests/doctor searches CF_BASH during add_subdirectory(tests).
+    if(CMAKE_HOST_UNIX AND CF_BASH)
+      list(APPEND trace_scopes unix-bash)
+    endif()
+    string(REPLACE ";" "," trace_scopes "${trace_scopes}")
     add_test(
       NAME gate.trace
       COMMAND
         ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
-        -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateTrace.cmake)
+        -DCONFIG=$<CONFIG> "-DTRACE_SCOPES=${trace_scopes}" -P
+        ${CMAKE_SOURCE_DIR}/cmake/gates/GateTrace.cmake)
   endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).

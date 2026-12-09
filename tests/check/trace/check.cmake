@@ -6,7 +6,12 @@ if("${PY}" STREQUAL "")
 endif()
 
 function(trace_cleanup)
-  file(REMOVE "${BIN}/Decisions.md" "${BIN}/todo.txt" "${BIN}/Trace.md")
+  file(
+    REMOVE
+    "${BIN}/Decisions.md"
+    "${BIN}/todo.txt"
+    "${BIN}/Trace.md"
+    "${BIN}/ctest.txt")
 endfunction()
 
 function(trace_fail diagnostic)
@@ -16,14 +21,17 @@ endfunction()
 
 function(trace expect diagnostic)
   execute_process(
-    COMMAND "${PY}" "${SRC}/scripts/check/trace.py" "${SRC}" --decisions
-            "${BIN}/Decisions.md" --ctest "${FIX}/ctest.txt" --todo
-            "${BIN}/todo.txt" --out "${BIN}/Trace.md" ${ARGN}
+    COMMAND
+      "${PY}" "${SRC}/scripts/check/trace.py" "${SRC}" --decisions
+      "${BIN}/Decisions.md" --ctest "${BIN}/ctest.txt" --todo "${BIN}/todo.txt"
+      --out "${BIN}/Trace.md" ${ARGN}
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
   string(STRIP "${err}" err)
-  if(NOT rc STREQUAL expect OR NOT err STREQUAL diagnostic OR NOT out STREQUAL "")
+  if(NOT rc STREQUAL expect
+     OR NOT err STREQUAL diagnostic
+     OR NOT out STREQUAL "")
     trace_fail(
       "check.trace: expected (${expect}, '${diagnostic}'), got (${rc}, '${err}', '${out}')"
     )
@@ -33,6 +41,7 @@ endfunction()
 file(MAKE_DIRECTORY "${BIN}")
 file(READ "${FIX}/Decisions.md" fixture)
 configure_file("${FIX}/todo.txt" "${BIN}/todo.txt" COPYONLY)
+configure_file("${FIX}/ctest.txt" "${BIN}/ctest.txt" COPYONLY)
 file(WRITE "${BIN}/Decisions.md" "${fixture}")
 file(REMOVE "${BIN}/Trace.md")
 trace(1 "D-7: CTest has no test named unit.missing" --write)
@@ -82,4 +91,77 @@ if(NOT pending MATCHES "4 decisions, 2 traced to tests, 1 with none, 1 to do"
    OR NOT pending MATCHES "Not yet traced [^\n]*to do")
   trace_fail("check.trace: to-do decision was not rendered")
 endif()
+
+# Deliberately synthetic Windows/MSVC inventory. It omits all five tests
+# limited by the Unix/non-MSVC predicates, but still has the ordinary tests.
+file(REMOVE "${BIN}/todo.txt")
+set(scope_tests
+    "`gate.cversion` [non-msvc], `gate.headers` [non-msvc], `gate.amalgamation` [non-msvc], `gate.install` [non-msvc-unix], `doctor.action` [unix-bash]"
+)
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-8 — Platform evidence
+**Tests.** `unit.example`, ${scope_tests}.
+")
+trace(0 "" --scopes= --write)
+file(READ "${BIN}/Trace.md" windows)
+
+# A manual invocation is strict unless configured predicates are supplied.
+trace(
+  1
+  "D-8: CTest has no test named gate.cversion
+D-8: CTest has no test named gate.headers
+D-8: CTest has no test named gate.amalgamation
+D-8: CTest has no test named gate.install
+D-8: CTest has no test named doctor.action")
+
+# Existing unqualified references to limited tests retain strict semantics.
+file(WRITE "${BIN}/Decisions.md"
+     "## D-8 — Platform evidence\n**Tests.** `gate.headers`.\n")
+trace(1 "D-8: CTest has no test named gate.headers" --scopes=)
+file(WRITE "${BIN}/Decisions.md"
+     "## D-8 — Platform evidence\n**Tests.** `unit.example`, ${scope_tests}.\n")
+
+# An applicable Bash test is required even if absent from the inventory.
+trace(1 "D-8: CTest has no test named doctor.action" --scopes=unix-bash)
+file(
+  APPEND "${BIN}/ctest.txt"
+  "
+  Test  #3: gate.cversion
+  Test  #4: gate.headers
+  Test  #5: gate.amalgamation
+  Test  #6: gate.install
+  Test  #7: doctor.action
+")
+trace(0 "" --scopes=non-msvc,non-msvc-unix,unix-bash --write)
+file(READ "${BIN}/Trace.md" unix)
+if(NOT windows STREQUAL unix OR NOT unix MATCHES "doctor.action")
+  trace_fail("check.trace: platform evidence was rendered differently by lane")
+endif()
+
+# A scope tag cannot be borrowed by an arbitrary name, including misspells.
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-8 — Platform evidence
+**Tests.** `gate.header` [non-msvc].
+")
+trace(1 "D-8: scope [non-msvc] is not allowed for gate.header" --scopes=)
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-8 — Platform evidence
+**Tests.** `gate.headers` [unix-bash].
+")
+trace(1 "D-8: scope [unix-bash] is not allowed for gate.headers" --scopes=)
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-8 — Platform evidence
+**Tests.** `doctor.action` [anything].
+")
+trace(1 "D-8: scope [anything] is not allowed for doctor.action" --scopes=)
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-8 — Platform evidence
+**Tests.** `unit.absent`, `doctor.action` [unix-bash].
+")
+trace(1 "D-8: CTest has no test named unit.absent" --scopes=)
 trace_cleanup()

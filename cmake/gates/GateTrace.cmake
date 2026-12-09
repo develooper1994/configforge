@@ -8,7 +8,10 @@ if(NOT Python3_Interpreter_FOUND)
   return()
 endif()
 
-string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef token)
+string(
+  RANDOM
+  LENGTH 16
+  ALPHABET 0123456789abcdef token)
 set(scratch "${BIN}/trace-gate-${token}")
 file(MAKE_DIRECTORY "${scratch}")
 set(inventory "${scratch}/ctest.txt")
@@ -27,9 +30,13 @@ if(NOT rc STREQUAL "0")
   message(FATAL_ERROR "trace gate: ctest -N failed (${rc})")
 endif()
 
+set(scopes "")
+if(DEFINED TRACE_SCOPES)
+  set(scopes "--scopes=${TRACE_SCOPES}")
+endif()
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" "${SRC}/scripts/check/trace.py" "${SRC}"
-          --ctest "${inventory}" --out "${fresh}" --write
+          --ctest "${inventory}" --out "${fresh}" --write ${scopes}
   RESULT_VARIABLE rc)
 if(NOT rc STREQUAL "0")
   file(REMOVE_RECURSE "${scratch}")
@@ -43,6 +50,6 @@ string(REPLACE "\r\n" "\n" have "${have}")
 if(NOT have STREQUAL want)
   message(
     FATAL_ERROR
-      "docs/compliance/Trace.md is stale: save the default build's ctest -N output and pass it to scripts/check/trace.py with --ctest and --write"
+      "docs/compliance/Trace.md is stale: save a default Linux build's ctest -N output and pass it to scripts/check/trace.py with --ctest and --write"
   )
 endif()
