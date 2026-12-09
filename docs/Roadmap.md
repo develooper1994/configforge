@@ -1576,8 +1576,10 @@ Go or .NET binding (a new binding).
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
   composed codec (D-103) so no reader changes; a new optional dependency
   each, behind its own build option.
-* ⬜ **An analysis tool for configuration files.** Doctor already lints a
-  report, diffs two and finds drift; this asks for more: static analysis
+* 🟨 **An analysis tool for configuration files.** Editor-schema checks and
+  a Conftest policy over a predicted report are documented and tested
+  ([Y-36](plan/Y-asked.md#y-36)). Doctor already lints a report, diffs two
+  and finds drift; the remaining work includes static analysis
   of configuration files (unused keys, keys the contract lacks, values a
   rule forbids, secrets in plain text, what one file overrides in
   another) and dynamic (what a running program read, misread or never

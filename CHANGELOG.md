@@ -50,6 +50,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A unit on an int definition, durations and sizes: `cf_def.unit` takes `cf_unit_duration_get()`, `cf_unit_size_get()` or a `cf_unit` of the program's own (a name, a parser, a formatter, options; `cf_unit_parse`, `cf_unit_format`, `cf_unit_table_parse`, `cf_unit_options_init`, experimental in 2.1), and a text such as `1h30m` or `512MiB` from any source is read as the int in the unit's base, with `explain()` showing it as written (C-2a, D-113, D-222)
 - JSON Schema definitions can name `duration` or `size` with `x-unit`. The schema writer preserves the name, reports and generated contracts include it, and `cf_emit` writes the base-unit integer (C-2b).
 - `configforge gen` writes Bash, Zsh, Fish and PowerShell completion scripts from JSON Schema (C-6a, D-118).
+- The Guide and `examples/recipes/` demonstrate schema checks in the YAML language server and Taplo, plus a Conftest policy with source locations (Y-36).
 
 ### Changed
 
