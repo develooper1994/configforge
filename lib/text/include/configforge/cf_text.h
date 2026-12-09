@@ -80,7 +80,8 @@ enum { CF_ESCAPER_X = 1u, CF_ESCAPER_NONCHARS = 2u };
 typedef struct cf_text_escaper {
     const char* named;
     cf_u32      below;
-    cf_u32      from, to;
+    cf_u32      from;
+    cf_u32      to;
     unsigned    flags;
 } cf_text_escaper;
 
