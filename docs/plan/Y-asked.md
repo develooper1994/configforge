@@ -1304,7 +1304,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (863eb51acc03d8e7703ca9f56a2cd39612d1fc99)
 * **decided**:
   * **Decided 1 (where the static mode lives)**, research section 5, question 1: **(a)** `configforge gen check --report`, then `doctor lint` (no new program; Doctor keeps its non-goal; `gen` is already the contract's program). **Rejected:** (b) a new `configforge check` (a third meaning of "check" beside `codec check` and `gen check`); (c) Doctor reads files itself (it breaks `docs/Doctor.md:853`, "Resolving configuration itself").
   * **Where.** `gen_check` (`tools/gen/contract.c:50-100`; its usage text `contract_usage`, 38-46). Its loop gains `--report <path>` and `--unknown warn|reject` (default `reject`, as today at `cf_builder_unknown(b, CF_UNKNOWN_REJECT)`; with `warn` the call is `CF_UNKNOWN_WARN` (`lib/config/include/configforge/cf_define.h:378-382`), so unknown keys are candidates that CFD005 reports); the usage line gains both. An option given twice, or `--report` without a path, is `contract_usage()` (exit 2).
@@ -1330,6 +1330,8 @@ answer under "Organiser's answers"). Both are copied into
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "I approve your recommendations"): Decided 1 is **(a)**: `gen check --report`, then `doctor lint`; no new program.
   * 2026-12-06, the maintainer: a builder that keeps going past a refused value is `cf_builder_on_invalid(b, CF_INVALID_FALLBACK)`, a new public call; gen check --report uses it under --unknown warn.
   * 2026-12-06, the card's carrier: (1) `application` is NULL, since no public call gives a schema's title. (2) A "blind" report writes non-sensitive values (as for a running program), so test (i) holds that the sensitive `db.password` value is absent, not `70000`. (3) The tests are `tests/gen_check/check.cmake`, registered in `tests/gen/CMakeLists.txt` (where the gen tests are). (4) With `--report`, a build that still fails (an unreadable file, or `--unknown reject`) is exit 2. (5) `cf_report_info`'s 1.0 minimum size is now the end of `generated`, so an older caller's shorter struct is read as far as it reaches (`test_report`'s "a byte short" case follows it).
+
+* **acceptance evidence**: The functional follow-up was [#55](https://github.com/develooper1994/configforge/pull/55); [#59](https://github.com/develooper1994/configforge/pull/59) kept the same behavior under the size and static-analysis checks. In [run 48207295438](https://github.com/develooper1994/configforge/actions/runs/48207295438), `gen_check.report` and `unit.test_report` both passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48207295438/job/147974420800), [Windows](https://github.com/develooper1994/configforge/actions/runs/48207295438/job/147974420855) and [macOS](https://github.com/develooper1994/configforge/actions/runs/48207295438/job/147974420717). This verifies D-214: the report is marked predicted, sensitive values are withheld, and an unresolved cycle or inconsistent list structure gives exit 2 without a report.
 
 <a id="y-35"></a>
 ## Y-35 - Doctor on a predicted report: the rules a running program is needed for are off and named; SARIF columns and fingerprints
