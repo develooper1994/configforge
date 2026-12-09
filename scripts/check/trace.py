@@ -16,6 +16,7 @@ SCOPED_TESTS = {
     "gate.amalgamation": "non-msvc",
     "gate.install": "non-msvc-unix",
     "doctor.action": "unix-bash",
+    "check.warning_flags": "native-gnu-warnings",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())
 TEST_RECORD = re.compile(r"^ *Test\s+#\d+:\s+(\S+)", re.MULTILINE)

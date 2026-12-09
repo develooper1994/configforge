@@ -1643,6 +1643,12 @@ deciding to stop enforcing it.
 asserts which compiler implements which part of it. Adding a flag means adding it to the
 list it belongs to; nothing has to be researched about who supports it.
 
+**Tests.** `check.warning_flags` [native-gnu-warnings].
+
+This probe covers supported and rejected flags and verifies `-Werror` is passed to
+the compiler check on native GNU, Clang and AppleClang builds. It does not establish
+warning parity on MSVC or cross builds.
+
 ---
 
 ## D-33 — Per-Parameter Policy
