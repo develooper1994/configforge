@@ -962,6 +962,8 @@ describes it: the table `configforge(key, type, value, meta)`, read as a source,
 `cf_store_set`, which writes in one transaction and refuses the whole change for one bad
 key. A store is never created by reading it.
 
+**Tests.** `unit.test_lex`, `unit.test_codec`, `unit.test_toml`.
+
 ---
 
 ## D-23 — Format Set and the Parser Seam
@@ -1135,6 +1137,8 @@ the built-in codecs. A build with no options enabled links nothing but libc.
 
 **Consequence.** The default build has zero external dependencies. XML and SQLite builds
 have exactly one each. No dependency is ever silently pulled in.
+
+**Tests.** `unit.test_features`, `unit.test_xml`, `unit.test_store`.
 
 ---
 
@@ -1335,6 +1339,8 @@ asserting byte-identical golden output and an identical determinism hash.
 configuration. Without the forced-portable gate, the fallback paths would be exercised only
 on toolchains nobody runs daily and would rot silently.
 
+**Tests.** `unit.test_numeric`, `unit.test_numeric.de_DE.UTF-8`, `unit.test_numeric.tr_TR.UTF-8`, `unit.test_stable`.
+
 ---
 
 ## D-28 — Binary Serialization
@@ -1488,6 +1494,8 @@ writes its own keys with `reg.exe` and removes them, so it needs no platform mac
 others let a package add configuration without editing a file it does not own. Each file
 is a sub-source at its own rank in lexical order, so `10-base.ini` losing to `90-site.ini`
 is precedence rather than a merge rule, and `explain()` names the file.
+
+**Tests.** `unit.test_sources`, `unit.test_file`, `unit.test_features`, `unit.test_report`, `unit.test_image`, `unit.test_registry`.
 
 ---
 
@@ -4816,6 +4824,8 @@ and the `${` functions in `lib/text/`. A-8 added shared blanks, comments,
 line breaks, locations and refusal messages. The number reader has no
 card yet.
 
+**Tests.** `gate.helpers`, `unit.test_reader_corpus`, `unit.test_text`, `unit.test_text_space`, `unit.test_text_escape`, `unit.test_numeric`.
+
 ## D-103 — Reading what is almost a format
 
 A document that is nearly JSON - `{{a:1}}`, `{a:{2}}`, a sender's own
@@ -5395,6 +5405,8 @@ are later cards.
 
 **Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
 
+**Tests.** `gate.helpers`.
+
 ## D-113 — A unit on an int definition
 
 **Question.** The `30s` and `512MiB` of a configuration are held without a new
@@ -5677,6 +5689,8 @@ feature is only a macro that is empty under C89.
 5. **Held to:** the `CF_NODISCARD` gate; cppcheck and clang-tidy's
    `bugprone-unused-return-value` on the library itself; K-9b's injected
    faults also check that each failure returns the right code.
+
+**Tests.** `gate.nodiscard`, `consumer.nodiscard`, `unit.test_reason`.
 
 ## D-230 — Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default
 
@@ -6514,6 +6528,8 @@ operator can enter is the control; the library adds none.
 
 **Status.** Built: C-10a.
 
+**Tests.** `unit.test_serve`.
+
 ## D-124 — A program's files are read from where its platform keeps them, on request
 
 **Question.** Design.md promised that `cf_app` reads the user's and the
@@ -6612,6 +6628,8 @@ entries are sorted with fixed ownership, modes and timestamps.
 substituting a general compliance statement for evidence that was not made.
 
 **Status.** Assembler built (M-20); release attachment is separate (M-21).
+
+**Tests.** `work.evidence`.
 
 ## D-159 — One decision, one file
 
