@@ -1,0 +1,4 @@
+#:schema ./app.schema.json
+[pool]
+min = 8
+max = 2

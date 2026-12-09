@@ -36,3 +36,11 @@ endif()
 if(BUILD_SHARED_LIBS)
   add_subdirectory(python)
 endif()
+
+# The editor/CI recipes need the contract tool and both input formats.
+if(CF_BUILD_TESTING
+   AND TARGET configforge_gen
+   AND CF_WITH_TOML
+   AND CF_WITH_YAML)
+  add_subdirectory(recipes)
+endif()

@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=app.schema.json
+pool:
+  min: 2
+  max: eight

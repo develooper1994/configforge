@@ -1589,6 +1589,53 @@ Baselines, severities, `cf_doctor_diff` and the rule catalogue are
 there too. It is a library of its own, and static, so a device that only
 reads configuration carries none of it.
 
+### Checking files before they ship
+
+The examples in `examples/recipes/` share a checked-in `app.schema.json`.
+For a real program, export its reviewed contract with `cf_schema` and
+use that JSON Schema in the editor and in CI. To reproduce this example's
+draft from the sample:
+
+```sh
+cd examples/recipes
+configforge gen schema --from app.toml --title "Example worker pool" --out app.schema.json
+configforge gen check --schema app.schema.json app.toml
+configforge gen check --schema app.schema.json app.yaml
+```
+
+Open these files with the [YAML language server](https://github.com/redhat-developer/yaml-language-server#readme)
+or [Taplo](https://taplo.tamasfe.dev/configuration/using-schemas.html).
+Their respective comments, `# yaml-language-server: $schema=app.schema.json`
+and `#:schema ./app.schema.json`, resolve the schema beside the file.
+`.taplo.toml` also associates it with matching TOML files. With Taplo
+installed, `taplo lint --config .taplo.toml app.toml` succeeds and the
+same command with `bad.toml` reports that `pool.max` is not an integer.
+`bad.yaml` gets the corresponding diagnostic in the YAML editor.
+
+The schema checks individual types; a relation between two values can
+be a CI policy. Here `pool.max` must be at least `pool.min`:
+
+```sh
+configforge gen check --schema app.schema.json --report predicted.json policy-bad.toml
+jq -f policy-input.jq predicted.json > policy-input.json
+conftest test --policy policy.rego policy-input.json
+```
+
+The last command denies `policy-bad.toml` at line 4, column 7. Substitute
+`app.toml` in the first command for the passing case. The report is
+predicted, not observed at runtime. A value-blind report can still
+contain non-sensitive values; the jq recipe forwards only the two
+explicitly non-sensitive keys used by this policy and gives every
+forwarded candidate an `_loc` from its `at` field. The policy checks
+the selected values and rejects missing or ambiguous inputs. A Rego
+expression that evaluates to undefined can produce no denial, so keep
+a known-denied fixture as well as a passing one.
+
+Run `ctest --preset default -R recipes -V` to check the schema and the
+examples. External checks use the YAML language server, Taplo, jq and
+[Conftest](https://www.conftest.dev/) when installed; absent tools are
+reported as skipped.
+
 ## 12. Small targets
 
 Everything above works with no heap. Hand the builder a buffer:
