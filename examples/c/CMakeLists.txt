@@ -288,7 +288,11 @@ if(CF_WITH_INI)
     "connecting to db2.internal:5432"
     "3. a value in the old unit"
     "timeout of 30000 ms"
-    "from database.timeout_s, converted")
+    "from database.timeout_s, converted"
+    "4. one old address becomes two settings"
+    "connecting to db3.internal:6432"
+    "from address, converted"
+    "old address still reads db3.internal:6432")
 endif()
 
 # A device's binary settings, read through a TLV layout the program gives

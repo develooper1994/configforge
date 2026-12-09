@@ -98,22 +98,20 @@ cf_bool cf_value_from_text(cf_type t, const char* s, size_t n, cf_value* out) {
         }
         return CF_FALSE;
 
-    case CF_TYPE_INT: {
-        cf_i64 i;
-        if (!cf_text_to_i64(s, n, &i, NULL)) {
+    case CF_TYPE_INT:
+        /* The numeric readers write only on success. */
+        if (!cf_text_to_i64(s, n, &out->u.i, NULL)) {
             return CF_FALSE;
         }
-        cf_value_int(out, i);
+        out->type = CF_TYPE_INT;
         return CF_TRUE;
-    }
 
     case CF_TYPE_REAL: {
 #if CF_WITH_REAL
-        double r;
-        if (!cf_text_to_f64(s, n, &r, NULL)) {
+        if (!cf_text_to_f64(s, n, &out->u.r, NULL)) {
             return CF_FALSE;
         }
-        cf_value_real(out, r);
+        out->type = CF_TYPE_REAL;
         return CF_TRUE;
 #else
         return CF_FALSE;

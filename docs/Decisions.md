@@ -5602,10 +5602,15 @@ says `(from <old>, converted)`. A refusal fails the build with the old key
 and the line, and never shows a sensitive value. A value that holds a
 reference is refused, not passed on unconverted.
 
-**Consequence.** `cf_def` grows by two members (D-51). Splitting one key
-in two is not covered; it is the maintainer's to ask for.
+**Consequence.** A one-to-one migration grows `cf_def` by two members
+(D-51). For a split (C-9-m), each new scalar declares its own
+`migrate_from_key`, conversion and user pointer. The old scalar remains
+deprecated and readable, has no `replaced_by`, and supplies copies at their
+original source ranks. Split chains are rejected; one failed conversion
+rejects the build. Initializing an earlier descriptor size leaves the new
+members absent.
 
-**Tests.** `unit.test_migrate`.
+**Tests.** `unit.test_migrate`, `example.migration`.
 
 ## D-127 — A file is replaced whole or not at all
 

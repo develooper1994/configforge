@@ -23,6 +23,7 @@
 #include <configforge/configforge.h>
 
 #include <stdio.h>
+#include <string.h>
 
 #define FILE_NAME "app.ini"
 
@@ -36,13 +37,67 @@ static cf_bool seconds_to_ms(const cf_value* in, cf_value* out, void* user, char
     return CF_TRUE;
 }
 
+/* This example accepts a host name and port, not an IPv6 literal. */
+static const char* address_colon(const cf_value* in, char* why, size_t cap) {
+    const char* colon = (const char*)memchr(in->u.t.p, ':', in->u.t.n);
+    if (colon == NULL || colon == in->u.t.p) {
+        (void)cf_fmt(why, cap, "expected a nonempty host and a colon");
+        return NULL;
+    }
+    return colon;
+}
+
+static cf_bool address_host(const cf_value* in, cf_value* out, void* user, char* why,
+                            size_t cap) {
+    const char* colon = address_colon(in, why, cap);
+    (void)user;
+    if (colon == NULL) {
+        return CF_FALSE;
+    }
+    cf_value_text(out, in->u.t.p, (size_t)(colon - in->u.t.p));
+    return CF_TRUE;
+}
+
+static cf_bool address_port(const cf_value* in, cf_value* out, void* user, char* why,
+                            size_t cap) {
+    const char* colon = address_colon(in, why, cap);
+    (void)user;
+    if (colon == NULL) {
+        return CF_FALSE;
+    }
+    if (!cf_value_from_text(CF_TYPE_INT, colon + 1,
+                            in->u.t.n - (size_t)(colon + 1 - in->u.t.p), out)) {
+        (void)cf_fmt(why, cap, "the port must be an integer");
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 static cf_config* load(cf_error* err) {
     cf_builder* b = cf_build(NULL);
-    cf_def      old;
+    cf_def      old, split;
 
     cf_builder_file(b, "app.ini", CF_RANK_USER_FILE, FILE_NAME, NULL, 0);
-    cf_builder_text(b, "database.host", "localhost", 0);
-    cf_builder_int(b, "database.port", 5432, 1, 65535, 0);
+    cf_def_init(&old, CF_TYPE_TEXT, "address");
+    old.flags = CF_DEPRECATED;
+    cf_builder_define(b, &old);
+
+    cf_def_init(&split, CF_TYPE_TEXT, "database.host");
+    split.has_default = CF_TRUE;
+    cf_value_text(&split.default_value, "localhost", sizeof "localhost" - 1);
+    split.migrate_from_key = "address";
+    split.migrate_from     = address_host;
+    cf_builder_define(b, &split);
+
+    cf_def_init(&split, CF_TYPE_INT, "database.port");
+    split.has_default = CF_TRUE;
+    cf_value_int(&split.default_value, 5432);
+    split.has_range        = CF_TRUE;
+    split.imin             = 1;
+    split.imax             = 65535;
+    split.migrate_from_key = "address";
+    split.migrate_from     = address_port;
+    cf_builder_define(b, &split);
     cf_def_init(&old, CF_TYPE_TEXT, "db.host");
     old.flags       = CF_DEPRECATED;
     old.replaced_by = "database.host";
@@ -78,6 +133,12 @@ static void run(const char* title, const char* text) {
     cf_explain(cfg, "database.host", why, sizeof why);
     fputs(why, stdout);
     fputs("\n", stdout);
+    if (cf_get_text(cfg, "address", NULL) != NULL) {
+        cf_explain(cfg, "database.port", why, sizeof why);
+        fputs(why, stdout);
+        fputs("\n", stdout);
+        printf("  old address still reads %s\n", cf_get_text(cfg, "address", "?"));
+    }
     printf("  timeout of %d ms\n", (int)cf_get_int(cfg, "database.timeout_ms", 0));
     cf_explain(cfg, "database.timeout_ms", why, sizeof why);
     fputs(why, stdout);
@@ -90,6 +151,7 @@ int main(void) {
     run("2. a file half updated: the new spelling wins",
         "[database]\nhost = db2.internal\n[db]\nhost = db1.internal\n");
     run("3. a value in the old unit", "[database]\ntimeout_s = 30\n");
+    run("4. one old address becomes two settings", "address = db3.internal:6432\n");
     remove(FILE_NAME);
     return 0;
 }

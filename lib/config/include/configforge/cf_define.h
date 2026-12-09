@@ -167,6 +167,14 @@ typedef struct cf_def {
        configuration. A descriptor built before these members has none. */
     cf_migrate_fn migrate;
     void*         migrate_user;
+
+    /* A split migration: this scalar gets a converted copy from a
+       deprecated scalar definition, without removing that old key.
+       Several definitions can use the same old key. The function has
+       the same purity and lifetime contract as migrate. */
+    const char*   migrate_from_key;
+    cf_migrate_fn migrate_from;
+    void*         migrate_from_user;
 } cf_def;
 
 /* Initialise a descriptor: every field zero, `size` the caller's
@@ -354,6 +362,14 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key,
    library's own test, with no message and no bound (D-115). */
 CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
 #endif /* CF_INTERNAL_API */
+
+/* An existing deprecated scalar that may feed a split. Internal (D-122). */
+const cf_def* cfi_split_source(const cf_defset* ds, const char* key);
+cf_bool       cfi_split_error(cf_error* err, const char* key);
+
+/* Read textual input as declared, including an integer's optional unit. */
+cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
+                              const char** why);
 
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
    cf_defset_nearest uses, or NULL. Only the secrets are compared, so
