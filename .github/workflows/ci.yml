@@ -55,6 +55,7 @@ jobs:
       gates: ${{ steps.what.outputs.gates }}
       core: ${{ steps.what.outputs.core }}
       full: ${{ steps.what.outputs.full }}
+      arm_sizes: ${{ steps.what.outputs.arm_sizes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -66,7 +67,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          code=false; workflows=false; full=false; skip=false
+          code=false; workflows=false; full=false; skip=false; arm_sizes=false
           case "$GITHUB_EVENT_NAME" in
             schedule)
               last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || last=
@@ -91,6 +92,10 @@ jobs:
               grep -Ev '^tests/work/' "$RUNNER_TEMP/changed" > "$RUNNER_TEMP/code-paths" || true
               grep -Eq '^((lib|tools|bindings|cmake|examples|tests|packaging)/|(CMakeLists\.txt|CMakePresets\.json|conanfile\.py|pyproject\.toml)$)' "$RUNNER_TEMP/code-paths" && code=true
               grep -Eq '^\.github/' "$RUNNER_TEMP/changed" && workflows=true
+              if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+                 grep -Eq '^(scripts/check/sizes\.cmake|docs/sizes-cortexm\.txt|cmake/toolchains/arm-none-eabi\.cmake|tests/matrix/sizes-arm\.cmake)$' "$RUNNER_TEMP/changed"; then
+                arm_sizes=true
+              fi
             else
               code=true
             fi
@@ -98,7 +103,7 @@ jobs:
           core=false
           if [ "$code" = true ] || [ "$workflows" = true ] || [ "$full" = true ]; then core=true; fi
           gates=true; [ "$skip" = true ] && gates=false
-          { echo "gates=$gates"; echo "core=$core"; echo "full=$full"; } >> "$GITHUB_OUTPUT"
+          { echo "gates=$gates"; echo "core=$core"; echo "full=$full"; echo "arm_sizes=$arm_sizes"; } >> "$GITHUB_OUTPUT"
           echo "gates=$gates core=$core full=$full (code=$code workflows=$workflows)"
   gates:
     needs: changes
@@ -367,7 +372,7 @@ jobs:
 
   sizes:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.full == 'true' || needs.changes.outputs.arm_sizes == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
@@ -384,7 +389,7 @@ jobs:
           fi
           run=true
           if git diff --name-only "$base" HEAD > "$RUNNER_TEMP/size-changes"; then
-            if ! grep -Eq '^(CMakeLists\.txt$|cmake/|lib/|scripts/check/sizes\.cmake$|docs/sizes\.txt$|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/size-changes"; then
+            if ! grep -Eq '^(CMakeLists\.txt$|cmake/|lib/|scripts/check/sizes\.cmake$|docs/sizes(-cortexm)?\.txt$|tests/matrix/sizes-arm\.cmake$|\.github/workflows/ci\.yml$)' "$RUNNER_TEMP/size-changes"; then
               run=false
             fi
           fi
@@ -401,6 +406,23 @@ jobs:
         with:
           name: sizes
           path: ${{ runner.temp }}/sizes.txt
+      - id: arm_tools
+        if: "!cancelled() && steps.changed.outputs.run == 'true'"
+        run: sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - id: measure_arm
+        if: "!cancelled() && steps.arm_tools.outcome == 'success'"
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: |
+          cmake -DWRITE=ON -DTOOLCHAIN=cmake/toolchains/arm-none-eabi.cmake \
+            -DSIZE_PROGRAM=arm-none-eabi-size -DWORK="$RUNNER_TEMP/size-cm" \
+            -DOUT="$RUNNER_TEMP/sizes-cortexm.txt" -P scripts/check/sizes.cmake
+          cat "$RUNNER_TEMP/sizes-cortexm.txt"
+      - if: "!cancelled() && steps.measure_arm.outcome == 'success'"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sizes-cortexm
+          path: ${{ runner.temp }}/sizes-cortexm.txt
 
   sanitize:
     needs: changes

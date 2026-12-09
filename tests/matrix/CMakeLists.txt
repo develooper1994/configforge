@@ -12,3 +12,10 @@ add_test(NAME matrix.markers
 add_test(NAME matrix.tables
          COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}" -DMATRIX_LIB=ON
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/tables.cmake")
+
+add_test(
+  NAME sizes.arm-args
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sizes-arm" -P
+    "${CMAKE_CURRENT_SOURCE_DIR}/sizes-arm.cmake")
