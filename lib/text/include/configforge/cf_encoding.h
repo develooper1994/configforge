@@ -23,17 +23,19 @@ extern "C" {
 #endif
 
 /* The encoding of a source, in bits 24 to 27 of its flags. UTF-8, the
-   default, is 0: a source with no encoding named reads UTF-8. */
+   default, is 0: a source with no encoding named reads UTF-8. The enum
+   spells out the already positioned values rather than shifting a narrow
+   constant by the field offset. */
 #define CF_ENCODING_SHIFT 24
 #define CF_ENCODING_MASK (15u << CF_ENCODING_SHIFT)
 enum {
     CF_ENCODING_UTF8         = 0u, /* the default */
-    CF_ENCODING_ISO_8859_1   = 1u << CF_ENCODING_SHIFT,
-    CF_ENCODING_WINDOWS_1252 = 2u << CF_ENCODING_SHIFT,
-    CF_ENCODING_WINDOWS_1254 = 3u << CF_ENCODING_SHIFT,
-    CF_ENCODING_ISO_8859_9   = 4u << CF_ENCODING_SHIFT,
-    CF_ENCODING_UTF16LE      = 5u << CF_ENCODING_SHIFT,
-    CF_ENCODING_UTF16BE      = 6u << CF_ENCODING_SHIFT,
+    CF_ENCODING_ISO_8859_1   = 0x01000000u,
+    CF_ENCODING_WINDOWS_1252 = 0x02000000u,
+    CF_ENCODING_WINDOWS_1254 = 0x03000000u,
+    CF_ENCODING_ISO_8859_9   = 0x04000000u,
+    CF_ENCODING_UTF16LE      = 0x05000000u,
+    CF_ENCODING_UTF16BE      = 0x06000000u,
     CF_ENCODING_LAST         = CF_ENCODING_UTF16BE
 };
 
