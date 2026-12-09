@@ -117,7 +117,7 @@ index (docs/Decisions.md:30-132).
 * **id**: G-2
 * **goal**: `docs/Done.md` holds every Roadmap item marked 🟩 (the detail of each, with its heading), `docs/Roadmap.md` holds what is left, and nothing that was written is lost.
 * **why**: the Roadmap is 1,565 lines and a card's author needs the part that is not finished; the "At a glance" table already says what is done in one row (docs/Roadmap.md:29-~75).
-* **needs**: G-1b (both change `mkdocs.yml`; G-2 also states the Done page's place in the same pattern)
+* **needs**: G-1b (both change `mkdocs.yml`; this card also states the Done page's place in the same pattern)
 * **size**: medium
 * **version**: 2.1.0
 * **status**: open
