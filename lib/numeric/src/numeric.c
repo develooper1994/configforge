@@ -627,9 +627,24 @@ size_t cf_f64_to_text(double v, char* buf, size_t cap) {
  * rounded (Clinger). Slow path: exact big-integer long division.
  * ------------------------------------------------------------------ */
 
+/* A store rounds an extended result to double, but cannot undo rounding
+   already done in a wider register. Use the exact integer path when the
+   evaluation format is wider than double or the compiler does not tell us.
+   GCC exposes its evaluation method even in C89 mode. */
+#if defined(FLT_EVAL_METHOD)
+#define CF_F64_EVAL_METHOD FLT_EVAL_METHOD
+#elif defined(__FLT_EVAL_METHOD__)
+#define CF_F64_EVAL_METHOD __FLT_EVAL_METHOD__
+#else
+#define CF_F64_EVAL_METHOD (-1)
+#endif
+#define CF_F64_EVAL_ONCE ((CF_F64_EVAL_METHOD == 0) || (CF_F64_EVAL_METHOD == 1))
+
+#if CF_F64_EVAL_ONCE
 static const double cf_pow10_exact[23] = {
     1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
     1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+#endif
 
 /* At most this many significant digits go into the big integer; the rest
    only move the exponent and, when any is not zero, set a sticky flag.
@@ -838,6 +853,7 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
             *out = neg ? -(double)fast : (double)fast;
             return CF_TRUE;
         }
+#if CF_F64_EVAL_ONCE
         if (exp10 > 0 && exp10 <= 22) {
             double r = (double)fast * cf_pow10_exact[exp10];
             *out     = neg ? -r : r;
@@ -848,6 +864,7 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
             *out     = neg ? -r : r;
             return CF_TRUE;
         }
+#endif
     }
 
     if (big_is_zero(&digits)) {

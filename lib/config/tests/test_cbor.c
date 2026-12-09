@@ -9,6 +9,7 @@
 #include <configforge/cf_serialize.h>
 #include <configforge/configforge.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -107,13 +108,14 @@ static void test_floats(void) {
     cf_config* c   = read("A4 61 68 F9 3E 00 61 69 FA 47 C3 50 00 61 6A FB 3F F1 99 99 "
                           "99 99 99 9A 61 6B F9 00 01",
                           &err);
+    const volatile double binary64 = 1.1;
 
     check(c != NULL, "floats read");
     if (c != NULL) {
         check(cf_get_real(c, "h", 0.0) == 1.5, "half precision");
         check(cf_get_real(c, "i", 0.0) == 100000.0, "single precision");
-        check(cf_get_real(c, "j", 0.0) == 1.1, "double precision");
-        check(cf_get_real(c, "k", 0.0) == 5.960464477539063e-08,
+        check(cf_get_real(c, "j", 0.0) == binary64, "double precision");
+        check(cf_get_real(c, "k", 0.0) == ldexp(1.0, -24),
               "the smallest half-precision subnormal");
     }
     cf_config_free(c);
@@ -143,8 +145,7 @@ static void test_f16(void) {
     check(cf_f64_from_f16_bits(0x7BFFu) == 65504.0, "the largest half");
     check(cf_f64_from_f16_bits(0x0400u) == 6.103515625e-05, "the smallest normal half");
     check(cf_f64_from_f32_bits(0x3F800000u) == 1.0, "single one");
-    check(cf_f64_from_f32_bits(0x00000001u) == 1.401298464324817e-45,
-          "the smallest single");
+    check(cf_f64_from_f32_bits(0x00000001u) == ldexp(1.0, -149), "the smallest single");
     check(cf_f64_from_bits(cf_f64_bits(-0.5)) == -0.5, "bits and back");
 }
 
