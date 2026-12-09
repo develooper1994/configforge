@@ -976,16 +976,14 @@ static void test_settle(void) {
 /* The generation is read without the lock (D-192). What it counts is
    tested here, from one thread, and then that four threads reading it
    during reloads never see it go back. */
-static int g_gen_backwards;
-
 static void* gen_reader(void* arg) {
-    cf_u64 last = 0;
+    int*   backwards = (int*)arg;
+    cf_u64 last      = 0;
     int    i;
-    (void)arg;
     for (i = 0; i < 100000; ++i) {
         cf_u64 g = cf_live_generation(g_shared);
         if (g < last) {
-            ++g_gen_backwards;
+            *backwards = 1;
         }
         last = g;
     }
@@ -997,7 +995,8 @@ static void test_generation_lockfree(void) {
     cf_live*  l;
     cf_u64    g0;
     pthread_t t[4];
-    int       i, started = 0;
+    int       backwards[4] = {0, 0, 0, 0};
+    int       i, started = 0, went_backwards = 0;
 
     g_pairs = g_info;
     l       = cf_live_open(CF_LIVE_MANUAL, build, NULL, NULL, NULL, &err);
@@ -1054,7 +1053,9 @@ static void test_generation_lockfree(void) {
     }
     g0 = cf_live_generation(g_shared);
     for (i = 0; i < 4; ++i) {
-        started += pthread_create(&t[i], NULL, gen_reader, NULL) == 0 ? 1 : 0;
+        if (pthread_create(&t[started], NULL, gen_reader, &backwards[started]) == 0) {
+            ++started;
+        }
     }
     for (i = 0; i < 20; ++i) {
         g_pairs = (i % 2 == 0) ? g_debug : g_info;
@@ -1062,8 +1063,9 @@ static void test_generation_lockfree(void) {
     }
     for (i = 0; i < started; ++i) {
         pthread_join(t[i], NULL);
+        went_backwards |= backwards[i];
     }
-    check(started == 4 && g_gen_backwards == 0, "generation: never seen to go back");
+    check(started == 4 && went_backwards == 0, "generation: never seen to go back");
     check(cf_live_generation(g_shared) == g0 + 20,
           "generation: and 20 reloads counted");
     cf_live_close(g_shared);

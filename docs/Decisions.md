@@ -5995,7 +5995,12 @@ Held to: `test_live`'s `test_second_driver` cases.
 
 **Rejected.** Hazard pointers and liburcu (the same handle as Y-11 at more code, or an LGPL dependency that fails `minimal` and `misra`); a pause or yield in the spin (the page's numbers decide); a 64-bit atomic (the port has 32-bit ones); changing the status field.
 
-Held to: `test_live`'s `test_generation_lockfree` and the page.
+**Tests.** `unit.test_live`.
+
+The ordinary cases check changed and unchanged generations. The pthread
+case also checks per-reader monotonicity during reloads and counts approval
+and rollback swaps. The test does not prove the getter takes no lock or
+validate the wall-clock performance figures above.
 
 ## D-231 — The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY`
 
