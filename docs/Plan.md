@@ -481,8 +481,8 @@ of a card's CI.
 | 186 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | done (163a1a956cfde700efa6e95d46dcba118486fad3) |
 | 187 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea) |
 | 188 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
-| 189 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | open |
-| 190 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | waits: [P-11](plan/P-measured.md#p-11) |
+| 189 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
+| 190 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | open |
 | 191 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | open |
 | 192 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
 | 193 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |

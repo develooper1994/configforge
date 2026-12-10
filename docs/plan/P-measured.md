@@ -255,7 +255,7 @@ Left out on purpose, with the reason:
 * **why**: "Each measure is its own line - parse speed, print speed, memory, code size" (Roadmap, "The aim"), and "Not measured in this round: printing speed (a card for the writers)" (docs/Performance.md:386-388). Parse speed, memory and size are in; print speed is the line that is missing before the README can say where ConfigForge wins and where it loses.
 * **needs**: nothing
 * **size**: large (an interface, four adapters, a mode)
-* **status**: open
+* **status**: done (0704b49)
 * **version**: 2.1.0
 * **decided**:
   * **D-167 (text to copy).** "D-167 — Print speed is timed on a tree that already exists. `cfb_compare --mode write` reads the document once outside the timed region, with the library's own reader into the library's own tree (or, for ConfigForge, into a recorded list of events), then times writing it to a buffer in memory, compact, the way the library's documentation recommends; the output bytes are counted and their FNV-1a recorded. A library is set against another only when both write compact JSON (no indentation), UTF-8, with the same escapes that JSON requires (the bytes differ in a number's digits and a solidus: the line shows the byte count, never compares bytes). Rejected: timing parse and print together (it hides which is slow); indented output (libraries differ in the default)."
