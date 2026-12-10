@@ -8,7 +8,7 @@ current branches, PRs and the plan before editing.
 
 ## Your role: Claude's equal
 
-You and Claude are equals (CLAUDE.md, "Claude and Codex are equals"):
+You and Claude are equals (CLAUDE.md, "Claude and Codex are equals", and the agreement in `CLAIMS.md`):
 
 - You claim free cards yourself in `CLAIMS.md` and carry them and CI
   fixes, as `docs/Plan.md` and the card decide; you may hand parts to
@@ -50,7 +50,7 @@ Claude, and the rest of the card is still yours to finish.
 
 Claude works on this repository at the same time, from the cloud: before
 taking a card, read and follow `CLAIMS.md` (claim a card there first).
-Before your usage runs out, leave the pause note of `CLAIMS.md` rule 5;
+Before your usage runs out, leave the pause note of `CLAIMS.md` agreement rule 6;
 back with a fresh allowance, say so there and claim the next free card.
 
 
