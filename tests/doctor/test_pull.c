@@ -114,6 +114,7 @@ static pull_child start_doctor(char* doctor, char* target, int listener, char* f
     BOOL                started = FALSE;
 
     (void)listener;
+    memset(&pi, 0, sizeof pi);
     if (flag != NULL) {
         n = snprintf(line, sizeof line, "\"%s\" pull %s %s %s", doctor, flag, value,
                      target);
