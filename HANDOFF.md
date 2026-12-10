@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 07:25 UTC. This is a checkpoint, not the live queue. A
+Snapshot: 2026-12-10 08:42 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -18,9 +18,9 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Last verified state
 
-- Development: `dev` at `8b5be2e1982116a1ab71907af98288f478317818`.
-  **46/67** version cards are marked done; **44 of those 46** had their
-  original acceptance evidence reconciled. C-10a and Y-10 need more
+- Development: `dev` at `eed831530b0257c3080380e11596798bcb3c8ecb`.
+  **46/67** version cards are marked done; **45 of those 46** had their
+  original acceptance evidence reconciled. Only Y-10 still needs more
   evidence. The two counts measure different things.
 - Release: `main` at `c6f6657a32ba1ffd155f07edef5e6ab8089b4d57`;
   latest release is **v2.0.0**, not 2.1.0.
@@ -37,6 +37,15 @@ successor should be able to resume from the repository and GitHub alone.
   Docs, dependency review and benchmark adapter checks passed. This is
   validation of the gate, not the hosted instruction comparison required
   by Y-10/P-14.
+- [#119](https://github.com/develooper1994/configforge/pull/119) is merged:
+  the documentation checker requires whole API identifiers in the canonical
+  page and its anchors. Six fixtures passed in ordinary CTest on
+  [Linux](https://github.com/develooper1994/configforge/actions/runs/48505403725/job/149009951423),
+  [macOS](https://github.com/develooper1994/configforge/actions/runs/48505403725/job/149009951422),
+  and [Windows](https://github.com/develooper1994/configforge/actions/runs/48505403725/job/149009951747).
+  The [strict site build](https://github.com/develooper1994/configforge/actions/runs/48505403452/job/149009884066)
+  verified 1,319 search entries and 572 API implementation links. No
+  trace row, site publication, or card status changed.
 - [#115](https://github.com/develooper1994/configforge/pull/115) is merged:
   Y-1's link, spelling and text gates executed and passed on Windows and
   Linux, not merely a selection with no tests. [#113](https://github.com/develooper1994/configforge/pull/113)
@@ -48,13 +57,19 @@ successor should be able to resume from the repository and GitHub alone.
 
 | Area | Remaining work and evidence to preserve |
 | --- | --- |
-| C-10a / C-10c-m / C-10d-m | C-10a still needs actual FreeBSD `unit.test_serve`. Linux kqueue emulation is not FreeBSD; the [old FreeBSD job](https://github.com/develooper1994/configforge/actions/runs/47928044520/job/147008605142) ran only the older `doctor.pull` and `example.serve` tests. C-10c-m needs its native Windows socket tests; C-10d-m still needs exact FreeBSD results and the D-229 record. |
-| Y-10 / P-14 | The [hosted benchmark](https://github.com/develooper1994/configforge/actions/runs/48217931396/job/148010527112) stopped before comparison because the runner's glibc fingerprint changed. The 25-cell local paired run passed the unchanged threshold, but is not hosted evidence. On the hosted runner, build the immutable baseline source `83125f89bf43c7549649b1669791130cb1387d25` and the candidate under identical tools, flags and dependencies; verify identical input bytes and every required accepted count before applying the existing threshold. Never substitute a candidate-derived baseline. P-14 also has its own Scorecard acceptance steps. |
+| C-10a / C-10c-m / C-10d-m | C-10a is reconciled: the [FreeBSD 14.4 job](https://github.com/develooper1994/configforge/actions/runs/48496446615/job/148979787045) ran exact `2ec30ff`, `unit.test_serve` with 81 checks and no failures. Linux sanitizer, Windows and macOS ran the same named test and `gate.abi` on the same product tree in #116. C-10c-m still needs its native Windows socket tests; C-10d-m needs its own FreeBSD result and the D-229 record. |
+| Y-10 / P-14 | A [paired hosted run](https://github.com/develooper1994/configforge/actions/runs/48496716482/job/148980695873) used immutable reference `83125f8` and exact `2ec30ff` in the same runner: 80 byte-identical 4 MiB fixtures, 25/25 accepted counts, gate exit 0 and the tracked baseline unchanged. The [scoped ThreadSanitizer job](https://github.com/develooper1994/configforge/actions/runs/48499315878/job/148989375241) passed 201 checks in `unit.test_live` on the same commit. These do not replace the stock CI benchmark gate, which rejects the changed glibc fingerprint. Y-10 also records differences between its written iterations/rollback contract and the implementation. P-14 still has its own Scorecard acceptance steps. Do not generate a baseline from the candidate. |
 | L-26b | [Trace.md](docs/compliance/Trace.md) and [the trace to-do list](scripts/check/trace_todo.txt) are canonical. 14 remained at the checkpoint. Name tests that actually hold the decision; a build-only target proves no runtime behavior. D-58/D-70 packaging is checked in shared CI; that workflow step is not a named CTest. |
 | L-12a / L-12b / L-12c / L-27 | L-12a is open: last checked public-header finding ledger, 19 rows / 43 reports with pinned Cppcheck 2.19.0. Matching the ledger is not a clean header result. The approved 221-entry scope is in the plan for L-12b; it does not waive L-12a. Follow the dependency order. |
 | G-1b / G-2 | Frozen `main` has 137 decision sections; the current `dev` input has 165. The literal G-1b count and a no-loss split conflict. Do not delete decisions, change the criterion or land the split without the maintainer's choice. G-2 waits. |
 | L-15a / L-15b; P-11 / P-12 | Keep unmeasurable or refused cases visible and out of rankings. L-15a still needs the full evidence required by the card. In P-11, cJSON changed a large integer in both 1 and 16 MiB `numbers-edge` inputs; the specified parsed-JSON equality failed. Do not exclude those inputs or declare the card done; P-12 waits. |
 | F-4b / Y-41-m | F-4b graph behavior for cycles remains open; existing reports refuse cycles before a report exists. Y-41-m is not ready for public activation; a private integer-only trial does not establish the complete expression contract. |
+
+The two `work/c10a-freebsd-evidence` and `work/bench-paired-evidence`
+branches are temporary test dispatchers, not merge candidates. Their test
+evidence is linked above. Do not merge their workflows into a product
+branch; delete only the known dispatcher refs after confirming no newer
+work is on them.
 
 ## Merge, release and next handoff
 
