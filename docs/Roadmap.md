@@ -762,12 +762,15 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   the guide does not: what is awkward, what is missing, how much code
   goes. Done when the change is published with what it found, and each
   finding is a fix or an idea here.
-* ⬜ **The references drawn.** A key's value may come from others
+* 🟩 **The references drawn.** ([F-4a](plan/F-files.md#f-4a)) A key's value may come from others
   (`${...}`), and a renamed key from its old name; `doctor graph` would
   write those edges, and each key's sources, as Graphviz or Mermaid from
   a report, so that a cycle or a long chain is seen rather than read.
   After wave 5, and only if a report's JSON through jq proves not to be
   enough (as with the query language below).
+  Closed by [F-4a](plan/F-files.md#f-4a)'s jq filters (docs/Doctor.md 7a): a long chain and
+  each key's sources are drawn; a cycle is refused before a report
+  exists, so its refusal names it ([F-4b](plan/F-files.md#f-4b), 2026-12-10).
 * A format is added for what it brings: each card in "More formats"
   says which of the categories (D-97) it fills that no codec here fills
   yet, or which programs keep their configuration in it, and what it
