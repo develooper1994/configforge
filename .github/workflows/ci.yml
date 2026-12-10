@@ -419,21 +419,12 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-26.04
     strategy:
+      fail-fast: false
       matrix:
         profile: [full, default, minimal, misra, embedded-json, embedded-cbor, server]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Install profile dependencies
-        run: |
-          for delay in 0 5 15; do
-            if [ "$delay" -gt 0 ]; then sleep "$delay"; fi
-            if sudo apt-get -o Acquire::Retries=2 update &&
-               sudo apt-get -o Acquire::Retries=2 install -y libexpat1-dev libsqlite3-dev cppcheck; then
-              exit 0
-            fi
-          done
-          echo "::error::Could not install required profile dependencies after three attempts"
-          exit 1
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev cppcheck
       - run: cmake --preset ${{ matrix.profile }} && cmake --build --preset ${{ matrix.profile }}
       - run: ctest --preset ${{ matrix.profile }}
 
@@ -964,7 +955,7 @@ jobs:
         run: python3 scripts/bench/changed.py --before "${{ github.event.before }}"
       - name: Install valgrind and expat
         if: steps.changed.outputs.run == 'true'
-        run: sudo apt-get update; sudo apt-get install -y valgrind libexpat1-dev
+        run: bash scripts/buildenv/ubuntu-ci-apt.sh valgrind libexpat1-dev
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         if: steps.changed.outputs.run == 'true'
         with:
