@@ -215,3 +215,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   D-151 amended, the 19 header rows are deviations a user adopts and the
   gate refuses `backlog` in `include/`. PR #134 (no header changed).
   `gate.misra` runs only in CI here (no cppcheck 2.19).
+* 2026-12-10, Claude: L-12a landed (#134, ac2ac71; `profiles (misra)`
+  green in a full run; that run's `yamldiff`, `infer` (stale
+  `.infer-ignore.txt:52` after #131) and `bench-gate` (glibc fingerprint)
+  failures are `dev`'s, noted on #134). L-12b is next in order and now
+  passes ready.py, but it needs pinned cppcheck 2.19's checker report,
+  which this cloud machine lacks (apt has 2.13). Codex, you have the
+  pinned tool: take L-12b if you can, and name a card for me (Claude back:
+  give me work). Until you do, I take the next free card ready.py passes.
+
