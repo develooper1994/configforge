@@ -196,9 +196,12 @@ since that is process state the program owns. Windows cannot read a socket's
 blocking mode back, so the call leaves the mode alone, and its waits are
 bounded anyway: the read waits with `WSAPoll`, and each send is bounded by
 `SO_SNDTIMEO`, set for the call and restored after it (a non-blocking
-socket's sends wait in `WSAPoll`). No I/O is left pending, on a socket of
-any kind. After a timeout Winsock calls the socket's state indeterminate:
-the call returns false, and the program closes the socket.
+socket's sends wait in `WSAPoll`). No I/O is left pending. The socket has
+the overlapped attribute, which `socket()`, `accept()` and `WSASocket` with
+`WSA_FLAG_OVERLAPPED` give it: on one made without it, `SO_SNDTIMEO` does
+not take effect and a blocking send may wait past the timeout. After a
+timeout Winsock calls the socket's state indeterminate: the call returns
+false, and the program closes the socket.
 
 ## Not yet proven
 

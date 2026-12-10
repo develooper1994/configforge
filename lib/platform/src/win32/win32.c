@@ -1021,9 +1021,12 @@ long cf_platform_fd_read(int fd, void* buf, size_t cap, long timeout_ms) {
    made without WSA_FLAG_OVERLAPPED ignores it and a cancel is a request. So
    every send is bounded by the kernel: SO_SNDTIMEO, which Windows reads back,
    is `timeout_ms` for the call and restored after it, and a non-blocking
-   socket's WSAEWOULDBLOCK waits in WSAPoll. Any socket, any mode, no I/O
-   left pending. After a timeout Winsock calls the socket's state
-   indeterminate: false is returned, and the caller closes it. */
+   socket's WSAEWOULDBLOCK waits in WSAPoll. No I/O is left pending. The
+   socket has the overlapped attribute (socket(), accept() and WSASocket
+   with WSA_FLAG_OVERLAPPED give it): on one without it SO_SNDTIMEO does
+   not take effect, and a blocking send may wait past `timeout_ms`. After a
+   timeout Winsock calls the socket's state indeterminate: false is
+   returned, and the caller closes it. */
 cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n, long timeout_ms) {
     SOCKET      s     = win32_socket(fd);
     const char* p     = (const char*)buf;
