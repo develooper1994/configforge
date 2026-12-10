@@ -181,6 +181,39 @@ jobs:
           printf '%s\n' "$result"
           grep -Eq '^live-get/2[[:space:]]' <<< "$result"
 
+      # Y-1 needs the three real documentation gates on Windows, not a
+      # successful CTest selection that silently omits unavailable tools.
+      - name: Check Windows documentation gates
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tools = Join-Path $env:RUNNER_TEMP 'windows-doc-gates'
+          New-Item -ItemType Directory -Path $tools | Out-Null
+          $lock = Get-Content -Raw 'scripts/buildenv/tools-requirements.txt'
+          $codespell = [regex]::Match($lock, '(?m)^codespell==[^\r\n]+(?:\r?\n[ \t]+--hash=sha256:[^\r\n]+)+')
+          if (-not $codespell.Success) { throw 'Missing locked codespell requirement' }
+          $req = Join-Path $tools 'requirements.txt'
+          Set-Content -Path $req -Value $codespell.Value -Encoding ascii
+          $venv = Join-Path $tools 'venv'
+          python -m venv $venv
+          & "$venv/Scripts/python.exe" -m pip install --quiet --require-hashes --no-deps -r $req
+
+          $zip = Join-Path $tools 'lychee.zip'
+          Invoke-WebRequest -Uri 'https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-pc-windows-msvc.zip' -OutFile $zip
+          $digest = '32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad'
+          if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $digest) {
+            throw 'Lychee archive checksum mismatch'
+          }
+          Expand-Archive -Path $zip -DestinationPath "$tools/lychee"
+          $lychee = @(Get-ChildItem -LiteralPath "$tools/lychee" -Recurse -File -Filter 'lychee.exe')
+          if ($lychee.Count -ne 1) { throw 'Expected exactly one Lychee executable' }
+          cmake -S . -B build "-DCODESPELL_EXE:FILEPATH=$venv/Scripts/codespell.exe" "-DLYCHEE_EXE:FILEPATH=$($lychee[0].FullName)"
+          foreach ($gate in @('links', 'codespell', 'text')) {
+            ctest --test-dir build -C Debug --no-tests=error -R "^gate\.$gate$" --output-on-failure
+          }
+
   # A shared library on every system: a DLL exports only what CF_API
   # marks, and everywhere else -fvisibility=hidden keeps the internals
   # out of the dynamic symbol table. Every test links the shared build.
