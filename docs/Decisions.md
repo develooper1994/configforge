@@ -201,6 +201,7 @@ gets reopened every six months.
 | [D-237](decisions/D-237.md) | Out of memory returns `CF_E_MEMORY` on every path, proved by an exhaustive allocation sweep | — | Built: K-9b. |
 | [D-240](decisions/D-240.md) | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | — | Built: Y-42. |
 | [D-241](decisions/D-241.md) | A number's text kept on request; defaults unchanged | — | Built: K-10a. |
+| [D-242](decisions/D-242.md) | An encoder writes compact text when its caller asks | — | Built: P-11b. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
