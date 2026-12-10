@@ -103,7 +103,8 @@ static HANDLE capture_file(const char* path) {
 }
 
 /* Guarantee: NULL on failure; otherwise the caller owns the process handle.
-   Doctor's standard output and error go to the capture files. */
+   Doctor's standard output and error go to the capture files. The target is
+   quoted: one of them holds a space. */
 static pull_child start_doctor(char* doctor, char* target, int listener, char* flag,
                                char* value) {
     static char         line[2048]; /* static: off the stack frame */
@@ -118,10 +119,10 @@ static pull_child start_doctor(char* doctor, char* target, int listener, char* f
     (void)listener;
     memset(&pi, 0, sizeof pi);
     if (flag != NULL) {
-        n = snprintf(line, sizeof line, "\"%s\" pull %s %s %s", doctor, flag, value,
+        n = snprintf(line, sizeof line, "\"%s\" pull %s %s \"%s\"", doctor, flag, value,
                      target);
     } else {
-        n = snprintf(line, sizeof line, "\"%s\" pull %s", doctor, target);
+        n = snprintf(line, sizeof line, "\"%s\" pull \"%s\"", doctor, target);
     }
     if (out != INVALID_HANDLE_VALUE && err != INVALID_HANDLE_VALUE && n > 0 &&
         n < (int)sizeof line &&
