@@ -33,8 +33,7 @@ if(CMAKE_USE_PTHREADS_INIT AND NOT CF_SINGLE_THREADED)
   target_link_libraries(cf_bench PRIVATE Threads::Threads)
 endif()
 
-# The documents are the ones committed (bench/docs-1mib.fnv), and the gate on
-# instructions has its own tests (scripts/bench/test_gate.py).
+# The documents are the ones committed (bench/docs-1mib.fnv).
 add_test(
   NAME bench.docs
   COMMAND
@@ -42,13 +41,3 @@ add_test(
     -DEXPECT=${CMAKE_CURRENT_SOURCE_DIR}/docs-1mib.fnv
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/docs-1mib -P
     ${CMAKE_SOURCE_DIR}/scripts/bench/check_docs.cmake)
-find_package(
-  Python3
-  COMPONENTS Interpreter
-  QUIET)
-if(Python3_Interpreter_FOUND)
-  add_test(
-    NAME bench.gate
-    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_gate.py
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-endif()

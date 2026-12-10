@@ -15,10 +15,10 @@ written from the CI runner's own output (the artifact bench-quick of the
 commit that adds it), never from a laptop. The gated cells are the count cells
 of ConfigForge at 4 MiB (bench-gate took 15 minutes at 16, over the card's ten: P-1b notes): the key is <format>/<doc>/4.
 
-Exit 0: every cell within the limit (or no baseline yet), 1: a cell costs more
-than 110% of its baseline, 3: the runner's compiler or C library is not the
-baseline's, so nothing was compared. Wall time never gates: a shared runner
-varies by tens of percent, and an instruction count does not.
+Exit 0: every baseline cell within the limit (or no baseline yet),
+1: a required cell is missing or exceeds 110% of its baseline,
+2: a baseline or count is invalid, 3: the runner's compiler or C library
+differs, so nothing was compared. Wall time never gates.
 """
 
 import json
@@ -43,17 +43,30 @@ def cell_key(cell):
     return "%s/%s/%d" % (cell["format"], cell["doc"], cell["size_mib"])
 
 
+def valid_count(value):
+    return type(value) is int and value > 0
+
+
 def gated_cells(results):
-    """{key: instructions} of the cells the gate compares."""
+    """{key: instructions} from unique, accepted 4 MiB ConfigForge reads."""
     cells = {}
     for c in results.get("cells", []):
         if (
             c.get("lib") == "configforge"
             and c.get("mode") == "count"
             and c.get("size_mib") == GATED_SIZE_MIB
-            and c.get("instructions") is not None
         ):
-            cells[cell_key(c)] = int(c["instructions"])
+            if not all(isinstance(c.get(k), str) and c[k] for k in ("format", "doc")):
+                raise ValueError("count cell has no format or document name")
+            key = cell_key(c)
+            if key in cells:
+                raise ValueError(f"{key}: duplicate count cell")
+            if c.get("accepted") is not True:
+                raise ValueError(f"{key}: read was not accepted")
+            n = c.get("instructions")
+            if not valid_count(n):
+                raise ValueError(f"{key}: instruction count is not a positive integer")
+            cells[key] = n
     return cells
 
 
@@ -66,7 +79,11 @@ def toolchain(results):
 
 def write(results_path, baseline_path):
     results = load(results_path)
-    cells = gated_cells(results)
+    try:
+        cells = gated_cells(results)
+    except ValueError as exc:
+        print(f"bench gate: {exc}")
+        return 2
     if not cells:
         print("bench gate: no count cell at %d MiB in %s" % (GATED_SIZE_MIB, results_path))
         return 2
@@ -100,12 +117,20 @@ def compare(results_path, baseline_path):
             "regenerate it with scripts/bench/gate.py --write and commit it".format(old.get("compiler"), old.get("libc"), new["compiler"], new["libc"])
         )
         return 3
-    have = gated_cells(results)
+    expected = baseline.get("cells")
+    if not isinstance(expected, dict) or not expected or not all(map(valid_count, expected.values())):
+        print("bench gate: baseline needs nonempty, positive integer counts")
+        return 2
+    try:
+        have = gated_cells(results)
+    except ValueError as exc:
+        print(f"bench gate: {exc}")
+        return 2
     rc = 0
-    for key in sorted(baseline.get("cells", {})):
-        base = baseline["cells"][key]
+    for key, base in sorted(expected.items()):
         if key not in have:
             print(f"bench gate: {key}: not in the results")
+            rc = 1
             continue
         n = have[key]
         pct = (n / base - 1.0) * 100.0
@@ -120,7 +145,7 @@ def compare(results_path, baseline_path):
                 f"bench gate: {key}: {-pct:.1f}% fewer instructions than the baseline: "
                 "run scripts/bench/gate.py --write and commit it"
             )
-    for key in sorted(set(have) - set(baseline.get("cells", {}))):
+    for key in sorted(set(have) - set(expected)):
         print(f"bench gate: {key}: not in the baseline")
     return rc
 

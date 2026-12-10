@@ -16,6 +16,11 @@ find_package(
   QUIET)
 if(Python3_Interpreter_FOUND)
   set(_cf_py "${Python3_EXECUTABLE}")
+  # Instruction-gate fixtures need Python only, not a benchmark build.
+  add_test(
+    NAME bench.gate
+    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_gate.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 else()
   set(_cf_py "")
 endif()

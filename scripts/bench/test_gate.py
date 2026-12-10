@@ -1,7 +1,6 @@
 """Tests of scripts/bench/gate.py (D-111): the gate on instructions.
 
-Run by CI's bench-gate job first, and by ctest as bench.gate (under
--DCF_BUILD_BENCH=ON):
+Run by CI's bench-gate job and by ordinary CTest as bench.gate:
 
     python3 -m unittest scripts/bench/test_gate.py
 """
@@ -37,6 +36,7 @@ def results(instructions, compiler=COMPILER, libc=LIBC):
                 "doc": "mixed",
                 "size_mib": 4,
                 "mode": "count",
+                "accepted": True,
                 "instructions": instructions,
             },
             {
@@ -148,6 +148,58 @@ class GateTest(unittest.TestCase):
         rc, out = self.run_gate([r, out_path])
         self.assertEqual(rc, 0)
         self.assertEqual(out.strip(), "")
+
+    def test_missing_baseline_cell_does_not_pass(self):
+        res = results(1000)
+        res["cells"].pop(0)
+        r = self.write("r.json", res)
+        b = self.write("b.json", baseline(1000))
+        rc, out = self.run_gate([r, b])
+        self.assertEqual(rc, 1, out)
+        self.assertIn(f"{CELL}: not in the results", out)
+
+    def test_unaccepted_and_invalid_counts_fail_the_gate(self):
+        b = self.write("b.json", baseline(1000))
+        for edits in ({"accepted": False}, {"accepted": None},
+                      {"instructions": None}, {"instructions": True},
+                      {"instructions": 0}, {"instructions": -1},
+                      {"instructions": 1000.5}, {"instructions": "1000"}):
+            with self.subTest(edits=edits):
+                res = results(1000)
+                res["cells"][0].update(edits)
+                r = self.write("r.json", res)
+                rc, out = self.run_gate([r, b])
+                self.assertEqual(rc, 2, out)
+                self.assertIn(CELL, out)
+
+    def test_duplicate_count_cannot_replace_a_regression(self):
+        res = results(1200)
+        res["cells"].append({**res["cells"][0], "instructions": 1000})
+        r = self.write("r.json", res)
+        b = self.write("b.json", baseline(1000))
+        rc, out = self.run_gate([r, b])
+        self.assertEqual(rc, 2, out)
+        self.assertIn("duplicate", out)
+
+    def test_write_refuses_unaccepted_results_without_touching_the_baseline(self):
+        res = results(1000)
+        res["cells"][0]["accepted"] = False
+        r = self.write("r.json", res)
+        path = self.write("b.json", baseline())
+        rc, out = self.run_gate(["--write", r, path])
+        self.assertEqual(rc, 2, out)
+        self.assertIn(CELL, out)
+        with open(path, encoding="utf-8") as stream:
+            self.assertEqual(json.load(stream), baseline())
+
+    def test_bad_baseline_counts_are_not_comparisons(self):
+        r = self.write("r.json", results(1000))
+        for bad in ({}, {CELL: 0}, {CELL: True}):
+            with self.subTest(cells=bad):
+                b = self.write("b.json", {**baseline(), "cells": bad})
+                rc, out = self.run_gate([r, b])
+                self.assertEqual(rc, 2, out)
+                self.assertIn("baseline", out)
 
     def test_only_the_4_mib_count_cells_are_gated(self):
         # a speed cell, and a count cell of another size, are never compared
