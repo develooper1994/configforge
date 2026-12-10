@@ -760,7 +760,7 @@ static int ch_hop_run(cf_arena* ar, const cf_blob* in, const cf_codec* src,
         sprintf(h->why, "the table has no row for '%.100s'", to->name);
         return CH_FAILED;
     }
-    rc = cv_convert(ar, in, src, to, &res, &err);
+    rc = cv_convert(ar, in, src, to, &res, 0u, &err);
     if (rc == 2) {
         return CH_BOUND;
     }

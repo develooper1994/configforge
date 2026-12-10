@@ -262,6 +262,25 @@ cv_case(
   --to
   toml)
 cv_lacks("${cv_err}" "a name it would write unquoted")
+# D-243: --compact is the shortest text the target's grammar allows, and a
+# target without one is refused before the input is read.
+file(WRITE ${WORK}/c.json "{\"a\": 1, \"t\": {\"b\": [1, 2]}}")
+cv_case(compact_yaml 0 - convert c.json --to yaml --compact)
+if(NOT cv_out STREQUAL "{a: 1,t: {b: [1,2]}}\n")
+  message(FATAL_ERROR "compact yaml is:\n${cv_out}")
+endif()
+cv_case(compact_toml 0 - convert c.json --to toml --compact)
+if(NOT cv_out STREQUAL "a=1\n[t]\nb=[1,2]\n")
+  message(FATAL_ERROR "compact toml is:\n${cv_out}")
+endif()
+cv_case(compact_format 0 - format c.json --compact)
+if(NOT cv_out STREQUAL "{\"a\":1,\"t\":{\"b\":[1,2]}}\n")
+  message(FATAL_ERROR "compact format is:\n${cv_out}")
+endif()
+if(CBOR)
+  cv_case(compact_cbor 2 "has no compact form" convert c.json --to cbor
+          --compact)
+endif()
 # YAML, JSON and JSON5 bound each mapping key separately from its path.
 set(yaml_long "k")
 while(1)
