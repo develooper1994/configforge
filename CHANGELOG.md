@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
 - Every decision is traced to its tests (L-26b).
 - Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).
 - The MISRA matrix (`docs/compliance/Matrix.md`): every rule and directive with its status, generated from the record and held by `gate.misramatrix` (L-12b, D-152).
