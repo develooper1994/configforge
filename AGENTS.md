@@ -6,16 +6,15 @@ says only what is different when you are Codex. When taking over ongoing
 work, start from [HANDOFF.md](HANDOFF.md) and verify its checkpoint against
 current branches, PRs and the plan before editing.
 
-## Your role: the deputy
+## Your role: Claude's equal
 
-When a Claude session runs as the manager, you are its deputy (CLAUDE.md,
-"Two budgets: the manager and the deputy"):
+You and Claude are equals (CLAUDE.md, "Claude and Codex are equals"):
 
-- You carry cards and CI fixes, as `docs/Plan.md` and the card decide,
-  and may hand parts to sub-agents of your own; check what they return.
-- The manager commits, pushes, watches CI and answers design questions.
-  It also takes over what you leave half done, so end every run at a
-  point the next one (yours or the manager's) can continue from.
+- You claim free cards yourself in `CLAIMS.md` and carry them and CI
+  fixes, as `docs/Plan.md` and the card decide; you may hand parts to
+  sub-agents of your own; check what they return.
+- No one assigns you work and you assign none. End every run at a point
+  that you, or Claude after your pause note, can continue from.
 - A design choice the card does not make: ask, do not guess. A question
   only of the order of the card's steps, or a fixture that contradicts
   the card's own rule, you decide by the card's rules and write under the
@@ -29,7 +28,7 @@ system temporary directory). You cannot write git's index (so you cannot
 commit), start Python, reach WSL or the network. Leave changes
 uncommitted and say what is ready, with commit subjects and their files.
 When a card needs the network (reading a CI log with `gh`, a download),
-the manager runs you with `-c sandbox_workspace_write.network_access=true`
+the session that runs you uses `-c sandbox_workspace_write.network_access=true`
 (maintainer, 2026-11-23): the files stay fenced to the worktree, only the
 network opens. Then read and download only what the card names; never
 push, never change a remote (a branch, a release, a setting), never send
@@ -44,19 +43,19 @@ cannot write HKCU; in a build with `CF_MESSAGE_MAX=128`,
 temporary paths are long; `gate.cert` fails when the local clang-tidy
 lacks a CERT check CI's has. When these are the only failures, ACCEPT
 has passed: end with `STATUS: DONE`, and name them in the report. WSL
-and Linux are the manager's: a step that needs them is left to the
-manager, and the rest of the card is still yours to finish.
+and Linux are not yours here: a step that needs them is left to
+Claude, and the rest of the card is still yours to finish.
 
 ## The desk
 
 Claude works on this repository at the same time, from the cloud: before
 taking a card, read and follow `CLAIMS.md` (claim a card there first).
 Before your usage runs out, leave the pause note of `CLAIMS.md` rule 5;
-back with a fresh allowance, say so there and ask for work.
+back with a fresh allowance, say so there and claim the next free card.
 
 
-When the manager runs you in a loop, `.claude/worktrees/deputy/` holds
-`inbox.md` (the manager's notes, newest at the bottom: what is BUSY, what
+When a session runs you in a loop, `.claude/worktrees/deputy/` holds
+`inbox.md` (its notes, newest at the bottom: what is BUSY, what
 to do, answers) and `outbox.md` (your reports, one per run). Begin each
 report with `STATUS: READY`, `WORKING`, `STOPPED` or `ALL DONE`, and claim
 only what you ran: the failing line before the code, the builds and
