@@ -222,22 +222,50 @@ def like(line, candidates, floor=0.6):
     return best
 
 
+def block_map(old_block, new_block, first_old, first_new):
+    """{old line number: new line number} inside one moved item.
+
+    Lines that stayed carry over; a changed span pairs its lines by rank; a
+    deleted line takes the next line of the block, or the block's last.
+    """
+    mapping = {}
+    matcher = difflib.SequenceMatcher(None, old_block, new_block, False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        for k in range(i2 - i1):
+            if tag == "equal":
+                j = j1 + k
+            elif tag == "replace":
+                j = j1 + min(k, j2 - j1 - 1)
+            else:  # delete
+                j = min(j1, len(new_block) - 1)
+            mapping[first_old + i1 + k + 1] = first_new + j + 1
+    return mapping
+
+
 def line_map(old, road, done):
     """{old line number: (file, new line number)} for the non-blank old lines.
 
-    The old Roadmap's items marked 🟩 are looked for whole in the Done page;
-    every other line is matched, in order, against the new Roadmap (a line
-    the mover changed, a table row, is paired with its most like line).
+    Each old item marked 🟩 is paired with the Done page's item of the same
+    title (its group heading tells two equal titles apart), however the
+    mover reworded it; every other line is matched, in order, against the
+    new Roadmap (a line the mover changed, a table row, is paired with its
+    most like line).
     """
-    moved, mapping, used = set(), {}, 0
-    for start, end, _, _ in find_items(old):
-        block = old[start:end]
-        for at in range(used, len(done) - len(block) + 1):
-            if done[at : at + len(block)] == block:
-                for offset in range(len(block)):
-                    mapping[start + offset + 1] = ("Done.md", at + offset + 1)
-                moved.update(range(start, end))
-                break
+    moved, mapping = set(), {}
+    taken, there = set(), find_items(done)
+    for start, end, heading, title in find_items(old):
+        pool = [n for n, item in enumerate(there) if item[3] == title]
+        pool = [n for n in pool if n not in taken]
+        pool.sort(key=lambda n: there[n][2] != heading)
+        if not pool:
+            continue
+        taken.add(pool[0])
+        first, last = there[pool[0]][:2]
+        for n, place in block_map(
+            old[start:end], done[first:last], start, first
+        ).items():
+            mapping[n] = ("Done.md", place)
+        moved.update(range(start, end))
     rest = [i for i in range(len(old)) if i not in moved]
     matcher = difflib.SequenceMatcher(None, [old[i] for i in rest], road, False)
     blocks = []

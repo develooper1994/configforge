@@ -123,6 +123,7 @@ def main():
 
         citations(script, root)
         done_citations(script, root)
+        reworded_citations(script, root)
 
 
 def citations(script, root):
@@ -210,6 +211,48 @@ def done_citations(script, root):
     assert "1 citations rewritten" in cited.stdout, cited
     expect = f"see docs/Done.md:{shifted - 2}-{shifted}\n"
     assert note.read_text(encoding="utf-8") == expect, note.read_text()
+
+
+def reworded_citations(script, root):
+    """An item whose first line and body change as it moves is found by title."""
+    old = ROADMAP.replace(
+        "* 🟩 **Another finished bullet.** One line.\n",
+        "* 🟩 **Another finished bullet.** One line (the old way of doing it, kept for history),\n"
+        "  with a body that says plenty.\n",
+    )
+    lines = old.split("\n")
+    (root / "old3.md").write_text(old, encoding="utf-8")
+    roadmap, done = root / "R3.md", root / "D3.md"
+    roadmap.write_text(old, encoding="utf-8")
+    # the mover-by-hand edit: drop the parenthesis, change one word
+    done.write_text(
+        "## Ideas\n\n"
+        "* 🟩 **Another finished bullet.** One line,\n"
+        "  with a body that says much.\n",
+        encoding="utf-8",
+    )
+    roadmap.write_text(
+        old.replace(
+            "* 🟩 **Another finished bullet.** One line (the old way of doing it, kept for history),\n"
+            "  with a body that says plenty.\n",
+            "",
+        ),
+        encoding="utf-8",
+    )
+    first = next(n for n, x in enumerate(lines, 1) if x.startswith("* 🟩 **Another"))
+    mapped = run(script, "--map", root / "old3.md", roadmap, done)
+    assert mapped.returncode == 0 and "0 old lines" in mapped.stderr, mapped
+    places = {
+        int(a): (f, int(b))
+        for a, f, b in (row.split() for row in mapped.stdout.splitlines())
+    }
+    assert places[first] == ("Done.md", 3), places
+    assert places[first + 1] == ("Done.md", 4), places
+    note = root / "note3.md"
+    note.write_text(f"Roadmap.md:{first}\n", encoding="utf-8")
+    cited = run(script, "--cite", root / "old3.md", roadmap, done, "--in", note)
+    assert cited.returncode == 0, cited
+    assert note.read_text(encoding="utf-8").startswith("Done.md:3"), cited
 
 
 main()
