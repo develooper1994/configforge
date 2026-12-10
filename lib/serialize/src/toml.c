@@ -1310,6 +1310,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     const char* start   = s->p;
     cf_bool     textual = CF_FALSE;
 
+    memset(&v, 0, sizeof v); /* every path below sets it; the analyser cannot see so */
     if (s->p >= s->end) {
         return toml_fail(s, s->p, CF_REASON_SYNTAX, "expected a value");
     }

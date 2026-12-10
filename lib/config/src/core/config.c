@@ -3083,8 +3083,13 @@ const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len)
     if (v == NULL || (v->type != CF_TYPE_INT && v->type != CF_TYPE_REAL)) {
         return NULL;
     }
-    sc  = (const cf_candidate*)(const void*)((const char*)v -
-                                             offsetof(cf_candidate, value));
+    {
+        const cf_entry* e = cf_ks_find(&c->keys, key, strlen(key));
+        sc                = (e != NULL) ? e->selected : NULL;
+    }
+    if (sc == NULL || &sc->value != v) {
+        return NULL; /* a value that is not the selected candidate's */
+    }
     lit = cfi_ks_number_text(&c->keys, sc, NULL);
     if (lit != NULL && len != NULL) {
         *len = strlen(lit);
