@@ -156,6 +156,12 @@ works as before.
 why. .NET has `GetDebugView()`, Spring Boot has `/actuator/env`, Rust has `figment`,
 Git has `config --show-origin`. C has nothing.
 
+## How fast
+
+<!-- bench:lead:begin -->
+No weekly run has finished yet; the lines appear here after the first.
+<!-- bench:lead:end -->
+
 ## Design
 
 * **C89 baseline**, opportunistic upgrades where the toolchain offers them
