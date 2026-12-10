@@ -457,7 +457,9 @@ jobs:
         run: cmake -DCHECK=ON -DWORK="$RUNNER_TEMP/size-builds" -P scripts/check/sizes.cmake
       - id: measure
         if: "!cancelled() && steps.changed.outputs.run == 'true'"
-        run: cmake -DWRITE=ON -DWORK="$RUNNER_TEMP/size-builds" -DOUT="$RUNNER_TEMP/sizes.txt" -P scripts/check/sizes.cmake
+        run: |
+          cmake -DWRITE=ON -DWORK="$RUNNER_TEMP/size-builds" -DOUT="$RUNNER_TEMP/sizes.txt" -P scripts/check/sizes.cmake
+          cat "$RUNNER_TEMP/sizes.txt"
       - if: "!cancelled() && steps.measure.outcome == 'success'"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
