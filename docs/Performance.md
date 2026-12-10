@@ -447,8 +447,11 @@ the weekly benchmark.
   says what made the code cost more, and lowered in the commit that made
   it cheaper.
 * **Not measured in this round:** one thread against every thread (no
-  library here parses in parallel), printing speed (a card for the
-  writers), and in-situ and lazy reading as modes of their own.
+  library here parses in parallel), printing speed for any format but JSON
+  (D-167, P-11: yyjson, RapidJSON and cJSON; ConfigForge's JSON encoder
+  writes indented text, so it has no compact line to set against them
+  yet; the other formats' writers are not yet), and in-situ and lazy
+  reading as modes of their own.
 
 ### What is not compared
 

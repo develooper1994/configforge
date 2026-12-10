@@ -925,7 +925,9 @@ first user meets. In the order proposed:
   line may not be possible; the README leads with the lines it wins,
   and the page shows all of them, losses included, with the machine and
   compiler. Built (P-1b), first round: 11 libraries in 6 formats; the
-  README's lead lines wait for the first weekly run.
+  README's lead lines wait for the first weekly run. Print speed: JSON,
+  three libraries ([P-11](plan/P-measured.md#p-11), D-167); ConfigForge's own line waits for a
+  compact JSON encoder.
 * 🟨 **A SWAR and SIMD backend, in C89/C99, possibly a library of its
   own** (the `lanes` library, A-2, da0dd49, with a scalar form and a SWAR backend, P-2, e0c0904; the SIMD tiers and run-time dispatch remain). The gap, as checked on 2026-11-19 against the libraries'
   own pages: every piece exists somewhere, the whole does not.

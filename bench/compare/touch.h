@@ -62,6 +62,26 @@ inline bool cfb_lookup_index(std::string_view part, size_t& index) {
     return true;
 }
 
+// What a `write` leaves (P-11, D-167): the bytes of the compact output counted,
+// their FNV-1a, and the bytes themselves only when `want_dump` was set.
+struct WriteResult {
+    size_t      bytes     = 0;
+    uint64_t    fnv       = 0;
+    bool        want_dump = false;
+    std::string dump;
+};
+
+// Counts `n` bytes at `p` into `out` (after the timed call, never inside it).
+inline void cfb_count_written(WriteResult& out, const char* p, size_t n) {
+    uint64_t h = 1469598103934665603ull;
+    for (size_t i = 0; i < n; ++i)
+        h = (h ^ (unsigned char)p[i]) * 1099511628211ull;
+    out.bytes = n;
+    out.fnv   = h;
+    if (out.want_dump)
+        out.dump.assign(p, n);
+}
+
 // One adapter: a library, the format it reads, and one parse. `parse` returns
 // whether the library accepted the document; `strict` turns on every check the
 // library offers that ConfigForge makes, otherwise the library's own default.
@@ -76,14 +96,25 @@ struct Adapter {
     // matches. With no keys, run the same parse and teardown as the baseline.
     size_t (*lookup)(const char* p, size_t n, bool strict, const LookupKey* keys,
                      size_t nkeys, Touch& t) = nullptr;
+    // Print speed (D-167): reads the document with the library's own reader,
+    // outside the timer, then calls begin(), writes it compact to a buffer in
+    // memory, calls end(), and only then counts the bytes into `out`. Returns
+    // whether it read and wrote the document. nullptr: the adapter has no writer.
+    bool (*write)(const char* p, size_t n, void (*begin)(), void (*end)(),
+                  WriteResult& out) = nullptr;
 #endif
 };
 
 // Size probes deliberately retain only the original parse ABI.
 #ifdef CFB_PARSE_ONLY
 #define CFB_LOOKUP_CALLBACK(fn)
+#define CFB_WRITE_CALLBACK(fn)
+#define CFB_WRITE_NO_LOOKUP(fn)
 #else
 #define CFB_LOOKUP_CALLBACK(fn) , fn
+// After CFB_LOOKUP_CALLBACK, or in place of it for an adapter with no lookup.
+#define CFB_WRITE_CALLBACK(fn) , fn
+#define CFB_WRITE_NO_LOOKUP(fn) , nullptr, fn
 #endif
 
 struct Registrar {

@@ -6,6 +6,8 @@
 #include "touch.h"
 
 #include <rapidjson/document.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 namespace {
 
@@ -140,8 +142,27 @@ size_t lookup_nocheck(const char* p, size_t n, bool, const LookupKey* keys,
     return lookup_run<kParseDefaultFlags>(p, n, keys, nkeys, t);
 }
 
+#ifndef CFB_PARSE_ONLY
+// Print speed (D-167): Document::Parse outside the timer, then Document::Accept
+// into a Writer over a StringBuffer (compact; the buffer grows as it likes).
+bool write(const char* p, size_t n, void (*begin)(), void (*end)(), WriteResult& out) {
+    Document d;
+    d.Parse(p, n);
+    if (d.HasParseError())
+        return false;
+    StringBuffer         sb;
+    Writer<StringBuffer> w(sb);
+    begin();
+    bool ok = d.Accept(w);
+    end();
+    if (ok)
+        cfb_count_written(out, sb.GetString(), sb.GetSize());
+    return ok;
+}
+#endif
+
 const Adapter a = {"rapidjson", "rapidjson", "json", CFB_VERSION,
-                   parse CFB_LOOKUP_CALLBACK(lookup)};
+                   parse CFB_LOOKUP_CALLBACK(lookup) CFB_WRITE_CALLBACK(write)};
 const Adapter b = {"rapidjson-nocheck", "rapidjson", "json", CFB_VERSION,
                    parse_nocheck CFB_LOOKUP_CALLBACK(lookup_nocheck)};
 Registrar     r(&a), r2(&b);

@@ -156,5 +156,46 @@ class LookupRunTest(unittest.TestCase):
             call.assert_called_once()
 
 
+class PrintSpeedTest(unittest.TestCase):
+    """The print-speed table (P-11, D-167): `write` cells, 16 MiB, JSON."""
+
+    @staticmethod
+    def full(*cells):
+        run_ = copy.deepcopy(GOOD)
+        run_.update(kind="full")
+        run_["cells"] = [
+            dict({"format": "json", "doc": "mixed", "size_mib": 16, "mode": "write",
+                  "accepted": True, "bytes": 1000, "exact": True}, **cell)
+            for cell in cells]
+        return run_
+
+    def block(self, *cells):
+        with tempfile.TemporaryDirectory() as out:
+            return page.history_block([self.full(*cells)], "", out)
+
+    def test_a_write_cell_has_its_own_table(self):
+        text = self.block({"lib": "configforge", "mib_s": 900.0},
+                          {"lib": "yyjson", "mib_s": 600.0})
+        self.assertIn("#### Print speed (MiB/s of output)", text)
+        self.assertIn("| JSON | `mixed` | 16 | 900.0 | yyjson | 600.0 |", text)
+
+    def test_a_write_cell_is_not_a_parse_cell(self):
+        text = self.block({"lib": "configforge", "mib_s": 900.0},
+                          {"lib": "yyjson", "mib_s": 600.0})
+        for title in ("Where ConfigForge is behind", "Level", "Ahead"):
+            section = text.split("#### " + title)[1].split("####")[0]
+            self.assertNotIn("`mixed`", section)
+
+    def test_a_cell_that_changes_values_is_marked_and_out_of_the_ratios(self):
+        text = self.block({"lib": "configforge", "mib_s": 900.0},
+                          {"lib": "yyjson", "mib_s": 600.0},
+                          {"lib": "cjson", "mib_s": 5000.0, "exact": False})
+        table = text.split("#### Print speed (MiB/s of output)")[1].split("####")[0]
+        self.assertIn("| yyjson | 600.0 |", table)
+        self.assertNotIn("| cjson |", table)
+        self.assertIn("\u2260", table)
+        self.assertIn("cJSON stores numbers as double", table)
+
+
 if __name__ == "__main__":
     unittest.main()
