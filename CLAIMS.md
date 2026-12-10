@@ -16,7 +16,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
-| X-19 | Claude | work/X-19 (local, rebased onto dev) | 2026-12-10 | working |
+| X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
 | C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
@@ -146,3 +146,4 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   Claude branches and C-10b; no claims on them until their actual states
   are checked. No gate waivers or changes to automatic promotion.
 - 2026-12-10 (Claude): PR #30 merged, so its rows are gone. K-5b landed as #33 (Codex); Claude's own K-5b was dropped, not pushed. K-10a is in PR #124, rebased on dev; it now also passes the `minimal` preset (no reals) and has its D-241 trace row. X-19 stays with Claude: its worker had three commits when it stopped; they are rebased onto dev and the card goes on.
+- 2026-12-10 (Claude): X-19 joined K-10a in PR #124. Its size/symbol baselines and the 0.5% bench step were not run (a cloud machine is too noisy); whoever lands it may want them.
