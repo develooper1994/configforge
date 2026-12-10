@@ -385,7 +385,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3h
 * **goal**: the TLV editor, by byte offsets, sets, adds and removes an entry of a TLV document read through a layout, fixing the length of the entry's every enclosing nest, and every byte of an entry the layout skips or keeps unknown is as it was.
-* **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/Decisions.md:4082`). A rewrite through an encoder would lose the skipped; a splice cannot.
+* **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/decisions/D-93.md`). A rewrite through an encoder would lose the skipped; a splice cannot.
 * **needs**: F-3a
 * **size**: large (a length that changes in every enclosing nest, three value kinds, a layout)
 * **version**: 2.3.0
@@ -530,7 +530,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-4a
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (20d3703)
 * **decided**:
   * **Decided (whether to build it): B, unless F-4a's finding names a want the filters do not meet; then A, for that want only** (the Roadmap's own condition). **B**: F-4a's filters are the answer and the Roadmap item is closed with them (step 1). **A**: the command below, built by steps 2-8. Which one applies is read from F-4a's finding, not asked. Rejected: A whatever F-4a found (a second way to draw what jq already draws, with nothing to show it is wanted); B whatever F-4a found (a want the filters cannot meet would stay unmet).
   * If built (A): the command `configforge doctor graph <report> [--format dot|mermaid] [--key K] [--redact-all]`, in `tools/doctor/doctor.c` beside `history` (line 502), `dot` the default; the edges of F-4a's list and no other; `--key K` limits the graph to the keys reachable from `K` through references and renames; a node is a key name or `source:<name>`; a key that is sensitive is drawn (its name is not a secret) and has no `written` edge (a blind report has none); no value is ever printed (D-86: the same tests `doctor.redact` and `doctor.marker` run over the output with a marked secret). Exit codes as the other commands (`docs/Doctor.md:555-572`): 0 drawn, 1 a report it cannot read, 2 usage. Output is sorted (edges by source then target) so two runs are equal. Written by the library's own report reader (`cf_doctor_*`, `docs/Doctor.md:288-300`), not by a second JSON reader.
@@ -550,6 +550,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **docs**: (A) `CHANGELOG.md`, "## 2.1.0 — unreleased" (as F-4a's), "### Added": `configforge doctor graph` (F-4b, D-132); `docs/Decisions.md`: D-132; `docs/Roadmap.md`: the item headed "The references drawn" becomes 🟩. (B) the Roadmap mark only.
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the recommendation; `doctor graph` is built only when it is asked for, so the card stays parked until then.
   * 2026-11-27: the card opens at 2.1.0 (F-4a's version): B unless F-4a's finding names a want the filters do not meet, then A for that want; the finding decides, no one is asked (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-10, Claude (the maintainer's "en iyi kararları ver"; open to Codex's review): **B: closed by F-4a, with the cycle answered by the refusal.** F-4a's finding names one unmet want, "a cycle", and says why: the library refuses a cycle before a report exists (D-10, `CF_REFUSAL_REFERENCE`). `doctor graph` reads a report, so building A would not meet that want either: there is no report to draw. The Roadmap's condition ("A for the want the filters do not meet") therefore selects nothing that A can deliver. What an operator needs for a cycle is the refusal's own message and `reason_kind`, which Doctor already prints. Drawing a refused cycle would need the library to emit a report for a refused build: a library change, which is a new card if someone asks for it, not this one. Step 1 (B) applies: the Roadmap item is marked 🟩 (F-4a) with this reason; no D-132.
 
 <a id="f-6"></a>
 ## F-6 - The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured

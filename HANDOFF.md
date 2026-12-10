@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 16:55 UTC. This is a checkpoint, not the live queue. A
+Snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -18,10 +18,12 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Last verified state
 
-- Development: `dev` at `ff900786a0e35110cba1a0855cd233035f2a67db`.
-  The plan marks **48/67** cards done; 15 are active and open (including
-  four with pending prerequisites), and four are parked. A plan status
-  is not proof of release acceptance; recheck Y-10 and the new MISRA cards.
+- Development: last audited `dev` was `64b1db9525dc42924da77afefd9d33c0cdaede67`.
+  The 2.1.0 plan has 51/67 marked done, 12 active open (three with
+  dependencies), and four parked. The plan count is not an acceptance audit.
+  The two 2.2.0 changes in [#124](https://github.com/develooper1994/configforge/pull/124)
+  are on `dev`; do not use that as an approved exception or promote a
+  mixed-scope tree.
 - Release: `main` at `c6f6657a32ba1ffd155f07edef5e6ab8089b4d57`;
   latest release is **v2.0.0**, not 2.1.0.
 - [#131](https://github.com/develooper1994/configforge/pull/131) is merged at
@@ -62,33 +64,45 @@ successor should be able to resume from the repository and GitHub alone.
   [#114](https://github.com/develooper1994/configforge/pull/114) corrected
   D-58's packaging contract; it did not map D-58.
 
-## Coordination and release scope
+## Claude handback
 
-- [#124](https://github.com/develooper1994/configforge/pull/124) was merged
-  into `dev` at `f54b7e0` outside this lane. The plan still assigns
-  K-10a and X-19 to 2.2.0. X-19 still needs X-18 and performance evidence.
-  Do not promote that mixed development tree to 2.1.0 as-is. Reconcile the
-  exact release scope without rewriting shared history.
-- Claude landed [L-12a #134](https://github.com/develooper1994/configforge/pull/134)
-  and [L-12b #139](https://github.com/develooper1994/configforge/pull/139).
-  Claude owns [L-12c #140](https://github.com/develooper1994/configforge/pull/140).
-  Preserve the 221-entry scope and distinguish inventory from checked rules.
+- [#124](https://github.com/develooper1994/configforge/pull/124) stays in
+  2.2.0. Claude refreshed it at `5f127ee` and addressed the optional-codec
+  review finding. Do not merge it before 2.1.0. X-19 still requires X-18
+  and performance evidence.
+- Claude owns [#134](https://github.com/develooper1994/configforge/pull/134)
+  for L-12a. The [full run](https://github.com/develooper1994/configforge/actions/runs/48579496972)
+  failed; keep the card open. Review the existing branch and claims before
+  touching its MISRA work.
 
 ## Full CI follow-through
 
-- [#135](https://github.com/develooper1994/configforge/pull/135) is in
-  `dev` at `ff900786`. Its [full run](https://github.com/develooper1994/configforge/actions/runs/48587848499)
-  passed all seven profiles, bench smoke and bench gate. Profile logs did
-  not exercise the archive fallback; that path has local mock evidence.
-- That run failed to locate required packages before building in
-  [s390x](https://github.com/develooper1994/configforge/actions/runs/48587848499/job/149299988563)
-  and [include-what-you-use](https://github.com/develooper1994/configforge/actions/runs/48587848499/job/149299989359).
-  Extend the same signed-source helper to those jobs, with no changes to
-  their tool requirements or tests. Exact hosted proof is still required.
-- Infer and YAML also failed on the older #135 candidate. Since that
-  candidate predates [#137](https://github.com/develooper1994/configforge/pull/137),
-  and additional analysis and benchmark changes are now in `dev`,
-  check the current full run rather than reusing those conclusions.
+- Stock [48572896621](https://github.com/develooper1994/configforge/actions/runs/48572896621)
+  on `9d624c1` passed sizes and portable; it failed YAML comparison,
+  Infer, benchmark runner fingerprint and profile package setup.
+- [#133](https://github.com/develooper1994/configforge/pull/133) landed a
+  baseline measured from reference `759a3b2`. The
+  [bench gate](https://github.com/develooper1994/configforge/actions/runs/48579833439/job/149270906311)
+  passed on #135's exact head. This is evidence for that run, not a
+  waiver or a fresh release gate for current `dev`.
+- [#135](https://github.com/develooper1994/configforge/pull/135) merged at
+  `ff900786`. Exact [full run 48587848499](https://github.com/develooper1994/configforge/actions/runs/48587848499)
+  passed all seven profiles and both benchmark jobs; the profiles did not
+  exercise its fallback. The s390x and IWYU package setups failed independently.
+- [#141](https://github.com/develooper1994/configforge/pull/141) applies the
+  same helper to the target matrix and IWYU. Its earlier
+  [full run 48597865040](https://github.com/develooper1994/configforge/actions/runs/48597865040)
+  passed s390x, i386 and armv7; IWYU passed apt setup and then failed on a
+  direct-include diagnostic in `codec.c` from the out-of-scope #124. Several
+  then-current jobs failed stale trace output. Infer and YAML failures are
+  not cleared by the package fix. Recheck the final tested commit; neither
+  this package work nor a successful selected job qualifies as a full pass.
+- [#146](https://github.com/develooper1994/configforge/pull/146) links D-231's
+  existing runtime test. Local trace and runtime checks passed, as did all
+  13 selected [ordinary CI jobs](https://github.com/develooper1994/configforge/actions/runs/48608791817).
+  [Full CI on the same tree](https://github.com/develooper1994/configforge/actions/runs/48620971139)
+  was started specifically for `none-bare`. Check the actual step result
+  before treating the hosted capability witness as done.
 
 ## Where to continue
 
@@ -96,11 +110,11 @@ successor should be able to resume from the repository and GitHub alone.
 | --- | --- |
 | C-10a / C-10c-m / C-10d-m | C-10a is reconciled: the [FreeBSD 14.4 job](https://github.com/develooper1994/configforge/actions/runs/48496446615/job/148979787045) ran exact `2ec30ff`, `unit.test_serve` with 81 checks and no failures. Linux sanitizer, Windows and macOS ran the same named test and `gate.abi` on the same product tree in #116. C-10c-m still needs its native Windows socket tests. C-10d-m's FreeBSD build fix [#125](https://github.com/develooper1994/configforge/pull/125) is merged. [FreeBSD 14.4](https://github.com/develooper1994/configforge/actions/runs/48529143968/job/149091683140) ran `doctor.pull`, `doctor.pull.tcp` (IPv6 loopback exercised) and `example.serve` on the exact merged tree. The same three passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681585) and [macOS](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681667); [Windows](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681640) passed `doctor.version`, not the POSIX pull tests. [D-229 landed in #128](https://github.com/develooper1994/configforge/pull/128) and its scoped trace ran on [Linux](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147940967), [macOS](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147941066) and [Windows](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147941031). The card stays open pending confirmation of the full written ACCEPT steps; selected hosted CI and the targeted FreeBSD proof are not a full-tier run. The connect timeout is shared across resolved addresses; each response wait has its own budget. |
 | Y-10 / P-14 | A [paired hosted run](https://github.com/develooper1994/configforge/actions/runs/48496716482/job/148980695873) used immutable reference `83125f8` and exact `2ec30ff` in the same runner: 80 byte-identical 4 MiB fixtures, 25/25 accepted counts, gate exit 0 and the tracked baseline unchanged. The [scoped ThreadSanitizer job](https://github.com/develooper1994/configforge/actions/runs/48499315878/job/148989375241) passed 201 checks in `unit.test_live` on the same commit. These do not replace the stock CI benchmark gate, which rejects the changed glibc fingerprint. Y-10 also records differences between its written iterations/rollback contract and the implementation. P-14 still has its own Scorecard acceptance steps. Do not generate a baseline from the candidate. |
-| L-26b | [Trace.md](docs/compliance/Trace.md) and [the trace to-do list](scripts/check/trace_todo.txt) are canonical. 11 remained after D-75 landed in #130; D-59 names the rendered-output fixture and D-111 names only the instruction gate's comparison rules. Name tests that actually hold the decision; a build-only target proves no runtime behavior. D-58/D-70 packaging is checked in shared CI; that workflow step is not a named CTest. |
-| L-12a / L-12b / L-12c / L-27 | L-12a and L-12b are marked done in the plan. The header findings were recorded as deviations; that is not a claim of zero reports. L-12c is in progress with Claude; L-27 remains dependent on it. |
-| G-1b / G-2 | Frozen `main` has 137 decision sections; the `dev` at this snapshot has 166. The literal G-1b count and a no-loss split conflict. Do not delete decisions, change the criterion or land the split without the maintainer's choice. G-2 waits. |
+| L-26b | [#143](https://github.com/develooper1994/configforge/pull/143) deleted the trace to-do list. Audit what a named test actually proves; [#146](https://github.com/develooper1994/configforge/pull/146) distinguishes D-231’s platform inventory from its freestanding runtime witness. |
+| L-12a / L-12b / L-12c / L-27 | #134 and #139 landed. The 221-entry catalog does not mean every item is executed or fully conforms. #140 landed the L-12c report implementation; the release-asset check remains open. Do not call L-27 complete while its dependency is open. |
+| G-1b / G-2 | #144 records branch-of-origin counting. The split landed in #145; preserve its anchors. G-2 remains open and claimed by Claude. |
 | L-15a / L-15b; P-11 / P-12 | Keep unmeasurable or refused cases visible and out of rankings. L-15a still needs the full evidence required by the card. In P-11, cJSON changed a large integer in both 1 and 16 MiB `numbers-edge` inputs; the specified parsed-JSON equality failed. Do not exclude those inputs or declare the card done; P-12 waits. |
-| F-4b / Y-41-m | F-4b graph behavior for cycles remains open; existing reports refuse cycles before a report exists. Y-41-m is not ready for public activation; a private integer-only trial does not establish the complete expression contract. |
+| F-4b / Y-41-m | #144 resolved F-4b through the existing F-4a path. Y-41-m is still not ready for public activation; a private integer-only trial does not establish the complete expression contract. |
 
 The two `work/c10a-freebsd-evidence` and `work/bench-paired-evidence`
 branches are temporary test dispatchers, not merge candidates. Their test

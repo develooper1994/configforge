@@ -7,6 +7,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Every decision is traced to its tests (L-26b).
+- Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).
 - The MISRA matrix (`docs/compliance/Matrix.md`): every rule and directive with its status, generated from the record and held by `gate.misramatrix` (L-12b, D-152).
 - `gate.misra` refuses a `backlog` record in a public header; the 43 reports left there, each bound to the ABI or the C89 syntax a caller writes, are recorded deviations a user adopts (L-12a, D-151).
 - Full comparisons can measure typed native lookup on a deterministic sample
@@ -64,6 +66,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
 - The writers are files of their own and a read-only build links none (X-19, D-150).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
 - a TOML key line whose header path and dotted key together exceed `CF_KEY_MAX - 2` bytes is refused by name (`CF_REASON_TOO_LONG`, "the key is too long"); it was read before and refused later by the key space, and `cf_format_limits("toml")` is now exact (K-5a, D-109)

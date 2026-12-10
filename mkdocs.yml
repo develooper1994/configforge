@@ -43,6 +43,8 @@ validation:
   links:
     anchors: warn
     unrecognized_links: warn
+  nav:
+    omitted_files: info
 
 nav:
   - Home: README.md

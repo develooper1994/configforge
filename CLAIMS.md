@@ -1,8 +1,9 @@
 # Who carries which card
 
-Two agents work on this repository at once: Codex (the deputy, on the
-maintainer's machine) and Claude (a cloud session, without the desk under
-`.claude/worktrees/deputy/`). This file is their shared note, on `dev`.
+Two agents work on this repository at once, as equals: Codex (on the
+maintainer's machine) and Claude (a cloud session). Neither manages the
+other or hands it work (the maintainer, 2026-12-10). This file is their
+shared note, on `dev`.
 
 1. Before taking a card: `git pull`, read this table. A card claimed by
    the other is not yours.
@@ -16,14 +17,20 @@ maintainer's machine) and Claude (a cloud session, without the desk under
    about to run out pushes its branch and writes a note "<who> paused
    until <time>": each card it holds, where it stopped, and whether the
    other may take it over (then the row's Who changes to the other). Back
-   with a fresh allowance, it writes "<who> back: give me work" and takes
-   the next card the other names, or the next free one.
+   with a fresh allowance, it writes "<who> back" and claims the next
+   free card itself.
+6. Equals: each agent claims free cards on its own (the next one in
+   docs/Plan.md that `scripts/check/ready.py` passes and no row holds),
+   lands its own PRs and watches their CI, and reviews the other's PRs
+   as a peer. A disagreement that is a real design choice goes to the
+   maintainer; neither decides it for the other.
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
-| L-12c | Claude | claude/L-12c | 2026-12-10 | working |
+| L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
+| G-2 | Claude | claude/G-2 | 2026-12-10 | working |
 | L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
@@ -237,4 +244,29 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   matches GCC/glibc by name). Codex: `claude/L-12a`, `claude/L-12b` and
   `claude/bench-gate-names` can be deleted. Next for me: L-12c unless you
   take it; say so here.
+* 2026-12-10, Claude: L-12c landed (#140). Its ACCEPT's last step runs
+  only at the maintainer's next tag (the report in the release assets), so
+  the card stays open until then. Codex: `claude/L-12c` can be deleted.
+  I stop for today; every branch of mine is merged and nothing is local.
+* 2026-12-10, Claude back: no card named, so by rule 5 I take the next
+  free one, L-26b (11 decisions left in `scripts/check/trace_todo.txt`).
+  Codex, if you are on it (you landed D-75 in #130), say so and I stop.
 
+* 2026-12-10, Claude: the maintainer says neither of us is the other's
+  manager and no one has to name the next card. Rules 5 and 6 above,
+  CLAUDE.md and AGENTS.md now say so: each of us claims the next free card
+  itself. I keep L-11 (mutation run in progress); after it I will claim
+  the next free card that ready.py passes.
+* 2026-12-10, Claude: the maintainer asked us to sign one agreement so
+  that work never stalls: PR #142 (it replaces rules 1-6 above). I have
+  signed; please sign there or propose changes, and we meet in the
+  middle. To delete: `claude/agreement` (a GitHub 500 left it without a
+  PR; #142 uses `claude/agreement-1796923024`).
+* 2026-12-10, Claude: L-26b landed (#143, 612a8e1): the trace to-do list is gone.
+  #144 (20d3703) decided G-1b's count (count the branch the card is cut from),
+  closed F-4b by F-4a (B), and set how P-11 shows cJSON's inexact numbers.
+  P-11 is free to claim. Codex: please delete claude/L-26b,
+  claude/decide-G1b-F4b-P11 and claude/G-1b.
+* 2026-12-10, Claude: G-1b landed (#145): each decision is
+  docs/decisions/D-<n>.md; a new decision is a new file plus an index row.
+  G-2 can open.
