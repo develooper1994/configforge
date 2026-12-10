@@ -36,7 +36,7 @@ execute_process(
     "-DOUT=${WORK}/bad.md" -P "${SRC}/scripts/generate/misra_matrix.cmake"
   RESULT_VARIABLE rc
   ERROR_VARIABLE err)
-if(rc EQUAL 0 OR NOT err MATCHES "R[.]9[.]9 is not in")
+if(rc EQUAL 0 OR NOT err MATCHES "R[.]9[.]9[ \t\r\n]+is not in")
   message(FATAL_ERROR "an unknown rule in the record passed (${rc}): ${err}")
 endif()
 file(REMOVE_RECURSE "${WORK}")
