@@ -220,16 +220,26 @@ def command_run(args):
             status = 2
     spent = {}
     for test in ready:
+        # Named before it starts, and the costs rewritten after each test,
+        # so that a shard stopped by its time limit still says what it ran.
+        print(f"mutation: {test['name']} starts", flush=True)
         code, seconds = run_mull(test, args.out, workers)
         spent[test["name"]] = seconds
         print(f"mutation: {test['name']} {seconds:.0f} s", flush=True)
         if code != 0:
             print(f"mutation: {test['name']}: mull-runner exit {code}")
             status = 2
-    with open(os.path.join(args.out, "costs.txt"), "w", encoding="utf-8") as handle:
-        for name, seconds in sorted(spent.items(), key=lambda kv: (-kv[1], kv[0])):
-            handle.write(f"{name} {seconds:.0f}\n")
+        write_costs(os.path.join(args.out, "costs.txt"), spent)
+    write_costs(os.path.join(args.out, "costs.txt"), spent)
     return status
+
+
+def write_costs(path, spent):
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.writelines(
+            f"{name} {seconds:.0f}\n"
+            for name, seconds in sorted(spent.items(), key=lambda kv: (-kv[1], kv[0]))
+        )
 
 
 def find_reports(paths):

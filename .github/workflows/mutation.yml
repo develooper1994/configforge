@@ -2,7 +2,7 @@ name: mutation
 
 # Mull's mutants of lib/*/src against every unit test (card L-11): the share
 # each component's tests kill, held above .mutation-floors.txt. Hours of
-# work, so four shards, weekly and on a change to the tool itself, not on
+# work, so eight shards, weekly and on a change to the tool itself, not on
 # every push to lib/. Not a required check.
 on:
   schedule:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: clang 21 and Ninja
@@ -45,7 +45,10 @@ jobs:
       - name: Build
         run: cmake --build --preset mutation -j 4
       - name: Run the shard's unit tests under mull-runner
-        run: python3 scripts/check/mutation.py run --build build-mutation --out mutation-out --shard ${{ matrix.shard }}/4 --workers 4
+        # Stopped before the job's own limit, so that the costs and the
+        # reports of the tests it finished are still printed and kept.
+        timeout-minutes: 160
+        run: python3 scripts/check/mutation.py run --build build-mutation --out mutation-out --shard ${{ matrix.shard }}/8 --workers 4
       - name: Time each test took
         if: always()
         run: cat mutation-out/costs.txt

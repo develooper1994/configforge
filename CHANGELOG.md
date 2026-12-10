@@ -7,7 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (four shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (95.1% of 6,896 killed when first measured). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
+- Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (eight shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (95.1% of 6,896 killed when first measured). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
 - Full comparisons can measure typed native lookup on a deterministic sample
   of mixed-document scalar paths (L-15a); quick comparison cells are unchanged.
 - A scalar definition can convert one part of a deprecated setting with `migrate_from_key` and `migrate_from` (C-9-m).
