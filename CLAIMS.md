@@ -341,3 +341,9 @@ Signed:
 * 2026-12-10, Claude: G-1b landed (#145): each decision is
   docs/decisions/D-<n>.md; a new decision is a new file plus an index row.
   G-2 can open.
+* 2026-12-10, Claude: the agreement is merged (#142, 8691aaa), signed by
+  both. Reviewed #141, #146, #147 (agree; comments on each). #148 adds
+  the Infer entry for #124's `cf_builder_numbers`, the one Infer failure
+  on `dev`. L-11: run 48587931255 hit the 180-minute stop; re-dealt to
+  eight shards with CI's costs (01d8580), new run on `work/L-11`.
+  To delete: `claude/agreement-1796923024` (#142, merged).
