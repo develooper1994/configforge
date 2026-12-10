@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 06:25 UTC. This is a checkpoint, not the live queue. A
+Snapshot: 2026-12-10 07:25 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -18,22 +18,25 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Last verified state
 
-- Development: `dev` at `c5e0bae7b5cc7a9997e74140c89b7dce08aa6d91`.
+- Development: `dev` at `8b5be2e1982116a1ab71907af98288f478317818`.
   **46/67** version cards are marked done; **44 of those 46** had their
   original acceptance evidence reconciled. C-10a and Y-10 need more
   evidence. The two counts measure different things.
 - Release: `main` at `c6f6657a32ba1ffd155f07edef5e6ab8089b4d57`;
   latest release is **v2.0.0**, not 2.1.0.
-- Open at the checkpoint: [#116](https://github.com/develooper1994/configforge/pull/116),
-  `work/bench-strict-instruction-counts`, head `604d501c25891c723ba7b83386b6ea164058c30a`,
-  tested tree `3d3e0926520133e4bbbb1e8be2c7a047e255a00d`.
-  It rejects absent, refused or duplicate 4 MiB counts and runs `bench.gate`
-  in ordinary CTest. The fingerprint check, baseline and 10% limit are
-  unchanged. Reproduced the faulty passes before the fix; local Python
-  tests 26/26 and selected CTests 4/4 passed. Check the actual `bench.gate`
-  result on Linux, Windows and macOS plus CI, docs, dependencies and review
-  on the live head before merging to `dev`. If it has already merged,
-  verify the resulting tree; do not reopen it.
+- [#116](https://github.com/develooper1994/configforge/pull/116) is merged at
+  `8b5be2e1982116a1ab71907af98288f478317818` (verified tree
+  `7bdd8b0b04b10e2b29bc5a89930a6f5978e050fb`). It rejects absent, refused or
+  duplicate 4 MiB counts without changing the tracked baseline, toolchain
+  fingerprint check, or 10% limit. Local Python tests passed 26/26;
+  [CI](https://github.com/develooper1994/configforge/actions/runs/48490653612)
+  passed all 13 executed jobs, including `bench.gate` on
+  [Linux](https://github.com/develooper1994/configforge/actions/runs/48490653612/job/148960511138),
+  [Windows](https://github.com/develooper1994/configforge/actions/runs/48490653612/job/148960511231) and
+  [macOS](https://github.com/develooper1994/configforge/actions/runs/48490653612/job/148960511254).
+  Docs, dependency review and benchmark adapter checks passed. This is
+  validation of the gate, not the hosted instruction comparison required
+  by Y-10/P-14.
 - [#115](https://github.com/develooper1994/configforge/pull/115) is merged:
   Y-1's link, spelling and text gates executed and passed on Windows and
   Linux, not merely a selection with no tests. [#113](https://github.com/develooper1994/configforge/pull/113)
