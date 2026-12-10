@@ -385,7 +385,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3h
 * **goal**: the TLV editor, by byte offsets, sets, adds and removes an entry of a TLV document read through a layout, fixing the length of the entry's every enclosing nest, and every byte of an entry the layout skips or keeps unknown is as it was.
-* **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/Decisions.md:4082`). A rewrite through an encoder would lose the skipped; a splice cannot.
+* **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/decisions/D-93.md`). A rewrite through an encoder would lose the skipped; a splice cannot.
 * **needs**: F-3a
 * **size**: large (a length that changes in every enclosing nest, three value kinds, a layout)
 * **version**: 2.3.0

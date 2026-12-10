@@ -345,7 +345,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 
 * **id**: K-5a
 * **goal**: TOML's reader refuses a key line whose header path and dotted key together are longer than `CF_KEY_MAX - 2` bytes, with the wording of a header too long, and `cf_format_limits("toml")` is exact: `test_holds` reads every tested split of a path at the limit and refuses one byte more.
-* **why**: today a header path and a dotted key are each limited to `CF_KEY_MAX` separately (`lib/serialize/src/toml.c:136`, `166`, `488-522`, `1424`), so "no one number is exact" (`docs/Decisions.md:4885-4890`); the pair test found a path the writer wrote and the reader refused.
+* **why**: today a header path and a dotted key are each limited to `CF_KEY_MAX` separately (`lib/serialize/src/toml.c:136`, `166`, `488-522`, `1424`), so "no one number is exact" (`docs/decisions/D-109.md`); the pair test found a path the writer wrote and the reader refused.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.2.0
@@ -361,7 +361,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   2. Write the split cases in `test_limits`; build; `ctest --preset default -R test_holds`.
   3. **See it fail**: the one-byte-more case is read today (the two limits are separate); see `test_holds` fail on it.
   4. Make the change in `toml_key`; run until the exact-limit cases read and the one byte more is refused; `ctest --preset default` whole, and `verify -DEXTRA=conformance` (the floor `toml 218 502` holds).
-  5. `docs/Decisions.md:4885-4890` (D-109): replace "so no one number is exact" with the rule, one sentence.
+  5. `docs/decisions/D-109.md` (D-109): replace "so no one number is exact" with the rule, one sentence.
   6. Format; generators last; ACCEPT.
 * **accept**: ACCEPT-LINUX with the conformance extra; ACCEPT-WINDOWS; ACCEPT-CI.
 * **stop if**: a toml-test document that was valid is refused (the floor falls): revert, the document under notes.
@@ -384,7 +384,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   1. `git switch -c work/K-5b`.
   2. Include INI in `test_limits`'s depth part with the table entry changed first, and the refusal case `deep("ini", max_depth + 1)`; build; **see it fail** (INI reads it today).
   3. Make the changes; `ctest --preset default`; `verify -DEXTRA=conformance` (floor `ini-configparser 36 36` holds), and its `conformance pairs` step.
-  4. `docs/Decisions.md:4883-4885`: "INI none in its reader" becomes "INI 31"; `docs/Formats.md:63`; regenerate `docs/Limits.md`; `ctest --preset default -R gate.limits`.
+  4. `docs/decisions/D-109.md`: "INI none in its reader" becomes "INI 31"; `docs/Formats.md:63`; regenerate `docs/Limits.md`; `ctest --preset default -R gate.limits`.
   5. Roadmap "The YAML reader: no second document table" to 🟩 (K-5a, K-5b; N-4 earlier). Format; generators last; ACCEPT.
 * **accept**: ACCEPT-LINUX with the conformance extra; ACCEPT-WINDOWS; ACCEPT-CI; `gate.limits` green.
 * **stop if**: the pair test finds INI's writer writing a table deeper than the new limit (then the limit is the writer's depth: stop, the numbers under notes); a fixture in `tests/` or `examples/` with a header deeper than 31 segments.
@@ -395,7 +395,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 
 * **id**: K-6a
 * **goal**: a refusal can say the byte offset it happened at as a number a program reads, in every reader that has one, as it says line, column and reason.
-* **why**: D-107 named the byte offset and did not build it (`docs/Decisions.md:4767-4770`: "stays in the message"); CBOR and TLV have no line and keep their place only in the message text (`lib/serialize/src/cbor.c:92`, `160`, `172`: "byte %zu"), so a test of "the same bad input refused the same way" cannot compare it and a program cannot show where.
+* **why**: D-107 named the byte offset and did not build it (`docs/decisions/D-107.md`: "stays in the message"); CBOR and TLV have no line and keep their place only in the message text (`lib/serialize/src/cbor.c:92`, `160`, `172`: "byte %zu"), so a test of "the same bad input refused the same way" cannot compare it and a program cannot show where.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.0.0

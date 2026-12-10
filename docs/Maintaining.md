@@ -268,7 +268,7 @@ The rules that follow from it are in CLAUDE.md, "Habits" (Tokens).
 `docs/Codemap.md` lists line ranges for source definitions and planning
 headings, so a worker can find a range before opening a file.
 `gate.codemap` checks those ranges. Find decisions with
-`grep -n "^## D-<n>" docs/Decisions.md`.
+`cat docs/decisions/D-<n>.md`.
 `python scripts/work/brief.py <card>` prints the worker instructions,
 the card and its cited excerpts, including decision sections.
 

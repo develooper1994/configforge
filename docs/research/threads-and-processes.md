@@ -35,7 +35,7 @@ where the library stops and the program begins.
 
 ### As it stands in the library today
 
-**A snapshot never changes.** D-14 (`docs/Decisions.md:705-750`), in the
+**A snapshot never changes.** D-14 (`docs/decisions/D-14.md`), in the
 public header at `lib/config/include/configforge/configforge.h:702-720`:
 "Reads are safe concurrently. Building and releasing are the caller's to
 synchronise." A `cf_config` is immutable and reference counted; a change
@@ -45,13 +45,13 @@ is a new snapshot. The count is the port's atomic
 must build `CF_SINGLE_THREADED`). `cf_config_free` decrements before it
 frees, because the `cf_config` lives inside the arena it releases
 (`lib/config/src/core/config.c:2186-2197`). D-03
-(`docs/Decisions.md:261-280`) chose this - a reference the reader holds -
+(`docs/decisions/D-03.md`) chose this - a reference the reader holds -
 over "a thread-local current snapshot, borrowed pointers valid until the
 next reload on that thread", because the latter "fails exactly when a
 value is captured across a reload boundary".
 
 **One configuration that reloads: `cf_live`** (D-48,
-`docs/Decisions.md:2173-2200`; `lib/config/include/configforge/cf_live.h`).
+`docs/decisions/D-48.md`; `lib/config/include/configforge/cf_live.h`).
 
 * `cf_live_get` (`cf_live.h:182`, `lib/config/src/core/live.c:740-751`)
   may be called from any thread. It returns the current snapshot with a
@@ -71,7 +71,7 @@ value is captured across a reload boundary".
 * Every other call "belongs to one thread at a time, the one that drives
   the reloads" (`cf_live.h:69-73`). Nothing detects a second driver.
 * No thread and no callback of the library's own (D-35,
-  `docs/Decisions.md:1612-1650`; D-48). The `check`, `health` and `log`
+  `docs/decisions/D-35.md`; D-48). The `check`, `health` and `log`
   functions of `cf_live_options` (`cf_live.h:131-162`) are called on the
   driving thread, inside `cf_live_poll`: the program's own thread.
 * Bindings: Rust has `Live::reader()`, "Send + Sync + Clone, for the
