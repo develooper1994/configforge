@@ -2,7 +2,9 @@
 
 Read CLAUDE.md first: it holds the rules for every agent on this project
 (the user, the roles, where the work is, the brief, the habits). This page
-says only what is different when you are Codex.
+says only what is different when you are Codex. When taking over ongoing
+work, start from [HANDOFF.md](HANDOFF.md) and verify its checkpoint against
+current branches, PRs and the plan before editing.
 
 ## Your role: the deputy
 
