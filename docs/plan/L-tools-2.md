@@ -240,7 +240,7 @@ section at its end).
 
 * **id**: L-16a
 * **goal**: the question "does `cf_emit` (`lib/config/src/bridge/emit.c:230-344`) need a sizing pass of its own" is closed with its evidence, and the Roadmap's open list loses the item.
-* **why**: D-76 ("Predict sizes and measure the result") and Roadmap item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:364-370`) still list "an emitter's output (dump mode) sized from the key space it walks, so one pass writes it" as open; the key space from the bytes and from the generation before are done (`cfi_ks_expect_lines`, `lib/config/src/core/keyspace.c:203-226`, called at `lib/config/src/bridge/file.c:62`; `cfi_builder_expect_like`, `lib/config/src/core/config.c:1116-1118`) and so is the file buffer.
+* **why**: D-76 ("Predict sizes and measure the result") and Roadmap item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:357-363`) still list "an emitter's output (dump mode) sized from the key space it walks, so one pass writes it" as open; the key space from the bytes and from the generation before are done (`cfi_ks_expect_lines`, `lib/config/src/core/keyspace.c:203-226`, called at `lib/config/src/bridge/file.c:62`; `cfi_builder_expect_like`, `lib/config/src/core/config.c:1116-1118`) and so is the file buffer.
 * **needs**: nothing
 * **size**: small (read cold 2026-11-26: it is a reading and a document change; it was medium while the change below was thought open)
 * **version**: 2.7.0
@@ -252,7 +252,7 @@ section at its end).
 * **files**: `docs/Roadmap.md`, `docs/Maintaining.md`; last: `docs/Codemap.md` if a line it cites moved (it does not, unless the file changed).
 * **steps**:
   1. `git switch -c work/L-16a` from `main`. The reading of decided: the three `grep` hits.
-  2. `docs/Roadmap.md:364-370`: strike "an emitter's output (dump mode) sized from the key space it walks, so one pass writes it;" from the item's open list, with "(measured: no pass to drop, `docs/Maintaining.md` \"Measured\")". `docs/Maintaining.md:229`: append "(L-16a: closed, nothing to change)" to the row.
+  2. `docs/Roadmap.md:357-363`: strike "an emitter's output (dump mode) sized from the key space it walks, so one pass writes it;" from the item's open list, with "(measured: no pass to drop, `docs/Maintaining.md` \"Measured\")". `docs/Maintaining.md:229`: append "(L-16a: closed, nothing to change)" to the row.
   3. Format (`python3 scripts/work/work.py format`); ACCEPT.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI (documents only: no C change).
 * **stop if**: the three lines of the reading do not say what decided says (the emitter was changed after 2026-11-26: write what they say under notes and hand the card back, a design question).
@@ -263,7 +263,7 @@ section at its end).
 
 * **id**: L-16b
 * **goal**: a file opened for reading through `cf_platform_fopen` tells the system it will be read from the start to the end (`posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL)`) where the system has it and the file is a regular file of at least the threshold below, and the change stays only if a measurement shows it pays.
-* **why**: the item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:364-370`) lists "sequential read advice to the system for a large file" as not done; the file buffer is already sized from the size the stream reports (`lib/serialize/src/blob.c:69-85`, `cf_blob_file`, the one reader of a file's bytes: `fopen`, `fseek`/`ftell`, then `fread` in chunks).
+* **why**: the item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:357-363`) lists "sequential read advice to the system for a large file" as not done; the file buffer is already sized from the size the stream reports (`lib/serialize/src/blob.c:69-85`, `cf_blob_file`, the one reader of a file's bytes: `fopen`, `fseek`/`ftell`, then `fread` in chunks).
 * **needs**: nothing
 * **size**: small
 * **version**: 2.7.0

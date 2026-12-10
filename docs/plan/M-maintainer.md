@@ -163,7 +163,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-6
 * **goal**: CBOR and TLV read through `cf_codec_decode_stream` natively with the window, a peak that does not grow with the input, and the events and refusals of the whole-blob read.
-* **why**: a length-prefixed item names its length before its bytes, so a reader never looks back: a stream costs nothing there (`docs/Roadmap.md:187-190`: "the length-prefixed binary formats first").
+* **why**: a length-prefixed item names its length before its bytes, so a reader never looks back: a stream costs nothing there (`docs/Roadmap.md:180-183`: "the length-prefixed binary formats first").
 * **needs**: M-5
 * **size**: medium
 * **version**: 2.4.0
@@ -356,7 +356,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-12
 * **goal**: image major 2 has a 128-byte header carrying the build's limits and the build id; major 1 images still load; `cf_image_write` writes major 2 by default and major 1 with `CF_IMAGE_V1`.
-* **why**: "limits and the build id in the report and the image header" was done for the report only; "the image header keeps its layout until 2.0" (`docs/Roadmap.md:405-416`); the 12 reserved bytes at 52-63 (`docs/ImageFormat.md:34-55`) cannot hold the limits.
+* **why**: "limits and the build id in the report and the image header" was done for the report only; "the image header keeps its layout until 2.0" (`docs/Roadmap.md:398-409`); the 12 reserved bytes at 52-63 (`docs/ImageFormat.md:34-55`) cannot hold the limits.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.0.0
@@ -410,7 +410,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-14
 * **goal**: `configforge/cf_dom.h` offers `cf_dom`, a document read once through any codec and walked many times, behind the option `CF_WITH_DOM`, with the same refusals as the event read.
-* **why**: "a document rather than a configuration" (`docs/Roadmap.md:1235-1257`): the readers already give events and that interface is public (`cf_doc_sink`, `lib/serialize/include/configforge/cf_serialize.h:126-150`); `configforge codec convert` builds a tree of its own (`tools/codec/convert_core.c`, `cv_convert` 858-895). This card moves that idea into the library as a public type and leaves the tool using it.
+* **why**: "a document rather than a configuration" (`docs/Roadmap.md:1027-1040`): the readers already give events and that interface is public (`cf_doc_sink`, `lib/serialize/include/configforge/cf_serialize.h:126-150`); `configforge codec convert` builds a tree of its own (`tools/codec/convert_core.c`, `cv_convert` 858-895). This card moves that idea into the library as a public type and leaves the tool using it.
 * **needs**: nothing
 * **size**: large (a public interface)
 * **version**: 2.4.0
@@ -441,7 +441,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-15
 * **goal**: `cf_lazy_open` builds a structural index of a JSON or CBOR document without parsing values, and `cf_lazy_get_*` parses only the value asked for, behind `CF_WITH_LAZY`, with the event read's refusals for the values it touches.
-* **why**: "for reading three keys of a large document" (`docs/Roadmap.md:1244-1246`).
+* **why**: "for reading three keys of a large document" (`docs/Roadmap.md:1027-1029`).
 * **needs**: M-14 (the node vocabulary)
 * **size**: large
 * **version**: 2.4.0
@@ -470,7 +470,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-16
 * **goal**: `cf_codec_decode_insitu` reads a JSON document in a buffer the caller gives up, unescaping strings in place and handing them to the sink as pointers into that buffer, with no copy and no `reserve_text` call, behind `CF_WITH_INSITU`.
-* **why**: RapidJSON's in-situ mode (`docs/Roadmap.md:1247-1250`): no copy, no allocation for strings; a binary format is in-situ by nature (`:1255-1257`), so CBOR's text strings are passed by pointer into the blob in the same call.
+* **why**: RapidJSON's in-situ mode (`docs/Roadmap.md:1030-1033`): no copy, no allocation for strings; a binary format is in-situ by nature (`:1255-1257`), so CBOR's text strings are passed by pointer into the blob in the same call.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.4.0
@@ -499,7 +499,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-17
 * **goal**: `docs/Formats.md` has the table of which format supports which way to read (events, DOM, stream, lazy, in-situ), made from the build, and the benchmark page has a cell for each way over JSON and CBOR.
-* **why**: "Each mode is measured on the benchmark page ... Which formats support which mode is a table" (`docs/Roadmap.md:1251-1257`).
+* **why**: "Each mode is measured on the benchmark page ... Which formats support which mode is a table" (`docs/Roadmap.md:1034-1040`).
 * **needs**: M-9, M-14, M-15, M-16, K-7b
 * **size**: medium
 * **version**: 2.4.0
@@ -523,7 +523,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-19-m
 * **goal**: the project is accepted by OSS-Fuzz and the README may say "fuzzed by OSS-Fuzz".
-* **why**: `docs/Roadmap.md:1356-1360`; a public, checkable claim.
+* **why**: `docs/Roadmap.md:1077-1081`; a public, checkable claim.
 * **needs**: M-18; the maintainer's own access
 * **size**: small (the maintainer's)
 * **version**: 2.1.0
@@ -549,7 +549,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-20
 * **goal**: `python scripts/release/evidence.py --out <dir>` writes `configforge-<version>-evidence.tar.gz` and a `MANIFEST.json` listing every item of the pack with its path, its SHA-256 and the commit it is for, and listing as `"status": "absent"` with a reason each item whose producer is not in the tree yet.
-* **why**: "everything an integrator's safety case asks the library for, from one place and for one commit", "built from what the gates already produce" (`docs/Roadmap.md:1361-1370`); `docs/Compliance.md:162-188` names the items and says which are planned.
+* **why**: "everything an integrator's safety case asks the library for, from one place and for one commit", "built from what the gates already produce" (`docs/Roadmap.md:1082-1091`); `docs/Compliance.md:162-188` names the items and says which are planned.
 * **needs**: nothing; the items whose producers arrive later (the safety manual, the CWE table, mutation score, MC/DC) are picked up by name when they exist, by the manifest's rule below.
 * **size**: medium
 * **version**: 2.1.0
@@ -577,7 +577,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-21
 * **goal**: the `publish` job of `.github/workflows/release.yml` builds the pack with `evidence.py`, attaches it to the release beside the other files (so it is in `SHA256SUMS` and attested), and the release notes list its manifest's present and absent items.
-* **why**: "one archive attached to a release" (`docs/Roadmap.md:1361-1370`).
+* **why**: "one archive attached to a release" (`docs/Roadmap.md:1082-1091`).
 * **needs**: M-20
 * **size**: small
 * **version**: 2.1.0
@@ -603,7 +603,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-22
 * **goal**: `release.yml` has jobs `publish-pypi` and `publish-crates` that publish the wheel and the crate after the GitHub release, by OIDC trusted publishing (no token in the repository), each skipped with a message when its registry is not set up, and the Homebrew formula and the vcpkg and Conan recipes are in the tree and tested.
-* **why**: "the crate on crates.io, the wheel on PyPI ... each from the release workflow, after the GitHub release" (`docs/Roadmap.md:787-793`); PyPI and crates.io accept OIDC (`docs/Roadmap.md:895-900`). The registry-side set-up is M-23-m.
+* **why**: "the crate on crates.io, the wheel on PyPI ... each from the release workflow, after the GitHub release" (`docs/Roadmap.md:714-719`); PyPI and crates.io accept OIDC (`docs/Done.md:170-175`). The registry-side set-up is M-23-m.
 * **needs**: nothing (the jobs skip until the registry set-up card is done)
 * **size**: large
 * **version**: 2.6.0
@@ -631,7 +631,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-23-m
 * **goal**: PyPI and crates.io trust this repository's `release.yml` jobs, and the first publication has been made.
-* **why**: M-22's jobs publish nothing until the registries know them (`docs/Roadmap.md:787-793`: "needs the registries' ... set up once by the maintainer", `docs/Maintaining.md:109`).
+* **why**: M-22's jobs publish nothing until the registries know them (`docs/Roadmap.md:714-719`: "needs the registries' ... set up once by the maintainer", `docs/Maintaining.md:109`).
 * **needs**: M-22; the maintainer's own access
 * **size**: small (the maintainer's)
 * **version**: 2.6.0
@@ -661,7 +661,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-24
 * **goal**: a workflow `registries.yml` installs `configforge` from PyPI, crates.io and vcpkg's registry on a clean runner after a release and runs each one's smallest program, and fails when one cannot.
-* **why**: "done when `cargo add configforge`, `pip install configforge` and `vcpkg install configforge` work on a clean machine, and CI installs each in a job of its own" (`docs/Roadmap.md:793-797`).
+* **why**: "done when `cargo add configforge`, `pip install configforge` and `vcpkg install configforge` work on a clean machine, and CI installs each in a job of its own" (`docs/Roadmap.md:719-723`).
 * **needs**: M-22; M-23-m (nothing to install before it); M-25-m for the vcpkg job only (that job stays disabled until the port is merged upstream)
 * **size**: medium
 * **version**: 2.6.0
@@ -688,7 +688,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-25-m
 * **goal**: the vcpkg port and the ConanCenter recipe are merged upstream.
-* **why**: "the vcpkg and ConanCenter recipes submitted upstream" (`docs/Roadmap.md:788-789`).
+* **why**: "the vcpkg and ConanCenter recipes submitted upstream" (`docs/Roadmap.md:714-715`).
 * **needs**: M-22 (the recipes in `packaging/`, tested by CI: `.github/workflows/ci.yml:226-261`); a tagged release to point at; the maintainer's own access
 * **size**: small (the maintainer's)
 * **version**: 2.6.0
@@ -714,7 +714,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-26
 * **goal**: the release builds a wheel for Linux x86_64 and aarch64 (manylinux 2_28 and musllinux), macOS arm64 and x86_64, and Windows x64, each tested by `tests/python/test_package.py`, and `publish-pypi` (M-22) publishes all of them.
-* **why**: "wheels for each platform" (`docs/Roadmap.md:895-897`); today `.github/workflows/ci.yml:96-105` builds one.
+* **why**: "wheels for each platform" (`docs/Done.md:170-172`); today `.github/workflows/ci.yml:96-105` builds one.
 * **needs**: M-22
 * **size**: medium
 * **version**: 2.6.0
@@ -739,7 +739,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-27
 * **goal**: `packaging/meson/`, `packaging/bazel/` and `packaging/conda/` hold what each registry asks of a project, each built and tested by a CI job that uses it the way a consumer would.
-* **why**: "recipes submitted to ... Meson's WrapDB, the Bazel Central Registry and conda-forge" (`docs/Roadmap.md:897-899`); the in-tree recipes come first so a submission is a copy.
+* **why**: "recipes submitted to ... Meson's WrapDB, the Bazel Central Registry and conda-forge" (`docs/Done.md:172-174`); the in-tree recipes come first so a submission is a copy.
 * **needs**: M-22 (the pattern)
 * **size**: large (split into M-27a Meson, M-27b Bazel, M-27c conda if the diff passes ~600 lines)
 * **version**: 2.6.0
@@ -765,7 +765,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-28
 * **goal**: the manifests the three embedded registries ask for are in the tree, each checked by CI: `idf_component.yml`, `library.json`, and `zephyr/module.yml` with its `CMakeLists.txt` and `Kconfig`.
-* **why**: "for embedded targets the ESP-IDF Component Registry, PlatformIO's registry and a Zephyr module" (`docs/Roadmap.md:899-901`).
+* **why**: "for embedded targets the ESP-IDF Component Registry, PlatformIO's registry and a Zephyr module" (`docs/Done.md:174-176`).
 * **needs**: M-27 (`scripts/release/packaging.py` fills their versions)
 * **size**: medium
 * **version**: 2.6.0
@@ -789,7 +789,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-29-m
 * **goal**: ConfigForge is listed on Meson's WrapDB, the Bazel Central Registry, conda-forge, the ESP-IDF Component Registry, PlatformIO's registry and as a Zephyr module.
-* **why**: M-27 and M-28 prepare; the submissions are other projects' and need the maintainer's accounts (`docs/Roadmap.md:895-901`).
+* **why**: M-27 and M-28 prepare; the submissions are other projects' and need the maintainer's accounts (`docs/Done.md:170-176`).
 * **needs**: M-27, M-28, a tagged release; the maintainer's own access
 * **size**: small (the maintainer's)
 * **version**: 2.3.0
@@ -816,7 +816,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-30-m
 * **goal**: `develooper1994/configforge-doctor` exists with `action.yml` at its root, tagged, and listed on the Marketplace.
-* **why**: "the GitHub Action in a repository of its own with `action.yml` at its root, as the Marketplace requires" (`docs/Roadmap.md:901-903`); today it is `actions/doctor` inside this repository (`ls actions/doctor`).
+* **why**: "the GitHub Action in a repository of its own with `action.yml` at its root, as the Marketplace requires" (`docs/Done.md:176-178`); today it is `actions/doctor` inside this repository (`ls actions/doctor`).
 * **needs**: a decision to rename (the repository's name is the maintainer's); the maintainer's own access (creating a repository and accepting the Marketplace's terms)
 * **size**: small (the maintainer's)
 * **version**: 2.3.0
@@ -843,7 +843,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-31
 * **goal**: `scripts/release/counts.py` prints, as Markdown, the month's downloads of each release asset, the repository's views and clones, and the issues opened and closed, and a scheduled workflow appends it to `docs/Maintaining.md`'s "Counts" section by a pull request once a month.
-* **why**: "downloads, traffic and issues counted once a month into Maintaining.md" (`docs/Roadmap.md:903-905`); with the M-29-m channels, the end of "Done when each channel installs a release on a clean machine in CI" (line 904).
+* **why**: "downloads, traffic and issues counted once a month into Maintaining.md" (`docs/Roadmap.md:746-747`); with the M-29-m channels, the end of "Done when each channel installs a release on a clean machine in CI" (line 904).
 * **needs**: nothing
 * **size**: small
 * **version**: 2.6.0
@@ -868,14 +868,14 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-32
 * **goal**: `cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text` write `sha256:<64 hex digits>` over the same bytes the FNV-1a fingerprint reads, and `cf_fingerprint` and the report's `"fingerprint"` stay `fnv1a:` unless asked.
-* **why**: "a fingerprint used to approve a configuration or allow it through a gate, where FNV-1a's collisions can be made on purpose" (`docs/Roadmap.md:916-931`); `cf_fingerprint` says "Not cryptographic ... proves nothing" (`lib/config/include/configforge/configforge.h:643-649`).
+* **why**: "a fingerprint used to approve a configuration or allow it through a gate, where FNV-1a's collisions can be made on purpose" (`docs/Roadmap.md:758-773`); `cf_fingerprint` says "Not cryptographic ... proves nothing" (`lib/config/include/configforge/configforge.h:643-649`).
 * **needs**: nothing
 * **size**: large
 * **version**: 2.2.0
 * **status**: open
 * **decided**:
-  * **Decided: the interface.** `cf_fingerprint` returns a `cf_u64` and `cf_fingerprint_format` writes 22 characters (`configforge.h:649-653`), neither can hold 256 bits. (a) New functions beside them: `cf_fingerprint_text(const cf_config*, char* buf, size_t cap)` writing whichever kind the builder chose (`fnv1a:` 22 bytes, `sha256:` 71), the 1.x pair unchanged. (b) A `cf_fingerprint256(const cf_config*, unsigned char out[32])` only. **Chosen: ()**: a program that logs a fingerprint wants the text, and the prefix tells a reader the kind (`docs/Roadmap.md:928-929`: "the prefix every digest already carries"). Written for (a). Rejected: (b) `cf_fingerprint256` only, because a program logs text and the prefix names the kind.
-  * **Names.** `typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;` `CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);` `CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);` (the length it needs: 22 or 71, nothing written past `cap`, as `cf_fingerprint_format`'s contract). `cf_fingerprint` (the u64) stays FNV-1a whatever the builder chose and its comment says so. **A report carries one fingerprint kind** (`docs/Roadmap.md:928-929`: so a diff compares): `"fingerprint"` is the chosen kind's text; Doctor compares two fingerprints only when their prefixes agree, else CFD020 (as D-85's digests: `docs/decisions/D-85.md`) naming the two kinds.
+  * **Decided: the interface.** `cf_fingerprint` returns a `cf_u64` and `cf_fingerprint_format` writes 22 characters (`configforge.h:649-653`), neither can hold 256 bits. (a) New functions beside them: `cf_fingerprint_text(const cf_config*, char* buf, size_t cap)` writing whichever kind the builder chose (`fnv1a:` 22 bytes, `sha256:` 71), the 1.x pair unchanged. (b) A `cf_fingerprint256(const cf_config*, unsigned char out[32])` only. **Chosen: ()**: a program that logs a fingerprint wants the text, and the prefix tells a reader the kind (`docs/Roadmap.md:770-771`: "the prefix every digest already carries"). Written for (a). Rejected: (b) `cf_fingerprint256` only, because a program logs text and the prefix names the kind.
+  * **Names.** `typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;` `CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);` `CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);` (the length it needs: 22 or 71, nothing written past `cap`, as `cf_fingerprint_format`'s contract). `cf_fingerprint` (the u64) stays FNV-1a whatever the builder chose and its comment says so. **A report carries one fingerprint kind** (`docs/Roadmap.md:770-771`: so a diff compares): `"fingerprint"` is the chosen kind's text; Doctor compares two fingerprints only when their prefixes agree, else CFD020 (as D-85's digests: `docs/decisions/D-85.md`) naming the two kinds.
   * **The bytes hashed.** FNV-1a's fingerprint folds over the selected values with `\037` and `\036` separators (`lib/config/src/core/keyspace.c:1065-1078`, `cf_fingerprint_step` `define.c:990-998`, `cf_defset_fingerprint` `define.c:1000-1029`) and a secret enters as its digest text (D-85: `cf_ks_secret_digest_text`, `cf_keyspace.h:419`). The SHA-256 fingerprint hashes **the same byte stream** (one function `cf_fp_stream` feeds a FNV-1a state or a SHA-256 state through a two-function interface `{update, finish}`), so the two never disagree about what the fingerprint covers; a test pins it.
   * **SHA-256**: FIPS 180-4, in `lib/base/src/sha256.c` (internal, `cfi_sha256_init/update/final`, C89, no allocation, 64-byte block, `cf_u32` arithmetic; a header `lib/base/src/sha256.h`; `CF_INTERNAL_API` export `cf_sha256(const void*, size_t, unsigned char out[32])` for the tests' vectors, as `cf_siphash24` is, `cf_keyspace.h:410-415`). Vectors: FIPS 180-4's "abc", the empty string, the 448-bit message, and the million `a`s; plus one for a message cut at every offset 0 to 130 by `update` calls.
   * **A secret in a SHA-256 fingerprint** still enters by its digest text, keyed when the program gave a key (D-85), so the fingerprint can be published wherever a blind report can (the contract of `cf_fingerprint`, `configforge.h:643-649`); the Guide says a SHA-256 fingerprint over an unkeyed FNV-1a secret digest is as guessable for that secret as before.
@@ -898,7 +898,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-33
 * **goal**: `cf_builder_digest_fn(b, &fn)` lets a program give the fingerprint's digest function (an HMAC-SHA-256 a rule asks for, a microcontroller's hash engine), with the name the report writes before its digests, and a test gives one and reads its name back from the report.
-* **why**: "a rule or a device that names its own ... a function the program gives, with the name the report writes before its digests" (`docs/Roadmap.md:920-924`, `929-931`).
+* **why**: "a rule or a device that names its own ... a function the program gives, with the name the report writes before its digests" (`docs/Roadmap.md:762-766`, `929-931`).
 * **needs**: M-32 (the stream interface and the kinds)
 * **size**: medium
 * **version**: 2.2.0
@@ -925,7 +925,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-34
 * **goal**: `docs/Guide.md` has a worked recipe: approve a configuration by its SHA-256 fingerprint and refuse to start under any other, with the C code compiled and run by a test, and `docs/Roadmap.md`'s item is marked done.
-* **why**: "Done when a gate built on a SHA-256 fingerprint is in the Guide, and a test gives a digest function of its own and reads its name back from the report" (`docs/Roadmap.md:928-931`); the second half is M-33's test.
+* **why**: "Done when a gate built on a SHA-256 fingerprint is in the Guide, and a test gives a digest function of its own and reads its name back from the report" (`docs/Roadmap.md:770-773`); the second half is M-33's test.
 * **needs**: M-32, M-33
 * **size**: small
 * **version**: 2.2.0

@@ -12,7 +12,7 @@ for configuration files could be built. I don't know, a static or dynamic
 analysis tool comes to mind, but that was only an example. First similar
 to what is in the world, then it differentiates. Research is needed."
 
-**As the Roadmap holds it** (docs/Roadmap.md:1567-1575): Doctor already
+**As the Roadmap holds it** (docs/Roadmap.md:1261-1268): Doctor already
 lints a report, diffs two and finds drift; this asks for static analysis
 of configuration files (unused keys, keys the contract lacks, values a
 rule forbids, secrets in plain text, what one file overrides in another)
@@ -344,7 +344,7 @@ against D-100 to D-108.
 
 Write the schema for editors (`cf_schema` already does), document the
 yaml-language-server modeline and Taplo's schema directive, and a
-conftest recipe over a report (already on the Roadmap, docs/Roadmap.md:938-941).
+conftest recipe over a report (already on the Roadmap, docs/Roadmap.md:780-782).
 
 * Cost: a Guide page. Needs nothing.
 * Gives: completion and hover in editors for YAML, TOML and JSON; Rego
@@ -434,7 +434,7 @@ matches this pattern".
   (failure mode 12); a set of reports can, the way `drift` reads a set
   (docs/Doctor.md, section 7e): a key unread in every report given.
   Cost: one rule over a set, in Doctor; no library change.
-* **E3, a report asked of a running program** (docs/Roadmap.md:932-937,
+* **E3, a report asked of a running program** (docs/Roadmap.md:774-779,
   version 2.3.0): the observed report, the dynamic counterpart of B's
   predicted one. `doctor diff predicted.json observed.json` is then the
   check that the files in the repository are what production runs.
@@ -450,7 +450,7 @@ matches this pattern".
 ### Option F: the editor
 
 A language server driven by the contract is on the Roadmap
-(docs/Roadmap.md:946-948, version 2.3.0). Before it, Option A gives most
+(docs/Done.md:184-185, version 2.3.0). Before it, Option A gives most
 of it for YAML, TOML and JSON through servers that exist [27][28]. What
 only this library's server would add: INI, XML and `.properties`, and
 from a report what overrides a key in production. Large; later.

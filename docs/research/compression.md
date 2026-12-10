@@ -10,7 +10,7 @@ maintainer to decide. Written 2026-11-26.
 **As the maintainer asked it** (Turkish, translated): "Data compression
 could be added."
 
-**As the Roadmap holds it** (docs/Roadmap.md:1563-1566): a document or an
+**As the Roadmap holds it** (docs/Roadmap.md:1256-1259): a document or an
 image read from, and written to, a compressed file (gzip, zstd), chosen by
 name or by magic bytes, as a composed codec (D-103) so no reader changes;
 a new optional dependency each, behind its own build option.

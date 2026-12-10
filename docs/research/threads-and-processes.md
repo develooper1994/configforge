@@ -1,7 +1,7 @@
 # Threads and processes made easier
 
 Research for the Roadmap item of that name ("From the maintainer,
-2026-11-26", `docs/Roadmap.md:1585-1594`). It is not a card. It says what
+2026-11-26", `docs/Roadmap.md:1273-1279`). It is not a card. It says what
 the library gives a program's threads and processes today, what other
 libraries and runtimes give theirs, what breaks, and what fits this
 library, and it ends with the cards it implies and the choices that are

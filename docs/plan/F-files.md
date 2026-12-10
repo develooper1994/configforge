@@ -34,7 +34,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-1b
 * **goal**: a program writes `cf_emit`'s document to a file with one public call, `cf_emit_file(c, path, format, what, rank, options, err)`, that is `cf_emit` followed by F-1a's `cf_file_replace` and has no logic of its own; `examples/c/settings.c` uses it, and no example that saves opens a file with `fopen "wb"` for its settings.
-* **why**: F-1a is the file layer and knows nothing of configuration; the example and every program that saves a configuration use this third part (D-224: option C of the maintainer, in layers). The Roadmap item's "Done when ... every example that saves use it" (`docs/Roadmap.md:723-725`).
+* **why**: F-1a is the file layer and knows nothing of configuration; the example and every program that saves a configuration use this third part (D-224: option C of the maintainer, in layers). The Roadmap item's "Done when ... every example that saves use it" (`docs/Roadmap.md:666-668`).
 * **needs**: F-1a
 * **size**: small
 * **version**: 2.1.0
@@ -82,7 +82,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-2a
 * **goal**: `cf_builder_overrides(b, name, rank, path, flags)` adds a file read last, as `cf_builder_file` does, that `cf_write` commits to once the program has granted it (`cf_builder_writable`): the file is read, the changes applied, the whole document written back in its own format through F-1a's function, and the provenance names the file like any other.
-* **why**: between the store (SQLite, D-42) and wave 6 there is the common case `examples/c/settings.c` writes by hand: a program keeps what its user changed in a file of its own, and a store may not be there (`docs/Design.md:1976`: "the built-in overrides file where it is not"). The Roadmap item is "An override file the library owns" (`docs/Roadmap.md:726`).
+* **why**: between the store (SQLite, D-42) and wave 6 there is the common case `examples/c/settings.c` writes by hand: a program keeps what its user changed in a file of its own, and a store may not be there (`docs/Design.md:1976`: "the built-in overrides file where it is not"). The Roadmap item is "An override file the library owns" (`docs/Roadmap.md:669`).
 * **needs**: F-1a, Y-2 (the optimistic check, amended 2026-11-26), Y-42 (`cf_file_source_options`)
 * **size**: large (a source, a refactor of `cf_emit`, a contract for what a write does to a file)
 * **version**: 2.3.0
@@ -123,7 +123,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-2b
 * **goal**: `examples/c/settings.c` keeps what its user set in an override file through `cf_builder_overrides`, `cf_builder_writable` and `cf_write`, and writes no file itself; its output as a program is unchanged.
-* **why**: the Roadmap item is done "when `settings.c` is that source's example and no longer writes a file itself" (`docs/Roadmap.md:731-734`).
+* **why**: the Roadmap item is done "when `settings.c` is that source's example and no longer writes a file itself" (`docs/Roadmap.md:674-677`).
 * **needs**: F-2a, F-1b (F-1b's change to `save()` is what this card removes)
 * **size**: small
 * **version**: 2.3.0
@@ -143,7 +143,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   6. ACCEPT; push; ACCEPT-CI.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R example` exit 0.
 * **stop if**: the example's expected output (the test's) cannot be kept by a change of the example alone; F-2a's `cf_builder_overrides` is not the four-argument shortcut of D-225 (`grep -n cf_builder_overrides lib/config/include/configforge/configforge.h`: report the real signature); the shortcut refuses a missing file.
-* **docs**: `CHANGELOG.md`, "### Changed": `examples/c/settings.c` keeps its user's settings in an override file (F-2b). `docs/Roadmap.md`: the item headed "An override file the library owns" becomes 🟩, with "(F-2a, F-2b)" (`docs/Roadmap.md:726`).
+* **docs**: `CHANGELOG.md`, "### Changed": `examples/c/settings.c` keeps its user's settings in an override file (F-2b). `docs/Roadmap.md`: the item headed "An override file the library owns" becomes 🟩, with "(F-2a, F-2b)" (`docs/Roadmap.md:669`).
 
 ---
 
@@ -152,7 +152,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3a
 * **goal**: an internal engine, `cfi_docedit` in `lib/serialize`, applies a list of changes (set a scalar, remove a key) to a document's bytes by splicing only the bytes a format's editor names, reads the result back through the codec, and returns it only when it holds exactly the old document's keys and values with the changes applied; a codec with no layout (CBOR) is rewritten through its encoder instead; a format with neither is refused by name.
-* **why**: wave 6 is "every operation on a file's data through its codec - read, add, change, remove, written back in its own format, keeping the layout where the format can" (`docs/Roadmap.md:144-146`, and the assessment's item, `docs/Roadmap.md:444-447`). `cf_emit.h:1-13` and `docs/Design.md:1943-1969` give the reason it was never attempted: a writer that gets the layout slightly wrong destroys what a person wrote. This card makes that impossible to do silently: nothing is returned that the reader does not read back as the old document plus the change.
+* **why**: wave 6 is "every operation on a file's data through its codec - read, add, change, remove, written back in its own format, keeping the layout where the format can" (`docs/Roadmap.md:144-146`, and the assessment's item, `docs/Roadmap.md:437-440`). `cf_emit.h:1-13` and `docs/Design.md:1943-1969` give the reason it was never attempted: a writer that gets the layout slightly wrong destroys what a person wrote. This card makes that impossible to do silently: nothing is returned that the reader does not read back as the old document plus the change.
 * **needs**: nothing (the writes through F-1a are F-3i's and F-3j's)
 * **size**: large (the engine, its checker, the editor interface, a toy editor for the tests, the decisions)
 * **version**: 2.3.0
@@ -457,7 +457,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3j
 * **goal**: a program edits a file in its own format with a public call that uses the engine and F-1a's write, in C, and the three Roadmap items it finishes are marked.
-* **why**: the tool is a program; the Roadmap says "every operation on a file's data" and a program is the other caller. `cf_edit` and `cf_write` do it for a configuration and its stores today (`docs/Roadmap.md:444-447`).
+* **why**: the tool is a program; the Roadmap says "every operation on a file's data" and a program is the other caller. `cf_edit` and `cf_write` do it for a configuration and its stores today (`docs/Roadmap.md:437-440`).
 * **needs**: F-3i, F-1b
 * **size**: medium
 * **version**: 2.3.0
@@ -494,7 +494,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-4a
 * **goal**: `docs/Doctor.md` section 7a holds two jq filters that draw a report's references as Graphviz DOT and as Mermaid, tested against a fixture report where jq is installed, and the card says which of the Roadmap's three wants they meet and which they do not.
-* **why**: the Roadmap item ("The references drawn", `docs/Roadmap.md:760-766`) applies "only if a report's JSON through jq proves not to be enough (as with the query language below)". Before a command is written, the question is answered with evidence, as `docs/Doctor.md:262-286` answers it for the other queries. Wave 5 is done, so the condition's first half is met.
+* **why**: the Roadmap item ("The references drawn", `docs/Roadmap.md:695-699`) applies "only if a report's JSON through jq proves not to be enough (as with the query language below)". Before a command is written, the question is answered with evidence, as `docs/Doctor.md:262-286` answers it for the other queries. Wave 5 is done, so the condition's first half is met.
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
@@ -526,7 +526,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-4b
 * **goal**: if F-4a found that jq does not meet a want of the Roadmap's, `configforge doctor graph <report> [--format dot|mermaid]` writes the references, renames and sources of a report as a graph, never a value.
-* **why**: "The references drawn" (`docs/Roadmap.md:760-766`), `docs/Maintaining.md:93-96` and the 1.10.0 row of its versions table (lines 99-114): `doctor graph`, "if asked for".
+* **why**: "The references drawn" (`docs/Roadmap.md:695-699`), `docs/Maintaining.md:93-96` and the 1.10.0 row of its versions table (lines 99-114): `doctor graph`, "if asked for".
 * **needs**: F-4a
 * **size**: medium
 * **version**: 2.1.0

@@ -118,7 +118,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-1
 * **goal**: `docs/Guide.md` has a section "At the same time" under "14. Threads" that tells a program, in the three cases a program meets, what the library guards and what it leaves to the program, and `docs/Decisions.md`'s D-14 sequel no longer says the lock is "a count taken from 0 to 1".
-* **why**: the maintainer asked "is there protection if read and write operations happen at the same time?" (`docs/research/concurrent-access.md:17-29`) and the answer is spread over D-14, `cf_live.h` and three plan cards; the one-line answer exists nowhere a user looks. The sequel's line is stale: the code replaced the one-count lock with a ticket lock after the one-count lock livelocked under tcc (`lib/config/src/core/live.c:78-85`, `live_lock` at 86-89). The Roadmap item is "Reads and writes at the same time, guarded by choice" (`docs/Roadmap.md:1555`); this card writes down what is true today and what the later cards of this topic will add.
+* **why**: the maintainer asked "is there protection if read and write operations happen at the same time?" (`docs/research/concurrent-access.md:17-29`) and the answer is spread over D-14, `cf_live.h` and three plan cards; the one-line answer exists nowhere a user looks. The sequel's line is stale: the code replaced the one-count lock with a ticket lock after the one-count lock livelocked under tcc (`lib/config/src/core/live.c:78-85`, `live_lock` at 86-89). The Roadmap item is "Reads and writes at the same time, guarded by choice" (`docs/Roadmap.md:1248`); this card writes down what is true today and what the later cards of this topic will add.
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
@@ -186,7 +186,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-4
 * **goal**: a file source added with `cf_file_source_options.lock` set to a `cf_locker` (Y-3: `cf_lock_sidecar()`, or the program's own) has every `cf_write` to it taken under that lock, waiting as long as the wait resolves to (below) before it is refused with `CF_E_BUSY`; `cf_file_source_options.write_attempts` (3 by default) sets how often a write applies its change again to a file that changed (Y-2), and the exhausted attempts are `CF_E_BUSY` too; and the SQLite store waits the same time (`sqlite3_busy_timeout`) before it is refused with `CF_E_BUSY`.
-* **why**: the Roadmap asks, as an option the program asks for, for "what the library does when the lock is held (wait with a bound, or refuse)" (`docs/Roadmap.md:1559-1561`). The store has locks of its own and no wait: no `sqlite3_busy_timeout` and no `PRAGMA busy_timeout` is set anywhere in `lib/`, so a second writer that finds the store locked fails at once with `SQLITE_BUSY` (`lib/config/src/bridge/store.c:231`, `BEGIN IMMEDIATE`). The program's reaction to "another writer holds it" (try later, tell the user that another program is saving) differs from a file that cannot be written, so it has a code of its own, `CF_E_BUSY` (Y-3; `docs/research/concurrent-access.md:469-476`). The maintainer decided the lock, the wait and the code (D-227, "Organiser's answers" under Y-3).
+* **why**: the Roadmap asks, as an option the program asks for, for "what the library does when the lock is held (wait with a bound, or refuse)" (`docs/Roadmap.md:1253-1254`). The store has locks of its own and no wait: no `sqlite3_busy_timeout` and no `PRAGMA busy_timeout` is set anywhere in `lib/`, so a second writer that finds the store locked fails at once with `SQLITE_BUSY` (`lib/config/src/bridge/store.c:231`, `BEGIN IMMEDIATE`). The program's reaction to "another writer holds it" (try later, tell the user that another program is saving) differs from a file that cannot be written, so it has a code of its own, `CF_E_BUSY` (Y-3; `docs/research/concurrent-access.md:469-476`). The maintainer decided the lock, the wait and the code (D-227, "Organiser's answers" under Y-3).
 * **needs**: Y-3, F-2a
 * **size**: medium (a public function, four members of an options struct, three call sites, one test)
 * **version**: 2.3.0
@@ -1392,7 +1392,7 @@ answer under "Organiser's answers"). Both are copied into
   8. ACCEPT; push; ACCEPT-CI.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R recipes` exit 0 (skips are exits 0).
 * **stop if**: the schema the library writes is refused by yaml-language-server or Taplo when run by hand (report the message: it is a finding about `cf_schema`, not a Guide fix); three failures of the same step.
-* **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "A Guide page and `examples/recipes/` on checking files with yaml-language-server, Taplo and conftest from the contract's schema (Y-36)." Roadmap: the "conftest over a report" line (`docs/Roadmap.md:938-941`) is marked 🟩 by this card.
+* **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "A Guide page and `examples/recipes/` on checking files with yaml-language-server, Taplo and conftest from the contract's schema (Y-36)." Roadmap: the "conftest over a report" line (`docs/Roadmap.md:780-782`) is marked 🟩 by this card.
 
 ---
 
@@ -1504,7 +1504,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-40-m
 * **goal**: the editor shows, on hover over a key, the contract's description, default and range, and, from a report, what overrides it in production, through the language servers people already use.
-* **why**: `docs/research/analysis-tool.md` section 5, "Then, in this order" 7 (**F**, the language server, last) and section 6 (last row, 2.3.0, large); the Roadmap's "Later, and large" item (`docs/Roadmap.md:946-948`). The research's reading of the field (yaml-language-server, Taplo, Even Better TOML) is that Y-36's recipes cover completion and hover from the schema already; the server adds what a schema cannot: the report's origins.
+* **why**: `docs/research/analysis-tool.md` section 5, "Then, in this order" 7 (**F**, the language server, last) and section 6 (last row, 2.3.0, large); the Roadmap's "Later, and large" item (`docs/Done.md:184-185`). The research's reading of the field (yaml-language-server, Taplo, Even Better TOML) is that Y-36's recipes cover completion and hover from the schema already; the server adds what a schema cannot: the report's origins.
 * **needs**: Y-34, Y-36
 * **size**: medium
 * **version**: 2.3.0
@@ -1520,7 +1520,7 @@ answer under "Organiser's answers"). Both are copied into
   3. See it fail: `ctest --preset default -R gen_hover 2>&1 | tail -n 20` (no `hover` subcommand).
   4. Write `gen_hover` and the writer's `markdownDescription`. `ctest --preset default -R "gen_hover|gen_schema|gen_check"`.
   5. See that the test can fail: write the description without the report's origin behind a run-time-false condition; (b) fails; put it back.
-  6. `docs/Tools.md`, the Guide's recipe, D-219, CHANGELOG, the Roadmap's "Later, and large" item (`docs/Roadmap.md:946-948`) marked 🟩 with one line: hover through the schema, no server of ours. Format; codemap last. Commit `Y-40-m: gen hover, the report's origins in the schema's hover text (D-219)`.
+  6. `docs/Tools.md`, the Guide's recipe, D-219, CHANGELOG, the Roadmap's "Later, and large" item (`docs/Done.md:184-185`) marked 🟩 with one line: hover through the schema, no server of ours. Format; codemap last. Commit `Y-40-m: gen hover, the report's origins in the schema's hover text (D-219)`.
   7. ACCEPT; push; ACCEPT-CI.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gen_hover|gen_schema"` exit 0.
 * **stop if**: `cf_schema_write` drops a keyword the input schema holds (Y-30-m's relations, `pattern`), so the hover copy would validate less than the contract (report: the writer needs them first); three failures of the same step.

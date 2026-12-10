@@ -306,6 +306,10 @@ token budget).
   moves 30%; read the minimum and the bytes asked of the allocator.
 * **Batch the checks of a unit into one script per shell call** - fewer
   calls, and on Windows each `wsl` call costs disk (below).
+* **An item that turns 🟩 leaves the Roadmap in the same commit**: mark
+  it, then run `python scripts/docs/move_done.py` (`--check` exits 1 while
+  one is left). It moves the item to `docs/Done.md` under its heading and
+  is run by hand, not by `work.py`.
 * **Write source through a file, not a heredoc**: heredocs lost
   backslashes again and again here (`'\0'`, `"\n"`, a line
   continuation). Check the result byte for byte.

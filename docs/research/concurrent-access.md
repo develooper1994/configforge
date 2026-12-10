@@ -1,7 +1,7 @@
 # Reads and writes at the same time, guarded by choice
 
 Research for the Roadmap item of that name ("From the maintainer,
-2026-11-26", `docs/Roadmap.md:1555-1562`). It is not a card. It says what
+2026-11-26", `docs/Roadmap.md:1248-1255`). It is not a card. It says what
 the library promises today, what other libraries and systems do, what
 breaks, and what fits this library, and it ends with the cards it implies
 and the choices that are the maintainer's.
@@ -427,7 +427,7 @@ a decision; and D-127/D-128 as the F cards draft them.
 
 T1 already answers the maintainer's question for threads. T2 is
 reasonable, but it is the Roadmap's next item, "Threads and processes
-made easier" (`docs/Roadmap.md:1585-1594`), and belongs to its research.
+made easier" (`docs/Roadmap.md:1273-1279`), and belongs to its research.
 T3 contradicts D-14 and is not considered further.
 
 ### Processes writing one file
