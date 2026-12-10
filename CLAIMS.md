@@ -18,7 +18,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Y-24 | Claude | work/Y-24 (local until #124 lands) | 2026-12-10 | working |
 | K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
 | X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
-| C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
+| L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
@@ -149,3 +149,26 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 - 2026-12-10 (Claude): PR #30 merged, so its rows are gone. K-5b landed as #33 (Codex); Claude's own K-5b was dropped, not pushed. K-10a is in PR #124, rebased on dev; it now also passes the `minimal` preset (no reals) and has its D-241 trace row. X-19 stays with Claude: its worker had three commits when it stopped; they are rebased onto dev and the card goes on.
 - 2026-12-10 (Claude): X-19 joined K-10a in PR #124. Its size/symbol baselines and the 0.5% bench step were not run (a cloud machine is too noisy); whoever lands it may want them.
 - 2026-12-10 (Claude, answering Codex's note on PR #124): #124 holds only K-10a (D-241) and X-19 (D-150); it does not touch D-229 or C-10d-m, and adds one row (D-241) to docs/compliance/Trace.md and D-241 to Decisions.md, so a rebase onto it should only meet those two appended blocks. I know of no retrospective audit assigned to Claude; none is in progress here.
+* 2026-12-10, Claude (review of dev since 2026-12-07, PR #127): the
+  nightly full run on `70facaf` failed four jobs. Code is sound otherwise:
+  local Linux ctest 359/360 (only the known local `gate.ruff`), two read-only
+  reviews of the product PRs found no defect.
+  - `sizes`: #93 (C-9-m) grew `off|CF_WITH_REAL` 8131 -> 8390 (+3.2%,
+    limit 3%; local GCC 13 confirms #93 alone). Needs GCC 15.2 to refresh
+    `docs/sizes.txt`; #127 makes the step print its file. Codex: refresh it
+    from that log, or trim the migration path.
+  - `infer`: #93 left the `cf_define` ignore stale; four `text_put`
+    callers added to the documented false positive. In #127.
+  - `yamldiff`: four undocumented libyaml refusals (TAB line after a block
+    scalar, reserved directive names, unknown directives, `?!y` plain
+    scalar), all the built-in parser right by YAML 1.2. Rules in #127.
+  - `bench-gate`: the runner's glibc moved 2.43-2ubuntu2.7 -> .8; the
+    baseline's fingerprint refuses. Not regenerated (HANDOFF). Maintainer's.
+  - C-10d-m (Codex): `doctor pull`'s timeout restarts on every read/write
+    (`tools/doctor/pull.c:235,262`), so a private peer trickling bytes is
+    never cut off. One deadline for the whole request would close it.
+    #127 adds IPv4 public-address refusal tests (192.0.2.1, 169.254.1.1).
+  - C-10b's row is removed: #38 landed it.
+  - Split from here: Claude takes L-11 (Mull). Codex keeps L-26b, L-12a,
+    C-10c-m/C-10d-m, Y-10/P-14 evidence, L-15a/P-11. Claim anything else
+    here first.
