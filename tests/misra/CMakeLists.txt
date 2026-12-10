@@ -6,3 +6,11 @@ add_test(
     ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/work" -P
     ${CMAKE_CURRENT_SOURCE_DIR}/compare.cmake)
+
+# The generator of docs/compliance/Matrix.md on a three-rule fixture (D-152).
+add_test(
+  NAME matrix.generate
+  COMMAND
+    ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/matrix-work" -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/matrix/check.cmake)

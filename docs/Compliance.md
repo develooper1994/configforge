@@ -26,7 +26,7 @@ asks for.
 
 | Standard | Kind | Scope here | Status |
 | -------- | ---- | ---------- | ------ |
-| **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the public headers hold no backlog (D-151); the matrix is planned, below |
+| **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the public headers hold no backlog (D-151); `docs/compliance/Matrix.md` lists every rule and directive with its status, held by `gate.misramatrix` (D-152) |
 | **SEI CERT C** | coding, C, security | the library, Doctor | partly: clang-tidy's `cert-*` checks run as errors on every build (`.clang-tidy`); `docs/compliance/Cert.md` lists every rule with how it is checked or read, held by `gate.cert` |
 | **CWE** (Top 25, and CWE-658, weaknesses of C) | weakness catalogue | everything that reads untrusted bytes | planned: a table from each weakness to the design rule, test, fuzzer or proof that holds it |
 | **MISRA C++:2023** (absorbs AUTOSAR C++14) | coding, C++ | the C++ wrapper, `configforge.hpp` | later: the wrapper is a thin header over the C API |

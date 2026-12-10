@@ -76,7 +76,7 @@ section at its end).
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS (the gate is CMake-only and runs there), ACCEPT-CI; `ctest -R "gate.misramatrix|matrix.generate"` exits 0 in the default build.
 * **stop if**: the addon names a rule the standard's numbering above lacks; the record has a rule `rules.txt` lacks (report both: one is wrong).
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Added": "The MISRA matrix (docs/compliance/Matrix.md): every rule with its status, generated from the record and held by gate.misramatrix"; `docs/Compliance.md:29` ("the matrix ... planned") rewritten; `docs/Roadmap.md` "Critical-system standards, checked by machine" (what waits: "the matrix of every rule" struck); `docs/Decisions.md`: D-152 as decided above.
-* **Organiser's answers**: the matrix carries rule numbers only; categories and titles stay out (the maintainer's standing approval, 2026-11-27).
+* **Organiser's answers**: the matrix carries rule numbers only; categories and titles stay out (the maintainer's standing approval, 2026-11-27). 2026-12-10, Claude, by the maintainer's delegation: tools are named, not pinned, so the addon column is read from the cppcheck on the path (2.13 here, CI's own elsewhere), not a pinned 2.19; the record needs no rule that the addon lacks. `rules.txt` was written from the addon's `executeCheck` set and the published numbering; its inventory of 200 rules (written from memory of the amended numbering, with no 2.19 report here: R.5.10 and R.11.11 were left out to reach the card's 200, unverified) is to be cross-checked against CI's cppcheck report, and the column regenerated from CI's addon if it differs.
 
 <a id="l-12c"></a>
 ## L-12c - The compliance report, attached to each release

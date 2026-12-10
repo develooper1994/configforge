@@ -962,7 +962,8 @@ first user meets. In the order proposed:
   and every one of the 6,337 reports is recorded, in
   `docs/compliance/deviations.txt`, as a deviation, a tool error or a backlog
   line a later card lowers; [L-12a](plan/L-tools-2.md#l-12a): no backlog in a public header (D-151);
-  what waits is the matrix of every rule and the compliance report). MISRA C first,
+  [L-12b](plan/L-tools-2.md#l-12b): the matrix of every rule, `docs/compliance/Matrix.md` (D-152);
+  what waits is the compliance report). MISRA C first,
   then SEI CERT C's rules no tool sees, a CWE table, and MISRA C++:2023
   for the wrapper; each rule's status in a matrix, each deviation in a
   record, and a gate (`gate.misra`, cppcheck's MISRA addon on a `misra`

@@ -1,0 +1,5 @@
+tool | cppcheck | 2.19
+# one backlog rule in two files, and a deviation of the same rule (backlog shows first)
+5.5 | lib/a/src/x.c | 4 | backlog | not yet examined: the first run. A second sentence stays out
+5.5 | lib/a/src/y.c | 2 | backlog | not yet examined: the first run. A second sentence stays out
+5.5 | lib/a/src/y.c | 1 | deviation | decided elsewhere
