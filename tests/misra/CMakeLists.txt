@@ -14,3 +14,13 @@ add_test(
     ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/matrix-work" -P
     ${CMAKE_CURRENT_SOURCE_DIR}/matrix/check.cmake)
+
+# The compliance report attached to a release, made without a release (D-153):
+# the generator runs with a dummy version and the file it writes is checked.
+add_test(
+  NAME compliance.report
+  COMMAND
+    ${CMAKE_COMMAND} -DVERSION=0.0.0 -DTAG=v0.0.0 -DCOMMIT=0000000
+    "-DOUT=${CMAKE_CURRENT_BINARY_DIR}/compliance-report.md"
+    "-DSRC=${CMAKE_SOURCE_DIR}" -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/report/check.cmake)

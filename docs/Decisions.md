@@ -128,6 +128,7 @@ gets reopened every six months.
 | D-150 | The serialization sources: one helper once, a printer apart | serialize, layout | **Decided** |
 | D-151 | The public headers take no backlog; a deviation there is one a user adopts, listed | `include/`, `gate.misra` | **Decided** |
 | D-152 | The MISRA matrix is generated, and says what no tool sees | `docs/compliance/Matrix.md`, `gate.misramatrix` | **Decided** |
+| D-153 | The compliance report is the record and the matrix, one file | `scripts/generate/compliance_report.cmake`, `release.yml` | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | D-115 | The flags of a changed key | diff, definitions | **Decided** |
@@ -5576,6 +5577,14 @@ leading UTF-8 BOM, while Java includes U+FEFF in the first key.
 **Status.** Built: L-12b.
 
 **Tests.** `matrix.generate`, `gate.misramatrix`.
+
+## D-153 — The compliance report is the record and the matrix, one file
+
+**Question.** What a release carries as its MISRA evidence. **Options.** (1) the record and the matrix as two attached files; (2) one Markdown file made from both; (3) a PDF. **Decision.** Option 2: `configforge-<version>-compliance.md` has a title with the version, tag and commit; "What was checked" (the preset `misra`, cppcheck's version from the record's `tool` line, the profile `cmake/profiles/misra.cmake`); the summary table of `Matrix.md`; the counts of the record by kind; every `deviation` and `tool` line (rule, file, count, reason) in full; and the sentence "Nothing here is a certification: no qualified tool has run (docs/Compliance.md)". `scripts/generate/compliance_report.cmake` makes it from the same two files through `include()` of `scripts/generate/misra_matrix.cmake`, so it cannot say what the matrix does not. The `amalgamation` job of `release.yml` runs it after its own step, so the file is in `dist/` and `publish` attests it and lists it in `SHA256SUMS` unchanged; the job fails when the report cannot be made. Option 1 was rejected (a reader has to join the files) and option 3 too (nothing here makes a PDF). **Compatibility.** None.
+
+**Status.** Built: L-12c.
+
+**Tests.** `compliance.report`.
 
 ## D-113 — A unit on an int definition
 
