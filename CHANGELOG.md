@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- TOML, YAML, INI and JSON5 write compact text on request too (`CF_ENCODE_COMPACT`), and `configforge codec convert`/`format` take `--compact` (D-243, P-11c).
 - `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
 - Every decision is traced to its tests (L-26b).
 - Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).

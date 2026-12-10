@@ -1633,18 +1633,18 @@
 - struct cf_blob 43-47
 - struct cf_sink 89-93
 - struct cf_doc_sink 146-187
-- struct cf_codec 278-302
-- #define CF_ENCODER_STATE_MAX 308
-- struct cf_encoder_head 315-317
-- struct cf_tlv_tag 459-475
-- struct cf_tlv_layout 480-493
-- #define CF_TLV_LAYOUT_INIT 495
-- #define cf_tlv_codec 514
-- struct cf_compose 518-527
-- #define CF_COMPOSE_INIT 529
-- #define cf_codec_compose 541
-- enum cf_detect_how 560-566
-- struct cf_detect 571-575
+- struct cf_codec 282-306
+- #define CF_ENCODER_STATE_MAX 312
+- struct cf_encoder_head 320-322
+- struct cf_tlv_tag 464-480
+- struct cf_tlv_layout 485-498
+- #define CF_TLV_LAYOUT_INIT 500
+- #define cf_tlv_codec 519
+- struct cf_compose 523-532
+- #define CF_COMPOSE_INIT 534
+- #define cf_codec_compose 546
+- enum cf_detect_how 565-571
+- struct cf_detect 576-580
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1795,16 +1795,17 @@
 - ini_decode 308-544
 `lib/serialize/src/ini_emit.c`
 - ini_enc_push 28-45
-- ini_enc_header 47-54
-- ini_enc_table 59-65
-- ini_enc_array 70-86
-- ini_text_form 96-113
-- ini_enc_scalar 115-154
-- ini_enc_end 156-166
-- cfi_ini_encoder 168-184
+- ini_compact 47-49
+- ini_enc_header 51-58
+- ini_enc_table 63-69
+- ini_enc_array 74-90
+- ini_text_form 100-117
+- ini_enc_scalar 119-158
+- ini_enc_end 160-170
+- cfi_ini_encoder 172-188
 `lib/serialize/src/ini_internal.h`
-- struct ini_enc 15-26
-- typedef ini_enc_fits 29
+- struct ini_enc 15-27
+- typedef ini_enc_fits 30
 `lib/serialize/src/json.c`
 - struct js_scan 42-56
 - js_loc 61-65
@@ -1832,18 +1833,18 @@
 - json_decode 820-822
 - json5_decode 824-826
 `lib/serialize/src/json_emit.c`
-- js_indent 29-35
-- js_sep 37-45
-- js_name 47-52
-- js_enc_open 54-74
-- js_enc_table 76-86
-- js_enc_array 88-90
-- js_enc_scalar 92-120
-- js_enc_end 122-141
-- cfi_json_encoder 143-160
+- js_indent 29-38
+- js_sep 40-48
+- js_name 50-55
+- js_enc_open 57-77
+- js_enc_table 79-89
+- js_enc_array 91-93
+- js_enc_scalar 95-123
+- js_enc_end 125-144
+- cfi_json_encoder 146-163
 `lib/serialize/src/json_internal.h`
-- struct js_enc 17-25
-- typedef js_enc_fits 28
+- struct js_enc 17-26
+- typedef js_enc_fits 29
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -1946,16 +1947,17 @@
 - toml_decode 1542-1595
 `lib/serialize/src/toml_emit.c`
 - toml_quote 48-63
-- toml_enc_lead 68-95
-- toml_enc_open_inline 97-110
-- toml_enc_table 112-140
-- toml_enc_array 142-144
-- toml_enc_scalar 146-187
-- toml_enc_end 189-209
-- cfi_toml_encoder 211-226
+- toml_compact 65-67
+- toml_enc_lead 72-99
+- toml_enc_open_inline 101-114
+- toml_enc_table 116-144
+- toml_enc_array 146-148
+- toml_enc_scalar 150-191
+- toml_enc_end 193-214
+- cfi_toml_encoder 216-231
 `lib/serialize/src/toml_internal.h`
-- struct toml_enc 17-28
-- typedef toml_enc_fits 31
+- struct toml_enc 17-29
+- typedef toml_enc_fits 32
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2038,16 +2040,18 @@
 - yaml_quote 38-61
 - yaml_reserved 65-76
 - yaml_key 78-95
-- yaml_lead 100-116
-- yaml_enc_open 118-129
-- yaml_enc_table 131-133
-- yaml_enc_array 135-137
-- yaml_enc_scalar 139-169
-- yaml_enc_end 171-184
-- cfi_yaml_encoder 186-201
+- yaml_compact 97-99
+- yaml_lead_flow 105-116
+- yaml_lead 121-141
+- yaml_enc_open 143-157
+- yaml_enc_table 159-161
+- yaml_enc_array 163-165
+- yaml_enc_scalar 167-201
+- yaml_enc_end 203-226
+- cfi_yaml_encoder 228-243
 `lib/serialize/src/yaml_internal.h`
-- struct yaml_enc 15-20
-- typedef yaml_enc_fits 23
+- struct yaml_enc 15-21
+- typedef yaml_enc_fits 24
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-59
@@ -2174,22 +2178,23 @@
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
 `tools/codec/codec.c`
-- codec_report 27-35
-- usage 37-77
+- codec_report 26-34
+- usage 36-77
 - main 79-112
 `tools/codec/codec.h`
 `tools/codec/convert.c`
 - struct cv_say 23-26
-- struct cv_args 28-34
-- cv_parse 38-66
-- cv_has_comments 69-80
-- cv_notes 84-98
-- cv_what 101-134
-- cv_print 137-147
-- cv_write 150-182
-- cv_target 185-195
-- cv_report 199-238
-- codec_convert 240-294
+- struct cv_args 28-35
+- cv_parse 39-69
+- cv_has_comments 72-83
+- cv_compact_ok 86-92
+- cv_notes 96-110
+- cv_what 113-146
+- cv_print 149-159
+- cv_write 162-194
+- cv_target 197-207
+- cv_report 211-250
+- codec_convert 252-313
 `tools/codec/convert_core.c`
 - enum cv_nkind 38-55
 - struct cv_tree 58-70
@@ -2221,12 +2226,12 @@
 - cv_refused 652-666
 - cv_emit_members 671-689
 - cv_emit 691-717
-- cv_run 721-744
-- cv_record 751-778
-- cv_drop_empty 784-804
-- cv_find 807-832
-- cv_bytes 835-863
-- cv_convert 865-902
+- cv_run 721-747
+- cv_record 754-781
+- cv_drop_empty 787-807
+- cv_find 810-835
+- cv_bytes 838-866
+- cv_convert 868-906
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
