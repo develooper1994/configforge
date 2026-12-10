@@ -2,14 +2,16 @@
 // (D-111, docs/plan/P-word-at-a-time.md, P-1b).
 //
 //   cfb_compare --list
-//   cfb_compare --lib <name> --doc <file> --mode speed|count|memory|probe
-//               [--reps N] [--strict|--loose] [--cold]
+//   cfb_compare --lib <name> --doc <file> --mode speed|count|memory|probe|write
+//               [--reps N] [--strict|--loose] [--cold] [--dump <file>]
 //
 // One JSON object on one line, except `--mode probe`, which prints one text
 // line a library, format and mode. The documents are read as files, made by
 // `cf_bench --emit-docs`: this program generates nothing, so every library is
 // given the same bytes. `--mode count` parses once, in cfb_cell, which is
 // what `valgrind --tool=callgrind --toggle-collect=cfb_cell` counts.
+// `--mode write` (P-11, D-167) times each library printing the document it has
+// read, compact, to a buffer in memory; `--dump` keeps the last repetition's bytes.
 #include "touch.h"
 
 #include <sys/resource.h>
@@ -356,20 +358,82 @@ int lookup_cell(const Adapter* a, const Input& in, bool strict, int reps,
     return 0;
 }
 
+// The timer an adapter's `write` is given: begin() and end() bracket the writing
+// call and nothing else.
+double g_write_t0, g_write_secs;
+
+void write_begin() {
+    g_write_t0 = now();
+}
+void write_end() {
+    g_write_secs = now() - g_write_t0;
+}
+
+int write_cell(const Adapter* a, const Input& in, int reps, int size_mib,
+               const std::string& dump) {
+    if (!a->write) {
+        std::printf(
+            "\"mode\":\"write\",\"accepted\":false,\"reason\":\"no writer\"}\n");
+        return 0;
+    }
+    if (reps <= 0)
+        reps = size_mib >= 256 ? 3 : 9;
+    std::vector<double> v;
+    WriteResult         last;
+    bool                ok = true;
+    {
+        WriteResult warm; // one untimed round, as speed has
+        ok = a->write(in.data, in.n, write_begin, write_end, warm);
+    }
+    for (int r = 0; r < reps && ok; ++r) {
+        WriteResult w;
+        w.want_dump  = !dump.empty() && r == reps - 1;
+        g_write_secs = 0;
+        ok           = a->write(in.data, in.n, write_begin, write_end, w);
+        if (!ok)
+            break;
+        v.push_back(w.bytes / 1048576.0 / (g_write_secs > 1e-9 ? g_write_secs : 1e-9));
+        last = std::move(w);
+    }
+    if (!ok) {
+        std::printf(
+            "\"mode\":\"write\",\"accepted\":false,\"reason\":\"write failed\"}\n");
+        return 0;
+    }
+    if (!dump.empty()) {
+        FILE* f = std::fopen(dump.c_str(), "wb");
+        if (!f ||
+            std::fwrite(last.dump.data(), 1, last.dump.size(), f) != last.dump.size()) {
+            std::fprintf(stderr, "cfb_compare: cannot write %s\n", dump.c_str());
+            if (f)
+                std::fclose(f);
+            return 3;
+        }
+        std::fclose(f);
+    }
+    std::qsort(v.data(), v.size(), sizeof(double), cmp_double);
+    std::printf("\"mode\":\"write\",\"accepted\":true,\"mib_s\":%.2f,"
+                "\"best_mib_s\":%.2f,\"bytes\":%zu,\"fnv\":\"%016llx\",\"reps\":%d}\n",
+                v[v.size() / 2], v.back(), last.bytes, (unsigned long long)last.fnv,
+                reps);
+    return 0;
+}
+
 void usage() {
-    std::fprintf(
-        stderr,
-        "usage: cfb_compare --list | --list-lookup | --lib <name> --doc <file> --mode "
-        "speed|count|memory|probe|lookup [--keys <file>] [--reps N] "
-        "[--strict|--loose] [--cold]\n");
+    std::fprintf(stderr,
+                 "usage: cfb_compare --list | --list-lookup | --list-write | --lib "
+                 "<name> --doc <file> --mode "
+                 "speed|count|memory|probe|lookup|write [--keys <file>] [--reps N] "
+                 "[--strict|--loose] [--cold] [--dump <file>]\n");
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    std::string lib, doc, keyfile, mode = "speed";
+    std::string lib, doc, keyfile, dump, mode = "speed";
     int         reps   = 0;
-    bool        strict = true, cold = false, list = false, list_lookup = false;
+    bool        strict = true, cold = false, list = false, list_lookup = false,
+                list_write = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -387,6 +451,10 @@ int main(int argc, char** argv) {
             strict = true;
         else if (a == "--loose")
             strict = false;
+        else if (a == "--dump" && i + 1 < argc)
+            dump = argv[++i];
+        else if (a == "--list-write")
+            list_write = true;
         else if (a == "--cold")
             cold = true;
         else if (a == "--list")
@@ -398,9 +466,11 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    if (list || list_lookup) {
+    if (list || list_lookup || list_write) {
         for (const Adapter* a : cfb_registry()) {
             if (list_lookup && a->lookup == nullptr)
+                continue;
+            if (list_write && a->write == nullptr)
                 continue;
             std::printf("{\"adapter\":\"%s\",\"lib\":\"%s\",\"format\":\"%s\","
                         "\"version\":\"%s\"}\n",
@@ -450,6 +520,8 @@ int main(int argc, char** argv) {
         std::printf("}\n");
         return 0;
     }
+    if (mode == "write")
+        return write_cell(a, in, reps, size_mib, dump);
     if (mode == "memory") {
         rusage r0, r1;
         Touch  t;
