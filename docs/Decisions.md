@@ -6858,7 +6858,7 @@ substituting a general compliance statement for evidence that was not made.
 **Decision.** Option 4.
 
 * **On request.** `cf_builder_numbers(b, &o)` with `cf_number_options.keep_text` (`size` first, D-51); `cf_get_number_text(c, key, &len)` returns the literal of an int or a real, NULL when the key is absent, not a number, or the option is off.
-* **The carrier.** The literal travels as a new last member `number` of `cf_doc_sink`, size-gated as `reserve_work` and `key_limit` were (D-51); a reader calls it through `cf_sink_number`, which falls back to `scalar` for a sink without it. No existing callback changes. JSON, JSON5 and TOML send it.
+* **The carrier.** The literal travels as a new last member `number` of `cf_doc_sink`, size-gated as `reserve_work` and `key_limit` were (D-51); a reader calls it through `cf_sink_number`, which falls back to `scalar` for a sink without it. No existing callback changes. JSON, JSON5, TOML and YAML's tagged numbers send it; YAML's plain numbers keep their text as a textual source's do. The include adapter, a composed codec's top sink and `cf_derive` pass it on.
 * **Memory.** A per-candidate text array in the key space, allocated only when `keep_text` is on; with it off the arena is byte for byte what it was.
 * **No literal.** A number from CBOR, MessagePack or TLV, a default, a `${}` reference, a unit's text (`1h30m`) or a renamed key gives the shortest form that reads back exactly (`cf_f64_to_text` or the decimal integer).
 * **Range.** Unchanged: a number beyond 64 bits or `double` is still refused with `CF_REASON_NUMBER_RANGE`.

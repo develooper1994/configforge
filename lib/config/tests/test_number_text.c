@@ -18,11 +18,11 @@
 
 #if CF_WITH_REAL
 static const char nt_json[] = "{\"a\": 6.62607015e-34, \"b\": 12345678901234567890}";
-static const char nt_yaml[] = "d: 1.50\ne: 1.0e+3\n";
+static const char nt_yaml[] = "d: 1.50\ne: 1.0e+3\nt: !!int +12\nu: !!float 2.50\n";
 #else
 /* A build without reals refuses a real by name: integers only. */
 static const char nt_json[] = "{\"a\": -0}";
-static const char nt_yaml[] = "d: 15\n";
+static const char nt_yaml[] = "d: 15\nt: !!int +12\n";
 #endif
 static const char nt_toml[] = "c = 1_000\n";
 
@@ -107,11 +107,13 @@ static void nt_kept(void) {
     nt_expect(c, "d", "1.50");
     nt_expect(c, "g", "0.1");
     nt_expect(c, "e", "1.0e+3");
+    nt_expect(c, "u", "2.50");
 #else
     nt_expect(c, "a", "-0");
     nt_expect(c, "d", "15");
 #endif
     nt_expect(c, "c", "1_000");
+    nt_expect(c, "t", "+12");
     nt_expect(c, "f", "42");
     nt_expect(c, "missing", NULL);
     check(cf_get_number_text(c, "c", NULL) != NULL, "the length may be NULL");

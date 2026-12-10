@@ -640,8 +640,9 @@ a physical constant or a price to more digits than that hands the digits
 to its own big-number or decimal library. With
 `cf_number_options.keep_text` the library keeps each number's literal, as
 the document spelt it (`6.62607015e-34`, TOML's `1_000`), and
-`cf_get_number_text` returns it. The JSON and TOML readers keep the
-literal; every other value (a number from CBOR, MessagePack or TLV, a
+`cf_get_number_text` returns it. The JSON, TOML and YAML readers keep
+the literal (YAML's plain and `!!int`/`!!float` tagged numbers, and an
+included file's too); every other value (a number from CBOR, MessagePack or TLV, a
 default, a `${}` reference, a unit such as `1h30m`, a renamed key) gives
 the shortest form that reads back exactly. The default keeps nothing and
 costs nothing: `cf_get_number_text` returns NULL. A number outside 64 bits

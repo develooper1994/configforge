@@ -592,6 +592,14 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
     at.file = s->file;
     at.line = e->line;
     at.col  = e->col;
+    if (!plain && e->tag != NULL && (v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL)) {
+        /* A tagged number: its literal goes with the value (D-241). */
+        if (!cf_sink_number(s->out, name, nlen, &v, e->text, e->n, &at)) {
+            return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_KEY,
+                                 "not a valid key");
+        }
+        return CF_TRUE;
+    }
     if (!s->out->scalar(s->out->ctx, name, nlen, &v, plain, &at)) {
         return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_KEY,
                              "not a valid key");
