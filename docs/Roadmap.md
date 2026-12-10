@@ -1003,7 +1003,7 @@ first user meets. In the order proposed:
   its base commit ID before pending changes are committed, and
   `gen.version.id` requires it. A plain directory copy can still report
   no Git ID ([L-13](plan/L-tools-2.md#l-13)).
-* ⬜ **Tests that are known to catch.** Coverage says a line ran, not
+* 🟩 **Tests that are known to catch** (card [L-11](plan/L-tools.md#l-11)). Coverage says a line ran, not
   that a wrong line would fail a test. Mutation testing (mull, for C
   through LLVM) on the core and the readers, its score reported beside
   coverage; evidence `docs/Compliance.md` can cite.
@@ -1505,6 +1505,7 @@ maintainer; each is a card to write.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
+   Done in 1.9.0 (card [L-11](plan/L-tools.md#l-11)).
 6. **`gate.misra` on the `misra` profile** (Critical-system standards).
    Done in 1.9.0 (card N-19): the addon runs on every commit in the
    `profiles (misra)` job, and a report the record lacks, or a record line

@@ -1,0 +1,14 @@
+# The least share of Mull's mutants a unit test must kill, per component of
+# lib/ (scripts/check/mutation.py report --floors). <component> <percent>,
+# the percent an integer; "all" is every component together. Raised by hand
+# as tests are added; never lowered without a line in card L-11 that says why.
+# First values: the card's measured numbers, rounded down less one.
+all 94
+base 94
+config 94
+lanes 78
+numeric 93
+platform 98
+port 99
+serialize 93
+text 96

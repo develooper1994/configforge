@@ -26,6 +26,11 @@ if(Python3_Interpreter_FOUND)
     NAME check.docs_output
     COMMAND ${Python3_EXECUTABLE} -m unittest scripts/check/test_check_docs.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # L-11: the mutation report and shard dealing, on synthetic reports.
+  add_test(
+    NAME check.mutation
+    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/check/test_mutation.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 else()
   set(_cf_py "")
 endif()

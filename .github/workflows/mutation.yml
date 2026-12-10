@@ -1,0 +1,71 @@
+name: mutation
+
+# Mull's mutants of lib/*/src against every unit test (card L-11): the share
+# each component's tests kill, held above .mutation-floors.txt. Hours of
+# work, so four shards, weekly and on a change to the tool itself, not on
+# every push to lib/. Not a required check.
+on:
+  schedule:
+    - cron: '17 4 * * 0'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/check/mutation.py'
+      - 'scripts/check/mull.yml'
+      - 'scripts/check/mutation-costs.txt'
+      - '.mutation-floors.txt'
+      - '.github/workflows/mutation.yml'
+
+# Read-only unless a job asks for more.
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: clang 21 and Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-21 ninja-build
+      - name: Mull 0.39.1, from its release packages
+        # The two packages setup.sh pins, each checked against its checksum.
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-0.39.1-ubuntu-amd64-26.04.deb
+          echo "809546a5d76c11fa5bcd70a3abdbe74e87dacf15ef8573b9274e40701596c0a2  $RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb
+          echo "b8725bf3620b2a0b6f53ab249398cf0d61e3852dbd5941e0681a80b8f5fa9307  $RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" | sha256sum -c -
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP"/Mull-*.deb
+      - name: Configure with Mull's plugin
+        run: cmake --preset mutation
+      - name: Build
+        run: cmake --build --preset mutation -j 4
+      - name: Run the shard's unit tests under mull-runner
+        run: python3 scripts/check/mutation.py run --build build-mutation --out mutation-out --shard ${{ matrix.shard }}/4 --workers 4
+      - name: Time each test took
+        if: always()
+        run: cat mutation-out/costs.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mutation-${{ matrix.shard }}
+          path: mutation-out
+
+  report:
+    needs: run
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: mutation-*
+          path: reports
+      - name: Score per component, against the floors
+        run: |
+          set -o pipefail
+          python3 scripts/check/mutation.py report --floors .mutation-floors.txt reports | tee -a "$GITHUB_STEP_SUMMARY"

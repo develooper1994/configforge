@@ -177,6 +177,11 @@ standard asks for can be prepared once here and reused by every user:
   (`MCDC_MIN`) that only rises, with a per-file report (`mcdc-report`, a CI
   artifact). 100% is not claimed; the report shows where it is not.
   Object-code coverage, which level A also asks for, is not measured.
+* **Test effectiveness**: the share of Mull's mutants of the library's
+  sources that a unit test kills, per component, held above the floors in
+  `.mutation-floors.txt` (`EXTRA=mutation`, the weekly `mutation` workflow;
+  95.1% of 6,896 on 2026-11-26, the first measurement; the first CI run
+  of the workflow sets the floors).
 * **A safety manual** (planned, `docs/compliance/safety-manual.md`):
   what a user must hold for the evidence here to apply to their
   program. The build it was shown for (the `misra` preset, the version
