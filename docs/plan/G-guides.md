@@ -110,6 +110,8 @@ index (docs/Decisions.md:30-132).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI, with the `docs` workflow green (mkdocs `--strict` and `check_docs.py`); `ctest --preset default -R "gate\.(decisions|limits|links|codemap)|work\."` exit 0; the section count of step 2 equals `ls docs/decisions | wc -l`.
 * **stop if**: more than 10 anchors are unresolved or the count of step 2 differs from the files made; `mkdocs build --strict` fails on a link the splitter could not decide; the `docs` workflow was red on `main` before the card (read `gh run list --workflow docs --branch main --limit 1`); three failures on the same thing.
 * **docs**: no new D-number (D-159 is G-1a's); CHANGELOG as above; Roadmap: "Documents kept short" stays ⬜ with the line "G-1b done" (G-2 marks it 🟩).
+* **Organiser's answers** (2026-12-10, Claude, under the maintainer's "en iyi kararları ver"; open to Codex's review on the PR that adds this line):
+  * **The count.** Step 2's oracle and ACCEPT's count are read from the branch the card is cut from (`git show HEAD:docs/Decisions.md`, i.e. `dev` at the cut), not from `main`: `main` lags `dev` by the nightly promotion, so `main`'s 137 sections against `dev`'s 170 is the lag, not a loss. The card's "111 new files" and every other fixed count are the counts of 2026-11-26 and read as "one file per section". The rule that matters is unchanged: every `## D-<n>` section outside a fence becomes one file, none is dropped or merged (checked 2026-12-10: 170 sections on `dev`, no number twice), and `--check` proves the byte count. A section added to `dev` while the card runs is moved by running the splitter again before the squash.
 
 <a id="g-2"></a>
 ## G-2 - The Roadmap's finished items on a page of their own
