@@ -107,8 +107,8 @@ class GateTest(unittest.TestCase):
             "baseline: run scripts/bench/gate.py --write and commit it",
         )
 
-    def test_a_different_compiler_line_is_exit_3_and_compares_nothing(self):
-        other = "gcc (Ubuntu 16.1.0) 16.1.0"
+    def test_another_compiler_is_exit_3_and_compares_nothing(self):
+        other = "clang version 21.1.0"
         r = self.write("r.json", results(9999999999, compiler=other))
         b = self.write("b.json", baseline())
         rc, out = self.run_gate([r, b])
@@ -119,11 +119,28 @@ class GateTest(unittest.TestCase):
             "regenerate it with scripts/bench/gate.py --write and commit it",
         )
 
-    def test_a_different_libc_line_is_exit_3(self):
-        r = self.write("r.json", results(1000, libc="ldd (GNU libc) 2.99"))
+    def test_another_libc_is_exit_3(self):
+        r = self.write("r.json", results(1000, libc="musl libc (x86_64) Version 1.2.5"))
         b = self.write("b.json", baseline(1000))
         rc, _ = self.run_gate([r, b])
         self.assertEqual(rc, 3)
+
+    def test_a_new_version_of_the_same_tools_compares_the_counts(self):
+        # tools are named, not pinned: GCC is GCC, glibc is glibc
+        r = self.write(
+            "r.json",
+            results(
+                1000,
+                compiler="c++ (Ubuntu 16.1.0-1ubuntu1) 16.1.0",
+                libc="ldd (Ubuntu GLIBC 2.43-2ubuntu2.8) 2.43",
+            ),
+        )
+        b = self.write("b.json", baseline(1000))
+        rc, _ = self.run_gate([r, b])
+        self.assertEqual(rc, 0)
+        r = self.write("r.json", results(2000, compiler="gcc (GCC) 16.1.0"))
+        rc, _ = self.run_gate([r, b])
+        self.assertEqual(rc, 1)
 
     def test_no_baseline_file_is_exit_0_with_its_message(self):
         r = self.write("r.json", results(1000))
