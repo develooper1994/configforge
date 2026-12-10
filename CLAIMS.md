@@ -24,7 +24,6 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | ready; unmerged until 2.1.0 ships |
 | X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | waits: X-18 and its 0.5% bench |
-| L-12a | Claude | claude/L-12a (PR #134 to dev) | 2026-12-10 | CI |
 | L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
