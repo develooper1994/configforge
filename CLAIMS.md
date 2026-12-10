@@ -24,7 +24,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | ready; unmerged until 2.1.0 ships |
 | X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | waits: X-18 and its 0.5% bench |
-| L-12a | Claude | - | 2026-12-10 | working |
+| L-12a | free | - | 2026-12-10 | stopped: all 19 header rows (43 reports) are ABI-bound; needs the maintainer's answer on D-151 |
 | L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
@@ -203,3 +203,11 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   Seen on the way, not mine: with JSON, TOML and YAML all off,
   `lib/cxx/tests/test_wrapper_include.cpp` fails to build
   (`cf_test_done` defined but not used, -Werror).
+* 2026-12-10, Claude: L-12a handed back before any change. Each of the
+  19 `backlog` rows left in `include/` is one the card's own checkpoint
+  (2026-12-09) calls ABI-bound: unions (19.2), `cf_cli_expand`'s three
+  pointer levels (18.5), the variadic entry (17.1), repeated inline
+  helpers (5.9), X-macro includes, `#undef`, `#`/`##` and literal
+  arguments (20.1/20.5/20.7/20.10), the shared encoding mask (12.2). By
+  "stop if", that is the maintainer's design question (allow recorded
+  `deviation`s in headers for these, or a breaking change); asked.
