@@ -440,17 +440,17 @@ static int open_tcp(int family, unsigned* port) {
     int fd = socket(family, SOCK_STREAM, 0);
 #endif
 
+    memset(&v4, 0, sizeof v4);
+    memset(&v6, 0, sizeof v6);
     if (fd < 0) {
         return -1;
     }
     if (family == AF_INET6) {
-        memset(&v6, 0, sizeof v6);
         v6.sin6_family           = AF_INET6;
         v6.sin6_addr.s6_addr[15] = 1; /* ::1, without in6addr_loopback's symbol */
         addr                     = (struct sockaddr*)&v6;
         size                     = (socklen_t)sizeof v6;
     } else {
-        memset(&v4, 0, sizeof v4);
         v4.sin_family = AF_INET;
         if (inet_pton(AF_INET, "127.0.0.1", &v4.sin_addr) != 1) {
             pull_close(fd);
