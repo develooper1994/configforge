@@ -141,6 +141,8 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `python scripts/docs/move_done.py --check` exit 0; `ctest --preset default -R work.move_done` exit 0.
 * **stop if**: an item marked 🟩 has a part that another item cites by heading and the heading is gone; more than 40 citations; three failures on the same thing.
 * **docs**: no D-number; CHANGELOG as above; Roadmap: "Documents kept short" 🟩 (its heading text: "Documents kept short.").
+* **Organiser's answers** (2026-12-10, Claude, under the maintainer's "en iyi kararları ver"):
+  * **138 citations, not 40.** The limit was set for a hand rewrite. The rewrite is done by a script instead, from the mover's own line map: each old Roadmap line is known to have gone to a line of `docs/Roadmap.md` or `docs/Done.md`, so `docs/Roadmap.md:a-b` becomes the file and range those lines now hold (a range split across both files names the file that holds most of it, and the worker lists those). No citation is pointed at a new text: one that was stale before the move stays exactly as stale. Proof: `ready.py` over every open card gives no `cites:` failure that it did not give on `dev` before the card, and the script prints `<n> citations rewritten, <m> split`.
 
 <a id="g-3"></a>
 ## G-3 - "Start here" in C, and the gate that keeps every such page true
