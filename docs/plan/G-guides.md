@@ -86,7 +86,7 @@ index (the index of `docs/Decisions.md`).
 * **needs**: G-1a
 * **size**: medium (a script does the move; the rest is five small edits)
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (62023b7)
 * **decided**:
   * **The splitter** is `scripts/docs/split_decisions.py`, run once and kept (so the commit shows how). It reads `docs/Decisions.md`; a decision is the text from a `## D-<n>` heading (outside code fences: reuse the fence rule of `scripts/work/brief.py:20-34`, import `sections`) to the next `## ` heading at the same level; text before the first (lines 1-~133: title, "How to Use This Document", "Decision Index") belongs to the preface. The sections are not in numeric order: the last decision in the file is D-62 (line 5186), not D-112. After D-62's own text come a `---` line (5307), an unheaded status-audit passage and `## Closing Phase 0` (5320) to the end: the rule is that the last decision ends at the last `---` line before the first `## ` heading that is not `## D-`, and everything from that `---` to the end of the file is the foot of the index file (so the passage and "Closing Phase 0" stay in `docs/Decisions.md`). Every other decision ends at the next `## ` heading.
   * **Links.** In a moved file, `](Design.md)` and every relative link that does not start with `http`, `#` or `../` gains `../` (the file is one directory deeper); `](#d-<n>...)` anchors to another decision become `](D-<n>.md)`; an anchor into the same decision stays. The splitter lists every link it changed and every `#anchor` it could not resolve; the unresolved are fixed by hand in the same commit (a handful is expected). `mkdocs build --strict` has `validation.links` at `warn` for anchors (mkdocs.yml:42-45): after the split the build must have no new warning.
