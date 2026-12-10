@@ -357,7 +357,7 @@ jobs:
             armv7) cc=gcc-arm-linux-gnueabihf ;;
             *) exit 1 ;;
           esac
-          sudo apt-get update && sudo apt-get install -y qemu-user "$cc"
+          bash scripts/buildenv/ubuntu-ci-apt.sh qemu-user "$cc"
       - run: python3 -m unittest scripts/check/test_targets_skip.py
       - run: cmake -S . -B build-${{ matrix.target }} --toolchain cmake/toolchains/${{ matrix.target }}-linux.cmake -DCMAKE_BUILD_TYPE=Release -DCF_WITH_CXX=OFF -DCF_BUILD_TOOLS=OFF -DCF_BUILD_EXAMPLES=OFF
       - run: cmake --build build-${{ matrix.target }} -j 4
@@ -1060,7 +1060,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install include-what-you-use
-        run: sudo apt-get update; sudo apt-get install -y iwyu
+        run: bash scripts/buildenv/ubuntu-ci-apt.sh iwyu
       - name: Build the libraries under it
         run: |
           cmake -S . -B biwyu -DCMAKE_BUILD_TYPE=Debug             "-DCMAKE_C_INCLUDE_WHAT_YOU_USE=include-what-you-use;-Xiwyu;--error;-Xiwyu;--mapping_file=${{ github.workspace }}/.iwyu.imp;-Wno-unknown-warning-option"
