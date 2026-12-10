@@ -122,7 +122,7 @@ index (the index of `docs/Decisions.md`).
 * **needs**: G-1b (both change `mkdocs.yml`; this card also states the Done page's place in the same pattern)
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (ca57c1f)
 * **decided**:
   * **What moves.** Whole items marked 🟩 in the detail sections, not in "At a glance": a bullet that begins `* 🟩 **` with its indented continuation, and a heading that begins `### 🟩` (for example `docs/Roadmap.md:631`) with everything to the next heading. A 🟨 item stays whole, with the text saying what is done and what remains (the maintainer's rule at docs/Roadmap.md:7-9). ✅ items already leave at a release (docs/Roadmap.md:24-26): the Done page is for 🟩 and is emptied of an item when it is released, as the Roadmap is.
   * **Where.** `docs/Done.md`, title `# Done, not yet released`, the preface "Items of the Roadmap marked 🟩: on `main` and verified, not in a published version. Each keeps the heading it had; the Roadmap's row in "At a glance" links here", then the moved items grouped under the heading they came from (`## <Roadmap's ## or ### heading>` then the item). The order inside is the Roadmap's order.
