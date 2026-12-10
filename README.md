@@ -159,7 +159,20 @@ Git has `config --show-origin`. C has nothing.
 ## How fast
 
 <!-- bench:lead:begin -->
-No weekly run has finished yet; the lines appear here after the first.
+- **JSON memory:** 148.9x simdjson-ondemand
+- **TOML parse:** 4.3x tomlpp
+- **TOML memory:** 3.4x tomlpp
+- **INI parse:** 3.2x inih
+- **YAML memory:** 1.6x libyaml
+- **YAML parse:** 1.4x libyaml
+- **CBOR parse:** 1.3x tinycbor
+- INI memory: behind inih by 2.1x
+- XML parse: behind expat by 2.1x
+- CBOR memory: behind tinycbor by 2.1x
+- XML memory: behind expat by 2.4x
+- JSON parse: behind simdjson-ondemand by 5.5x
+
+All lines, with the machine and compiler: [the benchmark page](docs/Performance.md).
 <!-- bench:lead:end -->
 
 ## Design

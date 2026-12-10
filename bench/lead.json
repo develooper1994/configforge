@@ -1,1 +1,348 @@
-{"schema": 1, "kind": "full", "cells": []}
+{
+ "cells": [
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "cbor",
+   "lib": "configforge",
+   "mib_s": 112.49,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "cbor",
+   "lib": "configforge",
+   "mode": "memory",
+   "peak_growth_kib": 272,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "cbor",
+   "lib": "tinycbor",
+   "mib_s": 89.38,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "cbor",
+   "lib": "tinycbor",
+   "mode": "memory",
+   "peak_growth_kib": 128,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "ini",
+   "lib": "configforge",
+   "mib_s": 293.32,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "ini",
+   "lib": "configforge",
+   "mode": "memory",
+   "peak_growth_kib": 272,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "ini",
+   "lib": "inih",
+   "mib_s": 92.8,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "ini",
+   "lib": "inih",
+   "mode": "memory",
+   "peak_growth_kib": 132,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "configforge",
+   "mib_s": 128.16,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "configforge",
+   "mode": "memory",
+   "peak_growth_kib": 180,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "yyjson",
+   "mib_s": 334.03,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "yyjson",
+   "mode": "memory",
+   "peak_growth_kib": 55452,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "simdjson-dom",
+   "mib_s": 623.26,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "simdjson-dom",
+   "mode": "memory",
+   "peak_growth_kib": 60888,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "simdjson-ondemand",
+   "mib_s": 708.36,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "simdjson-ondemand",
+   "mode": "memory",
+   "peak_growth_kib": 26808,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "rapidjson",
+   "mib_s": 161.47,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "rapidjson",
+   "mode": "memory",
+   "peak_growth_kib": 42496,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "rapidjson-nocheck",
+   "mib_s": 185.68,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "rapidjson-nocheck",
+   "mode": "memory",
+   "peak_growth_kib": 42624,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "cjson",
+   "mib_s": 86.59,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "json",
+   "lib": "cjson",
+   "mode": "memory",
+   "peak_growth_kib": 171316,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "toml",
+   "lib": "configforge",
+   "mib_s": 73.26,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "toml",
+   "lib": "configforge",
+   "mode": "memory",
+   "peak_growth_kib": 66064,
+   "size_mib": 16
+  },
+  {
+   "accepted": false,
+   "doc": "mixed",
+   "format": "toml",
+   "lib": "tomlc17",
+   "mib_s": 22.0,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": false,
+   "doc": "mixed",
+   "format": "toml",
+   "lib": "tomlc17",
+   "mode": "memory",
+   "peak_growth_kib": 23296,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "toml",
+   "lib": "tomlpp",
+   "mib_s": 17.11,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "toml",
+   "lib": "tomlpp",
+   "mode": "memory",
+   "peak_growth_kib": 227864,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "xml",
+   "lib": "configforge",
+   "mib_s": 38.09,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "xml",
+   "lib": "configforge",
+   "mode": "memory",
+   "peak_growth_kib": 58604,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "xml",
+   "lib": "expat",
+   "mib_s": 80.66,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "xml",
+   "lib": "expat",
+   "mode": "memory",
+   "peak_growth_kib": 24744,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "yaml",
+   "lib": "configforge",
+   "mib_s": 73.08,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "yaml",
+   "lib": "configforge",
+   "mode": "memory",
+   "peak_growth_kib": 336,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "yaml",
+   "lib": "libyaml",
+   "mib_s": 51.94,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "yaml",
+   "lib": "libyaml",
+   "mode": "memory",
+   "peak_growth_kib": 548,
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "yaml",
+   "lib": "rapidyaml",
+   "mib_s": 29.58,
+   "mode": "speed",
+   "size_mib": 16
+  },
+  {
+   "accepted": true,
+   "doc": "mixed",
+   "format": "yaml",
+   "lib": "rapidyaml",
+   "mode": "memory",
+   "peak_growth_kib": 311944,
+   "size_mib": 16
+  }
+ ],
+ "kind": "full",
+ "schema": 1
+}
