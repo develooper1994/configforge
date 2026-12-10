@@ -11,12 +11,15 @@ Usage:
       prints "<old line> <file> <new line>" for every non-blank line of the
       old Roadmap; exits 1, with the count, if any has no new place.
   move_done.py --cite <old Roadmap.md> [<Roadmap.md> <Done.md>] [--in FILE...]
-      rewrites each "Roadmap.md:<a>[-<b>]" citation (with or without the
+        [--old-done FILE]
+      rewrites each "Roadmap.md:<a>[-<b>]" and "Done.md:<a>[-<b>]" citation (with or without the
       "docs/" prefix) to the file and range its lines now hold, once, after
       a move: the old Roadmap is `git show HEAD:docs/Roadmap.md` taken
       before the move. A range split across both files names the file with
       most of its lines. Files: the repository's documents and scripts, or
-      those given with --in.
+      those given with --in. A Done citation follows the Done page's own
+      shift: --old-done is the page before the move (default: its copy at
+      HEAD, else empty, when Done citations are left alone).
 
 An item is a bullet that begins "* 🟩 **" with its indented lines (and the
 blank lines between them), or a heading that begins "### 🟩" with everything
@@ -41,7 +44,7 @@ PREFACE = (
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^(#{1,6}) +(.*?)\s*$")
 CITE = re.compile(
-    r"(?P<prefix>(?:docs/)?)Roadmap\.md:(?P<a>\d+)(?:(?P<dash>-)(?P<tilde>~?)(?P<b>\d+)?)?"
+    r"(?P<prefix>(?:docs/)?)(?P<name>Roadmap|Done)\.md:(?P<a>\d+)(?:(?P<dash>-)(?P<tilde>~?)(?P<b>\d+)?)?"
 )
 CITE_SCOPE = ("docs", "HANDOFF.md", "CLAUDE.md", "AGENTS.md", "scripts")
 CITE_SCOPE += ("README.md", "CONTRIBUTING.md")
@@ -272,6 +275,17 @@ def unmapped(old, mapping):
     return [n for n, line in enumerate(old, 1) if line.strip() and n not in mapping]
 
 
+def done_map(old, page):
+    """{old Done line: ("Done.md", new line)}: the page only gains lines."""
+    matcher = difflib.SequenceMatcher(None, old, page, False)
+    mapping = {}
+    for tag, i1, i2, j1, _ in matcher.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                mapping[i1 + k + 1] = ("Done.md", j1 + k + 1)
+    return {n: place for n, place in mapping.items() if old[n - 1].strip()}
+
+
 def retarget(match, mapping, old_count):
     """(text, split) for one citation; None when its lines have no new place."""
     first = int(match.group("a"))
@@ -308,13 +322,23 @@ def cite_files(root, names):
     return [root / n for n in listed] if listed else names
 
 
-def cite(old, road, done, files):
-    """Rewrite the citations of the old Roadmap's lines; the exit code."""
+def cite(old, road, done, files, old_done=()):
+    """Rewrite the citations of the old pages' lines; the exit code."""
     mapping = line_map(old, road, done)
     lost = unmapped(old, mapping)
     if lost:
         print(f"move_done: {len(lost)} old lines have no new place: {lost[:20]}")
         return 1
+    places = {"Roadmap": (mapping, len(old))}
+    if any(line.strip() for line in old_done):
+        shifted = done_map(list(old_done), done)
+        lost = unmapped(list(old_done), shifted)
+        if lost:
+            print(
+                f"move_done: {len(lost)} old Done lines have no new place: {lost[:20]}"
+            )
+            return 1
+        places["Done"] = (shifted, len(old_done))
     plan, changed, same, split, failed = {}, 0, 0, [], []
     for path in files:
         try:
@@ -324,7 +348,10 @@ def cite(old, road, done, files):
 
         def sub(match, path=path):
             nonlocal changed, same
-            result = retarget(match, mapping, len(old))
+            if match.group("name") not in places:  # no old Done page: left as is
+                same += 1
+                return match.group(0)
+            result = retarget(match, *places[match.group("name")])
             if result is None:
                 failed.append(f"{path}: {match.group(0)}")
                 return match.group(0)
@@ -351,11 +378,35 @@ def cite(old, road, done, files):
     return 0
 
 
+def old_done_page(given, done):
+    """The Done page before the move: FILE, else HEAD's copy, else empty."""
+    if given:
+        return Path(given).read_text(encoding="utf-8").split("\n")
+    out = subprocess.run(
+        ["git", "ls-files", "--full-name", "--", done.name],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=done.resolve().parent,
+    )
+    if out.returncode or not out.stdout.strip():
+        return []
+    shown = subprocess.run(
+        ["git", "show", f"HEAD:{out.stdout.splitlines()[0]}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=done.resolve().parent,
+    )
+    return shown.stdout.split("\n") if shown.returncode == 0 else []
+
+
 def main(argv):
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--map", metavar="OLD")
     parser.add_argument("--cite", metavar="OLD")
+    parser.add_argument("--old-done", metavar="FILE")
     parser.add_argument("--in", dest="files", nargs="+")
     parser.add_argument("paths", nargs="*")
     args = parser.parse_args(argv)
@@ -368,7 +419,8 @@ def main(argv):
         page = done.read_text(encoding="utf-8").split("\n")
         if args.cite:
             files = [Path(f) for f in args.files] if args.files else None
-            return cite(old, road, page, files or cite_files(ROOT, []))
+            before = old_done_page(args.old_done, done)
+            return cite(old, road, page, files or cite_files(ROOT, []), before)
         mapping = line_map(old, road, page)
         for number in sorted(mapping):
             print(number, *mapping[number])

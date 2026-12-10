@@ -122,6 +122,7 @@ def main():
         assert page.index("Late bullet") > page.index("third line")
 
         citations(script, root)
+        done_citations(script, root)
 
 
 def citations(script, root):
@@ -172,6 +173,43 @@ def citations(script, root):
     assert row1.endswith(f"docs/Roadmap.md:{places[at('* ⬜ **Open')][1]}"), row1
     assert row2.split(" and ")[0].startswith("Done.md:"), row2  # split: most is Done
     assert f"Done.md:{places[at('  closes.')][1]}-~" in row2, row2
+
+
+def done_citations(script, root):
+    """--cite also follows the Done page's own lines when a group grows."""
+    roadmap, done = root / "R2.md", root / "D2.md"
+    roadmap.write_text(ROADMAP, encoding="utf-8")
+    assert run(script, roadmap, done).returncode == 0
+    old_roadmap, old_done = root / "old2.md", root / "olddone2.md"
+    old_roadmap.write_text(roadmap.read_text(encoding="utf-8"), encoding="utf-8")
+    old_done.write_text(done.read_text(encoding="utf-8"), encoding="utf-8")
+    lines = done.read_text(encoding="utf-8").split("\n")
+    target = next(n for n, x in enumerate(lines, 1) if x.startswith("* 🟩 **Another"))
+    # a second item joins an earlier group, so the later group moves down
+    roadmap.write_text(
+        roadmap.read_text(encoding="utf-8").replace(
+            "* ⬜ **Open bullet.** Nothing yet.\n",
+            "* ⬜ **Open bullet.** Nothing yet.\n* 🟩 **Late bullet.** Now done.\n",
+        ),
+        encoding="utf-8",
+    )
+    assert run(script, roadmap, done).returncode == 0
+    shifted = next(
+        n
+        for n, x in enumerate(done.read_text(encoding="utf-8").split("\n"), 1)
+        if x.startswith("* 🟩 **Another")
+    )
+    assert shifted > target, (shifted, target)
+    note = root / "note2.md"
+    note.write_text(f"see docs/Done.md:{target - 2}-{target}\n", encoding="utf-8")
+    cited = run(
+        script, "--cite", old_roadmap, roadmap, done, "--old-done", old_done,
+        "--in", note,
+    )  # fmt: skip
+    assert cited.returncode == 0, cited
+    assert "1 citations rewritten" in cited.stdout, cited
+    expect = f"see docs/Done.md:{shifted - 2}-{shifted}\n"
+    assert note.read_text(encoding="utf-8") == expect, note.read_text()
 
 
 main()
