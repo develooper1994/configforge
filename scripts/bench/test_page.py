@@ -196,6 +196,25 @@ class PrintSpeedTest(unittest.TestCase):
         self.assertIn("\u2260", table)
         self.assertIn("cJSON stores numbers as double", table)
 
+    def test_without_a_configforge_cell_each_writer_shows_its_own_speed(self):
+        cells = []
+        for doc in ("mixed", "numbers-edge"):
+            cells += [{"lib": "yyjson", "doc": doc, "mib_s": 700.0},
+                      {"lib": "rapidjson", "doc": doc, "mib_s": 500.0, "exact": True},
+                      {"lib": "cjson", "doc": doc, "mib_s": 300.0,
+                       "exact": doc != "numbers-edge"}]
+        text = self.block(*cells)
+        table = text.split("#### Print speed (MiB/s of output)")[1].split("####")[0]
+        self.assertNotIn("None in the latest runs.", table)
+        self.assertIn("| JSON | `mixed` | 16 | yyjson | 700.0 |", table)
+        self.assertIn("| JSON | `numbers-edge` | 16 | rapidjson | 500.0 |", table)
+        self.assertIn("| JSON | `mixed` | 16 | cjson | 300.0 |", table)
+        self.assertNotIn("| JSON | `numbers-edge` | 16 | cjson |", table)
+        self.assertIn("\u2260", table)
+        self.assertIn("cJSON stores numbers as double", table)
+        self.assertNotIn("| ConfigForge", table)
+        self.assertNotIn("%", table)
+
 
 if __name__ == "__main__":
     unittest.main()
