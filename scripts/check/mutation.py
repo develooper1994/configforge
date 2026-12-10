@@ -33,6 +33,11 @@ import subprocess
 import sys
 import time
 
+try:
+    import resource
+except ImportError:  # Windows: no limits, and Mull does not run there
+    resource = None
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 COSTS = os.path.join(HERE, "mutation-costs.txt")
 CONFIG = os.path.join(HERE, "mull.yml")
@@ -53,6 +58,19 @@ KILLED = frozenset({FAILED, TIMEDOUT, CRASHED, ABNORMAL_EXIT, FAIL_FAST})
 SKIPPED = frozenset({"unit.test_lanes_swar_all"})
 DEFAULT_COST = 60
 UNMUTATED_LIMIT = 300
+# Each process under mull-runner (the runner and every mutant it starts)
+# is held to these, so that a mutant that allocates or writes without end
+# fails alone instead of taking the CI runner down with it.
+MEMORY_LIMIT = 3 << 30
+FILE_LIMIT = 256 << 20
+
+
+def limit_resources():
+    if resource is None:
+        return
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_LIMIT, FILE_LIMIT))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 COMPONENT = re.compile(r"(?:^|/)lib/([^/]+)/src/")
 
 
@@ -169,6 +187,7 @@ def run_mull(test, out, workers):
         cwd=test["cwd"],
         env=environment(test, {"MULL_CONFIG": CONFIG}),
         check=False,
+        preexec_fn=limit_resources if resource is not None else None,
     )
     return done.returncode, time.monotonic() - start
 
