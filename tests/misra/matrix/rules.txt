@@ -1,0 +1,4 @@
+# A three-rule fixture for matrix.generate: ids only.
+R.1.3 | rule | no
+R.5.5 | rule | yes
+R.8.4 | rule | yes

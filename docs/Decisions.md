@@ -127,6 +127,7 @@ gets reopened every six months.
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
 | D-150 | The serialization sources: one helper once, a printer apart | serialize, layout | **Decided** |
 | D-151 | The public headers take no backlog; a deviation there is one a user adopts, listed | `include/`, `gate.misra` | **Decided** |
+| D-152 | The MISRA matrix is generated, and says what no tool sees | `docs/compliance/Matrix.md`, `gate.misramatrix` | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | D-115 | The flags of a changed key | diff, definitions | **Decided** |
@@ -5567,6 +5568,14 @@ leading UTF-8 BOM, while Java includes U+FEFF in the first key.
 **Status.** Built: L-12a.
 
 **Tests.** `misra.compare`.
+
+## D-152 — The MISRA matrix is generated, and says what no tool sees
+
+**Question.** What a matrix holds, and how it stays true. **Options.** (1) a table written by hand; (2) a table generated from the record, a gate comparing; (3) the record extended with a clean-rule line for every rule. **Decision.** Option 2, as `docs/Limits.md` is kept (`scripts/generate/limits.cmake`, `gate.limits`): `scripts/generate/misra_matrix.cmake` reads `docs/compliance/deviations.txt` and `docs/compliance/rules.txt` (the 200 rules and 21 directives of MISRA C:2012 with Amendments 1 to 4, by number only, with a column that says whether cppcheck's Python addon dispatches a check for each) and writes `docs/compliance/Matrix.md`. A status is one of: `ignored` (the record's `ignore` line: judged where the program is whole), `backlog` (some `backlog` line for the rule: reports and files counted), `deviation` (some `deviation` line; the record's reason, its first sentence), `tool` (the addon is wrong), `clean` (a dispatched addon rule has no recorded finding for the measured profile; not a conformance claim), `not checked` (the addon does not establish coverage; the cell says `review`). A rule with lines of two kinds shows the stricter first (`backlog`, then `deviation`, then `tool`). `gate.misramatrix` regenerates the page and fails, naming the first differing line, when it differs; when `cppcheck` is on the path it also fails when the addon column disagrees with the numbers the installed addon passes to `executeCheck`. Option 3 was rejected: 221 lines of "clean" in the record would be a second place to keep in step. Numbers only: the category and title are the publisher's text. **Compatibility.** None.
+
+**Status.** Built: L-12b.
+
+**Tests.** `matrix.generate`, `gate.misramatrix`.
 
 ## D-113 — A unit on an int definition
 

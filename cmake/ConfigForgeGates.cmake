@@ -189,6 +189,12 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateLimits.cmake)
+  # The MISRA matrix is the record and the rule list, regenerated (D-152).
+  add_test(
+    NAME gate.misramatrix
+    COMMAND
+      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
+      ${CMAKE_SOURCE_DIR}/cmake/gates/GateMisraMatrix.cmake)
   # Only a build with the default test surface can check default-test names.
   cf_profile_parse("${CMAKE_SOURCE_DIR}/cmake/profiles/default.cmake"
                    trace_default)
