@@ -83,8 +83,8 @@ CF_API char* const* cf_platform_environ(void);
  * capability query, a socket test, the non-blocking flag, and a read and
  * a write each bounded by a time. POSIX, and Windows 10 and later, where
  * the int holds the SOCKET, the mode is left alone (it cannot be read
- * back) and the write is overlapped so that its wait is bounded (C-10c-m);
- * the none platform says no. The channel is a part behind an interface
+ * back) and each send is bounded by SO_SNDTIMEO, read back and restored
+ * (C-10c-m); the none platform says no. The channel is a part behind an interface
  * (D-229).
  * ------------------------------------------------------------------ */
 

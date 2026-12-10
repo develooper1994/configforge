@@ -253,7 +253,7 @@
 - typedef cf_diff_fn 984
 - struct cf_serve_options 1059-1063
 - #define CF_SERVE_OPTIONS_INIT 1066
-- typedef cf_watcher 1303
+- typedef cf_watcher 1305
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
@@ -1493,9 +1493,9 @@
 - cf_platform_fd_is_socket 969-978
 - cf_platform_fd_nonblock 983-987
 - cf_platform_fd_read 991-1017
-- cf_platform_fd_write 1026-1079
-- cf_platform_has_preferences 1083-1085
-- cf_platform_preferences_walk 1087-1102
+- cf_platform_fd_write 1027-1077
+- cf_platform_has_preferences 1081-1083
+- cf_platform_preferences_walk 1085-1100
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30
