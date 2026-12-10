@@ -182,6 +182,9 @@ static int pull_body(char* answer, size_t used) {
     length = used - (size_t)(body + 4 - answer);
     for (header = line + 2; header < body; header = line + 2) {
         line = strstr(header, "\r\n");
+        if (line == NULL) { /* unreachable: body ends in CRLF; for the analyzer */
+            break;
+        }
         if ((size_t)(line - header) >= sizeof "Content-Length:" - 1 &&
             strncasecmp(header, "Content-Length:", sizeof "Content-Length:" - 1) == 0) {
             unsigned long value;
