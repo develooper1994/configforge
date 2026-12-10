@@ -117,11 +117,11 @@
 - typedef cf_flatten_len 52
 - typedef cf_flatten_len 54
 - struct cf_flatten_frame 58-62
-- struct cf_flatten 66-102
-- #define CF_HOOK_INCLUDE 110
-- #define CF_HOOK_IMPORT 111
-- struct cf_flatten_hook 112-117
-- typedef cf_emit_pred 198
+- struct cf_flatten 66-109
+- #define CF_HOOK_INCLUDE 117
+- #define CF_HOOK_IMPORT 118
+- struct cf_flatten_hook 119-124
+- typedef cf_emit_pred 205
 `lib/config/include/configforge/cf_image.h`
 - #define CONFIGFORGE_CF_IMAGE_H 25
 - #define CF_IMAGE_MAGIC_0 36
@@ -340,36 +340,35 @@
 - fl_begin_array 189-209
 - fl_charge 213-224
 - fl_split 230-281
-- fl_value 284-349
-- fl_scalar 351-354
-- fl_number 356-359
-- fl_end 361-400
-- fl_reserve_text 402-426
-- fl_reserve_work 430-432
-- cf_flatten_init 434-456
-- cf_flatten_sink 458-460
-- cf_flatten_lists 462-466
-- cf_decode_budget 468-473
-- cf_flatten_budget 475-480
-- cf_flatten_decode 486-514
-- all_digits 552-563
-- seg_len 566-573
-- count_value 580-594
-- index_value 600-615
-- group_is_array 644-698
-- struct emit_ctx 700-703
-- included 705-713
-- any_included 718-727
-- run_end 731-746
-- fl_key_fail 757-765
-- too_deep 767-770
-- emit_group 784-811
-- emit_table 813-875
-- emit_array 880-933
-- cf_doc_emit 935-937
-- cf_doc_emit_where 939-958
-- cf_doc_emit 962-964
-- cf_doc_emit_where 966-974
+- fl_scalar 283-348
+- fl_number 350-361
+- fl_end 363-402
+- fl_reserve_text 404-428
+- fl_reserve_work 432-434
+- cf_flatten_init 436-458
+- cf_flatten_sink 460-462
+- cf_flatten_lists 464-468
+- cf_decode_budget 470-475
+- cf_flatten_budget 477-482
+- cf_flatten_decode 488-516
+- all_digits 554-565
+- seg_len 568-575
+- count_value 582-596
+- index_value 602-617
+- group_is_array 646-700
+- struct emit_ctx 702-705
+- included 707-715
+- any_included 720-729
+- run_end 733-748
+- fl_key_fail 759-767
+- too_deep 769-772
+- emit_group 786-813
+- emit_table 815-877
+- emit_array 882-935
+- cf_doc_emit 937-939
+- cf_doc_emit_where 941-960
+- cf_doc_emit 964-966
+- cf_doc_emit_where 968-976
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49

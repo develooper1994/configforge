@@ -280,10 +280,9 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     return f->failed ? CF_FALSE : CF_TRUE;
 }
 
-/* A scalar; `lit` is a typed number's literal, or NULL (D-241). */
-static cf_bool fl_value(cf_flatten* f, const char* name, size_t n, const cf_value* v,
-                        cf_bool textual, const cf_loc* at, const char* lit,
-                        size_t litlen) {
+static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual, const cf_loc* at) {
+    cf_flatten* f = (cf_flatten*)ctx;
     size_t      saved;
     char        where[CF_KEY_MAX];
     const char* at_text = NULL;
@@ -333,8 +332,8 @@ static cf_bool fl_value(cf_flatten* f, const char* name, size_t n, const cf_valu
     if (textual) {
         ok = cf_ks_add_text(f->ks, f->path, f->plen, f->rank, v->u.t.p, v->u.t.n,
                             at_text);
-    } else if (lit != NULL) {
-        ok = cfi_ks_add_number(f->ks, f->path, f->plen, f->rank, v, lit, litlen,
+    } else if (f->lit != NULL) { /* fl_number's, for this call only (D-241) */
+        ok = cfi_ks_add_number(f->ks, f->path, f->plen, f->rank, v, f->lit, f->litlen,
                                at_text);
     } else {
         /* Typed, and still written by somebody: a JSON string can
@@ -348,14 +347,17 @@ static cf_bool fl_value(cf_flatten* f, const char* name, size_t n, const cf_valu
     return ok;
 }
 
-static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                         cf_bool textual, const cf_loc* at) {
-    return fl_value((cf_flatten*)ctx, name, n, v, textual, at, NULL, 0);
-}
-
 static cf_bool fl_number(void* ctx, const char* name, size_t n, const cf_value* v,
                          const char* text, size_t len, const cf_loc* at) {
-    return fl_value((cf_flatten*)ctx, name, n, v, CF_FALSE, at, text, len);
+    cf_flatten* f = (cf_flatten*)ctx;
+    cf_bool     ok;
+
+    f->lit    = text;
+    f->litlen = len;
+    ok        = fl_scalar(ctx, name, n, v, CF_FALSE, at);
+    f->lit    = NULL;
+    f->litlen = 0;
+    return ok;
 }
 
 static cf_bool fl_end(void* ctx) {
