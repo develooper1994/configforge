@@ -530,7 +530,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-4a
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (20d3703)
 * **decided**:
   * **Decided (whether to build it): B, unless F-4a's finding names a want the filters do not meet; then A, for that want only** (the Roadmap's own condition). **B**: F-4a's filters are the answer and the Roadmap item is closed with them (step 1). **A**: the command below, built by steps 2-8. Which one applies is read from F-4a's finding, not asked. Rejected: A whatever F-4a found (a second way to draw what jq already draws, with nothing to show it is wanted); B whatever F-4a found (a want the filters cannot meet would stay unmet).
   * If built (A): the command `configforge doctor graph <report> [--format dot|mermaid] [--key K] [--redact-all]`, in `tools/doctor/doctor.c` beside `history` (line 502), `dot` the default; the edges of F-4a's list and no other; `--key K` limits the graph to the keys reachable from `K` through references and renames; a node is a key name or `source:<name>`; a key that is sensitive is drawn (its name is not a secret) and has no `written` edge (a blind report has none); no value is ever printed (D-86: the same tests `doctor.redact` and `doctor.marker` run over the output with a marked secret). Exit codes as the other commands (`docs/Doctor.md:555-572`): 0 drawn, 1 a report it cannot read, 2 usage. Output is sorted (edges by source then target) so two runs are equal. Written by the library's own report reader (`cf_doctor_*`, `docs/Doctor.md:288-300`), not by a second JSON reader.
