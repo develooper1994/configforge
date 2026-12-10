@@ -8,10 +8,6 @@
 # entries it was just handed, so i < count and the keyspace is resolved.
 NULLPTR_DEREFERENCE lib/config/src/bridge/flatten.c emit_group
 
-# def_check, called two lines above, refuses a descriptor whose key is
-# NULL (its first test); Infer does not carry that through the call.
-NULLPTR_DEREFERENCE lib/config/src/core/define.c cf_define
-
 # a->n <= CF_BIG_LIMBS is the number's invariant and the lines above clamp
 # a->n to CF_BIG_LIMBS - limbs, so i + limbs < CF_BIG_LIMBS; Infer has no
 # bound for a field.
@@ -36,6 +32,9 @@ USE_AFTER_FREE lib/platform/src/posix/file.c cf_platform_fopen
 # (sizeof the member) or into a block of n + 1 bytes; Infer does not
 # carry the switch's choice of store and room through cf_error_set and
 # cf_error_copy, so every caller is reported with "Size: 8" or "Size: 32".
+# cf_error_clear passes n = 0, which takes the branch that writes nothing.
+BUFFER_OVERRUN_L2 lib/base/src/error.c cf_error_clear
+BUFFER_OVERRUN_L2 lib/config/src/bridge/file.c file_hint
 BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c bad
 BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c cf_image_load
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c app_files_refuse
@@ -72,3 +71,4 @@ BUFFER_OVERRUN_L2 lib/config/src/core/live.c live_build
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_cli_expand
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_cli
 BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_env
+BUFFER_OVERRUN_L2 lib/serialize/src/compose.c compose_decode

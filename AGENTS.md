@@ -51,6 +51,8 @@ manager, and the rest of the card is still yours to finish.
 
 Claude works on this repository at the same time, from the cloud: before
 taking a card, read and follow `CLAIMS.md` (claim a card there first).
+Before your usage runs out, leave the pause note of `CLAIMS.md` rule 5;
+back with a fresh allowance, say so there and ask for work.
 
 
 When the manager runs you in a loop, `.claude/worktrees/deputy/` holds

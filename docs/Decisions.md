@@ -135,6 +135,7 @@ gets reopened every six months.
 | D-123 | A running program answers one request for its report on a descriptor its own loop accepted | diagnostics, platform | **Decided** |
 | D-124 | A program's files are read from where its platform keeps them, on request | sources, platforms | **Decided** |
 | D-222 | A unit is an open value: a name, a parser, a formatter and its own options; a program defines its own | `cf_numeric.h`, `cf_def.unit` | **Decided** |
+| D-229 | Platform report channel and private Doctor pull | `cf_serve_report`, `doctor pull` | **Decided** |
 | D-230 | Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default | public options structs, `gate.options` | **Decided** |
 | D-231 | The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY` | platform, build options, CI | **Decided** |
 | D-232 | Every public function states one failure guarantee; the library never ends the program | public headers, `docs/Guarantees.md`, `gate.guarantees` | **Decided** |
@@ -2914,11 +2915,12 @@ program's choice: a check that turned every `static const` Key into a
 compile error would change what a C++11 program that builds already
 says (D-72).
 
-The compile-time refusal and wrapper cases depend on the selected language
-features. `gen.refused.c11` is absent from forced-portable builds and
-`unit.test_wrapper_cxx20` requires C++20 library support. The portable
-trace leaves the combined mapping on its TODO list; these tests are
-still run in the configurations that register them.
+The trace names the runtime check, C/C++ key-validation parity and
+representative compiler refusals for C11 and C++11. The configuration scopes
+match the registration conditions. The generator, later C++ standards and
+Rust have separate coverage; the six names do not stand in for those runs.
+
+**Tests.** `unit.test_define`, `unit.test_wrapper_access`, `unit.refused.key1.cxx11` [cxx-eleven], `unit.refused.key2.cxx11` [cxx-eleven], `unit.refused.define1.c11` [c-eleven-nonportable], `unit.refused.define3.c11` [c-eleven-nonportable].
 
 **Held to.** `test_wrapper_access` compares `cf::key_is_valid` with
 `cf_key_valid` key by key, and is compiled as C++98, 11, 14 and 17; the
@@ -5846,6 +5848,39 @@ feature is only a macro that is empty under C89.
    faults also check that each failure returns the right code.
 
 **Tests.** `gate.nodiscard`, `consumer.nodiscard`, `unit.test_reason`.
+
+## D-229 — The report channel is a platform part; Doctor pulls from a Unix socket or a private TCP endpoint
+
+**Question.** Can a running program expose its value-blind report without
+putting a listener, address policy or another reporting API in the library?
+
+**Options.** A library-owned server would take over connection ownership.
+A Windows named pipe would introduce a second wire and address syntax. A
+portable descriptor interface keeps the public call and the report wire the
+same; the program still accepts and closes the connection (D-123).
+
+**Decision.** The maintainer chose the descriptor interface on 2026-11-26
+and the Windows Unix-domain socket rather than a named pipe on 2026-11-27
+(see the organiser's answers on C-10a and C-10c-m). The library serves the
+report over the descriptor provided by the program. POSIX is shipped.
+Windows Unix-domain support is an open implementation card (C-10c-m), not
+part of the shipped POSIX path.
+
+Doctor pulls from `unix:`, `http://` or `tcp:`. TCP connects only to
+resolved loopback or private addresses; the client does not use TLS,
+credentials or proxies and does not follow redirects. The two options
+retain the Unix defaults: `--timeout` is 10 seconds for connecting and
+response waits, not synchronous DNS, and `--max-size` is 16777216 bytes
+including headers. An explicit zero removes the corresponding limit.
+See [Doctor](Doctor.md) for command details.
+
+**Status.** Decided; C-10a, C-10b and the POSIX pull code for C-10d-m are
+implemented. C-10c-m remains open.
+
+**Tests.** `unit.test_serve`, `doctor.pull` [unix-doctor-report], `doctor.pull.tcp` [unix-doctor-report].
+
+The scoped pull tests exercise the POSIX transports only. They are not a
+claim about Windows socket support.
 
 ## D-230 — Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default
 

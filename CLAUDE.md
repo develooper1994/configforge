@@ -75,6 +75,8 @@ directory, a second worktree).
 
 - `CLAIMS.md`: which agent (Claude, Codex) carries which card; claim
   a card there before taking it.
+  Before a usage limit runs out, leave its pause note (rule 5); back
+  with a fresh allowance, say so there and ask for work.
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
   index of cards in order. `docs/plan/*.md`: the cards.
   `docs/plan/A-architecture.md`: the layers decided on 2026-11-19
@@ -134,6 +136,10 @@ You carry out one card of docs/Plan.md, alone.
 - Documentation-only changes go straight to `main`. Pushing to `main`
   bypasses the required CI checks with the maintainer's rights: fine for
   documents; code goes through the loop's branch and CI first.
+- Tools are named, not pinned (maintainer, 2026-12-10): GCC is GCC,
+  whatever its version, and Claude and Codex use every tool the same way.
+  A record a tool writes (sizes, the bench baseline) is refreshed from
+  CI's log, where the job prints it.
 - Formatting is clang-format 22 (CI's). A machine without it formats
   with what it has and lets CI judge.
 - Tokens (measured 2026-11-23, docs/Maintaining.md "Where the tokens

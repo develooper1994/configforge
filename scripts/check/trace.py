@@ -16,9 +16,15 @@ SCOPED_TESTS = {
     "gate.amalgamation": "non-msvc",
     "gate.install": "non-msvc-unix",
     "doctor.action": "unix-bash",
+    "doctor.pull": "unix-doctor-report",
+    "doctor.pull.tcp": "unix-doctor-report",
     "check.warning_flags": "native-gnu-warnings",
     "python.binding": "shared-python-ini",
     "unit.test_c11": "c-eleven-nonportable",
+    "unit.refused.define1.c11": "c-eleven-nonportable",
+    "unit.refused.define3.c11": "c-eleven-nonportable",
+    "unit.refused.key1.cxx11": "cxx-eleven",
+    "unit.refused.key2.cxx11": "cxx-eleven",
     "conformance.properties_java": "properties-java",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())
