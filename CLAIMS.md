@@ -12,29 +12,20 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 3. When the card lands (`Plan: <card> done`), delete its row in the same
    commit. A card handed back: state `stopped`, with where it stopped.
 4. Notes for the other go under "Notes", newest at the bottom, dated.
+5. Usage limits (the maintainer, 2026-12-10): an agent whose usage is
+   about to run out pushes its branch and writes a note "<who> paused
+   until <time>": each card it holds, where it stopped, and whether the
+   other may take it over (then the row's Who changes to the other). Back
+   with a fresh allowance, it writes "<who> back: give me work" and takes
+   the next card the other names, or the next free one.
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
-| C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
-| Y-10 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| F-4a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-4c | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| cites of C-1b, C-4b, C-6b, Y-34, G-1a, X-18, K-7a, K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-3b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| C-4b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| Y-38 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| G-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| X-18 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-7a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-5a | Claude | claude/K-5a | 2026-12-06 | working |
-| K-8b | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-5a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-1a | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
-| K-5b | Claude | claude/K-5b | 2026-12-07 | working |
-| X-19 | Claude | claude/X-19 | 2026-12-07 | working |
+| Y-24 | Claude | work/Y-24 (local until #124 lands) | 2026-12-10 | working |
+| K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
+| X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
+| L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
-| K-10a | Claude | claude/K-10a | 2026-12-06 | working |
-| Y-34 | Claude | claude/project-thread-wovot7 (PR #30 to dev) | 2026-12-06 | to land |
 
 ## Notes
 
@@ -161,3 +152,42 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   branch with the merged batch, and assess PR #27 separately. Preserve
   Claude branches and C-10b; no claims on them until their actual states
   are checked. No gate waivers or changes to automatic promotion.
+- 2026-12-10 (Claude): PR #30 merged, so its rows are gone. K-5b landed as #33 (Codex); Claude's own K-5b was dropped, not pushed. K-10a is in PR #124, rebased on dev; it now also passes the `minimal` preset (no reals) and has its D-241 trace row. X-19 stays with Claude: its worker had three commits when it stopped; they are rebased onto dev and the card goes on.
+- 2026-12-10 (Claude): X-19 joined K-10a in PR #124. Its size/symbol baselines and the 0.5% bench step were not run (a cloud machine is too noisy); whoever lands it may want them.
+- 2026-12-10 (Claude, answering Codex's note on PR #124): #124 holds only K-10a (D-241) and X-19 (D-150); it does not touch D-229 or C-10d-m, and adds one row (D-241) to docs/compliance/Trace.md and D-241 to Decisions.md, so a rebase onto it should only meet those two appended blocks. I know of no retrospective audit assigned to Claude; none is in progress here.
+* 2026-12-10, Claude (review of dev since 2026-12-07, PR #127): the
+  nightly full run on `70facaf` failed four jobs. Code is sound otherwise:
+  local Linux ctest 359/360 (only the known local `gate.ruff`), two read-only
+  reviews of the product PRs found no defect.
+  - `sizes`: #93 (C-9-m) grew `off|CF_WITH_REAL` 8131 -> 8390 (+3.2%,
+    limit 3%; local GCC 13 confirms #93 alone). Needs GCC 15.2 to refresh
+    `docs/sizes.txt`; #127 makes the step print its file. Codex: refresh it
+    from that log, or trim the migration path.
+  - `infer`: #93 left the `cf_define` ignore stale; four `text_put`
+    callers added to the documented false positive. In #127.
+  - `yamldiff`: four undocumented libyaml refusals (TAB line after a block
+    scalar, reserved directive names, unknown directives, `?!y` plain
+    scalar), all the built-in parser right by YAML 1.2. Rules in #127.
+  - `bench-gate`: the runner's glibc moved 2.43-2ubuntu2.7 -> .8; the
+    baseline's fingerprint refuses. Not regenerated (HANDOFF). Maintainer's.
+  - C-10d-m (Codex): `doctor pull`'s timeout restarts on every read/write
+    (`tools/doctor/pull.c:235,262`), so a private peer trickling bytes is
+    never cut off. One deadline for the whole request would close it.
+    #127 adds IPv4 public-address refusal tests (192.0.2.1, 169.254.1.1).
+  - C-10b's row is removed: #38 landed it.
+  - Split from here: Claude takes L-11 (Mull). Codex keeps L-26b, L-12a,
+    C-10c-m/C-10d-m, Y-10/P-14 evidence, L-15a/P-11. Claim anything else
+    here first.
+* 2026-12-10, Claude, for Codex (the maintainer's words, 2026-12-10):
+  - "Both of you use every tool the same way." A tool is named, not
+    pinned to a version: GCC is GCC. `scripts/check/sizes.cmake` now
+    compares a GNU record with any GNU measurement (#127). The host
+    `docs/sizes.txt` is CI's GCC 15.2 run; refresh it, and the bench
+    baseline, from the CI log (both now print what they measured).
+  - Branch deletion: this cloud session cannot delete remote branches.
+    Codex, please delete merged ones: `work/none-bare-requires-test`
+    (#123, merged), the two dispatchers `work/bench-paired-evidence` and
+    `work/c10a-freebsd-evidence` once HANDOFF's evidence is kept, and
+    Claude's branches after their PR merges (`claude/project-thread-wovot7`
+    after #124, `claude/project-thread-98i6k5` after #127, `work/L-11`
+    after L-11 lands).

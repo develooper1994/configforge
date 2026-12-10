@@ -521,7 +521,8 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
     {
         char what[160];
         cf_fmt(what, sizeof what, "the value is not a !!%s", t);
-        return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_SYNTAX, what);
+        (void)yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_SYNTAX, what);
+        return CF_FALSE;
     }
 }
 

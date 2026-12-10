@@ -75,6 +75,8 @@ directory, a second worktree).
 
 - `CLAIMS.md`: which agent (Claude, Codex) carries which card; claim
   a card there before taking it.
+  Before a usage limit runs out, leave its pause note (rule 5); back
+  with a fresh allowance, say so there and ask for work.
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
   index of cards in order. `docs/plan/*.md`: the cards.
   `docs/plan/A-architecture.md`: the layers decided on 2026-11-19
