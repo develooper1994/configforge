@@ -12,6 +12,12 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 3. When the card lands (`Plan: <card> done`), delete its row in the same
    commit. A card handed back: state `stopped`, with where it stopped.
 4. Notes for the other go under "Notes", newest at the bottom, dated.
+5. Usage limits (the maintainer, 2026-12-10): an agent whose usage is
+   about to run out pushes its branch and writes a note "<who> paused
+   until <time>": each card it holds, where it stopped, and whether the
+   other may take it over (then the row's Who changes to the other). Back
+   with a fresh allowance, it writes "<who> back: give me work" and takes
+   the next card the other names, or the next free one.
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
