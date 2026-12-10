@@ -66,6 +66,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The Roadmap's finished items are on `docs/Done.md` (G-2).
 - `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
 - The writers are files of their own and a read-only build links none (X-19, D-150).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
