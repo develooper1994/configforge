@@ -408,7 +408,7 @@ static void case_j(const cf_config* c) {
 }
 
 #if CF_PLATFORM_WIN32
-/* k: a peer that reads nothing bounds the write on each kind of socket: the
+/* k: a peer that reads nothing bounds each write on each kind of socket: the
    default (overlapped) one, one made without WSA_FLAG_OVERLAPPED, and a
    non-blocking one. The program's SO_SNDTIMEO is there again after the call. */
 static void case_k(void) {
@@ -421,8 +421,9 @@ static void case_k(void) {
         DWORD     after = 0;
         int       size  = (int)sizeof after;
         u_long    on    = 1;
-        ULONGLONG start;
-        cf_bool   wrote;
+        ULONGLONG worst = 0;
+        cf_bool   wrote = CF_TRUE;
+        int       tries;
 
         pair_of(sv, kind == 1);
         if (sv[0] == -1 || sv[1] == -1) {
@@ -435,10 +436,17 @@ static void case_k(void) {
         check(setsockopt(T_SOCK(sv[0]), SOL_SOCKET, SO_SNDTIMEO, (const char*)&mine,
                          (int)sizeof mine) == 0,
               "k: the program's send timeout");
-        start = GetTickCount64();
-        wrote = cf_platform_fd_write(sv[0], big, sizeof big, 300);
+        /* Windows may take a whole send past SO_SNDBUF into its buffers: the
+           calls go on until one finds no room. */
+        for (tries = 0; tries < 64 && wrote; ++tries) {
+            ULONGLONG start = GetTickCount64();
+            ULONGLONG spent;
+            wrote = cf_platform_fd_write(sv[0], big, sizeof big, 300);
+            spent = GetTickCount64() - start;
+            worst = spent > worst ? spent : worst;
+        }
         check(!wrote, "k: a peer that reads nothing is a false return");
-        check(GetTickCount64() - start < 10000, "k: the write stops within its bound");
+        check(worst < 10000, "k: each write stops within its bound");
         check(getsockopt(T_SOCK(sv[0]), SOL_SOCKET, SO_SNDTIMEO, (char*)&after,
                          &size) == 0 &&
                   after == mine,
