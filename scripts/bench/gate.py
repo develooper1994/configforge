@@ -17,7 +17,7 @@ of ConfigForge at 4 MiB (bench-gate took 15 minutes at 16, over the card's ten: 
 
 Exit 0: every baseline cell within the limit (or no baseline yet),
 1: a required cell is missing or exceeds 110% of its baseline,
-2: a baseline or count is invalid, 3: the runner's compiler or C library
+2: a baseline or count is invalid, 3: the runner's compiler or C library (by name: a new GCC or glibc release is the same tool)
 differs, so nothing was compared. Wall time never gates.
 """
 
@@ -77,6 +77,29 @@ def toolchain(results):
     }
 
 
+def tool_name(line):
+    """The tool a --version line names, without its version: GCC is GCC
+    and glibc is glibc whatever their release (the maintainer,
+    2026-12-10: tools are named, not pinned)."""
+    low = line.lower()
+    for name, marks in (
+        ("clang", ("clang",)),
+        ("gcc", ("gcc", "g++", "c++ (", "cc (", "free software foundation")),
+        ("glibc", ("glibc", "gnu libc")),
+        ("musl", ("musl",)),
+    ):
+        if any(m in low for m in marks):
+            return name
+    return low.split(" ", 1)[0]
+
+
+def same_tools(old, new):
+    return all(
+        tool_name(old.get(k, "unknown")) == tool_name(new.get(k, "unknown"))
+        for k in ("compiler", "libc")
+    )
+
+
 def write(results_path, baseline_path):
     results = load(results_path)
     try:
@@ -111,7 +134,7 @@ def compare(results_path, baseline_path):
         return 0
     baseline = load(baseline_path)
     old, new = baseline.get("toolchain", {}), toolchain(results)
-    if old != new:
+    if not same_tools(old, new):
         print(
             "bench gate: the baseline is for {}, {}; this runner has {}, {}: "
             "regenerate it with scripts/bench/gate.py --write and commit it".format(old.get("compiler"), old.get("libc"), new["compiler"], new["libc"])
