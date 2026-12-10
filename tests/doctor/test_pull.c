@@ -379,6 +379,18 @@ static void read_capture(const char* path, char* out, size_t cap) {
         check(fgetc(file) == EOF && ferror(file) == 0, "read the entire capture");
         fclose(file);
     }
+#if CF_PLATFORM_WIN32
+    { /* Doctor's streams are in text mode there: compare with "\n" lines. */
+        size_t from = 0;
+        size_t to   = 0;
+        for (; out[from] != '\0'; ++from) {
+            if (out[from] != '\r' || out[from + 1] != '\n') {
+                out[to++] = out[from];
+            }
+        }
+        out[to] = '\0';
+    }
+#endif
 }
 
 /* Guarantee: a rejected target leaves stdout empty and explains the refusal. */
@@ -501,6 +513,9 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
         (void)snprintf(target, sizeof target, "http://localhost:%u", port);
         run_request(doctor, target, listener, cfg, SERVE, 0, timeout, zero);
         check_report();
+        /* An address, not localhost: Windows spends about 2 s on a refused
+           ::1 before it tries 127.0.0.1, and one second is the whole budget. */
+        (void)snprintf(target, sizeof target, "http://127.0.0.1:%u", port);
         run_request(doctor, target, listener, cfg, IDLE, 2, timeout, one);
         check_error("no answer within 1 s");
         run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, cap);
