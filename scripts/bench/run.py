@@ -4,7 +4,7 @@
     run.py --scope quick|full --build <dir> --cfbench <cf_bench>
            [--docs <dir>] [--sizes 1,16,256] [--reps N] [--out <file>]
            [--flags shipped|bare|native] [--mixed-only] [--cold]
-    run.py --check touch|probes --compare <cfb_compare> --cfbench <cf_bench>
+    run.py --check touch|probes|write --compare <cfb_compare> --cfbench <cf_bench>
            --work <dir>
 
 `--build` is the bench/compare build directory (cfb_compare, size/size_*), and
@@ -15,8 +15,11 @@ documents are made once, here, and every library reads the same files.
 `whitespace` and `numbers-edge` documents of each format that has them (the
 table in bench/compare/documents.json) at 4 MiB in speed (9 reps) and count,
 and `mixed` at 1 MiB in speed. `full` is every library and every document:
-speed and count at 1 MiB, speed at 16 and 256 MiB, memory at 16 MiB, the size
-rows once, the probes once.
+speed and count at 1 MiB, speed at 16 and 256 MiB, memory at 16 MiB, print
+speed (`write`, P-11, D-167) of the JSON adapters that have a writer on
+`mixed`, `strings-plain`, `strings-escape` and `numbers-edge` at 16 MiB, the
+size rows once, the probes once. A `write` cell says whether what was written
+is the document it was given (`exact`, by Python's json.load).
 
 The result, schema version 1:
 
@@ -45,6 +48,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 COMPARE = os.path.join(ROOT, "bench", "compare")
 
 QUICK_DOCS = ["mixed", "strings-plain", "strings-escape", "whitespace", "numbers-edge"]
+WRITE_DOCS = ["mixed", "strings-plain", "strings-escape", "numbers-edge"]
 SKIP_TOUCH = ("invalid-late", "yaml-aliases")  # refused by design, or expanded
 COUNTERS = ["containers", "strings", "string_bytes", "numbers", "bools", "nulls"]
 
@@ -150,7 +154,17 @@ def cell(adapter, fmt, doc, size, mode):
     return {"lib": adapter, "format": fmt, "doc": doc, "size_mib": size, "mode": mode}
 
 
-def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_only=False):
+def same_json(a, b):
+    """Whether the JSON files at paths a and b hold equal values (Python's ==)."""
+    try:
+        with open(a, encoding="utf-8") as fa, open(b, encoding="utf-8") as fb:
+            return json.load(fa) == json.load(fb)
+    except (OSError, ValueError, RecursionError, MemoryError):
+        return False
+
+
+def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_only=False,
+              write_adapters=()):
     cells = []
     work = tempfile.mkdtemp(prefix="cfb-run-")
     files = sorted(f for f in os.listdir(docs) if not f.endswith((".idx", ".keys")))
@@ -195,6 +209,9 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
             if (kind == "full" and size == 16 and name == "mixed"
                     and (ad["adapter"], fmt) in lookup_adapters):
                 modes.append("lookup")
+            if (kind == "full" and size == 16 and name in WRITE_DOCS
+                    and (ad["adapter"], fmt) in write_adapters):
+                modes.append("write")
             if lookup_only:
                 modes = [mode for mode in modes if mode == "lookup"]
             for mode in modes:
@@ -212,6 +229,17 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
                     c["instructions"] = instructions(compare, ad["adapter"], path, work)
                 elif mode == "memory":
                     c.update(run_json([compare, "--lib", ad["adapter"], "--doc", path, "--mode", "memory"]))
+                elif mode == "write":
+                    dump = os.path.join(work, "dump.json")
+                    cmd = taskset() + [compare, "--lib", ad["adapter"], "--doc", path,
+                                       "--mode", "write", "--reps",
+                                       str(args.reps or (3 if size >= 256 else 9)),
+                                       "--dump", dump]
+                    c.update(run_json(cmd))
+                    if c.get("accepted") is True:
+                        c["exact"] = same_json(dump, path)
+                    if os.path.exists(dump):
+                        os.remove(dump)
                 elif mode == "lookup":
                     cmd = [compare, "--lib", ad["adapter"], "--doc", path, "--mode", "lookup",
                            "--keys", path + ".keys", "--reps", str(args.reps or 9)]
@@ -368,6 +396,34 @@ def check_touch(compare, cfbench, work):
     return 1 if bad else 0
 
 
+def check_write(compare, cfbench, work):
+    """Every JSON adapter that has a writer writes `json-mixed-1.json` as the
+    same JSON (bench.write)."""
+    docs = os.path.join(work, "write")  # not docs1: bench.touch may run beside it
+    emit_docs(cfbench, docs, [1])
+    path = os.path.join(docs, "json-mixed-1.json")
+    adapters = [ad for ad in adapters_of(compare, "--list-write") if ad["format"] == "json"]
+    bad = 0
+    if not adapters:
+        print("bench.write: no JSON adapter has a writer")
+        bad += 1
+    for ad in adapters:
+        dump = os.path.join(docs, ad["adapter"] + ".json")
+        j = run_json([compare, "--lib", ad["adapter"], "--doc", path, "--mode", "write",
+                      "--reps", "1", "--dump", dump])
+        if j.get("accepted") is not True:
+            print("bench.write: {}: not accepted ({})".format(ad["adapter"], j.get("reason", j.get("failed"))))
+            bad += 1
+        elif not same_json(dump, path):
+            print("bench.write: {}: what it wrote is not the document".format(ad["adapter"]))
+            bad += 1
+        if os.path.exists(dump):
+            os.remove(dump)
+    shutil.rmtree(docs, ignore_errors=True)
+    print("bench.write: %s" % ("failed" if bad else "ok"))
+    return 1 if bad else 0
+
+
 def check_probes(compare):
     """The probe table equals bench/compare/probes.expected (bench.probes)."""
     have = probes(compare)
@@ -390,7 +446,7 @@ def check_probes(compare):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--scope", choices=["quick", "full"])
-    ap.add_argument("--check", choices=["touch", "probes"])
+    ap.add_argument("--check", choices=["touch", "probes", "write"])
     ap.add_argument("--write-probes", action="store_true")
     ap.add_argument("--build")
     ap.add_argument("--compare")
@@ -422,6 +478,9 @@ def main(argv):
         return 0
     if args.check == "probes":
         return check_probes(compare)
+    if args.check == "write":
+        work = args.work or tempfile.mkdtemp(prefix="cfb-check-")
+        return check_write(compare, args.cfbench, work)
     if args.check == "touch":
         work = args.work or tempfile.mkdtemp(prefix="cfb-check-")
         return check_touch(compare, args.cfbench, work)
@@ -445,6 +504,10 @@ def main(argv):
         {(ad["adapter"], ad["format"]) for ad in adapters_of(compare, "--list-lookup")}
         if args.scope == "full" else ()
     )
+    write_adapters = (
+        {(ad["adapter"], ad["format"]) for ad in adapters_of(compare, "--list-write")}
+        if args.scope == "full" and not args.lookup_only else ()
+    )
 
     result = {
         "schema": 1,
@@ -456,7 +519,7 @@ def main(argv):
         "compiler": compiler_info(build, args.flags),
         "libraries": libraries(adapters),
         "cells": run_cells(args, compare, docs, adapters, args.scope, lookup_adapters,
-                           lookup_only=args.lookup_only),
+                           lookup_only=args.lookup_only, write_adapters=write_adapters),
     }
     if args.lookup_only:
         result["selection"] = "lookup-only"

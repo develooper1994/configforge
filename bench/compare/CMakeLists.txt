@@ -255,7 +255,7 @@ if(Python3_Interpreter_FOUND AND CF_BENCH_LIBS)
       ""
       CACHE FILEPATH "cf_bench, to make the documents")
   if(CF_BENCH_CFBENCH)
-    foreach(check touch probes)
+    foreach(check touch probes write)
       add_test(
         NAME bench.${check}
         COMMAND
