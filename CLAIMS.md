@@ -110,6 +110,7 @@ no commit just to pass a message.
 | P-11b | Claude | claude/P-11b | 2026-12-10 | working: compact JSON (D-242), the maintainer asked for it in 2.1.0 |
 | P-11c | Claude | claude/P-11c | 2026-12-10 | working: compact output for TOML, YAML, INI and JSON5 and `codec convert --compact` (D-243), stacked on P-11b |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
+| C-10c-m | Claude | claude/C-10c-m | 2026-12-10 | working: Windows AF_UNIX for cf_serve_report and doctor pull (split agreed on #151) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes

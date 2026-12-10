@@ -428,6 +428,22 @@ def inexact_writes(runs):
     return out
 
 
+def writers_alone(runs, with_ratio):
+    """Rows of the print-speed table for documents where ConfigForge has no
+    write cell (it has no compact writer): each exact writer's own speed, from
+    the latest headline full run. `with_ratio` holds the keys already in a ratio row."""
+    fulls = [r for r in runs if r["kind"] == "full" and headline(r)]
+    if not fulls:
+        return []
+    cells = [c for c in cells_of(fulls[-1], mode="write") if "mib_s" in c and c.get("exact") is not False]
+    cf = {(c["format"], c["doc"], c["size_mib"]) for c in cells if c["lib"] == "configforge"}
+    cf |= set(with_ratio)
+    return sorted(((c["format"], c["doc"], c["size_mib"], c["lib"], c["mib_s"], fulls[-1]["commit"])
+                   for c in cells if c["lib"] != "configforge"
+                   and (c["format"], c["doc"], c["size_mib"]) not in cf),
+                  key=lambda r: (r[0], r[1], -r[4]))
+
+
 def lookup_table(run):
     lookup = [c for c in run.get("cells", [])
               if c.get("mode") == "lookup" and c.get("doc") == "mixed"
@@ -483,7 +499,21 @@ def history_block(runs, base, outdir):
     table("Where ConfigForge is behind", sorted([r for r in non_xml if r[0] < BEHIND], key=lambda r: r[0]), "")
     table("Level", sorted([r for r in non_xml if BEHIND <= r[0] <= AHEAD], key=lambda r: r[0]), "")
     table("Ahead", sorted([r for r in non_xml if r[0] > AHEAD], key=lambda r: -r[0]), "")
-    table("Print speed (MiB/s of output)", sorted(ratios(runs, "write"), key=lambda r: r[0]), "")
+    write_rows = ratios(runs, "write")
+    alone = writers_alone(runs, [r[1] for r in write_rows])
+    if write_rows or not alone:
+        table("Print speed (MiB/s of output)", sorted(write_rows, key=lambda r: r[0]), "")
+    else:
+        out.append("#### Print speed (MiB/s of output)\n")
+    if alone:
+        out.append("ConfigForge has no compact writer, so these documents have no ratio: each "
+                   "library's own speed is listed.\n")
+        out.append("| Format | Document | MiB | Library | MiB/s | Commit |")
+        out.append("| ------ | -------- | --: | ------- | ----: | ------ |")
+        for fmt, doc, size, lib, mib_s, commit in alone:
+            link = f"[`{commit[:7]}`]({base}{commit})" if base else f"`{commit[:7]}`"
+            out.append("| %s | `%s` | %d | %s | %.1f | %s |" % (FORMAT_NAMES[fmt], doc, size, lib, mib_s, link))
+        out.append("")
     out.append("Each library writes the document it has already read, compact, to a buffer in memory; "
                "the speed is the bytes written per second, by that library's own output (D-167).\n")
     out.extend(inexact_writes(runs))
