@@ -26,6 +26,7 @@ SCOPED_TESTS = {
     "unit.refused.key1.cxx11": "cxx-eleven",
     "unit.refused.key2.cxx11": "cxx-eleven",
     "conformance.properties_java": "properties-java",
+    "platform.freestanding": "none-bare",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())
 TEST_RECORD = re.compile(r"^ *Test\s+#\d+:\s+(\S+)", re.MULTILINE)

@@ -203,4 +203,15 @@ trace(1 "D-75: CTest has no test named unit.refused.define1.c11"
 file(APPEND "${BIN}/ctest.txt"
      "  Test #13: unit.refused.key1.cxx11\n  Test #14: unit.refused.define1.c11\n")
 trace(0 "" --scopes=cxx-eleven,c-eleven-nonportable)
+# The ordinary trace gate is not registered under none-bare. Its hosted
+# preset separately runs the exact witness with noTestsAction=error.
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-231 — Platform capability\n**Tests.** `platform.freestanding` [none-bare].\n"
+)
+trace(0 "" --scopes=)
+trace(1 "D-231: CTest has no test named platform.freestanding" --scopes=none-bare)
+file(APPEND "${BIN}/ctest.txt" "  Test #15: platform.freestanding\n")
+trace(0 "" --scopes=none-bare)
+
 trace_cleanup()
