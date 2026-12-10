@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 11:00 UTC. This is a checkpoint, not the live queue. A
+Snapshot: 2026-12-10 12:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -18,7 +18,7 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Last verified state
 
-- Development: `dev` at `dd4491a43c9ec18ce78452c3b40955202d1d97d2`.
+- Development: `dev` at `638fb60596b9e0d7113984f8b8c327ab077827a0`.
   **46/67** version cards are marked done; **45 of those 46** had their
   original acceptance evidence reconciled. Only Y-10 still needs more
   evidence. The two counts measure different things.
@@ -53,15 +53,27 @@ successor should be able to resume from the repository and GitHub alone.
   [#114](https://github.com/develooper1994/configforge/pull/114) corrected
   D-58's packaging contract; it did not map D-58.
 
+## Claude handback
+
+- [#124](https://github.com/develooper1994/configforge/pull/124) is 2.2.0
+  work. [Ordinary CI](https://github.com/develooper1994/configforge/actions/runs/48544695088)
+  passed at `3650277`, including Clang after the tagged-YAML refusal fix.
+  The [review finding](https://github.com/develooper1994/configforge/pull/124#discussion_r4872238037)
+  still needs an optional-codec test fix. Recheck the focused test with
+  and without built-in YAML, and regenerate the trace after refreshing
+  against D-229. X-19 still waits for X-18 and its performance proof.
+- [#127](https://github.com/develooper1994/configforge/pull/127) remains
+  Claude’s audit draft; no benchmark fingerprint or baseline was changed.
+
 ## Where to continue
 
 | Area | Remaining work and evidence to preserve |
 | --- | --- |
-| C-10a / C-10c-m / C-10d-m | C-10a is reconciled: the [FreeBSD 14.4 job](https://github.com/develooper1994/configforge/actions/runs/48496446615/job/148979787045) ran exact `2ec30ff`, `unit.test_serve` with 81 checks and no failures. Linux sanitizer, Windows and macOS ran the same named test and `gate.abi` on the same product tree in #116. C-10c-m still needs its native Windows socket tests. C-10d-m's FreeBSD build fix [#125](https://github.com/develooper1994/configforge/pull/125) is merged. [FreeBSD 14.4](https://github.com/develooper1994/configforge/actions/runs/48529143968/job/149091683140) ran `doctor.pull`, `doctor.pull.tcp` (IPv6 loopback exercised) and `example.serve` on the exact merged tree. The same three passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681585) and [macOS](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681667); [Windows](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681640) passed `doctor.version`, not the POSIX pull tests. C-10d-m remains open until the D-229 decision record is reconciled. |
+| C-10a / C-10c-m / C-10d-m | C-10a is reconciled: the [FreeBSD 14.4 job](https://github.com/develooper1994/configforge/actions/runs/48496446615/job/148979787045) ran exact `2ec30ff`, `unit.test_serve` with 81 checks and no failures. Linux sanitizer, Windows and macOS ran the same named test and `gate.abi` on the same product tree in #116. C-10c-m still needs its native Windows socket tests. C-10d-m's FreeBSD build fix [#125](https://github.com/develooper1994/configforge/pull/125) is merged. [FreeBSD 14.4](https://github.com/develooper1994/configforge/actions/runs/48529143968/job/149091683140) ran `doctor.pull`, `doctor.pull.tcp` (IPv6 loopback exercised) and `example.serve` on the exact merged tree. The same three passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681585) and [macOS](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681667); [Windows](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681640) passed `doctor.version`, not the POSIX pull tests. [D-229 landed in #128](https://github.com/develooper1994/configforge/pull/128) and its scoped trace ran on [Linux](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147940967), [macOS](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147941066) and [Windows](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147941031). The card stays open pending confirmation of the full written ACCEPT steps; selected hosted CI and the targeted FreeBSD proof are not a full-tier run. The connect timeout is shared across resolved addresses; each response wait has its own budget. |
 | Y-10 / P-14 | A [paired hosted run](https://github.com/develooper1994/configforge/actions/runs/48496716482/job/148980695873) used immutable reference `83125f8` and exact `2ec30ff` in the same runner: 80 byte-identical 4 MiB fixtures, 25/25 accepted counts, gate exit 0 and the tracked baseline unchanged. The [scoped ThreadSanitizer job](https://github.com/develooper1994/configforge/actions/runs/48499315878/job/148989375241) passed 201 checks in `unit.test_live` on the same commit. These do not replace the stock CI benchmark gate, which rejects the changed glibc fingerprint. Y-10 also records differences between its written iterations/rollback contract and the implementation. P-14 still has its own Scorecard acceptance steps. Do not generate a baseline from the candidate. |
 | L-26b | [Trace.md](docs/compliance/Trace.md) and [the trace to-do list](scripts/check/trace_todo.txt) are canonical. 12 remained at the checkpoint; D-59 names the rendered-output fixture and D-111 names only the instruction gate's comparison rules. Name tests that actually hold the decision; a build-only target proves no runtime behavior. D-58/D-70 packaging is checked in shared CI; that workflow step is not a named CTest. |
 | L-12a / L-12b / L-12c / L-27 | L-12a is open: last checked public-header finding ledger, 19 rows / 43 reports with pinned Cppcheck 2.19.0. Matching the ledger is not a clean header result. The approved 221-entry scope is in the plan for L-12b; it does not waive L-12a. Follow the dependency order. |
-| G-1b / G-2 | Frozen `main` has 137 decision sections; the current `dev` input has 165. The literal G-1b count and a no-loss split conflict. Do not delete decisions, change the criterion or land the split without the maintainer's choice. G-2 waits. |
+| G-1b / G-2 | Frozen `main` has 137 decision sections; the `dev` at this snapshot has 166. The literal G-1b count and a no-loss split conflict. Do not delete decisions, change the criterion or land the split without the maintainer's choice. G-2 waits. |
 | L-15a / L-15b; P-11 / P-12 | Keep unmeasurable or refused cases visible and out of rankings. L-15a still needs the full evidence required by the card. In P-11, cJSON changed a large integer in both 1 and 16 MiB `numbers-edge` inputs; the specified parsed-JSON equality failed. Do not exclude those inputs or declare the card done; P-12 waits. |
 | F-4b / Y-41-m | F-4b graph behavior for cycles remains open; existing reports refuse cycles before a report exists. Y-41-m is not ready for public activation; a private integer-only trial does not establish the complete expression contract. |
 
