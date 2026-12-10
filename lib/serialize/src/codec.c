@@ -430,6 +430,16 @@ size_t cf_sink_key_limit(const cf_doc_sink* out) {
     return (size_t)CF_KEY_MAX - 1u;
 }
 
+cf_bool cf_sink_number(const cf_doc_sink* out, const char* name, size_t n,
+                       const cf_value* v, const char* text, size_t len,
+                       const cf_loc* at) {
+    if (out->size >= offsetof(cf_doc_sink, number) + sizeof out->number &&
+        out->number != NULL) {
+        return out->number(out->ctx, name, n, v, text, len, at);
+    }
+    return out->scalar(out->ctx, name, n, v, CF_FALSE, at);
+}
+
 cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t keep,
                      size_t need) {
     size_t more;

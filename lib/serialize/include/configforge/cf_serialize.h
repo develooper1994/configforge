@@ -176,6 +176,14 @@ typedef struct cf_doc_sink {
        workspace, grows its key buffer, each growth one reserve_work call,
        and refuses a key past this with CF_REASON_BUDGET. (2.0) */
     size_t key_limit;
+
+    /* Optional: a number with its literal, the `len` bytes the document
+       spelt it with (sign, digits, point, exponent, underscores; no NUL,
+       valid until the call returns). A reader that holds the literal of
+       an int or a real calls this in place of scalar when the sink sets
+       it; a sink without it gets scalar, as before. (2.1, D-241) */
+    cf_bool (*number)(void* ctx, const char* name, size_t n, const cf_value* v,
+                      const char* text, size_t len, const cf_loc* at);
 } cf_doc_sink;
 
 #if CF_INTERNAL_API
@@ -189,6 +197,13 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
    *cap as they were, when the sink lends no workspace or is out of it. */
 CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf,
                                          size_t* cap, size_t keep, size_t need);
+
+/* A typed number to the sink, with its literal: the sink's number when it
+   reaches that member and sets it, otherwise scalar (not textual). */
+CF_NODISCARD CF_API cf_bool cf_sink_number(const cf_doc_sink* out, const char* name,
+                                           size_t n, const cf_value* v,
+                                           const char* text, size_t len,
+                                           const cf_loc* at);
 #endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *

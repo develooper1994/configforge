@@ -45,6 +45,17 @@ static cf_bool compose_scalar(void* ctx, const char* name, size_t n, const cf_va
     return f->up.scalar(f->up.ctx, name, n, v, textual, at);
 }
 
+/* A number with its literal (D-241): to the filter's number when it set
+   one, else to its scalar, as cf_sink_number does for any sink. */
+/* public signature: cf_doc_sink fixes it */
+/* cppcheck-suppress constParameterCallback */
+static cf_bool compose_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                              const char* text, size_t len, const cf_loc* at) {
+    const compose_frame* f = (const compose_frame*)ctx;
+
+    return cf_sink_number(&f->up, name, n, v, text, len, at);
+}
+
 /* public signature: cf_doc_sink fixes it */
 /* cppcheck-suppress constParameterCallback */
 static cf_bool compose_end(void* ctx) {
@@ -113,12 +124,14 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
                             "%s: the filter of '%s' left a callback of its sink empty",
                             name, spec->name);
     }
+    memset(&top, 0, sizeof top);
     top.size        = sizeof top;
     top.ctx         = &frame;
     top.begin_table = compose_table;
     top.begin_array = compose_array;
     top.scalar      = compose_scalar;
     top.end         = compose_end;
+    top.number      = compose_number;
     top.reserve_text =
         compose_has_text(&frame.up) || compose_has_text(down) ? compose_text : NULL;
     top.reserve_work =

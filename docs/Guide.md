@@ -633,6 +633,39 @@ cf_builder_track_misreads(b);
 for (i = 0; cf_misread_at(cfg, i, &key, &kind, &wanted, &found); ++i) { /* a typo? */ }
 ```
 
+### Numbers beyond double
+
+An integer is 64 bits and a real a binary64 `double`; a program that holds
+a physical constant or a price to more digits than that hands the digits
+to its own big-number or decimal library. With
+`cf_number_options.keep_text` the library keeps each number's literal, as
+the document spelt it (`6.62607015e-34`, TOML's `1_000`), and
+`cf_get_number_text` returns it. The JSON, TOML and YAML readers keep
+the literal (YAML's plain and `!!int`/`!!float` tagged numbers, and an
+included file's too); every other value (a number from CBOR, MessagePack or TLV, a
+default, a `${}` reference, a unit such as `1h30m`, a renamed key) gives
+the shortest form that reads back exactly. The default keeps nothing and
+costs nothing: `cf_get_number_text` returns NULL. A number outside 64 bits
+or `double` is still refused with `CF_REASON_NUMBER_RANGE`.
+
+```c
+cf_number_options o;
+size_t            len;
+const char*       text;
+
+cf_number_options_init(&o);
+o.keep_text = CF_TRUE;
+cf_builder_numbers(b, &o);
+/* ... cf_builder_file(b, ...); cfg = cf_builder_create(b, &err); */
+text = cf_get_number_text(cfg, "planck", &len); /* "6.62607015e-34", or NULL */
+```
+
+The bindings have it too: `Builder.numbers(keep_text=True)` and
+`Config.number_text(key)` in Python; `Builder::numbers(true)` and
+`Config::number_text(key)` in Rust; `Builder::numbers(true)` and
+`Config::number_text(key)` in C++ (a `std::optional<std::string_view>`
+under C++17, a `const char*` before it).
+
 ## 7. Errors
 
 A `cf_error` is a plain struct the caller owns, filled by the call that

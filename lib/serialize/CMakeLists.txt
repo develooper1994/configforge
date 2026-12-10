@@ -38,6 +38,21 @@ foreach(
     list(APPEND cf_serialize_sources src/${file}.c)
   endif()
 endforeach()
+# A format's writer is a file of its own, linked only with cf_emit (D-150).
+foreach(
+  f
+  CBOR:cbor_emit
+  JSON:json_emit
+  TOML:toml_emit
+  YAML:yaml_emit
+  INI:ini_emit)
+  string(REPLACE ":" ";" parts "${f}")
+  list(GET parts 0 option)
+  list(GET parts 1 file)
+  if(CF_WITH_EMIT AND CF_WITH_${option})
+    list(APPEND cf_serialize_sources src/${file}.c)
+  endif()
+endforeach()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
 
 cf_component(

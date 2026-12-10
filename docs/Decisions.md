@@ -5556,6 +5556,8 @@ leading UTF-8 BOM, while Java includes U+FEFF in the first key.
 
 **Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
 
+**Printers apart.** A format's writer is `<fmt>_emit.c`, linked only under `CF_WITH_EMIT`; its codec table entry stays with the reader. A lexer/parser split was weighed and not taken (the scan state is shared and nothing duplicated would go).
+
 **Tests.** `gate.helpers`.
 
 ## D-151 — The public headers take no backlog; a deviation there is one a user adopts, listed
@@ -6883,6 +6885,34 @@ substituting a general compliance statement for evidence that was not made.
 **Status.** Assembler built (M-20); release attachment is separate (M-21).
 
 **Tests.** `work.evidence`.
+
+---
+
+## D-241 — A number's text kept on request; defaults unchanged
+
+**Question.** A real is a binary64 `double` and an integer 64 bits; a scientific or financial program may need the digits the file holds. How does the library give them without costing every user memory or breaking a callback?
+
+**Options.**
+
+1. Keep the text always. Rejected: memory for every user who does not need it.
+2. A big-number type of our own. Rejected: an external dependency or a library inside the library.
+3. Change `scalar` to carry the text. Rejected: a break of a public callback.
+4. The text kept on request, carried by a new sink member (decided).
+
+**Decision.** Option 4.
+
+* **On request.** `cf_builder_numbers(b, &o)` with `cf_number_options.keep_text` (`size` first, D-51); `cf_get_number_text(c, key, &len)` returns the literal of an int or a real, NULL when the key is absent, not a number, or the option is off.
+* **The carrier.** The literal travels as a new last member `number` of `cf_doc_sink`, size-gated as `reserve_work` and `key_limit` were (D-51); a reader calls it through `cf_sink_number`, which falls back to `scalar` for a sink without it. No existing callback changes. JSON, JSON5, TOML and YAML's tagged numbers send it; YAML's plain numbers keep their text as a textual source's do. The include adapter, a composed codec's top sink and `cf_derive` pass it on.
+* **Memory.** A per-candidate text array in the key space, allocated only when `keep_text` is on; with it off the arena is byte for byte what it was.
+* **No literal.** A number from CBOR, MessagePack or TLV, a default, a `${}` reference, a unit's text (`1h30m`) or a renamed key gives the shortest form that reads back exactly (`cf_f64_to_text` or the decimal integer).
+* **Range.** Unchanged: a number beyond 64 bits or `double` is still refused with `CF_REASON_NUMBER_RANGE`.
+* **Bindings.** Python `Builder.numbers` and `Config.number_text`; Rust `Builder::numbers` and `Config::number_text`; C++ `Builder::numbers` and `Config::number_text`.
+
+**Status.** Built: K-10a.
+
+**Tests.** `unit.test_number_text`, `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`.
+
+---
 
 ## D-159 — One decision, one file
 

@@ -19,3 +19,14 @@ add_test(
     ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sizes-arm" -P
     "${CMAKE_CURRENT_SOURCE_DIR}/sizes-arm.cmake")
+
+# It lists a static library's members with GNU ar: a .a from the default
+# generator. On Windows the inner configure picks Visual Studio, whose .lib
+# sits under a configuration directory; the same split is checked on Linux
+# and macOS.
+if(NOT WIN32)
+  add_test(NAME matrix.emit_apart
+           COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+                   "-DWORK=${CMAKE_BINARY_DIR}/emit-apart" -P
+                   "${CMAKE_CURRENT_SOURCE_DIR}/emit_apart.cmake")
+endif()

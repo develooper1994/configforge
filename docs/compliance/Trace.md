@@ -173,3 +173,4 @@
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | `work.guarantees`, `gate.guarantees`. |
 | D-239 | The library writes a system error's text from its own table | `unit.test_errno_text`. |
 | D-240 | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | `unit.test_include`, `unit.test_wrapper_include`. |
+| D-241 | A number's text kept on request; defaults unchanged | `unit.test_number_text`, `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`. |
