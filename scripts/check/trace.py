@@ -19,6 +19,7 @@ SCOPED_TESTS = {
     "check.warning_flags": "native-gnu-warnings",
     "python.binding": "shared-python-ini",
     "unit.test_c11": "c-eleven-nonportable",
+    "conformance.properties_java": "properties-java",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())
 TEST_RECORD = re.compile(r"^ *Test\s+#\d+:\s+(\S+)", re.MULTILINE)

@@ -4,6 +4,7 @@ measured with the standard's own test suite rather than claimed.
     python3 scripts/check/conformance.py <conform> <suites-dir> [--floor F] [--list]
                                    [--yaml-name NAME]
                                    [--codec <library> <symbol> <format>]
+    python3 scripts/check/conformance.py --properties-java <conform> <floor> <java>
     python3 scripts/check/conformance.py --self <conform> <repository>
 
 With --codec, a codec from a shared library is scored instead of this
@@ -119,12 +120,14 @@ def unescape(s):
     return "".join(out)
 
 
-def keys_of(conform, fmt, path):
+def keys_of(conform, fmt, path, *, strict_status=False):
     """What the reader made of a document, as {flat key: (type, text)};
     None when it refused it."""
     p = subprocess.run([conform, fmt, path, "--keys"] + EXTRA, check=False, capture_output=True,
                        timeout=20)
     if p.returncode != 0:
+        if strict_status and p.returncode != 1:
+            raise RuntimeError(f'{fmt}: reader failed (exit {p.returncode})')
         return None
     got = {}
     # Split on the line feed alone: an escaped value holds none, and a
@@ -787,7 +790,7 @@ PROPERTIES_CASES = (
 )
 
 
-def properties_read_reference(docs, tmp):
+def properties_read_reference(docs, tmp, java):
     """Java's Properties.load(Reader) of each document: [{key: text} or None]."""
     paths = []
     for i, (_, text, _) in enumerate(docs):
@@ -797,7 +800,7 @@ def properties_read_reference(docs, tmp):
             f.write(data)
         paths.append(path)
     dump = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PropsDump.java")
-    p = subprocess.run(["java", dump] + paths, check=False, capture_output=True, timeout=120)
+    p = subprocess.run([java, dump] + paths, check=False, capture_output=True, timeout=120)
     if p.returncode != 0:
         raise RuntimeError("PropsDump failed: " + p.stderr.decode("utf-8", "replace")[-300:])
     out, cur = [None] * len(docs), None
@@ -820,18 +823,19 @@ def properties_read_library(conform, text, tmp):
     data = text if isinstance(text, bytes) else text.encode("utf-8")
     with open(path, "wb") as f:
         f.write(data)
-    got = keys_of(conform, "properties", path)
+    got = keys_of(conform, "properties", path, strict_status=True)
     return None if got is None else {k: v[1] for k, v in got.items()}
 
 
-def properties_java(conform, wrong_out, design_out):
+def properties_java(conform, wrong_out, design_out, java=None):
     """(agreed, compared) as ini_configparser, against Java's Properties;
     None where there is no java."""
-    if shutil.which("java") is None:
+    java = java or shutil.which("java")
+    if java is None:
         return None
     good = total = 0
     with tempfile.TemporaryDirectory() as tmp:
-        wants = properties_read_reference(PROPERTIES_CASES, tmp)
+        wants = properties_read_reference(PROPERTIES_CASES, tmp, java)
         for (name, text, why), want in zip(PROPERTIES_CASES, wants):
             got = properties_read_library(conform, text, tmp)
             agree = want == got
@@ -844,6 +848,20 @@ def properties_java(conform, wrong_out, design_out):
             else:
                 wrong_out.append((name, want, got))
     return good, total
+
+
+def check_properties_java(conform, floor_path, java):
+    """D-134's focused check; a missing tool or another difference fails."""
+    wrong, design = [], []
+    good, total = properties_java(conform, wrong, design, java)
+    min_good, min_total = floors(floor_path)["properties-java"]
+    # Java includes U+FEFF in the key; ConfigForge consumes the BOM (D-108).
+    expected = [("bom-first-line", {"\ufeffa": "1"}, {"a": "1"})]
+    print(f"properties-java: {good}/{total}; {len(design)} designed cases")
+    if wrong != expected or any(agree for _, _, agree in design):
+        print(f"properties-java: unexpected differences: {wrong!r}; {design!r}")
+        return 1
+    return int(good < min_good or total < min_total)
 
 
 def floors(path):
@@ -893,6 +911,8 @@ def score(tmp):
         EXTRA[:] = ["--codec", args[k + 1], args[k + 2]]
         only = args[k + 3]
         del args[k:k + 4]
+    if args and args[0] == "--properties-java":
+        return check_properties_java(*args[1:])
     if args and args[0] == "--self":
         return differential(args[1], args[2])
     conform, root = args[0], args[1]
