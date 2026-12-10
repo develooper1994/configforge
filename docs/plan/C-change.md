@@ -37,11 +37,11 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R front.diff --output-on-failure | tail -n 30` exits non-zero on the first new case.
   4. Make the change as decided, in `tools/diff/main.c`.
   5. `ctest --preset default -R front.diff` exits 0; the earlier cases (flat, nested, scalar arrays, tables) unchanged.
-  6. Documents: `docs/Tools.md:63-110` (the section "configforge diff"): the first paragraph names arrays of arrays; the sentence ending "arrays of arrays, arrays mixing tables and scalars, and root arrays are refused" (it wraps over two lines) is rewritten with the new refusals (an array mixing scalars and arrays, arrays of arrays deeper than one level, root arrays); add a paragraph "An array whose elements are all arrays is compared by element" with the `$["m"][1]` example. `CHANGELOG.md` "### Added": one line, `configforge diff` compares arrays of arrays, an inner array a value named by its index. `docs/Roadmap.md:1384-1395` ("`configforge diff a.yaml b.json`: two files, any formats, compared by value"): edit the sentence "N-14 compares arrays of tables element by element. What is left: arrays of arrays, contract-aware secret digests." (it wraps over lines; keep them wrapped) so that C-1a is named with arrays of arrays (one level) and what is left is contract-aware secret digests (the item stays 🟨; the next sentence already names units, and C-3a's keys out of range and secrets are added to it by C-3a's step 6); `docs/Roadmap.md:1484-1487` (the list's item 3) likewise.
+  6. Documents: `docs/Tools.md:63-110` (the section "configforge diff"): the first paragraph names arrays of arrays; the sentence ending "arrays of arrays, arrays mixing tables and scalars, and root arrays are refused" (it wraps over two lines) is rewritten with the new refusals (an array mixing scalars and arrays, arrays of arrays deeper than one level, root arrays); add a paragraph "An array whose elements are all arrays is compared by element" with the `$["m"][1]` example. `CHANGELOG.md` "### Added": one line, `configforge diff` compares arrays of arrays, an inner array a value named by its index. `docs/Roadmap.md:1105-1111` ("`configforge diff a.yaml b.json`: two files, any formats, compared by value"): edit the sentence "N-14 compares arrays of tables element by element. What is left: arrays of arrays, contract-aware secret digests." (it wraps over lines; keep them wrapped) so that C-1a is named with arrays of arrays (one level) and what is left is contract-aware secret digests (the item stays 🟨; the next sentence already names units, and C-3a's keys out of range and secrets are added to it by C-3a's step 6); `docs/Roadmap.md:1177-1179` (the list's item 3) likewise.
   7. `python scripts/work/work.py format`; `cmake -P scripts/generate/codemap.cmake` and `cmake -P scripts/generate/apiref.cmake` last (Linux); ACCEPT; commit `C-1a: configforge diff over arrays of arrays (an inner array a value named by its index, one level)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI (docs/Plan.md:69-114); `ctest --preset default -R front.diff` exit 0; `front.git_difftool` and `front.git_textconv` unchanged (`tests/front/CMakeLists.txt:34-58`).
 * **stop if**: a reader delivers an inner array in a way other than `begin_array` with a NULL name inside an array (step 1); a case of the unchanged tests (flat, nested, scalar arrays, tables) changes; the change passes ~200 lines of `main.c`.
-* **docs**: `docs/Tools.md` (section above), `CHANGELOG.md` "### Added", `docs/Roadmap.md:1384-1395` and `1484-1487` as step 6 says; no decision.
+* **docs**: `docs/Tools.md` (section above), `CHANGELOG.md` "### Added", `docs/Roadmap.md:1105-1111` and `1484-1487` as step 6 says; no decision.
 * **Organiser's answers**:
   1. (2026-12-06, the deputy, by the card's rules) The former refusal fixture for a nested empty array becomes the empty inner array comparisons; YAML numbers are tagged `!!int` to match JSON's integer events; both sides carry the same sentinel field, the side without the matrix too, and a root array's sentinel is inside it.
 
@@ -71,11 +71,11 @@ rest in any order; the file lists the cards by Roadmap item.
   4. See it fail: `ctest --preset default -R front.diff --output-on-failure | tail -n 30` exits non-zero.
   5. Make the change as decided.
   6. `ctest --preset default -R front.diff` exit 0; then the whole `ctest --preset default` exit 0.
-  7. Documents: `docs/Tools.md` section "configforge diff": the synopsis line, and a paragraph "With `--schema`, ..." (the rule, the keys looked at, "a text that does not parse stays text"); `docs/Decisions.md`: the D-114 row and section (text above); `CHANGELOG.md` "### Added": one line; `docs/Roadmap.md:1384-1395`: replace "units compared as values" in the "What is left" sentence by a done note ("With a contract (`--schema`, card C-1b) units are compared as values"); the item stays 🟨 for C-3a.
+  7. Documents: `docs/Tools.md` section "configforge diff": the synopsis line, and a paragraph "With `--schema`, ..." (the rule, the keys looked at, "a text that does not parse stays text"); `docs/Decisions.md`: the D-114 row and section (text above); `CHANGELOG.md` "### Added": one line; `docs/Roadmap.md:1105-1111`: replace "units compared as values" in the "What is left" sentence by a done note ("With a contract (`--schema`, card C-1b) units are compared as values"); the item stays 🟨 for C-3a.
   8. Format, codemap, apiref last (Linux); ACCEPT; commit `C-1b: configforge diff --schema compares a key with a unit by its value in the unit (D-114)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R front.diff` exit 0, including the case with no `--schema`.
 * **stop if**: C-2a or C-2b is not landed; `cf_defset_schema_file` refuses `units.schema.json` (the keyword name differs: read C-2b's); linking `configforge` into the diff tool changes `ctest -R front.git` (a size or a startup effect): stop and report which.
-* **docs**: `docs/Tools.md`, D-114, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1384-1395` (heading "`configforge diff a.yaml b.json`: two files, any formats, compared by value"), stays 🟨.
+* **docs**: `docs/Tools.md`, D-114, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1105-1111` (heading "`configforge diff a.yaml b.json`: two files, any formats, compared by value"), stays 🟨.
 * **Organiser's answers**: the YAML case reads `ul.yaml` against the JSON `ur.json` (same key); a repeated `--schema` is checked by the usage text on stderr; the "schema refused" case checks only the prefix (the rest is the library's message).
 
 <a id="c-2a"></a>
@@ -83,7 +83,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-2a
 * **goal**: a definition of type int may carry a unit, an open `cf_unit` (D-222): the built-in `cf_unit_duration` or `cf_unit_size`, or one a program defines; text such as `"1h30m"` or `"512MiB"`, from the command line, the environment, INI, `.properties`, dotenv, or a quoted string in JSON, TOML and YAML, is read as the int in the unit's base (5400000 ms and 536870912 B), within the range given in that base, and `explain()` shows both the number and the text as written.
-* **why**: `"30s"`, `"1h30m"` and `"512MiB"` are the commonest values a configuration holds and here they are text or a bare int (`docs/Roadmap.md:839-846`). The value is typed once, where the contract is applied (`lib/config/src/core/validate.c:237-278`), so every read afterwards is an int.
+* **why**: `"30s"`, `"1h30m"` and `"512MiB"` are the commonest values a configuration holds and here they are text or a bare int (`docs/Done.md:128-135`). The value is typed once, where the contract is applied (`lib/config/src/core/validate.c:237-278`), so every read afterwards is an int.
 * **needs**: nothing
 * **size**: large (the unit and its parser, the field and the conversion; the schema, the report and `cf_emit` are C-2b)
 * **version**: 2.1.0
@@ -125,11 +125,11 @@ rest in any order; the file lists the cards by Roadmap item.
   4. See it fail: `ctest --preset default -R "test_numeric|test_units" --output-on-failure | tail -n 40` exits non-zero.
   5. Implement the unit and the parsers, then the field, `def_check`, and the conversion as decided.
   6. `ctest --preset default -R "test_numeric|test_units|test_define|test_explain|test_report"` exit 0; then the whole `ctest --preset default`. Under `-DCF_WITH_REAL=OFF` (preset `minimal`) both tests still build (a fraction is read in integer arithmetic).
-  7. Documents: `CHANGELOG.md` "### Added" (one line: a unit on an int definition, durations and sizes); `docs/Decisions.md` D-113 as above and D-222; `docs/Guide.md` the table of abbreviations; `docs/Roadmap.md:839-846` (heading "**Durations and sizes.**") stays ⬜ until C-2b.
+  7. Documents: `CHANGELOG.md` "### Added" (one line: a unit on an int definition, durations and sizes); `docs/Decisions.md` D-113 as above and D-222; `docs/Guide.md` the table of abbreviations; `docs/Done.md:128-135` (heading "**Durations and sizes.**") stays ⬜ until C-2b.
   8. Format, codemap, apiref last (Linux); ACCEPT; commit `C-2a: an open unit on an int definition; durations and sizes read from text (D-113, D-222)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "test_numeric|test_units"` exit 0; every test whose name contains `abi` (`ctest --preset default -N | grep -i abi`) green, the new field being appended; if none exists, say so in the report.
 * **stop if**: an existing test of `cf_def`'s layout (`ctest -R abi`) fails for a reason other than the new field; `expand_entry`'s path (`validate.c:422-544`) does not reach `apply_candidate` with the text as the step-3 case needs. If `gate.abi` or the Windows DLL build refuses the exported data `cf_unit_duration`, the two are reached through the functions `cf_unit_duration_get()` and `cf_unit_size_get()` instead (written under notes), not a stop.
-* **docs**: D-113, D-222, `CHANGELOG.md` "### Added", `docs/Guide.md`, Roadmap `docs/Roadmap.md:839-846` unchanged until C-2b.
+* **docs**: D-113, D-222, `CHANGELOG.md` "### Added", `docs/Guide.md`, Roadmap `docs/Done.md:128-135` unchanged until C-2b.
 * **Rejected**: the closed enum of this card's first version (the maintainer chose the open struct); a unit on `format: "duration"`.
 
 * **Organiser's answers**:
@@ -146,7 +146,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-2b
 * **goal**: a contract written as a JSON Schema can give a key a unit (`"x-unit": "duration"` or `"size"`, the name of a `cf_unit`), `cf_schema` writes it back, the report's definition says it, `cf_emit` writes the int in the unit, and a test passes a duration and a size through every reader.
-* **why**: "Done when a duration and a size go through every reader, `cf_emit` and the report" (`docs/Roadmap.md:845-846`). The schema is how `gen`, `doctor check` and `configforge diff --schema` (C-1b) learn a unit.
+* **why**: "Done when a duration and a size go through every reader, `cf_emit` and the report" (`docs/Done.md:134-135`). The schema is how `gen`, `doctor check` and `configforge diff --schema` (C-1b) learn a unit.
 * **needs**: C-2a
 * **size**: medium
 * **version**: 2.1.0
@@ -165,11 +165,11 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R "test_units|test_report|gen\." --output-on-failure | tail -n 40` exits non-zero.
   4. Make the changes as decided, the schema first.
   5. `ctest --preset default` exit 0 (the whole suite: `gen.*`, `doctor.*`, golden files).
-  6. Documents: `docs/Tools.md` (section "configforge gen", the keywords the schema reader takes: add `x-unit` (and the names `duration`, `size`); `grep -n "writeOnly" docs/Tools.md docs/Doctor.md docs/Guide.md | head`), `docs/Doctor.md` (the definition's `unit`), `CHANGELOG.md` "### Added"; `docs/Roadmap.md:839-846`: ⬜ becomes 🟩 and the item says what was built (a unit on an int definition, `x-unit`, the two built-in units; their abbreviations are the table in `docs/Guide.md`); TOML dates and YAML timestamps stay "if asked for".
+  6. Documents: `docs/Tools.md` (section "configforge gen", the keywords the schema reader takes: add `x-unit` (and the names `duration`, `size`); `grep -n "writeOnly" docs/Tools.md docs/Doctor.md docs/Guide.md | head`), `docs/Doctor.md` (the definition's `unit`), `CHANGELOG.md` "### Added"; `docs/Done.md:128-135`: ⬜ becomes 🟩 and the item says what was built (a unit on an int definition, `x-unit`, the two built-in units; their abbreviations are the table in `docs/Guide.md`); TOML dates and YAML timestamps stay "if asked for".
   7. Format, codemap, apiref last (Linux); ACCEPT; commit `C-2b: x-unit in the schema, the report and the generators; a duration and a size through every reader`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "test_units|gen\.|doctor\."` exit 0.
 * **stop if**: a reader delivers the string `1h30m` for a unit key in a way C-2a's conversion does not reach (report which reader, and its test case); `golden_contract.json` changes beyond the `unit` member; the generators' other languages (C++, Rust, Python) fail to build their own tests with the comment added (`ctest -R "gen.rust|gen.python|gen.cpp"`).
-* **docs**: `docs/Tools.md`, `docs/Doctor.md`, `CHANGELOG.md` "### Added", `docs/Roadmap.md:839-846` (heading "**Durations and sizes.**") to 🟩, and the list item at `docs/Roadmap.md:1484-1487` (no change needed).
+* **docs**: `docs/Tools.md`, `docs/Doctor.md`, `CHANGELOG.md` "### Added", `docs/Done.md:128-135` (heading "**Durations and sizes.**") to 🟩, and the list item at `docs/Roadmap.md:1177-1179` (no change needed).
 * **Organiser's answers**:  1. (2026-12-06) The generated C names the built-in units the way the API gives them: `cf_unit_duration_get()` and `cf_unit_size_get()` (`lib/numeric/include/configforge/cf_numeric.h:174-175`), not `&cf_unit_duration` / `&cf_unit_size`, which C-2a made reachable only through those functions.
 
 <a id="c-3a"></a>
@@ -177,7 +177,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-3a
 * **goal**: with `--schema S`, a line of `configforge diff` ends with a third tab-separated field naming what the contract says of that key: `out-of-range` when the new value is not one the contract permits, `secret` when the key is `CF_SENSITIVE` (`writeOnly`); no value, bound or digest is ever printed.
-* **why**: the pull request's comment must say "which changed keys are out of range and which touch a secret" (`docs/Roadmap.md:1402-1410`, `1488-1492`); `diff` is where both are known together, from the contract it now reads (C-1b).
+* **why**: the pull request's comment must say "which changed keys are out of range and which touch a secret" (`docs/Done.md:316-324`, `1488-1492`); `diff` is where both are known together, from the contract it now reads (C-1b).
 * **needs**: C-1b
 * **size**: medium
 * **version**: 2.1.0
@@ -195,7 +195,7 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R front.diff --output-on-failure | tail -n 30` exits non-zero.
   4. Implement `cf_def_refusal`, then the flags in `main.c`, as decided.
   5. `ctest --preset default -R "front.diff|test_units"` exit 0; then the whole `ctest --preset default`.
-  6. Documents: `docs/Tools.md` "configforge diff" (the third field, the three example lines, "no value, bound or digest"); D-115; `CHANGELOG.md` "### Added"; `docs/Roadmap.md:1384-1395` becomes 🟩 with "With a contract (`--schema`, cards C-1b, C-3a) units are compared as values and a line says whether the new value is out of range and whether the key is a secret"; `docs/Roadmap.md:1402-1410` keeps 🟨 until C-3b; the list items at `1484-1492` likewise.
+  6. Documents: `docs/Tools.md` "configforge diff" (the third field, the three example lines, "no value, bound or digest"); D-115; `CHANGELOG.md` "### Added"; `docs/Roadmap.md:1105-1111` becomes 🟩 with "With a contract (`--schema`, cards C-1b, C-3a) units are compared as values and a line says whether the new value is out of range and whether the key is a secret"; `docs/Done.md:316-324` keeps 🟨 until C-3b; the list items at `1484-1492` likewise.
   7. Format, codemap, apiref last (Linux); ACCEPT; commit `C-3a: configforge diff --schema flags a changed key out of range or secret (D-115)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R front.diff` exit 0.
 * **stop if**: `validate_value` needs a keyspace or an apply report to be called (it takes neither today); a flag could only be told apart by printing a value; the `ds` parameter C-1b added to `compare` and `entry_equal` does not reach `write_change` (pass it on, only inside `main.c`).
@@ -206,7 +206,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-3b
 * **goal**: the Doctor action's `schema:` input names a contract in the repository; `changes.sh` runs `configforge-diff --schema` with the head's copy of it, and the comment gives, per file, how many changed keys are out of range and how many touch a secret, with the flags beside each listed key.
-* **why**: "the comment saying which keys are out of range and which touch a secret" (`docs/Roadmap.md:1409-1410`); the comment now ends "Which keys are out of range or touch a secret is not checked here yet." (`actions/doctor/changes.sh:118`).
+* **why**: "the comment saying which keys are out of range and which touch a secret" (`docs/Done.md:323-324`); the comment now ends "Which keys are out of range or touch a secret is not checked here yet." (`actions/doctor/changes.sh:118`).
 * **needs**: C-3a; N-15 (landed, dfc1fed)
 * **size**: small
 * **version**: 2.1.0
@@ -222,11 +222,11 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R doctor.action --output-on-failure | tail -n 30` exits non-zero.
   4. Make the change (`changes.sh`, `action.yml`).
   5. `ctest --preset default -R doctor.action` exit 0; `shellcheck actions/doctor/changes.sh` clean where shellcheck exists.
-  6. Documents: the action's page (input `schema`, the new line, "keys only"); `CHANGELOG.md` "### Added"; `docs/Roadmap.md:1402-1410` (heading "**A pull request that changes configuration, reviewed without a report**") to 🟩 and the list's item 4 (`1488-1492`) likewise.
+  6. Documents: the action's page (input `schema`, the new line, "keys only"); `CHANGELOG.md` "### Added"; `docs/Done.md:316-324` (heading "**A pull request that changes configuration, reviewed without a report**") to 🟩 and the list's item 4 (`1488-1492`) likewise.
   7. Commit `C-3b: the pull request's comment says which changed keys are out of range or secret (actions/doctor schema input)`; no C changed: no codemap or apiref (`git diff --stat` shows it).
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS (the action test runs where bash and git are, as `tests/doctor/action.cmake` already decides), ACCEPT-CI; `ctest --preset default -R doctor.action` exit 0.
 * **stop if**: the action's step does not pass its inputs through `env:` the way `CF_FILES` is passed (a value in `run:` text is injectable); the action's build of `configforge-diff` (`action.yml:120`) has no JSON reader.
-* **docs**: the action's page, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1402-1410` to 🟩; no decision.
+* **docs**: the action's page, `CHANGELOG.md` "### Added", `docs/Done.md:316-324` to 🟩; no decision.
 * **Verification**: Full hosted CI [47918530426](https://github.com/develooper1994/configforge/actions/runs/47918530426) tested the proposed-head fix with byte-identical action and regression files. Linux `doctor.action`, the hosted Doctor action and the Windows matrix passed; `doctor.action` is registered only on Unix hosts. The separately exploratory YAML job failed; this is not evidence of a release-ready full suite.
 
 <a id="c-4a"></a>
@@ -234,7 +234,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-4a
 * **goal**: `configforge doctor drift` takes `--by-source` (hosts that agree on a value but not on the kind of source it came from drift too) and `--files-from LIST` (the reports are the paths in a file, one a line, `-` for standard input), still two to 1024 reports.
-* **why**: "the source of a value is not compared, a list file for more reports than a shell passes" (`docs/Roadmap.md:1411-1418`); the Windows command line is 8191 characters, about a hundred reports.
+* **why**: "the source of a value is not compared, a list file for more reports than a shell passes" (`docs/Done.md:325-332`); the Windows command line is 8191 characters, about a hundred reports.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.1.0
@@ -251,7 +251,7 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R doctor --output-on-failure | tail -n 30` exits non-zero (`--by-source` is a usage error).
   4. Implement as decided: the library first, then `doctor.c`.
   5. `ctest --preset default -R doctor` exit 0; then the whole `ctest --preset default`.
-  6. Documents: `docs/Doctor.md` section 7e (362-415): the two options with an example each; "Where the value came from is not compared" gains "unless `--by-source` asks"; remove "A list of more reports than the shell passes to a program is not supported yet."; D-116; `CHANGELOG.md` "### Added"; `docs/Roadmap.md:1411-1418` (heading "**Drift across many hosts.**") stays 🟨, "What is left" naming N configuration files (C-4b) and the Python binding (C-4c); `1502-1505` likewise.
+  6. Documents: `docs/Doctor.md` section 7e (362-415): the two options with an example each; "Where the value came from is not compared" gains "unless `--by-source` asks"; remove "A list of more reports than the shell passes to a program is not supported yet."; D-116; `CHANGELOG.md` "### Added"; `docs/Done.md:325-332` (heading "**Drift across many hosts.**") stays 🟨, "What is left" naming N configuration files (C-4b) and the Python binding (C-4c); `1502-1505` likewise.
   7. Format, codemap, apiref last (Linux); ACCEPT; commit `C-4a: doctor drift --by-source and --files-from (D-116)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R doctor` exit 0.
 * **stop if**: a report with no `sources` table makes `origin_kind` fall back to the source's name (`engine.c:1555`): the comparison is then by name; write that under notes and go on; standard input cannot be given to a test on a platform: skip that case there with a note, never drop it.
@@ -268,7 +268,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-4b
 * **goal**: `configforge diff --all FILE...` (2 to 1024 files, any formats) lists, for each key the files do not all agree on, the groups of files that agree, smallest group first, by their position on the command line; no value is printed.
-* **why**: "configuration files rather than reports (`configforge diff` over N files)" (`docs/Roadmap.md:1411-1418`): a fleet's files, or a directory of per-environment files, without running each program to make a report.
+* **why**: "configuration files rather than reports (`configforge diff` over N files)" (`docs/Done.md:325-332`): a fleet's files, or a directory of per-environment files, without running each program to make a report.
 * **needs**: C-1a
 * **size**: medium
 * **version**: 2.1.0
@@ -287,7 +287,7 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R front.diff --output-on-failure | tail -n 30` exits non-zero.
   4. Implement as decided; `read_side` and `compare` for two files stay as they are.
   5. `ctest --preset default -R front` exit 0; then the whole suite.
-  6. Documents: `docs/Tools.md` "configforge diff": the synopsis and a subsection "Many files" with the two example lines; D-117; `CHANGELOG.md` "### Added"; `docs/Roadmap.md:1411-1418` and `1502-1505` ("N configuration files" done).
+  6. Documents: `docs/Tools.md` "configforge diff": the synopsis and a subsection "Many files" with the two example lines; D-117; `CHANGELOG.md` "### Added"; `docs/Done.md:325-332` and `1502-1505` ("N configuration files" done).
   7. Format, codemap, apiref last (Linux); ACCEPT; commit `C-4b: configforge diff --all, drift over N configuration files (D-117)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R front.diff` exit 0; 1024 small files take under 10 seconds (noted, not a test).
 * **stop if**: holding 1024 sides exceeds what the sanitizer builds allow: lower the maximum and write it under notes, do not stream; the change passes ~400 lines of `main.c`.
@@ -303,7 +303,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-4c
 * **goal**: `configforge_doctor.drift(reports, key=None, by_source=False, files_from=None, ...)` returns the findings of `doctor drift`, as `history` and `blame` do.
-* **why**: "the Python binding" (`docs/Roadmap.md:1417-1418`); the module wraps the program, so one function is the whole of it (`bindings/python/src/configforge_doctor.py:136-150`).
+* **why**: "the Python binding" (`docs/Done.md:331-332`); the module wraps the program, so one function is the whole of it (`bindings/python/src/configforge_doctor.py:136-150`).
 * **needs**: C-4a
 * **size**: small
 * **version**: 2.1.0
@@ -318,11 +318,11 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R doctor.python --output-on-failure | tail -n 20` (AttributeError).
   4. Write the function.
   5. `ctest --preset default -R doctor.python` exit 0.
-  6. Documents: `CHANGELOG.md` "### Added"; `docs/Roadmap.md:1411-1418` (heading "**Drift across many hosts.**") to 🟩 when C-4a and C-4b have landed too (what is left then: nothing), `1502-1505` likewise; otherwise strike only "the Python binding".
+  6. Documents: `CHANGELOG.md` "### Added"; `docs/Done.md:325-332` (heading "**Drift across many hosts.**") to 🟩 when C-4a and C-4b have landed too (what is left then: nothing), `1502-1505` likewise; otherwise strike only "the Python binding".
   7. Commit `C-4c: configforge_doctor.drift, doctor drift from Python`; no C changed: no codemap or apiref.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS (the test needs Python and is skipped without it, as `tests/doctor/CMakeLists.txt:121-134` decides), ACCEPT-CI; `ctest --preset default -R doctor.python` exit 0.
 * **stop if**: `doctor drift --format sarif` does not accept `--key`, `--by-source` and `--files-from` in the order the arguments are built (run it once by hand first).
-* **docs**: `bindings/python/README.md`, `CHANGELOG.md` "### Added", `docs/Roadmap.md:1411-1418` (heading "**Drift across many hosts.**") to 🟩 when all three cards are in; no decision.
+* **docs**: `bindings/python/README.md`, `CHANGELOG.md` "### Added", `docs/Done.md:325-332` (heading "**Drift across many hosts.**") to 🟩 when all three cards are in; no decision.
 * **Verification**: [47988457275](https://github.com/develooper1994/configforge/actions/runs/47988457275) ran and passed `doctor.python` on Linux, macOS and Windows, including warnings, identical inputs, key errors and the list-file and source options.
 
 <a id="c-6a"></a>
@@ -330,7 +330,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-6a
 * **goal**: `configforge gen --schema S --lang <shell> [--name PROGRAM] [--out FILE]` writes a completion script for bash, zsh, fish or PowerShell that completes the contract's long flags and the permitted spellings of a text key; and a test holds `tier1 --help`.
-* **why**: "completions for bash, zsh, fish and PowerShell" from a definition's key, spellings and description (`docs/Roadmap.md:832-838`). N-6 did `cf_usage` only (83f5c64). The Roadmap says "in `doctor gen` for the rest"; `doctor gen` stopped answering in 1.8.0 and is `configforge gen` (`docs/Tools.md:372-382`), so the languages table is where it goes (`tools/gen/contract.c:2163-2172`).
+* **why**: "completions for bash, zsh, fish and PowerShell" from a definition's key, spellings and description (`docs/Done.md:121-127`). N-6 did `cf_usage` only (83f5c64). The Roadmap says "in `doctor gen` for the rest"; `doctor gen` stopped answering in 1.8.0 and is `configforge gen` (`docs/Tools.md:372-382`), so the languages table is where it goes (`tools/gen/contract.c:2163-2172`).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.1.0
@@ -367,11 +367,11 @@ rest in any order; the file lists the cards by Roadmap item.
   4. Write `shells.c`, the table entries and the CMake line.
   5. `ctest --preset default -R "gen\." ` exit 0; the goldens match the program's output byte for byte: if one differs, the layout above wins and `shells.c` is wrong, unless the layout cannot be built (stop below).
   6. The `example.tier1_help` test when needed (decided above), registered in `examples/c/CMakeLists.txt` after the `example.tier1.enum` line (38), `add_test(NAME example.tier1_help COMMAND tier1 --help)` with `PASS_REGULAR_EXPRESSION` for the usage line (read the first line of `golden` in `lib/config/tests/test_help.c` for its form and use the same first word with `tier1` as the program) and `--help`; first run `build/examples/c/tier1 --help` once by hand to see that it exits 0.
-  7. Documents: `docs/Tools.md` "configforge gen": the four languages, one example `configforge gen --schema app.schema.json --lang bash --name myapp --out myapp.bash`, the PowerShell note; D-118; `CHANGELOG.md` "### Added"; `docs/Roadmap.md:832-838` (heading "**Help, completions and a sample file from the contract**") stays 🟨 with "completions built (card C-6a); a man page and a sample file are card C-6b".
+  7. Documents: `docs/Tools.md` "configforge gen": the four languages, one example `configforge gen --schema app.schema.json --lang bash --name myapp --out myapp.bash`, the PowerShell note; D-118; `CHANGELOG.md` "### Added"; `docs/Done.md:121-127` (heading "**Help, completions and a sample file from the contract**") stays 🟨 with "completions built (card C-6a); a man page and a sample file are card C-6b".
   8. Format, codemap, apiref last (Linux); ACCEPT; commit `C-6a: shell completions from the contract (configforge gen --lang bash, zsh, fish, powershell; D-118)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gen.shells|gen\."` exit 0; the syntax checks run on CI's Linux job (bash, zsh, fish and pwsh present or the case says it was skipped).
 * **stop if**: a layout above cannot be written byte for byte by a C89 `fprintf` program (a golden would then be written from the program: stop and say so); the `gen_lang` struct (`contract.c:543-556`) needs a field the card did not decide; `tools/gen` has no JSON reader where tools are built.
-* **docs**: `docs/Tools.md`, D-118, `CHANGELOG.md` "### Added", `docs/Roadmap.md:832-838` stays 🟨.
+* **docs**: `docs/Tools.md`, D-118, `CHANGELOG.md` "### Added", `docs/Done.md:121-127` stays 🟨.
 * **Organiser's answers**:
   1. (2026-12-06) An `allowed` value that holds a blank, a quote, a backslash, `$` or a backquote is left out of bash's `compgen -W` list (bash splits that list on blanks before it removes quotes, so such a value cannot stay one word); zsh and fish list it, quoted by their own rules (PowerShell lists no values, as its template says). `docs/Tools.md` says so in one sentence, and the bash golden file holds one such value to show it left out.
   2. (2026-12-06) The same holds for a value with `*`, `?` or `[`: the template's unquoted `$(compgen ...)` would expand it as a file pattern, so bash's list leaves it out too, and the template stays as written. The bash golden file holds one such value (`*.json`) left out.
@@ -387,7 +387,7 @@ rest in any order; the file lists the cards by Roadmap item.
 
 * **id**: C-6b
 * **goal**: `configforge gen --schema S --lang man [--name PROGRAM] [--env-prefix P]` writes a man page (roff), and `--lang sample-toml` and `--lang sample-yaml` write a configuration file with each key's description as a comment and its default as the value.
-* **why**: "a man page, and a sample file in a chosen format with each key's description as a comment" (`docs/Roadmap.md:832-838`); a definition holds all of it (`lib/config/src/diag/usage.c:125-173` names the facts `--help` uses).
+* **why**: "a man page, and a sample file in a chosen format with each key's description as a comment" (`docs/Done.md:121-127`); a definition holds all of it (`lib/config/src/diag/usage.c:125-173` names the facts `--help` uses).
 * **needs**: C-6a (the table entries, `shells.c`'s helpers and the golden layout of its test)
 * **size**: medium
 * **version**: 2.1.0
@@ -419,8 +419,8 @@ rest in any order; the file lists the cards by Roadmap item.
   3. See it fail: `ctest --preset default -R gen.helpfiles --output-on-failure | tail -n 30` exits non-zero (`no language 'man'`).
   4. Write `helpfiles.c`, the table entries and the option.
   5. `ctest --preset default -R "gen\."` exit 0; the goldens match byte for byte.
-  6. Documents: `docs/Tools.md` "configforge gen": the three languages, the option, an example of each output (the first lines of the golden), "INI, `.properties`, dotenv and JSON5 samples are not built"; D-119; `CHANGELOG.md` "### Added"; `docs/Roadmap.md:832-838` becomes 🟩 for what it asked: "Help (`cf_usage`, N-6), completions (C-6a), a man page and TOML and YAML samples (C-6b)" and says INI and the other formats' samples wait; the item's "Done when tier1's `--help` is generated and a test holds it" is C-6a's step 6.
+  6. Documents: `docs/Tools.md` "configforge gen": the three languages, the option, an example of each output (the first lines of the golden), "INI, `.properties`, dotenv and JSON5 samples are not built"; D-119; `CHANGELOG.md` "### Added"; `docs/Done.md:121-127` becomes 🟩 for what it asked: "Help (`cf_usage`, N-6), completions (C-6a), a man page and TOML and YAML samples (C-6b)" and says INI and the other formats' samples wait; the item's "Done when tier1's `--help` is generated and a test holds it" is C-6a's step 6.
   7. Format, codemap, apiref last (Linux); ACCEPT; commit `C-6b: a man page and TOML and YAML sample files from the contract (configforge gen --lang man, sample-toml, sample-yaml; D-119)`.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gen.helpfiles|gen\."` exit 0.
 * **stop if**: `configforge gen check` refuses a sample for a reason the layout cannot avoid (a key the readers type differently from the placeholder: report which); the schema root's title is not reachable by the writer (use the fixed NAME text, no stop); the card passes ~600 lines: split the YAML sample into C-6c.
-* **docs**: `docs/Tools.md`, D-119, `CHANGELOG.md` "### Added", `docs/Roadmap.md:832-838` (heading "**Help, completions and a sample file from the contract**") to 🟩 for the built slice.
+* **docs**: `docs/Tools.md`, D-119, `CHANGELOG.md` "### Added", `docs/Done.md:121-127` (heading "**Help, completions and a sample file from the contract**") to 🟩 for the built slice.

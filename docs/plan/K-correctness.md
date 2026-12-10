@@ -494,7 +494,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 ## K-8 - The YAML reader's three differences from libyaml, fixed to YAML 1.2's text
 
 * **id**: K-8
-* **goal**: each of the three inputs on which the built-in YAML parser and libyaml differ (`tests/fuzz/yamldiff.known`; `docs/Roadmap.md:1510-1518`; N-12's notes 4 and 5, `git show 70ad1c3^:docs/plan/N-next.md`, lines 302-314) is read as YAML 1.2's text says, and the matching rule of `yamldiff.known` is rewritten to say so or removed.
+* **goal**: each of the three inputs on which the built-in YAML parser and libyaml differ (`tests/fuzz/yamldiff.known`; `docs/Roadmap.md:1203-1211`; N-12's notes 4 and 5, `git show 70ad1c3^:docs/plan/N-next.md`, lines 302-314) is read as YAML 1.2's text says, and the matching rule of `yamldiff.known` is rewritten to say so or removed.
 * **why**: libyaml follows YAML 1.1 in places; the built-in parser is held to 1.2 and to the suite's events, and each of these is a place where the two are one input apart and nobody has said which reading is right.
 * **needs**: nothing
 * **size**: medium (three small changes, one commit each)
@@ -511,7 +511,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   2. Write the case in `lib/config/tests/test_yaml.c`; build; `ctest --preset default -R test_yaml`; **see it fail** (K-8.1: the value ends in a line feed today; K-8.2 and K-8.3: the message is the old one).
   3. Make the change in `yamlparse.c`; see it pass; `ctest --preset default`; `verify -DEXTRA=conformance` (every YAML floor line holds); `fuzz_yamldiff` 60 seconds with the new `yamldiff.known` rule: no abort.
   4. Commit one a part: `K-8.<n>: YAML <what> read as YAML 1.2 says`.
-  5. `docs/Roadmap.md:1510-1518` "Three more differences between the YAML readers" removed (the item is done), with the commit; format; generators last; ACCEPT.
+  5. `docs/Roadmap.md:1203-1211` "Three more differences between the YAML readers" removed (the item is done), with the commit; format; generators last; ACCEPT.
 * **accept**: ACCEPT-LINUX with the conformance and `fuzz` extras; ACCEPT-WINDOWS; ACCEPT-CI; the YAML floors in `tests/conformance/floor.txt` unchanged or raised.
 * **stop if**: a part's reduced document shows a cause other than the one stated; a suite case that was valid is refused or read differently after a change (revert that part, the case's id under notes).
 * **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Changed" (K-8.1: a literal block scalar at the end of the input without a final line break no longer gains one; K-8.2 and K-8.3: a message) . **D-140** (text: the three decisions, one sentence each, with YAML 1.2.2's sections); the three rules of `yamldiff.known` carry the reasons.

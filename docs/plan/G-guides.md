@@ -118,17 +118,17 @@ index (the index of `docs/Decisions.md`).
 
 * **id**: G-2
 * **goal**: `docs/Done.md` holds every Roadmap item marked 🟩 (the detail of each, with its heading), `docs/Roadmap.md` holds what is left, and nothing that was written is lost.
-* **why**: the Roadmap is 1,565 lines and a card's author needs the part that is not finished; the "At a glance" table already says what is done in one row (docs/Roadmap.md:29-~75).
+* **why**: the Roadmap is 1,565 lines and a card's author needs the part that is not finished; the "At a glance" table already says what is done in one row (docs/Roadmap.md:31-~75).
 * **needs**: G-1b (both change `mkdocs.yml`; this card also states the Done page's place in the same pattern)
 * **size**: medium
 * **version**: 2.1.0
 * **status**: open
 * **decided**:
-  * **What moves.** Whole items marked 🟩 in the detail sections, not in "At a glance": a bullet that begins `* 🟩 **` with its indented continuation, and a heading that begins `### 🟩` (for example `docs/Roadmap.md:637`) with everything to the next heading. A 🟨 item stays whole, with the text saying what is done and what remains (the maintainer's rule at docs/Roadmap.md:7-10). ✅ items already leave at a release (docs/Roadmap.md:24-26): the Done page is for 🟩 and is emptied of an item when it is released, as the Roadmap is.
+  * **What moves.** Whole items marked 🟩 in the detail sections, not in "At a glance": a bullet that begins `* 🟩 **` with its indented continuation, and a heading that begins `### 🟩` (for example `docs/Roadmap.md:631`) with everything to the next heading. A 🟨 item stays whole, with the text saying what is done and what remains (the maintainer's rule at docs/Roadmap.md:7-9). ✅ items already leave at a release (docs/Roadmap.md:24-26): the Done page is for 🟩 and is emptied of an item when it is released, as the Roadmap is.
   * **Where.** `docs/Done.md`, title `# Done, not yet released`, the preface "Items of the Roadmap marked 🟩: on `main` and verified, not in a published version. Each keeps the heading it had; the Roadmap's row in "At a glance" links here", then the moved items grouped under the heading they came from (`## <Roadmap's ## or ### heading>` then the item). The order inside is the Roadmap's order.
   * **What stays in the Roadmap.** "At a glance" keeps every row (it is the whole list in one table); a 🟩 row's last cell gains a link to the item's anchor on the Done page when the cell has none. In place of a moved item the Roadmap keeps nothing (the row says where it went). The "Marks" paragraph (docs/Roadmap.md:24-26, read it first: it says now that a ✅ item "moves to the CHANGELOG at the next release and leaves this page; until then it stays here, marked") gains the sentence: "An item marked 🟩 moves to docs/Done.md in the same commit; one marked ✅ moves to the CHANGELOG at the next release and leaves".
   * **A mover that can be rerun.** `scripts/docs/move_done.py [--check] [<roadmap> <done>]` (defaults `docs/Roadmap.md`, `docs/Done.md`; stdlib; idempotent: a second run moves nothing; with `--check` it exits 1 when a 🟩 item is still in the Roadmap). It is not wired into `scripts/work/work.py`: it is run by hand when an item turns 🟩 (the Roadmap's own rule moves it in the same commit as the mark); a line in docs/Maintaining.md under "Working habits" says so.
-  * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1514-1523`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed gets the new line numbers from `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
+  * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1207-1216`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed gets the new line numbers from `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
 * **files**: `scripts/docs/move_done.py` (new), `tests/work/test_move_done.py` (new), `docs/Done.md` (new), `docs/Roadmap.md`, `tests/work/CMakeLists.txt`, `mkdocs.yml` (nav: after the `Roadmap` entry, whichever group holds it: `grep -n Roadmap mkdocs.yml`; add `Done: docs/Done.md` beside it, same indent), `docs/Maintaining.md`, `docs/plan/*.md` and `HANDOFF.md` (citations), `CHANGELOG.md`.
 * **steps**:
   1. `git switch -c work/G-2 dev`.
@@ -149,7 +149,7 @@ index (the index of `docs/Decisions.md`).
 
 * **id**: G-3
 * **goal**: `docs/start/c.md` takes a reader from the build to `explain()` in C in under 100 lines, every code block in it is a file that is built and run by a test, and `gate.start` fails when a page's block and its file differ.
-* **why**: Design.md, Decisions.md and API.md are 11,000 lines between them; the Guide is 1,700. A newcomer needs the one path that works, and a page whose code is not tested rots (docs/Roadmap.md:942-947).
+* **why**: Design.md, Decisions.md and API.md are 11,000 lines between them; the Guide is 1,700. A newcomer needs the one path that works, and a page whose code is not tested rots (docs/Done.md:180-185).
 * **needs**: G-1b (D-160 is a file in `docs/decisions/`; the nav lines are the same ones G-1b and G-2 edit)
 * **size**: medium
 * **version**: 2.6.0
@@ -169,7 +169,7 @@ index (the index of `docs/Decisions.md`).
   4. Write `examples/c/start.c` (at most 40 lines, C89, regions 1 to 5 as the page's headings 2 to 5 need) from `explain_demo.c`. Build and run: `cmake --preset default && cmake --build --preset default --target start && ctest --preset default -R "example\.start$"`; record the output into `examples/c/start.expected` (strip no line; the example prints no time or path that varies, else the example is changed so it does not).
   5. Write `docs/start/c.md` by the form above. The first line after the title: "Five minutes, from the build to a value and the reason it has that value. Everything here runs: the code is `examples/c/start.c`."
   6. Register `gate.start`; `ctest --preset default -R "gate\.start"` exit 0. See it fail once: change one character in a region of the example, run, restore.
-  7. Add the nav group "Start here" (`mkdocs.yml`, before Guide) with `C: docs/start/c.md`; the README and Guide lines; D-160; CHANGELOG "## 2.3.0 — unreleased" "### Added": "`docs/start/c.md`, a page from the build to `explain()` in C, its code tested, and `gate.start` (G-3, D-160)"; Roadmap: item `**"Start here", one page a language.**` (`docs/Roadmap.md:942`, now ⬜) is 🟨 (C done; C++, Rust, Python are G-4 to G-6): rewrite its marker, keep the text.
+  7. Add the nav group "Start here" (`mkdocs.yml`, before Guide) with `C: docs/start/c.md`; the README and Guide lines; D-160; CHANGELOG "## 2.3.0 — unreleased" "### Added": "`docs/start/c.md`, a page from the build to `explain()` in C, its code tested, and `gate.start` (G-3, D-160)"; Roadmap: item `**"Start here", one page a language.**` (`docs/Done.md:180`, now ⬜) is 🟨 (C done; C++, Rust, Python are G-4 to G-6): rewrite its marker, keep the text.
   8. `python -m mkdocs build --strict 2>&1 | tail -n 20` (where installed); format, codemap, apiref, ACCEPT.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start|example\.start|work\.start"` exit 0.
 * **stop if**: no function the example needs is in the Guide's section 2 or `explain_demo.c`; the example's output varies between runs; three failures on the same thing.
@@ -255,7 +255,7 @@ index (the index of `docs/Decisions.md`).
 
 * **id**: G-7
 * **goal**: the Guide has a "Recipes" section with two recipes whose code is tested: each reload's events as OpenTelemetry log records, and a report as the input to an OPA (Rego) policy and to a CUE check about values per profile.
-* **why**: the fingerprint as a resource attribute is in the Guide (docs/Guide.md:1286-1296); the other two halves of the item remain (docs/Roadmap.md:938-941). A recipe is a page of someone else's tool's syntax: the library gives no code for it (no tracing SDK, no policy engine is a dependency).
+* **why**: the fingerprint as a resource attribute is in the Guide (docs/Guide.md:1286-1296); the other two halves of the item remain (docs/Roadmap.md:780-782). A recipe is a page of someone else's tool's syntax: the library gives no code for it (no tracing SDK, no policy engine is a dependency).
 * **needs**: G-2 (the mover), G-3 (the markers and `gate.start`)
 * **size**: medium
 * **version**: 2.6.0
@@ -273,7 +273,7 @@ index (the index of `docs/Decisions.md`).
   3. See it fail: run it; the failure names the missing file. Write `report.rego` and `report.cue`; both tests pass where `opa` and `cue` are installed (`opa version`, `cue version`); on a machine without them record in the commit message that the two were not run, and CI will not run them either (see decided).
   4. Write `examples/c/recipe_otel.c`; build and run; its output is a JSON line per event; the expect regex proves `"configforge.event"` is in it.
   5. Write the Guide section; extend `scripts/check/start.py`'s walk; `ctest --preset default -R "gate\.start|recipes|example.*recipe"` exit 0; `gate.codespell` and `gate.links` on the new files.
-  6. CHANGELOG "## 2.3.0 — unreleased" "### Added" (G-7); Roadmap `**Recipes, not code**` (`docs/Roadmap.md:938`, now 🟨) becomes 🟩 and its parenthesis about the fingerprint recipe is deleted as done; then `python scripts/docs/move_done.py` (G-2).
+  6. CHANGELOG "## 2.3.0 — unreleased" "### Added" (G-7); Roadmap `**Recipes, not code**` (`docs/Roadmap.md:780`, now 🟨) becomes 🟩 and its parenthesis about the fingerprint recipe is deleted as done; then `python scripts/docs/move_done.py` (G-2).
   7. Format, codemap, apiref, ACCEPT.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate\.start|example.*recipe"` exit 0; `ctest -R recipes` exit 0 where `opa` and `cue` are installed, "skipped" printed where they are not.
 * **stop if**: `secrets.c` cannot be reduced to a program that writes the two reports without a library change; the log-record mapping needs a field `cf_log_event` does not carry (read `cf_log.h`: the card is split instead of the library changed); three failures on the same thing.
@@ -284,7 +284,7 @@ index (the index of `docs/Decisions.md`).
 
 * **id**: G-8
 * **goal**: the documentation site has a page `playground.html` where a reader pastes a contract and a file, presses a button, and sees `explain()` and the provenance, the library running as WebAssembly in the browser, nothing installed.
-* **why**: "Being found" (docs/Roadmap.md:906-915): a newcomer sees why a value is what it is before they install anything. A WebAssembly build exists (tier 2, D-55, `cmake/toolchains/wasm32-wasi.cmake`, `verify -DEXTRA=wasm` at `scripts/verify.cmake:695-724`); it runs the unit tests under Node, never in a browser.
+* **why**: "Being found" (docs/Roadmap.md:748-757): a newcomer sees why a value is what it is before they install anything. A WebAssembly build exists (tier 2, D-55, `cmake/toolchains/wasm32-wasi.cmake`, `verify -DEXTRA=wasm` at `scripts/verify.cmake:695-724`); it runs the unit tests under Node, never in a browser.
 * **needs**: G-1b (D-162 is a file), G-3 (the page's example text is the C start page's contract)
 * **size**: large (a build, an in-memory entry point, a page, a workflow change)
 * **version**: 2.6.0
@@ -318,7 +318,7 @@ index (the index of `docs/Decisions.md`).
 
 * **id**: G-9
 * **goal**: one small open-source daemon's configuration code is replaced by this library in a local fork, and what that showed is written as findings, each a fix or an idea in the Roadmap.
-* **why**: every example here was written for the library (docs/Roadmap.md:754-759); a real program shows what the Guide does not.
+* **why**: every example here was written for the library (docs/Roadmap.md:689-694); a real program shows what the Guide does not.
 * **needs**: nothing (G-3 helps: its page is the first thing the port follows)
 * **size**: large (a port of unfamiliar code; the card stops at ~60 turns and splits)
 * **version**: 2.3.0
@@ -349,7 +349,7 @@ index (the index of `docs/Decisions.md`).
 
 * **id**: G-9-m
 * **goal**: the ported daemon is published and the findings are written up where people read them.
-* **why**: the Roadmap's "done" is "the change is published with what it found" (docs/Roadmap.md:758-759); publishing is the maintainer's.
+* **why**: the Roadmap's "done" is "the change is published with what it found" (docs/Roadmap.md:693-694); publishing is the maintainer's.
 * **needs**: G-9
 * **size**: small (the maintainer's own steps)
 * **version**: 2.3.0

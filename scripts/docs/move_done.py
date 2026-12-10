@@ -7,6 +7,16 @@ Usage:
       of "At a glance" to it. A second run moves nothing.
   move_done.py --check [<Roadmap.md> <Done.md>]
       exits 1, naming them, while a 🟩 item is still in the Roadmap.
+  move_done.py --map <old Roadmap.md> [<Roadmap.md> <Done.md>]
+      prints "<old line> <file> <new line>" for every non-blank line of the
+      old Roadmap; exits 1, with the count, if any has no new place.
+  move_done.py --cite <old Roadmap.md> [<Roadmap.md> <Done.md>] [--in FILE...]
+      rewrites each "Roadmap.md:<a>[-<b>]" citation (with or without the
+      "docs/" prefix) to the file and range its lines now hold, once, after
+      a move: the old Roadmap is `git show HEAD:docs/Roadmap.md` taken
+      before the move. A range split across both files names the file with
+      most of its lines. Files: the repository's documents and scripts, or
+      those given with --in.
 
 An item is a bullet that begins "* 🟩 **" with its indented lines (and the
 blank lines between them), or a heading that begins "### 🟩" with everything
@@ -14,7 +24,10 @@ to the next heading. A 🟨 item stays whole. Defaults: docs/Roadmap.md and
 docs/Done.md, from the repository root. Run by hand when an item turns 🟩.
 """
 
+import argparse
+import difflib
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,6 +40,11 @@ PREFACE = (
 )
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^(#{1,6}) +(.*?)\s*$")
+CITE = re.compile(
+    r"(?P<prefix>(?:docs/)?)Roadmap\.md:(?P<a>\d+)(?:(?P<dash>-)(?P<tilde>~?)(?P<b>\d+)?)?"
+)
+CITE_SCOPE = ("docs", "HANDOFF.md", "CLAUDE.md", "AGENTS.md", "scripts")
+CITE_SCOPE += ("README.md", "CONTRIBUTING.md")
 BULLET = "* 🟩 **"
 SECTION = "### 🟩"
 
@@ -191,11 +209,172 @@ def link_rows(lines, groups, done_name):
                 break
 
 
+def like(line, candidates, floor=0.6):
+    """Index of the candidate most like the line, when it is like enough."""
+    best, score = None, floor
+    for at, other in enumerate(candidates):
+        ratio = difflib.SequenceMatcher(None, line, other).ratio()
+        if ratio > score:
+            best, score = at, ratio
+    return best
+
+
+def line_map(old, road, done):
+    """{old line number: (file, new line number)} for the non-blank old lines.
+
+    The old Roadmap's items marked 🟩 are looked for whole in the Done page;
+    every other line is matched, in order, against the new Roadmap (a line
+    the mover changed, a table row, is paired with its most like line).
+    """
+    moved, mapping, used = set(), {}, 0
+    for start, end, _, _ in find_items(old):
+        block = old[start:end]
+        for at in range(used, len(done) - len(block) + 1):
+            if done[at : at + len(block)] == block:
+                for offset in range(len(block)):
+                    mapping[start + offset + 1] = ("Done.md", at + offset + 1)
+                moved.update(range(start, end))
+                break
+    rest = [i for i in range(len(old)) if i not in moved]
+    matcher = difflib.SequenceMatcher(None, [old[i] for i in rest], road, False)
+    blocks = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            for k in range(i2 - i1):
+                mapping[rest[i1 + k] + 1] = ("Roadmap.md", j1 + k + 1)
+        elif tag == "replace":
+            blocks.append((rest[i1:i2], j1, j2))
+            pool = list(range(j1, j2))
+            for i in range(i1, i2):
+                best = like(old[rest[i]], [road[j] for j in pool])
+                if best is not None:
+                    mapping[rest[i] + 1] = ("Roadmap.md", pool[best] + 1)
+                    pool = pool[best + 1 :]
+    # an item the mover moved with its mark or its last words changed
+    for n in range(1, len(old) + 1):
+        if n not in mapping and old[n - 1].strip():
+            at = like(old[n - 1], done, 0.85)
+            near = mapping.get(n - 1)  # the line after one that moved moved too
+            if at is None and near and near[0] == "Done.md" and near[1] < len(done):
+                at = near[1] if like(old[n - 1], [done[near[1]]], 0.5) == 0 else None
+            if at is not None:
+                mapping[n] = ("Done.md", at + 1)
+    # what is left of a replaced block takes the place its rank in the block gives
+    for numbers, j1, j2 in blocks:
+        for rank, i in enumerate(numbers):
+            if i + 1 not in mapping:
+                j = j1 + rank * (j2 - j1) // len(numbers)
+                mapping[i + 1] = ("Roadmap.md", j + 1)
+    return {n: place for n, place in mapping.items() if old[n - 1].strip()}
+
+
+def unmapped(old, mapping):
+    return [n for n, line in enumerate(old, 1) if line.strip() and n not in mapping]
+
+
+def retarget(match, mapping, old_count):
+    """(text, split) for one citation; None when its lines have no new place."""
+    first = int(match.group("a"))
+    last = int(match.group("b")) if match.group("b") else first
+    places = [mapping[n] for n in range(first, last + 1) if n in mapping]
+    if not places:  # blank lines only: the next line that is not
+        later = [n for n in range(first, old_count + 1) if n in mapping]
+        if not later:
+            return None
+        places = [mapping[later[0]]]
+    count = {}
+    for name, _ in places:
+        count[name] = count.get(name, 0) + 1
+    name = max(count, key=lambda k: (count[k], k == "Roadmap.md"))
+    numbers = [n for f, n in places if f == name]
+    low, high = min(numbers), max(numbers)
+    text = f"{match.group('prefix')}{name}:{low}"
+    if match.group("dash"):
+        text += "-" + match.group("tilde") + (str(high) if match.group("b") else "")
+    elif high != low:
+        text += f"-{high}"
+    return text, len(count) > 1
+
+
+def cite_files(root, names):
+    out = subprocess.run(
+        ["git", "ls-files", "--", *CITE_SCOPE],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=root,
+    )
+    listed = out.stdout.split() if out.returncode == 0 else []
+    return [root / n for n in listed] if listed else names
+
+
+def cite(old, road, done, files):
+    """Rewrite the citations of the old Roadmap's lines; the exit code."""
+    mapping = line_map(old, road, done)
+    lost = unmapped(old, mapping)
+    if lost:
+        print(f"move_done: {len(lost)} old lines have no new place: {lost[:20]}")
+        return 1
+    plan, changed, same, split, failed = {}, 0, 0, [], []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+
+        def sub(match, path=path):
+            nonlocal changed, same
+            result = retarget(match, mapping, len(old))
+            if result is None:
+                failed.append(f"{path}: {match.group(0)}")
+                return match.group(0)
+            new, parted = result
+            if parted:
+                split.append(f"{path}: {match.group(0)} -> {new}")
+            if new == match.group(0):
+                same += 1
+            else:
+                changed += 1
+            return new
+
+        new_text = CITE.sub(sub, text)
+        if new_text != text:
+            plan[path] = new_text
+    if failed:
+        print("\n".join(failed))
+        print(f"move_done: {len(failed)} citations have no new place; nothing written")
+        return 1
+    for path, new_text in plan.items():
+        path.write_text(new_text, encoding="utf-8")
+    print("\n".join(split))
+    print(f"{changed} citations rewritten, {len(split)} split ({same} unchanged)")
+    return 0
+
+
 def main(argv):
-    check = "--check" in argv
-    args = [a for a in argv if a != "--check"]
-    roadmap = Path(args[0]) if args else ROOT / "docs/Roadmap.md"
-    done = Path(args[1]) if len(args) > 1 else ROOT / "docs/Done.md"
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--map", metavar="OLD")
+    parser.add_argument("--cite", metavar="OLD")
+    parser.add_argument("--in", dest="files", nargs="+")
+    parser.add_argument("paths", nargs="*")
+    args = parser.parse_args(argv)
+    check, paths = args.check, args.paths
+    roadmap = Path(paths[0]) if paths else ROOT / "docs/Roadmap.md"
+    done = Path(paths[1]) if len(paths) > 1 else ROOT / "docs/Done.md"
+    if args.map or args.cite:
+        old = Path(args.map or args.cite).read_text(encoding="utf-8").split("\n")
+        road = roadmap.read_text(encoding="utf-8").split("\n")
+        page = done.read_text(encoding="utf-8").split("\n")
+        if args.cite:
+            files = [Path(f) for f in args.files] if args.files else None
+            return cite(old, road, page, files or cite_files(ROOT, []))
+        mapping = line_map(old, road, page)
+        for number in sorted(mapping):
+            print(number, *mapping[number])
+        lost = unmapped(old, mapping)
+        print(f"move_done: {len(lost)} old lines have no new place", file=sys.stderr)
+        return 1 if lost else 0
     lines = roadmap.read_text(encoding="utf-8").split("\n")
     items = find_items(lines)
 

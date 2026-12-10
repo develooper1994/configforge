@@ -121,5 +121,57 @@ def main():
         assert page.index("Late bullet") < page.index("## Last")
         assert page.index("Late bullet") > page.index("third line")
 
+        citations(script, root)
+
+
+def citations(script, root):
+    """--map and --cite follow every line of the old Roadmap to where it went."""
+    old = ROADMAP.replace(
+        "One line.\n", "One line.\n* ⬜ **Flipped.** Opens,\n  closes.\n"
+    )
+    lines = old.split("\n")
+
+    def at(prefix):
+        return next(n for n, line in enumerate(lines, 1) if line.startswith(prefix))
+
+    (root / "old.md").write_text(old, encoding="utf-8")
+    roadmap, done = root / "R.md", root / "D.md"
+    # the mark flips and a word is added in the same commit as the move
+    roadmap.write_text(
+        old.replace("⬜ **Flipped", "🟩 **Flipped").replace("closes.", "closes, done."),
+        encoding="utf-8",
+    )
+    assert run(script, roadmap, done).returncode == 0
+
+    mapped = run(script, "--map", root / "old.md", roadmap, done)
+    assert mapped.returncode == 0 and "0 old lines" in mapped.stderr, mapped
+    places = {
+        int(a): (f, int(b))
+        for a, f, b in (row.split() for row in mapped.stdout.splitlines())
+    }
+    assert places[at("Its second")][0] == "Done.md"
+    assert places[at("* ⬜ **Open")][0] == "Roadmap.md"
+    assert places[at("  closes.")][0] == "Done.md"  # moved, and reworded
+    assert at("### Mixed") + 1 not in places  # a blank line has no place
+
+    first, last = at("* 🟩 **Finished bullet"), at("  third line")
+    note = root / "note.md"
+    note.write_text(
+        f"Roadmap.md:{at('Its second')} and docs/Roadmap.md:{at('* ⬜ **Open')}\n"
+        f"Roadmap.md:{first - 2}-{last} and Roadmap.md:{at('  closes.')}-~{at('  closes.')}\n",
+        encoding="utf-8",
+    )
+    cited = run(script, "--cite", root / "old.md", roadmap, done, "--in", note)
+    assert cited.returncode == 0, cited
+    assert "4 citations rewritten, 1 split" in cited.stdout, cited
+    text = note.read_text(encoding="utf-8")
+    row1, row2, _ = text.split("\n")
+    assert row1.startswith(
+        f"Done.md:{places[at('Its second')][1]} and docs/Roadmap.md:"
+    )
+    assert row1.endswith(f"docs/Roadmap.md:{places[at('* ⬜ **Open')][1]}"), row1
+    assert row2.split(" and ")[0].startswith("Done.md:"), row2  # split: most is Done
+    assert f"Done.md:{places[at('  closes.')][1]}-~" in row2, row2
+
 
 main()
