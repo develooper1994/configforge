@@ -1,7 +1,7 @@
 # The program the conformance run (scripts/check/conformance.py, verify's
 # EXTRA=conformance) puts each suite document through. Built with the
-# tests, so it compiles on every preset; it is run only by that step,
-# which needs the suites and a network to fetch them.
+# tests, so it compiles on every preset. The full conformance run needs a
+# network to fetch its suites; the focused Java test below does not.
 add_executable(conform conform.c)
 target_link_libraries(conform PRIVATE configforge)
 set_target_properties(
@@ -12,11 +12,19 @@ set_target_properties(
 configforge_apply_warnings(conform)
 configforge_apply_analysis(conform)
 
-# D-134 uses the local JDK's source-file launcher (Java 11+), not a download.
+# D-134 runs a Java source file, which a runtime-only image cannot compile.
 if(CF_WITH_PROPERTIES AND NOT CMAKE_CROSSCOMPILING)
   find_package(Java 11 QUIET COMPONENTS Runtime)
   find_package(Python3 QUIET COMPONENTS Interpreter)
   if(Java_FOUND AND Python3_Interpreter_FOUND)
+    execute_process(
+      COMMAND "${Java_JAVA_EXECUTABLE}" --list-modules
+      RESULT_VARIABLE java_modules_result
+      OUTPUT_VARIABLE java_modules
+      ERROR_QUIET TIMEOUT 5)
+  endif()
+  if(java_modules_result STREQUAL "0"
+     AND java_modules MATCHES "(^|\n)jdk[.]compiler(@|[\r\n]|$)")
     set(CF_TEST_PROPERTIES_JAVA TRUE PARENT_SCOPE)
     add_test(
       NAME conformance.properties_java
