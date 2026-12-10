@@ -1776,16 +1776,17 @@
 - ini_names_add 273-291
 - ini_names_seen 297-305
 - ini_decode 307-543
-- struct ini_enc 555-566
-- typedef ini_enc_fits 569
-- ini_enc_push 571-588
-- ini_enc_header 590-597
-- ini_enc_table 602-608
-- ini_enc_array 613-629
-- ini_text_form 639-656
-- ini_enc_scalar 658-697
-- ini_enc_end 699-709
-- ini_encoder 711-727
+- struct ini_enc 555-567
+- typedef ini_enc_fits 570
+- ini_enc_push 572-589
+- ini_compact 591-593
+- ini_enc_header 595-602
+- ini_enc_table 607-613
+- ini_enc_array 618-634
+- ini_text_form 644-661
+- ini_enc_scalar 663-702
+- ini_enc_end 704-714
+- ini_encoder 716-732
 `lib/serialize/src/json.c`
 - struct js_scan 41-55
 - js_loc 62-66
@@ -1923,16 +1924,17 @@
 - toml_push 1419-1458
 - toml_header 1460-1533
 - toml_decode 1535-1588
-- struct toml_enc 1608-1619
-- typedef toml_enc_fits 1622
-- toml_quote 1635-1650
-- toml_enc_lead 1655-1682
-- toml_enc_open_inline 1684-1697
-- toml_enc_table 1699-1727
-- toml_enc_array 1729-1731
-- toml_enc_scalar 1733-1774
-- toml_enc_end 1776-1796
-- toml_encoder 1798-1813
+- struct toml_enc 1608-1620
+- typedef toml_enc_fits 1623
+- toml_quote 1636-1651
+- toml_compact 1653-1655
+- toml_enc_lead 1660-1687
+- toml_enc_open_inline 1689-1702
+- toml_enc_table 1704-1732
+- toml_enc_array 1734-1736
+- toml_enc_scalar 1738-1779
+- toml_enc_end 1781-1802
+- toml_encoder 1804-1819
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2011,18 +2013,20 @@
 - yaml_b_node 1281-1297
 - yaml_b_work 1301-1304
 - yaml_decode 1306-1318
-- struct yaml_enc 1339-1344
-- typedef yaml_enc_fits 1347
-- yaml_quote 1366-1389
-- yaml_reserved 1393-1404
-- yaml_key 1406-1423
-- yaml_lead 1428-1444
-- yaml_enc_open 1446-1457
-- yaml_enc_table 1459-1461
-- yaml_enc_array 1463-1465
-- yaml_enc_scalar 1467-1497
-- yaml_enc_end 1499-1512
-- yaml_encoder 1514-1529
+- struct yaml_enc 1339-1345
+- typedef yaml_enc_fits 1348
+- yaml_quote 1367-1390
+- yaml_reserved 1394-1405
+- yaml_key 1407-1424
+- yaml_compact 1426-1428
+- yaml_lead_flow 1434-1445
+- yaml_lead 1450-1470
+- yaml_enc_open 1472-1486
+- yaml_enc_table 1488-1490
+- yaml_enc_array 1492-1494
+- yaml_enc_scalar 1496-1530
+- yaml_enc_end 1532-1552
+- yaml_encoder 1554-1569
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-59
@@ -2149,22 +2153,23 @@
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
 `tools/codec/codec.c`
-- codec_report 27-35
-- usage 37-77
+- codec_report 26-34
+- usage 36-77
 - main 79-112
 `tools/codec/codec.h`
 `tools/codec/convert.c`
 - struct cv_say 23-26
-- struct cv_args 28-34
-- cv_parse 38-66
-- cv_has_comments 69-80
-- cv_notes 84-98
-- cv_what 101-134
-- cv_print 137-147
-- cv_write 150-182
-- cv_target 185-195
-- cv_report 199-238
-- codec_convert 240-294
+- struct cv_args 28-35
+- cv_parse 39-69
+- cv_has_comments 72-83
+- cv_compact_ok 86-92
+- cv_notes 96-110
+- cv_what 113-146
+- cv_print 149-159
+- cv_write 162-194
+- cv_target 197-207
+- cv_report 211-250
+- codec_convert 252-313
 `tools/codec/convert_core.c`
 - enum cv_nkind 38-55
 - struct cv_tree 58-70
@@ -2196,12 +2201,12 @@
 - cv_refused 652-666
 - cv_emit_members 671-689
 - cv_emit 691-717
-- cv_run 721-744
-- cv_record 751-778
-- cv_drop_empty 784-804
-- cv_find 807-832
-- cv_bytes 835-863
-- cv_convert 865-902
+- cv_run 721-747
+- cv_record 754-781
+- cv_drop_empty 787-807
+- cv_find 810-835
+- cv_bytes 838-866
+- cv_convert 868-906
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
