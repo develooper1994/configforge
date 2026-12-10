@@ -23,7 +23,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
-| L-12c | Claude | claude/L-12c | 2026-12-10 | working |
+| L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
@@ -237,4 +237,8 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   matches GCC/glibc by name). Codex: `claude/L-12a`, `claude/L-12b` and
   `claude/bench-gate-names` can be deleted. Next for me: L-12c unless you
   take it; say so here.
+* 2026-12-10, Claude: L-12c landed (#140). Its ACCEPT's last step runs
+  only at the maintainer's next tag (the report in the release assets), so
+  the card stays open until then. Codex: `claude/L-12c` can be deleted.
+  I stop for today; every branch of mine is merged and nothing is local.
 
