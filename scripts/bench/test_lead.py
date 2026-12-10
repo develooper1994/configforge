@@ -188,6 +188,23 @@ class LeadTest(unittest.TestCase):
         self.assertEqual(sorted(cut), ["cells", "kind", "schema"])
         self.assertEqual(len(cut["cells"]), 5)
 
+    def test_cut_refuses_a_run_without_the_workload(self):
+        # A run started with other sizes (bench.yml's `sizes` input) is still
+        # published as bench-full-gcc; its cut would be empty and --write would
+        # erase the README's lines. It is refused instead.
+        src = os.path.join(self.dir.name, "full.json")
+        small = {
+            "schema": 1,
+            "kind": "full",
+            "cells": [dict(c, size_mib=1) for c in FIXTURE["cells"]],
+        }
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump(small, f)
+        rc, out = run(["--cut", src])
+        self.assertEqual(rc, 2)
+        self.assertIn("no ConfigForge cell of mixed at 16 MiB", out)
+        self.assertNotIn('"cells"', out)
+
 
 if __name__ == "__main__":
     unittest.main()

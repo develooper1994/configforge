@@ -154,6 +154,10 @@ def cut(doc):
         for c in doc["cells"]
         if wanted(c) and c.get("mode") in ("speed", "memory", "write")
     ]
+    # A run without the workload (other sizes chosen by hand) would cut to
+    # nothing, and --write would then erase the README's lines: refused.
+    if not any(c.get("lib") == "configforge" for c in cells):
+        raise ValueError("no ConfigForge cell of mixed at 16 MiB: not a full run")
     return {"schema": 1, "kind": "full", "cells": cells}
 
 
