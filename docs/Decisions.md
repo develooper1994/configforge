@@ -5450,6 +5450,14 @@ leaves by removing them. XML cannot be a win: ConfigForge's reader is expat
 (D-23) with the layer's own handlers on top, so its row is an overhead of the
 layer and is said to be.
 
+**Tests.** `bench.gate`.
+
+The named test holds the instruction gate's 110% boundary for 4 MiB rows
+and refuses an unusable comparison (mismatched toolchain or missing,
+invalid or duplicate counts). It uses synthetic results. The separately
+enabled `bench.docs` checks the generated document bytes; the named
+gate does not run the adapters, Callgrind, or history publication.
+
 **Status.** Built: P-1b.
 
 ## D-112 — The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere
