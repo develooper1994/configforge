@@ -1600,7 +1600,7 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 "toml",
                                 ".toml",
                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
-                                    CF_CODEC_ARRAYS,
+                                    CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                 toml_decode,
                                 cfi_toml_encoder,
                                 sizeof(toml_enc),

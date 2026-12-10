@@ -62,23 +62,27 @@ static void toml_quote(cf_sink* out, const char* p, size_t n) {
     cf_sink_putc(out, '"');
 }
 
+static cf_bool toml_compact(const toml_enc* e) {
+    return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
+}
+
 /* What comes before a value. Inside an array: a separator only, since
    position is the name. Inside an inline table: a separator and the
    name. Outside both: the pending header, then the key relative to it. */
 static void toml_enc_lead(toml_enc* e, const char* name, size_t n) {
     if (e->inl > 0) {
         if (!e->first[e->inl]) {
-            cf_sink_puts(e->out, ", ");
+            cf_sink_puts(e->out, toml_compact(e) ? "," : ", ");
         }
         e->first[e->inl] = CF_FALSE;
         if (!e->is_array[e->inl] && name != NULL) {
             cf_sink_write(e->out, name, n);
-            cf_sink_puts(e->out, " = ");
+            cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
         }
         return;
     }
     if (e->header_pending) {
-        cf_sink_puts(e->out, "\n[");
+        cf_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
         cf_sink_write(e->out, e->path, e->hlen);
         cf_sink_puts(e->out, "]\n");
         e->header_pending = CF_FALSE;
@@ -91,7 +95,7 @@ static void toml_enc_lead(toml_enc* e, const char* name, size_t n) {
     if (name != NULL) {
         cf_sink_write(e->out, name, n);
     }
-    cf_sink_puts(e->out, " = ");
+    cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
 }
 
 static cf_bool toml_enc_open_inline(toml_enc* e, const char* name, size_t n,
@@ -102,7 +106,7 @@ static cf_bool toml_enc_open_inline(toml_enc* e, const char* name, size_t n,
         return CF_FALSE;
     }
     toml_enc_lead(e, name, n);
-    cf_sink_puts(e->out, array ? "[" : "{ ");
+    cf_sink_puts(e->out, array ? "[" : (toml_compact(e) ? "{" : "{ "));
     ++e->inl;
     e->first[e->inl]    = CF_TRUE;
     e->is_array[e->inl] = (cf_u8)(array ? 1 : 0);
@@ -190,7 +194,8 @@ static cf_bool toml_enc_end(void* ctx) {
     toml_enc* e = (toml_enc*)ctx;
 
     if (e->inl > 0) {
-        cf_sink_puts(e->out, e->is_array[e->inl] ? "]" : " }");
+        cf_sink_puts(e->out,
+                     e->is_array[e->inl] ? "]" : (toml_compact(e) ? "}" : " }"));
         --e->inl;
         if (e->inl == 0) {
             cf_sink_putc(e->out, '\n');

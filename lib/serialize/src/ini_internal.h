@@ -13,12 +13,13 @@
 #if CF_WITH_INI && CF_WITH_EMIT
 
 typedef struct ini_enc {
-    cf_sink* out;
-    char     path[CF_KEY_MAX];
-    size_t   plen;
-    cf_u16   stack[CF_MAX_DEPTH]; /* lengths within path */
-    int      depth;
-    cf_bool  header_pending;
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
+    cf_sink*        out;
+    char            path[CF_KEY_MAX];
+    size_t          plen;
+    cf_u16          stack[CF_MAX_DEPTH]; /* lengths within path */
+    int             depth;
+    cf_bool         header_pending;
     /* Inside an array: its name is path[arr_from, plen), written before
        each element's "[] = ". */
     cf_bool arrays;

@@ -1349,7 +1349,8 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 "yaml",
                                 ".yaml;.yml",
-                                CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS,
+                                CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS |
+                                    CF_CODEC_COMPACT,
                                 yaml_decode,
                                 cfi_yaml_encoder,
                                 sizeof(yaml_enc),

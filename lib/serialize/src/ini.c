@@ -547,7 +547,8 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
 const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                "ini",
                                ".ini;.cfg;.conf",
-                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_SCALAR_ARRAYS,
+                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_SCALAR_ARRAYS |
+                                   CF_CODEC_COMPACT,
                                ini_decode,
                                cfi_ini_encoder,
                                sizeof(ini_enc),

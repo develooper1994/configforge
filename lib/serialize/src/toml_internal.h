@@ -15,16 +15,17 @@
 #if CF_WITH_TOML && CF_WITH_EMIT
 
 typedef struct toml_enc {
-    cf_sink* out;
-    char     path[CF_KEY_MAX];
-    size_t   plen;
-    size_t   hlen; /* how much of path the current [header] covers */
-    cf_u16   stack[TOML_MAX_DEPTH + 2]; /* lengths within path */
-    int      depth;                     /* tables open outside any inline value */
-    int      inl; /* inline levels open: arrays and inline tables */
-    cf_u8    first[TOML_MAX_DEPTH + 2];
-    cf_u8    is_array[TOML_MAX_DEPTH + 2];
-    cf_bool  header_pending;
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
+    cf_sink*        out;
+    char            path[CF_KEY_MAX];
+    size_t          plen;
+    size_t          hlen; /* how much of path the current [header] covers */
+    cf_u16          stack[TOML_MAX_DEPTH + 2]; /* lengths within path */
+    int             depth; /* tables open outside any inline value */
+    int             inl;   /* inline levels open: arrays and inline tables */
+    cf_u8           first[TOML_MAX_DEPTH + 2];
+    cf_u8           is_array[TOML_MAX_DEPTH + 2];
+    cf_bool         header_pending;
 } toml_enc;
 
 /* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */

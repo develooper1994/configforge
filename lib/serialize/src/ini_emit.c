@@ -44,9 +44,13 @@ static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
     return CF_TRUE;
 }
 
+static cf_bool ini_compact(const ini_enc* e) {
+    return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
+}
+
 static void ini_enc_header(ini_enc* e) {
     if (e->header_pending && e->plen > 0) {
-        cf_sink_puts(e->out, "\n[");
+        cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
         cf_sink_write(e->out, e->path, e->plen);
         cf_sink_puts(e->out, "]\n");
         e->header_pending = CF_FALSE;
@@ -132,7 +136,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     } else if (name != NULL) {
         cf_sink_write(e->out, name, n);
     }
-    cf_sink_puts(e->out, " = ");
+    cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
 
     if (v->type == CF_TYPE_TEXT) {
         /* The quotes are the only escape INI has, and what is between

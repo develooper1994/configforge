@@ -13,10 +13,11 @@
 #if CF_WITH_YAML && CF_WITH_EMIT
 
 typedef struct yaml_enc {
-    cf_sink*      out;
-    int           depth; /* containers open, the top-level one included */
-    unsigned char is_seq[CF_MAX_DEPTH + 1];
-    unsigned char empty[CF_MAX_DEPTH + 1]; /* opened, nothing in it yet */
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
+    cf_sink*        out;
+    int             depth; /* containers open, the top-level one included */
+    unsigned char   is_seq[CF_MAX_DEPTH + 1];
+    unsigned char   empty[CF_MAX_DEPTH + 1]; /* opened, nothing in it yet */
 } yaml_enc;
 
 /* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
