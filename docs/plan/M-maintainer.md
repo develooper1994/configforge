@@ -130,7 +130,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-5
 * **goal**: `cf_codec` has a `decode_stream` member, `cf_codec_decode_stream` reads a `cf_feed` through any codec (a codec without a native stream is fed the whole input first, so the call always works), and an internal `cfi_window` gives a reader a bounded look back and ahead over a feed.
-* **why**: D-61 part 3 leaves "a few kilobytes at a time" for 2.0: the peak, not the steady footprint, is what a device without room for the whole file needs (`docs/Decisions.md:2573-2620`). This card makes the interface and proves it with the fallback; M-6 to M-9 make the readers native, one card each.
+* **why**: D-61 part 3 leaves "a few kilobytes at a time" for 2.0: the peak, not the steady footprint, is what a device without room for the whole file needs (`docs/decisions/D-61.md`). This card makes the interface and proves it with the fallback; M-6 to M-9 make the readers native, one card each.
 * **needs**: nothing
 * **size**: large (a public interface)
 * **version**: 2.4.0
@@ -216,7 +216,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-8
 * **goal**: INI and TOML read as a stream within the window, their look-backs (INI's earlier array run, TOML's string measured and read again) done with window marks, and a document needing more than the window refused with M-5's reason.
-* **why**: D-61 names these two as the readers a stream reworks (`docs/Decisions.md:2573-2620`, part 3).
+* **why**: D-61 names these two as the readers a stream reworks (`docs/decisions/D-61.md`, part 3).
 * **needs**: M-5; M-7
 * **size**: large
 * **version**: 2.4.0
@@ -268,7 +268,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 
 * **id**: M-10
 * **goal**: `cf_builder_sizing(b, &options)` exists with `CF_SIZING_MANUAL` (today, the default), `CF_SIZING_SEMI` and `CF_SIZING_DYNAMIC`, recorded in the configuration and read back by `cf_config_sizing`; with `MANUAL` nothing changes.
-* **why**: D-61 part 1: manual sizing is the mode by build today; the other two need a 2.0 interface (`docs/Decisions.md:2573-2620`).
+* **why**: D-61 part 1: manual sizing is the mode by build today; the other two need a 2.0 interface (`docs/decisions/D-61.md`).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.0.0
@@ -875,7 +875,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **status**: open
 * **decided**:
   * **Decided: the interface.** `cf_fingerprint` returns a `cf_u64` and `cf_fingerprint_format` writes 22 characters (`configforge.h:649-653`), neither can hold 256 bits. (a) New functions beside them: `cf_fingerprint_text(const cf_config*, char* buf, size_t cap)` writing whichever kind the builder chose (`fnv1a:` 22 bytes, `sha256:` 71), the 1.x pair unchanged. (b) A `cf_fingerprint256(const cf_config*, unsigned char out[32])` only. **Chosen: ()**: a program that logs a fingerprint wants the text, and the prefix tells a reader the kind (`docs/Roadmap.md:928-929`: "the prefix every digest already carries"). Written for (a). Rejected: (b) `cf_fingerprint256` only, because a program logs text and the prefix names the kind.
-  * **Names.** `typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;` `CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);` `CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);` (the length it needs: 22 or 71, nothing written past `cap`, as `cf_fingerprint_format`'s contract). `cf_fingerprint` (the u64) stays FNV-1a whatever the builder chose and its comment says so. **A report carries one fingerprint kind** (`docs/Roadmap.md:928-929`: so a diff compares): `"fingerprint"` is the chosen kind's text; Doctor compares two fingerprints only when their prefixes agree, else CFD020 (as D-85's digests: `docs/Decisions.md:3560-3568`) naming the two kinds.
+  * **Names.** `typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;` `CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);` `CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);` (the length it needs: 22 or 71, nothing written past `cap`, as `cf_fingerprint_format`'s contract). `cf_fingerprint` (the u64) stays FNV-1a whatever the builder chose and its comment says so. **A report carries one fingerprint kind** (`docs/Roadmap.md:928-929`: so a diff compares): `"fingerprint"` is the chosen kind's text; Doctor compares two fingerprints only when their prefixes agree, else CFD020 (as D-85's digests: `docs/decisions/D-85.md`) naming the two kinds.
   * **The bytes hashed.** FNV-1a's fingerprint folds over the selected values with `\037` and `\036` separators (`lib/config/src/core/keyspace.c:1065-1078`, `cf_fingerprint_step` `define.c:990-998`, `cf_defset_fingerprint` `define.c:1000-1029`) and a secret enters as its digest text (D-85: `cf_ks_secret_digest_text`, `cf_keyspace.h:419`). The SHA-256 fingerprint hashes **the same byte stream** (one function `cf_fp_stream` feeds a FNV-1a state or a SHA-256 state through a two-function interface `{update, finish}`), so the two never disagree about what the fingerprint covers; a test pins it.
   * **SHA-256**: FIPS 180-4, in `lib/base/src/sha256.c` (internal, `cfi_sha256_init/update/final`, C89, no allocation, 64-byte block, `cf_u32` arithmetic; a header `lib/base/src/sha256.h`; `CF_INTERNAL_API` export `cf_sha256(const void*, size_t, unsigned char out[32])` for the tests' vectors, as `cf_siphash24` is, `cf_keyspace.h:410-415`). Vectors: FIPS 180-4's "abc", the empty string, the 448-bit message, and the million `a`s; plus one for a message cut at every offset 0 to 130 by `update` calls.
   * **A secret in a SHA-256 fingerprint** still enters by its digest text, keyed when the program gave a key (D-85), so the fingerprint can be published wherever a blind report can (the contract of `cf_fingerprint`, `configforge.h:643-649`); the Guide says a SHA-256 fingerprint over an unkeyed FNV-1a secret digest is as guessable for that secret as before.

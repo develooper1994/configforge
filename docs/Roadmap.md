@@ -1020,7 +1020,7 @@ first user meets. In the order proposed:
   `docs/decisions/D-NN.md`, linked from the index, so a reader opens
   one decision rather than scrolls past ninety. The Roadmap's finished
   items move to a page of their own, the Roadmap keeping what is left.
-  [G-1a](plan/G-guides.md#g-1a): the tools follow; [G-1b](plan/G-guides.md#g-1b): the split; [G-2](plan/G-guides.md#g-2): the finished items.
+  [G-1a](plan/G-guides.md#g-1a): the tools follow; [G-1b](plan/G-guides.md#g-1b): the split ([G-1b](plan/G-guides.md#g-1b) done); [G-2](plan/G-guides.md#g-2): the finished items.
 * ⬜ **The serialization sources, laid out by what they share.** Today
   `lib/serialize/src/` is one file per format (about 10,900 lines; `toml.c`,
   `yamlparse.c`, `yaml.c`, `json.c` and `tlv.c` over 1,100 each). To
