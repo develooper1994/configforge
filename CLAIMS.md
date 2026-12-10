@@ -15,6 +15,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
+| Y-24 | Claude | work/Y-24 (local until #124 lands) | 2026-12-10 | working |
 | K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
 | X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
 | C-10b | Codex (assumed: its branch is pushed) | work/C-10b | 2026-12-06 | working |
