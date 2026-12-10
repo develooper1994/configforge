@@ -1,6 +1,7 @@
 """Validate the rendered pages and searchable API before deployment."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -31,10 +32,11 @@ def main() -> None:
     api_text = " ".join(
         entry["title"] + " " + entry["text"]
         for entry in entries
-        if entry["location"].startswith("docs/API/")
+        if entry["location"].split("#", 1)[0] == "docs/API/"
     )
+    api_words = set(re.findall(r"[A-Za-z_0-9]+", api_text))
     for symbol in ("cf_emit", "cf_report", "cf_live"):
-        if symbol not in api_text:
+        if symbol not in api_words:
             raise SystemExit("docs: API search is missing " + symbol)
     print(f"docs: rendered pages and {len(entries)} search entries verified")
 

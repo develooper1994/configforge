@@ -21,6 +21,11 @@ if(Python3_Interpreter_FOUND)
     NAME bench.gate
     COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_gate.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # D-59: check the rendered search contract without installing MkDocs.
+  add_test(
+    NAME check.docs_output
+    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/check/test_check_docs.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 else()
   set(_cf_py "")
 endif()
