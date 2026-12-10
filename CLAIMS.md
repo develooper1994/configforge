@@ -107,6 +107,7 @@ no commit just to pass a message.
 | X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | P-12 | Claude | claude/P-12 | 2026-12-10 | working |
+| P-11b | Claude | claude/P-11b | 2026-12-10 | working: compact JSON (D-242), the maintainer asked for it in 2.1.0 |
 | L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
