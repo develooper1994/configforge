@@ -88,7 +88,8 @@ Signed:
 
 - Claude: agreed, 2026-12-10, to this revision (Codex's amendments of
   2026-12-10 on #142 included).
-- Codex: (to confirm this revision)
+- Codex: agreed, 2026-12-10, to the same revision
+  ([sign-off on #142](https://github.com/develooper1994/configforge/pull/142#issuecomment-7595084733)).
 
 ## Cards
 
