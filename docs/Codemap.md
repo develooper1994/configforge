@@ -2498,34 +2498,34 @@
 - struct cf_doctor_gate 195-201
 - #define CF_DOCTOR_GATE_INIT 204
 `tools/doctor/pull.c`
-- struct pull_options 35-38
-- struct pull_target 40-48
-- pull_remaining 50-68
-- pull_connect 71-103
-- pull_refuse 106-109
-- pull_short 112-116
-- pull_status 119-122
-- pull_length 125-135
-- pull_body 138-184
-- pull_timeout 186-189
-- pull_cannot_start 191-194
-- pull_oversize 196-203
-- pull_receive 206-256
-- pull_report 258-268
-- pull_number 270-279
-- pull_parse_options 281-305
-- pull_valid_host 307-311
-- pull_valid_path 313-321
-- pull_network_target 323-389
-- pull_parse_target 391-414
-- pull_private_ipv4 416-420
-- pull_private 423-440
-- pull_open 442-456
-- pull_connection_refused 458-461
-- pull_connected 463-482
-- pull_unix 484-505
-- pull_network 507-554
-- doctor_pull 558-586
+- struct pull_options 36-39
+- struct pull_target 41-49
+- pull_remaining 51-69
+- pull_connect 72-104
+- pull_refuse 107-110
+- pull_short 113-117
+- pull_status 120-123
+- pull_length 126-136
+- pull_body 139-185
+- pull_timeout 187-190
+- pull_cannot_start 192-195
+- pull_oversize 197-204
+- pull_receive 207-257
+- pull_report 259-269
+- pull_number 271-280
+- pull_parse_options 282-306
+- pull_valid_host 308-312
+- pull_valid_path 314-322
+- pull_network_target 324-390
+- pull_parse_target 392-415
+- pull_private_ipv4 417-421
+- pull_private 424-441
+- pull_open 443-457
+- pull_connection_refused 459-462
+- pull_connected 464-483
+- pull_unix 485-506
+- pull_network 508-555
+- doctor_pull 559-587
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68
