@@ -1,177 +1,71 @@
-# HANDOFF (2026-12-06, 12:45 UTC)
+# ConfigForge 2.1.0 handoff
 
-State: the plan runs from docs/Plan.md's generated index (order:
-docs/plan/Layout.md). No TO DECIDE is left in any card; only the
-account-bound cards stay parked. The maintainer's standing approval and
-release rights: docs/Plan.md "For the maintainer". Publishing to crates.io
-and PyPI is deferred (M-23-m; the release's `crates` job is skipped while
-the variable PUBLISH_CRATES is unset): do not chase it.
+Snapshot: 2026-12-10 06:25 UTC. This is a checkpoint, not the live queue. A
+successor should be able to resume from the repository and GitHub alone.
 
-## Done today
+## Start here
 
-1. 2.0.0 released (tag v2.0.0 on de9fa33); 2.1.0 opened.
-2. On main (807685c, green full run 46166195752 on c16244e): L-25, M-35,
-   K-9k, L-28, and the first 2.1.0 feature group: C-2a (units, D-113,
-   D-222), C-8a (misreads, D-121), C-9 (migration, D-122), C-10a
-   (cf_serve_report, D-123), F-1b (cf_emit_file, D-224), with the group's
-   check fixes (stack frame, oom list, tidy, iwyu, cppcheck, ubsan in
-   serve.c, MISRA records, MSVC /analyze, musl and check.mcdc, yamldiff).
+1. Fetch `origin` and check `git status -sb` and the heads of `origin/dev`
+   and `origin/main`. Do not reset or clean another worker's checkout.
+2. Read [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md), [the plan](docs/Plan.md)
+   and [CLAIMS.md](CLAIMS.md). Cross-check claims against the current branch
+   list, open PRs and the generated plan. In particular, a historical claim
+   on the merged #30 batch or the deleted C-10b branch is not current work.
+3. Check the open PR list first. Then take the first eligible card in the
+   plan: dependencies done and `python scripts/check/ready.py <card>` passes.
+   Use `python scripts/work/brief.py <card>`. Independent ready cards can run
+   in parallel; avoid sharing files between concurrent changes.
 
-## How a group runs (the maintainer, 2026-11-28)
+## Last verified state
 
-Features first. Write the group's code first: each worker builds the
-default preset and runs only its card's tests and the `gate.*` tests. Then
-verify the group once: `sh scripts/work/check-all.sh` in WSL (every lane in
-parallel on a copy of the tree; MISRA records rewritten
-with `MISRA_WRITE=1` when counts move; README via
-scripts/generate/matrix.cmake when docs/sizes.txt moves, from CI's `sizes`
-artifact), then one core run (`gh workflow run ci --ref dev -f
-tier=core`: the three-system matrix, clang, sanitize, minimal, lint,
-portable, cortex-m), fix. The full tier (fuzzers, msan, tsan, valgrind, sizes, old compilers,
-libyaml, ...) runs every night on `dev` at 03:00 UTC (nightly.yml
-dispatches ci.yml): green -> promote.yml fast-forwards main to it; red ->
-the first thing a session fixes, on `dev`. Main holds only what the full
-tier passed (the maintainer, 2026-11-28: `dev` instead of `batch`, so
-that main carries less risk). Measured 2026-11-28:
-the full tier is 52 jobs, 166 job-minutes, 16 minutes of wall clock (afl),
-and its random fuzz findings held a group back twice; the core tier and
-check-all.sh together caught this group's stack, MSVC and oom faults.
-The yamldiff job is not required: a red one is a new difference to
-document or fix, not a block.
+- Development: `dev` at `c5e0bae7b5cc7a9997e74140c89b7dce08aa6d91`.
+  **46/67** version cards are marked done; **44 of those 46** had their
+  original acceptance evidence reconciled. C-10a and Y-10 need more
+  evidence. The two counts measure different things.
+- Release: `main` at `c6f6657a32ba1ffd155f07edef5e6ab8089b4d57`;
+  latest release is **v2.0.0**, not 2.1.0.
+- Open at the checkpoint: [#116](https://github.com/develooper1994/configforge/pull/116),
+  `work/bench-strict-instruction-counts`, head `604d501c25891c723ba7b83386b6ea164058c30a`,
+  tested tree `3d3e0926520133e4bbbb1e8be2c7a047e255a00d`.
+  It rejects absent, refused or duplicate 4 MiB counts and runs `bench.gate`
+  in ordinary CTest. The fingerprint check, baseline and 10% limit are
+  unchanged. Reproduced the faulty passes before the fix; local Python
+  tests 26/26 and selected CTests 4/4 passed. Check the actual `bench.gate`
+  result on Linux, Windows and macOS plus CI, docs, dependencies and review
+  on the live head before merging to `dev`. If it has already merged,
+  verify the resulting tree; do not reopen it.
+- [#115](https://github.com/develooper1994/configforge/pull/115) is merged:
+  Y-1's link, spelling and text gates executed and passed on Windows and
+  Linux, not merely a selection with no tests. [#113](https://github.com/develooper1994/configforge/pull/113)
+  mapped D-134 to the Java comparison, which executed on all three systems.
+  [#114](https://github.com/develooper1994/configforge/pull/114) corrected
+  D-58's packaging contract; it did not map D-58.
 
-## Session of 2026-12-06 (stopped at 97% of the 5-hour window)
+## Where to continue
 
-Prompt for the next session (any account): "Read CLAUDE.md, then
-HANDOFF.md, and continue."
+| Area | Remaining work and evidence to preserve |
+| --- | --- |
+| C-10a / C-10c-m / C-10d-m | C-10a still needs actual FreeBSD `unit.test_serve`. Linux kqueue emulation is not FreeBSD; the [old FreeBSD job](https://github.com/develooper1994/configforge/actions/runs/47928044520/job/147008605142) ran only the older `doctor.pull` and `example.serve` tests. C-10c-m needs its native Windows socket tests; C-10d-m still needs exact FreeBSD results and the D-229 record. |
+| Y-10 / P-14 | The [hosted benchmark](https://github.com/develooper1994/configforge/actions/runs/48217931396/job/148010527112) stopped before comparison because the runner's glibc fingerprint changed. The 25-cell local paired run passed the unchanged threshold, but is not hosted evidence. On the hosted runner, build the immutable baseline source `83125f89bf43c7549649b1669791130cb1387d25` and the candidate under identical tools, flags and dependencies; verify identical input bytes and every required accepted count before applying the existing threshold. Never substitute a candidate-derived baseline. P-14 also has its own Scorecard acceptance steps. |
+| L-26b | [Trace.md](docs/compliance/Trace.md) and [the trace to-do list](scripts/check/trace_todo.txt) are canonical. 14 remained at the checkpoint. Name tests that actually hold the decision; a build-only target proves no runtime behavior. D-58/D-70 packaging is checked in shared CI; that workflow step is not a named CTest. |
+| L-12a / L-12b / L-12c / L-27 | L-12a is open: last checked public-header finding ledger, 19 rows / 43 reports with pinned Cppcheck 2.19.0. Matching the ledger is not a clean header result. The approved 221-entry scope is in the plan for L-12b; it does not waive L-12a. Follow the dependency order. |
+| G-1b / G-2 | Frozen `main` has 137 decision sections; the current `dev` input has 165. The literal G-1b count and a no-loss split conflict. Do not delete decisions, change the criterion or land the split without the maintainer's choice. G-2 waits. |
+| L-15a / L-15b; P-11 / P-12 | Keep unmeasurable or refused cases visible and out of rankings. L-15a still needs the full evidence required by the card. In P-11, cJSON changed a large integer in both 1 and 16 MiB `numbers-edge` inputs; the specified parsed-JSON equality failed. Do not exclude those inputs or declare the card done; P-12 waits. |
+| F-4b / Y-41-m | F-4b graph behavior for cycles remains open; existing reports refuse cycles before a report exists. Y-41-m is not ready for public activation; a private integer-only trial does not establish the complete expression contract. |
 
-Done on dev: gate.misra's alloc.c counts (5.9: 8, 18.4: 4); every card's
-step 1 branches from `dev`, not `main`; C-1a, C-4a, C-6a, Y-9 read cold
-(cites qualified); C-2b and C-6a "Organiser's answers"; test_oom_paths
-removes its two files; CLAUDE.md "Nothing unneeded" (merged from main).
-Full run 47648332702 on dev (MISRA fix): read it first. Its earlier run
-failed only on gate.misra (fixed) and yamldiff (not required: a new
-"side events" difference to document in yamldiff.known).
+## Merge, release and next handoff
 
-Group 3 (evening of 2026-12-06): on dev and marked done: C-1a, C-2b
-(another session's branch, squashed), Y-9 (TSan test_live and 40 gates
-green on Linux), Y-1's done mark; with the guarantees gate fix, main's
-#22-#26, and gate.fetches without promote.yml's entry (#26 took its
-fetch out). Core run 47674960031 green before Y-9; core run 47676701260
-(with Y-9) started: read it, then `sh scripts/work/check-all.sh` in
-WSL, fix. The nightly full run decides promotion to main.
-PR #27 (dot/ci-speed) is open, blocked by its `fuzz` check: its author's.
-
-Codex hit its usage limit (back 20:17 local, 2026-12-06). Its two cards
-stopped half done, pushed:
-1. C-6a on `work/C-6a` (d4a2e5f0): the card's Organiser's answers 1-5
-   settle bash (a safe byte set only), PowerShell (every quote doubled)
-   and leave further quoting details to the carrier. Rerun the deputy
-   with the brief plus: "a quoting, escaping or fixture detail the card
-   leaves open is yours: decide, one line under Organiser's answers, go
-   on". The deputy stops too readily; that line is what moves it.
-2. C-4a on `work/C-4a` (474af785): stopped at the limit, not on a
-   question. Rerun the deputy on the same branch ("carry on from the
-   committed work").
-Running WSL checks on a worktree: copy it from Windows first (`git
-ls-files -z | tar ...` into D:/cf-work/<id>-src), since the worktree's
-.git points at a Windows path WSL git cannot read.
-3. Next feature cards: Y-10, C-8b, C-10b.
-Every work/* branch and D:/cf-work worktree is deleted once its card lands.
-
-## In flight
-
-Local follow-up on `ca22b9d` (2026-12-06): the profile integration tests now
-pass real command-line arguments, as required by the Windows wide command
-line reader. The i386 toolchain uses the large-file ABI after QEMU reproduced
-`EOVERFLOW` in directory enumeration. Two armv7 image tests now supply aligned
-buffers. The install, amalgamation and MC/DC checks pass the cross-toolchain
-settings through to their probes. The descriptor test runs its child through
-the emulator. The C23 negative test detects compilers that advertise a draft
-standard. Local default Linux (323 CTest entries), i386 and armv7 QEMU
-(176 entries each), and s390x QEMU (177 entries) completed with exit 0.
-MC/DC ran on all three cross targets. The s390x build's largest stack frame
-was 1816 bytes against the 2048-byte limit.
-The cross GCC 14 runs skipped the final-C23 negative test; native Clang 19
-exercised it successfully.
-
-Linux shared (330 entries), portable (314 entries), none (201 entries), and
-minimal (238 entries) also completed with exit 0. The minimal include test
-had applied a semi-dynamic sizing cap in a profile with fixed limits. It now
-exercises the cap only in a build that supports it, and keeps the in-cap
-chunked CBOR coverage in both.
-
-The sanitizer preset (323 entries) and GCC analyzer build and test suite
-(323 entries) completed with exit 0. The analyzer build used GCC's analyzer.
-Cppcheck ran separately with exhaustive branch analysis on the five changed
-C tests.
-
-The latest nightly run inspected was `47601219084`. GitHub returned job
-statuses, but the Cloud network denied CONNECT to
-`results-receiver.actions.githubusercontent.com` with HTTP 403. The local
-patch is based on `ca22b9d` and still needs the Windows shared and full CI
-runs. The C-2b card's schema citations now pass `scripts/check/ready.py`.
-
-3. Group 2 is on dev (stopped 2026-11-28 evening, maintainer: "finish and
-   stop; Codex tomorrow"): Y-42, Y-1, the MC/DC tests for include.c,
-   C-11, C-7, L-17, L-19a, then check-all.sh's fixes (eb59f7d) and the
-   first full run's fixes (324d0f9). Nothing of group 2 is on main yet.
-   The full run 46185229321 (on eb59f7d) failed on: gate.fetches
-   (promote.yml's fetch, fixed), s390x's stack frame in
-   cf_builder_create (fixed: CF_NOINLINE on builder_define_profile),
-   i386's test_numeric under x87 (the i386 toolchain is SSE2 until card
-   K-12 fixes the double rounding), armv7's test_alloc (a real fault,
-   fixed: an arena block's payload starts after its rounded header),
-   Infer (two ignores), ruff (exec bits). Local lanes default, ubsan,
-   analyze, tidy pass on 324d0f9.
-   The nightly full run 46218571469 (2026-11-29, on 69966b3) failed on
-   eight jobs. Fixed in b6e866b: minimal and profiles (embedded-cbor)
-   (test_appfiles's case_refusals unused), targets (s390x) (test_serialize's
-   frame). Left, for Codex (one card each, read `gh run view 46218571469
-   --log-failed`):
-   - matrix/shared (windows-latest): unit.test_app_profile, case b and d:
-     the profile is never found ("got=\"\" want=\"prod\""); the test's
-     environment or path set-up does not reach the Windows code path.
-   - targets (i386): 14 file-reading tests (test_file, test_include,
-     test_appfiles, test_encoding, test_secretsdir, ...): one shared cause
-     to look for first (32-bit off_t or stat under qemu-i386).
-   - targets (armv7): gate.install, gate.amalgamation, unit.test_cloexec,
-     check.mcdc (qemu-user limits go to scripts/check/targets-skip.txt
-     with the reason; a real fault is fixed).
-   - yamldiff: not required.
-   **First thing next session:** run the full tier on dev (`gh workflow
-   run ci --ref dev -f tier=full`; nightly.yml also does it at 03:00 UTC)
-   and read what is left. Not yet looked at: armv7's gate.install and
-   gate.amalgamation failures (they may be checks qemu-user cannot run:
-   then they go into scripts/check/targets-skip.txt with the reason), the
-   MC/DC measure after C-11 and C-7 (coverage job; the floor 81 is never
-   lowered, D-233: add tests), yamldiff (not required). A green full run
-   makes promote.yml fast-forward main to it (its first use: if main's
-   protection refuses the push, push the commit by hand).
-   L-17's `targets` job and L-19a's `arm64` job: when green, fill their
-   rows' date and commit in docs/targets.txt and regenerate README's block
-   (scripts/generate/matrix.cmake). L-19b (gate.matrix refuses a qemu row
-   without a date and commit) waits for those rows; L-17-m (three required
-   checks on main) opens after `targets` is green.
-4. yamldiff.known has a new `to decide` rule (`&5?\n 1&:`, "mapping keys
-   are not allowed in this context"): examine its cause in a later card.
-
-## Next
-
-5. Beside-cards later: L-26a, L-26b (traces), L-27 (after L-12c).
-6. Codex's allowance returns 2026-11-29 09:47: give it most cards
-   (scripts/work/codex-card.sh), K-12 among them. The maintainer: code
-   for one platform or processor is allowed where it is really needed.
-7. Lessons of 2026-11-28 for workers (put them in briefs): a stack frame
-   under 2048 bytes on s390x too; Guarantee lines; oom_paths.txt; new .c
-   files in amalgamate.py; a skipped test returns cf_test_done(); MC/DC
-   both ways; no assignment in an if; const; narrow scope; format C with
-   WSL's clang-format 22 (D:/cf-work/fmt-wsl.sh), not Windows'.
-
-## Budget
-
-One worker at a time past half the 5-hour window, none past ~70%. At 99%
-weekly: everything pushed, this file current, and give the maintainer one
-prompt for a session on another account ("Read CLAUDE.md, then
-HANDOFF.md, and continue").
-
-Delete this file when the steps above are done and nothing is in flight.
+- Record a completed card with `python scripts/work/index.py --done <card> <implementation-merge>`
+  only after the card's actual acceptance passes. An omitted, cancelled,
+  local-only or different-platform run is not a pass for a hosted gate.
+- Check review, the exact tested tree and the current base before a squash
+  into `dev`. Check the resulting commit. Clean only a completed branch
+  once its changes are safely on `dev`.
+- Leave `main`, tags and release publication alone until all version
+  cards and full required checks pass and the normal promotion workflow
+  accepts that exact commit. A green core run alone is not a release.
+  Leave parked cards and owner-only settings unchanged; resolve them
+  through the plan before release. Do not bypass branch protection.
+- Refresh this file at a handoff: date, verified heads, live PRs, exact
+  test evidence and the first next action. Keep durable decisions in the
+  card or plan, and use Git history for earlier handoffs.
