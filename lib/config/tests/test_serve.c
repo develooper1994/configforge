@@ -25,6 +25,8 @@
 #include <afunix.h>
 #include <windows.h>
 
+#include <configforge/cf_platform.h>
+
 #define T_SOCK(fd) ((SOCKET)(unsigned)(fd))
 #define T_PATH "cf_serve.sock"
 #define t_read(fd, b, n) ((long)recv(T_SOCK(fd), (char*)(b), (int)(n), 0))
@@ -61,11 +63,13 @@ static cf_config* make(void) {
 
 #if CF_PLATFORM_WIN32
 /* Windows has no socketpair: a listener in the working directory, a
-   connection to it and the accepted end; the file is removed at once. */
-static void pair(int sv[2]) {
+   connection to it and the accepted end; the file is removed at once. With
+   `plain`, the connecting end is made without WSA_FLAG_OVERLAPPED. */
+static void pair_of(int sv[2], int plain) {
     struct sockaddr_un a;
     SOCKET             l    = socket(AF_UNIX, SOCK_STREAM, 0);
-    SOCKET             c    = socket(AF_UNIX, SOCK_STREAM, 0);
+    SOCKET             c    = plain ? WSASocketW(AF_UNIX, SOCK_STREAM, 0, NULL, 0, 0)
+                                    : socket(AF_UNIX, SOCK_STREAM, 0);
     SOCKET             s    = INVALID_SOCKET;
     int                size = 262144;
 
@@ -91,6 +95,10 @@ static void pair(int sv[2]) {
     (void)setsockopt(c, SOL_SOCKET, SO_RCVBUF, (const char*)&size, (int)sizeof size);
     (void)setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char*)&size, (int)sizeof size);
     (void)setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char*)&size, (int)sizeof size);
+}
+
+static void pair(int sv[2]) {
+    pair_of(sv, 0);
 }
 #else
 static void pair(int sv[2]) {
@@ -399,6 +407,48 @@ static void case_j(const cf_config* c) {
     t_close(sv[1]);
 }
 
+#if CF_PLATFORM_WIN32
+/* k: a peer that reads nothing bounds the write on each kind of socket: the
+   default (overlapped) one, one made without WSA_FLAG_OVERLAPPED, and a
+   non-blocking one. The program's SO_SNDTIMEO is there again after the call. */
+static void case_k(void) {
+    static char big[4 * 1024 * 1024]; /* well past both buffers */
+    int         kind;
+
+    for (kind = 0; kind < 3; ++kind) {
+        int       sv[2];
+        DWORD     mine  = 4321;
+        DWORD     after = 0;
+        int       size  = (int)sizeof after;
+        u_long    on    = 1;
+        ULONGLONG start;
+        cf_bool   wrote;
+
+        pair_of(sv, kind == 1);
+        if (sv[0] == -1 || sv[1] == -1) {
+            continue;
+        }
+        if (kind == 2) {
+            check(ioctlsocket(T_SOCK(sv[0]), (long)FIONBIO, &on) == 0,
+                  "k: non-blocking");
+        }
+        check(setsockopt(T_SOCK(sv[0]), SOL_SOCKET, SO_SNDTIMEO, (const char*)&mine,
+                         (int)sizeof mine) == 0,
+              "k: the program's send timeout");
+        start = GetTickCount64();
+        wrote = cf_platform_fd_write(sv[0], big, sizeof big, 300);
+        check(!wrote, "k: a peer that reads nothing is a false return");
+        check(GetTickCount64() - start < 10000, "k: the write stops within its bound");
+        check(getsockopt(T_SOCK(sv[0]), SOL_SOCKET, SO_SNDTIMEO, (char*)&after,
+                         &size) == 0 &&
+                  after == mine,
+              "k: SO_SNDTIMEO is restored");
+        t_close(sv[0]);
+        t_close(sv[1]);
+    }
+}
+#endif
+
 int main(void) {
     static char out[OUT_CAP];
     cf_config*  c;
@@ -418,6 +468,9 @@ int main(void) {
     case_h(c);
     case_i(c, out);
     case_j(c);
+#if CF_PLATFORM_WIN32
+    case_k();
+#endif
     cf_config_free(c);
 #if CF_PLATFORM_WIN32
     (void)WSACleanup();

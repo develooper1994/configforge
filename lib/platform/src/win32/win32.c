@@ -1017,64 +1017,62 @@ long cf_platform_fd_read(int fd, void* buf, size_t cap, long timeout_ms) {
 }
 
 /* Readiness alone does not bound a send on a blocking socket, which waits
-   until all of it is taken. Each piece is an overlapped WSASend whose wait is
-   bounded: past `timeout_ms` it is cancelled, and the cancel is waited for
-   before the OVERLAPPED goes. The event's low bit keeps the completion off an
-   I/O completion port the program may have tied the socket to. A socket made
-   without the overlapped attribute (WSASocket without WSA_FLAG_OVERLAPPED;
-   socket() and accept() give it) blocks in WSASend as in send. */
+   until all of it is taken; overlapped I/O does not either, since a socket
+   made without WSA_FLAG_OVERLAPPED ignores it and a cancel is a request. So
+   every send is bounded by the kernel: SO_SNDTIMEO, which Windows reads back,
+   is `timeout_ms` for the call and restored after it, and a non-blocking
+   socket's WSAEWOULDBLOCK waits in WSAPoll. Any socket, any mode, no I/O
+   left pending. After a timeout Winsock calls the socket's state
+   indeterminate: false is returned, and the caller closes it. */
 cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n, long timeout_ms) {
-    SOCKET      s  = win32_socket(fd);
-    const char* p  = (const char*)buf;
-    cf_bool     ok = CF_TRUE;
-    WSAEVENT    ev;
+    SOCKET      s     = win32_socket(fd);
+    const char* p     = (const char*)buf;
+    cf_bool     ok    = CF_TRUE;
+    DWORD       saved = 0;
+    DWORD limit = timeout_ms < 0 ? 0 : win32_wait_ms(timeout_ms == 0 ? 1 : timeout_ms);
+    int   size  = (int)sizeof saved;
 
     if (n == 0) {
         return CF_TRUE;
     }
-    ev = WSACreateEvent();
-    if (ev == WSA_INVALID_EVENT) {
+    if (getsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (char*)&saved, &size) != 0 ||
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char*)&limit,
+                   (int)sizeof limit) != 0) {
         errno = EIO;
         return CF_FALSE;
     }
     while (n > 0) {
-        WSAOVERLAPPED ov;
-        WSABUF        piece;
-        DWORD         sent  = 0;
-        DWORD         flags = 0;
-        char*         data;
+        WSAPOLLFD ready;
+        int       want = n > (size_t)INT_MAX ? INT_MAX : (int)n;
+        int       sent;
+        int       r;
 
-        /* WSABUF's buf is not const; WSASend only reads it. */
-        memcpy(&data, &p, sizeof data);
-        piece.buf = data;
-        piece.len = n > 0x7fffffffUL ? 0x7fffffffUL : (ULONG)n;
-        memset(&ov, 0, sizeof ov);
-        ov.hEvent = (WSAEVENT)((ULONG_PTR)ev | 1u);
-        (void)WSAResetEvent(ev);
-        /* Done at once, the count is there without a wait. */
-        if (WSASend(s, &piece, 1, NULL, 0, &ov, NULL) != 0) {
-            if (WSAGetLastError() != WSA_IO_PENDING) {
-                errno = EIO;
-                ok    = CF_FALSE;
-                break;
-            }
-            if (WaitForSingleObject(ev, win32_wait_ms(timeout_ms)) != WAIT_OBJECT_0) {
-                /* A timeout: nothing more is sent, and errno says no failure. */
-                (void)CancelIoEx((HANDLE)s, (LPOVERLAPPED)&ov);
-                (void)WSAGetOverlappedResult(s, &ov, &sent, TRUE, &flags);
-                ok = CF_FALSE;
-                break;
-            }
-        }
-        if (!WSAGetOverlappedResult(s, &ov, &sent, FALSE, &flags) || sent == 0) {
-            errno = EIO; /* the peer went away: no signal on Windows */
-            ok    = CF_FALSE;
+        ready.fd      = s;
+        ready.events  = POLLWRNORM;
+        ready.revents = 0;
+        r             = WSAPoll(&ready, 1, win32_poll_ms(timeout_ms));
+        if (r == 0) {
+            ok = CF_FALSE; /* a timeout: nothing more is sent, errno untouched */
             break;
         }
-        p += sent;
-        n -= (size_t)sent;
+        sent = r < 0 ? SOCKET_ERROR : send(s, p, want, 0);
+        if (sent > 0) {
+            p += sent;
+            n -= (size_t)sent;
+            continue;
+        }
+        r = sent == 0 ? 0 : WSAGetLastError();
+        if (r == WSAEWOULDBLOCK || r == WSAEINTR) {
+            continue;
+        }
+        if (r != WSAETIMEDOUT) {
+            errno = EIO; /* the peer went away: no signal on Windows */
+        }
+        ok = CF_FALSE;
+        break;
     }
-    (void)WSACloseEvent(ev);
+    (void)setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char*)&saved,
+                     (int)sizeof saved);
     return ok;
 }
 

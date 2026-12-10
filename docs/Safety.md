@@ -194,8 +194,11 @@ On Windows 10 and later the socket is an `AF_UNIX` one, the same wire as on
 POSIX (C-10c-m). The program has called `WSAStartup`; the library never does,
 since that is process state the program owns. Windows cannot read a socket's
 blocking mode back, so the call leaves the mode alone, and its waits are
-bounded anyway: the read waits with `WSAPoll`, and the write is an overlapped
-`WSASend` cancelled at the timeout.
+bounded anyway: the read waits with `WSAPoll`, and each send is bounded by
+`SO_SNDTIMEO`, set for the call and restored after it (a non-blocking
+socket's sends wait in `WSAPoll`). No I/O is left pending, on a socket of
+any kind. After a timeout Winsock calls the socket's state indeterminate:
+the call returns false, and the program closes the socket.
 
 ## Not yet proven
 
