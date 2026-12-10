@@ -136,6 +136,10 @@ You carry out one card of docs/Plan.md, alone.
 - Documentation-only changes go straight to `main`. Pushing to `main`
   bypasses the required CI checks with the maintainer's rights: fine for
   documents; code goes through the loop's branch and CI first.
+- Tools are named, not pinned (maintainer, 2026-12-10): GCC is GCC,
+  whatever its version, and Claude and Codex use every tool the same way.
+  A record a tool writes (sizes, the bench baseline) is refreshed from
+  CI's log, where the job prints it.
 - Formatting is clang-format 22 (CI's). A machine without it formats
   with what it has and lets CI judge.
 - Tokens (measured 2026-11-23, docs/Maintaining.md "Where the tokens

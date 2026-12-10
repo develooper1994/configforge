@@ -318,8 +318,18 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
     char     small[]   = "100";
     char     zero[]    = "0";
     unsigned port;
-    int      listener = open_tcp(AF_INET, &port);
+    int      listener;
+    char     public_v4[] = "tcp:192.0.2.1:80";
+    char     link_v4[]   = "http://169.254.1.1:1/";
 
+    /* Refused from the address alone, before any connection is tried. */
+    check_refused(doctor, public_v4,
+                  "doctor: pull: cannot connect to tcp:192.0.2.1:80: "
+                  "not a private address\n");
+    check_refused(doctor, link_v4,
+                  "doctor: pull: cannot connect to http://169.254.1.1:1/: "
+                  "not a private address\n");
+    listener = open_tcp(AF_INET, &port);
     check(listener >= 0, "listen on IPv4 loopback");
     if (listener >= 0) {
         pid_t child;
