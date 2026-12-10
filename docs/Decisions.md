@@ -2247,6 +2247,8 @@ binding.
 **Checked** by the examples: five of `examples/c` in `examples/rust`, run under cargo by
 `-DCF_RUST=ON` and held to the same lines as their C twins; rustfmt and clippy clean.
 
+**Tests.** none: The Rust binding builds and tests with cargo (`-DCF_RUST=ON`), which the default CTest preset does not run; the shared CI's Rust job holds it.
+
 ---
 
 ## D-45 — Build limits in the ABI
@@ -2469,6 +2471,8 @@ per-test timeout (`TEST_TIMEOUT`, 900 s), so a hang fails in minutes. ccache is 
 at 5 GB. A tier-2 failure found at release time is fixed like any other; what tiers
 change is when it is looked for, not whether.
 
+**Tests.** none: Tiers and verify speed are a CI and verify workflow; the shared CI's tier jobs hold them, not a named CTest.
+
 ---
 
 ## D-51 — How the interface grows in 1.x
@@ -2663,6 +2667,8 @@ It paid for itself on the first run: the only 32-bit target in the matrix found 
 header whose record count wrapped `size_t` and read past the image - on every 32-bit
 platform, never on 64-bit.
 
+**Tests.** none: The wasm32-wasi build runs under Node's WASI in a tier-2 CI job, not in the default CTest preset.
+
 ---
 
 ## D-56 — What 1.x promises, and the check that holds it
@@ -2782,6 +2788,8 @@ The package check uses an isolated Python environment. CI must install
 into a virtual environment too: a runner whose system site-packages is
 read-only makes pip use the user site, which Python's `-I` correctly
 excludes. Do not weaken the isolation to accommodate that installation.
+
+**Tests.** none: Language packages are built and installed by the packaging steps of the shared CI (wheel, `cargo package`), not by a named CTest.
 
 ## D-59 — The documentation site reads the source documents
 
@@ -3165,6 +3173,8 @@ checksums in `Cargo.lock`: cargo runs with `--locked`, and offline once
 they are in its cache. Nothing is added to what a program using the
 crate links.
 
+**Tests.** none: The `cc`-crate build of the Rust crate is a cargo build, held by the shared CI's Rust job, not by a named CTest.
+
 ---
 
 ## D-68 — A format of one's own, registered on the builder
@@ -3298,6 +3308,8 @@ never reaches a user.
 a write before a buffer in an example and an index that a negative count
 made overflow. Each was fixed in the code (the commit lists them); none
 was silenced.
+
+**Tests.** none: The Ubuntu 26.04 move is a CI and environment choice, held by the shared CI workflow's runner names, not by a named CTest.
 
 ---
 
@@ -5051,6 +5063,8 @@ the program's source changing with the compiler:
 
 Built: later milestones.
 
+**Tests.** `gen.c`, `gen.cpp`, `gen.rust`, `unit.refused.key1.cxx11`, `unit.refused.constinit.cxx20`, `unit.test_wrapper_cxx20`.
+
 ## D-105 — Build profiles by name
 
 A profile is a named set of options in `cmake/profiles/<name>.cmake`,
@@ -6126,6 +6140,8 @@ Cortex-M cross build is that proof); excluding tests by a regex in the
 
 **Status.** Built: K-11b, K-11c.
 
+**Tests.** `gate.platforms`.
+
 ## D-232 — Every public function states one failure guarantee; the library never ends the program
 
 **Question.** A library inside a controller or a daemon must say what is left
@@ -6375,6 +6391,8 @@ exists).
 
 **Status.** Built: L-18a.
 
+**Tests.** `profile.stack_budget`, `sizes.arm-args`.
+
 ## D-158 — A QEMU line is recorded with its commit
 
 **Question.** Which evidence in `docs/targets.txt` needs an explicit date and
@@ -6564,6 +6582,8 @@ says so and names what settled it.
 That audit was worth doing on its own. Fourteen entries were still marked open while the
 code they described had been written, tested and shipped — and a status column where
 half the entries are wrong teaches a reader not to trust the column.
+
+**Tests.** `unit.test_toml`, `unit.test_json5`, `unit.test_reader_corpus`.
 
 ---
 
@@ -6947,6 +6967,8 @@ substituting a general compliance statement for evidence that was not made.
 **Decision.** Option 3: `docs/decisions/D-<n>.md`, the index kept in `docs/Decisions.md` with a link per row. The tools that find a decision by number (the card brief, the limits gate) follow, and `gate.decisions` keeps the index and the files together. Rejected: a generated single file (it would be the file this removes).
 
 **Consequence.** A new decision is a file and an index row.
+
+**Tests.** `work.decisions`, `gate.decisions`.
 ## D-217 — Defined but never read needs a set of reports
 
 **Question.** CFD018 says "set but never read"; what of a definition the program stopped using?
