@@ -116,7 +116,7 @@ static void test_writes(void) {
     check(json->encoder_state_size <= sizeof state, "the encoder's state fits");
     memset(&enc, 0, sizeof enc);
     cf_sink_init(&out, buf, sizeof buf);
-    check(json->encoder(&out, state, &enc), "the encoder starts");
+    check(json->encoder(&out, &state, &enc), "the encoder starts");
     cf_value_int(&v, 8080);
     check(enc.begin_table(enc.ctx, NULL, 0), "the document");
     check(enc.begin_table(enc.ctx, "server", 6), "a table");
@@ -147,15 +147,19 @@ static cf_bool write_document(const cf_codec* json, unsigned flags, char* buf,
     cf_doc_sink enc;
     cf_sink     out;
     cf_value    v;
-    char        state[CF_ENCODER_STATE_MAX];
-    cf_bool     ok;
+    union {
+        cf_i64          align;
+        cf_encoder_head head;
+        char            b[CF_ENCODER_STATE_MAX];
+    } state;
+    cf_bool ok;
 
     memset(&enc, 0, sizeof enc);
     cf_sink_init(&out, buf, cap);
-    if (!json->encoder(&out, state, &enc)) {
+    if (!json->encoder(&out, &state, &enc)) {
         return CF_FALSE;
     }
-    ((cf_encoder_head*)state)->flags |= flags;
+    state.head.flags |= flags;
     ok = put_table(&enc, NULL);
     cf_value_text(&v, "a\"b\\c\n\t", 7);
     ok = ok && put_value(&enc, "s", &v);

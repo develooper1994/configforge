@@ -11,6 +11,8 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -216,6 +218,129 @@ size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys
     return found;
 }
 
+#ifndef CFB_PARSE_ONLY
+// Print speed (D-167, D-242): the document is read once, outside the timer, into
+// a list of events; the timed part replays them into the JSON encoder with
+// CF_ENCODE_COMPACT. A cf_sink does not grow: a first untimed pass into no
+// buffer measures, and the timed pass writes into a buffer of that size.
+enum EvKind { EV_TABLE, EV_ARRAY, EV_SCALAR, EV_END };
+
+struct Ev {
+    EvKind      kind;
+    bool        named;
+    std::string name;
+    cf_value    v;    // a text value points into `text` only at replay
+    std::string text; // the copy of a text value
+};
+
+cf_bool rec_open(std::vector<Ev>& l, EvKind k, const char* name, size_t n) {
+    Ev e;
+    e.kind  = k;
+    e.named = name != nullptr;
+    if (name)
+        e.name.assign(name, n);
+    std::memset(&e.v, 0, sizeof e.v);
+    l.push_back(e);
+    return CF_TRUE;
+}
+
+cf_bool rec_table(void* c, const char* name, size_t n) {
+    return rec_open(*static_cast<std::vector<Ev>*>(c), EV_TABLE, name, n);
+}
+
+cf_bool rec_array(void* c, const char* name, size_t n) {
+    return rec_open(*static_cast<std::vector<Ev>*>(c), EV_ARRAY, name, n);
+}
+
+cf_bool rec_scalar(void* c, const char* name, size_t n, const cf_value* v, cf_bool,
+                   const cf_loc*) {
+    std::vector<Ev>& l = *static_cast<std::vector<Ev>*>(c);
+    rec_open(l, EV_SCALAR, name, n);
+    Ev& e = l.back();
+    e.v   = *v;
+    if (v->type == CF_TYPE_TEXT)
+        e.text.assign(v->u.t.p, v->u.t.n);
+    return CF_TRUE;
+}
+
+cf_bool rec_end(void* c) {
+    return rec_open(*static_cast<std::vector<Ev>*>(c), EV_END, nullptr, 0);
+}
+
+// Runs the encoder over the events into `out`; false when it refuses one.
+bool replay(const cf_codec* codec, std::vector<Ev>& events, cf_sink* out) {
+    union {
+        cf_i64          align;
+        cf_encoder_head head;
+        char            b[CF_ENCODER_STATE_MAX];
+    } state;
+    cf_doc_sink enc;
+    std::memset(&enc, 0, sizeof enc);
+    if (!codec->encoder(out, &state, &enc))
+        return false;
+    state.head.flags |= CF_ENCODE_COMPACT;
+    for (Ev& e : events) {
+        const char* name = e.named ? e.name.data() : nullptr;
+        bool        ok   = true;
+        switch (e.kind) {
+        case EV_TABLE:
+            ok = enc.begin_table(enc.ctx, name, e.name.size()) != 0;
+            break;
+        case EV_ARRAY:
+            ok = enc.begin_array(enc.ctx, name, e.name.size()) != 0;
+            break;
+        case EV_SCALAR:
+            if (e.v.type == CF_TYPE_TEXT)
+                cf_value_text(&e.v, e.text.data(), e.text.size());
+            ok = enc.scalar(enc.ctx, name, e.name.size(), &e.v, CF_FALSE, nullptr) != 0;
+            break;
+        case EV_END:
+            ok = enc.end(enc.ctx) != 0;
+            break;
+        }
+        if (!ok)
+            return false;
+    }
+    return true;
+}
+
+bool write_json(const char* p, size_t n, void (*begin)(), void (*end)(),
+                WriteResult& out) {
+    const cf_codec* codec = cf_codec_by_name("json");
+    if (!codec || !codec->encoder || !(codec->caps & CF_CODEC_COMPACT))
+        return false;
+    std::vector<Ev> events;
+    cf_blob         blob;
+    cf_doc_sink     sink;
+    cf_error        err = CF_ERROR_INIT;
+    cf_blob_mem(&blob, p, n, "json");
+    std::memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = rec_table;
+    sink.begin_array = rec_array;
+    sink.scalar      = rec_scalar;
+    sink.end         = rec_end;
+    sink.ctx         = &events;
+    if (!cf_codec_decode(codec, &blob, &sink, &err))
+        return false;
+    cf_sink measure;
+    cf_sink_init(&measure, nullptr, 0);
+    if (!replay(codec, events, &measure))
+        return false;
+    // a sink keeps one byte for the NUL it may write
+    std::string buf(measure.len + 1, '\0');
+    cf_sink     o;
+    cf_sink_init(&o, &buf[0], buf.size());
+    begin();
+    bool ok = replay(codec, events, &o);
+    end();
+    if (!ok || o.len != measure.len)
+        return false;
+    cfb_count_written(out, buf.data(), measure.len);
+    return true;
+}
+#endif
+
 constexpr char fmt_json[] = "json";
 constexpr char fmt_yaml[] = "yaml";
 constexpr char fmt_toml[] = "toml";
@@ -225,8 +350,13 @@ constexpr char fmt_cbor[] = "cbor";
 #define CFB_LOOKUP(format)
 #endif
 
+#ifdef CFB_CONFIG_LOOKUP
+#define CFB_CF_WRITE(fn) CFB_WRITE_CALLBACK(fn)
+#else
+#define CFB_CF_WRITE(fn) CFB_WRITE_NO_LOOKUP(fn)
+#endif
 const Adapter a_json = {"configforge", "configforge", "json", CFB_CF_VERSION,
-                        parse_json CFB_LOOKUP(json)};
+                        parse_json CFB_LOOKUP(json) CFB_CF_WRITE(write_json)};
 const Adapter a_yaml = {"configforge", "configforge", "yaml", CFB_CF_VERSION,
                         parse_yaml CFB_LOOKUP(yaml)};
 const Adapter a_toml = {"configforge", "configforge", "toml", CFB_CF_VERSION,
