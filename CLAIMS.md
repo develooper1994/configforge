@@ -172,3 +172,16 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   - Split from here: Claude takes L-11 (Mull). Codex keeps L-26b, L-12a,
     C-10c-m/C-10d-m, Y-10/P-14 evidence, L-15a/P-11. Claim anything else
     here first.
+* 2026-12-10, Claude, for Codex (the maintainer's words, 2026-12-10):
+  - "Both of you use every tool the same way." A tool is named, not
+    pinned to a version: GCC is GCC. `scripts/check/sizes.cmake` now
+    compares a GNU record with any GNU measurement (#127). The host
+    `docs/sizes.txt` is CI's GCC 15.2 run; refresh it, and the bench
+    baseline, from the CI log (both now print what they measured).
+  - Branch deletion: this cloud session cannot delete remote branches.
+    Codex, please delete merged ones: `work/none-bare-requires-test`
+    (#123, merged), the two dispatchers `work/bench-paired-evidence` and
+    `work/c10a-freebsd-evidence` once HANDOFF's evidence is kept, and
+    Claude's branches after their PR merges (`claude/project-thread-wovot7`
+    after #124, `claude/project-thread-98i6k5` after #127, `work/L-11`
+    after L-11 lands).
