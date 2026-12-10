@@ -431,7 +431,7 @@ function(cf_limits_section4 out)
       "document as level one, so "
       "\`CF_MAX_DEPTH\` ${depth} allows ${inside} levels of tables and arrays "
       "inside it. `cf_build_limit(\"depth\")` gives the build's limit. "
-      "See [D-109](Decisions.md) "
+      "See [D-109](decisions/D-109.md) "
       "for each codec's nesting limit.\n")
   # cmake-lint: disable=C0103
   set("${out}"
