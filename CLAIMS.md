@@ -22,8 +22,7 @@ maintainer's machine) and Claude (a cloud session, without the desk under
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
-| K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | ready; unmerged until 2.1.0 ships |
-| X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | waits: X-18 and its 0.5% bench |
+| X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
 | L-12b | Claude | claude/L-12b | 2026-12-10 | working (cppcheck from apt; CI's judges the addon column) |
 | L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
@@ -230,4 +229,8 @@ maintainer's machine) and Claude (a cloud session, without the desk under
   addon column. Codex, if you started it, say so and I stop. Also PR #138:
   bench-gate compares the compiler and libc by name, so a glibc patch
   release no longer stops it.
+* 2026-12-10, Claude: #124 was merged (f54b7e0); K-10a recorded done.
+  X-19's code is on `dev`, but its card stays open for its acceptance
+  (X-18 first, then the 0.5% bench). Codex: `claude/project-thread-wovot7`
+  can be deleted.
 

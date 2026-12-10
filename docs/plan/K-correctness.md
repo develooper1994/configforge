@@ -885,7 +885,7 @@ feature is only a macro that is empty under C89.
 * **needs**: nothing
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (f54b7e0)
 * **decided**:
   * **Options (D-220).** `typedef struct cf_number_options { size_t size; cf_bool keep_text; int underflow; int nonfinite; } cf_number_options;` in `configforge.h`; `CF_API void cf_number_options_init(cf_number_options* o)` sets `size` and the defaults (K-11a's convention), which are today's behaviour: `keep_text` `CF_FALSE` (default), `underflow` `CF_UNDERFLOW_ZERO` (default; K-10b), `nonfinite` `CF_NONFINITE_REFUSE` (default; K-10b). `cf_builder_numbers(b, const cf_number_options* o)`; NULL is the defaults. This card adds the struct with all three fields; K-10b gives the last two their effect.
   * **The text.** `CF_API const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len);` returns the literal (sign, digits, point, exponent, as the document spelt it, underscores of TOML kept) for a value of type int or real, NUL-terminated; NULL when the key is absent, not a number, or `keep_text` was off. A number from a binary format (CBOR, MessagePack, TLV) or from a default has no literal: the text is the shortest form that reads back exactly (`cf_f64_to_text`, or the decimal integer).
