@@ -86,6 +86,11 @@ jobs:
 
           The amalgamation: one C file, every option in `cf_build_options.h` at its default.
           EOF
+      - name: The compliance report
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          v="${v//\//-}"
+          cmake -DVERSION="$v" -DTAG="$GITHUB_REF_NAME" -DCOMMIT="$GITHUB_SHA" -DOUT="dist/configforge-$v-compliance.md" -P scripts/generate/compliance_report.cmake
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: amalgamation, path: dist/* }
 

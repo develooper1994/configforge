@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).
 - The MISRA matrix (`docs/compliance/Matrix.md`): every rule and directive with its status, generated from the record and held by `gate.misramatrix` (L-12b, D-152).
 - `gate.misra` refuses a `backlog` record in a public header; the 43 reports left there, each bound to the ABI or the C89 syntax a caller writes, are recorded deviations a user adopts (L-12a, D-151).
 - Full comparisons can measure typed native lookup on a deterministic sample
