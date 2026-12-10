@@ -15,9 +15,10 @@
 #if CF_WITH_JSON && CF_WITH_EMIT
 
 typedef struct js_enc {
-    cf_sink* out;
-    int      depth;
-    cf_u8    need_comma[JS_MAX_DEPTH + 2];
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-242) */
+    cf_sink*        out;
+    int             depth;
+    cf_u8           need_comma[JS_MAX_DEPTH + 2];
     /* Which bracket opened each level. A table and an array close
        differently and the event that closes them is the same, so the
        encoder has to remember. */

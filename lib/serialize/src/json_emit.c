@@ -28,6 +28,9 @@
    and not two. */
 static void js_indent(js_enc* e) {
     int i;
+    if ((e->head.flags & CF_ENCODE_COMPACT) != 0u) {
+        return;
+    }
     cf_sink_putc(e->out, '\n');
     for (i = 0; i <= e->depth; ++i) {
         cf_sink_puts(e->out, "  ");
@@ -47,7 +50,7 @@ static void js_sep(js_enc* e) {
 static void js_name(js_enc* e, const char* name, size_t n) {
     if (name != NULL) {
         cf_sink_json_string(e->out, name, n);
-        cf_sink_puts(e->out, ": ");
+        cf_sink_puts(e->out, ((e->head.flags & CF_ENCODE_COMPACT) != 0u) ? ":" : ": ");
     }
 }
 

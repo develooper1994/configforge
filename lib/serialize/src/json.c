@@ -831,7 +831,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 "json",
                                 ".json;.jsn",
                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
-                                    CF_CODEC_ARRAYS,
+                                    CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                 json_decode,
                                 cfi_json_encoder,
                                 sizeof(js_enc),
