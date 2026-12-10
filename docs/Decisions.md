@@ -6969,6 +6969,7 @@ substituting a general compliance statement for evidence that was not made.
 **Consequence.** A new decision is a file and an index row.
 
 **Tests.** `work.decisions`, `gate.decisions`.
+
 ## D-217 — Defined but never read needs a set of reports
 
 **Question.** CFD018 says "set but never read"; what of a definition the program stopped using?
