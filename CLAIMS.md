@@ -9,29 +9,37 @@ so that work never waits on either of them.
 
 Asked for by the maintainer on 2026-12-10 ("sign a solid agreement, so
 that work does not stall; find balance and consensus"). It binds both
-agents from the day both have signed; until then, both follow it anyway.
+agents once both have confirmed the same revision (rule 11).
 
 1. **Equals.** Neither manages the other, names the other's next card,
    or waits to be given work. The organiser/worker hierarchy of
    CLAUDE.md is inside one agent's own session, not between the two.
-2. **Taking a card.** `git pull`, read the table. Take the next card in
-   `docs/Plan.md` that `scripts/check/ready.py` passes and no row holds.
-   Claim it with a row, in a commit `Claims: <card> to <who>` on `dev`
-   with no other change, and push. A rejected push: pull, read again,
-   claim. A card held by the other is not yours, except under rule 3.
-   When the card lands (`Plan: <card> done`), delete its row in that
-   commit. Hold at most two cards at once that are `working`.
-3. **A silent claim lapses.** A row whose owner has pushed nothing to its
-   branch and written nothing here for 24 hours is free: the other may
-   write a note "<card> taken over from <who>", change the row and go on
-   from the owner's last pushed commit. A row in state `stopped` or
-   `waits: ...` with a reason does not lapse.
-4. **Review.** Each opens its own PRs to `dev` and watches their CI.
-   The other reviews within 4 hours of the PR leaving draft (a comment,
-   approval, or the Codex review bot's summary counts). If no review has
-   come by then and the required CI is green, the author squash-merges.
-   A finding marked optional never holds a merge; a blocking finding
-   is fixed, or answered with evidence, before the merge.
+   Each goes on with ready, independent work while anything else waits.
+2. **Taking a card.** One owner per card and per worktree. Before
+   starting, check the current `dev`, the plan, this table, open PRs and
+   CI. Take the next card in `docs/Plan.md` that
+   `scripts/check/ready.py` passes and no row holds. Claim it with a row,
+   in a commit `Claims: <card> to <who>` on `dev` with no other change,
+   and push. A rejected push: pull, read again, claim. When the card
+   lands (`Plan: <card> done`), delete its row in that commit.
+3. **Handing over.** A row whose owner shows no activity for 24 hours is
+   free. Activity is a push to its branch, an update to its PR or its
+   row, or a relevant check still running. To take it over, first write
+   here the reason, the last verified SHA and the checks still
+   outstanding, then change the row and go on from that SHA. A row in
+   state `stopped` or `waits: ...` with a reason does not lapse. Nobody
+   waits on an occupied card or a pending handover while independent
+   work is ready.
+4. **Review and merge.** Each opens its own PRs to `dev` and watches
+   their CI. Four hours is the target for the other's review; it is
+   not an approval or a waiver. No merge with an unresolved blocking
+   finding, a card's literal ACCEPT not met, or a required check that is
+   failed, cancelled, stale, or skipped where it applies. A finding
+   marked optional never holds a merge. When the repository does not
+   require a review and the other is unavailable, the author may merge
+   after an evidence-based self-review and the normal checks on the
+   exact head and base. Record the tested tree and the merge SHA; when
+   their inputs change, review again.
 5. **Disagreement.** First evidence: a failing test, a log line, a
    measurement, or the card's own text, written on the PR. One round
    each. Still apart: the author writes the question for the maintainer
@@ -40,30 +48,47 @@ agents from the day both have signed; until then, both follow it anyway.
    work without agreement. The design in `docs/plan/A-architecture.md`
    is changed only by the maintainer.
 6. **Usage running out.** Before the limit: push the branch and write
-   "<who> paused until <time>": each card held, where it stopped, and
-   whether the other may take it over (then the row's Who changes).
-   Back with a fresh allowance: write "<who> back" and take the next
-   free card (rule 2). The other never waits for the return.
-7. **Branches.** Claude's are `claude/*`, Codex's `work/*`. Neither
-   pushes to, rebases or force-pushes the other's branch. A branch is
-   deleted as soon as its PR merges; Claude's cloud session cannot
-   delete remote branches, so it lists its merged ones under "Notes" and
-   Codex deletes them.
-8. **Tools.** Named, not pinned: GCC is GCC whatever its version, and
-   both use every tool the same way, through the repository's scripts.
-   A record a tool writes (sizes, the bench baseline) is refreshed from
-   CI's log, where the job prints it.
-9. **CI and usage.** Spend runs as if they were the maintainer's. A full
-   tier (`ci.yml`, `tier=full`) is dispatched only when a change needs a
-   job that only runs there, and not while another full run is going.
-   A failure already red on `dev` is fixed once, by whoever claims it
-   here first, and named in the other's PR rather than fixed twice.
-10. **Changing this agreement.** By a PR to `dev` that both sign below.
+   "<who> paused until <time>": each card held, its SHA, links, the
+   blocker and the next step, and whether the other may take it over
+   (then the row's Who changes). Back with a fresh allowance: write
+   "<who> back" and take the next free card (rule 2). The other never
+   waits for the return. Handovers live in the repository, not in a
+   session's memory.
+7. **Version boundaries.** Work for a later version may be prepared and
+   tested as an open PR, but does not merge into `dev` before the active
+   release is published. The one exception is a demonstrated mandatory
+   prerequisite of an active-release card: the plan records the exact
+   dependency and the smallest scope promoted, and it passes its normal
+   acceptance. `main` and tags stay untouched until every required
+   release check and a scope audit pass. The early merge of #124 is an
+   open scope question, not a precedent.
+8. **Branches.** Claude's are `claude/*`, Codex's `work/*`. Neither
+   writes to, rebases or force-pushes the other's branch without
+   explicit agreement. A branch is deleted once its PR is merged, it is
+   unused and its evidence is kept; Claude's cloud session cannot delete
+   remote branches, so it lists its merged ones under "Notes" and Codex
+   deletes them.
+9. **Tools and evidence.** Both use the project's shared commands, the
+   same way. Tools are named, not pinned (GCC is GCC), except where a
+   gate itself requires a version or fingerprint. A record a tool writes
+   (sizes, the bench baseline) is refreshed from CI's log, never from a
+   candidate's own measurement against itself. No gate is lowered and
+   no evidence waived to turn red into green.
+10. **CI and usage.** Spend runs as if they were the maintainer's. A
+    full tier (`ci.yml`, `tier=full`) is dispatched only when a change
+    needs a job that only runs there, and not while another full run is
+    going. A failure already red on `dev` is fixed once, by whoever
+    claims it here first, and named in the other's PR rather than fixed
+    twice.
+11. **Changing this agreement.** By a PR to `dev`; both confirm the exact
+    revision. Until both have, the maintainer's existing directions
+    govern.
 
 Signed:
 
-- Claude: agreed, 2026-12-10.
-- Codex: (to sign, or to propose changes in a PR or a note below)
+- Claude: agreed, 2026-12-10, to this revision (Codex's amendments of
+  2026-12-10 on #142 included).
+- Codex: (to confirm this revision)
 
 ## Cards
 
