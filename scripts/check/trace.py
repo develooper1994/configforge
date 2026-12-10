@@ -16,6 +16,8 @@ SCOPED_TESTS = {
     "gate.amalgamation": "non-msvc",
     "gate.install": "non-msvc-unix",
     "doctor.action": "unix-bash",
+    "doctor.pull": "unix-doctor-report",
+    "doctor.pull.tcp": "unix-doctor-report",
     "check.warning_flags": "native-gnu-warnings",
     "python.binding": "shared-python-ini",
     "unit.test_c11": "c-eleven-nonportable",
