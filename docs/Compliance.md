@@ -26,7 +26,7 @@ asks for.
 
 | Standard | Kind | Scope here | Status |
 | -------- | ---- | ---------- | ------ |
-| **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the matrix and the public headers' zero are planned, below |
+| **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the public headers hold no backlog (D-151); the matrix is planned, below |
 | **SEI CERT C** | coding, C, security | the library, Doctor | partly: clang-tidy's `cert-*` checks run as errors on every build (`.clang-tidy`); `docs/compliance/Cert.md` lists every rule with how it is checked or read, held by `gate.cert` |
 | **CWE** (Top 25, and CWE-658, weaknesses of C) | weakness catalogue | everything that reads untrusted bytes | planned: a table from each weakness to the design rule, test, fuzzer or proof that holds it |
 | **MISRA C++:2023** (absorbs AUTOSAR C++14) | coding, C++ | the C++ wrapper, `configforge.hpp` | later: the wrapper is a thin header over the C API |
@@ -79,13 +79,17 @@ or SIMD scans (`CF_LANES_BACKENDS=scalar`). The matrix
 and the gate are checked against this profile first; the full library is
 reported against too, with its extra deviations listed separately.
 
-**The public headers come first, and take no deviation.** A user's own
+**The public headers come first, and take no backlog.** A user's own
 checker reads `include/` inside every file of theirs that includes it,
 so a violation there is a finding in their project, and a deviation
 there is one they must adopt. The `.c` files they can set aside as
-adopted code, with this page's records; the headers they cannot. The
-gate's first target is therefore `include/` with no violation and no
-record, before the sources are counted.
+adopted code, with this page's records; the headers they cannot. So a
+header report is fixed wherever a compatible change can remove it, and
+`gate.misra` refuses any `backlog` line in `include/` (D-151). What is
+left is bound to the ABI or to the syntax a caller writes (unions, a
+variadic entry, X-macro lists, `#` and `##`): each is a `deviation` in
+`docs/compliance/deviations.txt` whose reason names the construct, and
+a user adopts exactly those lines (`grep /include/` there lists them).
 
 **Rules about a whole program.** Some rules can be judged only where
 the program is whole: unused macros, types and tags (the Rule 2 group),
@@ -106,7 +110,7 @@ record, because the gate that reads it is CMake (D-112):
 | `<rule> \| <file> \| <count> \| <kind> \| <reason>` | the exact number of reports of that rule in that file |
 
 A kind is `deviation` (decided, permanent, the reason naming its row above or
-a D-number; refused in a public header), `tool` (the code complies and the
+a D-number; in a public header one a user adopts, D-151), `tool` (the code complies and the
 addon is wrong) or `backlog` (a real report no one has decided on: counted,
 never growing, the first card to take the rule turns its lines into a fix or a
 deviation). A record is by file and count, not file and line: a line number
@@ -221,10 +225,11 @@ CERT C matrix, `gate.cert`), written 2026-11-28.
 
 1. The MISRA profile preset, and cppcheck's addon run against it to
    count what there is. Done (A-11, N-19).
-2. The public headers with no violation, and the gate on them. Open: 30
-   backlog lines (93 reports) in `include/` directories. Rule 15.5 reports
-   from the shared enum definitions are gone; L-12a keeps the rest open
-   until the gate can refuse any `backlog` in a public header.
+2. The public headers with no backlog, and the gate on them. Done
+   (L-12a, D-151): every report a compatible change could remove is gone;
+   the 19 lines left in `include/` (43 reports) are deviations bound to
+   the ABI or the C89 syntax, and `gate.misra` refuses a `backlog` line
+   there.
 3. The deviation records for the conflicts above, and `gate.misra` on
    the sources. Done (N-19): 6,337 reports in 613 lines, 33 of them lines
    in `include/` directories, all `backlog`; the four deviations above are

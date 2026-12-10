@@ -126,6 +126,7 @@ gets reopened every six months.
 | D-111 | The comparison with other libraries: one set of flags, the same work, and a history kept on its own branch | benchmark, CI | **Decided** |
 | D-112 | The MISRA record is plain text of file and count, three kinds, and the gate fails open nowhere | compliance, CI | **Decided** |
 | D-150 | The serialization sources: one helper once, a printer apart | serialize, layout | **Decided** |
+| D-151 | The public headers take no backlog; a deviation there is one a user adopts, listed | `include/`, `gate.misra` | **Decided** |
 | D-113 | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | D-114 | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | D-115 | The flags of a changed key | diff, definitions | **Decided** |
@@ -5556,6 +5557,14 @@ leading UTF-8 BOM, while Java includes U+FEFF in the first key.
 **Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
 
 **Tests.** `gate.helpers`.
+
+## D-151 — The public headers take no backlog; a deviation there is one a user adopts, listed
+
+**Question.** A MISRA report in a public header may be fixed or recorded; a user's checker sees the header in every file of theirs. **Options.** (1) fix every header report; (2) allow `deviation` in headers; (3) fix, or record as `tool` only where the addon is wrong. **Decision.** Option 3 as first written (L-12a), amended 2026-12-10 by the maintainer's delegation to option 2 for what option 3 cannot reach: the 43 reports left in 19 header records are each bound to the ABI or to the C89 syntax a caller writes (a union, `char***`, a variadic entry, X-macro lists, `#`/`##`, an inline helper, a public mask), so a fix breaks callers. Each is recorded as a `deviation` whose reason names the construct and why it stays; `gate.misra` refuses a `backlog` line in `include/`. A header report a compatible change can remove is still fixed, not recorded. **Compatibility.** None: no header changes. A user adopts the header deviations listed in `docs/compliance/deviations.txt` (`docs/Compliance.md`, "The public headers come first").
+
+**Status.** Built: L-12a.
+
+**Tests.** `misra.compare`.
 
 ## D-113 — A unit on an int definition
 

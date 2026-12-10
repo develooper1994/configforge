@@ -961,8 +961,8 @@ first user meets. In the order proposed:
   N-19: `gate.misra` runs the MISRA addon over the `misra` profile's sources
   and every one of the 6,337 reports is recorded, in
   `docs/compliance/deviations.txt`, as a deviation, a tool error or a backlog
-  line a later card lowers; what waits is the matrix of every rule, the
-  public headers' zero, and the compliance report). MISRA C first,
+  line a later card lowers; [L-12a](plan/L-tools-2.md#l-12a): no backlog in a public header (D-151);
+  what waits is the matrix of every rule and the compliance report). MISRA C first,
   then SEI CERT C's rules no tool sees, a CWE table, and MISRA C++:2023
   for the wrapper; each rule's status in a matrix, each deviation in a
   record, and a gate (`gate.misra`, cppcheck's MISRA addon on a `misra`
