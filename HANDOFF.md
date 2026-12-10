@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 14:55 UTC. This is a checkpoint, not the live queue. A
+Snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -18,7 +18,7 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Last verified state
 
-- Development: `dev` at `9d624c1e902674bcd089003de2414c0ea9d76590`.
+- Development: `dev` at `2b80fae83830b4e4001c6fd3e00b9768bcdf3f63`.
   **46/67** version cards are marked done; **45 of those 46** had their
   original acceptance evidence reconciled. Only Y-10 still needs more
   evidence. There are 17 active open cards and four parked cards.
@@ -65,20 +65,32 @@ successor should be able to resume from the repository and GitHub alone.
 ## Claude handback
 
 - [#124](https://github.com/develooper1994/configforge/pull/124) stays in
-  2.2.0. The conflict against `dc2e079` was resolved at `34de3ac` by
-  regenerating the trace; the eight targeted checks passed. Recheck against
-  current `dev` before editing. The
-  [optional-codec review finding](https://github.com/develooper1994/configforge/pull/124#discussion_r4872238037)
-  remains open. A local test-only trial passed default, YAML off, YAML-only
-  and all three codecs plus reals off; it was not pushed. X-19 still waits
-  for X-18 and its performance proof. Check live claims before overlapping
-  work on L-11 and Y-24.
-- [#127](https://github.com/develooper1994/configforge/pull/127) is already
-  merged at `dc2e079`. The latest verified stock full-tier run is
-  [48461359528](https://github.com/develooper1994/configforge/actions/runs/48461359528),
-  a failure on older `70facaf`. Next, run stock full-tier CI on current
-  `dev` and check which failures remain. Do not substitute a scoped run or
-  regenerate the benchmark baseline from the candidate.
+  2.2.0. Claude refreshed it at `5f127ee` and addressed the optional-codec
+  review finding. Do not merge it before 2.1.0. X-19 still requires X-18
+  and performance evidence.
+- Claude owns [#134](https://github.com/develooper1994/configforge/pull/134)
+  for L-12a. The [full run](https://github.com/develooper1994/configforge/actions/runs/48579496972)
+  failed; keep the card open. Review the existing branch and claims before
+  touching its MISRA work.
+
+## Full CI follow-through
+
+- Stock [48572896621](https://github.com/develooper1994/configforge/actions/runs/48572896621)
+  on `9d624c1` passed sizes and portable; it failed YAML comparison,
+  Infer, benchmark runner fingerprint and profile package setup.
+- [#133](https://github.com/develooper1994/configforge/pull/133) landed a
+  baseline measured from reference `759a3b2`. The
+  [bench gate](https://github.com/develooper1994/configforge/actions/runs/48579833439/job/149270906311)
+  passed on #135's exact head. This is evidence for that run, not a
+  waiver or a fresh release gate for current `dev`.
+- [#135](https://github.com/develooper1994/configforge/pull/135) retries
+  installation of the same Ubuntu packages; no required tests are skipped.
+  In its [full run](https://github.com/develooper1994/configforge/actions/runs/48579833439),
+  minimal and embedded-cbor passed; server still failed in package setup
+  and four profile jobs were cancelled. Bench smoke independently failed
+  to find Valgrind; YAML comparison and Infer still failed. Get the server
+  setup log and isolate the missing archive/index before changing profile
+  logic. Do not merge on this evidence or count cancellations as passes.
 
 ## Where to continue
 
