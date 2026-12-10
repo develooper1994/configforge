@@ -236,7 +236,8 @@ add_test(NAME doctor.api COMMAND doctor_api)
 add_test(NAME doctor.api.scales COMMAND doctor_api scales)
 set_tests_properties(doctor.api.scales PROPERTIES LABELS slow)
 
-# doctor.pull on Windows too, over AF_UNIX (C-10c-m); the TCP cases are POSIX.
+# doctor.pull and doctor.pull.tcp on Windows too: AF_UNIX (C-10c-m) and
+# Winsock TCP (C-10d-m).
 if(UNIX OR WIN32)
   add_executable(doctor_pull_test test_pull.c)
   target_link_libraries(doctor_pull_test PRIVATE configforge_doctor)
@@ -249,8 +250,6 @@ if(UNIX OR WIN32)
   configforge_apply_analysis(doctor_pull_test)
   add_test(NAME doctor.pull COMMAND doctor_pull_test $<TARGET_FILE:doctor>)
   set_tests_properties(doctor.pull PROPERTIES TIMEOUT 90)
-endif()
-if(UNIX)
   # Each transport fixture owns its captures, including under parallel CTest.
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/pull-tcp")
   add_test(NAME doctor.pull.tcp COMMAND doctor_pull_test $<TARGET_FILE:doctor> tcp

@@ -2549,16 +2549,18 @@
 - pull_valid_path 340-348
 - pull_network_target 350-416
 - pull_parse_target 418-441
-- pull_private_ipv4 444-448
-- pull_private 451-468
+- pull_private_ipv4 443-447
+- pull_private 450-467
 - pull_open 470-484
 - pull_connection_refused 487-490
 - pull_connected 492-511
 - pull_wsa_text 515-526
 - pull_unix 529-556
-- pull_unix 558-579
-- pull_network 581-628
-- doctor_pull 633-678
+- pull_connect_within 561-604
+- pull_network 607-666
+- pull_unix 668-689
+- pull_network 691-738
+- doctor_pull 743-785
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68
