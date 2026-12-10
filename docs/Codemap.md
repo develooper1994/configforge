@@ -253,7 +253,7 @@
 - typedef cf_diff_fn 984
 - struct cf_serve_options 1059-1063
 - #define CF_SERVE_OPTIONS_INIT 1066
-- typedef cf_watcher 1300
+- typedef cf_watcher 1303
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
@@ -1226,13 +1226,13 @@
 - struct cf_locker 29-42
 `lib/platform/include/configforge/cf_platform.h`
 - #define CONFIGFORGE_CF_PLATFORM_H 29
-- #define CF_PLATFORM_NAME_MAX 134
-- struct cf_platform_reg_value 192-200
-- typedef cf_platform_reg_fn 204
-- struct cf_platform_pref_event 239-252
-- typedef cf_platform_pref_fn 256
-- struct cf_stamp 287-291
-- typedef cf_platform_wake 381
+- #define CF_PLATFORM_NAME_MAX 137
+- struct cf_platform_reg_value 195-203
+- typedef cf_platform_reg_fn 207
+- struct cf_platform_pref_event 242-255
+- typedef cf_platform_pref_fn 259
+- struct cf_stamp 290-294
+- typedef cf_platform_wake 384
 `lib/platform/include/configforge/cf_platform_file.h`
 - #define CONFIGFORGE_CF_PLATFORM_FILE_H 20
 - #define CF_PLATFORM_WIN32 41
@@ -1442,57 +1442,60 @@
 - cf_platform_write_file_with 342-347
 - cf_platform_write_file_if_with 349-361
 `lib/platform/src/win32/win32.c`
-- cf_platform_name 35-37
-- cf_platform_has_environ 39-41
-- cf_platform_has_dir_list 43-45
-- cf_platform_has_wide_args 47-49
-- cf_platform_environ 51-53
-- cf_platform_args 55-97
-- win32_wide 102-109
-- win32_pattern 112-123
-- win32_join 128-131
-- win32_stamp_dir 135-160
-- cf_platform_lock_take 167-226
-- cf_platform_lock_give 228-233
-- cf_platform_stamp 235-258
-- cf_platform_world_readable 260-263
-- cf_platform_has_private_create 265-267
-- cf_platform_create_private 269-310
-- win32_name_error 315-330
-- cf_platform_dir_list 332-380
-- cf_platform_has_trusted_dir 385-387
-- cf_platform_dir_list_trusted 389-392
-- struct win32_target 413-420
-- struct cf_platform_wake 422-427
-- win32_is_sep 429-431
-- win32_up 437-463
-- win32_dir_of 466-485
-- win32_open_dir 487-498
-- win32_disarm 507-522
-- win32_issue 524-531
-- win32_arm 534-562
-- cf_platform_has_wake 564-566
-- cf_platform_wake_open 568-615
-- cf_platform_wake_fd 617-620
-- cf_platform_wake_handle 622-624
-- cf_platform_wake_drain 626-656
-- cf_platform_wake_wait 658-676
-- cf_platform_wake_close 678-691
-- cf_platform_has_registry 702-704
-- struct win32_reg 706-714
-- win32_reg_hive 717-738
-- win32_reg_utf8 743-758
-- win32_reg_fail 760-764
-- win32_reg_value 767-814
-- win32_reg_key 816-884
-- cf_platform_registry_walk 886-933
-- cf_platform_has_fd_io 935-937
-- cf_platform_fd_is_socket 939-942
-- cf_platform_fd_nonblock 944-948
-- cf_platform_fd_read 950-956
-- cf_platform_fd_write 958-964
-- cf_platform_has_preferences 968-970
-- cf_platform_preferences_walk 972-987
+- cf_platform_name 43-45
+- cf_platform_has_environ 47-49
+- cf_platform_has_dir_list 51-53
+- cf_platform_has_wide_args 55-57
+- cf_platform_environ 59-61
+- cf_platform_args 63-105
+- win32_wide 110-117
+- win32_pattern 120-131
+- win32_join 136-139
+- win32_stamp_dir 143-168
+- cf_platform_lock_take 175-234
+- cf_platform_lock_give 236-241
+- cf_platform_stamp 243-266
+- cf_platform_world_readable 268-271
+- cf_platform_has_private_create 273-275
+- cf_platform_create_private 277-318
+- win32_name_error 323-338
+- cf_platform_dir_list 340-388
+- cf_platform_has_trusted_dir 393-395
+- cf_platform_dir_list_trusted 397-400
+- struct win32_target 421-428
+- struct cf_platform_wake 430-435
+- win32_is_sep 437-439
+- win32_up 445-471
+- win32_dir_of 474-493
+- win32_open_dir 495-506
+- win32_disarm 515-530
+- win32_issue 532-539
+- win32_arm 542-570
+- cf_platform_has_wake 572-574
+- cf_platform_wake_open 576-623
+- cf_platform_wake_fd 625-628
+- cf_platform_wake_handle 630-632
+- cf_platform_wake_drain 634-664
+- cf_platform_wake_wait 666-684
+- cf_platform_wake_close 686-699
+- cf_platform_has_registry 710-712
+- struct win32_reg 714-722
+- win32_reg_hive 725-746
+- win32_reg_utf8 751-766
+- win32_reg_fail 768-772
+- win32_reg_value 775-822
+- win32_reg_key 824-892
+- cf_platform_registry_walk 894-941
+- win32_socket 948-950
+- win32_poll_ms 954-959
+- win32_wait_ms 962-967
+- cf_platform_has_fd_io 969-971
+- cf_platform_fd_is_socket 973-982
+- cf_platform_fd_nonblock 987-991
+- cf_platform_fd_read 995-1021
+- cf_platform_fd_write 1030-1083
+- cf_platform_has_preferences 1087-1089
+- cf_platform_preferences_walk 1091-1106
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30
@@ -2526,34 +2529,36 @@
 - struct cf_doctor_gate 195-201
 - #define CF_DOCTOR_GATE_INIT 204
 `tools/doctor/pull.c`
-- struct pull_options 36-39
-- struct pull_target 41-49
-- pull_remaining 51-69
-- pull_connect 72-104
-- pull_refuse 107-110
-- pull_short 113-117
-- pull_status 120-123
-- pull_length 126-136
-- pull_body 139-185
-- pull_timeout 187-190
-- pull_cannot_start 192-195
-- pull_oversize 197-204
-- pull_receive 207-257
-- pull_report 259-269
-- pull_number 271-280
-- pull_parse_options 282-306
-- pull_valid_host 308-312
-- pull_valid_path 314-322
-- pull_network_target 324-390
-- pull_parse_target 392-415
-- pull_private_ipv4 417-421
-- pull_private 424-441
-- pull_open 443-457
-- pull_connection_refused 459-462
-- pull_connected 464-483
-- pull_unix 485-506
-- pull_network 508-555
-- doctor_pull 559-587
+- struct pull_options 57-60
+- struct pull_target 62-70
+- pull_remaining 73-91
+- pull_connect 94-126
+- pull_refuse 130-133
+- pull_short 136-140
+- pull_status 143-146
+- pull_length 149-159
+- pull_body 162-208
+- pull_timeout 210-213
+- pull_cannot_start 215-218
+- pull_oversize 220-227
+- pull_receive 230-280
+- pull_report 282-292
+- pull_number 294-303
+- pull_parse_options 305-329
+- pull_valid_host 331-335
+- pull_valid_path 337-345
+- pull_network_target 347-413
+- pull_parse_target 415-438
+- pull_private_ipv4 441-445
+- pull_private 448-465
+- pull_open 467-481
+- pull_connection_refused 484-487
+- pull_connected 489-508
+- pull_wsa_text 512-523
+- pull_unix 526-553
+- pull_unix 555-576
+- pull_network 578-625
+- doctor_pull 630-675
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68

@@ -81,8 +81,11 @@ CF_API char* const* cf_platform_environ(void);
  *
  * What cf_serve_report needs of a connected stream socket (D-123): a
  * capability query, a socket test, the non-blocking flag, and a read and
- * a write each bounded by a time. POSIX only; the other platforms say
- * no, so that the channel is a part behind an interface (D-229).
+ * a write each bounded by a time. POSIX, and Windows 10 and later, where
+ * the int holds the SOCKET, the mode is left alone (it cannot be read
+ * back) and the write is overlapped so that its wait is bounded (C-10c-m);
+ * the none platform says no. The channel is a part behind an interface
+ * (D-229).
  * ------------------------------------------------------------------ */
 
 /* Guarantee: strong. A capability query; it changes nothing. */

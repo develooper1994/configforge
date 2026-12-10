@@ -631,6 +631,9 @@ Shared by every card here:
 * **docs**: `CHANGELOG.md`, "### Added": "`cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m)"; D-229 extended in `docs/Decisions.md` ("Windows is an `AF_UNIX` socket, not a named pipe").
 * **Organiser's answers**:
   * Written from C-10a's answer of 2026-11-26 (D-229: an `AF_UNIX` socket or a named pipe behind the interface). Opened on 2026-11-27 at 2.1.0 (C-10a's and C-10b's version): built now, not on request. The socket is chosen over the pipe for one wire and one address syntax on every system (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-10, Claude, with Codex on issue #151: `cf_platform_fd_write` is an overlapped `WSASend` with a bounded wait, cancelled (`CancelIoEx`, then waited for) at the timeout, not `WSAPoll` then `send`. With `fd_nonblock` leaving the mode alone, a blocking `send` after `POLLWRNORM` could hold a slow reader past `timeout_ms`, against the header's bounded waits (Codex's finding). The event's low bit keeps the completion off a completion port the program may use. `fd_read` and `fd_nonblock` are as decided; `serve.c` is untouched. `<afunix.h>` is not needed in `win32.c` (nothing there names `AF_UNIX`).
+  * Doctor on Windows takes `unix:<path>` only; `http://` and `tcp:` exit 2 with "need a POSIX system; use unix:<path>", and `doctor.pull.tcp` stays Unix-only. C-10d-m's text (its "Where", line 649 here) says the TCP kinds on Windows come from "the branch C-10c-m adds"; this card's steps name only `unix:`. Left to C-10d-m, an open card, rather than widened here.
+  * `test_serve.c` case h on Windows: the NUL device's handle and a pipe's read handle stand for "a file" and "a pipe"; case e checks the socket still writes, case j that `SO_TYPE` still answers.
 
 <a id="c-10d-m"></a>
 ## C-10d-m - `configforge doctor pull` reads `http://` and `tcp:` targets, with a timeout and a size as options

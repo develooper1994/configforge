@@ -190,6 +190,13 @@ holds nothing between calls: no thread, no listener, no state, and the
 descriptor stays open and the program's. The report is built, written, wiped
 and released before the call returns.
 
+On Windows 10 and later the socket is an `AF_UNIX` one, the same wire as on
+POSIX (C-10c-m). The program has called `WSAStartup`; the library never does,
+since that is process state the program owns. Windows cannot read a socket's
+blocking mode back, so the call leaves the mode alone, and its waits are
+bounded anyway: the read waits with `WSAPoll`, and the write is an overlapped
+`WSASend` cancelled at the timeout.
+
 ## Not yet proven
 
 The floating point parser and printer, the blob's file reader, the

@@ -21,10 +21,18 @@
 
 #if CF_PLATFORM_WIN32
 
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+/* Before <windows.h>, whose own <winsock.h> would collide with it. */
+#include <winsock2.h>
+#if defined(_MSC_VER)
+/* The amalgamation has no build to link Winsock for it. */
+#pragma comment(lib, "ws2_32.lib")
+#endif
 #include <windows.h>
 #include <sddl.h>
 
@@ -932,35 +940,146 @@ int cf_platform_registry_walk(const char* root, cf_arena* arena, cf_platform_reg
     return r;
 }
 
+/* A descriptor (D-123, D-229, C-10c-m): a connected stream socket, AF_UNIX
+   (Windows 10 and later) or TCP. The int holds the SOCKET value: Windows keeps
+   32 bits of a kernel handle significant, in 64-bit processes too, so the
+   conversion loses nothing, and -1 is none. The program that accepted the
+   connection has called WSAStartup; the library never does (D-101). */
+static SOCKET win32_socket(int fd) {
+    return fd == -1 ? INVALID_SOCKET : (SOCKET)(unsigned)fd;
+}
+
+/* WSAPoll's wait: negative waits for ever; what an int cannot hold is the
+   longest it can. */
+static INT win32_poll_ms(long timeout_ms) {
+    if (timeout_ms < 0) {
+        return -1;
+    }
+    return timeout_ms > (long)INT_MAX ? INT_MAX : (INT)timeout_ms;
+}
+
+/* The same for WaitForSingleObject, whose INFINITE is the longest wait. */
+static DWORD win32_wait_ms(long timeout_ms) {
+    if (timeout_ms < 0) {
+        return INFINITE;
+    }
+    return timeout_ms > 0x7fffffffL ? (DWORD)0x7fffffffUL : (DWORD)timeout_ms;
+}
+
 cf_bool cf_platform_has_fd_io(void) {
-    return CF_FALSE;
+    return CF_TRUE;
 }
 
 cf_bool cf_platform_fd_is_socket(int fd) {
-    (void)fd;
-    return CF_FALSE;
+    SOCKET s    = win32_socket(fd);
+    int    type = 0;
+    int    len  = (int)sizeof type;
+    if (s == INVALID_SOCKET) {
+        return CF_FALSE;
+    }
+    return getsockopt(s, SOL_SOCKET, SO_TYPE, (char*)&type, &len) == 0 ? CF_TRUE
+                                                                       : CF_FALSE;
 }
 
+/* Windows cannot read a socket's blocking mode back, so the mode is left as
+   it is and reported as clear: nothing is restored, and the read and the
+   write below are bounded by their own waits whatever the mode is. */
 int cf_platform_fd_nonblock(int fd, int on) {
     (void)fd;
     (void)on;
-    return -1;
+    return 0;
 }
 
+/* WSAPoll says when recv will not wait; a blocking socket's recv then returns
+   what has arrived. */
 long cf_platform_fd_read(int fd, void* buf, size_t cap, long timeout_ms) {
-    (void)fd;
-    (void)buf;
-    (void)cap;
-    (void)timeout_ms;
-    return -1;
+    SOCKET s    = win32_socket(fd);
+    int    want = cap > (size_t)INT_MAX ? INT_MAX : (int)cap;
+    for (;;) {
+        WSAPOLLFD p;
+        int       r;
+        int       n;
+        p.fd      = s;
+        p.events  = POLLRDNORM;
+        p.revents = 0;
+        r         = WSAPoll(&p, 1, win32_poll_ms(timeout_ms));
+        if (r < 0) {
+            return -1;
+        }
+        if (r == 0) {
+            return -2;
+        }
+        n = recv(s, (char*)buf, want, 0);
+        if (n >= 0) {
+            return (long)n;
+        }
+        r = WSAGetLastError();
+        if (r != WSAEWOULDBLOCK && r != WSAEINTR) {
+            return -1;
+        }
+    }
 }
 
+/* Readiness alone does not bound a send on a blocking socket, which waits
+   until all of it is taken. Each piece is an overlapped WSASend whose wait is
+   bounded: past `timeout_ms` it is cancelled, and the cancel is waited for
+   before the OVERLAPPED goes. The event's low bit keeps the completion off an
+   I/O completion port the program may have tied the socket to. A socket made
+   without the overlapped attribute (WSASocket without WSA_FLAG_OVERLAPPED;
+   socket() and accept() give it) blocks in WSASend as in send. */
 cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n, long timeout_ms) {
-    (void)fd;
-    (void)buf;
-    (void)n;
-    (void)timeout_ms;
-    return CF_FALSE;
+    SOCKET      s  = win32_socket(fd);
+    const char* p  = (const char*)buf;
+    cf_bool     ok = CF_TRUE;
+    WSAEVENT    ev;
+
+    if (n == 0) {
+        return CF_TRUE;
+    }
+    ev = WSACreateEvent();
+    if (ev == WSA_INVALID_EVENT) {
+        errno = EIO;
+        return CF_FALSE;
+    }
+    while (n > 0) {
+        WSAOVERLAPPED ov;
+        WSABUF        piece;
+        DWORD         sent  = 0;
+        DWORD         flags = 0;
+        char*         data;
+
+        /* WSABUF's buf is not const; WSASend only reads it. */
+        memcpy(&data, &p, sizeof data);
+        piece.buf = data;
+        piece.len = n > 0x7fffffffUL ? 0x7fffffffUL : (ULONG)n;
+        memset(&ov, 0, sizeof ov);
+        ov.hEvent = (WSAEVENT)((ULONG_PTR)ev | 1u);
+        (void)WSAResetEvent(ev);
+        /* Done at once, the count is there without a wait. */
+        if (WSASend(s, &piece, 1, NULL, 0, &ov, NULL) != 0) {
+            if (WSAGetLastError() != WSA_IO_PENDING) {
+                errno = EIO;
+                ok    = CF_FALSE;
+                break;
+            }
+            if (WaitForSingleObject(ev, win32_wait_ms(timeout_ms)) != WAIT_OBJECT_0) {
+                /* A timeout: nothing more is sent, and errno says no failure. */
+                (void)CancelIoEx((HANDLE)s, (LPOVERLAPPED)&ov);
+                (void)WSAGetOverlappedResult(s, &ov, &sent, TRUE, &flags);
+                ok = CF_FALSE;
+                break;
+            }
+        }
+        if (!WSAGetOverlappedResult(s, &ov, &sent, FALSE, &flags) || sent == 0) {
+            errno = EIO; /* the peer went away: no signal on Windows */
+            ok    = CF_FALSE;
+            break;
+        }
+        p += sent;
+        n -= (size_t)sent;
+    }
+    (void)WSACloseEvent(ev);
+    return ok;
 }
 
 /* No user defaults are read here, and a source that read none would
