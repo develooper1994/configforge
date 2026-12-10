@@ -398,8 +398,10 @@ static void test_policy_typo(void) {
 
     check(cf_builder_create(b, &err) == NULL, "an unreachable policy fails");
     check(err.code == CF_E_POLICY, "reported as a policy error");
+    check(strcmp(err.key, "db.password") == 0, "the error owns the copied key");
     has(err.message, "nothing could ever set it", "and says what is wrong");
     has(err.message, "envrionment", "naming the source that does not exist");
+    cf_error_clear(&err);
 }
 
 static void test_policy_reorders(void) {
