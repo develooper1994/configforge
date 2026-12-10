@@ -109,7 +109,7 @@ def find_items(lines):
                 group, sub = match.group(2), None
             elif level == 3:
                 sub = match.group(2)
-        if line.startswith(BULLET) or line.startswith(SECTION):
+        if line.startswith((BULLET, SECTION)):
             end = item_end(lines, flags, index)
             if line.startswith(SECTION):
                 heading = group
@@ -165,7 +165,7 @@ def link_rows(lines, groups, done_name):
     for name, body in groups.items():
         entries.append((None, slug(name)))
         for line in body.split("\n"):
-            if line.startswith(BULLET) or line.startswith(SECTION):
+            if line.startswith((BULLET, SECTION)):
                 anchor = (
                     slug(line[len(SECTION) :])
                     if line.startswith(SECTION)
