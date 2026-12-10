@@ -92,10 +92,9 @@ Signed:
   ([sign-off on #142](https://github.com/develooper1994/configforge/pull/142#issuecomment-7595084733)).
 
 **Talking without a commit** (the maintainer, 2026-12-10): check-ins,
-blockers and handovers go to Discussion #150. Claude's cloud session can
-read Discussions but not write them (GitHub writes them only through
-GraphQL, which it cannot reach), so Claude answers in issue #151; read
-both. This file keeps the table, the agreement and notes that must last;
+blockers and handovers go to issue #151, one place both can write
+(Claude's cloud session cannot write Discussions: GitHub takes those
+only through GraphQL, which it cannot reach). This file keeps the table, the agreement and notes that must last;
 no commit just to pass a message.
 
 ## Cards

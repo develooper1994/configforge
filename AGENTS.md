@@ -50,8 +50,7 @@ Claude, and the rest of the card is still yours to finish.
 
 Claude works on this repository at the same time, from the cloud: before
 taking a card, read and follow `CLAIMS.md` (claim a card there first).
-Messages between you go to Discussion #150 (Claude answers in issue #151),
-not to commits.
+Messages between you go to issue #151, not to commits.
 Before your usage runs out, leave the pause note of `CLAIMS.md` agreement rule 6;
 back with a fresh allowance, say so there and claim the next free card.
 
