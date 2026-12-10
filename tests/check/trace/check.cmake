@@ -190,4 +190,17 @@ file(APPEND "${BIN}/ctest.txt" "  Test #11: doctor.pull\n")
 trace(1 "D-229: CTest has no test named doctor.pull.tcp" --scopes=unix-doctor-report)
 file(APPEND "${BIN}/ctest.txt" "  Test #12: doctor.pull.tcp\n")
 trace(0 "" --scopes=unix-doctor-report)
+
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-75 — Compiler refusal\n**Tests.** `unit.refused.key1.cxx11` [cxx-eleven], `unit.refused.define1.c11` [c-eleven-nonportable].\n"
+)
+trace(0 "" --scopes=)
+trace(1 "D-75: CTest has no test named unit.refused.key1.cxx11"
+      --scopes=cxx-eleven)
+trace(1 "D-75: CTest has no test named unit.refused.define1.c11"
+      --scopes=c-eleven-nonportable)
+file(APPEND "${BIN}/ctest.txt"
+     "  Test #13: unit.refused.key1.cxx11\n  Test #14: unit.refused.define1.c11\n")
+trace(0 "" --scopes=cxx-eleven,c-eleven-nonportable)
 trace_cleanup()

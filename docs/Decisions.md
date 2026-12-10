@@ -2915,11 +2915,12 @@ program's choice: a check that turned every `static const` Key into a
 compile error would change what a C++11 program that builds already
 says (D-72).
 
-The compile-time refusal and wrapper cases depend on the selected language
-features. `gen.refused.c11` is absent from forced-portable builds and
-`unit.test_wrapper_cxx20` requires C++20 library support. The portable
-trace leaves the combined mapping on its TODO list; these tests are
-still run in the configurations that register them.
+The trace names the runtime check, C/C++ key-validation parity and
+representative compiler refusals for C11 and C++11. The configuration scopes
+match the registration conditions. The generator, later C++ standards and
+Rust have separate coverage; the six names do not stand in for those runs.
+
+**Tests.** `unit.test_define`, `unit.test_wrapper_access`, `unit.refused.key1.cxx11` [cxx-eleven], `unit.refused.key2.cxx11` [cxx-eleven], `unit.refused.define1.c11` [c-eleven-nonportable], `unit.refused.define3.c11` [c-eleven-nonportable].
 
 **Held to.** `test_wrapper_access` compares `cf::key_is_valid` with
 `cf_key_valid` key by key, and is compiled as C++98, 11, 14 and 17; the
