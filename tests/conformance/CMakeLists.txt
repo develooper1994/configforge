@@ -12,6 +12,21 @@ set_target_properties(
 configforge_apply_warnings(conform)
 configforge_apply_analysis(conform)
 
+# D-134 uses the local JDK's source-file launcher (Java 11+), not a download.
+if(CF_WITH_PROPERTIES AND NOT CMAKE_CROSSCOMPILING)
+  find_package(Java 11 QUIET COMPONENTS Runtime)
+  find_package(Python3 QUIET COMPONENTS Interpreter)
+  if(Java_FOUND AND Python3_Interpreter_FOUND)
+    set(CF_TEST_PROPERTIES_JAVA TRUE PARENT_SCOPE)
+    add_test(
+      NAME conformance.properties_java
+      COMMAND "${Python3_EXECUTABLE}"
+              "${CMAKE_SOURCE_DIR}/scripts/check/conformance.py"
+              --properties-java $<TARGET_FILE:conform>
+              "${CMAKE_CURRENT_SOURCE_DIR}/floor.txt" "${Java_JAVA_EXECUTABLE}")
+  endif()
+endif()
+
 # A codec from a shared library (conform --codec, D-68): dlopen where the
 # platform has it, LoadLibrary on Windows, none under WASI.
 if(UNIX AND NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")

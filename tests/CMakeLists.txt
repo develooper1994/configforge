@@ -38,6 +38,7 @@ add_subdirectory(release)
 add_subdirectory(work)
 add_subdirectory(check)
 add_subdirectory(conformance)
+set(CF_TEST_PROPERTIES_JAVA ${CF_TEST_PROPERTIES_JAVA} PARENT_SCOPE)
 
 if(CF_BUILD_TOOLS
    AND CF_WITH_JSON
