@@ -53,7 +53,7 @@ directory, a second worktree).
   the manager/deputy split of 2026-11-22). Neither manages the other or
   hands it work: each claims free cards itself through `CLAIMS.md`,
   lands and watches its own PRs, reviews the other's as a peer, and takes
-  over a card the other paused (rule 5). A real design choice goes to the
+  over a card the other paused (agreement rule 6). A real design choice goes to the
   maintainer. The organiser/worker hierarchy above is inside one agent's
   own session (its subagents), not between the two. Codex's allowance is
   the larger (maintainer, 2026-11-23), so it can carry more cards; as a
@@ -74,7 +74,7 @@ directory, a second worktree).
 
 - `CLAIMS.md`: which agent (Claude, Codex) carries which card; claim
   a card there before taking it.
-  Before a usage limit runs out, leave its pause note (rule 5); back
+  Before a usage limit runs out, leave its pause note (agreement rule 6); back
   with a fresh allowance, say so there and claim the next free card.
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
   index of cards in order. `docs/plan/*.md`: the cards.
