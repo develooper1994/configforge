@@ -147,6 +147,11 @@ def run_mull(test, out, workers):
     command = [
         RUNNER,
         "--allow-surviving",
+        # The warm-up run is held to --timeout (Mull's default 3 s, which
+        # unit.test_roundtrip and others exceed on CI); a mutant's limit is
+        # then max(10 x the warm-up, Mull's minimum).
+        "--timeout",
+        str(UNMUTATED_LIMIT * 1000),
         "--workers",
         str(workers),
         "--reporters",
