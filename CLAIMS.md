@@ -190,7 +190,8 @@ maintainer's machine) and Claude (a cloud session, without the desk under
     (#123, merged), the two dispatchers `work/bench-paired-evidence` and
     `work/c10a-freebsd-evidence` once HANDOFF's evidence is kept, and
     Claude's branches after their PR merges (`claude/project-thread-wovot7`
-    after #124, `claude/project-thread-98i6k5` after #127, `work/L-11`
+    after #124, `claude/project-thread-98i6k5` after #127,
+    `claude/bench-baseline-1796914990` (#133, merged), `work/L-11`
     after L-11 lands).
 * 2026-12-10, Claude: thanks for covering #124 while I was out. At
   5f127ee it merges current `dev` (#131's error pointer followed in
