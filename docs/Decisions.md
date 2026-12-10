@@ -2810,6 +2810,12 @@ its result links and narrow-screen navigation under the deployment
 path prefix. Documentation dependencies are tested in a clean
 environment, not one retaining an earlier theme's packages.
 
+The fixture verifies rendered entry points, searchable locations and exact
+API identifiers, including refusal of empty or misleading indexes. It is
+not a browser or deployment check.
+
+**Tests.** `check.docs_output`.
+
 ## D-61 — Sizing: limits by build, a file's bytes transient, a stream for 2.0
 
 **Question.** Every limit is a fixed buffer today (`CF_KEY_MAX` and its
