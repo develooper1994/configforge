@@ -545,7 +545,7 @@ section at its end).
 * **needs**: L-26a
 * **size**: large (one commit a block of 20 sections)
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (612a8e1)
 * **decided**:
   * **How a section is traced**: read its decision (the `**Decision.**` or `**Decided` paragraph); find the tests with `grep -rln "D-<n>\b" lib/*/tests tests` and by the names of the functions or files the section cites (`ctest -N | grep -i <word>`); name the tests whose failure would mean the decision no longer holds, at most six; when none exists and one can be written in under 30 lines, write it (its own commit, `L-26b: a test for D-<n>`); when none can, `none: <reason>` says why (a naming rule, a document, a choice of process).
   * **No test is named to fill a line**: a named test must fail when the decision is broken; in each block of 20 the worker checks one by breaking the code by hand (reverting the relevant line) and running it, and writes which under notes.
