@@ -376,15 +376,18 @@ def charts(runs, out, base):
                 f.write(svg_chart(title, ylabel, series, base))
 
 
-def ratios(runs):
-    """Rows of the comparison, from the latest three headline full runs."""
+def ratios(runs, mode="speed"):
+    """Rows of the comparison, from the latest three headline full runs. `mode`
+    is the cells' mode: "speed" (reading) or "write" (printing, P-11). A cell
+    whose output is not the document's value (`exact` false) is out of the
+    ratios (D-167)."""
     full = [r for r in runs if r["kind"] == "full" and headline(r)][-3:]
     table = {}
     for r in full:
         best = {}
         cf = {}
         for c in r["cells"]:
-            if c["mode"] != "speed" or "mib_s" not in c:
+            if c["mode"] != mode or "mib_s" not in c or c.get("exact") is False:
                 continue
             key = (c["format"], c["doc"], c["size_mib"])
             if c["lib"] == "configforge":
@@ -403,6 +406,26 @@ def ratios(runs):
         last = v[-1]
         rows.append((ratio, key, statistics.median(x[1] for x in v), last[2], last[3], last[4]))
     return rows
+
+
+# Why a library's printed output may differ from the document it read (D-167).
+INEXACT_WHY = {"cjson": "cJSON stores numbers as double"}
+
+
+def inexact_writes(runs):
+    """Notes on the print-speed cells of the latest headline full run that change
+    values: kept visible, with their speed, and out of the ratios."""
+    fulls = [r for r in runs if r["kind"] == "full" and headline(r)]
+    if not fulls:
+        return []
+    out = []
+    for c in sorted(cells_of(fulls[-1], mode="write", exact=False), key=lambda x: (x["format"], x["doc"], x["lib"])):
+        if "mib_s" not in c:
+            continue
+        why = INEXACT_WHY.get(c["lib"], "its output is not the document's value")
+        out.append("\u2260 `%s` on `%s` (%s, %d MiB) prints at %.1f MiB/s but changes values: %s; "
+                   "it is out of the ratios.\n" % (c["lib"], c["doc"], FORMAT_NAMES[c["format"]], c["size_mib"], c["mib_s"], why))
+    return out
 
 
 def lookup_table(run):
@@ -460,6 +483,10 @@ def history_block(runs, base, outdir):
     table("Where ConfigForge is behind", sorted([r for r in non_xml if r[0] < BEHIND], key=lambda r: r[0]), "")
     table("Level", sorted([r for r in non_xml if BEHIND <= r[0] <= AHEAD], key=lambda r: r[0]), "")
     table("Ahead", sorted([r for r in non_xml if r[0] > AHEAD], key=lambda r: -r[0]), "")
+    table("Print speed (MiB/s of output)", sorted(ratios(runs, "write"), key=lambda r: r[0]), "")
+    out.append("Each library writes the document it has already read, compact, to a buffer in memory; "
+               "the speed is the bytes written per second, by that library's own output (D-167).\n")
+    out.extend(inexact_writes(runs))
     out.append("The XML reader is expat with the layer's own handlers and flattening on top, so "
                "its line is expat's plus what the layer costs: the rows below are an overhead "
                "of the layer, not a place where it is behind.\n")
