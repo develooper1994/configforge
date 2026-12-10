@@ -16,15 +16,21 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_REAL
+/* A build without reals refuses a real by name: integers only there. A
+   codec left out of the build has no document here. */
+#if CF_WITH_JSON && CF_WITH_REAL
 static const char nt_json[] = "{\"a\": 6.62607015e-34, \"b\": 12345678901234567890}";
-static const char nt_yaml[] = "d: 1.50\ne: 1.0e+3\nt: !!int +12\nu: !!float 2.50\n";
-#else
-/* A build without reals refuses a real by name: integers only. */
+#elif CF_WITH_JSON
 static const char nt_json[] = "{\"a\": -0}";
+#endif
+#if CF_WITH_YAML && CF_WITH_REAL
+static const char nt_yaml[] = "d: 1.50\ne: 1.0e+3\nt: !!int +12\nu: !!float 2.50\n";
+#elif CF_WITH_YAML
 static const char nt_yaml[] = "d: 15\nt: !!int +12\n";
 #endif
+#if CF_WITH_TOML
 static const char nt_toml[] = "c = 1_000\n";
+#endif
 
 /* The arena of the last build: the caller's (cf_build_in), freed after
    the configuration by nt_free. */
@@ -47,12 +53,18 @@ static cf_config* nt_build(const cf_number_options* o, cf_bool call, size_t* use
     if (call) {
         check(cf_builder_numbers(b, o), "the number options are accepted");
     }
+#if CF_WITH_JSON
     cf_builder_document(b, "n.json", CF_RANK_USER_FILE, nt_json, sizeof nt_json - 1,
                         "json", 0);
+#endif
+#if CF_WITH_TOML
     cf_builder_document(b, "n.toml", CF_RANK_USER_FILE, nt_toml, sizeof nt_toml - 1,
                         "toml", 0);
+#endif
+#if CF_WITH_YAML
     cf_builder_document(b, "n.yaml", CF_RANK_USER_FILE, nt_yaml, sizeof nt_yaml - 1,
                         "yaml", 0);
+#endif
     cf_builder_int(b, "f", 42, 0, 100, 0);
 #if CF_WITH_REAL
     cf_builder_real(b, "g", 0.1, 0.0, 1.0, 0);
@@ -102,22 +114,31 @@ static void nt_kept(void) {
     o.keep_text = CF_TRUE;
     c           = nt_build(&o, CF_TRUE, &used);
 #if CF_WITH_REAL
+    nt_expect(c, "g", "0.1");
+#endif
+#if CF_WITH_JSON && CF_WITH_REAL
     nt_expect(c, "a", "6.62607015e-34");
     nt_expect(c, "b", "12345678901234567890");
+#elif CF_WITH_JSON
+    nt_expect(c, "a", "-0");
+#endif
+#if CF_WITH_YAML && CF_WITH_REAL
     nt_expect(c, "d", "1.50");
-    nt_expect(c, "g", "0.1");
     nt_expect(c, "e", "1.0e+3");
     nt_expect(c, "u", "2.50");
-#else
-    nt_expect(c, "a", "-0");
+#elif CF_WITH_YAML
     nt_expect(c, "d", "15");
 #endif
-    nt_expect(c, "c", "1_000");
+#if CF_WITH_YAML
     nt_expect(c, "t", "+12");
+#endif
+#if CF_WITH_TOML
+    nt_expect(c, "c", "1_000");
+    check(cf_get_int(c, "c", 0) == 1000, "the value is unchanged");
+#endif
     nt_expect(c, "f", "42");
     nt_expect(c, "missing", NULL);
-    check(cf_get_number_text(c, "c", NULL) != NULL, "the length may be NULL");
-    check(cf_get_int(c, "c", 0) == 1000, "the value is unchanged");
+    check(cf_get_number_text(c, "f", NULL) != NULL, "the length may be NULL");
     nt_free(c);
 }
 

@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 12:55 UTC. This is a checkpoint, not the live queue. A
+Snapshot: 2026-12-10 14:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -18,12 +18,21 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Last verified state
 
-- Development: `dev` at `638fb60596b9e0d7113984f8b8c327ab077827a0`.
+- Development: `dev` at `9d624c1e902674bcd089003de2414c0ea9d76590`.
   **46/67** version cards are marked done; **45 of those 46** had their
   original acceptance evidence reconciled. Only Y-10 still needs more
-  evidence. The two counts measure different things.
+  evidence. There are 17 active open cards and four parked cards.
 - Release: `main` at `c6f6657a32ba1ffd155f07edef5e6ab8089b4d57`;
   latest release is **v2.0.0**, not 2.1.0.
+- [#131](https://github.com/develooper1994/configforge/pull/131) is merged at
+  `9d624c1e902674bcd089003de2414c0ea9d76590` with exactly the tested tree
+  `04b5dc604538ea936efefb531dd2cc15499a37b3`. It reduces
+  `cf_builder_create` stack use without changing the existing budget.
+  [Ordinary CI](https://github.com/develooper1994/configforge/actions/runs/48564292892)
+  passed all 13 selected jobs, with clean review, docs and dependency checks.
+  [Linux acceptance](https://github.com/develooper1994/configforge/actions/runs/48564540860/job/149215604757)
+  passed default, sanitize, portable, minimal and analyze on that tree.
+  This does not replace a stock full-tier CI run or close C-10d-m.
 - [#116](https://github.com/develooper1994/configforge/pull/116) is merged at
   `8b5be2e1982116a1ab71907af98288f478317818` (verified tree
   `7bdd8b0b04b10e2b29bc5a89930a6f5978e050fb`). It rejects absent, refused or
@@ -55,15 +64,21 @@ successor should be able to resume from the repository and GitHub alone.
 
 ## Claude handback
 
-- [#124](https://github.com/develooper1994/configforge/pull/124) is 2.2.0
-  work. [Ordinary CI](https://github.com/develooper1994/configforge/actions/runs/48544695088)
-  passed at `3650277`, including Clang after the tagged-YAML refusal fix.
-  The [review finding](https://github.com/develooper1994/configforge/pull/124#discussion_r4872238037)
-  still needs an optional-codec test fix. Recheck the focused test with
-  and without built-in YAML, and regenerate the trace after refreshing
-  against D-229. X-19 still waits for X-18 and its performance proof.
-- [#127](https://github.com/develooper1994/configforge/pull/127) remains
-  Claude’s audit draft; no benchmark fingerprint or baseline was changed.
+- [#124](https://github.com/develooper1994/configforge/pull/124) stays in
+  2.2.0. The conflict against `dc2e079` was resolved at `34de3ac` by
+  regenerating the trace; the eight targeted checks passed. Recheck against
+  current `dev` before editing. The
+  [optional-codec review finding](https://github.com/develooper1994/configforge/pull/124#discussion_r4872238037)
+  remains open. A local test-only trial passed default, YAML off, YAML-only
+  and all three codecs plus reals off; it was not pushed. X-19 still waits
+  for X-18 and its performance proof. Check live claims before overlapping
+  work on L-11 and Y-24.
+- [#127](https://github.com/develooper1994/configforge/pull/127) is already
+  merged at `dc2e079`. The latest verified stock full-tier run is
+  [48461359528](https://github.com/develooper1994/configforge/actions/runs/48461359528),
+  a failure on older `70facaf`. Next, run stock full-tier CI on current
+  `dev` and check which failures remain. Do not substitute a scoped run or
+  regenerate the benchmark baseline from the candidate.
 
 ## Where to continue
 
@@ -71,7 +86,7 @@ successor should be able to resume from the repository and GitHub alone.
 | --- | --- |
 | C-10a / C-10c-m / C-10d-m | C-10a is reconciled: the [FreeBSD 14.4 job](https://github.com/develooper1994/configforge/actions/runs/48496446615/job/148979787045) ran exact `2ec30ff`, `unit.test_serve` with 81 checks and no failures. Linux sanitizer, Windows and macOS ran the same named test and `gate.abi` on the same product tree in #116. C-10c-m still needs its native Windows socket tests. C-10d-m's FreeBSD build fix [#125](https://github.com/develooper1994/configforge/pull/125) is merged. [FreeBSD 14.4](https://github.com/develooper1994/configforge/actions/runs/48529143968/job/149091683140) ran `doctor.pull`, `doctor.pull.tcp` (IPv6 loopback exercised) and `example.serve` on the exact merged tree. The same three passed on [Linux](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681585) and [macOS](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681667); [Windows](https://github.com/develooper1994/configforge/actions/runs/48529115504/job/149091681640) passed `doctor.version`, not the POSIX pull tests. [D-229 landed in #128](https://github.com/develooper1994/configforge/pull/128) and its scoped trace ran on [Linux](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147940967), [macOS](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147941066) and [Windows](https://github.com/develooper1994/configforge/actions/runs/48544847260/job/149147941031). The card stays open pending confirmation of the full written ACCEPT steps; selected hosted CI and the targeted FreeBSD proof are not a full-tier run. The connect timeout is shared across resolved addresses; each response wait has its own budget. |
 | Y-10 / P-14 | A [paired hosted run](https://github.com/develooper1994/configforge/actions/runs/48496716482/job/148980695873) used immutable reference `83125f8` and exact `2ec30ff` in the same runner: 80 byte-identical 4 MiB fixtures, 25/25 accepted counts, gate exit 0 and the tracked baseline unchanged. The [scoped ThreadSanitizer job](https://github.com/develooper1994/configforge/actions/runs/48499315878/job/148989375241) passed 201 checks in `unit.test_live` on the same commit. These do not replace the stock CI benchmark gate, which rejects the changed glibc fingerprint. Y-10 also records differences between its written iterations/rollback contract and the implementation. P-14 still has its own Scorecard acceptance steps. Do not generate a baseline from the candidate. |
-| L-26b | [Trace.md](docs/compliance/Trace.md) and [the trace to-do list](scripts/check/trace_todo.txt) are canonical. 12 remained at the checkpoint; D-59 names the rendered-output fixture and D-111 names only the instruction gate's comparison rules. Name tests that actually hold the decision; a build-only target proves no runtime behavior. D-58/D-70 packaging is checked in shared CI; that workflow step is not a named CTest. |
+| L-26b | [Trace.md](docs/compliance/Trace.md) and [the trace to-do list](scripts/check/trace_todo.txt) are canonical. 11 remained after D-75 landed in #130; D-59 names the rendered-output fixture and D-111 names only the instruction gate's comparison rules. Name tests that actually hold the decision; a build-only target proves no runtime behavior. D-58/D-70 packaging is checked in shared CI; that workflow step is not a named CTest. |
 | L-12a / L-12b / L-12c / L-27 | L-12a is open: last checked public-header finding ledger, 19 rows / 43 reports with pinned Cppcheck 2.19.0. Matching the ledger is not a clean header result. The approved 221-entry scope is in the plan for L-12b; it does not waive L-12a. Follow the dependency order. |
 | G-1b / G-2 | Frozen `main` has 137 decision sections; the `dev` at this snapshot has 166. The literal G-1b count and a no-loss split conflict. Do not delete decisions, change the criterion or land the split without the maintainer's choice. G-2 waits. |
 | L-15a / L-15b; P-11 / P-12 | Keep unmeasurable or refused cases visible and out of rankings. L-15a still needs the full evidence required by the card. In P-11, cJSON changed a large integer in both 1 and 16 MiB `numbers-edge` inputs; the specified parsed-JSON equality failed. Do not exclude those inputs or declare the card done; P-12 waits. |
@@ -91,6 +106,12 @@ work is on them.
 - Check review, the exact tested tree and the current base before a squash
   into `dev`. Check the resulting commit. Clean only a completed branch
   once its changes are safely on `dev`.
+- Prepare later-version PRs separately and leave them unmerged until the
+  current release ships. Only promote a later-version card if a current
+  card has a demonstrated mandatory dependency on it. Record the exact
+  dependency, minimal promoted scope and rationale in the plan. All normal
+  review and acceptance still apply. No current open dependency needed this
+  exception at this checkpoint.
 - Leave `main`, tags and release publication alone until all version
   cards and full required checks pass and the normal promotion workflow
   accepts that exact commit. A green core run alone is not a release.

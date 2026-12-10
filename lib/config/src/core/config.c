@@ -1982,7 +1982,7 @@ static cf_bool config_number_texts(cf_config* c) {
 }
 
 cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
-    cf_error   e = CF_ERROR_INIT;
+    cf_error*  e;
     cf_config* c;
     size_t     i;
 
@@ -1998,6 +1998,11 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         return create_failed(b, err, &b->pending, &b->pending);
     }
 
+    /* Creation consumes the builder. Its pending error is empty on this
+       path; reuse that storage rather than reserving a second cf_error
+       on the stack. create_failed copies it before clearing the diagnostic
+       and releasing any owned arena. */
+    e = &b->pending;
     c = (cf_config*)cf_arena_calloc(b->arena, sizeof(cf_config));
     if (c != NULL) {
         /* One owner to start with. calloc left it at zero, which would
@@ -2014,8 +2019,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         c->ncodecs = b->ncodecs;
     }
     if (c == NULL) {
-        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the config");
-        return create_failed(b, err, &e, &e);
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the config");
+        return create_failed(b, err, e, e);
     }
     c->arena   = b->arena;
     c->defs    = b->defs;
@@ -2043,24 +2048,24 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
             }
             found = CF_TRUE;
             if (s->vt == NULL || s->vt->write == NULL) {
-                cf_error_set(&e, CF_E_CAPABILITY, NULL, s->name,
+                cf_error_set(e, CF_E_CAPABILITY, NULL, s->name,
                              "'%s' is granted writing, and a %s source cannot be "
                              "written: a running program's changes go to a store",
                              s->name, (s->vt != NULL) ? s->vt->kind : "?");
-                return create_failed(b, err, &e, &e);
+                return create_failed(b, err, e, e);
             }
             c->writable[k] = CF_TRUE;
         }
         if (!found) {
-            cf_error_set(&e, CF_E_POLICY, NULL, b->writable[i],
+            cf_error_set(e, CF_E_POLICY, NULL, b->writable[i],
                          "'%s' is granted writing, and no source has that name",
                          b->writable[i]);
-            return create_failed(b, err, &e, &e);
+            return create_failed(b, err, e, e);
         }
     }
 
-    if (!config_split_order(c, b->inherit, &e)) {
-        return create_failed(b, err, &e, &e);
+    if (!config_split_order(c, b->inherit, e)) {
+        return create_failed(b, err, e, e);
     }
     cf_defset_seal(&c->defs);
 
@@ -2102,14 +2107,14 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
 
     if (!cf_ks_init(&c->keys, c->arena, 64)) {
-        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the key space");
-        return create_failed(b, err, &e, &e);
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the key space");
+        return create_failed(b, err, e, e);
     }
     cfi_ks_expect(&c->keys, b->expect); /* a reload's guess; zero for none */
     config_ks_sizing(&c->keys, &c->defs);
     if (b->keep_numbers && !cfi_ks_keep_numbers(&c->keys)) {
-        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
-        return create_failed(b, err, &e, &e);
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
+        return create_failed(b, err, e, e);
     }
 
     /* A derived configuration's inheritance: every candidate the
@@ -2122,9 +2127,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_source snap;
         if (!cf_source_snapshot(&snap, "inherited", &b->inherit->keys) ||
             !cf_source_load(&snap, &c->keys)) {
-            cf_error_set(&e, CF_E_MEMORY, NULL, NULL,
+            cf_error_set(e, CF_E_MEMORY, NULL, NULL,
                          "no room for the inherited configuration");
-            return create_failed(b, err, &e, &e);
+            return create_failed(b, err, e, e);
         }
     }
 
@@ -2167,13 +2172,13 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
             }
             if (cfi_arena_refused(c->arena)) {
                 /* The source had no reason of its own: it ran out of room. */
-                cf_error_set(&e, CF_E_MEMORY, NULL, c->sources[i].name,
+                cf_error_set(e, CF_E_MEMORY, NULL, c->sources[i].name,
                              "no room to read source '%s'", c->sources[i].name);
-                return create_failed(b, err, &e, &e);
+                return create_failed(b, err, e, e);
             }
-            cf_error_set(&e, CF_E_SOURCE, NULL, c->sources[i].name,
+            cf_error_set(e, CF_E_SOURCE, NULL, c->sources[i].name,
                          "source '%s' could not be read", c->sources[i].name);
-            return create_failed(b, err, &e, &e);
+            return create_failed(b, err, e, e);
         }
     }
 
@@ -2195,8 +2200,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         c->watch_paths  = (const char**)cf_arena_calloc(c->arena, cap * sizeof(char*));
         c->watch_stamps = (cf_stamp*)cf_arena_calloc(c->arena, cap * sizeof(cf_stamp));
         if (c->watch_paths == NULL || c->watch_stamps == NULL) {
-            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the watched files");
-            return create_failed(b, err, &e, &e);
+            cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the watched files");
+            return create_failed(b, err, e, e);
         }
         for (i = 0; i < c->sv.count; ++i) {
             const char*        p = cf_source_path(&c->sources[i]);
@@ -2225,9 +2230,9 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                 const char* p = cf_arena_dup(c->arena, o->watch_paths[i],
                                              strlen(o->watch_paths[i]));
                 if (p == NULL) {
-                    cf_error_set(&e, CF_E_MEMORY, NULL, NULL,
+                    cf_error_set(e, CF_E_MEMORY, NULL, NULL,
                                  "no room for the watched files");
-                    return create_failed(b, err, &e, &e);
+                    return create_failed(b, err, e, e);
                 }
                 c->watch_paths[c->watch_count]  = p;
                 c->watch_stamps[c->watch_count] = o->watch_stamps[i];
@@ -2236,14 +2241,14 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         }
     }
 
-    if (!config_rename_all(c, &e)) {
-        return create_failed(b, err, &e, &e);
+    if (!config_rename_all(c, e)) {
+        return create_failed(b, err, e, e);
     }
 
     if (!cf_ks_resolve(&c->keys)) {
-        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room to resolve %u candidates",
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room to resolve %u candidates",
                      (unsigned)cf_ks_candidate_count(&c->keys));
-        return create_failed(b, err, &e, &e);
+        return create_failed(b, err, e, e);
     }
 
     /* Conversion, validation and Tier 0 inference, in that order and
@@ -2277,11 +2282,11 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         if (!any) {
             char list[CF_MESSAGE_MAX];
             cf_policy_text(d->policy, list, sizeof list);
-            cf_error_set(&e, CF_E_POLICY, d->key, NULL,
+            cf_error_set(e, CF_E_POLICY, d->key, NULL,
                          "the policy for '%s' names only %s, and this build "
                          "has none of them, so nothing could ever set it",
                          d->key, list);
-            return create_failed(b, err, &e, &e);
+            return create_failed(b, err, e, e);
         }
     }
 
@@ -2293,18 +2298,18 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         names.ctx     = &c->sv;
         if (b->predicted != CF_FALSE) {
             applied = cfi_defs_apply_predicted(&c->keys, &c->defs, &names, b->unknown,
-                                               &c->report, &e);
+                                               &c->report, e);
         } else {
             applied =
-                cf_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, &e);
+                cf_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, e);
         }
         if (!applied) {
-            return create_failed(b, err, &e, &e);
+            return create_failed(b, err, e, e);
         }
     }
     if (!config_number_texts(c)) {
-        cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
-        return create_failed(b, err, &e, &e);
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
+        return create_failed(b, err, e, e);
     }
     /* After the definitions, which may add keys. One more than the
        count, so an empty configuration still says it tracks. */
@@ -2312,18 +2317,19 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         c->reads = (cf_refcount*)cf_arena_calloc(c->arena, (cf_ks_count(&c->keys) + 1) *
                                                                sizeof(cf_refcount));
         if (c->reads == NULL) {
-            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room to track reads");
-            return create_failed(b, err, &e, &e);
+            cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room to track reads");
+            return create_failed(b, err, e, e);
         }
     }
     if (b->track_misreads) {
         c->misreads =
             (cf_misread_log*)cf_arena_calloc(c->arena, sizeof(cf_misread_log));
         if (c->misreads == NULL) {
-            cf_error_set(&e, CF_E_MEMORY, NULL, NULL, "no room to track misreads");
-            return create_failed(b, err, &e, &e);
+            cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room to track misreads");
+            return create_failed(b, err, e, e);
         }
     }
+    cf_error_clear(e);
     config_log_events(c);
     return c;
 }
