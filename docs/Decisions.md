@@ -199,6 +199,7 @@ gets reopened every six months.
 | D-236 | The CERT C matrix is generated, and says what no tool sees | — | Built: L-28. |
 | D-237 | Out of memory returns `CF_E_MEMORY` on every path, proved by an exhaustive allocation sweep | — | Built: K-9b. |
 | D-240 | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | — | Built: Y-42. |
+| D-241 | A number's text kept on request; defaults unchanged | — | Built: K-10a. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
@@ -6593,16 +6594,6 @@ half the entries are wrong teaches a reader not to trust the column.
 
 `MANUAL` is the build's limits, as before, and the only mode of a `minimal` build; `SEMI` grows a buffer from the allocator up to the program's cap; `DYNAMIC` has no cap but memory. The mode is stored with the definitions and kept by a derived configuration. What each mode lets grow is D-176.
 
----
-
-## Closing Phase 0
-
-Phase 0 ends when every entry above reads `Decided` or `Deferred` with a written
-reason, and the specification has been updated to match.
-
-At that point the specification is frozen. Any new section afterwards has to be paid
-for with code.
-
 **Tests.** `unit.test_sizing`.
 
 ---
@@ -7083,3 +7074,13 @@ never a value, digest or length. It does not guess about version control
 or scan values for patterns. Repository-wide secret scanning is separate.
 
 **Tests.** `doctor.predicted`.
+
+---
+
+## Closing Phase 0
+
+Phase 0 ends when every entry above reads `Decided` or `Deferred` with a written
+reason, and the specification has been updated to match.
+
+At that point the specification is frozen. Any new section afterwards has to be paid
+for with code.
