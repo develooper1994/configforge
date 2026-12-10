@@ -5553,6 +5553,8 @@ leading UTF-8 BOM, while Java includes U+FEFF in the first key.
 
 **Status.** Built, in part: X-18 (the table and its gate). X-19 and X-20 add theirs.
 
+**Printers apart.** A format's writer is `<fmt>_emit.c`, linked only under `CF_WITH_EMIT`; its codec table entry stays with the reader. A lexer/parser split was weighed and not taken (the scan state is shared and nothing duplicated would go).
+
 **Tests.** `gate.helpers`.
 
 ## D-113 — A unit on an int definition

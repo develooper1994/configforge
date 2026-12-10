@@ -1,0 +1,35 @@
+/*
+ * json_internal.h - what json.c and json_emit.c share (D-150). Private to
+ * lib/serialize/src: not CF_API, not installed, not a promise.
+ */
+
+#ifndef CONFIGFORGE_JSON_INTERNAL_H
+#define CONFIGFORGE_JSON_INTERNAL_H
+
+#include "configforge/cf_serialize.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_port.h"
+
+#define JS_MAX_DEPTH CF_MAX_DEPTH
+
+#if CF_WITH_JSON && CF_WITH_EMIT
+
+typedef struct js_enc {
+    cf_sink* out;
+    int      depth;
+    cf_u8    need_comma[JS_MAX_DEPTH + 2];
+    /* Which bracket opened each level. A table and an array close
+       differently and the event that closes them is the same, so the
+       encoder has to remember. */
+    char brace[JS_MAX_DEPTH + 2];
+} js_enc;
+
+/* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
+typedef char js_enc_fits[(sizeof(js_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
+
+/* The encoder cf_codec_json and cf_codec_json5 name: json_emit.c. */
+cf_bool cfi_json_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
+
+#endif /* CF_WITH_JSON && CF_WITH_EMIT */
+
+#endif /* CONFIGFORGE_JSON_INTERNAL_H */

@@ -61,7 +61,9 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h",
+                   "serialize/src/cbor_internal.h", "serialize/src/ini_internal.h",
+                   "serialize/src/json_internal.h", "serialize/src/toml_internal.h", "serialize/src/yaml_internal.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -81,8 +83,8 @@ SOURCES = [
     "config/src/core/config.c", "config/src/core/iterate.c", "config/src/core/live.c",
     "config/src/core/edit.c",
     "config/src/core/misread.c",
-    "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/detect.c", "serialize/src/ini.c",
-    "serialize/src/json.c", "serialize/src/toml.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/version.c",
+    "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/detect.c", "serialize/src/ini.c", "serialize/src/ini_emit.c",
+    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/version.c",
     "config/src/sources/entry.c", "config/src/sources/memory.c", "config/src/sources/defaults.c", "config/src/sources/env.c",
     "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c", "config/src/sources/appfiles.c",
     "config/src/bridge/flatten.c", "config/src/bridge/include.c", "config/src/bridge/file.c", "config/src/bridge/dotenv.c", "config/src/bridge/dir.c", "config/src/bridge/emit.c", "config/src/bridge/image.c", "config/src/bridge/store.c", "config/src/bridge/secrets.c", "config/src/bridge/registry.c", "config/src/bridge/preferences.c","config/src/bridge/schema.c",
@@ -99,7 +101,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "confi
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders)\.h)"|"(\w+_internal\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 
@@ -126,7 +128,7 @@ def resolve(line, incdirs):
     m = LOCAL_INCLUDE.match(line)
     if m is None:
         return [line]
-    name = m.group(1) or m.group(2) or m.group(3)
+    name = m.group(1) or m.group(2) or m.group(3) or m.group(4)
     if not name.endswith(".def"):
         return []
     with open(find_header(incdirs, name), encoding="utf-8") as f:

@@ -1,0 +1,203 @@
+/*
+ * yaml_emit.c - the writer of yaml: what cf_codec_yaml.encoder runs.
+ * Linked only where CF_WITH_EMIT is on (D-150); the codec table stays in
+ * yaml.c with the reader. C89.
+ */
+
+#include "configforge/cf_serialize.h"
+#include "configforge/cf_text.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_numeric.h"
+#include "configforge/cf_port.h"
+#include "configforge/cf_value.h"
+#include "yaml_internal.h"
+
+#include <string.h>
+#include <stddef.h>
+
+#if CF_WITH_YAML && CF_WITH_EMIT
+
+/* What a double-quoted YAML scalar escapes, as data (D-102): the quote and
+   the backslash, a line feed and a tab as letters, the C0 controls, DEL and
+   the C1 controls as backslash, x and two digits, and U+FFFE and U+FFFF as
+   backslash, u and four. */
+static const cf_text_escaper yaml_escaper = {"\"\""
+                                             "\\\\"
+                                             "\nn"
+                                             "\tt",
+                                             0x20u, 0x7Fu, 0x9Fu,
+                                             CF_ESCAPER_X | CF_ESCAPER_NONCHARS};
+
+/* One double-quoted scalar. Escaped is what a reader would not give
+   back as written: the C0 controls, DEL, and the C1 controls, which
+   libyaml refuses outright - but for U+0085, which it takes for a line
+   break and folds into a space - and U+FFFE and U+FFFF, which it refuses
+   as well. False for a string that is not UTF-8, with the scalar left
+   unfinished. */
+static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
+    size_t i = 0;
+
+    cf_sink_putc(out, '"');
+    while (i < n) {
+        cf_u32 cp;
+        char   esc[8];
+        size_t len = cf_text_utf8_decode(p + i, p + n, &cp);
+        size_t elen;
+
+        if (len == 0) {
+            return CF_FALSE;
+        }
+        elen = cf_text_escape(&yaml_escaper, cp, esc);
+        if (elen == 0) {
+            cf_sink_write(out, p + i, len);
+        } else {
+            cf_sink_write(out, esc, elen);
+        }
+        i += len;
+    }
+    cf_sink_putc(out, '"');
+    return CF_TRUE;
+}
+
+/* Words a YAML reader of either version takes for something other than
+   a string, as a key or as a value. */
+static cf_bool yaml_reserved(const char* p, size_t n) {
+    static const char* const words[] = {"y",    "n",     "yes",  "no", "on", "off",
+                                        "true", "false", "null", "~",  NULL};
+    size_t                   i;
+
+    for (i = 0; words[i] != NULL; ++i) {
+        if (cf_cmp_ascii_ci(p, n, words[i], strlen(words[i])) == 0) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+static void yaml_key(cf_sink* out, const char* p, size_t n) {
+    size_t  i;
+    cf_bool bare = (n > 0 && !yaml_reserved(p, n) && cf_is_alpha((unsigned char)p[0]))
+                       ? CF_TRUE
+                       : CF_FALSE;
+
+    for (i = 0; bare && i < n; ++i) {
+        unsigned char c = (unsigned char)p[i];
+        if (!cf_is_alnum(c) && c != '_' && c != '-') {
+            bare = CF_FALSE;
+        }
+    }
+    if (bare) {
+        cf_sink_write(out, p, n);
+    } else {
+        (void)yaml_quote(out, p, n); /* a key is ASCII, and ASCII is UTF-8 */
+    }
+}
+
+/* Where a member starts: its indentation, its name or its dash. A
+   container that had nothing in it yet is given its line break first,
+   since until now it might have been written as {} or []. */
+static void yaml_lead(yaml_enc* e, const char* name, size_t n) {
+    int i;
+
+    if (e->depth > 1 && e->empty[e->depth]) {
+        cf_sink_putc(e->out, '\n');
+    }
+    e->empty[e->depth] = 0;
+    for (i = 1; i < e->depth; ++i) {
+        cf_sink_puts(e->out, "  ");
+    }
+    if (e->is_seq[e->depth]) {
+        cf_sink_putc(e->out, '-');
+    } else {
+        yaml_key(e->out, name, n);
+        cf_sink_putc(e->out, ':');
+    }
+}
+
+static cf_bool yaml_enc_open(yaml_enc* e, const char* name, size_t n, cf_bool seq) {
+    if (e->depth >= CF_MAX_DEPTH) {
+        return CF_FALSE;
+    }
+    if (e->depth > 0) {
+        yaml_lead(e, name, n);
+    }
+    ++e->depth;
+    e->is_seq[e->depth] = (unsigned char)(seq ? 1 : 0);
+    e->empty[e->depth]  = 1;
+    return CF_TRUE;
+}
+
+static cf_bool yaml_enc_table(void* ctx, const char* name, size_t n) {
+    return yaml_enc_open((yaml_enc*)ctx, name, n, CF_FALSE);
+}
+
+static cf_bool yaml_enc_array(void* ctx, const char* name, size_t n) {
+    return yaml_enc_open((yaml_enc*)ctx, name, n, CF_TRUE);
+}
+
+static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                               cf_bool textual, const cf_loc* at) {
+    yaml_enc* e = (yaml_enc*)ctx;
+    char      tmp[CF_VALUE_TEXT_MAX];
+    size_t    len;
+
+    (void)textual;
+    (void)at;
+    yaml_lead(e, name, n);
+    cf_sink_putc(e->out, ' ');
+    switch (v->type) {
+    case CF_TYPE_NULL:
+        cf_sink_puts(e->out, "null");
+        break;
+    case CF_TYPE_BOOL:
+        cf_sink_puts(e->out, v->u.b ? "true" : "false");
+        break;
+    case CF_TYPE_INT:
+    case CF_TYPE_REAL:
+        len = cf_value_to_text(v, tmp, sizeof tmp);
+        cf_sink_write(e->out, tmp, len);
+        break;
+    case CF_TYPE_TEXT:
+        if (!yaml_quote(e->out, v->u.t.p, v->u.t.n)) {
+            return CF_FALSE;
+        }
+        break;
+    }
+    cf_sink_putc(e->out, '\n');
+    return CF_TRUE;
+}
+
+static cf_bool yaml_enc_end(void* ctx) {
+    yaml_enc* e = (yaml_enc*)ctx;
+
+    if (e->depth <= 0) {
+        return CF_FALSE;
+    }
+    if (e->depth > 1 && e->empty[e->depth]) {
+        cf_sink_puts(e->out, e->is_seq[e->depth] ? " []\n" : " {}\n");
+    }
+    /* An empty document is nothing at all, which the reader takes as an
+       empty configuration: its own `{}` it refused as a single value. */
+    --e->depth;
+    return CF_TRUE;
+}
+
+cf_bool cfi_yaml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
+    yaml_enc* e = (yaml_enc*)state;
+
+    if (e == NULL || sink == NULL) {
+        return CF_FALSE;
+    }
+    memset(e, 0, sizeof *e);
+    e->out            = out;
+    sink->size        = offsetof(cf_doc_sink, reserve_text);
+    sink->begin_table = yaml_enc_table;
+    sink->begin_array = yaml_enc_array;
+    sink->scalar      = yaml_enc_scalar;
+    sink->end         = yaml_enc_end;
+    sink->ctx         = e;
+    return CF_TRUE;
+}
+
+#endif /* CF_WITH_YAML && CF_WITH_EMIT */

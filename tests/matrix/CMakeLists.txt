@@ -19,3 +19,8 @@ add_test(
     ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/sizes-arm" -P
     "${CMAKE_CURRENT_SOURCE_DIR}/sizes-arm.cmake")
+
+add_test(NAME matrix.emit_apart
+         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+                 "-DWORK=${CMAKE_BINARY_DIR}/emit-apart" -P
+                 "${CMAKE_CURRENT_SOURCE_DIR}/emit_apart.cmake")
