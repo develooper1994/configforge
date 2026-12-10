@@ -170,9 +170,9 @@ A library is not certified on its own, but the evidence a process
 standard asks for can be prepared once here and reused by every user:
 
 * **Requirements traced to tests**: the [decision-to-test table](compliance/Trace.md)
-  lists actual CTest names checked by `gate.trace`. Unmapped decisions remain
-  explicitly marked to do (L-26a/L-26b); this table is not a claim that the
-  tests cover every requirement.
+  lists actual CTest names checked by `gate.trace`. Every decision is traced
+  (L-26a/L-26b): to its tests, or to a `none:` reason where only CI holds it;
+  this table is not a claim that the tests cover every requirement.
 * **Structural coverage**: statement and branch coverage are measured by
   the `coverage` build; MC/DC, which DO-178C level A and ISO 26262 ASIL D
   ask for, is measured with GCC 14's `-fcondition-coverage` by the `mcdc`
