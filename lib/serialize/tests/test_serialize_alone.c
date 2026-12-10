@@ -142,11 +142,76 @@ static cf_bool put_value(cf_doc_sink* d, const char* name, const cf_value* v) {
     return d->scalar(d->ctx, name, name == NULL ? 0 : strlen(name), v, CF_FALSE, NULL);
 }
 
-static cf_bool write_document(const cf_codec* json, unsigned flags, char* buf,
+/* The documents: what each codec can hold (D-243). */
+enum { DOC_JSON, DOC_YAML, DOC_TOML, DOC_INI };
+
+static cf_bool put_members(cf_doc_sink* enc, int doc) {
+    cf_value v;
+    cf_bool  ok;
+
+    if (doc == DOC_JSON) {
+        cf_value_text(&v, "a\"b\\c\n\t", 7);
+    } else {
+        cf_value_text(&v, "a b", 3);
+    }
+    ok = put_value(enc, "s", &v);
+    cf_value_int(&v, -12);
+    ok = ok && put_value(enc, "n", &v);
+    if (doc == DOC_INI) {
+        return ok;
+    }
+    cf_value_real(&v, 1.5);
+    ok = ok && put_value(enc, "r", &v);
+    cf_value_bool(&v, CF_TRUE);
+    ok = ok && put_value(enc, "b", &v);
+    if (doc == DOC_YAML) {
+        cf_value_null(&v);
+        ok = ok && put_value(enc, "e", &v);
+    }
+    return ok;
+}
+
+static cf_bool put_arr(cf_doc_sink* enc) {
+    cf_value v;
+    cf_bool  ok = put_array(enc, "arr");
+
+    cf_value_int(&v, 1);
+    ok = ok && put_value(enc, NULL, &v);
+    cf_value_int(&v, 2);
+    ok = ok && put_value(enc, NULL, &v);
+    return ok && enc->end(enc->ctx);
+}
+
+static cf_bool put_t(cf_doc_sink* enc, int doc) {
+    cf_value v;
+    cf_bool  ok = put_table(enc, "t");
+
+    cf_value_text(&v, "y", 1);
+    ok = ok && put_value(enc, "x", &v);
+    if (doc != DOC_INI) {
+        ok = ok && put_table(enc, "u");
+        cf_value_int(&v, 0);
+        ok = ok && put_value(enc, "v", &v);
+        ok = ok && enc->end(enc->ctx);
+    }
+    return ok && enc->end(enc->ctx);
+}
+
+static cf_bool put_items(cf_doc_sink* enc) {
+    cf_value v;
+    cf_bool  ok = put_array(enc, "items");
+
+    ok = ok && put_table(enc, NULL);
+    cf_value_int(&v, 7);
+    ok = ok && put_value(enc, "k", &v);
+    ok = ok && enc->end(enc->ctx);
+    return ok && enc->end(enc->ctx);
+}
+
+static cf_bool write_document(const cf_codec* codec, int doc, unsigned flags, char* buf,
                               size_t cap) {
     cf_doc_sink enc;
     cf_sink     out;
-    cf_value    v;
     union {
         cf_i64          align;
         cf_encoder_head head;
@@ -156,39 +221,24 @@ static cf_bool write_document(const cf_codec* json, unsigned flags, char* buf,
 
     memset(&enc, 0, sizeof enc);
     cf_sink_init(&out, buf, cap);
-    if (!json->encoder(&out, &state, &enc)) {
+    if (!codec->encoder(&out, &state, &enc)) {
         return CF_FALSE;
     }
     state.head.flags |= flags;
     ok = put_table(&enc, NULL);
-    cf_value_text(&v, "a\"b\\c\n\t", 7);
-    ok = ok && put_value(&enc, "s", &v);
-    cf_value_int(&v, -12);
-    ok = ok && put_value(&enc, "n", &v);
-    cf_value_int(&v, 15);
-    ok = ok && put_value(&enc, "r", &v);
-    cf_value_bool(&v, CF_TRUE);
-    ok = ok && put_value(&enc, "b", &v);
-    ok = ok && put_array(&enc, "arr");
-    cf_value_int(&v, 1);
-    ok = ok && put_value(&enc, NULL, &v);
-    cf_value_int(&v, 2);
-    ok = ok && put_value(&enc, NULL, &v);
-    ok = ok && enc.end(enc.ctx);
-    ok = ok && put_table(&enc, "t");
-    cf_value_text(&v, "y", 1);
-    ok = ok && put_value(&enc, "x", &v);
-    ok = ok && put_table(&enc, "u");
-    cf_value_int(&v, 0);
-    ok = ok && put_value(&enc, "v", &v);
-    ok = ok && enc.end(enc.ctx);
-    ok = ok && enc.end(enc.ctx);
-    ok = ok && put_array(&enc, "items");
-    ok = ok && put_table(&enc, NULL);
-    cf_value_int(&v, 7);
-    ok = ok && put_value(&enc, "k", &v);
-    ok = ok && enc.end(enc.ctx);
-    ok = ok && enc.end(enc.ctx);
+    ok = ok && put_members(&enc, doc);
+    ok = ok && put_arr(&enc);
+    if (doc == DOC_INI) {
+        ok = ok && put_t(&enc, doc);
+    } else if (doc == DOC_TOML) {
+        /* A table, once closed, takes what follows it: items go first. */
+        ok = ok && put_items(&enc) && put_t(&enc, doc);
+    } else {
+        if (doc == DOC_YAML) {
+            ok = ok && put_array(&enc, "em") && enc.end(enc.ctx);
+        }
+        ok = ok && put_t(&enc, doc) && put_items(&enc);
+    }
     ok = ok && enc.end(enc.ctx);
     cf_sink_terminate(&out);
     return (cf_bool)(ok && !cf_sink_overflowed(&out));
@@ -198,6 +248,8 @@ static cf_bool write_document(const cf_codec* json, unsigned flags, char* buf,
 typedef struct trace {
     char   text[512];
     size_t n;
+    char   work[16384]; /* what a reader may ask for: reserve_work */
+    size_t used;
 } trace;
 
 static void trace_add(trace* t, const char* kind, const char* name, size_t nn,
@@ -247,26 +299,40 @@ static cf_bool tr_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     return CF_TRUE;
 }
 
+static void* tr_work(void* ctx, size_t n) {
+    trace* t = (trace*)ctx;
+    void*  p;
+
+    n = (n + 15u) & ~(size_t)15u;
+    if (n > sizeof t->work - t->used) {
+        return NULL;
+    }
+    p = t->work + t->used;
+    t->used += n;
+    return p;
+}
+
 static cf_bool tr_end(void* ctx) {
     trace_add((trace*)ctx, "E", NULL, 0, NULL);
     return CF_TRUE;
 }
 
-static cf_bool read_trace(const cf_codec* json, const char* text, trace* t) {
+static cf_bool read_trace(const cf_codec* codec, const char* text, trace* t) {
     cf_blob     in;
     cf_doc_sink sink;
     cf_error    err = CF_ERROR_INIT;
 
     memset(t, 0, sizeof *t);
     memset(&sink, 0, sizeof sink);
-    sink.size        = sizeof sink;
-    sink.begin_table = tr_table;
-    sink.begin_array = tr_array;
-    sink.scalar      = tr_scalar;
-    sink.end         = tr_end;
-    sink.ctx         = t;
-    cf_blob_mem(&in, text, strlen(text), "compact.json");
-    return cf_codec_decode(json, &in, &sink, &err);
+    sink.size         = sizeof sink;
+    sink.begin_table  = tr_table;
+    sink.begin_array  = tr_array;
+    sink.scalar       = tr_scalar;
+    sink.end          = tr_end;
+    sink.reserve_work = tr_work;
+    sink.ctx          = t;
+    cf_blob_mem(&in, text, strlen(text), "compact.txt");
+    return cf_codec_decode(codec, &in, &sink, &err);
 }
 
 static char  g_plain[512];
@@ -276,7 +342,7 @@ static trace g_b;
 
 static void test_compact(void) {
     static const char want[] =
-        "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":15,\"b\":true,"
+        "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":1.5,\"b\":true,"
         "\"arr\":[1,2],\"t\":{\"x\":\"y\",\"u\":{\"v\":0}},"
         "\"items\":[{\"k\":7}]}";
     const cf_codec* json = cf_codec_by_name("json");
@@ -285,15 +351,62 @@ static void test_compact(void) {
         return;
     }
     check((json->caps & CF_CODEC_COMPACT) != 0, "json says it writes compact text");
-    check(write_document(json, 0, g_plain, sizeof g_plain), "the indented document");
+    check(write_document(json, DOC_JSON, 0, g_plain, sizeof g_plain),
+          "the indented document");
     check(strstr(g_plain, "\n  \"s\": ") != NULL,
           "without the flag: indented, as before");
-    check(write_document(json, CF_ENCODE_COMPACT, g_compact, sizeof g_compact),
-          "the compact document");
+    check(
+        write_document(json, DOC_JSON, CF_ENCODE_COMPACT, g_compact, sizeof g_compact),
+        "the compact document");
     check(strcmp(g_compact, want) == 0, "with the flag: the fixed compact text");
     check(read_trace(json, g_plain, &g_a) && read_trace(json, g_compact, &g_b),
           "both spellings are read");
     check(strcmp(g_a.text, g_b.text) == 0, "both spellings give the same events");
+}
+
+/* D-243: JSON5, TOML, YAML and INI write compact text too. */
+static void compact_one(const char* name, int doc, const char* want) {
+    char            what[96];
+    const cf_codec* c = cf_codec_by_name(name);
+
+    if (c == NULL || c->encoder == NULL) {
+        return;
+    }
+    sprintf(what, "%s says it writes compact text", name);
+    check((c->caps & CF_CODEC_COMPACT) != 0, what);
+    sprintf(what, "%s: the default document", name);
+    check(write_document(c, doc, 0, g_plain, sizeof g_plain), what);
+    sprintf(what, "%s: the compact document", name);
+    check(write_document(c, doc, CF_ENCODE_COMPACT, g_compact, sizeof g_compact), what);
+    sprintf(what, "%s: the fixed compact text", name);
+    check(strcmp(g_compact, want) == 0, what);
+    if (strcmp(g_compact, want) != 0) {
+        printf("  got: %s\n", g_compact);
+    }
+    sprintf(what, "%s: both spellings are read", name);
+    check(read_trace(c, g_plain, &g_a) && read_trace(c, g_compact, &g_b), what);
+    sprintf(what, "%s: both spellings give the same events", name);
+    check(strcmp(g_a.text, g_b.text) == 0, what);
+}
+
+static void test_compact_all(void) {
+    compact_one("json5", DOC_JSON,
+                "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":1.5,\"b\":true,"
+                "\"arr\":[1,2],\"t\":{\"x\":\"y\",\"u\":{\"v\":0}},"
+                "\"items\":[{\"k\":7}]}");
+#if CF_WITH_TOML
+    compact_one("toml", DOC_TOML,
+                "s=\"a b\"\nn=-12\nr=1.5\nb=true\narr=[1,2]\nitems=[{k=7}]\n[t]\n"
+                "x=\"y\"\nu.v=0\n");
+#endif
+#if CF_WITH_YAML
+    compact_one("yaml", DOC_YAML,
+                "{s: \"a b\",\"n\": -12,r: 1.5,b: true,e: null,arr: [1,2],em: [],"
+                "t: {x: \"y\",u: {v: 0}},items: [{k: 7}]}");
+#endif
+#if CF_WITH_INI
+    compact_one("ini", DOC_INI, "s=\"a b\"\nn=-12\narr[]=1\narr[]=2\n[t]\nx=y\n");
+#endif
 }
 
 #endif /* CF_WITH_JSON */
@@ -316,6 +429,7 @@ int main(void) {
     test_reads();
     test_writes();
     test_compact();
+    test_compact_all();
 #endif
     test_version();
     if (g_failed) {
