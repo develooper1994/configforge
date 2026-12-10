@@ -78,7 +78,10 @@ def lines(cells):
                     or c.get("mode") != mode
                     or c.get("format") != fmt
                     or c.get("exact") is False
-                    or not c.get(field)
+                    or c.get(field) is None
+                    # A speed of 0 MiB/s is not a valid speed: missing. A memory
+                    # growth of 0 KiB is a measurement (in-place readers).
+                    or (bigger and c[field] <= 0)
                 ):
                     continue
                 if c.get("lib") == "configforge":
@@ -92,8 +95,29 @@ def lines(cells):
                 continue
             pick = max if bigger else min
             best = pick(others, key=lambda o: o[field])
-            ratio = ours[field] / best[field] if bigger else best[field] / ours[field]
             fmt_name = NAMES[fmt]
+            if not bigger and (ours[field] == 0 or best[field] == 0):
+                # A zero on either side: no ratio, the two values instead.
+                if ours[field] == best[field]:
+                    continue
+                if ours[field] == 0:
+                    wins.append(
+                        (
+                            float("inf"),
+                            "- **%s %s:** ConfigForge grew by 0 KiB; %s by %s KiB"
+                            % (fmt_name, name, best["lib"], best[field]),
+                        )
+                    )
+                else:
+                    losses.append(
+                        (
+                            0.0,
+                            "- %s %s: %s grew by 0 KiB; ConfigForge by %s KiB"
+                            % (fmt_name, name, best["lib"], ours[field]),
+                        )
+                    )
+                continue
+            ratio = ours[field] / best[field] if bigger else best[field] / ours[field]
             if ratio >= 1.0:
                 wins.append(
                     (

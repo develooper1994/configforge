@@ -100,6 +100,28 @@ class LeadTest(unittest.TestCase):
         self.assertEqual(lines[0], "- **JSON memory:** 2.5x yyjson")
         self.assertFalse([x for x in lines if "print" in x])
 
+    def test_zero_memory_growth_is_a_measurement(self):
+        def mem(ours, other):
+            return lead.lines(
+                [
+                    memory("configforge", "cbor", ours),
+                    memory("tinycbor", "cbor", other),
+                ]
+            )
+
+        self.assertEqual(
+            mem(1000, 0),
+            ["- CBOR memory: tinycbor grew by 0 KiB; ConfigForge by 1000 KiB"],
+        )
+        self.assertEqual(
+            mem(0, 1000),
+            ["- **CBOR memory:** ConfigForge grew by 0 KiB; tinycbor by 1000 KiB"],
+        )
+        self.assertEqual(mem(0, 0), [])
+        gone = memory("tinycbor", "cbor", 0)
+        del gone["peak_growth_kib"]
+        self.assertEqual(lead.lines([memory("configforge", "cbor", 1000), gone]), [])
+
     def test_losses_by_ratio_ascending(self):
         cells = [
             speed("configforge", "toml", 50.0),
