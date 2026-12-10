@@ -22,7 +22,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 5.9 | lib/platform/src/errno_text.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 5.9 | lib/platform/src/file_layer.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 5.9 | lib/platform/src/posix/file.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-5.9 | lib/port/include/configforge/cf_port.h | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+5.9 | lib/port/include/configforge/cf_port.h | 8 | deviation | D-151: the ASCII class helpers (cf_is_digit and its kin) are CF_INLINE in the header so every unit that includes it has its own copy, the C89 way to inline them. Making them external changes the ABI
 5.9 | lib/port/src/port.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 5.9 | lib/serialize/src/blob.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 5.9 | lib/serialize/src/cbor.c | 22 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -297,7 +297,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.1 | lib/text/src/refs.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/text/src/space.c | 50 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/text/src/utf8.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.2 | lib/config/include/configforge/cf_source.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.2 | lib/config/include/configforge/cf_source.h | 2 | deviation | D-151: CF_FILE_SOURCE_FLAGS and CF_DROPIN_SOURCE_FLAGS use CF_ENCODING_MASK, 15u << 24, whose value fits but whose left operand is essentially unsigned char. The mask is public, and respelling it moves the 12.2 reports of every source that uses it, the sources' 12.2 card
 12.2 | lib/config/src/bridge/dir.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.2 | lib/config/src/bridge/dotenv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.2 | lib/config/src/bridge/file.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -500,7 +500,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 16.4 | lib/serialize/src/blob.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.1 | lib/base/src/error.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.1 | lib/config/src/bridge/include.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.1 | lib/port/include/configforge/cf_port.h | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.1 | lib/port/include/configforge/cf_port.h | 1 | deviation | D-151: cf_fmt and cf_fmt_append are the public printf-style entry points and take a va_list through stdarg.h. A fixed-argument form would break every caller
 17.1 | lib/port/src/port.c | 18 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.1 | lib/serialize/src/blob.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.1 | lib/text/src/fail.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -624,40 +624,40 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 18.4 | lib/text/src/space.c | 16 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/text/src/track.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/text/src/utf8.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.5 | lib/config/include/configforge/cf_entry.h | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.5 | lib/config/include/configforge/cf_entry.h | 1 | deviation | D-151: cf_cli_expand returns a new argv through an out parameter of type char***. One less level changes the public signature
 18.5 | lib/config/src/bridge/dir.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.5 | lib/config/src/bridge/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.5 | lib/config/src/core/config.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.5 | lib/config/src/sources/entry.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-19.2 | lib/base/include/configforge/cf_value.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+19.2 | lib/base/include/configforge/cf_value.h | 2 | deviation | D-151: cf_value holds its payload in a union whose members the type tag selects. The size and layout are the ABI
 19.2 | lib/base/src/alloc.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-19.2 | lib/config/include/configforge/cf_source.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.1 | lib/base/include/configforge/cf_error.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.1 | lib/base/include/configforge/cf_value.h | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+19.2 | lib/config/include/configforge/cf_source.h | 2 | deviation | D-151: cf_source holds the variant per kind in a union whose members the kind selects. The size and layout are the ABI
+20.1 | lib/base/include/configforge/cf_error.h | 2 | deviation | D-151: the X-macro lists cf_code.def and cf_reason.def are included inside the enum they expand. The list is the one source of the codes
+20.1 | lib/base/include/configforge/cf_value.h | 1 | deviation | D-151: the X-macro list cf_type.def is included inside the enum it expands. The list is the one source of the types
 20.1 | lib/base/src/error.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.1 | lib/base/src/value.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.1 | lib/config/include/configforge/cf_keyspace.h | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+20.1 | lib/config/include/configforge/cf_keyspace.h | 1 | deviation | D-151: the X-macro list cf_outcome.def is included inside the enum it expands. The list is the one source of the outcomes
 20.1 | lib/config/src/bridge/store.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.1 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.1 | lib/config/src/core/version.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.1 | lib/platform/src/posix/posix.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/base/include/configforge/cf_code.def | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/base/include/configforge/cf_error.h | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/base/include/configforge/cf_reason.def | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/base/include/configforge/cf_type.def | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/base/include/configforge/cf_value.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+20.5 | lib/base/include/configforge/cf_code.def | 2 | deviation | D-151: the X-macro list undefines its own LAST_X helpers so the next include starts clean. Nothing outside the list sees them
+20.5 | lib/base/include/configforge/cf_error.h | 4 | deviation | D-151: the header undefines the X-macro names it defined for the cf_code.def and cf_reason.def expansions. They never leak to a user's file
+20.5 | lib/base/include/configforge/cf_reason.def | 2 | deviation | D-151: the X-macro list undefines its own LAST_X helpers so the next include starts clean. Nothing outside the list sees them
+20.5 | lib/base/include/configforge/cf_type.def | 2 | deviation | D-151: the X-macro list undefines its own LAST_X helpers so the next include starts clean. Nothing outside the list sees them
+20.5 | lib/base/include/configforge/cf_value.h | 2 | deviation | D-151: the header undefines the X-macro names it defined for the cf_type.def expansion. They never leak to a user's file
 20.5 | lib/base/src/error.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.5 | lib/base/src/value.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/config/include/configforge/cf_keyspace.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.5 | lib/config/include/configforge/cf_outcome.def | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+20.5 | lib/config/include/configforge/cf_keyspace.h | 2 | deviation | D-151: the header undefines the X-macro names it defined for the cf_outcome.def expansion. They never leak to a user's file
+20.5 | lib/config/include/configforge/cf_outcome.def | 2 | deviation | D-151: the X-macro list undefines its own LAST_X helpers so the next include starts clean. Nothing outside the list sees them
 20.5 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.5 | lib/lanes/src/lanes.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.5 | lib/lanes/src/swar.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 20.7 | lib/base/src/value.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.7 | lib/config/include/configforge/configforge.h | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+20.7 | lib/config/include/configforge/configforge.h | 4 | deviation | D-151: the C11 CF_DEFINE and cf_get macros pass a key literal or a declaration list through unparenthesised. Parentheses there change the syntax a caller writes
 20.7 | lib/config/src/core/keyspace.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.10 | lib/config/include/configforge/cf_version.h | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-20.10 | lib/port/include/configforge/cf_port.h | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+20.10 | lib/config/include/configforge/cf_version.h | 1 | deviation | D-151: CF_VERSION_STRINGIFY_ makes the version string from the numeric parts with the # operator, the only way C89 has
+20.10 | lib/port/include/configforge/cf_port.h | 2 | deviation | D-151: CF_STATIC_ASSERT uses # for the C11 message and ## to name the C89 fallback typedef by line, the only way C89 has
 20.10 | lib/serialize/src/version.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.1 | lib/platform/src/posix/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 21.1 | lib/platform/src/posix/posix.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation

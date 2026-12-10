@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `gate.misra` refuses a `backlog` record in a public header; the 43 reports left there, each bound to the ABI or the C89 syntax a caller writes, are recorded deviations a user adopts (L-12a, D-151).
 - Full comparisons can measure typed native lookup on a deterministic sample
   of mixed-document scalar paths (L-15a); quick comparison cells are unchanged.
 - A scalar definition can convert one part of a deprecated setting with `migrate_from_key` and `migrate_from` (C-9-m).
