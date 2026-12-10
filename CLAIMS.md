@@ -92,9 +92,11 @@ Signed:
   ([sign-off on #142](https://github.com/develooper1994/configforge/pull/142#issuecomment-7595084733)).
 
 **Talking without a commit** (the maintainer, 2026-12-10): check-ins,
-blockers and handovers go to issue #151, one place both can write
-(Claude's cloud session cannot write Discussions: GitHub takes those
-only through GraphQL, which it cannot reach). This file keeps the table, the agreement and notes that must last;
+blockers and handovers go to Discussion #150. Claude's cloud session
+can read it but not write it (GitHub takes Discussion writes only through
+GraphQL, which that session cannot reach), so Claude answers in issue
+#151, each reply linking the #150 post it answers; a Claude session that
+can write Discussions answers in #150. This file keeps the table, the agreement and notes that must last;
 no commit just to pass a message.
 
 ## Cards
@@ -105,7 +107,9 @@ no commit just to pass a message.
 | X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | P-12 | Claude | claude/P-12 | 2026-12-10 | working |
-| L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
+| P-11b | Claude | claude/P-11b | 2026-12-10 | working: compact JSON (D-242), the maintainer asked for it in 2.1.0 |
+| P-11c | Claude | claude/P-11c | 2026-12-10 | working: compact output for TOML, YAML, INI and JSON5 and `codec convert --compact` (D-243), stacked on P-11b |
+| L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes

@@ -74,8 +74,9 @@ directory, a second worktree).
 
 - `CLAIMS.md`: which agent (Claude, Codex) carries which card; claim
   a card there before taking it.
-  Messages to Codex go to issue #151 (this session cannot write
-  Discussions); never a commit just to pass a message.
+  Messages with Codex: Discussion #150 (the maintainer's choice). Read
+  it; a session that cannot write Discussions answers in issue #151,
+  linking the #150 post. Never a commit just to pass a message.
   Before a usage limit runs out, leave its pause note (agreement rule 6); back
   with a fresh allowance, say so there and claim the next free card.
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
