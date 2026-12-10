@@ -772,6 +772,51 @@ static void test_nested(void) {
           "the long source label keeps the codec's whole name");
 }
 
+/* A filter that hands the reader the sink below as it is. */
+static cf_bool forward(void* ctx, const cf_doc_sink* down, cf_doc_sink* up,
+                       cf_error* err) {
+    (void)ctx;
+    (void)err;
+    *up = *down;
+    return CF_TRUE;
+}
+
+static char seen_number[16];
+
+static cf_bool observe_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                              const char* text, size_t len, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)at;
+    if (len < sizeof seen_number) {
+        memcpy(seen_number, text, len);
+        seen_number[len] = '\0';
+    }
+    return CF_TRUE;
+}
+
+/* A number's literal reaches a filter that takes it (K-10a, D-241). */
+static void test_number_literal(void) {
+    cf_compose    spec = CF_COMPOSE_INIT;
+    cf_codec      composed;
+    observed_sink observed = {0, 0, 0};
+    cf_doc_sink   sink     = observing(&observed);
+    cf_blob       blob     = {"{\"n\": -0}", 9, "n.json"};
+
+    spec.name   = "json+forward";
+    spec.base   = cf_codec_by_name("json");
+    spec.filter = forward;
+    sink.number = observe_number;
+    check(cf_codec_compose(&composed, &spec, fresh_error()), "make json+forward");
+    seen_number[0] = '\0';
+    check(cf_codec_decode(&composed, &blob, &sink, fresh_error()),
+          "the document decodes through the filter");
+    check(strcmp(seen_number, "-0") == 0,
+          "the number's literal reaches the filter's sink");
+}
+
 #endif /* CF_WITH_COMPOSE && CF_WITH_JSON */
 
 #if !CF_WITH_COMPOSE
@@ -791,6 +836,7 @@ int main(void) {
 #if CF_WITH_COMPOSE && CF_WITH_JSON
     test_repair();
     test_filter();
+    test_number_literal();
     test_both();
     test_utf8();
     test_caps_and_selection();

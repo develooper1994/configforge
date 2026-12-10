@@ -606,6 +606,23 @@ static cf_bool ad_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     return CF_TRUE;
 }
 
+/* A number with its literal (D-241): passed on with it where ad_scalar
+   passes a value on; anywhere else it is ad_scalar's, which needs no
+   literal to step or to refuse. */
+static cf_bool ad_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                         const char* text, size_t len, const cf_loc* at) {
+    inc_adapter* a = (inc_adapter*)ctx;
+    char         idx[CF_I64_DIGITS];
+
+    if (a->fwd == 0) {
+        return ad_scalar(ctx, name, n, v, CF_FALSE, at);
+    }
+    if (a->depth == a->fwd && a->tarray) {
+        name = ad_index(a, idx, sizeof idx, &n);
+    }
+    return cf_sink_number(a->up, name, n, v, text, len, at);
+}
+
 static cf_bool ad_end(void* ctx) {
     inc_adapter* a = (inc_adapter*)ctx;
 
@@ -741,6 +758,7 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
     ad.sink.reserve_text = ad_text;
     ad.sink.reserve_work = ad_work;
     ad.sink.key_limit    = ad.up->key_limit;
+    ad.sink.number       = ad_number;
 
     cf_error_clear(&inc->derr);
     ok = cf_codec_decode(codec, text, &ad.sink, &inc->derr);

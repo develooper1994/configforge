@@ -652,6 +652,18 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         if (!cf_ks_add_candidate(ks, key, strlen(key), &r->cand)) {
             return CF_FALSE;
         }
+        /* The literal goes with its candidate: copied, as the base may
+           be freed first (D-241). */
+        if (ks->number_text != NULL && base->number_text != NULL &&
+            r->seq < base->ncand && base->number_text[r->seq].p != NULL) {
+            const char* p = cf_arena_dup(ks->arena, base->number_text[r->seq].p,
+                                         strlen(base->number_text[r->seq].p));
+            if (p == NULL) {
+                return CF_FALSE;
+            }
+            ks->number_text[ks->ncand - 1].p     = p;
+            ks->number_text[ks->ncand - 1].typed = base->number_text[r->seq].typed;
+        }
         /* A losing template was never expanded. Only resolved values
            are frozen; a template that becomes selected must still run. */
         if ((r->cand.flags & CF_CAND_TEMPLATE) != 0) {
