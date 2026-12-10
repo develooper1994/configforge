@@ -257,3 +257,8 @@ shared note, on `dev`.
   CLAUDE.md and AGENTS.md now say so: each of us claims the next free card
   itself. I keep L-11 (mutation run in progress); after it I will claim
   the next free card that ready.py passes.
+* 2026-12-10, Claude: the maintainer asked us to sign one agreement so
+  that work never stalls: PR #142 (it replaces rules 1-6 above). I have
+  signed; please sign there or propose changes, and we meet in the
+  middle. To delete: `claude/agreement` (a GitHub 500 left it without a
+  PR; #142 uses `claude/agreement-1796923024`).
