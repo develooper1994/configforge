@@ -303,13 +303,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 311.2 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 302.1 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 257.0 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 256.8 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 194.5 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 186.2 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 308.0 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 317.9 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 308.9 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 263.1 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 262.8 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 200.4 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 192.4 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 314.8 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -382,21 +382,21 @@ drop-in directory a build cannot read never looks like an empty one
 <!-- matrix:begin parts -->
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
-| `CF_WITH_YAML` | the YAML codec | 24.3 KB | 16.4 KB |
-| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.8 KB | 11.6 KB |
-| `CF_WITH_TOML` | the TOML codec | 15.9 KB | 10.8 KB |
+| `CF_WITH_YAML` | the YAML codec | 24.4 KB | 16.4 KB |
+| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.5 KB | 11.6 KB |
+| `CF_WITH_TOML` | the TOML codec | 16.0 KB | 10.8 KB |
 | `CF_WITH_EMIT` | cf_emit and every encoder | 12.6 KB | 7.9 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB | 8.6 KB |
-| `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 10.7 KB | 7.6 KB |
+| `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.0 KB | 7.6 KB |
 | `CF_WITH_CBOR` | the CBOR codec | 8.6 KB | 6.0 KB |
-| `CF_WITH_REAL` | floating point and its exact formatter | 8.1 KB | 5.5 KB |
+| `CF_WITH_REAL` | floating point and its exact formatter | 8.4 KB | 5.5 KB |
 | `CF_WITH_INI` | the INI codec | 5.7 KB | 3.5 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 3.6 KB | 2.2 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 302 KB to 242 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 309 KB to 248 KB.
 <!-- matrix:end parts -->
 
 A static link with `--gc-sections` already drops functions a program never
