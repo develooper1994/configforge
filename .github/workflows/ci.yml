@@ -993,7 +993,7 @@ jobs:
       CMAKE_BUILD_PARALLEL_LEVEL: "2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: sudo apt-get update; sudo apt-get install -y clang clang-tidy clang-format
+      - run: bash scripts/buildenv/ubuntu-ci-apt.sh clang clang-tidy clang-format
       # A second compiler is the cheapest portability test there is, and
       # it found GCC-only warning flags being handed to every compiler
       # before any clang user did.
