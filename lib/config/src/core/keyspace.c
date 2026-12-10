@@ -104,13 +104,6 @@ struct cf_cand_rec {
     cf_candidate cand;
 };
 
-/* A candidate's number literal (D-241), and whether a typed reader gave
-   it with the value, or a textual source wrote it as the value's text. */
-typedef struct cf_number_lit {
-    const char* p;
-    cf_bool     typed;
-} cf_number_lit;
-
 cf_bool cf_ks_init(cf_keyspace* ks, cf_arena* arena, size_t hint) {
     if (ks == NULL) {
         return CF_FALSE;
@@ -199,15 +192,6 @@ static cf_bool cf_ks_resize(cf_keyspace* ks, size_t ncap) {
         return CF_FALSE;
     }
     memcpy(nc, ks->cands, ks->ncand * sizeof(cf_cand_rec));
-    if (ks->number_text != NULL) {
-        cf_number_lit* nl =
-            (cf_number_lit*)cf_arena_calloc(ks->arena, ncap * sizeof(cf_number_lit));
-        if (nl == NULL) {
-            return CF_FALSE;
-        }
-        memcpy(nl, ks->number_text, ks->ncand * sizeof(cf_number_lit));
-        ks->number_text = nl;
-    }
     ks->cands = nc;
     ks->ccand = ncap;
     return CF_TRUE;
@@ -350,46 +334,8 @@ cf_bool cf_ks_add_text(cf_keyspace* ks, const char* key, size_t keylen, int sour
         return CF_FALSE;
     }
     cf_value_text(&v, text, textlen);
-    if (!cf_ks_push(ks, key, keylen, source, &v, at, CF_OUT_PENDING, NULL,
-                    CF_CAND_TEXTUAL | CF_CAND_AUTHORED)) {
-        return CF_FALSE;
-    }
-    /* A text that becomes a number is that number's literal: the copy the
-       candidate holds, no second one (D-241). */
-    if (ks->number_text != NULL) {
-        const cf_candidate* c                = &ks->cands[ks->ncand - 1].cand;
-        ks->number_text[ks->ncand - 1].p     = c->value.u.t.p;
-        ks->number_text[ks->ncand - 1].typed = CF_FALSE;
-    }
-    return CF_TRUE;
-}
-
-cf_bool cfi_ks_keep_numbers(cf_keyspace* ks) {
-    if (ks == NULL || ks->cands == NULL) {
-        return CF_FALSE;
-    }
-    if (ks->number_text == NULL) {
-        ks->number_text = (cf_number_lit*)cf_arena_calloc(
-            ks->arena, ks->ccand * sizeof(cf_number_lit));
-    }
-    return (ks->number_text != NULL) ? CF_TRUE : CF_FALSE;
-}
-
-cf_bool cfi_ks_add_number(cf_keyspace* ks, const char* key, size_t keylen, int source,
-                          const cf_value* value, const char* text, size_t len,
-                          const char* at) {
-    if (!cf_ks_add_authored(ks, key, keylen, source, value, at)) {
-        return CF_FALSE;
-    }
-    if (ks->number_text != NULL && text != NULL) {
-        const char* p = cf_arena_dup(ks->arena, text, len);
-        if (p == NULL) {
-            return CF_FALSE;
-        }
-        ks->number_text[ks->ncand - 1].p     = p;
-        ks->number_text[ks->ncand - 1].typed = CF_TRUE;
-    }
-    return CF_TRUE;
+    return cf_ks_push(ks, key, keylen, source, &v, at, CF_OUT_PENDING, NULL,
+                      CF_CAND_TEXTUAL | CF_CAND_AUTHORED);
 }
 
 cf_bool cf_ks_add_authored(cf_keyspace* ks, const char* key, size_t keylen, int source,
@@ -583,60 +529,6 @@ const char* cf_ks_original_key(const cf_keyspace* ks, const cf_candidate* c) {
     return r->seq < ks->original_capacity ? ks->original_keys[r->seq] : NULL;
 }
 
-/* The record `c` is the member of, found as cf_ks_original_key finds it:
-   NULL for a candidate of another space. */
-static const cf_cand_rec* ks_rec_of(const cf_keyspace* ks, const cf_candidate* c) {
-    const char* first;
-    const char* at;
-    size_t      off;
-
-    if (ks == NULL || c == NULL || ks->cands == NULL || ks->ncand == 0) {
-        return NULL;
-    }
-    first = (const char*)&ks->cands[0].cand;
-    at    = (const char*)c;
-    if (at < first) {
-        return NULL;
-    }
-    off = (size_t)(at - first);
-    if (off % sizeof(cf_cand_rec) != 0 || off / sizeof(cf_cand_rec) >= ks->ncand) {
-        return NULL;
-    }
-    return &ks->cands[off / sizeof(cf_cand_rec)];
-}
-
-const char* cfi_ks_number_text(const cf_keyspace* ks, const cf_candidate* c,
-                               cf_bool* typed) {
-    const cf_cand_rec* r =
-        (ks != NULL && ks->number_text != NULL) ? ks_rec_of(ks, c) : NULL;
-
-    if (r == NULL || r->seq >= ks->ncand) {
-        return NULL;
-    }
-    if (typed != NULL) {
-        *typed = ks->number_text[r->seq].typed;
-    }
-    return ks->number_text[r->seq].p;
-}
-
-cf_bool cfi_ks_set_number_text(cf_keyspace* ks, const cf_candidate* c, const char* text,
-                               size_t len) {
-    const cf_cand_rec* r =
-        (ks != NULL && ks->number_text != NULL) ? ks_rec_of(ks, c) : NULL;
-    const char* p;
-
-    if (r == NULL || r->seq >= ks->ncand) {
-        return CF_FALSE;
-    }
-    p = cf_arena_dup(ks->arena, text, len);
-    if (p == NULL) {
-        return CF_FALSE;
-    }
-    ks->number_text[r->seq].p     = p;
-    ks->number_text[r->seq].typed = CF_TRUE;
-    return CF_TRUE;
-}
-
 cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
     size_t i;
     if (ks == NULL || base == NULL || !base->resolved) {
@@ -651,18 +543,6 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         }
         if (!cf_ks_add_candidate(ks, key, strlen(key), &r->cand)) {
             return CF_FALSE;
-        }
-        /* The literal goes with its candidate: copied, as the base may
-           be freed first (D-241). */
-        if (ks->number_text != NULL && base->number_text != NULL &&
-            r->seq < base->ncand && base->number_text[r->seq].p != NULL) {
-            const char* p = cf_arena_dup(ks->arena, base->number_text[r->seq].p,
-                                         strlen(base->number_text[r->seq].p));
-            if (p == NULL) {
-                return CF_FALSE;
-            }
-            ks->number_text[ks->ncand - 1].p     = p;
-            ks->number_text[ks->ncand - 1].typed = base->number_text[r->seq].typed;
         }
         /* A losing template was never expanded. Only resolved values
            are frozen; a template that becomes selected must still run. */

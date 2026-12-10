@@ -77,10 +77,6 @@
 #ifndef CF_CPP17
 #define CF_CPP17 0
 #endif
-#if CF_CPP17
-#include <optional>
-#include <string_view>
-#endif
 #if CF_CPP17 && CF_CPLUSPLUS >= 202002L && defined(__cpp_concepts) &&                  \
     defined(__cpp_lib_ranges) && defined(__cpp_lib_format) && defined(__cpp_lib_span)
 #define CF_CPP20 1
@@ -514,25 +510,6 @@ class Config {
         const char* p = cf_get_text(c_, key, fallback);
         return std::string(p != 0 ? p : "");
     }
-
-    /* A number's literal as its document spelt it, when Builder::numbers
-       asked for it (cf_get_number_text, D-241): a view into the snapshot
-       under C++17 (nullopt when there is none), else a terminated string
-       or NULL. */
-#if CF_CPP17
-    std::optional<std::string_view> number_text(const char* key) const {
-        size_t      n = 0;
-        const char* p = cf_get_number_text(c_, key, &n);
-        if (p == 0) {
-            return std::nullopt;
-        }
-        return std::string_view(p, n);
-    }
-#else
-    const char* number_text(const char* key) const {
-        return cf_get_number_text(c_, key, 0);
-    }
-#endif
 
     bool has(const char* key) const {
         return cf_has(c_, key) != CF_FALSE;
@@ -1309,18 +1286,6 @@ class Builder {
     Builder& open(const char* prefix) {
         if (b_) {
             cf_builder_open(b_, prefix);
-        }
-        return *this;
-    }
-
-    /* How numbers are read: keepText keeps each number's literal for
-       Config::number_text (cf_builder_numbers, D-241). */
-    Builder& numbers(bool keepText) {
-        if (b_) {
-            cf_number_options o;
-            cf_number_options_init(&o);
-            o.keep_text = keepText ? CF_TRUE : CF_FALSE;
-            (void)cf_builder_numbers(b_, &o); /* a failure is held for create */
         }
         return *this;
     }
