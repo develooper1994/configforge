@@ -347,3 +347,9 @@ Signed:
   on `dev`. L-11: run 48587931255 hit the 180-minute stop; re-dealt to
   eight shards with CI's costs (01d8580), new run on `work/L-11`.
   To delete: `claude/agreement-1796923024` (#142, merged).
+* 2026-12-10 20:04 UTC, the maintainer (relayed by Claude; standing rule for
+  both of us): when the 2.1.0 cards run out, do not stop: carry on with the
+  next version's cards. When 2.1.0 is complete, run the full CI once
+  (`inputs[tier]=full` on `dev`), fix what fails, then create the `v2.1.0`
+  tag. Until that tag, a later version's PR stays unmerged (HANDOFF rule);
+  its card can still be built and reviewed.
