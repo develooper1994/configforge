@@ -2742,9 +2742,9 @@ every output capacity, and filtered collisions.
 
 **Status.** Decided.
 
-**Decision.** Use each language's packaging tools over the existing
-CMake build, without introducing runtime dependencies or maintaining a
-second native implementation.
+**Decision.** Use each language's packaging tools to build and bundle the
+same native sources, without introducing third-party runtime dependencies
+or maintaining a second native implementation.
 
 A pure Python wheel that requires a separately located shared library
 is not a standalone installation. scikit-build-core builds that library
@@ -2758,12 +2758,15 @@ SDK or Doctor executable. `CONFIGFORGE_LIB` remains an explicit override.
 
 Cargo cannot include sources or examples outside its package directory.
 Checking in a vendored copy would create another tree to keep current.
-Instead, `scripts/release/package_rust.cmake` stages the crate, native CMake
-sources, licence and examples together before `cargo package`.
+Instead, `scripts/release/package_rust.cmake` stages the crate, native C
+sources, licence and examples before `cargo package --locked`.
 `build.rs` prefers those packaged sources and otherwise builds from the
 checkout. It refuses missing sources instead of linking a system
-library that might have different limits. Cargo stays dependency-free
-and offline. Packaging is not registry publication.
+library that might have different limits. As decided in D-70, the crate
+builds with Cargo and `cc`, without CMake; the packaging script itself
+uses CMake to stage the sources. `cc` is a build-only dependency, pinned
+with its transitive dependencies in `Cargo.lock`. An offline build needs
+those packages in its cache. Packaging is not registry publication.
 
 **Checks.** Build a Python source distribution and its wheel, install
 without dependencies, verify that the loaded library is inside the
