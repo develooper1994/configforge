@@ -71,6 +71,8 @@ def limit_resources():
     resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT, MEMORY_LIMIT))
     resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_LIMIT, FILE_LIMIT))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
 COMPONENT = re.compile(r"(?:^|/)lib/([^/]+)/src/")
 
 
