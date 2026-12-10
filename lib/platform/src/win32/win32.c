@@ -29,10 +29,6 @@
 #include <wchar.h>
 /* Before <windows.h>, whose own <winsock.h> would collide with it. */
 #include <winsock2.h>
-#if defined(_MSC_VER)
-/* The amalgamation has no build to link Winsock for it. */
-#pragma comment(lib, "ws2_32.lib")
-#endif
 #include <windows.h>
 #include <sddl.h>
 

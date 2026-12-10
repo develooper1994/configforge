@@ -526,7 +526,7 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
 static void check_socket(char* doctor, const cf_config* cfg) {
     char target[] = "unix:" PULL_SOCKET;
     char limit[]  = "--max-size";
-    char small[]  = "100";
+    char cap[]    = "100"; /* not `small`: a macro of rpcndr.h */
     int  listener = open_listener();
 
     check(listener >= 0, "listen on " PULL_SOCKET);
@@ -535,7 +535,7 @@ static void check_socket(char* doctor, const cf_config* cfg) {
         check_report();
         run_request(doctor, target, listener, NULL, CLOSE, 2, NULL, NULL);
         check_error("the answer is cut short");
-        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, small);
+        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, cap);
         check_error("the answer is longer than 100");
         pull_close(listener);
     }
