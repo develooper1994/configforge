@@ -19,7 +19,9 @@
  * A sixth, last-spaces (key `-`), covers a difference of events on an input
  * that holds a `|` or `>` and ends in a line of spaces with no break after
  * it (YAML 1.2 reads that line as an empty line of a keep block scalar,
- * libyaml drops it); yd_last_spaces is its scan.
+ * libyaml drops it); yd_last_spaces is its scan. A seventh, unicode-break
+ * (key `-`), covers any difference on an input that holds U+0085, U+2028 or
+ * U+2029 (line breaks in YAML 1.1 and libyaml, content in YAML 1.2).
  * C89, public headers only.
  */
 
@@ -62,6 +64,7 @@ static int     g_loaded;
 static cf_bool g_anchor_name;
 static cf_bool g_flow_question;
 static cf_bool g_last_spaces;
+static cf_bool g_unicode_break;
 
 /* One side: the lines of its events, and the room its reader asked for. */
 typedef struct yd_out {
@@ -163,6 +166,13 @@ static void yd_load(void) {
                 yd_die("the key of anchor-name is -", no);
             }
             g_anchor_name = CF_TRUE;
+            continue;
+        }
+        if (strcmp(line, "unicode-break") == 0) {
+            if (strcmp(t1 + 1, "-") != 0) {
+                yd_die("the key of unicode-break is -", no);
+            }
+            g_unicode_break = CF_TRUE;
             continue;
         }
         if (strcmp(line, "last-spaces") == 0) {
@@ -305,6 +315,11 @@ static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char
         return CF_TRUE;
     }
     if (g_last_spaces && side == YD_EVENTS && yd_last_spaces(d, n)) {
+        return CF_TRUE;
+    }
+    if (g_unicode_break &&
+        (yd_has(d, n, "\302\205", 2) || yd_has(d, n, "\342\200\250", 3) ||
+         yd_has(d, n, "\342\200\251", 3))) {
         return CF_TRUE;
     }
     if (side != YD_EVENTS) {
