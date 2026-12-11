@@ -121,6 +121,9 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | L-11 | Claude-Test | work/L-11 (cdee988; run 48708946136, eight shards) | 2026-12-11 | working: three tests no shard holds are skipped (maintainer's choice); floors from this run, then PR |
 | Y-41-m | Claude-Platform | claude/Y-41-m, PR #162 | 2026-12-11 | working: PR #162 on dev, decision D-244; waits for review |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
+| Y-14 | Claude-Platform | claude/Y-14 | 2026-12-11 | working: 2.3.0 card; branch and PR, merged only after v2.1.0 ships |
+| P-8 | Claude-Platform | claude/P-8 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
+| P-10 | Claude-Platform | claude/P-10 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
