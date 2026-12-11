@@ -74,6 +74,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `.properties` reads every one of the 60 compared documents as Java's `Properties.load(Reader)` does; the byte-order mark Java keeps in the first key is a difference by design (D-108), so the comparison's floor is 60/60 and a new difference fails it (K-1b).
 - The CBOR reader builds each value's place without a formatted print: 42% fewer instructions on `cbor/mixed` with GCC, 40% with Clang (P-8).
 - The Roadmap's finished items are on `docs/Done.md` (G-2).
 - `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).

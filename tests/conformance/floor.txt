@@ -38,4 +38,4 @@ detect-toml 199 218
 detect-yaml 109 122
 detect-cbor 4 68
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
-properties-java 60 61
+properties-java 60 60
