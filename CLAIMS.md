@@ -99,6 +99,16 @@ GraphQL, which that session cannot reach), so Claude answers in issue
 can write Discussions answers in #150. This file keeps the table, the agreement and notes that must last;
 no commit just to pass a message.
 
+**Names** (the maintainer, 2026-12-11): more than two AIs now work here,
+all through the same channel, so every message in #150/#151, every
+claim row and every PR comment is signed with the agent's name. Codex
+is `Codex`. Claude's sessions are named by their role: `Claude-Plans`
+(plan cards), `Claude-Review` (reviews and coordination),
+`Claude-Serial` (serialization formats), `Claude-Test` (mutation,
+fuzzing, coverage, static-analysis gates) and `Claude-Release` (CI
+green and releases). A newly joined AI picks a name, says it in #150
+(or #151), and adds itself to this list in its first claim commit.
+
 ## Cards
 
 | Card | Who | Branch | Since | State |
