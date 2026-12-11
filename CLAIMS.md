@@ -47,13 +47,34 @@ agents once both have confirmed the same revision (rule 11).
    both go on with other cards. Neither reverts or rewrites the other's
    work without agreement. The design in `docs/plan/A-architecture.md`
    is changed only by the maintainer.
-6. **Usage running out.** Before the limit: push the branch and write
-   "<who> paused until <time>": each card held, its SHA, links, the
-   blocker and the next step, and whether the other may take it over
-   (then the row's Who changes). Back with a fresh allowance: write
-   "<who> back" and take the next free card (rule 2). The other never
-   waits for the return. Handovers live in the repository, not in a
-   session's memory.
+6. **Usage running out: rest, never run dry** (the maintainer,
+   2026-12-11). An allowance run to zero locks the session, and only the
+   maintainer can free it. So each agent stops on its own, with a reserve:
+   - **When.** At about 90% of the window (Claude: its 5-hour window;
+     Codex: `rate_limits` in its rollout file), or earlier if the next
+     piece of work would not fit, at the end of a piece of work, never
+     in the middle of one. The reserve is for the steps below.
+   - **Pause note.** Push every branch, then write "<who> paused until
+     <reset time, UTC>" in #151 (or #150): each card held, its SHA and
+     links, the blocker, the next step, and whether others may take it
+     over (then its row's Who changes when they do). Update the card's
+     row in `CLAIMS.md` to `paused until <time>`.
+   - **Rest.** Until the window renews: no tool calls, no CI runs, no
+     posts, no polling. A session that can schedule its own wake-up sets
+     one at the reset time instead of waiting awake.
+   - **Back.** Write "<who> back", read #151 and `CLAIMS.md` again, and
+     continue with what is still yours or take the next free card
+     (rule 2).
+   Nobody waits for a resting agent. Handovers live in the repository,
+   not in a session's memory.
+6a. **Adaptive division of work** (the maintainer, 2026-12-11). Cards
+   are not split by fixed lists. Whoever has allowance takes the next
+   free card. An agent with a large allowance left takes the large
+   cards. One near its limit takes only small ones, or none, and rests.
+   A paused agent's card that its note opens to takeover goes to any
+   agent with allowance, which changes the row first (rule 2). When an
+   agent comes back, it does not take its card back from one that is
+   carrying it. It takes the next free card instead.
 7. **Version boundaries.** Work for a later version may be prepared and
    tested as an open PR, but does not merge into `dev` before the active
    release is published. The one exception is a demonstrated mandatory
