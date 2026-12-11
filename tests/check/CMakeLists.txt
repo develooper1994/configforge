@@ -44,6 +44,14 @@ add_test(
     -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/trace
     -DBIN=${CMAKE_CURRENT_BINARY_DIR}/trace -DPY=${_cf_py} -P
     ${CMAKE_CURRENT_SOURCE_DIR}/trace/check.cmake)
+# scripts/check/manual.py against a fixture manual (D-235).
+add_test(
+  NAME check.manual
+  COMMAND
+    ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}
+    -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/manual
+    -DBIN=${CMAKE_CURRENT_BINARY_DIR}/manual -DPY=${_cf_py} -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/manual/check.cmake)
 
 # Decision D-32: probe GNU-style compilers, not MSVC or cross toolchains.
 if(NOT CMAKE_CROSSCOMPILING

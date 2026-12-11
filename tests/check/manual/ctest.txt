@@ -1,0 +1,5 @@
+Test project /fixture
+  Test  #1: unit.example
+  Test  #2: check.example
+
+Total Tests: 2
