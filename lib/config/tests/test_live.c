@@ -1053,7 +1053,8 @@ static void test_swapped(void) {
           "swapped: a rollback calls it, with the generation it made");
     check(strcmp(s.next_level, "info") == 0 && strcmp(s.prev_level, "debug") == 0,
           "swapped: next shows the old value again, prev the new");
-    check(s.owned != NULL && strcmp(cf_get_text(s.owned, "log.level", "?"), "debug") == 0,
+    check(s.owned != NULL &&
+              strcmp(cf_get_text(s.owned, "log.level", "?"), "debug") == 0,
           "swapped: a snapshot taken with cf_live_get inside outlives the call");
     cf_config_free(s.owned);
     s.owned = NULL;
