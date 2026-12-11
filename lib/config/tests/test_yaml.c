@@ -702,6 +702,13 @@ static void test_flow_comment_in_scan(void) {
               strstr(err.message, "a value cannot start with this character") != NULL,
           "a '#' straight after ',' is refused as a value, not as a key");
     cf_config_free(c);
+    /* A '#' straight after a node inside a flow is no comment either: a
+       comment needs white space before it (YAML 1.2.2 6.6). */
+    c = load("a: [[z]#\n ]\n", &err);
+    check(c == NULL &&
+              strstr(err.message, "a comment needs white space before it") != NULL,
+          "a '#' straight after a flow node is refused as a comment without space");
+    cf_config_free(c);
 #endif
 }
 

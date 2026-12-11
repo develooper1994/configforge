@@ -1241,6 +1241,12 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
             ++y->p;
             break;
         }
+        if (y->p < y->end && *y->p == '#') {
+            /* yp_flow_skip reads a comment only after white space (YAML
+               1.2.2 6.6), so a '#' here is glued to the node before it */
+            return yp_fail(y, CF_REASON_SYNTAX,
+                           "a comment needs white space before it");
+        }
         return yp_fail(y, CF_REASON_SYNTAX,
                        map ? "expected ',' or '}'" : "expected ',' or ']'");
     }
