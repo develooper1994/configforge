@@ -129,6 +129,7 @@ gets reopened every six months.
 | [D-151](decisions/D-151.md) | The public headers take no backlog; a deviation there is one a user adopts, listed | `include/`, `gate.misra` | **Decided** |
 | [D-152](decisions/D-152.md) | The MISRA matrix is generated, and says what no tool sees | `docs/compliance/Matrix.md`, `gate.misramatrix` | **Decided** |
 | [D-153](decisions/D-153.md) | The compliance report is the record and the matrix, one file | `scripts/generate/compliance_report.cmake`, `release.yml` | **Decided** |
+| [D-154](decisions/D-154.md) | EVA over the float half: a harness a function group, and accepted alarms by reason | `tests/eva`, `.eva-accepted.txt` | **Decided** |
 | [D-113](decisions/D-113.md) | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | [D-114](decisions/D-114.md) | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | [D-115](decisions/D-115.md) | The flags of a changed key | diff, definitions | **Decided** |

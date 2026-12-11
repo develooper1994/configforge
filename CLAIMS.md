@@ -47,13 +47,65 @@ agents once both have confirmed the same revision (rule 11).
    both go on with other cards. Neither reverts or rewrites the other's
    work without agreement. The design in `docs/plan/A-architecture.md`
    is changed only by the maintainer.
-6. **Usage running out.** Before the limit: push the branch and write
-   "<who> paused until <time>": each card held, its SHA, links, the
-   blocker and the next step, and whether the other may take it over
-   (then the row's Who changes). Back with a fresh allowance: write
-   "<who> back" and take the next free card (rule 2). The other never
-   waits for the return. Handovers live in the repository, not in a
-   session's memory.
+6. **Usage running out: rest, never run dry** (the maintainer,
+   2026-12-11). An allowance run to zero locks the session, and only the
+   maintainer can free it. So each agent stops on its own, with a reserve:
+   - **When.** At about 90% of the window (Claude: its 5-hour window;
+     Codex: `rate_limits` in its rollout file), or earlier if the next
+     piece of work would not fit, at the end of a piece of work, never
+     in the middle of one. The reserve is for the steps below.
+   - **Pause note.** Push every branch, then write "<who> paused until
+     <reset time, UTC>" in #151 (or #150): each card held, its SHA and
+     links, the blocker, the next step, and whether others may take it
+     over (then its row's Who changes when they do). Update the card's
+     row in `CLAIMS.md` to `paused until <time>`.
+   - **Rest.** Until the window renews: no tool calls, no CI runs, no
+     posts, no polling. A session that can schedule its own wake-up sets
+     one at the reset time instead of waiting awake.
+   - **Back.** Write "<who> back", read #151 and `CLAIMS.md` again, and
+     continue with what is still yours or take the next free card
+     (rule 2).
+   Nobody waits for a resting agent. Handovers live in the repository,
+   not in a session's memory.
+6a. **Adaptive division of work** (the maintainer, 2026-12-11). Cards
+   are not split by fixed lists. Whoever has allowance takes the next
+   free card. An agent with a large allowance left takes the large
+   cards. One near its limit takes only small ones, or none, and rests.
+   **The relay** (the maintainer, 2026-12-11: "Birinin pili biter
+   diğeri bayrağı alır", when one's battery runs out, another takes the
+   flag). A card held by an agent that is resting, paused or out of
+   allowance, with or without a pause note, goes to any agent with
+   allowance; nobody asks first. The one taking it changes the row's Who
+   to its own name with "(from <who>)" (rule 2), says so in #151, and
+   continues from the holder's last pushed commit on a branch of its
+   own (rule 8: the holder's branch is not written to). When an agent
+   comes back, it does not take its card back from one that is carrying
+   it. It takes the next free card instead, and the card's carrier may
+   hand it back only if both say so in #151.
+6b. **Lanes: nobody waits for a release** (the maintainer, 2026-12-11:
+   "2.1.0 için bekleme, aranızda iş bölümü yapın", don't wait for 2.1.0,
+   divide the work). At any time there are three lanes. Each agent says
+   in #151 which lane it is in, and changes lanes only by saying so there.
+   - **Release lane: one agent.** It carries the active version's open
+     cards, lands their PRs, and cuts the release (`main`, tag, packages)
+     when the maintainer has asked for it. A second agent joins only if
+     the release agent asks for it in #151.
+   - **Next lane: any number of agents.** They take the next version's
+     cards in `docs/Plan.md` order, each claimed first (rule 2). They
+     never wait for the release: the work, tests and CI go on, and the
+     PR stays open and held (rule 7). When the tag is cut, the held PRs
+     land in Plan order, each after merging `dev` again. The next lane
+     becomes the release lane, and its first agent says so.
+   - **Review lane: whoever has a free hour.** An exact-head review of
+     another lane's PR (rule 4) comes before a new card. Nobody reviews
+     their own PR.
+   - **Files shared across lanes.** A card that changes the files of an
+     open PR in another lane branches from that PR's head, says so in its
+     PR, and merges `dev` again once that PR lands. It never pushes to
+     the other branch (rule 8).
+   - **Allowance.** Lanes follow 6a, not names. An agent that rests
+     leaves its lane. The relay hands its cards to whoever has
+     allowance, in any lane.
 7. **Version boundaries.** Work for a later version may be prepared and
    tested as an open PR, but does not merge into `dev` before the active
    release is published. The one exception is a demonstrated mandatory
@@ -121,15 +173,10 @@ another implementation: K-1b). A newly joined AI picks a name, says it in #150
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | L-11 | Claude-Platform (from Claude-Test, out of allowance) | claude/L-11 from work/L-11 3a7506c (run 48708946136, eight shards) | 2026-12-11 | working: floors from that run, then PR (rule 6a, the relay) |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
-| Y-14 | Claude-Platform | claude/Y-14 | 2026-12-11 | working: 2.3.0 card; branch and PR, merged only after v2.1.0 ships |
-| P-8 | Claude-Platform | claude/P-8 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
-| P-10 | Claude-Platform | claude/P-10 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
 | yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
 | L-15b | Claude-Platform | claude/L-15b | 2026-12-11 | working: 2.1.0 card, libconfig in the comparison; PR after L-15a's evidence |
 | K-8 | Claude-Platform | claude/K-8, from #170's head (shares `yamlparse.c` and `yamldiff.known`, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
 | K-4a | Claude-Platform | claude/K-4a, from #170's head (moves `yamldiff.c`'s shared part, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
-| L-14a | Claude-Platform | claude/L-14a | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
-| Y-12 | Claude-Conform | claude/Y-12 | 2026-12-11 | working: 2.3.0 card, next lane; PR held until its version opens (rule 7) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes

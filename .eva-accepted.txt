@@ -61,3 +61,52 @@ lib/base/src/alloc.c cf_arena_alloc function_pointer
 lib/base/src/alloc.c cf_arena_used initialization
 lib/base/src/alloc.c cf_arena_capacity initialization
 lib/base/src/alloc.c cf_arena_is_fixed initialization
+
+# The float readers (card L-14a, D-154; tests/eva/eva_numeric_float.c).
+# cf_big (numeric.c:115-118) keeps its limbs d[0..n-1] written: every writer
+# stores a limb before it raises n (big_set_u64, big_add, big_mul_u32,
+# big_shl), and every reader stays below n (or below the count big_count
+# and big_clamp hold to CF_BIG_LIMBS). EVA is not relational: it does not
+# tie the count n to the written prefix of d, so each read of a limb is
+# reported as possibly uninitialized. Memcheck (the valgrind job) and the
+# msan preset run unit.test_numeric and unit.test_lex_edges, whose long and
+# 700-digit numbers go through every one of these functions.
+lib/numeric/src/numeric.c big_copy initialization
+lib/numeric/src/numeric.c big_trim initialization
+lib/numeric/src/numeric.c big_bitlen initialization
+lib/numeric/src/numeric.c big_cmp initialization
+lib/numeric/src/numeric.c big_add initialization
+lib/numeric/src/numeric.c big_sub initialization
+lib/numeric/src/numeric.c big_mul_u32 initialization
+lib/numeric/src/numeric.c big_shl initialization
+
+# The digit loops of cf_text_to_f64 test each byte with cf_is_digit, an
+# inline function: EVA does not carry its result back to the byte, so it
+# takes s[i] - '0' as -176..79, not 0..9, and widens exppart below zero
+# (numeric.c:833). exppart is in 0..999999 (it grows only while under
+# 100000), exp10 is held to +-10000000 by the digit loops, so exp10 +
+# exppart (:841) and exp10 + ndig (:881) fit an int. The loss of the
+# byte's range is the loop abstraction's, as with a terminator; the
+# sanitize presets run "1e999999999" and the long runs of
+# unit.test_lex_edges under the undefined behaviour sanitizer.
+lib/numeric/src/numeric.c cf_text_to_f64 signed_overflow
+
+# cf_slow_path rounds once and scales with ldexp (numeric.c:724). Between
+# DBL_MAX and 10^309 the rounding can reach 2^1024, and ldexp then returns
+# an infinity (a range error, defined by C); Frama-C's libc names a finite
+# result as the call's precondition. cf_text_to_f64 refuses that infinity
+# on the next line (:894-896): "1.7976931348623159e308", "a value that
+# rounds up to infinity" in unit.test_lex_edges, is refused.
+lib/numeric/src/numeric.c cf_slow_path precondition_of_ldexp
+
+# The bit conversions are not "finite only": each returns the value the
+# bits spell, non-finite ones included (cf_numeric.h:91-92: "exactly, the
+# non-finite ones included"); an exponent of all ones is an infinity or a
+# NaN by design. Their callers (lib/serialize/src/cbor.c:346-351,
+# lib/config/src/bridge/image.c:515) decide what to do with it. EVA
+# reports a non-finite value as an alarm (-warn-special-float non-finite,
+# its default); for HUGE_VAL, which is an infinity whatever the input, the
+# status is Invalid.
+lib/numeric/src/numeric.c cf_f64_from_bits is_nan_or_infinite
+lib/numeric/src/numeric.c cf_f64_from_f16_bits is_nan_or_infinite
+lib/numeric/src/numeric.c cf_f64_from_f32_bits is_nan_or_infinite

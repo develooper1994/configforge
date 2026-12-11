@@ -151,7 +151,7 @@ Left out on purpose, with the reason:
 * **why**: in CBOR "the time is not a scan but text made for each value (`cf_vformat` and `cf_u64_to_text`)": `cf_vformat` is 34% of the instructions and 24% of the time (docs/Performance.md:238-247, 266-271). `cbor_emit` calls `cbor_place` for every scalar (`lib/serialize/src/cbor.c:201-210`), and `cbor_place` formats `"%s, byte %zu"` into `s->where` (183-188) although the place is read only when a sink refuses the value or explains it. It is work to remove, not to speed up.
 * **needs**: nothing
 * **size**: small
-* **status**: open
+* **status**: done (5769c89)
 * **version**: 2.4.0
 * **decided**:
   * **Same bytes.** The new body of `cbor_place` (`cbor.c:183-188`): `n = strlen(s->name)`; copy `min(n, sizeof s->where - 1 - 7 - 20)` bytes of `s->name` into `s->where` (`char where[CF_PATH_MAX + 32]`, `cbor.c:47`) with `memcpy`, where 7 is the length of `", byte "` and 20 the most digits of a `cf_u64`; then `", byte "`; then `cf_u64_to_text((cf_u64)off, s->where + k, sizeof s->where - k)`, which terminates (`lib/port/include/configforge/cf_port.h:410-414`: "Always terminates when cap > 0"); `at->file = s->where; at->line = 0; at->col = 0;` as now. `cf_fmt`'s `%s` cuts at the buffer's end with no marker; this cuts the name to the room left, so the offset is never cut: for a name over the room the old text lost the offset, and the new keeps it. That one difference is accepted and tested (`decided` here, not a design question): the name `s->name` is a file or a label, no longer than `CF_PATH_MAX` in any test or use, so the room is never short.
@@ -212,7 +212,7 @@ Left out on purpose, with the reason:
 * **why**: the Roadmap's "Where optimization learns from" says: read before the P cards' forms are chosen, and cited in each card's notes; its claims about yyjson's single pass and pool, and RapidJSON's in-situ and NEON, are "not confirmed" and are to be read in source before they are cited. A card is written only for what gives something checkable: a written survey with its numbers.
 * **needs**: nothing
 * **size**: medium
-* **status**: open
+* **status**: done (fb9d5b3)
 * **version**: 2.4.0
 * **decided**:
   * **D-166 (text to copy).** "D-166 — Optimisation ideas are surveyed against source, and each has one verdict. `docs/Performance.md`, 'What the fastest libraries do', holds a row for each idea of yyjson, simdjson and RapidJSON that a ConfigForge optimisation card might take, with the library's file and line at the commit pinned in `bench/compare/libraries.cmake`, the counterpart in this tree, the benchmark cell and both libraries' numbers, and a verdict: `take as a lanes operation`, `take as a layer operation` (restated for every format), `JSON only` (the exception, named as one), `already here`, or `not taken` with the reason. Ideas are taken, not code (C++, and the licences differ). `scripts/bench/check_survey.py` checks the table's form; it cannot check that the reading was right: a reader checks that cold."
@@ -510,3 +510,26 @@ Left out on purpose, with the reason:
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest -R lanes` exit 0 in the three backend builds.
 * **stop if**: the word body differs from scalar in a way the three constants cannot explain after three tries (the scalar form stays, and the card closes with the row `digits8: scalar kept`); a target where the body cannot be built (`SWAR_DIGITS8_BUILT` is 0, as LLP64 Windows, where `unsigned long` has 32 bits) is not a failure: the scalar function stays there, and the test and the bench still run.
 * **docs**: `CHANGELOG.md`, "## 2.4.0 — unreleased", "### Added": "lanes' word backend reads eight digits at a time on 64-bit words (kept: <the ratio>; or: measured and not kept) (P-16)." A row in `docs/Performance.md`. `docs/Roadmap.md`: "A SWAR and SIMD backend, in C89/C99, possibly a library of its own" stays 🟨.
+
+<a id="p-17"></a>
+## P-17 - SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it
+
+* **id**: P-17
+* **goal**: if P-13's table meets D-169's rule, the SSE2 and NEON forms of lanes' operations sit in `lib/lanes/` behind a build option `CF_WITH_SIMD` (OFF by default; the `misra` and `minimal` profiles never build it), and the readers' own benchmark cells are measured again under P-3's rule and keep the backend only where it pays; if the table shows no gain, the card closes with nothing wired and says so.
+* **why**: `docs/Roadmap.md` ("The vector library carried further") and P-13: "nothing is wired in `lib/lanes/` by this card"; the card after the decision. P-13 decides the shape of the option (b); this card carries it out.
+* **needs**: P-13, P-3
+* **size**: medium (SSE2 and NEON; AVX2, AVX-512, SVE and run-time dispatch are a further card, not written)
+* **version**: 2.7.0
+* **status**: parked: steps are written when P-13's numbers exist
+* **decided**:
+  * **The option is P-13's, decided there**: `CF_WITH_SIMD` (ON or OFF) beside `CF_LANES_BACKENDS` (`lib/lanes/lanes_sources.cmake`), default OFF, so a build without the flag is today's build; the `misra` and `minimal` profiles never build it, and `misra` stays forced to scalar (`cmake/profiles/misra.cmake` sets `CF_LANES_BACKENDS` to `scalar`). Rejected there: `CF_LANES_BACKENDS=all` gaining the SIMD sources (it would change what an existing `all` build runs).
+  * **A backend goes in only where P-13's table meets D-169's rule** (at least 1.5 times faster than `swar64` on spans of 64 bytes and longer for every kind of input measured, and no slower than `swar64` by more than 5% on 16 bytes). An operation that fails the rule stays on the word backend. If no operation passes, nothing is wired: the option may still be added (OFF, with nothing behind it) or not, and the card's notes say which and why.
+  * **Then the readers**: with the option ON, the cells of the readers' benchmark that P-3 measured are measured again with GCC and with Clang, and a backend is kept under a reader only where the cell shows the gain by P-3's rule; the table goes into `docs/Performance.md` after P-13's.
+  * **Equality tests**: P-13's self-check (`cf_bench lanes-simd --check`) moves with the code into the library's own tests (`lib/lanes/tests/`), so that each SIMD form is held equal to the scalar form on every length 0 to 70 and offset 0 to 15 with poison bytes beside the buffer.
+  * **TO DECIDE (maintainer)**: whether the SIMD sources are compiled with a flag of their own (for example `-msse4.1`) or only with the platform's baseline (SSE2 on x86-64, NEON on AArch64, no flag): P-13's "no detection needed" assumes the baseline, which is the default here.
+* **files**: known so far: `lib/lanes/include/lanes/lanes.h` (`lanes_ops`), `lib/lanes/src/lanes.c` (`lanes_best`), new `lib/lanes/src/sse2.c` and `lib/lanes/src/neon.c`, `lib/lanes/lanes_sources.cmake`, `lib/lanes/tests/`, `cmake/ConfigForgeOptions.cmake`, `cmake/profiles/misra.cmake`, `cmake/profiles/minimal.cmake`, `bench/lanes_simd.c` (from P-13), `scripts/generate/amalgamate.py`, `docs/Performance.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens, after P-13's table exists and the readers' cells are known from P-3.
+* **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the equality tests in a build with `CF_WITH_SIMD=ON`.
+* **stop if**: P-13's table shows no operation passing D-169's rule (close the card with nothing wired and say so); a SIMD form differs from the scalar one on a length or an offset the check covers.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added" (if anything is wired); `docs/Performance.md`; `docs/Roadmap.md` ("The vector library carried further").
+* **notes**: empty.
