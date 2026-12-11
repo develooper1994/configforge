@@ -429,10 +429,14 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
         } else {
             return CF_TRUE;
         }
+        /* A property is separated from its node by white space (YAML
+           1.2.2 6.9.3); in flow, a flow indicator may end it. An anchor's
+           name stops at a flow indicator (6.9.2), so outside flow `&a]`
+           leaves a `]` that is not a node. */
         if (y->p < y->end && !yp_blankz((unsigned char)*y->p) &&
             !(y->flow > 0 && yp_flowind((unsigned char)*y->p))) {
             return yp_fail(y, CF_REASON_SYNTAX,
-                           "a property is followed by white space");
+                           "a property is not followed by white space");
         }
         yp_blanks(y);
     }

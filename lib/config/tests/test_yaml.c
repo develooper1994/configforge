@@ -294,6 +294,12 @@ static void test_k8_messages(void) {
             "a header at a nested key's column");
     refused("motd:\nfoo\n", "expected a key and ':'",
             "a plain line after a key stays as it was");
+    /* An anchor's name ends at a flow indicator (ns-anchor-char, 6.9.2) and
+       a property is separated from its node by white space (6.9.3). */
+    refused("&a:]:\n", "a property is not followed by white space",
+            "an anchor followed by a flow indicator outside flow");
+    refused("k: &a]\n", "a property is not followed by white space",
+            "a value's anchor followed by a flow indicator");
 }
 #endif
 
