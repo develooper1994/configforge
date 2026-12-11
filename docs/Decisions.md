@@ -206,6 +206,8 @@ gets reopened every six months.
 | [D-242](decisions/D-242.md) | An encoder writes compact text when its caller asks | — | Built: P-11b. |
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
 | [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
+| [D-245](decisions/D-245.md) | Run-time limits for untrusted input are members of `cf_limit_options`, and 0 is the build's value | — | Proposed: Y-43, Y-44. |
+| [D-246](decisions/D-246.md) | A configuration can be queried: `cf_select` in the library, `configforge query` in the tools | — | Proposed: Y-45, Y-46, Y-47. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

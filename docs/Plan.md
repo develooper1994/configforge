@@ -468,47 +468,52 @@ of a card's CI.
 | 173 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.7.0 | small | nothing | open |
 | 174 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
 | 175 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
-| 176 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | open |
-| 177 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | done (ac2ac71) |
-| 178 | [L-12b](plan/L-tools-2.md#l-12b) The matrix of every MISRA rule, made from the record | 2.1.0 | medium | [L-12a](plan/L-tools-2.md#l-12a) | done (d3520c0) |
-| 179 | [L-12c](plan/L-tools-2.md#l-12c) The compliance report, attached to each release | 2.1.0 | small | [L-12b](plan/L-tools-2.md#l-12b) | done (788f4e4) |
-| 180 | [L-13](plan/L-tools-2.md#l-13) verify sees the version CI sees | 2.1.0 | small | nothing | done (59927b4a2ad2afd66767f2079ad0682433460827) |
-| 181 | [L-15a](plan/L-tools-2.md#l-15a) The comparison with whole configuration libraries: time to look up | 2.1.0 | medium | nothing | done (347a9cd) |
-| 182 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | open |
-| 183 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | done (c2eecc36) |
-| 184 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | done (dac30fec) |
-| 185 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9) |
-| 186 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | done (163a1a956cfde700efa6e95d46dcba118486fad3) |
-| 187 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea) |
-| 188 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
-| 189 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
-| 190 | [P-11b](plan/P-measured.md#p-11b) Compact JSON from the encoder, and ConfigForge's line in the print-speed table | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11) | done (8c15342) |
-| 191 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | done (0deb319) |
-| 192 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
-| 193 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | done (d5d7a98) |
-| 194 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
-| 195 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
-| 196 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
-| 197 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
-| 198 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
-| 199 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
-| 200 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
-| 201 | [F-7](plan/F-files.md#f-7) Many small files: measured first, then the cost per file cut where it shows | 2.7.0 | medium | nothing | open |
-| 202 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
-| 203 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
-| 204 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
-| 205 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
-| 206 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
-| 207 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
-| 208 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
-| 209 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
-| 210 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.2.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
-| 211 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.2.0 | small | M-18 | parked: not now |
-| 212 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 213 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 214 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
-| 215 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
-| 216 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
+| 176 | [Y-43](plan/Y-asked.md#y-43) `cf_limit_options` grows: `max_input_bytes`, `max_keys`, `max_depth`, `max_key_bytes`, `max_value_bytes`; the key space checks three of them (D-245) | 2.2.0 | medium | nothing | open |
+| 177 | [Y-44](plan/Y-asked.md#y-44) Every built-in reader honours `max_input_bytes` before allocating and `max_depth` while nesting; the fuzz corpora at each edge (D-245) | 2.2.0 | medium | [Y-43](plan/Y-asked.md#y-43) | waits: [Y-43](plan/Y-asked.md#y-43) |
+| 178 | [Y-45](plan/Y-asked.md#y-45) `cf_select`: keys of a configuration by pattern, in key order, with `offset`, `limit` and `kinds` (D-246) | 2.2.0 | medium | nothing | open |
+| 179 | [Y-46](plan/Y-asked.md#y-46) `configforge query`: SELECT, FROM, WHERE, ORDER BY, LIMIT over a configuration; the grammar's parser and its fuzzer (D-246) | 2.2.0 | medium | [Y-44](plan/Y-asked.md#y-44), [Y-45](plan/Y-asked.md#y-45) | waits: [Y-44](plan/Y-asked.md#y-44) |
+| 180 | [Y-47](plan/Y-asked.md#y-47) Bindings: Python and Rust iterators over `cf_select` (D-246) | 2.3.0 | small | [Y-45](plan/Y-asked.md#y-45) | waits: [Y-45](plan/Y-asked.md#y-45) |
+| 181 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | open |
+| 182 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | done (ac2ac71) |
+| 183 | [L-12b](plan/L-tools-2.md#l-12b) The matrix of every MISRA rule, made from the record | 2.1.0 | medium | [L-12a](plan/L-tools-2.md#l-12a) | done (d3520c0) |
+| 184 | [L-12c](plan/L-tools-2.md#l-12c) The compliance report, attached to each release | 2.1.0 | small | [L-12b](plan/L-tools-2.md#l-12b) | done (788f4e4) |
+| 185 | [L-13](plan/L-tools-2.md#l-13) verify sees the version CI sees | 2.1.0 | small | nothing | done (59927b4a2ad2afd66767f2079ad0682433460827) |
+| 186 | [L-15a](plan/L-tools-2.md#l-15a) The comparison with whole configuration libraries: time to look up | 2.1.0 | medium | nothing | done (347a9cd) |
+| 187 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | open |
+| 188 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | done (c2eecc36) |
+| 189 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | done (dac30fec) |
+| 190 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9) |
+| 191 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | done (163a1a956cfde700efa6e95d46dcba118486fad3) |
+| 192 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea) |
+| 193 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
+| 194 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
+| 195 | [P-11b](plan/P-measured.md#p-11b) Compact JSON from the encoder, and ConfigForge's line in the print-speed table | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11) | done (8c15342) |
+| 196 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | done (0deb319) |
+| 197 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
+| 198 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | done (d5d7a98) |
+| 199 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
+| 200 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
+| 201 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
+| 202 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
+| 203 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
+| 204 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
+| 205 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
+| 206 | [F-7](plan/F-files.md#f-7) Many small files: measured first, then the cost per file cut where it shows | 2.7.0 | medium | nothing | open |
+| 207 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
+| 208 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
+| 209 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
+| 210 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
+| 211 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
+| 212 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
+| 213 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
+| 214 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
+| 215 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.2.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
+| 216 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.2.0 | small | M-18 | parked: not now |
+| 217 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 218 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 219 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
+| 220 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
+| 221 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)

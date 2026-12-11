@@ -582,7 +582,8 @@ verified commits, and a release is cut where the order says so. The
    siblings, D-37) - manual. Semi-dynamic: buffers start on the stack
    and grow from the allocator up to a cap. Full-dynamic: no length or
    depth limit but memory, decoders iterating rather than recursing,
-   with run-time caps still there for untrusted input. A decision record
+   with run-time caps still there for untrusted input (D-245: members of
+   `cf_limit_options`, cards [Y-43](plan/Y-asked.md#y-43) and [Y-44](plan/Y-asked.md#y-44)). A decision record
    (D-61) first: build option or run time, the default per profile, and
    what `cf_error`'s fixed `key` and `message` do - truncate in 1.x,
    grow in 2.0. Then the buffers, one subsystem at a time, each under
@@ -1168,7 +1169,13 @@ can convert the report's JSON with the TOON CLI already.
 
 Revisit if configuration files in TOON appear in the wild.
 
-### Considered, and decided against for now: a jq-like query language
+### Revisited: a query over the live configuration (D-246; first decided against, 2026-11-24)
+
+**Revisited on 2026-12-11.** The condition below was met: the maintainer asked for a
+question that needs the live configuration, not its record. D-246 (proposed, awaiting
+Codex's review) decides `cf_select` in the library and `configforge query`, a small
+SQL-like statement, in the tools (cards [Y-45](plan/Y-asked.md#y-45) to [Y-47](plan/Y-asked.md#y-47)). jq keeps answering questions about
+a report. The reasons first given, kept:
 
 jq's lesson is one data model and small tools that compose over it. The
 provenance report is already that model - JSON, with a published schema
@@ -1179,7 +1186,7 @@ be a parser to maintain for a question jq already answers, and a reason
 to read *two* documents to use one tool. Keys are flat dotted paths, so
 `upstream.1.host` already is the path syntax a selector would offer.
 
-Revisit if there is a question jq cannot answer from a report - one
+The condition for revisiting was: if there is a question jq cannot answer from a report - one
 that needs the live configuration rather than its record.
 
 ### Next after 1.8.0 (2026-11-24)
