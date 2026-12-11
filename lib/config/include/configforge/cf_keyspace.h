@@ -228,6 +228,10 @@ typedef struct cf_keyspace {
     size_t key_limit;
     size_t text_limit;
 
+    /* Optional, tighter application ceilings for document flattening. */
+    size_t document_depth;
+    size_t document_budget;
+
     /* The `expr` extension (Y-41-m): the evaluator a source that has it on
        hands over (the core knows no bridge), the bound on one expression's
        operations for the source being read (0: none; each candidate it adds

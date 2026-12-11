@@ -51,6 +51,8 @@ struct cf_builder {
     cf_arena*         arena;
     cf_source         sources[CF_BUILDER_SOURCES];
     size_t            nsources;
+    size_t            document_depth;
+    size_t            document_budget;
     cf_defset         defs;
     cf_unknown_policy unknown;
     cf_bool           track_reads;
@@ -1224,6 +1226,16 @@ cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o) {
     return ok;
 }
 
+cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
+                                   size_t max_decode_bytes) {
+    if (b == NULL || max_depth > CF_MAX_DEPTH) {
+        return CF_FALSE;
+    }
+    b->document_depth  = max_depth;
+    b->document_budget = max_decode_bytes;
+    return CF_TRUE;
+}
+
 void cf_limit_options_init(cf_limit_options* o) {
     if (o != NULL) {
         (void)memset(o, 0, sizeof *o);
@@ -2028,6 +2040,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
     cfi_ks_expect(&c->keys, b->expect); /* a reload's guess; zero for none */
     config_ks_sizing(&c->keys, &c->defs);
+    c->keys.document_depth  = b->document_depth;
+    c->keys.document_budget = b->document_budget;
 
     /* A derived configuration's inheritance: every candidate the
        original held, at the rank it had. Loaded before the sources, not
@@ -2314,7 +2328,9 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
        less than on the one it came from, which is the wrong direction
        for this library to move in. cf_builder_create loads them, before
        the sources, from here. */
-    b->inherit = base;
+    b->inherit         = base;
+    b->document_depth  = base->keys.document_depth;
+    b->document_budget = base->keys.document_budget;
     /* Copied: the change's source is named in every explain() of the
        derived configuration, which outlives the caller's string as it
        outlives the caller's pairs (whose values the load copies). */

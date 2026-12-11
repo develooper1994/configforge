@@ -82,11 +82,26 @@ static cf_bool fl_room(cf_flatten* f, size_t n) {
     return fl_fit(f, f->plen + ((f->plen > 0) ? 1u : 0u) + n);
 }
 
+static cf_bool fl_can_push(cf_flatten* f) {
+    const size_t cap  = f->ks->document_depth;
+    const size_t next = (size_t)(f->depth + 1);
+
+    if (cap != 0 && next >= cap) {
+        f->over_depth = CF_TRUE;
+        f->overflow   = CF_TRUE;
+        return CF_FALSE;
+    }
+    if (next >= sizeof f->stack / sizeof f->stack[0]) {
+        f->overflow = CF_TRUE;
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 static cf_bool fl_push(cf_flatten* f, const char* name, size_t n, cf_bool is_array) {
     cf_flatten_frame* fr;
 
-    if (f->depth + 1 >= (int)(sizeof f->stack / sizeof f->stack[0])) {
-        f->overflow = CF_TRUE;
+    if (!fl_can_push(f)) {
         return CF_FALSE;
     }
     if (name != NULL) {
@@ -172,8 +187,7 @@ static cf_bool fl_begin_table(void* ctx, const char* name, size_t n) {
         }
         {
             cf_flatten_frame* fr;
-            if (f->depth + 1 >= (int)(sizeof f->stack / sizeof f->stack[0])) {
-                f->overflow = CF_TRUE;
+            if (!fl_can_push(f)) {
                 return CF_FALSE;
             }
             fr            = &f->stack[++f->depth];
@@ -197,8 +211,7 @@ static cf_bool fl_begin_array(void* ctx, const char* name, size_t n) {
     if (!fl_enter_member(f, name, n, &saved)) {
         return CF_FALSE;
     }
-    if (f->depth + 1 >= (int)(sizeof f->stack / sizeof f->stack[0])) {
-        f->overflow = CF_TRUE;
+    if (!fl_can_push(f)) {
         return CF_FALSE;
     }
     fr            = &f->stack[++f->depth];
@@ -470,12 +483,22 @@ static const char fl_over_budget[] =
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {
-    cf_bool ok;
+    cf_bool       ok;
+    const size_t  cap     = f->ks->document_budget;
+    const size_t  budget  = (f->budget != 0) ? f->budget : cf_decode_budget(blob->n);
+    const cf_bool tighter = (cap != 0 && cap < budget) ? CF_TRUE : CF_FALSE;
 
-    if (f->budget == 0) {
-        cf_flatten_budget(f, cf_decode_budget(blob->n));
+    if (f->budget == 0 || tighter) {
+        cf_flatten_budget(f, tighter ? cap : budget);
     }
     ok = cf_codec_decode(codec, blob, cf_flatten_sink(f), err);
+    if (f->over_depth) {
+        cf_error_set(err, CF_E_SOURCE, NULL, path,
+                     "'%s': nesting exceeds the document depth limit of %U", path,
+                     (cf_u64)f->ks->document_depth);
+        cf_error_place(err, CF_REASON_BUDGET, 0, 0);
+        return CF_FALSE;
+    }
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,
@@ -484,8 +507,15 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
         return CF_FALSE;
     }
     if (f->over_budget) {
-        cf_error_set(err, CF_E_SOURCE, NULL, path, fl_over_budget, path,
-                     (cf_u64)f->budget, (cf_u64)blob->n, (unsigned)CF_DECODE_FACTOR);
+        if (tighter) {
+            cf_error_set(err, CF_E_SOURCE, NULL, path,
+                         "'%s': keys and values exceed the document budget of %U bytes",
+                         path, (cf_u64)f->budget);
+        } else {
+            cf_error_set(err, CF_E_SOURCE, NULL, path, fl_over_budget, path,
+                         (cf_u64)f->budget, (cf_u64)blob->n,
+                         (unsigned)CF_DECODE_FACTOR);
+        }
         cf_error_place(err, CF_REASON_BUDGET, 0, 0);
         return CF_FALSE;
     }
