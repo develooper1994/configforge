@@ -295,7 +295,7 @@ Left out on purpose, with the reason:
 * **why**: "the README leads with the lines it wins, and the page shows all of them, losses included" (Roadmap, "The aim"); that step is "waiting for the first weekly run" in the Roadmap. A sentence written by hand drifts from the numbers; a block written from them cannot.
 * **needs**: P-11 (for the print line; the card is written so that without P-11's `write` cells the print lines are absent, not wrong)
 * **size**: medium
-* **status**: open
+* **status**: done (1f82096)
 * **version**: 2.1.0
 * **decided**:
   * **D-168 (text to copy).** "D-168 — A lead line is computed, not written. For each format and each of the measures `parse` (the median MiB/s of `speed` cells, `mixed` at 16 MiB, GCC), `memory` (`peak_growth_kib`, `mixed` at 16 MiB) and, where P-11 made them, `print` (`write` cells), ConfigForge is compared with the best other library of that format. It leads when it is at least as fast, or no larger, than that library; a line says the ratio and the library's name, to one decimal. A line where it is behind says 'behind <library> by <ratio>' and is listed after the leads, in the same block. The block is made from `bench/lead.json`, a copy of the newest full results kept in the repository (a schema-1 results file with only the cells this script reads); updating it is a commit that says which run it is from. Rejected: reading the branch bench-history at build time (the README must be right without network)."

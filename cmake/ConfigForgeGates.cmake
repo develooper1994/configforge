@@ -152,6 +152,16 @@ function(configforge_add_gates tgt)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # The comparator uses only Python fixtures, not a benchmark executable.
     add_test(
+      NAME bench.lead
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_lead.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # README.md's "How fast" block is what scripts/bench/lead.py writes from
+    # bench/lead.json (P-12, D-168). On every system: the card's ACCEPT runs
+    # it on Windows too.
+    add_test(NAME gate.readmelead
+             COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
+                     ${CMAKE_SOURCE_DIR}/cmake/gates/GateReadmelead.cmake)
+    add_test(
       NAME bench.profdiff
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
