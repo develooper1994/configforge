@@ -526,7 +526,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: `docs/Roadmap.md:1077-1081`; a public, checkable claim.
 * **needs**: M-18; the maintainer's own access
 * **size**: small (the maintainer's)
-* **version**: 2.1.0
+* **version**: 2.2.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** M-18 is complete, and the maintainer chooses a contact and

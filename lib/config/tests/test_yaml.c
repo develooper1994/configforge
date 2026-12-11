@@ -84,7 +84,9 @@ static void test_reads(void) {
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
 /* An actual final line feed, unlike EOF alone, is subject to chomping
-   (YAML 1.2.2, section 8.1.1.2). */
+   (YAML 1.2.2, section 8.1.1.2). A header that ends the input has no
+   line after it, so keep has no break to keep (yaml-test-suite 2G84);
+   a last line of spaces is an empty line (JEF9). */
 static void test_block_scalar_final_break(void) {
     static const struct {
         const char* doc;
@@ -106,6 +108,9 @@ static void test_block_scalar_final_break(void) {
         {"note: |+\n  ready\n\n", "ready\n\n", "literal keep, trailing empty line"},
         {"note: >+\n  all\n  ready\n\n", "all ready\n\n",
          "folded keep, trailing empty line"},
+        {"note: |+", "", "literal keep, the header ends the input"},
+        {"note: >+ # c", "", "folded keep, the header and a comment end the input"},
+        {"note: |+\n  ", "\n", "literal keep, a last line of spaces"},
     };
     size_t i;
 
@@ -113,7 +118,7 @@ static void test_block_scalar_final_break(void) {
         cf_error   err = CF_ERROR_INIT;
         cf_config* c   = load(cases[i].doc, &err);
 
-        check(c != NULL && strcmp(cf_get_text(c, "note", ""), cases[i].text) == 0,
+        check(c != NULL && strcmp(cf_get_text(c, "note", "-"), cases[i].text) == 0,
               cases[i].label);
         cf_config_free(c);
     }
