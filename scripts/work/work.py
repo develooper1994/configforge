@@ -255,7 +255,7 @@ def cmd_verify(a):
             "--match",
             "v*",
             "--exclude",
-            "v*-rc*",
+            "v*-rc.*",
             "HEAD",
         ]
     )

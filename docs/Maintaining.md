@@ -90,18 +90,34 @@ The text of diagnostic messages remains outside that promise.
   a CHANGELOG entry runs `version.cmake`, as 1.6.0 was opened on
   2026-11-16 - and is not touched again until the release.
 
-**Release candidates** (the maintainer, 2026-12-11; from 2.1.0 on).
-A version is never released before the standard checks pass: every
-card of its milestone done and the full CI tier green. When a check
-runs very long (a mutation run of hours, a benchmark of a day) or an
-urgent fix cannot wait for it, the candidate is tagged
-`vX.Y.Z-rcN` instead, N from 1, and grows by one each time a check
-finds a fault in it. An rc may stay on `dev`; its CHANGELOG section may
-still say "unreleased". The release workflow accepts the tag when
-`cf_version.h` says X.Y.Z, publishes it as a prerelease that is never
-the latest (no announcement, no crates.io), and `promote.yml` and the
-ABI base still count only plain `vX.Y.Z` tags. The plain tag follows
-when the long checks pass, never before.
+**Release candidates** (the maintainer, 2026-12-11; from 2.1.0 on;
+the form after SemVer 2.0 and the practice of Python, Rust and
+Kubernetes).
+
+* **Never released unchecked.** A version is released only after the
+  standard checks: every card of its milestone done and the full CI
+  tier green on the commit tagged. A release candidate skips none of
+  them; it only does not wait for a check of hours (a mutation run, a
+  benchmark of a day) or, in an emergency, for one that cannot finish
+  in time.
+* **The tag.** `vX.Y.Z-rc.N`, N from 1 (the dot is SemVer's: `rc.10`
+  sorts after `rc.9`, `rc10` would not). `cf_version.h`, the packages
+  and their registries keep `X.Y.Z`; nothing goes to crates.io or PyPI
+  for an rc.
+* **One more rc for each fault.** A fault a check finds in rc.N is
+  fixed on `dev` through the loop, and the fixed commit, green again,
+  becomes rc.N+1. The fix and the dated CHANGELOG are all that may
+  separate the final release from its last rc: no card, no feature.
+  `dev` may move on meanwhile; the final tag then goes on the last rc's
+  commit, or on a branch `release/X.Y` cut from it that holds only the
+  fixes.
+* **Where it lives.** An rc may stay on `dev`; its CHANGELOG section may
+  still say "unreleased". The release workflow publishes it as a
+  prerelease that is never the latest and opens no announcement.
+  `promote.yml` and the ABI base count only plain `vX.Y.Z` tags.
+* **The final tag** follows when the long checks have passed on the
+  last rc's code, never before. A fault in a version already released
+  is a patch, `X.Y.Z+1`, which may have rcs of its own the same way.
 
 **The milestones** (decided 2026-11-16, laid out again 2026-11-19; on
 2026-11-20 the three 1.7.0 items that had no card - digests, trusted
