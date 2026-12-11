@@ -24,7 +24,21 @@ is left to the maintainer.
    put its CHANGELOG line under 2.1.0 (re-date it if the tag is later).
 2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
 3. Ask the maintainer once for the tag `v2.1.0` on main.
-4. After that, claim the next free cards (CLAIMS.md) and carry them on.
+4. K-4b (claude/K-4b, 73a5a84; 2.2.0, PR after v2.1.0): `fuzz_tomldiff`
+   is built, but four classes have no rule because their refusal
+   message is shared, so the fuzzer still aborts on them:
+   (1) a non-ASCII bare key, which TOML 1.1 allows and ConfigForge
+   refuses (to fix);
+   (2) a leap second `:60`, which tomlc17 refuses as "invalid time";
+   (3) a float of more than about 50 digits, which ConfigForge refuses
+   as "malformed number";
+   (4) `1e-331`, which tomlc17 refuses as "error parsing float".
+   Next: give ConfigForge distinct messages for (1) and (3), as K-4a
+   did for JSON. tomlc17's shared messages in (2) and (4) are a real
+   choice: take it to the maintainer, or have the harness judge such
+   inputs itself. Then run the fuzzer clean for 5 minutes and open the
+   PR.
+5. After that, claim the next free cards (CLAIMS.md) and carry them on.
    L-11b (written 2026-12-11 at the maintainer's request) runs the tests
    too long for a shard in the background, in pieces, and adds a tier for
    a PR's changed lines. It is a 2.2.0 card that waits on L-11.
