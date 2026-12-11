@@ -421,7 +421,7 @@ Left out on purpose, with the reason:
 * **why**: "its findings ... are read one by one, the ones the project can meet are met, and the rest are written down with why" (Roadmap, "The OpenSSF Scorecard score raised", low priority). `scorecard.yml` publishes the result (L-2); nobody has read it check by check.
 * **needs**: nothing
 * **size**: medium
-* **status**: open
+* **status**: done (d5d7a98)
 * **version**: 2.1.0
 * **decided**:
   * **D-170 (text to copy).** "D-170 — The Scorecard is read from its API. `scripts/work/scorecard.py` fetches `https://api.scorecard.dev/projects/github.com/develooper1994/configforge` (public, no token) and prints one line a check: name, score, the first line of its reason. `docs/Scorecard.md` records, for each check, one of `met` (with the file), `changed here` (with the commit), `waits on the maintainer` (with the setting, P-15-m) or `not applicable` (with why). A check that the repository can meet by a file is met by a card; one that needs a setting on GitHub or an account elsewhere is the maintainer's and never a step in an agent's card."

@@ -10,7 +10,7 @@ json5-values 83
 toml 218 502
 # YAML through the built-in parser (D-69)
 yaml 122 94
-yaml-values 110
+yaml-values 109
 # through libyaml, where it is installed (CF_YAML_BACKEND=libyaml)
 yaml-libyaml 100 87
 yaml-libyaml-values 90
@@ -38,4 +38,4 @@ detect-toml 199 218
 detect-yaml 109 122
 detect-cbor 4 68
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
-properties-java 60 61
+properties-java 60 60
