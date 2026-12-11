@@ -169,6 +169,12 @@ function(configforge_add_gates tgt)
       NAME bench.scaling
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # The survey table in docs/Performance.md keeps its form: eight cells, a
+    # baseline cell or "-", one verdict from D-166's list (P-10).
+    add_test(
+      NAME bench.survey
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_survey.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endif()
 
   # Every public function states a guarantee, and the Signal: safe and
@@ -267,6 +273,12 @@ function(configforge_add_gates tgt)
         ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
         -DCONFIG=$<CONFIG> "-DTRACE_SCOPES=${trace_scopes}" -P
         ${CMAKE_SOURCE_DIR}/cmake/gates/GateTrace.cmake)
+    # The safety manual cites tests of the default surface, as the trace does.
+    add_test(
+      NAME gate.manual
+      COMMAND
+        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateManual.cmake)
   endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).

@@ -7,9 +7,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- A Guide section and `examples/c/inflate.c` on reading a gzip file through a composed codec with the program's own zlib (Y-14).
+- The safety manual (docs/compliance/safety-manual.md), its citations held by gate.manual (D-235).
 - `${= ...}` simple expressions in strings, off by default (Y-41-m, D-228).
 - `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m); `http://` and `tcp:` targets there over Winsock (C-10d-m).
 - The README's speed lines are written by `scripts/bench/lead.py` from the weekly benchmark's numbers, wins first and losses after (D-168, P-12).
+- `docs/Performance.md` surveys what yyjson, simdjson and RapidJSON do, row by row, with the source and the numbers (D-166, P-10).
 - The JSON encoder writes compact text on request (`CF_ENCODE_COMPACT`, D-242), and ConfigForge's print speed is in the comparison (P-11b).
 - TOML, YAML, INI and JSON5 write compact text on request too (`CF_ENCODE_COMPACT`), and `configforge codec convert`/`format` take `--compact` (D-243, P-11c).
 - `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
@@ -71,6 +74,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The CBOR reader builds each value's place without a formatted print: 42% fewer instructions on `cbor/mixed` with GCC, 40% with Clang (P-8).
 - The Roadmap's finished items are on `docs/Done.md` (G-2).
 - `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
@@ -86,6 +90,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
+  yaml-test-suite L24T/01 expects one there, so the conformance run lists it in `YAML_DESIGNED` with its reason (YAML 1.2.2 8.1.1.2) and the built-in parser's values floor is 109 of 109 (K-8.1 decided (A), 2026-11-27).
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 

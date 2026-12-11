@@ -394,12 +394,66 @@ static void test_format_at(void) {
           "past the end is NULL");
 }
 
+static char g_place[256];
+
+static cf_bool place_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                            cf_bool textual, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    strncpy(g_place, at->file, sizeof g_place - 1u);
+    g_place[sizeof g_place - 1u] = '\0';
+    return CF_TRUE;
+}
+
+/* Decodes `bytes` as CBOR and returns the place its scalar was given. */
+static const char* cbor_place_of(const cf_codec* c, const char* bytes, size_t n) {
+    cf_arena*   ar = cf_arena_new(NULL, 0);
+    cf_doc_sink sink;
+    cf_blob     in;
+    cf_error    err = CF_ERROR_INIT;
+
+    g_place[0] = '\0';
+    if (ar == NULL) {
+        return "";
+    }
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = on_open;
+    sink.begin_array  = on_open;
+    sink.scalar       = place_scalar;
+    sink.end          = on_end;
+    sink.ctx          = ar;
+    sink.reserve_text = on_text;
+    sink.reserve_work = on_work;
+    cf_blob_mem(&in, bytes, n, "place");
+    check(cf_codec_decode(c, &in, &sink, &err), "the CBOR place document reads");
+    cf_arena_free(ar);
+    return g_place;
+}
+
+/* A scalar's place is "<name>, byte <offset>" of its first byte. */
+static void test_cbor_place(void) {
+    const cf_codec* c = cf_codec_by_name("cbor");
+
+    if (c == NULL) {
+        return;
+    }
+    check(strcmp(cbor_place_of(c, "\xa1\x61\x78\x01", 4u), "place, byte 3") == 0,
+          "a map value's place");
+    check(strcmp(cbor_place_of(c, "\xa1\x61\x78\x81\x01", 5u), "place, byte 4") == 0,
+          "an array item's place");
+}
+
 int main(void) {
     test_known();
     test_caps();
     test_every_writer();
     test_limits();
     test_format_at();
+    test_cbor_place();
     if (g_failed) {
         return 1;
     }
