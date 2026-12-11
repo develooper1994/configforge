@@ -104,7 +104,7 @@ no commit just to pass a message.
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
-| X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
+| X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | P-11c | Claude | claude/P-11c-v2, PR #164 (stacked on #163) | 2026-12-10 | working: draft until #163 merges, then rebase and ready for review. Old claude/P-11c is stale (pre-#161 base): Codex, please delete it |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
