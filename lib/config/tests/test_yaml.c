@@ -276,6 +276,27 @@ static void test_refuses(void) {
             "a ' #' ends a plain scalar: the first line is one value");
 }
 
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* Refusals the built-in parser makes where libyaml reads YAML 1.1 (K-8,
+   tests/fuzz/yamldiff.known), each with a message that says why. */
+static void test_k8_messages(void) {
+    /* A block scalar's header on the line after its key is indented more
+       than the key (s-l+block-scalar, YAML 1.2.2 8.2.3). */
+    refused("motd :\n|\n  two\n",
+            "a block scalar's header is not indented more than its key",
+            "a literal header at its key's column");
+    refused("a: 1\nmotd:\n>\n  two\n",
+            "a block scalar's header is not indented more than its key",
+            "a folded header at its key's column");
+    refused("x:\n  motd: # c\n  |\n    two\n",
+            "a block scalar's header is not indented more than its key",
+            "a header at a nested key's column");
+    refused("motd:\nfoo\n", "expected a key and ':'",
+            "a plain line after a key stays as it was");
+}
+#endif
+
 /* The external scanners and the built-in reader agree on the
    distinction between a header's comment and the same bytes as text. */
 static void test_block_header_comment(void) {
@@ -706,6 +727,10 @@ int main(void) {
     test_tags();
     test_refuses();
     test_block_header_comment();
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    test_k8_messages();
+#endif
     test_cr_comment();
     test_alias_bytes();
     test_reanchor();
