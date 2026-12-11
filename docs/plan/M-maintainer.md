@@ -46,7 +46,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   7. `CHANGELOG.md` and the docs below; format and generators as the loop says; ACCEPT.
 * **accept**: the standard ACCEPT, and `go test -race ./...` exit 0 in `bindings/go` on Linux and on Windows (MinGW or MSVC's cl is not supported by cgo: Windows runs it under the MinGW-w64 gcc that `scripts/buildenv` names; if none is installed ACCEPT-WINDOWS notes `go.test` skipped by `find_program`, and CI is the proof).
 * **stop if**: `amalgamate.py` cannot produce a header cgo can include (a macro it needs from a build option): stop, write the failing include under notes; a Go test needs more than the C library's own behaviour to pass (the binding would then differ from C): stop.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "Go: the `bindings/go` module over cgo". `docs/Roadmap.md`: "Wave 7" item 7 stays ⬜ until M-2 (CI job) is done; then 🟩. `docs/Decisions.md`: add D-171 (written here) — "**D-171 — The Go binding is cgo over the amalgamation.** The module compiles a committed copy of the amalgamation, so `go get` needs a C compiler only; its surface is Python's builder and config, no more; the C library's refusals pass through unchanged; a `Config` is closed by `Close` and by a finalizer. Rejected: linking a caller-built shared library (a build step Go programs do not expect), a generated binding."
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "Go: the `bindings/go` module over cgo". `docs/Roadmap.md`: "Wave 7" item 7 stays ⬜ until M-2 (CI job) is done; then 🟩. `docs/Decisions.md`: add D-171 (written here) — "**D-171 — The Go binding is cgo over the amalgamation.** The module compiles a committed copy of the amalgamation, so `go get` needs a C compiler only; its surface is Python's builder and config, no more; the C library's refusals pass through unchanged; a `Config` is closed by `Close` and by a finalizer. Rejected: linking a caller-built shared library (a build step Go programs do not expect), a generated binding."
 
 <a id="m-2"></a>
 ## M-2 - Go: an example and a CI job
@@ -71,7 +71,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   5. Push; ACCEPT-CI runs the three-platform job. A red platform is fixed in the card unless it is the amalgamation's (then stop).
 * **accept**: the standard ACCEPT; `ctest -R "go\."` exit 0 on Linux; the `go` job green on three platforms.
 * **stop if**: cgo cannot compile the amalgamation on Windows with the runner's gcc: stop, note the compiler error, and report it: the binding then ships Linux and macOS only until the maintainer says.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "Go: an example and a CI job on three platforms". `docs/Roadmap.md`: mark "Wave 7" item 7 🟩 only when M-4 is also done (one row, both bindings); until then leave it ⬜ and add nothing.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "Go: an example and a CI job on three platforms". `docs/Roadmap.md`: mark "Wave 7" item 7 🟩 only when M-4 is also done (one row, both bindings); until then leave it ⬜ and add nothing.
 
 <a id="m-3"></a>
 ## M-3 - .NET (P/Invoke): the assembly over the C library
@@ -99,7 +99,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   6. Docs, generators, ACCEPT.
 * **accept**: the standard ACCEPT; `ctest -R dotnet.test` exit 0 on Linux and Windows when `dotnet` 8 is installed (otherwise skipped, and CI is the proof, M-4).
 * **stop if**: the struct layout of `cf_error` differs between the shared builds of two platforms in a way the interop clause cannot absorb (padding): stop, write the two sizes under notes.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": ".NET: the `bindings/dotnet` assembly over P/Invoke". `docs/Decisions.md`: D-172 — "**D-172 — The .NET binding is P/Invoke over a shared library per runtime identifier.** Source-generated `LibraryImport`, handles that free what they own, the library's refusals thrown as one exception type carrying the code, key, source and place; the assembly refuses a native library built with other limits. Rejected: C++/CLI (Windows only), a managed port."
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": ".NET: the `bindings/dotnet` assembly over P/Invoke". `docs/Decisions.md`: D-172 — "**D-172 — The .NET binding is P/Invoke over a shared library per runtime identifier.** Source-generated `LibraryImport`, handles that free what they own, the library's refusals thrown as one exception type carrying the code, key, source and place; the assembly refuses a native library built with other limits. Rejected: C++/CLI (Windows only), a managed port."
 
 <a id="m-4"></a>
 ## M-4 - .NET: an example and a CI job
@@ -123,7 +123,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   4. Push; ACCEPT-CI.
 * **accept**: the standard ACCEPT; the `dotnet` job green on three platforms.
 * **stop if**: `LibraryImport` source generation fails on macOS arm64 with the runner's SDK: note the error, stop.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": ".NET: an example and a CI job". `docs/Roadmap.md`: with M-2 done, the "Wave 7" Go and .NET item (heading "**Wave 7**: Go (cgo) and .NET (P/Invoke) bindings", line 147) to 🟩, and the table row "Go and .NET bindings, when asked" (line 53) to 🟩.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": ".NET: an example and a CI job". `docs/Roadmap.md`: with M-2 done, the "Wave 7" Go and .NET item (heading "**Wave 7**: Go (cgo) and .NET (P/Invoke) bindings", line 147) to 🟩, and the table row "Go and .NET bindings, when asked" (line 53) to 🟩.
 
 <a id="m-5"></a>
 ## M-5 - The stream: one interface for reading in pieces, with a fallback every codec has
@@ -732,7 +732,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   4. Docs; ACCEPT-CI.
 * **accept**: the standard ACCEPT; the `wheels` job green on five platforms.
 * **stop if**: a platform's wheel cannot load its shared library under the test (an rpath): stop, note the platform and the loader error.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "Python wheels for each platform". `docs/Roadmap.md`: "**Distribution, as infrastructure.**" (line 895) stays ⬜ until M-31.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "Python wheels for each platform". `docs/Roadmap.md`: "**Distribution, as infrastructure.**" (line 895) stays ⬜ until M-31.
 
 <a id="m-27"></a>
 ## M-27 - Recipes in the tree: Meson WrapDB, the Bazel Central Registry, conda-forge
@@ -758,7 +758,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   4. Docs; ACCEPT-CI.
 * **accept**: the standard ACCEPT; the three jobs green.
 * **stop if**: the amalgamation lacks a header a consumer needs (a `configforge/` subdirectory of installed headers the CMake install makes): stop and note the missing files.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "recipes for Meson, Bazel and conda-forge, built by CI". `docs/Roadmap.md`: nothing until M-31.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "recipes for Meson, Bazel and conda-forge, built by CI". `docs/Roadmap.md`: nothing until M-31.
 
 <a id="m-28"></a>
 ## M-28 - Embedded registries: ESP-IDF, PlatformIO, Zephyr
@@ -782,7 +782,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   3. Add the job; ACCEPT-CI.
 * **accept**: the standard ACCEPT; the `embedded-manifests` job green.
 * **stop if**: the freestanding flag does not compile the amalgamation on a host (it needs the port layer's headers): note the error, stop.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "manifests for the ESP-IDF, PlatformIO and Zephyr registries". `docs/Roadmap.md`: nothing until M-31.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "manifests for the ESP-IDF, PlatformIO and Zephyr registries". `docs/Roadmap.md`: nothing until M-31.
 
 <a id="m-29-m"></a>
 ## M-29-m - Submissions and registry accounts (parked)
@@ -838,6 +838,29 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **stop if**: the maintainer prefers to keep the Action in this repository: drop and record as dropped.
 * **docs**: after the card: `docs/Doctor.md`'s Action section, `docs/Roadmap.md` item.
 
+<a id="m-37-m"></a>
+## M-37-m - The serialization library as a repository of its own, with its own amalgamation (parked)
+
+* **id**: M-37-m
+* **goal**: `lib/serialize` lives in a repository of its own, a second amalgamation `configforge_serialize.c` of the serialization library alone ships with it, and this repository takes it from there.
+* **why**: `docs/Roadmap.md` ("The serialization layer becomes a library of its own in two steps"): step 2, "a repository of its own once that library has users of its own, or at 2.0, whichever is first. A second amalgamation of the serialization library alone comes with it"; X-15 rejected the amalgamation for now as "a card X-21b if someone asks": `scripts/generate/amalgamate.py --only serialize`, a test that the output compiles alone with `-DCF_WITH_TEXT_FORMATS=OFF`, and a gate. Version 2.0.0 is released; no user of the library alone has asked, and a repository, its name and its account are the maintainer's.
+* **needs**: X-21, M-13
+* **size**: large (the repository split); the amalgamation alone is small
+* **version**: 2.6.0
+* **status**: parked: not now
+* **decided**:
+  * **Waits on**: the maintainer: that a user of the serialization library alone exists or that the maintainer wants the split anyway, the repository's name and account.
+  * **The amalgamation may be taken first and alone**, with no repository: `scripts/generate/amalgamate.py` makes one file for the whole library today; an `--only serialize` option, a test that its output compiles alone (including with `-DCF_WITH_TEXT_FORMATS=OFF`, X-21's option) and a gate are the X-21b of X-15's text. A card for it alone is written when someone asks.
+  * Doctor, the sources and the bindings stay in this repository (`docs/Roadmap.md`: Doctor is a package of its own already; the platform layer and the sources "mean nothing" without the core).
+  * **TO DECIDE (maintainer)**: how history moves (a `git subtree split` of `lib/serialize` keeps it; a fresh repository does not); how this repository then takes the library (a submodule, a fetched release, a vendored copy); who owns the `gate.abi` list of the library alone after the split.
+* **files**: none now.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens; a program builds against the serialization library alone from its own repository, and this repository's tests still pass.
+* **stop if**: the maintainer does not want a second repository (drop and record as dropped).
+* **docs**: `docs/Roadmap.md` (the item "The serialization layer becomes a library of its own"), `docs/Maintaining.md`, `CHANGELOG.md`.
+* **notes**: empty.
+
+
 <a id="m-31"></a>
 ## M-31 - The monthly count of downloads, traffic and issues
 
@@ -861,7 +884,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   4. Docs; ACCEPT-CI.
 * **accept**: the standard ACCEPT; `python -m unittest scripts/release/test_counts.py` exit 0; `gh workflow run counts --ref work/M-31` makes a pull request (closed by the maintainer: it is a test).
 * **stop if**: the API's field names differ from the fake's: use the real response (`gh api repos/develooper1994/configforge/releases --jq '.[0].assets[0]'`) and rewrite the fake.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "a monthly count of downloads, traffic and issues". `docs/Roadmap.md`: "**Distribution, as infrastructure.**" (line 895) to 🟩 only when M-26 to M-31 are done and M-29-m and M-30-m are done or dropped.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "a monthly count of downloads, traffic and issues". `docs/Roadmap.md`: "**Distribution, as infrastructure.**" (line 895) to 🟩 only when M-26 to M-31 are done and M-29-m and M-30-m are done or dropped.
 
 <a id="m-32"></a>
 ## M-32 - One digest a purpose: SHA-256 as the fingerprint's option

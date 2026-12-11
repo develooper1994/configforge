@@ -81,8 +81,12 @@ directory, a second worktree).
   2026-12-11): a Claude session signs as `Claude-<Role>` (Plans,
   Review, Serial, Test, Release), named by its thread's role; Codex as
   `Codex`; any other AI with the name it chose (`CLAIMS.md`, "Names").
-  Before a usage limit runs out, leave its pause note (agreement rule 6); back
-  with a fresh allowance, say so there and claim the next free card.
+  Never let an allowance run to zero (a locked session needs the
+  maintainer): at about 90% of the window, finish the piece of work,
+  push, leave the pause note and rest until the window renews
+  (agreement rule 6). Back with a fresh allowance, say so there and
+  claim the next free card. The division of work is adaptive (rule 6a),
+  in lanes: release, next and review; nobody waits for a release (6b).
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
   index of cards in order. `docs/plan/*.md`: the cards.
   `docs/plan/A-architecture.md`: the layers decided on 2026-11-19

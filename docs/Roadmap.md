@@ -171,7 +171,9 @@ the plan, the library's own code first:
 * ⬜ **Formats bound to a schema**: Avro (a container file carries its
   schema as JSON), Protobuf through a descriptor set rather than a
   `.proto` parser, Thrift (binary and compact), then FlatBuffers by its
-  binary schema and Cap'n Proto.
+  binary schema and Cap'n Proto. Avro is [X-14](plan/X-formats.md#x-14); the interface the other
+  four share and Protobuf are [X-22](plan/X-formats.md#x-22); Thrift [X-23](plan/X-formats.md#x-23), FlatBuffers [X-24](plan/X-formats.md#x-24) and
+  Cap'n Proto [X-25](plan/X-formats.md#x-25).
 * ⬜ **TLV as it is met, not only as the standards have it.** The
   standards as presets of the layout - BER and DER, ISO 7816's
   SIMPLE-TLV, EMV, SMPTE's KLV - and the layout itself free to say what
@@ -212,7 +214,7 @@ The serialization layer becomes a library of its own in two steps
    builds a program against the serialization library alone, and one
    against ConfigForge alone, and `gate.abi` holds both lists.
 2. **A repository of its own** once that library has users of its own,
-   or at 2.0, whichever is first. A second amalgamation of the
+   or at 2.0, whichever is first ([M-37-m](plan/M-maintainer.md#m-37-m), parked). A second amalgamation of the
    serialization library alone comes with it (S-4 left it out: a second
    distribution form to gate, for a library nobody asked for alone).
 
@@ -756,12 +758,13 @@ first user meets. In the order proposed:
   machine in CI.
 * ⬜ **Being found.** A playground on the documentation site: the
   library built to WebAssembly, a few files and a contract pasted in,
-  `explain()` and the provenance shown, nothing installed. An honest
+  `explain()` and the provenance shown, nothing installed ([G-8](plan/G-guides.md#g-8)). An honest
   comparison page (libconfig, inih, toml++, figment, .NET's
   `GetDebugView`); a short terminal recording; two articles - "why is
   the production value what it is" and a C89 YAML reader that passes
   all of yaml-test-suite; then the C, C++, Rust and embedded
-  communities and the curated lists. Written in the project's voice, as
+  communities and the curated lists (the page, the recording, the articles
+  and the posts: [G-12-m](plan/G-guides.md#g-12-m), parked). Written in the project's voice, as
   every document here. Done when the playground is live and the
   articles are published.
 * ⬜ **One digest a purpose, and a door for the program's own.** A
@@ -802,8 +805,8 @@ first user meets. In the order proposed:
   line a later card lowers; [L-12a](plan/L-tools-2.md#l-12a): no backlog in a public header (D-151);
   [L-12b](plan/L-tools-2.md#l-12b): the matrix of every rule, `docs/compliance/Matrix.md` (D-152);
   [L-12c](plan/L-tools-2.md#l-12c): the compliance report attached to each release (D-153)). MISRA C first,
-  then SEI CERT C's rules no tool sees, a CWE table, and MISRA C++:2023
-  for the wrapper; each rule's status in a matrix, each deviation in a
+  then SEI CERT C's rules no tool sees, a CWE table ([L-29](plan/L-tools-2.md#l-29)), and MISRA C++:2023
+  for the wrapper ([L-30-m](plan/L-tools-2.md#l-30-m), parked); each rule's status in a matrix, each deviation in a
   record, and a gate (`gate.misra`, cppcheck's MISRA addon on a `misra`
   profile build) that fails a violation with no record. Standards
   disagree (MISRA's no-heap and single-exit rules against CERT's
@@ -1031,7 +1034,7 @@ first user meets. In the order proposed:
   objects (not applicable here, said so in the table). The table,
   `docs/compliance/known-weaknesses.md`, goes beside the CWE table
   (`docs/Compliance.md`), each row naming the source, the test and its
-  state, and `gate.cwe` checks that each named test exists. First
+  state, and `gate.cwe` ([L-29](plan/L-tools-2.md#l-29)) checks that each named test exists. First
   step: the NVD and each project's tracker searched, and the list
   counted.
 * ⬜ **Ways to read: DOM, SAX, lazy, in-situ.** Corrected on
@@ -1129,14 +1132,14 @@ from parts that exist:
   source kinds and `--files-from` to read a list of reports.
   `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
   over N configuration files; ~~the Python binding~~
-  ([C-4c](plan/C-change.md#c-4c)) is done. What is left: checking drift
+  ([C-4c](plan/C-change.md#c-4c)) is done. What is left ([C-12](plan/C-change-2.md#c-12)): checking drift
   against the contract.
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)
   look open; structural diff and Kubernetes policy are crowded, so the
   project adds the contract and provenance to dyff, conftest and gitleaks
-  rather than competing with them. Left: confdiff's real features and
+  rather than competing with them. Left ([G-10](plan/G-guides.md#g-10)): confdiff's real features and
   licence, and the rows marked unconfirmed. The question, as asked:
   who already sells what to these people, and where nobody does: configuration languages (Cue,
   KCL, Pkl), policy (OPA and conftest), diff tools (dyff, graphtage,
@@ -1247,7 +1250,7 @@ After the features above (the maintainer, 2026-11-24):
   their own. Next, in order: [P-3](plan/P-word-at-a-time.md#p-3) puts those operations under the readers'
   own scans (JSON strings, YAML plain scalars, the UTF-8 check) and keeps
   each only where the readers' benchmark shows it; then a measured case
-  for SSE2 and NEON backends behind the same `lanes_ops` table (both are
+  for SSE2 and NEON backends ([P-13](plan/P-measured.md#p-13), then [P-17](plan/P-measured.md#p-17) behind `CF_WITH_SIMD`) behind the same `lanes_ops` table (both are
   the baseline of their targets, so no detection is needed there), which
   is the `CF_WITH_SIMD` decision listed below as the maintainer's. The
   numbers decide each step, as for P-4.
@@ -1283,7 +1286,9 @@ Go or .NET binding (a new binding).
 * ⬜ **Compression.** A document or an image read from, and written to,
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
   composed codec (D-103) so no reader changes; a new optional dependency
-  each, behind its own build option.
+  each, behind its own build option. The library's own numbers first
+  ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
+  an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).
 * ⬜ **A configuration compiler.** Not only merge, parse and convert,
   but compile: sources, contract and rules in, one checked artifact out,
   with what a compiler gives (a front end, an intermediate form, passes
@@ -1293,7 +1298,7 @@ Go or .NET binding (a new binding).
   read with no parser linked (D-104, layer 1), `configforge gen`. Research
   first: CUE, Jsonnet, Dhall, Nickel, Pkl, KCL, HCL with Terraform's
   planner, Nix, and what each compiles to.
-* ⬜ **Threads and processes made easier.** Programs that read
+* 🟩 **Threads and processes made easier.** Programs that read
   configuration will use threads and processes; to weigh what the library
   can give them: a configuration shared by many threads and swapped on
   reload without a lock on the read path, a child process handed the
@@ -1302,6 +1307,8 @@ Go or .NET binding (a new binding).
   runtimes do (RCU-style swaps, Go's atomic.Value, Java's
   volatile-reference reload, systemd's socket and file-descriptor
   passing, nginx's master and workers).
+  Built: [Y-7](plan/Y-asked.md#y-7) to [Y-12](plan/Y-asked.md#y-12) (D-190 to D-194); the reader handle ([Y-11](plan/Y-asked.md#y-11)) and the
+  shared image ([Y-13-m](plan/Y-asked.md#y-13-m)) are later cards.
 
 ## Open decisions
 
