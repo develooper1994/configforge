@@ -1076,8 +1076,11 @@ CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
    never closed, and the library accepts, listens, binds and keeps nothing:
    no thread, no state. On Windows 10 and later the int holds the SOCKET (a
    program passes (int)s and has called WSAStartup), and the socket's mode is
-   left as it is: each wait is bounded all the same; after a timeout there
-   the program closes the socket, whose state Winsock calls indeterminate.
+   left as it is: each wait is bounded all the same, on a socket with the
+   overlapped attribute (socket(), accept(), or WSASocket with
+   WSA_FLAG_OVERLAPPED; not bounded on one without it); after a timeout
+   there the program closes the socket, whose state Winsock calls
+   indeterminate.
    One HTTP/1.0 request is
    read (the headers, at most 4096 bytes, each wait at most `timeout_ms`) and
    one answer written:

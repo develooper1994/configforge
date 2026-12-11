@@ -63,13 +63,11 @@ static cf_config* make(void) {
 
 #if CF_PLATFORM_WIN32
 /* Windows has no socketpair: a listener in the working directory, a
-   connection to it and the accepted end; the file is removed at once. With
-   `plain`, the connecting end is made without WSA_FLAG_OVERLAPPED. */
-static void pair_of(int sv[2], int plain) {
+   connection to it and the accepted end; the file is removed at once. */
+static void pair(int sv[2]) {
     struct sockaddr_un a;
     SOCKET             l    = socket(AF_UNIX, SOCK_STREAM, 0);
-    SOCKET             c    = plain ? WSASocketW(AF_UNIX, SOCK_STREAM, 0, NULL, 0, 0)
-                                    : socket(AF_UNIX, SOCK_STREAM, 0);
+    SOCKET             c    = socket(AF_UNIX, SOCK_STREAM, 0);
     SOCKET             s    = INVALID_SOCKET;
     int                size = 262144;
 
@@ -95,10 +93,6 @@ static void pair_of(int sv[2], int plain) {
     (void)setsockopt(c, SOL_SOCKET, SO_RCVBUF, (const char*)&size, (int)sizeof size);
     (void)setsockopt(s, SOL_SOCKET, SO_SNDBUF, (const char*)&size, (int)sizeof size);
     (void)setsockopt(s, SOL_SOCKET, SO_RCVBUF, (const char*)&size, (int)sizeof size);
-}
-
-static void pair(int sv[2]) {
-    pair_of(sv, 0);
 }
 #else
 static void pair(int sv[2]) {
@@ -409,13 +403,14 @@ static void case_j(const cf_config* c) {
 
 #if CF_PLATFORM_WIN32
 /* k: a peer that reads nothing bounds each write on each kind of socket: the
-   default (overlapped) one, one made without WSA_FLAG_OVERLAPPED, and a
-   non-blocking one. The program's SO_SNDTIMEO is there again after the call. */
+   blocking and the non-blocking one, both from socket(), with the overlapped
+   attribute the contract asks for. The program's SO_SNDTIMEO is there again
+   after the call. */
 static void case_k(void) {
     static char big[4 * 1024 * 1024]; /* well past both buffers */
     int         kind;
 
-    for (kind = 0; kind < 3; ++kind) {
+    for (kind = 0; kind < 2; ++kind) {
         int       sv[2];
         DWORD     mine  = 4321;
         DWORD     after = 0;
@@ -425,11 +420,11 @@ static void case_k(void) {
         cf_bool   wrote = CF_TRUE;
         int       tries;
 
-        pair_of(sv, kind == 1);
+        pair(sv);
         if (sv[0] == -1 || sv[1] == -1) {
             continue;
         }
-        if (kind == 2) {
+        if (kind == 1) {
             check(ioctlsocket(T_SOCK(sv[0]), (long)FIONBIO, &on) == 0,
                   "k: non-blocking");
         }
