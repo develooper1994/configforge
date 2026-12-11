@@ -53,9 +53,19 @@ DRY_RUN, FAIL_FAST, NOT_COVERED = 6, 7, 8
 # survived here, as there, and so does any other status.
 KILLED = frozenset({FAILED, TIMEDOUT, CRASHED, ABNORMAL_EXIT, FAIL_FAST})
 
-# A test that fails Mull's warm-up run (34 s instrumented, every word body of
-# the table kept); test_lanes and fuzz_lanes cover the same code.
-SKIPPED = frozenset({"unit.test_lanes_swar_all"})
+# test_lanes_swar_all fails Mull's warm-up run (34 s instrumented, every word
+# body of the table kept); test_lanes and fuzz_lanes cover the same code.
+# test_fuzz, test_marker and test_live each need more than one CI shard alone
+# (run 48635529227: about 540, 187 and 161 minutes; a mutant that hangs waits
+# ten times the warm-up), and other unit tests reach the same sources.
+SKIPPED = frozenset(
+    {
+        "unit.test_lanes_swar_all",
+        "unit.test_fuzz",
+        "unit.test_marker",
+        "unit.test_live",
+    }
+)
 DEFAULT_COST = 60
 UNMUTATED_LIMIT = 300
 # Each process under mull-runner (the runner and every mutant it starts)
