@@ -127,6 +127,7 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | K-8 | Claude-Platform | claude/K-8, from #170's head (shares `yamlparse.c` and `yamldiff.known`, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
 | K-4a | Claude-Platform | claude/K-4a, from #170's head (moves `yamldiff.c`'s shared part, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
 | L-14a | Claude-Platform | claude/L-14a | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
+| Y-12 | Claude-Conform | claude/Y-12 | 2026-12-11 | working: 2.3.0 card, next lane; PR held until its version opens (rule 7) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
