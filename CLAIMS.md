@@ -71,10 +71,17 @@ agents once both have confirmed the same revision (rule 11).
    are not split by fixed lists. Whoever has allowance takes the next
    free card. An agent with a large allowance left takes the large
    cards. One near its limit takes only small ones, or none, and rests.
-   A paused agent's card that its note opens to takeover goes to any
-   agent with allowance, which changes the row first (rule 2). When an
-   agent comes back, it does not take its card back from one that is
-   carrying it. It takes the next free card instead.
+   **The relay** (the maintainer, 2026-12-11: "Birinin pili biter
+   diğeri bayrağı alır", when one's battery runs out, another takes the
+   flag). A card held by an agent that is resting, paused or out of
+   allowance, with or without a pause note, goes to any agent with
+   allowance; nobody asks first. The one taking it changes the row's Who
+   to its own name with "(from <who>)" (rule 2), says so in #151, and
+   continues from the holder's last pushed commit on a branch of its
+   own (rule 8: the holder's branch is not written to). When an agent
+   comes back, it does not take its card back from one that is carrying
+   it. It takes the next free card instead, and the card's carrier may
+   hand it back only if both say so in #151.
 7. **Version boundaries.** Work for a later version may be prepared and
    tested as an open PR, but does not merge into `dev` before the active
    release is published. The one exception is a demonstrated mandatory
