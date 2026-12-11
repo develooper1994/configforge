@@ -59,7 +59,8 @@ KILLED = frozenset({FAILED, TIMEDOUT, CRASHED, ABNORMAL_EXIT, FAIL_FAST})
 # (run 48635529227: about 540, 187 and 161 minutes; a mutant that hangs waits
 # ten times the warm-up), and other unit tests reach the same sources.
 # test_reader_corpus likewise (run 48725490186: unfinished after 135
-# minutes alone); the reader tests of each format reach its sources.
+# minutes alone), and test_text_escape (run 48796918357: unfinished
+# after 158 minutes alone); the reader and text tests reach their sources.
 SKIPPED = frozenset(
     {
         "unit.test_lanes_swar_all",
@@ -67,6 +68,7 @@ SKIPPED = frozenset(
         "unit.test_marker",
         "unit.test_live",
         "unit.test_reader_corpus",
+        "unit.test_text_escape",
     }
 )
 DEFAULT_COST = 60
