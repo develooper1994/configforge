@@ -802,7 +802,6 @@ PROPERTIES_CASES = (
     ("unicode-escape-bad-digit", "a=" + _U + "00zz\n", None),
     ("utf8-value", "a=é中\n", None),
     ("utf8-key", "é=1\n", None),
-    ("bom-first-line", "\ufeffa=1\n", None),
     ("duplicate-key", "a=1\na=2\n", None),
     ("crlf", "a=1\r\nb=2\r\n", None),
     ("lone-cr", "a=1\rb=2\r", None),
@@ -826,6 +825,8 @@ PROPERTIES_CASES = (
     ("invalid-utf8", b"a=\xff\n", None),
     ("empty-key-equals", "=v\n", 'the key space has no empty key (D-24); Java reads the key ""'),
     ("empty-key-colon", ":v\n", 'the key space has no empty key (D-24); Java reads the key ""'),
+    ("bom-first-line", "\ufeffa=1\n",
+     "a leading UTF-8 byte-order mark is skipped (D-108); Java keeps U+FEFF in the first key"),
     ("lone-surrogate-escape", "a=" + _U + "d800x\n",
      "a surrogate escape that is half a pair is refused; Java keeps a lone surrogate char"),
 )
@@ -896,10 +897,8 @@ def check_properties_java(conform, floor_path, java):
     wrong, design = [], []
     good, total = properties_java(conform, wrong, design, java)
     min_good, min_total = floors(floor_path)["properties-java"]
-    # Java includes U+FEFF in the key; ConfigForge consumes the BOM (D-108).
-    expected = [("bom-first-line", {"\ufeffa": "1"}, {"a": "1"})]
     print(f"properties-java: {good}/{total}; {len(design)} designed cases")
-    if wrong != expected or any(agree for _, _, agree in design):
+    if wrong or any(agree for _, _, agree in design):
         print(f"properties-java: unexpected differences: {wrong!r}; {design!r}")
         return 1
     return int(good < min_good or total < min_total)
