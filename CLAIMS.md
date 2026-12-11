@@ -124,6 +124,7 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | Y-14 | Claude-Platform | claude/Y-14 | 2026-12-11 | working: 2.3.0 card; branch and PR, merged only after v2.1.0 ships |
 | P-8 | Claude-Platform | claude/P-8 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
 | P-10 | Claude-Platform | claude/P-10 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
+| yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
