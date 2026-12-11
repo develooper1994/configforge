@@ -526,7 +526,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: nothing
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (9638708)
 * **decided**:
   * **The facts first**: run the input through both builds with `codec dump` (the default build, and one with `-DCF_YAML_BACKEND=libyaml`) and write under notes the events each gives: the anchor's name and the node after it.
   * **The rule that decides**: YAML 1.2.2 6.9.2: `ns-anchor-char` is `ns-char` minus the flow indicators `,[]{}`, so `?` and `-` belong to an anchor's name and `&----------?---` is one anchor, named `----------?---`, on an empty node (7.2, `e-scalar`). A document whose only node is an anchored empty scalar is then the same as an empty document for this library: `yaml_scalar` in `lib/serialize/src/yaml.c` accepts an empty plain untagged scalar at the top as an empty configuration, and an anchor changes nothing a configuration can see (D-63: anchors only replay events).
