@@ -14,6 +14,7 @@ Items of the Roadmap marked 🟩: on `main` and verified, not in a published ver
 
 ## Ideas
 
+<a id="sizes-predicted-then-checked-2026-11-06-068e065-dea83f0"></a>
 ### 🟩 Sizes predicted, then checked (2026-11-06; 068e065, dea83f0)
 
 Reading a file starts with a 4 KB buffer and doubles it, copying each
