@@ -165,7 +165,7 @@ if(CF_WITH_YAML)
   if(CF_LIBYAML_INCLUDE_DIR AND CF_LIBYAML_LIBRARY)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_yamldiff"
          "a: 1\nb: [x, y]\nc:\n  d: \"e\"\n")
-    add_executable(fuzz_yamldiff yamldiff.c yamldiff_builtin.c
+    add_executable(fuzz_yamldiff yamldiff.c diff_known.c yamldiff_builtin.c
                                  yamldiff_libyaml.c)
     target_include_directories(
       fuzz_yamldiff PRIVATE ${CF_LIBYAML_INCLUDE_DIR}
@@ -191,7 +191,7 @@ if(CF_WITH_YAML)
     string(REGEX REPLACE "[^\n]*did not find expected ',' or '}'[^\n]*\n" "" yd_rules
                          "${yd_rules}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules.known" "${yd_rules}")
-    add_executable(fuzz_yamldiff_rules yamldiff.c yamldiff_builtin.c
+    add_executable(fuzz_yamldiff_rules yamldiff.c diff_known.c yamldiff_builtin.c
                                        yamldiff_libyaml.c)
     target_include_directories(
       fuzz_yamldiff_rules PRIVATE ${CF_LIBYAML_INCLUDE_DIR}
