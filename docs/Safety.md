@@ -125,6 +125,7 @@ or read memory never written (`tests/eva`, `verify -DEXTRA=eva`, the
 | ------- | ------ |
 | `eva_port.c` | every export of `lib/port/port.c` and its inline helpers |
 | `eva_numeric.c` | `cf_text_to_i64`, `cf_text_to_u64`, `cf_infer_scalar` (the integer half of `lib/numeric`) |
+| `eva_numeric_float.c` | `cf_text_to_f64` over every text of up to 64 bytes, `cf_f64_from_bits`, `cf_f64_from_f16_bits`, `cf_f64_from_f32_bits` over every pattern (the float readers of `lib/numeric`) |
 | `eva_base.c` | `lib/base`'s keys, errors and values |
 | `eva_alloc.c` | the growing arena |
 | `eva_arena_fixed.c` | the arena over a caller's fixed buffer, at every alignment |
@@ -133,11 +134,14 @@ An alarm is not a fault until it is shown to be one, and EVA's are often
 its own imprecision. `scripts/check/eva.cmake` runs every harness from
 scratch and fails on an alarm that `.eva-accepted.txt` does not list, and
 on an entry there that no alarm matches; each entry (a file, a function,
-an alarm kind) follows its reason. Today 33 are accepted: two on Frama-C's
-own contract for `__atomic_load_n` (`port.c`), one where `error.c` copies
-what `cf_vfmt` terminated (EVA's loop abstraction loses the terminator),
-two on `cf_wipe`'s memset through a volatile pointer (kept so the compiler
-cannot drop the wipe), and the rest in the arena: `cf_arena_free` reading
+an alarm kind) follows its reason. Today 45 are accepted: two on Frama-C's
+own contract for `__atomic_load_n` (`port.c`), thirteen in the float
+readers (D-154: the big integer's limbs, whose count EVA does not tie to
+the limbs written; the exponent's digits, whose range EVA loses through
+`cf_is_digit`; `ldexp` reaching the infinity that `cf_text_to_f64`
+refuses; and the bit conversions' non-finite results, which they return
+by design), two on `cf_wipe`'s memset through a volatile pointer (kept so
+the compiler cannot drop the wipe), and the rest in the arena: `cf_arena_free` reading
 each block's next before releasing it, `cf_arena_fixed` aligning the
 caller's buffer through an integer that EVA does not link back to the
 pointer (every access after it inherits the alarm), and `cf_block`'s
@@ -149,7 +153,7 @@ it is used for. It is kept on purpose.
 arena at offsets 1 to 15 under the sanitizers, where EVA cannot follow the
 alignment.
 
-The float half of `lib/numeric` is outside these harnesses (below).
+The float printer of `lib/numeric` is outside these harnesses (below).
 
 ## Memory that runs out
 
@@ -220,7 +224,7 @@ false, and the program closes the socket.
 
 ## Not yet proven
 
-The floating point parser and printer, the blob's file reader, the
+The floating point printer, the blob's file reader, the
 codecs' tokenizers (the INI reader first), and
 `cf_live`'s ticket lock (that it excludes, and always admits). Each is
 covered by the sanitizers, fuzzing and its tests, and none is claimed as
