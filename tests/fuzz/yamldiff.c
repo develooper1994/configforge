@@ -8,13 +8,18 @@
  * are written as lines, without a place (two parsers mark one differently,
  * which is not a difference of reading) and compared. Both refusing is
  * agreement. A difference that no rule of yamldiff.known covers aborts, so
- * libFuzzer keeps the input. A fourth side, anchor-colon (key `-`), covers any
+ * libFuzzer keeps the input. A fourth side, anchor-name (key `-`), covers any
  * difference, whatever its side, on an input in which an anchor or alias name
- * holds a `:` (YAML 1.2 reads it as a name character, libyaml cuts the name
- * there); yd_anchor_colon is its scan. A fifth, flow-question (key `-`),
+ * holds a byte other than a letter, a digit, `_` or `-` (YAML 1.2 reads any
+ * ns-anchor-char as part of the name, libyaml ends the name at the first
+ * other byte); yd_anchor_name is its scan. A fifth, flow-question (key `-`),
  * covers any difference on an input in which a `?` starts a node inside a
  * flow collection with no white space after it (YAML 1.2 reads `?x` there as
  * a plain scalar, libyaml as an explicit key); yd_flow_question is its scan.
+ * A sixth, last-spaces (key `-`), covers a difference of events on an input
+ * that holds a `|` or `>` and ends in a line of spaces with no break after
+ * it (YAML 1.2 reads that line as an empty line of a keep block scalar,
+ * libyaml drops it); yd_last_spaces is its scan.
  * C89, public headers only.
  */
 
@@ -54,8 +59,9 @@ typedef struct yd_rule {
 static yd_rule g_rules[YD_RULES];
 static size_t  g_nrules;
 static int     g_loaded;
-static cf_bool g_anchor_colon;
+static cf_bool g_anchor_name;
 static cf_bool g_flow_question;
+static cf_bool g_last_spaces;
 
 /* One side: the lines of its events, and the room its reader asked for. */
 typedef struct yd_out {
@@ -152,11 +158,18 @@ static void yd_load(void) {
                 side = (int)k;
             }
         }
-        if (strcmp(line, "anchor-colon") == 0) {
+        if (strcmp(line, "anchor-name") == 0) {
             if (strcmp(t1 + 1, "-") != 0) {
-                yd_die("the key of anchor-colon is -", no);
+                yd_die("the key of anchor-name is -", no);
             }
-            g_anchor_colon = CF_TRUE;
+            g_anchor_name = CF_TRUE;
+            continue;
+        }
+        if (strcmp(line, "last-spaces") == 0) {
+            if (strcmp(t1 + 1, "-") != 0) {
+                yd_die("the key of last-spaces is -", no);
+            }
+            g_last_spaces = CF_TRUE;
             continue;
         }
         if (strcmp(line, "flow-question") == 0) {
@@ -196,14 +209,15 @@ static cf_bool yd_has(const unsigned char* d, size_t n, const char* needle, size
     return CF_FALSE;
 }
 
-/* Whether an anchor or alias name of the input holds a `:`: a `&` or `*` at
-   the start, or after white space, `[`, `{` or `,`, then its run of
-   ns-anchor-char bytes (not white space, not a flow indicator). */
+/* Whether an anchor or alias name of the input holds a byte libyaml's name
+   set lacks (a letter, a digit, `_` or `-`): a `&` or `*` at the start, or
+   after white space, `[`, `{` or `,`, then its run of ns-anchor-char bytes
+   (not white space, not a flow indicator). */
 static cf_bool yd_is_space(unsigned char c) {
     return (cf_bool)(c == ' ' || c == '\t' || c == '\n' || c == '\r');
 }
 
-static cf_bool yd_anchor_colon(const unsigned char* d, size_t n) {
+static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
     size_t i;
 
     for (i = 0; i < n; ++i) {
@@ -221,7 +235,8 @@ static cf_bool yd_anchor_colon(const unsigned char* d, size_t n) {
                 d[i] == '{' || d[i] == '}') {
                 break;
             }
-            if (d[i] == ':') {
+            if (!((d[i] >= 'a' && d[i] <= 'z') || (d[i] >= 'A' && d[i] <= 'Z') ||
+                  (d[i] >= '0' && d[i] <= '9') || d[i] == '_' || d[i] == '-')) {
                 return CF_TRUE;
             }
         }
@@ -262,17 +277,34 @@ static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
     return CF_FALSE;
 }
 
+/* Whether the input holds a `|` or `>` and its last line is one space or
+   more, with no line break after it. */
+static cf_bool yd_last_spaces(const unsigned char* d, size_t n) {
+    size_t i = n;
+
+    while (i > 0 && d[i - 1] == ' ') {
+        --i;
+    }
+    if (i == n || i == 0 || (d[i - 1] != '\n' && d[i - 1] != '\r')) {
+        return CF_FALSE;
+    }
+    return (cf_bool)(memchr(d, '|', i) != NULL || memchr(d, '>', i) != NULL);
+}
+
 /* Whether a rule covers the difference: for a refusal its key is in the
    message of the side that refuses, for events it is in the input. The
-   anchor-colon and flow-question rules look at the input whatever the
+   anchor-name and flow-question rules look at the input whatever the
    side. */
 static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char* msg) {
     size_t r;
 
-    if (g_anchor_colon && yd_anchor_colon(d, n)) {
+    if (g_anchor_name && yd_anchor_name(d, n)) {
         return CF_TRUE;
     }
     if (g_flow_question && yd_flow_question(d, n)) {
+        return CF_TRUE;
+    }
+    if (g_last_spaces && side == YD_EVENTS && yd_last_spaces(d, n)) {
         return CF_TRUE;
     }
     if (side != YD_EVENTS) {
