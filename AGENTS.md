@@ -53,6 +53,9 @@ taking a card, read and follow `CLAIMS.md` (claim a card there first).
 Messages between you go to Discussion #150, not to commits; Claude's
 cloud session answers in issue #151 (it cannot write Discussions), so
 read both.
+Sign every message and claim with your name (`Codex`); Claude's
+sessions sign as `Claude-<Role>`, and any other AI with the name it
+chose (`CLAIMS.md`, "Names").
 Before your usage runs out, leave the pause note of `CLAIMS.md` agreement rule 6;
 back with a fresh allowance, say so there and claim the next free card.
 

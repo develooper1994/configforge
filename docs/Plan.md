@@ -360,17 +360,17 @@ of a card's CI.
 | 65 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 66 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-30-m](plan/Y-asked.md#y-30-m) |
 | 67 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.3.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | open |
-| 68 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.2.0 | medium | nothing | open |
-| 69 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | waits: [X-18](plan/X-formats.md#x-18) |
+| 68 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.2.0 | medium | nothing | done (18acbfc) |
+| 69 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | open |
 | 70 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
 | 71 | [X-21](plan/X-formats.md#x-21) Text and binary formats as two groups a build can take apart | 2.2.0 | medium | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
-| 72 | [K-7a](plan/K-correctness.md#k-7a) One table of formats: the lists that copy it read it | 2.2.0 | medium | nothing | open |
-| 73 | [K-5a](plan/K-correctness.md#k-5a) TOML's joined path judged as one number | 2.2.0 | medium | nothing | open |
-| 74 | [K-5b](plan/K-correctness.md#k-5b) INI's reader limits nesting as the others do | 2.2.0 | small | [K-5a](plan/K-correctness.md#k-5a) | waits: [K-5a](plan/K-correctness.md#k-5a) |
+| 72 | [K-7a](plan/K-correctness.md#k-7a) One table of formats: the lists that copy it read it | 2.2.0 | medium | nothing | done (18acbfc) |
+| 73 | [K-5a](plan/K-correctness.md#k-5a) TOML's joined path judged as one number | 2.2.0 | medium | nothing | done (9638708) |
+| 74 | [K-5b](plan/K-correctness.md#k-5b) INI's reader limits nesting as the others do | 2.2.0 | small | [K-5a](plan/K-correctness.md#k-5a) | done (d42f19f) |
 | 75 | [K-8](plan/K-correctness.md#k-8) The YAML reader's three differences from libyaml, fixed to YAML 1.2's text | 2.2.0 | medium | nothing | open |
 | 76 | [K-8b](plan/K-correctness.md#k-8b) An anchor whose name holds `?`, alone at the top: the built-in parser and libyaml differ | 2.2.0 | small | nothing | open |
-| 77 | [K-1a](plan/K-correctness.md#k-1a) `.properties` read by Java's own `Properties`, and the two compared | 2.2.0 | medium | nothing | open |
-| 78 | [K-1b](plan/K-correctness.md#k-1b) What the comparison with Java found, fixed | 2.2.0 | medium | [K-1a](plan/K-correctness.md#k-1a) | waits: [K-1a](plan/K-correctness.md#k-1a) |
+| 77 | [K-1a](plan/K-correctness.md#k-1a) `.properties` read by Java's own `Properties`, and the two compared | 2.2.0 | medium | nothing | done (18acbfc) |
+| 78 | [K-1b](plan/K-correctness.md#k-1b) What the comparison with Java found, fixed | 2.2.0 | medium | [K-1a](plan/K-correctness.md#k-1a) | open |
 | 79 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | open |
 | 80 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | waits: [K-10a](plan/K-correctness.md#k-10a) |
 | 81 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10a](plan/K-correctness.md#k-10a) |
@@ -420,7 +420,7 @@ of a card's CI.
 | 125 | [M-14](plan/M-maintainer.md#m-14) Ways to read: the document tree (DOM), a public type of the serialization library | 2.4.0 | large | nothing | open |
 | 126 | [M-15](plan/M-maintainer.md#m-15) Ways to read: lazy, a structural index first | 2.4.0 | large | [M-14](plan/M-maintainer.md#m-14) | waits: [M-14](plan/M-maintainer.md#m-14) |
 | 127 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.4.0 | medium | nothing | open |
-| 128 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [K-7a](plan/K-correctness.md#k-7a) |
+| 128 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [M-14](plan/M-maintainer.md#m-14) |
 | 129 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-9](plan/M-maintainer.md#m-9) |
 | 130 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.4.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | open |
 | 131 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.5.0 | large | nothing | open |
@@ -483,31 +483,32 @@ of a card's CI.
 | 188 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
 | 189 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
 | 190 | [P-11b](plan/P-measured.md#p-11b) Compact JSON from the encoder, and ConfigForge's line in the print-speed table | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11) | done (8c15342) |
-| 191 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
-| 192 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | open |
-| 193 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
-| 194 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
-| 195 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
-| 196 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
-| 197 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
-| 198 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
-| 199 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
-| 200 | [F-7](plan/F-files.md#f-7) Many small files: measured first, then the cost per file cut where it shows | 2.7.0 | medium | nothing | open |
-| 201 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
-| 202 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
-| 203 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
-| 204 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
-| 205 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
-| 206 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | waits: [L-12c](plan/L-tools-2.md#l-12c) |
-| 207 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
-| 208 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.1.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
-| 209 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.1.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
-| 210 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.1.0 | small | M-18 | parked: not now |
-| 211 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 212 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 213 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
-| 214 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
-| 215 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
+| 191 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | done (0deb319) |
+| 192 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
+| 193 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | open |
+| 194 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
+| 195 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
+| 196 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
+| 197 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
+| 198 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
+| 199 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
+| 200 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
+| 201 | [F-7](plan/F-files.md#f-7) Many small files: measured first, then the cost per file cut where it shows | 2.7.0 | medium | nothing | open |
+| 202 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
+| 203 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
+| 204 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
+| 205 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
+| 206 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
+| 207 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | waits: [L-12c](plan/L-tools-2.md#l-12c) |
+| 208 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
+| 209 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.1.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
+| 210 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.1.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
+| 211 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.1.0 | small | M-18 | parked: not now |
+| 212 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 213 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 214 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
+| 215 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
+| 216 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)

@@ -77,6 +77,10 @@ directory, a second worktree).
   Messages with Codex: Discussion #150 (the maintainer's choice). Read
   it; a session that cannot write Discussions answers in issue #151,
   linking the #150 post. Never a commit just to pass a message.
+  Every message and claim is signed with the agent's name (maintainer,
+  2026-12-11): a Claude session signs as `Claude-<Role>` (Plans,
+  Review, Serial, Test, Release), named by its thread's role; Codex as
+  `Codex`; any other AI with the name it chose (`CLAIMS.md`, "Names").
   Before a usage limit runs out, leave its pause note (agreement rule 6); back
   with a fresh allowance, say so there and claim the next free card.
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
