@@ -241,7 +241,7 @@ resolved the configuration (section 6).
 configforge doctor pull [--timeout <seconds>] [--max-size <bytes>] <target>
     read a value-blind report from a running program and write it to stdout
     target: unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>
-    (Windows 10 and later: unix:<path> only)
+    (on Windows: Windows 10 and later)
 
 configforge doctor explain <key> [--report R]
     single key, full candidate chain, selection reason

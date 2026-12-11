@@ -885,7 +885,7 @@ feature is only a macro that is empty under C89.
 * **needs**: nothing
 * **size**: large
 * **version**: 2.2.0
-* **status**: done (f54b7e0)
+* **status**: open
 * **decided**:
   * **Options (D-220).** `typedef struct cf_number_options { size_t size; cf_bool keep_text; int underflow; int nonfinite; } cf_number_options;` in `configforge.h`; `CF_API void cf_number_options_init(cf_number_options* o)` sets `size` and the defaults (K-11a's convention), which are today's behaviour: `keep_text` `CF_FALSE` (default), `underflow` `CF_UNDERFLOW_ZERO` (default; K-10b), `nonfinite` `CF_NONFINITE_REFUSE` (default; K-10b). `cf_builder_numbers(b, const cf_number_options* o)`; NULL is the defaults. This card adds the struct with all three fields; K-10b gives the last two their effect.
   * **The text.** `CF_API const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len);` returns the literal (sign, digits, point, exponent, as the document spelt it, underscores of TOML kept) for a value of type int or real, NUL-terminated; NULL when the key is absent, not a number, or `keep_text` was off. A number from a binary format (CBOR, MessagePack, TLV) or from a default has no literal: the text is the shortest form that reads back exactly (`cf_f64_to_text`, or the decimal integer).
@@ -904,13 +904,6 @@ feature is only a macro that is empty under C89.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; every existing test unchanged.
 * **stop if**: carrying the literal needs a change to a public sink callback's signature (that is a break: 2.0.0's, reported); the arena grows with the defaults.
 * **docs**: `CHANGELOG.md` under the newest unreleased heading, "### Added": `cf_number_options` and `cf_get_number_text` (K-10a); D-number: the next free one, "A number's text kept on request; defaults unchanged".
-* **Organiser's answers** (the worker, by the card's rules, 2026-12-07):
-  * The literal travels on a new last member of `cf_doc_sink`, `number(ctx, name, n, v, text, len, at)`, size-gated as `reserve_work` and `key_limit` were (D-51); a reader calls it through the internal `cf_sink_number`, which falls back to `scalar` for a sink without it. No existing callback's signature changes, so the card's "stop if" does not apply. JSON, JSON5 and TOML send it; YAML, INI, .properties and the environment are textual, and their text is the literal (kept when it reads back as the value).
-  * The texts live in a per-candidate array in the key space (`cf_keyspace.number_text`, by insertion order), allocated only when `keep_text` is on; with it off the arena is byte for byte the same (the test compares no call, the defaults and NULL). The struct gains one pointer.
-  * No literal (CBOR, MessagePack, TLV, a default, a `${}` result, a unit's text such as `1h30m`, a JSON pointer's `$import`, a renamed key): the shortest form, `cf_f64_to_text` or the decimal integer.
-  * The builder stores `keep_text` only; `underflow` and `nonfinite` are accepted and wait for K-10b. A derived configuration keeps `keep_text`.
-  * `test_reason.c`'s full initializer of `cf_doc_sink` gained the new member (`NULL`): -Wmissing-field-initializers; no check changed. `compose.c` now zeroes its sink, which it did not.
-* **notes** (2026-12-07): stopped at the turn limit after step 3. Left: step 4 (Python `Config.number_text`, Rust `Config::number_text`, C++ `cf::config::number_text`, a way to set the option from each, their tests; Guide "Numbers beyond double"), step 5 (CHANGELOG under 2.1.0 "### Added", D-241 in docs/Decisions.md, the final commit message).
 
 <a id="k-10b"></a>
 ## K-10b - Underflow and infinity as options, the defaults as today

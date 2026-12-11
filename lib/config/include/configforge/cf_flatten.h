@@ -99,13 +99,6 @@ typedef struct cf_flatten {
     /* An extension of the document syntax (D-228): NULL, the default, reads
        every member as a member. */
     const struct cf_flatten_hook* hook;
-
-    /* The literal of the number the sink's number event is passing on to
-       scalar, for that one call (D-241); NULL otherwise. Held here rather
-       than passed down so that scalar stays one frame: an include nests
-       a reader per level. */
-    const char* lit;
-    size_t      litlen;
 } cf_flatten;
 
 #if CF_INTERNAL_API

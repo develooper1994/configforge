@@ -226,11 +226,6 @@ typedef struct cf_keyspace {
     size_t key_limit;
     size_t text_limit;
 
-    /* Each candidate's number literal, by insertion order, as many as
-       there is room for candidates (D-241): NULL, and no byte spent,
-       unless the builder kept the texts (cfi_ks_keep_numbers). */
-    struct cf_number_lit* number_text;
-
     /* The `expr` extension (Y-41-m): the evaluator a source that has it on
        hands over (the core knows no bridge), the bound on one expression's
        operations for the source being read (0: none; each candidate it adds
@@ -319,21 +314,6 @@ size_t          cfi_ks_key_limit(const cf_keyspace* ks);
 void            cfi_ks_limits(cf_keyspace* ks, size_t key_limit, size_t text_limit);
 const cf_error* cfi_ks_refusal(const cf_keyspace* ks);
 void            cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n);
-
-/* Internal (D-241): keep the numbers' literals from now on; CF_FALSE when
-   the arena has no room. A number with its literal, recorded as
-   cf_ks_add_authored records it, the literal kept when the space keeps
-   them. A candidate's literal and whether a typed reader gave it (else it
-   is the text a textual source wrote); NULL for none. Setting one copies
-   `text` into the arena. */
-cf_bool cfi_ks_keep_numbers(cf_keyspace* ks);
-cf_bool cfi_ks_add_number(cf_keyspace* ks, const char* key, size_t keylen, int source,
-                          const cf_value* value, const char* text, size_t len,
-                          const char* at);
-const char* cfi_ks_number_text(const cf_keyspace* ks, const cf_candidate* c,
-                               cf_bool* typed);
-cf_bool cfi_ks_set_number_text(cf_keyspace* ks, const cf_candidate* c, const char* text,
-                               size_t len);
 
 /* Record a definition's default (CF_CAND_DEFAULT).
    Guarantee: basic. As cf_ks_add. */

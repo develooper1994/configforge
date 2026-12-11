@@ -8,7 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - `${= ...}` simple expressions in strings, off by default (Y-41-m, D-228).
-- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m).
+- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m); `http://` and `tcp:` targets there over Winsock (C-10d-m).
 - The README's speed lines are written by `scripts/bench/lead.py` from the weekly benchmark's numbers, wins first and losses after (D-168, P-12).
 - `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
 - Every decision is traced to its tests (L-26b).
@@ -31,7 +31,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge gen` writes a section 1 man page and TOML and YAML sample files from JSON Schema (C-6b, D-119).
 - The Guide shows one snapshot per request, SIGHUP reload, a snapshot built before a single-threaded fork, and a private image handoff to an exec'd child, with C examples and a fork regression test (Y-7).
 - `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
-- `cf_number_options`, `cf_builder_numbers` and `cf_get_number_text`: a number's literal kept on request, with `number_text` in the Python, Rust and C++ bindings (K-10a, D-241).
 - `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
 - `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
 - `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).
@@ -56,8 +55,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A deprecated key's definition can carry a migration (`cf_def.migrate`, C-9): a function run on each value written under the old name, whose result reaches the new key at the same rank, so `timeout_s = 30` becomes `timeout_ms` 30000; `explain()` says `(from timeout_s, converted)`; `examples/c/migration.c` shows it (D-122)
 - `cf_serve_report` and `cf_serve_options_init` (experimental in 2.1, C-10a, D-123): one HTTP/1.0 `GET /report` answered on a socket the program's own loop accepted, with the value-blind report; no thread, no state, POSIX
 - `configforge doctor pull unix:<path>` (C-10b) asks a running program for its value-blind report over a socket and writes it to standard output. `examples/c/serve.c` answers it from a `poll` loop with `cf_serve_report`.
-- On POSIX, `configforge doctor pull` also accepts `http://` and `tcp:` targets
-  on loopback or a private network, with `--timeout` and `--max-size` on all
+- On POSIX and on Windows 10 and later, `configforge doctor pull` also accepts
+  `http://` and `tcp:` targets on loopback or a private network, with `--timeout` and `--max-size` on all
   three target forms (C-10d-m).
 - The CERT C matrix (docs/compliance/Cert.md): every rule with how it is checked, held by gate.cert (D-236).
 - The Guide's "At the same time": what is guarded for threads, for several programs and one file, and for a reader of a file being written (Y-1).
@@ -72,7 +71,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - The Roadmap's finished items are on `docs/Done.md` (G-2).
 - `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
-- The writers are files of their own and a read-only build links none (X-19, D-150).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
 - a TOML key line whose header path and dotted key together exceed `CF_KEY_MAX - 2` bytes is refused by name (`CF_REASON_TOO_LONG`, "the key is too long"); it was read before and refused later by the key space, and `cf_format_limits("toml")` is now exact (K-5a, D-109)
 - `cf_live_generation` reads an atomic and takes no lock (Y-10, D-192)

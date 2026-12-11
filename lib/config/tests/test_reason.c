@@ -255,8 +255,7 @@ static const cf_doc_sink accepting = {sizeof(cf_doc_sink),
                                       NULL,
                                       NULL,
                                       NULL,
-                                      0,
-                                      NULL};
+                                      0};
 
 typedef struct reason_row {
     const char* format;

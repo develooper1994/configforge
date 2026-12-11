@@ -440,7 +440,6 @@ static const char* pull_parse_target(struct pull_target* target, const char* tex
     return "use unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>";
 }
 
-#if CF_PLATFORM_POSIX
 static int pull_private_ipv4(const unsigned char* ip) {
     return ip[0] == 127U || ip[0] == 10U ||
            (ip[0] == 172U && ip[1] >= 16U && ip[1] <= 31U) ||
@@ -467,6 +466,7 @@ static int pull_private(const struct addrinfo* entry) {
     return 0;
 }
 
+#if CF_PLATFORM_POSIX
 static int pull_open(const struct sockaddr* addr, socklen_t size,
                      const struct timespec* start, int timeout_ms, int* status) {
     int fd = socket(addr->sa_family, SOCK_STREAM, 0);
@@ -553,6 +553,116 @@ static int pull_unix(const struct pull_target*  target,
         return pull_cannot_start();
     }
     return pull_connected((int)s, target, options, timeout_ms);
+}
+
+/* One deadline from start is shared by all the attempts, as on POSIX. The
+   socket is non-blocking for the connect only: the reads and writes after it
+   bound their own waits (cf_platform_fd_read and cf_platform_fd_write). */
+static int pull_connect_within(SOCKET s, const struct addrinfo* entry, ULONGLONG start,
+                               int timeout_ms) {
+    u_long    mode  = 1;
+    int       error = 0;
+    int       size  = (int)sizeof error;
+    WSAPOLLFD pending;
+
+    if (ioctlsocket(s, (long)FIONBIO, &mode) != 0) {
+        return WSAGetLastError();
+    }
+    if (connect(s, entry->ai_addr, (int)entry->ai_addrlen) != 0) {
+        int left = -1;
+
+        error = WSAGetLastError();
+        if (error != WSAEWOULDBLOCK) {
+            return error;
+        }
+        if (timeout_ms >= 0) {
+            ULONGLONG spent = GetTickCount64() - start;
+            left            = spent >= (ULONGLONG)timeout_ms
+                                  ? 0
+                                  : (int)((ULONGLONG)timeout_ms - spent);
+        }
+        pending.fd      = s;
+        pending.events  = POLLWRNORM;
+        pending.revents = 0;
+        switch (left == 0 ? 0 : WSAPoll(&pending, 1, left)) {
+        case 0:
+            return WSAETIMEDOUT;
+        case 1:
+            break;
+        default:
+            return WSAGetLastError();
+        }
+        if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&error, &size) != 0) {
+            return WSAGetLastError();
+        }
+        if (error != 0) {
+            return error;
+        }
+    }
+    mode = 0;
+    return ioctlsocket(s, (long)FIONBIO, &mode) != 0 ? WSAGetLastError() : 0;
+}
+
+/* The same addresses, refusals and messages as POSIX, with Winsock's text. */
+static int pull_network(const struct pull_target*  target,
+                        const struct pull_options* options, int timeout_ms) {
+    struct addrinfo        hints;
+    struct addrinfo*       results = NULL;
+    const struct addrinfo* entry;
+    char                   reason[256];
+    ULONGLONG              start;
+    SOCKET                 s      = INVALID_SOCKET;
+    int                    status = 2;
+    int                    error  = 0;
+    int                    resolved;
+
+    memset(&hints, 0, sizeof hints);
+    hints.ai_family   = target->literal_v6 ? AF_INET6 : AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+    hints.ai_flags    = AI_NUMERICSERV | (target->literal_v6 ? AI_NUMERICHOST : 0);
+    resolved          = getaddrinfo(target->host, target->service, &hints, &results);
+    if (resolved != 0) {
+        return pull_connection_refused(
+            target->text, pull_wsa_text(resolved, reason, (DWORD)sizeof reason), 2);
+    }
+    start = GetTickCount64();
+    for (entry = results; entry != NULL; entry = entry->ai_next) {
+        if (pull_private(entry)) {
+            s = socket(entry->ai_family, SOCK_STREAM, 0);
+            if (s == INVALID_SOCKET) {
+                error  = WSAGetLastError();
+                status = 3;
+                continue;
+            }
+            status = 2;
+            error  = pull_connect_within(s, entry, start, timeout_ms);
+            if (error == 0) {
+                break;
+            }
+            (void)closesocket(s);
+            s = INVALID_SOCKET;
+            if (error == WSAETIMEDOUT) {
+                break;
+            }
+        }
+    }
+    freeaddrinfo(results);
+    if (s != INVALID_SOCKET) {
+        if (PULL_SOCK((int)s) != s) {
+            (void)closesocket(s);
+            return pull_cannot_start();
+        }
+        return pull_connected((int)s, target, options, timeout_ms);
+    }
+    if (error == WSAETIMEDOUT) {
+        return pull_timeout(options->seconds);
+    }
+    return pull_connection_refused(
+        target->text,
+        error == 0 ? "not a private address"
+                   : pull_wsa_text(error, reason, (DWORD)sizeof reason),
+        status);
 }
 #else
 static int pull_unix(const struct pull_target*  target,
@@ -651,17 +761,14 @@ int doctor_pull(int argc, char** argv) {
     }
     timeout_ms = options.seconds == 0 ? -1 : (int)(options.seconds * 1000UL);
 #if CF_PLATFORM_WIN32
-    if (!target.local_socket) {
-        return pull_refuse(
-            "http:// and tcp: targets need a POSIX system; use unix:<path>");
-    }
     {
         WSADATA wsa;
         int     status;
         if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
             return pull_cannot_start();
         }
-        status = pull_unix(&target, &options, timeout_ms);
+        status = target.local_socket ? pull_unix(&target, &options, timeout_ms)
+                                     : pull_network(&target, &options, timeout_ms);
         (void)WSACleanup();
         return status;
     }

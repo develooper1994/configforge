@@ -249,9 +249,12 @@ function(configforge_add_gates tgt)
     if(CF_TEST_PROPERTIES_JAVA)
       list(APPEND trace_scopes properties-java)
     endif()
-    # The Doctor tests select their Unix transports only with JSON and reports.
-    if(UNIX AND CF_WITH_JSON AND CF_WITH_REPORT)
-      list(APPEND trace_scopes unix-doctor-report)
+    # doctor.pull and doctor.pull.tcp: with JSON and reports, on Unix and on
+    # Windows (tests/doctor/CMakeLists.txt registers them there).
+    if((UNIX OR WIN32)
+       AND CF_WITH_JSON
+       AND CF_WITH_REPORT)
+      list(APPEND trace_scopes doctor-report)
     endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)

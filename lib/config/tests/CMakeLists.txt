@@ -52,7 +52,6 @@ set(CF_UNIT_TESTS
     test_marker
     test_digestkey
     test_sizing
-    test_number_text
     test_secretlike
     test_diff
     test_schema

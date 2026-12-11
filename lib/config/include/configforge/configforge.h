@@ -718,33 +718,6 @@ CF_NODISCARD CF_API cf_bool cf_builder_sizing(cf_builder*              b,
    Guarantee: strong. A query; `o` is not written when it returns CF_FALSE. */
 CF_NODISCARD CF_API cf_bool cf_config_sizing(const cf_config* c, cf_sizing_options* o);
 
-/* How numbers are read (D-241). The defaults are the behaviour before
-   the options existed: no text kept, a real below the smallest
-   subnormal read as zero, infinity and NaN refused. */
-#define CF_UNDERFLOW_ZERO 0   /* a real too small for a double reads as 0 */
-#define CF_NONFINITE_REFUSE 0 /* inf and nan are refused */
-
-typedef struct cf_number_options {
-    size_t  size;      /* sizeof(cf_number_options): set by cf_number_options_init */
-    cf_bool keep_text; /* keep each number's literal for cf_get_number_text;
-                          default CF_FALSE */
-    int underflow;     /* default CF_UNDERFLOW_ZERO */
-    int nonfinite;     /* default CF_NONFINITE_REFUSE */
-} cf_number_options;
-
-/* Guarantee: nothrow. */
-CF_API void cf_number_options_init(cf_number_options* o);
-
-/* Sets how what this builder creates reads numbers; the last call wins.
-   NULL options are the defaults. CF_FALSE, with the error held for
-   cf_builder_create, for a NULL builder or options too small to hold
-   `nonfinite` (CF_E_POLICY). A derived configuration keeps its
-   original's keep_text.
-   Guarantee: basic. the builder stays valid and holds its first failure; the
-   options are as they were when they are refused. */
-CF_NODISCARD CF_API cf_bool cf_builder_numbers(cf_builder*              b,
-                                               const cf_number_options* o);
-
 /* Guarantee: strong. The configuration is made apart and published at the end. The
  * builder is consumed whether this succeeds or fails, and the failure is in `err`; no
  * half-made configuration exists. */
@@ -794,19 +767,6 @@ CF_API double cf_get_real(const cf_config* c, const char* key, double fallback);
    Alloc: none. */
 CF_API const char* cf_get_text_n(const cf_config* c, const char* key, size_t* len,
                                  const char* fallback);
-
-/* An int's or a real's literal as its document spelt it (sign, digits,
-   point, exponent, TOML's underscores), NUL-terminated, its length in
-   *len when `len` is not NULL; for a value with no literal (a binary
-   format's, a default, a reference's result, a unit's) the shortest text
-   that reads back exactly. NULL when the key is absent, its value is no
-   number, or the builder did not set cf_number_options.keep_text (D-241).
-   The text lives as long as the configuration.
-   Guarantee: strong. A query; `len` is not written when it returns NULL.
-   Thread: safe.
-   Signal: safe.
-   Alloc: none. */
-CF_API const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len);
 
 /* CF_OK, CF_E_KEY when absent, CF_E_CONVERT on a type mismatch.
    Guarantee: strong. A read; the configuration is untouched and `out` is unspecified

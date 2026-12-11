@@ -429,18 +429,6 @@ class Builder:
         n.lib.cf_builder_unknown(self._live(), policy)
         return self
 
-    def numbers(self, *, keep_text: bool = False) -> Builder:
-        """How numbers are read. ``keep_text=True`` keeps each number's
-        literal for ``Config.number_text`` (needs a library with
-        ``cf_builder_numbers``); the default keeps nothing."""
-        if not n.HAVE_NUMBER_TEXT:
-            raise RuntimeError("numbers needs libconfigforge 2.1 (cf_builder_numbers)")
-        o = n.cf_number_options()
-        n.lib.cf_number_options_init(ctypes.byref(o))
-        o.keep_text = 1 if keep_text else 0
-        n.lib.cf_builder_numbers(self._live(), ctypes.byref(o))
-        return self
-
     def track_reads(self) -> Builder:
         """Record which keys the program reads. Reading a value, ``in`` and
         ``get`` count; iterating keys, explaining and reporting do not, but
@@ -603,16 +591,6 @@ class Config(collections.abc.Mapping):
                                      (type is not int or not isinstance(v, bool))):
             return default
         return v
-
-    def number_text(self, key: str) -> str | None:
-        """The literal of an int or real as its document spelt it, when the
-        builder asked for it (``Builder.numbers(keep_text=True)``); ``None``
-        when the key is absent, not a number, or nothing was kept."""
-        if not n.HAVE_NUMBER_TEXT:
-            raise RuntimeError("number_text needs libconfigforge 2.1 (cf_get_number_text)")
-        ln = ctypes.c_size_t()
-        p = n.lib.cf_get_number_text(self._c, n.encode(key), ctypes.byref(ln))
-        return None if p is None else p[:ln.value].decode("utf-8", "replace")
 
     def _walk(self, prefix: str | None, children: bool) -> list[str]:
         it = n.cf_iter()

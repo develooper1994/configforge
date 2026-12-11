@@ -332,9 +332,6 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     if (textual) {
         ok = cf_ks_add_text(f->ks, f->path, f->plen, f->rank, v->u.t.p, v->u.t.n,
                             at_text);
-    } else if (f->lit != NULL) { /* fl_number's, for this call only (D-241) */
-        ok = cfi_ks_add_number(f->ks, f->path, f->plen, f->rank, v, f->lit, f->litlen,
-                               at_text);
     } else {
         /* Typed, and still written by somebody: a JSON string can
            carry ${ as easily as an environment variable can. */
@@ -344,19 +341,6 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     if (!ok) {
         f->failed = CF_TRUE;
     }
-    return ok;
-}
-
-static cf_bool fl_number(void* ctx, const char* name, size_t n, const cf_value* v,
-                         const char* text, size_t len, const cf_loc* at) {
-    cf_flatten* f = (cf_flatten*)ctx;
-    cf_bool     ok;
-
-    f->lit    = text;
-    f->litlen = len;
-    ok        = fl_scalar(ctx, name, n, v, CF_FALSE, at);
-    f->lit    = NULL;
-    f->litlen = 0;
     return ok;
 }
 
@@ -453,7 +437,6 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->sink.reserve_text = fl_reserve_text;
     f->sink.reserve_work = fl_reserve_work;
     f->sink.key_limit    = ks->key_limit;
-    f->sink.number       = fl_number;
     return CF_TRUE;
 }
 

@@ -438,34 +438,6 @@ int main() {
               std::strcmp(refused.error().reason_name(), "syntax") == 0 &&
               refused.error().line() == 1 && refused.error().column() == 6,
           "JSON reports the missing colon at its position");
-    /* A number's literal, kept on request (K-10a, D-241). */
-#if CF_WITH_REAL
-    const char* const literal = "6.62607015e-34";
-    check(spill(path.c_str(), "{\"a\": 6.62607015e-34}"), "write a JSON real");
-#else
-    const char* const literal = "-0"; /* no reals in this build */
-    check(spill(path.c_str(), "{\"a\": -0}"), "write a JSON integer");
-#endif
-    {
-        cf::Config kept = cf::Builder()
-                              .numbers(true)
-                              .file("n", CF_RANK_USER_FILE, path.c_str())
-                              .create();
-        cf::Config plain =
-            cf::Builder().file("n", CF_RANK_USER_FILE, path.c_str()).create();
-#if CF_CPP17
-        check(kept.number_text("a") == std::string_view(literal),
-              "the literal is kept on request, as a view");
-        check(!kept.number_text("nope") && !plain.number_text("a"),
-              "nullopt for a missing key and for the defaults");
-#else
-        check(kept.number_text("a") != 0 &&
-                  std::strcmp(kept.number_text("a"), literal) == 0,
-              "the literal is kept on request");
-        check(kept.number_text("nope") == 0 && plain.number_text("a") == 0,
-              "NULL for a missing key and for the defaults");
-#endif
-    }
     std::remove(path.c_str());
 #endif
     test_key_rule();

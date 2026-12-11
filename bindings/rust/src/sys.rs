@@ -93,14 +93,6 @@ pub struct cf_file_source_options {
 }
 
 #[repr(C)]
-pub struct cf_number_options {
-    pub size: usize,
-    pub keep_text: cf_bool,
-    pub underflow: c_int,
-    pub nonfinite: c_int,
-}
-
-#[repr(C)]
 pub struct cf_pair {
     pub key: *const c_char,
     pub value: *const c_char,
@@ -392,13 +384,6 @@ extern "C" {
     pub fn cf_builder_define(b: *mut cf_builder, d: *const cf_def) -> cf_bool;
     pub fn cf_builder_open(b: *mut cf_builder, prefix: *const c_char) -> cf_bool;
     pub fn cf_builder_unknown(b: *mut cf_builder, policy: c_int);
-    pub fn cf_number_options_init(o: *mut cf_number_options);
-    pub fn cf_builder_numbers(b: *mut cf_builder, o: *const cf_number_options) -> cf_bool;
-    pub fn cf_get_number_text(
-        c: *const cf_config,
-        key: *const c_char,
-        len: *mut usize,
-    ) -> *const c_char;
     pub fn cf_builder_track_reads(b: *mut cf_builder);
     pub fn cf_tracks_reads(c: *const cf_config) -> cf_bool;
     pub fn cf_was_read(c: *const cf_config, key: *const c_char) -> cf_bool;
