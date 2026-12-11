@@ -110,6 +110,7 @@ no commit just to pass a message.
 | P-11c | Claude | claude/P-11c | 2026-12-10 | waits: #161 (2.1.0 scope, pre-split json.c) and the JSON compact port; code done on claude/P-11c at 8496e4d (unit.serialize_alone, codec tests green), to be rebased onto dev |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
 | C-10d-m | Claude | claude/C-10d-m (#160) | 2026-12-10 | working: Windows http:// and tcp: targets over Winsock, the TCP test cases on Windows |
+| Y-41-m | Claude | claude/Y-41-m | 2026-12-11 | working: simple expressions in strings, off by default |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
