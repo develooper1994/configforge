@@ -33,6 +33,8 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 
+#include "yamldiff_verdict.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,8 +49,6 @@ extern const cf_codec cf_codec_yaml_libyaml;
 int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size);
 
 enum { YD_INPUT_MAX = 8192, YD_OUT_MAX = 262144, YD_RULES = 64, YD_NEEDLE_MAX = 64 };
-
-enum { YD_LIB_REFUSES, YD_BI_REFUSES, YD_EVENTS, YD_SIDES };
 
 static const char* const g_sides[YD_SIDES] = {"lib-refuses", "bi-refuses", "events"};
 
@@ -599,8 +599,8 @@ static void yd_report(const char* side, const unsigned char* d, size_t n, cf_boo
     fprintf(stderr, "\n");
 }
 
-/* The two readers on `d`: the side of their difference, or -1 for none (or
-   for an output too large to compare). */
+/* The two readers on `d`: the side of their difference, YD_AGREE for none,
+   or YD_NOT_COMPARABLE when an output is too large to compare. */
 static int yd_compare(const unsigned char* d, size_t n, yd_out* a, yd_out* b,
                       cf_error* ae, cf_error* be, cf_bool* a_ok, cf_bool* b_ok) {
     cf_blob blob;
@@ -611,7 +611,7 @@ static int yd_compare(const unsigned char* d, size_t n, yd_out* a, yd_out* b,
     *a_ok     = yd_run(&cf_codec_yaml_builtin, &blob, a, ae);
     *b_ok     = yd_run(&cf_codec_yaml_libyaml, &blob, b, be);
     if (a->over || b->over) {
-        return -1;
+        return YD_NOT_COMPARABLE;
     }
     if (*a_ok && !*b_ok) {
         return YD_LIB_REFUSES;
@@ -622,7 +622,7 @@ static int yd_compare(const unsigned char* d, size_t n, yd_out* a, yd_out* b,
     if (*a_ok && (a->n != b->n || memcmp(a->b, b->b, a->n) != 0)) {
         return YD_EVENTS;
     }
-    return -1;
+    return YD_AGREE;
 }
 
 /* Whether `d` shows a difference that no rule covers, the scan sides in `off`
@@ -635,11 +635,13 @@ static cf_bool yd_differs(const unsigned char* d, size_t n, unsigned off, int de
     cf_bool       a_ok;
     cf_bool       b_ok;
     int           side = yd_compare(d, n, &a[depth], &b[depth], &ae, &be, &a_ok, &b_ok);
+    int           covered = 0;
 
-    return (cf_bool)(side >= 0 &&
-                     !yd_covered(side, d, n,
-                                 (side == YD_LIB_REFUSES) ? be.message : ae.message,
-                                 off, depth));
+    if (side >= 0) {
+        covered = (int)yd_covered(
+            side, d, n, (side == YD_LIB_REFUSES) ? be.message : ae.message, off, depth);
+    }
+    return (cf_bool)yd_uncovered(side, covered);
 }
 
 int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {

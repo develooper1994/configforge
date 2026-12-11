@@ -218,6 +218,12 @@ if(CF_WITH_YAML)
       set_tests_properties(fuzz.yamldiff.rules.${name} PROPERTIES LABELS fuzz
                                                                   WILL_FAIL ${fails})
     endforeach()
+    # the verdict on a scan side's copy, the readers left out: a copy too
+    # large to compare is a difference, so the scan side waives nothing
+    add_executable(yamldiff_verdict_test yamldiff_verdict_test.c)
+    configforge_apply_analysis(yamldiff_verdict_test)
+    add_test(NAME fuzz.yamldiff.rules.verdict COMMAND yamldiff_verdict_test)
+    set_tests_properties(fuzz.yamldiff.rules.verdict PROPERTIES LABELS fuzz)
   else()
     message(STATUS "fuzz.yamldiff: libyaml not found, not built")
   endif()
