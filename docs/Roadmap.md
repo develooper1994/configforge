@@ -106,7 +106,7 @@ merged in any order; items in one group go one after another.
 | A | D-73, the format from the name and the content; `cf_builder_document` | `lib/serialize/src/codec.c`, `lib/config/src/bridge/file.c`, a new source, `cf_serialize.h` | large |
 | C | D-76's rest: the key space and the index sized from the bytes or the last generation; the emitter's output sized in dump mode | `lib/config/src/core/keyspace.c`, `lib/config/src/core/define.c`, `lib/config/src/bridge/emit.c`, `bench/` | medium |
 | D | Doctor checks a report's fingerprint against its contents | `tools/doctor/` | small |
-| E | INI compared value by value with Python's `configparser` (Java's `Properties` needs a JVM the machines here do not have, so `.properties` is left to its own tests) | `scripts/check/conformance.py`, `tests/conformance/` | small |
+| E | INI compared value by value with Python's `configparser` (`.properties` against Java's `Properties`, as `scripts/check/PropsDump.java` reads it) | `scripts/check/conformance.py`, `tests/conformance/` | small |
 | F | Native OS sources | `lib/platform/src/`, a source each | large, and each system tested on itself |
 
 Only A and B touch one file in common (a declaration each in
@@ -642,7 +642,7 @@ accepted.
   signed integer. Done when the blob, the BOM skip and one text reader
   (INI first, the smallest) each have a harness that CI proves, and
   Safety.md says what is proved and to what bound.
-* ⬜ **`.properties` held to Java's `Properties`**, value by value, as
+* 🟩 **`.properties` held to Java's `Properties`**, value by value, as
   INI is to `configparser`. It was left for want of a JVM; the
   development machine's WSL has OpenJDK 21 now. Done when
   `scripts/check/conformance.py` runs both and lists the differences
@@ -1179,8 +1179,11 @@ be a parser to maintain for a question jq already answers, and a reason
 to read *two* documents to use one tool. Keys are flat dotted paths, so
 `upstream.1.host` already is the path syntax a selector would offer.
 
-Revisit if there is a question jq cannot answer from a report - one
-that needs the live configuration rather than its record.
+Keep jq for existing provenance reports. The
+[query design proposal](research/query.md) asks a broader question: use
+standard SQL to read native documents and databases in one query, without
+a JSON export or a second query language in the core. It is research,
+not a release card or a replacement for the Doctor recipes.
 
 ### Next after 1.8.0 (2026-11-24)
 
