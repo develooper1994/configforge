@@ -11,7 +11,11 @@
  * libFuzzer keeps the input. A fourth side, anchor-colon (key `-`), covers any
  * difference, whatever its side, on an input in which an anchor or alias name
  * holds a `:` (YAML 1.2 reads it as a name character, libyaml cuts the name
- * there); yd_anchor_colon is its scan. C89, public headers only.
+ * there); yd_anchor_colon is its scan. A fifth, flow-question (key `-`),
+ * covers any difference on an input in which a `?` starts a node inside a
+ * flow collection with no white space after it (YAML 1.2 reads `?x` there as
+ * a plain scalar, libyaml as an explicit key); yd_flow_question is its scan.
+ * C89, public headers only.
  */
 
 #undef CF_INTERNAL_API
@@ -51,6 +55,7 @@ static yd_rule g_rules[YD_RULES];
 static size_t  g_nrules;
 static int     g_loaded;
 static cf_bool g_anchor_colon;
+static cf_bool g_flow_question;
 
 /* One side: the lines of its events, and the room its reader asked for. */
 typedef struct yd_out {
@@ -154,6 +159,13 @@ static void yd_load(void) {
             g_anchor_colon = CF_TRUE;
             continue;
         }
+        if (strcmp(line, "flow-question") == 0) {
+            if (strcmp(t1 + 1, "-") != 0) {
+                yd_die("the key of flow-question is -", no);
+            }
+            g_flow_question = CF_TRUE;
+            continue;
+        }
         if (side < 0) {
             yd_die("the side is lib-refuses, bi-refuses or events", no);
         }
@@ -217,13 +229,50 @@ static cf_bool yd_anchor_colon(const unsigned char* d, size_t n) {
     return CF_FALSE;
 }
 
+/* Whether a `?` starts a node inside a flow collection with a byte after it
+   that is neither white space nor a flow indicator: a `?` after `[`, `{`, `,`
+   or white space while more `[` and `{` than `]` and `}` have come before it
+   (quotes and comments are not told apart, so the scan may find more). */
+static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
+    size_t i;
+    size_t depth = 0;
+
+    for (i = 0; i < n; ++i) {
+        unsigned char p;
+        unsigned char c;
+
+        if (d[i] == '[' || d[i] == '{') {
+            ++depth;
+            continue;
+        }
+        if (d[i] == ']' || d[i] == '}') {
+            depth -= (depth > 0) ? 1u : 0u;
+            continue;
+        }
+        if (d[i] != '?' || depth == 0 || i + 1 >= n) {
+            continue;
+        }
+        p = (i == 0) ? (unsigned char)' ' : d[i - 1];
+        c = d[i + 1];
+        if ((yd_is_space(p) || p == '[' || p == '{' || p == ',') && !yd_is_space(c) &&
+            c != ',' && c != '[' && c != ']' && c != '{' && c != '}') {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
 /* Whether a rule covers the difference: for a refusal its key is in the
    message of the side that refuses, for events it is in the input. The
-   anchor-colon rule looks at the input whatever the side. */
+   anchor-colon and flow-question rules look at the input whatever the
+   side. */
 static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char* msg) {
     size_t r;
 
     if (g_anchor_colon && yd_anchor_colon(d, n)) {
+        return CF_TRUE;
+    }
+    if (g_flow_question && yd_flow_question(d, n)) {
         return CF_TRUE;
     }
     if (side != YD_EVENTS) {

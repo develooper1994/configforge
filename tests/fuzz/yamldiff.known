@@ -13,6 +13,11 @@
 # A fourth side, anchor-colon, has the key `-` and covers any difference, on
 # whatever side, of an input in which an anchor or alias name (`&` or `*` at a
 # node's start, then its non-space, non-flow-indicator bytes) holds a `:`.
+#
+# A fifth side, flow-question, has the key `-` too and covers any difference
+# of an input in which a `?` starts a node inside a flow collection (after
+# `[`, `{`, `,` or white space) with a non-space, non-flow-indicator byte
+# after it.
 lib-refuses	control characters are not allowed	to fix: YAML 1.2 allows no NUL or other control byte (c-printable) and libyaml refuses one anywhere; the built-in parser refuses it in a scalar but skips it in a comment (yamlparse.c yp_line_rest and yp_skip drop the result of cf_text_comment, whose body check is the TOML rule, which ends a comment at LF only)
 bi-refuses	flow collection's line is not indented enough	the built-in parser is right: a flow collection inside a block mapping continues on lines indented more than the mapping (YAML 1.2 7.4, s-flow-line-prefix); libyaml accepts a continuation line at the mapping's own column
 lib-refuses	did not find expected alphabetic or numeric character	the built-in parser is right: YAML 1.2 lets an anchor or alias name hold any non-space character but a flow indicator (ns-anchor-char, 6.9.2), `!` and `~` among them; libyaml keeps the 1.1 rule, letters, digits, `_` and `-`
@@ -37,3 +42,4 @@ lib-refuses	mapping at the top, not a single value	the built-in parser is right 
 lib-refuses	could not find expected directive name	the built-in parser is right: a reserved directive's name is any run of non-space characters (ns-directive-name, YAML 1.2 6.8), so `%'---` is a directive the reader ignores; libyaml takes only letters, digits, `-` and `_`. Found by the fuzzer, 2026-12-10, with `#0\r\r\r%'---\r\r\r\r---\r\r\r\r`. The message is libyaml's for any name it cannot read, so the rule hides another cause with it (to narrow when one shows)
 lib-refuses	found unknown directive name	the built-in parser is right: a directive other than YAML and TAG is a reserved one, which a reader ignores (ns-reserved-directive, YAML 1.2 6.8.1); libyaml refuses every name it does not know. Found by the fuzzer, 2026-12-10, with `%0\r\r\r\r---\n#`. The rule covers every reserved directive libyaml refuses
 lib-refuses	did not find expected whitespace or line break	the built-in parser is right where `?` or `-` starts a plain scalar: an indicator followed by a safe non-space character is plain text (ns-plain-first, YAML 1.2 7.3.3), so `[x, ?!y]` holds the scalar `?!y`; libyaml wants white space after the indicator. Found by the fuzzer, 2026-12-10, with `a: 2\n?b: [x, x, ?!y]\n`. The message is libyaml's for any indicator without a space after it (to narrow when another cause shows)
+flow-question	-	the built-in parser is right: in a flow collection `?` and a safe non-space character start a plain scalar (ns-plain-first, YAML 1.2.2 7.3.3); `?` is a key indicator only with white space after it (ns-flow-map-entry, ns-flow-pair, 7.4.2), so `[?x]` holds `?x` (yaml-test-suite HM87); libyaml reads `{?a}` as the key `a`. Found by CI's fuzzer, 2026-12-11, minimised to `{?a}`. A byte key cannot say "no space after", so a scan like anchor-colon; it hides other causes (to narrow when one shows)
