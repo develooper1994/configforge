@@ -644,7 +644,7 @@ Shared by every card here:
 * **needs**: C-10b
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (6587728)
 * **decided**:
   * **The targets.** `http://<host>[:<port>][<path>]` (port 80 by default, path `/report` by default) and `tcp:<host>:<port>` (the port is required; the path is `/report`). `<host>` is a name, an IPv4 literal or a bracketed IPv6 literal (`[::1]`); it is resolved with `getaddrinfo` and each address is tried in turn, the timeout shared among them. The request is C-10b's: `GET <path> HTTP/1.0`, `Host: <host>[:<port>]`, `Connection: close`; the answer is read to the end, `HTTP/1.` and a `200` are required, `Content-Length` is checked when present, the body goes to standard output and nothing else does, as for `unix:`. A `3xx` is a refusal (`the program answered <status line>`): redirects are not followed.
   * **What is refused, and said.** `https://` (`pull: https is not supported; reach the program on a private address or terminate TLS in front of it`), credentials in the address (`pull: credentials in the address are not sent`), a port outside 1 to 65535, an empty host, `tcp:` without a port, any other scheme, and the C-10b refusals unchanged (`cannot connect to <target>: <reason>`, `no answer within <n> s`, `the answer is cut short`, `the answer is longer than <size>`). Exit codes are Doctor's: 2 for an unusable argument or answer, 3 cannot start; nothing is written to standard output on a refusal.
