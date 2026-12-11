@@ -73,6 +73,7 @@ jobs:
           expected = {
               ("configforge", "cbor"), ("configforge", "json"),
               ("configforge", "toml"), ("configforge", "yaml"), ("inih", "ini"),
+              ("libconfig", "libconfig"),
               ("rapidyaml", "yaml"), ("rapidjson", "json"),
               ("rapidjson-nocheck", "json"), ("simdjson-dom", "json"),
               ("tomlpp", "toml"), ("yyjson", "json"),
