@@ -25,3 +25,4 @@ scripts/work/work.py	-	data git fetch of this repository's origin, run by the ma
 .github/workflows/ci.yml	https://github.com/microsoft/vcpkg.git	commit 2f8bf7a5bad48aaef99d80b221fca712f016ab8f (job vcpkg, fetched by commit)
 .github/workflows/eva.yml	https://github.com/ocaml/opam/releases/download/2.6.1/	sha256 the next line, sha256sum -c (workflow eva)
 scripts/buildenv/setup.sh	https://github.com/ocaml/opam/releases/download/	sha256 the next line, sha256sum -c (FRAMAC=1)
+.github/workflows/ci.yml	https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz	sha256 the next line, sha256sum --check (job msan, example.inflate only)
