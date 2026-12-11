@@ -63,7 +63,9 @@ jobs:
           cmake --build build-cfb --target cfb_compare --parallel
       - name: Validate native typed lookups of ordinary mixed documents
         run: |
-          python3 scripts/bench/run.py --scope full --lookup-only \
+          # libconfig is left out: its parse is quadratic in a group's members
+          # (minutes at 16 MiB); the compare jobs measure its lookup.
+          python3 scripts/bench/run.py --scope full --lookup-only --skip libconfig \
             --build build-cfb --cfbench build-bench/bench/cf_bench --out bench-lookup.json
           python3 scripts/bench/page.py --validate bench-lookup.json
           python3 - <<'PY'
@@ -73,7 +75,6 @@ jobs:
           expected = {
               ("configforge", "cbor"), ("configforge", "json"),
               ("configforge", "toml"), ("configforge", "yaml"), ("inih", "ini"),
-              ("libconfig", "libconfig"),
               ("rapidyaml", "yaml"), ("rapidjson", "json"),
               ("rapidjson-nocheck", "json"), ("simdjson-dom", "json"),
               ("tomlpp", "toml"), ("yyjson", "json"),

@@ -217,6 +217,8 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
                 continue
             if args.only and ad["lib"] not in args.only.split(","):
                 continue
+            if getattr(args, "skip", "") and ad["lib"] in args.skip.split(","):
+                continue
             if ad["adapter"] in caps and size > caps[ad["adapter"]]:
                 if (ad["adapter"], size) not in told:
                     told.add((ad["adapter"], size))
@@ -496,6 +498,8 @@ def main(argv):
     ap.add_argument("--out")
     ap.add_argument("--flags", default="shipped")
     ap.add_argument("--only", default="")
+    ap.add_argument("--skip", default="",
+                    help="libraries not run, comma separated (the PR lookup check leaves out the slow ones)")
     ap.add_argument("--mixed-only", action="store_true")
     ap.add_argument("--lookup-only", action="store_true",
                     help="validate only typed lookup on mixed 16 MiB, without size or probe runs")
