@@ -826,9 +826,10 @@ static cf_bool json5_decode(const cf_blob* in, const cf_doc_sink* out, cf_error*
  * ================================================================== */
 
 typedef struct js_enc {
-    cf_sink* out;
-    int      depth;
-    cf_u8    need_comma[JS_MAX_DEPTH + 2];
+    cf_encoder_head head; /* first: the caller's flags (D-91, D-242) */
+    cf_sink*        out;
+    int             depth;
+    cf_u8           need_comma[JS_MAX_DEPTH + 2];
     /* Which bracket opened each level. A table and an array close
        differently and the event that closes them is the same, so the
        encoder has to remember. */
@@ -844,6 +845,9 @@ typedef char js_enc_fits[(sizeof(js_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
    and not two. */
 static void js_indent(js_enc* e) {
     int i;
+    if ((e->head.flags & CF_ENCODE_COMPACT) != 0u) {
+        return;
+    }
     cf_sink_putc(e->out, '\n');
     for (i = 0; i <= e->depth; ++i) {
         cf_sink_puts(e->out, "  ");
@@ -863,7 +867,7 @@ static void js_sep(js_enc* e) {
 static void js_name(js_enc* e, const char* name, size_t n) {
     if (name != NULL) {
         cf_sink_json_string(e->out, name, n);
-        cf_sink_puts(e->out, ": ");
+        cf_sink_puts(e->out, ((e->head.flags & CF_ENCODE_COMPACT) != 0u) ? ":" : ": ");
     }
 }
 
@@ -950,7 +954,7 @@ static cf_bool js_enc_end(void* ctx) {
         js_indent(e);
     }
     cf_sink_putc(e->out, (open_brace == '[') ? ']' : '}');
-    if (e->depth < 0) {
+    if (e->depth < 0 && (e->head.flags & CF_ENCODE_COMPACT) == 0u) {
         cf_sink_putc(e->out, '\n');
     }
     return CF_TRUE;
@@ -979,7 +983,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 "json",
                                 ".json;.jsn",
                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
-                                    CF_CODEC_ARRAYS,
+                                    CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                 json_decode,
                                 json_encoder,
                                 sizeof(js_enc),
