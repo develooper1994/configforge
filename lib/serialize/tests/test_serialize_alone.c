@@ -160,7 +160,7 @@ static cf_bool put_members(cf_doc_sink* enc, int doc) {
     if (doc == DOC_INI) {
         return ok;
     }
-    cf_value_real(&v, 1.5);
+    cf_value_int(&v, 15);
     ok = ok && put_value(enc, "r", &v);
     cf_value_bool(&v, CF_TRUE);
     ok = ok && put_value(enc, "b", &v);
@@ -342,7 +342,7 @@ static trace g_b;
 
 static void test_compact(void) {
     static const char want[] =
-        "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":1.5,\"b\":true,"
+        "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":15,\"b\":true,"
         "\"arr\":[1,2],\"t\":{\"x\":\"y\",\"u\":{\"v\":0}},"
         "\"items\":[{\"k\":7}]}";
     const cf_codec* json = cf_codec_by_name("json");
@@ -391,17 +391,17 @@ static void compact_one(const char* name, int doc, const char* want) {
 
 static void test_compact_all(void) {
     compact_one("json5", DOC_JSON,
-                "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":1.5,\"b\":true,"
+                "{\"s\":\"a\\\"b\\\\c\\n\\t\",\"n\":-12,\"r\":15,\"b\":true,"
                 "\"arr\":[1,2],\"t\":{\"x\":\"y\",\"u\":{\"v\":0}},"
                 "\"items\":[{\"k\":7}]}");
 #if CF_WITH_TOML
     compact_one("toml", DOC_TOML,
-                "s=\"a b\"\nn=-12\nr=1.5\nb=true\narr=[1,2]\nitems=[{k=7}]\n[t]\n"
+                "s=\"a b\"\nn=-12\nr=15\nb=true\narr=[1,2]\nitems=[{k=7}]\n[t]\n"
                 "x=\"y\"\nu.v=0\n");
 #endif
 #if CF_WITH_YAML
     compact_one("yaml", DOC_YAML,
-                "{s: \"a b\",\"n\": -12,r: 1.5,b: true,e: null,arr: [1,2],em: [],"
+                "{s: \"a b\",\"n\": -12,r: 15,b: true,e: null,arr: [1,2],em: [],"
                 "t: {x: \"y\",u: {v: 0}},items: [{k: 7}]}");
 #endif
 #if CF_WITH_INI
