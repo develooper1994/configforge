@@ -21,6 +21,11 @@ if(Python3_Interpreter_FOUND)
     NAME bench.gate
     COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_gate.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # The exception must match the documented result, not just any difference.
+  add_test(
+    NAME check.yaml_designed
+    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/check/test_yaml_designed.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # D-59: check the rendered search contract without installing MkDocs.
   add_test(
     NAME check.docs_output
@@ -44,6 +49,14 @@ add_test(
     -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/trace
     -DBIN=${CMAKE_CURRENT_BINARY_DIR}/trace -DPY=${_cf_py} -P
     ${CMAKE_CURRENT_SOURCE_DIR}/trace/check.cmake)
+# scripts/check/manual.py against a fixture manual (D-235).
+add_test(
+  NAME check.manual
+  COMMAND
+    ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}
+    -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/manual
+    -DBIN=${CMAKE_CURRENT_BINARY_DIR}/manual -DPY=${_cf_py} -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/manual/check.cmake)
 
 # Decision D-32: probe GNU-style compilers, not MSVC or cross toolchains.
 if(NOT CMAKE_CROSSCOMPILING
