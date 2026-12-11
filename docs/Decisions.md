@@ -175,6 +175,7 @@ gets reopened every six months.
 | [D-119](decisions/D-119.md) | The sample file and the man page are written from the contract | — | **Decided** |
 | [D-127](decisions/D-127.md) | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
+| [D-137](decisions/D-137.md) | What a difference between two readers means (K-4a) | — | **Decided** |
 | [D-138](decisions/D-138.md) | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |

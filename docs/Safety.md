@@ -50,6 +50,21 @@ corpus_yamldiff -max_len=8192 -seed_inputs=seed_yaml,seed_yaml_utf8,seed_yamldif
 after `./fuzz_seeds`). It runs nightly in the `yamldiff` CI job, which may fail
 without failing a push, and is not a ctest test.
 
+`fuzz_jsondiff` (K-4a) does the same for JSON: the same bytes, a root that is
+not an object wrapped as `{"v": ...}`, go to ConfigForge's JSON reader and to
+yyjson read strictly, each side's values are compared as lines (dotted key,
+kind, text), and a difference that `tests/fuzz/jsondiff.known` does not
+document aborts. Both targets read their rule file through
+`tests/fuzz/diff_known.c`. yyjson is the commit `bench/compare/libraries.cmake`
+pins: fetch it with `cmake -DLIBS=<dir> -P scripts/bench/fetch.cmake`, configure
+the `fuzz` preset with `-DCF_DIFF_LIBS=<dir>` (without it the target is not
+built), and run it from the build's `tests/fuzz` (`./fuzz_jsondiff
+corpus_jsondiff -max_len=8192
+-seed_inputs=seed_json,seed_json_space,seed_json_utf8,seed_jsondiff` after
+`./fuzz_seeds`). It runs nightly, ten minutes, in the `diffs` CI job, which may
+fail without failing a push; only its seed is a ctest test
+(`fuzz.jsondiff.seed`). K-4b and K-4c add their targets to that job.
+
 ## Hardening: what the build adds to what ships
 
 The library and Doctor are built with `-fstack-protector-strong`,
