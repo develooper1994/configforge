@@ -1320,6 +1320,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 if (!yp_block_node(y, m, YP_EXPLICIT)) {
                     return CF_FALSE;
                 }
+                empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
             } else if (!yp_empty(y, NULL)) {
                 return CF_FALSE;
             }

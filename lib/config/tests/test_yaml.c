@@ -292,6 +292,9 @@ static void test_k8_messages(void) {
     refused("x:\n  motd: # c\n  |\n    two\n",
             "a block scalar's header is not indented more than its key",
             "a header at a nested key's column");
+    refused("? k\n:\n|\n  two\n",
+            "a block scalar's header is not indented more than its key",
+            "a header at an explicit key's column");
     refused("motd:\nfoo\n", "expected a key and ':'",
             "a plain line after a key stays as it was");
     /* An anchor's name ends at a flow indicator (ns-anchor-char, 6.9.2) and
