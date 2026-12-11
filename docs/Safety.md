@@ -138,7 +138,13 @@ it is used for. It is kept on purpose.
 arena at offsets 1 to 15 under the sanitizers, where EVA cannot follow the
 alignment.
 
-The float printer of `lib/numeric` is outside these harnesses (below).
+The float-text harness covers lengths 0 through 64. Longer inputs are
+exercised by tests and fuzzing rather than by this EVA harness. A green
+EVA run means the observed alarms match the reviewed list; it does not
+prove the properties behind accepted alarms. D-154 calls for a separate
+witness for imprecision, so the reason beside an alarm is not itself
+proof that the case was exercised by a sanitizer or by CBMC. The float
+printer is outside these harnesses.
 
 ## Memory that runs out
 
@@ -209,8 +215,8 @@ false, and the program closes the socket.
 
 ## Not yet proven
 
-The floating point printer, the blob's file reader, the
-codecs' tokenizers (the INI reader first), and
+The float-text parser beyond the EVA harness's 64-byte bound, the
+floating point printer, the blob's file reader, the codecs' tokenizers (the INI reader first), and
 `cf_live`'s ticket lock (that it excludes, and always admits). Each is
 covered by the sanitizers, fuzzing and its tests, and none is claimed as
 proven until its harness is in `tests/proofs`.
