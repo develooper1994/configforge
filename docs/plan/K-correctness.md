@@ -36,7 +36,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (18acbfc)
 * **decided**:
   * **The reference is `java.util.Properties.load(Reader)`**, not `load(InputStream)`: the stream form reads ISO-8859-1, the library reads UTF-8 (`lib/serialize/src/properties.c:18-21`), and a `Reader` over UTF-8 bytes is the comparable one. The harness is `scripts/check/PropsDump.java`, one file, started as `java scripts/check/PropsDump.java <file>...` (JEP 330, JDK 11 or later; the development machine has OpenJDK 21). One JVM start for all cases, not one a case.
   * **PropsDump's output**, for each file argument in order: `== <index>` on a line of its own, then `REFUSED`, or `OK` and one line a key, sorted by key, `<key>\t<text>`, both escaped as `scripts/check/conformance.py:109-120` (`unescape`) reverses: `\\` for a backslash, `\t`, `\n`, `\r` and `\0`. A file whose `load` throws (`IllegalArgumentException` for a bad `\u` escape) or that is not valid UTF-8 prints `REFUSED`. The harness reads each file's bytes with `Files.readAllBytes` and decodes with `new InputStreamReader(new ByteArrayInputStream(b), StandardCharsets.UTF_8)` (a `Reader` built from a charset, not a decoder, replaces bad bytes; the card builds the decoder with `StandardCharsets.UTF_8.newDecoder()` and `CodingErrorAction.REPORT` and wraps it, so that an invalid byte is a refusal).
@@ -453,7 +453,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (18acbfc)
 * **decided**: `detect.c`'s tables are an ordered preference, not a list of formats: they stay, with an assertion in `lib/config/tests/test_detect.c` that each name in them is in the table (a name left out fails the test). `pairs.c`'s formats are those with a nonzero `holds` (`cf_format_holds`, `lib/serialize/src/codec.c:354`), which today are exactly its six (`ini json json5 toml yaml cbor`): a loop over `cf_format_at` (below) and that call, in table order.
   * **The accessor** (decided 2026-11-27): `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);`, the format name or `NULL` past the end, in table order, including formats a build left out (as `cf_format_option` knows them, `lib/serialize/src/codec.c:388`): one function, experimental as `cf_format_holds` and `cf_format_limits` are; the pair test and the detect test use it. Rejected: (B) a loop over `cf_codec_at(i)` (built formats only, `lib/serialize/include/configforge/cf_serialize.h:321`: the list would change with the build, which the pair test must not); (C) keeping the lists with a test against `cf_codec_at` (the copies stay, with the same build dependence).
 * **files**: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/codec.c`, `tools/codec/pairs.c`, `lib/serialize/tests/test_holds.c`, `lib/config/tests/test_detect.c`; last: `docs/Decisions.md` (D-139), `docs/API.md` (generated), `CHANGELOG.md`, `docs/Roadmap.md`.
