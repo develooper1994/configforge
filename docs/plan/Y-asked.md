@@ -392,7 +392,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-9
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (bbf5bd1)
 * **decided**:
   * **Decided 2 (workers told of a swap): (b)**, `swapped` in `cf_live_options`, with 2.2.0's changed keys (a different card) not waited for. **Rejected**: (a) nothing, the generation read at a safe point (it stays possible); (c) a descriptor per reader that becomes readable on a swap (platform code per reader and a second watcher; a new card if asked).
   * **The type and the members** (`lib/config/include/configforge/cf_live.h`, the type before `cf_live_options` at line 131, the members after `settle`, line 165; the research's wording):

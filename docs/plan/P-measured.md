@@ -151,7 +151,7 @@ Left out on purpose, with the reason:
 * **why**: in CBOR "the time is not a scan but text made for each value (`cf_vformat` and `cf_u64_to_text`)": `cf_vformat` is 34% of the instructions and 24% of the time (docs/Performance.md:238-247, 266-271). `cbor_emit` calls `cbor_place` for every scalar (`lib/serialize/src/cbor.c:201-210`), and `cbor_place` formats `"%s, byte %zu"` into `s->where` (183-188) although the place is read only when a sink refuses the value or explains it. It is work to remove, not to speed up.
 * **needs**: nothing
 * **size**: small
-* **status**: open
+* **status**: done (5769c89)
 * **version**: 2.4.0
 * **decided**:
   * **Same bytes.** The new body of `cbor_place` (`cbor.c:183-188`): `n = strlen(s->name)`; copy `min(n, sizeof s->where - 1 - 7 - 20)` bytes of `s->name` into `s->where` (`char where[CF_PATH_MAX + 32]`, `cbor.c:47`) with `memcpy`, where 7 is the length of `", byte "` and 20 the most digits of a `cf_u64`; then `", byte "`; then `cf_u64_to_text((cf_u64)off, s->where + k, sizeof s->where - k)`, which terminates (`lib/port/include/configforge/cf_port.h:410-414`: "Always terminates when cap > 0"); `at->file = s->where; at->line = 0; at->col = 0;` as now. `cf_fmt`'s `%s` cuts at the buffer's end with no marker; this cuts the name to the room left, so the offset is never cut: for a name over the room the old text lost the offset, and the new keeps it. That one difference is accepted and tested (`decided` here, not a design question): the name `s->name` is a file or a label, no longer than `CF_PATH_MAX` in any test or use, so the room is never short.
@@ -212,7 +212,7 @@ Left out on purpose, with the reason:
 * **why**: the Roadmap's "Where optimization learns from" says: read before the P cards' forms are chosen, and cited in each card's notes; its claims about yyjson's single pass and pool, and RapidJSON's in-situ and NEON, are "not confirmed" and are to be read in source before they are cited. A card is written only for what gives something checkable: a written survey with its numbers.
 * **needs**: nothing
 * **size**: medium
-* **status**: open
+* **status**: done (fb9d5b3)
 * **version**: 2.4.0
 * **decided**:
   * **D-166 (text to copy).** "D-166 — Optimisation ideas are surveyed against source, and each has one verdict. `docs/Performance.md`, 'What the fastest libraries do', holds a row for each idea of yyjson, simdjson and RapidJSON that a ConfigForge optimisation card might take, with the library's file and line at the commit pinned in `bench/compare/libraries.cmake`, the counterpart in this tree, the benchmark cell and both libraries' numbers, and a verdict: `take as a lanes operation`, `take as a layer operation` (restated for every format), `JSON only` (the exception, named as one), `already here`, or `not taken` with the reason. Ideas are taken, not code (C++, and the licences differ). `scripts/bench/check_survey.py` checks the table's form; it cannot check that the reading was right: a reader checks that cold."
