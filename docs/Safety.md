@@ -216,7 +216,8 @@ false, and the program closes the socket.
 ## Not yet proven
 
 The float-text parser beyond the EVA harness's 64-byte bound, the
-floating point printer, the blob's file reader, the codecs' tokenizers (the INI reader first), and
-`cf_live`'s ticket lock (that it excludes, and always admits). Each is
+floating point printer, the blob's file reader, the codecs' tokenizers
+(the INI reader first), and `cf_live`'s ticket lock (that it excludes, and
+always admits). Each is
 covered by the sanitizers, fuzzing and its tests, and none is claimed as
 proven until its harness is in `tests/proofs`.
