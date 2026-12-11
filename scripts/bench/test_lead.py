@@ -205,6 +205,24 @@ class LeadTest(unittest.TestCase):
         self.assertIn("no ConfigForge cell of mixed at 16 MiB", out)
         self.assertNotIn('"cells"', out)
 
+    def test_cut_refuses_a_cell_without_its_measure(self):
+        # A memory cell without peak_growth_kib would drop the README's
+        # memory line in silence (P-12's "stop if"); zero is a measure.
+        src = os.path.join(self.dir.name, "full.json")
+        cell = memory("configforge", "json", 0)
+        cells = [dict(c) for c in FIXTURE["cells"]] + [cell]
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "kind": "full", "cells": cells}, f)
+        rc, out = run(["--cut", src])
+        self.assertEqual(rc, 0, out)
+        del cell["peak_growth_kib"]
+        with open(src, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1, "kind": "full", "cells": cells}, f)
+        rc, out = run(["--cut", src])
+        self.assertEqual(rc, 2)
+        self.assertIn("configforge json memory at mixed 16 MiB has no peak_growth_kib", out)
+        self.assertNotIn('"cells"', out)
+
 
 if __name__ == "__main__":
     unittest.main()

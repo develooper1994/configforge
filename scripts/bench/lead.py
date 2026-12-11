@@ -158,6 +158,15 @@ def cut(doc):
     # nothing, and --write would then erase the README's lines: refused.
     if not any(c.get("lib") == "configforge" for c in cells):
         raise ValueError("no ConfigForge cell of mixed at 16 MiB: not a full run")
+    # A cell without its measure would drop its README line in silence (the
+    # card's "stop if"): refused, naming the cell. Zero is a measure.
+    for c in cells:
+        need = "peak_growth_kib" if c["mode"] == "memory" else "mib_s"
+        if c.get(need) is None:
+            raise ValueError(
+                "%s %s %s at mixed 16 MiB has no %s"
+                % (c.get("lib"), c.get("format"), c["mode"], need)
+            )
     return {"schema": 1, "kind": "full", "cells": cells}
 
 
