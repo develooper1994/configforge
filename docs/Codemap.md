@@ -300,28 +300,28 @@
 - cf_emit 395-407
 - cf_emit_file 409-415
 `lib/config/src/bridge/expr.c`
-- enum expr_kind 37-45
-- struct expr_state 47-58
-- kind_name 60-62
-- fail 65-69
-- fail_pair 71-76
-- skip_space 78-83
-- count_op 86-95
-- is_digit 97-99
-- magnitude 107-109
-- int_add 111-117
-- int_sub 119-125
-- int_signed 128-141
-- int_mul 143-155
-- real_finite 160-162
-- as_real 164-166
-- apply 170-242
-- parse_number 252-313
-- parse_text 316-344
-- parse_unary 346-400
-- parse_product 402-424
-- parse_sum 426-448
-- cfi_expr_eval 457-511
+- enum expr_kind 35-43
+- struct expr_state 45-56
+- kind_name 58-60
+- fail 63-67
+- fail_pair 69-74
+- skip_space 76-81
+- count_op 84-93
+- is_digit 95-97
+- magnitude 105-107
+- int_add 109-115
+- int_sub 117-123
+- int_signed 126-139
+- int_mul 141-153
+- real_finite 158-160
+- as_real 162-164
+- apply 168-240
+- parse_number 250-311
+- parse_text 314-342
+- parse_unary 344-398
+- parse_product 400-422
+- parse_sum 424-446
+- cfi_expr_eval 455-509
 `lib/config/src/bridge/file.c`
 - struct file_state 35-53
 - cf_file_read_stable 59-84
