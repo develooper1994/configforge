@@ -205,8 +205,8 @@ if(CF_WITH_YAML)
     target_compile_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     target_link_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     # name and whether the run aborts; the inputs are in yamldiff_rules/
-    foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 ubreak.alone:0
-                          anchor.alone:0 flowq.alone:0 last.alone:0)
+    foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 flowc:1 ubreak.alone:0
+                          anchor.alone:0 flowq.alone:0 flowc.alone:0 last.alone:0)
       string(REPLACE ":" ";" parts "${case}")
       list(GET parts 0 name)
       list(GET parts 1 fails)

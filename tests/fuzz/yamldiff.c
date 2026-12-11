@@ -13,9 +13,10 @@
  * holds a byte other than a letter, a digit, `_` or `-` (YAML 1.2 reads any
  * ns-anchor-char as part of the name, libyaml ends the name at the first
  * other byte); yd_anchor_name is its scan. A fifth, flow-question (key `-`),
- * covers any difference on an input in which a `?` starts a node inside a
- * flow collection with no white space after it (YAML 1.2 reads `?x` there as
- * a plain scalar, libyaml as an explicit key); yd_flow_question is its scan.
+ * covers any difference on an input in which a `?` or `:` starts a node inside
+ * a flow collection with no white space after it (YAML 1.2 reads `?x` and `:x`
+ * there as plain scalars, libyaml as an explicit key or a value indicator);
+ * yd_flow_question is its scan.
  * A sixth, last-spaces (key `-`), covers a difference of events on an input
  * that holds a `|` or `>` and ends in a line of spaces with no break after
  * it (YAML 1.2 reads that line as an empty line of a keep block scalar,
@@ -254,9 +255,9 @@ static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
     return CF_FALSE;
 }
 
-/* Whether a `?` starts a node inside a flow collection with a byte after it
-   that is neither white space nor a flow indicator: a `?` after `[`, `{`, `,`
-   or white space while more `[` and `{` than `]` and `}` have come before it
+/* Whether a `?` or `:` starts a node inside a flow collection with a byte after
+   it that is neither white space nor a flow indicator: a `?` or `:` after `[`,
+   `{`, `,` or white space while more `[` and `{` than `]` and `}` have come before it
    (quotes and comments are not told apart, so the scan may find more). */
 static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
     size_t i;
@@ -274,7 +275,7 @@ static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
             depth -= (depth > 0) ? 1u : 0u;
             continue;
         }
-        if (d[i] != '?' || depth == 0 || i + 1 >= n) {
+        if ((d[i] != '?' && d[i] != ':') || depth == 0 || i + 1 >= n) {
             continue;
         }
         p = (i == 0) ? (unsigned char)' ' : d[i - 1];
@@ -347,7 +348,7 @@ static size_t yd_strip_flowq(unsigned char* d, size_t n) {
             ++depth;
         } else if (d[i] == ']' || d[i] == '}') {
             depth -= (depth > 0) ? 1u : 0u;
-        } else if (d[i] == '?' && depth > 0 &&
+        } else if ((d[i] == '?' || d[i] == ':') && depth > 0 &&
                    (yd_is_space(p) || p == '[' || p == '{' || p == ',') &&
                    !yd_is_space(d[i + 1]) && !yd_flow_byte(d[i + 1])) {
             d[i] = 'q';
