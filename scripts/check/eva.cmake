@@ -42,11 +42,13 @@ set(split_flags
 set(harnesses
     port
     numeric
+    numeric_float
     base
     alloc
     arena_fixed)
 set(src_port lib/port/src/port.c)
 set(src_numeric lib/numeric/src/numeric.c lib/port/src/port.c)
+set(src_numeric_float lib/numeric/src/numeric.c lib/port/src/port.c)
 set(src_base
     lib/base/src/error.c
     lib/base/src/key.c
@@ -58,6 +60,9 @@ set(src_arena_fixed lib/base/src/alloc.c lib/port/src/port.c)
 set(flags_arena_fixed)
 set(flags_port ${split_flags})
 set(flags_numeric)
+# the reader's loops (digit accumulation, limb shifts): D-154
+set(flags_numeric_float "-eva-slevel-function=cf_text_to_f64:200"
+                        -eva-split-limit 200)
 set(flags_base ${split_flags})
 set(flags_alloc)
 
