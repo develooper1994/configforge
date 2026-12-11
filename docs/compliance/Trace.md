@@ -165,7 +165,7 @@
 | D-223 | One error model (the maintainer, 2026-11-26, relayed from a side session: "I like the error model"; "the core uses the C89 standard") | `gate.nodiscard`, `consumer.nodiscard`, `unit.test_reason`. |
 | D-224 | The file layer: options, a writer, a replace, and an emit on top | `unit.test_writefile`, `unit.test_emit`. |
 | D-228 | Extensions keep the formats standard (the maintainer, 2026-11-26) | `unit.test_include`, `unit.test_wrapper_include`. |
-| D-229 | The report channel is a platform part; Doctor pulls from a Unix socket or a private TCP endpoint | `unit.test_serve`, `doctor.pull` [unix-doctor-report], `doctor.pull.tcp` [unix-doctor-report]. |
+| D-229 | The report channel is a platform part; Doctor pulls from a Unix socket or a private TCP endpoint | `unit.test_serve`, `doctor.pull` [doctor-report], `doctor.pull.tcp` [doctor-report]. |
 | D-230 | Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default | `gate.options`. |
 | D-231 | The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY` | `gate.platforms`, `platform.freestanding` [none-bare]. |
 | D-232 | Every public function states one failure guarantee; the library never ends the program | `gate.guarantees`, `work.guarantees`. |
