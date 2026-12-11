@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Tests of json_to_libconfig.py (L-15b): the converter that lets libconfig
+read the `mixed` document in the benchmark comparison.
+
+    python3 -m unittest scripts/bench/test_json_to_libconfig.py
+"""
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import json_to_libconfig as conv
+
+
+class ConvertTest(unittest.TestCase):
+    def test_small_document(self):
+        doc = json.loads('{"a": 1, "g": {"s": "x\\"y", "n": null}, "l": [1, 2.5, true]}')
+        text, dropped = conv.convert(doc)
+        self.assertEqual(dropped, 1)
+        self.assertEqual(
+            text,
+            "# dropped nulls: 1\n"
+            "a = 1;\n"
+            'g = {s = "x\\"y";};\n'
+            "l = (1, 2.5, true);\n",
+        )
+
+    def test_no_null_no_count_zero(self):
+        text, dropped = conv.convert({"a": []})
+        self.assertEqual((text, dropped), ("# dropped nulls: 0\na = ();\n", 0))
+
+    def test_integer_past_32_bits_has_suffix(self):
+        text, _ = conv.convert({"a": 2147483647, "b": 2147483648, "c": -2147483649})
+        self.assertIn("a = 2147483647;", text)
+        self.assertIn("b = 2147483648L;", text)
+        self.assertIn("c = -2147483649L;", text)
+
+    def test_reals_keep_a_point(self):
+        text, _ = conv.convert({"a": 3.0, "b": 1e22, "c": -0.5})
+        self.assertIn("a = 3.0;", text)
+        self.assertRegex(text, r"b = 1e\+22;|b = 1\.0e\+22;|b = 10000000000000000000000\.0;")
+        self.assertIn("c = -0.5;", text)
+
+    def test_string_escapes(self):
+        text, _ = conv.convert({"a": 'q"\\\n\t\x01é'})
+        self.assertIn('a = "q\\"\\\\\\n\\t\\x01é";', text)
+
+    def test_bad_name_stops(self):
+        for key in ("1a", "a b", "a.b", "", "-a"):
+            with self.assertRaises(conv.BadKey) as cm:
+                conv.convert({"ok": {key: 1}})
+            self.assertIn(repr(key), str(cm.exception))
+
+    def test_root_must_be_an_object(self):
+        with self.assertRaises(conv.BadKey):
+            conv.convert([1])
+
+    def test_main_exit_one_names_the_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "in.json"), os.path.join(d, "out.cfg")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write('{"bad key": 1}')
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = conv.main([src, dst])
+            self.assertEqual(rc, 1)
+            self.assertIn("bad key", err.getvalue())
+            self.assertFalse(os.path.exists(dst))
+
+    def test_main_writes_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "in.json"), os.path.join(d, "out.cfg")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write('{"a": 1}')
+            self.assertEqual(conv.main([src, dst]), 0)
+            with open(dst, encoding="utf-8", newline="") as f:
+                self.assertEqual(f.read(), "# dropped nulls: 0\na = 1;\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

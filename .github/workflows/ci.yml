@@ -911,7 +911,7 @@ jobs:
           cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DCF_BUILD_BENCH=ON
           cmake --build build-bench --target cf_bench
       - name: The gate's own tests
-        run: python3 -m unittest scripts/bench/test_gate.py scripts/bench/test_page.py
+        run: python3 -m unittest scripts/bench/test_gate.py scripts/bench/test_page.py scripts/bench/test_json_to_libconfig.py
       - name: Build the comparison, ConfigForge alone
         run: |
           cmake -S bench/compare -B build-cfb -DCMAKE_BUILD_TYPE=Release
