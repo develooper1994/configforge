@@ -106,7 +106,7 @@ merged in any order; items in one group go one after another.
 | A | D-73, the format from the name and the content; `cf_builder_document` | `lib/serialize/src/codec.c`, `lib/config/src/bridge/file.c`, a new source, `cf_serialize.h` | large |
 | C | D-76's rest: the key space and the index sized from the bytes or the last generation; the emitter's output sized in dump mode | `lib/config/src/core/keyspace.c`, `lib/config/src/core/define.c`, `lib/config/src/bridge/emit.c`, `bench/` | medium |
 | D | Doctor checks a report's fingerprint against its contents | `tools/doctor/` | small |
-| E | INI compared value by value with Python's `configparser` (Java's `Properties` needs a JVM the machines here do not have, so `.properties` is left to its own tests) | `scripts/check/conformance.py`, `tests/conformance/` | small |
+| E | INI compared value by value with Python's `configparser` (`.properties` against Java's `Properties`, as `scripts/check/PropsDump.java` reads it) | `scripts/check/conformance.py`, `tests/conformance/` | small |
 | F | Native OS sources | `lib/platform/src/`, a source each | large, and each system tested on itself |
 
 Only A and B touch one file in common (a declaration each in
@@ -642,7 +642,7 @@ accepted.
   signed integer. Done when the blob, the BOM skip and one text reader
   (INI first, the smallest) each have a harness that CI proves, and
   Safety.md says what is proved and to what bound.
-* ⬜ **`.properties` held to Java's `Properties`**, value by value, as
+* 🟩 **`.properties` held to Java's `Properties`**, value by value, as
   INI is to `configparser`. It was left for want of a JVM; the
   development machine's WSL has OpenJDK 21 now. Done when
   `scripts/check/conformance.py` runs both and lists the differences
@@ -884,7 +884,7 @@ first user meets. In the order proposed:
   turned off at build time, and the MISRA profile keep only the scalar
   forms. It is the shape the items below build on, and the sources'
   new layout (above) is where it starts.
-* ⬜ **Where optimization learns from: the fastest libraries, all of
+* 🟩 **Where optimization learns from: the fastest libraries, all of
   their good parts.** Read before the P cards' forms are chosen, and
   cited in each card's notes. What each is known for, to confirm by
   reading its code:
@@ -911,6 +911,11 @@ first user meets. In the order proposed:
     SSE4.2 whitespace skips; in-situ parsing (strings decoded in the
     input's own buffer), NEON and Grisu2 for printing reals are
     remembered but not confirmed from its pages (2026-11-19).
+  * Read in their pinned source ([P-10](plan/P-measured.md#p-10), D-166): `docs/Performance.md`,
+    "What the fastest libraries do", a row for each idea with its
+    verdict. yyjson's reader is one pass with no tokenizer, and its
+    "pool" belongs to the mutable document; RapidJSON's in-situ flag and
+    NEON are real, and Grisu2 has no NEON.
   * *Hacker's Delight* (Warren) for the word tricks.
   Their ideas are taken, not their code (C++, and licences differ).
   **Not only JSON**: each idea is restated as an operation of the
@@ -1174,8 +1179,11 @@ be a parser to maintain for a question jq already answers, and a reason
 to read *two* documents to use one tool. Keys are flat dotted paths, so
 `upstream.1.host` already is the path syntax a selector would offer.
 
-Revisit if there is a question jq cannot answer from a report - one
-that needs the live configuration rather than its record.
+Keep jq for existing provenance reports. The
+[query design proposal](research/query.md) asks a broader question: use
+standard SQL to read native documents and databases in one query, without
+a JSON export or a second query language in the core. It is research,
+not a release card or a replacement for the Doctor recipes.
 
 ### Next after 1.8.0 (2026-11-24)
 

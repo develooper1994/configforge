@@ -565,6 +565,7 @@ a claim that decays.
 | abi | the exports match `cmake/configforge.symbols` and `cmake/configforge.internal.symbols` |
 | apiref | `docs/API.md` is what `scripts/generate/apiref.cmake` makes from the headers |
 | limits | `docs/Limits.md`'s numbers are what `scripts/generate/limits.cmake` reads from the build options and the sources, and the decisions, tests and links it names exist |
+| manual | every path and test that [the safety manual](docs/compliance/safety-manual.md) cites exists (D-235) |
 | matrix | the README's feature tables match the build, recorded sizes and target evidence |
 | text | no NUL and no CR in a tracked text file |
 | dependencies | CMake looks for nothing `docs/Dependencies.md` does not name |
