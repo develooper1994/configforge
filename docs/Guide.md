@@ -2158,8 +2158,14 @@ paths and non-secret values; do not treat an image as encryption.
 Set `swapped` (and `swapped_user`) in `cf_live_options`. The library calls
 it on the driving thread after every swap and rollback, with the new
 generation and both snapshots, so the program can post a closure to each
-of its workers. It may call only `cf_live_get` and `cf_live_generation`;
-any other call into the same handle is refused with `CF_E_POLICY`.
+of its workers. The two snapshots are lent for the call only: a worker
+that reads the configuration later takes its own with `cf_live_get` and
+frees it with `cf_config_free`. Inside the function the program may call
+`cf_live_get` and `cf_live_generation`; a driving call (`cf_live_poll`,
+`cf_live_reload` and the others that drive) is refused with
+`CF_LIVE_FAILED` and `CF_E_POLICY`; `cf_live_close`, `cf_live_status_get`
+and any other call into the same handle must not be made from it, and are
+not checked.
 
 The application still owns when requests take snapshots, when to reload,
 which settings need a worker restart, and which files or handles reach a

@@ -981,6 +981,8 @@ struct swap_log {
     char           next_level[16];
     char           prev_level[16]; /* "-" when prev was NULL */
     int            reenter;
+    int            take;  /* take a snapshot with cf_live_get, once */
+    cf_config*     owned; /* what it took */
     cf_live_result reentry;
     cf_error       reentry_err;
 };
@@ -995,6 +997,9 @@ static void on_swapped(void* user, cf_u64 generation, const cf_config* prev,
             sizeof s->next_level - 1);
     strncpy(s->prev_level, (prev != NULL) ? cf_get_text(prev, "log.level", "?") : "-",
             sizeof s->prev_level - 1);
+    if (s->take && s->owned == NULL) {
+        s->owned = cf_live_get(s->live);
+    }
     if (s->reenter) {
         s->reentry = cf_live_reload(s->live, &s->reentry_err);
     }
@@ -1030,6 +1035,7 @@ static void test_swapped(void) {
         return;
     }
     g_pairs = g_debug;
+    s.take  = 1;
     check(cf_live_reload(l, &err) == CF_LIVE_SWAPPED && s.calls == 1,
           "swapped: a changing reload calls it once");
     check(strcmp(s.next_level, "debug") == 0 && strcmp(s.prev_level, "info") == 0,
@@ -1047,6 +1053,11 @@ static void test_swapped(void) {
           "swapped: a rollback calls it, with the generation it made");
     check(strcmp(s.next_level, "info") == 0 && strcmp(s.prev_level, "debug") == 0,
           "swapped: next shows the old value again, prev the new");
+    check(s.owned != NULL && strcmp(cf_get_text(s.owned, "log.level", "?"), "debug") == 0,
+          "swapped: a snapshot taken with cf_live_get inside outlives the call");
+    cf_config_free(s.owned);
+    s.owned = NULL;
+    s.take  = 0;
 
     s.reenter = 1;
     g_pairs   = g_trace;

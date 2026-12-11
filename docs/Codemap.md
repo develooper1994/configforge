@@ -170,10 +170,10 @@
 - typedef cf_live_build_fn 112
 - typedef cf_live_check_fn 118
 - typedef cf_live_health_fn 125
-- typedef cf_live_swap_fn 133
-- struct cf_live_options 142-178
-- #define CF_LIVE_OPTIONS_INIT 181
-- struct cf_live_status 301-313
+- typedef cf_live_swap_fn 138
+- struct cf_live_options 147-183
+- #define CF_LIVE_OPTIONS_INIT 186
+- struct cf_live_status 306-318
 `lib/config/include/configforge/cf_log.h`
 - #define CONFIGFORGE_CF_LOG_H 26
 - enum cf_log_level 35-40

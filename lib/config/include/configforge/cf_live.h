@@ -127,9 +127,14 @@ typedef cf_bool (*cf_live_health_fn)(void* user, const struct cf_config* running
 
 /* Called on the driving thread, inside poll, reload, wait, approve, rollback
    and commit, after every swap and rollback, once readers can get `next`.
-   `generation` is the one `next` has. `prev` may be NULL. For posting to the
-   program's own workers; it must not call back into `l` except cf_live_get
-   and cf_live_generation (anything else is refused with CF_E_POLICY). */
+   `generation` is the one `next` has. `prev` may be NULL. `prev` and `next`
+   are lent for the call only: a worker that reads a snapshot later takes its
+   own with cf_live_get (released with cf_config_free). For posting to the
+   program's own workers. Into `l` it may call cf_live_get and
+   cf_live_generation; the driving calls (poll, wait, reload, approve,
+   reject, rollback, confirm, commit) are refused with CF_LIVE_FAILED and
+   CF_E_POLICY; any other call, cf_live_close and cf_live_status_get among
+   them, must not be made from it and is not checked. */
 typedef void (*cf_live_swap_fn)(void* user, cf_u64 generation,
                                 const struct cf_config* prev,
                                 const struct cf_config* next);
