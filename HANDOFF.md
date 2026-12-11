@@ -13,13 +13,13 @@ dispatch on dev whose plan has every 2.1.0 card done
 not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
 is left to the maintainer.
 
-0. Done: K-8 (eb41572) and K-4a (b6ca563) landed in 2.1.0. `ci full` on
-   dev was dispatched on 1d8f55a. When it is green, ask the maintainer
-   for `v2.1.0-rc.1` (docs/Maintaining.md, "Release candidates").
-1. L-11 (claude/L-11, ab3e344): `test_starve` is skipped after the
-   seventh run, and the eighth run is on ab3e344. When all eight shards
-   are green: write `.mutation-floors.txt` from the report (each score
-   rounded down, less one), push, and see the next run green. Then open
+0. Done: K-8 (eb41572), K-4a (b6ca563), #196 (the yamldiff comment scan
+   and the MISRA record, 72dbc56) and #197 (its tests). `ci full` on dev
+   is green at 72dbc56 (run 48892697869). No rc: L-11 is the last card
+   and its floors run is the only one left, so the maintainer is asked
+   for one tag, `v2.1.0`, not two.
+1. L-11 (claude/L-11, f846490): the eighth run was green on every shard;
+   the floors come from it (a703314), and their run is 48895163431. Then open
    a PR to dev, squash-merge it, set the status to `done (<hash>)`, and
    put its CHANGELOG line under 2.1.0 (re-date it if the tag is later).
 2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
