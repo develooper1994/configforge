@@ -82,6 +82,20 @@ if(CF_WAKE_KQUEUE)
   endif()
 endif()
 
+# Winsock, for cf_serve_report's descriptor functions in win32.c (C-10c-m).
+# A property rather than target_link_libraries, as for kqueue above; in the
+# interface too, so that a static library's consumer links it.
+if(WIN32 AND NOT CF_PLATFORM STREQUAL "none")
+  set_property(
+    TARGET ${CF_FULL_TARGET}
+    APPEND
+    PROPERTY LINK_LIBRARIES ws2_32)
+  set_property(
+    TARGET ${CF_FULL_TARGET}
+    APPEND
+    PROPERTY INTERFACE_LINK_LIBRARIES ws2_32)
+endif()
+
 # macOS's user defaults are read through CoreFoundation, whose headers are
 # not C89: posix.c, the one file that includes them, is compiled as C99
 # there. Alone, here; in the whole project the top-level CMakeLists.txt.
