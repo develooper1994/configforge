@@ -1174,8 +1174,11 @@ be a parser to maintain for a question jq already answers, and a reason
 to read *two* documents to use one tool. Keys are flat dotted paths, so
 `upstream.1.host` already is the path syntax a selector would offer.
 
-Revisit if there is a question jq cannot answer from a report - one
-that needs the live configuration rather than its record.
+Keep jq for existing provenance reports. The
+[query design proposal](research/query.md) asks a broader question: use
+standard SQL to read native documents and databases in one query, without
+a JSON export or a second query language in the core. It is research,
+not a release card or a replacement for the Doctor recipes.
 
 ### Next after 1.8.0 (2026-11-24)
 
