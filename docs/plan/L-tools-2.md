@@ -348,7 +348,7 @@ section at its end).
 * **why**: the Roadmap item says "Done when the three jobs are green and required"; a required check is a repository setting that only the maintainer's rights change.
 * **needs**: L-17 (landed, the jobs green on `main`)
 * **size**: small
-* **version**: 2.1.0
+* **version**: 2.2.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** The current `main` ruleset and its promotion path have been
@@ -458,7 +458,7 @@ section at its end).
 * **why**: the Roadmap item says a target "moves up the list as a device or an emulator run becomes available, and a test run on hardware is recorded with the commit it ran"; no agent has a board.
 * **needs**: L-19b (the gate that checks the line)
 * **size**: small
-* **version**: 2.1.0
+* **version**: 2.2.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** One maintainer-approved pilot board, SDK/toolchain and non-
