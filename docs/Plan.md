@@ -499,7 +499,7 @@ of a card's CI.
 | 204 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
 | 205 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
 | 206 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
-| 207 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | open |
+| 207 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
 | 208 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
 | 209 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
 | 210 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.2.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |

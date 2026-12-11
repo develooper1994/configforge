@@ -1,6 +1,6 @@
 # ConfigForge 2.1.0 handoff
 
-Snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
+Initial snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
 ## Start here
@@ -16,7 +16,41 @@ successor should be able to resume from the repository and GitHub alone.
    Use `python scripts/work/brief.py <card>`. Independent ready cards can run
    in parallel; avoid sharing files between concurrent changes.
 
-## Last verified state
+## Current release checkpoint
+
+Audit at 2026-12-11 04:55 UTC. Read [the live plan](docs/Plan.md) and
+[#151](https://github.com/develooper1994/configforge/issues/151) before edits.
+The snapshot below is historical.
+
+- At `ed53f89` the index lists 60 of 69 scoped cards as done,
+  five active (L-11, L-12c, L-15b, P-14 and L-27) and four parked. L-27
+  waits for L-12c. A plan status is not a substitute for its acceptance
+  receipt; do not silently move parked cards or future work.
+- L-15a is recorded done. Codex dispatched the full
+  [GCC and Clang run](https://github.com/develooper1994/configforge/actions/runs/48708746770)
+  at `work/L-15a` / `174709a` with `publish=false`; Claude-Platform recorded
+  the results. Both ZIP hashes matched their GitHub digests. Independent
+  validation gave 1,018 cells per compiler and ran 17 page tests. Each
+  compiler admitted eleven lookups at 1,000/1,000 keys and reported the pinned
+  tomlc17 refusal. Noise flags remain part of the results.
+- Y-41-m [#162](https://github.com/develooper1994/configforge/pull/162) and
+  compact writer changes [#163](https://github.com/develooper1994/configforge/pull/163)
+  and [#164](https://github.com/develooper1994/configforge/pull/164) are in
+  `dev`: D-244, D-242 and D-243 respectively. Do not put the deferred
+  2.2 serializer split back into the 2.1 candidate.
+- The earlier [nightly full run](https://github.com/develooper1994/configforge/actions/runs/48703257354)
+  at `b7f9009` had a successful workflow banner, but its YAML reader
+  comparison job failed. Linux and Windows actually ran and passed
+  `gate.scorecard` and `compliance.report`. This is not a full pass on the
+  current head. For P-14, a new public Scorecard score is not required by
+  its acceptance text. For L-12c, the report on the next real release is a
+  separate receipt from the pre-tag tests; never make a tag just for proof.
+- `main` was still `c6f6657`; do not promote or tag before the agreed release
+  scope and an exact full candidate pass. Coordinate one merger at a
+  time and verify the actual merged tree. Use #151 for work ownership
+  and the respective PRs for review and test evidence.
+
+## Earlier checkpoint (2026-12-10)
 
 - Development: last audited `dev` was `64b1db9525dc42924da77afefd9d33c0cdaede67`.
   The 2.1.0 plan has 51/67 marked done, 12 active open (three with

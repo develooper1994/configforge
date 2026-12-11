@@ -61,7 +61,7 @@ high, and the documents they miss are named by `--list`.
 | JSON5 and JSONC | 83 / 83 | 31 / 31 | 83 / 83, against the `json5` package 0.17.3 |
 | TOML 1.1.0 | 218 / 218 | 502 / 502 | 218 / 218, against toml-test's stated values |
 | CBOR (D-91) | 68 / 68 | 94 / 94 | 55 / 55, against the vectors' stated values |
-| YAML, the built-in parser (D-69) | 122 / 122 | 94 / 94 | 110 / 110, against the suite's `in.json` |
+| YAML, the built-in parser (D-69) | 122 / 122 | 94 / 94 | 109 / 109, against the suite's `in.json`, and 1 more differing by design (below) |
 | YAML, through libfyaml 0.9.6 | 122 / 122 | 94 / 94 | 110 / 110, against the suite's `in.json` |
 | YAML, through libyaml 0.2.5 | 100 / 133 | 87 / 94 | 90 / 93, against the suite's `in.json` |
 
@@ -90,6 +90,15 @@ cases event for event, all 94 invalid ones refused. Through libfyaml,
 from 0.9.1, the reader is complete too; every miss through libyaml is
 its parser's, which follows YAML 1.1. libfyaml before 0.9.1 hangs on
 malformed input and is refused by the build.
+
+One case differs from the suite on purpose, listed in `YAML_DESIGNED` in
+`scripts/check/conformance.py` with its reason and scored apart: L24T/01, a
+literal block scalar whose last line, more indented and with no line
+break after it, ends the input. The suite adds a final line feed; the
+built-in parser, by YAML 1.2.2's productions (8.1.1.2: clip's
+`b-chomped-last` is a line break or the end of input, and the end of input
+adds nothing), reads none (K-8.1 decided (A), 2026-11-27; #50), as libyaml does. A designed
+case that comes to agree with the suite fails the run.
 
 The last column is the stronger claim: a valid document read is compared
 key by key and value by value, every string's escapes and line breaks
