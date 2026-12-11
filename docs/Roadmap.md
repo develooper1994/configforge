@@ -884,7 +884,7 @@ first user meets. In the order proposed:
   turned off at build time, and the MISRA profile keep only the scalar
   forms. It is the shape the items below build on, and the sources'
   new layout (above) is where it starts.
-* ⬜ **Where optimization learns from: the fastest libraries, all of
+* 🟩 **Where optimization learns from: the fastest libraries, all of
   their good parts.** Read before the P cards' forms are chosen, and
   cited in each card's notes. What each is known for, to confirm by
   reading its code:
@@ -911,6 +911,11 @@ first user meets. In the order proposed:
     SSE4.2 whitespace skips; in-situ parsing (strings decoded in the
     input's own buffer), NEON and Grisu2 for printing reals are
     remembered but not confirmed from its pages (2026-11-19).
+  * Read in their pinned source ([P-10](plan/P-measured.md#p-10), D-166): `docs/Performance.md`,
+    "What the fastest libraries do", a row for each idea with its
+    verdict. yyjson's reader is one pass with no tokenizer, and its
+    "pool" belongs to the mutable document; RapidJSON's in-situ flag and
+    NEON are real, and Grisu2 has no NEON.
   * *Hacker's Delight* (Warren) for the word tricks.
   Their ideas are taken, not their code (C++, and licences differ).
   **Not only JSON**: each idea is restated as an operation of the

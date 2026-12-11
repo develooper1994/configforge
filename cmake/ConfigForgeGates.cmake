@@ -174,6 +174,12 @@ function(configforge_add_gates tgt)
       NAME bench.scaling
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # The survey table in docs/Performance.md keeps its form: eight cells, a
+    # baseline cell or "-", one verdict from D-166's list (P-10).
+    add_test(
+      NAME bench.survey
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_survey.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endif()
 
   # Every public function states a guarantee, and the Signal: safe and

@@ -144,6 +144,7 @@
 | D-159 | One decision, one file | `work.decisions`, `gate.decisions`. |
 | D-164 | The profile follows the benchmark | `bench.profdiff`. |
 | D-165 | Benchmark outliers are reported | `bench.scaling`. |
+| D-166 | Optimisation ideas are surveyed against source, and each has one verdict | `bench.survey`. |
 | D-167 | Print speed is timed on a tree that already exists | `bench.page`. |
 | D-168 | A lead line is computed, not written | `bench.lead`, `gate.readmelead`. |
 | D-170 | The Scorecard is read from its API | `gate.scorecard`. |

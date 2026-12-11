@@ -181,7 +181,18 @@ static cf_bool cbor_head_read(cbor_scan* s, cbor_head* h) {
 
 /* The place a scalar is explained by. */
 static void cbor_place(cbor_scan* s, size_t off, cf_loc* at) {
-    cf_fmt(s->where, sizeof s->where, "%s, byte %zu", s->name, off);
+    static const char tail[] = ", byte ";
+    size_t            room   = sizeof s->where - 1u - (sizeof tail - 1u) - 20u;
+    size_t            n      = strlen(s->name);
+    size_t            k;
+
+    if (n > room) {
+        n = room;
+    }
+    memcpy(s->where, s->name, n);
+    memcpy(s->where + n, tail, sizeof tail - 1u);
+    k = n + sizeof tail - 1u;
+    cf_u64_to_text((cf_u64)off, s->where + k, sizeof s->where - k);
     at->file = s->where;
     at->line = 0;
     at->col  = 0;

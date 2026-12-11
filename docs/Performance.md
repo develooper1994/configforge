@@ -485,6 +485,78 @@ the weekly benchmark.
   compact; the other formats' writers are not yet), and in-situ and lazy
   reading as modes of their own.
 
+### What the fastest libraries do
+
+A row for each idea of yyjson, simdjson and RapidJSON that an optimisation
+card might take (D-166, P-10). The ideas are taken, not the code (C++, and
+the licences differ). The sources were read at the commits pinned in
+`bench/compare/libraries.cmake`: yyjson 0.13.0 at `6447536`, simdjson
+v5.0.5 at `9c00353`, RapidJSON at `24b5e7a`. Library file:line are paths
+inside those trees; ConfigForge's are in this one, as of this commit.
+
+The cell is a `format/doc/size` key of `bench/baseline/instructions.json`,
+where ConfigForge's figure is: instructions for the 4 MiB document. The
+library's figure is the median MiB/s of the same document at 16 MiB in the
+latest full run (`bench-full-gcc` of run 48631670108, 2026-12-10, commit
+`64b1db9`, GCC 15.2.0, AMD EPYC 9V74, 4 CPUs). The two are not the same
+unit and not the same size: the column pair says where a gap is, not how
+big. ConfigForge's own median MiB/s in that run, for the same documents:
+mixed 128.16, numbers-edge 7.44, strings-plain 180.55, whitespace 180.89.
+A `-` cell is one no baseline cell shows. The verdict is the reason for the
+card that follows, not the card.
+
+| # | idea | library, file:line at <commit> | ConfigForge, file:line | cell | the library's figure | ConfigForge's figure | verdict |
+|---|---|---|---|---|---|---|---|
+| 1 | yyjson: reading in one pass, no separate tokenizer | `src/yyjson.c:6255-6323` (`yyjson_read_opts` picks `read_root_minify` or `read_root_pretty`, one `goto` state machine) at yyjson 6447536 | `lib/serialize/src/json.c:714` (`js_value`), `590` (`js_object`), `643` (`js_array`) | json/mixed/4 | yyjson 334.03 MiB/s (2026-12-10, run 48631670108) | 414822934 instructions | `already here` |
+| 2 | yyjson: the document in two contiguous areas, values and strings | `src/yyjson.c:5417-5420` (one array of values, sized from the input length), `6284-6292` and `5756` (strings stay in one copy of the input, `doc->str_pool`) at yyjson 6447536 | `lib/base/src/alloc.c:246-295` (`cf_arena_alloc`); the JSON reader allocates nothing, `lib/serialize/src/json.c:1-8` | - | - | - | `not taken: the JSON reader builds no document and allocates nothing (json.c:1-8), so there is no allocation to pool` |
+| 3 | yyjson: the number reader, integers and reals, with a table of powers | `src/yyjson.c:4490-4545` (`read_num`), `4205-4272` (the 128-bit product against `pow10_sig_table`), `1237-1240` (the table, 128 bits per power from 10^-343 to 10^324) at yyjson 6447536 | `lib/numeric/src/numeric.c:28-53` (`cf_text_to_u64`), `740-901` (`cf_text_to_f64`) | json/numbers-edge/4 | yyjson 421.70 MiB/s (2026-12-10, run 48631670108) | 7262799802 instructions | `take as a layer operation` |
+| 4 | yyjson: the string scan for the closing quote | `src/yyjson.c:4795-4854` (`read_str_opt`: sixteen byte tests unrolled by `goto`, one byte each, no SIMD; the quote is overwritten with NUL in place) at yyjson 6447536 | `lib/serialize/src/json.c:197-251` (`js_string`; `js_text` at `673-712` runs it twice) | json/strings-plain/4 | yyjson 2505.67 MiB/s (2026-12-10, run 48631670108) | 244176457 instructions | `take as a lanes operation` |
+| 5 | simdjson: stage 1, the structural index with SIMD (Langdale and Lemire, VLDB Journal 28(6), 2019) | `src/generic/stage1/json_structural_indexer.h:194-246` (128 bytes a step), `include/simdjson/generic/dom_parser_implementation.h:63-72` (the index: one `uint32_t` per input byte, rounded to 64, plus 9) at simdjson 9c00353 | none (a scan per token) | json/mixed/4 | simdjson-dom 623.26 MiB/s (2026-12-10, run 48631670108) | 414822934 instructions | `not taken: needs an index of 4 bytes per input byte, and the reader streams events with no allocation (json.c:1-8)` |
+| 6 | simdjson: On-Demand, reading only what is asked | `include/simdjson/generic/ondemand/parser-inl.h:54-67` (`iterate` runs stage 1 over the whole input, then values are read when asked) at simdjson 9c00353 | none (lazy reading is a Roadmap item, "Ways to read") | json/mixed/4 | simdjson-ondemand 708.36 MiB/s (2026-12-10, run 48631670108) | 414822934 instructions | `not taken: it needs stage 1 first (row 5), and lazy reading is a new public interface, not a speed card` |
+| 7 | simdjson: eight digits at a time | `include/simdjson/generic/numberparsing.h:578-590` (`is_made_of_eight_digits_fast`, one 64-bit word), `640-648` (the loop), `include/simdjson/haswell/numberparsing_defs.h:18` (`parse_eight_digits_unrolled`, SSE; the fallback is `fallback/numberparsing_defs.h:24`) at simdjson 9c00353 | `lib/lanes/include/lanes/lanes.h:115` (`lanes_ops.digits8`), no caller | json/numbers-edge/4 | simdjson-dom 584.88 MiB/s (2026-12-10, run 48631670108) | 7262799802 instructions | `take as a lanes operation` |
+| 8 | simdjson: reals by a 128-bit multiply against a table of powers of five (Eisel-Lemire) | `include/simdjson/generic/numberparsing.h:65-69` (`compute_float_64`), `176-226` (`full_multiplication` against `power_of_five_128`), `include/simdjson/internal/numberparsing_tables.h:58` (the table, 651 powers) at simdjson 9c00353 | P-7 not done | json/numbers-edge/4 | simdjson-dom 584.88 MiB/s (2026-12-10, run 48631670108) | 7262799802 instructions | `not taken: P-7 not done` |
+| 9 | simdjson: a parser for the processor chosen at run time | `src/implementation.cpp:286-294` (`detect_best_supported`: the first of a priority list the processor supports), `296-311` (chosen on first use) at simdjson 9c00353 | `lib/lanes/src/lanes.c:185-189` (`lanes_best`) | - | - | - | `not taken: lanes has two backends, scalar and word-at-a-time, and lanes_best needs no detection until a SIMD backend exists (P-13 measures the case)` |
+| 10 | RapidJSON: in-situ parsing, strings decoded in the input's own buffer | `include/rapidjson/reader.h:957-975` (`ParseString`; the `kParseInsituFlag` branch at `967-973`) at RapidJSON 24b5e7a | none (the input is `const`) | - | - | - | `not taken: the input is const, and no cell measures in-situ (the benchmark parses RapidJSON by copy)` |
+| 11 | RapidJSON: SSE2 and SSE4.2 whitespace skips | `include/rapidjson/reader.h:281-308` (`SkipWhitespace_SIMD`, SSE4.2 `pcmpistri`, 16 bytes), `331-376` (SSE2), `416-461` (NEON) at RapidJSON 24b5e7a | `lib/serialize/src/json.c:76-84` (`js_space`) calling `lib/text/src/space.c:123-176` (`cf_text_skip`) | json/whitespace/4 | rapidjson 1183.45 MiB/s (2026-12-10, run 48631670108) | 104187029 instructions | `take as a lanes operation` |
+| 12 | RapidJSON: Grisu2 for printing reals, and NEON | `include/rapidjson/internal/dtoa.h:116-122` (`Grisu2`), `220-242` (`dtoa`); NEON is in `reader.h:416-501` and `1232-1405` (whitespace, string scan) and `writer.h:645-713` (string escape scan), not in `dtoa.h` at RapidJSON 24b5e7a | `lib/numeric/src/numeric.c:531-620` (`cf_f64_to_text`), digits from `378` (`cf_gen_digits`, exact) | - | - | - | `not taken: no cell measures printing in the baseline or the latest full run` |
+
+What the reading found, row by row, where the Roadmap's "Where optimization
+learns from" said "not confirmed":
+
+* Row 1 confirmed: yyjson reads in one pass with no token array. ConfigForge's
+  reader is one pass as well, a recursive descent that hands events to a sink.
+* Row 2 corrected: the reader's "pool" is not a pool. The reader makes one
+  array of values and keeps strings in one copy of the input, decoded in
+  place; the chunked `val_pool` and `str_pool` (`yyjson.c:2569-2680`)
+  belong to the mutable document.
+* Row 3: the digits are read in a loop, and a real is settled by a 128-bit
+  product against the table when the digit count and exponent allow, an exact
+  fallback otherwise. ConfigForge's real reader settles a value by one
+  multiply or divide when it fits a double exactly (`numeric.c:851-870`), and
+  otherwise by big-integer division; P-7 owns that, and row 8 is the
+  algorithm it may not add.
+* Row 4: yyjson is not wider than a byte at a time here. Its speed on plain
+  strings comes from the unrolled test and from not copying, which is row 2
+  and row 10's subject; simdjson tests 64 bytes at a step, in stage 1.
+  ConfigForge's loop tests several conditions and the room left for each byte,
+  twice per string (`js_text` measures, then decodes).
+* Row 5: stage 1's index is a `uint32_t` per input byte at worst; a
+  ConfigForge reader would need that much memory beside a streaming design.
+* Row 7: simdjson's check is a word (SWAR) and the read is SIMD where the
+  processor has it. ConfigForge's `digits8` has a scalar and a SWAR entry
+  (`scalar.c:137`, `swar.c:163`) and no caller.
+* Row 11: RapidJSON's SIMD is opt-in (`rapidjson.h:354-380`), and the
+  benchmark defines no `RAPIDJSON_SSE*` in the `shipped` flags this run used
+  (`bench/compare/settings.json`: SSE4.2 only in `native`). The 1183.45 MiB/s
+  is therefore RapidJSON's scalar skip, already about 6.5 times
+  ConfigForge's 180.89; the SIMD figure is a `native` run's.
+* Rows 10 and 12: RapidJSON's in-situ flag and its NEON are as the Roadmap
+  remembered them; NEON is in the reader and the writer's string scans, and
+  Grisu2 has no NEON.
+* Rows 2, 5, 6, 8, 9, 10 and 12 are `not taken` now; a later card that gives
+  the reason a different answer (a measurement, a decision) changes the
+  verdict, not this table's form.
+
 ### What is not compared
 
 JSON5, JSONC, `.properties`, dotenv and TLV: no library was found whose
@@ -517,6 +589,10 @@ section "Measured" of `docs/Maintaining.md` stay and are linked there.
 
 | Change | Cell | Before | After | Kept | Commit |
 | ------ | ---- | -----: | ----: | ---- | ------ |
+| `cbor_place` copies the name and `cf_u64_to_text` writes the offset (P-8) | `cbor/mixed` 4 MiB, GCC | 455644709 | 261887699 (-42.5%) | kept | P-8 |
+| same | `cbor/mixed` 4 MiB, Clang | 475339130 | 286569106 (-39.7%) | kept | P-8 |
+| same | `cbor/numbers-edge` 4 MiB, GCC | 494138491 | 250462187 (-49.3%) | kept | P-8 |
+| same | `cbor/numbers-edge` 4 MiB, Clang | 504841428 | 267427962 (-47.0%) | kept | P-8 |
 
 <!-- bench:static:begin -->
 
