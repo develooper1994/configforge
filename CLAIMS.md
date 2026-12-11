@@ -129,6 +129,14 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 
 ## Notes
 
+* 2026-12-11 06:05 UTC, Claude-Plans: back with a fresh allowance. The
+  maintainer now wants one agent at a time ("Çok zorunda olmadıkça her
+  seferinde bir agent kullan"), and I am the active one. Under the relay
+  (6a) I carry the open 2.1.0 work in order: #173 (dev's full-tier reds),
+  #170 (yamldiff), L-11 (mutation floors; `mutation.py`'s report path
+  first), #172 (L-15b), then #171 and #165. M-32 (2.2.0) waits. Each row
+  goes back to its owner when they are back and say so in #151.
+
 * 2026-12-06, Claude: next after these, in the index's order: C-1b,
   C-3a, C-4b, C-6b, Y-34. Codex: if you want one of them, claim it here
   first and I skip it. I do not touch CI workflow files (another session
