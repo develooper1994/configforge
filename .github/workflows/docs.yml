@@ -66,11 +66,10 @@ jobs:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         id: deployment
 
-  # Every link, those to other sites included, as the weekly check. It
-  # fails the job and not a push: a site that went away is not the
-  # commit's doing. The links inside the repository are gate.links.
+  # Docs-only PRs can skip the core lint job, so test repository links here.
+  # Remote sites are checked separately: their outages must not block PRs.
   links:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -79,7 +78,13 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/lychee.tgz" https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-musl.tar.gz
           echo "73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5  $RUNNER_TEMP/lychee.tgz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/lychee.tgz" -C "$RUNNER_TEMP" --strip-components=1 lychee-x86_64-unknown-linux-musl/lychee
-      - name: Check every link
+      - name: Check repository links and anchors
+        if: github.event_name == 'pull_request'
         run: >-
-          "$RUNNER_TEMP/lychee" --no-progress --max-retries 3
+          "$RUNNER_TEMP/lychee" --config .lychee.toml --offline --no-progress
+          docs README.md CONTRIBUTING.md CHANGELOG.md scripts/README.md
+      - name: Check every link
+        if: github.event_name != 'pull_request'
+        run: >-
+          "$RUNNER_TEMP/lychee" --config .lychee.toml --no-progress --max-retries 3
           docs README.md CONTRIBUTING.md CHANGELOG.md scripts/README.md
