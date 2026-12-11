@@ -296,7 +296,7 @@ Left out on purpose, with the reason:
 * **needs**: P-11
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (8c15342)
 * **decided**:
   * **D-242 (text to copy).** "D-242 - An encoder writes compact text when its caller asks. A codec whose state begins with `cf_encoder_head` and that honours `CF_ENCODE_COMPACT` says so with the capability bit `CF_CODEC_COMPACT`; the caller sets the flag in the head after the encoder function has zeroed the state, as `CF_ENCODE_ESCAPE_REFS` is set (D-91). JSON is the first codec with it: no newline, no indentation, `:` with no space after it, `,` with no space. The default output is unchanged byte for byte. A caller that sets the flag on a codec without the bit is wrong, as for any head flag. Rejected: a second JSON codec (`json-compact`), because a name per layout multiplies with every format; an option on `cf_emit`, because the encoder interface is where a benchmark and a program both reach it, and `cf_emit` can expose it later on the same flag."
   * **The API.** `lib/serialize/include/configforge/cf_serialize.h`: `CF_CODEC_COMPACT = 0x0200u` in the caps enum (after `CF_CODEC_SELF_ENCODED = 0x0100u`, the last bit in use, with a one-line comment); `CF_ENCODE_COMPACT = 1u << 1` beside `CF_ENCODE_ESCAPE_REFS`; the comment over `cf_encoder_head` says "the first member of a binary encoder's state, and of any encoder whose codec has `CF_CODEC_COMPACT`". `js_enc` (`lib/serialize/src/json.c`) gets `cf_encoder_head head;` as its first member; the JSON codec's caps gain `CF_CODEC_COMPACT`. `js_indent` writes nothing when the flag is set; `js_name` writes `:` instead of `: `. `js_enc_end` writes no final newline after the root. Nothing else in the encoder changes.
