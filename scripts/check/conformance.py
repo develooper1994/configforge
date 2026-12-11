@@ -254,10 +254,10 @@ def json_values(conform, valid, wrong_out):
 # Compared apart: one that agrees again fails the run, as INI_CASES' do.
 YAML_DESIGNED = {
     "L24T/01": (
-        "a literal block scalar's last line at the end of input with no "
+        ("a literal block scalar's last line at the end of input with no "
         "line break keeps no final line feed: clip's b-chomped-last is "
         "b-as-line-feed or <end-of-input>, which adds nothing (YAML 1.2.2 "
-        "8.1.1.2; K-8.1 decided (A), 2026-11-27; #50); the suite adds one",
+        "8.1.1.2; K-8.1 decided (A), 2026-11-27; #50); the suite adds one"),
         {"foo": ("text", "x\n ")},
     ),
 }

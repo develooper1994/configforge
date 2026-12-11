@@ -1,8 +1,8 @@
 """A documented YAML difference is not an unrestricted exception."""
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.check import conformance
