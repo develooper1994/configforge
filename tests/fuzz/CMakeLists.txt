@@ -191,8 +191,8 @@ if(CF_WITH_YAML)
     string(REGEX REPLACE "[^\n]*did not find expected ',' or '}'[^\n]*\n" "" yd_rules
                          "${yd_rules}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules.known" "${yd_rules}")
-    add_executable(fuzz_yamldiff_rules yamldiff.c diff_known.c yamldiff_builtin.c
-                                       yamldiff_libyaml.c)
+    add_executable(fuzz_yamldiff_rules yamldiff.c diff_known.c
+                                       yamldiff_builtin.c yamldiff_libyaml.c)
     target_include_directories(
       fuzz_yamldiff_rules PRIVATE ${CF_LIBYAML_INCLUDE_DIR}
                                   ${CMAKE_SOURCE_DIR}/lib/serialize/src)
@@ -232,7 +232,8 @@ endif()
 # by ctest, but for one deterministic case, the seed, which must pass.
 set(CF_DIFF_LIBS
     ""
-    CACHE PATH "The directory scripts/bench/fetch.cmake fetched the libraries into")
+    CACHE PATH
+          "The directory scripts/bench/fetch.cmake fetched the libraries into")
 if(CF_WITH_JSON)
   if(CF_DIFF_LIBS AND EXISTS "${CF_DIFF_LIBS}/yyjson/src/yyjson.c")
     # yyjson is its own C, built with its own settings but instrumented as
@@ -258,12 +259,15 @@ if(CF_WITH_JSON)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_jsondiff")
     add_test(
       NAME fuzz.jsondiff.seed
-      COMMAND fuzz_jsondiff
-              "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/jsondiff_seed_"
-              "${CMAKE_CURRENT_BINARY_DIR}/seed_jsondiff")
+      COMMAND
+        fuzz_jsondiff
+        "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/jsondiff_seed_"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_jsondiff")
     set_tests_properties(fuzz.jsondiff.seed PROPERTIES LABELS fuzz)
   else()
     message(
-      STATUS "fuzz.jsondiff: no yyjson in CF_DIFF_LIBS (scripts/bench/fetch.cmake), not built")
+      STATUS
+        "fuzz.jsondiff: no yyjson in CF_DIFF_LIBS (scripts/bench/fetch.cmake), not built"
+    )
   endif()
 endif()
