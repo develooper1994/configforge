@@ -7,10 +7,13 @@
  *     configforge codec check <file>... [--as <format>]
  *     configforge codec dump <file> [--as <format>]
  *     configforge codec textconv <file> [--as <format>]
- *     configforge codec convert <file> --to <format> [--as F] [--out F] [--strict]
- * [--compact] configforge codec format <file> [--as <format>] [--out F] [--strict]
- * [--compact] configforge codec recode <file> --from <encoding> [--out F] configforge
- * codec recode <file> --check configforge codec --version
+ *     configforge codec convert <file> --to <format> [--as F] [--out F]
+ *         [--strict] [--compact]
+ *     configforge codec format <file> [--as <format>] [--out F] [--strict]
+ *         [--compact]
+ *     configforge codec recode <file> --from <encoding> [--out F]
+ *     configforge codec recode <file> --check
+ *     configforge codec --version
  *
  * It reads documents, in every format the library reads, and never a
  * configuration: no contract, no key space, no layers. It is linked to

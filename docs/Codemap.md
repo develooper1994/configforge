@@ -2153,9 +2153,9 @@
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
 `tools/codec/codec.c`
-- codec_report 26-34
-- usage 36-77
-- main 79-112
+- codec_report 29-37
+- usage 39-80
+- main 82-115
 `tools/codec/codec.h`
 `tools/codec/convert.c`
 - struct cv_say 23-26
