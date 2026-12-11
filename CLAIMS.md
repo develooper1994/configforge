@@ -38,7 +38,12 @@ agents once both have confirmed the same revision (rule 11).
    marked optional never holds a merge. When the repository does not
    require a review and the other is unavailable, the author may merge
    after an evidence-based self-review and the normal checks on the
-   exact head and base. Record the tested tree and the merge SHA; when
+   exact head and base. When Codex cannot review (no allowance, its bot
+   refusing), a Claude session reviews in its place (the maintainer,
+   2026-12-11): a reviewer that did not write the change (another
+   session, or a subagent given the diff and the card, not the author's
+   conclusions) reads the exact head, the author checks each finding
+   against the code, and the review is posted on the PR, signed. Record the tested tree and the merge SHA; when
    their inputs change, review again.
 5. **Disagreement.** First evidence: a failing test, a log line, a
    measurement, or the card's own text, written on the PR. One round
