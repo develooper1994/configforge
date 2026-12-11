@@ -252,8 +252,10 @@ endif()
 
 # Compressed input by the program's own zlib (Y-14): a composed codec
 # whose repair inflates. zlib is the program's, never the library's, so
-# the example is skipped where it is not found.
-if(CF_WITH_TOML AND CF_WITH_COMPOSE)
+# the example is skipped where it is not found, and under MemorySanitizer,
+# which takes zlib's output for unwritten memory (ConfigForgeAnalysis.cmake:
+# the msan build links no library it did not build).
+if(CF_WITH_TOML AND CF_WITH_COMPOSE AND NOT CF_SANITIZE_MEMORY)
   find_package(ZLIB)
   if(ZLIB_FOUND)
     add_executable(inflate inflate.c)
