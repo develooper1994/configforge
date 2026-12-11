@@ -196,6 +196,14 @@ def cell(adapter, fmt, doc, size, mode):
 
 
 def same_json(a, b):
+    """Compare JSON in a child so later memory cells start with a clean peak."""
+    # Decoding two large documents raises this process's resident set. A
+    # later comparator can inherit that peak across exec, hiding its growth.
+    cmd = [sys.executable, os.path.join(HERE, "run.py"), "--same-json", str(a), str(b)]
+    return sh(cmd).returncode == 0
+
+
+def compare_json_values(a, b):
     """Whether the JSON files at paths a and b hold equal values (Python's ==)."""
     try:
         with open(a, encoding="utf-8") as fa, open(b, encoding="utf-8") as fb:
@@ -601,4 +609,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--same-json":
+        sys.exit(0 if compare_json_values(*sys.argv[2:]) else 1)
     sys.exit(main(sys.argv[1:]))

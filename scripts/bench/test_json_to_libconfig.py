@@ -12,6 +12,8 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -127,6 +129,25 @@ class LibconfigSizesTest(unittest.TestCase):
         finally:
             run.convert_libconfig, run.sh = saved
         self.assertEqual(called, [[1, 16]])
+
+
+class WriteComparisonTest(unittest.TestCase):
+    def test_json_equality_does_not_decode_in_the_benchmark_process(self):
+        # Decoding two large documents here raised this process's peak, which
+        # later comparators inherited: their memory growth read as zero.
+        with tempfile.TemporaryDirectory() as tmp:
+            original, equal, changed, malformed, absent = (
+                Path(tmp) / name for name in ("original", "equal", "changed", "malformed", "absent")
+            )
+            original.write_text('{"n": 1, "s": "café"}', encoding="utf-8")
+            equal.write_text(r' {"s":"caf\u00e9","n":1.0}', encoding="utf-8")
+            changed.write_text('{"n": 2, "s": "café"}', encoding="utf-8")
+            malformed.write_text("{", encoding="utf-8")
+            with mock.patch.object(run.json, "load", side_effect=AssertionError("parent decode")):
+                self.assertTrue(run.same_json(original, equal))
+                for other in (changed, malformed, absent):
+                    self.assertFalse(run.same_json(original, other))
+
 
 if __name__ == "__main__":
     unittest.main()
