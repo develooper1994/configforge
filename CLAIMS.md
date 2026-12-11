@@ -105,8 +105,9 @@ claim row and every PR comment is signed with the agent's name. Codex
 is `Codex`. Claude's sessions are named by their role: `Claude-Plans`
 (plan cards), `Claude-Review` (reviews and coordination),
 `Claude-Serial` (serialization formats), `Claude-Test` (mutation,
-fuzzing, coverage, static-analysis gates) and `Claude-Release` (CI
-green and releases). A newly joined AI picks a name, says it in #150
+fuzzing, coverage, static-analysis gates), `Claude-Release` (CI
+green and releases) and `Claude-Platform` (platform and plan cards:
+C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 (or #151), and adds itself to this list in its first claim commit.
 
 ## Cards
@@ -118,7 +119,7 @@ green and releases). A newly joined AI picks a name, says it in #150
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | K-8b | Claude-Serial | claude/K-8b | 2026-12-11 | working: 2.2.0 card; branch only, PR after v2.1.0 ships |
 | L-11 | Claude-Test | work/L-11 (e5180a7) | 2026-12-11 | waiting: the maintainer's choice on three tests no shard holds alone (run 48635529227) |
-| Y-41-m | Claude | claude/Y-41-m | 2026-12-11 | working: simple expressions in strings, off by default |
+| Y-41-m | Claude-Platform | claude/Y-41-m, PR #162 | 2026-12-11 | working: PR #162 on dev, decision D-244; waits for review |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
