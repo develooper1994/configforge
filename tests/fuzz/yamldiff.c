@@ -129,7 +129,8 @@ static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
 /* Whether a `?` or `:` starts a node inside a flow collection with a byte after
    it that is neither white space nor a flow indicator: a `?` or `:` after `[`,
    `{`, `,` or white space while more `[` and `{` than `]` and `}` have come before it
-   (quotes and comments are not told apart, so the scan may find more). */
+   (a comment is skipped; quotes are not told apart, so the scan may find
+   more). */
 static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
     size_t i;
     size_t depth = 0;
@@ -138,6 +139,13 @@ static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
         unsigned char p;
         unsigned char c;
 
+        if (d[i] == '#' && (i == 0 || yd_is_space(d[i - 1]))) {
+            /* A comment's `}` or `]` closes nothing: skip to its line's end. */
+            while (i + 1 < n && d[i + 1] != '\n' && d[i + 1] != '\r') {
+                ++i;
+            }
+            continue;
+        }
         if (d[i] == '[' || d[i] == '{') {
             ++depth;
             continue;
@@ -215,7 +223,12 @@ static size_t yd_strip_flowq(unsigned char* d, size_t n) {
 
     for (i = 0; i + 1 < n; ++i) {
         unsigned char p = (i == 0) ? (unsigned char)' ' : d[i - 1];
-        if (d[i] == '[' || d[i] == '{') {
+        if (d[i] == '#' && yd_is_space(p)) {
+            /* As yd_flow_question: a comment closes nothing. */
+            while (i + 2 < n && d[i + 1] != '\n' && d[i + 1] != '\r') {
+                ++i;
+            }
+        } else if (d[i] == '[' || d[i] == '{') {
             ++depth;
         } else if (d[i] == ']' || d[i] == '}') {
             depth -= (depth > 0) ? 1u : 0u;
