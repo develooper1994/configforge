@@ -1292,7 +1292,7 @@ Go or .NET binding (a new binding).
   read with no parser linked (D-104, layer 1), `configforge gen`. Research
   first: CUE, Jsonnet, Dhall, Nickel, Pkl, KCL, HCL with Terraform's
   planner, Nix, and what each compiles to.
-* ⬜ **Threads and processes made easier.** Programs that read
+* 🟩 **Threads and processes made easier.** Programs that read
   configuration will use threads and processes; to weigh what the library
   can give them: a configuration shared by many threads and swapped on
   reload without a lock on the read path, a child process handed the
@@ -1301,6 +1301,8 @@ Go or .NET binding (a new binding).
   runtimes do (RCU-style swaps, Go's atomic.Value, Java's
   volatile-reference reload, systemd's socket and file-descriptor
   passing, nginx's master and workers).
+  Built: [Y-7](plan/Y-asked.md#y-7) to [Y-12](plan/Y-asked.md#y-12) (D-190 to D-194); the reader handle ([Y-11](plan/Y-asked.md#y-11)) and the
+  shared image ([Y-13-m](plan/Y-asked.md#y-13-m)) are later cards.
 
 ## Open decisions
 
