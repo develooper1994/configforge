@@ -1620,18 +1620,18 @@
 - struct cf_blob 43-47
 - struct cf_sink 89-93
 - struct cf_doc_sink 146-179
-- struct cf_codec 263-287
-- #define CF_ENCODER_STATE_MAX 293
-- struct cf_encoder_head 300-302
-- struct cf_tlv_tag 444-460
-- struct cf_tlv_layout 465-478
-- #define CF_TLV_LAYOUT_INIT 480
-- #define cf_tlv_codec 499
-- struct cf_compose 503-512
-- #define CF_COMPOSE_INIT 514
-- #define cf_codec_compose 526
-- enum cf_detect_how 545-551
-- struct cf_detect 556-560
+- struct cf_codec 267-291
+- #define CF_ENCODER_STATE_MAX 297
+- struct cf_encoder_head 305-307
+- struct cf_tlv_tag 449-465
+- struct cf_tlv_layout 470-483
+- #define CF_TLV_LAYOUT_INIT 485
+- #define cf_tlv_codec 504
+- struct cf_compose 508-517
+- #define CF_COMPOSE_INIT 519
+- #define cf_codec_compose 531
+- enum cf_detect_how 550-556
+- struct cf_detect 561-565
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1812,17 +1812,17 @@
 - js_decode 775-812
 - json_decode 814-816
 - json5_decode 818-820
-- struct js_enc 828-836
-- typedef js_enc_fits 839
-- js_indent 845-851
-- js_sep 853-861
-- js_name 863-868
-- js_enc_open 870-890
-- js_enc_table 892-902
-- js_enc_array 904-906
-- js_enc_scalar 908-936
-- js_enc_end 938-957
-- json_encoder 959-976
+- struct js_enc 828-837
+- typedef js_enc_fits 840
+- js_indent 846-855
+- js_sep 857-865
+- js_name 867-872
+- js_enc_open 874-894
+- js_enc_table 896-906
+- js_enc_array 908-910
+- js_enc_scalar 912-940
+- js_enc_end 942-961
+- json_encoder 963-980
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54

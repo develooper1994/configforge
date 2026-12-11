@@ -222,7 +222,11 @@ enum {
        a program that names an encoding for it is refused. (1.8, D-108)
        Also a composed codec with a repair, which checks the repaired
        bytes itself (cf_codec_compose). */
-    CF_CODEC_SELF_ENCODED = 0x0100u
+    CF_CODEC_SELF_ENCODED = 0x0100u,
+    /* Honours CF_ENCODE_COMPACT: the encoder's state begins with
+       cf_encoder_head, and with the flag set it writes no newline and no
+       indentation (D-242). (2.1) */
+    CF_CODEC_COMPACT = 0x0200u
 };
 
 /* What a format's syntax can carry, the words `holds` of
@@ -292,15 +296,16 @@ typedef struct cf_codec {
    at compile time that it fits, so the bound cannot drift from them. */
 #define CF_ENCODER_STATE_MAX (CF_KEY_MAX + (CF_MAX_DEPTH + 2) * 8 + 64)
 
-/* The first member of a binary encoder's state (CF_CODEC_BINARY):
-   the encoder function zeroes it, and the caller may then set
-   CF_ENCODE_ESCAPE_REFS, which has every ${ in a text value written
-   as $${, as cf_emit does for the text formats after writing.
-   (1.5, D-91) */
+/* The first member of a binary encoder's state (CF_CODEC_BINARY), and of
+   any encoder whose codec has CF_CODEC_COMPACT: the encoder function
+   zeroes it, and the caller may then set CF_ENCODE_ESCAPE_REFS, which has
+   every ${ in a text value written as $${, as cf_emit does for the text
+   formats after writing (1.5, D-91), or CF_ENCODE_COMPACT, which asks a
+   codec with CF_CODEC_COMPACT for text with no layout (2.1, D-242). */
 typedef struct cf_encoder_head {
     unsigned flags;
 } cf_encoder_head;
-enum { CF_ENCODE_ESCAPE_REFS = 1u << 0 };
+enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
 
 /* Compiled-in codecs only. NULL when the format exists but this build
    left it out, which the caller must report rather than ignore: a
