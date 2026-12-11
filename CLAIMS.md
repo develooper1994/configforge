@@ -106,7 +106,6 @@ no commit just to pass a message.
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
-| P-12 | Claude | claude/P-12 | 2026-12-10 | working |
 | P-11b | Claude | claude/P-11b | 2026-12-10 | working: compact JSON (D-242), the maintainer asked for it in 2.1.0 |
 | P-11c | Claude | claude/P-11c | 2026-12-10 | waits: #161 (2.1.0 scope, pre-split json.c) and the JSON compact port; code done on claude/P-11c at 8496e4d (unit.serialize_alone, codec tests green), to be rebased onto dev |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
