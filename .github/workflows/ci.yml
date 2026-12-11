@@ -468,7 +468,8 @@ jobs:
           path: ${{ runner.temp }}/sizes.txt
       - id: arm_tools
         if: "!cancelled() && steps.changed.outputs.run == 'true'"
-        run: sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+        # Static C archives do not need the recommended bare-metal C++ runtime.
+        run: sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
       - id: measure_arm
         if: "!cancelled() && steps.arm_tools.outcome == 'success'"
         env:
