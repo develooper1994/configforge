@@ -321,10 +321,10 @@
 - apply 170-242
 - parse_number 252-313
 - parse_text 316-344
-- parse_unary 346-403
-- parse_product 405-427
-- parse_sum 429-451
-- cfi_expr_eval 453-507
+- parse_unary 346-400
+- parse_product 402-424
+- parse_sum 426-448
+- cfi_expr_eval 457-511
 `lib/config/src/bridge/file.c`
 - struct file_state 35-53
 - cf_file_read_stable 59-84

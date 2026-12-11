@@ -357,7 +357,8 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
     if (!count_op(x, at)) {
         return CF_FALSE;
     }
-    if (x->s[at] == '-' && at + 1 < x->n && is_digit(x->s[at + 1])) {
+    if (is_digit(x->s[at]) ||
+        (x->s[at] == '-' && at + 1 < x->n && is_digit(x->s[at + 1]))) {
         if (!parse_number(x, out)) {
             return CF_FALSE;
         }
@@ -387,10 +388,6 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
             return fail(x, (x->pos < x->n) ? x->pos : at, "a '(' with no closing ')'");
         }
         ++x->pos;
-    } else if (is_digit(x->s[at])) {
-        if (!parse_number(x, out)) {
-            return CF_FALSE;
-        }
     } else if (x->s[at] == '\'') {
         if (!parse_text(x, out)) {
             return CF_FALSE;
@@ -450,12 +447,19 @@ static cf_bool parse_sum(expr_state* x, expr_val* out) {
     }
 }
 
+/* The room for a number's text: an int's digits, and a real's when built. */
+#if CF_WITH_REAL
+#define EXPR_NUM_MAX (CF_F64_DIGITS + CF_I64_DIGITS)
+#else
+#define EXPR_NUM_MAX CF_I64_DIGITS
+#endif
+
 cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
                       const char** out, size_t* outn, char* why, size_t whycap,
                       size_t* col) {
     expr_state x;
     expr_val   v;
-    char       num[CF_F64_DIGITS + CF_I64_DIGITS];
+    char       num[EXPR_NUM_MAX];
     size_t     len;
     char*      copy;
 

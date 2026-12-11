@@ -38,7 +38,9 @@ static cf_config* load(const char* body, unsigned ext, size_t max_ops,
     o.expr_max_ops = max_ops;
     (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, path, &o);
     cf_builder_int(b, "n", 0, -1000000, 1000000, 0);
+#if CF_WITH_REAL
     cf_builder_real(b, "r", 0.0, -1e9, 1e9, 0);
+#endif
     cf_builder_text(b, "s", "none", 0);
     cf_builder_text(b, "url", "none", 0);
     cf_builder_text(b, "host", "none", 0);
@@ -92,6 +94,7 @@ static void test_values(void) {
     if (c != NULL) {
         cf_config_free(c);
     }
+#if CF_WITH_REAL
     c = load("r = \"${= 7.0 / 2}\"\n", CF_EXT_EXPR, 256, "a.toml");
     check(c != NULL && cf_get_real(c, "r", 0.0) == 3.5, "7.0 / 2 is 3.5");
     if (c != NULL) {
@@ -103,6 +106,7 @@ static void test_values(void) {
     if (c != NULL) {
         cf_config_free(c);
     }
+#endif
     c = load("s = \"${= 'a' + 'b'}\"\n", CF_EXT_EXPR, 256, "a.toml");
     check(c != NULL, "texts concatenate");
     if (c != NULL) {
@@ -155,11 +159,17 @@ static void test_refusals(void) {
     refused("s = \"${= 'a' * 2}\"\n", "does not apply to text",
             "other operators on text");
     refused("n = \"${= 1 / 0}\"\n", "division by zero", "division by zero");
+#if CF_WITH_REAL
     refused("r = \"${= 1.0 / 0}\"\n", "division by zero", "real division by zero");
+#endif
     refused("big = \"${= 9223372036854775807 + 1}\"\n", "integer overflow", "overflow");
     refused("big = \"${= 4611686018427387904 * 2}\"\n", "integer overflow",
             "overflow *");
+#if CF_WITH_REAL
     refused("r = \"${= 1e308 * 10}\"\n", "not a finite number", "not finite");
+#else
+    refused("n = \"${= 1.5}\"\n", "reals are not built", "a real without reals");
+#endif
     refused("n = \"${= 1 +}\"\n", "column", "a syntax error names the column");
     refused("n = \"${= 1 + 2\"\n", "no closing", "no closing brace");
     refused("n = \"${= (1 + 2}\"\n", "')'", "no closing parenthesis");
@@ -182,7 +192,7 @@ static void test_refusals(void) {
     for (i = 1; i < 300; ++i) {
         p += sprintf(p, " + 1");
     }
-    strcpy(p, "}\"\n");
+    memcpy(p, "}\"\n", sizeof "}\"\n");
     {
         cf_config* c = load(body, CF_EXT_EXPR, 256, "many.toml");
 
@@ -205,7 +215,7 @@ static void test_refusals(void) {
     for (i = 0; i < 40; ++i) {
         *p++ = ')';
     }
-    strcpy(p, "}\"\n");
+    memcpy(p, "}\"\n", sizeof "}\"\n");
     refused(body, "nested deeper than 32", "nesting is bounded");
 }
 
@@ -216,7 +226,7 @@ static void test_off(void) {
     c = load("n = \"${= 8000 + 80}\"\n", 0, 256, "off.toml");
     check(c == NULL, "with the extension off a '${=' is refused as before");
     has(err_text, "refers to no key", "as a reference to a key");
-    strcpy(first, err_text);
+    memcpy(first, err_text, sizeof first);
     c = load("n = \"${= 8000 + 80}\"\n", CF_EXT_INCLUDE, 256, "off.toml");
     check(c == NULL, "include alone does not turn it on");
     check_text(err_text, first, "the same message");
