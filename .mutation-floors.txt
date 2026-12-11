@@ -2,13 +2,15 @@
 # lib/ (scripts/check/mutation.py report --floors). <component> <percent>,
 # the percent an integer; "all" is every component together. Raised by hand
 # as tests are added; never lowered without a line in card L-11 that says why.
-# First values: the card's measured numbers, rounded down less one.
-all 94
-base 94
-config 94
-lanes 78
-numeric 93
-platform 98
+# First values: the first full CI run, 48867092689 on ab3e344 (eight
+# shards; the seven tests in SKIPPED left out), each score rounded down
+# less one. The card's local numbers had all the unit tests.
+all 87
+base 93
+config 86
+lanes 80
+numeric 89
+platform 86
 port 99
-serialize 93
-text 96
+serialize 87
+text 94
