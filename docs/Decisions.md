@@ -198,6 +198,7 @@ gets reopened every six months.
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
 | [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |
 | [D-233](decisions/D-233.md) | MC/DC is measured with GCC and held by a floor | — | Built: L-25. |
+| [D-235](decisions/D-235.md) | The safety manual is a checked document, and claims nothing it does not cite | — | Built: L-27. |
 | [D-236](decisions/D-236.md) | The CERT C matrix is generated, and says what no tool sees | — | Built: L-28. |
 | [D-237](decisions/D-237.md) | Out of memory returns `CF_E_MEMORY` on every path, proved by an exhaustive allocation sweep | — | Built: K-9b. |
 | [D-240](decisions/D-240.md) | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | — | Built: Y-42. |
