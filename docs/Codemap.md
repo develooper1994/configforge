@@ -2109,15 +2109,15 @@
 - yp_flow_node 1240-1262
 - yp_block_key 1265-1287
 - yp_tabbed 1290-1298
-- yp_block_map 1301-1371
-- yp_block_seq 1374-1401
-- yp_same_seq 1406-1409
-- yp_none_here 1413-1416
-- yp_tab_before 1419-1428
-- yp_block_node 1430-1528
-- yp_directive 1535-1599
-- cf_yaml_parse 1601-1689
-- typedef cf_yamlparse_empty 1694
+- yp_block_map 1301-1372
+- yp_block_seq 1375-1402
+- yp_same_seq 1407-1410
+- yp_none_here 1414-1417
+- yp_tab_before 1420-1429
+- yp_block_node 1431-1529
+- yp_directive 1536-1600
+- cf_yaml_parse 1602-1690
+- typedef cf_yamlparse_empty 1695
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29
