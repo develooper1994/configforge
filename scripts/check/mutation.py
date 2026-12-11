@@ -58,12 +58,15 @@ KILLED = frozenset({FAILED, TIMEDOUT, CRASHED, ABNORMAL_EXIT, FAIL_FAST})
 # test_fuzz, test_marker and test_live each need more than one CI shard alone
 # (run 48635529227: about 540, 187 and 161 minutes; a mutant that hangs waits
 # ten times the warm-up), and other unit tests reach the same sources.
+# test_reader_corpus likewise (run 48725490186: unfinished after 135
+# minutes alone); the reader tests of each format reach its sources.
 SKIPPED = frozenset(
     {
         "unit.test_lanes_swar_all",
         "unit.test_fuzz",
         "unit.test_marker",
         "unit.test_live",
+        "unit.test_reader_corpus",
     }
 )
 DEFAULT_COST = 60

@@ -69,6 +69,12 @@ jobs:
           pattern: mutation-*
           path: reports
       - name: Score per component, against the floors
+        env:
+          MUTATION_SHARD_RESULT: ${{ needs.run.result }}
         run: |
           set -o pipefail
+          if [ "$MUTATION_SHARD_RESULT" != success ]; then
+            echo "Mutation matrix incomplete ($MUTATION_SHARD_RESULT); no floor result." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           python3 scripts/check/mutation.py report --floors .mutation-floors.txt reports | tee -a "$GITHUB_STEP_SUMMARY"
