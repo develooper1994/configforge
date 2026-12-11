@@ -805,8 +805,9 @@ jobs:
   # ConfigForge's readers against other libraries on the same bytes (card
   # K-4a; K-4b and K-4c add their targets): fuzz_jsondiff against yyjson,
   # fetched at the commit bench/compare/libraries.cmake pins. Exploratory as
-  # yamldiff is: only on schedule or by hand, never a required check. Report
-  # coarse failure categories without publishing input or crash output.
+  # yamldiff is: only on schedule or by hand, never a required check. A
+  # failure reports its category, the harness's report and the kept input,
+  # as yamldiff's does, so a finding can be reproduced from the log.
   diffs:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -848,6 +849,14 @@ jobs:
             elif grep -a -qE '^jsondiff: .*: line [0-9]+:' "$scratch/output"; then
               category=rules
             fi
+            awk '/^jsondiff:/ { on = 1 } on && /^==[0-9]+==/ { exit } on' \
+              "$scratch/output" | head -n 60
+            for f in "$scratch"/crash-* "$scratch"/leak-* "$scratch"/timeout-*; do
+              if [ -f "$f" ]; then
+                echo "kept input ${f##*/}:"
+                od -An -c "$f" | head -n 20
+              fi
+            done
             echo "::error::JSON reader comparison failed ($category)"
             exit "$status"
           fi
