@@ -84,7 +84,7 @@ static cf_bool fl_room(cf_flatten* f, size_t n) {
 
 static cf_bool fl_can_push(cf_flatten* f) {
     const size_t cap  = f->ks->document_depth;
-    const size_t next = (size_t)(f->depth + 1);
+    const size_t next = (f->depth < 0) ? 0u : (size_t)f->depth + 1u;
 
     if (cap != 0 && next >= cap) {
         f->over_depth = CF_TRUE;
