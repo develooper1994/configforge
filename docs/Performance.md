@@ -393,6 +393,38 @@ verified the same accepted and refused row counts.
 The pinned tomlc17 refuses this corpus at its native table limit, so it
 has no timing result. cJSON and streaming-only readers have no row.
 
+#### libconfig (L-15b)
+
+libconfig reads its own syntax, so its row is the `mixed` document converted
+from JSON (`scripts/bench/json_to_libconfig.py`: objects are groups, arrays
+lists), and no other document. One local run in the Linux cloud container the
+card was carried out in (Intel Xeon @ 2.10GHz, 4 CPUs, GCC 13.3, Ubuntu 24.04,
+glibc 2.39, `CF_BENCH_FLAGSET=shipped`, libconfig v1.8.3
+[`a211339ea575`](https://github.com/hyperrealm/libconfig/commit/a211339ea575bb1253e3e24eee47089249f6bda1),
+LGPL-2.1-or-later, built into `cfb_compare` only), three repetitions, the
+1 and 16 MiB documents; the 256 MiB one was not run (see below). It is a
+different machine from the L-15a sample above: the numbers are not to be
+read against its rows.
+
+| Measure | libconfig |
+| ------- | --------: |
+| Parse, `mixed` 1 MiB | 6.83 MiB/s |
+| Parse, `mixed` 16 MiB | 0.19 MiB/s |
+| Instructions per byte, `mixed` 1 MiB | 1437 |
+| Peak memory growth, `mixed` 16 MiB | 245104 KiB |
+| Lookup, `mixed` 16 MiB, paths matched | 1000/1000 |
+| Lookup, ns per lookup | 3292059.8 |
+| Lookup, parse ms | 85993.14 |
+| Bytes added to a program (stripped) | 36872 |
+
+The speed falls by a factor of 36 from 1 to 16 MiB: libconfig's parser
+searches a group's members from the front for every name it adds (to refuse a
+duplicate), and `mixed` is one root group of about 100,000 members at 16 MiB,
+so a parse costs the square of the member count. A lookup in that group is the
+same search, which is what the 3.3 ms per path is. A document of 256 MiB (1.7
+million members) would take hours a parse; it is not run, and the page shows
+libconfig at 1 and 16 MiB only.
+
 ### How it is measured
 
 The weekly comparison reports two kinds of outlier: throughput dropping

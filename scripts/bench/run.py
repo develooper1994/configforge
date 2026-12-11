@@ -103,16 +103,16 @@ def convert_libconfig(docs, sizes):
     """libconfig reads its own syntax (L-15b): the `mixed` JSON document of each
     size is converted to libconfig-mixed-<size>.cfg beside it, and its lookup
     keys copied without the `null` ones (libconfig has no null)."""
-    sys.path.insert(0, HERE)
-    import json_to_libconfig
     for s in sizes:
         src = os.path.join(docs, "json-mixed-%d.json" % s)
         if not os.path.exists(src):
             continue
         dst = os.path.join(docs, "libconfig-mixed-%d.cfg" % s)
-        rc = json_to_libconfig.main([src, dst])
-        if rc != 0:
-            sys.exit("run: json_to_libconfig failed on %s" % src)
+        # a child process: the converter's peak memory must not be this
+        # process's, which every `memory` cell would inherit (ru_maxrss survives exec)
+        r = sh([sys.executable, os.path.join(HERE, "json_to_libconfig.py"), src, dst])
+        if r.returncode != 0:
+            sys.exit("run: json_to_libconfig failed on %s: %s" % (src, r.stderr.strip()))
         if os.path.exists(src + ".keys"):
             with open(src + ".keys", encoding="utf-8", newline="") as f, \
                     open(dst + ".keys", "w", encoding="utf-8", newline="") as g:
