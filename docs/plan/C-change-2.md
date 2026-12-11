@@ -612,7 +612,7 @@ Shared by every card here:
 * **needs**: C-10a, C-10b
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (fd60d2c)
 * **decided**:
   * **The channel**: an `AF_UNIX` stream socket, not a named pipe. It carries the same HTTP/1.0 wire as POSIX, so `cf_serve_report`, `curl --unix-socket` and Doctor's `pull` are one protocol on every system; a named pipe (`\\.\pipe\name`, `ReadFile` and `WriteFile`, overlapped waits, no `curl`) would be a second code path and a second address syntax for the same job. Rejected: a named pipe.
   * **The descriptor.** `cf_serve_report` keeps its `int fd` (a change would break C-10a's callers). On Windows the `int` holds the `SOCKET` value: Windows keeps 32 bits significant in kernel handle values, which Microsoft documents for 64-bit processes, so the conversion loses nothing; the platform part converts back with `(SOCKET)(unsigned)fd`, and a value of -1 is invalid. The header comment of `cf_serve_report` says so. A program that holds a `SOCKET` passes `(int)s`.
