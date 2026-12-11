@@ -178,4 +178,4 @@
 | D-239 | The library writes a system error's text from its own table | `unit.test_errno_text`. |
 | D-240 | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | `unit.test_include`, `unit.test_wrapper_include`. |
 | D-241 | A number's text kept on request; defaults unchanged | `unit.test_number_text`, `unit.test_wrapper_access`, `unit.test_wrapper_access_cxx17`. |
-| D-242 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
+| D-243 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
