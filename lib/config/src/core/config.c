@@ -641,7 +641,8 @@ static void builder_include(cf_builder* b, const cf_file_source_options* o,
     const cf_source*         s;
     const cf_include_loader* loader = NULL;
 
-    if ((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) == 0 || b->nsources == 0) {
+    if ((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) == 0 ||
+        b->nsources == 0) {
         return;
     }
     s = &b->sources[b->nsources - 1];
@@ -663,7 +664,7 @@ static void builder_include(cf_builder* b, const cf_file_source_options* o,
         loader   = ld;
     }
     cfi_source_file_include(s, extensions, o->max_depth, builder_dup(b, o->root),
-                            loader);
+                            loader, o->expr_max_ops);
 }
 
 static cf_bool builder_file(cf_builder* b, const char* name, int rank, const char* path,
@@ -720,9 +721,9 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
 
     cf_file_source_options_init(&o);
     return builder_file(b, name, rank, path, format, flags, &o,
-                        cfi_path_is_cfx(path)
-                            ? (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT)
-                            : CF_EXT_REF);
+                        cfi_path_is_cfx(path) ? (CF_EXT_REF | CF_EXT_INCLUDE |
+                                                 CF_EXT_IMPORT | CF_EXT_EXPR)
+                                              : CF_EXT_REF);
 }
 
 /* The options a caller's struct holds, member by member as far as its size
@@ -756,22 +757,22 @@ static cf_bool builder_options(cf_builder* b, const char* path,
     if (in->size >= offsetof(cf_file_source_options, loader)) {
         use->root = in->root;
     }
-    if (in->size >= sizeof(cf_file_source_options)) {
+    if (in->size >= offsetof(cf_file_source_options, expr_max_ops)) {
         use->loader = in->loader;
+    }
+    if (in->size >= sizeof(cf_file_source_options)) {
+        use->expr_max_ops = in->expr_max_ops;
     }
     if ((use->extensions & CF_EXT_REF) == 0) {
         cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
                      "extensions: references cannot be turned off yet");
-    } else if ((use->extensions & CF_EXT_EXPR) != 0) {
-        cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
-                     "extension 'expr' is not built yet");
-    } else if ((use->extensions &
-                ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
+    } else if ((use->extensions & ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE |
+                                              CF_EXT_IMPORT | CF_EXT_EXPR)) != 0) {
         cf_error_set(&e, CF_E_DEFINITION, NULL, path,
                      "extensions 0x%x are not extensions this library knows: ref, "
                      "include, import, expr",
-                     use->extensions &
-                         ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT));
+                     use->extensions & ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE |
+                                                   CF_EXT_IMPORT | CF_EXT_EXPR));
     } else if (use->loader != NULL &&
                (use->loader->size < offsetof(cf_include_loader, ctx) ||
                 use->loader->load == NULL)) {
@@ -796,7 +797,7 @@ cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
         return CF_FALSE;
     }
     if (cfi_path_is_cfx(path)) {
-        use.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
+        use.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
     }
     return builder_file(b, name, rank, path, use.format, use.flags, &use,
                         use.extensions);
@@ -863,7 +864,8 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
         cf_file_source_options o;
 
         cf_file_source_options_init(&o);
-        builder_include(b, &o, CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT);
+        builder_include(b, &o,
+                        CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR);
     }
     return CF_TRUE;
 }

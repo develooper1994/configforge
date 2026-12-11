@@ -31,7 +31,8 @@ CF_REASON_X(CF_REASON_DUPLICATE_KEY, "duplicate-key",     "a key, table or attri
 CF_REASON_X(CF_REASON_KEY,           "key",               "a name or value that cannot be a key")
 CF_REASON_X(CF_REASON_STRUCTURE,     "structure",         "a shape the key space cannot hold")
 CF_REASON_X(CF_REASON_UNSUPPORTED,   "unsupported",       "a construct this library does not read")
-CF_REASON_LAST_X(CF_REASON_STORAGE,  "storage",           "the consumer or its workspace refused")
+CF_REASON_X(CF_REASON_STORAGE,       "storage",           "the consumer or its workspace refused")
+CF_REASON_LAST_X(CF_REASON_EXPRESSION, "expression",      "an expression that cannot be evaluated")
 
 #ifdef CF_REASON_LAST_X_IS_DEFAULT
 #undef CF_REASON_LAST_X

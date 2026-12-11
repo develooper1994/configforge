@@ -87,6 +87,9 @@ pub struct cf_file_source_options {
     pub max_depth: usize,
     pub root: *const c_char,
     pub loader: *const std::ffi::c_void,
+    /// With the `expr` extension: the most operations one expression may hold
+    /// (256 by default, 0 unlimited).
+    pub expr_max_ops: usize,
 }
 
 #[repr(C)]

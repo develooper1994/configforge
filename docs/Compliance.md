@@ -181,13 +181,15 @@ standard asks for can be prepared once here and reused by every user:
   (`MCDC_MIN`) that only rises, with a per-file report (`mcdc-report`, a CI
   artifact). 100% is not claimed; the report shows where it is not.
   Object-code coverage, which level A also asks for, is not measured.
-* **A safety manual** (planned, `docs/compliance/safety-manual.md`):
-  what a user must hold for the evidence here to apply to their
-  program. The build it was shown for (the `misra` preset, the version
-  and commit id), and the assumptions of use: memory from a fixed
+* **A safety manual** ([`docs/compliance/safety-manual.md`](compliance/safety-manual.md),
+  L-27, D-235): what a user must hold for the evidence here to apply to
+  their program. The build it was shown for (the `misra` preset, the
+  version and commit id), and the assumptions of use: memory from a fixed
   arena, every returned status checked, the sources left out of the
-  profile not linked. This is the document ISO 26262 asks of a
-  component developed out of context.
+  profile not linked. Each assumption points at its evidence, or says
+  "not shown"; `gate.manual` fails when a path or a test it cites does
+  not exist. This is the document ISO 26262 asks of a component
+  developed out of context.
 * **Static analysis and proofs**: the tables above and Safety.md's CBMC
   proofs.
 * **Known limits**: Safety.md's "Not yet proven", and the deviation
@@ -236,7 +238,7 @@ CERT C matrix, `gate.cert`), written 2026-11-28.
    recorded, 17.3 is the addon's.
 4. The CERT matrix of rules clang-tidy does not see. Done (L-28): `docs/compliance/Cert.md`, generated from `docs/compliance/cert.txt`, held by `gate.cert`.
 5. The CWE table and `gate.cwe`.
-6. The compliance report as a release artifact, and the safety manual. The report is done (L-12c, D-153).
+6. The compliance report as a release artifact, and the safety manual. The report is done (L-12c, D-153) and so is the manual (L-27, D-235).
 7. MISRA C++:2023 for the wrapper.
 8. A qualified tool's run, when one can be had.
 

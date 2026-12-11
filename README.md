@@ -322,13 +322,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 317.9 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 308.9 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 263.1 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 262.8 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 200.4 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 192.4 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 314.8 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 324.0 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 315.0 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 268.3 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 268.0 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 205.5 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 197.6 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 320.9 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -401,21 +401,21 @@ drop-in directory a build cannot read never looks like an empty one
 <!-- matrix:begin parts -->
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
-| `CF_WITH_YAML` | the YAML codec | 24.4 KB | 16.4 KB |
-| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.5 KB | 11.6 KB |
-| `CF_WITH_TOML` | the TOML codec | 16.0 KB | 10.8 KB |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 12.6 KB | 7.9 KB |
+| `CF_WITH_YAML` | the YAML codec | 24.7 KB | 16.6 KB |
+| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.6 KB | 11.7 KB |
+| `CF_WITH_TOML` | the TOML codec | 16.1 KB | 10.9 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 13.1 KB | 8.3 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB | 8.6 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.0 KB | 7.6 KB |
+| `CF_WITH_REAL` | floating point and its exact formatter | 8.7 KB | 5.8 KB |
 | `CF_WITH_CBOR` | the CBOR codec | 8.6 KB | 6.0 KB |
-| `CF_WITH_REAL` | floating point and its exact formatter | 8.4 KB | 5.5 KB |
-| `CF_WITH_INI` | the INI codec | 5.7 KB | 3.5 KB |
+| `CF_WITH_INI` | the INI codec | 5.8 KB | 3.5 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 3.6 KB | 2.2 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 309 KB to 248 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 315 KB to 254 KB.
 <!-- matrix:end parts -->
 
 A static link with `--gc-sections` already drops functions a program never
@@ -565,6 +565,7 @@ a claim that decays.
 | abi | the exports match `cmake/configforge.symbols` and `cmake/configforge.internal.symbols` |
 | apiref | `docs/API.md` is what `scripts/generate/apiref.cmake` makes from the headers |
 | limits | `docs/Limits.md`'s numbers are what `scripts/generate/limits.cmake` reads from the build options and the sources, and the decisions, tests and links it names exist |
+| manual | every path and test that [the safety manual](docs/compliance/safety-manual.md) cites exists (D-235) |
 | matrix | the README's feature tables match the build, recorded sizes and target evidence |
 | text | no NUL and no CR in a tracked text file |
 | dependencies | CMake looks for nothing `docs/Dependencies.md` does not name |

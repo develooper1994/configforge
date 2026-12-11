@@ -562,11 +562,17 @@ static void test_options_refused(void) {
     check(cf_builder_create(b, &err) == NULL, "references cannot be turned off yet");
     has(err.message, "references cannot be turned off yet", "saying so");
     check(err.code == CF_E_CAPABILITY, "as a capability");
-    o.extensions = CF_EXT_REF | CF_EXT_EXPR;
+    o.extensions = CF_EXT_REF | CF_EXT_EXPR; /* built by Y-41-m: test_expr */
     b            = cf_build(NULL);
     (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "base.toml", &o);
-    check(cf_builder_create(b, &err) == NULL, "expressions are not built");
-    has(err.message, "'expr' is not built yet", "saying so");
+    {
+        cf_config* ce = cf_builder_create(b, &err);
+
+        check(ce != NULL, "expressions are accepted");
+        if (ce != NULL) {
+            cf_config_free(ce);
+        }
+    }
     cf_file_source_options_init(&o);
     o.size = 3;
     b      = cf_build(NULL);
@@ -598,11 +604,8 @@ static void test_parse(void) {
     check(bits == (CF_EXT_REF | CF_EXT_INCLUDE), "ref adds nothing");
     check(cf_extensions_parse("", &bits, &err), "the empty text");
     check(bits == CF_EXT_REF, "is the default");
-    bits = 99;
-    check(!cf_extensions_parse("expr", &bits, &err), "expr is refused");
-    check(err.code == CF_E_CAPABILITY, "as a capability");
-    has(err.message, "extension 'expr' is not built yet", "by name");
-    check(bits == 99, "and leaves the bits alone");
+    check(cf_extensions_parse("expr", &bits, &err), "expr is a name (Y-41-m)");
+    check(bits == (CF_EXT_REF | CF_EXT_EXPR), "adding CF_EXT_EXPR");
     check(!cf_extensions_parse("nope", &bits, &err), "an unknown name is refused");
     check(err.code == CF_E_DEFINITION, "as a definition error");
     has(err.message, "unknown extension 'nope': ref, include, import, expr",

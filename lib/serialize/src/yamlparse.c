@@ -868,7 +868,9 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
     }
     {
         int given = indent;
-        if (!yp_block_breaks(y, n + 1, &indent, &breaks, &max_empty)) {
+        /* A header that ends the input has no line after it, so no empty
+           line for keep to hold (yaml-test-suite 2G84). */
+        if (y->p < y->end && !yp_block_breaks(y, n + 1, &indent, &breaks, &max_empty)) {
             return CF_FALSE;
         }
         if (given < 0) {
