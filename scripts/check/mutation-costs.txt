@@ -1,6 +1,3 @@
-unit.test_fuzz 32400
-unit.test_marker 11200
-unit.test_live 9700
 unit.test_complexity 7580
 unit.test_roundtrip 5260
 unit.test_serialize 2729
