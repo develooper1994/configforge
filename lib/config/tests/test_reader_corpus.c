@@ -243,6 +243,17 @@ static const char* const a_prop[]   = {"a",  "=", ":", " ",  "\t", FF, "\r",
 static const char* const a_propb[]  = {"\\", "u", "D", "8", "0",  "4",
                                        "1",  "t", "=", "a", "\n", "\r"};
 static const char* const a_env[]    = {"A", "=", " ", "\t", "\r", "\n", "#", "\"", "'"};
+/* K-4a: one input a class of difference between the JSON reader and yyjson
+   (tests/fuzz/jsondiff.known), each a document of its own at length 1, wrapped as the
+   fuzzer reads it: a number below 10^-400, a member name of 300 bytes, 40 nested
+   arrays. */
+#define K10 "kkkkkkkkkk"
+#define K100 K10 K10 K10 K10 K10 K10 K10 K10 K10 K10
+#define O10 "[[[[[[[[[["
+#define C10 "]]]]]]]]]]"
+static const char* const a_jsondiff[] = {"{\"v\":5E-90699 }",
+                                         "{\"" K100 K100 K100 "\":1}",
+                                         "{\"v\":" O10 O10 O10 O10 C10 C10 C10 C10 "}"};
 
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},
@@ -255,7 +266,8 @@ static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},
                              {"ini", "ini", a_ini, N(a_ini), 5},
                              {"properties", "properties", a_prop, N(a_prop), 4},
                              {"propertiesb", "properties", a_propb, N(a_propb), 4},
-                             {"dotenv", "dotenv", a_env, N(a_env), 5}};
+                             {"dotenv", "dotenv", a_env, N(a_env), 5},
+                             {"jsondiff", "json", a_jsondiff, N(a_jsondiff), 1}};
 
 /* The 64-bit FNV prime is 0x100000001B3, which a 32-bit literal cannot
    spell on every compiler: built from its halves. */
@@ -280,7 +292,7 @@ static cf_u64 run_length(const run* r, unsigned len, int dump) {
     cf_u64 total = fnv_basis();
     size_t count = 1, i, k;
     size_t idx[8];
-    char   doc[64];
+    char   doc[512];
 
     for (i = 0; i < len; ++i) {
         count *= r->symbols;

@@ -1829,30 +1829,30 @@
 - js_string 197-251
 - js5_is_id 256-265
 - js5_name 268-309
-- js_number_value 316-341
-- js_number 343-397
-- js5_hex 401-440
-- js5_number 446-509
-- js_between 516-552
-- js_member_name 558-588
-- js_object 590-641
-- js_array 643-670
-- js_text 673-712
-- js_value 714-773
-- js_decode 775-812
-- json_decode 814-816
-- json5_decode 818-820
-- struct js_enc 828-837
-- typedef js_enc_fits 840
-- js_indent 846-855
-- js_sep 857-865
-- js_name 867-872
-- js_enc_open 874-894
-- js_enc_table 896-906
-- js_enc_array 908-910
-- js_enc_scalar 912-940
-- js_enc_end 942-961
-- json_encoder 963-980
+- js_number_value 316-342
+- js_number 344-398
+- js5_hex 402-441
+- js5_number 447-510
+- js_between 517-553
+- js_member_name 559-589
+- js_object 591-642
+- js_array 644-671
+- js_text 674-713
+- js_value 715-774
+- js_decode 776-813
+- json_decode 815-817
+- json5_decode 819-821
+- struct js_enc 829-838
+- typedef js_enc_fits 841
+- js_indent 847-856
+- js_sep 858-866
+- js_name 868-873
+- js_enc_open 875-895
+- js_enc_table 897-907
+- js_enc_array 909-911
+- js_enc_scalar 913-941
+- js_enc_end 943-962
+- json_encoder 964-981
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
