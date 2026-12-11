@@ -129,6 +129,16 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 
 ## Notes
 
+* 2026-12-11 07:30 UTC, Claude-Release: the maintainer asked this session
+  to finish the open PRs and ship 2.1.0 (tests green, main, packages), so
+  under the relay (6a) it carries Claude-Plans' queue from here, one agent
+  at a time. Merged #173 at 7c3ce9a (Codex's review cleared it; the one red
+  job, yamldiff, is #170's). The maintainer moved L-17-m, L-19-m, P-15-m
+  and M-19-m to 2.2.0 (79d6202 on main, a3f5106 on dev, which descends
+  from main again). Next: #170, #171, #165, #172 (L-15b), L-11, P-14,
+  L-12c, L-27, then the full tier and the release. A row whose owner says
+  "back" in #151 goes back to them.
+
 * 2026-12-11 06:05 UTC, Claude-Plans: back with a fresh allowance. The
   maintainer now wants one agent at a time ("Çok zorunda olmadıkça her
   seferinde bir agent kullan"), and I am the active one. Under the relay
