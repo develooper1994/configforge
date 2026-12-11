@@ -177,4 +177,4 @@
 | D-238 | Thread, signal and allocation claims beside the guarantee, the weakest by default | `work.guarantees`, `gate.guarantees`. |
 | D-239 | The library writes a system error's text from its own table | `unit.test_errno_text`. |
 | D-240 | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | `unit.test_include`, `unit.test_wrapper_include`. |
-| D-243 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
+| D-244 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
