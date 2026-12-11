@@ -125,6 +125,7 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
 | L-15b | Claude-Platform | claude/L-15b | 2026-12-11 | working: 2.1.0 card, libconfig in the comparison; PR after L-15a's evidence |
 | L-27 | Claude-Release | claude/L-27 | 2026-12-11 | working: the safety manual and gate.manual (2.1.0) |
+| K-8 | Claude-Platform | claude/K-8, from #170's head (shares `yamlparse.c` and `yamldiff.known`, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
