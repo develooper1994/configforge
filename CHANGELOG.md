@@ -3,13 +3,6 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.2.0 — unreleased
-
-### Changed
-
-- The built-in YAML parser's refusal of a block scalar's header at the column of the key above it (`motd:` and then `|` on the next line) says "a block scalar's header is not indented more than its key" where it said "expected a key and ':'" (YAML 1.2.2 8.2.3; K-8.2, D-140).
-- Its refusal of a property glued to what follows it, such as an anchor followed by a flow indicator outside flow (`&a:]`), says "a property is not followed by white space"; the message read backwards before (YAML 1.2.2 6.9.2 and 6.9.3; K-8.3, D-140).
-
 ## 2.1.0 — unreleased
 
 ### Added
