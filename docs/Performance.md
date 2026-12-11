@@ -417,6 +417,13 @@ read against its rows.
 | Lookup, parse ms | 85993.14 |
 | Bytes added to a program (stripped) | 36872 |
 
+The hosted comparison agrees: run
+[48795928317](https://github.com/develooper1994/configforge/actions/runs/48795928317)
+(validated, 1,269 cells per compiler) measured 245188 KiB of growth with GCC
+and 245036 KiB with Clang, against 172 and 384 KiB for ConfigForge's JSON on
+the same document. Its timings are a different machine's and are not mixed
+into the table.
+
 The speed falls by a factor of 36 from 1 to 16 MiB: libconfig's parser
 searches a group's members from the front for every name it adds (to refuse a
 duplicate), and `mixed` is one root group of about 100,000 members at 16 MiB,
