@@ -114,7 +114,11 @@ Kubernetes).
 * **Where it lives.** An rc may stay on `dev`; its CHANGELOG section may
   still say "unreleased". The release workflow publishes it as a
   prerelease that is never the latest and opens no announcement.
-  `promote.yml` and the ABI base count only plain `vX.Y.Z` tags.
+  `promote.yml` and the ABI base count only plain `vX.Y.Z` tags. Its
+  assets named by the tag (amalgamation, compliance report, Windows and
+  macOS archives) say `X.Y.Z-rc.N`; those named by the build itself
+  (the musl archive, its SBOM, the evidence archive) say `X.Y.Z`, as the
+  final release's will: the release they sit on tells them apart.
 * **The final tag** follows when the long checks have passed on the
   last rc's code, never before. A fault in a version already released
   is a patch, `X.Y.Z+1`, which may have rcs of its own the same way.
