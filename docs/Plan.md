@@ -483,7 +483,7 @@ of a card's CI.
 | 188 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
 | 189 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
 | 190 | [P-11b](plan/P-measured.md#p-11b) Compact JSON from the encoder, and ConfigForge's line in the print-speed table | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11) | done (8c15342) |
-| 191 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | open |
+| 191 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | done (0deb319) |
 | 192 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
 | 193 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | open |
 | 194 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
