@@ -266,7 +266,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: two programs reading one JSON file differently is the confusion the Roadmap names. N-12 built the harness for YAML and libyaml (`tests/fuzz/yamldiff.c`, d8a0cfa); the libraries of P-1b are pinned and fetched already (`bench/compare/libraries.cmake:21-35`).
 * **needs**: nothing (P-1b landed)
 * **size**: large
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: open
 * **decided**:
   * **The shared part** is `tests/fuzz/yamldiff.c:26-232` made into `tests/fuzz/diff_known.c` and `.h`: `yd_rule`, `yd_die`, `yd_hex`, `yd_unescape`, `yd_load`, `yd_has` and `yd_covered` (the rule file, its three fields and its escapes, `tests/fuzz/yamldiff.known:1-11`), `yd_out` with `yd_put`, `yd_puts` and `yd_quoted`. What stays in `yamldiff.c` is from line 234 (`yd_table`, the sink, `yd_run`, `yd_tail`, `yd_report`) and `LLVMFuzzerTestOneInput`; `yamldiff_builtin.c` and `yamldiff_libyaml.c` (each only includes `lib/serialize/src/yaml.c`) are not touched. They are renamed `dk_*` and take the rule file's name as an argument, and the sides' names as an array (`lib-refuses`, `bi-refuses`, `events` for YAML; `lib-refuses`, `cf-refuses`, `values` for JSON). `yamldiff.c` keeps its sink and its `LLVMFuzzerTestOneInput`, and `tests/fuzz/CMakeLists.txt` adds `diff_known.c` to `fuzz_yamldiff`'s sources (its `YD_KNOWN` definition, the rule file's path, is passed to `dk_load` as that argument).
