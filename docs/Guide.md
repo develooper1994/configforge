@@ -1072,6 +1072,37 @@ declares, and the binary formats check the text strings they hold. The
 contents of a secrets or credentials directory are opaque bytes the
 library never parses or prints, and are not checked.
 
+### Compressed input
+
+ConfigForge links no compressor. A program that has zlib reads a `.toml.gz`
+with the recipe above: a composition whose repair inflates. The repair
+receives the compressed bytes in `in`, which are not text, and lends the
+inflated text in `out` until the decode returns; the TOML codec reads it.
+`examples/c/inflate.c` is the whole program, run by the suite where zlib
+is found.
+
+```c
+static cf_bool gz_repair(void* ctx, const cf_blob* in, cf_blob* out,
+                         cf_error* err) {
+    /* inflateInit2(&zs, 16 + MAX_WBITS) reads gzip framing; inflate into
+       a buffer kept in ctx, and stop with cf_error_set past your limit */
+    ...
+    out->p = (const char*)text;
+    out->n = used;
+    return CF_TRUE;
+}
+```
+
+Make and register the codec as for `json5+braces`, with `base` set to
+`cf_codec_by_name("toml")` and a name such as `toml+gzip`, and pass that
+name to `cf_builder_document` with the file's bytes.
+
+The limit on the inflated size is your program's: the example uses 1 MiB
+because it is the program's bound, not the library's. The composed codec
+is named only, so it is never chosen from content, and read only. It
+shares no bound with anything else. `lib/compress` (Y-15a) is planned as
+the layer that detects compressed input and bounds it.
+
 ## 9. Secrets
 
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:
