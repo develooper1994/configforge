@@ -392,7 +392,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-9
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (bbf5bd1)
 * **decided**:
   * **Decided 2 (workers told of a swap): (b)**, `swapped` in `cf_live_options`, with 2.2.0's changed keys (a different card) not waited for. **Rejected**: (a) nothing, the generation read at a safe point (it stays possible); (c) a descriptor per reader that becomes readable on a swap (platform code per reader and a second watcher; a new card if asked).
   * **The type and the members** (`lib/config/include/configforge/cf_live.h`, the type before `cf_live_options` at line 131, the members after `settle`, line 165; the research's wording):
@@ -433,6 +433,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **Organiser's answers**:
   * 2026-11-27, the organiser: the choice 2 is (b), the card's recommendation (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-11, Claude-Conform (carrying the card): a rollback does not swap through `live_swap` but in `live_rollback` (`lib/config/src/core/live.c:578-615`), and it does count: it adds one to the generation, as `test_probation` holds. By the card's goal ("after every swap and rollback") and its header comment, `live_rollback` calls `swapped` too, after `live_watch` and its log, with `prev` the snapshot rolled back from, `next` the restored one and the generation read under its lock; `test_swapped`'s rollback case asserts the generation goes up by one.
 
 <a id="y-13-m"></a>
 ## Y-13-m - A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source
@@ -497,7 +498,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: nothing
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (5362869)
 * **decided**:
   * **The recipe** is D-103's: a composed codec of a base codec and a repair (`CF_WITH_COMPOSE`, `cmake/ConfigForgeOptions.cmake:19`). The repair is a function the program supplies: it receives the compressed bytes and returns the text. The example inflates with the program's own `zlib` (`inflateInit2(&zs, 16 + MAX_WBITS)` for gzip), checking the output against a limit the program chooses (the example uses 1 MiB and says why: it is the program's bound, not the library's; Y-15's bound replaces it).
   * **Named only, read only, no shared bound** (research section 4.1): the Guide says so in one sentence each, and names `lib/compress` (Y-15a) as the layer that detects and bounds.
@@ -660,6 +661,8 @@ answer under "Organiser's answers"). Both are copied into
 * **Organiser's answers**:
   * Streaming is what D-221 point 3 asks, split from Y-15a by point 7: Y-15a's structs carry `size`, so these members are appended and no caller of Y-15a is broken (the maintainer's standing approval, 2026-11-27).
   * A reader of a configuration still takes a whole document (`lib/serialize/include/configforge/cf_serialize.h`, the comment above `cf_blob`); the stream chains layers and serves programs with large inputs, and a codec reads its final output through `cf_unpack` into an arena (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 2: the zstd streaming `cf_unpacker` below libzstd 1.6.0. (a) a floor of 1.6.0 for everything (safe; excludes most distribution packages today); (b) 1.5.x with the whole-buffer call only and the streaming form refused below 1.6.0 (the research's lean, unless the advisory shows the whole-buffer call is affected too); (c) no floor, written down.
 
 ---
 
@@ -732,6 +735,8 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS (libzstd from vcpkg or the case skipped and said so); ACCEPT-CI; `ctest --test-dir build-zstd -R test_zstd` exit 0; a clean fuzz minute.
 * **stop if**: Y-16 is not landed; `ZSTD_d_windowLogMax` is not in the installed zstd (older than the floor): the floor was wrong, report; three failures of the same step.
 * **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "`CF_WITH_ZSTD`: zstd frames through libzstd with a window limit (Y-17, D-199)." `docs/Decisions.md`: D-199. Roadmap: Y-20.
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 2: the floor `CF_WITH_ZSTD` checks (configure, `#error`, `ZSTD_versionNumber()`). (a) 1.6.0; (b) 1.5.x with the whole-buffer API, streaming refused below 1.6.0 (Y-15b); (c) no floor, written down. Y-48's table is the measured side of this and of the default method (Y-20).
 
 ---
 
@@ -835,6 +840,8 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX with `-DCF_WITH_ZLIB=ON -DCF_WITH_ZSTD=ON`; ACCEPT-WINDOWS; ACCEPT-CI; `ctest -R "test_pack|codec"` exit 0.
 * **stop if**: F-1b or Y-19 is not landed; two packs differ on the same machine (a nondeterminism in the backend: report where); three failures of the same step.
 * **docs**: `CHANGELOG.md`, "## 2.2.0 — unreleased", "### Added": "`cf_pack`, `configforge codec convert --compress` and compressed images: gzip and zstd written deterministically (Y-20, D-201)." `docs/Decisions.md`: D-201. `docs/Roadmap.md`: the item "Compression" under "From the maintainer, 2026-11-26" 🟩.
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 4: the method `cf_pack` and `convert --compress` use when none is named. (a) both, no default, as written; (b) gzip (interchange: every tool opens it), with the Guide recommending zstd where the reader is this library or a current tool, and with a dictionary (the research's lean: the one comparison found shows the same size for gzip and zstd on small documents); (c) zstd. Y-48's table shows this repository's own sizes.
 
 ---
 
@@ -868,6 +875,8 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`CF_WITH_INFLATE`: gzip read with no dependency, OFF by default (Y-21-m, D-202)"; `docs/Decisions.md`: D-202.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". Build it, in its smallest form: reading only, behind `CF_WITH_INFLATE`, OFF by default and never beside `CF_WITH_ZLIB`; version 2.3.0, the version of Y-16 and Y-20 it needs (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 6: split this card into the inflate itself (small: about 1.6 to 2.9 KB of object code in uzlib's figures) and its bounds and fuzzing (the rest of the large size), and whether the same code also writes static-Huffman gzip so that the embedded presets can write a compressed image (a lower ratio).
 
 ---
 
@@ -897,6 +906,8 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`CF_WITH_LZMA` and `CF_WITH_LZ4`: xz and lz4 frames read, each OFF by default (Y-22-m, D-203)"; `docs/Decisions.md`: D-203.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". Both backends, xz first, each OFF by default; version 2.3.0, Y-17's (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 2: the question of Y-17's floor for xz. (a) a floor of liblzma 5.8.5; (b) refuse 5.6.0 and 5.6.1 only, as this card decides now; (c) no floor, written down.
 
 ---
 
@@ -929,6 +940,83 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "zstd dictionaries, through the descriptor's `data` (Y-23-m, D-204)"; `docs/Decisions.md`: D-204.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". The first option, the card's recommendation: no new public name; version 2.3.0, Y-18's and Y-20's (the maintainer's standing approval, 2026-11-27).
+
+<a id="y-48"></a>
+## Y-48 - Compression, measured first: the library's own numbers on this repository's configuration files
+
+* **id**: Y-48
+* **goal**: `python3 scripts/bench/compress_sizes.py` prints, for this repository's own configuration files and by size class, the bytes as text, gzip -9, zstd 3, zstd 19, zstd 19 with a dictionary trained on other files, CBOR and CBOR with zstd 3, and the table is in `docs/research/compression.md` as section 8.6.
+* **why**: `docs/research/compression.md` section 8.5 item 1: "the sources above have no numbers for zstd on small configuration files and none for dictionaries on them; this would give the library's own", before Y-17 sets defaults; the maintainer's questions on the default method (Y-20), the floor (Y-17) and the dictionary tooling (Y-49, Y-23-m) are easier with the numbers in front of them.
+* **needs**: nothing
+* **size**: small
+* **version**: 2.3.0
+* **status**: open
+* **decided**:
+  * **The script** `scripts/bench/compress_sizes.py`: Python 3, standard library only (as its neighbours in `scripts/bench`), arguments `--codec <path of configforge-codec>` (required: it makes the CBOR; the tool built by `cmake --build build --target configforge_codec` is `build/tools/bin/configforge-codec`), `--zstd <path>` (default: `zstd` on the path), `--root <dir>` (default the repository root). The output is a Markdown table.
+  * **The corpus**: `git ls-files` in the root, the names ending `.toml`, `.yaml`, `.yml`, `.json`, `.ini`, `.properties` or `.xml`, from 1 byte to 64 KiB, taken in path order. Nothing else: no build output, no generated file, no file the repository does not track. At the time of writing that is 82 files from 9 bytes to 53 KiB with a median of 577 bytes (`.github/workflows`, `tests/`, `examples/recipes`, `bindings/rust/Cargo.toml` and the like). The script prints how many files and how many bytes at the top of its output.
+  * **Size classes** by the text's size in bytes: under 128, 128 to 1,023, 1,024 to 8,191, 8,192 and more. One row a class and a last row for all files; each row says how many files it has.
+  * **The columns** (the sum over a class's files, in bytes, and the percentage of the text's size): `text`; `gzip -9` (Python's `zlib.compressobj(9, zlib.DEFLATED, 31)`, which writes the 10-byte header and the 8-byte trailer); `zstd 3` and `zstd 19` (`zstd -3 -c <file>` and `zstd -19 -c <file>`, with the file's path and not standard input, so that the frame holds its content size and the checksum, as Y-20's `cf_zstd_packer` will write it); `zstd 19 + dict`; `CBOR` (`<codec> convert <file> --to cbor --out <temporary>`); `CBOR + zstd 3`. CBOR is made only from the files the tool reads; the CBOR columns say `<n> of <m> files` and the other columns of that row are the sums over all of the class's files, so the row also gives the text, gzip and zstd sums of the same `<n>` files (a second line, `(the same <n> files)`).
+  * **The dictionary** is trained five ways: the files in path order, file `i` in fold `i mod 5`; for each fold, `zstd --train <the files of the other four folds> --maxdict=4096 -o <dictionary>` (a small dictionary: the corpus is small; 4,096 is the value, and it is not tuned), then each file of the fold is compressed with `zstd -19 -D <dictionary> -c <file>`; a file is never compressed with a dictionary that saw it. When `zstd --train` refuses (it does when the samples are too few or too small), the column says `training refused: <the first line of zstd's message>` for that fold's files and the sum is over the others; that sentence is itself a result and is copied to the card's notes.
+  * **No zstd on the path**: the zstd columns say `not measured: no zstd`, the rest are printed, the exit status is 0. No dictionary, no CBOR program: the same.
+  * **Deterministic**: the same files and the same tools give the same table; the last lines of the output name the `zstd --version` line and the day.
+  * **The test** `scripts/bench/test_compress_sizes.py` (`unittest`, like `test_lead.py`): a temporary directory with three files (20, 300 and 3,000 bytes of repeating text, made by the test) and a fake git listing passed to the script's `corpus()` function; the size classes; the gzip column equal to what `zlib.compressobj(9, zlib.DEFLATED, 31)` gives in the test itself; with `--zstd` pointing at a path that does not exist the zstd columns say `not measured: no zstd`; the table's percentages. Registered as `bench.compress_sizes` in `cmake/ConfigForgeGates.cmake` beside `bench.lead` (`add_test(NAME bench.compress_sizes COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_compress_sizes.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})`).
+  * **Section 8.6** of `docs/research/compression.md`, appended after the paragraph "What I did not find": `### 8.6 Measured on this repository's own files (Y-48)`: the date, the corpus line, the command that makes the table, the table as the script printed it, and a paragraph of what is read off it as facts only (the smallest column of each class; from which class on gzip and zstd stop being larger than the text; whether CBOR + zstd beats zstd alone; whether the dictionary helped, and by how much, in each class). It recommends nothing: the choices are the maintainer's (the open questions written under the notes of Y-15b, Y-17, Y-20, Y-21-m and Y-22-m, and Y-49).
+* **files**: `scripts/bench/compress_sizes.py` (new), `scripts/bench/test_compress_sizes.py` (new), `cmake/ConfigForgeGates.cmake`, `docs/research/compression.md`; last: `CHANGELOG.md`, `docs/Codemap.md` (generated).
+* **steps**:
+  1. `git switch -c work/Y-48 dev`. Check `zstd --version` (version 1.5 or later); if it is missing, `apt-get install -y zstd` (a machine without it: note it, and the table's zstd columns cannot be made: stop, below).
+  2. Test first: `scripts/bench/test_compress_sizes.py`. **See it fail**: `python3 -m unittest scripts/bench/test_compress_sizes.py` exits non-zero (no module).
+  3. Write the script; the test passes. Register `bench.compress_sizes`; `cmake -S . -B build >/dev/null && ctest --test-dir build -R bench.compress_sizes` exit 0.
+  4. **See that the test can fail**: change the gzip level in the script from 9 to 6, see the gzip case fail, put it back.
+  5. Build the tool (`cmake --build build --target configforge_codec`), run `python3 scripts/bench/compress_sizes.py --codec build/tools/bin/configforge-codec`; check the totals by hand against `git ls-files` for one class (`wc -c` of its files).
+  6. Write section 8.6 as decided, with the output; the notes of this card get the "training refused" sentence if there was one.
+  7. Format (`python scripts/work/work.py format`), codemap last; ACCEPT; commit `Y-48: compression measured on this repository's own files`.
+* **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS (the test runs where Python does; the real run is Linux's); ACCEPT-CI; `ctest --preset default -R bench.compress_sizes` exit 0; section 8.6 holds every column for at least the all-files row.
+* **stop if**: no machine the card can use has `zstd` (the numbers for zstd are the point: report it); `configforge-codec` refuses most of the corpus (fewer than half of the files read: report which formats); three failures of the same step.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`scripts/bench/compress_sizes.py` and `docs/research/compression.md` section 8.6: gzip, zstd, a dictionary and CBOR measured on this repository's own configuration files (Y-48)"; no decision, no Roadmap change.
+* **notes**: empty.
+
+<a id="y-49"></a>
+## Y-49 - `configforge codec train`: a zstd dictionary from a directory of files
+
+* **id**: Y-49
+* **goal**: `configforge codec train <dir> --out <file>` trains a zstd dictionary from the files of a directory, says plainly when there are too few samples, and the Guide says that a raw file or the previous version of a file is also a dictionary.
+* **why**: `docs/research/compression.md` section 8.5 item 3: Y-23-m lets a source name a dictionary (D-204: the descriptor's `data`), and nothing in the library makes one; options (a) the subcommand, (b) a Guide sentence that a raw file is also a dictionary and the previous version of a file is the best one, (c) the 20-file fixture called a test of the mechanism, not of the gain.
+* **needs**: Y-23-m, Y-19, Y-17
+* **size**: small
+* **version**: 2.3.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Only under `CF_WITH_ZSTD` (the command uses libzstd's `ZDICT_trainFromBuffer`, declared in `zdict.h`): a build without it answers `codec: train needs CF_WITH_ZSTD` and exits 2. `tools/codec/CMakeLists.txt` says today that the tool is linked to `configforge_serialize` alone, "the proof that the serialization library is enough"; Y-19 already puts the compress layer under it, so the command is behind the option and the proof is kept for the default build.
+  * Says plainly when the samples are too few or too small: the message names the number of files read, their total size and what the library asked for; the dictionary is not written. Y-48's table (section 8.6 of the research) shows what the repository's own files give; the card quotes its figure for "too few".
+  * The Guide sentence goes in the "Compressed input" subsection, with Y-23-m's paragraph. The fixture of Y-23-m (twenty files) is described there as a test of the mechanism, not of the gain.
+  * **TO DECIDE (maintainer)**: the dictionary's default size (libzstd's own default is 112,640 bytes; Y-48 trains with 4,096), the name of the command (`train`), and whether the files are read as bytes (any file) or only files a codec detects.
+* **files**: known so far: `tools/codec/codec.c`, a new `tools/codec/train.c`, `tools/codec/CMakeLists.txt`, `tests/codec/` (the codec tool's tests), `docs/Tools.md` (the codec page), `docs/Guide.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `docs/Tools.md`, `docs/Guide.md`, `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release).
+* **notes**: empty.
+
+<a id="y-50-m"></a>
+## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)
+
+* **id**: Y-50-m
+* **goal**: with `-DCF_WITH_OPENZL=ON` a program can pack and unpack a large binary payload that has a layout (a TLV file, an image of numbers) with OpenZL through the same `cf_packer` and `cf_unpacker` interfaces as gzip and zstd.
+* **why**: `docs/research/compression.md` section 8.1 and section 8.5 item 7: format-aware compression for large binary payloads, behind an OFF option, "revisit when it tags a 1.0 or states a format guarantee, and when a user has such data. No card now".
+* **needs**: Y-15a
+* **size**: medium
+* **version**: 2.3.0
+* **status**: parked: when asked
+* **decided**:
+  * Not before a user has such data and OpenZL has a stable release or a written format guarantee (the research's condition). Never the format of a file the library promises to keep readable. OFF by default and in every profile.
+  * Shape, when the card opens: a backend in `lib/compress/src/` wired as Y-16 wires `CF_WITH_ZLIB` and Y-17 `CF_WITH_ZSTD`, with a fuzz target and a floor on the library's version.
+  * **TO DECIDE (maintainer)**: when to open it; whether OpenZL is told the layout from a `cf_tlv_layout` or reads a payload it is given trained.
+* **files**: none now; known so far: `lib/compress/src/` (a new file), `lib/compress/CMakeLists.txt`, `cmake/ConfigForgeOptions.cmake`, `docs/Dependencies.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: OpenZL has no release a distribution carries and no format guarantee (leave it parked).
+* **docs**: `CHANGELOG.md`, `docs/Dependencies.md`, `docs/Decisions.md`.
+* **notes**: empty.
 
 ---
 

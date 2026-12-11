@@ -374,3 +374,91 @@ index (the index of `docs/Decisions.md`).
 * **accept**: the link resolves (`ctest -R gate.links`).
 * **stop if**: the upstream's licence forbids a published fork carrying the change (read the licence file first).
 * **docs**: Roadmap "Used by a program not written for it." 🟩.
+
+<a id="g-10"></a>
+## G-10 - The market research's remainder: the rows marked "(unconfirmed)" read on the tools' own pages
+
+* **id**: G-10
+* **goal**: every "(unconfirmed)" mark in `docs/Market.md` is replaced by what the tool's own repository or site says, with the day it was read, or is kept with the reason the page could not be read; confdiff's licence and features are read from its repository and written down.
+* **why**: `docs/Roadmap.md`, "Market research before the next step": "Left: confdiff's real features and licence, and the rows marked unconfirmed." The page says fields 1, 3 and 5 look open; that claim stands on rows that "come from memory or secondary pages" (`docs/Market.md`, the third paragraph), and `gen build` and its documents (Y-24, Y-31) will make claims against these tools.
+* **needs**: nothing
+* **size**: medium (about 45 tools read one by one; the work is reading, not writing)
+* **version**: 2.2.0
+* **status**: open
+* **decided**:
+  * **What is read, and where.** For a tool with a repository on GitHub: `gh api repos/<owner>/<repo> --jq '{license: .license.spdx_id, archived: .archived, pushed: .pushed_at}'` and `gh api repos/<owner>/<repo>/releases/latest --jq '.tag_name + " " + .published_at'` (a repository with no release answers 404: use `pushed`). The owner and repository come from the tool's own site or documentation, never from memory; where the licence file and GitHub's answer differ (`NOASSERTION`, a dual licence), the licence file is read and quoted by its name. For a tool that is not on GitHub or is a service (AWS Config, AppConfig, LaunchDarkly, Azure App Configuration and the like): the vendor's own page for its licence or price model (`commercial`, with the page's address) and its status. A page that cannot be read after one try (an error, a login wall, a block) leaves the cell as it is, with `(unconfirmed: <why>)`; no second try, no guess.
+  * **What "active" says**: `yes, <tag or "push"> of <date>` when the latest release or, with none, the latest push is within 365 days of the day of reading; `no, last release <date>` when older; `archived` when the repository is archived; `discontinued` only where the vendor says so. The day of reading is `date -u +%F`, written once per section under its heading: "Read on <date>: licence from the repository's licence file, activity from the latest release or push."
+  * **The cells.** The Tool cell becomes a link to the repository or site the facts were read from, as the dyff and diffx rows are; the License cell the SPDX name or the vendor's word; the Active cell as above. The "Fields" column is not touched. A sentence "License and activity are unconfirmed for all rows" under a heading is replaced by the "Read on" line when every row of the table was read.
+  * **confdiff**: its repository is found from the page the row links (`https://zeli.app/story/49464310`) and the package listings; its LICENSE file and README are read. The paragraph under "Semantic diff" gains: its licence by the file's name, its formats, and a yes or no, each with the README line that says so, for: units compared as values, ranges or a contract, secrets compared by digest, provenance of a value (which layer it came from), and pull request output beyond redaction. If it has a command line option or a document for any of those, it is quoted by name.
+  * **diffx** (the "To check before building" list): the repository's README and a search of its tree at the latest tag for the words `unit`, `schema` and `secret` (`gh api repos/<owner>/<repo>/git/trees/<tag>?recursive=1` for the file list, then each source file read by `gh api repos/<owner>/<repo>/contents/<path>?ref=<tag>`, or a clone into the scratchpad); the result is one sentence replacing "no support for units, schema or secrets is mentioned there, so check the source".
+  * **The studies** (the "How large the problem is" lines marked unconfirmed: the paper's own wording, the parameter counts, and the items of "To check before building" about papers and the SRE book): read where the paper is free to read (arXiv, the authors' page); a paywalled one stays "(unconfirmed: paywalled)". Numbers are copied as the paper writes them, never recomputed.
+  * **If a reading changes a field's rating** (for example confdiff does cover units), the field's paragraph under "Five fields, and how open each is" is corrected to say so in plain words, and the change is named in the card's notes. Strategy ("Where the project stands") is the maintainer's and is not edited; a finding that contradicts it is written under notes and in the report.
+  * **The list "To check before building"** is replaced by what remains unconfirmed after the reading, or removed with its heading when nothing does.
+* **files**: `docs/Market.md`; last: `docs/Roadmap.md`, `CHANGELOG.md`, `docs/Codemap.md` (generated).
+* **steps**:
+  1. `git switch -c work/G-10 dev`. `grep -n "unconfirmed" docs/Market.md > "$SCRATCH/market-before.txt"` (the scratch directory outside the tree) and `grep -c unconfirmed docs/Market.md` (57 at the time of writing).
+  2. Read the tools one section at a time, in the page's order (configuration languages, policy, semantic diff, stores, flags, drift, secrets, "why is this value", embedded), writing each row as decided; save each answer of `gh api` in the scratch directory, not in the tree. Commit after each section: `G-10: Market.md, <section> read on its own pages`.
+  3. confdiff, diffx and the studies as decided.
+  4. **See it fail**: `ctest --preset default -R "gate.codespell"` and `python scripts/check/check_docs.py` on the edited page exit 0; then put a made-up word into one cell, see `gate.codespell` name it, remove it. (There is no test of the facts: a reader checks them against the addresses in the page; the card's report lists any row left unconfirmed and why.)
+  5. `grep -c unconfirmed docs/Market.md`: every remaining mark has a reason after it.
+  6. `docs/Roadmap.md`: the sentence "Left: confdiff's real features and licence, and the rows marked unconfirmed." becomes "Done on <date> (G-10): ..." with the count of rows still unconfirmed, and the item's mark (🟨) becomes 🟩 only when none is left. `CHANGELOG.md`. Format, codemap last; ACCEPT.
+* **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate.codespell|gate.codemap"` exit 0; `python scripts/check/check_docs.py` exit 0; no cell reads "(unconfirmed)" without a reason.
+* **stop if**: neither `gh` nor a page fetch can reach any tool's site (nothing to read: report the error and stop); a finding that makes a claim of the Roadmap or of `docs/Compliance.md` false (report it, do not edit them); three failures of the same step.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Changed": "`docs/Market.md`: licence and activity of the tools read on their own pages (G-10)"; `docs/Roadmap.md` as step 6.
+* **notes**: empty.
+
+<a id="g-11"></a>
+## G-11 - A Guide section "Small files", and what the CBOR writer does and does not promise
+
+* **id**: G-11
+* **goal**: `docs/Guide.md` has a subsection "Small files" in section 8 that says when to leave a file uncompressed, when to compress its text and why not to compress CBOR, with sizes measured on this repository's own files, and says exactly what `convert --to cbor` writes; a test holds the CBOR statements.
+* **why**: `docs/research/compression.md` section 8.5 item 5: "document, do not build": below about 100 bytes CBOR or the image with no compression, above compress the text, do not compress CBOR for a gain; and the question whether `convert --to cbor` writes RFC 8949's deterministic form, which Y-20's "digest of the uncompressed bytes" may rely on. The writer's own comment answers it: it does not (`lib/serialize/src/cbor.c`, the comment above `cbor_enc`: maps and arrays have an indefinite length and the keys are in the walk's order, "not deterministic encoding's").
+* **needs**: Y-20, Y-48
+* **size**: small
+* **version**: 2.3.0
+* **status**: open
+* **decided**:
+  * **Where**: a subsection `### Small files` in `docs/Guide.md`, after "### Compressed input" and before `## 9. Secrets` (find them with `grep -n "^### Compressed input\|^## 9" docs/Guide.md`).
+  * **What it says**, in this order, in the house style (short sentences, no table of options):
+    1. A compressed file has a fixed cost: gzip adds 18 bytes around the data; a zstd frame adds a 4-byte magic, a frame header of at least 2 bytes, 3 bytes per block and an optional 4-byte checksum (`docs/research/compression.md`, section 8.4, "Frame overhead", from RFC 1952 and RFC 8878; Y-20 writes the checksum). For a file of a few dozen bytes the output is larger than the input.
+    2. The measured sizes: the table of `docs/research/compression.md` section 8.6 (Y-48) by size class, copied as the three or four numbers that matter (the smallest class where gzip and zstd stop being larger than the text, and CBOR's size against text). The Guide gives the crossover Y-48 measured, in bytes, and the day and the corpus ("this repository's own files, 2026-..."). It does not repeat the research's "about 100 bytes" if the table says otherwise.
+    3. So: under the crossover, write the file as it is, or as CBOR (`configforge codec convert app.toml --to cbor`) or as an image (`cf_image_write`), with no compression. Over it, compress the text; gzip is what every tool opens, zstd is faster and takes a dictionary (Y-23-m); a program that reads both through this library takes both. Do not compress CBOR: the measured gain is nothing or negative (Y-48's CBOR + zstd column says which).
+    4. **What the CBOR writer promises** (read from `lib/serialize/src/cbor.c`, the writer's comment and `cbor_put_head`, `cbor_put_real`): integers and floats in the shortest form that holds them (RFC 8949 section 4.1, preferred serialization), maps and arrays of indefinite length (`BF ... FF` and `9F ... FF`), keys in the order the document has them. So the same document gives the same bytes on every run, but it is not RFC 8949's core deterministic encoding (section 4.2, which asks for definite lengths and keys sorted by their bytes): two documents with the same content and keys in another order give different bytes. A digest of the file is therefore not a digest of the content; for an identity of the content the Guide names `cf_fingerprint` (its paragraph is found with `grep -n "cf_fingerprint(cfg)" docs/Guide.md`: FNV-1a over every key, type and value).
+  * **Test** (written first): in `tests/codec/convert.cmake`, inside the existing `if(CBOR)` block after the case that compares `a.cbor` with `piped.cbor`: (a) the first byte of `a.cbor`, read with `file(READ "${WORK}/a.cbor" head HEX LIMIT 1)`, is `bf` (a top-level map of indefinite length; the file `a.json` is an object); (b) two files `ord1.json` = `{"a":1,"b":2}` and `ord2.json` = `{"b":2,"a":1}` converted to `ord1.cbor` and `ord2.cbor` differ (`cmake -E compare_files` exits non-zero). Each has a message that names the Guide sentence it holds: `cbor: the Guide says maps are indefinite-length` and `cbor: the Guide says key order is kept`. If a later card makes the writer deterministic, these two cases and the Guide paragraph change together.
+  * **Stays out**: a deterministic CBOR writer (a code change with its own decision: see notes); packed CBOR, Ion 1.1, FlatBuffers, Cap'n Proto, MessagePack and BSON as alternatives (the research says no).
+* **files**: `docs/Guide.md`, `tests/codec/convert.cmake`; last: `CHANGELOG.md`, `docs/Codemap.md` (generated).
+* **steps**:
+  1. `git switch -c work/G-11 dev` (after Y-20 and Y-48 have landed).
+  2. Test first: the two cases in `tests/codec/convert.cmake`. `cmake --build build && ctest --preset default -R codec.convert` exit 0 (they describe what the writer does today).
+  3. **See that the test can fail**: change `bf` to `a2` in case (a), see `codec.convert` fail with the message, put it back.
+  4. Write the Guide subsection as decided, with Y-48's numbers; each number carries its source (`docs/research/compression.md` section 8.6).
+  5. `python scripts/check/check_docs.py`; `ctest --preset default -R "gate.codespell|codec.convert"` exit 0; format; codemap last; ACCEPT.
+* **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "codec.convert|gate.codespell"` exit 0; every size in the new subsection appears in `docs/research/compression.md` section 8.6.
+* **stop if**: Y-48's table is not in `compression.md` (the card waits for it: do not use the research's 100 bytes as a measured figure); `cbor.c` no longer has the indefinite-length writer (read the new writer and write what it does); three failures of the same step.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`docs/Guide.md` \"Small files\": when to compress a small file, and what the CBOR writer promises, held by `codec.convert` (G-11)". `docs/research/compression.md` section 8.5 item 5: one sentence at its end, "Answered by G-11: the writer is the preferred serialization with indefinite-length containers, not the core deterministic form."
+* **notes**: TO DECIDE (maintainer), from `docs/research/compression.md` 8.5 item 5: whether `convert --to cbor` should have an option for RFC 8949 section 4.2's core deterministic form (definite lengths, keys sorted bytewise), so that a digest of the file is a digest of the content. Options: (a) no, document only (this card); (b) `--canonical`, which needs a buffering pass in the writer (the sink writes in one pass today, `cbor.c`) and a decision; (c) deterministic by default (changes every CBOR output: refused by the 1.x promise unless the maintainer says so). Not built by this card.
+
+<a id="g-12-m"></a>
+## G-12-m - Being found: a comparison page, a terminal recording, two articles, and the posts (parked)
+
+* **id**: G-12-m
+* **goal**: an honest comparison page of ConfigForge with libconfig, inih, toml++, figment and .NET's `GetDebugView` is on the documentation site, a short terminal recording is in the README, two articles (why a value is what it is; a C89 YAML reader that passes all of yaml-test-suite) are written, and the maintainer has posted them where the C, C++, Rust and embedded communities and the curated lists read.
+* **why**: `docs/Roadmap.md`, "Being found": only the playground is carded (G-8); the rest of the item ("An honest comparison page ...; a short terminal recording; two articles ...; then the C, C++, Rust and embedded communities and the curated lists") had no card. Posting, accounts and what is said in the maintainer's name are the maintainer's.
+* **needs**: G-3, G-8, L-15b
+* **size**: medium (the page, the recording and the drafts; posting is the maintainer's)
+* **version**: 2.6.0
+* **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The maintainer says which venues and which of the two articles first, and that the playground (G-8) is live.
+  * **Prepare in the repository.** The comparison page `docs/Comparison.md` (name to be confirmed when the card opens) from the numbers of `docs/Performance.md` and `bench/compare` (L-15a, L-15b: what is measured, with the libraries' versions) and from each library's own documentation read for the features compared (what each reads, whether it explains a value's origin, its licence and last release, as G-10 reads them); drafts of the two articles in `docs/articles/` as Markdown, each claim linked to a test, a number or a gate; the recording made with a tool the maintainer names, with the commands written out so it can be made again.
+  * **Record to close.** Each venue, the date and the address of the post, written by the maintainer; a venue that declined is recorded as declined.
+* **decided**:
+  * Not decided: the page's name and place in `mkdocs.yml`; the recording tool; the venues. **TO DECIDE (maintainer)**: those three, when the card opens.
+  * The page says where another library is better (a smaller footprint, a longer history, a different grammar): honesty is the point of the card, and every sentence about another library cites the page it was read from, with the day.
+  * Written in the project's voice, as every document here.
+* **files**: none by an agent now; known so far: `docs/Comparison.md` (new), `docs/articles/` (new), `mkdocs.yml`, `README.md` (the recording), `docs/Roadmap.md`.
+* **steps**: written when the card opens.
+* **accept**: the page builds (`mkdocs build --strict` where mkdocs is installed) and passes `check_docs.py`; each article draft has every claim linked; the maintainer's record of the posts.
+* **stop if**: a library the page compares has changed its licence or its features since the day read (reread it first); the maintainer prefers no comparison page: drop and record as dropped.
+* **docs**: `docs/Roadmap.md`, "Being found": 🟩 when the playground is live and the articles are published.
+* **notes**: empty.
