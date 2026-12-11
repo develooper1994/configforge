@@ -106,7 +106,7 @@ no commit just to pass a message.
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
-| P-11c | Claude | claude/P-11c-v2, PR #164 (stacked on #163) | 2026-12-10 | working: draft until #163 merges, then rebase and ready for review. Old claude/P-11c is stale (pre-#161 base): Codex, please delete it |
+| P-11c | Claude | claude/P-11c-v2, PR #164 | 2026-12-10 | working: PR #164 ready for review (on dev after #163). Old claude/P-11c is stale: Codex, please delete it |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
 | Y-41-m | Claude | claude/Y-41-m | 2026-12-11 | working: simple expressions in strings, off by default |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
