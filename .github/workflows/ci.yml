@@ -745,8 +745,10 @@ jobs:
 
   # The built-in YAML parser against libyaml on the same bytes (card N-12).
   # Exploratory, so only on schedule or by hand, never a required check: a
-  # new class of difference is a finding to sort, not a red push. Report
-  # coarse failure categories without publishing input or crash output.
+  # new class of difference is a finding to sort, not a red push. A failure
+  # reports its category, the harness's own report (the two readings and the
+  # input in hex; the input is fuzzer-made bytes) and the kept input, so the
+  # next finding can be reproduced from the log.
   yamldiff:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -788,6 +790,14 @@ jobs:
             elif grep -a -qE '^yamldiff: .*: line [0-9]+:' "$scratch/output"; then
               category=rules
             fi
+            awk '/^yamldiff:/ { on = 1 } on && /^==[0-9]+==/ { exit } on' \
+              "$scratch/output" | head -n 60
+            for f in "$scratch"/crash-* "$scratch"/leak-* "$scratch"/timeout-*; do
+              if [ -f "$f" ]; then
+                echo "kept input ${f##*/}:"
+                od -An -c "$f" | head -n 20
+              fi
+            done
             echo "::error::YAML reader comparison failed ($category)"
             exit "$status"
           fi
