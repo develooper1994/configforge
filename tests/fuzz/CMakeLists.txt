@@ -229,12 +229,14 @@ endif()
 # `cmake -DLIBS=<dir> -P scripts/bench/fetch.cmake` fills, given here as
 # -DCF_DIFF_LIBS=<dir>; without it there is no such target. Exploratory, as
 # fuzz_yamldiff: run by hand and nightly (the diffs job of ci.yml), never
-# by ctest, but for one deterministic case, the seed, which must pass.
+# by ctest, but for one deterministic case, the seed, which must pass. It
+# needs the real numbers too: the seed holds 1.5, which a build without them
+# refuses and yyjson reads.
 set(CF_DIFF_LIBS
     ""
     CACHE PATH
           "The directory scripts/bench/fetch.cmake fetched the libraries into")
-if(CF_WITH_JSON)
+if(CF_WITH_JSON AND CF_WITH_REAL)
   if(CF_DIFF_LIBS AND EXISTS "${CF_DIFF_LIBS}/yyjson/src/yyjson.c")
     # yyjson is its own C, built with its own settings but instrumented as
     # the harness is, so coverage guides the fuzzer through it too
