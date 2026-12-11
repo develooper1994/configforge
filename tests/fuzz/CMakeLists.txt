@@ -186,13 +186,10 @@ if(CF_WITH_YAML)
     # an undocumented difference: alone it aborts, and with a scan side's
     # feature beside it it must still abort; the feature alone passes. Not a
     # fuzz run: one input each, deterministic.
-    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/yamldiff.known" yd_lines)
-    set(yd_rules "")
-    foreach(line IN LISTS yd_lines)
-      if(NOT line MATCHES "did not find expected ',' or '}'")
-        string(APPEND yd_rules "${line}\n")
-      endif()
-    endforeach()
+    # file(READ), not file(STRINGS): a rule's text holds `;`, a list separator
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/yamldiff.known" yd_rules)
+    string(REGEX REPLACE "[^\n]*did not find expected ',' or '}'[^\n]*\n" "" yd_rules
+                         "${yd_rules}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules.known" "${yd_rules}")
     add_executable(fuzz_yamldiff_rules yamldiff.c yamldiff_builtin.c
                                        yamldiff_libyaml.c)
@@ -204,6 +201,7 @@ if(CF_WITH_YAML)
       PRIVATE "YD_KNOWN=\"${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules.known\"")
     target_link_libraries(fuzz_yamldiff_rules PRIVATE configforge_serialize
                                                       ${CF_LIBYAML_LIBRARY})
+    configforge_apply_analysis(fuzz_yamldiff_rules)
     target_compile_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     target_link_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     # name and whether the run aborts; the inputs are in yamldiff_rules/
