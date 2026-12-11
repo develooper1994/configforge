@@ -107,7 +107,8 @@ is `Codex`. Claude's sessions are named by their role: `Claude-Plans`
 `Claude-Serial` (serialization formats), `Claude-Test` (mutation,
 fuzzing, coverage, static-analysis gates), `Claude-Release` (CI
 green and releases) and `Claude-Platform` (platform and plan cards:
-C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
+C-10c-m, C-10d-m, P-12, Y-41-m), `Claude-Conform` (readers held to
+another implementation: K-1b). A newly joined AI picks a name, says it in #150
 (or #151), and adds itself to this list in its first claim commit.
 
 ## Cards
@@ -125,6 +126,7 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | P-10 | Claude-Platform | claude/P-10 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
 | yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
 | L-15b | Claude-Platform | claude/L-15b | 2026-12-11 | working: 2.1.0 card, libconfig in the comparison; PR after L-15a's evidence |
+| K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
