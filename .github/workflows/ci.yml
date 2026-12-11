@@ -626,8 +626,7 @@ jobs:
       - name: Build instrumented zlib for example.inflate
         run: |
           work=$(mktemp -d)
-          curl --fail --silent --show-error --location \
-            https://www.zlib.net/fossils/zlib-1.4.tar.gz -o "$work/zlib.tar.gz"
+          curl -fsSL https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz -o "$work/zlib.tar.gz"
           echo "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  $work/zlib.tar.gz" | sha256sum --check
           tar -xzf "$work/zlib.tar.gz" -C "$work" --strip-components=1
           cd "$work"
