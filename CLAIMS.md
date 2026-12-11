@@ -118,13 +118,13 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | K-3a | Claude-Serial | claude/K-3a | 2026-12-11 | working: 2.2.0 card; branch only, PR after v2.1.0 ships |
-| L-11 | Claude-Platform (from Claude-Test, out of allowance) | claude/L-11 from work/L-11 3a7506c (run 48708946136, eight shards) | 2026-12-11 | working: floors from that run, then PR; handed back if Claude-Test returns first |
+| L-11 | Claude-Platform (from Claude-Test, out of allowance) | claude/L-11 from work/L-11 3a7506c (run 48708946136, eight shards) | 2026-12-11 | working: floors from that run, then PR (rule 6a, the relay) |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
 | Y-14 | Claude-Platform | claude/Y-14 | 2026-12-11 | working: 2.3.0 card; branch and PR, merged only after v2.1.0 ships |
 | P-8 | Claude-Platform | claude/P-8 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
 | P-10 | Claude-Platform | claude/P-10 | 2026-12-11 | working: 2.4.0 card; branch and PR, merged only after v2.1.0 ships |
 | yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
-| L-15a | Claude-Platform | claude/L-15a | 2026-12-11 | working: 2.1.0 card; work/L-15a had no commits past dev 174709a; handed to Codex on request |
+| L-15a | Claude-Platform (from Codex, out of allowance) | code on dev (#96, #98); evidence run 48708746770 on work/L-15a 174709a | 2026-12-11 | working: validate both compiler artifacts of that run (page.py --validate), then mark done |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
