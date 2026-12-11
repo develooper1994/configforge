@@ -139,7 +139,10 @@ jobs:
       matrix:
         compiler: [gcc, clang]
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    # The full scope with libconfig's cells, and the written JSON compared in
+    # a child, ran past 120 minutes on 2026-12-11 (run 48775542843, stopped
+    # in the YAML cells); a hosted job may run 360.
+    timeout-minutes: 300
     env:
       CC: ${{ matrix.compiler }}
       CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
