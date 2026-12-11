@@ -709,6 +709,12 @@ static void test_flow_comment_in_scan(void) {
               strstr(err.message, "a comment needs white space before it") != NULL,
           "a '#' straight after a flow node is refused as a comment without space");
     cf_config_free(c);
+    /* An implicit key is on one line (YAML 1.2.2 7.4.2): an escaped line
+       break in a double-quoted scalar carries it to the next. */
+    c = load("b: [\"y\\\n\":1\nac]\n", &err);
+    check(c == NULL && strstr(err.message, "expected ',' or ']'") != NULL,
+          "a double-quoted key over an escaped line break is no implicit key");
+    cf_config_free(c);
 #endif
 }
 

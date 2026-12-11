@@ -980,7 +980,9 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     if (c == '"' || c == '\'') {
         ++q;
         while (q < e && !yp_brk(*q)) {
-            if (c == '"' && *q == '\\' && q + 1 < e) {
+            if (c == '"' && *q == '\\' && q + 1 < e && !yp_brk(q[1])) {
+                /* an escaped line break ends the line all the same: an
+                   implicit key is on one line (YAML 1.2.2 7.4.2) */
                 q += 2;
                 continue;
             }
