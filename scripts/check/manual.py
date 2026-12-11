@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """The safety manual cites only what exists (L-27, D-235).
 
 Usage:
@@ -55,11 +54,15 @@ def main() -> int:
             if "/" in token or token.endswith(EXTENSIONS):
                 if not (args.root / token).exists():
                     faults.append(f"{manual.name}:{number}: missing path: {token}")
-            elif "." in token and " " not in token:
-                if token.split(".", 1)[0] in heads and token not in tests:
-                    faults.append(
-                        f"{manual.name}:{number}: CTest has no test named {token}"
-                    )
+            elif (
+                "." in token
+                and " " not in token
+                and token.split(".", 1)[0] in heads
+                and token not in tests
+            ):
+                faults.append(
+                    f"{manual.name}:{number}: CTest has no test named {token}"
+                )
     for fault in faults:
         print(fault, file=sys.stderr)
     return 1 if faults else 0
