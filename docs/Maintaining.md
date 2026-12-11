@@ -90,6 +90,19 @@ The text of diagnostic messages remains outside that promise.
   a CHANGELOG entry runs `version.cmake`, as 1.6.0 was opened on
   2026-11-16 - and is not touched again until the release.
 
+**Release candidates** (the maintainer, 2026-12-11; from 2.1.0 on).
+A version is never released before the standard checks pass: every
+card of its milestone done and the full CI tier green. When a check
+runs very long (a mutation run of hours, a benchmark of a day) or an
+urgent fix cannot wait for it, the candidate is tagged
+`vX.Y.Z-rcN` instead, N from 1, and grows by one each time a check
+finds a fault in it. An rc may stay on `dev`; its CHANGELOG section may
+still say "unreleased". The release workflow accepts the tag when
+`cf_version.h` says X.Y.Z, publishes it as a prerelease that is never
+the latest (no announcement, no crates.io), and `promote.yml` and the
+ABI base still count only plain `vX.Y.Z` tags. The plain tag follows
+when the long checks pass, never before.
+
 **The milestones** (decided 2026-11-16, laid out again 2026-11-19; on
 2026-11-20 the three 1.7.0 items that had no card - digests, trusted
 publishing, `doctor graph` - moved to 1.10.0, beside the newcomer's other
