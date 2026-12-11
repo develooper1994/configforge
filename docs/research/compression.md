@@ -708,9 +708,9 @@ so. Sources 34 onward are the ones added for this section.
 
 In short:
 
-* For one small configuration file, no newer general method is
-  smaller than gzip by much. The one source that compared them
-  (8.2) got the same size from gzip and zstd.
+* For a single small ConfigForge document, this survey does not
+  establish a size winner. The comparison in 8.2 found similar
+  aggregate sizes for gzip and zstd on one set of small JSON records.
 * The large gains come from something that is shared across files
   (a dictionary, 8.2) or from a different encoding (8.3), not from a
   newer entropy coder.
@@ -767,7 +767,8 @@ text documents, and none gives the per-frame overhead.
 
 * A dependency-free C89 core: no. OpenZL is C11 and C++17, and moving. It can only be an optional backend behind an option, like
   libfyaml.
-* Configuration documents: no gain, by Meta's own statement above.
+* Configuration documents: no measured OpenZL gain on ConfigForge inputs.
+  Meta's generic-text result is not a benchmark of these documents.
 * Where it could fit: a large binary payload with a layout, which
   is what the TLV codecs (D-93) read ("fixed widths or BER-TLV") and what
   an image of many numbers would be. That is a guess; no source tests it.
@@ -834,10 +835,10 @@ Numbers, from web pages and not from configuration: Angular 1.8.3
 compressed with 1.7.9 as the dictionary, just over 4 KiB, against about
 53 KiB with plain Brotli (172 KiB original) [45]; Google Search HTML 23%
 smaller than plain Brotli on average, and one result 107 kB to 60 kB [46].
-The lesson that carries over is "the previous version of the same file is
-the best dictionary". `zstd --patch-from` is the same idea for zstd
-[40]. Brotli's built-in 120 KiB dictionary is web text (2.5), so it does
-not help TOML or YAML; I found no published Brotli numbers for small
+The results suggest testing the previous version of a file as a
+candidate dictionary; they do not establish that it is always best. `zstd --patch-from` is the same idea for zstd
+[40]. Brotli's built-in dictionary is described in 2.5; this
+survey found no evidence quantifying its effect on small TOML or YAML
 configuration files.
 
 **Fit.** Zstd dictionaries are already Y-23-m and 4.6. What the sources
