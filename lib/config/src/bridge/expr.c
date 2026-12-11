@@ -190,7 +190,7 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         return CF_TRUE;
     }
     if (a->kind == EXPR_INT && b->kind == EXPR_INT) {
-        cf_bool ok = CF_TRUE;
+        cf_bool ok;
 
         r->kind = EXPR_INT;
         if (op == '+') {
@@ -365,6 +365,7 @@ static cf_bool parse_unary(expr_state* x, expr_val* out) {
         expr_val zero;
 
         ++x->pos;
+        memset(&v, 0, sizeof v);
         if (!parse_unary(x, &v)) {
             return CF_FALSE;
         }
@@ -407,6 +408,8 @@ static cf_bool parse_product(expr_state* x, expr_val* out) {
         size_t   at;
         char     op;
 
+        memset(&rhs, 0, sizeof rhs);
+        memset(&res, 0, sizeof res);
         skip_space(x);
         if (x->pos >= x->n || (x->s[x->pos] != '*' && x->s[x->pos] != '/')) {
             return CF_TRUE;
@@ -431,6 +434,8 @@ static cf_bool parse_sum(expr_state* x, expr_val* out) {
         size_t   at;
         char     op;
 
+        memset(&rhs, 0, sizeof rhs);
+        memset(&res, 0, sizeof res);
         skip_space(x);
         if (x->pos >= x->n || (x->s[x->pos] != '+' && x->s[x->pos] != '-')) {
             return CF_TRUE;
