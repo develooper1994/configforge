@@ -21,6 +21,11 @@ if(Python3_Interpreter_FOUND)
     NAME bench.gate
     COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_gate.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # The exception must match the documented result, not just any difference.
+  add_test(
+    NAME check.yaml_designed
+    COMMAND ${Python3_EXECUTABLE} -m unittest scripts/check/test_yaml_designed.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # D-59: check the rendered search contract without installing MkDocs.
   add_test(
     NAME check.docs_output
