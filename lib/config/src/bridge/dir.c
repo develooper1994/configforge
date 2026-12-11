@@ -221,11 +221,12 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
         memset(&io, 0, sizeof io);
         io.extensions = CF_EXT_REF;
         if (cfi_path_is_cfx(full)) {
-            io.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
-            io.max_depth = 16;
-            io.flags     = st->flags;
-            io.own       = st->codecs;
-            io.nown      = st->ncodecs;
+            io.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
+            io.max_depth    = 16;
+            io.expr_max_ops = 256;
+            io.flags        = st->flags;
+            io.own          = st->codecs;
+            io.nown         = st->ncodecs;
         }
         if (!cfi_source_read(s, ks, codec, &text, full, &io, &st->err)) {
             return CF_FALSE;
