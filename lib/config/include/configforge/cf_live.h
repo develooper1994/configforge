@@ -131,10 +131,13 @@ typedef cf_bool (*cf_live_health_fn)(void* user, const struct cf_config* running
    are lent for the call only: a worker that reads a snapshot later takes its
    own with cf_live_get (released with cf_config_free). For posting to the
    program's own workers. Into `l` it may call cf_live_get and
-   cf_live_generation; the driving calls (poll, wait, reload, approve,
-   reject, rollback, confirm, commit) are refused with CF_LIVE_FAILED and
-   CF_E_POLICY; any other call, cf_live_close and cf_live_status_get among
-   them, must not be made from it and is not checked. */
+   cf_live_generation; the driving calls are refused: poll, wait, reload,
+   approve, rollback and commit with CF_LIVE_FAILED and CF_E_POLICY,
+   reject by doing nothing, confirm by returning CF_FALSE. Any other call,
+   cf_live_close and cf_live_status_get among them, must not be made from
+   it and is not checked. A worker that needs the very snapshot notified
+   takes its reference with cf_live_get inside this call; taken later, it
+   may be a newer generation. */
 typedef void (*cf_live_swap_fn)(void* user, cf_u64 generation,
                                 const struct cf_config* prev,
                                 const struct cf_config* next);
