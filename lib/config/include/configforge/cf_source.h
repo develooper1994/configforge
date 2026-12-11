@@ -325,6 +325,7 @@ struct cf_flatten;
 typedef struct cfi_include_opts {
     unsigned                        extensions; /* CF_EXT_* */
     size_t                          max_depth;
+    size_t                          expr_max_ops; /* with CF_EXT_EXPR; 0: unlimited */
     const char*                     root;
     const struct cf_include_loader* loader;
     unsigned                        flags; /* the source's: the encoding bits */
@@ -361,7 +362,14 @@ cf_bool cfi_path_is_cfx(const char* path);
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
    (0: unlimited), the root, the loader; all borrowed. */
 void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max_depth,
-                             const char* root, const struct cf_include_loader* loader);
+                             const char* root, const struct cf_include_loader* loader,
+                             size_t expr_max_ops);
+
+/* Internal (Y-41-m): the evaluator of "${= ...}" a source with CF_EXT_EXPR hands
+   to the key space (a cf_expr_fn; the core knows no bridge). */
+cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
+                      const char** out, size_t* outn, char* why, size_t whycap,
+                      size_t* col);
 
 #if CF_INTERNAL_API
 /* The places cf_builder_app_files reads (D-124): a function of a platform and

@@ -127,6 +127,11 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
    fingerprinted as that secret is. Set by cf_defs_apply. */
 #define CF_CAND_SECRET_LIKE 512u
 
+/* A candidate somebody wrote under a source that has the `expr` extension on
+   (Y-41-m, D-228): its "${= ...}" is an expression, evaluated once the
+   references in it are replaced. */
+#define CF_CAND_EXPR 1024u
+
 typedef struct cf_candidate {
     int                  source; /* precedence rank; lower wins      */
     unsigned             flags;
@@ -189,6 +194,14 @@ typedef struct cf_entry {
    is the difference between a pause and a hang. */
 typedef struct cf_cand_rec cf_cand_rec;
 
+/* Evaluates the `n` bytes of one expression (what stands between "${=" and
+   its "}", references already replaced) into text in `ar`: a result in
+   `*out`/`*outn`, or CF_FALSE with `why` (`whycap` bytes) saying why, and
+   `*col` the 1-based column in the expression that it names (0: none). */
+typedef cf_bool (*cf_expr_fn)(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
+                              const char** out, size_t* outn, char* why, size_t whycap,
+                              size_t* col);
+
 typedef struct cf_keyspace {
     cf_arena* arena;
 
@@ -216,6 +229,14 @@ typedef struct cf_keyspace {
        there is room for candidates (D-241): NULL, and no byte spent,
        unless the builder kept the texts (cfi_ks_keep_numbers). */
     struct cf_number_lit* number_text;
+
+    /* The `expr` extension (Y-41-m): the evaluator a source that has it on
+       hands over (the core knows no bridge), the bound on one expression's
+       operations (0: none), and whether the source being read has it on,
+       which marks each candidate it adds with CF_CAND_EXPR. */
+    cf_expr_fn expr_eval;
+    size_t     expr_max_ops;
+    cf_bool    expr_on;
 } cf_keyspace;
 
 /* Internal append plan: source-local bounds and final offsets.

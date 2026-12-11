@@ -209,8 +209,8 @@ CF_API cf_bool cf_builder_file(cf_builder* b, const char* name, int rank,
    syntax is a plain key of TOML, JSON or YAML, so every other tool still
    reads the file. CF_EXT_REF: ${key}, on by default, as it always was.
    CF_EXT_INCLUDE: "$include", the whole of another document. CF_EXT_IMPORT:
-   "$import", a part of another, by a JSON Pointer. CF_EXT_EXPR: reserved for
-   simple expressions (Y-41-m). */
+   "$import", a part of another, by a JSON Pointer. CF_EXT_EXPR: "${= 8000 + 80}"
+   inside a string value, a simple expression (Y-41-m). */
 #define CF_EXT_REF 1u
 #define CF_EXT_INCLUDE 2u
 #define CF_EXT_IMPORT 4u
@@ -243,7 +243,10 @@ typedef struct cf_include_loader {
      root:       the directory the file loader may reach; NULL by default: the
                  source file's own directory (none for a document in memory).
      loader:     what reads a referenced document; NULL by default: the file
-                 loader. */
+                 loader.
+     expr_max_ops: with CF_EXT_EXPR, the most operations and literals one
+                 expression may hold; 256 by default, 0 is unlimited, chosen
+                 explicitly. */
 typedef struct cf_file_source_options {
     size_t                   size;
     const char*              format;
@@ -252,6 +255,7 @@ typedef struct cf_file_source_options {
     size_t                   max_depth;
     const char*              root;
     const cf_include_loader* loader;
+    size_t                   expr_max_ops;
 } cf_file_source_options;
 
 /* Guarantee: nothrow. A NULL `o` is ignored. */
@@ -260,13 +264,13 @@ CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o
 /* clang-format off */
 /* A file as a source, with options. `o` NULL is cf_builder_file(b, name, rank, path,
    NULL, 0); cf_builder_file is this call over the matching options. A path whose last
-   two extensions are `.cfx.` and a format's (`app.cfx.toml`) also turns CF_EXT_INCLUDE
-   and CF_EXT_IMPORT on, in either call. With include and import on, a table that holds
+   two extensions are `.cfx.` and a format's (`app.cfx.toml`) also turns CF_EXT_INCLUDE,
+   CF_EXT_IMPORT and CF_EXT_EXPR on, in either call. With include and import on, a table that holds
    `"$include": "base.toml"` (the whole document) or `"$import": "shared.yaml#/db"` (a
    part, by RFC 6901) reads that document at the member's place, from the file's own
    directory and below (`root`), `max_depth` deep, a cycle always refused; a changed
    included file is noticed by cf_changed and the watchers. An `extensions` that clears
-   CF_EXT_REF or sets CF_EXT_EXPR is refused (CF_E_CAPABILITY), as is an options `size`
+   CF_EXT_REF is refused (CF_E_CAPABILITY), as is an options `size`
    that does not reach `flags` (a member is read only where `size` reaches it).
    Guarantee: basic. the failure is held by the builder; cf_builder_create reports it. */
 CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
@@ -277,7 +281,7 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
 /* The extensions a text names, as the bits of cf_file_source_options.extensions:
    "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
    and import; lowercase, separated by commas, spaces ignored). An unknown name is
-   CF_E_DEFINITION, listing the four; `expr` is CF_E_CAPABILITY until it is built. The
+   CF_E_DEFINITION, listing the four; `expr` adds CF_EXT_EXPR. The
    one place the names are read, for `configforge gen build --extensions` and every
    binding.
    Guarantee: strong. `*bits` is written only on success. */

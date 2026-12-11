@@ -57,31 +57,31 @@ const char* cf_reason_name(int reason) {
 static const char* const severity_of[] = {
     "none",    "error",   "error",   "error",   "error",   "error",  "error",
     "error",   "warning", "warning", "warning", "error",   "error",  "error",
-    "warning", "error",   "error",   "error",   "warning", "warning"};
+    "warning", "error",   "error",   "error",   "warning", "warning", "error"};
 
 static const char* const weakness_of[] = {
     "",        "", "CWE-176", "", "", "",        "", "", "CWE-674", "CWE-770",
-    "CWE-400", "", "",        "", "", "CWE-694", "", "", "",        ""};
+    "CWE-400", "", "",        "", "", "CWE-694", "", "", "",        "", ""};
 
 /* A reason added to cf_reason.def without a row here stops the build. */
 typedef char cf_reason_severity_size[(sizeof severity_of / sizeof severity_of[0] ==
-                                      (size_t)CF_REASON_STORAGE + 1)
+                                      (size_t)CF_REASON_EXPRESSION + 1)
                                          ? 1
                                          : -1];
 typedef char cf_reason_weakness_size[(sizeof weakness_of / sizeof weakness_of[0] ==
-                                      (size_t)CF_REASON_STORAGE + 1)
+                                      (size_t)CF_REASON_EXPRESSION + 1)
                                          ? 1
                                          : -1];
 
 const char* cf_reason_severity(int reason) {
-    if (reason < 0 || reason > CF_REASON_STORAGE) {
+    if (reason < 0 || reason > CF_REASON_EXPRESSION) {
         return "?";
     }
     return severity_of[reason];
 }
 
 const char* cf_reason_weakness(int reason) {
-    if (reason < 0 || reason > CF_REASON_STORAGE) {
+    if (reason < 0 || reason > CF_REASON_EXPRESSION) {
         return "";
     }
     return weakness_of[reason];

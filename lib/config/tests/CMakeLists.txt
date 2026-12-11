@@ -20,6 +20,7 @@ set(CF_UNIT_TESTS
     test_serialize
     test_file
     test_include
+    test_expr
     test_writefile
     test_lock
     test_fork
@@ -147,6 +148,9 @@ file(
   ${cf_include}/cf_inc/deep
   ${cf_include}/cf_inc/conf.d
   ${cf_include}/cf_inc/conf.d/frag)
+# And test_expr's: the files it writes.
+set(cf_expr ${CMAKE_CURRENT_BINARY_DIR}/expr)
+file(MAKE_DIRECTORY ${cf_expr}/cf_expr)
 # WebAssembly (WASI preview 1) has no file notification, so nothing for
 # test_watch to watch with; and no shell, so test_file's drop-in
 # directory is made here rather than by the test.
@@ -167,6 +171,7 @@ add_test(NAME unit.test_app_profile.invalid COMMAND test_app_profile
                                                     --profile=../x)
 set_tests_properties(unit.test_include PROPERTIES WORKING_DIRECTORY
                                                   ${cf_include})
+set_tests_properties(unit.test_expr PROPERTIES WORKING_DIRECTORY ${cf_expr})
 
 # What configforge.h adds for a C11 program (D-53), where the compiler
 # can build one. CF_FORCE_PORTABLE turns every later-standard path off,
