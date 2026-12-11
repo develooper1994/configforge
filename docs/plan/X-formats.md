@@ -614,3 +614,87 @@ Common to the codec cards (so a card need not say it again):
 * **Organiser's answers**:
   * 2026-11-27, the organiser: the single-file build waits for a user (the card's recommendation, S-4's decision); no amalgamation here (the maintainer's standing approval, 2026-11-27).
 
+<a id="x-22"></a>
+## X-22 - `cf_schema_codec`: the interface, and Protobuf through a descriptor set
+
+* **id**: X-22
+* **goal**: `cf_schema_codec(out, kind, bytes, n, message_name, err)` makes a `cf_codec` from a schema the program holds, and with `CF_SCHEMA_PROTOBUF` that codec reads a Protobuf message, named by its full name, using a `FileDescriptorSet`, as the JSON model.
+* **why**: X-14 settled one function family for the formats that carry no schema in their bytes (D-148: Protobuf, Thrift, FlatBuffers, Cap'n Proto) and wrote no code for it; `docs/Roadmap.md` ("Formats bound to a schema") lists all four as asked and not built.
+* **needs**: X-14
+* **size**: large
+* **version**: 2.5.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * **The interface is X-14's answer, not reopened**: one new public function modelled on `cf_tlv_codec`: `cf_schema_codec(out, kind, bytes, n, message_name, err)` as a macro over a sized form `cf_schema_codec_sized(out, out_size, ...)` beside `cf_tlv_codec_sized` in `lib/serialize/include/configforge/cf_serialize.h`. `kind` is an enum `cf_schema_kind`; this card adds `CF_SCHEMA_PROTOBUF`, X-23 to X-25 add their own (an enum only grows). `bytes` and `n` are the schema, owned by the program for the codec's life (the library never copies or frees them, as `data` of `cf_codec` is today). `message_name` is the full name of the top message (`pkg.Name`). The result is a read-only codec with the caps `cf_tlv_codec` gives: `CF_CODEC_SCHEMA` (it cannot be read without the schema), `CF_CODEC_BINARY`, `CF_CODEC_NAMED_ONLY`; it reads through `decode_self` and `data`, as `cf_tlv_codec` does (D-92, D-93).
+  * **Protobuf reads its schema from its own wire format**: a `FileDescriptorSet` is itself a Protobuf message, so the descriptor reader is a small wire-format reader written for this card (varints, length-delimited fields, no allocation beyond the sink's work storage, bounds checked against the bytes left). This is the largest part of the card.
+  * **The data model** follows Avro's (X-14): a message is a table, a repeated field an array, an enum its symbol's text, integers and floats their values, a field not in the schema refused by number. Bytes fields are refused by name, as Avro's `bytes` is (a configuration has no type for bytes).
+  * **TO DECIDE (maintainer)**: whether the build option is one for the interface (`CF_WITH_SCHEMA_CODECS`) with a switch for each kind, or one option each (`CF_WITH_PROTOBUF`, `CF_WITH_THRIFT`, ...) as every other format has; and the handling of `oneof`, `map<,>` fields, proto2 groups and unknown fields in a read.
+  * **Vectors**: messages written by the reference implementation (`protoc` and a language runtime), committed as fixtures with the script that made them, as X-14 does for Avro (`scripts/check/avro_fixtures.py`); a fuzz target and a floor row in `tests/conformance/floor.txt`.
+* **files**: known so far: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/tlv.c` (the model to read first), `lib/serialize/src/codec.c`, a new `lib/serialize/src/schema_codec.c` and `lib/serialize/src/protobuf.c`, `lib/serialize/CMakeLists.txt`, `cmake/ConfigForgeOptions.cmake`, `docs/Formats.md`, `docs/Decisions.md` (the decision made when the card opens: D-148's follow-on), `CHANGELOG.md`. The rest is X-14's file list for a read-only binary codec.
+* **steps**: written when the card opens, from X-14's steps 1 to 5 and 7 to 10 once X-14 has landed and its Avro work shows what a read-only binary codec needs.
+* **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the floor rows of the reference vectors.
+* **stop if**: the descriptor reader cannot build its table in the sink's work storage (`reserve_work`, as X-14's Avro schema table does) without a new sink callback, which would be a new public interface (stop, note it); written in full when the card opens.
+* **docs**: `CHANGELOG.md` "### Added" for the version's section; `docs/Roadmap.md` ("Formats bound to a schema") marked for Protobuf; the decision and its index row.
+* **notes**: empty.
+
+<a id="x-23"></a>
+## X-23 - Thrift (binary and compact protocols) through `cf_schema_codec`
+
+* **id**: X-23
+* **goal**: `cf_schema_codec` with `CF_SCHEMA_THRIFT` reads a Thrift struct in the binary protocol and in the compact protocol, using a struct definition the program gives.
+* **why**: the same Roadmap item as X-22: Thrift is the second schema-bound format asked for, and the interface exists after X-22.
+* **needs**: X-22
+* **size**: medium
+* **version**: 2.6.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Built on X-22's interface and data model; a read-only codec. X-14's text says the Thrift schema is a struct definition the program describes, "Thrift's JSON-described struct" (X-14, "How a program gives a schema"): the schema bytes are that JSON text, read with the library's own JSON reader. A `.thrift` file is not parsed.
+  * **TO DECIDE (maintainer)**: the exact JSON shape of the struct description (field ids, names, types, nested structs, lists, maps, sets), and whether the binary and the compact protocol are two kinds (`CF_SCHEMA_THRIFT_BINARY`, `CF_SCHEMA_THRIFT_COMPACT`) or one kind with a protocol named in the schema text.
+  * Vectors: Apache Thrift's own test data where the repository holds it, else messages written by the reference library and committed with the script that wrote them (the way X-14 does for Avro).
+* **files**: known so far: `lib/serialize/src/thrift.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens; the reference vectors on the floor.
+* **stop if**: written when the card opens.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
+* **notes**: empty.
+
+<a id="x-24"></a>
+## X-24 - FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec`
+
+* **id**: X-24
+* **goal**: `cf_schema_codec` with `CF_SCHEMA_FLATBUFFERS` reads a FlatBuffers buffer using a binary schema (`.bfbs`) the program holds, as the JSON model.
+* **why**: the same Roadmap item as X-22 ("then FlatBuffers by its binary schema").
+* **needs**: X-22
+* **size**: medium
+* **version**: 2.6.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Built on X-22's interface; read only. The schema is the compiled binary schema, itself a FlatBuffer, so the schema reader is a small FlatBuffers reader (offsets and vtables, every offset checked against the bytes left).
+  * A FlatBuffers buffer holds offsets, so a hostile buffer can point anywhere: every read is bounded by the buffer's length and a cycle or a depth past `CF_MAX_DEPTH` is a refusal with a reason (a reason name is chosen when the card opens, from `cf_reason.def`).
+  * **TO DECIDE (maintainer)**: whether the file identifier (the four-character tag some buffers carry) is checked when the schema names one.
+* **files**: known so far: `lib/serialize/src/flatbuffers.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
+* **notes**: empty.
+
+<a id="x-25"></a>
+## X-25 - Cap'n Proto by its compiled schema through `cf_schema_codec`
+
+* **id**: X-25
+* **goal**: `cf_schema_codec` with `CF_SCHEMA_CAPNP` reads a Cap'n Proto message using a compiled schema the program holds, as the JSON model.
+* **why**: the same Roadmap item as X-22 ("and Cap'n Proto"); the last of the four.
+* **needs**: X-22
+* **size**: large
+* **version**: 2.6.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Built on X-22's interface; read only. The compiled schema is itself a Cap'n Proto message (a `CodeGeneratorRequest`), so the schema reader is a pointer-and-segment reader, with every pointer checked against its segment and a traversal limit as the Cap'n Proto specification asks for.
+  * **TO DECIDE (maintainer)**: whether packed messages and multi-segment messages are read in this card or refused by name until asked; and whether groups and unions are read (as tables) or refused.
+* **files**: known so far: `lib/serialize/src/capnp.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
+* **notes**: empty.

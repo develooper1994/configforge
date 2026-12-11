@@ -510,3 +510,26 @@ Left out on purpose, with the reason:
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest -R lanes` exit 0 in the three backend builds.
 * **stop if**: the word body differs from scalar in a way the three constants cannot explain after three tries (the scalar form stays, and the card closes with the row `digits8: scalar kept`); a target where the body cannot be built (`SWAR_DIGITS8_BUILT` is 0, as LLP64 Windows, where `unsigned long` has 32 bits) is not a failure: the scalar function stays there, and the test and the bench still run.
 * **docs**: `CHANGELOG.md`, "## 2.4.0 — unreleased", "### Added": "lanes' word backend reads eight digits at a time on 64-bit words (kept: <the ratio>; or: measured and not kept) (P-16)." A row in `docs/Performance.md`. `docs/Roadmap.md`: "A SWAR and SIMD backend, in C89/C99, possibly a library of its own" stays 🟨.
+
+<a id="p-17"></a>
+## P-17 - SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it
+
+* **id**: P-17
+* **goal**: if P-13's table meets D-169's rule, the SSE2 and NEON forms of lanes' operations sit in `lib/lanes/` behind a build option `CF_WITH_SIMD` (OFF by default; the `misra` and `minimal` profiles never build it), and the readers' own benchmark cells are measured again under P-3's rule and keep the backend only where it pays; if the table shows no gain, the card closes with nothing wired and says so.
+* **why**: `docs/Roadmap.md` ("The vector library carried further") and P-13: "nothing is wired in `lib/lanes/` by this card"; the card after the decision. P-13 decides the shape of the option (b); this card carries it out.
+* **needs**: P-13, P-3
+* **size**: medium (SSE2 and NEON; AVX2, AVX-512, SVE and run-time dispatch are a further card, not written)
+* **version**: 2.7.0
+* **status**: parked: steps are written when P-13's numbers exist
+* **decided**:
+  * **The option is P-13's, decided there**: `CF_WITH_SIMD` (ON or OFF) beside `CF_LANES_BACKENDS` (`lib/lanes/lanes_sources.cmake`), default OFF, so a build without the flag is today's build; the `misra` and `minimal` profiles never build it, and `misra` stays forced to scalar (`cmake/profiles/misra.cmake` sets `CF_LANES_BACKENDS` to `scalar`). Rejected there: `CF_LANES_BACKENDS=all` gaining the SIMD sources (it would change what an existing `all` build runs).
+  * **A backend goes in only where P-13's table meets D-169's rule** (at least 1.5 times faster than `swar64` on spans of 64 bytes and longer for every kind of input measured, and no slower than `swar64` by more than 5% on 16 bytes). An operation that fails the rule stays on the word backend. If no operation passes, nothing is wired: the option may still be added (OFF, with nothing behind it) or not, and the card's notes say which and why.
+  * **Then the readers**: with the option ON, the cells of the readers' benchmark that P-3 measured are measured again with GCC and with Clang, and a backend is kept under a reader only where the cell shows the gain by P-3's rule; the table goes into `docs/Performance.md` after P-13's.
+  * **Equality tests**: P-13's self-check (`cf_bench lanes-simd --check`) moves with the code into the library's own tests (`lib/lanes/tests/`), so that each SIMD form is held equal to the scalar form on every length 0 to 70 and offset 0 to 15 with poison bytes beside the buffer.
+  * **TO DECIDE (maintainer)**: whether the SIMD sources are compiled with a flag of their own (for example `-msse4.1`) or only with the platform's baseline (SSE2 on x86-64, NEON on AArch64, no flag): P-13's "no detection needed" assumes the baseline, which is the default here.
+* **files**: known so far: `lib/lanes/include/lanes/lanes.h` (`lanes_ops`), `lib/lanes/src/lanes.c` (`lanes_best`), new `lib/lanes/src/sse2.c` and `lib/lanes/src/neon.c`, `lib/lanes/lanes_sources.cmake`, `lib/lanes/tests/`, `cmake/ConfigForgeOptions.cmake`, `cmake/profiles/misra.cmake`, `cmake/profiles/minimal.cmake`, `bench/lanes_simd.c` (from P-13), `scripts/generate/amalgamate.py`, `docs/Performance.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens, after P-13's table exists and the readers' cells are known from P-3.
+* **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the equality tests in a build with `CF_WITH_SIMD=ON`.
+* **stop if**: P-13's table shows no operation passing D-169's rule (close the card with nothing wired and say so); a SIMD form differs from the scalar one on a length or an offset the check covers.
+* **docs**: `CHANGELOG.md` under "## 2.7.0 — unreleased", "### Added" (if anything is wired); `docs/Performance.md`; `docs/Roadmap.md` ("The vector library carried further").
+* **notes**: empty.

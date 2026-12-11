@@ -838,6 +838,29 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **stop if**: the maintainer prefers to keep the Action in this repository: drop and record as dropped.
 * **docs**: after the card: `docs/Doctor.md`'s Action section, `docs/Roadmap.md` item.
 
+<a id="m-37-m"></a>
+## M-37-m - The serialization library as a repository of its own, with its own amalgamation (parked)
+
+* **id**: M-37-m
+* **goal**: `lib/serialize` lives in a repository of its own, a second amalgamation `configforge_serialize.c` of the serialization library alone ships with it, and this repository takes it from there.
+* **why**: `docs/Roadmap.md` ("The serialization layer becomes a library of its own in two steps"): step 2, "a repository of its own once that library has users of its own, or at 2.0, whichever is first. A second amalgamation of the serialization library alone comes with it"; X-15 rejected the amalgamation for now as "a card X-21b if someone asks": `scripts/generate/amalgamate.py --only serialize`, a test that the output compiles alone with `-DCF_WITH_TEXT_FORMATS=OFF`, and a gate. Version 2.0.0 is released; no user of the library alone has asked, and a repository, its name and its account are the maintainer's.
+* **needs**: X-21, M-13
+* **size**: large (the repository split); the amalgamation alone is small
+* **version**: 2.6.0
+* **status**: parked: not now
+* **decided**:
+  * **Waits on**: the maintainer: that a user of the serialization library alone exists or that the maintainer wants the split anyway, the repository's name and account.
+  * **The amalgamation may be taken first and alone**, with no repository: `scripts/generate/amalgamate.py` makes one file for the whole library today; an `--only serialize` option, a test that its output compiles alone (including with `-DCF_WITH_TEXT_FORMATS=OFF`, X-21's option) and a gate are the X-21b of X-15's text. A card for it alone is written when someone asks.
+  * Doctor, the sources and the bindings stay in this repository (`docs/Roadmap.md`: Doctor is a package of its own already; the platform layer and the sources "mean nothing" without the core).
+  * **TO DECIDE (maintainer)**: how history moves (a `git subtree split` of `lib/serialize` keeps it; a fresh repository does not); how this repository then takes the library (a submodule, a fetched release, a vendored copy); who owns the `gate.abi` list of the library alone after the split.
+* **files**: none now.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens; a program builds against the serialization library alone from its own repository, and this repository's tests still pass.
+* **stop if**: the maintainer does not want a second repository (drop and record as dropped).
+* **docs**: `docs/Roadmap.md` (the item "The serialization layer becomes a library of its own"), `docs/Maintaining.md`, `CHANGELOG.md`.
+* **notes**: empty.
+
+
 <a id="m-31"></a>
 ## M-31 - The monthly count of downloads, traffic and issues
 
