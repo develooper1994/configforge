@@ -658,6 +658,28 @@ static void test_seeded(void) {
 }
 
 /* A lone CR ends a comment, as it ends any YAML line: the next line is read. */
+/* A quote inside a plain scalar is part of it (YAML 1.2.2 7.3.3): in
+   `[s', ']: ']` the first `'` does not open a quoted scalar, so the line
+   holds no key (found by yamldiff, 2026-12-11). */
+static void test_flow_quote_in_plain(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("v: [s', ']: ']\n", &err);
+
+    check(c != NULL, "a quote inside a plain flow scalar opens nothing");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "v.0", ""), "s'") == 0 &&
+              strcmp(cf_get_text(c, "v.1", ""), "]: ") == 0,
+          "and the quoted scalar after it is read whole");
+    cf_config_free(c);
+    c = load("w: ['it''s: x', b]\n", &err);
+    check(c != NULL && strcmp(cf_get_text(c, "w.0", ""), "it's: x") == 0,
+          "'' inside single quotes does not end them");
+    cf_config_free(c);
+}
+
 static void test_cr_comment(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("# c\ra: 1\r", &err);
@@ -707,6 +729,7 @@ int main(void) {
     test_refuses();
     test_block_header_comment();
     test_cr_comment();
+    test_flow_quote_in_plain();
     test_alias_bytes();
     test_reanchor();
     test_reanchor_entries();

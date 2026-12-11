@@ -998,22 +998,39 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     }
     if (c == '[' || c == '{') {
         int depth = 0;
+        int start = 0; /* at the start of a node: a quote opens a scalar */
         while (q < e && !yp_brk(*q)) {
             if (*q == '[' || *q == '{') {
                 ++depth;
+                start = 1;
             } else if (*q == ']' || *q == '}') {
                 if (--depth == 0) {
                     *json = 1;
                     return q + 1;
                 }
-            } else if (*q == '"' || *q == '\'') {
+                start = 0;
+            } else if (*q == ',') {
+                start = 1;
+            } else if (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1]))) {
+                start = 1;
+            } else if ((*q == '"' || *q == '\'') && start) {
+                /* A quote inside a plain scalar is part of it (7.3.3). */
                 int qc = (unsigned char)*q++;
-                while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
-                    q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                for (;;) {
+                    while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
+                        q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                    }
+                    if (q >= e || yp_brk(*q)) {
+                        return NULL;
+                    }
+                    if (qc != '\'' || q + 1 >= e || q[1] != '\'') {
+                        break;
+                    }
+                    q += 2; /* '' is a quote inside single quotes */
                 }
-                if (q >= e || yp_brk(*q)) {
-                    return NULL;
-                }
+                start = 0;
+            } else if (!yp_blank(*q)) {
+                start = 0;
             }
             ++q;
         }
