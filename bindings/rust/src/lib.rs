@@ -783,16 +783,6 @@ impl Builder {
         self
     }
 
-    /// How numbers are read. With `keep_text`, each number's literal is
-    /// kept for `Config::number_text` (D-241); the default keeps nothing.
-    pub fn numbers(self, keep_text: bool) -> Builder {
-        let mut o: sys::cf_number_options = unsafe { std::mem::zeroed() };
-        unsafe { sys::cf_number_options_init(&mut o) };
-        o.keep_text = keep_text as sys::cf_bool;
-        unsafe { sys::cf_builder_numbers(self.b, &o) };
-        self
-    }
-
     /// Record which keys the program reads: a getter and `has` count;
     /// iterating, explaining and reporting do not. A derived snapshot
     /// tracks too, from nothing.
@@ -934,21 +924,6 @@ impl Config {
         }
         // The bytes live in the snapshot's arena, which `self` keeps alive
         // and nothing changes: a snapshot is immutable (D-14).
-        let bytes = unsafe { std::slice::from_raw_parts(p as *const u8, n) };
-        std::str::from_utf8(bytes).ok()
-    }
-
-    /// The literal of an int or a real as its document spelt it, kept
-    /// when the builder asked (`Builder::numbers`), borrowed from this
-    /// snapshot. None when the key is absent, not a number, or nothing
-    /// was kept.
-    pub fn number_text(&self, key: &str) -> Option<&str> {
-        let k = c(key);
-        let mut n: usize = 0;
-        let p = unsafe { sys::cf_get_number_text(self.c, k.as_ptr(), &mut n) };
-        if p.is_null() {
-            return None;
-        }
         let bytes = unsafe { std::slice::from_raw_parts(p as *const u8, n) };
         std::str::from_utf8(bytes).ok()
     }
@@ -1492,39 +1467,5 @@ mod include_tests {
             .create();
         assert!(off.is_err());
         let _ = std::fs::remove_dir_all(&dir);
-    }
-}
-
-#[cfg(test)]
-mod number_text_tests {
-    use super::{rank, Builder};
-
-    fn build(keep: bool) -> super::Config {
-        let path = std::env::temp_dir().join(format!(
-            "cf_rust_number_text_{}_{}.json",
-            std::process::id(),
-            keep
-        ));
-        std::fs::write(&path, br#"{"a": 6.62607015e-34}"#).unwrap();
-        let b = Builder::new();
-        let b = if keep { b.numbers(true) } else { b };
-        let cfg = b
-            .file("n", rank::USER_FILE, path.to_str().unwrap(), 0, None)
-            .create()
-            .unwrap();
-        std::fs::remove_file(path).unwrap();
-        cfg
-    }
-
-    #[test]
-    fn the_literal_is_kept_on_request() {
-        let cfg = build(true);
-        assert_eq!(cfg.number_text("a"), Some("6.62607015e-34"));
-        assert_eq!(cfg.number_text("nope"), None);
-    }
-
-    #[test]
-    fn nothing_is_kept_by_default() {
-        assert_eq!(build(false).number_text("a"), None);
     }
 }

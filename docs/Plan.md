@@ -371,9 +371,9 @@ of a card's CI.
 | 76 | [K-8b](plan/K-correctness.md#k-8b) An anchor whose name holds `?`, alone at the top: the built-in parser and libyaml differ | 2.2.0 | small | nothing | open |
 | 77 | [K-1a](plan/K-correctness.md#k-1a) `.properties` read by Java's own `Properties`, and the two compared | 2.2.0 | medium | nothing | open |
 | 78 | [K-1b](plan/K-correctness.md#k-1b) What the comparison with Java found, fixed | 2.2.0 | medium | [K-1a](plan/K-correctness.md#k-1a) | waits: [K-1a](plan/K-correctness.md#k-1a) |
-| 79 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | done (f54b7e0) |
-| 80 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | open |
-| 81 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10b](plan/K-correctness.md#k-10b) |
+| 79 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | open |
+| 80 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | waits: [K-10a](plan/K-correctness.md#k-10a) |
+| 81 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10a](plan/K-correctness.md#k-10a) |
 | 82 | [K-2a](plan/K-correctness.md#k-2a) The other libraries' known weaknesses, searched and counted, as a table | 2.2.0 | medium | nothing | open |
 | 83 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | waits: [K-2a](plan/K-correctness.md#k-2a) |
 | 84 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |

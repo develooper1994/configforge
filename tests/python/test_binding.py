@@ -653,29 +653,6 @@ class Schema(unittest.TestCase):
                 cf.Builder().schema_file("s.json")
 
 
-class NumberText(unittest.TestCase):
-    """A number's literal, kept when the program asks (K-10a, D-241)."""
-
-    def setUp(self):
-        self.path = os.path.join(WORK, "py_number_text.json")
-        with open(self.path, "w") as f:
-            f.write('{"a": 6.62607015e-34}')
-
-    def _build(self, keep):
-        b = cf.Builder()
-        if keep:
-            b.numbers(keep_text=True)
-        return b.file("n", rank.USER_FILE, self.path).create()
-
-    def test_the_literal_is_kept_on_request(self):
-        cfg = self._build(True)
-        self.assertEqual(cfg.number_text("a"), "6.62607015e-34")
-        self.assertIsNone(cfg.number_text("nope"))
-
-    def test_nothing_is_kept_by_default(self):
-        self.assertIsNone(self._build(False).number_text("a"))
-
-
 @unittest.skipUnless(native.HAVE_ENCODING, "library with another encoding by name")
 class Encoding(unittest.TestCase):
     """A file in another encoding, named (Builder.file's encoding, D-108)."""

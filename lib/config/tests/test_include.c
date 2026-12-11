@@ -1403,50 +1403,6 @@ static void test_options_edges(void) {
     check(bits == (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT), "are skipped");
 }
 
-/* A number's literal through an include and a derived configuration
-   (K-10a, D-241): what the included file spelt, and kept by cf_derive. */
-static void test_number_text(void) {
-    static cf_error        err = CF_ERROR_INIT;
-    cf_file_source_options o;
-    cf_number_options      no;
-    cf_builder*            b;
-    cf_config*             c;
-    cf_config*             d;
-    cf_pair                pair;
-    const char*            t;
-
-    check(spill(D "nt_base.toml", "port = 1_000\n"), "wrote nt_base");
-    check(spill(D "nt.toml", "\"$include\" = \"nt_base.toml\"\nhost = \"h\"\n"),
-          "wrote nt");
-    options(&o, CF_EXT_INCLUDE);
-    cf_number_options_init(&no);
-    no.keep_text = CF_TRUE;
-    b            = cf_build(NULL);
-    (void)cf_builder_numbers(b, &no);
-    (void)cf_builder_file_with(b, "app", CF_RANK_USER_FILE, D "nt.toml", &o);
-    cf_builder_int(b, "port", 1, 0, 100000, 0);
-    cf_builder_text(b, "host", "none", 0);
-    c = cf_builder_create(b, &err);
-    check(c != NULL, "the including file builds");
-    if (c == NULL) {
-        printf("  %s\n", err.message);
-        return;
-    }
-    t = cf_get_number_text(c, "port", NULL);
-    check(t != NULL && strcmp(t, "1_000") == 0, "the included file's literal is kept");
-    pair.key   = "host";
-    pair.value = "x";
-    d          = cf_derive(c, "run", &pair, 1, &err);
-    check(d != NULL, "derives");
-    if (d != NULL) {
-        t = cf_get_number_text(d, "port", NULL);
-        check(t != NULL && strcmp(t, "1_000") == 0,
-              "and a derived configuration keeps it");
-        cf_config_free(d);
-    }
-    cf_config_free(c);
-}
-
 int main(void) {
     if (!cf_platform_has_files() || !spill(D "probe", "x")) {
         puts("skipped: no files to write here");
@@ -1495,7 +1451,6 @@ int main(void) {
     test_dropin();
 #endif
     test_budget();
-    test_number_text();
     return cf_test_done();
 }
 
