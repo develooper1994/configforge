@@ -226,27 +226,24 @@ static void test_required_and_unknown(cf_arena* ar) {
     check(err.code == CF_E_REQUIRED, "reported as required");
     has(err.message, "db.password", "names the parameter");
 
-    /* The same misspelling, with unknown keys refused. */
-    {
-        cf_defset   ds2;
-        cf_keyspace ks2;
-        cf_error    e2 = CF_ERROR_INIT;
+    /* The same misspelling, with unknown keys refused. The first
+       keyspace's storage is reused, so that the frame stays within
+       -Wstack-usage=2048 on every target. */
+    cf_error_clear(&err);
+    cf_defset_init(&ds, ar, 4);
+    cf_def_int(&ds, "server.port", 8080, 0, 0, 0, &err);
+    cf_defset_seal(&ds);
 
-        cf_defset_init(&ds2, ar, 4);
-        cf_def_int(&ds2, "server.port", 8080, 0, 0, 0, &e2);
-        cf_defset_seal(&ds2);
+    load(&ks, ar, env, 0, NULL);
+    seed_defaults(&ks, &ds);
+    cf_ks_resolve(&ks);
 
-        load(&ks2, ar, env, 0, NULL);
-        seed_defaults(&ks2, &ds2);
-        cf_ks_resolve(&ks2);
-
-        check(cf_defs_apply(&ks2, &ds2, NULL, CF_UNKNOWN_IGNORE, NULL, &e2),
-              "unknown keys ignored by default");
-        check(!cf_defs_apply(&ks2, &ds2, NULL, CF_UNKNOWN_REJECT, NULL, &e2),
-              "unknown keys refused when asked");
-        has(e2.message, "did you mean", "a typo is reported as a suggestion");
-        has(e2.message, "server.port", "the suggestion is the right key");
-    }
+    check(cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, NULL, &err),
+          "unknown keys ignored by default");
+    check(!cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_REJECT, NULL, &err),
+          "unknown keys refused when asked");
+    has(err.message, "did you mean", "a typo is reported as a suggestion");
+    has(err.message, "server.port", "the suggestion is the right key");
 }
 
 static void test_typed_source_mismatch(cf_arena* ar) {

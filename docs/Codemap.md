@@ -300,28 +300,28 @@
 - cf_emit 395-407
 - cf_emit_file 409-415
 `lib/config/src/bridge/expr.c`
-- enum expr_kind 37-45
-- struct expr_state 47-58
-- kind_name 60-62
-- fail 65-69
-- fail_pair 71-76
-- skip_space 78-83
-- count_op 86-95
-- is_digit 97-99
-- magnitude 107-109
-- int_add 111-117
-- int_sub 119-125
-- int_signed 128-141
-- int_mul 143-155
-- real_finite 160-162
-- as_real 164-166
-- apply 170-242
-- parse_number 252-313
-- parse_text 316-344
-- parse_unary 346-400
-- parse_product 402-424
-- parse_sum 426-448
-- cfi_expr_eval 457-511
+- enum expr_kind 35-43
+- struct expr_state 45-56
+- kind_name 58-60
+- fail 63-67
+- fail_pair 69-74
+- skip_space 76-81
+- count_op 84-93
+- is_digit 95-97
+- magnitude 105-107
+- int_add 109-115
+- int_sub 117-123
+- int_signed 126-139
+- int_mul 141-153
+- real_finite 158-160
+- as_real 162-164
+- apply 168-240
+- parse_number 250-311
+- parse_text 314-342
+- parse_unary 344-399
+- parse_product 401-425
+- parse_sum 427-451
+- cfi_expr_eval 460-514
 `lib/config/src/bridge/file.c`
 - struct file_state 35-53
 - cf_file_read_stable 59-84
@@ -2097,27 +2097,27 @@
 - yp_escape 666-686
 - yp_quoted 689-763
 - yp_block_breaks 768-822
-- yp_block_scalar 826-942
-- yp_peek_node 952-1038
-- yp_is_key 1042-1064
-- yp_deeper 1073-1078
-- yp_alias 1081-1097
-- yp_flow_skip 1101-1130
-- yp_flow_pair_value 1134-1149
-- yp_flow_key 1151-1166
-- yp_flow_collection 1168-1227
-- yp_flow_node 1230-1252
-- yp_block_key 1255-1277
-- yp_tabbed 1280-1288
-- yp_block_map 1291-1347
-- yp_block_seq 1350-1377
-- yp_same_seq 1382-1385
-- yp_none_here 1389-1392
-- yp_tab_before 1395-1404
-- yp_block_node 1406-1504
-- yp_directive 1511-1575
-- cf_yaml_parse 1577-1665
-- typedef cf_yamlparse_empty 1670
+- yp_block_scalar 826-944
+- yp_peek_node 954-1040
+- yp_is_key 1044-1066
+- yp_deeper 1075-1080
+- yp_alias 1083-1099
+- yp_flow_skip 1103-1132
+- yp_flow_pair_value 1136-1151
+- yp_flow_key 1153-1168
+- yp_flow_collection 1170-1229
+- yp_flow_node 1232-1254
+- yp_block_key 1257-1279
+- yp_tabbed 1282-1290
+- yp_block_map 1293-1349
+- yp_block_seq 1352-1379
+- yp_same_seq 1384-1387
+- yp_none_here 1391-1394
+- yp_tab_before 1397-1406
+- yp_block_node 1408-1506
+- yp_directive 1513-1577
+- cf_yaml_parse 1579-1667
+- typedef cf_yamlparse_empty 1672
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

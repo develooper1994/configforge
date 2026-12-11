@@ -421,7 +421,7 @@ Left out on purpose, with the reason:
 * **why**: "its findings ... are read one by one, the ones the project can meet are met, and the rest are written down with why" (Roadmap, "The OpenSSF Scorecard score raised", low priority). `scorecard.yml` publishes the result (L-2); nobody has read it check by check.
 * **needs**: nothing
 * **size**: medium
-* **status**: open
+* **status**: done (d5d7a98)
 * **version**: 2.1.0
 * **decided**:
   * **D-170 (text to copy).** "D-170 — The Scorecard is read from its API. `scripts/work/scorecard.py` fetches `https://api.scorecard.dev/projects/github.com/develooper1994/configforge` (public, no token) and prints one line a check: name, score, the first line of its reason. `docs/Scorecard.md` records, for each check, one of `met` (with the file), `changed here` (with the commit), `waits on the maintainer` (with the setting, P-15-m) or `not applicable` (with why). A check that the repository can meet by a file is met by a card; one that needs a setting on GitHub or an account elsewhere is the maintainer's and never a step in an agent's card."
@@ -469,7 +469,7 @@ Left out on purpose, with the reason:
   * **Record to close.** Record the next Scorecard result for each change and verify
     normal promotion still works. Record unavailable checks separately; activity-
     based scores are observations, not settings.
-* **version**: 2.1.0
+* **version**: 2.2.0
 * **decided**:
   * **Parked: the loop skips it** (docs/Plan.md, "Waits on the maintainer"). P-14 stands alone.
   * **The settings**, from the Roadmap's "Repository settings" and Scorecard's checks: (1) a ruleset on `main`: require a pull request with one approving review, require the checks of `ci.yml` to pass (`gates`, `portable`, `matrix`, `shared`, `components`, `bench-gate`: the job names are `grep -n "^  [a-z-]*:$" .github/workflows/ci.yml`), require signed commits, no force pushes, no deletions; (2) two-factor authentication on the account; (3) the OpenSSF Best Practices badge: an account at bestpractices.dev, the project's form filled to the passing level, the badge added to README.md; (4) `Maintained` rises with age and activity and is not a setting. Pushing documents straight to `main` (CLAUDE.md, "Habits") needs the ruleset to list the maintainer as a bypass actor.

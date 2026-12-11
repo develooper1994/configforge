@@ -87,7 +87,7 @@ section at its end).
 * **needs**: L-12b
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (788f4e4)
 * **decided**:
   * **D-153 (copy into docs/Decisions.md, "The compliance report is the record and the matrix, one file")**: the report is one Markdown file: a title with the version, tag and commit; "What was checked" (the preset `misra`, cppcheck's version from the record's `tool` line, the profile `cmake/profiles/misra.cmake`); the summary table of `Matrix.md`; the counts of the record by kind; every `deviation` and `tool` line (rule, file, count, reason) in full; the sentence "Nothing here is a certification: no qualified tool has run (docs/Compliance.md)". It is made by `scripts/generate/compliance_report.cmake` from the same two files, through `include()` of `scripts/generate/misra_matrix.cmake`, so it cannot say what the matrix does not. Rejected: the record and the matrix as two attached files (a reader has to join them) and a PDF (nothing here makes one).
   * **The release step**: in `.github/workflows/release.yml`, in the `amalgamation` job (`:63-77`, its step "Amalgamation" is `:68-76`), a step after it: `cmake -DVERSION="$v" -DTAG="$GITHUB_REF_NAME" -DCOMMIT="$GITHUB_SHA" -DOUT="dist/configforge-$v-compliance.md" -P scripts/generate/compliance_report.cmake`, so the file is in `dist/` and in the artifact `amalgamation`; `publish` downloads every artifact, attests `dist/*` and lists it in `SHA256SUMS` (`:195-228`) with no change there.
@@ -102,6 +102,7 @@ section at its end).
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest -R compliance.report` exits 0. The release step runs only at a tag (**CI-only**, the maintainer's tag): it is shown by the next release, `gh run list --workflow release` with `amalgamation` green and the file in the release's assets.
 * **stop if**: the `amalgamation` job cannot run CMake without a change to what it builds (report what it has).
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Added": "Each release carries its MISRA compliance report (configforge-<version>-compliance.md)"; `docs/Compliance.md` "Order of work" item 6 (the report) marked done; `docs/Roadmap.md` "Critical-system standards, checked by machine": "the compliance report" struck from what waits (the item stays 🟨 for CERT, CWE and MISRA C++); `docs/Decisions.md`: D-153 as decided above.
+* **Organiser's answers**: 2026-12-11, Claude-Release: done on `compliance.report` and CI (#140, 788f4e4); the accept's release-asset part can be seen only after a tag, and release_ready.py needs the card done before one, so it is checked right after v2.1.0 is tagged (`gh release view v2.1.0` lists `configforge-2.1.0-compliance.md`); a missing asset is 2.1.1's first fix.
 
 <a id="l-13"></a>
 ## L-13 - verify sees the version CI sees
@@ -348,7 +349,7 @@ section at its end).
 * **why**: the Roadmap item says "Done when the three jobs are green and required"; a required check is a repository setting that only the maintainer's rights change.
 * **needs**: L-17 (landed, the jobs green on `main`)
 * **size**: small
-* **version**: 2.1.0
+* **version**: 2.2.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** The current `main` ruleset and its promotion path have been
@@ -458,7 +459,7 @@ section at its end).
 * **why**: the Roadmap item says a target "moves up the list as a device or an emulator run becomes available, and a test run on hardware is recorded with the commit it ran"; no agent has a board.
 * **needs**: L-19b (the gate that checks the line)
 * **size**: small
-* **version**: 2.1.0
+* **version**: 2.2.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** One maintainer-approved pilot board, SDK/toolchain and non-
