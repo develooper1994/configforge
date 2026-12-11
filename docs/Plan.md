@@ -491,7 +491,7 @@ of a card's CI.
 | 196 | [L-12c](plan/L-tools-2.md#l-12c) The compliance report, attached to each release | 2.1.0 | small | [L-12b](plan/L-tools-2.md#l-12b) | done (788f4e4) |
 | 197 | [L-13](plan/L-tools-2.md#l-13) verify sees the version CI sees | 2.1.0 | small | nothing | done (59927b4a2ad2afd66767f2079ad0682433460827) |
 | 198 | [L-15a](plan/L-tools-2.md#l-15a) The comparison with whole configuration libraries: time to look up | 2.1.0 | medium | nothing | done (347a9cd) |
-| 199 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | open |
+| 199 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | done (3f65894) |
 | 200 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | done (c2eecc36) |
 | 201 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | done (dac30fec) |
 | 202 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9) |

@@ -116,6 +116,36 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(validate(changed(cells={"lib": "x"})), 1)
 
 
+class CapTest(unittest.TestCase):
+    """settings.json `max_mib` (L-15b): libconfig's parse is quadratic, so no
+    cell of it above 16 MiB is run, and a results file with one is refused."""
+
+    def test_the_settings_cap_libconfig_only(self):
+        self.assertEqual(page.max_mib("libconfig"), 16)
+        self.assertIsNone(page.max_mib("yyjson"))
+
+    def test_a_cell_above_the_cap_is_refused_for_a_capped_library_only(self):
+        cell = dict(GOOD["cells"][0], lib="libconfig", format="libconfig", mode="speed")
+        self.assertEqual(validate(changed(kind="full", cells=[dict(cell, size_mib=16)])), 0)
+        self.assertEqual(validate(changed(kind="full", cells=[dict(cell, size_mib=256)])), 1)
+        other = dict(cell, lib="yyjson", format="json", size_mib=256)
+        self.assertEqual(validate(changed(kind="full", cells=[other])), 0)
+
+    @mock.patch.object(run, "taskset", return_value=[])
+    @mock.patch.object(run, "run_json", return_value={})
+    def test_run_skips_every_cell_above_the_cap(self, _call, _taskset):
+        args = SimpleNamespace(sizes="16,256", mixed_only=False, only="", cold=True, reps=1)
+        adapters = [{"adapter": "libconfig", "lib": "libconfig", "format": "libconfig"}]
+        with tempfile.TemporaryDirectory() as docs:
+            for name in ("libconfig-mixed-16.cfg", "libconfig-mixed-256.cfg"):
+                open(os.path.join(docs, name), "wb").close()
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                cells = run.run_cells(args, "compare", docs, adapters, "full", ())
+            self.assertEqual({c["size_mib"] for c in cells}, {16})
+            self.assertIn("max_mib", err.getvalue())
+
+
 class LookupRunTest(unittest.TestCase):
     @mock.patch.object(run, "sh", return_value=SimpleNamespace(
         returncode=0, stdout="json-mixed-16.json 16777216 deadbeef\n", stderr=""))

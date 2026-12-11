@@ -63,7 +63,9 @@ jobs:
           cmake --build build-cfb --target cfb_compare --parallel
       - name: Validate native typed lookups of ordinary mixed documents
         run: |
-          python3 scripts/bench/run.py --scope full --lookup-only \
+          # libconfig is left out: its parse is quadratic in a group's members
+          # (minutes at 16 MiB); the compare jobs measure its lookup.
+          python3 scripts/bench/run.py --scope full --lookup-only --skip libconfig \
             --build build-cfb --cfbench build-bench/bench/cf_bench --out bench-lookup.json
           python3 scripts/bench/page.py --validate bench-lookup.json
           python3 - <<'PY'
@@ -137,7 +139,10 @@ jobs:
       matrix:
         compiler: [gcc, clang]
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    # The full scope with libconfig's cells, and the written JSON compared in
+    # a child, ran past 120 minutes on 2026-12-11 (run 48775542843, stopped
+    # in the YAML cells); a hosted job may run 360.
+    timeout-minutes: 300
     env:
       CC: ${{ matrix.compiler }}
       CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
