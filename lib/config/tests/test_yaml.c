@@ -693,11 +693,16 @@ static void test_flow_comment_in_scan(void) {
               strcmp(cf_get_text(c, "a.1", ""), "b") == 0,
           "and the flow goes on after the comment");
     cf_config_free(c);
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    /* The built-in reader's own refusal; libyaml reads the '#' as a
+       comment (yamldiff's documented rule). */
     c = load("a: [x,#L]: \n b]\n", &err);
     check(c == NULL &&
               strstr(err.message, "a value cannot start with this character") != NULL,
           "a '#' straight after ',' is refused as a value, not as a key");
     cf_config_free(c);
+#endif
 }
 
 static void test_cr_comment(void) {
