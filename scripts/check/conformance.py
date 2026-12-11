@@ -253,10 +253,13 @@ def json_values(conform, valid, wrong_out):
 # purpose, by the case's directory under the data branch, with the reason.
 # Compared apart: one that agrees again fails the run, as INI_CASES' do.
 YAML_DESIGNED = {
-    "L24T/01": "a literal block scalar's last line at the end of input with no "
-               "line break keeps no final line feed: clip's b-chomped-last is "
-               "b-as-line-feed or <end-of-input>, which adds nothing (YAML 1.2.2 "
-               "8.1.1.2; K-8.1 decided (A), 2026-11-27; #50); the suite adds one",
+    "L24T/01": (
+        "a literal block scalar's last line at the end of input with no "
+        "line break keeps no final line feed: clip's b-chomped-last is "
+        "b-as-line-feed or <end-of-input>, which adds nothing (YAML 1.2.2 "
+        "8.1.1.2; K-8.1 decided (A), 2026-11-27; #50); the suite adds one",
+        {"foo": ("text", "x\n ")},
+    ),
 }
 
 
@@ -273,16 +276,21 @@ def yaml_values(conform, valid, wrong_out, designed=None, design_out=None):
     many were read to its values: (good, compared). A plain scalar is
     untyped here and compared as the text of the suite's value. A case in
     `designed` is left out of both counts and goes to `design_out` as
-    (case, why, agree)."""
+    (case, why, outcome)."""
     import json
     good = compared = 0
     designed = designed or {}
+    if design_out is None:
+        design_out = []
     for path in valid:
         expected = os.path.join(os.path.dirname(path), "in.json")
         if not os.path.isfile(expected):
             continue
+        case = yaml_case(path)
         got = keys_of(conform, "yaml", path)
         if got is None:
+            if case in designed:
+                design_out.append((case, designed[case][0], "unexpected"))
             continue  # refused: counted by report()
         try:
             with open(expected, encoding="utf-8") as f:
@@ -294,10 +302,14 @@ def yaml_values(conform, valid, wrong_out, designed=None, design_out=None):
         want = {}
         flat(doc, None, want)
         agree = set(want) == set(got) and all(same(want[k], got[k]) for k in want)
-        case = yaml_case(path)
         if case in designed:
-            if design_out is not None:
-                design_out.append((case, designed[case], agree))
+            reason, documented = designed[case]
+            outcome = "unexpected"
+            if agree:
+                outcome = "agrees"
+            elif documented == got:
+                outcome = "documented"
+            design_out.append((case, reason, outcome))
             continue
         compared += 1
         if agree:
@@ -976,13 +988,21 @@ def score(tmp):
         yaml_good, yaml_all = yaml_values(
             conform, v, yaml_wrong,
             YAML_DESIGNED if yaml_name == "yaml" else None, yaml_design)
+        if yaml_name == "yaml" and (
+            {case for case, _, _ in yaml_design} != set(YAML_DESIGNED)
+        ):
+            print("  YAML designed cases did not all run")
+            yaml_design_failed = True
         if yaml_design:
             print(f"{yaml_name}-values: {len(yaml_design)} more differ by design, "
                   "listed in YAML_DESIGNED")
-        for case, why, agree in yaml_design:
-            if agree:
+        for case, why, outcome in yaml_design:
+            if outcome == "agrees":
                 print(f"  BY-DESIGN CASE NOW AGREES: yaml {case} ({why}); "
                       "take it off YAML_DESIGNED")
+                yaml_design_failed = True
+            elif outcome != "documented":
+                print(f"  BY-DESIGN CASE CHANGED UNEXPECTEDLY: yaml {case} ({why})")
                 yaml_design_failed = True
             elif verbose:
                 print(f"  by design: yaml {case}: {why}")
