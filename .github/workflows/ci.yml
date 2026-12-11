@@ -623,7 +623,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: sudo apt-get update; sudo apt-get install -y clang llvm libclang-rt-21-dev
-      - run: cmake --preset msan && cmake --build --preset msan
+      - name: Build instrumented zlib for example.inflate
+        run: |
+          work=$(mktemp -d)
+          curl --fail --silent --show-error --location \
+            https://www.zlib.net/fossils/zlib-1.4.tar.gz -o "$work/zlib.tar.gz"
+          echo "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  $work/zlib.tar.gz" | sha256sum --check
+          tar -xzf "$work/zlib.tar.gz" -C "$work" --strip-components=1
+          cd "$work"
+          CC=clang CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=memory -fsanitize-memory-track-origins=2" \
+            ./configure --static --prefix="$RUNNER_TEMP/cf-msan-zlib"
+          make -j2 install
+      - run: |
+          cmake --preset msan -DCF_MSAN_ZLIB_PREFIX="$RUNNER_TEMP/cf-msan-zlib"
+          cmake --build --preset msan
+          setarch "$(uname -m)" -R ctest --preset msan -R '^example[.]inflate$' --no-tests=error
       # Odd and even positions cover the entire preset's filtered test list.
       - run: setarch "$(uname -m)" -R ctest --preset msan -I "${{ matrix.first-test }},,2" --no-tests=error
 
