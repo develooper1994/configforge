@@ -57,6 +57,7 @@ system, no generated header, no options.
 | ------- | ------- | -------- |
 | libkqueue (`pkg-config: libkqueue`) | BSD-2-Clause | `CF_WAKE_KQUEUE=ON` on Linux: building and testing the macOS and BSD wait handle on a machine that is neither. Ubuntu 24.04 only (it left the archive in 26.04): CI's kqueue job runs there, and `EXTRA=kqueue` is skipped on 26.04 |
 | Threads (pthreads, through CMake's `Threads`) | the platform's | `test_threads`, the threading contract (D-14) under real threads |
+| zlib (CMake's `ZLIB`) | Zlib | the compressed-input example (`examples/c/inflate.c`, Y-14); skipped when absent. Never linked into the library: the program's own zlib inflates in its repair |
 
 ### 2b. Binary tools, run and never linked
 
