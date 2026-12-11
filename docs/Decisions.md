@@ -150,6 +150,7 @@ gets reopened every six months.
 | [D-159](decisions/D-159.md) | One decision, one file | documents | **Decided** |
 | [D-164](decisions/D-164.md) | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
 | [D-165](decisions/D-165.md) | Benchmark outliers are reported | benchmark, diagnosis | **Decided** |
+| [D-166](decisions/D-166.md) | Optimisation ideas are surveyed against source, and each has one verdict | benchmark | **Decided** |
 | [D-167](decisions/D-167.md) | Print speed is timed on a tree that already exists | benchmark | **Decided** |
 | [D-168](decisions/D-168.md) | A lead line is computed, not written | benchmark | **Decided** |
 | [D-46](decisions/D-46.md) | Reading a value without repeating its default | — | **Decided** |
