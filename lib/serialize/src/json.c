@@ -995,7 +995,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  "json5",
                                  ".json5;.jsonc",
                                  CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
-                                     CF_CODEC_ARRAYS,
+                                     CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                  json5_decode,
                                  json_encoder,
                                  sizeof(js_enc),

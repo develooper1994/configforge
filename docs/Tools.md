@@ -282,9 +282,9 @@ configforge codec dump <file> [--as <format>]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict]
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact]
                                the document in another format, and what it cannot hold
-configforge codec format <file> [--as <format>] [--out <file>] [--strict]
+configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact]
                                the document rewritten in its own format
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
@@ -381,7 +381,9 @@ array, an array of tables or of arrays, an empty array or table, a name
 that is empty or that the target would write unquoted, a path too long,
 nesting too deep, a text with a line break or a NUL byte; it is on stderr,
 with its path, and is left out; nothing is dropped quietly. `--strict` makes any finding exit 1
-and writes nothing:
+and writes nothing. `--compact` writes the shortest text the target's grammar allows
+(one line for JSON, JSON5 and YAML; no spaces round `=` for TOML and INI), and exits 2 for a
+target without a compact form (CBOR; D-243):
 
 ```text
 $ configforge codec convert n.json --to toml

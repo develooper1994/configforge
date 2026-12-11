@@ -553,12 +553,13 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
  * ------------------------------------------------------------------ */
 
 typedef struct ini_enc {
-    cf_sink* out;
-    char     path[CF_KEY_MAX];
-    size_t   plen;
-    cf_u16   stack[CF_MAX_DEPTH]; /* lengths within path */
-    int      depth;
-    cf_bool  header_pending;
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
+    cf_sink*        out;
+    char            path[CF_KEY_MAX];
+    size_t          plen;
+    cf_u16          stack[CF_MAX_DEPTH]; /* lengths within path */
+    int             depth;
+    cf_bool         header_pending;
     /* Inside an array: its name is path[arr_from, plen), written before
        each element's "[] = ". */
     cf_bool arrays;
@@ -587,9 +588,13 @@ static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
     return CF_TRUE;
 }
 
+static cf_bool ini_compact(const ini_enc* e) {
+    return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
+}
+
 static void ini_enc_header(ini_enc* e) {
     if (e->header_pending && e->plen > 0) {
-        cf_sink_puts(e->out, "\n[");
+        cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
         cf_sink_write(e->out, e->path, e->plen);
         cf_sink_puts(e->out, "]\n");
         e->header_pending = CF_FALSE;
@@ -675,7 +680,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     } else if (name != NULL) {
         cf_sink_write(e->out, name, n);
     }
-    cf_sink_puts(e->out, " = ");
+    cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
 
     if (v->type == CF_TYPE_TEXT) {
         /* The quotes are the only escape INI has, and what is between
@@ -729,7 +734,8 @@ static cf_bool ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
 const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                "ini",
                                ".ini;.cfg;.conf",
-                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_SCALAR_ARRAYS,
+                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_SCALAR_ARRAYS |
+                                   CF_CODEC_COMPACT,
                                ini_decode,
                                ini_encoder,
                                sizeof(ini_enc),

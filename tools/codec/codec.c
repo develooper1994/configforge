@@ -7,8 +7,10 @@
  *     configforge codec check <file>... [--as <format>]
  *     configforge codec dump <file> [--as <format>]
  *     configforge codec textconv <file> [--as <format>]
- *     configforge codec convert <file> --to <format> [--as F] [--out F] [--strict]
+ *     configforge codec convert <file> --to <format> [--as F] [--out F]
+ *         [--strict] [--compact]
  *     configforge codec format <file> [--as <format>] [--out F] [--strict]
+ *         [--compact]
  *     configforge codec recode <file> --from <encoding> [--out F]
  *     configforge codec recode <file> --check
  *     configforge codec --version
@@ -53,10 +55,11 @@ static int usage(void) {
         "                                 one line a key, for Git's textconv\n",
         "                                 driver; a file refused is shown as it is\n",
         "  configforge codec convert <file> --to <format> [--as <format>]\n",
-        "                                 [--out <file>] [--strict]\n",
+        "                                 [--out <file>] [--strict] [--compact]\n",
         "                                 the document in another format, and\n",
         "                                 what it cannot hold\n",
         "  configforge codec format <file> [--as <format>] [--out <file>] [--strict]\n",
+        "                                 [--compact]\n",
         "                                 the document rewritten in its own format\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
