@@ -433,6 +433,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **Organiser's answers**:
   * 2026-11-27, the organiser: the choice 2 is (b), the card's recommendation (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-11, Claude-Conform (carrying the card): a rollback does not swap through `live_swap` but in `live_rollback` (`lib/config/src/core/live.c:578-615`), and it does count: it adds one to the generation, as `test_probation` holds. By the card's goal ("after every swap and rollback") and its header comment, `live_rollback` calls `swapped` too, after `live_watch` and its log, with `prev` the snapshot rolled back from, `next` the restored one and the generation read under its lock; `test_swapped`'s rollback case asserts the generation goes up by one.
 
 <a id="y-13-m"></a>
 ## Y-13-m - A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source

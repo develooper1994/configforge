@@ -170,9 +170,10 @@
 - typedef cf_live_build_fn 112
 - typedef cf_live_check_fn 118
 - typedef cf_live_health_fn 125
-- struct cf_live_options 133-164
-- #define CF_LIVE_OPTIONS_INIT 167
-- struct cf_live_status 287-299
+- typedef cf_live_swap_fn 133
+- struct cf_live_options 142-178
+- #define CF_LIVE_OPTIONS_INIT 181
+- struct cf_live_status 301-313
 `lib/config/include/configforge/cf_log.h`
 - #define CONFIGFORGE_CF_LOG_H 26
 - enum cf_log_level 35-40
@@ -830,61 +831,61 @@
 - cf_ks_secret_digest_text 1137-1158
 - cf_ks_digest 1160-1193
 `lib/config/src/core/live.c`
-- struct cf_live 22-79
-- live_lock 89-93
-- live_unlock 95-97
-- live_enter 100-118
-- live_leave 121-123
-- live_release 125-129
-- live_member 135-138
-- live_pins 142-199
-- live_list 202-228
-- live_keep 232-267
-- live_build 274-318
-- live_watch 322-325
-- live_drop_kept 327-334
-- live_swap 344-383
-- live_drop_pending 385-391
-- live_rebuild_once 393-429
-- live_event 432-450
-- live_log 452-455
-- struct live_changed 460-463
-- live_key_changed 467-497
-- live_log_changes 500-510
-- live_log_restarts 514-534
-- live_record 538-574
-- live_rollback 578-609
-- live_confirm 611-618
-- live_probation 621-644
-- live_rebuild 646-650
-- cf_live_open 656-667
-- struct live_options_1_0 672-683
-- cf_live_open_with 689-763
-- cf_live_options_init 765-772
-- cf_live_close 774-787
-- cf_live_get 789-800
-- live_poll_body 803-836
-- live_reload_body 839-844
-- cf_live_pending 846-848
-- live_approve_body 851-860
-- live_reject_body 863-869
-- live_rollback_body 872-880
-- live_confirm_body 883-889
-- enum live_operation 893-902
-- live_edit 904-917
-- live_drive 919-967
-- cf_live_poll 969-971
-- cf_live_reload 973-975
-- cf_live_wait 977-979
-- cf_live_approve 981-983
-- cf_live_reject 985-987
-- cf_live_rollback 989-991
-- cf_live_confirm 993-997
-- cf_live_commit 1003-1013
-- cf_live_status_get 1015-1028
-- cf_live_last_error 1030-1046
-- cf_live_generation 1048-1053
-- cf_live_restarts 1055-1071
+- struct cf_live 22-82
+- live_lock 92-96
+- live_unlock 98-100
+- live_enter 103-121
+- live_leave 124-126
+- live_release 128-132
+- live_member 138-141
+- live_pins 145-202
+- live_list 205-231
+- live_keep 235-270
+- live_build 277-321
+- live_watch 325-328
+- live_drop_kept 330-337
+- live_swap 347-391
+- live_drop_pending 393-399
+- live_rebuild_once 401-437
+- live_event 440-458
+- live_log 460-463
+- struct live_changed 468-471
+- live_key_changed 475-505
+- live_log_changes 508-518
+- live_log_restarts 522-542
+- live_record 546-582
+- live_rollback 586-622
+- live_confirm 624-631
+- live_probation 634-657
+- live_rebuild 659-663
+- cf_live_open 669-680
+- struct live_options_1_0 685-696
+- cf_live_open_with 702-780
+- cf_live_options_init 782-789
+- cf_live_close 791-804
+- cf_live_get 806-817
+- live_poll_body 820-853
+- live_reload_body 856-861
+- cf_live_pending 863-865
+- live_approve_body 868-877
+- live_reject_body 880-886
+- live_rollback_body 889-897
+- live_confirm_body 900-906
+- enum live_operation 910-919
+- live_edit 921-934
+- live_drive 936-984
+- cf_live_poll 986-988
+- cf_live_reload 990-992
+- cf_live_wait 994-996
+- cf_live_approve 998-1000
+- cf_live_reject 1002-1004
+- cf_live_rollback 1006-1008
+- cf_live_confirm 1010-1014
+- cf_live_commit 1020-1030
+- cf_live_status_get 1032-1045
+- cf_live_last_error 1047-1063
+- cf_live_generation 1065-1070
+- cf_live_restarts 1072-1088
 `lib/config/src/core/misread.c`
 - claimed 19-26
 - slot_ready 28-30

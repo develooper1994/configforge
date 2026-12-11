@@ -125,6 +125,15 @@ typedef cf_bool (*cf_live_check_fn)(void* user, const struct cf_config* running,
 typedef cf_bool (*cf_live_health_fn)(void* user, const struct cf_config* running,
                                      cf_error* err);
 
+/* Called on the driving thread, inside poll, reload, wait, approve, rollback
+   and commit, after every swap and rollback, once readers can get `next`.
+   `generation` is the one `next` has. `prev` may be NULL. For posting to the
+   program's own workers; it must not call back into `l` except cf_live_get
+   and cf_live_generation (anything else is refused with CF_E_POLICY). */
+typedef void (*cf_live_swap_fn)(void* user, cf_u64 generation,
+                                const struct cf_config* prev,
+                                const struct cf_config* next);
+
 /* Everything cf_live_open_with takes, so 1.x can add a setting - a
    settle interval for a burst of writes, say - without another open
    function (D-51). Start from CF_LIVE_OPTIONS_INIT, which sets `size`
@@ -161,10 +170,15 @@ typedef struct cf_live_options {
        one by one - is read once, when it is done, rather than half-way.
        0, the default, reads a change at the poll that sees it. */
     unsigned settle;
+
+    /* 1.4: told of every swap and rollback, above. NULL, the default,
+       tells nobody. Read only where `size` reaches them. */
+    cf_live_swap_fn swapped;
+    void*           swapped_user; /* given to swapped                 */
 } cf_live_options;
 
 /* clang-format off */
-#define CF_LIVE_OPTIONS_INIT {sizeof(cf_live_options), CF_LIVE_MANUAL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, CF_LOG_INFO, NULL, NULL, 0, 0}
+#define CF_LIVE_OPTIONS_INIT {sizeof(cf_live_options), CF_LIVE_MANUAL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, CF_LOG_INFO, NULL, NULL, 0, 0, NULL, NULL}
 /* clang-format on */
 
 /* The same, as a call a binding can make: `size`, and every member at

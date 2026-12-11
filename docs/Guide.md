@@ -2122,6 +2122,14 @@ definitions determine policies such as `CF_RESTART` and sensitivity.
 This handoff is a copy, not shared pages or a live link. Use trusted
 paths and non-secret values; do not treat an image as encryption.
 
+### Tell workers of a swap
+
+Set `swapped` (and `swapped_user`) in `cf_live_options`. The library calls
+it on the driving thread after every swap and rollback, with the new
+generation and both snapshots, so the program can post a closure to each
+of its workers. It may call only `cf_live_get` and `cf_live_generation`;
+any other call into the same handle is refused with `CF_E_POLICY`.
+
 The application still owns when requests take snapshots, when to reload,
 which settings need a worker restart, and which files or handles reach a
 child. The library does not schedule those choices.
