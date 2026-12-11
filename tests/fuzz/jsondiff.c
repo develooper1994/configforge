@@ -139,6 +139,9 @@ static cf_bool jd_cf_open(jd_cf* c, const char* name, size_t n, cf_bool is_array
     if (!jd_cf_name(c, name, n, &saved)) {
         return CF_FALSE;
     }
+    /* A line for the container itself: an empty one, or an array read
+       as a table, is a difference too. */
+    jd_line(c->o, &c->path, is_array ? "array" : "table", "", 0, CF_FALSE);
     ++c->depth;
     c->stack[c->depth].saved    = saved;
     c->stack[c->depth].index    = 0;
@@ -300,6 +303,7 @@ static void jd_lib_children(dk_out* o, jd_path* path, yyjson_val* v, int depth) 
 
 static void jd_lib_value(dk_out* o, jd_path* path, yyjson_val* v, int depth) {
     if (yyjson_is_obj(v) || yyjson_is_arr(v)) {
+        jd_line(o, path, yyjson_is_arr(v) ? "array" : "table", "", 0, CF_FALSE);
         jd_lib_children(o, path, v, depth);
     } else if (yyjson_is_null(v)) {
         jd_line(o, path, "null", "null", 4, CF_FALSE);
