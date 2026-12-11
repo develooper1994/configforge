@@ -3,28 +3,31 @@
 Initial snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
-## Claude-Platform's queue (2026-12-11 18:45 UTC)
+## Claude-Platform's queue (2026-12-11 20:40 UTC)
 
-The maintainer wants everything up to the 2.1.0 tag done without them.
+The maintainer wants everything up to the 2.1.0 tag done without them,
+and then the other cards carried on, fully automatically.
 `promote.yml` fast-forwards `main` by itself after a green `ci full`
 dispatch on dev whose plan has every 2.1.0 card done
 (`scripts/work/release_ready.py`); a card `main` assigns to 2.1.0 may
 not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
 is left to the maintainer.
 
-0. K-8 (#176, f1f691f) and K-4a (#177, 3a472cb) were taken into 2.1.0
-   by the maintainer (2026-12-11): full tiers dispatched on both
-   branches; green, squash-merge each (K-8 first), status `done`.
-   Then `ci full` on dev, and with it green ask the maintainer for the
-   tag `v2.1.0-rc.1` (docs/Maintaining.md, "Release candidates"): the
-   mutation checks of L-11 are the long ones.
-1. L-11 (claude/L-11, c84a150): the mutation run on c84a150. All eight
-   shards green: `.mutation-floors.txt` from the report (each score
-   rounded down, less one), push, see the next run green; then a PR to
-   dev, squash-merge, status `done (<hash>)`, its CHANGELOG line under
-   2.1.0 (already dated 2026-12-11; re-date if the tag is later).
+0. Done: K-8 (eb41572) and K-4a (b6ca563) landed in 2.1.0. `ci full` on
+   dev was dispatched on 1d8f55a. When it is green, ask the maintainer
+   for `v2.1.0-rc.1` (docs/Maintaining.md, "Release candidates").
+1. L-11 (claude/L-11, ab3e344): `test_starve` is skipped after the
+   seventh run, and the eighth run is on ab3e344. When all eight shards
+   are green: write `.mutation-floors.txt` from the report (each score
+   rounded down, less one), push, and see the next run green. Then open
+   a PR to dev, squash-merge it, set the status to `done (<hash>)`, and
+   put its CHANGELOG line under 2.1.0 (re-date it if the tag is later).
 2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
 3. Ask the maintainer once for the tag `v2.1.0` on main.
+4. After that, claim the next free cards (CLAIMS.md) and carry them on.
+   L-11b (written 2026-12-11 at the maintainer's request) runs the tests
+   too long for a shard in the background, in pieces, and adds a tier for
+   a PR's changed lines. It is a 2.2.0 card that waits on L-11.
 
 ## Start here
 
