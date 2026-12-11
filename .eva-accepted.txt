@@ -109,4 +109,4 @@ lib/numeric/src/numeric.c cf_slow_path precondition_of_ldexp
 # status is Invalid.
 lib/numeric/src/numeric.c cf_f64_from_bits is_nan_or_infinite
 lib/numeric/src/numeric.c cf_f64_from_f16_bits is_nan_or_infinite
-lib/numeric/src/numeric.c cf_f64_from_f32_bits signed_overflow
+lib/numeric/src/numeric.c cf_f64_from_f32_bits is_nan_or_infinite
