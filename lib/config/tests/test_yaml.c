@@ -658,6 +658,66 @@ static void test_seeded(void) {
 }
 
 /* A lone CR ends a comment, as it ends any YAML line: the next line is read. */
+/* A quote inside a plain scalar is part of it (YAML 1.2.2 7.3.3): in
+   `[s', ']: ']` the first `'` does not open a quoted scalar, so the line
+   holds no key (found by yamldiff, 2026-12-11). */
+static void test_flow_quote_in_plain(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("v: [s', ']: ']\n", &err);
+
+    check(c != NULL, "a quote inside a plain flow scalar opens nothing");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "v.0", ""), "s'") == 0 &&
+              strcmp(cf_get_text(c, "v.1", ""), "]: ") == 0,
+          "and the quoted scalar after it is read whole");
+    cf_config_free(c);
+    c = load("w: ['it''s: x', b]\n", &err);
+    check(c != NULL && strcmp(cf_get_text(c, "w.0", ""), "it's: x") == 0,
+          "'' inside single quotes does not end them");
+    cf_config_free(c);
+}
+
+static void test_flow_comment_in_scan(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("a: [x, #c]: \n b]\n", &err);
+
+    check(c != NULL, "a ']: ' inside a flow's comment makes no key");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "a.0", ""), "x") == 0 &&
+              strcmp(cf_get_text(c, "a.1", ""), "b") == 0,
+          "and the flow goes on after the comment");
+    cf_config_free(c);
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    /* The built-in reader's own refusal; libyaml reads the '#' as a
+       comment (yamldiff's documented rule). */
+    c = load("a: [x,#L]: \n b]\n", &err);
+    check(c == NULL &&
+              strstr(err.message, "a value cannot start with this character") != NULL,
+          "a '#' straight after ',' is refused as a value, not as a key");
+    cf_config_free(c);
+    /* A '#' straight after a node inside a flow is no comment either: a
+       comment needs white space before it (YAML 1.2.2 6.6). */
+    c = load("a: [[z]#\n ]\n", &err);
+    check(c == NULL &&
+              strstr(err.message, "a comment needs white space before it") != NULL,
+          "a '#' straight after a flow node is refused as a comment without space");
+    cf_config_free(c);
+    /* An implicit key is on one line (YAML 1.2.2 7.4.2): an escaped line
+       break in a double-quoted scalar carries it to the next. */
+    c = load("b: [\"y\\\n\":1\nac]\n", &err);
+    check(c == NULL && strstr(err.message, "expected ',' or ']'") != NULL,
+          "a double-quoted key over an escaped line break is no implicit key");
+    cf_config_free(c);
+#endif
+}
+
 static void test_cr_comment(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("# c\ra: 1\r", &err);
@@ -707,6 +767,8 @@ int main(void) {
     test_refuses();
     test_block_header_comment();
     test_cr_comment();
+    test_flow_quote_in_plain();
+    test_flow_comment_in_scan();
     test_alias_bytes();
     test_reanchor();
     test_reanchor_entries();

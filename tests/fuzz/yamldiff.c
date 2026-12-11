@@ -8,10 +8,22 @@
  * are written as lines, without a place (two parsers mark one differently,
  * which is not a difference of reading) and compared. Both refusing is
  * agreement. A difference that no rule of yamldiff.known covers aborts, so
- * libFuzzer keeps the input. A fourth side, anchor-colon (key `-`), covers any
+ * libFuzzer keeps the input. A fourth side, anchor-name (key `-`), covers any
  * difference, whatever its side, on an input in which an anchor or alias name
- * holds a `:` (YAML 1.2 reads it as a name character, libyaml cuts the name
- * there); yd_anchor_colon is its scan. C89, public headers only.
+ * holds a byte other than a letter, a digit, `_` or `-` (YAML 1.2 reads any
+ * ns-anchor-char as part of the name, libyaml ends the name at the first
+ * other byte); yd_anchor_name is its scan. A fifth, flow-question (key `-`),
+ * covers any difference on an input in which a `?` or `:` starts a node inside
+ * a flow collection with no white space after it (YAML 1.2 reads `?x` and `:x`
+ * there as plain scalars, libyaml as an explicit key or a value indicator);
+ * yd_flow_question is its scan.
+ * A sixth, last-spaces (key `-`), covers a difference of events on an input
+ * that holds a `|` or `>` and ends in a line of spaces with no break after
+ * it (YAML 1.2 reads that line as an empty line of a keep block scalar,
+ * libyaml drops it); yd_last_spaces is its scan. A seventh, unicode-break
+ * (key `-`), covers any difference on an input that holds U+0085, U+2028 or
+ * U+2029 (line breaks in YAML 1.1 and libyaml, content in YAML 1.2).
+ * C89, public headers only.
  */
 
 #undef CF_INTERNAL_API
@@ -21,6 +33,8 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+
+#include "yamldiff_verdict.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,8 +51,6 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size);
 
 enum { YD_INPUT_MAX = 8192, YD_OUT_MAX = 262144, YD_RULES = 64, YD_NEEDLE_MAX = 64 };
 
-enum { YD_LIB_REFUSES, YD_BI_REFUSES, YD_EVENTS, YD_SIDES };
-
 static const char* const g_sides[YD_SIDES] = {"lib-refuses", "bi-refuses", "events"};
 
 typedef struct yd_rule {
@@ -50,7 +62,10 @@ typedef struct yd_rule {
 static yd_rule g_rules[YD_RULES];
 static size_t  g_nrules;
 static int     g_loaded;
-static cf_bool g_anchor_colon;
+static cf_bool g_anchor_name;
+static cf_bool g_flow_question;
+static cf_bool g_last_spaces;
+static cf_bool g_unicode_break;
 
 /* One side: the lines of its events, and the room its reader asked for. */
 typedef struct yd_out {
@@ -147,11 +162,32 @@ static void yd_load(void) {
                 side = (int)k;
             }
         }
-        if (strcmp(line, "anchor-colon") == 0) {
+        if (strcmp(line, "anchor-name") == 0) {
             if (strcmp(t1 + 1, "-") != 0) {
-                yd_die("the key of anchor-colon is -", no);
+                yd_die("the key of anchor-name is -", no);
             }
-            g_anchor_colon = CF_TRUE;
+            g_anchor_name = CF_TRUE;
+            continue;
+        }
+        if (strcmp(line, "unicode-break") == 0) {
+            if (strcmp(t1 + 1, "-") != 0) {
+                yd_die("the key of unicode-break is -", no);
+            }
+            g_unicode_break = CF_TRUE;
+            continue;
+        }
+        if (strcmp(line, "last-spaces") == 0) {
+            if (strcmp(t1 + 1, "-") != 0) {
+                yd_die("the key of last-spaces is -", no);
+            }
+            g_last_spaces = CF_TRUE;
+            continue;
+        }
+        if (strcmp(line, "flow-question") == 0) {
+            if (strcmp(t1 + 1, "-") != 0) {
+                yd_die("the key of flow-question is -", no);
+            }
+            g_flow_question = CF_TRUE;
             continue;
         }
         if (side < 0) {
@@ -184,14 +220,15 @@ static cf_bool yd_has(const unsigned char* d, size_t n, const char* needle, size
     return CF_FALSE;
 }
 
-/* Whether an anchor or alias name of the input holds a `:`: a `&` or `*` at
-   the start, or after white space, `[`, `{` or `,`, then its run of
-   ns-anchor-char bytes (not white space, not a flow indicator). */
+/* Whether an anchor or alias name of the input holds a byte libyaml's name
+   set lacks (a letter, a digit, `_` or `-`): a `&` or `*` at the start, or
+   after white space, `[`, `{` or `,`, then its run of ns-anchor-char bytes
+   (not white space, not a flow indicator). */
 static cf_bool yd_is_space(unsigned char c) {
     return (cf_bool)(c == ' ' || c == '\t' || c == '\n' || c == '\r');
 }
 
-static cf_bool yd_anchor_colon(const unsigned char* d, size_t n) {
+static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
     size_t i;
 
     for (i = 0; i < n; ++i) {
@@ -209,7 +246,8 @@ static cf_bool yd_anchor_colon(const unsigned char* d, size_t n) {
                 d[i] == '{' || d[i] == '}') {
                 break;
             }
-            if (d[i] == ':') {
+            if (!((d[i] >= 'a' && d[i] <= 'z') || (d[i] >= 'A' && d[i] <= 'Z') ||
+                  (d[i] >= '0' && d[i] <= '9') || d[i] == '_' || d[i] == '-')) {
                 return CF_TRUE;
             }
         }
@@ -217,13 +255,183 @@ static cf_bool yd_anchor_colon(const unsigned char* d, size_t n) {
     return CF_FALSE;
 }
 
+/* Whether a `?` or `:` starts a node inside a flow collection with a byte after
+   it that is neither white space nor a flow indicator: a `?` or `:` after `[`,
+   `{`, `,` or white space while more `[` and `{` than `]` and `}` have come before it
+   (quotes and comments are not told apart, so the scan may find more). */
+static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
+    size_t i;
+    size_t depth = 0;
+
+    for (i = 0; i < n; ++i) {
+        unsigned char p;
+        unsigned char c;
+
+        if (d[i] == '[' || d[i] == '{') {
+            ++depth;
+            continue;
+        }
+        if (d[i] == ']' || d[i] == '}') {
+            depth -= (depth > 0) ? 1u : 0u;
+            continue;
+        }
+        if ((d[i] != '?' && d[i] != ':') || depth == 0 || i + 1 >= n) {
+            continue;
+        }
+        p = (i == 0) ? (unsigned char)' ' : d[i - 1];
+        c = d[i + 1];
+        if ((yd_is_space(p) || p == '[' || p == '{' || p == ',') && !yd_is_space(c) &&
+            c != ',' && c != '[' && c != ']' && c != '{' && c != '}') {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* Whether the input holds a `|` or `>` and its last line is one space or
+   more, with no line break after it. */
+static cf_bool yd_last_spaces(const unsigned char* d, size_t n) {
+    size_t i = n;
+
+    while (i > 0 && d[i - 1] == ' ') {
+        --i;
+    }
+    if (i == n || i == 0 || (d[i - 1] != '\n' && d[i - 1] != '\r')) {
+        return CF_FALSE;
+    }
+    return (cf_bool)(memchr(d, '|', i) != NULL || memchr(d, '>', i) != NULL);
+}
+
+/* The scan sides cover a difference only where the input without their
+   feature compares the same: the feature is taken out of a copy (an anchor
+   name's other bytes become `_`, the `?` a `q`, the last spaces go, a
+   Unicode break becomes `x`s) and the copy compared again, with that side
+   off. A difference left on the copy has another cause, and aborts. */
+enum { YD_SCAN_ANCHOR = 1, YD_SCAN_FLOWQ = 2, YD_SCAN_LAST = 4, YD_SCAN_UBREAK = 8 };
+enum { YD_DEPTH = 5 }; /* the input and one copy for each scan side */
+
+static cf_bool yd_differs(const unsigned char* d, size_t n, unsigned off, int depth);
+
+static cf_bool yd_name_byte(unsigned char c) {
+    return (cf_bool)((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                     (c >= '0' && c <= '9') || c == '_' || c == '-');
+}
+
+static cf_bool yd_flow_byte(unsigned char c) {
+    return (cf_bool)(c == ',' || c == '[' || c == ']' || c == '{' || c == '}');
+}
+
+static size_t yd_strip_anchor(unsigned char* d, size_t n) {
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        if ((d[i] == '&' || d[i] == '*') &&
+            (i == 0 || yd_is_space(d[i - 1]) || d[i - 1] == '[' || d[i - 1] == '{' ||
+             d[i - 1] == ',')) {
+            for (++i; i < n && !yd_is_space(d[i]) && !yd_flow_byte(d[i]); ++i) {
+                if (!yd_name_byte(d[i])) {
+                    d[i] = '_';
+                }
+            }
+        }
+    }
+    return n;
+}
+
+static size_t yd_strip_flowq(unsigned char* d, size_t n) {
+    size_t i;
+    size_t depth = 0;
+
+    for (i = 0; i + 1 < n; ++i) {
+        unsigned char p = (i == 0) ? (unsigned char)' ' : d[i - 1];
+        if (d[i] == '[' || d[i] == '{') {
+            ++depth;
+        } else if (d[i] == ']' || d[i] == '}') {
+            depth -= (depth > 0) ? 1u : 0u;
+        } else if ((d[i] == '?' || d[i] == ':') && depth > 0 &&
+                   (yd_is_space(p) || p == '[' || p == '{' || p == ',') &&
+                   !yd_is_space(d[i + 1]) && !yd_flow_byte(d[i + 1])) {
+            d[i] = 'q';
+        }
+    }
+    return n;
+}
+
+static size_t yd_strip_last(unsigned char* d, size_t n) {
+    while (n > 0 && d[n - 1] == ' ') {
+        --n;
+    }
+    return n;
+}
+
+static size_t yd_strip_ubreak(unsigned char* d, size_t n) {
+    size_t i;
+
+    for (i = 0; i + 1 < n; ++i) {
+        if (d[i] == 0xc2 && d[i + 1] == 0x85) {
+            d[i]     = 'x';
+            d[i + 1] = 'x';
+        } else if (i + 2 < n && d[i] == 0xe2 && d[i + 1] == 0x80 &&
+                   (d[i + 2] == 0xa8 || d[i + 2] == 0xa9)) {
+            d[i]     = 'x';
+            d[i + 1] = 'x';
+            d[i + 2] = 'x';
+        }
+    }
+    return n;
+}
+
+/* Whether the scan side `scan` covers the difference on `d`: the copy of
+   `d` without its feature shows no difference that the other sides leave. */
+static cf_bool yd_scan_covers(unsigned scan, const unsigned char* d, size_t n,
+                              unsigned off, int depth) {
+    static unsigned char copy[YD_DEPTH][YD_INPUT_MAX];
+    unsigned char*       c;
+    size_t               m;
+
+    if (depth + 1 >= YD_DEPTH || n > YD_INPUT_MAX) {
+        return CF_FALSE;
+    }
+    c = copy[depth + 1];
+    if (n > 0) {
+        memcpy(c, d, n);
+    }
+    if (scan == YD_SCAN_ANCHOR) {
+        m = yd_strip_anchor(c, n);
+    } else if (scan == YD_SCAN_FLOWQ) {
+        m = yd_strip_flowq(c, n);
+    } else if (scan == YD_SCAN_LAST) {
+        m = yd_strip_last(c, n);
+    } else {
+        m = yd_strip_ubreak(c, n);
+    }
+    return (cf_bool)!yd_differs(c, m, off | scan, depth + 1);
+}
+
 /* Whether a rule covers the difference: for a refusal its key is in the
-   message of the side that refuses, for events it is in the input. The
-   anchor-colon rule looks at the input whatever the side. */
-static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char* msg) {
+   message of the side that refuses, for events it is in the input. A scan
+   side looks for its feature in the input whatever the difference, then
+   compares the input without it (above). */
+static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char* msg,
+                          unsigned off, int depth) {
     size_t r;
 
-    if (g_anchor_colon && yd_anchor_colon(d, n)) {
+    if (g_anchor_name && (off & YD_SCAN_ANCHOR) == 0u && yd_anchor_name(d, n) &&
+        yd_scan_covers(YD_SCAN_ANCHOR, d, n, off, depth)) {
+        return CF_TRUE;
+    }
+    if (g_flow_question && (off & YD_SCAN_FLOWQ) == 0u && yd_flow_question(d, n) &&
+        yd_scan_covers(YD_SCAN_FLOWQ, d, n, off, depth)) {
+        return CF_TRUE;
+    }
+    if (g_last_spaces && (off & YD_SCAN_LAST) == 0u && side == YD_EVENTS &&
+        yd_last_spaces(d, n) && yd_scan_covers(YD_SCAN_LAST, d, n, off, depth)) {
+        return CF_TRUE;
+    }
+    if (g_unicode_break && (off & YD_SCAN_UBREAK) == 0u &&
+        (yd_has(d, n, "\302\205", 2) || yd_has(d, n, "\342\200\250", 3) ||
+         yd_has(d, n, "\342\200\251", 3)) &&
+        yd_scan_covers(YD_SCAN_UBREAK, d, n, off, depth)) {
         return CF_TRUE;
     }
     if (side != YD_EVENTS) {
@@ -392,16 +600,60 @@ static void yd_report(const char* side, const unsigned char* d, size_t n, cf_boo
     fprintf(stderr, "\n");
 }
 
-int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
-    static yd_out a;
-    static yd_out b;
-    static char   in[YD_INPUT_MAX];
-    cf_blob       blob;
+/* The two readers on `d`: the side of their difference, YD_AGREE for none,
+   or YD_NOT_COMPARABLE when an output is too large to compare. */
+static int yd_compare(const unsigned char* d, size_t n, yd_out* a, yd_out* b,
+                      cf_error* ae, cf_error* be, cf_bool* a_ok, cf_bool* b_ok) {
+    cf_blob blob;
+
+    blob.p    = (const char*)d;
+    blob.n    = n;
+    blob.name = "fuzz.yaml";
+    *a_ok     = yd_run(&cf_codec_yaml_builtin, &blob, a, ae);
+    *b_ok     = yd_run(&cf_codec_yaml_libyaml, &blob, b, be);
+    if (a->over || b->over) {
+        return YD_NOT_COMPARABLE;
+    }
+    if (*a_ok && !*b_ok) {
+        return YD_LIB_REFUSES;
+    }
+    if (!*a_ok && *b_ok) {
+        return YD_BI_REFUSES;
+    }
+    if (*a_ok && (a->n != b->n || memcmp(a->b, b->b, a->n) != 0)) {
+        return YD_EVENTS;
+    }
+    return YD_AGREE;
+}
+
+/* Whether `d` shows a difference that no rule covers, the scan sides in `off`
+   left out; `depth` picks this level's buffers. */
+static cf_bool yd_differs(const unsigned char* d, size_t n, unsigned off, int depth) {
+    static yd_out a[YD_DEPTH];
+    static yd_out b[YD_DEPTH];
     cf_error      ae = CF_ERROR_INIT;
     cf_error      be = CF_ERROR_INIT;
     cf_bool       a_ok;
     cf_bool       b_ok;
-    int           side = -1;
+    int           side = yd_compare(d, n, &a[depth], &b[depth], &ae, &be, &a_ok, &b_ok);
+    int           covered = 0;
+
+    if (side >= 0) {
+        covered = (int)yd_covered(
+            side, d, n, (side == YD_LIB_REFUSES) ? be.message : ae.message, off, depth);
+    }
+    return (cf_bool)yd_uncovered(side, covered);
+}
+
+int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
+    static yd_out        a;
+    static yd_out        b;
+    static unsigned char in[YD_INPUT_MAX];
+    cf_error             ae = CF_ERROR_INIT;
+    cf_error             be = CF_ERROR_INIT;
+    cf_bool              a_ok;
+    cf_bool              b_ok;
+    int                  side;
 
     if (!g_loaded) {
         yd_load();
@@ -412,25 +664,11 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     if (size > 0) {
         memcpy(in, data, size);
     }
-    blob.p    = in;
-    blob.n    = size;
-    blob.name = "fuzz.yaml";
-    a_ok      = yd_run(&cf_codec_yaml_builtin, &blob, &a, &ae);
-    b_ok      = yd_run(&cf_codec_yaml_libyaml, &blob, &b, &be);
-    if (a.over || b.over) {
-        return 0;
-    }
-    if (a_ok && !b_ok) {
-        side = YD_LIB_REFUSES;
-    } else if (!a_ok && b_ok) {
-        side = YD_BI_REFUSES;
-    } else if (a_ok && (a.n != b.n || memcmp(a.b, b.b, a.n) != 0)) {
-        side = YD_EVENTS;
-    }
-    if (side >= 0 && !yd_covered(side, (const unsigned char*)in, size,
-                                 (side == YD_LIB_REFUSES) ? be.message : ae.message)) {
-        yd_report(g_sides[side], (const unsigned char*)in, size, a_ok, &a, &ae, b_ok,
-                  &b, &be);
+    side = yd_compare(in, size, &a, &b, &ae, &be, &a_ok, &b_ok);
+    if (side >= 0 &&
+        !yd_covered(side, in, size, (side == YD_LIB_REFUSES) ? be.message : ae.message,
+                    0u, 0)) {
+        yd_report(g_sides[side], in, size, a_ok, &a, &ae, b_ok, &b, &be);
         abort();
     }
     return 0;
