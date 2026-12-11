@@ -135,13 +135,15 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 typedef struct cf_candidate {
     int                  source; /* precedence rank; lower wins      */
     unsigned             flags;
-    size_t               expr_max_ops; /* with CF_CAND_EXPR: its source's bound */
     cf_value             value;
     const char*          at; /* location, arena-owned, may be NULL */
     cf_outcome           outcome;
     const char*          reason;  /* set when rejected                */
     const char*          written; /* with references: as written      */
     struct cf_candidate* next;    /* next lower precedence            */
+    /* Appended, so the members above keep their places (Y-41-m): with
+       CF_CAND_EXPR, the bound of the source that wrote it. */
+    size_t expr_max_ops;
 } cf_candidate;
 
 /* Why the contract refused a value, decided where it is refused and

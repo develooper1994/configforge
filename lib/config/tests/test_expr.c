@@ -278,7 +278,18 @@ static void test_bound_per_source(void) {
     c = load_two("n = \"${= 1 + 1}\"\n", 4, big_p, 0);
     check(c != NULL, "an unbounded source read last keeps its bound");
     if (c != NULL) {
+        static cf_error err = CF_ERROR_INIT;
+        cf_config*      d;
+
         check(cf_get_int(c, "base.port", 0) == 10, "and its expression is 10");
+        /* A derived configuration replays the candidates with their bounds. */
+        d = cf_derive(c, "again", NULL, 0, &err);
+        check(d != NULL, "it derives");
+        if (d != NULL) {
+            check(cf_get_int(d, "base.port", 0) == 10, "the derived one keeps 10");
+            check(cf_get_int(d, "n", 0) == 2, "and the tight source's 2");
+            cf_config_free(d);
+        }
         cf_config_free(c);
     }
 }
