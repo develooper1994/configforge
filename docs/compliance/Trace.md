@@ -166,7 +166,7 @@
 | D-222 | A unit is an open value: a name, a parser, a formatter and its own options (the maintainer, 2026-11-26) | `unit.test_units`. |
 | D-223 | One error model (the maintainer, 2026-11-26, relayed from a side session: "I like the error model"; "the core uses the C89 standard") | `gate.nodiscard`, `consumer.nodiscard`, `unit.test_reason`. |
 | D-224 | The file layer: options, a writer, a replace, and an emit on top | `unit.test_writefile`, `unit.test_emit`. |
-| D-228 | Extensions keep the formats standard (the maintainer, 2026-11-26) | `unit.test_include`, `unit.test_wrapper_include`. |
+| D-228 | Extensions keep the formats standard (the maintainer, 2026-11-26) | `unit.test_include`, `unit.test_wrapper_include`, `unit.test_expr`. |
 | D-229 | The report channel is a platform part; Doctor pulls from a Unix socket or a private TCP endpoint | `unit.test_serve`, `doctor.pull` [doctor-report], `doctor.pull.tcp` [doctor-report]. |
 | D-230 | Options with defaults are one convention: `size` first, `_init`, NULL the defaults; a fixed limit a public call reaches is an option with its old value as default | `gate.options`. |
 | D-231 | The platform is a part: `none` is built and tried; what it cannot give answers `CF_E_CAPABILITY` | `gate.platforms`, `platform.freestanding` [none-bare]. |
@@ -180,3 +180,4 @@
 | D-240 | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | `unit.test_include`, `unit.test_wrapper_include`. |
 | D-242 | An encoder writes compact text when its caller asks | `unit.serialize_alone`. |
 | D-243 | Compact output in every text format that has layout to drop | `unit.serialize_alone`, `codec.convert`. |
+| D-244 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
