@@ -1702,38 +1702,38 @@
 - cbor_fail 91-96
 - cbor_kind 99-119
 - cbor_head_read 123-180
-- cbor_place 183-188
-- cbor_refused 191-199
-- cbor_emit 201-210
-- cbor_definite 214-230
-- cbor_chunks 236-265
-- cbor_string 270-318
-- cbor_text_value 320-333
-- cbor_float 339-364
-- cbor_enter 372-381
-- cbor_close 383-392
-- cbor_key 396-416
-- cbor_map 418-474
-- cbor_array 476-514
-- cbor_value 517-575
-- cbor_item 581-644
-- cbor_decode 646-696
-- struct cbor_enc 711-715
-- typedef cbor_enc_fits 718
-- cbor_put 721-730
-- cbor_put_head 734-748
-- cbor_put_text 751-767
-- cbor_put_int 769-775
-- typedef cbor_float_is_32 780
-- cbor_half 785-812
-- cbor_put_real 816-846
-- cbor_put_byte 850-852
-- cbor_enc_open 857-867
-- cbor_enc_table 869-871
-- cbor_enc_array 873-875
-- cbor_enc_scalar 877-911
-- cbor_enc_end 913-922
-- cbor_encoder 924-941
+- cbor_place 183-199
+- cbor_refused 202-210
+- cbor_emit 212-221
+- cbor_definite 225-241
+- cbor_chunks 247-276
+- cbor_string 281-329
+- cbor_text_value 331-344
+- cbor_float 350-375
+- cbor_enter 383-392
+- cbor_close 394-403
+- cbor_key 407-427
+- cbor_map 429-485
+- cbor_array 487-525
+- cbor_value 528-586
+- cbor_item 592-655
+- cbor_decode 657-707
+- struct cbor_enc 722-726
+- typedef cbor_enc_fits 729
+- cbor_put 732-741
+- cbor_put_head 745-759
+- cbor_put_text 762-778
+- cbor_put_int 780-786
+- typedef cbor_float_is_32 791
+- cbor_half 796-823
+- cbor_put_real 827-857
+- cbor_put_byte 861-863
+- cbor_enc_open 868-878
+- cbor_enc_table 880-882
+- cbor_enc_array 884-886
+- cbor_enc_scalar 888-922
+- cbor_enc_end 924-933
+- cbor_encoder 935-952
 `lib/serialize/src/codec.c`
 - cf_codec_count 66-72
 - cf_codec_at 74-76

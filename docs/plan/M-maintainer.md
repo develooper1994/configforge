@@ -968,3 +968,27 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: ACCEPT's local runs; `ctest --preset default -R "work\.|gate\.plan|gate\.docs"` exit 0 (the names `git grep` finds).
 * **stop if**: an id in the Roadmap names something that is not a card but has a card's shape (a D-number never has it; a rule like `MSC30-C` has a different shape): leave it and list it in the report.
 * **docs**: none beyond the regenerated files.
+
+<a id="m-36"></a>
+## M-36 - Document depth and decode budget as application options
+
+* **id**: M-36
+* **goal**: one builder can tighten document depth and decoded key/value accounting without affecting a different builder, changing defaults, or enlarging a public options struct.
+* **why**: a service and a fixed-memory embedded application can need different budgets with the same readers. A document charge and an actual allocator quota are separate.
+* **needs**: M-10, M-11a
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **decided**:
+  * **Interface**: `cf_builder_document_limits` sets separate depth and byte ceilings. Zero preserves each default. Depth includes the root, and a depth beyond the build limit is rejected with both fields unchanged.
+  * **Accounting**: the application byte ceiling tightens D-82 only. A refusal is reported with `CF_REASON_BUDGET` and names the ceiling. Key and value sizing is unchanged.
+  * **Lifetime**: options are local to one builder and carried by a derived configuration. The fixed-arena allocation contract and existing public layouts stay unchanged.
+* **files**: `lib/config/include/configforge/configforge.h`, `lib/config/include/configforge/cf_flatten.h`, `lib/config/include/configforge/cf_keyspace.h`, `lib/config/src/core/config.c`, `lib/config/src/bridge/flatten.c`, `lib/config/src/bridge/file.c`, `lib/config/tests/test_budget.c`, `cmake/configforge.symbols`, `docs/Limits.md`
+* **steps**:
+  1. Set distinct ceilings on two builders and check a regular JSON document immediately on both sides of the depth boundary.
+  2. Check a lower accounting ceiling, its refusal diagnostic, invalid-update preservation and reset. Keep the default D-82 tests.
+  3. Run the focused tests with ordinary and fixed limits. Regenerate the API reference, guarantees, decision trace and plan index.
+  4. Run ACCEPT on the exact branch and verify that no existing ABI or component ceiling changed.
+* **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI; `unit.test_budget`, `unit.test_limits`, the ABI gate and generated documentation checks pass. Focused fixed-limits evidence is recorded separately.
+* **stop if**: the change replaces the built-in document ceiling, grows a public options layout, alters fixed-arena allocation semantics, or raises decoder stack usage past the configured budget.
+* **docs**: [Limits](../Limits.md), [D-245](../decisions/D-245.md), and generated API reference. Add the release note at integration, not in 2.1.0.
