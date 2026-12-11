@@ -190,6 +190,19 @@ holds nothing between calls: no thread, no listener, no state, and the
 descriptor stays open and the program's. The report is built, written, wiped
 and released before the call returns.
 
+On Windows 10 and later the socket is an `AF_UNIX` one, the same wire as on
+POSIX (C-10c-m). The program has called `WSAStartup`; the library never does,
+since that is process state the program owns. Windows cannot read a socket's
+blocking mode back, so the call leaves the mode alone, and its waits are
+bounded anyway: the read waits with `WSAPoll`, and each send is bounded by
+`SO_SNDTIMEO`, set for the call and restored after it (a non-blocking
+socket's sends wait in `WSAPoll`). No I/O is left pending. The socket has
+the overlapped attribute, which `socket()`, `accept()` and `WSASocket` with
+`WSA_FLAG_OVERLAPPED` give it: on one made without it, `SO_SNDTIMEO` does
+not take effect and a blocking send may wait past the timeout. After a
+timeout Winsock calls the socket's state indeterminate: the call returns
+false, and the program closes the socket.
+
 ## Not yet proven
 
 The floating point parser and printer, the blob's file reader, the

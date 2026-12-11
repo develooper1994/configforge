@@ -1074,8 +1074,16 @@ CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
    connected stream socket (AF_UNIX or AF_INET) the program's own loop
    accepted; it is made non-blocking for the call, restored before return and
    never closed, and the library accepts, listens, binds and keeps nothing:
-   no thread, no state. One HTTP/1.0 request is read (the headers, at most
-   4096 bytes, each wait at most `timeout_ms`) and one answer written:
+   no thread, no state. On Windows 10 and later the int holds the SOCKET (a
+   program passes (int)s and has called WSAStartup), and the socket's mode is
+   left as it is: each wait is bounded all the same, on a socket with the
+   overlapped attribute (socket(), accept(), or WSASocket with
+   WSA_FLAG_OVERLAPPED; not bounded on one without it); after a timeout
+   there the program closes the socket, whose state Winsock calls
+   indeterminate.
+   One HTTP/1.0 request is
+   read (the headers, at most 4096 bytes, each wait at most `timeout_ms`) and
+   one answer written:
    `GET /report` is 200 with the value-blind report (always blind: an
    `opt->info` asking for CF_REPORT_FULL is refused with CF_E_POLICY), another
    target 404, another method 405, a malformed request 400, a build without
@@ -1083,7 +1091,7 @@ CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
    `err` (CF_E_SOURCE) when nothing could be answered: a timeout, the peer
    closing first, an I/O error, a descriptor that is not a socket. `opt` that
    did not start from CF_SERVE_OPTIONS_INIT: CF_FALSE, CF_E_CAPABILITY. A build
-   without a POSIX descriptor: CF_FALSE, CF_E_CAPABILITY.
+   without descriptor I/O (the none platform, wasi): CF_FALSE, CF_E_CAPABILITY.
    Guarantee: basic. The configuration is untouched; the descriptor stays open
    and the program's, and a failed call may have written part of an answer.
    Thread: safe.

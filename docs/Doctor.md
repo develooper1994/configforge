@@ -239,8 +239,9 @@ resolved the configuration (section 6).
 
 ```text
 configforge doctor pull [--timeout <seconds>] [--max-size <bytes>] <target>
-    read a value-blind report from a POSIX program and write it to stdout
+    read a value-blind report from a running program and write it to stdout
     target: unix:<path>, http://<host>[:<port>][/path], or tcp:<host>:<port>
+    (Windows 10 and later: unix:<path> only)
 
 configforge doctor explain <key> [--report R]
     single key, full candidate chain, selection reason

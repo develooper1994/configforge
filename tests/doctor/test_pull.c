@@ -1,6 +1,6 @@
 /*
  * test_pull.c - Doctor reads the report from accepted Unix and TCP sockets (C-10b,
- * C-10d-m).
+ * C-10d-m), and on Windows from an AF_UNIX socket (C-10c-m).
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -14,8 +14,21 @@
 
 #include "../support/cf_test.h"
 
-#if CF_PLATFORM_POSIX && CF_WITH_REPORT
+#if (CF_PLATFORM_POSIX || CF_PLATFORM_WIN32) && CF_WITH_REPORT
 
+#include <stdio.h>
+#include <string.h>
+
+#if CF_PLATFORM_WIN32
+#include <winsock2.h>
+#include <afunix.h>
+#include <windows.h>
+
+typedef HANDLE pull_child;
+#define PULL_SOCK(fd) ((SOCKET)(unsigned)(fd))
+#define pull_close(fd) ((void)closesocket(PULL_SOCK(fd)))
+#define pull_unlink(path) ((void)remove(path))
+#else
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -29,6 +42,11 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+typedef pid_t pull_child;
+#define pull_close(fd) ((void)close(fd))
+#define pull_unlink(path) ((void)unlink(path))
+#endif
 
 #define PULL_SOCKET "cf_pull.sock"
 #define PULL_OUTPUT "cf_pull_out.json"
@@ -50,6 +68,120 @@ static cf_config* make_config(void) {
     return cf_builder_create(builder, &err);
 }
 
+#if CF_PLATFORM_WIN32
+/* Guarantee: the listening socket is owned by the caller on success, and no
+   child inherits it (POSIX closes its copy before exec). */
+static int open_listener(void) {
+    struct sockaddr_un address;
+    SOCKET             s = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    if (s == INVALID_SOCKET) {
+        return -1;
+    }
+    (void)SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, 0);
+    memset(&address, 0, sizeof address);
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, PULL_SOCKET, sizeof PULL_SOCKET);
+    if (bind(s, (const struct sockaddr*)&address, (int)sizeof address) != 0 ||
+        listen(s, 1) != 0 || PULL_SOCK((int)s) != s) {
+        (void)closesocket(s);
+        return -1;
+    }
+    return (int)s;
+}
+
+/* An inheritable handle to a new file for the child's output. */
+static HANDLE capture_file(const char* path) {
+    SECURITY_ATTRIBUTES sa;
+    sa.nLength              = (DWORD)sizeof sa;
+    sa.lpSecurityDescriptor = NULL;
+    sa.bInheritHandle       = TRUE;
+    return CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL, NULL);
+}
+
+/* Guarantee: NULL on failure; otherwise the caller owns the process handle.
+   Doctor's standard output and error go to the capture files. */
+static pull_child start_doctor(char* doctor, char* target, int listener, char* flag,
+                               char* value) {
+    static char         line[2048]; /* static: off the stack frame */
+    static wchar_t      wide[2048];
+    STARTUPINFOW        si;
+    PROCESS_INFORMATION pi;
+    HANDLE              out = capture_file(PULL_OUTPUT);
+    HANDLE              err = capture_file(PULL_ERRORS);
+    int                 n;
+    BOOL                started = FALSE;
+
+    (void)listener;
+    memset(&pi, 0, sizeof pi);
+    if (flag != NULL) {
+        n = snprintf(line, sizeof line, "\"%s\" pull %s %s %s", doctor, flag, value,
+                     target);
+    } else {
+        n = snprintf(line, sizeof line, "\"%s\" pull %s", doctor, target);
+    }
+    if (out != INVALID_HANDLE_VALUE && err != INVALID_HANDLE_VALUE && n > 0 &&
+        n < (int)sizeof line &&
+        MultiByteToWideChar(CP_UTF8, 0, line, -1, wide,
+                            (int)(sizeof wide / sizeof wide[0])) > 0) {
+        memset(&si, 0, sizeof si);
+        si.cb         = (DWORD)sizeof si;
+        si.dwFlags    = STARTF_USESTDHANDLES;
+        si.hStdInput  = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = out;
+        si.hStdError  = err;
+        started = CreateProcessW(NULL, wide, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+    }
+    if (out != INVALID_HANDLE_VALUE) {
+        (void)CloseHandle(out);
+    }
+    if (err != INVALID_HANDLE_VALUE) {
+        (void)CloseHandle(err);
+    }
+    if (!started) {
+        return NULL;
+    }
+    (void)CloseHandle(pi.hThread);
+    return pi.hProcess;
+}
+
+/* Guarantee: the status is the child's exit code or -1; the handle is closed. */
+static int exit_code(pull_child child) {
+    DWORD code   = 0;
+    int   status = -1;
+
+    if (WaitForSingleObject(child, 60000) == WAIT_OBJECT_0 &&
+        GetExitCodeProcess(child, &code)) {
+        status = (int)code;
+    }
+    (void)CloseHandle(child);
+    return status;
+}
+
+static void stop_doctor(pull_child child) {
+    (void)TerminateProcess(child, 1);
+}
+
+static int started(pull_child child) {
+    return child != NULL;
+}
+
+/* An accepted connection within `ms`, or -1. */
+static int accept_within(int listener, int ms) {
+    WSAPOLLFD ready;
+    ready.fd      = PULL_SOCK(listener);
+    ready.events  = POLLRDNORM;
+    ready.revents = 0;
+    if (WSAPoll(&ready, 1, ms) == 1 && (ready.revents & POLLRDNORM) != 0) {
+        SOCKET s = accept(PULL_SOCK(listener), NULL, NULL);
+        if (s != INVALID_SOCKET && PULL_SOCK((int)s) == s) {
+            return (int)s;
+        }
+    }
+    return -1;
+}
+#else
 /* Guarantee: the listening descriptor is owned by the caller on success. */
 static int open_listener(void) {
     struct sockaddr_un address;
@@ -134,6 +266,27 @@ static int exit_code(pid_t child) {
     return WEXITSTATUS(status);
 }
 
+static void stop_doctor(pull_child child) {
+    kill(child, SIGKILL);
+}
+
+static int started(pull_child child) {
+    return child >= 0;
+}
+
+/* An accepted connection within `ms`, or -1. */
+static int accept_within(int listener, int ms) {
+    struct pollfd ready;
+    ready.fd      = listener;
+    ready.events  = POLLIN;
+    ready.revents = 0;
+    if (poll(&ready, 1, ms) == 1 && (ready.revents & POLLIN) != 0) {
+        return accept(listener, NULL, NULL);
+    }
+    return -1;
+}
+#endif
+
 /* Guarantee: whenever accepted, the connection is closed before reaping Doctor. */
 enum pull_fixture { SERVE, CLOSE, IDLE, REDIRECT, OVER_LIMIT };
 
@@ -182,25 +335,19 @@ static void reply_over_limit(int fd) {
 
 static void run_request(char* doctor, char* target, int listener, const cf_config* cfg,
                         enum pull_fixture fixture, int want, char* flag, char* value) {
-    pid_t         child = start_doctor(doctor, target, listener, flag, value);
-    struct pollfd ready;
-    int           fd = -1;
+    pull_child child = start_doctor(doctor, target, listener, flag, value);
+    int        fd;
 
-    check(child >= 0, "fork Doctor");
-    if (child < 0) {
+    check(started(child), "start Doctor");
+    if (!started(child)) {
         return;
     }
-    ready.fd      = listener;
-    ready.events  = POLLIN;
-    ready.revents = 0;
-    if (poll(&ready, 1, 10000) == 1 && (ready.revents & POLLIN) != 0) {
-        fd = accept(listener, NULL, NULL);
-    }
+    fd = accept_within(listener, 10000);
     check(fd >= 0, "Doctor connects within 10 seconds");
     if (fd >= 0) {
         if (fixture == IDLE) {
             check(exit_code(child) == want, "Doctor times out with a connected peer");
-            close(fd);
+            pull_close(fd);
             return;
         }
         if (fixture == SERVE) {
@@ -211,9 +358,9 @@ static void run_request(char* doctor, char* target, int listener, const cf_confi
         } else if (fixture == OVER_LIMIT) {
             reply_over_limit(fd);
         }
-        close(fd);
+        pull_close(fd);
     } else {
-        kill(child, SIGKILL);
+        stop_doctor(child);
     }
     check(exit_code(child) == want, "Doctor returns the expected status");
 }
@@ -232,13 +379,14 @@ static void read_capture(const char* path, char* out, size_t cap) {
     }
 }
 
+#if CF_PLATFORM_POSIX
 /* Guarantee: a rejected target leaves stdout empty and explains the refusal. */
 static void check_refused(char* doctor, char* target, const char* message) {
-    char  capture[256];
-    pid_t child = start_doctor(doctor, target, -1, NULL, NULL);
+    char       capture[256];
+    pull_child child = start_doctor(doctor, target, -1, NULL, NULL);
 
-    check(child >= 0, "fork Doctor for an invalid target");
-    if (child < 0) {
+    check(started(child), "start Doctor for an invalid target");
+    if (!started(child)) {
         return;
     }
     check(exit_code(child) == 2, "Doctor refuses the target with status 2");
@@ -247,6 +395,7 @@ static void check_refused(char* doctor, char* target, const char* message) {
     read_capture(PULL_ERRORS, capture, sizeof capture);
     check_text(capture, message, "the target refusal is on stderr");
 }
+#endif
 
 /* Guarantee: both socket cases share a listener, which is closed before return. */
 static void check_report(void) {
@@ -275,6 +424,7 @@ static void check_error(const char* message) {
     has(capture, message, "the refusal is on stderr");
 }
 
+#if CF_PLATFORM_POSIX
 static int open_tcp(int family, unsigned* port) {
     struct sockaddr_in  v4;
     struct sockaddr_in6 v6;
@@ -372,10 +522,12 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
     }
 }
 
+#endif
+
 static void check_socket(char* doctor, const cf_config* cfg) {
     char target[] = "unix:" PULL_SOCKET;
     char limit[]  = "--max-size";
-    char small[]  = "100";
+    char cap[]    = "100"; /* not `small`: a macro of rpcndr.h */
     int  listener = open_listener();
 
     check(listener >= 0, "listen on " PULL_SOCKET);
@@ -384,9 +536,9 @@ static void check_socket(char* doctor, const cf_config* cfg) {
         check_report();
         run_request(doctor, target, listener, NULL, CLOSE, 2, NULL, NULL);
         check_error("the answer is cut short");
-        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, small);
+        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, cap);
         check_error("the answer is longer than 100");
-        close(listener);
+        pull_close(listener);
     }
 }
 
@@ -423,7 +575,26 @@ static void check_targets(char* doctor) {
 
 /* Guarantee: the tests remove their socket and captures before returning. */
 int main(int argc, char** argv) {
-#if CF_PLATFORM_POSIX && CF_WITH_REPORT
+#if CF_PLATFORM_WIN32 && CF_WITH_REPORT
+    /* The Unix-socket cases; the TCP ones are C-10d-m's, POSIX only. */
+    WSADATA wsa;
+
+    check(argc == 2, "pass the path to Doctor");
+    check(WSAStartup(MAKEWORD(2, 2), &wsa) == 0, "Winsock starts");
+    if (argc == 2) {
+        cf_config* cfg = make_config();
+        check(cfg != NULL, "build a report fixture");
+        if (cfg != NULL) {
+            pull_unlink(PULL_SOCKET);
+            check_socket(argv[1], cfg);
+            pull_unlink(PULL_SOCKET);
+            cf_config_free(cfg);
+        }
+        pull_unlink(PULL_OUTPUT);
+        pull_unlink(PULL_ERRORS);
+    }
+    (void)WSACleanup();
+#elif CF_PLATFORM_POSIX && CF_WITH_REPORT
     int tcp   = argc == 3 && strcmp(argv[2], "tcp") == 0;
     int valid = argc == 2 || tcp;
 

@@ -30,6 +30,7 @@ saying so here is a broken build, not a stale document.
 | Linux: `inotify`, `poll` | the platform's | Linux builds | system calls, through the C library |
 | BSD and macOS: `kqueue` | the platform's | macOS and BSD builds | in the system C library |
 | Windows: kernel32, shell32 | the platform's | Windows builds | `CommandLineToArgvW` is shell32's; every Windows toolchain links both by default |
+| Windows: ws2_32 (Winsock) | the platform's | Windows builds | `cf_serve_report`'s socket (C-10c-m); the build and `configforge.pc` link it, and a program built from the single-file amalgamation adds it itself |
 
 That is the whole list for a default build: no third-party dependency.
 TOML is built in like INI and JSON, with its own parser. One format is
