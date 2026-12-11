@@ -37,9 +37,9 @@ COMPARE = os.path.join(ROOT, "bench", "compare")
 STATIC = ("<!-- bench:static:begin -->", "<!-- bench:static:end -->")
 HISTORY = ("<!-- bench:history:begin -->", "<!-- bench:history:end -->")
 NO_HISTORY = "No history yet: the page is filled by CI from the branch bench-history."
-FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml"]
+FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml", "libconfig"]
 FORMAT_NAMES = {"json": "JSON", "yaml": "YAML", "toml": "TOML", "cbor": "CBOR",
-                "ini": "INI", "xml": "XML"}
+                "ini": "INI", "xml": "XML", "libconfig": "libconfig"}
 BEHIND, AHEAD = 0.97, 1.03
 CHECK_MESSAGE = ("docs/Performance.md is not what scripts/bench/page.py writes: "
                  "run python3 scripts/bench/page.py --write docs/Performance.md")
@@ -142,6 +142,8 @@ def static_block():
         if adapter == "configforge" or mode != "strict":
             continue
         ref = probes.get(("configforge", fmt, "strict"), {})
+        if not res:  # no probe document in this format (libconfig)
+            continue
         gap = [p for p, v in res.items() if ref.get(p) == "refuse" and v == "read"]
         out.append("| {} | {} | {} |".format(adapter, FORMAT_NAMES[fmt],
                                           ", ".join(gap) if gap else "nothing ConfigForge checks"))

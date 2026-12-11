@@ -14,7 +14,8 @@ documents are made once, here, and every library reads the same files.
 `quick` is ConfigForge alone: the `mixed`, `strings-plain`, `strings-escape`,
 `whitespace` and `numbers-edge` documents of each format that has them (the
 table in bench/compare/documents.json) at 4 MiB in speed (9 reps) and count,
-and `mixed` at 1 MiB in speed. `full` is every library and every document:
+and `mixed` at 1 MiB in speed. `full` is every library and every document (libconfig
+reads only `mixed`, converted from JSON by json_to_libconfig.py):
 speed and count at 1 MiB, speed at 16 and 256 MiB, memory at 16 MiB, print
 speed (`write`, P-11, D-167) of the JSON adapters that have a writer on
 `mixed`, `strings-plain`, `strings-escape` and `numbers-edge` at 16 MiB, the
@@ -94,7 +95,28 @@ def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False):
         for ln in r.stdout.splitlines():
             name, n, fnv = ln.split()
             lines[name] = (int(n), fnv)
+    convert_libconfig(docs, sizes)
     return lines
+
+
+def convert_libconfig(docs, sizes):
+    """libconfig reads its own syntax (L-15b): the `mixed` JSON document of each
+    size is converted to libconfig-mixed-<size>.cfg beside it, and its lookup
+    keys copied without the `null` ones (libconfig has no null)."""
+    sys.path.insert(0, HERE)
+    import json_to_libconfig
+    for s in sizes:
+        src = os.path.join(docs, "json-mixed-%d.json" % s)
+        if not os.path.exists(src):
+            continue
+        dst = os.path.join(docs, "libconfig-mixed-%d.cfg" % s)
+        rc = json_to_libconfig.main([src, dst])
+        if rc != 0:
+            sys.exit("run: json_to_libconfig failed on %s" % src)
+        if os.path.exists(src + ".keys"):
+            with open(src + ".keys", encoding="utf-8", newline="") as f, \
+                    open(dst + ".keys", "w", encoding="utf-8", newline="") as g:
+                g.writelines(ln for ln in f if not ln.rstrip("\r\n").endswith("\tn"))
 
 
 def doc_info(file):
@@ -105,7 +127,7 @@ def doc_info(file):
         return "yaml", "yaml-aliases", int(stem.split("-")[-1])
     parts = stem.split("-")
     size = int(parts[-1])
-    fmt = parts[0] if ext == "bin" else ext
+    fmt = parts[0] if ext == "bin" else ("libconfig" if ext == "cfg" else ext)
     name = "-".join(parts[1:-1]) if parts[0] == fmt else "-".join(parts[:-1])
     return fmt, name, size
 
@@ -366,6 +388,10 @@ def check_touch(compare, cfbench, work):
                 continue
             got[ad["adapter"]] = (ad, j)
         ref = got.get("configforge")
+        if fmt == "libconfig":  # the JSON document's counters, the nulls dropped
+            twin = os.path.join(docs, "json-%s-1.json" % name)
+            j = run_json([compare, "--lib", "configforge", "--doc", twin, "--mode", "count"])
+            ref = (None, j) if "touch" in j else None
         if ref is None:
             continue
         if not ref[1]["accepted"]:
