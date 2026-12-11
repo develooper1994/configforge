@@ -70,6 +70,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The CBOR reader builds each value's place without a formatted print: 42% fewer instructions on `cbor/mixed` with GCC, 40% with Clang (P-8).
 - The Roadmap's finished items are on `docs/Done.md` (G-2).
 - `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)

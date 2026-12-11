@@ -483,6 +483,10 @@ section "Measured" of `docs/Maintaining.md` stay and are linked there.
 
 | Change | Cell | Before | After | Kept | Commit |
 | ------ | ---- | -----: | ----: | ---- | ------ |
+| `cbor_place` copies the name and `cf_u64_to_text` writes the offset (P-8) | `cbor/mixed` 4 MiB, GCC | 455644709 | 261887699 (-42.5%) | kept | P-8 |
+| same | `cbor/mixed` 4 MiB, Clang | 475339130 | 286569106 (-39.7%) | kept | P-8 |
+| same | `cbor/numbers-edge` 4 MiB, GCC | 494138491 | 250462187 (-49.3%) | kept | P-8 |
+| same | `cbor/numbers-edge` 4 MiB, Clang | 504841428 | 267427962 (-47.0%) | kept | P-8 |
 
 <!-- bench:static:begin -->
 
