@@ -3,28 +3,22 @@
 Initial snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
-## Claude-Platform's queue (2026-12-11 15:25 UTC; back at 17:20 UTC)
+## Claude-Platform's queue (2026-12-11 18:45 UTC)
 
-The maintainer wants everything up to the 2.1.0 tag done without them;
-the merge to `main` and the tag `v2.1.0` wait for their single approval.
+The maintainer wants everything up to the 2.1.0 tag done without them.
+`promote.yml` fast-forwards `main` by itself after a green `ci full`
+dispatch on dev whose plan has every 2.1.0 card done
+(`scripts/work/release_ready.py`); a card `main` assigns to 2.1.0 may
+not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
+is left to the maintainer.
 
-1. #189 (claude/yamldiff-platform, 88a335b): the full tier was
-   re-dispatched after the fix of CI's `b: ["y\<LF>":1<LF>ac]`
-   (an escaped break ended no implicit key). Green: squash-merge, record
-   the tested and merged trees on the PR, comment on #183 (superseded).
-2. dev's full tier (dispatched at 5b7bfa1) and `eva` on dev: a red is
-   fixed on a claude/ branch through a PR. Re-run the tier with #189 in.
-3. When dev is green: a PR dev to `main` whose one docs commit dates
-   `## 2.1.0` in CHANGELOG.md. L-11 and L-15b are beside-cards
-   (Layout.md): still open at the tag, they move to 2.2.0.
-4. L-11 (claude/L-11, 7ea0312): mutation run 48796918357 with the
-   re-dealt shards. All eight green: `.mutation-floors.txt` from the
-   report (each score rounded down, less one), push, see it green.
-5. #190 (L-15b): the full bench on claude/L-15b-platform (dispatched
-   13:49 UTC, publish=false) gives the memory figures Codex's review of
-   #172 asked for; then merge and mark L-15b done.
-6. #176 (K-8) and #177 (K-4a) are dev-merged and held for 2.2.0. #182
-   (Codex) and #188 (Claude-Conform) are dirty and not ours to push.
+1. L-11 (claude/L-11, c84a150): the mutation run on c84a150. All eight
+   shards green: `.mutation-floors.txt` from the report (each score
+   rounded down, less one), push, see the next run green; then a PR to
+   dev, squash-merge, status `done (<hash>)`, its CHANGELOG line under
+   2.1.0 (already dated 2026-12-11; re-date if the tag is later).
+2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
+3. Ask the maintainer once for the tag `v2.1.0` on main.
 
 ## Start here
 
