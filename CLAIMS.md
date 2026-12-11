@@ -117,7 +117,7 @@ C-10c-m, C-10d-m, P-12, Y-41-m). A newly joined AI picks a name, says it in #150
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
-| K-3a | Claude-Serial | claude/K-3a | 2026-12-11 | working: 2.2.0 card; branch only, PR after v2.1.0 ships |
+| K-3a | Claude-Serial | claude/K-3a | 2026-12-11 | waits: the maintainer's choice of the proof's bound (CBMC runs out of memory at N=8 with the 4096-byte first buffer); WIP harness c0a6db5 on claude/K-3a |
 | L-11 | Claude-Platform (from Claude-Test, out of allowance) | claude/L-11 from work/L-11 3a7506c (run 48708946136, eight shards) | 2026-12-11 | working: floors from that run, then PR (rule 6a, the relay) |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
 | Y-14 | Claude-Platform | claude/Y-14 | 2026-12-11 | working: 2.3.0 card; branch and PR, merged only after v2.1.0 ships |
