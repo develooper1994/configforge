@@ -390,7 +390,7 @@ of a card's CI.
 | 95 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.2.0 | large | L-3b | open |
 | 96 | [L-14b](plan/L-tools-2.md#l-14b) EVA over the float printer: `cf_gen_digits` and `cf_f64_to_text` | 2.2.0 | large | [L-14a](plan/L-tools-2.md#l-14a) | waits: [L-14a](plan/L-tools-2.md#l-14a) |
 | 97 | [Y-48](plan/Y-asked.md#y-48) Compression, measured first: the library's own numbers on this repository's configuration files | 2.3.0 | small | nothing | open |
-| 98 | [Y-15a](plan/Y-asked.md#y-15a) `lib/compress`: the two interfaces `cf_packer` and `cf_unpacker`, their options with the method's own defaults, the one-call `cf_pack` and `cf_unpack`, and a test backend | 2.3.0 | large | [Y-14](plan/Y-asked.md#y-14), [K-9b](plan/K-correctness.md#k-9b) | waits: [Y-14](plan/Y-asked.md#y-14) |
+| 98 | [Y-15a](plan/Y-asked.md#y-15a) `lib/compress`: the two interfaces `cf_packer` and `cf_unpacker`, their options with the method's own defaults, the one-call `cf_pack` and `cf_unpack`, and a test backend | 2.3.0 | large | [Y-14](plan/Y-asked.md#y-14), [K-9b](plan/K-correctness.md#k-9b) | open |
 | 99 | [Y-15b](plan/Y-asked.md#y-15b) Streaming `cf_unpacker` and `cf_packer`, and `cf_unpack_chain` | 2.3.0 | large | [Y-15a](plan/Y-asked.md#y-15a) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
 | 100 | [Y-16](plan/Y-asked.md#y-16) gzip through zlib: CF_WITH_ZLIB | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
 | 101 | [Y-17](plan/Y-asked.md#y-17) zstd through libzstd: CF_WITH_ZSTD | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16) | waits: [Y-16](plan/Y-asked.md#y-16) |
@@ -400,7 +400,7 @@ of a card's CI.
 | 105 | [Y-23-m](plan/Y-asked.md#y-23-m) zstd dictionaries on a source | 2.3.0 | medium | [Y-18](plan/Y-asked.md#y-18), [Y-20](plan/Y-asked.md#y-20) | waits: [Y-18](plan/Y-asked.md#y-18) |
 | 106 | [Y-19](plan/Y-asked.md#y-19) `configforge codec` through the layer, and a bomb corpus | 2.3.0 | small | [Y-18](plan/Y-asked.md#y-18) | waits: [Y-18](plan/Y-asked.md#y-18) |
 | 107 | [Y-49](plan/Y-asked.md#y-49) `configforge codec train`: a zstd dictionary from a directory of files | 2.3.0 | small | [Y-23-m](plan/Y-asked.md#y-23-m), [Y-19](plan/Y-asked.md#y-19), [Y-17](plan/Y-asked.md#y-17) | parked: steps are written when the card opens |
-| 108 | [Y-14](plan/Y-asked.md#y-14) Compressed input by the program's own zlib: the D-103 recipe, a Guide section and an example | 2.3.0 | small | nothing | open |
+| 108 | [Y-14](plan/Y-asked.md#y-14) Compressed input by the program's own zlib: the D-103 recipe, a Guide section and an example | 2.3.0 | small | nothing | done (5362869) |
 | 109 | [G-11](plan/G-guides.md#g-11) A Guide section "Small files", and what the CBOR writer does and does not promise | 2.3.0 | small | [Y-20](plan/Y-asked.md#y-20), [Y-48](plan/Y-asked.md#y-48) | waits: [Y-20](plan/Y-asked.md#y-20) |
 | 110 | [Y-20](plan/Y-asked.md#y-20) Writing: cf_pack, deterministic gzip and zstd, `convert --compress`, a compressed image | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), [Y-19](plan/Y-asked.md#y-19), [F-1b](plan/F-files.md#f-1b) | waits: [Y-16](plan/Y-asked.md#y-16) |
 | 111 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | parked: when asked |

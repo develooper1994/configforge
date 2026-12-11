@@ -498,7 +498,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: nothing
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (5362869)
 * **decided**:
   * **The recipe** is D-103's: a composed codec of a base codec and a repair (`CF_WITH_COMPOSE`, `cmake/ConfigForgeOptions.cmake:19`). The repair is a function the program supplies: it receives the compressed bytes and returns the text. The example inflates with the program's own `zlib` (`inflateInit2(&zs, 16 + MAX_WBITS)` for gzip), checking the output against a limit the program chooses (the example uses 1 MiB and says why: it is the program's bound, not the library's; Y-15's bound replaces it).
   * **Named only, read only, no shared bound** (research section 4.1): the Guide says so in one sentence each, and names `lib/compress` (Y-15a) as the layer that detects and bounds.
@@ -972,7 +972,7 @@ answer under "Organiser's answers"). Both are copied into
   7. Format (`python scripts/work/work.py format`), codemap last; ACCEPT; commit `Y-48: compression measured on this repository's own files`.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS (the test runs where Python does; the real run is Linux's); ACCEPT-CI; `ctest --preset default -R bench.compress_sizes` exit 0; section 8.6 holds every column for at least the all-files row.
 * **stop if**: no machine the card can use has `zstd` (the numbers for zstd are the point: report it); `configforge-codec` refuses most of the corpus (fewer than half of the files read: report which formats); three failures of the same step.
-* **docs**: `CHANGELOG.md` under "## 2.3.0 — unreleased", "### Added": "`scripts/bench/compress_sizes.py` and `docs/research/compression.md` section 8.6: gzip, zstd, a dictionary and CBOR measured on this repository's own configuration files (Y-48)"; no decision, no Roadmap change.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`scripts/bench/compress_sizes.py` and `docs/research/compression.md` section 8.6: gzip, zstd, a dictionary and CBOR measured on this repository's own configuration files (Y-48)"; no decision, no Roadmap change.
 * **notes**: empty.
 
 <a id="y-49"></a>
@@ -994,7 +994,7 @@ answer under "Organiser's answers"). Both are copied into
 * **steps**: written when the card opens.
 * **accept**: written when the card opens.
 * **stop if**: written when the card opens.
-* **docs**: `docs/Tools.md`, `docs/Guide.md`, `CHANGELOG.md` under "## 2.3.0 — unreleased".
+* **docs**: `docs/Tools.md`, `docs/Guide.md`, `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release).
 * **notes**: empty.
 
 <a id="y-50-m"></a>

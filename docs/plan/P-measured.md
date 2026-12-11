@@ -531,5 +531,5 @@ Left out on purpose, with the reason:
 * **steps**: written when the card opens, after P-13's table exists and the readers' cells are known from P-3.
 * **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the equality tests in a build with `CF_WITH_SIMD=ON`.
 * **stop if**: P-13's table shows no operation passing D-169's rule (close the card with nothing wired and say so); a SIMD form differs from the scalar one on a length or an offset the check covers.
-* **docs**: `CHANGELOG.md` under "## 2.7.0 — unreleased", "### Added" (if anything is wired); `docs/Performance.md`; `docs/Roadmap.md` ("The vector library carried further").
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added" (if anything is wired); `docs/Performance.md`; `docs/Roadmap.md` ("The vector library carried further").
 * **notes**: empty.
