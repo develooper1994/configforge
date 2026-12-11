@@ -79,8 +79,9 @@ def utc(ts=None):
 
 # ---- the documents --------------------------------------------------------
 
-def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False):
-    """Writes the documents of `sizes` into `docs`; {file: (bytes, fnv)}."""
+def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False, libconfig=()):
+    """Writes the documents of `sizes` into `docs`; {file: (bytes, fnv)}. The
+    `mixed` document of each size in `libconfig` is converted for libconfig too."""
     os.makedirs(docs, exist_ok=True)
     lines = {}
     for s in sizes:
@@ -95,8 +96,26 @@ def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False):
         for ln in r.stdout.splitlines():
             name, n, fnv = ln.split()
             lines[name] = (int(n), fnv)
-    convert_libconfig(docs, sizes)
+    if libconfig:
+        convert_libconfig(docs, libconfig)
     return lines
+
+
+def libconfig_sizes(args, adapters, sizes):
+    """The sizes whose `mixed` document libconfig will read in this run: none
+    for a quick run (ConfigForge only), when libconfig is not chosen or has no
+    adapter, and none above its settings.json max_mib. The conversion of a
+    256 MiB document is minutes of work no cell would use (#172)."""
+    if args.scope == "quick":
+        return []
+    only = [x for x in (args.only or "").split(",") if x]
+    skip = [x for x in (getattr(args, "skip", "") or "").split(",") if x]
+    names = [a["adapter"] for a in adapters if a["lib"] == "libconfig"
+             and (not only or a["lib"] in only) and a["lib"] not in skip]
+    if not names:
+        return []
+    cap = load_json("settings.json")["libraries"].get("libconfig", {}).get("max_mib")
+    return [s for s in sizes if cap is None or s <= cap]
 
 
 def convert_libconfig(docs, sizes):
@@ -380,8 +399,10 @@ def check_touch(compare, cfbench, work):
     """Every adapter of a format gives ConfigForge's counters on every 1 MiB
     document it can read (bench.touch)."""
     docs = os.path.join(work, "docs1")
-    emit_docs(cfbench, docs, [1])
     adapters = adapters_of(compare)
+    # libconfig's counters are checked against the JSON twin: it opts in
+    emit_docs(cfbench, docs, [1],
+              libconfig=[1] if any(a["lib"] == "libconfig" for a in adapters) else [])
     settings = load_json("settings.json")["libraries"]
     bad = 0
     for f in sorted(os.listdir(docs)):
@@ -541,7 +562,8 @@ def main(argv):
     if args.lookup_only:
         need = [16]
     emit_docs(args.cfbench, docs, need, lookup=args.scope == "full",
-              lookup_only=args.lookup_only)
+              lookup_only=args.lookup_only,
+              libconfig=libconfig_sizes(args, adapters, need))
     lookup_adapters = (
         {(ad["adapter"], ad["format"]) for ad in adapters_of(compare, "--list-lookup")}
         if args.scope == "full" else ()

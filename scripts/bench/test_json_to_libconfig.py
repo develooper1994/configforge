@@ -16,6 +16,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import json_to_libconfig as conv
+import run
 
 
 class ConvertTest(unittest.TestCase):
@@ -82,6 +83,50 @@ class ConvertTest(unittest.TestCase):
             with open(dst, encoding="utf-8", newline="") as f:
                 self.assertEqual(f.read(), "# dropped nulls: 0\na = 1;\n")
 
+
+
+LIBS = [{"lib": "configforge", "adapter": "configforge", "format": "json"},
+        {"lib": "libconfig", "adapter": "libconfig", "format": "libconfig"}]
+
+
+class Args:
+    def __init__(self, scope, only="", skip=""):
+        self.scope, self.only, self.skip = scope, only, skip
+
+
+class LibconfigSizesTest(unittest.TestCase):
+    """Only a run that will read libconfig's document converts it (#172)."""
+
+    def test_quick_converts_nothing(self):
+        self.assertEqual(run.libconfig_sizes(Args("quick"), LIBS, [1, 4]), [])
+
+    def test_full_stops_at_the_cap(self):
+        self.assertEqual(run.libconfig_sizes(Args("full"), LIBS, [1, 16, 256]), [1, 16])
+
+    def test_skipped_or_not_chosen(self):
+        self.assertEqual(run.libconfig_sizes(Args("full", skip="libconfig"), LIBS, [16]), [])
+        self.assertEqual(run.libconfig_sizes(Args("full", only="configforge"), LIBS, [16]), [])
+        self.assertEqual(run.libconfig_sizes(Args("full", only="libconfig"), LIBS, [1]), [1])
+
+    def test_no_libconfig_adapter(self):
+        self.assertEqual(run.libconfig_sizes(Args("full"), LIBS[:1], [1, 16]), [])
+
+    def test_emit_docs_converts_only_what_it_is_given(self):
+        called = []
+        saved = run.convert_libconfig, run.sh
+        run.convert_libconfig = lambda docs, sizes: called.append(list(sizes))
+
+        class Done:
+            returncode, stdout, stderr = 0, "", ""
+
+        run.sh = lambda cmd: Done()
+        try:
+            with tempfile.TemporaryDirectory() as docs:
+                run.emit_docs("cf_bench", docs, [1, 4])
+                run.emit_docs("cf_bench", docs, [1, 16], libconfig=[1, 16])
+        finally:
+            run.convert_libconfig, run.sh = saved
+        self.assertEqual(called, [[1, 16]])
 
 if __name__ == "__main__":
     unittest.main()

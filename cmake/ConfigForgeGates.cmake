@@ -155,6 +155,11 @@ function(configforge_add_gates tgt)
       NAME bench.lead
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_lead.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # libconfig's converter and the choice of what run.py converts (L-15b).
+    add_test(
+      NAME bench.libconfig
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_json_to_libconfig.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # README.md's "How fast" block is what scripts/bench/lead.py writes from
     # bench/lead.json (P-12, D-168). On every system: the card's ACCEPT runs
     # it on Windows too.
