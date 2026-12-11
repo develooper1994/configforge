@@ -310,8 +310,8 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->keylen = keylen;
     r->seq    = ks->ncand;
 
-    r->cand.source  = source;
-    r->cand.flags   = flags;
+    r->cand.source = source;
+    r->cand.flags  = flags;
     if (ks->expr_on && (flags & CF_CAND_AUTHORED) != 0) {
         r->cand.flags |= CF_CAND_EXPR;
     }

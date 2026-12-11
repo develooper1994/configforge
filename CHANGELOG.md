@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `${= ...}` simple expressions in strings, off by default (Y-41-m, D-228).
 - `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m).
 - The README's speed lines are written by `scripts/bench/lead.py` from the weekly benchmark's numbers, wins first and losses after (D-168, P-12).
 - `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).

@@ -250,9 +250,9 @@ static cf_bool parse_sum(expr_state* x, expr_val* out);
 /* A number: an optional '-', digits, and a point or an exponent for a
    real. The position is at its first byte. */
 static cf_bool parse_number(expr_state* x, expr_val* out) {
-    size_t start = x->pos;
-    size_t i     = x->pos;
-    cf_bool real = CF_FALSE;
+    size_t  start = x->pos;
+    size_t  i     = x->pos;
+    cf_bool real  = CF_FALSE;
 
     if (x->s[i] == '-') {
         ++i;
@@ -281,8 +281,9 @@ static cf_bool parse_number(expr_state* x, expr_val* out) {
             i = k;
         }
     }
-    if (i < x->n && (x->s[i] == '.' || x->s[i] == '_' || (x->s[i] >= 'a' && x->s[i] <= 'z') ||
-                     (x->s[i] >= 'A' && x->s[i] <= 'Z'))) {
+    if (i < x->n &&
+        (x->s[i] == '.' || x->s[i] == '_' || (x->s[i] >= 'a' && x->s[i] <= 'z') ||
+         (x->s[i] >= 'A' && x->s[i] <= 'Z'))) {
         return fail(x, i, "a number followed by a character that is not an operator");
     }
     if (real != CF_FALSE) {

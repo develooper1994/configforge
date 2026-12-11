@@ -723,9 +723,9 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
 
     cf_file_source_options_init(&o);
     return builder_file(b, name, rank, path, format, flags, &o,
-                        cfi_path_is_cfx(path)
-                            ? (CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)
-                            : CF_EXT_REF);
+                        cfi_path_is_cfx(path) ? (CF_EXT_REF | CF_EXT_INCLUDE |
+                                                 CF_EXT_IMPORT | CF_EXT_EXPR)
+                                              : CF_EXT_REF);
 }
 
 /* The options a caller's struct holds, member by member as far as its size
@@ -866,7 +866,8 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
         cf_file_source_options o;
 
         cf_file_source_options_init(&o);
-        builder_include(b, &o, CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR);
+        builder_include(b, &o,
+                        CF_EXT_REF | CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR);
     }
     return CF_TRUE;
 }

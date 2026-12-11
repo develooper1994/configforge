@@ -23,7 +23,8 @@ static int  err_reason;
 
 /* `body` as a TOML file read with `ext` on (and `max_ops`), the keys the
    cases look at defined. NULL, with the message kept, when it is refused. */
-static cf_config* load(const char* body, unsigned ext, size_t max_ops, const char* name) {
+static cf_config* load(const char* body, unsigned ext, size_t max_ops,
+                       const char* name) {
     static cf_error        err = CF_ERROR_INIT;
     cf_file_source_options o;
     cf_builder*            b = cf_build(NULL);
@@ -97,7 +98,8 @@ static void test_values(void) {
         cf_config_free(c);
     }
     c = load("r = \"${= 1 + 0.5e1}\"\n", CF_EXT_EXPR, 256, "a.toml");
-    check(c != NULL && cf_get_real(c, "r", 0.0) == 6.0, "an int and a real give a real");
+    check(c != NULL && cf_get_real(c, "r", 0.0) == 6.0,
+          "an int and a real give a real");
     if (c != NULL) {
         cf_config_free(c);
     }
@@ -145,16 +147,18 @@ static void test_in_text(void) {
 
 static void test_refusals(void) {
     static char body[4096];
-    int   i;
-    char* p;
+    int         i;
+    char*       p;
 
     refused("n = \"${= 7 / 2}\"\n", "remainder", "7 / 2 leaves a remainder");
     refused("s = \"${= 'a' + 1}\"\n", "cannot add text and int", "text and a number");
-    refused("s = \"${= 'a' * 2}\"\n", "does not apply to text", "other operators on text");
+    refused("s = \"${= 'a' * 2}\"\n", "does not apply to text",
+            "other operators on text");
     refused("n = \"${= 1 / 0}\"\n", "division by zero", "division by zero");
     refused("r = \"${= 1.0 / 0}\"\n", "division by zero", "real division by zero");
     refused("big = \"${= 9223372036854775807 + 1}\"\n", "integer overflow", "overflow");
-    refused("big = \"${= 4611686018427387904 * 2}\"\n", "integer overflow", "overflow *");
+    refused("big = \"${= 4611686018427387904 * 2}\"\n", "integer overflow",
+            "overflow *");
     refused("r = \"${= 1e308 * 10}\"\n", "not a finite number", "not finite");
     refused("n = \"${= 1 +}\"\n", "column", "a syntax error names the column");
     refused("n = \"${= 1 + 2\"\n", "no closing", "no closing brace");
@@ -162,8 +166,8 @@ static void test_refusals(void) {
     refused("s = \"${= 'abc}\"\n", "no closing", "no closing quote");
     /* a sensitive key's message holds no operand */
     {
-        cf_config* c = load("secret = \"${= 'hunter2' + 1}\"\n", CF_EXT_EXPR, 256,
-                            "bad.toml");
+        cf_config* c =
+            load("secret = \"${= 'hunter2' + 1}\"\n", CF_EXT_EXPR, 256, "bad.toml");
 
         check(c == NULL, "a sensitive key's bad expression is refused");
         check(strstr(err_text, "hunter2") == NULL, "and does not quote its operands");
@@ -220,7 +224,7 @@ static void test_off(void) {
 
 static void test_double_extension(void) {
     cf_config*  c;
-    cf_builder* b = cf_build(NULL);
+    cf_builder* b   = cf_build(NULL);
     cf_error    err = CF_ERROR_INIT;
 
     check(spill(D "app.cfx.toml", "n = \"${= 8000 + 80}\"\n"), "wrote app.cfx.toml");

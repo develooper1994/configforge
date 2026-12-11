@@ -186,8 +186,8 @@ static size_t expr_extent(const char* p, size_t n, size_t start) {
    0 at the end; -1 for a "${" that names no key. "$${" is skipped. With
    `expr` (the `expr` extension is on for the value) a "${=" is 2, *i past
    its "=": the references in the expression follow as references. */
-static int ref_next(const char* p, size_t n, size_t* i, const char** name,
-                    size_t* nlen, cf_bool expr) {
+static int ref_next(const char* p, size_t n, size_t* i, const char** name, size_t* nlen,
+                    cf_bool expr) {
     while (*i + 1 < n) {
         size_t k = *i;
 
@@ -452,8 +452,8 @@ enum {
 static int expand_expr(cf_keyspace* ks, const char* p, size_t from, size_t close,
                        const char** res, size_t* rn, char* why, size_t wcap,
                        size_t* col) {
-    char*  buf = NULL;
-    size_t len = 0;
+    char*  buf  = NULL;
+    size_t len  = 0;
     size_t ecol = 0;
     int    pass;
 
@@ -469,7 +469,7 @@ static int expand_expr(cf_keyspace* ks, const char* p, size_t from, size_t close
         while (i < close) {
             if (p[i] == '$' && i + 2 < close && p[i + 1] == '$' && p[i + 2] == '{') {
                 if (buf != NULL) {
-                    buf[j] = '$';
+                    buf[j]     = '$';
                     buf[j + 1] = '{';
                 }
                 j += 2;

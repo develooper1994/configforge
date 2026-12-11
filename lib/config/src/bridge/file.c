@@ -675,11 +675,11 @@ void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max
     file_state* st = file_state_of(s);
 
     if (st != NULL) {
-        st->inc.extensions = extensions;
-        st->inc.max_depth  = max_depth;
+        st->inc.extensions   = extensions;
+        st->inc.max_depth    = max_depth;
         st->inc.expr_max_ops = expr_max_ops;
-        st->inc.root       = root;
-        st->inc.loader     = loader;
+        st->inc.root         = root;
+        st->inc.loader       = loader;
     }
 }
 

@@ -556,7 +556,7 @@ impl Builder {
 
     /// A file whose `$include` and `$import` members read other files
     /// (D-228; experimental in 2.1). `extensions` names what is on, as
-    /// `cf_extensions_parse` reads it ("include,import", "all"); `root`
+    /// `cf_extensions_parse` reads it ("include,import", "expr", "all"); `root`
     /// is the directory the loader may reach (the file's own by default)
     /// and `max_depth` how deep includes nest (0: unlimited; 16 is the
     /// library's default). A name that is not an extension is the error
@@ -1486,6 +1486,35 @@ mod include_tests {
         assert_eq!(cfg.text("host").as_deref(), Some("h"));
 
         // off by default: the same file is refused
+        let off = Builder::new()
+            .define(Def::int("port").default_int(1))
+            .file("app", rank::USER_FILE, app, 0, None)
+            .create();
+        assert!(off.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod expr_tests {
+    use super::{rank, Builder, Def};
+
+    #[test]
+    fn an_expression_is_evaluated_when_the_extension_is_on() {
+        let dir = std::env::temp_dir().join(format!("cf_rust_expr_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let app = dir.join("app.toml");
+        std::fs::write(&app, "port = \"${= 8000 + 80}\"\n").unwrap();
+        let app = app.to_str().unwrap();
+
+        let cfg = Builder::new()
+            .define(Def::int("port").default_int(1))
+            .file_with("app", rank::USER_FILE, app, 0, "expr", None, 16)
+            .create()
+            .unwrap();
+        assert_eq!(cfg.int("port", -1), 8080);
+
+        // off by default: a "${=" is refused as before
         let off = Builder::new()
             .define(Def::int("port").default_int(1))
             .file("app", rank::USER_FILE, app, 0, None)

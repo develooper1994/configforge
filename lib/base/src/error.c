@@ -55,13 +55,13 @@ const char* cf_reason_name(int reason) {
 
 /* One entry a reason, indexed by its value, in the order of cf_reason.def. */
 static const char* const severity_of[] = {
-    "none",    "error",   "error",   "error",   "error",   "error",  "error",
-    "error",   "warning", "warning", "warning", "error",   "error",  "error",
+    "none",    "error",   "error",   "error",   "error",   "error",   "error",
+    "error",   "warning", "warning", "warning", "error",   "error",   "error",
     "warning", "error",   "error",   "error",   "warning", "warning", "error"};
 
 static const char* const weakness_of[] = {
-    "",        "", "CWE-176", "", "", "",        "", "", "CWE-674", "CWE-770",
-    "CWE-400", "", "",        "", "", "CWE-694", "", "", "",        "", ""};
+    "", "", "CWE-176", "", "",        "", "", "", "CWE-674", "CWE-770", "CWE-400",
+    "", "", "",        "", "CWE-694", "", "", "", "",        ""};
 
 /* A reason added to cf_reason.def without a row here stops the build. */
 typedef char cf_reason_severity_size[(sizeof severity_of / sizeof severity_of[0] ==

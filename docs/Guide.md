@@ -1006,6 +1006,31 @@ binding and `gen build --extensions` use.
 C++ has `Builder::fileWithOptions(name, rank, path, "include,import", root, maxDepth)`
 and Rust `Builder::file_with(..., "include,import", root, max_depth)`.
 
+### Simple expressions
+
+With the `expr` extension on (`cf_extensions_parse("expr", ...)`, `CF_EXT_EXPR`, or a
+file named `app.cfx.toml`) a string value that holds `${= expression}` is evaluated, so
+the file stays valid TOML, JSON or YAML:
+
+```toml
+port = "${= 8000 + 80}"                              # the integer 8080
+url  = "http://${host}:${= ${base.port} + 80}/"      # a text
+```
+
+* **What it knows.** Integers, reals, texts in single quotes (a doubled quote writes
+  one), parentheses, unary `-` and `+ - * /` with the usual precedence. `+` joins two
+  texts. No functions, loops or conditions: for more, use CUE, Pkl, Jsonnet or Dhall in
+  front of the library.
+* **Types.** int and int give int (`7 / 2` is refused, `7.0 / 2` is 3.5); an int and a
+  real give a real; a text and a number are refused (`cannot add text and int`).
+  A value that is only one expression is typed by the key's definition.
+* **Bounds.** `expr_max_ops` (256 by default, 0 unlimited) bounds the operations of one
+  expression; overflow, division by zero and a non-finite real are `CF_E_CONVERT`, with
+  the reason `expression`, the key, the place and the column. A sensitive key's error
+  quotes nothing.
+* **Off by default.** Without the extension a `${=` is read as before: a reference to a
+  key `=...`, refused by the key rules. `$${=` is a literal.
+
 ### Files in another encoding
 
 Inside the library every text is UTF-8 (D-108). A file written in another

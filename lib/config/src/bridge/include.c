@@ -1000,9 +1000,9 @@ void cf_file_source_options_init(cf_file_source_options* o) {
         return;
     }
     memset(o, 0, sizeof *o);
-    o->size       = sizeof *o;
-    o->extensions = CF_EXT_REF;
-    o->max_depth  = 16;
+    o->size         = sizeof *o;
+    o->extensions   = CF_EXT_REF;
+    o->max_depth    = 16;
     o->expr_max_ops = 256;
 }
 
