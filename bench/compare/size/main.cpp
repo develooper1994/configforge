@@ -18,7 +18,8 @@ int main() {
                         {"toml", "a = 1\nb = \"xy\"\nc = [1, 2.5]\n"},
                         {"cbor", std::string("\xa2\x61\x61\x01\x61\x62\x62xy", 9)},
                         {"ini", "[s]\na = 1\nb = xy\n"},
-                        {"xml", "<r><a>1</a><b>xy</b><c>1</c></r>"}};
+                        {"xml", "<r><a>1</a><b>xy</b><c>1</c></r>"},
+                        {"libconfig", "a = 1;\nb = \"xy\";\nc = (1, 2.5, true);\n"}};
     Touch     t;
     for (const Adapter* a : cfb_registry())
         for (const Doc& d : docs)

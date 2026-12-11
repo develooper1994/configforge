@@ -338,8 +338,8 @@ MSVC and Clang are judged by CI and a later run: only GCC is in this table.
 A reader that is faster than itself last month is not shown to be fast;
 one that is faster than what a user would otherwise pick is. `bench/compare/`
 reads the same documents through ConfigForge and through yyjson, simdjson,
-RapidJSON, cJSON, libyaml, rapidyaml, tomlc17, toml++, tinycbor, expat and
-inih, under one set of flags and the same work, and reports speed,
+RapidJSON, cJSON, libyaml, rapidyaml, tomlc17, toml++, tinycbor, expat,
+inih and libconfig, under one set of flags and the same work, and reports speed,
 instructions, peak memory and code size (D-111). Later cards, P-2 and P-3
 and the SWAR and SIMD backend, are held to the numbers it produces.
 
@@ -457,8 +457,9 @@ the weekly benchmark.
 JSON5, JSONC, `.properties`, dotenv and TLV: no library was found whose
 job is the same. pugixml (a DOM for XML), libfyaml (which ConfigForge can
 use as a backend, D-62) and libcbor (a tree, a different interface) are
-a second round. Whole configuration libraries (lookup time, libconfig)
-are another comparison, in the Roadmap.
+a second round. libconfig reads only the `mixed` document, converted from
+JSON to its own syntax (`scripts/bench/json_to_libconfig.py`): the other
+documents hold a value it has no type for or a shape its syntax cannot say.
 
 The XML row cannot be a win: ConfigForge's XML reader is expat (D-23)
 with the layer's own handlers and flattening on top, so its line is

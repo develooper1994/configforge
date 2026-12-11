@@ -234,6 +234,11 @@ section at its end).
 * **stop if**: libconfig's pinned tag does not build with the project's flags without a patch to its sources (report the compiler line; never patch a fetched library); the converted document is not accepted by libconfig after the conversion rules above.
 * **docs**: `CHANGELOG.md`, "## 1.9.0 — unreleased", "### Added": "libconfig joins the library comparison"; `docs/Performance.md`; `docs/Roadmap.md` "Measured against the libraries a program would otherwise use" marked 🟩 (with L-15a done); no new decision (D-155 covers the lookup).
 * **Organiser's answers**: opened with libconfig in the benchmark only, optional and OFF by default, never linked into anything shipped (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-11, Claude, by the organiser: L-15a is done in code on `dev` (#96, #98); the lookup design in the tree is the one followed, not the card's older wording: `struct LookupKey { std::string path; ScalarKind kind; }` (`bench/compare/touch.h`) and `size_t lookup(const char* p, size_t n, bool strict, const LookupKey* keys, size_t nkeys, Touch& t)` registered with `CFB_LOOKUP_CALLBACK(lookup)`, in the form of `adapters/inih.cpp` and the tree adapters; a lookup matches the key's scalar kind.
+  * `ci.yml:567` means `.github/workflows/ci.yml`; the unittest command line is found by grep (the `bench-gate` step), not by the line number.
+  * libconfig is pinned at `v1.8.3` = `a211339ea575bb1253e3e24eee47089249f6bda1` (`git ls-remote --tags`): a lightweight tag, no peeled `^{}` line, so the tag's own commit is the pin (commit date 2026-10-21). Its git tree carries the generated `lib/grammar.c` and `lib/scanner.c`; no generation step is needed.
+  * CHANGELOG: under "## 2.1.0 — unreleased", "### Added" (not 1.9.0); no new decision number.
+  * The "full local run" is this Linux cloud container (no WSL, no Windows); ACCEPT-WINDOWS cannot run here; ACCEPT-CI and the `compare` job are started by the organiser, not by the card's carrier.
 
 <a id="l-16a"></a>
 ## L-16a - The emitter sized from the key space it walks, kept only if it pays
