@@ -205,8 +205,8 @@ if(CF_WITH_YAML)
     target_compile_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     target_link_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     # name and whether the run aborts; the inputs are in yamldiff_rules/
-    foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 ubreak.alone:0
-                          anchor.alone:0 flowq.alone:0 last.alone:0)
+    foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 flowc:1 ubreak.alone:0
+                          anchor.alone:0 flowq.alone:0 flowc.alone:0 last.alone:0)
       string(REPLACE ":" ";" parts "${case}")
       list(GET parts 0 name)
       list(GET parts 1 fails)
@@ -218,6 +218,12 @@ if(CF_WITH_YAML)
       set_tests_properties(fuzz.yamldiff.rules.${name} PROPERTIES LABELS fuzz
                                                                   WILL_FAIL ${fails})
     endforeach()
+    # the verdict on a scan side's copy, the readers left out: a copy too
+    # large to compare is a difference, so the scan side waives nothing
+    add_executable(yamldiff_verdict_test yamldiff_verdict_test.c)
+    configforge_apply_analysis(yamldiff_verdict_test)
+    add_test(NAME fuzz.yamldiff.rules.verdict COMMAND yamldiff_verdict_test)
+    set_tests_properties(fuzz.yamldiff.rules.verdict PROPERTIES LABELS fuzz)
   else()
     message(STATUS "fuzz.yamldiff: libyaml not found, not built")
   endif()

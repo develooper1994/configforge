@@ -34,5 +34,7 @@ tinycbor cbor strict invalid-utf8=refuse duplicate-key=read int-past-int64=read 
 tinycbor cbor loose invalid-utf8=read duplicate-key=read int-past-int64=read truncated=refuse trailing-text=read nesting-100=read lone-surrogate=read nul-in-string=read
 inih ini strict invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
 inih ini loose invalid-utf8=read duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=n/a nul-in-string=read
+libconfig libconfig strict
+libconfig libconfig loose
 expat xml strict invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse
 expat xml loose invalid-utf8=refuse duplicate-key=read int-past-int64=n/a truncated=refuse trailing-text=refuse nesting-100=read lone-surrogate=refuse nul-in-string=refuse

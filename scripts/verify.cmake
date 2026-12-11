@@ -618,7 +618,7 @@ foreach(x ${EXTRA})
       configforge_read_version(this_version)
       execute_process(
         COMMAND ${GIT_EXE} describe --tags --abbrev=0 --match "v*" --exclude
-                "v${this_version}"
+                "v${this_version}" --exclude "v*-rc.*"
         WORKING_DIRECTORY "${REPO}"
         OUTPUT_VARIABLE ABI_BASE
         OUTPUT_STRIP_TRAILING_WHITESPACE)

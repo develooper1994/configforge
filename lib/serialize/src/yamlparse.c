@@ -988,7 +988,9 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     if (c == '"' || c == '\'') {
         ++q;
         while (q < e && !yp_brk(*q)) {
-            if (c == '"' && *q == '\\' && q + 1 < e) {
+            if (c == '"' && *q == '\\' && q + 1 < e && !yp_brk(q[1])) {
+                /* an escaped line break ends the line all the same: an
+                   implicit key is on one line (YAML 1.2.2 7.4.2) */
                 q += 2;
                 continue;
             }
@@ -1006,22 +1008,43 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     }
     if (c == '[' || c == '{') {
         int depth = 0;
+        int start = 0; /* at the start of a node: a quote opens a scalar */
         while (q < e && !yp_brk(*q)) {
+            if (*q == '#' && (start || yp_blank(q[-1]))) {
+                /* A comment ends the line, so the flow goes on past it; a
+                   '#' that starts a node is the reader's to refuse. */
+                return NULL;
+            }
             if (*q == '[' || *q == '{') {
                 ++depth;
+                start = 1;
             } else if (*q == ']' || *q == '}') {
                 if (--depth == 0) {
                     *json = 1;
                     return q + 1;
                 }
-            } else if (*q == '"' || *q == '\'') {
+                start = 0;
+            } else if (*q == ',' ||
+                       (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1])))) {
+                start = 1;
+            } else if ((*q == '"' || *q == '\'') && start) {
+                /* A quote inside a plain scalar is part of it (7.3.3). */
                 int qc = (unsigned char)*q++;
-                while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
-                    q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                for (;;) {
+                    while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
+                        q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                    }
+                    if (q >= e || yp_brk(*q)) {
+                        return NULL;
+                    }
+                    if (qc != '\'' || q + 1 >= e || q[1] != '\'') {
+                        break;
+                    }
+                    q += 2; /* '' is a quote inside single quotes */
                 }
-                if (q >= e || yp_brk(*q)) {
-                    return NULL;
-                }
+                start = 0;
+            } else if (!yp_blank(*q)) {
+                start = 0;
             }
             ++q;
         }
@@ -1227,6 +1250,12 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
         if (y->p < y->end && *y->p == close) {
             ++y->p;
             break;
+        }
+        if (y->p < y->end && *y->p == '#') {
+            /* yp_flow_skip reads a comment only after white space (YAML
+               1.2.2 6.6), so a '#' here is glued to the node before it */
+            return yp_fail(y, CF_REASON_SYNTAX,
+                           "a comment needs white space before it");
         }
         return yp_fail(y, CF_REASON_SYNTAX,
                        map ? "expected ',' or '}'" : "expected ',' or ']'");

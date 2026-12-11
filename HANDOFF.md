@@ -3,6 +3,23 @@
 Initial snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
+## Claude-Platform's queue (2026-12-11 18:45 UTC)
+
+The maintainer wants everything up to the 2.1.0 tag done without them.
+`promote.yml` fast-forwards `main` by itself after a green `ci full`
+dispatch on dev whose plan has every 2.1.0 card done
+(`scripts/work/release_ready.py`); a card `main` assigns to 2.1.0 may
+not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
+is left to the maintainer.
+
+1. L-11 (claude/L-11, c84a150): the mutation run on c84a150. All eight
+   shards green: `.mutation-floors.txt` from the report (each score
+   rounded down, less one), push, see the next run green; then a PR to
+   dev, squash-merge, status `done (<hash>)`, its CHANGELOG line under
+   2.1.0 (already dated 2026-12-11; re-date if the tag is later).
+2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
+3. Ask the maintainer once for the tag `v2.1.0` on main.
+
 ## Start here
 
 1. Fetch `origin` and check `git status -sb` and the heads of `origin/dev`

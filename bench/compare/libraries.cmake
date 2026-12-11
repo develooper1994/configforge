@@ -28,7 +28,8 @@ set(CFB_LIB_NAMES
     tomlc17
     tomlpp
     tinycbor
-    inih)
+    inih
+    libconfig)
 
 set(LIB_yyjson_URL "https://github.com/ibireme/yyjson")
 set(LIB_yyjson_TAG "0.13.0")
@@ -95,3 +96,14 @@ set(LIB_inih_TAG "r62")
 set(LIB_inih_COMMIT "26254ee9de7681f8825433415443e7116ff24b98")
 set(LIB_inih_DATE "2025-09-11")
 set(LIB_inih_LICENSE "BSD-3-Clause")
+
+# libconfig (LGPL-2.1-or-later) is in the comparison only (L-15b): fetched when
+# the comparison's libraries are, built into cfb_compare, a tool that is never
+# shipped, and linked into nothing ConfigForge ships. v1.8.3 is a lightweight
+# tag (ls-remote shows no peeled ^{} line): the tag's own commit is the pin.
+# lib/grammar.c and lib/scanner.c are in its git tree, generated.
+set(LIB_libconfig_URL "https://github.com/hyperrealm/libconfig")
+set(LIB_libconfig_TAG "v1.8.3")
+set(LIB_libconfig_COMMIT "a211339ea575bb1253e3e24eee47089249f6bda1")
+set(LIB_libconfig_DATE "2026-10-21")
+set(LIB_libconfig_LICENSE "LGPL-2.1-or-later")
