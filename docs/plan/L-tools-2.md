@@ -239,6 +239,7 @@ section at its end).
   * libconfig is pinned at `v1.8.3` = `a211339ea575bb1253e3e24eee47089249f6bda1` (`git ls-remote --tags`): a lightweight tag, no peeled `^{}` line, so the tag's own commit is the pin (commit date 2026-10-21). Its git tree carries the generated `lib/grammar.c` and `lib/scanner.c`; no generation step is needed.
   * CHANGELOG: under "## 2.1.0 — unreleased", "### Added" (not 1.9.0); no new decision number.
   * The "full local run" is this Linux cloud container (no WSL, no Windows); ACCEPT-WINDOWS cannot run here; ACCEPT-CI and the `compare` job are started by the organiser, not by the card's carrier.
+  * 2026-12-11, Claude, by the organiser: 256 MiB is capped by an option, not dropped (D-220, L-15a's precedent): each library may have `"max_mib"` in `bench/compare/settings.json` (absent = no cap); libconfig has 16 because its parse is quadratic in a group's members; `run.py` skips and says why, `page.py` shows `-` and the note, `validate` refuses a cell above the cap.
 
 <a id="l-16a"></a>
 ## L-16a - The emitter sized from the key space it walks, kept only if it pays

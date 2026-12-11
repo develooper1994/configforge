@@ -63,6 +63,15 @@ def libraries_pins():
     return pins
 
 
+def max_mib(adapter):
+    """The largest document size (MiB) the library of `adapter` is run on, from
+    settings.json `max_mib`; None: no cap (L-15b)."""
+    for lib in load_json("settings.json")["libraries"].values():
+        if adapter in lib["adapters"]:
+            return lib.get("max_mib")
+    return None
+
+
 def cell_text(s):
     return s.replace("|", "\\|").replace("\n", " ")
 
@@ -94,6 +103,8 @@ def static_block():
             licence = pin.get("LICENSE", "?")
             title = "[{}]({})".format(lib["title"], pin.get("URL", ""))
         reads = ", ".join(FORMAT_NAMES[f] for f in lib["formats"])
+        if lib.get("max_mib"):
+            reads += " (up to {} MiB)".format(lib["max_mib"])
         out.append("| {} | {} | {} | {} | {} | {} |".format(
             title, cell_text(version), commit, licence, reads, cell_text(lib["settings"])))
     out.append("")
@@ -225,6 +236,9 @@ def validate(path):
             if k not in c:
                 bad.append("a cell has no " + k)
                 break
+        cap = max_mib(c["lib"]) if isinstance(c.get("lib"), str) else None
+        if cap is not None and type(c.get("size_mib")) is int and c["size_mib"] > cap:
+            bad.append("a cell of %s is above its max_mib of %d" % (c["lib"], cap))
         if c.get("mode") == "lookup" and c.get("accepted") is True:
             lookups, found = c.get("lookups"), c.get("found")
             if (type(lookups) is not int or type(found) is not int
@@ -554,6 +568,10 @@ def history_block(runs, base, outdir):
             peaks = ", ".join(f"{f} {kib / 1024.0:.1f}" for f, kib in sorted(mem.get(n, [])))
             out.append("| {} | {:.1f} | {} |".format(mark % n, sizes.get(n, 0) / 1024.0, peaks or "-"))
         out.append("")
+        for lib in load_json("settings.json")["libraries"].values():
+            if lib.get("max_mib"):
+                out.append("`-`: {} has no cell above {} MiB, by `max_mib` in settings.json: {}\n".format(
+                    lib["title"], lib["max_mib"], lib["notes"].strip().split(". ")[-1].strip()))
         out.append("#### What each library refuses\n")
         out.append("The probe table of the latest run (strict), and what each reader did with the "
                    "alias bomb `yaml-aliases` (nine levels of aliases of aliases):\n")

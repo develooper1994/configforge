@@ -202,8 +202,9 @@
       "formats": [
         "libconfig"
       ],
+      "max_mib": 16,
       "settings": "config_read_string over the document converted from the `mixed` JSON one by scripts/bench/json_to_libconfig.py (objects are groups, arrays lists, an integer past 32 bits written with the L suffix, a null dropped and counted in the file's first comment), CONFIG_OPTION_ALLOW_SCIENTIFIC_NOTATION on; the C API only (the C++ part is not built), built with LIBCONFIG_STATIC from the sources of its git tree (grammar.c and scanner.c are generated and committed there). The walk is config_setting_get_elem; lookup is config_lookup with the dotted path (an array index written [n]). Strict and loose are the same: the library has no option that checks more.",
-      "notes": "Only the `mixed` document is read: the others hold a value libconfig has no type for (an integer past 64 bits, a null) or a shape its syntax cannot say. Its licence, LGPL-2.1-or-later, attaches to distributing a binary that links it: it is built into cfb_compare only, a tool that is never shipped (L-15b). A group keeps its members in a list searched from the front for every name added, so reading a group of n members costs n squared: `mixed` has one root group of about 100,000 members at 16 MiB.",
+      "notes": "Only the `mixed` document is read: the others hold a value libconfig has no type for (an integer past 64 bits, a null) or a shape its syntax cannot say. Its licence, LGPL-2.1-or-later, attaches to distributing a binary that links it: it is built into cfb_compare only, a tool that is never shipped (L-15b). libconfig's parse is quadratic in a group's members (`mixed`'s root group holds about 100,000 members at 16 MiB; 16 MiB parses in about 3 minutes here), so cells above 16 MiB are not run (`max_mib`, an option of the library's entry; absent means no cap).",
       "refuses": [],
       "touch_exempt": []
     }

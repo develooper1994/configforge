@@ -191,6 +191,12 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
     work = tempfile.mkdtemp(prefix="cfb-run-")
     files = sorted(f for f in os.listdir(docs) if not f.endswith((".idx", ".keys")))
     sizes = [int(s) for s in args.sizes.split(",")]
+    caps = {}
+    for lib in load_json("settings.json")["libraries"].values():
+        for name in lib["adapters"]:
+            if lib.get("max_mib"):
+                caps[name] = lib["max_mib"]
+    told = set()
     for f in files:
         fmt, name, size = doc_info(f)
         if lookup_only and (size != 16 or name != "mixed"):
@@ -210,6 +216,12 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
             if kind == "quick" and ad["adapter"] != "configforge":
                 continue
             if args.only and ad["lib"] not in args.only.split(","):
+                continue
+            if ad["adapter"] in caps and size > caps[ad["adapter"]]:
+                if (ad["adapter"], size) not in told:
+                    told.add((ad["adapter"], size))
+                    sys.stderr.write("run: %s is not run at %d MiB: settings.json max_mib is %d\n"
+                                     % (ad["adapter"], size, caps[ad["adapter"]]))
                 continue
             modes = []
             if kind == "quick":
