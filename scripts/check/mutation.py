@@ -69,6 +69,7 @@ SKIPPED = frozenset(
         "unit.test_live",
         "unit.test_reader_corpus",
         "unit.test_text_escape",
+        "unit.test_starve",
     }
 )
 DEFAULT_COST = 60

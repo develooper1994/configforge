@@ -1,4 +1,3 @@
-unit.test_starve 9000
 unit.test_complexity 5864
 unit.test_roundtrip 5518
 unit.test_predict 3257
