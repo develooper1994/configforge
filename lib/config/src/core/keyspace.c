@@ -310,10 +310,12 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->keylen = keylen;
     r->seq    = ks->ncand;
 
-    r->cand.source = source;
-    r->cand.flags  = flags;
+    r->cand.source       = source;
+    r->cand.flags        = flags;
+    r->cand.expr_max_ops = 0;
     if (ks->expr_on && (flags & CF_CAND_AUTHORED) != 0) {
         r->cand.flags |= CF_CAND_EXPR;
+        r->cand.expr_max_ops = ks->expr_max_ops;
     }
     r->cand.value   = *value;
     r->cand.at      = NULL;
@@ -501,7 +503,8 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
         if (members && !cf_ks_remember_original(ks, ks->ncand - 1, original)) {
             return CF_FALSE;
         }
-        ks->cands[ks->ncand - 1].cand.written = c.written;
+        ks->cands[ks->ncand - 1].cand.written      = c.written;
+        ks->cands[ks->ncand - 1].cand.expr_max_ops = c.expr_max_ops;
     }
     return CF_TRUE;
 }
@@ -543,6 +546,8 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
         return CF_FALSE;
     }
     ks->cands[ks->ncand - 1].cand.written = written;
+    /* The bound of the source that wrote it, whichever source came last. */
+    ks->cands[ks->ncand - 1].cand.expr_max_ops = c->expr_max_ops;
     return CF_TRUE;
 }
 

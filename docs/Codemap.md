@@ -151,17 +151,17 @@
 - #define CF_CAND_PINNED 123
 - #define CF_CAND_SECRET_LIKE 128
 - #define CF_CAND_EXPR 133
-- struct cf_candidate 135-144
-- enum cf_refusal 153-162
-- struct cf_entry 175-180
-- typedef cf_cand_rec 195
-- typedef cf_expr_fn 201
-- struct cf_keyspace 205-240
-- struct cf_list_part 245-252
-- #define CF_KS_CONV_OK 354
-- #define CF_KS_CONV_SKIP 355
-- #define CF_KS_CONV_FAIL 356
-- typedef cf_ks_convert_fn 357
+- struct cf_candidate 135-145
+- enum cf_refusal 154-163
+- struct cf_entry 176-181
+- typedef cf_cand_rec 196
+- typedef cf_expr_fn 202
+- struct cf_keyspace 206-242
+- struct cf_list_part 247-254
+- #define CF_KS_CONV_OK 356
+- #define CF_KS_CONV_SKIP 357
+- #define CF_KS_CONV_FAIL 358
+- typedef cf_ks_convert_fn 359
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -797,54 +797,54 @@
 - cf_ks_grow 217-219
 - cfi_ks_expect 225-243
 - cfi_ks_expect_lines 259-283
-- cf_ks_push 285-341
-- cf_ks_add 343-346
-- cf_ks_add_text 348-368
-- cfi_ks_keep_numbers 370-379
-- cfi_ks_add_number 381-396
-- cf_ks_add_authored 398-402
-- cf_ks_add_default 404-408
-- cf_ks_remember_original 410-432
-- cf_ks_rename_impl 434-507
-- cf_ks_rename 509-512
-- cf_ks_rename_with 514-518
-- cf_ks_rename_list 520-523
-- cf_ks_add_candidate 525-547
-- cf_ks_add_resolved 549-553
-- cfi_ks_add_pinned 555-559
-- cf_ks_original_key 561-587
-- ks_rec_of 591-609
-- cfi_ks_number_text 611-623
-- cfi_ks_set_number_text 625-641
-- cf_ks_replay 643-679
-- ks_fail 684-692
-- cf_ks_append_list 694-776
-- cf_ks_reject 778-781
-- cand_cmp 799-826
-- cand_merge 828-845
-- cand_sort 847-872
-- cf_ks_candidate_count 878-880
-- cf_ks_resolve 882-965
-- cf_ks_infer_untyped 969-988
-- cf_ks_at_mut 990-995
-- cf_ks_reselect 997-1021
-- cf_ks_is_sorted 1023-1036
-- cf_ks_lower_bound 1038-1056
-- cf_ks_find 1058-1079
-- cf_ks_get 1081-1087
-- cf_ks_count 1089-1091
-- cf_ks_at 1093-1098
-- fnv1a 1109-1121
-- ks_value_bytes 1125-1132
-- cf_ks_value_digest 1134-1140
-- cf_ks_digest_text 1144-1159
-- struct sip_state 1168-1170
-- sip_round 1172-1187
-- sip_word 1191-1202
-- cf_siphash24 1204-1238
-- ks_hex_digits 1242-1250
-- cf_ks_secret_digest_text 1252-1273
-- cf_ks_digest 1275-1308
+- cf_ks_push 285-343
+- cf_ks_add 345-348
+- cf_ks_add_text 350-370
+- cfi_ks_keep_numbers 372-381
+- cfi_ks_add_number 383-398
+- cf_ks_add_authored 400-404
+- cf_ks_add_default 406-410
+- cf_ks_remember_original 412-434
+- cf_ks_rename_impl 436-510
+- cf_ks_rename 512-515
+- cf_ks_rename_with 517-521
+- cf_ks_rename_list 523-526
+- cf_ks_add_candidate 528-552
+- cf_ks_add_resolved 554-558
+- cfi_ks_add_pinned 560-564
+- cf_ks_original_key 566-592
+- ks_rec_of 596-614
+- cfi_ks_number_text 616-628
+- cfi_ks_set_number_text 630-646
+- cf_ks_replay 648-684
+- ks_fail 689-697
+- cf_ks_append_list 699-781
+- cf_ks_reject 783-786
+- cand_cmp 804-831
+- cand_merge 833-850
+- cand_sort 852-877
+- cf_ks_candidate_count 883-885
+- cf_ks_resolve 887-970
+- cf_ks_infer_untyped 974-993
+- cf_ks_at_mut 995-1000
+- cf_ks_reselect 1002-1026
+- cf_ks_is_sorted 1028-1041
+- cf_ks_lower_bound 1043-1061
+- cf_ks_find 1063-1084
+- cf_ks_get 1086-1092
+- cf_ks_count 1094-1096
+- cf_ks_at 1098-1103
+- fnv1a 1114-1126
+- ks_value_bytes 1130-1137
+- cf_ks_value_digest 1139-1145
+- cf_ks_digest_text 1149-1164
+- struct sip_state 1173-1175
+- sip_round 1177-1192
+- sip_word 1196-1207
+- cf_siphash24 1209-1243
+- ks_hex_digits 1247-1255
+- cf_ks_secret_digest_text 1257-1278
+- cf_ks_digest 1280-1313
 `lib/config/src/core/live.c`
 - struct cf_live 22-79
 - live_lock 89-93
@@ -924,8 +924,8 @@
 - find_mut 412-417
 - ref_text 420-429
 - expand_fits 435-437
-- expand_expr 452-529
-- expand_build 536-623
+- expand_expr 452-528
+- expand_build 535-623
 - struct expand_ctx 625-633
 - expand_no_value 638-646
 - expand_next 649-659

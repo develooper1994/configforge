@@ -446,12 +446,12 @@ enum {
 /* The expression of the "${=" in `p` that starts at `from` (the byte after
    the "=") and ends at the "}" `close`: its references replaced - a text
    reference inside quotes with its quotes doubled, so that no value can
-   end the text - then evaluated by the hook the source gave the key space.
-   The result, or VALIDATE_EXPAND_EXPR with `why` and `*col` (in the whole
-   value) set. */
-static int expand_expr(cf_keyspace* ks, const char* p, size_t from, size_t close,
-                       const char** res, size_t* rn, char* why, size_t wcap,
-                       size_t* col) {
+   end the text - then evaluated by the hook the source gave the key space,
+   held to `max_ops`, the bound of the candidate's own source. The result, or
+   VALIDATE_EXPAND_EXPR with `why` and `*col` (in the whole value) set. */
+static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t from,
+                       size_t close, const char** res, size_t* rn, char* why,
+                       size_t wcap, size_t* col) {
     char*  buf  = NULL;
     size_t len  = 0;
     size_t ecol = 0;
@@ -520,8 +520,7 @@ static int expand_expr(cf_keyspace* ks, const char* p, size_t from, size_t close
             buf[len] = '\0';
         }
     }
-    if (!ks->expr_eval(ks->arena, buf, len, ks->expr_max_ops, res, rn, why, wcap,
-                       &ecol)) {
+    if (!ks->expr_eval(ks->arena, buf, len, max_ops, res, rn, why, wcap, &ecol)) {
         *col = from + ecol;
         return VALIDATE_EXPAND_EXPR;
     }
@@ -566,7 +565,8 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
                     *col = i + 1;
                     return VALIDATE_EXPAND_EXPR;
                 }
-                er = expand_expr(ks, p, i + 3, close, &res, &rn, why, wcap, col);
+                er = expand_expr(ks, c->expr_max_ops, p, i + 3, close, &res, &rn, why,
+                                 wcap, col);
                 if (er != VALIDATE_EXPAND_OK) {
                     return er;
                 }

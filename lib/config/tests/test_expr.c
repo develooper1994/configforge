@@ -219,6 +219,70 @@ static void test_refusals(void) {
     refused(body, "nested deeper than 32", "nesting is bounded");
 }
 
+/* Each source keeps its own expr_max_ops: `first` is read before `second`,
+   each with its bound, and the key space must not let the source read last
+   decide for both (Y-41-m, review of #162). */
+static cf_config* load_two(const char* first, size_t first_ops, const char* second,
+                           size_t second_ops) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_builder*            b = cf_build(NULL);
+    cf_config*             c;
+
+    check(spill(D "one.toml", first), "wrote the first file");
+    check(spill(D "two.toml", second), "wrote the second file");
+    cf_file_source_options_init(&o);
+    o.extensions   = CF_EXT_REF | CF_EXT_EXPR;
+    o.expr_max_ops = first_ops;
+    (void)cf_builder_file_with(b, "one", CF_RANK_USER_FILE, D "one.toml", &o);
+    o.expr_max_ops = second_ops;
+    (void)cf_builder_file_with(b, "two", CF_RANK_USER_FILE, D "two.toml", &o);
+    cf_builder_int(b, "n", 0, -1000000, 1000000, 0);
+    cf_builder_int(b, "base.port", 0, 0, 100000, 0);
+    c           = cf_builder_create(b, &err);
+    err_text[0] = '\0';
+    if (c == NULL) {
+        strncpy(err_text, err.message, sizeof err_text - 1);
+        err_text[sizeof err_text - 1] = '\0';
+    }
+    return c;
+}
+
+static void test_bound_per_source(void) {
+    static const char big_n[] = "n = \"${= 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1}\"\n";
+    static const char big_p[] =
+        "base.port = \"${= 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1}\"\n";
+    static const char small_p[] = "base.port = 1\n";
+    cf_config*        c;
+
+    /* The tight source holds its own big expression, read first or last. */
+    c = load_two(big_n, 4, small_p, 0);
+    check(c == NULL, "a tight source read first keeps its bound");
+    has(err_text, "more than 4 operations", "and is refused by its own bound");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+    c = load_two(small_p, 0, big_n, 4);
+    check(c == NULL, "a tight source read last keeps its bound");
+    has(err_text, "more than 4 operations", "and is refused by its own bound");
+    if (c != NULL) {
+        cf_config_free(c);
+    }
+    /* The unbounded source's big expression reads, whatever came last. */
+    c = load_two(big_p, 0, "n = \"${= 1 + 1}\"\n", 4);
+    check(c != NULL, "an unbounded source read first keeps its bound");
+    if (c != NULL) {
+        check(cf_get_int(c, "base.port", 0) == 10, "and its expression is 10");
+        cf_config_free(c);
+    }
+    c = load_two("n = \"${= 1 + 1}\"\n", 4, big_p, 0);
+    check(c != NULL, "an unbounded source read last keeps its bound");
+    if (c != NULL) {
+        check(cf_get_int(c, "base.port", 0) == 10, "and its expression is 10");
+        cf_config_free(c);
+    }
+}
+
 static void test_off(void) {
     cf_config* c;
     char       first[CF_MESSAGE_MAX];
@@ -267,6 +331,7 @@ int main(void) {
     test_in_text();
     test_refusals();
     test_off();
+    test_bound_per_source();
     test_double_extension();
     test_parse();
     return cf_test_done();

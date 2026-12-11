@@ -135,6 +135,7 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 typedef struct cf_candidate {
     int                  source; /* precedence rank; lower wins      */
     unsigned             flags;
+    size_t               expr_max_ops; /* with CF_CAND_EXPR: its source's bound */
     cf_value             value;
     const char*          at; /* location, arena-owned, may be NULL */
     cf_outcome           outcome;
@@ -232,8 +233,9 @@ typedef struct cf_keyspace {
 
     /* The `expr` extension (Y-41-m): the evaluator a source that has it on
        hands over (the core knows no bridge), the bound on one expression's
-       operations (0: none), and whether the source being read has it on,
-       which marks each candidate it adds with CF_CAND_EXPR. */
+       operations for the source being read (0: none; each candidate it adds
+       keeps its own copy), and whether that source has it on, which marks
+       each candidate it adds with CF_CAND_EXPR. */
     cf_expr_fn expr_eval;
     size_t     expr_max_ops;
     cf_bool    expr_on;
