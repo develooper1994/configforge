@@ -90,9 +90,9 @@ cf_bool cf_source_read_blob(const cf_source* s, cf_keyspace* ks, const cf_codec*
     return cfi_source_read(s, ks, codec, blob, path, NULL, err);
 }
 
-cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
-                        const cf_blob* blob, const char* path, cfi_include_opts* io,
-                        cf_error* err) {
+static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
+                                const cf_codec* codec, const cf_blob* blob,
+                                const char* path, cfi_include_opts* io, cf_error* err) {
     cf_flatten   fl;
     cfi_include* inc = NULL;
     cf_bool      ok;
@@ -133,6 +133,26 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
         return CF_FALSE;
     }
     return CF_TRUE;
+}
+
+cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
+                        const cf_blob* blob, const char* path, cfi_include_opts* io,
+                        cf_error* err) {
+    cf_bool was = ks->expr_on;
+    cf_bool ok;
+
+    /* The candidates of a source that has `expr` on say so (Y-41-m): its
+       "${= ...}" is read, by the evaluator handed over here, after the
+       references are in. Another source's are not marked. */
+    ks->expr_on = CF_FALSE;
+    if (io != NULL && (io->extensions & CF_EXT_EXPR) != 0) {
+        ks->expr_eval    = cfi_expr_eval;
+        ks->expr_max_ops = io->expr_max_ops;
+        ks->expr_on      = CF_TRUE;
+    }
+    ok          = source_read_with(s, ks, codec, blob, path, io, err);
+    ks->expr_on = was;
+    return ok;
 }
 
 /* The codec the name or the program chooses, and how: the codec handed
@@ -650,14 +670,16 @@ void cf_source_file_defs(cf_source* s, const cf_defset* ds) {
 }
 
 void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max_depth,
-                             const char* root, const struct cf_include_loader* loader) {
+                             const char* root, const struct cf_include_loader* loader,
+                             size_t expr_max_ops) {
     file_state* st = file_state_of(s);
 
     if (st != NULL) {
-        st->inc.extensions = extensions;
-        st->inc.max_depth  = max_depth;
-        st->inc.root       = root;
-        st->inc.loader     = loader;
+        st->inc.extensions   = extensions;
+        st->inc.max_depth    = max_depth;
+        st->inc.expr_max_ops = expr_max_ops;
+        st->inc.root         = root;
+        st->inc.loader       = loader;
     }
 }
 

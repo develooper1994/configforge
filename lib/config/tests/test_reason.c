@@ -23,7 +23,7 @@ static const reason_class classes[] = {
     {"warning", "CWE-770"}, {"warning", "CWE-400"}, {"error", ""},
     {"error", ""},          {"error", ""},          {"warning", ""},
     {"error", "CWE-694"},   {"error", ""},          {"error", ""},
-    {"warning", ""},        {"warning", ""}};
+    {"warning", ""},        {"warning", ""},        {"error", ""}};
 
 static const char* const names[] = {"none",
                                     "syntax",
@@ -44,7 +44,8 @@ static const char* const names[] = {"none",
                                     "key",
                                     "structure",
                                     "unsupported",
-                                    "storage"};
+                                    "storage",
+                                    "expression"};
 
 static void check_place(const cf_error* e, int reason, unsigned line, unsigned col) {
     check(e->reason == reason, "the refusal's reason");
@@ -70,7 +71,7 @@ static void test_size(void) {
     cf_error*      e     = &buffer.error;
     cf_error       copy  = CF_ERROR_INIT;
     size_t         i;
-    int            last = CF_REASON_STORAGE;
+    int            last = CF_REASON_EXPRESSION;
 
     memset(bytes, 0xAB, sizeof buffer);
     e->size = old_size;
@@ -114,8 +115,8 @@ static void test_size(void) {
     check_tail(bytes, old_size, sizeof buffer);
     cf_error_place(NULL, reason, 3, 4);
 
-    check(last == 19, "the last reason is the twentieth");
-    check(COUNT(names) == (size_t)(last + 1), "twenty reasons");
+    check(last == 20, "the last reason is the twenty-first");
+    check(COUNT(names) == (size_t)(last + 1), "twenty-one reasons");
     for (i = 0; i < COUNT(names); ++i) {
         check_text(cf_reason_name((int)i), names[i], "reason name");
     }

@@ -982,9 +982,10 @@ void cf_file_source_options_init(cf_file_source_options* o) {
         return;
     }
     memset(o, 0, sizeof *o);
-    o->size       = sizeof *o;
-    o->extensions = CF_EXT_REF;
-    o->max_depth  = 16;
+    o->size         = sizeof *o;
+    o->extensions   = CF_EXT_REF;
+    o->max_depth    = 16;
+    o->expr_max_ops = 256;
 }
 
 cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err) {
@@ -1020,8 +1021,7 @@ cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err) {
         } else if (n == 3 && memcmp(b, "all", 3) == 0) {
             got |= CF_EXT_INCLUDE | CF_EXT_IMPORT;
         } else if (n == 4 && memcmp(b, "expr", 4) == 0) {
-            return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                                "extension 'expr' is not built yet");
+            got |= CF_EXT_EXPR;
         } else {
             return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                                 "unknown extension '%S': ref, include, import, expr", b,
