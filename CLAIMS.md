@@ -108,7 +108,7 @@ no commit just to pass a message.
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
 | P-12 | Claude | claude/P-12 | 2026-12-10 | working |
 | P-11b | Claude | claude/P-11b | 2026-12-10 | working: compact JSON (D-242), the maintainer asked for it in 2.1.0 |
-| P-11c | Claude | claude/P-11c | 2026-12-10 | working: compact output for TOML, YAML, INI and JSON5 and `codec convert --compact` (D-243), stacked on P-11b |
+| P-11c | Claude | claude/P-11c | 2026-12-10 | waits: #161 (2.1.0 scope, pre-split json.c) and the JSON compact port; code done on claude/P-11c at 8496e4d (unit.serialize_alone, codec tests green), to be rebased onto dev |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
 | C-10c-m | Claude | claude/C-10c-m | 2026-12-10 | working: Windows AF_UNIX for cf_serve_report and doctor pull (split agreed on #151) |
 | C-10d-m | Claude | claude/C-10d-m (stacked on claude/C-10c-m) | 2026-12-10 | working: Windows http:// and tcp: targets over Winsock, the TCP test cases on Windows |
