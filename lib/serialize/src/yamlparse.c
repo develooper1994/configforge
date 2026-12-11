@@ -1000,6 +1000,11 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
         int depth = 0;
         int start = 0; /* at the start of a node: a quote opens a scalar */
         while (q < e && !yp_brk(*q)) {
+            if (*q == '#' && (start || yp_blank(q[-1]))) {
+                /* A comment ends the line, so the flow goes on past it; a
+                   '#' that starts a node is the reader's to refuse. */
+                return NULL;
+            }
             if (*q == '[' || *q == '{') {
                 ++depth;
                 start = 1;

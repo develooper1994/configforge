@@ -680,6 +680,26 @@ static void test_flow_quote_in_plain(void) {
     cf_config_free(c);
 }
 
+static void test_flow_comment_in_scan(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("a: [x, #c]: \n b]\n", &err);
+
+    check(c != NULL, "a ']: ' inside a flow's comment makes no key");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "a.0", ""), "x") == 0 &&
+              strcmp(cf_get_text(c, "a.1", ""), "b") == 0,
+          "and the flow goes on after the comment");
+    cf_config_free(c);
+    c = load("a: [x,#L]: \n b]\n", &err);
+    check(c == NULL &&
+              strstr(err.message, "a value cannot start with this character") != NULL,
+          "a '#' straight after ',' is refused as a value, not as a key");
+    cf_config_free(c);
+}
+
 static void test_cr_comment(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("# c\ra: 1\r", &err);
@@ -730,6 +750,7 @@ int main(void) {
     test_block_header_comment();
     test_cr_comment();
     test_flow_quote_in_plain();
+    test_flow_comment_in_scan();
     test_alias_bytes();
     test_reanchor();
     test_reanchor_entries();
