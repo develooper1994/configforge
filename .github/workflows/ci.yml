@@ -756,7 +756,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: sudo apt-get update; sudo apt-get install -y clang libyaml-dev
       - run: cmake --preset fuzz -B build-yamldiff
-      - run: cmake --build build-yamldiff --target fuzz_seeds fuzz_yamldiff -j4
+      - run: cmake --build build-yamldiff --target fuzz_seeds fuzz_yamldiff fuzz_yamldiff_rules -j4
+      # the scan sides of yamldiff.known still let an unrelated difference abort
+      - run: ctest --test-dir build-yamldiff -R '^fuzz\.yamldiff\.rules\.' --output-on-failure
       - name: Prepare YAML reader comparison seeds
         working-directory: build-yamldiff/tests/fuzz
         run: |
