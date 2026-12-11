@@ -2098,26 +2098,26 @@
 - yp_quoted 689-763
 - yp_block_breaks 768-822
 - yp_block_scalar 826-944
-- yp_peek_node 954-1057
-- yp_is_key 1061-1083
-- yp_deeper 1092-1097
-- yp_alias 1100-1116
-- yp_flow_skip 1120-1149
-- yp_flow_pair_value 1153-1168
-- yp_flow_key 1170-1185
-- yp_flow_collection 1187-1246
-- yp_flow_node 1249-1271
-- yp_block_key 1274-1296
-- yp_tabbed 1299-1307
-- yp_block_map 1310-1366
-- yp_block_seq 1369-1396
-- yp_same_seq 1401-1404
-- yp_none_here 1408-1411
-- yp_tab_before 1414-1423
-- yp_block_node 1425-1523
-- yp_directive 1530-1594
-- cf_yaml_parse 1596-1684
-- typedef cf_yamlparse_empty 1689
+- yp_peek_node 954-1056
+- yp_is_key 1060-1082
+- yp_deeper 1091-1096
+- yp_alias 1099-1115
+- yp_flow_skip 1119-1148
+- yp_flow_pair_value 1152-1167
+- yp_flow_key 1169-1184
+- yp_flow_collection 1186-1245
+- yp_flow_node 1248-1270
+- yp_block_key 1273-1295
+- yp_tabbed 1298-1306
+- yp_block_map 1309-1365
+- yp_block_seq 1368-1395
+- yp_same_seq 1400-1403
+- yp_none_here 1407-1410
+- yp_tab_before 1413-1422
+- yp_block_node 1424-1522
+- yp_directive 1529-1593
+- cf_yaml_parse 1595-1683
+- typedef cf_yamlparse_empty 1688
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

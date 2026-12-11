@@ -1009,9 +1009,8 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
                     return q + 1;
                 }
                 start = 0;
-            } else if (*q == ',') {
-                start = 1;
-            } else if (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1]))) {
+            } else if (*q == ',' ||
+                       (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1])))) {
                 start = 1;
             } else if ((*q == '"' || *q == '\'') && start) {
                 /* A quote inside a plain scalar is part of it (7.3.3). */
