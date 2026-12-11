@@ -75,6 +75,9 @@ struct cf_live {
     unsigned settle;
     unsigned settling;
 
+    cf_live_swap_fn swapped;
+    void*           swapped_user;
+
     cf_refcount driving;
 };
 
@@ -347,6 +350,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
     char*      old_list;
     size_t     old_len;
     cf_bool    keep = (!quiet && l->probation > 0) ? CF_TRUE : CF_FALSE;
+    cf_u64     gen;
 
     live_lock(l);
     old             = l->current;
@@ -362,11 +366,15 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
     if (keep) {
         l->status.probation = CF_TRUE;
     }
+    gen = l->generation;
     live_unlock(l);
     if (!quiet) {
         l->previous    = l->fingerprint;
         l->fingerprint = cf_fingerprint(next);
         live_log_changes(l, old, next);
+        if (l->swapped != NULL) {
+            l->swapped(l->swapped_user, gen, old, next);
+        }
     }
     if (keep && l->kept == NULL) {
         l->kept              = old;
@@ -579,6 +587,7 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
     cf_config* from;
     char*      from_list;
     char       msg[CF_MESSAGE_MAX];
+    cf_u64     gen;
 
     live_lock(l);
     from            = l->current;
@@ -590,6 +599,7 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
     (void)cf_ref_inc(&l->gen32);
     l->status.probation = CF_FALSE;
     ++l->status.rollbacks;
+    gen = l->generation;
     live_unlock(l);
     l->kept              = NULL;
     l->kept_restarts     = NULL;
@@ -605,6 +615,9 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
            l->generation,
            (reason != NULL && reason[0] != '\0') ? reason : "rolled back");
     live_log(l, CF_LOG_WARN, "reload-rolled-back", CF_OK, NULL, msg);
+    if (l->swapped != NULL) {
+        l->swapped(l->swapped_user, gen, from, l->current);
+    }
     return live_record(l, CF_LIVE_ROLLED_BACK, CF_FALSE, err);
 }
 
@@ -738,6 +751,10 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
     }
     if (LIVE_OPTIONS_HAS(o, settle)) {
         l->settle = o->settle;
+    }
+    if (LIVE_OPTIONS_HAS(o, swapped_user)) {
+        l->swapped      = o->swapped;
+        l->swapped_user = o->swapped_user;
     }
     cf_ref_init(&l->ticket_next, 0);
     cf_ref_init(&l->ticket_serving, 0);

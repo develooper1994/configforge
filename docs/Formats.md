@@ -14,7 +14,7 @@ by `verify -DEXTRA=conformance` against floors that only rise.
 | INI | none: PHP's `parse_ini_file` for arrays (D-60) | built in | yes | the unit tests, and Python's `configparser`: 36/36 documents read the same, 12 more differing by design (below) | interpolation, multi-line values, escapes; a value with a line break is not written, by name |
 | CBOR | RFC 8949 | built in (`CF_WITH_CBOR`, D-91) | yes: indefinite-length maps and arrays, numbers in preferred serialization | RFC 8949 Appendix A: 68/68 read and the rest refused by name; Appendix F.1: 94/94 refused; 55/55 values | byte strings, tags other than 0, 1, 32 and 55799, undefined and the other simple values, a key that is not text, an integer past 64 bits - each refused by name; Infinity and NaN are their text |
 | TLV | a layout the program gives; BER-TLV as X.690 section 8.1 and ISO/IEC 7816-4 | `CF_WITH_TLV`, by `cf_tlv_codec` (D-93) | no (wave 6) | the unit tests, fuzzed | indefinite BER lengths, a tag past 4 bytes, an unknown tag unless the layout skips or keeps it - each refused by name |
-| Java `.properties` | what `java.util.Properties.load` reads, as UTF-8 | built in | no | the unit tests, and Java's `Properties`: 60 of 61 documents read the same, 3 more differing by design | writing (no quoting, so text would read back as a number) |
+| Java `.properties` | what `java.util.Properties.load` reads, as UTF-8 | built in | no | the unit tests, and Java's `Properties`: 60 of 60 documents read the same, 4 more differing by design | writing (no quoting, so text would read back as a number) |
 | XML | XML 1.0, through expat | `CF_WITH_XML` | no | the unit tests | DOCTYPE and entities, namespaces, mixed content, an attribute and a child of one name - refused by name (D-23) |
 | `.env` | none: the common dotenv convention | built in | no | the unit tests | variable expansion: `${...}` is the library's own references (D-10) |
 | SQLite store | SQLite 3.35+ | `CF_WITH_SQLITE` | yes (`cf_write`) | the unit tests | - |
@@ -171,10 +171,9 @@ agree:
 - an empty key (`=v`, `:v`) is the key `""` in Java and refused here: the
   key space has no empty key (D-24);
 - a lone surrogate escape is kept by Java and refused here, as half a
-  surrogate pair.
-
-One difference is open, a finding for K-1b: a byte order mark at the start
-is skipped here (D-108) and is part of the first key in Java.
+  surrogate pair;
+- a byte-order mark at the start is skipped here, as in every format
+  (D-108), and is part of the first key in Java.
 
 A format of one's own is a `cf_codec` (D-68), measured the same way:
 `conformance.py --codec`.
