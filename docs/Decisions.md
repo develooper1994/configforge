@@ -180,6 +180,7 @@ gets reopened every six months.
 | [D-137](decisions/D-137.md) | What a difference between two readers means (K-4a) | — | **Decided** |
 | [D-138](decisions/D-138.md) | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
+| [D-140](decisions/D-140.md) | The YAML reader's three differences from libyaml, judged by YAML 1.2.2 (K-8) | — | **Decided**; K-8.2 and K-8.3 built, K-8.1 stopped (yaml-test-suite L24T/01). |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |

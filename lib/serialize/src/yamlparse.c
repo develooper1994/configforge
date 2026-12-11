@@ -55,7 +55,9 @@ typedef struct yp {
     int                 ntags;
     int                 depth;
     int                 flow;
-    int                 style; /* the next node's, for the event */
+    int                 style;       /* the next node's, for the event */
+    const char*         empty_at;    /* where the last empty node was emitted */
+    int                 empty_depth; /* and at which depth */
 } yp;
 
 /* A node's properties: an anchor in the document, and a tag resolved
@@ -276,6 +278,8 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
 
 /* A node with no content: an empty plain scalar, null to the reader. */
 static cf_bool yp_empty(yp* y, const yp_props* pr) {
+    y->empty_at    = y->p;
+    y->empty_depth = y->depth;
     return yp_emit(y, CF_YP_SCALAR, pr, "", 0, CF_TRUE, y->p);
 }
 
@@ -425,10 +429,14 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
         } else {
             return CF_TRUE;
         }
+        /* A property is separated from its node by white space (YAML
+           1.2.2 6.9.3); in flow, a flow indicator may end it. An anchor's
+           name stops at a flow indicator (6.9.2), so outside flow `&a]`
+           leaves a `]` that is not a node. */
         if (y->p < y->end && !yp_blankz((unsigned char)*y->p) &&
             !(y->flow > 0 && yp_flowind((unsigned char)*y->p))) {
             return yp_fail(y, CF_REASON_SYNTAX,
-                           "a property is followed by white space");
+                           "a property is not followed by white space");
         }
         yp_blanks(y);
     }
@@ -1320,11 +1328,14 @@ static int yp_tabbed(const yp* y) {
 
 /* The entries of a block mapping at column m. */
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
+    int empty_value = 0; /* the last entry's value was empty */
+
     if (!yp_deeper(y) || !yp_emit(y, CF_YP_MAP, pr, NULL, 0, CF_FALSE, y->p)) {
         return CF_FALSE;
     }
     for (;;) {
         if (*y->p == '?' && yp_blankz(yp_c(y, 1))) {
+            empty_value = 0;
             ++y->p;
             if (!yp_block_node(y, m, YP_EXPLICIT)) {
                 return CF_FALSE;
@@ -1338,11 +1349,22 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 if (!yp_block_node(y, m, YP_EXPLICIT)) {
                     return CF_FALSE;
                 }
+                empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
             } else if (!yp_empty(y, NULL)) {
                 return CF_FALSE;
             }
         } else {
             if (!yp_is_key(y)) {
+                /* A block scalar's header on the line after a key with no
+                   value, at the key's column: a header on a line of its own
+                   is indented more than its key (s-l+block-scalar, YAML
+                   1.2.2 8.2.3), so the key's value was empty and this line
+                   is neither a key nor a value. */
+                if (empty_value && (*y->p == '|' || *y->p == '>')) {
+                    return yp_fail(y, CF_REASON_SYNTAX,
+                                   "a block scalar's header is not indented more "
+                                   "than its key");
+                }
                 return yp_fail(y, CF_REASON_SYNTAX, "expected a key and ':'");
             }
             if (!yp_block_key(y)) {
@@ -1356,6 +1378,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
             if (!yp_block_node(y, m, YP_VALUE)) {
                 return CF_FALSE;
             }
+            empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
         }
         if (!yp_skip(y)) {
             return CF_FALSE;

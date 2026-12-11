@@ -1231,15 +1231,16 @@ maintainer; each is a card to write.
    configuration). N-3 gave the difftool for flat JSON; a driver makes
    `git diff` and `git log -p` show changes by value in every format.
 
-* **Three more differences between the YAML readers, "to decide"** (found by
-  N-12's differential fuzzer against libyaml, not examined): a literal block
-  scalar whose last line is only spaces, with no line break after it (the
-  built-in parser ends its text with a line feed, libyaml does not; base64 in
-  N-12's notes), and two inputs libyaml accepts and the built-in parser refuses
-  (a block scalar header at the mapping's own column; an anchor followed by
-  tabs; both in N-12's notes, items 4 and 5, removed with the card in 70ad1c3: `git show 70ad1c3^:docs/plan/N-next.md`, lines 302-314). A lone CR inside a
-  comment, once listed here, is closed by N-20: the comment skip ends it at LF
-  or CR, and rows hold that.
+* **A literal block scalar whose last line ends the input, "to decide"**
+  (card [K-8](plan/K-correctness.md#k-8), its first part, stopped): clip at the
+  end of input keeps no line feed since PR #50, as the card decided and as libyaml
+  reads it, but yaml-test-suite's L24T/01 (`foo: |\n  x\n   `) is
+  `"x\n \n"`, so `yaml-values` is 109/110, below its floor. Which reading
+  the library follows goes to the maintainer. The other two differences
+  (a block scalar's header at its key's column, a property glued to a flow
+  indicator) keep their refusals with messages that say why (the card's other two
+  parts, D-140). A lone CR inside a comment, once listed here, is closed by N-20:
+  the comment skip ends it at LF or CR, and rows hold that.
 
 After the features above (the maintainer, 2026-11-24):
 

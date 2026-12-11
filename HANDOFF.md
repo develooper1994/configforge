@@ -12,6 +12,12 @@ dispatch on dev whose plan has every 2.1.0 card done
 not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
 is left to the maintainer.
 
+0. K-8 (#176, f1f691f) and K-4a (#177, 3a472cb) were taken into 2.1.0
+   by the maintainer (2026-12-11): full tiers dispatched on both
+   branches; green, squash-merge each (K-8 first), status `done`.
+   Then `ci full` on dev, and with it green ask the maintainer for the
+   tag `v2.1.0-rc.1` (docs/Maintaining.md, "Release candidates"): the
+   mutation checks of L-11 are the long ones.
 1. L-11 (claude/L-11, c84a150): the mutation run on c84a150. All eight
    shards green: `.mutation-floors.txt` from the report (each score
    rounded down, less one), push, see the next run green; then a PR to
