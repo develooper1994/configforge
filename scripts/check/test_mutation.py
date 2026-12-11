@@ -133,5 +133,31 @@ class DealTest(unittest.TestCase):
         self.assertEqual([len(s) for s in shards], [1, 1])
 
 
+
+class RunMullTest(unittest.TestCase):
+    def test_report_dir_is_absolute(self):
+        # Mull runs in the test's working directory, so a relative --out
+        # must not reach it as a relative --report-dir (run 48708946136).
+        seen = {}
+
+        class Done:
+            returncode = 0
+
+        def fake_run(command, **kwargs):
+            seen["dir"] = command[command.index("--report-dir") + 1]
+            seen["cwd"] = kwargs.get("cwd")
+            return Done()
+
+        saved = mutation.subprocess.run
+        mutation.subprocess.run = fake_run
+        try:
+            with tempfile.TemporaryDirectory() as elsewhere:
+                test = {"name": "unit.x", "command": ["true"], "cwd": elsewhere, "env": {}}
+                mutation.run_mull(test, "mutation-out", 1)
+        finally:
+            mutation.subprocess.run = saved
+        self.assertTrue(os.path.isabs(seen["dir"]))
+        self.assertEqual(seen["dir"], os.path.abspath("mutation-out"))
+
 if __name__ == "__main__":
     unittest.main()

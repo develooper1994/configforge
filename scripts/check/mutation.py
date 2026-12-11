@@ -187,7 +187,9 @@ def run_mull(test, out, workers):
         "--reporters",
         "SQLite",
         "--report-dir",
-        out,
+        # Mull runs in the test's own directory (cwd below): a relative
+        # --out would put the report there, outside the artifact.
+        os.path.abspath(out),
         "--report-name",
         test["name"],
         "--no-test-output",
