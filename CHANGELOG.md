@@ -72,6 +72,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `.properties` reads every one of the 60 compared documents as Java's `Properties.load(Reader)` does; the byte-order mark Java keeps in the first key is a difference by design (D-108), so the comparison's floor is 60/60 and a new difference fails it (K-1b).
 - The Roadmap's finished items are on `docs/Done.md` (G-2).
 - `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
