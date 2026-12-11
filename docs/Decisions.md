@@ -196,13 +196,14 @@ gets reopened every six months.
 | [D-217](decisions/D-217.md) | Defined but never read needs a set of reports | — | Built: Y-38. |
 | [D-223](decisions/D-223.md) | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
-| [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions remain open in Y-41-m. |
+| [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |
 | [D-233](decisions/D-233.md) | MC/DC is measured with GCC and held by a floor | — | Built: L-25. |
 | [D-236](decisions/D-236.md) | The CERT C matrix is generated, and says what no tool sees | — | Built: L-28. |
 | [D-237](decisions/D-237.md) | Out of memory returns `CF_E_MEMORY` on every path, proved by an exhaustive allocation sweep | — | Built: K-9b. |
 | [D-240](decisions/D-240.md) | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | — | Built: Y-42. |
 | [D-242](decisions/D-242.md) | An encoder writes compact text when its caller asks | — | Built: P-11b. |
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
+| [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

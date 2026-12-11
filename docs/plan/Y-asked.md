@@ -1621,7 +1621,7 @@ Approved in a side session ("I approve"). Copied into `docs/Decisions.md` by Y-4
 * **needs**: Y-42
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (1928531)
 * **decided**:
   * **Where.** An extension of D-228 (point 2): the bit `CF_EXT_EXPR` that Y-42 reserves; `cf_file_source_options.extensions` and `cf_extensions_parse("expr")` accept it once this card builds it (they refuse it with `CF_E_CAPABILITY` before), and the double extension `app.cfx.toml` turns it on with include and import. Without the bit a `${=` is read as today (a reference to the key `=...`, refused by the key rules as it is now).
   * **The syntax.** `${=` then an expression then `}`, inside a string value, anywhere in it, any number of times. The expression: integer literals (decimal, optional leading `-`), real literals (a point or an exponent), text literals in single quotes (`'a'`, a quote doubled to write one), parentheses, binary `+ - * /` and unary `-`, with the usual precedence (`* /` above `+ -`, left to right). `${key}` references inside the expression are replaced by their values first, by the machinery that already resolves references after precedence (`CF_CAND_TEMPLATE`), so the expression sees the numbers or the text: `${= ${base.port} + 80}` with `base.port` 8000 is 8080.
