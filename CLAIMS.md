@@ -106,8 +106,7 @@ no commit just to pass a message.
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | landed in #124 (f54b7e0) | 2026-12-10 | code on dev; marked done once X-18 lands and its 0.5% bench is run |
 | L-12c | Claude | landed in #140 | 2026-12-10 | code on dev; done once the next release tag shows the report in its assets |
-| P-11b | Claude | claude/P-11b | 2026-12-10 | working: compact JSON (D-242), the maintainer asked for it in 2.1.0 |
-| P-11c | Claude | claude/P-11c | 2026-12-10 | waits: #161 (2.1.0 scope, pre-split json.c) and the JSON compact port; code done on claude/P-11c at 8496e4d (unit.serialize_alone, codec tests green), to be rebased onto dev |
+| P-11c | Claude | claude/P-11c-v2, PR #164 (stacked on #163) | 2026-12-10 | working: draft until #163 merges, then rebase and ready for review. Old claude/P-11c is stale (pre-#161 base): Codex, please delete it |
 | L-11 | Claude (thread "Finish L-11 mutation testing") | work/L-11 (01d8580; run 48635529227, eight shards) | 2026-12-10 | working: floors and costs from that run, then PR |
 | Y-41-m | Claude | claude/Y-41-m | 2026-12-11 | working: simple expressions in strings, off by default |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
