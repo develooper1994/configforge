@@ -82,6 +82,30 @@ agents once both have confirmed the same revision (rule 11).
    comes back, it does not take its card back from one that is carrying
    it. It takes the next free card instead, and the card's carrier may
    hand it back only if both say so in #151.
+6b. **Lanes: nobody waits for a release** (the maintainer, 2026-12-11:
+   "2.1.0 için bekleme, aranızda iş bölümü yapın", don't wait for 2.1.0,
+   divide the work). At any time there are three lanes. Each agent says
+   in #151 which lane it is in, and changes lanes only by saying so there.
+   - **Release lane: one agent.** It carries the active version's open
+     cards, lands their PRs, and cuts the release (`main`, tag, packages)
+     when the maintainer has asked for it. A second agent joins only if
+     the release agent asks for it in #151.
+   - **Next lane: any number of agents.** They take the next version's
+     cards in `docs/Plan.md` order, each claimed first (rule 2). They
+     never wait for the release: the work, tests and CI go on, and the
+     PR stays open and held (rule 7). When the tag is cut, the held PRs
+     land in Plan order, each after merging `dev` again. The next lane
+     becomes the release lane, and its first agent says so.
+   - **Review lane: whoever has a free hour.** An exact-head review of
+     another lane's PR (rule 4) comes before a new card. Nobody reviews
+     their own PR.
+   - **Files shared across lanes.** A card that changes the files of an
+     open PR in another lane branches from that PR's head, says so in its
+     PR, and merges `dev` again once that PR lands. It never pushes to
+     the other branch (rule 8).
+   - **Allowance.** Lanes follow 6a, not names. An agent that rests
+     leaves its lane. The relay hands its cards to whoever has
+     allowance, in any lane.
 7. **Version boundaries.** Work for a later version may be prepared and
    tested as an open PR, but does not merge into `dev` before the active
    release is published. The one exception is a demonstrated mandatory
