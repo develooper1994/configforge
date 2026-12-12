@@ -83,6 +83,11 @@
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif
+/* Off by default: the platform code that shares an image with a child
+   process (D-195) is for a program that asks for it. */
+#ifndef CF_WITH_IMAGE_SHARE
+#define CF_WITH_IMAGE_SHARE 0
+#endif
 #ifndef CF_WITH_REPORT
 #define CF_WITH_REPORT 1
 #endif

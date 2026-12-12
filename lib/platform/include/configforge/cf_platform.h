@@ -361,6 +361,35 @@ CF_API int cf_platform_create_private(const char* path, cf_error* err);
 #endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *
+ * A shared, read-only object for a child process (D-195)
+ *
+ * The bytes of a configuration's image in an object another process can
+ * map and nobody can change. Linux and FreeBSD: an anonymous memfd with
+ * all four seals (write, shrink, grow, seal), so that even a descriptor
+ * reopened through /proc maps nothing writable. macOS and the other BSDs,
+ * which have no seals: a POSIX shared memory object opened a second time
+ * read-only, whose name is unlinked at once; the read-only descriptor is
+ * the one handed over. Windows: an unnamed section, duplicated with
+ * FILE_MAP_READ access only. *handle is the descriptor, or the HANDLE's
+ * value; the program hands it to the child it starts (an environment
+ * variable, SCM_RIGHTS, PROC_THREAD_ATTRIBUTE_HANDLE_LIST) and closes it
+ * with cf_platform_share_close.
+ *
+ * cf_platform_share_map maps a handle read-only, refusing one that is not
+ * sealed (Linux, FreeBSD) or that could write (elsewhere). Without
+ * CF_WITH_IMAGE_SHARE, and on a platform with none of these, both refuse
+ * with CF_E_CAPABILITY and say what to do instead.
+ * ------------------------------------------------------------------ */
+#if CF_INTERNAL_API
+CF_NODISCARD CF_API cf_bool cf_platform_share_create(const void* bytes, size_t n,
+                                                     long* handle, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_platform_share_map(long handle, const char** base,
+                                                  size_t* n, cf_error* err);
+CF_API void                 cf_platform_share_unmap(const char* base, size_t n);
+CF_API void                 cf_platform_share_close(long handle);
+#endif /* CF_INTERNAL_API */
+
+/* ------------------------------------------------------------------ *
  * A handle to wait on (D-35, option 3)
  *
  * Something an event loop can wait on beside its own descriptors: an

@@ -938,11 +938,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 102-108
-- cf_feature_count 116-118
-- cf_feature_at 120-126
-- cf_build_limit 128-145
-- cf_has_feature 147-160
+- compiled_count 105-111
+- cf_feature_count 119-121
+- cf_feature_at 123-129
+- cf_build_limit 131-148
+- cf_has_feature 150-163
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -1245,7 +1245,7 @@
 - struct cf_platform_pref_event 242-255
 - typedef cf_platform_pref_fn 259
 - struct cf_stamp 290-294
-- typedef cf_platform_wake 384
+- typedef cf_platform_wake 413
 `lib/platform/include/configforge/cf_platform_file.h`
 - #define CONFIGFORGE_CF_PLATFORM_FILE_H 20
 - #define CF_PLATFORM_WIN32 41
@@ -1339,6 +1339,10 @@
 - cf_platform_wake_drain 197-200
 - cf_platform_wake_wait 202-206
 - cf_platform_wake_close 208-210
+- cf_platform_share_create 224-230
+- cf_platform_share_map 232-238
+- cf_platform_share_unmap 240-243
+- cf_platform_share_close 245-247
 `lib/platform/src/posix/file.c`
 - cf_platform_fopen 44-84
 - cf_platform_has_files 86-88
@@ -1437,6 +1441,18 @@
 - cf_platform_wake_drain 1642-1645
 - cf_platform_wake_wait 1647-1651
 - cf_platform_wake_close 1653-1655
+- share_memfd 1695-1698
+- share_memfd 1702-1704
+- share_fill 1723-1736
+- share_fail 1738-1743
+- cf_platform_share_create 1745-1803
+- cf_platform_share_map 1805-1859
+- cf_platform_share_unmap 1861-1873
+- cf_platform_share_close 1875-1879
+- cf_platform_share_create 1893-1899
+- cf_platform_share_map 1901-1907
+- cf_platform_share_unmap 1909-1912
+- cf_platform_share_close 1914-1916
 `lib/platform/src/win32/file.c`
 - win32f_wide 36-43
 - cf_platform_fopen 45-59
@@ -1509,6 +1525,15 @@
 - cf_platform_fd_write 1030-1080
 - cf_platform_has_preferences 1084-1086
 - cf_platform_preferences_walk 1088-1103
+- win32_share_handle 1117-1119
+- cf_platform_share_create 1121-1159
+- cf_platform_share_map 1161-1198
+- cf_platform_share_unmap 1200-1205
+- cf_platform_share_close 1207-1211
+- cf_platform_share_create 1219-1225
+- cf_platform_share_map 1227-1233
+- cf_platform_share_unmap 1235-1238
+- cf_platform_share_close 1240-1242
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30
@@ -1528,13 +1553,14 @@
 - #define CF_WITH_PREFERENCES 78
 - #define CF_WITH_EMIT 81
 - #define CF_WITH_IMAGE 84
-- #define CF_WITH_REPORT 87
-- #define CF_KEY_MAX 112
-- #define CF_MESSAGE_MAX 115
-- #define CF_PATH_MAX 118
-- #define CF_MAX_DEPTH 121
-- #define CF_FIXED_LIMITS 124
-- #define CF_BUILD_PROFILE 127
+- #define CF_WITH_IMAGE_SHARE 89
+- #define CF_WITH_REPORT 92
+- #define CF_KEY_MAX 117
+- #define CF_MESSAGE_MAX 120
+- #define CF_PATH_MAX 123
+- #define CF_MAX_DEPTH 126
+- #define CF_FIXED_LIMITS 129
+- #define CF_BUILD_PROFILE 132
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30

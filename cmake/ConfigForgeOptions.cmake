@@ -27,6 +27,8 @@ option(CF_WITH_DIR "the drop-in directory source" ON)
 option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
+option(CF_WITH_IMAGE_SHARE
+       "a configuration's image in a sealed read-only shared object" OFF)
 option(
   CF_WITH_REPORT
   "the provenance report, Report Replay, the JSON Schema writer - and Doctor"
@@ -145,6 +147,7 @@ set(CF_FEATURES
     DOTENV
     EMIT
     IMAGE
+    IMAGE_SHARE
     REPORT
     PREFERENCES)
 

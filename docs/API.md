@@ -102,7 +102,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_lock.h`](#cf_lockh) - 2
 - [`cf_log.h`](#cf_logh) - 1
 - [`cf_numeric.h`](#cf_numerich) - 15
-- [`cf_platform.h`](#cf_platformh) - 31
+- [`cf_platform.h`](#cf_platformh) - 35
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 6
@@ -4630,6 +4630,36 @@ Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and 
 
 Implementation: [`cf_platform_create_private` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L127), [`cf_platform_create_private` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L807), [`cf_platform_create_private` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L273).
 
+### A shared, read-only object for a child process (D-195)
+
+The bytes of a configuration's image in an object another process can
+map and nobody can change. Linux and FreeBSD: an anonymous memfd with
+all four seals (write, shrink, grow, seal), so that even a descriptor
+reopened through /proc maps nothing writable. macOS and the other BSDs,
+which have no seals: a POSIX shared memory object opened a second time
+read-only, whose name is unlinked at once; the read-only descriptor is
+the one handed over. Windows: an unnamed section, duplicated with
+FILE_MAP_READ access only. *handle is the descriptor, or the HANDLE's
+value; the program hands it to the child it starts (an environment
+variable, SCM_RIGHTS, PROC_THREAD_ATTRIBUTE_HANDLE_LIST) and closes it
+with cf_platform_share_close.
+
+cf_platform_share_map maps a handle read-only, refusing one that is not
+sealed (Linux, FreeBSD) or that could write (elsewhere). Without
+CF_WITH_IMAGE_SHARE, and on a platform with none of these, both refuse
+with CF_E_CAPABILITY and say what to do instead.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_platform_share_map(long handle, const char** base, size_t* n, cf_error* err);
+CF_API void cf_platform_share_unmap(const char* base, size_t n);
+CF_API void cf_platform_share_close(long handle);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cf_platform_share_create` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L224), [`cf_platform_share_create` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1745), [`cf_platform_share_create` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1121), [`cf_platform_share_map` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L232), [`cf_platform_share_map` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1805), [`cf_platform_share_map` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1161), [`cf_platform_share_unmap` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L240), [`cf_platform_share_unmap` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1861), [`cf_platform_share_unmap` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1200), [`cf_platform_share_close` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L245), [`cf_platform_share_close` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1875), [`cf_platform_share_close` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1207).
+
 ### A handle to wait on (D-35, option 3)
 
 Something an event loop can wait on beside its own descriptors: an
@@ -6654,7 +6684,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L116), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L120), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L147).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L119), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L123), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L150).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -6669,7 +6699,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L128).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L131).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

@@ -209,4 +209,41 @@ void cf_platform_wake_close(cf_platform_wake* w) {
     (void)w;
 }
 
+/* No object can be shared with a child here: the Guide's recipe 4, a
+   private file, is the way (D-195). */
+#if CF_WITH_IMAGE_SHARE
+static const char none_no_share[] =
+    "this platform cannot share an image; write it to a private file "
+    "(cf_platform_create_private) and pass the path";
+#else
+static const char none_no_share[] =
+    "an image shared with a child process, and this build was compiled without "
+    "CF_WITH_IMAGE_SHARE";
+#endif
+
+cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
+                                 cf_error* err) {
+    (void)bytes;
+    (void)n;
+    (void)handle;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", none_no_share);
+}
+
+cf_bool cf_platform_share_map(long handle, const char** base, size_t* n,
+                              cf_error* err) {
+    (void)handle;
+    (void)base;
+    (void)n;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", none_no_share);
+}
+
+void cf_platform_share_unmap(const char* base, size_t n) {
+    (void)base;
+    (void)n;
+}
+
+void cf_platform_share_close(long handle) {
+    (void)handle;
+}
+
 #endif /* CF_PLATFORM_NONE */
