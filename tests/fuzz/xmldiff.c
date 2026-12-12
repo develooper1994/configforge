@@ -208,8 +208,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     } else if (!a_ok && b_ok) {
         side = XD_CF_REFUSES;
     }
-    if (side >= 0 &&
-        !dk_covered(&g_known, side, in, size, (side == XD_LIB_REFUSES) ? bm : ae.message)) {
+    if (side >= 0 && !dk_covered(&g_known, side, in, size,
+                                 (side == XD_LIB_REFUSES) ? bm : ae.message)) {
         xd_report(g_sides[side], in, size, a_ok, ae.message, b_ok, bm);
         abort();
     }

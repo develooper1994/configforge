@@ -307,17 +307,21 @@ if(CF_WITH_XML)
     set(LIBXML2_WITH_CATALOG OFF)
     set(LIBXML2_WITH_READLINE OFF)
     set(LIBXML2_INSTALL OFF)
-    add_subdirectory("${CF_DIFF_LIBS}/libxml2" "${CMAKE_CURRENT_BINARY_DIR}/libxml2"
-                     EXCLUDE_FROM_ALL)
+    add_subdirectory("${CF_DIFF_LIBS}/libxml2"
+                     "${CMAKE_CURRENT_BINARY_DIR}/libxml2" EXCLUDE_FROM_ALL)
     # instrumented as the harness is, so coverage guides the fuzzer through it
     configforge_apply_analysis(LibXml2)
     target_compile_options(LibXml2 PRIVATE -fsanitize=fuzzer-no-link)
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff"
-         "<config port=\"8080\"><server><host>a.example</host></server><peer>x</peer><peer>y</peer></config>")
+    file(
+      WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff"
+      "<config port=\"8080\"><server><host>a.example</host></server><peer>x</peer><peer>y</peer></config>"
+    )
     # a second seed with what the first lacks: a prolog and an encoding, a
     # comment, CDATA, character references, a processing instruction
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff_prolog"
-         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- c --><c a=\"1\"><b><![CDATA[x<y]]></b><d>&amp;&#65;</d><?pi x?></c>")
+    file(
+      WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff_prolog"
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- c --><c a=\"1\"><b><![CDATA[x<y]]></b><d>&amp;&#65;</d><?pi x?></c>"
+    )
     add_executable(fuzz_xmldiff xmldiff.c diff_known.c)
     target_compile_definitions(
       fuzz_xmldiff
@@ -330,7 +334,8 @@ if(CF_WITH_XML)
     add_test(
       NAME fuzz.xmldiff.seed
       COMMAND
-        fuzz_xmldiff "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/xmldiff_seed_"
+        fuzz_xmldiff
+        "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/xmldiff_seed_"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff")
     set_tests_properties(fuzz.xmldiff.seed PROPERTIES LABELS fuzz)
     # one input a class of difference xmldiff.known documents (a DOCTYPE, a
@@ -340,8 +345,10 @@ if(CF_WITH_XML)
     list(SORT xd_cases)
     add_test(
       NAME fuzz.xmldiff.cases
-      COMMAND fuzz_xmldiff "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/xmldiff_cases_"
-              ${xd_cases})
+      COMMAND
+        fuzz_xmldiff
+        "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/xmldiff_cases_"
+        ${xd_cases})
     set_tests_properties(fuzz.xmldiff.cases PROPERTIES LABELS fuzz)
   else()
     message(
