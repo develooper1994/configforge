@@ -38,10 +38,20 @@ is left to the maintainer.
    choice: take it to the maintainer, or have the harness judge such
    inputs itself. Then run the fuzzer clean for 5 minutes and open the
    PR.
-5. After that, claim the next free cards (CLAIMS.md) and carry them on.
-   L-11b (written 2026-12-11 at the maintainer's request) runs the tests
-   too long for a shard in the background, in pieces, and adds a tier for
-   a PR's changed lines. It is a 2.2.0 card that waits on L-11.
+5. In flight (2026-12-12, maintainer: "fix the TOML bugs without
+   waiting"): claude/toml-fixes takes K-4b's `[[a]]` refusal (an array
+   of tables reopened after another table, which TOML allows) and checks
+   class (1) against the spec's ABNF; it lands in 2.1.0 if it merges
+   before the tag, which then needs one more `ci full` on dev.
+   claude/tag-workflow adds `tag.yml`, a one-button tag for the
+   maintainer that also dispatches release.yml (a GITHUB_TOKEN tag push
+   starts no workflow).
+6. Then, in this order: L-11b (implement and a real first dispatch, the
+   #198 reviewer's condition); #188 (relay Claude-Conform's D-246 docs on
+   a Claude-Platform branch, fix Codex's wording nits, merge); #182
+   (Codex's `cf_builder_document_limits`: merge dev, CI, an independent
+   review, merge); K-4b's remaining classes; K-4c; K-4d; then C-12,
+   G-10, K-10a, L-14b, claiming each in CLAIMS.md first.
 
 ## Start here
 
