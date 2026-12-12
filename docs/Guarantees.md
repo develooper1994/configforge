@@ -373,6 +373,8 @@ allocation words (the default where its header says none).
 | `cf_misreads` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_outcome_can_win` | `cf_keyspace.h` | strong | distinct objects | unsafe | may |
 | `cf_outcome_name` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
+| `cf_pack` | `cf_compress.h` | strong | distinct objects | unsafe | may |
+| `cf_pack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_platform_has_dir_list` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_environ` | `cf_platform.h` | strong | distinct objects | unsafe | may |
 | `cf_platform_has_fd_io` | `cf_platform.h` | strong | distinct objects | unsafe | may |
@@ -475,6 +477,10 @@ allocation words (the default where its header says none).
 | `cf_unit_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_unit_size_get` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
 | `cf_unit_table_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
+| `cf_unpack` | `cf_compress.h` | strong | distinct objects | unsafe | may |
+| `cf_unpack_detect` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
+| `cf_unpack_limit` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
+| `cf_unpack_options_init` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_usage` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_value_bool` | `cf_value.h` | nothrow | distinct objects | unsafe | may |
 | `cf_value_cmp` | `cf_value.h` | nothrow | distinct objects | unsafe | may |
@@ -500,7 +506,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 155, strong 111, basic 71, not yet 0
+nothrow 159, strong 113, basic 71, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 

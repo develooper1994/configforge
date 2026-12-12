@@ -1,12 +1,15 @@
 # The symbol lists: the library's exported interface, written down.
 #
-#   cmake -DSRC=<repo> [-DLIB=<library>] [-DWITH_REAL=ON] -P GateAbi.cmake
+#   cmake -DSRC=<repo> [-DLIB=<library>] [-DWITH_REAL=ON] [-DWITH_COMPRESS=ON]
+#         -P GateAbi.cmake
 #   cmake -DSRC=<repo> -DWRITE=ON -P GateAbi.cmake      rewrite the lists
 #   cmake -DSRC=<repo> -DPART=serialize [-DLIB=<library>] -P GateAbi.cmake
 #                                  the serialization library (D-90), below
 #
 # cmake/configforge.symbols names every promised CF_API function, one a
-# line, and "name real" for one that exists only with CF_WITH_REAL. The
+# line, "name real" for one that exists only with CF_WITH_REAL, and "name
+# compress" for one of lib/compress, which a build has only with
+# CF_WITH_COMPRESS (D-221 point 6b: off by default). The
 # list is what a program built against this library may call, so a change
 # to it is a change to the ABI, and it shows in a diff as one - which a
 # header edit does not. cmake/configforge.internal.symbols, in the same
@@ -98,6 +101,11 @@ foreach(h ${headers})
   # Comments can contain unmatched brackets, which join CMake list
   # elements. Only declarations and the relevant directives are tokens.
   file(STRINGS "${h}" lines REGEX "${token_re}")
+  # An optional component's names: in the library only when it is built.
+  set(component_tag "")
+  if(h MATCHES "/lib/compress/include/")
+    set(component_tag " compress")
+  endif()
   # What the open conditionals are: "real" for #if CF_WITH_REAL,
   # "internal" for #if CF_INTERNAL_API, "other" for any other. #else and
   # #elif are not read: a fenced block holds neither.
@@ -127,6 +135,7 @@ foreach(h ${headers})
       if("real" IN_LIST stack)
         set(name "${name} real")
       endif()
+      set(name "${name}${component_tag}")
       if("internal" IN_LIST stack)
         list(APPEND declared_internal "${name}")
       else()
@@ -345,8 +354,11 @@ if(LIB AND NM_EXE)
   endforeach()
   set(names "")
   foreach(s ${listed} ${library_internal} ${listed_experimental_plain})
-    string(REGEX REPLACE " real$" "" name "${s}")
+    string(REGEX REPLACE " (real|compress)$" "" name "${s}")
     if(s MATCHES " real$" AND NOT WITH_REAL)
+      continue()
+    endif()
+    if(s MATCHES " compress$" AND NOT WITH_COMPRESS)
       continue()
     endif()
     list(APPEND names "${name}")

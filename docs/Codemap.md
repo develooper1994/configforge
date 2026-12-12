@@ -75,6 +75,30 @@
 - cf_value_to_text 151-206
 - cf_value_cmp 208-239
 - cf_value_equal 241-243
+`lib/compress/include/configforge/cf_compress.h`
+- #define CONFIGFORGE_CF_COMPRESS_H 17
+- #define CF_COMPRESS_DEFAULT 28
+- #define CF_COMPRESS_LEVEL_DEFAULT 30
+- #define CF_UNPACK_DEFAULT_RATIO 38
+- #define CF_UNPACK_DEFAULT_FLOOR 39
+- #define CF_UNPACK_DEFAULT_MAX 40
+- struct cf_unpack_options 44-50
+- struct cf_pack_options 53-58
+- struct cf_unpacker 66-77
+- struct cf_packer 80-89
+`lib/compress/src/compress.c`
+- member 19-28
+- unpack_resolve 31-43
+- pack_resolve 45-58
+- limit_of 61-76
+- cf_unpack_options_init 78-87
+- cf_pack_options_init 89-97
+- cf_unpack_limit 99-107
+- name_of 110-112
+- cf_unpack 114-155
+- cf_pack 157-190
+- ext_among 194-223
+- cf_unpack_detect 225-259
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -938,11 +962,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 102-108
-- cf_feature_count 116-118
-- cf_feature_at 120-126
-- cf_build_limit 128-145
-- cf_has_feature 147-160
+- compiled_count 105-111
+- cf_feature_count 119-121
+- cf_feature_at 123-129
+- cf_build_limit 131-148
+- cf_has_feature 150-163
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -1520,21 +1544,22 @@
 - #define CF_WITH_CBOR 49
 - #define CF_WITH_TLV 52
 - #define CF_WITH_COMPOSE 55
-- #define CF_WITH_XML 58
-- #define CF_WITH_YAML 63
-- #define CF_WITH_SQLITE 66
-- #define CF_WITH_DIR 72
-- #define CF_WITH_DOTENV 75
-- #define CF_WITH_PREFERENCES 78
-- #define CF_WITH_EMIT 81
-- #define CF_WITH_IMAGE 84
-- #define CF_WITH_REPORT 87
-- #define CF_KEY_MAX 112
-- #define CF_MESSAGE_MAX 115
-- #define CF_PATH_MAX 118
-- #define CF_MAX_DEPTH 121
-- #define CF_FIXED_LIMITS 124
-- #define CF_BUILD_PROFILE 127
+- #define CF_WITH_COMPRESS 58
+- #define CF_WITH_XML 61
+- #define CF_WITH_YAML 66
+- #define CF_WITH_SQLITE 69
+- #define CF_WITH_DIR 75
+- #define CF_WITH_DOTENV 78
+- #define CF_WITH_PREFERENCES 81
+- #define CF_WITH_EMIT 84
+- #define CF_WITH_IMAGE 87
+- #define CF_WITH_REPORT 90
+- #define CF_KEY_MAX 115
+- #define CF_MESSAGE_MAX 118
+- #define CF_PATH_MAX 121
+- #define CF_MAX_DEPTH 124
+- #define CF_FIXED_LIMITS 127
+- #define CF_BUILD_PROFILE 130
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30

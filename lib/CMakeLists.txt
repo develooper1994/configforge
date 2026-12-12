@@ -41,5 +41,10 @@ add_subdirectory(base)
 add_subdirectory(text)
 add_subdirectory(platform)
 add_subdirectory(serialize)
+# Optional, and off by default (D-221 point 6b): nothing of it is compiled
+# unless a build asks for it.
+if(CF_WITH_COMPRESS)
+  add_subdirectory(compress)
+endif()
 add_subdirectory(config)
 add_subdirectory(cxx)
