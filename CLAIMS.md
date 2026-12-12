@@ -185,7 +185,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | K-2a | Claude-Platform | claude/K-2a | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12); gh search and the NVD API answer from this session |
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12) |
 | L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | working: the long mutation lane; its first real dispatch after it lands (the workflow must be on dev/main) |
-| M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay (from a82282a on claude/M-32) | 2026-12-12 | paused (the maintainer, 2026-12-12: failures before new cards); nothing pushed yet; relay (rule 6a): no activity on claude/M-32 since 2026-12-11 03:52 UTC; steps 1-3 were done there; 2.2.0 card, PR held until v2.1.0 |
+| M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay, #212 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ctest 375/376 (gate.ruff, fixed by #211); CI and review next |
 
 ## Notes
 
