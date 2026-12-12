@@ -385,8 +385,7 @@ static void test_reopened(void) {
 
         memset(name, 'a', sizeof name - 1u);
         name[sizeof name - 1u] = '\0';
-        (void)sprintf(doc, "[[%s]]\nx = 1\n[b]\ny = 2\n[%s.s]\nz = 3\n", name,
-                      name);
+        (void)sprintf(doc, "[[%s]]\nx = 1\n[b]\ny = 2\n[%s.s]\nz = 3\n", name, name);
         (void)sprintf(key, "%s.0.s.z", name);
         c = load(doc, &err);
         check(c != NULL && cf_get_int(c, key, 0) == 3 && cf_get_int(c, "b.y", 0) == 2,
@@ -408,6 +407,39 @@ static void test_reopened(void) {
             "a table of an element defined twice across another table");
     refused("[[a]]\nx = 1\n[b]\n[[a]]\nx = 2\nx = 3\n",
             "cf_toml.toml:6:", "a key twice in a reopened element, at its own line");
+}
+
+static void test_reopened_source_order(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+    cf_config* derived;
+    c = load("[[p.a]]\n[p]\n\"a.0.s.x\" = 1\n[p.a.s]\nx = 2\n", &err);
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 2,
+          "a later nested scalar wins over a dotted quoted member");
+    if (c != NULL) {
+        derived = cf_derive(c, "unchanged", NULL, 0, &err);
+        check(derived != NULL && cf_get_int(derived, "p.a.0.s.x", 0) == 2,
+              "derived snapshots retain source order");
+        cf_config_free(derived);
+    }
+    cf_config_free(c);
+    c = load("[[p.a]]\n[p.a.s]\nx = 2\n[p]\n\"a.0.s.x\" = 1\n", &err);
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 1,
+          "a later dotted quoted member wins over a nested scalar");
+    cf_config_free(c);
+    c = load("[[p.a]]\nx = 1\n[p]\n\"a.count\" = 1\n[[p.a]]\nx = 2\n", &err);
+    check(c != NULL && cf_array_count(c, "p.a") == 2,
+          "an array element added later determines the array length");
+    cf_config_free(c);
+    c = load("[[p.a]]\nx = 1\n[[p.a]]\nx = 2\n[p]\n\"a.count\" = 1\n", &err);
+    check(c != NULL && cf_array_count(c, "p.a") == 1,
+          "an authored count after the array takes precedence");
+    cf_config_free(c);
+    c = load("[[p.a]]\nx = 1\n[[p.a]]\nx = 2\n[p]\n\"a.count\" = 1\n[p.a.s]\ny = 2\n",
+             &err);
+    check(c != NULL && cf_array_count(c, "p.a") == 1,
+          "replaying a later nested table must not override a written count");
+    cf_config_free(c);
 }
 
 /* Many keys, one table: the definitions are a hash, not a list searched
@@ -579,6 +611,7 @@ int main(void) {
     test_line_endings();
     test_defined_once();
     test_reopened();
+    test_reopened_source_order();
     test_many_keys();
     test_seeded();
 #if CF_WITH_EMIT

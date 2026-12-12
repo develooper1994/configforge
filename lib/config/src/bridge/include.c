@@ -743,7 +743,7 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
     ad.sink.key_limit    = ad.up->key_limit;
 
     cf_error_clear(&inc->derr);
-    ok = cf_codec_decode(codec, text, &ad.sink, &inc->derr);
+    ok = cfi_flatten_read(f->ks, codec, text, &ad.sink, &inc->derr);
     if (!ok) {
         if (!inc->failed && !f->failed && !f->overflow && !f->over_key &&
             !f->over_text && !f->over_budget && !cfi_arena_refused(f->ks->arena)) {

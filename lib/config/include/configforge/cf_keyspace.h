@@ -302,6 +302,15 @@ cf_bool cfi_ks_add_pinned(cf_keyspace* ks, const char* key, size_t keylen, int s
    Candidates already held are counted: `more` is what is still to come. */
 void cfi_ks_expect(cf_keyspace* ks, size_t more);
 
+/* Candidate ranges produced by source-located scalar callbacks. */
+typedef struct cfi_order_band {
+    size_t begin;
+    size_t end;
+    size_t offset;
+} cfi_order_band;
+
+cf_bool cfi_ks_order_bands(cf_keyspace* ks, cfi_order_band* bands, size_t n);
+
 /* Internal: a source that has no state of its own to keep its error in (the
    environment, the arguments, the pairs, the defaults) leaves the reason it
    refused with the key space, and the builder reads it when the load fails.

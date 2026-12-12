@@ -120,24 +120,26 @@ typedef struct toml_node {
 } toml_node;
 
 typedef struct toml_scan {
-    const char*        p;
-    const char*        end;
-    const char*        file;
-    cf_text_track      tr;
-    const cf_doc_sink* out;
-    cf_error*          err;
-    int                depth;                /* nesting inside one value */
-    toml_open          open[TOML_MAX_DEPTH]; /* the header path currently open */
-    int                nopen;
-    char*              names; /* names_buf, or a block the sink lent (D-176) */
-    size_t             ncap;
-    size_t             nused;
-    char*              closed; /* last array of tables left: closed_buf or a block */
-    size_t             ccap;
-    cf_bool            closed_set; /* and whether there was one */
-    size_t             klimit;     /* the longest a key may be (cf_sink_key_limit) */
-    char               names_buf[CF_KEY_MAX];
-    char               closed_buf[CF_KEY_MAX];
+    const char*          p;
+    const char*          end;
+    const char*          file;
+    cf_text_track        tr;
+    const cf_doc_sink*   out;
+    cf_error*            err;
+    cfi_toml_position_fn position;
+    const char**         last_append; /* by depth, only in the ordered second pass */
+    int                  depth;       /* nesting inside one value */
+    toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
+    int                  nopen;
+    char*                names; /* names_buf, or a block the sink lent (D-176) */
+    size_t               ncap;
+    size_t               nused;
+    char*                closed; /* last array of tables left: closed_buf or a block */
+    size_t               ccap;
+    cf_bool              closed_set; /* and whether there was one */
+    size_t               klimit;     /* the longest a key may be (cf_sink_key_limit) */
+    char                 names_buf[CF_KEY_MAX];
+    char                 closed_buf[CF_KEY_MAX];
 
     /* The definitions, when the sink lends workspace; node 0 is the root,
        and a bucket or a chain of 0 is empty, since the root is no one's
@@ -202,6 +204,12 @@ typedef struct toml_dkey {
 
 static const cf_text_syntax toml_syntax = {CF_BLANK_TOML, CF_NL_TOML,
                                            CF_SYN_HASH | CF_SYN_TOML_COMMENT};
+
+static void toml_position(toml_scan* s, const char* at) {
+    if (s->position != NULL && !s->plan && s->order != NULL) {
+        s->position(s->out->ctx, (size_t)(at - s->begin));
+    }
+}
 
 static void toml_loc(const toml_scan* s, const char* at, cf_loc* out) {
     out->file = s->file;
@@ -1279,6 +1287,7 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         return toml_fail(s, s->p, CF_REASON_SYNTAX, "expected ',' or ']'");
     }
     --s->depth;
+    toml_position(s, s->p - 1);
     return s->out->end(s->out->ctx) ? CF_TRUE
                                     : toml_fail(s, s->p, CF_REASON_STORAGE,
                                                 "the document could not be recorded");
@@ -1390,6 +1399,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             return CF_FALSE;
         }
         cf_value_text(&v, text, n);
+        toml_position(s, start);
         return s->out->scalar(s->out->ctx, name, nlen, &v, CF_FALSE, &at)
                    ? CF_TRUE
                    : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
@@ -1416,6 +1426,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         }
         break;
     }
+    toml_position(s, start);
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
                : toml_fail(s, start, CF_REASON_KEY, "not a valid key");
@@ -1658,6 +1669,9 @@ static cf_bool toml_close_to(toml_scan* s, int keep) {
             memcpy(s->closed, s->names + o->at, o->n);
             s->closed[o->n] = '\0';
             s->closed_set   = CF_TRUE;
+            if (s->last_append != NULL) {
+                toml_position(s, s->last_append[s->nopen - 1]);
+            }
         }
         if (!s->out->end(s->out->ctx)) {
             return toml_fail(s, s->p, CF_REASON_STORAGE,
@@ -1679,6 +1693,7 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
     o     = &s->open[s->nopen];
     o->at = (toml_len)s->nused;
     o->n  = 0;
+
     if (kind == TOML_ELEMENT) {
         ok = s->out->begin_table(s->out->ctx, NULL, 0);
     } else {
@@ -1755,6 +1770,9 @@ static cf_bool toml_header(toml_scan* s) {
         }
         /* The same array of tables again: a new element in it. */
         if (is_array && i == n - 1 && s->open[o].kind == TOML_ARRAY) {
+            if (s->last_append != NULL) {
+                s->last_append[o] = at;
+            }
             if (!toml_close_to(s, o + 1) || !toml_push(s, NULL, 0, TOML_ELEMENT)) {
                 return CF_FALSE;
             }
@@ -1792,8 +1810,13 @@ static cf_bool toml_header(toml_scan* s) {
             return CF_FALSE;
         }
     }
-    if (is_array && !toml_push(s, NULL, 0, TOML_ELEMENT)) {
-        return CF_FALSE;
+    if (is_array) {
+        if (s->last_append != NULL) {
+            s->last_append[s->nopen - 1] = at;
+        }
+        if (!toml_push(s, NULL, 0, TOML_ELEMENT)) {
+            return CF_FALSE;
+        }
     }
     return toml_end_of_line(s);
 }
@@ -1923,7 +1946,8 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
     return CF_TRUE;
 }
 
-static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position) {
     toml_scan     s;
     cf_text_track tr;
 
@@ -1932,13 +1956,15 @@ static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     s.end   = in->p + in->n;
     s.file  = (in->name != NULL) ? in->name : "<toml>";
     cf_text_track_init(&tr, s.first);
-    s.out    = out;
-    s.err    = err;
-    s.names  = s.names_buf;
-    s.ncap   = sizeof s.names_buf;
-    s.closed = s.closed_buf;
-    s.ccap   = sizeof s.closed_buf;
-    s.klimit = cf_sink_key_limit(out);
+    s.out         = out;
+    s.err         = err;
+    s.position    = position;
+    s.last_append = NULL;
+    s.names       = s.names_buf;
+    s.ncap        = sizeof s.names_buf;
+    s.closed      = s.closed_buf;
+    s.ccap        = sizeof s.closed_buf;
+    s.klimit      = cf_sink_key_limit(out);
     if (s.klimit > (size_t)65535u) {
         s.klimit = 65535u;
     }
@@ -1953,7 +1979,18 @@ static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     if (s.track && toml_has_tables(&s) && !toml_plan(&s, &tr)) {
         return CF_FALSE;
     }
+    if (s.order != NULL && position != NULL) {
+        s.last_append =
+            out->reserve_work(out->ctx, TOML_MAX_DEPTH * sizeof *s.last_append);
+        if (s.last_append == NULL) {
+            return toml_no_room(&s);
+        }
+    }
     return toml_read(&s, &tr);
+}
+
+static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cfi_toml_decode_ordered(in, out, err, NULL);
 }
 
 #if CF_WITH_EMIT

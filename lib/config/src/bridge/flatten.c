@@ -18,6 +18,7 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_encoding.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
@@ -468,6 +469,132 @@ static const char fl_over_budget[] =
     "'%s' makes more than %U bytes of keys and values from %U bytes of its "
     "own: a document may make %u times its size and 1 MiB more";
 
+#if CF_WITH_TOML
+typedef struct fl_order {
+    const cf_doc_sink* next;
+    cf_keyspace*       ks;
+    char*              bands;
+    size_t             n;
+    size_t             capacity;
+    size_t             offset;
+    cf_bool            active;
+    cf_bool            located;
+} fl_order;
+
+static cf_bool order_table(void* ctx, const char* name, size_t n) {
+    const cf_doc_sink* up = ((fl_order*)ctx)->next;
+    return up->begin_table(up->ctx, name, n);
+}
+
+static cf_bool order_array(void* ctx, const char* name, size_t n) {
+    const cf_doc_sink* up = ((fl_order*)ctx)->next;
+    return up->begin_array(up->ctx, name, n);
+}
+
+static void order_position(void* ctx, size_t offset) {
+    fl_order* o = (fl_order*)ctx;
+    o->active   = CF_TRUE;
+    o->offset   = offset;
+    o->located  = CF_TRUE;
+}
+
+static cf_bool order_record(fl_order* o, size_t begin) {
+    cfi_order_band* slot;
+
+    if (!o->active || begin == o->ks->ncand) {
+        return CF_TRUE;
+    }
+    if (!o->located || o->n >= (size_t)-1 / sizeof *slot ||
+        !cf_sink_grow(o->next, &o->bands, &o->capacity, o->n * sizeof *slot,
+                      (o->n + 1) * sizeof *slot)) {
+        return CF_FALSE;
+    }
+    slot         = &((cfi_order_band*)o->bands)[o->n++];
+    slot->begin  = begin;
+    slot->end    = o->ks->ncand;
+    slot->offset = o->offset;
+    return CF_TRUE;
+}
+
+static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                            cf_bool textual, const cf_loc* at) {
+    fl_order* o     = (fl_order*)ctx;
+    size_t    begin = o->ks->ncand;
+    cf_bool   ok    = o->next->scalar(o->next->ctx, name, n, v, textual, at);
+    if (ok) {
+        ok = order_record(o, begin);
+    }
+    o->located = CF_FALSE;
+    return ok;
+}
+
+static cf_bool order_end(void* ctx) {
+    fl_order* o     = (fl_order*)ctx;
+    size_t    begin = o->ks->ncand;
+    cf_bool   ok    = o->next->end(o->next->ctx);
+    if (ok) {
+        ok = order_record(o, begin);
+    }
+    o->located = CF_FALSE;
+    return ok;
+}
+
+static char* order_text(void* ctx, size_t n) {
+    const cf_doc_sink* up = ((fl_order*)ctx)->next;
+    return up->reserve_text(up->ctx, n);
+}
+
+static void* order_work(void* ctx, size_t n) {
+    const cf_doc_sink* up = ((fl_order*)ctx)->next;
+    return up->reserve_work(up->ctx, n);
+}
+
+static cf_bool has_array_headers(const cf_blob* blob) {
+    size_t i;
+    for (i = 1; i < blob->n; ++i) {
+        if (blob->p[i - 1] == '[' && blob->p[i] == '[') {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+#endif
+
+cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
+                         const cf_doc_sink* sink, cf_error* err) {
+#if CF_WITH_TOML
+    fl_order    o;
+    cf_doc_sink proxy;
+
+    if (codec != cf_codec_by_name("toml") || !has_array_headers(blob)) {
+        return cf_codec_decode(codec, blob, sink, err);
+    }
+    memset(&o, 0, sizeof o);
+    o.next             = sink;
+    o.ks               = ks;
+    proxy              = *sink;
+    proxy.ctx          = &o;
+    proxy.begin_table  = order_table;
+    proxy.begin_array  = order_array;
+    proxy.scalar       = order_scalar;
+    proxy.end          = order_end;
+    proxy.reserve_text = order_text;
+    proxy.reserve_work = order_work;
+    if (!cf_encoding_check(blob->name, blob->p, blob->n, err) ||
+        !cfi_toml_decode_ordered(blob, &proxy, err, order_position)) {
+        return CF_FALSE;
+    }
+    if (!cfi_ks_order_bands(ks, (cfi_order_band*)o.bands, o.n)) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
+                            "no room to preserve document assignment order");
+    }
+    return CF_TRUE;
+#else
+    (void)ks;
+    return cf_codec_decode(codec, blob, sink, err);
+#endif
+}
+
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {
     cf_bool ok;
@@ -475,7 +602,7 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
     if (f->budget == 0) {
         cf_flatten_budget(f, cf_decode_budget(blob->n));
     }
-    ok = cf_codec_decode(codec, blob, cf_flatten_sink(f), err);
+    ok = cfi_flatten_read(f->ks, codec, blob, cf_flatten_sink(f), err);
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,
