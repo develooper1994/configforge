@@ -23,6 +23,7 @@ set(cf_serialize_sources
     src/detect.c
     src/tlv.c
     src/compose.c
+    src/dom.c
     src/version.c)
 foreach(
   f

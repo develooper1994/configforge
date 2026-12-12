@@ -87,6 +87,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_define.h`](#cf_defineh) - 29
 - [`cf_doctor.h`](#cf_doctorh) - 28
+- [`cf_dom.h`](#cf_domh) - 11
 - [`cf_edit.h`](#cf_edith) - 9
 - [`cf_emit.h`](#cf_emith) - 2
 - [`cf_encoding.h`](#cf_encodingh) - 4
@@ -2137,6 +2138,147 @@ CF_DOCTOR_API const char* cf_doctor_rule_text(const char* id);
 Implementation: [`cf_doctor_rule_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3013), [`cf_doctor_rule_id` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3017), [`cf_doctor_rule_text` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3021).
 
 The rule catalogue (Doctor.md): each rule's id and what it finds.
+
+## cf_dom.h
+
+cf_dom.h - a document read once into a tree and walked many times
+(M-14, D-179).
+
+A reader of the serialization layer gives events (cf_doc_sink); a tree
+keeps them: one node for each table, array and value, with its name and
+its place, in document order. A table keeps two members of one name, as
+XML and an INI file with a section given twice have them: this is a
+document, not a configuration, which would keep the later one. The tree
+is read-only (editing a file is cf_edit's, which keeps its layout) and
+is written back through any encoder as the same events.
+
+Every node, name and text is in one arena the tree owns, taken from the
+allocator given to cf_dom_read; cf_dom_free zeroes it and gives it back.
+The tree is read whole and is refused whole: what a reader refuses is
+refused here with the reader's own words, and no partial tree is
+returned.
+
+Compiled out by CF_WITH_DOM (off in the minimal profile): cf_dom_read and
+cf_dom_write then refuse with CF_E_CAPABILITY and name the option.
+
+```c
+CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);
+```
+
+Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L184).
+
+The document `in` read through `c` into a tree in an arena from `alloc`
+(NULL: cf_default_allocator()). NULL with `err` set when the codec
+refuses the bytes, in the words cf_codec_decode gives them, or when the
+allocator has no room (CF_E_MEMORY); nothing is left allocated then.
+Guarantee: strong. NULL and nothing allocated on failure; `in` is not
+changed.
+
+```c
+CF_API void cf_dom_free(cf_dom* dom);
+```
+
+Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L237).
+
+The tree's arena zeroed and given back. NULL does nothing.
+Guarantee: nothrow.
+
+```c
+CF_API const cf_dom_node* cf_dom_root(const cf_dom* dom);
+```
+
+Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L243).
+
+The document's table: the one node with no parent and no name. NULL for
+NULL.
+Guarantee: nothrow.
+
+```c
+CF_API cf_dom_node_kind cf_dom_kind(const cf_dom_node* n);
+```
+
+Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L247).
+
+What `n` is. CF_DOM_SCALAR for NULL.
+Guarantee: nothrow.
+
+```c
+CF_API const char* cf_dom_name(const cf_dom_node* n, size_t* len);
+```
+
+Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L251).
+
+The member's name and its length in *n, which may be NULL. NULL and 0
+for the root and for an element of an array, whose place is its name.
+The name is NUL-terminated as well and lives as long as the tree.
+Guarantee: nothrow.
+
+```c
+CF_API const cf_dom_node* cf_dom_first(const cf_dom_node* n);
+```
+
+Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L258).
+
+The first member of a table or element of an array, and the one after
+`n` in its table or array; NULL past the last, for a value and for
+NULL.
+Guarantee: nothrow.
+
+```c
+CF_API const cf_dom_node* cf_dom_next(const cf_dom_node* n);
+```
+
+Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L262).
+
+Guarantee: nothrow.
+
+```c
+CF_API const cf_dom_node* cf_dom_find(const cf_dom_node* table, const char* name, size_t n);
+```
+
+Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L266).
+
+The first member of `table` called `name` (n bytes): a table may hold
+several of one name, and cf_dom_next walks to the others. NULL when
+none is, when `table` is not a table, and for NULL. Linear in the
+table's members.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_dom_value(const cf_dom_node* n, cf_value* v);
+```
+
+Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L280).
+
+A value's value in *v: a text points into the tree, NUL-terminated as
+well. CF_FALSE, *v untouched, for a table, an array and NULL.
+Guarantee: strong. *v is written only on success.
+
+```c
+CF_API cf_loc cf_dom_at(const cf_dom_node* n);
+```
+
+Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L288).
+
+Where a value was in its document: the reader's place, its file name
+copied into the tree. A table, an array and NULL have none: a zeroed
+cf_loc (no reader gives a place for opening one).
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
+```
+
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L344).
+
+The tree through `c`'s encoder into `out`, the events in the tree's
+order: the bytes are those the encoder writes when the decoder's events
+go to it directly. `out` counts what would have been written past its
+room, as cf_sink does, so a call with no room measures. CF_FALSE with
+`err` set when `c` does not write (CF_E_CAPABILITY) or its encoder
+refuses an event (CF_E_SOURCE): `out` may then hold part of the
+document.
+Guarantee: basic. The tree is not changed; `out` may hold a part.
 
 ## cf_edit.h
 
@@ -6654,7 +6796,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L116), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L120), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L147).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L119), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L123), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L150).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -6669,7 +6811,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L128).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L131).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

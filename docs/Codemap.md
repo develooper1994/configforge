@@ -938,11 +938,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 102-108
-- cf_feature_count 116-118
-- cf_feature_at 120-126
-- cf_build_limit 128-145
-- cf_has_feature 147-160
+- compiled_count 105-111
+- cf_feature_count 119-121
+- cf_feature_at 123-129
+- cf_build_limit 131-148
+- cf_has_feature 150-163
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -1527,14 +1527,15 @@
 - #define CF_WITH_DOTENV 75
 - #define CF_WITH_PREFERENCES 78
 - #define CF_WITH_EMIT 81
-- #define CF_WITH_IMAGE 84
-- #define CF_WITH_REPORT 87
-- #define CF_KEY_MAX 112
-- #define CF_MESSAGE_MAX 115
-- #define CF_PATH_MAX 118
-- #define CF_MAX_DEPTH 121
-- #define CF_FIXED_LIMITS 124
-- #define CF_BUILD_PROFILE 127
+- #define CF_WITH_DOM 84
+- #define CF_WITH_IMAGE 87
+- #define CF_WITH_REPORT 90
+- #define CF_KEY_MAX 115
+- #define CF_MESSAGE_MAX 118
+- #define CF_PATH_MAX 121
+- #define CF_MAX_DEPTH 124
+- #define CF_FIXED_LIMITS 127
+- #define CF_BUILD_PROFILE 130
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -1644,6 +1645,11 @@
 - cf_fmt 312-325
 - cf_fmt_append 327-349
 - cf_port_description 355-365
+`lib/serialize/include/configforge/cf_dom.h`
+- #define CONFIGFORGE_CF_DOM_H 24
+- typedef cf_dom 32
+- typedef cf_dom_node 33
+- enum cf_dom_node_kind 36-40
 `lib/serialize/include/configforge/cf_serialize.h`
 - #define CONFIGFORGE_CF_SERIALIZE_H 21
 - struct cf_blob 43-47
@@ -1789,6 +1795,42 @@
 - is_loose 237-240
 - cf_codec_detect 242-332
 `lib/serialize/src/detect_orders.h`
+`lib/serialize/src/dom.c`
+- struct cf_dom_node 22-33
+- struct cf_dom 35-44
+- dom_add 49-85
+- dom_open 87-95
+- dom_table 97-99
+- dom_array 101-103
+- dom_place 106-124
+- dom_scalar 126-150
+- dom_end 152-160
+- dom_text 164-172
+- dom_work 174-182
+- cf_dom_read 184-235
+- cf_dom_free 237-241
+- cf_dom_root 243-245
+- cf_dom_kind 247-249
+- cf_dom_name 251-256
+- cf_dom_first 258-260
+- cf_dom_next 262-264
+- cf_dom_find 266-278
+- cf_dom_value 280-286
+- cf_dom_at 288-298
+- dom_put 301-311
+- dom_walk 315-342
+- cf_dom_write 344-378
+- cf_dom_read 385-394
+- cf_dom_free 396-398
+- cf_dom_root 400-403
+- cf_dom_kind 405-408
+- cf_dom_name 410-416
+- cf_dom_first 418-421
+- cf_dom_next 423-426
+- cf_dom_find 428-433
+- cf_dom_value 435-439
+- cf_dom_at 441-449
+- cf_dom_write 451-459
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
 - ini_emit_path 56-93
