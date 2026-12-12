@@ -1085,12 +1085,14 @@ CF_NODISCARD CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kin
 
 Implementation: [`cf_builder_fingerprint` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1471).
 
-The kind (cf_fp_kind, cf_define.h) of fingerprint cf_fingerprint_text and the
-report's "fingerprint" give: both kinds hash the same bytes, and a secret still
-enters by its digest text, keyed when a digest key was given (D-85). A derived
-configuration keeps the kind; cf_fingerprint stays FNV-1a. False, and the builder
-holds the failure, for any other kind. Guarantee: basic. the builder stays valid and
-holds its first failure; cf_builder_create reports it.
+The kind (cf_fp_kind, cf_define.h) of fingerprint that
+cf_fingerprint_text and the report's "fingerprint" give: both kinds
+hash the same bytes, and a secret still enters by its digest text,
+keyed when a digest key was given (D-85). A derived configuration
+keeps the kind; cf_fingerprint stays FNV-1a. False, and the builder
+holds the failure, for any other kind.
+Guarantee: basic. the builder stays valid and holds its first failure;
+cf_builder_create reports it.
 
 ```c
 CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);

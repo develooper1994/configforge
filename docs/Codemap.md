@@ -253,9 +253,9 @@
 - enum cf_misread_kind 881-884
 - enum cf_change 936-941
 - typedef cf_diff_fn 948
-- struct cf_serve_options 1039-1043
-- #define CF_SERVE_OPTIONS_INIT 1046
-- typedef cf_watcher 1288
+- struct cf_serve_options 1041-1045
+- #define CF_SERVE_OPTIONS_INIT 1048
+- typedef cf_watcher 1290
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
