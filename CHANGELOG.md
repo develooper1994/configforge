@@ -76,7 +76,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON Schema definitions can name `duration` or `size` with `x-unit`. The schema writer preserves the name, reports and generated contracts include it, and `cf_emit` writes the base-unit integer (C-2b).
 - `configforge gen` writes Bash, Zsh, Fish and PowerShell completion scripts from JSON Schema (C-6a, D-118).
 - The Guide and `examples/recipes/` demonstrate schema checks in the YAML language server and Taplo, plus a Conftest policy with source locations (Y-36).
-- `docs/compliance/known-weaknesses.md`: the known weaknesses of eighteen other libraries (libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml, RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2, tinyxml2, inih, toml++, tinycbor, libcbor), searched in the NVD and in their issue trackers on 2026-12-12 and counted: 241 CVEs and 1256 issues found, 90 rows, each with its rule R1 to R11 and its state `todo` (K-2a).
+- `docs/compliance/known-weaknesses.md`: the known weaknesses of eighteen other libraries (libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml, RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2, tinyxml2, inih, toml++, tinycbor, libcbor), searched in the NVD and in their issue trackers on 2026-12-12 and counted: 241 CVEs and 1256 issues found, 88 rows, each with its rule R1 to R11 and its state `todo` (K-2a).
 
 ### Changed
 
