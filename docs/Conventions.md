@@ -337,3 +337,11 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**Format with the clang-format that CI pins.** CI installs
+`clang-format==22.1.8` from pip and fails `gate.format.c` on any
+difference. A distribution's clang-format 18 wraps some long lines
+differently, so a tree it formatted passed locally and failed in CI
+twice on the M-32 relay. Install the pinned version
+(`pip install clang-format==22.1.8`) and check `clang-format --version`
+before formatting.
