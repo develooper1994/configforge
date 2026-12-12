@@ -187,4 +187,4 @@
 | D-243 | Compact output in every text format that has layout to drop | `unit.serialize_alone`, `codec.convert`. |
 | D-244 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
 | D-246 | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | none: proposed, not yet built; Y-43 registers query.pilot, Y-44 query.replay and Y-45 query.remote, and each card then replaces this line with its tests. |
-| D-248 | A byte order mark inside a YAML document is refused, and the writer escapes U+FEFF | `unit.test_yaml`, `unit.test_roundtrip`. |
+| D-248 | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | `unit.test_yaml`, `unit.test_roundtrip`. |

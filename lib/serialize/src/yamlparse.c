@@ -126,18 +126,19 @@ static int yp_printable(int c) {
     return c == '\t' || (c >= 0x20 && c != 0x7F);
 }
 
-/* A byte order mark (U+FEFF, EF BB BF) at q. YAML allows one only before a
-   document (c-byte-order-mark in l-document-prefix, YAML 1.2.2 5.2 and
-   9.1.1); nb-char leaves it out, so no scalar holds one as it stands. The
-   escape \uFEFF in a double-quoted scalar is not read here and stays: it is
-   how the YAML writer writes the character. */
+/* A byte order mark (U+FEFF, EF BB BF) at q. YAML 1.2.2 allows one before
+   a document (5.2; c-byte-order-mark in l-document-prefix and before an
+   explicit document, 9.2 [211]) and, for JSON's sake, inside a quoted
+   scalar (5.2: nb-json holds it), which keeps it. nb-char leaves it out, so
+   a plain or block scalar and a comment hold none (D-248). The writer
+   escapes it (\uFEFF), as 5.2 recommends. */
 static int yp_bom_at(const yp* y, const char* q) {
     return y->end - q >= 3 && (unsigned char)q[0] == 0xEFu &&
            (unsigned char)q[1] == 0xBBu && (unsigned char)q[2] == 0xBFu;
 }
 
 static const char yp_bom_inside[] =
-    "a byte order mark may stand only before a document, not inside one";
+    "a byte order mark may stand only before a document or inside a quoted scalar";
 
 /* Whether a word of bytes may hold one a comment refuses: a byte whose low
    seven bits are below 0x20 (a tab and the line breaks too) or 0x7F. A byte
@@ -156,8 +157,27 @@ static unsigned long yp_word_odd(unsigned long w) {
    word at a time while the text holds nothing odd and by bytes where it does
    (a tab, UTF-8, the line break), because a comment is most of the bytes of
    a commented file and the library's per-byte line search costs far more. */
+static cf_bool yp_comment_end(yp* y, const char* from, const char* q) {
+    /* A comment is nb-char (YAML 1.2.2 6.6 [75]), which holds no byte order
+       mark. The word loop does not stop at its first byte, so the comment's
+       bytes are searched once more, as a block, after its end is found. */
+    const char* e = (const char*)memchr(from, 0xEF, (size_t)(q - from));
+
+    while (e != NULL) {
+        if (yp_bom_at(y, e)) {
+            y->p = e;
+            return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
+        }
+        ++e;
+        e = (const char*)memchr(e, 0xEF, (size_t)(q - e));
+    }
+    y->p = q;
+    return CF_TRUE;
+}
+
 static cf_bool yp_comment(yp* y) {
-    const char*   q = y->p;
+    const char*   from = y->p;
+    const char*   q    = y->p;
     unsigned long w;
     size_t        k;
 
@@ -171,8 +191,7 @@ static cf_bool yp_comment(yp* y) {
         }
         for (k = 0; k < sizeof w && q < y->end; ++k, ++q) {
             if (*q == '\n' || *q == '\r') {
-                y->p = q;
-                return CF_TRUE;
+                return yp_comment_end(y, from, q);
             }
             if (!yp_printable((unsigned char)*q)) {
                 y->p = q;
@@ -181,8 +200,7 @@ static cf_bool yp_comment(yp* y) {
             }
         }
         if (q >= y->end) {
-            y->p = q;
-            return CF_TRUE;
+            return yp_comment_end(y, from, q);
         }
     }
 }
@@ -252,9 +270,49 @@ static int yp_fresh(const yp* y) {
     return 1;
 }
 
-/* "---" or "..." at a line's start, then white space or the end. */
+/* "---" at q, then white space or the end. */
+static int yp_dashes_at(const yp* y, const char* q) {
+    return y->end - q >= 3 && q[0] == '-' && q[1] == '-' && q[2] == '-' &&
+           (y->end - q == 3 || yp_blankz((unsigned char)q[3]));
+}
+
+/* Whether a byte order mark at q, a line's start, begins the next
+   document: YAML 1.2.2 9.2 [211] lets one, then comment lines, stand before
+   an explicit document ("---") with no "..." before them. The lines after
+   it are looked at as far as the first that is neither blank nor a
+   comment, which is a "---" when it begins a document. */
+static int yp_bom_document(const yp* y, const char* q) {
+    q += 3;
+    for (;;) {
+        if (yp_dashes_at(y, q)) {
+            return 1;
+        }
+        while (q < y->end && yp_blank(*q)) {
+            ++q;
+        }
+        if (q < y->end && *q == '#') {
+            while (q < y->end && !yp_brk(*q)) {
+                ++q;
+            }
+        }
+        if (q >= y->end || !yp_brk(*q)) {
+            return 0; /* the end, or content: no document begins */
+        }
+        q += (*q == '\r' && y->end - q > 1 && q[1] == '\n') ? 2 : 1;
+    }
+}
+
+/* "---" or "..." at a line's start, then white space or the end; or a byte
+   order mark there that begins the next document (yp_bom_document), which
+   ends this one as a marker does: the document loop skips the mark. */
 static int yp_marker(const yp* y) {
-    return y->p == y->tr.line_start && y->end - y->p >= 3 &&
+    if (y->p != y->tr.line_start) {
+        return 0;
+    }
+    if (y->p < y->end && (unsigned char)*y->p == 0xEFu && yp_bom_at(y, y->p)) {
+        return yp_bom_document(y, y->p);
+    }
+    return y->end - y->p >= 3 &&
            ((y->p[0] == '-' && y->p[1] == '-' && y->p[2] == '-') ||
             (y->p[0] == '.' && y->p[1] == '.' && y->p[2] == '.')) &&
            yp_blankz(yp_c(y, 3));
@@ -789,9 +847,6 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
         if (!yp_printable(c)) {
             return yp_fail(y, CF_REASON_CONTROL,
                            "a value holds a character YAML does not print");
-        }
-        if (c == 0xEF && yp_bom_at(y, y->p)) {
-            return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
         }
         if (!yp_put(y, &k, c)) {
             return CF_FALSE;
@@ -1700,8 +1755,9 @@ cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* e
         if (!yp_skip(&y)) {
             return CF_FALSE;
         }
-        /* a document after "..." may start with a byte order mark (the
-           stream's own is skipped above); its line starts after the mark */
+        /* a document may start with a byte order mark, after "..." or
+           before its "---" (yp_bom_document); the stream's own is skipped
+           above, and the line starts after the mark, as that one does */
         if (y.p == y.tr.line_start && yp_bom_at(&y, y.p)) {
             y.p += 3;
             y.tr.line_start = y.p;

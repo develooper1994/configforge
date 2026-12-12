@@ -299,26 +299,48 @@ static void test_fuzz_finds(void) {
             "a handle of other characters");
     refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n", "tag:e.com,2000:x is not one",
             "a declared handle still resolves (refused only as an unknown tag)");
-    /* A byte order mark stands only before a document (5.2, 9.1.1); inside
-       one it is no character a scalar holds (nb-char). The maintainer chose
-       this reading on 2026-12-12; the writer writes U+FEFF escaped. */
+    /* A byte order mark (D-248, YAML 1.2.2): kept inside a quoted scalar,
+       as JSON may hold one (5.2, nb-json), and equal to the escape; refused
+       in a plain or block scalar, a key's plain start and a comment
+       (nb-char); before a document, after "..." or straight before "---",
+       a document starts (9.2 [211]). */
+    c = load("a: '\xef\xbb\xbf"
+             "x'\nb: \"\xef\xbb\xbf"
+             "x\"\ne: \"\\uFEFFx\"\n",
+             &err);
+    check(c != NULL, "a BOM inside quoted scalars is read");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), cf_get_text(c, "e", "?"),
+                   "a single-quoted BOM equals the escape");
+        check_text(cf_get_text(c, "b", ""), cf_get_text(c, "e", "?"),
+                   "a double-quoted BOM equals the escape");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
     refused("a: 1\n\xef\xbb\xbf"
             "b: 2\n",
             "a byte order mark may stand only before", "a BOM at a key's start");
     refused("a: x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
             "a BOM inside a plain value");
-    refused("a: '\xef\xbb\xbf'\n", "a byte order mark may stand only before",
-            "a BOM inside a single-quoted value");
-    refused("a: \"\xef\xbb\xbf\"\n", "a byte order mark may stand only before",
-            "a BOM inside a double-quoted value");
     refused("a: |\n  x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
             "a BOM inside a block scalar");
     refused("a: [x\xef\xbb\xbf]\n", "a byte order mark may stand only before",
-            "a BOM inside a flow value");
-    /* After "...", a document may start with one: "---" after it is still
-       a marker, and the file's second document is what the loader refuses. */
+            "a BOM inside a flow plain value");
+    refused("a: 1 # c\xef\xbb\xbf\n", "a byte order mark may stand only before",
+            "a BOM inside a comment");
+    refused("a: 1\n\xef\xbb\xbf\nb: 2\n", "expected a key",
+            "a BOM alone on a line, with no document after it");
+    /* The loader takes one document, so "a second document" is the proof
+       that the BOM began one. */
+    refused("a: 1\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM straight before the next \"---\"");
+    refused("a: 1\n\xef\xbb\xbf# c\n\n---\nb: 2\n", "second document",
+            "a BOM, comment lines, then \"---\"");
+    refused("a: |\n  x\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM ends a block scalar's document");
     refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
-            "a BOM before a later document's marker");
+            "a BOM after \"...\"");
     c = load("\xef\xbb\xbf"
              "a: \"\\uFEFFx\"\n",
              &err);

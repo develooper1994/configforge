@@ -39,7 +39,7 @@ hand.
 | space | `toml.c` | `toml_end_of_line` | 10 | `cf_text_blanks` | keep (TOML's rule: only a comment may follow) |
 | space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | move (one-byte test, CF_BLANK_SPTAB) |
 | space | `yamlparse.c` | `yp_blanks` | 3 | `cf_text_blanks` | shared |
-| space | `yamlparse.c` | `yp_comment` | 30 | `cf_text_comment` | keep (a word at a time: the library's per-byte search costs far more) |
+| space | `yamlparse.c` | `yp_comment` | 29 | `cf_text_comment` | keep (a word at a time: the library's per-byte search costs far more) |
 | space | `yamlparse.c` | `yp_skip` | 25 | `cf_text_skip` | keep (YAML's comment rule (a '#' after white space)) |
 | space | `yamlparse.c` | `yp_line_rest` | 12 | `cf_text_eol` | keep (YAML's rule: nothing but a comment may follow) |
 | space | `properties.c` | `prop_eol` | 3 | `cf_text_eol` | shared |
@@ -53,6 +53,6 @@ hand.
 | utf8 | 5 | 206 | 0 |
 | escape | 3 | 80 | 1 |
 | number | 6 | 272 | 0 |
-| space | 12 | 114 | 1 |
+| space | 12 | 113 | 1 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->
