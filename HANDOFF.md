@@ -38,19 +38,19 @@ is left to the maintainer.
    choice: take it to the maintainer, or have the harness judge such
    inputs itself. Then run the fuzzer clean for 5 minutes and open the
    PR.
-5. In flight (2026-12-12, maintainer: "fix the TOML bugs without
-   waiting"): claude/toml-fixes takes K-4b's `[[a]]` refusal (an array
-   of tables reopened after another table, which TOML allows) and checks
-   class (1) against the spec's ABNF; it lands in 2.1.0 if it merges
-   before the tag, which then needs one more `ci full` on dev.
-   The one-button tag (`tag.yml`, which also dispatches release.yml,
-   since a GITHUB_TOKEN tag push starts no workflow) went to Codex at the
-   maintainer's word (#151, comment 7644669304).
+5. 2.1.0 grows (maintainer, 2026-12-12: "fixes and new tests go into
+   the version before it ships, without waiting"): claude/toml-fixes,
+   K-4b, K-4c and K-4d move into 2.1.0 (CHANGELOG under 2.1.0, card
+   version 2.1.0). Each lands by PR with `ci full` and a review; then one
+   `ci full` on dev. promote's fast-forward is refused by the main
+   ruleset (only the admin role bypasses it), so Codex was asked to move
+   main and to hold the tag until dev is ready (#151, 7644850208 and
+   7645005332). The tag button (`tag.yml`) is Codex's card.
 6. Then, in this order: L-11b (implement and a real first dispatch, the
    #198 reviewer's condition); #188 (relay Claude-Conform's D-246 docs on
    a Claude-Platform branch, fix Codex's wording nits, merge); #182
    (Codex's `cf_builder_document_limits`: merge dev, CI, an independent
-   review, merge); K-4b's remaining classes; K-4c; K-4d; then C-12,
+   review, merge); then C-12,
    G-10, K-10a, L-14b, claiming each in CLAIMS.md first.
 
 ## Start here
