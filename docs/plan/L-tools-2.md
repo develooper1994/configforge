@@ -276,7 +276,7 @@ section at its end).
 * **why**: the item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:357-363`) lists "sequential read advice to the system for a large file" as not done; the file buffer is already sized from the size the stream reports (`lib/serialize/src/blob.c:69-85`, `cf_blob_file`, the one reader of a file's bytes: `fopen`, `fseek`/`ftell`, then `fread` in chunks).
 * **needs**: nothing
 * **size**: small
-* **version**: 2.7.0
+* **version**: 2.1.0
 * **status**: open
 * **decided**:
   * **Where** (read cold 2026-11-26: the reader is not in `posix.c`, and `lib/platform` has no `tests/` directory): `cf_platform_fopen` in `lib/platform/src/posix/file.c:44-75`, the one open of a file for every reader (`blob.c:69`). After `fopen` succeeds and `mode[0] == 'r'`: `fd = fileno(f)`, `fstat(fd, &st)`, and when `S_ISREG(st.st_mode)` and `st.st_size >= CF_ADVISE_MIN` and `#if defined(POSIX_FADV_SEQUENTIAL)`, `(void)posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL)`; the result is ignored (it is advice). `file.c` gets the feature-macro guard `posix.c:18-21` has (`_POSIX_C_SOURCE 200112L` on Linux when not defined) before its first include, `<fcntl.h>` and `<sys/stat.h>`. `CF_ADVISE_MIN` is 1 MiB (decided: below it the kernel's default read-ahead already covers a file, and a configuration file is rarely over it; the number is a `#define` beside the function with this reason as its comment). No public name, header or signature changes.
