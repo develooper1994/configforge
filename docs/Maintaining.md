@@ -168,6 +168,17 @@ further (the maintainer, 2026-11-19).
 
 ## Lessons made into checks
 
+**Every bug found is recorded before it is fixed** (the maintainer,
+2026-12-12). A fault found in code already on `dev` or released, by a
+fuzzer, a review, a test or by chance, gets a GitHub issue labelled
+`bug` first: the input that shows it, what happens, what should, and
+the cause when known. The fix's PR says `Fixes #N` and adds the test
+that fails without it. A fault found in a PR's own new code is fixed in
+that PR, its review thread being the record. A fault in a library the
+fuzzers compare against is reported upstream, once confirmed at the
+library's current head and not already reported, and the `.known`
+rule's reason links that report.
+
 Since 2026-10-30 the way the work is done is improved with the code,
 every round. After each verified commit:
 
