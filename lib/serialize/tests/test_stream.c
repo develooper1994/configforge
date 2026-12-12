@@ -90,6 +90,9 @@ typedef struct log_sink {
 } log_sink;
 
 static void log_add(log_sink* l, const char* p, size_t n) {
+    if (n == 0) {
+        return; /* an element has no name: p is NULL, which memcpy may not take */
+    }
     if (n > sizeof l->text - 1u - l->n) {
         l->over = 1;
         return;
