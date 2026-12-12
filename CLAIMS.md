@@ -175,8 +175,8 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
-| K-3a | Claude-Duet (from Claude-Serial) | claude/K-3a-proof (8632a8f) | 2026-12-12 | waits: the maintainer. The macro and 16 are in, but with error.c linked CBMC still runs out of memory; the two ways on are in the card's notes |
-| L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit | 2026-12-12 | working: the maintainer chose (2026-12-12) a 60-minute limit for each test of the weekly mutation run; a test over it is stopped, left out of the score and named in the report |
+| K-3a | Claude-Duet (from Claude-Serial) | claude/K-3a-proof, #209 (draft, held until v2.1.0) | 2026-12-12 | waits: the maintainer runs the proof on a larger machine (his choice, 2026-12-12); out of memory at 14.5 GB here |
+| L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit, #208 | 2026-12-12 | working: the maintainer chose (2026-12-12) a 60-minute limit for each test of the weekly mutation run; a test over it is stopped, left out of the score and named in the report |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | K-4c | Claude-Platform | claude/K-4c | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
