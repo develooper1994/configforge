@@ -180,7 +180,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | C-12 | Claude-Duet | claude/C-12, #210 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ACCEPT-LINUX green but gate.ruff (as on dev); CI and review next |
 | Y-48 | Claude-Duet | claude/Y-48, #213 (draft) | 2026-12-12 | done on the branch; PR held until 2.3.0 opens |
 | L-16a | Claude-Duet | claude/L-16a, #214 (draft) | 2026-12-12 | done on the branch: documents only; PR held until 2.7.0 opens |
-| M-31 | Claude-Duet | claude/M-31 | 2026-12-12 | working: 2.6.0 card; PR held until its version opens |
+| M-31 | Claude-Duet | claude/M-31, #215 (draft) | 2026-12-12 | done on the branch: work.counts and the gates pass; PR held until 2.6.0 opens |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | K-4c | Claude-Platform | claude/K-4c | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
