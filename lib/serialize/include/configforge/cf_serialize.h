@@ -362,8 +362,8 @@ typedef cf_bool (*cfi_compose_leaf_fn)(void* ctx, const cf_codec* codec,
                                        const cf_blob* blob, const cf_doc_sink* sink,
                                        cf_error* err);
 const cf_codec* cfi_compose_leaf_codec(const cf_codec* codec);
-cf_bool         cfi_compose_decode_leaf(const cf_codec* codec, const cf_blob* blob,
-                                        const cf_doc_sink* sink, cf_error* err,
+cf_bool         cfi_compose_decode_leaf(const cf_codec* self, const cf_blob* in,
+                                        const cf_doc_sink* down, cf_error* err,
                                         cfi_compose_leaf_fn leaf, void* ctx);
 #endif
 
