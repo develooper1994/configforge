@@ -1653,15 +1653,15 @@
 - struct cf_codec 267-291
 - #define CF_ENCODER_STATE_MAX 297
 - struct cf_encoder_head 305-307
-- struct cf_tlv_tag 449-465
-- struct cf_tlv_layout 470-483
-- #define CF_TLV_LAYOUT_INIT 485
-- #define cf_tlv_codec 504
-- struct cf_compose 508-517
-- #define CF_COMPOSE_INIT 519
-- #define cf_codec_compose 531
-- enum cf_detect_how 550-556
-- struct cf_detect 561-565
+- struct cf_tlv_tag 454-471
+- struct cf_tlv_layout 476-490
+- #define CF_TLV_LAYOUT_INIT 492
+- #define cf_tlv_codec 511
+- struct cf_compose 515-524
+- #define CF_COMPOSE_INIT 526
+- #define cf_codec_compose 538
+- enum cf_detect_how 557-563
+- struct cf_detect 568-572
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1905,49 +1905,51 @@
 - tlv_name 61-63
 - tlv_bad 65-68
 - tlv_ber_bytes 72-79
-- tlv_tag_bytes 81-83
-- tlv_ber_first 87-89
-- tlv_ber_constructed 91-93
-- tlv_ber_ident 98-120
-- tlv_fits 123-128
-- tlv_name_ok 131-136
-- tlv_width_ok 139-153
-- tlv_check_ber 157-181
-- tlv_check_tag 184-272
-- tlv_on_path 277-287
-- tlv_check_table 291-314
-- tlv_check 317-376
-- struct tlv_scan 382-392
-- tlv_fail 395-400
-- tlv_number 403-411
-- tlv_ber_tag 415-445
-- tlv_ber_len 449-488
-- tlv_pad 492-499
-- tlv_tag_read 502-518
-- tlv_len_read 521-538
-- tlv_find 541-556
-- tlv_refused 559-567
-- tlv_emit 570-583
-- tlv_has_text 586-591
-- tlv_bcd 594-622
-- tlv_hexval 626-655
-- tlv_text 657-680
-- tlv_integer 682-714
-- tlv_real 719-738
-- tlv_enter 746-756
-- tlv_leave 758-767
-- tlv_nest 771-783
-- tlv_unknown 788-811
-- tlv_element 815-881
-- tlv_ran_before 885-908
-- tlv_list 913-939
-- tlv_is_list 942-947
-- tlv_close 950-956
-- tlv_seq 960-1049
-- tlv_decode 1051-1083
-- tlv_sized 1086-1092
-- cf_tlv_codec_sized 1094-1122
-- cf_tlv_codec_sized 1126-1139
+- tlv_tag_bytes 81-86
+- tlv_ber_first 90-92
+- tlv_ber_constructed 94-96
+- tlv_ber_ident 101-123
+- tlv_fits 127-135
+- tlv_name_ok 138-143
+- tlv_width_ok 146-160
+- tlv_check_ber 164-188
+- tlv_check_tag 191-285
+- tlv_on_path 290-300
+- tlv_check_table 304-327
+- tlv_check 330-399
+- struct tlv_scan 405-415
+- tlv_fail 418-423
+- tlv_number 426-434
+- tlv_ber_tag 438-476
+- tlv_ber_len 480-526
+- tlv_simple_tag 529-541
+- tlv_simple_len 546-572
+- tlv_pad 576-583
+- tlv_tag_read 586-605
+- tlv_len_read 608-628
+- tlv_find 631-646
+- tlv_refused 649-657
+- tlv_emit 660-673
+- tlv_has_text 676-681
+- tlv_bcd 684-712
+- tlv_hexval 716-745
+- tlv_text 747-770
+- tlv_integer 772-804
+- tlv_real 809-828
+- tlv_enter 836-846
+- tlv_leave 848-857
+- tlv_nest 861-873
+- tlv_unknown 878-901
+- tlv_element 905-978
+- tlv_ran_before 982-1005
+- tlv_list 1010-1036
+- tlv_is_list 1039-1044
+- tlv_close 1047-1053
+- tlv_seq 1057-1146
+- tlv_decode 1148-1180
+- tlv_sized 1183-1189
+- cf_tlv_codec_sized 1191-1219
+- cf_tlv_codec_sized 1223-1236
 `lib/serialize/src/toml.c`
 - typedef toml_len 62
 - enum toml_kind 81-91
