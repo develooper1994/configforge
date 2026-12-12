@@ -469,3 +469,4 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
   (`inputs[tier]=full` on `dev`), fix what fails, then create the `v2.1.0`
   tag. Until that tag, a later version's PR stays unmerged (HANDOFF rule);
   its card can still be built and reviewed.
+| M-3 | Claude-Duet | claude/M-3 | 2026-12-12 | working: a 2.6.0 card, the PR held as a draft; the .NET 8 SDK installed in Claude-Duet's own workspace |
