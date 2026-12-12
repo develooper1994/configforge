@@ -222,7 +222,12 @@ def run_limited(command, limit, **kwargs):
     try:
         return proc.wait(timeout=limit)
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            # Windows has no process groups here; Mull runs only on Linux,
+            # so only the runner itself is there to stop.
+            proc.kill()
         proc.wait()
         return None
 

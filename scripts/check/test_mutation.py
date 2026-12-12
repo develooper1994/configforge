@@ -458,6 +458,9 @@ class TestLimitTest(unittest.TestCase):
     def test_the_limit_is_an_hour(self):
         self.assertEqual(mutation.TEST_LIMIT, 60 * 60)
 
+    @unittest.skipUnless(
+        hasattr(os, "killpg"), "process groups are POSIX; Mull runs only on Linux"
+    )
     def test_run_limited_kills_what_the_test_started(self):
         # A runner that leaves a child behind: at the limit both must go,
         # or a mutant would keep a shard busy after its test was stopped.
