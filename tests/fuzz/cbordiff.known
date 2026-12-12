@@ -1,0 +1,15 @@
+# Documented differences between ConfigForge's CBOR reader and tinycbor,
+# read by fuzz_cbordiff (card K-4c). One rule a line, three fields
+# separated by tabs: the side (lib-refuses, cf-refuses or values), a key,
+# and the reason: which reading is right, and why, by RFC 8949. A reason
+# that starts with "to fix" is a difference that is a bug in ConfigForge,
+# not a decision; one that starts with "to decide" is one the standard
+# does not settle.
+#
+# The key of a refusal (lib-refuses: tinycbor refuses; cf-refuses:
+# ConfigForge refuses) is a part, 8 bytes at least, of the message of the
+# side that refuses: one rule is one reason for refusing. The key of values
+# (both read the document, the lines differ) is a byte string, 3 bytes at
+# least, that the input contains. Escapes: \n \t \\ and \xHH.
+cf-refuses	nests deeper than	ConfigForge is right to refuse what its types cannot hold (D-82): RFC 8949 does not limit the depth of nesting, and RFC 8949 10 tells a decoder to guard its own resources; the reader stops at CF_MAX_DEPTH (32 by default), a key's path having to fit CF_PATH_MAX; tinycbor reads to its own limit (1024). Found by the fuzzer, 2026-12-12, with 41 nested one-element arrays
+cf-refuses	an integer past the 64-bit signed range	ConfigForge is right to refuse what its types cannot hold (D-82): RFC 8949 3.1 has integers of 64 bits of magnitude (up to 18446744073709551615 and down to -18446744073709551616), and the model's integer is int64 (the reader says so by name); tinycbor reads all of them. Found by the fuzzer, 2026-12-12, with `3b 99 8c 00 20 b5 b5 b5 b5` (a negative past -2^63)

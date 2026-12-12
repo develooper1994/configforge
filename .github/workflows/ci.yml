@@ -832,8 +832,8 @@ jobs:
       - run: sudo apt-get update; sudo apt-get install -y clang
       - run: cmake -DLIBS="$HOME/cfb-libs" -P scripts/bench/fetch.cmake
       - run: cmake --preset fuzz -B build-diffs -DCF_DIFF_LIBS="$HOME/cfb-libs"
-      - run: cmake --build build-diffs --target fuzz_seeds fuzz_jsondiff -j4
-      - run: ctest --test-dir build-diffs -R '^fuzz\.jsondiff\.' --output-on-failure
+      - run: cmake --build build-diffs --target fuzz_seeds fuzz_jsondiff fuzz_cbordiff -j4
+      - run: ctest --test-dir build-diffs -R '^fuzz\.(jsondiff|cbordiff)\.' --output-on-failure
       - name: Prepare JSON reader comparison seeds
         working-directory: build-diffs/tests/fuzz
         run: |
@@ -872,6 +872,42 @@ jobs:
               fi
             done
             echo "::error::JSON reader comparison failed ($category)"
+            exit "$status"
+          fi
+      - name: Prepare CBOR comparison corpus
+        if: ${{ !cancelled() }}
+        working-directory: build-diffs/tests/fuzz
+        run: mkdir -p corpus_cbordiff
+      - name: Compare CBOR readers (ten minutes)
+        if: ${{ !cancelled() }}
+        working-directory: build-diffs/tests/fuzz
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          status=0
+          ./fuzz_cbordiff corpus_cbordiff -max_total_time=600 -max_len=8192 \
+            -seed_inputs=seed_cbor,seed_cbordiff \
+            -artifact_prefix="$scratch/" >"$scratch/output" 2>&1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            category=comparison-runtime
+            if grep -a -qxF 'cbordiff: undocumented difference, side lib-refuses' "$scratch/output"; then
+              category=lib-refuses
+            elif grep -a -qxF 'cbordiff: undocumented difference, side cf-refuses' "$scratch/output"; then
+              category=cf-refuses
+            elif grep -a -qxF 'cbordiff: undocumented difference, side values' "$scratch/output"; then
+              category=values
+            elif grep -a -qE '^cbordiff: .*: line [0-9]+:' "$scratch/output"; then
+              category=rules
+            fi
+            awk '/^cbordiff:/ { on = 1 } on && /^==[0-9]+==/ { exit } on' \
+              "$scratch/output" | head -n 60
+            for f in "$scratch"/crash-* "$scratch"/leak-* "$scratch"/timeout-*; do
+              if [ -f "$f" ]; then
+                echo "kept input ${f##*/}:"
+                od -An -c "$f" | head -n 20
+              fi
+            done
+            echo "::error::CBOR reader comparison failed ($category)"
             exit "$status"
           fi
 

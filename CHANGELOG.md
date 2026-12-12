@@ -3,6 +3,12 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.2.0 — unreleased
+
+### Added
+
+- `fuzz_cbordiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's CBOR reader and to tinycbor read strictly, which aborts on a difference that `tests/fuzz/cbordiff.known` does not document (K-4c, D-137).
+
 ## 2.1.0 — 2026-12-11
 
 ### Added
