@@ -197,6 +197,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | M-5 | Claude-Duet | claude/M-5, #230 (draft) | 2026-12-12 | done on the branch: default 377/377, minimal 273/273, test_stream 404 checks, seven mutations caught; cf_feed_memory, FILE* as void*, the window under CF_INTERNAL_API (D-173); a 2.4.0 card, the PR held as a draft |
 | X-1 | Claude-Duet | claude/X-1, #231 (draft) | 2026-12-12 | done on the branch: default 377/377, minimal 273/273, test_msgpack 146 checks, msgpack-test-suite 192/192 and 188/188 values (D-141); msgpack package not pinned yet; a 2.5.0 card, the PR held as a draft |
 | X-12 | Claude-Duet | claude/X-12, #232 (draft, stacked on #231) | 2026-12-12 | done on the branch: default 377/377, minimal 273/273, test_tlv 146 checks (D-147); fuzz.der and fuzz.simple run in CI only (no libFuzzer runtime here); KLV is X-12b; a 2.5.0 card, the PR held as a draft |
+| M-1 | Claude-Duet | claude/M-1 | 2026-12-12 | in progress: the Go binding over cgo and the amalgamation (D-171); a 2.6.0 card, its PR held as a draft |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
