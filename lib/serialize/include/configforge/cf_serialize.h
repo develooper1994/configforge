@@ -179,8 +179,10 @@ typedef struct cf_doc_sink {
 } cf_doc_sink;
 
 #if CF_INTERNAL_API
-/* Internal TOML input position, valid only during the sink callback. */
-typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset, cf_bool located);
+/* Internal positions, valid only during the sink callback. If set, count
+   points to a separate offset for the closing array's generated count. */
+typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset, cf_bool located,
+                                     const size_t* count);
 #if CF_WITH_TOML
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,

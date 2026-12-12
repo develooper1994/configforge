@@ -477,69 +477,102 @@ typedef struct fl_order {
     size_t             n;
     size_t             capacity;
     size_t             offset;
+    size_t             depth;
+    size_t             count_depth;
+    size_t             count_offset;
+    cf_bool            count_armed;
     cf_bool            active;
     cf_bool            located;
     cf_arena*          scratch;
 } fl_order;
 
 static cf_bool order_table(void* ctx, const char* name, size_t n) {
-    const cf_doc_sink* up = ((fl_order*)ctx)->next;
-    return up->begin_table(up->ctx, name, n);
+    fl_order* o  = (fl_order*)ctx;
+    cf_bool   ok = o->next->begin_table(o->next->ctx, name, n);
+
+    if (ok == CF_TRUE) {
+        ++o->depth;
+    }
+    return ok;
 }
 
 static cf_bool order_array(void* ctx, const char* name, size_t n) {
-    const cf_doc_sink* up = ((fl_order*)ctx)->next;
-    return up->begin_array(up->ctx, name, n);
+    fl_order* o  = (fl_order*)ctx;
+    cf_bool   ok = o->next->begin_array(o->next->ctx, name, n);
+
+    if (ok == CF_TRUE) {
+        ++o->depth;
+    }
+    return ok;
 }
 
-static void order_position(void* ctx, size_t offset, cf_bool located) {
+static void order_position(void* ctx, size_t offset, cf_bool located,
+                           const size_t* count) {
     fl_order* o = (fl_order*)ctx;
 
     if (located == CF_TRUE) {
         o->active = CF_TRUE;
         o->offset = offset;
     }
-    o->located = located;
+    o->located     = located;
+    o->count_armed = CF_FALSE;
+    if (count != NULL) {
+        o->count_armed  = CF_TRUE;
+        o->count_depth  = o->depth;
+        o->count_offset = *count;
+    }
 }
 
 /* Keep band storage typed: arena allocations have the alignment needed for
    records, while the codec's string buffer has only a char pointer contract. */
 static cf_bool order_grow(fl_order* o) {
     const size_t    max = ((size_t)-1) / sizeof *o->bands;
+    cf_bool         ok  = CF_FALSE;
     size_t          cap;
     cfi_order_band* bands;
 
-    if (o->capacity >= max) {
-        return CF_FALSE;
+    if (o->capacity < max) {
+        if (o->capacity == 0u) {
+            cap = 1u;
+        } else if (o->capacity > (max / 2u)) {
+            cap = max;
+        } else {
+            cap = o->capacity * 2u;
+        }
+        bands = (cfi_order_band*)cf_arena_alloc(o->ks->arena, cap * sizeof *bands);
+        if (bands != NULL) {
+            if (o->n != 0u) {
+                (void)memcpy(bands, o->bands, o->n * sizeof *bands);
+            }
+            o->bands    = bands;
+            o->capacity = cap;
+            ok          = CF_TRUE;
+        }
     }
-    cap   = o->capacity == 0u
-                ? 1u
-                : (o->capacity > max / (size_t)2u ? max : o->capacity * (size_t)2u);
-    bands = (cfi_order_band*)cf_arena_alloc(o->ks->arena, cap * sizeof *bands);
-    if (bands == NULL) {
-        return CF_FALSE;
-    }
-    if (o->n != 0u) {
-        memcpy(bands, o->bands, o->n * sizeof *bands);
-    }
-    o->bands    = bands;
-    o->capacity = cap;
-    return CF_TRUE;
+    return ok;
 }
 
-static cf_bool order_record(fl_order* o, size_t begin) {
-    if (o->active && begin != o->ks->ncand) {
-        cfi_order_band* slot;
-        if (!o->located || ((o->n == o->capacity) && !order_grow(o))) {
-            return CF_FALSE;
+static cf_bool order_record(fl_order* o, size_t begin, size_t offset) {
+    cf_bool ok = CF_TRUE;
+
+    if ((o->active == CF_TRUE) && (begin != o->ks->ncand)) {
+        if (o->located == CF_TRUE) {
+            if (o->n == o->capacity) {
+                ok = order_grow(o);
+            }
+        } else {
+            ok = CF_FALSE;
         }
-        slot         = &o->bands[o->n];
-        slot->begin  = begin;
-        slot->end    = o->ks->ncand;
-        slot->offset = o->offset;
-        ++o->n;
+        if (ok == CF_TRUE) {
+            cfi_order_band* slot = &o->bands[o->n];
+
+            slot->begin  = begin;
+            slot->end    = o->ks->ncand;
+            slot->offset = offset;
+            ++o->n;
+        }
     }
-    return CF_TRUE;
+    return ok;
 }
 
 static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
@@ -547,18 +580,30 @@ static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_valu
     fl_order* o     = (fl_order*)ctx;
     size_t    begin = o->ks->ncand;
     cf_bool   ok    = o->next->scalar(o->next->ctx, name, n, v, textual, at);
-    if (ok) {
-        ok = order_record(o, begin);
+    if (ok == CF_TRUE) {
+        ok = order_record(o, begin, o->offset);
     }
     return ok;
 }
 
 static cf_bool order_end(void* ctx) {
-    fl_order* o     = (fl_order*)ctx;
-    size_t    begin = o->ks->ncand;
-    cf_bool   ok    = o->next->end(o->next->ctx);
-    if (ok) {
-        ok = order_record(o, begin);
+    fl_order* o      = (fl_order*)ctx;
+    size_t    begin  = o->ks->ncand;
+    size_t    offset = o->offset;
+    cf_bool   ok     = o->next->end(o->next->ctx);
+
+    if (ok == CF_TRUE) {
+        /* The flatten sink itself adds only the array count on end.
+           Filter-generated scalars go through order_scalar instead.
+           A nested close emitted by the filter has a different depth. */
+        if ((o->count_armed == CF_TRUE) && (o->count_depth == o->depth)) {
+            offset         = o->count_offset;
+            o->count_armed = CF_FALSE;
+        }
+        if (o->depth != 0u) {
+            --o->depth;
+        }
+        ok = order_record(o, begin, offset);
     }
     return ok;
 }
@@ -574,13 +619,16 @@ static void* order_work(void* ctx, size_t n) {
 }
 
 static cf_bool has_array_headers(const cf_blob* blob) {
-    size_t i;
-    for (i = 1; i < blob->n; ++i) {
-        if (blob->p[i - 1] == '[' && blob->p[i] == '[') {
-            return CF_TRUE;
+    size_t  i;
+    cf_bool found = CF_FALSE;
+
+    for (i = 1u; i < blob->n; ++i) {
+        if ((blob->p[i - 1u] == '[') && (blob->p[i] == '[')) {
+            found = CF_TRUE;
+            break;
         }
     }
-    return CF_FALSE;
+    return found;
 }
 
 static cf_bool order_decode_toml(void* ctx, const cf_codec* codec, const cf_blob* blob,
@@ -604,7 +652,7 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
     cf_doc_sink proxy;
     cf_bool     ok;
 
-    memset(&o, 0, sizeof o);
+    (void)memset(&o, 0, sizeof o);
     o.next             = sink;
     o.ks               = ks;
     o.scratch          = scratch;

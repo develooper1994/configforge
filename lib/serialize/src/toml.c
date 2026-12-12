@@ -208,14 +208,26 @@ typedef struct toml_dkey {
 static const cf_text_syntax toml_syntax = {CF_BLANK_TOML, CF_NL_TOML,
                                            CF_SYN_HASH | CF_SYN_TOML_COMMENT};
 
-static void toml_position(toml_scan* s, const char* at) {
+static size_t toml_source_offset(const toml_scan* s, const char* at) {
+    ptrdiff_t offset = at - s->begin;
+
+    return (size_t)offset;
+}
+
+static void toml_position(toml_scan* s, const char* at, const char* count_at) {
     if ((s->position != NULL) && !s->plan && (s->order != NULL)) {
         if (at != NULL) {
-            ptrdiff_t offset = at - s->begin;
+            size_t offset = toml_source_offset(s, at);
 
-            s->position(s->position_ctx, (size_t)offset, CF_TRUE);
+            if (count_at != NULL) {
+                size_t count = toml_source_offset(s, count_at);
+
+                s->position(s->position_ctx, offset, CF_TRUE, &count);
+            } else {
+                s->position(s->position_ctx, offset, CF_TRUE, NULL);
+            }
         } else {
-            s->position(s->position_ctx, 0u, CF_FALSE);
+            s->position(s->position_ctx, 0u, CF_FALSE, NULL);
         }
     }
 }
@@ -224,13 +236,13 @@ static cf_bool toml_emit_begin(toml_scan* s, const char* name, size_t n, cf_bool
                                const char* at) {
     cf_bool ok;
 
-    toml_position(s, at);
+    toml_position(s, at, NULL);
     if (array == CF_TRUE) {
         ok = s->out->begin_array(s->out->ctx, name, n);
     } else {
         ok = s->out->begin_table(s->out->ctx, name, n);
     }
-    toml_position(s, NULL);
+    toml_position(s, NULL, NULL);
     return ok;
 }
 
@@ -239,22 +251,18 @@ static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
                                 const char* at) {
     cf_bool ok;
 
-    toml_position(s, at);
+    toml_position(s, at, NULL);
     ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
-    toml_position(s, NULL);
+    toml_position(s, NULL, NULL);
     return ok;
 }
 
-static cf_bool toml_emit_end(toml_scan* s, const char* at) {
+static cf_bool toml_emit_end(toml_scan* s, const char* at, const char* count_at) {
     cf_bool ok;
 
-    if (at != NULL) {
-        toml_position(s, at);
-    }
+    toml_position(s, at, count_at);
     ok = s->out->end(s->out->ctx);
-    if (at != NULL) {
-        toml_position(s, NULL);
-    }
+    toml_position(s, NULL, NULL);
     return ok;
 }
 
@@ -1275,7 +1283,7 @@ static cf_bool toml_keyval(toml_scan* s) {
         return CF_FALSE;
     }
     for (i = 0; i + 1 < n; ++i) {
-        if (!toml_emit_end(s, s->p)) {
+        if (!toml_emit_end(s, s->p, NULL)) {
             return toml_fail(s, s->p, CF_REASON_STORAGE,
                              "the document could not be recorded");
         }
@@ -1335,9 +1343,10 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         return toml_fail(s, s->p, CF_REASON_SYNTAX, "expected ',' or ']'");
     }
     --s->depth;
-    return toml_emit_end(s, s->p - 1) ? CF_TRUE
-                                      : toml_fail(s, s->p, CF_REASON_STORAGE,
-                                                  "the document could not be recorded");
+    return toml_emit_end(s, s->p - 1, NULL)
+               ? CF_TRUE
+               : toml_fail(s, s->p, CF_REASON_STORAGE,
+                           "the document could not be recorded");
 }
 
 /* `node`, when the definitions are kept, is the table's: its keys are
@@ -1395,7 +1404,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
         s->body             = body;
     }
     --s->depth;
-    return toml_emit_end(s, &s->p[-1])
+    return toml_emit_end(s, &s->p[-1], NULL)
                ? CF_TRUE
                : toml_fail(s, s->p, CF_REASON_STORAGE,
                            "the document could not be recorded");
@@ -1719,8 +1728,8 @@ static void toml_track_reset(toml_scan* s) {
 
 static cf_bool toml_close_to(toml_scan* s, int keep) {
     while (s->nopen > keep) {
-        const toml_open* o  = &s->open[s->nopen - 1];
-        const char*      at = s->section_close;
+        const toml_open* o        = &s->open[s->nopen - 1];
+        const char*      count_at = NULL;
 
         if (o->kind == TOML_ARRAY) {
             /* Remembered, so that reopening it later can be refused
@@ -1735,10 +1744,10 @@ static cf_bool toml_close_to(toml_scan* s, int keep) {
             s->closed[o->n] = '\0';
             s->closed_set   = CF_TRUE;
             if (s->last_append != NULL) {
-                at = s->last_append[s->nopen - 1];
+                count_at = s->last_append[s->nopen - 1];
             }
         }
-        if (!toml_emit_end(s, at)) {
+        if (!toml_emit_end(s, s->section_close, count_at)) {
             return toml_fail(s, s->p, CF_REASON_STORAGE,
                              "the document could not be recorded");
         }
@@ -1947,9 +1956,10 @@ static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
     if (!toml_close_to(s, 0)) {
         return CF_FALSE;
     }
-    return toml_emit_end(s, s->end) ? CF_TRUE
-                                    : toml_fail(s, s->end, CF_REASON_STORAGE,
-                                                "the document could not be recorded");
+    return toml_emit_end(s, s->end, NULL)
+               ? CF_TRUE
+               : toml_fail(s, s->end, CF_REASON_STORAGE,
+                           "the document could not be recorded");
 }
 
 /* The first reading's sink: it takes everything and keeps nothing. */

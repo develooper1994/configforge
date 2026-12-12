@@ -821,6 +821,92 @@ static cf_bool table_defaults(void* ctx, const cf_doc_sink* down, cf_doc_sink* u
     return ok;
 }
 
+typedef struct close_default_state {
+    const cf_doc_sink* down;
+    size_t             depth;
+    size_t             array_depth;
+} close_default_state;
+
+static cf_bool close_default_table(void* ctx, const char* name, size_t n) {
+    close_default_state* s = (close_default_state*)ctx;
+
+    ++s->depth;
+    return s->down->begin_table(s->down->ctx, name, n);
+}
+
+static cf_bool close_default_array(void* ctx, const char* name, size_t n) {
+    close_default_state* s = (close_default_state*)ctx;
+
+    ++s->depth;
+    s->array_depth = s->depth;
+    return s->down->begin_array(s->down->ctx, name, n);
+}
+
+static cf_bool close_default_value(void* ctx, const char* name, size_t n,
+                                   const cf_value* v, cf_bool textual,
+                                   const cf_loc* at) {
+    const close_default_state* s = (const close_default_state*)ctx;
+
+    return s->down->scalar(s->down->ctx, name, n, v, textual, at);
+}
+
+static cf_bool close_default_end(void* ctx) {
+    close_default_state* s = (close_default_state*)ctx;
+
+    if (!s->down->end(s->down->ctx)) {
+        return CF_FALSE;
+    }
+    if (s->depth-- == s->array_depth) {
+        cf_value v;
+
+        cf_value_int(&v, 7);
+        return s->down->scalar(s->down->ctx, "z", 1u, &v, CF_FALSE, NULL);
+    }
+    return CF_TRUE;
+}
+
+static cf_bool close_default(void* ctx, const cf_doc_sink* down, cf_doc_sink* up,
+                             cf_error* err) {
+    close_default_state* s = (close_default_state*)ctx;
+
+    (void)err;
+    s->down         = down;
+    s->depth        = 0u;
+    s->array_depth  = 0u;
+    up->ctx         = s;
+    up->begin_table = close_default_table;
+    up->begin_array = close_default_array;
+    up->scalar      = close_default_value;
+    up->end         = close_default_end;
+    return CF_TRUE;
+}
+
+static void test_toml_close_order(void) {
+    cf_compose          spec = CF_COMPOSE_INIT;
+    cf_codec            codec;
+    close_default_state state;
+    cf_config*          c;
+
+    spec.name       = "toml+end-default";
+    spec.base       = cf_codec_by_name("toml");
+    spec.filter     = close_default;
+    spec.filter_ctx = &state;
+    check(cf_codec_compose(&codec, &spec, fresh_error()), "make TOML end filter");
+    c = read_doc(&codec, "x.toml", "[[p.a]]\nx=1\n[p]\nz=19\n[p.a.s]\nx=2\n", spec.name,
+                 0, fresh_error());
+    check(c != NULL && cf_get_int(c, "p.z", 0) == 7 && cf_array_count(c, "p.a") == 1u,
+          "array-close assignment and automatic count retain distinct positions");
+    cf_config_free(c);
+
+    c = read_doc(&codec, "x.toml",
+                 "[[p.a]]\nx=1\n[p]\nz=19\n\"a.count\"=3\n[p.a.s]\nx=2\n", spec.name, 0,
+                 fresh_error());
+    check(c != NULL && cf_get_int(c, "p.z", 0) == 7 &&
+              cf_get_int(c, "p.a.count", 0) == 3,
+          "explicit count assignment still follows the last array append");
+    cf_config_free(c);
+}
+
 static void test_toml_compose_order(void) {
     cf_compose inner = CF_COMPOSE_INIT;
     cf_compose outer = CF_COMPOSE_INIT;
@@ -910,6 +996,7 @@ int main(void) {
     test_nested();
 #if CF_WITH_TOML
     test_toml_compose_order();
+    test_toml_close_order();
 #endif
 #elif !CF_WITH_COMPOSE
     test_off();
