@@ -309,9 +309,17 @@ static cf_bool yp_tag_put(yp* y, size_t* n, const char* p, size_t k) {
     for (i = 0; i < k; ++i) {
         int c = (unsigned char)p[i];
         /* %XX in a tag stands for the byte it names. */
-        if (c == '%' && i + 2 < k) {
-            int hi = cf_text_hex_value((unsigned char)p[i + 1]);
-            int lo = cf_text_hex_value((unsigned char)p[i + 2]);
+        if (c == '%') {
+            int hi;
+            int lo;
+            /* a '%' at the tag's end, or one byte before it, escapes nothing
+               (ns-uri-char, YAML 1.2.2 5.6): refused, not kept as text */
+            if (k - i < 3u) {
+                return yp_fail(y, CF_REASON_ESCAPE,
+                               "an escape in a tag is two hexadecimal digits");
+            }
+            hi = cf_text_hex_value((unsigned char)p[i + 1]);
+            lo = cf_text_hex_value((unsigned char)p[i + 2]);
             if (hi < 0 || lo < 0) {
                 return yp_fail(y, CF_REASON_ESCAPE,
                                "an escape in a tag is two hexadecimal digits");
@@ -374,6 +382,18 @@ static cf_bool yp_tag(yp* y) {
     if (bang2 != NULL) {
         h  = tok;
         hn = (size_t)(bang2 - tok) + 1;
+        /* a named handle is '!', letters, digits and '-', and '!'
+           (c-named-tag-handle, ns-word-char, YAML 1.2.2 6.8.2.2); the
+           suffix holds no '!' (ns-tag-char), so `!a%b!` is no tag */
+        for (i = 1; (size_t)i < hn - 1u; ++i) {
+            int w = (unsigned char)tok[i];
+            if (!((w >= 'a' && w <= 'z') || (w >= 'A' && w <= 'Z') ||
+                  (w >= '0' && w <= '9') || w == '-')) {
+                return yp_fail_at(y, start, CF_REASON_SYNTAX,
+                                  "a tag's handle between two '!' holds only "
+                                  "letters, digits and '-'");
+            }
+        }
     } else {
         h  = "!";
         hn = 1;

@@ -278,6 +278,49 @@ static void test_refuses(void) {
 
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* Three differences fuzz_yamldiff found on 2026-12-12 (CI of #199, #200
+   and #206), each judged by YAML 1.2.2 and fixed or documented in
+   tests/fuzz/yamldiff.known. */
+static void test_fuzz_finds(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+
+    /* A '%' in a tag escapes two hexadecimal digits (ns-uri-char, 5.6);
+       one at the tag's end, or one digit before it, was kept as text. */
+    refused("a: !!x%=\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' and one byte at a tag's end");
+    refused("a: !!x%4\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' and one digit at a tag's end");
+    refused("a: !!x%\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' at a tag's end");
+    /* A handle between two '!' is letters, digits and '-' (6.8.2.2), and a
+       suffix holds no '!' (ns-tag-char): `!%00aw!` is neither. */
+    refused("a: !%00aw!\n", "a tag's handle between two '!' holds only letters",
+            "a handle of other characters");
+    refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n", "tag:e.com,2000:x is not one",
+            "a declared handle still resolves (refused only as an unknown tag)");
+    /* A byte order mark inside a document stays content to the reader;
+       libyaml skips it and counts its column. Which is right is the
+       maintainer's to decide (yamldiff.known, inner-bom). This pins
+       today's reading: a key that starts with U+FEFF is not a valid key. */
+    refused("a: 1\n\xef\xbb\xbf"
+            "b: 2\n",
+            "not a valid key", "a BOM at a line's start inside a document");
+    c = load("\xef\xbb\xbf"
+             "a: \"\\uFEFFx\"\n",
+             &err);
+    check(c != NULL, "a BOM at the start, and an escaped U+FEFF in a value, read");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""),
+                   "\xef\xbb\xbf"
+                   "x",
+                   "the escape gives U+FEFF");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+}
+
 /* Refusals the built-in parser makes where libyaml reads YAML 1.1 (K-8,
    tests/fuzz/yamldiff.known), each with a message that says why. */
 static void test_k8_messages(void) {
@@ -799,6 +842,7 @@ int main(void) {
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
     test_k8_messages();
+    test_fuzz_finds();
 #endif
     test_cr_comment();
     test_flow_quote_in_plain();
