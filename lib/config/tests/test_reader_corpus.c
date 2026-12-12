@@ -255,6 +255,15 @@ static const char* const a_jsondiff[] = {"{\"v\":5E-90699 }",
                                          "{\"" K100 K100 K100 "\":1}",
                                          "{\"v\":" O10 O10 O10 O10 C10 C10 C10 C10 "}"};
 
+/* K-4c: one input a class of difference between the CBOR reader and tinycbor
+   (tests/fuzz/cbordiff.known), each a document of its own at length 1, wrapped as the
+   fuzzer reads it (A1 61 76 before it): -2^64, which int64 cannot hold, and 41 nested
+   arrays. */
+#define A10 "\x81\x81\x81\x81\x81\x81\x81\x81\x81\x81"
+static const char* const a_cbordiff[] = {
+    "\xA1\x61\x76\x3B\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF",
+    "\xA1\x61\x76" A10 A10 A10 A10 "\x81\x80"};
+
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},
                              {"json5", "json5", a_json, N(a_json), 4},
@@ -267,7 +276,8 @@ static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},
                              {"properties", "properties", a_prop, N(a_prop), 4},
                              {"propertiesb", "properties", a_propb, N(a_propb), 4},
                              {"dotenv", "dotenv", a_env, N(a_env), 5},
-                             {"jsondiff", "json", a_jsondiff, N(a_jsondiff), 1}};
+                             {"jsondiff", "json", a_jsondiff, N(a_jsondiff), 1},
+                             {"cbordiff", "cbor", a_cbordiff, N(a_cbordiff), 1}};
 
 /* The 64-bit FNV prime is 0x100000001B3, which a 32-bit literal cannot
    spell on every compiler: built from its halves. */
