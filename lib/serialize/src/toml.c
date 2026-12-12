@@ -516,8 +516,8 @@ static cf_bool toml_key_grow(toml_scan* s, toml_dkey* k, size_t used) {
     return CF_TRUE;
 }
 
-/* A dotted key into segments. */
-static cf_bool toml_key(toml_scan* s, toml_dkey* k) {
+/* A dotted key into segments. Only relative keys count the open path. */
+static cf_bool toml_key(toml_scan* s, toml_dkey* k, size_t prefix) {
     size_t  used = 0;
     cf_bool ok   = CF_TRUE;
 
@@ -548,7 +548,7 @@ static cf_bool toml_key(toml_scan* s, toml_dkey* k) {
         /* The header's path and this key joined with dots are one byte less
            than their segments and NULs: the last NUL has no dot after it. */
         if ((s->klimit <= ((size_t)CF_KEY_MAX - 1u)) &&
-            (((s->nused + used) - 1u) > ((size_t)CF_KEY_MAX - 2u))) {
+            (((prefix + used) - 1u) > ((size_t)CF_KEY_MAX - 2u))) {
             ok = toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long");
         } else {
             toml_blank(s);
@@ -1194,7 +1194,7 @@ static cf_bool toml_keyval(toml_scan* s) {
 
     toml_blank(s);
     at = s->p;
-    if (!toml_key(s, &k)) {
+    if (!toml_key(s, &k, s->nused)) {
         return CF_FALSE;
     }
     n = k.n;
@@ -1724,7 +1724,7 @@ static cf_bool toml_header(toml_scan* s) {
         is_array = CF_TRUE;
         ++s->p;
     }
-    if (!toml_key(s, &k)) {
+    if (!toml_key(s, &k, 0)) {
         return CF_FALSE;
     }
     n = k.n;

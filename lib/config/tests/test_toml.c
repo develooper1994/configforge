@@ -376,6 +376,24 @@ static void test_reopened(void) {
     has(ex, "cf_toml.toml:4:", "and so does what it moved past");
     cf_config_free(c);
 
+    /* Absolute headers must not count the open path a second time when
+       the replay puts a child header immediately after its array. */
+    {
+        char name[131];
+        char doc[384];
+        char key[144];
+
+        memset(name, 'a', sizeof name - 1u);
+        name[sizeof name - 1u] = '\0';
+        (void)sprintf(doc, "[[%s]]\nx = 1\n[b]\ny = 2\n[%s.s]\nz = 3\n", name,
+                      name);
+        (void)sprintf(key, "%s.0.s.z", name);
+        c = load(doc, &err);
+        check(c != NULL && cf_get_int(c, key, 0) == 3 && cf_get_int(c, "b.y", 0) == 2,
+              "a long absolute header is resolved under its array element");
+        cf_config_free(c);
+    }
+
     /* What TOML still forbids: [[a]] over a table, a value or an inline
        array, a header over the array, a table of its element defined
        twice, and a key twice in a reopened element. */
