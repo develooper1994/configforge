@@ -370,8 +370,12 @@ def build_with(build, text, workers, config_name):
     with open(config, "w", encoding="utf-8") as handle:
         handle.write(text)
     env = dict(os.environ, MULL_CONFIG=config)
+    # Mull makes its mutants while it compiles, and neither the file nor
+    # MULL_CONFIG is a dependency of the objects: a second piece (or a diff
+    # against another base) in the same build would run the first one's
+    # binaries. So every configuration builds from clean.
     done = subprocess.run(
-        ["cmake", "--build", build, "-j", str(workers)],
+        ["cmake", "--build", build, "--clean-first", "-j", str(workers)],
         cwd=ROOT,
         env=env,
         check=False,
