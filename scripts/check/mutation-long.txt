@@ -1,0 +1,63 @@
+# The pieces of the weekly mutation-long workflow (card L-11b): the unit
+# tests mutation.py leaves out (SKIPPED), each against the mutants of one
+# component of lib/, one piece a line:
+#   <test> <component>            or
+#   <test> <component> <file>     (<file> is the path below lib/<component>/src/)
+# A piece that reaches its step's stop is replaced by one line per file of its
+# component, in one commit, with a line under the card's notes (docs/Maintaining.md).
+unit.test_lanes_swar_all base
+unit.test_lanes_swar_all config
+unit.test_lanes_swar_all lanes
+unit.test_lanes_swar_all numeric
+unit.test_lanes_swar_all platform
+unit.test_lanes_swar_all port
+unit.test_lanes_swar_all serialize
+unit.test_lanes_swar_all text
+unit.test_fuzz base
+unit.test_fuzz config
+unit.test_fuzz lanes
+unit.test_fuzz numeric
+unit.test_fuzz platform
+unit.test_fuzz port
+unit.test_fuzz serialize
+unit.test_fuzz text
+unit.test_marker base
+unit.test_marker config
+unit.test_marker lanes
+unit.test_marker numeric
+unit.test_marker platform
+unit.test_marker port
+unit.test_marker serialize
+unit.test_marker text
+unit.test_live base
+unit.test_live config
+unit.test_live lanes
+unit.test_live numeric
+unit.test_live platform
+unit.test_live port
+unit.test_live serialize
+unit.test_live text
+unit.test_reader_corpus base
+unit.test_reader_corpus config
+unit.test_reader_corpus lanes
+unit.test_reader_corpus numeric
+unit.test_reader_corpus platform
+unit.test_reader_corpus port
+unit.test_reader_corpus serialize
+unit.test_reader_corpus text
+unit.test_text_escape base
+unit.test_text_escape config
+unit.test_text_escape lanes
+unit.test_text_escape numeric
+unit.test_text_escape platform
+unit.test_text_escape port
+unit.test_text_escape serialize
+unit.test_text_escape text
+unit.test_starve base
+unit.test_starve config
+unit.test_starve lanes
+unit.test_starve numeric
+unit.test_starve platform
+unit.test_starve port
+unit.test_starve serialize
+unit.test_starve text
