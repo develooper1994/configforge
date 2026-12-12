@@ -1220,15 +1220,21 @@ cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
                                  cf_error* err) {
     (void)bytes;
     (void)n;
-    (void)handle;
+    if (handle != NULL) {
+        *handle = -1L; /* a refusal leaves no handle to close */
+    }
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", win32_no_share);
 }
 
 cf_bool cf_platform_share_map(long handle, const char** base, size_t* n,
                               cf_error* err) {
     (void)handle;
-    (void)base;
-    (void)n;
+    if (base != NULL) {
+        *base = NULL; /* a refusal maps nothing */
+    }
+    if (n != NULL) {
+        *n = 0;
+    }
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", win32_no_share);
 }
 

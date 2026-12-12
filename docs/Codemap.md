@@ -1352,10 +1352,10 @@
 - cf_platform_wake_drain 197-200
 - cf_platform_wake_wait 202-206
 - cf_platform_wake_close 208-210
-- cf_platform_share_create 224-230
-- cf_platform_share_map 232-238
-- cf_platform_share_unmap 240-243
-- cf_platform_share_close 245-247
+- cf_platform_share_create 224-232
+- cf_platform_share_map 234-244
+- cf_platform_share_unmap 246-249
+- cf_platform_share_close 251-253
 `lib/platform/src/posix/file.c`
 - cf_platform_fopen 44-84
 - cf_platform_has_files 86-88
@@ -1462,10 +1462,10 @@
 - cf_platform_share_map 1805-1859
 - cf_platform_share_unmap 1861-1873
 - cf_platform_share_close 1875-1879
-- cf_platform_share_create 1893-1899
-- cf_platform_share_map 1901-1907
-- cf_platform_share_unmap 1909-1912
-- cf_platform_share_close 1914-1916
+- cf_platform_share_create 1893-1901
+- cf_platform_share_map 1903-1913
+- cf_platform_share_unmap 1915-1918
+- cf_platform_share_close 1920-1922
 `lib/platform/src/win32/file.c`
 - win32f_wide 36-43
 - cf_platform_fopen 45-59
@@ -1543,10 +1543,10 @@
 - cf_platform_share_map 1161-1198
 - cf_platform_share_unmap 1200-1205
 - cf_platform_share_close 1207-1211
-- cf_platform_share_create 1219-1225
-- cf_platform_share_map 1227-1233
-- cf_platform_share_unmap 1235-1238
-- cf_platform_share_close 1240-1242
+- cf_platform_share_create 1219-1227
+- cf_platform_share_map 1229-1239
+- cf_platform_share_unmap 1241-1244
+- cf_platform_share_close 1246-1248
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30

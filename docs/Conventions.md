@@ -261,6 +261,16 @@ say so.
 glibc 2.39 built it clean (Y-13-m, `test_share.c`). A GNU-only call,
 such as `memfd_create`, goes through `syscall` instead.
 
+**A compiled-out function still answers through its out-parameters.**
+A stub that only casts an out-parameter to void leaves it untouched, and
+clang-tidy's readability-non-const-parameter then asks for a const
+pointer, which would change the declaration the real function needs
+(Y-13-m, `cf_platform_share_create` without CF_WITH_IMAGE_SHARE). The
+stub writes the empty answer instead (`*handle = -1`, `*base = NULL`,
+`*n = 0`), so a refusal never leaves the caller reading stale values.
+Run the CF_CLANG_TIDY build with the option at its default, too: the
+stub is only compiled when the option is off.
+
 ## Working practice
 
 Two rules earned during this work:
