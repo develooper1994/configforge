@@ -3,20 +3,11 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.2.0 — unreleased
-
-### Added
-
-- `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document; two rules (a leap second, a float that underflows binary64) are judged by the harness, because tomlc17's message for them is shared with real errors (K-4b, D-137).
-
-### Changed
-
-- The TOML reader says "malformed number: too many digits" for a number whose text is longer than its digit buffer (39 bytes by default), apart from the other malformed numbers; it said "malformed number", or, for a long fraction or exponent, "no digit after the point" or "no digit in the exponent" (K-4b, D-82).
-
 ## 2.1.0 — 2026-12-11
 
 ### Added
 
+- `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document; two rules (a leap second, a float that underflows binary64) are judged by the harness, because tomlc17's message for them is shared with real errors (K-4b, D-137).
 - Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (eight shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (88.6% of 8,457 killed on CI on 2026-12-11, the run the floors come from; the seven unit tests too long for a shard are left to L-11b). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
 - `fuzz_jsondiff`: ConfigForge's JSON reader against yyjson under libFuzzer, each difference covered by a rule with its reason in `tests/fuzz/jsondiff.known`; the rule file's reader is shared with `fuzz_yamldiff` (`tests/fuzz/diff_known.c`) (K-4a, D-137). The JSON reader now says "malformed number: out of range" for a number its types cannot hold, apart from the other malformed numbers.
 - libconfig joins the library comparison, in the benchmark only (LGPL-2.1-or-later, never linked into anything shipped): it reads the `mixed` document converted to its own syntax by `scripts/bench/json_to_libconfig.py` (L-15b).
@@ -89,6 +80,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The TOML reader says "malformed number: too many digits" for a number whose text is longer than its digit buffer (39 bytes by default), apart from the other malformed numbers; it said "malformed number", or, for a long fraction or exponent, "no digit after the point" or "no digit in the exponent" (K-4b, D-82).
 - The built-in YAML parser's refusal of a block scalar's header at the column of the key above it (`motd:` and then `|` on the next line) says "a block scalar's header is not indented more than its key" where it said "expected a key and ':'" (YAML 1.2.2 8.2.3; K-8.2, D-140).
 - Its refusal of a property glued to what follows it, such as an anchor followed by a flow indicator outside flow (`&a:]`), says "a property is not followed by white space"; the message read backwards before (YAML 1.2.2 6.9.2 and 6.9.3; K-8.3, D-140).
 - `.properties` reads every one of the 60 compared documents as Java's `Properties.load(Reader)` does; the byte-order mark Java keeps in the first key is a difference by design (D-108), so the comparison's floor is 60/60 and a new difference fails it (K-1b).
