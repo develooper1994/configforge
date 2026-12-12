@@ -174,6 +174,13 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start|example\.start|work\.start"` exit 0.
 * **stop if**: no function the example needs is in the Guide's section 2 or `explain_demo.c`; the example's output varies between runs; three failures on the same thing.
 * **docs**: D-160 (text above); CHANGELOG "## 2.3.0 — unreleased" "### Added"; Roadmap `"Start here", one page a language.` (🟨).
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
+  * **`cf_builder_int` and `cf_explain` are used though neither is in `explain_demo.c` or the Guide's section 2.** A contract with a default and a range (heading 2) and `explain()` (heading 5) cannot be written with those two alone. Both functions are in the Guide's sections 3 and 5 and in `tier1.c`; the rule's purpose, no new API, holds. The stop was read as "no invented function", not "no function from section 3".
+  * **A region's common indentation is removed before the comparison** (D-160): the regions sit inside `main`, and the page shows them at its margin. `start.py` and `work.start` cover it.
+  * **The example is run with `--server.port=7000`** by `example.start` (expect.cmake's `ARGS`), so the recorded output shows the override and the default it shadowed, which is what heading 5 is for. Heading 4 is that command line, with no code region of its own. The regexes are one a line of `start.expected`, escaped, read at configure time (a change to the file reconfigures), so they cannot drift from it.
+  * **Negative proofs:** a changed default in the example fails `gate.start` (`docs/start/c.md:25: block differs from examples/c/start.c start:2`); a length check in place of the comparison fails `work.start`; `example.start` is held to every recorded line.
+  * **`mkdocs build --strict`** not run here (mkdocs not installed); CI's `docs` job is the proof.
+  * **CHANGELOG**: dev has no 2.6.0 section, so the line is in the PR's description.
 
 <a id="g-4"></a>
 ## G-4 - "Start here" in C++

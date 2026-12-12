@@ -70,7 +70,8 @@ foreach(
   migration
   flags
   live
-  tlv)
+  tlv
+  start)
   add_executable(${ex} ${ex}.c)
   target_link_libraries(${ex} PRIVATE configforge)
   set_target_properties(
@@ -100,6 +101,25 @@ if(UNIX
     serve ${CMAKE_CURRENT_BINARY_DIR}/serve-run
     "the loop served one request: HTTP/1.0 200 OK" "its first key: ")
 endif()
+
+# start.c is docs/start/c.md's program (G-3, D-160): run as the page runs
+# it, and held to every line of start.expected, the output the page shows
+# (gate.start compares the page with that file).
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/start.expected start_lines)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                                    ${CMAKE_CURRENT_SOURCE_DIR}/start.expected)
+set(start_expect "")
+foreach(line ${start_lines})
+  string(REGEX REPLACE "([][+.*()^$?|\\{}])" "\\\\\\1" line "${line}")
+  list(APPEND start_expect "${line}")
+endforeach()
+string(REPLACE ";" "|||" start_expect "${start_expect}")
+add_test(
+  NAME example.start
+  COMMAND
+    ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:start>
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run -DARGS=--server.port=7000
+    "-DEXPECT=${start_expect}" -P ${CF_EXAMPLE_EXPECT})
 
 # layers.c points the platform's system place at the directory that holds
 # layers/ (cf_builder_app_files, D-124).

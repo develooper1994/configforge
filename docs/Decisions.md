@@ -149,6 +149,7 @@ gets reopened every six months.
 | [D-158](decisions/D-158.md) | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | [D-234](decisions/D-234.md) | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | [D-159](decisions/D-159.md) | One decision, one file | documents | **Decided** |
+| [D-160](decisions/D-160.md) | A page's code is a tested file | documents | **Decided**; built in G-3. |
 | [D-164](decisions/D-164.md) | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
 | [D-165](decisions/D-165.md) | Benchmark outliers are reported | benchmark, diagnosis | **Decided** |
 | [D-166](decisions/D-166.md) | Optimisation ideas are surveyed against source, and each has one verdict | benchmark | **Decided** |

@@ -120,6 +120,8 @@ function(configforge_add_gates tgt)
   # every CF_MAX_* macro says where its limit went (scripts/check/options.py).
   # Every platform function and query has a row and a definition on each
   # platform (scripts/check/platforms.py, docs/platforms.txt).
+  # Every code block of docs/start/ is a tested example's text
+  # (scripts/check/start.py, D-160).
   # The rest read only the tree: each is cmake/gates/Gate<Name>.cmake.
   foreach(
     gate
@@ -131,6 +133,7 @@ function(configforge_add_gates tgt)
     Permissions
     Index
     Decisions
+    Start
     Dependencies)
     string(TOLOWER "${gate}" lower)
     add_test(NAME gate.${lower}

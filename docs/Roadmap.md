@@ -787,7 +787,7 @@ first user meets. In the order proposed:
   OpenTelemetry resource attribute and the reload events as its log
   records; a report as input to OPA (Rego) or CUE for rules about
   values per profile.
-* ⬜ **"Start here", one page a language.** Design.md, Decisions.md and
+* 🟨 **"Start here", one page a language.** C done ([`docs/start/c.md`](start/c.md), [G-3](plan/G-guides.md#g-3), D-160); C++, Rust and Python are [G-4](plan/G-guides.md#g-4) to [G-6](plan/G-guides.md#g-6). Design.md, Decisions.md and
   API.md are 11,000 lines between them; a newcomer needs one page that
   goes from the build to `explain()` in C, C++, Rust and Python, and
   links on from there.
