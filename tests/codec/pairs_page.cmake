@@ -29,7 +29,7 @@ if(NOT rc EQUAL 2)
 endif()
 
 # The text form: the second table has a line for each ordered pair of
-# different formats, 6 * 5.
+# different formats, 7 * 6 (MessagePack the seventh, X-1).
 execute_process(
   COMMAND ${CODEC} pairs --format text
   RESULT_VARIABLE rc
@@ -46,9 +46,9 @@ string(SUBSTRING "${plain}" ${from} -1 second)
 string(REPLACE "\n" ";" lines "${second}")
 list(REMOVE_ITEM lines "")
 list(LENGTH lines n_lines)
-if(NOT n_lines EQUAL 30)
+if(NOT n_lines EQUAL 42)
   message(
-    FATAL_ERROR "the second table has ${n_lines} lines, not 30:\n${second}")
+    FATAL_ERROR "the second table has ${n_lines} lines, not 42:\n${second}")
 endif()
 
 file(READ ${PAGE} page)

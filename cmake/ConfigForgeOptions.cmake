@@ -15,6 +15,7 @@ option(CF_WITH_JSON
 option(CF_WITH_TOML "the TOML codec" ON)
 option(CF_WITH_PROPERTIES "the Java .properties reader" ON)
 option(CF_WITH_CBOR "the CBOR codec" ON)
+option(CF_WITH_MSGPACK "the MessagePack codec" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
        ON)
@@ -135,6 +136,7 @@ set(CF_FEATURES
     TOML
     PROPERTIES
     CBOR
+    MSGPACK
     TLV
     COMPOSE
     XML

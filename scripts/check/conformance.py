@@ -20,6 +20,7 @@ docs/Conformance.md:
     yaml-test-suite  github.com/yaml/yaml-test-suite      (YAML 1.2)
     json5-tests      github.com/json5/json5-tests         (JSON5 1.0.0)
     cbor-test-vectors github.com/cbor/test-vectors        (RFC 8949 Appendix A)
+    msgpack-test-suite github.com/kawanet/msgpack-test-suite (MessagePack)
 
 For each: how many documents the standard calls valid were accepted,
 and how many it calls invalid were refused; with --list, the ones that
@@ -66,6 +67,9 @@ MODEL = (
     # text, and a tag the reader does not read.
     "which a configuration does not hold",
     "which this reader does not read",
+    # MessagePack's (D-141): bin 8/16/32; its extension types and a uint 64
+    # past the signed range say "which a configuration does not hold".
+    "which a configuration has no type for",
 )
 
 
@@ -491,6 +495,100 @@ def cbor_values(conform, valid, vectors, wrong_out):
         else:
             wrong_out.append(path)
     return good, compared
+
+
+# Malformed MessagePack (D-141), as (what, hex): the suite has no invalid
+# set, so these are written here, each a fact of the specification. Each is
+# the value of "v" once conform wraps it (wrap.h), as the exams are, so
+# "a byte after the map" is a byte after the wrapping map.
+INVALID_MSGPACK = (
+    ("a str 8 cut short", "d9 05 61"),
+    ("the byte c1, never used", "c1"),
+    ("a map cut after a key", "82 a1 61 01 a1 62"),
+    ("an array 32 of 4294967295 items and no bytes", "dd ff ff ff ff"),
+    ("a str of the bytes ff fe", "a2 ff fe"),
+    ("a map key that is the integer 1", "81 01 01"),
+    ("a byte after the map", "01 00"),
+)
+
+
+def msgpack_suite(root, tmp):
+    """msgpack-test-suite's exams, each encoding a file of bytes, and the
+    malformed items of INVALID_MSGPACK, in `tmp`: (valid, invalid,
+    {path: (kind, value, hex)}). Each is wrapped as the member "v" by
+    conform (wrap.h)."""
+    import json
+    valid, invalid, vectors = [], [], {}
+    path = os.path.join(root, "msgpack-test-suite", "dist", "msgpack-test-suite.json")
+    if not os.path.isfile(path):
+        return valid, invalid, vectors
+    with open(path, encoding="utf-8") as f:
+        suite = json.load(f)
+    n = 0
+    for group in sorted(suite):
+        for exam in suite[group]:
+            kind = next(k for k in exam if k != "msgpack")
+            for h in exam["msgpack"]:
+                p = os.path.join(tmp, f"m{n:03d}.msgpack")
+                n += 1
+                with open(p, "wb") as out:
+                    out.write(bytes.fromhex(h.replace("-", "")))
+                valid.append(p)
+                vectors[p] = (kind, exam[kind], h)
+    for k, (_what, h) in enumerate(INVALID_MSGPACK):
+        p = os.path.join(tmp, f"x{k:03d}.msgpack")
+        with open(p, "wb") as out:
+            out.write(bytes.fromhex(h))
+        invalid.append(p)
+    return valid, invalid, vectors
+
+
+def msgpack_values(conform, valid, vectors, wrong_out):
+    """Of the exams of the JSON model's kinds that were read, how many were
+    read to the value the suite states: (good, compared). A number the
+    encoding writes as a float is a real."""
+    good = compared = 0
+    for path in valid:
+        kind, value, h = vectors[path]
+        if kind not in ("nil", "bool", "number", "string", "array", "map"):
+            continue
+        got = keys_of(conform, "msgpack", path)
+        if got is None:
+            continue  # refused: counted by report()
+        if kind == "number" and h[:2] in ("ca", "cb"):
+            value = float(value)
+        compared += 1
+        want = {}
+        flat({"v": value}, None, want)
+        if set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+            good += 1
+        else:
+            wrong_out.append(path)
+    return good, compared
+
+
+def msgpack_reference(conform, wrong_out):
+    """One document written by the msgpack package and by the library's own
+    writer through conform, both read back to the same keys: (good, compared),
+    or None where the package is not installed."""
+    try:
+        import msgpack
+    except ImportError:
+        return None
+    doc = {"server": {"port": 8080, "hosts": ["a", "b"], "tls": True},
+           "ratio": 0.5, "name": "x" * 40, "none": None, "neg": -70000,
+           "big": 2 ** 40, "nested": [[1, 2], {"k": "v"}]}
+    with tempfile.TemporaryDirectory() as tmp:
+        p = os.path.join(tmp, "ref.msgpack")
+        with open(p, "wb") as f:
+            f.write(msgpack.packb(doc, use_bin_type=True))
+        got = keys_of(conform, "msgpack", p)
+    want = {}
+    flat(doc, None, want)
+    if got is not None and set(want) == set(got) and all(same(want[k], got[k]) for k in want):
+        return 1, 1
+    wrong_out.append("msgpack.packb document")
+    return 0, 1
 
 
 # The project's own configuration, read as a user's would be: each file
@@ -963,6 +1061,8 @@ def score(tmp):
     yaml_wrong, yaml_good, yaml_all = [], 0, 0
     yaml_design, yaml_design_failed = [], False
     cbor_wrong, cbor_good, cbor_all = [], 0, 0
+    mp_wrong, mp_good, mp_all = [], 0, 0
+    mpref_wrong, mpref_good, mpref_all = [], 0, 0
     accepted = {}  # by report name: the format, and the valid documents it read
     v, i = json_suite(root) if only in (None, "json") else ([], [])
     if v or i:
@@ -1012,6 +1112,18 @@ def score(tmp):
     if v or i:
         report("cbor", "cbor", conform, v, i, out, accepted)
         cbor_good, cbor_all = cbor_values(conform, v, vectors, cbor_wrong)
+    v, i, vectors = msgpack_suite(root, tmp) if only in (None, "msgpack") else ([], [], {})
+    if v and run(conform, "msgpack", v[0])[0] == 2:
+        print("msgpack: this build has no MessagePack reader (CF_WITH_MSGPACK), skipped")
+        v, i = [], []
+    if v or i:
+        report("msgpack", "msgpack", conform, v, i, out, accepted)
+        mp_good, mp_all = msgpack_values(conform, v, vectors, mp_wrong)
+        ref = msgpack_reference(conform, mpref_wrong) if only is None else None
+        if ref is None:
+            print("msgpack-values-reference: skipped, no msgpack package")
+        else:
+            mpref_good, mpref_all = ref
     failed = yaml_design_failed
     # Content detection: each valid document, read with no name, is asked
     # which format it is, and counted when that is its own. A document the
@@ -1100,7 +1212,10 @@ def score(tmp):
             ("json5-values", json5_good, json5_all, json5_wrong, "the json5 package reads"),
             ("toml-values", values_good, values_all, values_wrong, "toml-test states"),
             (yaml_name + "-values", yaml_good, yaml_all, yaml_wrong, "yaml-test-suite states"),
-            ("cbor-values", cbor_good, cbor_all, cbor_wrong, "RFC 8949 Appendix A states")):
+            ("cbor-values", cbor_good, cbor_all, cbor_wrong, "RFC 8949 Appendix A states"),
+            ("msgpack-values", mp_good, mp_all, mp_wrong, "msgpack-test-suite states"),
+            ("msgpack-reference", mpref_good, mpref_all, mpref_wrong,
+             "the msgpack package writes")):
         if total == 0:
             continue
         print(f"{name}: read as {how} {good}/{total}")

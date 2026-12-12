@@ -938,11 +938,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 102-108
-- cf_feature_count 116-118
-- cf_feature_at 120-126
-- cf_build_limit 128-145
-- cf_has_feature 147-160
+- compiled_count 105-111
+- cf_feature_count 119-121
+- cf_feature_at 123-129
+- cf_build_limit 131-148
+- cf_has_feature 150-163
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -1518,23 +1518,24 @@
 - #define CF_WITH_TOML 43
 - #define CF_WITH_PROPERTIES 46
 - #define CF_WITH_CBOR 49
-- #define CF_WITH_TLV 52
-- #define CF_WITH_COMPOSE 55
-- #define CF_WITH_XML 58
-- #define CF_WITH_YAML 63
-- #define CF_WITH_SQLITE 66
-- #define CF_WITH_DIR 72
-- #define CF_WITH_DOTENV 75
-- #define CF_WITH_PREFERENCES 78
-- #define CF_WITH_EMIT 81
-- #define CF_WITH_IMAGE 84
-- #define CF_WITH_REPORT 87
-- #define CF_KEY_MAX 112
-- #define CF_MESSAGE_MAX 115
-- #define CF_PATH_MAX 118
-- #define CF_MAX_DEPTH 121
-- #define CF_FIXED_LIMITS 124
-- #define CF_BUILD_PROFILE 127
+- #define CF_WITH_MSGPACK 52
+- #define CF_WITH_TLV 55
+- #define CF_WITH_COMPOSE 58
+- #define CF_WITH_XML 61
+- #define CF_WITH_YAML 66
+- #define CF_WITH_SQLITE 69
+- #define CF_WITH_DIR 75
+- #define CF_WITH_DOTENV 78
+- #define CF_WITH_PREFERENCES 81
+- #define CF_WITH_EMIT 84
+- #define CF_WITH_IMAGE 87
+- #define CF_WITH_REPORT 90
+- #define CF_KEY_MAX 115
+- #define CF_MESSAGE_MAX 118
+- #define CF_PATH_MAX 121
+- #define CF_MAX_DEPTH 124
+- #define CF_FIXED_LIMITS 127
+- #define CF_BUILD_PROFILE 130
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -1734,29 +1735,29 @@
 - cbor_enc_end 924-933
 - cbor_encoder 935-952
 `lib/serialize/src/codec.c`
-- cf_codec_count 66-72
-- cf_codec_at 74-76
-- cf_codec_select 78-94
-- kind_add 98-106
-- cf_codec_kind 108-145
-- cf_codec_by_name 147-160
-- path_ext 172-187
-- ext_matches 189-205
-- cf_codec_by_path 207-220
-- cf_codec_among 222-239
-- codec_has_self 250-255
-- cf_codec_can_read 257-262
-- cfi_codec_decode_raw 264-277
-- cf_codec_decode 279-290
-- struct cf_format_info 300-307
-- cf_format_of_path 339-352
-- cf_format_at 354-361
-- cf_format_holds 363-379
-- cf_format_limits 381-395
-- cf_format_option 397-409
-- sink_has_work 415-422
-- cf_sink_key_limit 424-431
-- cf_sink_grow 433-458
+- cf_codec_count 72-78
+- cf_codec_at 80-82
+- cf_codec_select 84-100
+- kind_add 104-112
+- cf_codec_kind 114-151
+- cf_codec_by_name 153-166
+- path_ext 178-193
+- ext_matches 195-211
+- cf_codec_by_path 213-226
+- cf_codec_among 228-245
+- codec_has_self 256-261
+- cf_codec_can_read 263-268
+- cfi_codec_decode_raw 270-283
+- cf_codec_decode 285-296
+- struct cf_format_info 306-313
+- cf_format_of_path 346-359
+- cf_format_at 361-368
+- cf_format_holds 370-386
+- cf_format_limits 388-402
+- cf_format_option 404-416
+- sink_has_work 422-429
+- cf_sink_key_limit 431-438
+- cf_sink_grow 440-465
 `lib/serialize/src/compose.c`
 - struct compose_frame 18-21
 - compose_table 25-29
@@ -1853,6 +1854,44 @@
 - js_enc_scalar 913-941
 - js_enc_end 943-962
 - json_encoder 964-981
+`lib/serialize/src/msgpack.c`
+- struct mp_scan 40-49
+- mp_left 51-53
+- mp_at 55-57
+- mp_fail 60-65
+- mp_kind 69-101
+- mp_arg 105-119
+- mp_fits 123-133
+- mp_place 135-151
+- mp_refused 154-162
+- mp_emit 164-173
+- mp_str_bytes 177-189
+- mp_str_len 193-210
+- mp_float 214-236
+- mp_enter 242-251
+- mp_close 253-262
+- mp_key 266-287
+- mp_map 289-324
+- mp_array 326-343
+- mp_ext 347-366
+- mp_item 368-483
+- mp_decode 485-527
+- struct mp_open 538-541
+- struct mp_enc 543-548
+- typedef mp_enc_fits 551
+- mp_put 554-563
+- mp_put_str_head 566-579
+- mp_put_text 582-601
+- mp_put_int 604-634
+- typedef mp_float_is_32 638
+- mp_put_real 642-667
+- mp_enc_member 672-680
+- mp_enc_open 684-705
+- mp_enc_table 707-709
+- mp_enc_array 711-713
+- mp_enc_scalar 715-751
+- mp_enc_end 755-776
+- mp_encoder 778-795
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -2809,4 +2848,4 @@
 - ubsan-strict 1166-1180
 - afl 1181-1208
 - infer 1209-1287
-- conformance 1288-1514
+- conformance 1288-1519

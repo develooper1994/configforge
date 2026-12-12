@@ -18,7 +18,9 @@
    closing the wrapper goes on a line of its own. A CBOR vector is mostly
    a lone value and a configuration a map: it is measured as the value
    of the member "v" (A1 61 76 before it), which keeps a malformed item
-   malformed - the map's value is cut short, or holds a stray break.
+   malformed - the map's value is cut short, or holds a stray break. A
+   MessagePack exam the same way, as the value of "v" (81 A1 76 before
+   it); the invalid items of conformance.py are wrapped as well.
    `blob` becomes the wrapped bytes, named `name`, in a static buffer of
    1 MiB; false when they do not fit. Other formats are left as they
    are. */
@@ -38,6 +40,13 @@ static cf_bool conform_wrap(const char* format, const char* name, cf_blob* blob)
             return CF_FALSE;
         }
         memcpy(wrapped, "\xA1\x61\x76", 3);
+        memcpy(wrapped + 3, blob->p, blob->n);
+        cf_blob_mem(blob, wrapped, blob->n + 3, name);
+    } else if (strcmp(format, "msgpack") == 0) {
+        if (blob->n + 3 > sizeof wrapped) {
+            return CF_FALSE;
+        }
+        memcpy(wrapped, "\x81\xA1\x76", 3);
         memcpy(wrapped + 3, blob->p, blob->n);
         cf_blob_mem(blob, wrapped, blob->n + 3, name);
     } else if (strcmp(format, "json") == 0) {
