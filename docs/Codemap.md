@@ -1679,18 +1679,18 @@
 - cf_text_is_utf8 38-40
 - cf_blob_arena 42-47
 - cf_blob_arena_done 51-55
-- cf_blob_file 59-141
-- cf_blob_file 145-150
-- cf_sink_init 158-162
-- cf_sink_write 164-174
-- cf_sink_putc 176-181
-- cf_sink_puts 183-187
-- cf_sink_fmt 189-207
-- cf_sink_terminate 209-213
-- cf_sink_overflowed 215-217
-- cf_sink_json_string 231-246
-- cf_sink_json_value 248-268
-- cf_loc_text 274-285
+- cf_blob_file 73-155
+- cf_blob_file 159-164
+- cf_sink_init 172-176
+- cf_sink_write 178-188
+- cf_sink_putc 190-195
+- cf_sink_puts 197-201
+- cf_sink_fmt 203-221
+- cf_sink_terminate 223-227
+- cf_sink_overflowed 229-231
+- cf_sink_json_string 245-260
+- cf_sink_json_value 262-282
+- cf_loc_text 288-299
 `lib/serialize/src/cbor.c`
 - struct cbor_scan 39-48
 - struct cbor_head 53-60
