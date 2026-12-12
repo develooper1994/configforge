@@ -1186,7 +1186,7 @@ static void fp_walk(const cf_defset* ds, const cf_keyspace* ks, cf_fp_state* st)
         }
         if (cfi_entry_secret(ds, e)) {
             n    = cf_ks_secret_digest_text(&e->selected->value,
-                                         (ds != NULL) ? ds->digest_key : NULL, buf,
+                                            (ds != NULL) ? ds->digest_key : NULL, buf,
                                             sizeof buf);
             text = buf;
         } else if (e->selected->value.type == CF_TYPE_TEXT) {

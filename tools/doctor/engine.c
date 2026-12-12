@@ -2388,7 +2388,7 @@ static void drift_message(char* msg, size_t cap, const drift_work* w, size_t ng,
                           cf_bool hidden) {
     unsigned order[DRIFT_GROUPS];
     size_t   at   = cf_fmt(msg, cap, "%s",
-                       by_digest ? "differs (by digest): "
+                           by_digest ? "differs (by digest): "
                            : hidden  ? "differs (not shown: --redact-all): "
                                      : "differs: ");
     cf_bool  show = (by_digest || hidden) ? CF_FALSE : CF_TRUE;

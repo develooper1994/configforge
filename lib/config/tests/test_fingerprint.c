@@ -112,14 +112,11 @@ static void kinds(void) {
     cf_config *f1 = build(0, 8080, &err), *f2 = build(0, 8080, &err),
               *f3 = build(0, 9090, &err), *s1 = build(1, 8080, &err),
               *s2 = build(1, 8080, &err), *s3 = build(1, 9090, &err);
-    char           tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
-    cf_u64         fp;
-    size_t         n;
-    unsigned char  d[32];
-    char           want[128], f[24];
-    cf_config*     dv;
-    static char    rep[16384];
-    cf_report_info info = CF_REPORT_INFO_INIT;
+    char          tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
+    cf_u64        fp;
+    unsigned char d[32];
+    char          want[128];
+    cf_config*    dv;
 
     if (f1 == NULL || f2 == NULL || f3 == NULL || s1 == NULL || s2 == NULL ||
         s3 == NULL) {
@@ -174,7 +171,8 @@ static void kinds(void) {
 
     /* The same byte stream: the SHA-256 of one written by hand. */
     {
-        static const char hand[] = "a.name\037text\037x\036a.port\037int\0378080\036"
+        static const char hand[] = "a.name\037text\037x\036a.port\037int\037"
+                                   "8080\036"
                                    "b.on\037bool\037true\036";
         cf_sha256(hand, sizeof hand - 1, d);
         strcpy(want, "sha256:");
@@ -200,16 +198,20 @@ static void kinds(void) {
         }
     }
 
+#if CF_WITH_REPORT
     /* The report's "fingerprint" is the chosen kind's text. */
-    sprintf(f, "%s", "");
-    (void)cf_report(f1, &info, rep, sizeof rep);
-    sprintf(want, "\"fingerprint\": \"%s\"", tf1);
-    has(rep, want, "the report carries the FNV-1a text by default");
-    (void)cf_report(s1, &info, rep, sizeof rep);
-    sprintf(want, "\"fingerprint\": \"%s\"", ts1);
-    has(rep, want, "the report carries the SHA-256 text when asked");
-    n = 0;
-    (void)n;
+    {
+        static char    rep[16384];
+        cf_report_info info = CF_REPORT_INFO_INIT;
+
+        (void)cf_report(f1, &info, rep, sizeof rep);
+        sprintf(want, "\"fingerprint\": \"%s\"", tf1);
+        has(rep, want, "the report carries the FNV-1a text by default");
+        (void)cf_report(s1, &info, rep, sizeof rep);
+        sprintf(want, "\"fingerprint\": \"%s\"", ts1);
+        has(rep, want, "the report carries the SHA-256 text when asked");
+    }
+#endif /* CF_WITH_REPORT: the report is not in this build */
 
     cf_config_free(f1);
     cf_config_free(f2);
