@@ -1255,7 +1255,7 @@ static void test_misread(void) {
 /* CFD019. A report's fingerprint is recomputed from its keys, in either
    mode: a good one passes, one value changed fails, a report without the
    field - written before 1.1 - is not an error. */
-static size_t fingerprint_report(cf_report_mode mode, char* buf, size_t cap) {
+static size_t fingerprint_report(cf_report_mode mode, int sha, char* buf, size_t cap) {
     static const cf_pair pairs[] = {{"server.port", "9000"}, {"server.host", "web1"},
                                     {"tls", "true"},         {"ratio", "2.0"},
                                     {"license", "alpha"},    {"pin", "4711"}};
@@ -1279,6 +1279,9 @@ static size_t fingerprint_report(cf_report_mode mode, char* buf, size_t cap) {
     cf_def_init(&d, CF_TYPE_INT, "pin"); /* a secret that is not text */
     d.flags = CF_SENSITIVE;
     cf_builder_define(b, &d);
+    if (sha) {
+        cf_builder_fingerprint(b, CF_FP_SHA256);
+    }
     c = cf_builder_create(b, &err);
     if (c == NULL) {
         return 0;
@@ -1291,15 +1294,17 @@ static size_t fingerprint_report(cf_report_mode mode, char* buf, size_t cap) {
 
 static void test_fingerprint(void) {
     static char    text[16384];
+    static char    other[16384];
     cf_report_mode modes[2];
     size_t         m;
 
     modes[0] = CF_REPORT_BLIND;
     modes[1] = CF_REPORT_FULL;
-    for (m = 0; m < 2; ++m) {
+    /* Both kinds (D-184): SHA-256 at m 2 and 3. */
+    for (m = 0; m < 4; ++m) {
         cf_error   err = CF_ERROR_INIT;
         cf_doctor* d   = cf_doctor_new();
-        size_t     n   = fingerprint_report(modes[m], text, sizeof text);
+        size_t     n   = fingerprint_report(modes[m % 2], m >= 2, text, sizeof text);
         char*      at;
 
         check(n > 0 && d != NULL, "a report is written");
@@ -1308,6 +1313,9 @@ static void test_fingerprint(void) {
             continue;
         }
         check(strstr(text, "\"fingerprint\"") != NULL, "and states its fingerprint");
+        check(strstr(text, m >= 2 ? "\"fingerprint\": \"sha256:"
+                                  : "\"fingerprint\": \"fnv1a:") != NULL,
+              "of the kind the builder chose");
         check(cf_doctor_lint_report(d, text, n, "good.json", &err), err.message);
         check(count_rule(d, "CFD019", NULL) == 0,
               "the fingerprint of a good report is the one its keys give");
@@ -1341,6 +1349,35 @@ static void test_fingerprint(void) {
                   "a report without a fingerprint is not an error");
             cf_doctor_free(d);
         }
+    }
+    /* Two reports of different kinds: CFD020 names the kinds; of one
+       kind, no CFD020 on the fingerprint. */
+    {
+        cf_error   err = CF_ERROR_INIT;
+        cf_doctor* d   = cf_doctor_new();
+        size_t     na  = fingerprint_report(CF_REPORT_BLIND, 0, text, sizeof text);
+        size_t     nb  = fingerprint_report(CF_REPORT_BLIND, 1, other, sizeof other);
+        const cf_finding* f;
+
+        check(na > 0 && nb > 0 && d != NULL, "two reports are written");
+        if (na > 0 && nb > 0 && d != NULL) {
+            check(
+                cf_doctor_diff_report(d, text, na, "a.json", other, nb, "b.json", &err),
+                err.message);
+            f = find(d, "CFD020", "fingerprint");
+            check(f != NULL && strstr(f->message, "fnv1a here, sha256 there") != NULL,
+                  "fingerprints of different kinds are CFD020, naming the kinds");
+        }
+        cf_doctor_free(d);
+        d = cf_doctor_new();
+        if (d != NULL && nb > 0) {
+            check(cf_doctor_diff_report(d, other, nb, "a.json", other, nb, "b.json",
+                                        &err),
+                  err.message);
+            check(find(d, "CFD020", "fingerprint") == NULL,
+                  "two SHA-256 fingerprints are compared, no CFD020");
+        }
+        cf_doctor_free(d);
     }
 }
 

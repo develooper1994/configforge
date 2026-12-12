@@ -1112,8 +1112,72 @@ cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char*
     return fp_mix(h, "\036", 1);
 }
 
-cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
-    cf_u64 h = cf_fingerprint_seed();
+/* One byte run of the stream, into the state's kind. */
+static void fp_put(cf_fp_state* s, const char* p, size_t n) {
+    if (s->kind == CF_FP_SHA256) {
+        if (p != NULL && n != 0) {
+            cfi_sha256_update(&s->sha, p, n);
+        }
+    } else {
+        s->fnv = fp_mix(s->fnv, p, n);
+    }
+}
+
+void cf_fp_begin(cf_fp_state* s, int kind) {
+    if (s == NULL) {
+        return;
+    }
+    s->kind = (kind == CF_FP_SHA256) ? CF_FP_SHA256 : CF_FP_FNV1A;
+    s->fnv  = cf_fingerprint_seed();
+    cfi_sha256_init(&s->sha);
+}
+
+/* The same bytes as cf_fingerprint_step, in the same order. */
+void cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen, const char* type,
+                 const char* text, size_t n) {
+    if (s == NULL) {
+        return;
+    }
+    fp_put(s, key, keylen);
+    fp_put(s, "\037", 1);
+    fp_put(s, type, (type != NULL) ? strlen(type) : 0);
+    fp_put(s, "\037", 1);
+    fp_put(s, text, n);
+    fp_put(s, "\036", 1);
+}
+
+/* "sha256:" and the 64 hex digits, written straight into `buf` one
+   character at a time: MSVC's /analyze took the earlier copy through a
+   72-byte buffer for a read past what had been written (C6385). */
+size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
+    static const char hx[]     = "0123456789abcdef";
+    static const char prefix[] = "sha256:";
+    unsigned char     d[32];
+    size_t            i, n = 71;
+
+    if (s == NULL || s->kind != CF_FP_SHA256) {
+        return cf_ks_digest_text((s != NULL) ? s->fnv : cf_fingerprint_seed(), buf,
+                                 cap);
+    }
+    cfi_sha256_final(&s->sha, d);
+    if (buf != NULL && cap > 0) {
+        size_t k = (n < cap - 1) ? n : cap - 1;
+
+        for (i = 0; i < k; ++i) {
+            if (i < 7) {
+                buf[i] = prefix[i];
+            } else {
+                unsigned char b = d[(i - 7) / 2];
+                buf[i]          = hx[((i - 7) % 2 == 0) ? (b >> 4) : (b & 15)];
+            }
+        }
+        buf[k] = '\0';
+    }
+    return n;
+}
+
+/* The selected entries of `ks` in key order, a secret by its digest text. */
+static void fp_walk(const cf_defset* ds, const cf_keyspace* ks, cf_fp_state* st) {
     size_t i;
     char   buf[CF_VALUE_TEXT_MAX > 64 ? CF_VALUE_TEXT_MAX : 64];
 
@@ -1137,8 +1201,22 @@ cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
             n    = cf_value_to_text(&e->selected->value, buf, sizeof buf);
             text = buf;
         }
-        h = cf_fingerprint_step(h, e->key, e->keylen,
-                                cf_type_name(e->selected->value.type), text, n);
+        cf_fp_entry(st, e->key, e->keylen, cf_type_name(e->selected->value.type), text,
+                    n);
     }
-    return h;
+}
+
+cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
+    cf_fp_state st;
+    cf_fp_begin(&st, CF_FP_FNV1A);
+    fp_walk(ds, ks, &st);
+    return st.fnv;
+}
+
+size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf,
+                                  size_t cap) {
+    cf_fp_state st;
+    cf_fp_begin(&st, (ds != NULL) ? ds->fp_kind : CF_FP_FNV1A);
+    fp_walk(ds, ks, &st);
+    return cf_fp_text(&st, buf, cap);
 }

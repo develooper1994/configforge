@@ -188,6 +188,7 @@ gets reopened every six months.
 | [D-176](decisions/D-176.md) | Sizing grows what the allocator holds, and `cf_error` owns its text | — | **Decided**; sizing was built in M-11a and error-owned text in M-11b. |
 | [D-177](decisions/D-177.md) | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |
 | [D-178](decisions/D-178.md) | 2.0 breaks once, and says so | — | **Decided**; built in M-13. |
+| [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
 | [D-186](decisions/D-186.md) | A write checks that the file is still what it was read from | — | Built: Y-2 (the check; `overrides_write` uses it in F-2a). |
 | [D-187](decisions/D-187.md) | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`). |
 | [D-189](decisions/D-189.md) | Windows readers that share delete access: measured, a rename over one still fails | — | **Decided** |
