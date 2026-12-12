@@ -363,9 +363,9 @@ class LongReportTest(unittest.TestCase):
                 log = os.path.join(out, "mull.log")
 
                 def run(extra=()):
-                    with contextlib.redirect_stdout(io.StringIO()) as stdout:
-                        with contextlib.redirect_stderr(io.StringIO()):
-                            return mutation.main(cmd + list(extra)), stdout.getvalue()
+                    stdout = io.StringIO()
+                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+                        return mutation.main(cmd + list(extra)), stdout.getvalue()
 
                 self.assertEqual(run()[0], 2)
                 with open(marker, "w", encoding="utf-8") as handle:
@@ -398,9 +398,9 @@ class DiffTest(unittest.TestCase):
 
     def test_unresolvable_base_does_not_build(self):
         with tempfile.TemporaryDirectory() as root:
-            with mock.patch.object(mutation, "build_with") as build:
-                with contextlib.redirect_stderr(io.StringIO()) as stderr:
-                    status = mutation.main(self.command(root, "nonexistent-base-for-test"))
+            stderr = io.StringIO()
+            with mock.patch.object(mutation, "build_with") as build, contextlib.redirect_stderr(stderr):
+                status = mutation.main(self.command(root, "nonexistent-base-for-test"))
             self.assertEqual(status, 2)
             self.assertIn("no merge base", stderr.getvalue())
             build.assert_not_called()
@@ -420,13 +420,14 @@ class DiffTest(unittest.TestCase):
                     )
                 return 0
 
-            with mock.patch.object(mutation, "build_with", return_value="mull.yml"):
-                with mock.patch.object(mutation, "list_tests", return_value=[object()]):
-                    with mock.patch.object(mutation, "run_tests", side_effect=run):
-                        with contextlib.redirect_stdout(io.StringIO()) as first:
-                            first_status = mutation.main(self.command(root))
-                        with contextlib.redirect_stdout(io.StringIO()) as second:
-                            second_status = mutation.main(self.command(root))
+            with contextlib.ExitStack() as contexts:
+                contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "run_tests", side_effect=run))
+                with contextlib.redirect_stdout(io.StringIO()) as first:
+                    first_status = mutation.main(self.command(root))
+                with contextlib.redirect_stdout(io.StringIO()) as second:
+                    second_status = mutation.main(self.command(root))
             self.assertEqual((first_status, second_status), (0, 0))
             self.assertIn("1 mutants, 1 killed", first.getvalue())
             self.assertIn("0 mutants, 0 killed", second.getvalue())
@@ -437,12 +438,13 @@ class DiffTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, mock.patch.object(
             mutation, "merge_base", return_value="a" * 40
         ):
-            with mock.patch.object(mutation, "build_with", return_value="mull.yml"):
-                with mock.patch.object(mutation, "list_tests", return_value=[object()]):
-                    with mock.patch.object(mutation, "run_tests", return_value=2):
-                        with contextlib.redirect_stdout(io.StringIO()) as stdout:
-                            with contextlib.redirect_stderr(io.StringIO()) as stderr:
-                                status = mutation.main(self.command(root))
+            with contextlib.ExitStack() as contexts:
+                contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "run_tests", return_value=2))
+                stdout = contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stderr = contexts.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                status = mutation.main(self.command(root))
             self.assertEqual(status, 2)
             self.assertIn("incomplete diff run", stderr.getvalue())
             self.assertNotIn("killed", stdout.getvalue())
