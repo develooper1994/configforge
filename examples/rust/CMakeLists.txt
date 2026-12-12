@@ -29,6 +29,30 @@ function(rust_expect name dir)
 endfunction()
 
 rust_expect(tier0 ${CMAKE_CURRENT_BINARY_DIR}/tier0-run "tls=off")
+
+# docs/start/rust.md's program (G-5, D-160): run as the page runs it, with
+# --server.port=7000, held to every line of start.expected.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/start.expected start_lines)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                                    ${CMAKE_CURRENT_SOURCE_DIR}/start.expected)
+set(start_expect "")
+foreach(line ${start_lines})
+  string(REGEX REPLACE "([][+.*()^$?|\\{}])" "\\\\\\1" line "${line}")
+  list(APPEND start_expect "${line}")
+endforeach()
+string(REPLACE ";" "|||" start_expect "${start_expect}")
+set(start_args
+    "-E|||env|||CARGO_TARGET_DIR=${target}|||${CARGO_EXE}|||run|||--locked"
+    "|||--quiet|||--manifest-path|||${manifest}|||--example|||start"
+    "|||--|||--server.port=7000")
+string(REPLACE ";" "" start_args "${start_args}")
+add_test(
+  NAME example.start_rust
+  COMMAND
+    ${CMAKE_COMMAND} -DEXE=${CMAKE_COMMAND} "-DARGS=${start_args}"
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run "-DEXPECT=${start_expect}" -P
+    ${CF_EXAMPLE_EXPECT})
+set_tests_properties(example.start_rust PROPERTIES RUN_SERIAL TRUE)
 rust_expect(
   layers
   ${CMAKE_SOURCE_DIR}/examples/c/layers

@@ -232,6 +232,11 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI (the rust job included); `ctest --preset default -R "gate\.start"` exit 0; `cargo fmt --check` and `cargo clippy -- -D warnings` clean on the example.
 * **stop if**: the Guide's Rust section names no way to depend on the crate; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; no D-number.
+* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-6, stacked on G-3 (#234).
+  * **The Guide's Rust section names the crate's place (`bindings/rust`) but no Cargo line.** The page gives a path dependency to that place, as the card asks for a path, and no crates.io name. Read as a path the Guide names, not as the stop.
+  * **`define_int`** is used though neither `tier0.rs` nor the Guide's Rust section shows it: the contract needs a range, and it is the binding's own `cf_builder_int`, as G-3 used the C one.
+  * **`example.start_rust`** runs `cargo run --example start -- --server.port=7000`, held to every line of `start.expected` (rust_expect takes no program arguments, so the test is written out beside it).
+  * **rustfmt** is clean on the example; **clippy** could not be judged here: this container's Rust 1.97 reports 17 errors in the library's own code on dev too, and CI pins 1.99.1.
 
 <a id="g-6"></a>
 ## G-6 - "Start here" in Python
