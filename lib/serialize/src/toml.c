@@ -811,11 +811,11 @@ static cf_bool toml_track_init(toml_scan* s) {
     }
     s->cnodes   = 64;
     s->nbuckets = 128;
-    s->cpool    = 512;
+    s->cpool    = 0;
     s->nodes    = (toml_node*)o->reserve_work(o->ctx, s->cnodes * sizeof *s->nodes);
     s->buckets  = (cf_u32*)o->reserve_work(o->ctx, s->nbuckets * sizeof *s->buckets);
-    s->pool     = (char*)o->reserve_work(o->ctx, s->cpool);
-    if (s->nodes == NULL || s->buckets == NULL || s->pool == NULL) {
+    if (!cf_sink_grow(o, &s->pool, &s->cpool, 0u, 512u) || s->nodes == NULL ||
+        s->buckets == NULL) {
         return toml_no_room(s);
     }
     memset(s->buckets, 0, s->nbuckets * sizeof *s->buckets);
