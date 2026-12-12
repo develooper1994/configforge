@@ -215,6 +215,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12) |
 | L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | working: the long mutation lane; its first real dispatch after it lands (the workflow must be on dev/main) |
 | M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay, #212 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ctest 375/376 (gate.ruff, fixed by #211); CI and review next |
+| Test policy line | Claude-Duet (maintainer cards) | claude/test-policy | 2026-12-12 | working: CONTRIBUTING.md states that new behaviour and fixes come with tests (Best Practices test_policy) |
 
 ## Notes
 
