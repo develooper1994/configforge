@@ -290,6 +290,21 @@ default can be argued from a number.
 | (numbers of this kind now go to `docs/Performance.md`, with the machine, the compiler and the commit; the comparison with other libraries and its history are there too, D-111) | `docs/Performance.md` | see that page |
 | `FUZZ_COST_EMPTY` (`test_fuzz.c`, H-4): the arena an empty or one-byte input costs a reader | `cf_arena_used` in `feed_codec`, GCC 15 Debug, WSL, 2026-11-13, every format `fuzz_from_nothing` feeds | JSON, JSON5, INI, XML 3,072 bytes; `.properties` 3,152; YAML 3,080; TOML 5,376 (the largest). Rounded up to 8,192 and doubled: 16,384. The costliest input of the whole deterministic run was 9,480 bytes (YAML, 324 bytes of input) |
 
+## Counts
+
+One row a month, added by the `counts` workflow's pull request on the
+2nd (M-31: `scripts/release/counts.py`). Downloads are GitHub's running
+total over every release asset, so a month's own downloads are its row
+less the row before. Views and clones need a token that may administer
+the repository; the workflow's token may not, so they read "not
+collected" unless the script is run by hand with `--traffic` and such a
+token. GitHub keeps 14 days of traffic, so a by-hand count covers the
+days of the month still held. Issues are those created and those closed
+in the month, pull requests left out.
+
+| month | downloads to date | views | clones | issues opened | issues closed |
+| ----- | ----------------- | ----- | ------ | ------------- | ------------- |
+
 ## Where the tokens go
 
 Measured 2026-11-23 from this project's session transcripts (the five
