@@ -293,28 +293,43 @@ static void file_sync_directory(const char* path, char* dir, size_t cap) {
     }
 }
 
+/* What a replace reads of its options, kept out of file_core's frame,
+   which the minimal build's stack budget holds to 1024 bytes: 1 to sync
+   before the rename, 0 not, -1 refused; `*defer` when the directory's sync
+   is the caller's (defer_directory_sync, F-7). */
+static CF_NOINLINE int file_policy(const cf_file_options* o, const char* path,
+                                   int* defer, cf_error* err) {
+    cf_file_options r;
+
+    if (!cfi_file_options(o, &r, path, err)) {
+        return -1;
+    }
+    *defer = r.defer_directory_sync ? 1 : 0;
+    /* The layer's own is a sync before the rename; one write makes "every"
+       and "each" the same as it. */
+    return (r.sync != CF_SYNC_PLATFORM) ? 1 : 0;
+}
+
 /* The static core of cf_platform_write_file_with and ..._if_with: 1, 0, or -1
    when the guard found the file changed. */
 static int file_core(const char* path, const void* data, size_t size,
                      const cf_file_options* o, unsigned fail_at,
                      const cfi_file_guard* guard, cf_error* err) {
-    cf_file_options r;
-    replace_state   x;
-    struct stat     st;
-    int             exists = 0;
-    int             use_sync;
+    replace_state x;
+    struct stat   st;
+    int           exists = 0;
+    int           use_sync;
+    int           defer = 0;
 
     cf_error_clear(err);
     if (path == NULL || path[0] == '\0' || (data == NULL && size > 0u)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to write");
         return 0;
     }
-    if (!cfi_file_options(o, &r, path, err)) {
+    use_sync = file_policy(o, path, &defer, err);
+    if (use_sync < 0) {
         return 0;
     }
-    /* The layer's own is a sync before the rename; one write makes "every"
-       and "each" the same as it. */
-    use_sync = (r.sync != CF_SYNC_PLATFORM) ? 1 : 0;
 
     /* What is there: a link is the caller's to follow, a directory or a
        device is not ours to replace, and no file at all is fine. */
@@ -345,7 +360,7 @@ static int file_core(const char* path, const void* data, size_t size,
     x.tmp[0]  = '\0';
     x.why[0]  = '\0';
     if (file_steps(&x, path, data, size, use_sync, &st, exists, fail_at)) {
-        if (use_sync && !r.defer_directory_sync) {
+        if (use_sync && !defer) {
             file_sync_directory(path, x.tmp, sizeof x.tmp);
         }
         return 1;

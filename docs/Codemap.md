@@ -1355,9 +1355,10 @@
 - file_unchanged 155-165
 - file_steps 170-267
 - file_sync_directory 274-294
-- file_core 298-372
-- cf_platform_write_file_with 374-383
-- cf_platform_write_file_if_with 385-397
+- file_policy 300-311
+- file_core 315-387
+- cf_platform_write_file_with 389-398
+- cf_platform_write_file_if_with 400-412
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
