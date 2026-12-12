@@ -77,10 +77,11 @@ typedef struct cf_flatten {
     cf_flatten_frame stack[CF_FLATTEN_MAX_DEPTH];
     int              depth;
 
-    cf_bool     failed;    /* the key space refused a candidate     */
-    cf_bool     overflow;  /* a key or the nesting grew too large   */
-    cf_bool     over_key;  /* a key past the sizing cap             */
-    cf_bool     over_text; /* a value past the sizing cap          */
+    cf_bool     failed;     /* the key space refused a candidate     */
+    cf_bool     overflow;   /* a key or the nesting grew too large   */
+    cf_bool     over_key;   /* a key past the sizing cap             */
+    cf_bool     over_text;  /* a value past the sizing cap          */
+    cf_bool     over_depth; /* past the builder's document depth   */
     cf_doc_sink sink;
     char*       text;
     size_t      text_cap;
