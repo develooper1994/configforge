@@ -179,6 +179,16 @@ typedef struct cf_doc_sink {
 } cf_doc_sink;
 
 #if CF_INTERNAL_API
+/* Internal TOML input positions for the configuration bridge. */
+typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset);
+#if CF_WITH_TOML
+cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position);
+cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position,
+                                cf_arena* scratch);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);

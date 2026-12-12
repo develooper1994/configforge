@@ -681,6 +681,86 @@ cf_bool cf_ks_reject(cf_keyspace* ks, const char* key, size_t keylen, int source
  * total and the sort does not have to be stable to be reproducible.
  * ------------------------------------------------------------------ */
 
+#if CF_WITH_TOML
+static cf_bool band_after(const cfi_order_band* a, const cfi_order_band* b) {
+    if (a->offset != b->offset) {
+        return a->offset > b->offset;
+    }
+    return a->begin > b->begin;
+}
+
+static void band_sift(cfi_order_band* bands, size_t root, size_t n) {
+    cfi_order_band first = bands[root];
+
+    while (root < n / 2) {
+        size_t child = root * 2 + 1;
+        if (child + 1 < n && band_after(&bands[child + 1], &bands[child])) {
+            ++child;
+        }
+        if (!band_after(&bands[child], &first)) {
+            break;
+        }
+        bands[root] = bands[child];
+        root        = child;
+    }
+    bands[root] = first;
+}
+
+/* Reorder this document's candidates by source position before resolving
+   the key space. A nested include or import occupies a contiguous range
+   with a local order already assigned by its own decode. */
+cf_bool cfi_ks_order_bands(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
+    size_t i, j, first, last, next;
+
+    if (n < 2) {
+        return CF_TRUE;
+    }
+    first = bands[0].begin;
+    last  = bands[n - 1].end;
+    next  = first;
+    for (i = 0; i < n; ++i) {
+        if (bands[i].begin != next || bands[i].end <= next ||
+            bands[i].end > ks->ncand) {
+            return CF_FALSE;
+        }
+        next = bands[i].end;
+    }
+    for (i = 1; i < n && !band_after(&bands[i - 1], &bands[i]); ++i) {
+        /* The input never needed reordering. */
+    }
+    if (i == n) {
+        return CF_TRUE;
+    }
+    for (i = n / 2; i > 0; --i) {
+        band_sift(bands, i - 1, n);
+    }
+    for (i = n - 1; i > 0; --i) {
+        cfi_order_band top = bands[0];
+        bands[0]           = bands[i];
+        bands[i]           = top;
+        band_sift(bands, 0, i);
+    }
+    next = first;
+    for (i = 0; i < n; ++i) {
+        for (j = bands[i].begin; j < bands[i].end; ++j) {
+            ks->cands[j].seq = next++;
+        }
+    }
+    /* Replay and rename also consume insertion order. Restore the
+       record-index invariant rather than only fixing the final sort. */
+    for (i = first; i < last; ++i) {
+        while (ks->cands[i].seq != i) {
+            size_t      dest = ks->cands[i].seq;
+            cf_cand_rec item = ks->cands[i];
+            ks->cands[i]     = ks->cands[dest];
+            ks->cands[dest]  = item;
+        }
+    }
+    return CF_TRUE;
+}
+
+#endif /* CF_WITH_TOML */
+
 static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
     int r = cf_cmp_bytes(a->key, a->keylen, b->key, b->keylen);
 

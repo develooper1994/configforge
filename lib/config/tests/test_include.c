@@ -112,6 +112,48 @@ static void test_include_basic(void) {
     }
 }
 
+static void test_reopened_include_order(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+    const char*            key = "p.a.0.s.x";
+
+    options(&o, CF_EXT_INCLUDE);
+    check(spill(D "order_child.toml", "\"a.0.s.x\" = 1\n"), "wrote order child");
+    check(spill(D "order_before.toml",
+                "[[p.a]]\n[p]\n\"$include\" = \"order_child.toml\"\n[p.a.s]\nx = 2\n"),
+          "wrote include before reopened child");
+    c = load(D "order_before.toml", &o, &err);
+    check(c != NULL, "read include before reopened child");
+    if (c != NULL) {
+        check(cf_get_int(c, key, 0) == 2, "local value after include wins");
+        cf_config_free(c);
+    }
+    check(spill(D "order_after.toml",
+                "[[p.a]]\n[p.a.s]\nx = 2\n[p]\n\"$include\" = \"order_child.toml\"\n"),
+          "wrote include after child");
+    c = load(D "order_after.toml", &o, &err);
+    check(c != NULL, "read include after child");
+    if (c != NULL) {
+        check(cf_get_int(c, key, 0) == 1, "include after local value wins");
+        cf_config_free(c);
+    }
+
+    check(spill(D "order_outer.toml", "\"$include\" = \"order_before.toml\"\n"),
+          "wrote outer include");
+    c = load(D "order_outer.toml", &o, &err);
+    check(c != NULL, "nested include loads a reordered document");
+    if (c != NULL) {
+        check(cf_get_int(c, key, 0) == 2,
+              "the included document retains its own assignment order");
+        cf_config_free(c);
+    }
+    (void)remove(D "order_outer.toml");
+    (void)remove(D "order_after.toml");
+    (void)remove(D "order_before.toml");
+    (void)remove(D "order_child.toml");
+}
+
 static void test_default_off(void) {
     static cf_error        err = CF_ERROR_INIT;
     cf_file_source_options o;
@@ -1412,6 +1454,11 @@ int main(void) {
         return 0;
     }
     test_include_basic();
+    puts("include: reopened TOML order");
+    (void)fflush(stdout);
+    test_reopened_include_order();
+    puts("include: standard cases");
+    (void)fflush(stdout);
     test_default_off();
     test_double_extension();
 #if CF_WITH_JSON && CF_WITH_YAML
@@ -1428,8 +1475,14 @@ int main(void) {
 #ifndef _WIN32
     test_absolute();
 #endif
+    puts("include: requested depth limit");
+    (void)fflush(stdout);
     test_depth();
+    puts("include: hard depth limit");
+    (void)fflush(stdout);
     test_deep_hard();
+    puts("include: cycle and remaining cases");
+    (void)fflush(stdout);
     test_cycle();
     test_cycle_below_top();
     test_loader_edges();

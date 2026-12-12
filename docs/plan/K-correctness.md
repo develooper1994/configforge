@@ -342,6 +342,24 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Added".
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number. The second parser: libxml2, optional and OFF by default, in the `diffs` job only (the maintainer's standing approval, 2026-11-27).
 
+<a id="k-4e"></a>
+## K-4e - An array of tables reopened after another table, read
+
+* **id**: K-4e
+* **goal**: the TOML reader reads `[[a]]` again after another table, and `[a.s]` into the last element of `a` after one, as TOML 1.1 allows, and still refuses what TOML forbids (`[[a]]` over a table, a value or an inline array, `[a]` over the array).
+* **why**: `fuzz_tomldiff` (K-4b) found tomlc17 reading `[[a]]\n[b]\n[[a]]` and ConfigForge refusing it ("an array of tables reopened after another table", the `to fix` rule of `tests/fuzz/tomldiff.known`); TOML's "Array of Tables" section appends an element each time the header comes. The refusal was the event stream's: an array is one `begin_array` ... `end`, its elements numbered by the sink as they come (`lib/config/src/bridge/flatten.c`, `fl_enter_member`), so a second `begin_array` for `a` would number from 0 again. The same cause read `[[a]]\n[b]\n[a.s]` wrongly, as a table `a.s` beside the array.
+* **needs**: nothing (found by K-4b's `fuzz_tomldiff`, on its branch)
+* **size**: medium
+* **version**: 2.1.0
+* **status**: open
+* **decided**: the document model is not changed; the reader reorders. With a sink that lends workspace and a `[[` in the document, the reader reads twice (`lib/serialize/src/toml.c`, "The plan"): the first reading emits nothing, checks the definitions in the document's order, and records each header's section and the arrays of tables its table is in, as lists in the definitions tree; the second reads the sections depth first over those lists, so each array is read where its first section is, with everything in it in the document's order. A section moved is safe: a header's lines define only inside its table, and which element a header means changes only at a `[[header]]` of that array, which moves with it. A document the first reading refuses gets its error with no event; short of workspace the plan is given up and the document read in its own order, where a reopened array is refused as out of memory. A sink without workspace refuses `[[a]]` reopened, as before. Non-ASCII bare keys (the fuzzer's other question) stay refused: TOML 1.1.0 says "Bare keys may only contain ASCII letters, ASCII digits, underscores, and dashes (A-Za-z0-9_-)", and its ABNF has `unquoted-key = 1*( ALPHA / DIGIT / %x2D / %x5F )`.
+* **files**: `lib/serialize/src/toml.c`; tests `lib/config/tests/test_toml.c` (`test_reopened`), `lib/serialize/tests/test_serialize_alone.c` (the events), `lib/serialize/tests/test_oom_decode.c` (the sweep over a reopened document), `tests/support/data/edges.toml`, `tests/support/data/reader_corpus.golden` (a refused document with `[[` now has no event before its refusal); `CHANGELOG.md`.
+* **steps**: done on `claude/toml-fixes`.
+* **accept**: `ctest` passes but for the two gates that fail locally (`gate.format.cmake`, `gate.cmake.lint`); toml-test 1.1.0 still 218/218 and 502/502, values 218/218; a differential of 3000 random header sequences against Python's `tomllib` agrees on every accept, refusal and value.
+* **stop if**: a document TOML allows is refused, or one it forbids accepted, after the change.
+* **docs**: `CHANGELOG.md` "## 2.1.0", "### Fixed".
+* **notes**: done-pending: carried 2026-12-12 on `claude/toml-fixes`, waiting for its merge (the index takes open, parked or done (hash), so the status stays open until then). When K-4b lands, its `cf-refuses` rule "an array of tables reopened after another table" goes from `tests/fuzz/tomldiff.known`.
+
 <a id="k-5a"></a>
 ## K-5a - TOML's joined path judged as one number
 
