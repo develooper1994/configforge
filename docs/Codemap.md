@@ -131,6 +131,10 @@
 - #define CF_IMAGE_MAJOR 43
 - #define CF_IMAGE_MINOR 44
 - struct cf_image 73-95
+`lib/config/include/configforge/cf_image_share.h`
+- #define CONFIGFORGE_CF_IMAGE_SHARE_H 30
+- struct cf_image_share 44-50
+- #define CF_IMAGE_SHARE_INIT 52
 `lib/config/include/configforge/cf_iterate.h`
 - #define CONFIGFORGE_CF_ITERATE_H 14
 - struct cf_iter 24-42
@@ -433,6 +437,15 @@
 - cf_source_image_mem 792-803
 - cf_source_image_file 805-812
 - cf_source_image_error 814-822
+`lib/config/src/bridge/image_share.c`
+- cf_image_share_create 22-65
+- cf_image_share_map 67-89
+- cf_image_share_close 91-104
+- cf_image_share_source 106-112
+- cf_image_share_create 128-134
+- cf_image_share_map 136-140
+- cf_image_share_close 142-144
+- cf_image_share_source 146-155
 `lib/config/src/bridge/include.c`
 - struct inc_frame 40-43
 - struct inc_seg 45-48

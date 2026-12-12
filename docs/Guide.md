@@ -2153,6 +2153,33 @@ definitions determine policies such as `CF_RESTART` and sensitivity.
 This handoff is a copy, not shared pages or a live link. Use trusted
 paths and non-secret values; do not treat an image as encryption.
 
+### Share the image with a child, without a copy
+
+With `CF_WITH_IMAGE_SHARE` (off by default, on in the `server` and
+`full` profiles), the parent puts its configuration's image in an
+object nobody can change and hands the child its number instead of a
+path (`configforge/cf_image_share.h`, D-195):
+
+```c
+cf_image_share s = CF_IMAGE_SHARE_INIT;
+if (cf_image_share_create(cfg, 0, &s, &err)) {
+    /* hand s.handle to the child: an environment variable, SCM_RIGHTS,
+       or PROC_THREAD_ATTRIBUTE_HANDLE_LIST on Windows */
+}
+/* in the child */
+cf_image_share_map(&s, handle, &err);
+cf_image_share_source(&src, "shared", CF_RANK_USER_FILE, &s, state, cap);
+cf_builder_source(b, &src);
+```
+
+On Linux and FreeBSD the object is a memfd with all four seals, and the
+child refuses one without them; on macOS and the other BSDs it is a
+read-only shared memory descriptor whose name is already gone; on
+Windows a section handle with read access only. The descriptor is
+close-on-exec: clear the flag on that one descriptor before an exec.
+The child still supplies its own definitions, as above. Where none of
+this exists, the create refuses and points back to the private file.
+
 ### Tell workers of a swap
 
 Set `swapped` (and `swapped_user`) in `cf_live_options`. The library calls

@@ -96,6 +96,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_file.h`](#cf_fileh) - 7
 - [`cf_flatten.h`](#cf_flattenh) - 10
 - [`cf_image.h`](#cf_imageh) - 10
+- [`cf_image_share.h`](#cf_image_shareh) - 4
 - [`cf_iterate.h`](#cf_iterateh) - 5
 - [`cf_keyspace.h`](#cf_keyspaceh) - 37
 - [`cf_live.h`](#cf_liveh) - 18
@@ -3203,6 +3204,81 @@ Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https:
 
 Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
 an image source).
+
+## cf_image_share.h
+
+cf_image_share.h - a configuration's image shared with a child process
+(Y-13-m, D-195).
+
+The parent writes its configuration's image (cf_image.h) into an
+anonymous object nobody can change and hands the child its number; the
+child maps it read-only and reads it in place as a source, with no copy
+and no file. How the number reaches the child is the program's (an
+environment variable, as LISTEN_FDS does; SCM_RIGHTS; on Windows
+PROC_THREAD_ATTRIBUTE_HANDLE_LIST in its own CreateProcess): the
+library starts no process. The child must be built with the same
+definitions, as for any image: the image does not carry the contract.
+
+Linux and FreeBSD seal the object (write, shrink, grow, seal) and the
+child refuses one without all four seals: a read-only descriptor alone
+can be reopened for writing through /proc. macOS and the other BSDs
+hand over a read-only descriptor of a shared memory object whose name
+is already gone, and Windows a section handle duplicated with read
+access only; the child refuses one that could write. The descriptor is
+close-on-exec (D-190): a program that execs the child clears the flag
+on that one descriptor first.
+
+Behind CF_WITH_IMAGE_SHARE, off by default (on in the server and full
+profiles). Without it, and on a platform with none of these, the
+functions stay and refuse with CF_E_CAPABILITY, saying what to do
+instead: the Guide's recipe 4, the image in a private file.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_image_share_create(const struct cf_config* c, unsigned flags, cf_image_share* out, cf_error* err);
+```
+
+Implementation: [`cf_image_share_create` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L22).
+
+Parent: the image of `c` in a sealed, read-only shared object; its
+number in out->handle, for the program to hand to the child and then
+close with cf_image_share_close. `flags` is 0 (CF_E_CAPABILITY,
+"unknown flags 0x..", otherwise).
+Guarantee: strong. `out` is written only on success; nothing is left
+open on failure.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_image_share_map(cf_image_share* s, long handle, cf_error* err);
+```
+
+Implementation: [`cf_image_share_map` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L67).
+
+Child: map `handle` read-only, refusing it unsealed or writable, and
+check the image as cf_image_open does. s->base and s->n then hold the
+mapping, until cf_image_share_close.
+Guarantee: strong. `s` is written only on success; nothing is left
+mapped on failure, and the handle stays the caller's.
+
+```c
+CF_API void cf_image_share_close(cf_image_share* s);
+```
+
+Implementation: [`cf_image_share_close` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L91).
+
+The mapping undone and the handle closed; `s` back to
+CF_IMAGE_SHARE_INIT's values. NULL does nothing.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_image_share_source(cf_source* src, const char* name, int rank, const cf_image_share* s, void* state, size_t state_size);
+```
+
+Implementation: [`cf_image_share_source` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L106).
+
+A source over a mapped share, as cf_source_image_mem's over memory: the
+share must stay mapped while any configuration read from it lives.
+`state` holds cf_source_image_state_size() bytes.
+Guarantee: strong. The arguments are checked before `src` or `state` is
+touched; CF_FALSE leaves both as they were.
 
 ## cf_iterate.h
 
