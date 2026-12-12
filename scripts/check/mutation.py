@@ -12,10 +12,13 @@ usage:
 `run` takes the unit tests of a build made with the `mutation` preset (Mull's
 plugin, clang 21), runs each once without Mull to see that it passes, then
 runs it under `mull-runner-21` into one SQLite report, `<out>/<test>.sqlite`.
-It writes `<out>/costs.txt` (`<test> <seconds>`, longest first). With
-`--shard I/N` the tests are dealt out by cost, longest first, each to the
-shard with the least so far, and only shard I's are run. Exit 2 when a test
-fails unmutated or a runner fails.
+It writes `<out>/costs.txt` (`<test> <seconds>`, longest first). A test
+still running under Mull after TEST_LIMIT (60 minutes) is stopped with
+everything it started, its report removed, and named in `<out>/stopped.txt`
+(`<test> <seconds>`); it is not a failure. With `--shard I/N` the tests are
+dealt out by cost, longest first, each to the shard with the least so far,
+and only shard I's are run. Exit 2 when a test fails unmutated or a runner
+fails.
 
 `report` reads the `mutant` table of every report (a `.sqlite` file, or the
 `*.sqlite` files at any depth of a directory), merges the reports by
@@ -24,7 +27,8 @@ component `<c>` of `lib/<c>/src`, how many mutants a unit test killed. With
 `--floors`, a component below its floor in the file (`<component> <percent>`
 a line, `#` comments, `all` for every component) prints a line and the exit is
 1; a floor that names a component the reports lack, or a file that does not
-read, is an error: exit 2.
+read, is an error: exit 2. The tests named in a `stopped.txt` beside the
+reports are listed, and a report of theirs is not read.
 
 `pieces` prints the piece numbers of `mutation-long.txt` as a JSON array, for
 the matrix of the `mutation-long` workflow (card L-11b). Each piece is one of
@@ -48,6 +52,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -97,6 +102,12 @@ SKIPPED = frozenset(
 )
 DEFAULT_COST = 60
 UNMUTATED_LIMIT = 300
+# One test of the weekly run under Mull, at most (the maintainer,
+# 2026-12-12): a test over it is stopped, left out of the score and named,
+# so that a new slow test costs one hour of its shard, not a run of three
+# hours and a hand edit to SKIPPED.
+TEST_LIMIT = 60 * 60
+STOPPED = "stopped.txt"
 # Each process under mull-runner (the runner and every mutant it starts)
 # is held to these, so that a mutant that allocates or writes without end
 # fails alone instead of taking the CI runner down with it.
@@ -203,10 +214,24 @@ def run_unmutated(test):
     return done.returncode == 0
 
 
-def run_mull(test, out, workers, config=CONFIG, name=None, transcript=None):
+def run_limited(command, limit, **kwargs):
+    """subprocess.run in a session of its own; at `limit` seconds it and
+    everything it started (the runner's mutants) are killed. Return the exit
+    code, or None when it was stopped."""
+    proc = subprocess.Popen(command, start_new_session=True, **kwargs)
+    try:
+        return proc.wait(timeout=limit)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait()
+        return None
+
+
+def run_mull(test, out, workers, config=CONFIG, name=None, transcript=None, limit=None):
     """Run one test under mull-runner-21; return (runner exit code, seconds).
 
-    `config` is the MULL_CONFIG the runner reads, `name` the report's name."""
+    `config` is the MULL_CONFIG the runner reads, `name` the report's name.
+    With `limit` (seconds) the runner is stopped there and the code is None."""
     command = [
         RUNNER,
         "--allow-surviving",
@@ -228,17 +253,19 @@ def run_mull(test, out, workers, config=CONFIG, name=None, transcript=None):
         "--no-test-output",
         "--no-mutant-output",
     ] + test["command"]
+    options = {
+        "cwd": test["cwd"],
+        "env": environment(test, {"MULL_CONFIG": config}),
+        "stdout": transcript,
+        "stderr": subprocess.STDOUT if transcript is not None else None,
+        "preexec_fn": limit_resources if resource is not None else None,
+    }
     start = time.monotonic()
-    done = subprocess.run(
-        command,
-        cwd=test["cwd"],
-        env=environment(test, {"MULL_CONFIG": config}),
-        check=False,
-        stdout=transcript,
-        stderr=subprocess.STDOUT if transcript is not None else None,
-        preexec_fn=limit_resources if resource is not None else None,
-    )
-    return done.returncode, time.monotonic() - start
+    if limit is None:
+        code = subprocess.run(command, check=False, **options).returncode
+    else:
+        code = run_limited(command, limit, **options)
+    return code, time.monotonic() - start
 
 
 def parse_shard(text):
@@ -248,8 +275,11 @@ def parse_shard(text):
     return int(match[1]), int(match[2])
 
 
-def run_tests(tests, out, workers, config=CONFIG):
-    """Run `tests` unmutated, then under Mull; return 0, or 2 on a failure."""
+def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT):
+    """Run `tests` unmutated, then under Mull; return 0, or 2 on a failure.
+
+    A test still running at `limit` seconds is stopped, its report removed
+    and its name written to `<out>/stopped.txt`; that is not a failure."""
     os.makedirs(out, exist_ok=True)
     status = 0
     ready = []
@@ -260,14 +290,28 @@ def run_tests(tests, out, workers, config=CONFIG):
             print(f"mutation: {test['name']} fails unmutated")
             status = 2
     spent = {}
+    stopped = {}
     for test in ready:
         # Named before it starts, and the costs rewritten after each test,
         # so that a shard stopped by its time limit still says what it ran.
         print(f"mutation: {test['name']} starts", flush=True)
-        code, seconds = run_mull(test, out, workers, config)
+        code, seconds = run_mull(test, out, workers, config, limit=limit)
         spent[test["name"]] = seconds
         print(f"mutation: {test['name']} {seconds:.0f} s", flush=True)
-        if code != 0:
+        if code is None:
+            # Whatever the stopped runner wrote is not a score.
+            for suffix in (".sqlite", ".sqlite-journal"):
+                path = os.path.join(out, test["name"] + suffix)
+                if os.path.exists(path):
+                    os.remove(path)
+            stopped[test["name"]] = seconds
+            write_costs(os.path.join(out, STOPPED), stopped)
+            print(
+                f"mutation: {test['name']} stopped at the limit"
+                f" ({limit / 60:.0f} min); left out of the score",
+                flush=True,
+            )
+        elif code != 0:
             print(f"mutation: {test['name']}: mull-runner exit {code}")
             status = 2
         write_costs(os.path.join(out, "costs.txt"), spent)
@@ -555,6 +599,18 @@ def command_diff(args):
     return 0
 
 
+def find_stopped(paths):
+    """The tests named in the `stopped.txt` files at any depth of `paths`."""
+    names = set()
+    for path in paths:
+        if not os.path.isdir(path):
+            continue
+        for top, _, files in os.walk(path):
+            if STOPPED in files:
+                names.update(read_costs(os.path.join(top, STOPPED)))
+    return names
+
+
 def find_reports(paths):
     found = []
     for path in paths:
@@ -620,7 +676,11 @@ def show(killed, total):
 
 
 def command_report(args):
-    reports = find_reports(args.paths)
+    stopped = find_stopped(args.paths)
+    reports = [
+        r for r in find_reports(args.paths)
+        if os.path.basename(r)[: -len(".sqlite")] not in stopped
+    ]
     if not reports:
         print("mutation: no report found", file=sys.stderr)
         return 2
@@ -654,6 +714,13 @@ def command_report(args):
             print(f"\nSurviving mutants of {worst} (first 20 of {len(alive)}):\n")
             for filename, line, column, mutator in alive[:20]:
                 print(f"{filename}:{line}:{column} {mutator}")
+    if stopped:
+        print(
+            f"\nStopped at the {TEST_LIMIT // 60}-minute limit, not scored"
+            f" ({len(stopped)}):\n"
+        )
+        for name in sorted(stopped):
+            print(name)
     if not args.floors:
         return 0
     try:
