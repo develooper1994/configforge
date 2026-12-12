@@ -1381,6 +1381,11 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         if (n == (size_t)-1) {
             return CF_FALSE;
         }
+        /* Measuring uses the same grammar. Planning emits no text, so it
+           must leave the receiver's output storage for the real pass. */
+        if (s->plan == CF_TRUE) {
+            return CF_TRUE;
+        }
         if (n >= sizeof local) {
             if (s->out->size <
                     offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
