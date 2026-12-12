@@ -322,7 +322,8 @@ static void test_not_writable(void) {
 #endif
     refused_at_create("cf_ov.zzz", CF_OPTIONAL, "no format is called by its name",
                       "(i) a name that is no format");
-    refused_at_create("cf_ov.json", CF_OPTIONAL | CF_ENCODING_UTF16LE,
+    refused_at_create("cf_ov.json",
+                      (unsigned)CF_OPTIONAL | (unsigned)CF_ENCODING_UTF16LE,
                       "an overrides file is UTF-8", "(j) UTF-16 is refused");
 }
 

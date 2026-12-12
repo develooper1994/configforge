@@ -346,3 +346,10 @@ in the file would have come back as text: `"${log.level}"` written as
 `"$${log.level}"`. The test that writes a file holding a reference found
 it. A text read from a document is written as it was read, and a value a
 program supplies is escaped once, where it enters.
+
+**Flags of two enums are joined as `unsigned`.** F-2a's test passed
+`CF_OPTIONAL | CF_ENCODING_UTF16LE`, two members of different anonymous
+enums. GCC and Clang accept it; MSVC warns (C5287, "operands are different
+enum types"), and `/WX` made it an error on the Windows build. The
+library already casts each operand (`(unsigned)CF_ENCODING_UTF16LE`); a
+test does the same.
