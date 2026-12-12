@@ -30,9 +30,9 @@ static cf_u32 sha_rotr(cf_u32 x, unsigned n) {
 }
 
 static void sha_block(cf_u32 h[8], const unsigned char* p) {
-    cf_u32   w[64];
-    cf_u32   a, b, c, d, e, f, g, hh;
-    unsigned i;
+    cf_u32 w[64];
+    cf_u32 a, b, c, d, e, f, g, hh;
+    size_t i;
 
     for (i = 0; i < 16; ++i) {
         w[i] = ((cf_u32)p[4 * i] << 24) | ((cf_u32)p[4 * i + 1] << 16) |
@@ -117,7 +117,7 @@ void cfi_sha256_final(cfi_sha256* s, unsigned char out[32]) {
     unsigned char pad  = 0x80;
     unsigned char zero = 0;
     unsigned char lenb[8];
-    unsigned      i;
+    size_t        i;
 
     for (i = 0; i < 8; ++i) {
         lenb[i] = (unsigned char)((bits >> (56u - 8u * i)) & 0xFFu);
