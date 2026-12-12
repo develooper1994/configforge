@@ -181,7 +181,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | Y-48 | Claude-Duet | claude/Y-48, #213 (draft) | 2026-12-12 | done on the branch; PR held until 2.3.0 opens |
 | L-16a | Claude-Duet | claude/L-16a, #214 (draft) | 2026-12-12 | done on the branch: documents only; PR held until 2.7.0 opens |
 | M-31 | Claude-Duet | claude/M-31, #215 (draft) | 2026-12-12 | done on the branch: work.counts and the gates pass; PR held until 2.6.0 opens |
-| F-6 | Claude-Duet | claude/F-6 | 2026-12-12 | working: 2.7.0 card; the keep-or-remove measurement is on the maintainer's WSL disk (the card's rule); PR held until its version opens |
+| F-6 | Claude-Duet | claude/F-6, #216 (draft) | 2026-12-12 | waits: the maintainer measures fdatasync against fsync on his WSL disk (the card's rule; commands on #216); PR held until 2.7.0 opens |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | K-4c | Claude-Platform | claude/K-4c | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
