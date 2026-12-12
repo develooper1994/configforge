@@ -299,6 +299,53 @@ not a scan but text made for each value (`cf_vformat` and
 check of every string; the first is work to remove, not to speed up.
 INI is already fast and its time is its one loop.
 
+### numbers-edge (P-7)
+
+`json/numbers-edge/4` and `toml/numbers-edge/4` cost about 17 times
+`yaml/numbers-edge/4`. Instructions inside `cfb_cell` (callgrind, GCC 13
+`-O2`, Linux x86-64, 2026-12-12), from a harness that runs
+`cf_codec_decode` on the document into a sink that keeps nothing, the
+`cfb_cell` toggle the card names; `cfb_compare` itself was not built here.
+
+| JSON, before | share | TOML, before | share | YAML | share |
+|---|---|---|---|---|---|
+| `big_mul_u32` | 66.6% | `big_mul_u32` | 66.0% | `yp_plain_line` | 27.6% |
+| `big_shl` | 12.9% | `big_shl` | 12.8% | `yp_is_key` | 15.9% |
+| `big_sub` | 10.6% | `big_sub` | 10.5% | `yp_block_node` | 9.8% |
+| `cf_text_to_f64` | 5.2% | `cf_text_to_f64` | 5.2% | `yp_plain` | 8.9% |
+| `big_add` | 1.5% | `big_add` | 1.5% | `scalar_utf8_valid` | 7.9% |
+| `js_value` | 0.8% | `toml_digits` | 1.0% | `cf_text_blanks` | 6.8% |
+| total | 7.21e9 | total | 7.27e9 | total | 4.24e8 |
+
+YAML is not the same work: its reader keeps a real as text and converts
+nothing, so its row is the scan alone.
+
+What it was: the exact path, `cf_slow_path`
+(`lib/numeric/src/numeric.c:682`), builds `N = digits * 10^e` or
+`D = 10^-e` by calling `big_mul10` once per power of ten (lines 672-678
+before the change), and each call is a pass of `big_mul_u32` over a
+number that grows as it goes. The subnormal `4.9406564584124654e-324`
+of the document made 340 passes (38 now). Its reals take that path
+because 17 significant digits do not fit a double's 53 bits, so the
+short path (case (d) of the card) is not the one they need. The fault is of the kind of (b), work
+redone a digit at a time: the multiplication is the same, made in
+passes of nine digits (`big_mul_pow10`, 10^9 being the largest power of
+ten a 32-bit limb holds). Every product is the one the single steps
+made, so every result is the same bit for bit; it is neither a table of
+powers nor a new algorithm.
+
+| cell | GCC before | GCC after | | Clang before | Clang after | |
+|---|---|---|---|---|---|---|
+| `json/numbers-edge/4` | 7.212e9 | 2.906e9 | -59.7% | 6.271e9 | 2.498e9 | -60.2% |
+| `toml/numbers-edge/4` | 7.275e9 | 2.969e9 | -59.2% | 6.345e9 | 2.573e9 | -59.5% |
+
+Every other `-4` document of every format (160 cells with both
+compilers) moved by at most +0.01%. What is left is the long division
+that follows, a `big_cmp`, `big_sub` and `big_shl` for each of the 53
+bits (`big_shl` 32%, `big_sub` 26% after the change): making that
+cheaper means another way to convert (Eisel-Lemire), which is a card of
+its own (P-10, row 8), not this one.
+
 ### The word-at-a-time backend of lanes (P-2)
 
 `cf_bench lanes` runs each span operation of lanes' word backend against

@@ -140,6 +140,12 @@ Left out on purpose, with the reason:
 * **accept**: ACCEPT-LINUX, with step 7 passing for the last state; ACCEPT-WINDOWS; ACCEPT-CI, bench-gate included.
 * **stop if**: a conformance case or a fuzzer finding moves (revert and write the input under notes); the cause is not one of (a) to (d) and the fix would be an algorithm: close the card with the finding and write a card for the algorithm from it (P-10's row 8), no code change; three failures on the same step.
 * **docs**: `CHANGELOG.md`, "## 2.4.0 — unreleased", "### Changed" (only if code changed): "Reading a real number costs <n>% fewer instructions in JSON and TOML (P-7)." `docs/Roadmap.md`: nothing marked (the item is not done by it).
+* **notes** (2026-12-12, decided while the maintainer was away):
+  * The cause is `cf_slow_path`'s one `big_mul10` pass per power of ten (`lib/numeric/src/numeric.c:672-678` before the change): 67% of the instructions in `big_mul_u32`. Counted as case (b), work redone a digit at a time; the fix makes the same products nine digits a pass (`big_mul_pow10`), so it is neither a table of powers nor a new algorithm. -60% on both cells with both compilers; the table is in `docs/Performance.md`, "### numbers-edge (P-7)".
+  * Measured with a harness around `cf_codec_decode` and the `cfb_cell` toggle instead of `cfb_compare`, and on every `-4` document (160 cells, callgrind instructions, GCC 13 and Clang 18) instead of the quick run: the widest change elsewhere is +0.01%.
+  * `bench/compare/scaling.expected` is left as it is: a fault was fixed, so the "no fix" branch does not apply.
+  * Step 7's fuzz minute could not run here (this machine's clang has no libFuzzer runtime); CI's ClusterFuzzLite job runs it. `bench/baseline/instructions.json` is written from CI's `bench-quick` artifact after CI is green (step 9).
+  * Left for P-10 row 8: the long division after the multiply (`big_shl` 32%, `big_sub` 26% now).
 
 ---
 
