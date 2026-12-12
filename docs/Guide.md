@@ -1128,6 +1128,32 @@ is named only, so it is never chosen from content, and read only. It
 shares no bound with anything else. `lib/compress` (Y-15a) is planned as
 the layer that detects compressed input and bounds it.
 
+### A document as a tree
+
+A configuration is keys and values; a document is what a file holds,
+repeated names and order included. `cf_dom_read` reads one through any
+codec into a read-only tree (`configforge/cf_dom.h`, `CF_WITH_DOM`, off
+only in the minimal profile), which a program walks as often as it
+likes and writes back through any encoder:
+
+```c
+cf_dom* dom = cf_dom_read(cf_codec_by_name("ini"), &blob, NULL, &err);
+if (dom != NULL) {
+    const cf_dom_node* s;
+    for (s = cf_dom_first(cf_dom_root(dom)); s != NULL; s = cf_dom_next(s)) {
+        size_t n;
+        const char* name = cf_dom_name(s, &n); /* both [a] of a file with two */
+        /* cf_dom_find(s, "port", 4), cf_dom_value(), cf_dom_at() ... */
+    }
+    cf_dom_free(dom);
+}
+```
+
+The tree refuses what the reader refuses, in its words, and is never
+partial. Each value keeps its place (`cf_dom_at`); a table or an array
+has none, because no reader gives one for opening it. To edit a file
+and keep its comments, use `cf_edit`; the tree has no setters (D-179).
+
 ## 9. Secrets
 
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:

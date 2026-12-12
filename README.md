@@ -351,6 +351,7 @@ What each profile sets:
 | `CF_WITH_DIR` | on | on | off | off | off | off | on |
 | `CF_WITH_DOTENV` | on | on | off | off | off | off | on |
 | `CF_WITH_EMIT` | on | on | off | off | off | off | on |
+| `CF_WITH_DOM` | on | on | off | on | on | on | on |
 | `CF_WITH_IMAGE` | on | on | off | off | off | off | on |
 | `CF_WITH_REPORT` | on | on | off | off | off | off | on |
 | `CF_WITH_REAL` | on | on | off | off | off | off | on |
@@ -383,11 +384,11 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_SANITIZE` `CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT`
 `CF_SANITIZE_THREAD` `CF_SINGLE_THREADED` `CF_WAKE_KQUEUE` `CF_WERROR`
 `CF_WITH_CBOR` `CF_WITH_COMPOSE` `CF_WITH_CXX` `CF_WITH_DIR`
-`CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_IMAGE` `CF_WITH_INI`
-`CF_WITH_JSON` `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_REAL`
-`CF_WITH_REPORT` `CF_WITH_SQLITE` `CF_WITH_TLV` `CF_WITH_TOML`
-`CF_WITH_XML` `CF_WITH_YAML` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
-`CF_YAML_LIBRARY`.
+`CF_WITH_DOM` `CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_IMAGE`
+`CF_WITH_INI` `CF_WITH_JSON` `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES`
+`CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE` `CF_WITH_TLV`
+`CF_WITH_TOML` `CF_WITH_XML` `CF_WITH_YAML` `CF_YAML_BACKEND`
+`CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 

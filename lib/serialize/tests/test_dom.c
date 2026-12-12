@@ -1,0 +1,672 @@
+/*
+ * test_dom.c - the document tree (M-14, D-179).
+ *
+ * cf_dom_read keeps a codec's events as a tree, and cf_dom_write gives the
+ * tree back to an encoder as the same events. So the bytes an encoder
+ * writes from a tree are the bytes it writes when the decoder's events go
+ * to it directly, and a document the event read refuses the tree refuses
+ * with the same words. Both are held here over every document of
+ * tests/codec/pairs.manifest and tests/codec/data, read from the source
+ * root (the test's working directory). Then: a table keeps two members of
+ * one name in order; each value's place is the event's; the accessors; an
+ * allocation sweep of cf_dom_read; and, in a build without CF_WITH_DOM,
+ * the refusal that names the option.
+ */
+
+/* The tests' directory defines CF_INTERNAL_API as 1; a program does not. */
+#undef CF_INTERNAL_API
+#define CF_INTERNAL_API 0
+
+#include <configforge/cf_alloc.h>
+#include <configforge/cf_dom.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cf_test.h"
+
+#if CF_WITH_DOM
+
+#include "cf_oom.h"
+
+/* ------------------------------------------------------------------ *
+ * The decoder's events straight into the encoder
+ * ------------------------------------------------------------------ */
+
+/* Forwards the four document events to an encoder's sink and lends the
+   reader workspace from an arena, as cf_dom_read's own sink does, so that
+   the two reads are held to the same reader limits. */
+typedef struct relay {
+    cf_doc_sink* down;
+    cf_arena*    arena;
+} relay;
+
+static cf_bool relay_table(void* ctx, const char* name, size_t n) {
+    const relay* r = (const relay*)ctx;
+
+    return r->down->begin_table(r->down->ctx, name, n);
+}
+
+static cf_bool relay_array(void* ctx, const char* name, size_t n) {
+    const relay* r = (const relay*)ctx;
+
+    return r->down->begin_array(r->down->ctx, name, n);
+}
+
+static cf_bool relay_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                            cf_bool textual, const cf_loc* at) {
+    const relay* r = (const relay*)ctx;
+
+    return r->down->scalar(r->down->ctx, name, n, v, textual, at);
+}
+
+static cf_bool relay_end(void* ctx) {
+    const relay* r = (const relay*)ctx;
+
+    return r->down->end(r->down->ctx);
+}
+
+static char* relay_text(void* ctx, size_t n) {
+    return (char*)cf_arena_alloc(((const relay*)ctx)->arena, n);
+}
+
+static void* relay_work(void* ctx, size_t n) {
+    return cf_arena_alloc(((const relay*)ctx)->arena, n);
+}
+
+static void relay_sink(cf_doc_sink* sink, relay* r) {
+    memset(sink, 0, sizeof *sink);
+    sink->size         = sizeof *sink;
+    sink->begin_table  = relay_table;
+    sink->begin_array  = relay_array;
+    sink->scalar       = relay_scalar;
+    sink->end          = relay_end;
+    sink->ctx          = r;
+    sink->reserve_text = relay_text;
+    sink->reserve_work = relay_work;
+}
+
+/* What happened to one read: refused (and how), or the bytes written. */
+typedef struct outcome {
+    int     read; /* 1 read, 0 refused by the reader */
+    int     written;
+    cf_code code;
+    char    message[512];
+    char*   bytes;
+    size_t  n;
+} outcome;
+
+static void refused(outcome* o, const cf_error* err) {
+    o->code = err->code;
+    cf_fmt(o->message, sizeof o->message, "%s", err->message);
+}
+
+/* The encoder's state, aligned as cf_emit's is. */
+typedef union enc_state {
+    cf_i64 align;
+    char   b[CF_ENCODER_STATE_MAX];
+} enc_state;
+
+/* One pass of the decoder straight into the encoder, into `out`. */
+static cf_bool direct_pass(const cf_codec* c, const cf_blob* in, cf_sink* out,
+                           int* read, cf_error* err) {
+    cf_doc_sink enc;
+    cf_doc_sink sink;
+    relay       r;
+    enc_state   state;
+    cf_bool     ok;
+
+    memset(&enc, 0, sizeof enc);
+    if (!c->encoder(out, state.b, &enc)) {
+        return CF_FALSE;
+    }
+    r.down  = &enc;
+    r.arena = cf_arena_new(NULL, 0);
+    if (r.arena == NULL) {
+        return CF_FALSE;
+    }
+    relay_sink(&sink, &r);
+    ok    = cf_codec_decode(c, in, &sink, err);
+    *read = ok ? 1 : 0;
+    cf_arena_free(r.arena);
+    return ok;
+}
+
+static void direct(const cf_codec* c, const cf_blob* in, outcome* o) {
+    cf_error err = CF_ERROR_INIT;
+    cf_sink  s;
+
+    memset(o, 0, sizeof *o);
+    cf_sink_init(&s, NULL, 0);
+    if (!direct_pass(c, in, &s, &o->read, &err)) {
+        refused(o, &err);
+        cf_error_clear(&err);
+        return;
+    }
+    o->n     = s.len;
+    o->bytes = (char*)malloc(s.len + 1u);
+    if (o->bytes == NULL) {
+        return;
+    }
+    cf_sink_init(&s, o->bytes, s.len + 1u);
+    o->written = (direct_pass(c, in, &s, &o->read, &err) && s.len == o->n) ? 1 : 0;
+    cf_error_clear(&err);
+}
+
+static void through_dom(const cf_codec* c, const cf_blob* in, outcome* o) {
+    cf_error err = CF_ERROR_INIT;
+    cf_dom*  dom;
+    cf_sink  s;
+
+    memset(o, 0, sizeof *o);
+    dom = cf_dom_read(c, in, NULL, &err);
+    if (dom == NULL) {
+        refused(o, &err);
+        cf_error_clear(&err);
+        return;
+    }
+    o->read = 1;
+    cf_sink_init(&s, NULL, 0);
+    if (!cf_dom_write(dom, c, &s, &err)) {
+        refused(o, &err);
+        cf_error_clear(&err);
+        cf_dom_free(dom);
+        return;
+    }
+    o->n     = s.len;
+    o->bytes = (char*)malloc(s.len + 1u);
+    if (o->bytes != NULL) {
+        cf_sink_init(&s, o->bytes, s.len + 1u);
+        o->written = (cf_dom_write(dom, c, &s, &err) && s.len == o->n) ? 1 : 0;
+    }
+    cf_error_clear(&err);
+    cf_dom_free(dom);
+}
+
+/* The event read: the reader's events to a sink that takes them all and
+   lends workspace, as the tree's sink does. 1 read, 0 refused. */
+static cf_bool take_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool take_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    (void)at;
+    return CF_TRUE;
+}
+
+static cf_bool take_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static void event_read(const cf_codec* c, const cf_blob* in, outcome* o) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_doc_sink sink;
+    relay       r;
+
+    memset(o, 0, sizeof *o);
+    r.down  = NULL;
+    r.arena = cf_arena_new(NULL, 0);
+    if (r.arena == NULL) {
+        return;
+    }
+    relay_sink(&sink, &r);
+    sink.begin_table = take_table;
+    sink.begin_array = take_table;
+    sink.scalar      = take_scalar;
+    sink.end         = take_end;
+    o->read          = cf_codec_decode(c, in, &sink, &err) ? 1 : 0;
+    if (!o->read) {
+        refused(o, &err);
+    }
+    cf_error_clear(&err);
+    cf_arena_free(r.arena);
+}
+
+static size_t g_compared, g_refusals;
+
+/* One document of `c`: the tree reads what the event read reads, or
+   refuses it in the same words; and what the encoder writes from the
+   tree is what it writes from the decoder's events, including whether
+   it refuses them. */
+static void same(const cf_codec* c, const char* text, size_t n, const char* name) {
+    static outcome plain, a, b;
+    static char    what[256];
+    cf_blob        in;
+
+    cf_blob_mem(&in, text, n, name);
+    event_read(c, &in, &plain);
+    through_dom(c, &in, &b);
+    cf_fmt(what, sizeof what, "%s (%s): the tree reads what the event read reads", name,
+           c->name);
+    check(plain.read == b.read, what);
+    if (!plain.read) {
+        cf_fmt(what, sizeof what, "%s (%s): the same refusal", name, c->name);
+        check(b.code == plain.code, what);
+        check_text(b.message, plain.message, what);
+        ++g_refusals;
+    } else if (b.read && (c->caps & CF_CODEC_WRITE) != 0u && c->encoder != NULL) {
+        direct(c, &in, &a);
+        cf_fmt(what, sizeof what, "%s (%s): written from the tree as from the events",
+               name, c->name);
+        check(a.written == b.written, what);
+        if (a.written && b.written) {
+            check(a.n == b.n && memcmp(a.bytes, b.bytes, a.n) == 0, what);
+            ++g_compared;
+        }
+        free(a.bytes);
+    }
+    free(b.bytes);
+}
+
+/* The whole file, or NULL. */
+static char* slurp(const char* path, size_t* n) {
+    FILE* f = fopen(path, "rb");
+    char* p = NULL;
+    long  len;
+
+    if (f == NULL) {
+        return NULL;
+    }
+    if (fseek(f, 0, SEEK_END) == 0 && (len = ftell(f)) >= 0 &&
+        fseek(f, 0, SEEK_SET) == 0) {
+        p = (char*)malloc((size_t)len + 1u);
+        if (p != NULL && fread(p, 1u, (size_t)len, f) == (size_t)len) {
+            p[len] = '\0';
+            *n     = (size_t)len;
+        } else {
+            free(p);
+            p = NULL;
+        }
+    }
+    (void)fclose(f);
+    return p;
+}
+
+/* A file of documents separated by a line of five dashes, as
+   tests/codec/pairs.c splits them. */
+static void each_document(const cf_codec* c, const char* text, size_t n,
+                          const char* path, int split) {
+    const char* p   = text;
+    const char* end = text + n;
+
+    if (!split) {
+        same(c, text, n, path);
+        return;
+    }
+    while (p < end) {
+        const char* cut = strstr(p, "\n-----\n");
+        size_t      len = (cut == NULL) ? (size_t)(end - p) : (size_t)(cut - p) + 1u;
+
+        same(c, p, len, path);
+        if (cut == NULL) {
+            break;
+        }
+        p = cut + 7;
+    }
+}
+
+static void test_fixtures(void) {
+    static const char* const data[] = {
+        "tests/codec/data/bad1254.ini",     "tests/codec/data/u16le.json",
+        "tests/codec/data/u16le.utf8.json", "tests/codec/data/utf8.toml",
+        "tests/codec/data/w1254.ini",       "tests/codec/data/w1254.utf8.ini"};
+    size_t manifest_n = 0, i;
+    char*  manifest   = slurp("tests/codec/pairs.manifest", &manifest_n);
+    char*  line;
+
+    check(manifest != NULL, "tests/codec/pairs.manifest is read from the source root");
+    if (manifest == NULL) {
+        return;
+    }
+    for (line = strtok(manifest, "\n"); line != NULL; line = strtok(NULL, "\n")) {
+        char            format[32], path[256], mode[16];
+        const cf_codec* c;
+        char*           text;
+        size_t          n = 0;
+
+        if (line[0] == '#' ||
+            sscanf(line, "%31s %255s %15s", format, path, mode) != 3) {
+            continue;
+        }
+        c = cf_codec_by_name(format);
+        if (c == NULL || !cf_codec_can_read(c)) {
+            continue; /* this build left the format out */
+        }
+        text = slurp(path, &n);
+        check(text != NULL, path);
+        if (text != NULL) {
+            each_document(c, text, n, path, strcmp(mode, "split") == 0);
+            free(text);
+        }
+    }
+    free(manifest);
+    for (i = 0; i < sizeof data / sizeof data[0]; ++i) {
+        const cf_codec* c = cf_codec_by_path(data[i]);
+        char*           text;
+        size_t          n = 0;
+
+        if (c == NULL) {
+            continue;
+        }
+        text = slurp(data[i], &n);
+        check(text != NULL, data[i]);
+        if (text != NULL) {
+            same(c, text, n, data[i]);
+            free(text);
+        }
+    }
+    check(g_compared >= 10u, "at least ten documents written both ways");
+    check(g_refusals >= 1u, "at least one refusal compared");
+}
+
+/* ------------------------------------------------------------------ *
+ * The tree itself
+ * ------------------------------------------------------------------ */
+
+static cf_dom* read_text(const char* format, const char* text, const char* name) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_dom*  dom;
+
+    cf_blob_mem(&in, text, strlen(text), name);
+    dom = cf_dom_read(cf_codec_by_name(format), &in, NULL, &err);
+    if (dom == NULL) {
+        printf("  %s\n", err.message);
+    }
+    cf_error_clear(&err);
+    return dom;
+}
+
+static int named(const cf_dom_node* n, const char* want) {
+    size_t      len  = 0;
+    const char* name = cf_dom_name(n, &len);
+
+    return name != NULL && len == strlen(want) && memcmp(name, want, len) == 0;
+}
+
+static cf_i64 int_of(const cf_dom_node* n) {
+    cf_value v;
+
+    return cf_dom_value(n, &v) && v.type == CF_TYPE_INT ? v.u.i : -1;
+}
+
+static void test_repeated_names(void) {
+    cf_dom*            dom;
+    const cf_dom_node *root, *a, *b;
+
+    if (cf_codec_by_name("ini") == NULL) {
+        return;
+    }
+    dom = read_text("ini", "[a]\nx = 1\n[a]\ny = 2\n", "twice.ini");
+    check(dom != NULL, "INI with a section given twice reads");
+    if (dom == NULL) {
+        return;
+    }
+    root = cf_dom_root(dom);
+    a    = cf_dom_first(root);
+    b    = cf_dom_next(a);
+    check(a != NULL && b != NULL && cf_dom_next(b) == NULL, "two members");
+    check(named(a, "a") && named(b, "a"), "both called a");
+    check(named(cf_dom_first(a), "x") && named(cf_dom_first(b), "y"), "in order");
+    check(cf_dom_find(root, "a", 1) == a, "cf_dom_find gives the first");
+    check(cf_dom_find(root, "b", 1) == NULL, "and NULL for a name not there");
+    cf_dom_free(dom);
+}
+
+/* The places of the scalar events, in order. */
+typedef struct places {
+    cf_loc at[64];
+    size_t n;
+} places;
+
+static cf_bool on_open(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool on_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual, const cf_loc* at) {
+    places* p = (places*)ctx;
+
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    if (p->n < sizeof p->at / sizeof p->at[0]) {
+        p->at[p->n++] = *at;
+    }
+    return CF_TRUE;
+}
+
+static cf_bool on_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+/* The scalars of the tree, in document order: depth first. */
+static void scalars(const cf_dom_node* n, places* p) {
+    const cf_dom_node* c;
+
+    if (cf_dom_kind(n) == CF_DOM_SCALAR) {
+        if (p->n < sizeof p->at / sizeof p->at[0]) {
+            p->at[p->n++] = cf_dom_at(n);
+        }
+        return;
+    }
+    for (c = cf_dom_first(n); c != NULL; c = cf_dom_next(c)) {
+        scalars(c, p);
+    }
+}
+
+static void test_locations(void) {
+    static const char text[] =
+        "{\n  \"a\": 1,\n  \"b\": {\"c\": \"x\", \"d\": [true, 2]},\n"
+        "  \"e\": null\n}\n";
+    static places events, tree;
+    cf_error      err = CF_ERROR_INIT;
+    cf_doc_sink   sink;
+    cf_blob       in;
+    cf_dom*       dom;
+    size_t        i;
+    int           equal;
+
+    if (cf_codec_by_name("json") == NULL) {
+        return;
+    }
+    memset(&events, 0, sizeof events);
+    memset(&tree, 0, sizeof tree);
+    memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = on_open;
+    sink.begin_array = on_open;
+    sink.scalar      = on_scalar;
+    sink.end         = on_end;
+    sink.ctx         = &events;
+    cf_blob_mem(&in, text, sizeof text - 1u, "places.json");
+    check(cf_codec_decode(cf_codec_by_name("json"), &in, &sink, &err),
+          "the events read");
+    dom = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(dom != NULL, "the tree reads");
+    if (dom == NULL) {
+        cf_error_clear(&err);
+        return;
+    }
+    scalars(cf_dom_root(dom), &tree);
+    check(events.n == 5u && tree.n == events.n, "five values both ways");
+    equal = 1;
+    for (i = 0; i < tree.n && i < events.n; ++i) {
+        if (tree.at[i].line != events.at[i].line ||
+            tree.at[i].col != events.at[i].col || tree.at[i].file == NULL ||
+            events.at[i].file == NULL ||
+            strcmp(tree.at[i].file, events.at[i].file) != 0) {
+            equal = 0;
+        }
+    }
+    check(equal, "each value's place is its event's");
+    check(cf_dom_at(cf_dom_root(dom)).line == 0u, "a table has no place of its own");
+    cf_dom_free(dom);
+    cf_error_clear(&err);
+}
+
+static void test_accessors(void) {
+    cf_dom*            dom;
+    const cf_dom_node *root, *port, *tags, *first, *name;
+    cf_value           v;
+    size_t             len = 99;
+
+    if (cf_codec_by_name("json") == NULL) {
+        return;
+    }
+    dom =
+        read_text("json", "{\"port\": 8080, \"tags\": [\"a\", \"b\"], \"name\": \"x\"}",
+                  "a.json");
+    check(dom != NULL, "a JSON document reads");
+    if (dom == NULL) {
+        return;
+    }
+    root = cf_dom_root(dom);
+    check(cf_dom_kind(root) == CF_DOM_TABLE, "the root is a table");
+    check(cf_dom_name(root, &len) == NULL && len == 0u, "with no name");
+    port = cf_dom_find(root, "port", 4);
+    tags = cf_dom_find(root, "tags", 4);
+    name = cf_dom_find(root, "name", 4);
+    check(port != NULL && int_of(port) == 8080, "port is 8080");
+    check(cf_dom_kind(tags) == CF_DOM_ARRAY, "tags is an array");
+    first = cf_dom_first(tags);
+    check(first != NULL && cf_dom_name(first, &len) == NULL, "an element has no name");
+    check(cf_dom_value(first, &v) && v.type == CF_TYPE_TEXT && v.u.t.n == 1u &&
+              v.u.t.p[0] == 'a' && v.u.t.p[1] == '\0',
+          "the first element is the text a, terminated");
+    check(cf_dom_next(cf_dom_next(first)) == NULL, "two elements");
+    check(!cf_dom_value(tags, &v), "an array has no value");
+    check(cf_dom_first(port) == NULL, "a value has no members");
+    check(cf_dom_find(tags, "a", 1) == NULL, "an array is not searched by name");
+    check(cf_dom_value(name, &v) && v.type == CF_TYPE_TEXT, "name is text");
+    check(cf_dom_root(NULL) == NULL && cf_dom_first(NULL) == NULL &&
+              cf_dom_next(NULL) == NULL && cf_dom_find(NULL, "a", 1) == NULL,
+          "NULL in, NULL out");
+    cf_dom_free(dom);
+    cf_dom_free(NULL);
+}
+
+static void test_refusals(void) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_dom*  dom;
+    cf_sink  s;
+    char     buf[16];
+
+    cf_blob_mem(&in, "{}", 2u, "x.json");
+    dom = cf_dom_read(NULL, &in, NULL, &err);
+    check(dom == NULL && err.code == CF_E_CAPABILITY, "no codec: refused");
+    cf_error_clear(&err);
+    if (cf_codec_by_name("json") == NULL || cf_codec_by_name("properties") == NULL) {
+        return;
+    }
+    dom = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    check(dom != NULL, "{} reads");
+    cf_sink_init(&s, buf, sizeof buf);
+    check(!cf_dom_write(dom, cf_codec_by_name("properties"), &s, &err) &&
+              err.code == CF_E_CAPABILITY,
+          "a codec that does not write is refused");
+    has(err.message, "can be read but not written", "and says so");
+    cf_error_clear(&err);
+    check(cf_dom_write(dom, cf_codec_by_name("json"), &s, &err), "JSON writes {}");
+    cf_dom_free(dom);
+    cf_error_clear(&err);
+}
+
+/* The allocation sweep: cf_dom_read through an allocator that refuses
+   the nth allocation (K-9b); the digest is the tree written as JSON. */
+typedef struct sweep_case {
+    const char* text;
+} sweep_case;
+
+static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
+    const sweep_case* sc = (const sweep_case*)ctx;
+    cf_blob           in;
+    cf_dom*           dom;
+    cf_sink           s;
+    char              out[512];
+    size_t            i;
+
+    cf_blob_mem(&in, sc->text, strlen(sc->text), "sweep.json");
+    dom = cf_dom_read(cf_codec_by_name("json"), &in, a, err);
+    if (dom == NULL) {
+        return CF_OOM_FAILED;
+    }
+    cf_sink_init(&s, out, sizeof out);
+    if (!cf_dom_write(dom, cf_codec_by_name("json"), &s, err)) {
+        cf_dom_free(dom);
+        return CF_OOM_BAD;
+    }
+    /* The sink keeps its last byte for the NUL of a text it cut. */
+    *digest = (cf_u64)s.len;
+    for (i = 0; i < s.len && i + 1u < sizeof out; ++i) {
+        *digest = (*digest * 131u + (unsigned char)out[i]) & 0xFFFFFFFFu;
+    }
+    cf_dom_free(dom);
+    return CF_OOM_DONE;
+}
+
+static void test_sweep(void) {
+    static char long_text[3000];
+    static char text[3200];
+    sweep_case  sc;
+
+    if (cf_codec_by_name("json") == NULL) {
+        return;
+    }
+    memset(long_text, 'x', sizeof long_text - 1u);
+    long_text[sizeof long_text - 1u] = '\0';
+    cf_fmt(text, sizeof text, "{\"a\": {\"b\": [1, \"%s\"]}, \"c\": true}", long_text);
+    sc.text = text;
+    (void)cf_oom_sweep("cf_dom_read", try_read, &sc);
+}
+
+int main(void) {
+    test_fixtures();
+    test_repeated_names();
+    test_locations();
+    test_accessors();
+    test_refusals();
+    test_sweep();
+    return cf_test_done();
+}
+
+#else /* !CF_WITH_DOM */
+
+int main(void) {
+    cf_error err = CF_ERROR_INIT;
+    cf_blob  in;
+    cf_sink  s;
+
+    cf_blob_mem(&in, "{}", 2u, "x.json");
+    check(cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err) == NULL &&
+              err.code == CF_E_CAPABILITY,
+          "no tree without CF_WITH_DOM");
+    has(err.message, "CF_WITH_DOM", "and the error names the option");
+    cf_error_clear(&err);
+    cf_sink_init(&s, NULL, 0);
+    check(!cf_dom_write(NULL, cf_codec_by_name("json"), &s, &err) &&
+              err.code == CF_E_CAPABILITY,
+          "nor a write");
+    has(err.message, "CF_WITH_DOM", "and that error names it too");
+    cf_error_clear(&err);
+    return cf_test_done();
+}
+
+#endif /* CF_WITH_DOM */

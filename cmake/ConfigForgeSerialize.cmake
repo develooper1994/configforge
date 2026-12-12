@@ -15,4 +15,5 @@ set(CF_SERIALIZE_HEADERS
     cf_file.h
     cf_serialize_version.h
     cf_serialize.h
+    cf_dom.h
     cf_yamlparse.h)

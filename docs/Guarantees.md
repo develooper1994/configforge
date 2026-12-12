@@ -259,6 +259,17 @@ allocation words (the default where its header says none).
 | `cf_diff_json` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_diff_text` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_digest` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_at` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_find` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_first` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_free` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_kind` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_name` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_next` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_read` | `cf_dom.h` | strong | distinct objects | unsafe | may |
+| `cf_dom_root` | `cf_dom.h` | nothrow | distinct objects | unsafe | may |
+| `cf_dom_value` | `cf_dom.h` | strong | distinct objects | unsafe | may |
+| `cf_dom_write` | `cf_dom.h` | basic | distinct objects | unsafe | may |
 | `cf_edit_abort` | `cf_edit.h` | nothrow | distinct objects | unsafe | may |
 | `cf_edit_begin` | `cf_edit.h` | strong | distinct objects | unsafe | may |
 | `cf_edit_commit` | `cf_edit.h` | strong | distinct objects | unsafe | may |
@@ -500,7 +511,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 155, strong 111, basic 71, not yet 0
+nothrow 163, strong 113, basic 72, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 
