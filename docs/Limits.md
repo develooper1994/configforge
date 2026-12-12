@@ -142,6 +142,15 @@ sink of a program's own that has no `reserve_text` (the member of
 255 bytes, and a longer string is refused (a long string needs sink text storage), not cut. It is
 not `CF_MESSAGE_MAX`, which bounds an error's message.
 
+A number's text has a limit of its own in the TOML reader. The buffer it
+reads the digits of an integer or a float into holds `CF_VALUE_TEXT_MAX + 7`
+bytes of text: 39 characters with `CF_WITH_REAL` (`CF_VALUE_TEXT_MAX` is
+`CF_F64_DIGITS`, 32), 28 without it (`CF_I64_DIGITS`, 21). The sign, the digits
+without their `_`, the point, and the exponent's `e` and its sign all count
+toward it, and a longer number is refused as "malformed number: too many
+digits", apart from the malformed ones. `tests/fuzz/tomldiff.known`
+records it against tomlc17, which reads a float of any length (K-4b, D-82).
+
 Every text reader reports a position as a line and a column of
 `unsigned int` (`cf_loc`, in `cf_error.h`), so on a document of more
 than 4,294,967,295 lines, or a line of that many bytes, a reported

@@ -255,6 +255,24 @@ static const char* const a_jsondiff[] = {"{\"v\":5E-90699 }",
                                          "{\"" K100 K100 K100 "\":1}",
                                          "{\"v\":" O10 O10 O10 O10 C10 C10 C10 C10 "}"};
 
+/* K-4b: one input a class of difference between the TOML reader and tomlc17
+   (tests/fuzz/tomldiff.known), each a document of its own at length 1: a byte that is
+   no UTF-8, an array of tables reopened after another table, a dotted key of 11 parts,
+   a time with a fraction of 130 digits, a key of 300 bytes, a float of 60 digits (too
+   many digits), a leap second and 1e-331 (both judged by the harness); and the class
+   without a rule: a bare key of non-ASCII letters. */
+#define D10 "1111111111"
+#define D100 D10 D10 D10 D10 D10 D10 D10 D10 D10 D10
+static const char* const a_tomldiff[] = {"s = \"caf\xE9\"\n",
+                                         "[[a]]\n[b]\n[[a]]\n",
+                                         "a.b.c.d.e.f.g.h.i.j.k = 1\n",
+                                         "t = 08:08:08." D100 D10 D10 D10 "\n",
+                                         "a\xCA\x9D = 1\n",
+                                         "t = 8" D10 D10 D10 D10 D10 D10 ".0880\n",
+                                         "t = 08:08:60.4064\n",
+                                         "t = 1e-331\n",
+                                         K100 K100 K100 " = 1\n"};
+
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},
                              {"json5", "json5", a_json, N(a_json), 4},
@@ -267,7 +285,8 @@ static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},
                              {"properties", "properties", a_prop, N(a_prop), 4},
                              {"propertiesb", "properties", a_propb, N(a_propb), 4},
                              {"dotenv", "dotenv", a_env, N(a_env), 5},
-                             {"jsondiff", "json", a_jsondiff, N(a_jsondiff), 1}};
+                             {"jsondiff", "json", a_jsondiff, N(a_jsondiff), 1},
+                             {"tomldiff", "toml", a_tomldiff, N(a_tomldiff), 1}};
 
 /* The 64-bit FNV prime is 0x100000001B3, which a 32-bit literal cannot
    spell on every compiler: built from its halves. */

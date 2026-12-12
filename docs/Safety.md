@@ -63,7 +63,18 @@ corpus_jsondiff -max_len=8192
 -seed_inputs=seed_json,seed_json_space,seed_json_utf8,seed_jsondiff` after
 `./fuzz_seeds`). It runs nightly, ten minutes, in the `diffs` CI job, which may
 fail without failing a push; only its seed is a ctest test
-(`fuzz.jsondiff.seed`). K-4b and K-4c add their targets to that job.
+(`fuzz.jsondiff.seed`).
+
+`fuzz_tomldiff` (K-4b) does the same for TOML against tomlc17 (one C file, the
+commit `bench/compare/libraries.cmake` pins, in the same `-DCF_DIFF_LIBS=<dir>`):
+each side's tables and arrays and values are lines, a date, a time and a
+date-time are printed alike from their fields, a table has no order (the lines
+are sorted), and a difference that `tests/fuzz/tomldiff.known` does not document
+aborts. Run it from the build's `tests/fuzz` (`./fuzz_tomldiff corpus_tomldiff
+-max_len=8192 -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff`
+after `./fuzz_seeds`); it runs ten minutes in the `diffs` job after
+`fuzz_jsondiff`, and its seed is the ctest test `fuzz.tomldiff.seed`. K-4c adds
+its target to that job.
 
 ## Hardening: what the build adds to what ships
 

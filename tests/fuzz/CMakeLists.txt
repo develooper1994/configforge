@@ -279,3 +279,57 @@ if(CF_WITH_JSON AND CF_WITH_REAL)
     )
   endif()
 endif()
+
+# K-4b: the same bytes to ConfigForge's TOML reader and to tomlc17, as
+# fuzz_jsondiff does for JSON; a difference that tomldiff.known does not
+# document aborts. tomlc17 is the commit bench/compare/libraries.cmake pins
+# (one C file), in the same CF_DIFF_LIBS directory. Exploratory too: only its
+# seed is a ctest test. The seed holds 1.5, which a build without the real
+# numbers refuses.
+if(CF_WITH_TOML AND CF_WITH_REAL)
+  if(CF_DIFF_LIBS AND EXISTS "${CF_DIFF_LIBS}/tomlc17/src/tomlc17.c")
+    # tomlc17 is C17: built as such, instrumented as the harness is
+    add_library(cf_diff_tomlc17 STATIC "${CF_DIFF_LIBS}/tomlc17/src/tomlc17.c")
+    set_target_properties(cf_diff_tomlc17 PROPERTIES C_STANDARD 17)
+    target_include_directories(cf_diff_tomlc17
+                               PUBLIC "${CF_DIFF_LIBS}/tomlc17/src")
+    configforge_apply_analysis(cf_diff_tomlc17)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff" "[s]\nk = 1\n")
+    # the boundaries of the judged sides: DBL_MIN, for which glibc's strtod
+    # reports ERANGE, and a leap second
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
+         "t = 2.2250738585072012e-308\n")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap" "t = 12:34:60\n")
+    # Both documented differences in one document; preserve the bare key,
+    # the quoted time-like text and CRLF source coordinates.
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
+         "1e-331 = 0\r\n1 = 0\r\nlabel = '12:34:60'\r\nt = 12:34:60\r\nx = 1e-331\r\n")
+    add_executable(fuzz_tomldiff tomldiff.c diff_known.c)
+    target_compile_definitions(
+      fuzz_tomldiff
+      PRIVATE "TD_KNOWN=\"${CMAKE_CURRENT_SOURCE_DIR}/tomldiff.known\"")
+    target_link_libraries(fuzz_tomldiff PRIVATE configforge_serialize
+                                                cf_diff_tomlc17)
+    # tomlc17.h needs inline and stdbool: this one harness is C99
+    set_target_properties(fuzz_tomldiff PROPERTIES C_STANDARD 99)
+    configforge_apply_analysis(fuzz_tomldiff)
+    target_compile_options(fuzz_tomldiff PRIVATE -fsanitize=fuzzer)
+    target_link_options(fuzz_tomldiff PRIVATE -fsanitize=fuzzer)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_tomldiff")
+    add_test(
+      NAME fuzz.tomldiff.seed
+      COMMAND
+        fuzz_tomldiff
+        "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/tomldiff_seed_"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose")
+    set_tests_properties(fuzz.tomldiff.seed PROPERTIES LABELS fuzz)
+  else()
+    message(
+      STATUS
+        "fuzz.tomldiff: no tomlc17 in CF_DIFF_LIBS (scripts/bench/fetch.cmake), not built"
+    )
+  endif()
+endif()

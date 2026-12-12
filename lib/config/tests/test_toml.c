@@ -161,6 +161,24 @@ static void test_refuses(void) {
     refused("x = 1_\n", "malformed", "a trailing underscore");
     refused("x = +0x1\n", "no sign", "a sign on a hexadecimal integer");
     refused("x = 1x\n", "malformed", "a letter after the digits");
+    /* The limit is a number's text (CF_VALUE_TEXT_MAX + 7 bytes), not its form. */
+    refused("x = 1.00000000000000000000000000000000000000000000000000000000\n",
+            "too many digits", "a float of 58 digits past the digit buffer");
+    refused("x = 100000000000000000000000000000000000000000000000000000000\n",
+            "too many digits", "an integer of 57 digits past the digit buffer");
+    refused("x = 1.5e00000000000000000000000000000000000000000000000000001\n",
+            "too many digits", "an exponent past the digit buffer");
+    refused("x = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n",
+            "too many digits", "a hexadecimal integer past the digit buffer");
+    refused("x = 0o7777777777777777777777777777777777777777777777777777777777777\n",
+            "too many digits", "an octal integer past the digit buffer");
+    refused("x = 0b11111111111111111111111111111111111111111111111111111111111111"
+            "1111\n",
+            "too many digits", "a binary integer past the digit buffer");
+    /* The exponent's sign is the byte the buffer runs out at: that is the limit,
+       not a missing digit. */
+    refused("x = 1.012345678901234567890123456789012345e-5\n", "too many digits",
+            "an exponent sign past the digit buffer");
     /* What TOML 1.0 says a document is made of. */
     refused("x = 1 # a\x01"
             "b\n",

@@ -1,0 +1,30 @@
+# Documented differences between ConfigForge's TOML reader and tomlc17,
+# read by fuzz_tomldiff (card K-4b). One rule a line, three fields
+# separated by tabs: the side (lib-refuses, cf-refuses or values), a key,
+# and the reason: which reading is right, and why, by TOML 1.1
+# (toml.io/en/v1.1.0). A reason that starts with "to fix" is a difference
+# that is a bug in ConfigForge, not a decision; one that starts with "to
+# decide" is one the specification does not settle.
+#
+# The key of a refusal (lib-refuses: tomlc17 refuses; cf-refuses:
+# ConfigForge refuses) is a part, 8 bytes at least, of the message of the
+# side that refuses, and the message names one reason: a message that
+# several refusals share is no key. The key of values (both read the
+# document, the lines differ) is a byte string, 3 bytes at least, that the
+# input contains. Escapes: \n \t \\ and \xHH.
+#
+# A rule whose side is leap-second or float-underflow has the key - and
+# is judged by the harness (tomldiff.c), because the refusal message is
+# shared with real errors: it covers a refusal of tomlc17 only when the
+# input holds the case it names.
+#
+# Each class's input is a case of the tomldiff run in
+# lib/config/tests/test_reader_corpus.c.
+cf-refuses	is not valid UTF-8	ConfigForge is right: TOML 1.1 says a TOML file must be a valid UTF-8 encoded Unicode document, and the reader refuses what is not (the encoding check, lib/text/src/encoding.c); tomlc17 reads the bytes unchecked (its check_utf8 option is off by default). Found by the fuzzer, 2026-12-11, with `name = "caf\xe9"`
+cf-refuses	an array of tables reopened after another table	to fix: TOML 1.1 lets `[[a]]` follow another table (the Array of Tables section appends an element to the array each time its header comes), and tomlc17 reads it; the reader refuses it by design, because its event stream cannot reopen an array (toml.c header comment, toml_header). A limit of the codec, not of the types, so not D-82. Found by the fuzzer, 2026-12-11, with `[[a]]\n[b]\n[[a]]`
+lib-refuses	too many key parts	tomlc17 is the one limited: TOML 1.1 sets no limit on the parts of a dotted key, and the reader takes as many as CF_MAX_DEPTH allows; tomlc17 stops at KEYPARTMAX (10) parts. ConfigForge is right as far as the specification goes; the limit is tomlc17's. Found by the fuzzer, 2026-12-11, with a key of 11 parts
+lib-refuses	timestamp too long	ConfigForge is right: TOML 1.1 sets no length on the fraction of a time (precision beyond what an implementation holds may be truncated), and the reader takes it; tomlc17 copies a timestamp into a buffer of LITBUF_SIZE bytes and refuses a longer one. Found by the fuzzer, 2026-12-11, with a time of 8 and a fraction of 130 digits
+cf-refuses	the key is too long	ConfigForge is right to refuse what its types cannot hold (D-82): TOML 1.1 sets no length on a key, and a key holds CF_KEY_MAX - 1 bytes at most (255 by default); tomlc17 takes any length. The message is the reader's for a key past that budget, wherever it stands. Found by the fuzzer, 2026-12-11, with a bare key of 300 bytes
+cf-refuses	too many digits	ConfigForge is right to refuse what its types cannot hold (D-82): TOML 1.1 sets no length on a number's digits, and the reader's number buffer holds 39 bytes of a number's text (CF_VALUE_TEXT_MAX + 7, docs/Limits.md); tomlc17 reads a longer float. Found by the fuzzer, 2026-12-12, with a float of 60 digits
+leap-second	-	ConfigForge is right: TOML allows second 60 (leap second, toml.abnf time-second); tomlc17 refuses it as `invalid time`, which every bad time shares, so the harness judges: the rule covers a refusal only when the normalized copy replaces the typed leap second and then parses. Found by the fuzzer, 2026-12-12, with `t = 08:08:60.4064`
+float-underflow	-	ConfigForge is right: TOML floats are IEEE 754 binary64, whose conversion rounds a decimal below its range to a subnormal or zero (ConfigForge reads down to 10^-400); tomlc17 refuses it as `error parsing float` (strtod ERANGE, as glibc also does for DBL_MIN), which every bad float shares, so the harness rewrites only typed underflowing reals to 1.0; the copy must parse in tomlc17 after all approved value rewrites. Found by the fuzzer, 2026-12-12, with `t = 1e-331`
