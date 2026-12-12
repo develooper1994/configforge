@@ -580,17 +580,14 @@ static cf_bool has_array_headers(const cf_blob* blob) {
     }
     return CF_FALSE;
 }
-#endif
 
-cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
-                         const cf_doc_sink* sink, cf_error* err) {
-#if CF_WITH_TOML
+/* Only reordered documents need these two stack records. In particular,
+   ordinary includes may call the reader hundreds of times on one stack. */
+static cf_bool flatten_ordered(cf_keyspace* ks, const cf_blob* blob,
+                               const cf_doc_sink* sink, cf_error* err) {
     fl_order    o;
     cf_doc_sink proxy;
 
-    if (codec != cf_codec_by_name("toml") || !has_array_headers(blob)) {
-        return cf_codec_decode(codec, blob, sink, err);
-    }
     memset(&o, 0, sizeof o);
     o.next             = sink;
     o.ks               = ks;
@@ -611,10 +608,19 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
                             "no room to preserve document assignment order");
     }
     return CF_TRUE;
+}
+#endif
+
+cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
+                         const cf_doc_sink* sink, cf_error* err) {
+#if CF_WITH_TOML
+    if ((codec == cf_codec_by_name("toml")) && (has_array_headers(blob) == CF_TRUE)) {
+        return flatten_ordered(ks, blob, sink, err);
+    }
 #else
     (void)ks;
-    return cf_codec_decode(codec, blob, sink, err);
 #endif
+    return cf_codec_decode(codec, blob, sink, err);
 }
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,

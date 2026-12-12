@@ -607,8 +607,9 @@ static cf_bool toml_fail_named(toml_scan* s, const char* at, const char* name, s
 
 static cf_bool toml_no_room(toml_scan* s) {
     s->starved = CF_TRUE;
-    return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
-                        "no room to record the TOML document's definitions");
+    (void)cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
+                       "no room to record the TOML document's definitions");
+    return CF_FALSE;
 }
 
 /* FNV-1a from the decode's seed, over the parent, and the name or the
@@ -1980,8 +1981,8 @@ cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
         return CF_FALSE;
     }
     if (s.order != NULL && position != NULL) {
-        s.last_append =
-            out->reserve_work(out->ctx, TOML_MAX_DEPTH * sizeof *s.last_append);
+        s.last_append = (const char**)out->reserve_work(
+            out->ctx, TOML_MAX_DEPTH * sizeof *s.last_append);
         if (s.last_append == NULL) {
             return toml_no_room(&s);
         }
