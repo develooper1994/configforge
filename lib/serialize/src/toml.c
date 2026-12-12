@@ -129,8 +129,9 @@ typedef struct toml_scan {
     cf_error*            err;
     cfi_toml_position_fn position;
     void*                position_ctx;
-    const char**         last_append; /* by depth, only in the ordered second pass */
-    int                  depth;       /* nesting inside one value */
+    const char**         last_append;   /* by depth, only in the ordered second pass */
+    const char*          section_close; /* source end of the last replayed section */
+    int                  depth;         /* nesting inside one value */
     toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
     int                  nopen;
     char*                names; /* names_buf, or a block the sink lent (D-176) */
@@ -217,6 +218,20 @@ static void toml_position(toml_scan* s, const char* at) {
             s->position(s->position_ctx, 0u, CF_FALSE);
         }
     }
+}
+
+static cf_bool toml_emit_begin(toml_scan* s, const char* name, size_t n, cf_bool array,
+                               const char* at) {
+    cf_bool ok;
+
+    toml_position(s, at);
+    if (array == CF_TRUE) {
+        ok = s->out->begin_array(s->out->ctx, name, n);
+    } else {
+        ok = s->out->begin_table(s->out->ctx, name, n);
+    }
+    toml_position(s, NULL);
+    return ok;
 }
 
 static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
@@ -1252,7 +1267,7 @@ static cf_bool toml_keyval(toml_scan* s) {
         }
     }
     for (i = 0; i + 1 < n; ++i) {
-        if (!s->out->begin_table(s->out->ctx, TOML_SEG(&k, i), k.len[i])) {
+        if (!toml_emit_begin(s, TOML_SEG(&k, i), k.len[i], CF_FALSE, at)) {
             return toml_fail(s, s->p, CF_REASON_KEY, "not a valid key");
         }
     }
@@ -1260,7 +1275,7 @@ static cf_bool toml_keyval(toml_scan* s) {
         return CF_FALSE;
     }
     for (i = 0; i + 1 < n; ++i) {
-        if (!s->out->end(s->out->ctx)) {
+        if (!toml_emit_end(s, s->p)) {
             return toml_fail(s, s->p, CF_REASON_STORAGE,
                              "the document could not be recorded");
         }
@@ -1277,7 +1292,7 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
     if (++s->depth > TOML_MAX_DEPTH) {
         return toml_fail(s, s->p, CF_REASON_DEPTH, "nesting is too deep");
     }
-    if (!s->out->begin_array(s->out->ctx, name, nlen)) {
+    if (!toml_emit_begin(s, name, nlen, CF_TRUE, s->p)) {
         return toml_fail(s, s->p, CF_REASON_KEY, "not a valid key");
     }
     ++s->p; /* '[' */
@@ -1336,7 +1351,7 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
     if (++s->depth > TOML_MAX_DEPTH) {
         return toml_fail(s, s->p, CF_REASON_DEPTH, "nesting is too deep");
     }
-    if (!s->out->begin_table(s->out->ctx, name, nlen)) {
+    if (!toml_emit_begin(s, name, nlen, CF_FALSE, s->p)) {
         return toml_fail(s, s->p, CF_REASON_KEY, "not a valid key");
     }
     ++s->p; /* '{' */
@@ -1380,9 +1395,10 @@ static cf_bool toml_inline_table(toml_scan* s, const char* name, size_t nlen,
         s->body             = body;
     }
     --s->depth;
-    return s->out->end(s->out->ctx) ? CF_TRUE
-                                    : toml_fail(s, s->p, CF_REASON_STORAGE,
-                                                "the document could not be recorded");
+    return toml_emit_end(s, &s->p[-1])
+               ? CF_TRUE
+               : toml_fail(s, s->p, CF_REASON_STORAGE,
+                           "the document could not be recorded");
 }
 
 static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 node) {
@@ -1704,7 +1720,7 @@ static void toml_track_reset(toml_scan* s) {
 static cf_bool toml_close_to(toml_scan* s, int keep) {
     while (s->nopen > keep) {
         const toml_open* o  = &s->open[s->nopen - 1];
-        const char*      at = NULL;
+        const char*      at = s->section_close;
 
         if (o->kind == TOML_ARRAY) {
             /* Remembered, so that reopening it later can be refused
@@ -1732,7 +1748,8 @@ static cf_bool toml_close_to(toml_scan* s, int keep) {
     return CF_TRUE;
 }
 
-static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kind) {
+static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kind,
+                         const char* at) {
     toml_open* o;
     cf_bool    ok;
 
@@ -1744,7 +1761,7 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
     o->n  = 0;
 
     if (kind == TOML_ELEMENT) {
-        ok = s->out->begin_table(s->out->ctx, NULL, 0);
+        ok = toml_emit_begin(s, NULL, 0u, CF_FALSE, at);
     } else {
         if (s->nused + n + 1 > s->ncap) {
             if (s->klimit <= (size_t)CF_KEY_MAX - 1u) {
@@ -1759,8 +1776,7 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
                 return toml_no_room(s);
             }
         }
-        ok = (kind == TOML_ARRAY) ? s->out->begin_array(s->out->ctx, name, n)
-                                  : s->out->begin_table(s->out->ctx, name, n);
+        ok = toml_emit_begin(s, name, n, (kind == TOML_ARRAY) ? CF_TRUE : CF_FALSE, at);
         memcpy(s->names + s->nused, name, n);
         s->names[s->nused + n] = '\0';
         o->n                   = (toml_len)n;
@@ -1822,7 +1838,7 @@ static cf_bool toml_header(toml_scan* s) {
             if (s->last_append != NULL) {
                 s->last_append[o] = at;
             }
-            if (!toml_close_to(s, o + 1) || !toml_push(s, NULL, 0, TOML_ELEMENT)) {
+            if (!toml_close_to(s, o + 1) || !toml_push(s, NULL, 0u, TOML_ELEMENT, at)) {
                 return CF_FALSE;
             }
             return toml_end_of_line(s);
@@ -1853,7 +1869,7 @@ static cf_bool toml_header(toml_scan* s) {
     }
     for (; i < n; ++i) {
         toml_kind kind = (is_array && i == n - 1) ? TOML_ARRAY : TOML_TABLE;
-        if (!toml_push(s, TOML_SEG(&k, i), k.len[i], kind)) {
+        if (!toml_push(s, TOML_SEG(&k, i), k.len[i], kind, at)) {
             return CF_FALSE;
         }
     }
@@ -1861,7 +1877,7 @@ static cf_bool toml_header(toml_scan* s) {
         if (s->last_append != NULL) {
             s->last_append[s->nopen - 1] = at;
         }
-        if (!toml_push(s, NULL, 0, TOML_ELEMENT)) {
+        if (!toml_push(s, NULL, 0u, TOML_ELEMENT, at)) {
             return CF_FALSE;
         }
     }
@@ -1893,15 +1909,16 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
 /* One reading of the document, from its first byte: in its own order, or
    the plan's (s->order). */
 static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
-    s->p          = s->first;
-    s->tr         = *tr;
-    s->depth      = 0;
-    s->nopen      = 0;
-    s->nused      = 0;
-    s->closed[0]  = '\0';
-    s->closed_set = CF_FALSE;
-    s->body       = 0;
-    if (!s->out->begin_table(s->out->ctx, NULL, 0)) {
+    s->p             = s->first;
+    s->tr            = *tr;
+    s->depth         = 0;
+    s->nopen         = 0;
+    s->nused         = 0;
+    s->closed[0]     = '\0';
+    s->closed_set    = CF_FALSE;
+    s->body          = 0;
+    s->section_close = s->first;
+    if (!toml_emit_begin(s, NULL, 0u, CF_FALSE, s->first)) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
@@ -1922,13 +1939,17 @@ static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
             if (!toml_lines(s, CF_FALSE)) {
                 return CF_FALSE;
             }
+            /* This is the physical end of this section, not the next
+               header in the reordered traversal. */
+            s->section_close = (s->p > x->at) ? &s->p[-1] : x->at;
         }
     }
     if (!toml_close_to(s, 0)) {
         return CF_FALSE;
     }
-    (void)s->out->end(s->out->ctx);
-    return CF_TRUE;
+    return toml_emit_end(s, s->end) ? CF_TRUE
+                                    : toml_fail(s, s->end, CF_REASON_STORAGE,
+                                                "the document could not be recorded");
 }
 
 /* The first reading's sink: it takes everything and keeps nothing. */

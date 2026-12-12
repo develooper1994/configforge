@@ -799,6 +799,28 @@ static cf_bool duplicate_values(void* ctx, const cf_doc_sink* down, cf_doc_sink*
     return ok;
 }
 
+static cf_bool add_table_default(void* ctx, const char* name, size_t n) {
+    const pass_state* s = (const pass_state*)ctx;
+    cf_value          v;
+
+    if (!s->down->begin_table(s->down->ctx, name, n)) {
+        return CF_FALSE;
+    }
+    if (name == NULL) {
+        return CF_TRUE;
+    }
+    cf_value_int(&v, 7);
+    return s->down->scalar(s->down->ctx, "default", 7u, &v, CF_FALSE, NULL);
+}
+
+static cf_bool table_defaults(void* ctx, const cf_doc_sink* down, cf_doc_sink* up,
+                              cf_error* err) {
+    cf_bool ok = pass(ctx, down, up, err);
+
+    up->begin_table = add_table_default;
+    return ok;
+}
+
 static void test_toml_compose_order(void) {
     cf_compose inner = CF_COMPOSE_INIT;
     cf_compose outer = CF_COMPOSE_INIT;
@@ -836,6 +858,26 @@ static void test_toml_compose_order(void) {
               cf_get_int(c, "p.a.0.s.copy", 0) == 2 &&
               cf_get_int(c, "p.copy", 0) == 1 && cf_array_count(c, "p.a") == 1u,
           "both events from one TOML scalar keep its source position");
+    cf_config_free(c);
+
+    outer.name   = "toml+table-defaults";
+    outer.base   = cf_codec_by_name("toml");
+    outer.filter = table_defaults;
+    check(cf_codec_compose(&outer_codec, &outer, fresh_error()),
+          "make TOML filter that adds a key while opening a table");
+    c = read_doc(&outer_codec, "x.toml", "[[a]]\nx=1\n[b]\ny=3\n[[a]]\nx=2\n",
+                 outer.name, 0, fresh_error());
+    check(c != NULL && cf_get_int(c, "b.default", 0) == 7 &&
+              cf_get_int(c, "a.1.x", 0) == 2,
+          "table-open defaults retain their source position after section reorder");
+    cf_config_free(c);
+
+    c = read_doc(&outer_codec, "x.toml",
+                 "[[p.a]]\nx=1\n[p]\n\"a.1.s.default\"=19\n[[p.a]]\nx=2\n"
+                 "[p.a.s]\nx=3\n",
+                 outer.name, 0, fresh_error());
+    check(c != NULL && cf_get_int(c, "p.a.1.s.default", 0) == 7,
+          "later table-open default wins even when its section was replayed first");
     cf_config_free(c);
 }
 #endif
