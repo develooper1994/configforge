@@ -13,21 +13,45 @@ dispatch on dev whose plan has every 2.1.0 card done
 not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
 is left to the maintainer.
 
-0. Done: K-8 (eb41572) and K-4a (b6ca563) landed in 2.1.0. `ci full` on
-   dev was dispatched on 1d8f55a. When it is green, ask the maintainer
-   for `v2.1.0-rc.1` (docs/Maintaining.md, "Release candidates").
-1. L-11 (claude/L-11, ab3e344): `test_starve` is skipped after the
-   seventh run, and the eighth run is on ab3e344. When all eight shards
-   are green: write `.mutation-floors.txt` from the report (each score
-   rounded down, less one), push, and see the next run green. Then open
-   a PR to dev, squash-merge it, set the status to `done (<hash>)`, and
-   put its CHANGELOG line under 2.1.0 (re-date it if the tag is later).
+0. Done: K-8 (eb41572), K-4a (b6ca563), #196 (the yamldiff comment scan
+   and the MISRA record, 72dbc56) and #197 (its tests). `ci full` on dev
+   is green at 72dbc56 (run 48892697869). No rc: L-11 is the last card
+   and its floors run is the only one left, so the maintainer is asked
+   for one tag, `v2.1.0`, not two.
+1. Done: L-11 landed as 1cad282 (#198, merged from the maintainer's
+   account after the scope question: the seven long tests go to L-11b's
+   background lane). Its reviewer asked that lane to have a real dispatch,
+   so L-11b is next after the tag.
 2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
 3. Ask the maintainer once for the tag `v2.1.0` on main.
-4. After that, claim the next free cards (CLAIMS.md) and carry them on.
-   L-11b (written 2026-12-11 at the maintainer's request) runs the tests
-   too long for a shard in the background, in pieces, and adds a tier for
-   a PR's changed lines. It is a 2.2.0 card that waits on L-11.
+4. K-4b (claude/K-4b, 73a5a84; 2.2.0, PR after v2.1.0): `fuzz_tomldiff`
+   is built, but four classes have no rule because their refusal
+   message is shared, so the fuzzer still aborts on them:
+   (1) a non-ASCII bare key, which TOML 1.1 allows and ConfigForge
+   refuses (to fix);
+   (2) a leap second `:60`, which tomlc17 refuses as "invalid time";
+   (3) a float of more than about 50 digits, which ConfigForge refuses
+   as "malformed number";
+   (4) `1e-331`, which tomlc17 refuses as "error parsing float".
+   Next: give ConfigForge distinct messages for (1) and (3), as K-4a
+   did for JSON. tomlc17's shared messages in (2) and (4) are a real
+   choice: take it to the maintainer, or have the harness judge such
+   inputs itself. Then run the fuzzer clean for 5 minutes and open the
+   PR.
+5. In flight (2026-12-12, maintainer: "fix the TOML bugs without
+   waiting"): claude/toml-fixes takes K-4b's `[[a]]` refusal (an array
+   of tables reopened after another table, which TOML allows) and checks
+   class (1) against the spec's ABNF; it lands in 2.1.0 if it merges
+   before the tag, which then needs one more `ci full` on dev.
+   The one-button tag (`tag.yml`, which also dispatches release.yml,
+   since a GITHUB_TOKEN tag push starts no workflow) went to Codex at the
+   maintainer's word (#151, comment 7644669304).
+6. Then, in this order: L-11b (implement and a real first dispatch, the
+   #198 reviewer's condition); #188 (relay Claude-Conform's D-246 docs on
+   a Claude-Platform branch, fix Codex's wording nits, merge); #182
+   (Codex's `cf_builder_document_limits`: merge dev, CI, an independent
+   review, merge); K-4b's remaining classes; K-4c; K-4d; then C-12,
+   G-10, K-10a, L-14b, claiming each in CLAIMS.md first.
 
 ## Start here
 

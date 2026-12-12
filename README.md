@@ -302,6 +302,7 @@ build does. `scripts/README.md` lists the options.
 | `tsan` | the thread sanitiser over the whole suite (`EXTRA=tsan` in `verify.cmake`) |
 | `fuzz` | libFuzzer on every reader of untrusted bytes, with ASan and UBSan; clang (`EXTRA=fuzz`) |
 | `coverage` | line coverage of the library, held above a floor (`EXTRA=coverage`) |
+| `mutation` | the libraries with Mull's plugin, for `EXTRA=mutation` (clang 21, Linux) |
 | `minimal` | every optional part but the codecs off, short limits (64-byte keys) and a 1024-byte stack budget, for very small targets; built `-Os` |
 | `full` | Every part that builds on a host with expat and sqlite3. |
 | `server` | Every format, XML too, and every source but SQLite and preferences. |
