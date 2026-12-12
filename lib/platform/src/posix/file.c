@@ -99,8 +99,31 @@ unsigned long cf_platform_now_ms(void) {
     return (unsigned long)-1;
 }
 
+/* The one sync of a file's bytes, for a replace's temporary and for
+   cf_file_writer_sync (F-6). On macOS fsync leaves the bytes in the
+   drive's cache, and F_FULLFSYNC is what reaches the medium; a file system
+   that refuses it gets fsync. Where fdatasync exists it skips the
+   modification time, which a replace's temporary does not need, and still
+   syncs the size. Elsewhere fsync. The directory's sync after a rename is
+   file_sync_directory's and is unchanged.
+
+   The fdatasync branch is kept only if it measures 10% faster than fsync
+   on the maintainer's disk (the card's rule, docs/Maintaining.md
+   "Measured"); the macOS one is for correctness and stays. */
 cf_bool cfi_file_sync(void* stream) {
-    return fsync(fileno((FILE*)stream)) == 0 ? CF_TRUE : CF_FALSE;
+    int fd = fileno((FILE*)stream);
+
+#if defined(__APPLE__) && defined(F_FULLFSYNC)
+    if (fcntl(fd, F_FULLFSYNC) == 0) {
+        return CF_TRUE;
+    }
+    return fsync(fd) == 0 ? CF_TRUE : CF_FALSE;
+#elif defined(__linux__) ||                                                            \
+    (defined(_POSIX_SYNCHRONIZED_IO) && _POSIX_SYNCHRONIZED_IO > 0)
+    return fdatasync(fd) == 0 ? CF_TRUE : CF_FALSE;
+#else
+    return fsync(fd) == 0 ? CF_TRUE : CF_FALSE;
+#endif
 }
 
 const char* cfi_file_why(char* buf, size_t cap) {

@@ -574,6 +574,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT's local runs; `ctest --preset default -R test_file` exit 0.
 * **stop if**: `fdatasync` is slower than `fsync` on the machine: write the numbers and remove the branch.
 * **docs**: `CHANGELOG.md`, under the newest unreleased heading, "### Changed": "a replace syncs with fdatasync on Linux and F_FULLFSYNC on macOS".
+* **notes** (F-6, Claude-Duet, 2026-12-12): (1) Both call sites already go through one internal function, `cfi_file_sync` (`file_prim.h`), called by the replace core and by `cf_file_writer_sync`; the choice is made there rather than in a new `cf_platform_sync_fd`, which would only wrap it. (2) The measuring program is `cf_bench replace <dir> [count]` (1000 replaces of a 4 KiB file); it times nothing itself, so it is run under hyperfine. (3) Measured on a cloud VM's ext4 (not the rule's disk), 10 runs each, median of 1000 replaces: fsync 0.307 s and 0.309 s, fdatasync 0.324 s and 0.347 s, within the noise of a disk whose flushes cost about 0.3 ms; the VM likely does not pass the flush to a device, so it says nothing either way. The keep-or-remove measurement is the maintainer's, on the WSL ext4 disk, with the commands in the pull request; nothing in "Measured" until then.
 
 <a id="f-7"></a>
 ## F-7 - Many small files: measured first, then the cost per file cut where it shows
