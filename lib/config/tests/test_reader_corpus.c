@@ -389,6 +389,7 @@ int main(int argc, char** argv) {
     volatile unsigned max_depth   = CF_MAX_DEPTH;
     volatile unsigned with_real   = CF_WITH_REAL;
     volatile unsigned with_dotenv = CF_WITH_DOTENV;
+    volatile unsigned with_cbor   = CF_WITH_CBOR;
 
     if (argc >= 4 && strcmp(argv[1], "--dump") == 0) {
         size_t i;
@@ -402,10 +403,12 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (key_max != 256u || message_max != 256u || path_max != 512u ||
-        max_depth != 32u || !with_real || !with_dotenv) {
+        max_depth != 32u || !with_real || !with_dotenv || !with_cbor) {
         printf("skipped: the golden is the default build's "
-               "(limits %u/%u/%u/%u, CF_WITH_REAL=%u, CF_WITH_DOTENV=%u)\n",
-               key_max, message_max, path_max, max_depth, with_real, with_dotenv);
+               "(limits %u/%u/%u/%u, CF_WITH_REAL=%u, CF_WITH_DOTENV=%u, "
+               "CF_WITH_CBOR=%u)\n",
+               key_max, message_max, path_max, max_depth, with_real, with_dotenv,
+               with_cbor);
         return 0;
     }
     all_lines();
