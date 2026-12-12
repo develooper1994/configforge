@@ -179,8 +179,8 @@ typedef struct cf_doc_sink {
 } cf_doc_sink;
 
 #if CF_INTERNAL_API
-/* Internal TOML input positions for the configuration bridge. */
-typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset);
+/* Internal TOML input position, valid only during the sink callback. */
+typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset, cf_bool located);
 #if CF_WITH_TOML
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,

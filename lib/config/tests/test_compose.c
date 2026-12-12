@@ -783,6 +783,22 @@ static cf_bool repaired_toml(void* ctx, const cf_blob* in, cf_blob* out,
     return CF_TRUE;
 }
 
+static cf_bool duplicate_scalar(void* ctx, const char* name, size_t n,
+                                const cf_value* v, cf_bool textual, const cf_loc* at) {
+    const pass_state* s = (const pass_state*)ctx;
+
+    return s->down->scalar(s->down->ctx, name, n, v, textual, at) &&
+           s->down->scalar(s->down->ctx, "copy", 4u, v, textual, at);
+}
+
+static cf_bool duplicate_values(void* ctx, const cf_doc_sink* down, cf_doc_sink* up,
+                                cf_error* err) {
+    cf_bool ok = pass(ctx, down, up, err);
+
+    up->scalar = duplicate_scalar;
+    return ok;
+}
+
 static void test_toml_compose_order(void) {
     cf_compose inner = CF_COMPOSE_INIT;
     cf_compose outer = CF_COMPOSE_INIT;
@@ -809,6 +825,17 @@ static void test_toml_compose_order(void) {
     check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 2 &&
               cf_array_count(c, "p.a") == 1u,
           "filtered repaired TOML keeps order and array count");
+    cf_config_free(c);
+
+    outer.name   = "toml+repair+duplicate";
+    outer.filter = duplicate_values;
+    check(cf_codec_compose(&outer_codec, &outer, fresh_error()),
+          "make TOML filter with two output events per scalar");
+    c = read_doc(&outer_codec, "x.toml", "placeholder", outer.name, 0, fresh_error());
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 2 &&
+              cf_get_int(c, "p.a.0.s.copy", 0) == 2 &&
+              cf_get_int(c, "p.copy", 0) == 1 && cf_array_count(c, "p.a") == 1u,
+          "both events from one TOML scalar keep its source position");
     cf_config_free(c);
 }
 #endif

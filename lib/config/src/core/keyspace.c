@@ -683,19 +683,27 @@ cf_bool cf_ks_reject(cf_keyspace* ks, const char* key, size_t keylen, int source
 
 #if CF_WITH_TOML
 static cf_bool band_after(const cfi_order_band* a, const cfi_order_band* b) {
+    cf_bool result;
+
     if (a->offset != b->offset) {
-        return a->offset > b->offset;
+        result = (a->offset > b->offset) ? CF_TRUE : CF_FALSE;
+    } else {
+        result = (a->begin > b->begin) ? CF_TRUE : CF_FALSE;
     }
-    return a->begin > b->begin;
+    return result;
 }
 
-static void band_sift(cfi_order_band* bands, size_t root, size_t n) {
+static void band_sift(cfi_order_band* bands, size_t start, size_t n) {
+    size_t         root  = start;
+    size_t         half  = n / 2u;
     cfi_order_band first = bands[root];
 
-    while (root < n / 2) {
-        size_t child = root * 2 + 1;
-        if (child + 1 < n && band_after(&bands[child + 1], &bands[child])) {
-            ++child;
+    while (root < half) {
+        size_t child = (root * 2u) + 1u;
+        size_t right = child + 1u;
+
+        if ((right < n) && band_after(&bands[right], &bands[child])) {
+            child = right;
         }
         if (!band_after(&bands[child], &first)) {
             break;
@@ -706,44 +714,42 @@ static void band_sift(cfi_order_band* bands, size_t root, size_t n) {
     bands[root] = first;
 }
 
-/* Reorder this document's candidates by source position before resolving
-   the key space. A nested include or import occupies a contiguous range
-   with a local order already assigned by its own decode. */
-cf_bool cfi_ks_order_bands(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
-    size_t i, j, first, last, next;
+static cf_bool bands_contiguous(const cfi_order_band* bands, size_t n, size_t limit) {
+    size_t  i;
+    size_t  next = bands[0].begin;
+    cf_bool ok   = CF_TRUE;
 
-    if (n < 2) {
-        return CF_TRUE;
-    }
-    first = bands[0].begin;
-    last  = bands[n - 1].end;
-    next  = first;
-    for (i = 0; i < n; ++i) {
-        if (bands[i].begin != next || bands[i].end <= next ||
-            bands[i].end > ks->ncand) {
-            return CF_FALSE;
+    for (i = 0u; i < n; ++i) {
+        if ((bands[i].begin != next) || (bands[i].end <= next) ||
+            (bands[i].end > limit)) {
+            ok = CF_FALSE;
+            break;
         }
         next = bands[i].end;
     }
-    for (i = 1; i < n && !band_after(&bands[i - 1], &bands[i]); ++i) {
-        /* The input never needed reordering. */
+    return ok;
+}
+
+static void bands_reorder(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
+    size_t i;
+    size_t j;
+    size_t first = bands[0].begin;
+    size_t last  = bands[n - 1u].end;
+    size_t next  = first;
+
+    for (i = n / 2u; i > 0u; --i) {
+        band_sift(bands, i - 1u, n);
     }
-    if (i == n) {
-        return CF_TRUE;
-    }
-    for (i = n / 2; i > 0; --i) {
-        band_sift(bands, i - 1, n);
-    }
-    for (i = n - 1; i > 0; --i) {
+    for (i = n - 1u; i > 0u; --i) {
         cfi_order_band top = bands[0];
         bands[0]           = bands[i];
         bands[i]           = top;
-        band_sift(bands, 0, i);
+        band_sift(bands, 0u, i);
     }
-    next = first;
-    for (i = 0; i < n; ++i) {
+    for (i = 0u; i < n; ++i) {
         for (j = bands[i].begin; j < bands[i].end; ++j) {
-            ks->cands[j].seq = next++;
+            ks->cands[j].seq = next;
+            ++next;
         }
     }
     /* Replay and rename also consume insertion order. Restore the
@@ -756,7 +762,27 @@ cf_bool cfi_ks_order_bands(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
             ks->cands[dest]  = item;
         }
     }
-    return CF_TRUE;
+}
+
+/* Reorder this document's candidates by source position before resolving
+   the key space. A nested include or import occupies a contiguous range
+   with a local order already assigned by its own decode. */
+cf_bool cfi_ks_order_bands(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
+    cf_bool ok = CF_TRUE;
+
+    if (n >= 2u) {
+        ok = bands_contiguous(bands, n, ks->ncand);
+        if (ok == CF_TRUE) {
+            size_t i;
+            for (i = 1u; i < n; ++i) {
+                if (band_after(&bands[i - 1u], &bands[i]) == CF_TRUE) {
+                    bands_reorder(ks, bands, n);
+                    break;
+                }
+            }
+        }
+    }
+    return ok;
 }
 
 #endif /* CF_WITH_TOML */

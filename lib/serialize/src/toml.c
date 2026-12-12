@@ -208,11 +208,39 @@ static const cf_text_syntax toml_syntax = {CF_BLANK_TOML, CF_NL_TOML,
                                            CF_SYN_HASH | CF_SYN_TOML_COMMENT};
 
 static void toml_position(toml_scan* s, const char* at) {
-    if (s->position != NULL && !s->plan && s->order != NULL) {
-        ptrdiff_t offset = at - s->begin;
+    if ((s->position != NULL) && !s->plan && (s->order != NULL)) {
+        if (at != NULL) {
+            ptrdiff_t offset = at - s->begin;
 
-        s->position(s->position_ctx, (size_t)offset);
+            s->position(s->position_ctx, (size_t)offset, CF_TRUE);
+        } else {
+            s->position(s->position_ctx, 0u, CF_FALSE);
+        }
     }
+}
+
+static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
+                                const cf_value* v, cf_bool textual, const cf_loc* loc,
+                                const char* at) {
+    cf_bool ok;
+
+    toml_position(s, at);
+    ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
+    toml_position(s, NULL);
+    return ok;
+}
+
+static cf_bool toml_emit_end(toml_scan* s, const char* at) {
+    cf_bool ok;
+
+    if (at != NULL) {
+        toml_position(s, at);
+    }
+    ok = s->out->end(s->out->ctx);
+    if (at != NULL) {
+        toml_position(s, NULL);
+    }
+    return ok;
 }
 
 static void toml_loc(const toml_scan* s, const char* at, cf_loc* out) {
@@ -1292,10 +1320,9 @@ static cf_bool toml_array(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         return toml_fail(s, s->p, CF_REASON_SYNTAX, "expected ',' or ']'");
     }
     --s->depth;
-    toml_position(s, s->p - 1);
-    return s->out->end(s->out->ctx) ? CF_TRUE
-                                    : toml_fail(s, s->p, CF_REASON_STORAGE,
-                                                "the document could not be recorded");
+    return toml_emit_end(s, s->p - 1) ? CF_TRUE
+                                      : toml_fail(s, s->p, CF_REASON_STORAGE,
+                                                  "the document could not be recorded");
 }
 
 /* `node`, when the definitions are kept, is the table's: its keys are
@@ -1409,8 +1436,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             return CF_FALSE;
         }
         cf_value_text(&v, text, n);
-        toml_position(s, start);
-        return s->out->scalar(s->out->ctx, name, nlen, &v, CF_FALSE, &at)
+        return toml_emit_scalar(s, name, nlen, &v, CF_FALSE, &at, start)
                    ? CF_TRUE
                    : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
                                      (size_t)(start - s->begin), CF_REASON_KEY,
@@ -1436,8 +1462,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         }
         break;
     }
-    toml_position(s, start);
-    return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
+    return toml_emit_scalar(s, name, nlen, &v, textual, &at, start)
                ? CF_TRUE
                : toml_fail(s, start, CF_REASON_KEY, "not a valid key");
 }
@@ -1678,7 +1703,9 @@ static void toml_track_reset(toml_scan* s) {
 
 static cf_bool toml_close_to(toml_scan* s, int keep) {
     while (s->nopen > keep) {
-        const toml_open* o = &s->open[s->nopen - 1];
+        const toml_open* o  = &s->open[s->nopen - 1];
+        const char*      at = NULL;
+
         if (o->kind == TOML_ARRAY) {
             /* Remembered, so that reopening it later can be refused
                by a sink without workspace, which has no plan: an event
@@ -1692,10 +1719,10 @@ static cf_bool toml_close_to(toml_scan* s, int keep) {
             s->closed[o->n] = '\0';
             s->closed_set   = CF_TRUE;
             if (s->last_append != NULL) {
-                toml_position(s, s->last_append[s->nopen - 1]);
+                at = s->last_append[s->nopen - 1];
             }
         }
-        if (!s->out->end(s->out->ctx)) {
+        if (!toml_emit_end(s, at)) {
             return toml_fail(s, s->p, CF_REASON_STORAGE,
                              "the document could not be recorded");
         }

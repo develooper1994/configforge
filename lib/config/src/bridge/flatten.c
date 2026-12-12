@@ -492,11 +492,14 @@ static cf_bool order_array(void* ctx, const char* name, size_t n) {
     return up->begin_array(up->ctx, name, n);
 }
 
-static void order_position(void* ctx, size_t offset) {
+static void order_position(void* ctx, size_t offset, cf_bool located) {
     fl_order* o = (fl_order*)ctx;
-    o->active   = CF_TRUE;
-    o->offset   = offset;
-    o->located  = CF_TRUE;
+
+    if (located == CF_TRUE) {
+        o->active = CF_TRUE;
+        o->offset = offset;
+    }
+    o->located = located;
 }
 
 /* Keep band storage typed: arena allocations have the alignment needed for
@@ -547,7 +550,6 @@ static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_valu
     if (ok) {
         ok = order_record(o, begin);
     }
-    o->located = CF_FALSE;
     return ok;
 }
 
@@ -558,7 +560,6 @@ static cf_bool order_end(void* ctx) {
     if (ok) {
         ok = order_record(o, begin);
     }
-    o->located = CF_FALSE;
     return ok;
 }
 
