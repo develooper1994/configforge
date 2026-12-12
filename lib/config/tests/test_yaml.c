@@ -279,8 +279,8 @@ static void test_refuses(void) {
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
 /* Three differences fuzz_yamldiff found on 2026-12-12 (CI of #199, #200
-   and #206), each judged by YAML 1.2.2 and fixed or documented in
-   tests/fuzz/yamldiff.known. */
+   and #206), each judged by YAML 1.2.2, fixed, and its libyaml side
+   documented in tests/fuzz/yamldiff.known. */
 static void test_fuzz_finds(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c;
@@ -299,13 +299,26 @@ static void test_fuzz_finds(void) {
             "a handle of other characters");
     refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n", "tag:e.com,2000:x is not one",
             "a declared handle still resolves (refused only as an unknown tag)");
-    /* A byte order mark inside a document stays content to the reader;
-       libyaml skips it and counts its column. Which is right is the
-       maintainer's to decide (yamldiff.known, inner-bom). This pins
-       today's reading: a key that starts with U+FEFF is not a valid key. */
+    /* A byte order mark stands only before a document (5.2, 9.1.1); inside
+       one it is no character a scalar holds (nb-char). The maintainer chose
+       this reading on 2026-12-12; the writer writes U+FEFF escaped. */
     refused("a: 1\n\xef\xbb\xbf"
             "b: 2\n",
-            "not a valid key", "a BOM at a line's start inside a document");
+            "a byte order mark may stand only before", "a BOM at a key's start");
+    refused("a: x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
+            "a BOM inside a plain value");
+    refused("a: '\xef\xbb\xbf'\n", "a byte order mark may stand only before",
+            "a BOM inside a single-quoted value");
+    refused("a: \"\xef\xbb\xbf\"\n", "a byte order mark may stand only before",
+            "a BOM inside a double-quoted value");
+    refused("a: |\n  x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
+            "a BOM inside a block scalar");
+    refused("a: [x\xef\xbb\xbf]\n", "a byte order mark may stand only before",
+            "a BOM inside a flow value");
+    /* After "...", a document may start with one: "---" after it is still
+       a marker, and the file's second document is what the loader refuses. */
+    refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM before a later document's marker");
     c = load("\xef\xbb\xbf"
              "a: \"\\uFEFFx\"\n",
              &err);
@@ -659,6 +672,37 @@ static void test_round_trip(void) {
 }
 #endif
 
+#if CF_WITH_EMIT && (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* U+FEFF in a value is written as the escape \uFEFF, which the reader takes
+   back; written as it is, the reader would refuse it (test_fuzz_finds). */
+static void test_bom_written(void) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_config*  a   = load("a: \"x\\uFEFFy\"\nb: [\"\\uFEFF\"]\n", &err);
+    cf_config*  b;
+    static char out[512];
+    size_t      n;
+
+    check(a != NULL, "values that hold U+FEFF are read");
+    if (a == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    n = cf_emit(a, "yaml", CF_EMIT_ALL, 0, out, sizeof out, &err);
+    check(n > 0 && n < sizeof out, "and written as YAML");
+    has(out, "\"x\\uFEFFy\"", "U+FEFF in a value is written escaped");
+    lacks(out, "\xef\xbb\xbf", "and never as its bytes");
+    b = load(out, &err);
+    check(b != NULL && cf_digest(a) == cf_digest(b),
+          "what was written reads back the same");
+    if (b == NULL) {
+        printf("  %s\n--- written:\n%s\n", err.message, out);
+    }
+    cf_config_free(a);
+    cf_config_free(b);
+}
+#endif
+
 /* A reader seeds its name tables a decode (D-81). Nothing a caller can see
    may depend on the seed, so the same document read twice, through two
    arenas that lie at different addresses, gives the same keys in the same
@@ -856,6 +900,10 @@ int main(void) {
 #if CF_WITH_EMIT
     test_empty_written();
     test_round_trip();
+#endif
+#if CF_WITH_EMIT && (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    test_bom_written();
 #endif
 #else
     test_disabled();

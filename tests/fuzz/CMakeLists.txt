@@ -180,8 +180,7 @@ if(CF_WITH_YAML)
     target_link_options(fuzz_yamldiff PRIVATE -fsanitize=fuzzer)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_yamldiff")
 
-    # The scan sides (anchor-name, flow-question, last-spaces, unicode-break,
-    # inner-bom)
+    # The scan sides (anchor-name, flow-question, last-spaces, unicode-break)
     # cover a difference only where the input without their feature agrees.
     # yamldiff_rules has every rule but the flow-map key one, so `{o\n: 1}` is
     # an undocumented difference: alone it aborts, and with a scan side's
@@ -207,8 +206,7 @@ if(CF_WITH_YAML)
     target_link_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
     # name and whether the run aborts; the inputs are in yamldiff_rules/
     foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 flowc:1 flowqcomm:1 ubreak.alone:0
-                          anchor.alone:0 flowq.alone:0 flowqcomm.alone:0 flowc.alone:0 last.alone:0
-                          bom:1 bom.alone:0)
+                          anchor.alone:0 flowq.alone:0 flowqcomm.alone:0 flowc.alone:0 last.alone:0)
       string(REPLACE ":" ";" parts "${case}")
       list(GET parts 0 name)
       list(GET parts 1 fails)

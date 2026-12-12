@@ -126,6 +126,19 @@ static int yp_printable(int c) {
     return c == '\t' || (c >= 0x20 && c != 0x7F);
 }
 
+/* A byte order mark (U+FEFF, EF BB BF) at q. YAML allows one only before a
+   document (c-byte-order-mark in l-document-prefix, YAML 1.2.2 5.2 and
+   9.1.1); nb-char leaves it out, so no scalar holds one as it stands. The
+   escape \uFEFF in a double-quoted scalar is not read here and stays: it is
+   how the YAML writer writes the character. */
+static int yp_bom_at(const yp* y, const char* q) {
+    return y->end - q >= 3 && (unsigned char)q[0] == 0xEFu &&
+           (unsigned char)q[1] == 0xBBu && (unsigned char)q[2] == 0xBFu;
+}
+
+static const char yp_bom_inside[] =
+    "a byte order mark may stand only before a document, not inside one";
+
 /* Whether a word of bytes may hold one a comment refuses: a byte whose low
    seven bits are below 0x20 (a tab and the line breaks too) or 0x7F. A byte
    from 0x80 up (UTF-8) counts by its low bits, so it may be flagged and is
@@ -558,6 +571,9 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
             return yp_fail(y, CF_REASON_CONTROL,
                            "a value holds a character YAML does not print");
         }
+        if (c == 0xEF && yp_bom_at(y, y->p)) {
+            return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
+        }
         if (!yp_put(y, n, c)) {
             return CF_FALSE;
         }
@@ -774,6 +790,9 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
             return yp_fail(y, CF_REASON_CONTROL,
                            "a value holds a character YAML does not print");
         }
+        if (c == 0xEF && yp_bom_at(y, y->p)) {
+            return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
+        }
         if (!yp_put(y, &k, c)) {
             return CF_FALSE;
         }
@@ -932,6 +951,9 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
             if (!yp_printable((unsigned char)*y->p)) {
                 return yp_fail(y, CF_REASON_CONTROL,
                                "a value holds a character YAML does not print");
+            }
+            if (yp_bom_at(y, y->p)) {
+                return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
             }
             if (!yp_put(y, &k, *y->p++)) {
                 return CF_FALSE;
@@ -1677,6 +1699,15 @@ cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* e
         y.ntags = 0;
         if (!yp_skip(&y)) {
             return CF_FALSE;
+        }
+        /* a document after "..." may start with a byte order mark (the
+           stream's own is skipped above); its line starts after the mark */
+        if (y.p == y.tr.line_start && yp_bom_at(&y, y.p)) {
+            y.p += 3;
+            y.tr.line_start = y.p;
+            if (!yp_skip(&y)) {
+                return CF_FALSE;
+            }
         }
         while (y.p < y.end && y.p == y.tr.line_start && *y.p == '%') {
             directives = 1;
