@@ -3,7 +3,10 @@
 cf_component_tests(serialize configforge_serialize)
 
 # D-109: what each format can hold, held to what its codec says.
-cf_unit_tests(test_holds test_text_escape test_oom_decode)
+cf_unit_tests(test_holds test_text_escape test_oom_decode test_insitu)
+# M-16: it reads its JSON documents from the source root.
+set_tests_properties(unit.test_insitu PROPERTIES WORKING_DIRECTORY
+                                                  ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 # A-7: its YAML cases are the built-in parser's: the test must know when
 # libyaml or libfyaml reads instead.
 if(_CF_YAML_LIBYAML)

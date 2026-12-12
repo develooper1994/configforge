@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
                     {"real", CF_WITH_REAL},       {"dir", CF_WITH_DIR},
                     {"dotenv", CF_WITH_DOTENV},   {"preferences", CF_WITH_PREFERENCES},
                     {"emit", CF_WITH_EMIT},       {"image", CF_WITH_IMAGE},
-                    {"report", CF_WITH_REPORT}};
+                    {"insitu", CF_WITH_INSITU},   {"report", CF_WITH_REPORT}};
     static const struct {
         const char* name;
         size_t      limit;

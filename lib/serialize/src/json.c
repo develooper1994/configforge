@@ -52,6 +52,7 @@ typedef struct js_scan {
     size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
     int                depth;
     cf_bool            json5;
+    char*              wbase; /* in situ: the caller's writable `begin`, else NULL */
 } js_scan;
 
 #define JS_MAX_DEPTH CF_MAX_DEPTH
@@ -670,13 +671,52 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
                : js_fail(s, s->p, CF_REASON_STORAGE, "sink refused");
 }
 
+static cf_bool js_text_scalar(js_scan* s, const char* name, size_t nlen,
+                              const cf_loc* at, const char* start, const char* text,
+                              size_t n) {
+    cf_value v;
+
+    cf_value_text(&v, text, n);
+    /* Typed: JSON said this is a string, so a definition that declared
+       an integer has a mismatch rather than something to coerce. */
+    return s->out->scalar(s->out->ctx, name, nlen, &v, CF_FALSE, at)
+               ? CF_TRUE
+               : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
+                                 (size_t)(start - s->begin), CF_REASON_KEY,
+                                 "key is not valid");
+}
+
+#if CF_WITH_INSITU
+/* In situ (D-181): the string is decoded over its own bytes in one pass.
+   The write never passes the read: an escape only shrinks, so js_string's
+   capacity, the bytes up to the input's end, is never reached, and the
+   NUL lands where the closing quote was. */
+static cf_bool js_text_insitu(js_scan* s, const char* name, size_t nlen,
+                              const cf_loc* at) {
+    const char* start = s->p;
+    char*       text  = s->wbase + (start + 1 - s->begin);
+    size_t      n     = js_string(s, text, (size_t)(s->end - start));
+
+    if (n == (size_t)-1) {
+        return CF_FALSE;
+    }
+    return js_text_scalar(s, name, nlen, at, start, text, n);
+}
+#endif
+
 /* A string value: measured, then decoded where it fits. */
 static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
     const char* start = s->p;
     char        local[256];
     char*       text = local;
-    cf_value    v;
-    size_t      n = js_string(s, NULL, (size_t)-1);
+    size_t      n;
+
+#if CF_WITH_INSITU
+    if (s->wbase != NULL) {
+        return js_text_insitu(s, name, nlen, at);
+    }
+#endif
+    n = js_string(s, NULL, (size_t)-1);
 
     if (n == (size_t)-1) {
         return CF_FALSE;
@@ -702,14 +742,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     if (js_string(s, text, n + 1) == (size_t)-1) {
         return CF_FALSE;
     }
-    cf_value_text(&v, text, n);
-    /* Typed: JSON said this is a string, so a definition that declared
-       an integer has a mismatch rather than something to coerce. */
-    return s->out->scalar(s->out->ctx, name, nlen, &v, CF_FALSE, at)
-               ? CF_TRUE
-               : cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
-                                 (size_t)(start - s->begin), CF_REASON_KEY,
-                                 "key is not valid");
+    return js_text_scalar(s, name, nlen, at, start, text, n);
 }
 
 static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
@@ -774,7 +807,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
 }
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
-                         cf_bool json5) {
+                         cf_bool json5, char* wbase) {
     js_scan s;
 
     s.p     = in->p + cf_blob_skip_bom(in);
@@ -786,6 +819,7 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     s.err    = err;
     s.depth  = 0;
     s.json5  = json5;
+    s.wbase  = wbase;
     s.kbuf   = s.scratch;
     s.kcap   = sizeof s.scratch;
     s.klimit = cf_sink_key_limit(out);
@@ -813,12 +847,22 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
 }
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_FALSE);
+    return js_decode(in, out, err, CF_FALSE, NULL);
 }
 
 static cf_bool json5_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_TRUE);
+    return js_decode(in, out, err, CF_TRUE, NULL);
 }
+
+#if CF_WITH_INSITU
+cf_bool cfi_json_decode_insitu(char* buf, size_t n, const char* name,
+                               const cf_doc_sink* out, cf_error* err) {
+    cf_blob b;
+
+    cf_blob_mem(&b, buf, n, name);
+    return js_decode(&b, out, err, CF_FALSE, buf);
+}
+#endif
 
 #if CF_WITH_EMIT
 

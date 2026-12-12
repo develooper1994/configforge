@@ -106,7 +106,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 6
-- [`cf_serialize.h`](#cf_serializeh) - 35
+- [`cf_serialize.h`](#cf_serializeh) - 36
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 39
 - [`cf_text.h`](#cf_texth) - 25
@@ -5369,7 +5369,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L424).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L456).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -5380,7 +5380,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L433).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L465).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -5436,6 +5436,28 @@ Guarantee: basic. `in` is not changed; `out` may have been given the events befo
 the refusal.
 
 ```c
+CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name, const cf_doc_sink* out, cf_error*          err);
+```
+
+Implementation: [`cf_codec_decode_insitu` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L292).
+
+A JSON or CBOR document read in a buffer the caller gives up (M-16,
+D-181): no copy and no sink storage for its strings. JSON strings are
+unescaped over their own bytes (an escape only shrinks), each ended by a
+NUL written where its closing quote was, and the sink's scalar is handed
+a pointer into `buf`, valid while the caller keeps the buffer as it is;
+reserve_text is never called. CBOR's text strings are pointers into
+`buf` too, length-delimited and not ended by a NUL; a string of chunks
+(indefinite length) is gathered over its own bytes. A member name is
+read as cf_codec_decode reads it. Any other codec, JSON5 included, is
+refused with CF_E_CAPABILITY, "in-situ reading is for JSON and CBOR";
+so is every call in a build without CF_WITH_INSITU, naming the option.
+After the call, read or refused, the bytes of `buf` are no longer the
+document: copy it first to keep it.
+Guarantee: basic. `buf` is changed; `out` may have been given the
+events before the refusal.
+
+```c
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
 ```
 
@@ -5448,7 +5470,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L339).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L371).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -5458,7 +5480,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L397).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L429).
 
 Guarantee: nothrow.
 
@@ -5468,7 +5490,7 @@ CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);
 
 Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L354).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L386).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -5480,7 +5502,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L363).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L395).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
@@ -5492,7 +5514,7 @@ Guarantee: strong. `holds` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L381).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L413).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,
@@ -6654,7 +6676,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L116), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L120), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L147).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L119), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L123), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L150).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -6669,7 +6691,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L128).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L131).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

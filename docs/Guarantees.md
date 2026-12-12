@@ -241,6 +241,7 @@ allocation words (the default where its header says none).
 | `cf_codec_compose_sized` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_codec_count` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_codec_decode` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
+| `cf_codec_decode_insitu` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_codec_detect` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_codec_kind` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_codec_select` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
@@ -500,7 +501,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 155, strong 111, basic 71, not yet 0
+nothrow 155, strong 111, basic 72, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 

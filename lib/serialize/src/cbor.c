@@ -44,6 +44,7 @@ typedef struct cbor_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth;
+    unsigned char*       wbase; /* in situ: the caller's writable `base`, else NULL */
     char                 where[CF_PATH_MAX + 32];
 } cbor_scan;
 
@@ -267,7 +268,9 @@ static cf_bool cbor_chunks(cbor_scan* s, size_t* total, char* into) {
             return CF_FALSE;
         }
         if (into != NULL) {
-            memcpy(into + sum, p, n);
+            /* memmove: in situ, `into` is the string's own bytes, behind
+               the chunk just read (each chunk has a head of a byte or more) */
+            memmove(into + sum, p, n);
         }
         sum += n;
     }
@@ -291,7 +294,11 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     if (!cbor_chunks(s, &total, NULL)) {
         return CF_FALSE;
     }
-    if (which == CBOR_VALUE && total < cap) {
+    if (which == CBOR_VALUE && s->wbase != NULL) {
+        /* In situ (D-181): gathered over its own bytes, from its first
+           chunk's head on; the NUL lands on a head or the break, both read. */
+        buf = (char*)(s->wbase + (start - s->base));
+    } else if (which == CBOR_VALUE && total < cap) {
         buf = local;
     } else if (which == CBOR_VALUE) {
         if (!cbor_has_text(s->out)) {
@@ -654,7 +661,8 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     return cbor_value(s, &h, start, name, nlen);
 }
 
-static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+static cf_bool cbor_decode_in(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
+                              unsigned char* wbase) {
     cbor_scan s;
     cbor_head h;
 
@@ -665,6 +673,7 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     s.out   = out;
     s.err   = err;
     s.depth = 0;
+    s.wbase = wbase;
 
     if (s.p == s.end) {
         cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: the document is empty",
@@ -705,6 +714,20 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     }
     return CF_TRUE;
 }
+
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_in(in, out, err, NULL);
+}
+
+#if CF_WITH_INSITU
+cf_bool cfi_cbor_decode_insitu(char* buf, size_t n, const char* name,
+                               const cf_doc_sink* out, cf_error* err) {
+    cf_blob b;
+
+    cf_blob_mem(&b, buf, n, name);
+    return cbor_decode_in(&b, out, err, (unsigned char*)buf);
+}
+#endif
 
 #if CF_WITH_EMIT
 
