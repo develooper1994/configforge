@@ -36,6 +36,28 @@
 #include <time.h>
 #include <unistd.h>
 
+/* A file read from here at least this long is announced to the system as
+   read from start to end (L-16b). Below it the kernel's default read-ahead
+   already covers the file, and a configuration file is rarely over it. */
+#ifndef CF_ADVISE_MIN
+#define CF_ADVISE_MIN (1024L * 1024L)
+#endif
+
+/* The advice, for a regular file opened for reading: the one reader of a
+   file's bytes (cf_blob_file) reads it whole, in order. Its result is
+   ignored: it is advice, and a system that refuses it reads as before. */
+static void file_advise(int fd) {
+#if defined(POSIX_FADV_SEQUENTIAL)
+    struct stat st;
+
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= CF_ADVISE_MIN) {
+        (void)posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL);
+    }
+#else
+    (void)fd;
+#endif
+}
+
 /* open, then fdopen, so that the descriptor is close-on-exec from its birth
    (D-190): a child another thread starts while the file is open does not
    inherit it. The mode maps as C says: r, w or a, a + for read and write,
@@ -79,6 +101,10 @@ void* cf_platform_fopen(const char* path, const char* mode) {
     f = fdopen(fd, mode);
     if (f == NULL) {
         close(fd);
+        return NULL;
+    }
+    if (mode[0] == 'r') {
+        file_advise(fd);
     }
     return f;
 }
