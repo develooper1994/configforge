@@ -73,8 +73,9 @@ def first_line(cmd):
 
 
 def utc(ts=None):
-    return datetime.datetime.fromtimestamp(ts if ts is not None else datetime.datetime.now().timestamp(),
-                                           datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    when = (datetime.datetime.now(datetime.timezone.utc) if ts is None
+            else datetime.datetime.fromtimestamp(ts, datetime.timezone.utc))
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 # ---- the documents --------------------------------------------------------
