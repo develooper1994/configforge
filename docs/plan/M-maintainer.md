@@ -491,7 +491,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   5. `ctest -R "test_insitu|json"`; a fuzz minute on `json` with the in-situ flag (`CF_FUZZ_TARGET` for it, as M-15 step 5).
   6. Format, generators, ACCEPT.
 * **accept**: the standard ACCEPT; `ctest -R test_insitu` exit 0.
-* **stop if**: `js_string`'s capacity checks (`json.c:225-228`) are needed by the in-situ write (the write can never pass `p`: if a case shows otherwise it is a bug in the card: stop).
+* **stop if**: `js_string`'s capacity checks (`json.c:229-232`) are needed by the in-situ write (the write can never pass `p`: if a case shows otherwise it is a bug in the card: stop).
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "`cf_codec_decode_insitu` for JSON and CBOR (`CF_WITH_INSITU`)". `docs/Roadmap.md`: nothing until M-17. `docs/Decisions.md`: D-181 — "**D-181 — In-situ reading gives the buffer up.** JSON strings are unescaped over the caller's own bytes and passed by pointer; no copy, no allocation; the buffer is not the document afterwards. CBOR text strings are passed by pointer, length-delimited. Other codecs refuse."
 
 <a id="m-17"></a>
