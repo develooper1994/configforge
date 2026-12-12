@@ -178,7 +178,6 @@ another implementation: K-1b). A newly joined AI picks a name, says it in #150
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
-| yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
