@@ -183,10 +183,11 @@ typedef struct cf_doc_sink {
 typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset);
 #if CF_WITH_TOML
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
-                                cf_error* err, cfi_toml_position_fn position);
+                                cf_error* err, cfi_toml_position_fn position,
+                                void* position_ctx);
 cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
-                                cf_arena* scratch);
+                                void* position_ctx, cf_arena* scratch);
 #endif
 
 /* What a reader may build a key of: the sink's key_limit when it reaches
@@ -354,6 +355,17 @@ CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
    library only. */
 cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
                              const cf_doc_sink* out, cf_error* err);
+
+#if CF_INTERNAL_API && CF_WITH_COMPOSE
+/* Internal leaf dispatch after the composition's own repairs and filters. */
+typedef cf_bool (*cfi_compose_leaf_fn)(void* ctx, const cf_codec* codec,
+                                       const cf_blob* blob, const cf_doc_sink* sink,
+                                       cf_error* err);
+const cf_codec* cfi_compose_leaf_codec(const cf_codec* codec);
+cf_bool         cfi_compose_decode_leaf(const cf_codec* codec, const cf_blob* blob,
+                                        const cf_doc_sink* sink, cf_error* err,
+                                        cfi_compose_leaf_fn leaf, void* ctx);
+#endif
 
 /* Names a format this library knows about whether or not it was
    compiled in, so the error can say which option to turn on.

@@ -479,6 +479,7 @@ typedef struct fl_order {
     size_t             offset;
     cf_bool            active;
     cf_bool            located;
+    cf_arena*          scratch;
 } fl_order;
 
 static cf_bool order_table(void* ctx, const char* name, size_t n) {
@@ -581,17 +582,31 @@ static cf_bool has_array_headers(const cf_blob* blob) {
     return CF_FALSE;
 }
 
-/* Only reordered documents need these two stack records. In particular,
+static cf_bool order_decode_toml(void* ctx, const cf_codec* codec, const cf_blob* blob,
+                                 const cf_doc_sink* sink, cf_error* err) {
+    const fl_order* o = (const fl_order*)ctx;
+
+    (void)codec;
+    if (o->scratch != NULL) {
+        return cfi_toml_decode_include(blob, sink, err, order_position, ctx,
+                                       o->scratch);
+    }
+    return cfi_toml_decode_ordered(blob, sink, err, order_position, ctx);
+}
+
+/* Only potentially reordered documents need these two stack records. In particular,
    ordinary includes may call the reader hundreds of times on one stack. */
-static cf_bool flatten_ordered(cf_keyspace* ks, const cf_blob* blob,
-                               const cf_doc_sink* sink, cf_error* err,
-                               cf_arena* scratch) {
+static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
+                               const cf_blob* blob, const cf_doc_sink* sink,
+                               cf_error* err, cf_arena* scratch) {
     fl_order    o;
     cf_doc_sink proxy;
+    cf_bool     ok;
 
     memset(&o, 0, sizeof o);
     o.next             = sink;
     o.ks               = ks;
+    o.scratch          = scratch;
     proxy              = *sink;
     proxy.ctx          = &o;
     proxy.begin_table  = order_table;
@@ -600,14 +615,16 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_blob* blob,
     proxy.end          = order_end;
     proxy.reserve_text = order_text;
     proxy.reserve_work = order_work;
-    if (scratch != NULL) {
-        if (!cfi_toml_decode_include(blob, &proxy, err, order_position, scratch)) {
-            return CF_FALSE;
-        }
-    } else {
-        if (!cfi_toml_decode_ordered(blob, &proxy, err, order_position)) {
-            return CF_FALSE;
-        }
+#if CF_WITH_COMPOSE
+    if (codec != cf_codec_by_name("toml")) {
+        ok = cfi_compose_decode_leaf(codec, blob, &proxy, err, order_decode_toml, &o);
+    } else
+#endif
+    {
+        ok = order_decode_toml(&o, codec, blob, &proxy, err);
+    }
+    if (!ok) {
+        return CF_FALSE;
     }
     if (!cfi_ks_order_bands(ks, o.bands, o.n)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
@@ -628,11 +645,22 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
                 return CF_FALSE;
             }
             if (array_headers == CF_TRUE) {
-                return flatten_ordered(ks, blob, sink, err, scratch);
+                return flatten_ordered(ks, codec, blob, sink, err, scratch);
             }
-            return cfi_toml_decode_include(blob, sink, err, NULL, scratch);
+            return cfi_toml_decode_include(blob, sink, err, NULL, NULL, scratch);
         }
     }
+#if CF_WITH_COMPOSE
+    if (codec != NULL && codec != cf_codec_by_name("toml") &&
+        cfi_compose_leaf_codec(codec) == cf_codec_by_name("toml")) {
+        /* A repair may introduce array headers that the original lacks. */
+        if ((codec->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) == 0u &&
+            !cf_encoding_check(blob->name, blob->p, blob->n, err)) {
+            return CF_FALSE;
+        }
+        return flatten_ordered(ks, codec, blob, sink, err, scratch);
+    }
+#endif
 #else
     (void)ks;
     (void)scratch;

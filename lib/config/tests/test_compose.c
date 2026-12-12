@@ -772,6 +772,47 @@ static void test_nested(void) {
           "the long source label keeps the codec's whole name");
 }
 
+#if CF_WITH_TOML
+static cf_bool repaired_toml(void* ctx, const cf_blob* in, cf_blob* out,
+                             cf_error* err) {
+    static const char doc[] = "[[p.a]]\n[p]\n\"a.0.s.x\" = 1\n[p.a.s]\nx = 2\n";
+
+    (void)ctx;
+    (void)err;
+    cf_blob_mem(out, doc, sizeof doc - 1u, in->name);
+    return CF_TRUE;
+}
+
+static void test_toml_compose_order(void) {
+    cf_compose inner = CF_COMPOSE_INIT;
+    cf_compose outer = CF_COMPOSE_INIT;
+    cf_codec   inner_codec;
+    cf_codec   outer_codec;
+    pass_state state;
+    cf_config* c;
+
+    inner.name   = "toml+repair";
+    inner.base   = cf_codec_by_name("toml");
+    inner.repair = repaired_toml;
+    check(cf_codec_compose(&inner_codec, &inner, fresh_error()), "make TOML repair");
+    c = read_doc(&inner_codec, "x.toml", "placeholder", inner.name, 0, fresh_error());
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 2,
+          "repaired TOML keeps its own assignment order");
+    cf_config_free(c);
+
+    outer.name       = "toml+repair+pass";
+    outer.base       = &inner_codec;
+    outer.filter     = pass;
+    outer.filter_ctx = &state;
+    check(cf_codec_compose(&outer_codec, &outer, fresh_error()), "make TOML filter");
+    c = read_doc(&outer_codec, "x.toml", "placeholder", outer.name, 0, fresh_error());
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 2 &&
+              cf_array_count(c, "p.a") == 1u,
+          "filtered repaired TOML keeps order and array count");
+    cf_config_free(c);
+}
+#endif
+
 #endif /* CF_WITH_COMPOSE && CF_WITH_JSON */
 
 #if !CF_WITH_COMPOSE
@@ -798,6 +839,9 @@ int main(void) {
     test_runtime();
     test_storage();
     test_nested();
+#if CF_WITH_TOML
+    test_toml_compose_order();
+#endif
 #elif !CF_WITH_COMPOSE
     test_off();
 #endif

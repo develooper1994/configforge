@@ -128,6 +128,7 @@ typedef struct toml_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     cfi_toml_position_fn position;
+    void*                position_ctx;
     const char**         last_append; /* by depth, only in the ordered second pass */
     int                  depth;       /* nesting inside one value */
     toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
@@ -210,7 +211,7 @@ static void toml_position(toml_scan* s, const char* at) {
     if (s->position != NULL && !s->plan && s->order != NULL) {
         ptrdiff_t offset = at - s->begin;
 
-        s->position(s->out->ctx, (size_t)offset);
+        s->position(s->position_ctx, (size_t)offset);
     }
 }
 
@@ -1966,7 +1967,8 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
 }
 
 static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_sink* out,
-                                cf_error* err, cfi_toml_position_fn position) {
+                                cf_error* err, cfi_toml_position_fn position,
+                                void* position_ctx) {
     cf_text_track tr;
 
     s->first = in->p + cf_blob_skip_bom(in);
@@ -1974,15 +1976,16 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->end   = in->p + in->n;
     s->file  = (in->name != NULL) ? in->name : "<toml>";
     cf_text_track_init(&tr, s->first);
-    s->out         = out;
-    s->err         = err;
-    s->position    = position;
-    s->last_append = NULL;
-    s->names       = s->names_buf;
-    s->ncap        = sizeof s->names_buf;
-    s->closed      = s->closed_buf;
-    s->ccap        = sizeof s->closed_buf;
-    s->klimit      = cf_sink_key_limit(out);
+    s->out          = out;
+    s->err          = err;
+    s->position     = position;
+    s->position_ctx = position_ctx;
+    s->last_append  = NULL;
+    s->names        = s->names_buf;
+    s->ncap         = sizeof s->names_buf;
+    s->closed       = s->closed_buf;
+    s->ccap         = sizeof s->closed_buf;
+    s->klimit       = cf_sink_key_limit(out);
     if (s->klimit > (size_t)65535u) {
         s->klimit = 65535u;
     }
@@ -2008,10 +2011,11 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
 }
 
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
-                                cf_error* err, cfi_toml_position_fn position) {
+                                cf_error* err, cfi_toml_position_fn position,
+                                void* position_ctx) {
     toml_scan scan;
 
-    return toml_decode_scan(&scan, in, out, err, position);
+    return toml_decode_scan(&scan, in, out, err, position, position_ctx);
 }
 
 /* An included document already owns a byte arena. Use it for the reader
@@ -2019,7 +2023,7 @@ cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
    calling thread's stack. The caller releases it with the blob. */
 cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
-                                cf_arena* scratch) {
+                                void* position_ctx, cf_arena* scratch) {
     toml_scan* scan = (toml_scan*)cf_arena_alloc(scratch, sizeof(toml_scan));
 
     if (scan == NULL) {
@@ -2028,11 +2032,11 @@ cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
         cf_error_place(err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
     }
-    return toml_decode_scan(scan, in, out, err, position);
+    return toml_decode_scan(scan, in, out, err, position, position_ctx);
 }
 
 static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return cfi_toml_decode_ordered(in, out, err, NULL);
+    return cfi_toml_decode_ordered(in, out, err, NULL, NULL);
 }
 
 #if CF_WITH_EMIT
