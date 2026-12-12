@@ -71,6 +71,15 @@ The text of diagnostic messages remains outside that promise.
   `main` gathers under the one unreleased heading until then. A changed
   default, or an input refused that was accepted, goes in that minor's
   "### Changed" with its D-number.
+* **The scope is dynamic** (the maintainer, 2026-12-12: "fixes and new
+  tests go into the version before it ships, without waiting; versioning
+  is dynamic"). Until its tag is cut, a version takes every fix and every
+  new test that is ready: the card's `version` moves to it, its entry goes
+  under that version's CHANGELOG heading, and it lands by the usual PR,
+  `ci full` and review; one more `ci full` on dev then precedes promote.
+  A card is never held back for the next milestone only because its
+  planned number was later. Only a card that is not ready waits; no
+  release waits for one (rule 6b). The heading's date is the tag's day.
 * **Major**: made when the promise must break. What breaks it waits
   for the next major and is done there together, so a major is rare
   and holds every break at once. 2.0.0 is the first, and the numbering
@@ -158,6 +167,17 @@ goes on after it, so the table plans as far ahead as is useful and no
 further (the maintainer, 2026-11-19).
 
 ## Lessons made into checks
+
+**Every bug found is recorded before it is fixed** (the maintainer,
+2026-12-12). A fault found in code already on `dev` or released, by a
+fuzzer, a review, a test or by chance, gets a GitHub issue labelled
+`bug` first: the input that shows it, what happens, what should, and
+the cause when known. The fix's PR says `Fixes #N` and adds the test
+that fails without it. A fault found in a PR's own new code is fixed in
+that PR, its review thread being the record. A fault in a library the
+fuzzers compare against is reported upstream, once confirmed at the
+library's current head and not already reported, and the `.known`
+rule's reason links that report.
 
 Since 2026-10-30 the way the work is done is improved with the code,
 every round. After each verified commit:
