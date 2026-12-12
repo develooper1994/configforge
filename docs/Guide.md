@@ -1580,6 +1580,16 @@ a blind report. `cf_digest`, which quiet swaps use, hashes values
 themselves and is not for publishing. `fingerprint` in C++, Rust and
 Python; Python's log records carry `cf_previous` and `cf_fingerprint`.
 
+A fingerprint that decides something - a configuration approved, let
+through a gate - needs one whose collisions cannot be made on purpose.
+`cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text`
+and the report's `"fingerprint"` SHA-256 over the same bytes,
+`sha256:` and 64 hex digits (D-184); `cf_fingerprint` stays FNV-1a.
+Doctor compares two reports' fingerprints only when they are of one
+kind. A secret still enters by its digest: without a digest key
+(`cf_builder_digest_key`, D-85) that digest is FNV-1a, so a SHA-256
+fingerprint is as guessable for that secret as before.
+
 A health page asks `cf_live_status_get`, from any thread: the
 generation serving, how many rebuilds were tried and failed, what the
 last one did, whether a change waits for approval, and why the last

@@ -991,7 +991,8 @@ CF_API cf_u64 cf_digest(const cf_config* c);
    value, so the fingerprint can be published wherever a blind report
    could. Two configurations with the same values and secrets have the
    same one, on every platform. Not cryptographic: it tells changes
-   apart, and proves nothing. (1.1)
+   apart, and proves nothing. FNV-1a whatever cf_builder_fingerprint
+   chose; cf_fingerprint_text writes the chosen kind. (1.1)
    Guarantee: nothrow. */
 CF_API cf_u64 cf_fingerprint(const cf_config* c);
 
@@ -999,6 +1000,21 @@ CF_API cf_u64 cf_fingerprint(const cf_config* c);
    in `buf` as far as `cap` allows; the length it needs, 22. (1.1)
    Guarantee: nothrow. `buf` is the caller's; the length needed is returned. */
 CF_API size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap);
+
+/* The kind (cf_fp_kind, cf_define.h) of fingerprint cf_fingerprint_text and the
+   report's "fingerprint" give: both kinds hash the same bytes, and a secret still
+   enters by its digest text, keyed when a digest key was given (D-85). A derived
+   configuration keeps the kind; cf_fingerprint stays FNV-1a. False, and the builder
+   holds the failure, for any other kind. Guarantee: basic. the builder stays valid and
+   holds its first failure; cf_builder_create reports it. */
+CF_NODISCARD CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);
+
+/* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
+   digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`
+   allows, always terminated when `cap` is not 0; the length it needs.
+   NULL is the FNV-1a length, 22.
+   Guarantee: nothrow. `buf` is the caller's; the length needed is returned. */
+CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);
 
 /* The provenance report: the whole key space with every candidate,
    serialised. Doctor compares two of them; the library can read one

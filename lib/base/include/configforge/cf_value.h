@@ -98,24 +98,6 @@ CF_API int cf_value_cmp(const cf_value* a, const cf_value* b);
 /* Guarantee: strong. A pure comparison; it changes nothing. */
 CF_NODISCARD CF_API cf_bool cf_value_equal(const cf_value* a, const cf_value* b);
 
-/* SHA-256 (FIPS 180-4), what a fingerprint that decides is made with
-   (D-184). INTERNAL: cf_sha256 is exported for the tests' vectors; the
-   context and its three steps are shared by the library's components. */
-typedef struct cfi_sha256 {
-    cf_u32        h[8];
-    cf_u64        len; /* bytes given so far */
-    size_t        fill;
-    unsigned char buf[64];
-} cfi_sha256;
-
-void cfi_sha256_init(cfi_sha256* s);
-void cfi_sha256_update(cfi_sha256* s, const void* data, size_t n);
-void cfi_sha256_final(cfi_sha256* s, unsigned char out[32]);
-
-#if CF_INTERNAL_API
-CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
-#endif /* CF_INTERNAL_API */
-
 #ifdef __cplusplus
 }
 #endif

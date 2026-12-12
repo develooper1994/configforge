@@ -256,6 +256,7 @@ typedef struct cf_defset {
     size_t  index_cap;
 
     const unsigned char* digest_key; /* 16 bytes in the arena, or NULL: FNV-1a (D-85) */
+    int fp_kind; /* a cf_fp_kind: 0 FNV-1a, the zeroed default (D-184) */
 
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
@@ -336,7 +337,34 @@ CF_API const cf_def* cf_defset_list(const cf_defset* ds, const char* key,
    cf_ks_value_digest text, as a value-blind report shows it, rather
    than by its value. `ds` may be NULL: nothing is sensitive. */
 CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
+
+/* A fingerprint of either kind in the making (D-184): the bytes
+   cf_fingerprint_step reads, fed to a FNV-1a or a SHA-256 state, so the
+   two kinds never disagree about what they cover. Begin with a kind
+   (a cf_fp_kind), give each selected entry as cf_fingerprint_step takes
+   it, then cf_fp_text writes "fnv1a:" and 16 hex digits (22) or
+   "sha256:" and 64 (71) into `buf` as far as `cap` allows and returns
+   the length it needs. Exported for Doctor, which recomputes a report's.
+   Guarantee: nothrow. */
+typedef struct cf_fp_state {
+    int        kind;
+    cf_u64     fnv;
+    cfi_sha256 sha;
+} cf_fp_state;
+CF_API void   cf_fp_begin(cf_fp_state* s, int kind);
+CF_API void   cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen,
+                          const char* type, const char* text, size_t n);
+CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
+/* The fingerprint of `ks` as text, of the kind `ds` was given
+   (cf_builder_fingerprint; FNV-1a when `ds` is NULL). */
+CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks,
+                                         char* buf, size_t cap);
 #endif /* CF_INTERNAL_API */
+/* The kinds of fingerprint (D-184): FNV-1a tells changes apart and is the
+   default; SHA-256 decides - approving a configuration, letting it
+   through a gate - where FNV-1a's collisions can be made on purpose. */
+typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;
+
 /* The fingerprint a step at a time, for a reader that holds keys as text -
    Doctor, recomputing a report's - and not as a key space: start from the
    seed, then give each selected entry in key order its key, the type name

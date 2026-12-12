@@ -43,6 +43,7 @@ cf_builder_env
 cf_builder_env_document
 cf_builder_file
 cf_builder_file_codec
+cf_builder_fingerprint
 cf_builder_int
 cf_builder_key
 cf_builder_limits
@@ -135,6 +136,7 @@ cf_fingerprint
 cf_fingerprint_format
 cf_fingerprint_seed
 cf_fingerprint_step
+cf_fingerprint_text
 cf_fmt
 cf_fmt_append
 cf_format_holds

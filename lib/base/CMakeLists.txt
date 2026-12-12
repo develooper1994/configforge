@@ -16,7 +16,6 @@ cf_component(
   src/key.c
   src/alloc.c
   src/value.c
-  src/sha256.c
   SERIALIZE_SOURCES
   src/error.c
   src/key.c

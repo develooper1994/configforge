@@ -6,7 +6,7 @@
  * arithmetic masked to 32 bits so a wider unsigned type changes nothing.
  */
 
-#include "configforge/cf_value.h"
+#include "configforge/cf_keyspace.h"
 
 #include <string.h>
 

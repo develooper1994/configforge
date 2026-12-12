@@ -502,12 +502,12 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
                 (int)CF_MAX_DEPTH);
     report_z_field(&out,
                    " },\n  \"generated\": ", (info != NULL) ? info->generated : NULL);
-    /* The configuration's fingerprint (cf_fingerprint): one field to match
+    /* The configuration's fingerprint (cf_fingerprint_text): one field to match
        a report to a log line or a trace. Added beside the others, which
        no reader of schema 1 objects to. */
     {
-        char   fp[24];
-        size_t len = cf_ks_digest_text(cf_defset_fingerprint(ds, ks), fp, sizeof fp);
+        char   fp[80];
+        size_t len = cf_defset_fingerprint_text(ds, ks, fp, sizeof fp);
         cf_sink_puts(&out, ",\n  \"fingerprint\": \"");
         cf_sink_write(&out, fp, len);
         cf_sink_puts(&out, "\"");

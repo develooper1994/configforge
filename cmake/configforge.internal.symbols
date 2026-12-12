@@ -15,6 +15,7 @@ cf_defset_at
 cf_defset_count
 cf_defset_find
 cf_defset_fingerprint
+cf_defset_fingerprint_text
 cf_defset_init
 cf_defset_is_open
 cf_defset_list
@@ -37,6 +38,9 @@ cf_flatten_decode
 cf_flatten_init
 cf_flatten_lists
 cf_flatten_sink
+cf_fp_begin
+cf_fp_entry
+cf_fp_text
 cf_i64_to_text
 cf_infer_scalar
 cf_ks_append_list

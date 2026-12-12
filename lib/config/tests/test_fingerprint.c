@@ -36,13 +36,14 @@ static void vec(const void* p, size_t n, const char* want, const char* what) {
 }
 
 static void vectors(void) {
-    static const char m448[] = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
-    static char       mil[1000];
-    unsigned char     d[32];
-    char              h[65], g[65];
-    cfi_sha256        s;
-    size_t            i, cut;
-    char              msg[131];
+    static const char m448[] =
+        "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    static char   mil[1000];
+    unsigned char d[32];
+    char          h[65], g[65];
+    cfi_sha256    s;
+    size_t        i, cut;
+    char          msg[131];
 
     vec("", 0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "SHA-256 of the empty string");
@@ -83,18 +84,18 @@ static void vectors(void) {
 }
 
 static cf_config* build(int sha, int port, cf_error* err) {
-    char         v[16];
-    cf_pair      pairs[4];
-    cf_builder*  b = cf_build(NULL);
+    char        v[16];
+    cf_pair     pairs[4];
+    cf_builder* b = cf_build(NULL);
 
     sprintf(v, "%d", port);
-    pairs[0].key = "a.name";
+    pairs[0].key   = "a.name";
     pairs[0].value = "x";
-    pairs[1].key = "a.port";
+    pairs[1].key   = "a.port";
     pairs[1].value = v;
-    pairs[2].key = "b.on";
+    pairs[2].key   = "b.on";
     pairs[2].value = "true";
-    pairs[3].key = NULL;
+    pairs[3].key   = NULL;
     pairs[3].value = NULL;
     cf_builder_memory(b, "mem", CF_RANK_USER_FILE, pairs, 3);
     cf_builder_text(b, "a.name", NULL, 0);
@@ -111,13 +112,13 @@ static void kinds(void) {
     cf_config *f1 = build(0, 8080, &err), *f2 = build(0, 8080, &err),
               *f3 = build(0, 9090, &err), *s1 = build(1, 8080, &err),
               *s2 = build(1, 8080, &err), *s3 = build(1, 9090, &err);
-    char       tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
-    cf_u64     fp;
-    size_t     n;
-    unsigned char d[32];
-    char       want[80], f[24];
-    cf_config* dv;
-    static char rep[16384];
+    char           tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
+    cf_u64         fp;
+    size_t         n;
+    unsigned char  d[32];
+    char           want[128], f[24];
+    cf_config*     dv;
+    static char    rep[16384];
     cf_report_info info = CF_REPORT_INFO_INIT;
 
     if (f1 == NULL || f2 == NULL || f3 == NULL || s1 == NULL || s2 == NULL ||
@@ -128,7 +129,8 @@ static void kinds(void) {
     }
     check(cf_fingerprint_text(f1, tf1, sizeof tf1) == 22, "FNV-1a text needs 22");
     check(cf_fingerprint_text(f2, tf2, sizeof tf2) == 22, "FNV-1a text needs 22 again");
-    check(cf_fingerprint_text(f3, tf3, sizeof tf3) == 22, "FNV-1a text needs 22 once more");
+    check(cf_fingerprint_text(f3, tf3, sizeof tf3) == 22,
+          "FNV-1a text needs 22 once more");
     check(cf_fingerprint_text(s1, ts1, sizeof ts1) == 71, "SHA-256 text needs 71");
     (void)cf_fingerprint_text(s2, ts2, sizeof ts2);
     (void)cf_fingerprint_text(s3, ts3, sizeof ts3);
@@ -146,7 +148,8 @@ static void kinds(void) {
 
     /* cap 0, 21, 22, 70, 71: the length needed, nothing past cap. */
     memset(small, 'Z', sizeof small);
-    check(cf_fingerprint_text(f1, small, 0) == 22 && small[0] == 'Z', "cap 0 writes nothing");
+    check(cf_fingerprint_text(f1, small, 0) == 22 && small[0] == 'Z',
+          "cap 0 writes nothing");
     memset(small, 'Z', sizeof small);
     check(cf_fingerprint_text(f1, small, 21) == 22 && small[20] == '\0' &&
               strlen(small) == 20 && small[21] == 'Z',
@@ -166,7 +169,8 @@ static void kinds(void) {
     memset(small, 'Z', sizeof small);
     check(cf_fingerprint_text(s1, small, 72) == 71 && strlen(small) == 71,
           "cap 72 holds all 71");
-    check(cf_fingerprint_text(NULL, small, sizeof small) == 22, "NULL is FNV-1a's length");
+    check(cf_fingerprint_text(NULL, small, sizeof small) == 22,
+          "NULL is FNV-1a's length");
 
     /* The same byte stream: the SHA-256 of one written by hand. */
     {
@@ -181,11 +185,11 @@ static void kinds(void) {
     /* A derived configuration keeps the kind. */
     {
         cf_pair p[2];
-        p[0].key = "a.port";
+        p[0].key   = "a.port";
         p[0].value = "9090";
-        p[1].key = NULL;
+        p[1].key   = NULL;
         p[1].value = NULL;
-        dv = cf_derive(s1, "again", p, 1, &err);
+        dv         = cf_derive(s1, "again", p, 1, &err);
         if (dv != NULL) {
             char td[80];
             (void)cf_fingerprint_text(dv, td, sizeof td);
