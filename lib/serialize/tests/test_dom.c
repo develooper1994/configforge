@@ -89,12 +89,12 @@ static void relay_sink(cf_doc_sink* sink, relay* r) {
 
 /* What happened to one read: refused (and how), or the bytes written. */
 typedef struct outcome {
-    int     read; /* 1 read, 0 refused by the reader */
-    int     written;
-    cf_code code;
-    char    message[512];
-    char*   bytes;
-    size_t  n;
+    int    read; /* 1 read, 0 refused by the reader */
+    int    written;
+    int    code; /* cf_error.code: an int, compared as one */
+    char   message[512];
+    char*  bytes;
+    size_t n;
 } outcome;
 
 static void refused(outcome* o, const cf_error* err) {
@@ -278,8 +278,8 @@ static char* slurp(const char* path, size_t* n) {
     if (f == NULL) {
         return NULL;
     }
-    if (fseek(f, 0, SEEK_END) == 0 && (len = ftell(f)) >= 0 &&
-        fseek(f, 0, SEEK_SET) == 0) {
+    len = (fseek(f, 0, SEEK_END) == 0) ? ftell(f) : -1L;
+    if (len >= 0 && fseek(f, 0, SEEK_SET) == 0) {
         p = (char*)malloc((size_t)len + 1u);
         if (p != NULL && fread(p, 1u, (size_t)len, f) == (size_t)len) {
             p[len] = '\0';
