@@ -29,9 +29,14 @@ for h in build/tests/fuzz/fuzz_*; do
   # fuzz_seeds writes each corpus as files, seed_<reader> and
   # seed_<reader>_<kind> (seed_json_utf8, ...), not as a directory;
   # tests/fuzz writes fuzz_chain's as fuzz_chain_seed<n>.
-  seeds=$(cd build/tests/fuzz && ls -d "seed_$reader" seed_"$reader"_* "$name"_seed[0-9]* 2>/dev/null | grep -v '/' || true)
-  if [ -n "$seeds" ]; then
-    # shellcheck disable=SC2086 # one name a word: the names have no blanks
-    (cd build/tests/fuzz && zip -q -j "$OUT/${name}_seed_corpus.zip" $seeds)
+  seeds=()
+  for f in "build/tests/fuzz/seed_$reader" build/tests/fuzz/seed_"$reader"_* \
+    build/tests/fuzz/"$name"_seed[0-9]*; do
+    if [ -f "$f" ]; then
+      seeds+=("$f")
+    fi
+  done
+  if [ "${#seeds[@]}" -gt 0 ]; then
+    zip -q -j "$OUT/${name}_seed_corpus.zip" "${seeds[@]}"
   fi
 done
