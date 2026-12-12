@@ -279,3 +279,72 @@ if(CF_WITH_JSON AND CF_WITH_REAL)
     )
   endif()
 endif()
+
+# tinycbor-version.h.in reads PROJECT_VERSION_MAJOR and _MINOR: set in a
+# function, so that they are not the project's for the rest of the directory.
+function(cd_tinycbor_version in out)
+  set(PROJECT_VERSION_MAJOR 7)
+  set(PROJECT_VERSION_MINOR 1)
+  configure_file("${in}" "${out}")
+endfunction()
+
+# K-4c: the same bytes to ConfigForge's CBOR reader and to tinycbor, as
+# fuzz_jsondiff does for JSON; a difference that cbordiff.known does not
+# document aborts. tinycbor is the commit bench/compare/libraries.cmake pins,
+# in CF_DIFF_LIBS (above); the sources and the two headers it generates are
+# those of bench/compare/libs/tinycbor.cmake. Exploratory, as fuzz_jsondiff:
+# run by hand and nightly (the diffs job of ci.yml), never by ctest, but for
+# one deterministic case, the seed, which must pass.
+if(CF_WITH_CBOR AND CF_WITH_REAL)
+  if(CF_DIFF_LIBS AND EXISTS "${CF_DIFF_LIBS}/tinycbor/src/cborparser.c")
+    set(cd_gen "${CMAKE_CURRENT_BINARY_DIR}/gen_tinycbor")
+    file(MAKE_DIRECTORY "${cd_gen}")
+    configure_file("${CF_DIFF_LIBS}/tinycbor/src/tinycbor-export.h.in"
+                   "${cd_gen}/tinycbor-export.h" COPYONLY)
+    cd_tinycbor_version("${CF_DIFF_LIBS}/tinycbor/src/tinycbor-version.h.in"
+                        "${cd_gen}/tinycbor-version.h")
+    # tinycbor is its own C, instrumented as the harness is
+    add_library(
+      cf_diff_tinycbor STATIC
+      "${CF_DIFF_LIBS}/tinycbor/src/cborparser.c"
+      "${CF_DIFF_LIBS}/tinycbor/src/cborvalidation.c"
+      "${CF_DIFF_LIBS}/tinycbor/src/cborerrorstrings.c"
+      "${CF_DIFF_LIBS}/tinycbor/src/cborparser_dup_string.c"
+      "${CF_DIFF_LIBS}/tinycbor/src/cborparser_float.c")
+    set_target_properties(cf_diff_tinycbor PROPERTIES C_STANDARD 99)
+    target_include_directories(
+      cf_diff_tinycbor PUBLIC "${CF_DIFF_LIBS}/tinycbor/src" "${cd_gen}")
+    target_compile_definitions(cf_diff_tinycbor PUBLIC CBOR_STATIC_DEFINE)
+    configforge_apply_analysis(cf_diff_tinycbor)
+    # {"a": 1}; CMake cannot write a byte above 127, printf (this target is
+    # libFuzzer's, so POSIX) does
+    execute_process(COMMAND printf "\\241aa\\001"
+                    OUTPUT_FILE "${CMAKE_CURRENT_BINARY_DIR}/seed_cbordiff")
+    add_executable(fuzz_cbordiff cbordiff.c diff_known.c)
+    target_include_directories(fuzz_cbordiff
+                               PRIVATE ${CMAKE_SOURCE_DIR}/tests/conformance)
+    target_compile_definitions(
+      fuzz_cbordiff
+      PRIVATE "CD_KNOWN=\"${CMAKE_CURRENT_SOURCE_DIR}/cbordiff.known\"")
+    target_link_libraries(fuzz_cbordiff PRIVATE configforge_serialize
+                                                cf_diff_tinycbor)
+    # tinycbor's header needs stdbool: this one harness is C99
+    set_target_properties(fuzz_cbordiff PROPERTIES C_STANDARD 99)
+    configforge_apply_analysis(fuzz_cbordiff)
+    target_compile_options(fuzz_cbordiff PRIVATE -fsanitize=fuzzer)
+    target_link_options(fuzz_cbordiff PRIVATE -fsanitize=fuzzer)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_cbordiff")
+    add_test(
+      NAME fuzz.cbordiff.seed
+      COMMAND
+        fuzz_cbordiff
+        "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/cbordiff_seed_"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_cbordiff")
+    set_tests_properties(fuzz.cbordiff.seed PROPERTIES LABELS fuzz)
+  else()
+    message(
+      STATUS
+        "fuzz.cbordiff: no tinycbor in CF_DIFF_LIBS (scripts/bench/fetch.cmake), not built"
+    )
+  endif()
+endif()

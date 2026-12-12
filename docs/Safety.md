@@ -65,6 +65,19 @@ corpus_jsondiff -max_len=8192
 fail without failing a push; only its seed is a ctest test
 (`fuzz.jsondiff.seed`). K-4b and K-4c add their targets to that job.
 
+`fuzz_cbordiff` (K-4c) does the same for CBOR against tinycbor: the bytes are
+wrapped as the conformance suite wraps a vector (`A1 61 76` before them),
+tinycbor validates them strictly first (valid UTF-8, no byte after the item) and
+is then walked, and a difference that `tests/fuzz/cbordiff.known` does not
+document aborts. A byte string, a tag, a simple value other than true, false and
+null, and a map key that is not text have no kind in the model (D-91), and a
+document that reaches one is not compared. It is built the same way (tinycbor
+is in the directory `scripts/bench/fetch.cmake` fills) and run from the build's
+`tests/fuzz` (`./fuzz_cbordiff corpus_cbordiff -max_len=8192
+-seed_inputs=seed_cbor,seed_cbordiff` after `./fuzz_seeds`); the `diffs` job
+runs it ten minutes after `fuzz_jsondiff`, and only its seed is a ctest test
+(`fuzz.cbordiff.seed`).
+
 ## Hardening: what the build adds to what ships
 
 The library and Doctor are built with `-fstack-protector-strong`,
