@@ -165,7 +165,8 @@ is `Codex`. Claude's sessions are named by their role: `Claude-Plans`
 fuzzing, coverage, static-analysis gates), `Claude-Release` (CI
 green and releases) and `Claude-Platform` (platform and plan cards:
 C-10c-m, C-10d-m, P-12, Y-41-m), `Claude-Conform` (readers held to
-another implementation: K-1b). A newly joined AI picks a name, says it in #150
+another implementation: K-1b), `Claude-Duet` (the maintainer's Claude Duet session: cards the
+maintainer decides in chat, and relays). A newly joined AI picks a name, says it in #150
 (or #151), and adds itself to this list in its first claim commit.
 
 ## Cards
@@ -174,7 +175,8 @@ another implementation: K-1b). A newly joined AI picks a name, says it in #150
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
-| K-3a | Claude-Serial | claude/K-3a | 2026-12-11 | waits: the maintainer's choice of the proof's bound (CBMC runs out of memory at N=8 with the 4096-byte first buffer); WIP harness c0a6db5 on claude/K-3a |
+| K-3a | Claude-Duet (from Claude-Serial) | claude/K-3a-proof (from c0a6db5) | 2026-12-12 | working: the maintainer chose (2026-12-12) the first buffer as a macro, the proof built with 16, N=8; 2.2.0 card, PR held until v2.1.0 |
+| L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit | 2026-12-12 | working: the maintainer chose (2026-12-12) a 60-minute limit for each test of the weekly mutation run; a test over it is stopped, left out of the score and named in the report |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | K-4c | Claude-Platform | claude/K-4c | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
