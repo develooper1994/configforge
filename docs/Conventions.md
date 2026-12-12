@@ -252,6 +252,15 @@ declarations, and assert the build before believing the result.
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
 
+**A test asks for POSIX, never for GNU.** A test that needs `fork`,
+`waitpid` or `mmap` defines `_POSIX_C_SOURCE 200112L` (and
+`_DEFAULT_SOURCE` for `syscall`), as `test_fork.c` and `posix.c` do.
+`_GNU_SOURCE` also turns on glibc's C23 names, and glibc 2.43 makes
+`strstr` a `_Generic` macro there; `-pedantic` in C89 then refused
+`has()` inside `cf_test.h` on the ubuntu-26.04 runners while the local
+glibc 2.39 built it clean (Y-13-m, `test_share.c`). A GNU-only call,
+such as `memfd_create`, goes through `syscall` instead.
+
 ## Working practice
 
 Two rules earned during this work:

@@ -1656,4 +1656,265 @@ void cf_platform_wake_close(cf_platform_wake* w) {
 
 #endif /* CF_POSIX_WAKE == ... */
 
+/* ------------------------------------------------------------------ *
+ * A shared, read-only object for a child process (D-195)
+ * ------------------------------------------------------------------ */
+
+#if CF_WITH_IMAGE_SHARE && !defined(__wasi__)
+
+#include <sys/mman.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
+
+/* Linux and FreeBSD 13+: an anonymous memfd and its seals. glibc and musl
+   declare memfd_create, and define F_ADD_SEALS, only under _GNU_SOURCE,
+   which this file does not ask for (it would change strerror_r and more),
+   so on Linux the call is made by number and the constants are the
+   kernel's own, as fcntl(2) and memfd_create(2) give them. FreeBSD
+   declares both in its default namespace. */
+#if defined(__linux__)
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001u
+#endif
+#ifndef MFD_ALLOW_SEALING
+#define MFD_ALLOW_SEALING 0x0002u
+#endif
+#ifndef F_ADD_SEALS
+#define F_ADD_SEALS 1033 /* F_LINUX_SPECIFIC_BASE + 9 */
+#define F_GET_SEALS 1034 /* F_LINUX_SPECIFIC_BASE + 10 */
+#endif
+#ifndef F_SEAL_SEAL
+#define F_SEAL_SEAL 0x0001
+#define F_SEAL_SHRINK 0x0002
+#define F_SEAL_GROW 0x0004
+#define F_SEAL_WRITE 0x0008
+#endif
+#if defined(SYS_memfd_create)
+#define CF_SHARE_MEMFD 1
+static int share_memfd(void) {
+    return (int)syscall(SYS_memfd_create, "configforge",
+                        MFD_CLOEXEC | MFD_ALLOW_SEALING);
+}
+#endif
+#elif defined(__FreeBSD__) && defined(F_ADD_SEALS) && defined(MFD_ALLOW_SEALING)
+#define CF_SHARE_MEMFD 1
+static int share_memfd(void) {
+    return memfd_create("configforge", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+}
+#endif
+#ifndef CF_SHARE_MEMFD
+#define CF_SHARE_MEMFD 0
+#endif
+
+#if CF_SHARE_MEMFD
+#define CF_SHARE_SEALS (F_SEAL_SEAL | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE)
+#else
+/* The shm_open name's counter: process-wide, so two shares of one process
+   at one millisecond differ; a clash between threads is the EEXIST the
+   loop retries. */
+static unsigned long g_share_counter;
+#endif
+
+/* The object sized to `n` and filled through a writable shared mapping,
+   which works on every system here (macOS's shared memory takes no
+   write(2)); the mapping is gone before any seal, since F_SEAL_WRITE
+   refuses while one exists. 0, or the errno. */
+static int share_fill(int fd, const void* bytes, size_t n) {
+    void* p;
+
+    if (ftruncate(fd, (off_t)n) != 0) {
+        return errno;
+    }
+    p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (p == MAP_FAILED) {
+        return errno;
+    }
+    memcpy(p, bytes, n);
+    (void)munmap(p, n);
+    return 0;
+}
+
+static cf_bool share_fail(cf_error* err, int code) {
+    char why[CFI_ERRNO_TEXT_MAX];
+
+    return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "cannot share the image: %s",
+                        cfi_errno_text(code, why, sizeof why));
+}
+
+cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
+                                 cf_error* err) {
+    int fd;
+    int code;
+
+    if (handle == NULL || bytes == NULL || n == 0) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot share the image: there is nothing to share");
+    }
+#if CF_SHARE_MEMFD
+    fd = share_memfd();
+    if (fd < 0) {
+        return share_fail(err, errno);
+    }
+    code = share_fill(fd, bytes, n);
+    if (code == 0 && fcntl(fd, F_ADD_SEALS, CF_SHARE_SEALS) != 0) {
+        code = errno;
+    }
+    if (code != 0) {
+        (void)close(fd);
+        return share_fail(err, code);
+    }
+#else
+    {
+        char     name[32];
+        int      writer = -1;
+        unsigned tries;
+
+        for (tries = 0; tries < 8u && writer < 0; ++tries) {
+            (void)cf_fmt(name, sizeof name, "/cf-%x-%x-%x",
+                         (unsigned)((unsigned long)getpid() & 0xFFFFFFFFul),
+                         (unsigned)(++g_share_counter & 0xFFFFFFFFul),
+                         (unsigned)(cf_platform_now_ms() & 0xFFFFFFFFul));
+            writer = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0600);
+            if (writer < 0 && errno != EEXIST) {
+                return share_fail(err, errno);
+            }
+        }
+        if (writer < 0) {
+            return share_fail(err, EEXIST);
+        }
+        code = share_fill(writer, bytes, n);
+        /* The handle is a second, read-only descriptor of the object, and
+           the name goes at once: nobody can open it again, and the child
+           has no way to write. */
+        fd = (code == 0) ? shm_open(name, O_RDONLY, 0) : -1;
+        if (code == 0 && fd < 0) {
+            code = errno;
+        }
+        (void)shm_unlink(name);
+        (void)close(writer);
+        if (code != 0) {
+            return share_fail(err, code);
+        }
+    }
+#endif
+    *handle = (long)fd;
+    return CF_TRUE;
+}
+
+cf_bool cf_platform_share_map(long handle, const char** base, size_t* n,
+                              cf_error* err) {
+    struct stat st;
+    char        why[CFI_ERRNO_TEXT_MAX];
+    void*       p;
+    int         fd;
+
+    if (base == NULL || n == NULL || handle < 0 || handle > 0x7FFFFFFFL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: not a descriptor",
+                            (cf_i64)handle);
+    }
+    fd = (int)handle;
+    if (fstat(fd, &st) != 0) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: %s", (cf_i64)handle,
+                            cfi_errno_text(errno, why, sizeof why));
+    }
+#if CF_SHARE_MEMFD
+    /* A read-only descriptor alone is not enough: /proc/<pid>/fd reopens
+       it for writing. Only the seals say nobody can change it. */
+    {
+        int seals = fcntl(fd, F_GET_SEALS);
+
+        if (seals < 0 || (seals & CF_SHARE_SEALS) != CF_SHARE_SEALS) {
+            return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                                "cannot map image handle %I: it is not a sealed image",
+                                (cf_i64)handle);
+        }
+    }
+#else
+    {
+        int flags = fcntl(fd, F_GETFL);
+
+        if (flags < 0 || (flags & O_ACCMODE) != O_RDONLY) {
+            return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                                "cannot map image handle %I: it can be written",
+                                (cf_i64)handle);
+        }
+    }
+#endif
+    if (st.st_size <= 0) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: it is empty", (cf_i64)handle);
+    }
+    p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    if (p == MAP_FAILED) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: %s", (cf_i64)handle,
+                            cfi_errno_text(errno, why, sizeof why));
+    }
+    *base = (const char*)p;
+    *n    = (size_t)st.st_size;
+    return CF_TRUE;
+}
+
+void cf_platform_share_unmap(const char* base, size_t n) {
+    /* munmap takes a void*, the mapping is read-only: a union says so
+       without a cast that drops const. */
+    union {
+        const char* in;
+        void*       out;
+    } p;
+
+    if (base != NULL && n > 0) {
+        p.in = base;
+        (void)munmap(p.out, n);
+    }
+}
+
+void cf_platform_share_close(long handle) {
+    if (handle >= 0 && handle <= 0x7FFFFFFFL) {
+        (void)close((int)handle);
+    }
+}
+
+#else /* !CF_WITH_IMAGE_SHARE, or WASI, which has no shared mapping */
+
+#if CF_WITH_IMAGE_SHARE
+static const char posix_no_share[] =
+    "this platform cannot share an image; write it to a private file "
+    "(cf_platform_create_private) and pass the path";
+#else
+static const char posix_no_share[] =
+    "an image shared with a child process, and this build was compiled without "
+    "CF_WITH_IMAGE_SHARE";
+#endif
+
+cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
+                                 cf_error* err) {
+    (void)bytes;
+    (void)n;
+    (void)handle;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", posix_no_share);
+}
+
+cf_bool cf_platform_share_map(long handle, const char** base, size_t* n,
+                              cf_error* err) {
+    (void)handle;
+    (void)base;
+    (void)n;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", posix_no_share);
+}
+
+void cf_platform_share_unmap(const char* base, size_t n) {
+    (void)base;
+    (void)n;
+}
+
+void cf_platform_share_close(long handle) {
+    (void)handle;
+}
+
+#endif /* CF_WITH_IMAGE_SHARE */
+
 #endif /* CF_PLATFORM_POSIX */

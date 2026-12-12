@@ -96,13 +96,14 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_file.h`](#cf_fileh) - 7
 - [`cf_flatten.h`](#cf_flattenh) - 10
 - [`cf_image.h`](#cf_imageh) - 10
+- [`cf_image_share.h`](#cf_image_shareh) - 4
 - [`cf_iterate.h`](#cf_iterateh) - 5
 - [`cf_keyspace.h`](#cf_keyspaceh) - 37
 - [`cf_live.h`](#cf_liveh) - 18
 - [`cf_lock.h`](#cf_lockh) - 2
 - [`cf_log.h`](#cf_logh) - 1
 - [`cf_numeric.h`](#cf_numerich) - 15
-- [`cf_platform.h`](#cf_platformh) - 31
+- [`cf_platform.h`](#cf_platformh) - 35
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 6
@@ -3204,6 +3205,81 @@ Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https:
 Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
 an image source).
 
+## cf_image_share.h
+
+cf_image_share.h - a configuration's image shared with a child process
+(Y-13-m, D-195).
+
+The parent writes its configuration's image (cf_image.h) into an
+anonymous object nobody can change and hands the child its number; the
+child maps it read-only and reads it in place as a source, with no copy
+and no file. How the number reaches the child is the program's (an
+environment variable, as LISTEN_FDS does; SCM_RIGHTS; on Windows
+PROC_THREAD_ATTRIBUTE_HANDLE_LIST in its own CreateProcess): the
+library starts no process. The child must be built with the same
+definitions, as for any image: the image does not carry the contract.
+
+Linux and FreeBSD seal the object (write, shrink, grow, seal) and the
+child refuses one without all four seals: a read-only descriptor alone
+can be reopened for writing through /proc. macOS and the other BSDs
+hand over a read-only descriptor of a shared memory object whose name
+is already gone, and Windows a section handle duplicated with read
+access only; the child refuses one that could write. The descriptor is
+close-on-exec (D-190): a program that execs the child clears the flag
+on that one descriptor first.
+
+Behind CF_WITH_IMAGE_SHARE, off by default (on in the server and full
+profiles). Without it, and on a platform with none of these, the
+functions stay and refuse with CF_E_CAPABILITY, saying what to do
+instead: the Guide's recipe 4, the image in a private file.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_image_share_create(const struct cf_config* c, unsigned flags, cf_image_share* out, cf_error* err);
+```
+
+Implementation: [`cf_image_share_create` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L22).
+
+Parent: the image of `c` in a sealed, read-only shared object; its
+number in out->handle, for the program to hand to the child and then
+close with cf_image_share_close. `flags` is 0 (CF_E_CAPABILITY,
+"unknown flags 0x..", otherwise).
+Guarantee: strong. `out` is written only on success; nothing is left
+open on failure.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_image_share_map(cf_image_share* s, long handle, cf_error* err);
+```
+
+Implementation: [`cf_image_share_map` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L67).
+
+Child: map `handle` read-only, refusing it unsealed or writable, and
+check the image as cf_image_open does. s->base and s->n then hold the
+mapping, until cf_image_share_close.
+Guarantee: strong. `s` is written only on success; nothing is left
+mapped on failure, and the handle stays the caller's.
+
+```c
+CF_API void cf_image_share_close(cf_image_share* s);
+```
+
+Implementation: [`cf_image_share_close` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L91).
+
+The mapping undone and the handle closed; `s` back to
+CF_IMAGE_SHARE_INIT's values. NULL does nothing.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_image_share_source(cf_source* src, const char* name, int rank, const cf_image_share* s, void* state, size_t state_size);
+```
+
+Implementation: [`cf_image_share_source` (lib/config/src/bridge/image_share.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image_share.c#L106).
+
+A source over a mapped share, as cf_source_image_mem's over memory: the
+share must stay mapped while any configuration read from it lives.
+`state` holds cf_source_image_state_size() bytes.
+Guarantee: strong. The arguments are checked before `src` or `state` is
+touched; CF_FALSE leaves both as they were.
+
 ## cf_iterate.h
 
 cf_iterate.h - walking a prefix.
@@ -4629,6 +4705,36 @@ CF_API int cf_platform_create_private(const char* path, cf_error* err);
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
 Implementation: [`cf_platform_create_private` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L127), [`cf_platform_create_private` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L807), [`cf_platform_create_private` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L273).
+
+### A shared, read-only object for a child process (D-195)
+
+The bytes of a configuration's image in an object another process can
+map and nobody can change. Linux and FreeBSD: an anonymous memfd with
+all four seals (write, shrink, grow, seal), so that even a descriptor
+reopened through /proc maps nothing writable. macOS and the other BSDs,
+which have no seals: a POSIX shared memory object opened a second time
+read-only, whose name is unlinked at once; the read-only descriptor is
+the one handed over. Windows: an unnamed section, duplicated with
+FILE_MAP_READ access only. *handle is the descriptor, or the HANDLE's
+value; the program hands it to the child it starts (an environment
+variable, SCM_RIGHTS, PROC_THREAD_ATTRIBUTE_HANDLE_LIST) and closes it
+with cf_platform_share_close.
+
+cf_platform_share_map maps a handle read-only, refusing one that is not
+sealed (Linux, FreeBSD) or that could write (elsewhere). Without
+CF_WITH_IMAGE_SHARE, and on a platform with none of these, both refuse
+with CF_E_CAPABILITY and say what to do instead.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_platform_share_map(long handle, const char** base, size_t* n, cf_error* err);
+CF_API void cf_platform_share_unmap(const char* base, size_t n);
+CF_API void cf_platform_share_close(long handle);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cf_platform_share_create` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L224), [`cf_platform_share_create` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1745), [`cf_platform_share_create` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1121), [`cf_platform_share_map` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L232), [`cf_platform_share_map` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1805), [`cf_platform_share_map` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1161), [`cf_platform_share_unmap` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L240), [`cf_platform_share_unmap` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1861), [`cf_platform_share_unmap` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1200), [`cf_platform_share_close` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L245), [`cf_platform_share_close` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1875), [`cf_platform_share_close` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1207).
 
 ### A handle to wait on (D-35, option 3)
 
@@ -6654,7 +6760,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L116), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L120), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L147).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L119), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L123), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L150).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -6669,7 +6775,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L128).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L131).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

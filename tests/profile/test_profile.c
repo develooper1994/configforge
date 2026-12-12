@@ -8,14 +8,23 @@ int main(int argc, char** argv) {
     static const struct {
         const char* name;
         int         enabled;
-    } features[] = {{"ini", CF_WITH_INI},         {"json", CF_WITH_JSON},
-                    {"toml", CF_WITH_TOML},       {"properties", CF_WITH_PROPERTIES},
-                    {"cbor", CF_WITH_CBOR},       {"tlv", CF_WITH_TLV},
-                    {"compose", CF_WITH_COMPOSE}, {"xml", CF_WITH_XML},
-                    {"yaml", CF_WITH_YAML},       {"sqlite", CF_WITH_SQLITE},
-                    {"real", CF_WITH_REAL},       {"dir", CF_WITH_DIR},
-                    {"dotenv", CF_WITH_DOTENV},   {"preferences", CF_WITH_PREFERENCES},
-                    {"emit", CF_WITH_EMIT},       {"image", CF_WITH_IMAGE},
+    } features[] = {{"ini", CF_WITH_INI},
+                    {"json", CF_WITH_JSON},
+                    {"toml", CF_WITH_TOML},
+                    {"properties", CF_WITH_PROPERTIES},
+                    {"cbor", CF_WITH_CBOR},
+                    {"tlv", CF_WITH_TLV},
+                    {"compose", CF_WITH_COMPOSE},
+                    {"xml", CF_WITH_XML},
+                    {"yaml", CF_WITH_YAML},
+                    {"sqlite", CF_WITH_SQLITE},
+                    {"real", CF_WITH_REAL},
+                    {"dir", CF_WITH_DIR},
+                    {"dotenv", CF_WITH_DOTENV},
+                    {"preferences", CF_WITH_PREFERENCES},
+                    {"emit", CF_WITH_EMIT},
+                    {"image", CF_WITH_IMAGE},
+                    {"image-share", CF_WITH_IMAGE_SHARE},
                     {"report", CF_WITH_REPORT}};
     static const struct {
         const char* name;

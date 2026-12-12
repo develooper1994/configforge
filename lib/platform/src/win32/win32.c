@@ -1102,4 +1102,145 @@ int cf_platform_preferences_walk(const char* domain, cf_arena* arena,
     return -1;
 }
 
+/* ------------------------------------------------------------------ *
+ * A shared, read-only object for a child process (D-195)
+ *
+ * An unnamed section filled through a writable view, then a duplicate of
+ * its handle with FILE_MAP_READ access only, inheritable so that the
+ * program can list it in PROC_THREAD_ATTRIBUTE_HANDLE_LIST; the section's
+ * own handle is closed. Never a named object: a name is something any
+ * process of the session can open.
+ * ------------------------------------------------------------------ */
+
+#if CF_WITH_IMAGE_SHARE
+
+static HANDLE win32_share_handle(long handle) {
+    return (HANDLE)(INT_PTR)handle;
+}
+
+cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
+                                 cf_error* err) {
+    HANDLE section;
+    HANDLE reader = NULL;
+    void*  view;
+    DWORD  code;
+
+    if (handle == NULL || bytes == NULL || n == 0) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot share the image: there is nothing to share");
+    }
+    section = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE,
+                                 (DWORD)(((cf_u64)n >> 32) & 0xFFFFFFFFu),
+                                 (DWORD)((cf_u64)n & 0xFFFFFFFFu), NULL);
+    if (section == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot share the image: error %u",
+                            (unsigned)GetLastError());
+    }
+    view = MapViewOfFile(section, FILE_MAP_WRITE, 0, 0, n);
+    if (view == NULL) {
+        code = GetLastError();
+        (void)CloseHandle(section);
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot share the image: error %u", (unsigned)code);
+    }
+    memcpy(view, bytes, n);
+    (void)UnmapViewOfFile(view);
+    if (!DuplicateHandle(GetCurrentProcess(), section, GetCurrentProcess(), &reader,
+                         FILE_MAP_READ, TRUE, 0)) {
+        code = GetLastError();
+        (void)CloseHandle(section);
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot share the image: error %u", (unsigned)code);
+    }
+    (void)CloseHandle(section);
+    *handle = (long)(INT_PTR)reader;
+    return CF_TRUE;
+}
+
+cf_bool cf_platform_share_map(long handle, const char** base, size_t* n,
+                              cf_error* err) {
+    MEMORY_BASIC_INFORMATION info;
+    void*                    view;
+
+    if (base == NULL || n == NULL || handle == 0 || handle == -1) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: not a handle", (cf_i64)handle);
+    }
+    /* A handle that can map a writable view is refused: the child is
+       given nothing it could change. */
+    view = MapViewOfFile(win32_share_handle(handle), FILE_MAP_WRITE, 0, 0, 0);
+    if (view != NULL) {
+        (void)UnmapViewOfFile(view);
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: it can be written",
+                            (cf_i64)handle);
+    }
+    view = MapViewOfFile(win32_share_handle(handle), FILE_MAP_READ, 0, 0, 0);
+    if (view == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: error %u", (cf_i64)handle,
+                            (unsigned)GetLastError());
+    }
+    if (VirtualQuery(view, &info, sizeof info) == 0) {
+        DWORD code = GetLastError();
+
+        (void)UnmapViewOfFile(view);
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "cannot map image handle %I: error %u", (cf_i64)handle,
+                            (unsigned)code);
+    }
+    /* The view's size, a whole number of pages: the image says its own
+       length, and cf_image_open takes a buffer at least that long. */
+    *base = (const char*)view;
+    *n    = (size_t)info.RegionSize;
+    return CF_TRUE;
+}
+
+void cf_platform_share_unmap(const char* base, size_t n) {
+    (void)n;
+    if (base != NULL) {
+        (void)UnmapViewOfFile(base);
+    }
+}
+
+void cf_platform_share_close(long handle) {
+    if (handle != 0 && handle != -1) {
+        (void)CloseHandle(win32_share_handle(handle));
+    }
+}
+
+#else /* !CF_WITH_IMAGE_SHARE */
+
+static const char win32_no_share[] =
+    "an image shared with a child process, and this build was compiled without "
+    "CF_WITH_IMAGE_SHARE";
+
+cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
+                                 cf_error* err) {
+    (void)bytes;
+    (void)n;
+    (void)handle;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", win32_no_share);
+}
+
+cf_bool cf_platform_share_map(long handle, const char** base, size_t* n,
+                              cf_error* err) {
+    (void)handle;
+    (void)base;
+    (void)n;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "%s", win32_no_share);
+}
+
+void cf_platform_share_unmap(const char* base, size_t n) {
+    (void)base;
+    (void)n;
+}
+
+void cf_platform_share_close(long handle) {
+    (void)handle;
+}
+
+#endif /* CF_WITH_IMAGE_SHARE */
+
 #endif /* CF_PLATFORM_WIN32 */
