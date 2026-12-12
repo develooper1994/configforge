@@ -316,6 +316,31 @@ static void each_document(const cf_codec* c, const char* text, size_t n,
     }
 }
 
+/* One word of a manifest line into out, always ended: 0 when the line
+   has no word left or the word does not fit. A hand split, not sscanf
+   with %15s: MSVC /analyze cannot see that sscanf ends the buffer
+   (C6054), and here every write and its end are in plain view. */
+static int next_word(const char** p, char* out, size_t cap) {
+    const char* s = *p;
+    size_t      n = 0;
+
+    while (*s == ' ' || *s == '\t') {
+        ++s;
+    }
+    while (*s != '\0' && *s != ' ' && *s != '\t') {
+        if (cap - 1u - n == 0u) {
+            out[0] = '\0';
+            return 0;
+        }
+        out[n] = *s;
+        ++n;
+        ++s;
+    }
+    out[n] = '\0';
+    *p     = s;
+    return n != 0u;
+}
+
 static void test_fixtures(void) {
     static const char* const data[] = {
         "tests/codec/data/bad1254.ini",     "tests/codec/data/u16le.json",
@@ -332,11 +357,12 @@ static void test_fixtures(void) {
     for (line = strtok(manifest, "\n"); line != NULL; line = strtok(NULL, "\n")) {
         char            format[32], path[256], mode[16];
         const cf_codec* c;
+        const char*     at = line;
         char*           text;
         size_t          n = 0;
 
-        if (line[0] == '#' ||
-            sscanf(line, "%31s %255s %15s", format, path, mode) != 3) {
+        if (line[0] == '#' || !next_word(&at, format, sizeof format) ||
+            !next_word(&at, path, sizeof path) || !next_word(&at, mode, sizeof mode)) {
             continue;
         }
         c = cf_codec_by_name(format);
