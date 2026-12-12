@@ -161,6 +161,13 @@ static void test_refuses(void) {
     refused("x = 1_\n", "malformed", "a trailing underscore");
     refused("x = +0x1\n", "no sign", "a sign on a hexadecimal integer");
     refused("x = 1x\n", "malformed", "a letter after the digits");
+    /* The limit is a number's text (CF_VALUE_TEXT_MAX + 7 bytes), not its form. */
+    refused("x = 1.00000000000000000000000000000000000000000000000000000000\n",
+            "too many digits", "a float of 58 digits past the digit buffer");
+    refused("x = 100000000000000000000000000000000000000000000000000000000\n",
+            "too many digits", "an integer of 57 digits past the digit buffer");
+    refused("x = 1.5e00000000000000000000000000000000000000000000000000001\n",
+            "too many digits", "an exponent past the digit buffer");
     /* What TOML 1.0 says a document is made of. */
     refused("x = 1 # a\x01"
             "b\n",

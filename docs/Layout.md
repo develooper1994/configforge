@@ -28,9 +28,9 @@ hand.
 | escape | `yamlparse.c` | `yp_escape` | 21 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | number | `json.c` | `js_number_value` | 27 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
 | number | `json.c` | `js_number` | 55 | - | keep (JSON's number grammar) |
-| number | `toml.c` | `toml_digits` | 23 | `cf_text_hex_value` | keep (underscores between digits, TOML's grammar) |
+| number | `toml.c` | `toml_digits` | 25 | `cf_text_hex_value` | keep (underscores between digits, TOML's grammar) |
 | number | `toml.c` | `toml_fixed` | 13 | - | keep (fixed-width date and time digits) |
-| number | `toml.c` | `toml_number` | 126 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
+| number | `toml.c` | `toml_number` | 139 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
 | number | `yaml.c` | `yaml_fy_version_ok` | 28 | - | keep (a library version, not a configuration number; inline) |
 | space | `json.c` | `js_space` | 9 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_blank` | 3 | `cf_text_blanks` | shared |
@@ -52,7 +52,7 @@ hand.
 | --- | ---: | ---: | ---: |
 | utf8 | 5 | 204 | 0 |
 | escape | 3 | 80 | 1 |
-| number | 6 | 272 | 0 |
+| number | 6 | 287 | 0 |
 | space | 12 | 114 | 1 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->

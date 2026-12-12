@@ -13,6 +13,11 @@
 # document, the lines differ) is a byte string, 3 bytes at least, that the
 # input contains. Escapes: \n \t \\ and \xHH.
 #
+# A rule whose side is leap-second or float-underflow has the key - and
+# is judged by the harness (tomldiff.c), because the refusal message is
+# shared with real errors: it covers a refusal of tomlc17 only when the
+# input holds the case it names.
+#
 # Each class's input is a case of the tomldiff run in
 # lib/config/tests/test_reader_corpus.c.
 cf-refuses	is not valid UTF-8	ConfigForge is right: TOML 1.1 says a TOML file must be a valid UTF-8 encoded Unicode document, and the reader refuses what is not (the encoding check, lib/text/src/encoding.c); tomlc17 reads the bytes unchecked (its check_utf8 option is off by default). Found by the fuzzer, 2026-12-11, with `name = "caf\xe9"`
@@ -20,3 +25,6 @@ cf-refuses	an array of tables reopened after another table	to fix: TOML 1.1 lets
 lib-refuses	too many key parts	tomlc17 is the one limited: TOML 1.1 sets no limit on the parts of a dotted key, and the reader takes as many as CF_MAX_DEPTH allows; tomlc17 stops at KEYPARTMAX (10) parts. ConfigForge is right as far as the specification goes; the limit is tomlc17's. Found by the fuzzer, 2026-12-11, with a key of 11 parts
 lib-refuses	timestamp too long	ConfigForge is right: TOML 1.1 sets no length on the fraction of a time (precision beyond what an implementation holds may be truncated), and the reader takes it; tomlc17 copies a timestamp into a buffer of LITBUF_SIZE bytes and refuses a longer one. Found by the fuzzer, 2026-12-11, with a time of 8 and a fraction of 130 digits
 cf-refuses	the key is too long	ConfigForge is right to refuse what its types cannot hold (D-82): TOML 1.1 sets no length on a key, and a key holds CF_KEY_MAX - 1 bytes at most (255 by default); tomlc17 takes any length. The message is the reader's for a key past that budget, wherever it stands. Found by the fuzzer, 2026-12-11, with a bare key of 300 bytes
+cf-refuses	too many digits	ConfigForge is right to refuse what its types cannot hold (D-82): TOML 1.1 sets no length on a number's digits, and the reader's number buffer holds 39 bytes of a number's text (CF_VALUE_TEXT_MAX + 7, docs/Limits.md); tomlc17 reads a longer float. Found by the fuzzer, 2026-12-12, with a float of 60 digits
+leap-second	-	ConfigForge is right: TOML allows second 60 (leap second, toml.abnf time-second); tomlc17 refuses it as `invalid time`, which every bad time shares, so the harness judges: the rule covers a refusal only when the input holds a time of second 60 (td_leap_second). Found by the fuzzer, 2026-12-12, with `t = 08:08:60.4064`
+float-underflow	-	ConfigForge is right: TOML floats are IEEE 754 binary64, whose conversion rounds a decimal below its range to a subnormal or zero (ConfigForge reads down to 10^-400); tomlc17 refuses it as `error parsing float` (strtod ERANGE), which every bad float shares, so the harness judges: the rule covers a refusal only when the input holds a float whose value is under the smallest normal double (td_float_underflow). Found by the fuzzer, 2026-12-12, with `t = 1e-331`

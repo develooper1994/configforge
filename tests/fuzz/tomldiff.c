@@ -28,6 +28,9 @@
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 
+#include <errno.h>
+#include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,6 +51,92 @@ enum { TD_LIB_REFUSES, TD_CF_REFUSES, TD_VALUES, TD_SIDES };
 static const char* const g_sides[TD_SIDES] = {"lib-refuses", "cf-refuses", "values"};
 
 static dk_known g_known;
+/* The judged sides, named in the rule file with the key `-`: the harness
+   decides from the input whether the case is theirs (td_leap_second,
+   td_float_underflow), as yamldiff.c does for its scan sides. */
+static cf_bool g_leap_second;
+static cf_bool g_float_underflow;
+
+static cf_bool td_judged_side(const char* side, const char* key, unsigned line) {
+    cf_bool* flag;
+
+    if (strcmp(side, "leap-second") == 0) {
+        flag = &g_leap_second;
+    } else if (strcmp(side, "float-underflow") == 0) {
+        flag = &g_float_underflow;
+    } else {
+        return CF_FALSE;
+    }
+    if (strcmp(key, "-") != 0) {
+        dk_die(&g_known, "the key of a judged side is -", line);
+    }
+    *flag = CF_TRUE;
+    return CF_TRUE;
+}
+
+/* Whether the input holds a time whose seconds are 60: `dd:dd:60` not
+   followed by a digit. TOML's time-second allows 00-60 (a leap second). */
+static cf_bool td_leap_second(const unsigned char* d, size_t n) {
+    size_t i;
+
+    for (i = 0; i + 8 <= n; ++i) {
+        if (d[i + 2] == ':' && d[i + 5] == ':' && d[i + 6] == '6' && d[i + 7] == '0' &&
+            d[i] >= '0' && d[i] <= '9' && d[i + 1] >= '0' && d[i + 1] <= '9' &&
+            d[i + 3] >= '0' && d[i + 3] <= '9' && d[i + 4] >= '0' && d[i + 4] <= '9' &&
+            (i + 8 == n || d[i + 8] < '0' || d[i + 8] > '9')) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
+/* Whether the input holds a float (a run of digits, `_`, `.`, `+`, `-`
+   with an `e` or `E`) whose value is not zero but below the smallest
+   normal double, so that strtod reports a range error and a value under
+   DBL_MIN: the decimal exponent underflows binary64. */
+static cf_bool td_float_underflow(const unsigned char* d, size_t n) {
+    size_t i = 0;
+
+    while (i < n) {
+        char   t[96];
+        size_t m = 0;
+        size_t j = i;
+
+        while (j < n && (d[j] == '_' || d[j] == '.' || d[j] == '+' || d[j] == '-' ||
+                         d[j] == 'e' || d[j] == 'E' || (d[j] >= '0' && d[j] <= '9'))) {
+            if (d[j] != '_' && m + 1 < sizeof t) {
+                t[m++] = (char)d[j];
+            }
+            ++j;
+        }
+        if (j > i) {
+            double v;
+            char*  end;
+
+            t[m]  = '\0';
+            errno = 0;
+            v     = strtod(t, &end);
+            if (errno == ERANGE && *end == '\0' && fabs(v) < DBL_MIN &&
+                strpbrk(t, "eE") != NULL) {
+                return CF_TRUE;
+            }
+        }
+        i = (j > i) ? j : i + 1u;
+    }
+    return CF_FALSE;
+}
+
+/* Whether a judged side covers the refusal of tomlc17 with message `msg`. */
+static cf_bool td_judged(const unsigned char* d, size_t n, const char* msg) {
+    if (g_leap_second && strstr(msg, "invalid time") != NULL && td_leap_second(d, n)) {
+        return CF_TRUE;
+    }
+    if (g_float_underflow && strstr(msg, "error parsing float") != NULL &&
+        td_float_underflow(d, n)) {
+        return CF_TRUE;
+    }
+    return CF_FALSE;
+}
 /* The dotted key of the value being written. */
 typedef struct td_path {
     char   p[TD_PATH_MAX];
@@ -685,7 +774,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     int                  side = -1;
 
     if (!g_known.loaded) {
-        dk_load(&g_known, "tomldiff", TD_KNOWN, g_sides, TD_SIDES, TD_VALUES, NULL);
+        dk_load(&g_known, "tomldiff", TD_KNOWN, g_sides, TD_SIDES, TD_VALUES,
+                td_judged_side);
     }
     if (size > sizeof in) {
         size = sizeof in;
@@ -708,8 +798,9 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     } else if (a_ok && (a.n != b.n || memcmp(a.b, b.b, a.n) != 0)) {
         side = TD_VALUES;
     }
-    if (side >= 0 && !dk_covered(&g_known, side, in, size,
-                                 (side == TD_LIB_REFUSES) ? bm : ae.message)) {
+    if (side >= 0 && !(side == TD_LIB_REFUSES && td_judged(in, size, bm)) &&
+        !dk_covered(&g_known, side, in, size,
+                    (side == TD_LIB_REFUSES) ? bm : ae.message)) {
         td_report(g_sides[side], in, size, a_ok, &a, ae.message, b_ok, &b, bm);
         abort();
     }

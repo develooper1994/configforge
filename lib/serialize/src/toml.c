@@ -875,18 +875,24 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
     return CF_TRUE;
 }
 
+/* The number buffer holds CF_VALUE_TEXT_MAX + 7 bytes of a number's text; a
+   longer one is refused by this name, apart from a malformed one. */
+#define TOML_TOO_MANY "malformed number: too many digits"
+
 /* One run of digits in `base`, as the TOML 1.0 ABNF writes it: a digit,
    then digits each optionally after one underscore - so an underscore
    only ever stands between two digits. Appended to buf without the
    underscores; false when there is no digit, or an underscore is not
    between two. */
-static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t* n) {
+static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t* n,
+                           cf_bool* full) {
     cf_bool any = CF_FALSE;
 
     for (;;) {
         int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
         if (d >= 0 && d < base) {
             if (*n + 1 >= cap) {
+                *full = CF_TRUE;
                 return CF_FALSE;
             }
             buf[(*n)++] = *s->p++;
@@ -1021,6 +1027,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* the digits of either kind */
     size_t      n       = 0;
     cf_bool     is_real = CF_FALSE;
+    cf_bool     full    = CF_FALSE; /* the digits outgrew buf */
     int         base    = 10;
 
     *textual = CF_FALSE;
@@ -1056,12 +1063,18 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         }
         base = (s->p[1] == 'x') ? 16 : (s->p[1] == 'o') ? 8 : 2;
         s->p += 2;
-        if (!toml_digits(s, base, buf, sizeof buf, &n)) {
+        if (!toml_digits(s, base, buf, sizeof buf, &n, &full)) {
+            if (full) {
+                return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
+            }
             return toml_fail(s, start, CF_REASON_NUMBER, "malformed integer");
         }
     } else {
         size_t first = n;
-        if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+        if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
+            if (full) {
+                return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
+            }
             return toml_fail(s, start, n == 0 ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
                              (n == 0) ? "expected a value" : "malformed number");
         }
@@ -1077,7 +1090,10 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         if (s->p < s->end && *s->p == '.') {
             is_real  = CF_TRUE;
             buf[n++] = *s->p++;
-            if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+            if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
+                if (full) {
+                    return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
+                }
                 return toml_fail(s, start, CF_REASON_NUMBER,
                                  "malformed number: no digit after the point");
             }
@@ -1088,7 +1104,10 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
             if (s->p < s->end && (*s->p == '+' || *s->p == '-') && n + 1 < sizeof buf) {
                 buf[n++] = *s->p++;
             }
-            if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+            if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
+                if (full) {
+                    return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
+                }
                 return toml_fail(s, start, CF_REASON_NUMBER,
                                  "malformed number: no digit in the exponent");
             }
