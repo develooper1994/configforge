@@ -2352,11 +2352,11 @@
 - value_refused 549-558
 - entry_flags 562-589
 - compare 591-622
-- usage 624-629
-- write_drift 636-677
-- drift 680-777
-- run_all 779-802
-- main 804-883
+- usage 624-630
+- write_drift 639-693
+- drift 697-804
+- run_all 806-847
+- main 849-928
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 47-72

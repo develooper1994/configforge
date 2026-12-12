@@ -15,6 +15,10 @@ function(check expected stdout stderr)
   if(out MATCHES "SENTINEL" OR err MATCHES "SENTINEL")
     message(FATAL_ERROR "diff exposed a value or input path")
   endif()
+  # Set by the --all --schema cases: a value or a bound of the contract.
+  if(DEFINED forbid AND out MATCHES "${forbid}")
+    message(FATAL_ERROR "diff ${ARGN} printed a value or a bound: [${out}]")
+  endif()
   if(NOT "${rc}" STREQUAL "${expected}"
      OR NOT out STREQUAL stdout
      OR NOT err STREQUAL stderr)
@@ -108,7 +112,7 @@ check(
 
 set(usage "usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] ")
 string(APPEND usage "[--schema SCHEMA] [--] LEFT RIGHT\n")
-string(APPEND usage "       configforge diff --all [--as FORMAT] [--] FILE...\n")
+string(APPEND usage "       configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] FILE...\n")
 check(0 "${usage}" "" --help)
 check(2 "" "${usage}")
 check(2 "" "${usage}" a.json)
@@ -656,9 +660,69 @@ foreach(n RANGE 1 1025)
   list(APPEND many h1.json)
 endforeach()
 check(2 "" "diff: at least 2 and at most 1024 files\n" --all ${many})
-check(2 "" "${usage}" --all --schema x h1.json h2.json)
 check(2 "" "${usage}" --all --as-left json h1.json h2.json)
 check(2 "" "${usage}" --all --as-right json h1.json h2.json)
 check(2 "" "${usage}" --all --as json --as json h1.json h2.json)
 check(2 "" "${usage}" h1.json --all h2.json)
 check(2 "" "${usage}" --as json --all h1.json h2.json)
+
+# --all --schema: which files hold a value the contract refuses, and whether
+# the key is secret (C-12, D-247); positions only, never a value or a bound.
+file(COPY "${CMAKE_CURRENT_LIST_DIR}/units.schema.json" DESTINATION "${WORK}")
+function(sfiles)
+  set(n 0)
+  foreach(body IN LISTS ARGN)
+    math(EXPR n "${n} + 1")
+    if(body STREQUAL "")
+      file(WRITE "${WORK}/s${n}.json" "{\"note\":\"SENTINEL\"}")
+    else()
+      file(WRITE "${WORK}/s${n}.json" "{${body},\"note\":\"SENTINEL\"}")
+    endif()
+  endforeach()
+endfunction()
+set(s s1.json s2.json s3.json s4.json s5.json)
+set(contract --all --schema units.schema.json)
+set(forbid "1000|9999|65535|70000|3600|25h|trace")
+set(p8080 "\"port\":8080")
+set(p70000 "\"port\":70000")
+sfiles("${p8080}" "${p8080}" "${p70000}" "${p8080}" "${p8080}")
+check(1 "drift\t$[\"port\"]\t3\t1,2,4,5\tout-of-range=3\n" "" ${contract} ${s})
+check(1 "drift\t$[\"port\"]\t3\t1,2,4,5\n" "" --all ${s})
+sfiles("${p8080}" "${p8080}" "${p70000}" "${p8080}" "${p70000}")
+check(1 "drift\t$[\"port\"]\t3,5\t1,2,4\tout-of-range=3,5\n" "" ${contract} ${s})
+sfiles("\"password\":\"SENTINEL-1\"" "\"password\":\"SENTINEL-2\""
+       "\"password\":\"SENTINEL-3\"" "\"password\":\"SENTINEL-4\""
+       "\"password\":\"SENTINEL-5\"")
+check(1 "drift\t$[\"password\"]\t1\t2\t3\t4\t5\tsecret\n" "" ${contract} ${s})
+check(1 "drift\t$[\"password\"]\t1\t2\t3\t4\t5\n" "" --all ${s})
+sfiles("\"pin\":1111" "\"pin\":12" "\"pin\":3333" "\"pin\":4444" "\"pin\":5555")
+check(1 "drift\t$[\"pin\"]\t1\t2\t3\t4\t5\tout-of-range=2\tsecret\n" ""
+      ${contract} ${s})
+sfiles("\"timeout\":\"3600s\"" "\"timeout\":\"3600s\"" "\"timeout\":\"1h\""
+       "\"timeout\":\"1h\"" "\"timeout\":\"25h\"")
+check(1 "drift\t$[\"timeout\"]\t5\t1,2,3,4\tout-of-range=5\n" "" ${contract} ${s})
+check(1 "drift\t$[\"timeout\"]\t5\t1,2\t3,4\n" "" --all ${s})
+sfiles("\"level\":\"info\",\"other\":1" "\"level\":\"info\",\"other\":2"
+       "\"level\":\"trace\",\"other\":3" "\"level\":\"info\",\"other\":4"
+       "\"level\":\"info\",\"other\":5")
+check(
+  1
+  "drift\t$[\"level\"]\t3\t1,2,4,5\tout-of-range=3\ndrift\t$[\"other\"]\t1\t2\t3\t4\t5\n"
+  ""
+  ${contract}
+  ${s})
+sfiles("${p8080}" "${p8080}" "${p70000}" "${p8080}" "")
+check(1 "drift\t$[\"port\"]\t3\t-5\t1,2,4\tout-of-range=3\n" "" ${contract} ${s})
+check(1 "drift\t$[\"port\"]\t3\t-5\t1,2,4\n" "" --all ${s})
+# Every file agrees, all out of range: not drift (gen check's question).
+sfiles("${p70000}" "${p70000}" "${p70000}" "${p70000}" "${p70000}")
+check(0 "" "" ${contract} ${s})
+unset(forbid)
+check(2 "" "${usage}" --all --schema units.schema.json --schema units.schema.json
+      s1.json s2.json)
+check(2 "" "${usage}" --all --schema)
+# The contract is read before any file: a refused one stops the run.
+check(2 "" "diff: schema refused: cannot open 'missing.json'\n" --all --schema
+      missing.json s1.json s2.json)
+check(2 "" "diff: schema refused: cannot open 'missing.json'\n" --all --schema
+      missing.json s1.json missing-input.json)

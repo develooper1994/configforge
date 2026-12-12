@@ -1136,8 +1136,9 @@ from parts that exist:
   source kinds and `--files-from` to read a list of reports.
   `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
   over N configuration files; ~~the Python binding~~
-  ([C-4c](plan/C-change.md#c-4c)) is done. What is left ([C-12](plan/C-change-2.md#c-12)): checking drift
-  against the contract.
+  ([C-4c](plan/C-change.md#c-4c)) is done, and with `--schema` it says
+  which files hold a value the contract refuses and whether the key is
+  secret ([C-12](plan/C-change-2.md#c-12), D-247).
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)
