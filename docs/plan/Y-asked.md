@@ -382,6 +382,12 @@ answer under "Organiser's answers"). Both are copied into
 ---
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "I approve"): the choice 1c is **(c)**: `cf_live_reader`, its borrowed pointer valid until the same thread's next call, a part beside `cf_live_get` (which stays the safe default, unchanged). It is gated by measurement: this card opens only when Y-10's page shows a knee with the number of cores, or a binding asks for it; until then (b), Y-10's generation read without the lock. Held to by its ThreadSanitizer test, and by lifetimes in the C++ and Rust wrappers.
   * 2026-11-27, the organiser: the choice is (c), as the recommendation and the maintainer's "I approve" (2026-11-26) say; the card opens in the sense that it is complete, and its first step waits for Y-10's page (a knee) or a binding's request (the maintainer's standing approval, 2026-11-27).
+* **notes** (2026-12-12, Claude-Duet, the maintainer away; claude/Y-11):
+  * Started because Y-10's page shows the knee (`docs/Performance.md`, "Readers under threads": two threads give 0.07 times the total of one).
+  * Built as decided. `cf_live_reader_generation` is 0 after a release as well as before the first get. The deliberate fault was put in the rollback's epoch increment, not a quiet swap's: a quiet swap leaves the same values, so a reader that keeps its old snapshot then reads the same thing and no test can see it; a missed rollback is what case (c) catches (it failed, then was put back).
+  * The Rust `LocalReader` holds its own reference to the snapshot it lends (one `cf_config_ref` per swap, none while nothing changed), so the `Config` it lends is an ordinary one, and it keeps the live's state (an `Arc`) so it may outlive the `Live`. It also has `LiveReader::local()`, for a worker that was given the shared reader.
+  * An allocation sweep for `cf_live_reader_open` was needed by `gate.oom` (`test_oom_paths.c:test_live_reader`).
+  * Checked: `test_reader` 31/31, also under ThreadSanitizer (GCC 13, libtsan); `test_live` under ThreadSanitizer; `test_wrapper_reader` as C++98 and C++11; `cargo test` (48) with the new test; `gate.*` all pass. `cargo clippy -D warnings` here (1.97) reports `result_large_err` on the new functions as on the 15 existing ones; CI's pinned toolchain is the judge.
 
 <a id="y-12"></a>
 ## Y-12 - `swapped` in `cf_live_options`: workers told of a swap

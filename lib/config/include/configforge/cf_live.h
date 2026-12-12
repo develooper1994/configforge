@@ -295,6 +295,40 @@ CF_NODISCARD CF_API cf_bool cf_live_confirm(cf_live* l);
    Guarantee: nothrow. 0 for a NULL `l`. */
 CF_API cf_u64 cf_live_generation(cf_live* l);
 
+/* A worker's handle on `l` (2.7, D-193): it caches the snapshot it was
+   last given, so that a call when nothing was swapped writes no shared
+   memory, where cf_live_get writes the lock's counters and the
+   snapshot's count. Open one a worker, keep it, close it before
+   cf_live_close: a reader that outlives its live reads freed memory.
+   One thread at a time uses a reader; any number of readers may exist.
+   CF_E_CAPABILITY for a NULL `l`, CF_E_MEMORY when it cannot be made.
+   Guarantee: strong. NULL changes nothing. */
+typedef struct cf_live_reader                      cf_live_reader;
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_live_reader* cf_live_reader_open(cf_live*  l,
+                                                                       cf_error* err);
+
+/* Releases the held snapshot and frees the reader.
+   Guarantee: nothrow. A NULL `r` is accepted. */
+CF_EXPERIMENTAL(2, 7) void cf_live_reader_close(cf_live_reader* r);
+
+/* The current snapshot, borrowed: valid until the next call on this
+   reader, cf_live_reader_release or cf_live_reader_close; do not free it.
+   When no swap or rollback happened since the last call it is the same
+   pointer, read with one atomic load and no write.
+   Guarantee: nothrow. NULL for a NULL `r`. */
+CF_EXPERIMENTAL(2, 7) const struct cf_config* cf_live_reader_get(cf_live_reader* r);
+
+/* The generation of the snapshot the reader holds, as cf_live_status
+   counts it; 0 before the first get and after a release.
+   Guarantee: nothrow. 0 for a NULL `r`. */
+CF_EXPERIMENTAL(2, 7) cf_u64 cf_live_reader_generation(const cf_live_reader* r);
+
+/* Drops the held snapshot, for a worker going idle: a reader that is not
+   called pins the snapshot it last saw, however many swaps come after.
+   The next get takes the current one.
+   Guarantee: nothrow. A NULL `r` is accepted. */
+CF_EXPERIMENTAL(2, 7) void cf_live_reader_release(cf_live_reader* r);
+
 /* The CF_RESTART keys whose new value waits for a restart, one a line,
    in `buf` as far as `cap` allows; the length it needs, 0 for none.
    Guarantee: nothrow. Measure-or-write: the text is cut where `cap` ends and is

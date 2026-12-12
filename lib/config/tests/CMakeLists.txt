@@ -72,6 +72,7 @@ set(CF_UNIT_TESTS
     test_lex_edges
     test_report_edges
     test_live
+    test_reader
     test_predict
     test_log
     test_edit
@@ -373,6 +374,8 @@ if(CMAKE_USE_PTHREADS_INIT AND NOT CF_SINGLE_THREADED)
   target_link_libraries(test_threads PRIVATE Threads::Threads)
   target_compile_definitions(test_live PRIVATE CF_TEST_PTHREADS=1)
   target_link_libraries(test_live PRIVATE Threads::Threads)
+  target_compile_definitions(test_reader PRIVATE CF_TEST_PTHREADS=1)
+  target_link_libraries(test_reader PRIVATE Threads::Threads)
 endif()
 
 # The fuzzer is the slowest test here and the one most worth running

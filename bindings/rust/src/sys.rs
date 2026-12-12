@@ -196,6 +196,11 @@ pub struct cf_live {
 }
 
 #[repr(C)]
+pub struct cf_live_reader {
+    _opaque: [u8; 0],
+}
+
+#[repr(C)]
 pub struct cf_edit {
     _opaque: [u8; 0],
 }
@@ -492,6 +497,11 @@ extern "C" {
     pub fn cf_live_rollback(l: *mut cf_live, reason: *const c_char, err: *mut cf_error) -> c_int;
     pub fn cf_live_confirm(l: *mut cf_live) -> cf_bool;
     pub fn cf_live_generation(l: *mut cf_live) -> u64;
+    pub fn cf_live_reader_open(l: *mut cf_live, err: *mut cf_error) -> *mut cf_live_reader;
+    pub fn cf_live_reader_close(r: *mut cf_live_reader);
+    pub fn cf_live_reader_get(r: *mut cf_live_reader) -> *const cf_config;
+    pub fn cf_live_reader_generation(r: *const cf_live_reader) -> u64;
+    pub fn cf_live_reader_release(r: *mut cf_live_reader);
     pub fn cf_live_restarts(l: *const cf_live, buf: *mut c_char, cap: usize) -> usize;
     pub fn cf_live_status_get(l: *mut cf_live, out: *mut cf_live_status) -> cf_bool;
     pub fn cf_live_last_error(l: *mut cf_live, err: *mut cf_error) -> cf_bool;
