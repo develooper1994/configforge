@@ -752,10 +752,10 @@
 - fp_put 1116-1124
 - cf_fp_begin 1126-1133
 - cf_fp_entry 1136-1147
-- cf_fp_text 1149-1172
-- fp_walk 1175-1202
-- cf_defset_fingerprint 1204-1209
-- cf_defset_fingerprint_text 1211-1217
+- cf_fp_text 1152-1177
+- fp_walk 1180-1207
+- cf_defset_fingerprint 1209-1214
+- cf_defset_fingerprint_text 1216-1222
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62

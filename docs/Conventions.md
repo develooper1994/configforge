@@ -345,3 +345,10 @@ differently, so a tree it formatted passed locally and failed in CI
 twice on the M-32 relay. Install the pinned version
 (`pip install clang-format==22.1.8`) and check `clang-format --version`
 before formatting.
+
+**Write text straight into the caller's buffer.** M-32's digest text
+was built in a 72-byte local and copied out with `memcpy`; MSVC's
+`/analyze` (the Windows `analyze build`) read that as a read past what
+had been written (C6385) and failed the build, which no Linux compiler
+warns about. A loop that writes each character into the caller's
+buffer, bounded by its room, says the same and passes both.

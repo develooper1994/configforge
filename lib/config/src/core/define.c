@@ -1146,26 +1146,31 @@ void cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen, const char* typ
     fp_put(s, "\036", 1);
 }
 
+/* "sha256:" and the 64 hex digits, written straight into `buf` one
+   character at a time: MSVC's /analyze took the earlier copy through a
+   72-byte buffer for a read past what had been written (C6385). */
 size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
-    static const char hx[] = "0123456789abcdef";
-    char              text[72];
+    static const char hx[]     = "0123456789abcdef";
+    static const char prefix[] = "sha256:";
     unsigned char     d[32];
-    size_t            i, n;
+    size_t            i, n = 71;
 
     if (s == NULL || s->kind != CF_FP_SHA256) {
         return cf_ks_digest_text((s != NULL) ? s->fnv : cf_fingerprint_seed(), buf,
                                  cap);
     }
     cfi_sha256_final(&s->sha, d);
-    memcpy(text, "sha256:", 7);
-    for (i = 0; i < 32; ++i) {
-        text[7 + 2 * i] = hx[d[i] >> 4];
-        text[8 + 2 * i] = hx[d[i] & 15];
-    }
-    n = 71;
     if (buf != NULL && cap > 0) {
         size_t k = (n < cap - 1) ? n : cap - 1;
-        memcpy(buf, text, k);
+
+        for (i = 0; i < k; ++i) {
+            if (i < 7) {
+                buf[i] = prefix[i];
+            } else {
+                unsigned char b = d[(i - 7) / 2];
+                buf[i]          = hx[((i - 7) % 2 == 0) ? (b >> 4) : (b & 15)];
+            }
+        }
         buf[k] = '\0';
     }
     return n;
