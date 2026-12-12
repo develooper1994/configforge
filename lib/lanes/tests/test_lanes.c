@@ -441,6 +441,44 @@ static void test_digits8(const lanes_ops* ops) {
         check_at(ops->digits8(p, &v) == 1 && v == 27182818UL, "digits8 at an offset", 8,
                  off, 0);
     }
+    /* 1,000 values from a linear-congruential generator (P-16), each as
+       eight digits: the value, and the scalar loop's answer. */
+    {
+        unsigned long x = 1UL, want, got, s;
+        size_t        k;
+        int           j;
+
+        for (k = 0; k < 1000; ++k) {
+            x    = (x * 1103515245UL + 12345UL) & 0xFFFFFFFFUL;
+            want = (x >> 8) % 100000000UL;
+            s    = want;
+            for (j = 7; j >= 0; --j) {
+                d[j] = (unsigned char)('0' + (int)(s % 10UL));
+                s /= 10UL;
+            }
+            got = 0;
+            v   = 1;
+            check_at(ops->digits8(d, &got) == 1 && got == want, "digits8 reads a value",
+                     k, 0, 0);
+            check_at(lanes_scalar()->digits8(d, &v) == 1 && v == got,
+                     "digits8 agrees with the scalar loop", k, 0, 0);
+        }
+    }
+    /* Every byte at every place among digits: the answer and the value are
+       the scalar loop's. */
+    for (place_at = 0; place_at < 8; ++place_at) {
+        for (b = 0; b < 256; ++b) {
+            unsigned long vs = 4242UL, vo = 4242UL;
+            int           rs, ro;
+
+            memcpy(d, "86420975", 8);
+            d[place_at] = (unsigned char)b;
+            rs          = lanes_scalar()->digits8(d, &vs);
+            ro          = ops->digits8(d, &vo);
+            check_at(rs == ro && vs == vo, "digits8 as the scalar loop for every byte",
+                     place_at, b, 0);
+        }
+    }
 }
 
 /* ---------------------------------------------------------------- *

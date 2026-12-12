@@ -510,6 +510,11 @@ Left out on purpose, with the reason:
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest -R lanes` exit 0 in the three backend builds.
 * **stop if**: the word body differs from scalar in a way the three constants cannot explain after three tries (the scalar form stays, and the card closes with the row `digits8: scalar kept`); a target where the body cannot be built (`SWAR_DIGITS8_BUILT` is 0, as LLP64 Windows, where `unsigned long` has 32 bits) is not a failure: the scalar function stays there, and the test and the bench still run.
 * **docs**: `CHANGELOG.md`, "## 2.4.0 — unreleased", "### Added": "lanes' word backend reads eight digits at a time on 64-bit words (kept: <the ratio>; or: measured and not kept) (P-16)." A row in `docs/Performance.md`. `docs/Roadmap.md`: "A SWAR and SIMD backend, in C89/C99, possibly a library of its own" stays 🟨.
+* **notes** (2026-12-12):
+  * Kept: 1.1 to 2.1 times the loop on every span, GCC and Clang (`docs/Performance.md`, after P-2's table). The body is `swar_digits8` in `lib/lanes/src/swar.c`, behind `LANES_SWAR_KEEP_DIGITS8 1` and `SWAR_DIGITS8_BUILT`.
+  * The test's generator masks `x` to 32 bits (`& 0xFFFFFFFFUL`), so the 1,000 values are the same where `unsigned long` has 32 or 64 bits. Beside it, every byte value at every place among digits is compared with the scalar loop (2,048 cases), which the card did not ask for and which covers the refusal rule exhaustively for one bad byte.
+  * The deliberate fault (`6553602UL`): 2,099 failures in `test_lanes` and `test_lanes_swar_all`; put back.
+  * `ctest -R lanes`: default 5/5, `scalar` 3/3, `c89` 5/5; valgrind on `cf_bench lanes digits8`: exit 0.
 
 <a id="p-17"></a>
 ## P-17 - SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it

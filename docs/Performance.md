@@ -333,6 +333,23 @@ inputs (JSON strings, the CBOR text check), which is what decides a caller.
 struct and is the maintainer's to decide when P-3's numbers ask for it.
 MSVC and Clang are judged by CI and a later run: only GCC is in this table.
 
+`digits8` (P-16), eight ASCII digits to a number as one 64-bit word, by
+the same rule; `cf_bench lanes digits8` reads a span as groups of eight.
+GCC 13.3 and Clang 18.1, `-O2` (Release), x86-64, a 4-core Linux VM,
+`swar64`, the lower of two runs of best-of-fifteen, 2026-12-12:
+
+| Operation, input | 8 | 16 | 64 | 256 | 4096 | Kept |
+| ---------------- | -: | -: | -: | -: | ---: | ---- |
+| `digits8`, all digits (GCC) | 1.5 | 1.7 | 2.0 | 2.0 | 2.1 | yes |
+| `digits8`, a non-digit last (GCC) | 1.5 | 1.4 | 1.6 | 1.7 | 1.7 | yes |
+| `digits8`, all digits (Clang) | 1.2 | 1.4 | 1.6 | 1.6 | 1.7 | yes |
+| `digits8`, a non-digit last (Clang) | 1.1 | 1.2 | 1.3 | 1.5 | 1.5 | yes |
+
+No reader calls it yet: the number readers use `lanes_scalar()` until
+2.4.0 lets them choose a backend (D-101). Where `unsigned long` has 32
+bits (LLP64 Windows) and on a big-endian machine the entry is the scalar
+loop.
+
 ## Against the other libraries
 
 A reader that is faster than itself last month is not shown to be fast;

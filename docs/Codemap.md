@@ -1130,25 +1130,27 @@
 - typedef swar_word 46
 - typedef swar_word 52
 - lanes_swar 60-62
-- swar_load 113-118
-- swar_fallback_find_byte 125-128
-- swar_fallback_find_any 132-135
-- swar_fallback_find_lt 139-141
-- swar_fallback_ascii_run 145-147
-- swar_fallback_utf8_valid 151-153
-- swar_fallback_count_byte 157-160
-- swar_fallback_digits8 163-165
-- swar_find_byte 171-189
-- swar_find_lt 191-212
-- swar_ascii_run 214-227
-- swar_count_byte 229-251
-- struct swar_any_shape 255-259
-- swar_any_shape_of 262-288
-- swar_any_words 294-323
-- swar_find_any 325-339
-- swar_utf8_valid 341-365
-- swar_touch 404-423
-- lanes_swar 431-436
+- swar_load 126-131
+- swar_fallback_find_byte 138-141
+- swar_fallback_find_any 145-148
+- swar_fallback_find_lt 152-154
+- swar_fallback_ascii_run 158-160
+- swar_fallback_utf8_valid 164-166
+- swar_fallback_count_byte 170-173
+- swar_fallback_digits8 177-179
+- swar_find_byte 186-204
+- swar_find_lt 206-227
+- swar_ascii_run 229-242
+- swar_count_byte 244-266
+- struct swar_any_shape 270-274
+- swar_any_shape_of 277-303
+- swar_any_words 309-338
+- swar_find_any 340-354
+- swar_utf8_valid 356-380
+- swar_little 388-394
+- swar_digits8 406-423
+- swar_touch 464-486
+- lanes_swar 494-499
 `lib/numeric/include/configforge/cf_numeric.h`
 - #define CONFIGFORGE_CF_NUMERIC_H 22
 - #define CF_F64_DIGITS 57
