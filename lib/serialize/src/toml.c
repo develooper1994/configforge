@@ -1533,7 +1533,8 @@ static void toml_plan_append(toml_scan* s, cf_u32 list, cf_u32 id, cf_u8 node) {
    the first time a section is in it; the section joins the innermost
    one's list, or the root's. Each list so gets its items in the order of
    their first section. */
-static cf_bool toml_plan_add(toml_scan* s, const char* at, const cf_text_track* tr) {
+static cf_bool toml_plan_add(toml_scan* s, const char* at, const cf_text_track* tr,
+                             const toml_dkey* key) {
     cf_u32 chain[TOML_MAX_DEPTH];
     cf_u32 x;
     cf_u32 list = 0;
@@ -1552,6 +1553,13 @@ static cf_bool toml_plan_add(toml_scan* s, const char* at, const cf_text_track* 
             ++c;
         }
     }
+    /* Track the real path, not the dry sink's event stack. A reopened
+       array contributes one frame for its current element, regardless of
+       how many sections or earlier elements it has. */
+    if (key->n + c > TOML_MAX_DEPTH) {
+        return toml_fail(s, s->p, CF_REASON_DEPTH, "tables are nested too deeply");
+    }
+    s->nused = (size_t)key->at[key->n - 1] + key->len[key->n - 1] + 1u;
     while (c > 0) {
         cf_u32 a;
         --c;
@@ -1753,8 +1761,8 @@ static cf_bool toml_header(toml_scan* s) {
     if (s->track && !toml_define_header(s, &k, at, is_array, &existed, &through)) {
         return CF_FALSE;
     }
-    if (s->plan && !toml_plan_add(s, at, &tr)) {
-        return CF_FALSE;
+    if (s->plan) {
+        return toml_plan_add(s, at, &tr, &k) && toml_end_of_line(s);
     }
 
     /* How much of the open path this header agrees with. */
@@ -1791,14 +1799,12 @@ static cf_bool toml_header(toml_scan* s) {
        happen, so this is a sink without workspace (which falls back to the
        last array's name, and sees [[a]] only), or one that ran out of it.
        With the definitions kept, it is known exactly - [[a.b]] in the
-       second element of [[a]] is a new array, not the first one's. The
-       first reading only records. */
-    if (!s->plan &&
-        ((is_array &&
-          (s->track ? existed
-                    : (s->closed_set && strlen(s->closed) == (size_t)k.len[n - 1] &&
-                       memcmp(s->closed, TOML_SEG(&k, n - 1), k.len[n - 1]) == 0))) ||
-         (through >= i))) {
+       second element of [[a]] is a new array, not the first one's. */
+    if ((is_array &&
+         (s->track ? existed
+                   : (s->closed_set && strlen(s->closed) == (size_t)k.len[n - 1] &&
+                      memcmp(s->closed, TOML_SEG(&k, n - 1), k.len[n - 1]) == 0))) ||
+        (through >= i)) {
         return s->starved
                    ? toml_no_room(s)
                    : toml_fail(s, at, CF_REASON_STRUCTURE,

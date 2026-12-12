@@ -113,7 +113,7 @@ static void test_include_basic(void) {
 }
 
 static void test_reopened_include_order(void) {
-    cf_error               err = CF_ERROR_INIT;
+    static cf_error        err = CF_ERROR_INIT;
     cf_file_source_options o;
     cf_config*             c;
     const char*            key = "p.a.0.s.x";
@@ -148,6 +148,10 @@ static void test_reopened_include_order(void) {
               "the included document retains its own assignment order");
         cf_config_free(c);
     }
+    (void)remove(D "order_outer.toml");
+    (void)remove(D "order_after.toml");
+    (void)remove(D "order_before.toml");
+    (void)remove(D "order_child.toml");
 }
 
 static void test_default_off(void) {

@@ -393,6 +393,28 @@ static void test_reopened(void) {
         cf_config_free(c);
     }
 
+    /* A leaf reopened under the last element does not turn subsequent
+       sibling elements into deeper nesting during the planning pass. */
+    {
+        static const char start[] = "[[a]]\n[b]\n[a.extra]\ny = 2\n";
+        static const char entry[] = "[[a]]\nx = 1\n";
+        static char       doc[sizeof start + 40u * (sizeof entry - 1u)];
+        size_t            i;
+
+        memcpy(doc, start, sizeof start - 1u);
+        for (i = 0; i < 40u; ++i) {
+            memcpy(doc + sizeof start - 1u + i * (sizeof entry - 1u), entry,
+                   sizeof entry - 1u);
+        }
+        doc[sizeof doc - 1u] = '\0';
+        c                    = load(doc, &err);
+        check(c != NULL && cf_array_count(c, "a") == 41u &&
+                  cf_get_int(c, "a.0.extra.y", 0) == 2 &&
+                  cf_get_int(c, "a.40.x", 0) == 1,
+              "reopened siblings do not accumulate nesting depth");
+        cf_config_free(c);
+    }
+
     /* What TOML still forbids: [[a]] over a table, a value or an inline
        array, a header over the array, a table of its element defined
        twice, and a key twice in a reopened element. */
