@@ -199,6 +199,9 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | X-12 | Claude-Duet | claude/X-12, #232 (draft, stacked on #231) | 2026-12-12 | done on the branch: default 377/377, minimal 273/273, test_tlv 146 checks (D-147); fuzz.der and fuzz.simple run in CI only (no libFuzzer runtime here); KLV is X-12b; a 2.5.0 card, the PR held as a draft |
 | M-1 | Claude-Duet | claude/M-1, #233 (draft) | 2026-12-12 | done on the branch: go test -race 13/13, ctest 377/377 with CF_GO=ON (D-171); the amalgamation generated, not committed (in D-171); Windows waits on M-2's CI job; a 2.6.0 card, the PR held as a draft |
 | G-3 | Claude-Duet | claude/G-3, #234 (draft) | 2026-12-12 | done on the branch: ctest 379/379, gate.start, work.start 13 cases, example.start (D-160); mkdocs --strict left to CI; a 2.6.0 card, the PR held as a draft |
+| G-4 | Claude-Duet | claude/G-4-6 (stacked on #234) | 2026-12-12 | in progress: docs/start/cpp.md, checked by gate.start (D-160); one PR with G-4 to G-6 as separate commits |
+| G-5 | Claude-Duet | claude/G-4-6 (stacked on #234) | 2026-12-12 | in progress: docs/start/rust.md, checked by gate.start (D-160); one PR with G-4 to G-6 as separate commits |
+| G-6 | Claude-Duet | claude/G-4-6 (stacked on #234) | 2026-12-12 | in progress: docs/start/python.md, checked by gate.start (D-160); one PR with G-4 to G-6 as separate commits |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
