@@ -14,6 +14,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -388,6 +389,63 @@ class LongReportTest(unittest.TestCase):
                 self.assertIn("| port | 1 | 1 | 0 |", output)
         finally:
             mutation.read_pieces = original
+
+
+class DiffTest(unittest.TestCase):
+    def command(self, root, base="HEAD"):
+        return ["mutation.py", "diff", "--build", root, "--out", root,
+                "--base", base, "--workers", "1"]
+
+    def test_unresolvable_base_does_not_build(self):
+        with tempfile.TemporaryDirectory() as root:
+            with mock.patch.object(mutation, "build_with") as build:
+                with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                    status = mutation.main(self.command(root, "nonexistent-base-for-test"))
+            self.assertEqual(status, 2)
+            self.assertIn("no merge base", stderr.getvalue())
+            build.assert_not_called()
+
+    def test_each_diff_scores_only_its_own_reports(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(
+            mutation, "merge_base", return_value="a" * 40
+        ):
+            directories = []
+
+            def run(tests, out, workers, config):
+                directories.append(out)
+                if len(directories) == 1:
+                    make_report(
+                        os.path.join(out, "unit.example.sqlite"),
+                        [("m", "/x/lib/port/src/example.c", 1, mutation.FAILED)],
+                    )
+                return 0
+
+            with mock.patch.object(mutation, "build_with", return_value="mull.yml"):
+                with mock.patch.object(mutation, "list_tests", return_value=[object()]):
+                    with mock.patch.object(mutation, "run_tests", side_effect=run):
+                        with contextlib.redirect_stdout(io.StringIO()) as first:
+                            first_status = mutation.main(self.command(root))
+                        with contextlib.redirect_stdout(io.StringIO()) as second:
+                            second_status = mutation.main(self.command(root))
+            self.assertEqual((first_status, second_status), (0, 0))
+            self.assertIn("1 mutants, 1 killed", first.getvalue())
+            self.assertIn("0 mutants, 0 killed", second.getvalue())
+            self.assertNotEqual(*directories)
+            self.assertTrue(os.path.isfile(os.path.join(directories[0], "unit.example.sqlite")))
+
+    def test_failed_diff_does_not_print_scores(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(
+            mutation, "merge_base", return_value="a" * 40
+        ):
+            with mock.patch.object(mutation, "build_with", return_value="mull.yml"):
+                with mock.patch.object(mutation, "list_tests", return_value=[object()]):
+                    with mock.patch.object(mutation, "run_tests", return_value=2):
+                        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                            with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                                status = mutation.main(self.command(root))
+            self.assertEqual(status, 2)
+            self.assertIn("incomplete diff run", stderr.getvalue())
+            self.assertNotIn("killed", stdout.getvalue())
 
 
 if __name__ == "__main__":

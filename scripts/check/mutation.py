@@ -38,8 +38,10 @@ narrowed to the piece's sources, runs the piece's test unmutated and under
 
 `diff` builds with Mull's incremental mode (`gitDiffRef`, against the merge
 base of HEAD and <base>), runs every unit test `run` would choose, and prints
-the score of the mutants on the changed lines and each survivor. Exit 2 when
-a test fails unmutated or a runner fails; survivors do not fail it.
+the score of the mutants on the changed lines and each survivor. Each run
+stores evidence in a fresh `<out>/diff-*` directory. Exit 2 when the base
+cannot be resolved, a test fails unmutated, or a runner fails; survivors
+do not fail it.
 """
 
 import argparse
@@ -49,6 +51,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 
 try:
@@ -501,20 +504,23 @@ def command_report_long(args):
 
 
 def merge_base(base):
-    """The commit the change started from; `base` itself when git cannot say."""
+    """The commit the change started from, or None if Git cannot identify it."""
     done = subprocess.run(
-        ["git", "-C", ROOT, "merge-base", "HEAD", base],
+        ["git", "-C", ROOT, "merge-base", "--", "HEAD", base],
         check=False,
         capture_output=True,
         text=True,
     )
     found = done.stdout.strip()
-    return found if done.returncode == 0 and found else base
+    return found if done.returncode == 0 and found else None
 
 
 def command_diff(args):
     workers = args.workers or os.cpu_count() or 1
     ref = merge_base(args.base)
+    if ref is None:
+        print(f"mutation: no merge base between HEAD and {args.base!r}", file=sys.stderr)
+        return 2
     config = build_with(args.build, diff_config(ref, ROOT), workers, "mull-diff.yml")
     if config is None:
         return 2
@@ -522,9 +528,18 @@ def command_diff(args):
     if not tests:
         print("mutation: no unit test selected", file=sys.stderr)
         return 2
-    status = run_tests(tests, args.out, workers, config)
+    try:
+        os.makedirs(args.out, exist_ok=True)
+        out = tempfile.mkdtemp(prefix="diff-", dir=args.out)
+    except OSError as err:
+        print(f"mutation: cannot create run directory: {err}", file=sys.stderr)
+        return 2
+    print(f"Mutation diff evidence: {out}", flush=True)
+    if run_tests(tests, out, workers, config) != 0:
+        print("mutation: incomplete diff run; no score", file=sys.stderr)
+        return 2
     print(f"Mutants on the lines changed since {ref}:\n")
-    reports = find_reports([args.out])
+    reports = find_reports([out])
     try:
         merged = read_mutants(reports) if reports else {}
     except sqlite3.Error as err:
@@ -537,7 +552,7 @@ def command_diff(args):
         print("\nSurvivors (a test that does not catch a wrong line):\n")
         for filename, line, mutator in alive:
             print(f"{filename}:{line} {mutator}")
-    return status
+    return 0
 
 
 def find_reports(paths):
