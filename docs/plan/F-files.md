@@ -154,6 +154,8 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **stop if**: the example's expected output (the test's) cannot be kept by a change of the example alone; F-2a's `cf_builder_overrides` is not the four-argument shortcut of D-225 (`grep -n cf_builder_overrides lib/config/include/configforge/configforge.h`: report the real signature); the shortcut refuses a missing file.
 * **docs**: `CHANGELOG.md`, "### Changed": `examples/c/settings.c` keeps its user's settings in an override file (F-2b). `docs/Roadmap.md`: the item headed "An override file the library owns" becomes 🟩, with "(F-2a, F-2b)" (`docs/Roadmap.md:669`).
 
+* **notes**: Claude-Duet, 2026-12-12. **The value is typed by the contract, not sent as text.** The card had `cf_value_text` of the text after `=`, the contract typing it on the next read. `cf_write` refuses it before writing: "'server.port' is not written to 'settings': source supplied text where int was declared", since the overrides file is JSON, which keeps types. The example reads the text as the key's declared type (`cf_value_from_text(cf_type_of(cfg, key), ...)`), falling back to text, which the contract then refuses; the file holds the integer as `save()` wrote it. An example change only, as the card asks.
+
 ---
 
 <a id="f-3a"></a>

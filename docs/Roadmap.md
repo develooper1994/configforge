@@ -673,7 +673,7 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   every failure, the original's mode kept. Done when wave 6 and every
   example that saves use it, and a test that fails the write at each
   step finds the old file intact.
-* ⬜ **An override file the library owns.** Between the store (SQLite,
+* 🟩 **An override file the library owns** ([F-2a](plan/F-files.md#f-2a), [F-2b](plan/F-files.md#f-2b)). Between the store (SQLite,
   transactional, D-42) and wave 6 (a user's file changed in place, its
   layout kept) there is the common case `settings.c` shows by hand: a
   program keeps what its user changed in a file of its own, read last,
@@ -681,7 +681,8 @@ SHA-256 would add a hash to the library for no gain here. What was new:
   source, `cf_write` would commit to it through the function above, and
   the provenance would name it like any other file. Done when
   `settings.c` is that source's example and no longer writes a file
-  itself.
+  itself. Done: `cf_builder_overrides` (D-128), and `settings.c` sets a
+  value with `cf_write`.
 * ⬜ **Measured against the libraries a program would otherwise use.**
   `bench/` measures this library against itself. The same documents read
   by inih, libconfig, cJSON, toml++ (or tomlc99), libyaml, and this

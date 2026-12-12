@@ -30,10 +30,14 @@ static cf_config* load(int argc, char** argv, cf_error* err) {
 
     cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv);
     cf_builder_env(b, "env", CF_RANK_ENV, "SETTINGS_", cf_environ());
-    /* Optional: the first run has no settings file, and that is not an
-       error. It still shows up in explain() as a source that supplied
-       nothing, rather than as silence. */
-    cf_builder_file(b, "settings", CF_RANK_USER_FILE, SETTINGS_FILE, NULL, CF_OPTIONAL);
+    /* The file the library keeps the user's settings in (D-128): read
+       like any file, and written back whole by cf_write once the program
+       grants it. A program that keeps what its user changed has no file
+       until the first write, so a missing one is not an error; it still
+       shows up in explain() as a source that supplied nothing, rather
+       than as silence. */
+    cf_builder_overrides(b, "settings", CF_RANK_USER_FILE, SETTINGS_FILE);
+    cf_builder_writable(b, "settings");
 
     cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
     cf_builder_text(b, "server.host", "0.0.0.0", 0);
@@ -49,16 +53,6 @@ static cf_config* load(int argc, char** argv, cf_error* err) {
     cf_builder_unknown(b, CF_UNKNOWN_REJECT);
 
     return cf_builder_create(b, err);
-}
-
-static int save(const cf_config* cfg, cf_error* err) {
-    /* Only what somebody configured. Writing the defaults too would
-       freeze them into the file, and a later release could never move
-       one for a user who had never touched it. The file is replaced
-       whole or not at all: a crash or a full disk leaves the old one. */
-    return cf_emit_file(cfg, SETTINGS_FILE, "json", CF_EMIT_CONFIGURED, 0, NULL, err)
-               ? 1
-               : 0;
 }
 
 static void print(const cf_config* cfg) {
@@ -87,15 +81,17 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    /* Changing a setting derives a new configuration rather than
-       altering this one. The old one stays valid, which matters here
-       only because it costs nothing - and matters a great deal in a
-       program where another thread is reading it. */
+    /* Changing a setting is a write to the settings file: the library
+       checks the value against the contract, reads the file again,
+       applies the change and writes the whole file back, or nothing. The
+       text after '=' is read as the type the contract gives the key
+       (cf_value_from_text), because a JSON file keeps types: a text
+       "9000" where the contract says integer would be refused. Text that
+       is not of that type goes as text, and the contract refuses it. */
     if (cf_has(cfg, "set")) {
-        cf_pair     change;
-        cf_config*  next;
-        const char* spec = cf_get_text(cfg, "set", "");
-        const char* eq   = strchr(spec, '=');
+        cf_write_item change;
+        const char*   spec = cf_get_text(cfg, "set", "");
+        const char*   eq   = strchr(spec, '=');
 
         if (eq == NULL) {
             fprintf(stderr, "settings: --set wants key=value\n");
@@ -111,29 +107,29 @@ int main(int argc, char** argv) {
                 return 1;
             }
             memcpy(key, spec, n);
-            key[n]       = '\0';
-            change.key   = key;
-            change.value = eq + 1;
+            key[n]     = '\0';
+            change.key = key;
+            change.op  = CF_WRITE_SET;
+            if (!cf_value_from_text(cf_type_of(cfg, key), eq + 1, strlen(eq + 1),
+                                    &change.value)) {
+                cf_value_text(&change.value, eq + 1, strlen(eq + 1));
+            }
         }
 
-        next = cf_derive(cfg, "runtime", &change, 1, &err);
-        if (next == NULL) {
-            /* The contract travelled with it, so a value the original
-               would have refused is refused here too - before anything
-               is written. */
+        if (!cf_write(cfg, "settings", &change, 1, "settings --set", &err)) {
+            /* The contract is asked first, so a value it would refuse is
+               refused here, before anything is written. */
             fprintf(stderr, "settings: %s\n", err.message);
             cf_config_free(cfg);
             return 1;
         }
         cf_config_free(cfg);
-        cfg = next;
-
-        if (!save(cfg, &err)) {
+        printf("saved %s\n", SETTINGS_FILE);
+        cfg = load(argc, argv, &err);
+        if (cfg == NULL) {
             fprintf(stderr, "settings: %s\n", err.message);
-            cf_config_free(cfg);
             return 1;
         }
-        printf("saved %s\n", SETTINGS_FILE);
         print(cfg);
         cf_config_free(cfg);
         return 0;
