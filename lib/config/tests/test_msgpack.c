@@ -281,7 +281,9 @@ static void test_refusals(void) {
 /* Nesting: CF_MAX_DEPTH levels with the document's own read, one past it
    refused. */
 static void test_depth(void) {
-    static char hex[3 * (2 * CF_MAX_DEPTH + 8)];
+    /* "81 a1 61 " is 9 characters a level, CF_MAX_DEPTH + 1 levels at
+       most, then "01" and the terminator. */
+    static char hex[9 * (CF_MAX_DEPTH + 1) + 3];
     cf_error    err = CF_ERROR_INIT;
     cf_config*  c;
     size_t      n = 0;
