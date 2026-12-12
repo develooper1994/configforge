@@ -52,8 +52,7 @@ static const char* const g_sides[TD_SIDES] = {"lib-refuses", "cf-refuses", "valu
 
 static dk_known g_known;
 /* The judged sides, named in the rule file with the key `-`: the harness
-   decides from the input whether the case is theirs (td_leap_second,
-   td_float_underflow), as yamldiff.c does for its scan sides. */
+   decides from typed value locations whether the case is theirs. */
 static cf_bool g_leap_second;
 static cf_bool g_float_underflow;
 
@@ -86,100 +85,103 @@ static cf_bool td_parses(const char* p, size_t n) {
     return ok;
 }
 
-/* Copies `d` to `out` with each time whose seconds are 60 (`dd:dd:60` not
-   followed by a digit; TOML's time-second allows 00-60, a leap second)
-   written with 59. Whether there was one. */
-static cf_bool td_leap_second(const unsigned char* d, size_t n, char* out) {
-    size_t  i;
-    cf_bool found = CF_FALSE;
+/* Record source lines only for a known library refusal. The ConfigForge
+   value callbacks then point at numbers and times, never keys or strings. */
+typedef struct td_rewrite {
+    const char* original;
+    char        copy[TD_INPUT_MAX];
+    size_t      lines[TD_INPUT_MAX + 1];
+    size_t      length;
+    size_t      nlines;
+    cf_bool     time_refusal;
+    cf_bool     float_refusal;
+    cf_bool     time_changed;
+    cf_bool     float_changed;
+} td_rewrite;
 
-    if (n > 0) {
-        memcpy(out, d, n);
+static void td_rewrite_begin(td_rewrite* r, const cf_blob* in, const char* msg) {
+    size_t i;
+
+    r->time_refusal  = g_leap_second && strstr(msg, "invalid time") != NULL;
+    r->float_refusal = g_float_underflow && strstr(msg, "error parsing float") != NULL;
+    r->time_changed  = CF_FALSE;
+    r->float_changed = CF_FALSE;
+    if (!r->time_refusal && !r->float_refusal) {
+        return;
     }
-    for (i = 0; i + 8 <= n; ++i) {
-        if (d[i + 2] == ':' && d[i + 5] == ':' && d[i + 6] == '6' && d[i + 7] == '0' &&
-            d[i] >= '0' && d[i] <= '9' && d[i + 1] >= '0' && d[i + 1] <= '9' &&
-            d[i + 3] >= '0' && d[i + 3] <= '9' && d[i + 4] >= '0' && d[i + 4] <= '9' &&
-            (i + 8 == n || d[i + 8] < '0' || d[i + 8] > '9')) {
-            out[i + 6] = '5';
-            out[i + 7] = '9';
-            found      = CF_TRUE;
+    r->original = in->p;
+    r->length   = in->n;
+    r->nlines   = 1;
+    r->lines[0] = cf_blob_skip_bom(in);
+    memcpy(r->copy, in->p, in->n);
+    for (i = r->lines[0]; i < r->length; ++i) {
+        if (in->p[i] == '\n') {
+            r->lines[r->nlines++] = i + 1;
         }
     }
-    return found;
 }
 
-/* Copies `d` to `out` with each float (a run of digits, `_`, `.`, `+`, `-`
-   with an `e` or `E`) whose value is at most the smallest normal double and
-   for which strtod reports a range error (it rounds to a subnormal or zero;
-   glibc also does so for
-   2.2250738585072012e-308, which is DBL_MIN itself: the decimal exponent
-   underflows binary64) written as 1.0. The length of
-   the copy, in `*outn`; whether there was one. A replacement is never
-   longer than the run it replaces. */
-static cf_bool td_float_underflow(const unsigned char* d, size_t n, char* out,
-                                  size_t* outn) {
-    static char t[TD_INPUT_MAX + 1];
-    size_t      i     = 0;
-    size_t      k     = 0;
-    cf_bool     found = CF_FALSE;
+static cf_bool td_digit(char c) {
+    return c >= '0' && c <= '9';
+}
 
-    while (i < n) {
-        size_t m = 0;
-        size_t j = i;
+/* The callbacks supply the first byte of the already validated token.
+   Preserve lengths so edits from either exception share one source map. */
+static void td_rewrite_value(td_rewrite* r, const cf_value* v, cf_bool textual,
+                             const cf_loc* at) {
+    const char* p;
+    size_t      start, room;
 
-        while (j < n && (d[j] == '_' || d[j] == '.' || d[j] == '+' || d[j] == '-' ||
-                         d[j] == 'e' || d[j] == 'E' || (d[j] >= '0' && d[j] <= '9'))) {
-            if (d[j] != '_') {
-                t[m++] = (char)d[j];
+    if ((!r->time_refusal && !r->float_refusal) || at == NULL || at->line == 0 ||
+        at->line > r->nlines || at->col == 0) {
+        return;
+    }
+    start = r->lines[at->line - 1] + (size_t)at->col - 1;
+    if (start >= r->length || (at->line < r->nlines && start >= r->lines[at->line])) {
+        return;
+    }
+    room = r->length - start;
+    p    = r->original + start;
+    if (g_leap_second && textual && v->type == CF_TYPE_TEXT) {
+        size_t i = room >= 19 && p[4] == '-' && p[7] == '-' ? 11 : 0;
+        if (room >= i + 8 && td_digit(p[i]) && td_digit(p[i + 1]) && p[i + 2] == ':' &&
+            td_digit(p[i + 3]) && td_digit(p[i + 4]) && p[i + 5] == ':' &&
+            p[i + 6] == '6' && p[i + 7] == '0') {
+            r->copy[start + i + 6] = '5';
+            r->copy[start + i + 7] = '9';
+            r->time_changed        = CF_TRUE;
+        }
+    }
+#if CF_WITH_REAL
+    if (g_float_underflow && v->type == CF_TYPE_REAL && fabs(v->u.r) <= DBL_MIN) {
+        char   t[TD_INPUT_MAX + 1];
+        char*  end;
+        size_t n = 0, m = 0;
+        double parsed;
+
+        while (n < room && (td_digit(p[n]) || p[n] == '_' || p[n] == '.' ||
+                            p[n] == '+' || p[n] == '-' || p[n] == 'e' || p[n] == 'E')) {
+            if (p[n] != '_') {
+                t[m++] = p[n];
             }
-            ++j;
+            ++n;
         }
-        if (j > i) {
-            double  v;
-            char*   end;
-            cf_bool under;
-
-            t[m]  = '\0';
-            errno = 0;
-            v     = strtod(t, &end);
-            under = (errno == ERANGE && *end == '\0' && fabs(v) <= DBL_MIN &&
-                     strpbrk(t, "eE") != NULL)
-                        ? CF_TRUE
-                        : CF_FALSE;
-            if (under) {
-                memcpy(out + k, "1.0", 3);
-                k += 3;
-                found = CF_TRUE;
-            } else {
-                memcpy(out + k, d + i, j - i);
-                k += j - i;
-            }
-            i = j;
-        } else {
-            out[k++] = (char)d[i++];
+        if (n < 3 || m < 3) {
+            return;
+        }
+        t[m]   = '\0';
+        errno  = 0;
+        parsed = strtod(t, &end);
+        if (errno == ERANGE && *end == '\0' && fabs(parsed) <= DBL_MIN &&
+            strpbrk(t, "eE") != NULL) {
+            memcpy(r->copy + start, "1.0", 3);
+            memset(r->copy + start + 3, ' ', n - 3);
+            r->float_changed = CF_TRUE;
         }
     }
-    *outn = k;
-    return found;
+#endif
 }
 
-/* Whether a judged side covers the refusal of tomlc17 with message `msg`:
-   its input with the feature rewritten away must parse. */
-static cf_bool td_judged(const unsigned char* d, size_t n, const char* msg) {
-    static char copy[TD_INPUT_MAX + 16];
-    size_t      m;
-
-    if (g_leap_second && strstr(msg, "invalid time") != NULL &&
-        td_leap_second(d, n, copy) && td_parses(copy, n)) {
-        return CF_TRUE;
-    }
-    if (g_float_underflow && strstr(msg, "error parsing float") != NULL &&
-        td_float_underflow(d, n, copy, &m) && td_parses(copy, m)) {
-        return CF_TRUE;
-    }
-    return CF_FALSE;
-}
 /* The dotted key of the value being written. */
 typedef struct td_path {
     char   p[TD_PATH_MAX];
@@ -362,11 +364,12 @@ typedef struct td_frame {
 } td_frame;
 
 typedef struct td_cf {
-    dk_out*  o;
-    td_path  path;
-    td_path  rk; /* the same path, its parts each after a NUL: no dot is ambiguous */
-    td_frame stack[TD_DEPTH];
-    int      depth;
+    td_rewrite* rewrite;
+    dk_out*     o;
+    td_path     path;
+    td_path     rk; /* the same path, its parts each after a NUL: no dot is ambiguous */
+    td_frame    stack[TD_DEPTH];
+    int         depth;
 } td_cf;
 
 /* The key of the next member or element appended; false when it does not
@@ -510,7 +513,7 @@ static cf_bool td_cf_scalar(void* ctx, const char* name, size_t n, const cf_valu
     td_cf* c = (td_cf*)ctx;
     size_t saved, rsaved;
 
-    (void)at;
+    td_rewrite_value(c->rewrite, v, textual, at);
     if (!td_cf_name(c, name, n, &saved, &rsaved)) {
         return CF_FALSE;
     }
@@ -570,7 +573,8 @@ static void* td_cf_work(void* ctx, size_t n) {
 }
 
 /* Reads `in` through ConfigForge's TOML codec into `o`: the result. */
-static cf_bool td_run_cf(const cf_blob* in, dk_out* o, cf_error* err) {
+static cf_bool td_run_cf(const cf_blob* in, dk_out* o, cf_error* err,
+                         td_rewrite* rewrite) {
     static td_cf    c;
     cf_doc_sink     sink;
     cf_bool         ok;
@@ -585,10 +589,11 @@ static cf_bool td_run_cf(const cf_blob* in, dk_out* o, cf_error* err) {
         o->over = CF_TRUE;
         return CF_FALSE;
     }
-    c.o      = o;
-    c.path.n = 0;
-    c.rk.n   = 0;
-    c.depth  = -1;
+    c.rewrite = rewrite;
+    c.o       = o;
+    c.path.n  = 0;
+    c.rk.n    = 0;
+    c.depth   = -1;
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = td_cf_table;
@@ -810,6 +815,7 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     static dk_out        b;
     static unsigned char in[TD_INPUT_MAX];
     static char          bm[CF_MESSAGE_MAX + 64];
+    static td_rewrite    rewrite;
     cf_error             ae = CF_ERROR_INIT;
     cf_blob              blob;
     cf_bool              a_ok;
@@ -829,8 +835,9 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     blob.p    = (const char*)in;
     blob.n    = size;
     blob.name = "fuzz.toml";
-    a_ok      = td_run_cf(&blob, &a, &ae);
     b_ok      = td_run_lib(&blob, &b, bm, sizeof bm);
+    td_rewrite_begin(&rewrite, &blob, b_ok ? "" : bm);
+    a_ok = td_run_cf(&blob, &a, &ae, &rewrite);
     if (a.over || b.over || (a_ok && !td_sort(&a)) || (b_ok && !td_sort(&b))) {
         return 0;
     }
@@ -841,7 +848,11 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     } else if (a_ok && (a.n != b.n || memcmp(a.b, b.b, a.n) != 0)) {
         side = TD_VALUES;
     }
-    if (side >= 0 && !(side == TD_LIB_REFUSES && td_judged(in, size, bm)) &&
+    if (side >= 0 &&
+        !(side == TD_LIB_REFUSES &&
+          ((rewrite.time_refusal && rewrite.time_changed) ||
+           (rewrite.float_refusal && rewrite.float_changed)) &&
+          td_parses(rewrite.copy, rewrite.length)) &&
         !dk_covered(&g_known, side, in, size,
                     (side == TD_LIB_REFUSES) ? bm : ae.message)) {
         td_report(g_sides[side], in, size, a_ok, &a, ae.message, b_ok, &b, bm);

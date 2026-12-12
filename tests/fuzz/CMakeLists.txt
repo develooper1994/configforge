@@ -300,6 +300,10 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
          "t = 2.2250738585072012e-308\n")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap" "t = 12:34:60\n")
+    # Both documented differences in one document; preserve the bare key,
+    # the quoted time-like text and CRLF source coordinates.
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
+         "1e-331 = 0\r\n1 = 0\r\nlabel = '12:34:60'\r\nt = 12:34:60\r\nx = 1e-331\r\n")
     add_executable(fuzz_tomldiff tomldiff.c diff_known.c)
     target_compile_definitions(
       fuzz_tomldiff
@@ -319,7 +323,8 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
         "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/tomldiff_seed_"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
-        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap")
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose")
     set_tests_properties(fuzz.tomldiff.seed PROPERTIES LABELS fuzz)
   else()
     message(
