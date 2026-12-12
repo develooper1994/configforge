@@ -1219,7 +1219,7 @@ maintainer; each is a card to write.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
-   Done in 1.9.0 (card [L-11](plan/L-tools.md#l-11)).
+   Done in 2.1.0 (card [L-11](plan/L-tools.md#l-11)).
 6. **`gate.misra` on the `misra` profile** (Critical-system standards).
    Done in 1.9.0 (card N-19): the addon runs on every commit in the
    `profiles (misra)` job, and a report the record lacks, or a record line
