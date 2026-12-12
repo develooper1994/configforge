@@ -227,7 +227,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: cmake -S . -B bs -DBUILD_SHARED_LIBS=ON
+      # CF_WITH_IMAGE_SHARE (Y-13-m, D-195) is off by default; on here so its
+      # three platforms' code - memfd, shm_open, a Windows section - is
+      # built and its child-process test run on each runner.
+      - run: cmake -S . -B bs -DBUILD_SHARED_LIBS=ON -DCF_WITH_IMAGE_SHARE=ON
       - run: cmake --build bs --config Debug
       - run: sh scripts/check/ctest_annotations.sh bs -C Debug --output-on-failure
         shell: bash
