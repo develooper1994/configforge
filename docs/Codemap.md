@@ -1974,33 +1974,33 @@
 - toml_plan_room 1479-1513
 - toml_plan_append 1517-1531
 - toml_plan_add 1539-1580
-- toml_plan_init 1583-1598
-- toml_plan_order 1602-1647
-- toml_track_reset 1650-1657
-- toml_close_to 1669-1696
-- toml_push 1698-1738
-- toml_header 1740-1832
-- toml_lines 1835-1854
-- toml_read 1858-1895
-- toml_dry_open 1898-1903
-- toml_dry_scalar 1905-1914
-- toml_dry_end 1916-1919
-- toml_plan 1927-1957
-- toml_decode_scan 1959-1999
-- cfi_toml_decode_ordered 2001-2006
-- cfi_toml_decode_include 2011-2023
-- toml_decode 2025-2027
-- struct toml_enc 2047-2059
-- typedef toml_enc_fits 2062
-- toml_quote 2075-2090
-- toml_compact 2092-2094
-- toml_enc_lead 2099-2126
-- toml_enc_open_inline 2128-2141
-- toml_enc_table 2143-2171
-- toml_enc_array 2173-2175
-- toml_enc_scalar 2177-2218
-- toml_enc_end 2220-2241
-- toml_encoder 2243-2258
+- toml_plan_init 1583-1602
+- toml_plan_order 1606-1651
+- toml_track_reset 1654-1661
+- toml_close_to 1673-1700
+- toml_push 1702-1742
+- toml_header 1744-1836
+- toml_lines 1839-1858
+- toml_read 1862-1899
+- toml_dry_open 1902-1907
+- toml_dry_scalar 1909-1918
+- toml_dry_end 1920-1923
+- toml_plan 1931-1961
+- toml_decode_scan 1963-2003
+- cfi_toml_decode_ordered 2005-2010
+- cfi_toml_decode_include 2015-2027
+- toml_decode 2029-2031
+- struct toml_enc 2051-2063
+- typedef toml_enc_fits 2066
+- toml_quote 2079-2094
+- toml_compact 2096-2098
+- toml_enc_lead 2103-2130
+- toml_enc_open_inline 2132-2145
+- toml_enc_table 2147-2175
+- toml_enc_array 2177-2179
+- toml_enc_scalar 2181-2222
+- toml_enc_end 2224-2245
+- toml_encoder 2247-2262
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22

@@ -1590,6 +1590,10 @@ static cf_bool toml_plan_init(toml_scan* s, const cf_text_track* tr) {
     if (!toml_plan_room(s)) {
         return CF_FALSE;
     }
+    /* Section zero and its list item both need backing storage. */
+    if (s->sections == NULL || s->items == NULL) {
+        return toml_no_room(s);
+    }
     s->sections[0].at = s->first;
     s->sections[0].tr = *tr;
     toml_plan_append(s, 0, 0, 0u);
