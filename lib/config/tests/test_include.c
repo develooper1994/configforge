@@ -1454,7 +1454,11 @@ int main(void) {
         return 0;
     }
     test_include_basic();
+    puts("include: reopened TOML order");
+    (void)fflush(stdout);
     test_reopened_include_order();
+    puts("include: standard cases");
+    (void)fflush(stdout);
     test_default_off();
     test_double_extension();
 #if CF_WITH_JSON && CF_WITH_YAML
@@ -1471,8 +1475,14 @@ int main(void) {
 #ifndef _WIN32
     test_absolute();
 #endif
+    puts("include: requested depth limit");
+    (void)fflush(stdout);
     test_depth();
+    puts("include: hard depth limit");
+    (void)fflush(stdout);
     test_deep_hard();
+    puts("include: cycle and remaining cases");
+    (void)fflush(stdout);
     test_cycle();
     test_cycle_below_top();
     test_loader_edges();
