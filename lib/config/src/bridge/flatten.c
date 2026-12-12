@@ -471,21 +471,25 @@ static const char fl_over_budget[] =
 
 #if CF_WITH_TOML
 struct cfi_toml_observer {
+    cf_keyspace*    ks;
+    cfi_order_band* bands;
+    size_t          n;
+    size_t          capacity;
+    size_t          offset;
+    size_t          begin;
+    cf_bool         active;
+    cf_bool         located;
+    cf_arena*       scratch;
+#if CF_WITH_COMPOSE
     const cf_doc_sink* next;
-    cf_keyspace*       ks;
-    cfi_order_band*    bands;
-    size_t             n;
-    size_t             capacity;
-    size_t             offset;
     size_t             depth;
     size_t             count_depth;
     size_t             count_offset;
     cf_bool            count_armed;
-    cf_bool            active;
-    cf_bool            located;
-    cf_arena*          scratch;
+#endif
 };
 
+#if CF_WITH_COMPOSE
 static cf_bool order_table(void* ctx, const char* name, size_t n) {
     cfi_toml_observer* o  = (cfi_toml_observer*)ctx;
     cf_bool            ok = o->next->begin_table(o->next->ctx, name, n);
@@ -506,8 +510,8 @@ static cf_bool order_array(void* ctx, const char* name, size_t n) {
     return ok;
 }
 
-static void order_position(cfi_toml_observer* o, size_t offset, cf_bool located,
-                           const size_t* count) {
+static cf_bool order_position(cfi_toml_observer* o, size_t offset, cf_bool located,
+                              const size_t* count, cf_bool ok) {
     if (located == CF_TRUE) {
         o->active = CF_TRUE;
         o->offset = offset;
@@ -519,7 +523,9 @@ static void order_position(cfi_toml_observer* o, size_t offset, cf_bool located,
         o->count_depth  = o->depth;
         o->count_offset = *count;
     }
+    return ok;
 }
+#endif
 
 /* Keep band storage typed: arena allocations have the alignment needed for
    records, while the codec's string buffer has only a char pointer contract. */
@@ -573,6 +579,29 @@ static cf_bool order_record(cfi_toml_observer* o, size_t begin, size_t offset) {
     return ok;
 }
 
+/* Without arbitrary filter output, one input event is one completed
+   candidate band. A closing count uses its last array-append location. */
+static cf_bool order_direct(cfi_toml_observer* o, size_t offset, cf_bool located,
+                            const size_t* count, cf_bool ok) {
+    cf_bool result = ok;
+
+    if (located == CF_TRUE) {
+        o->begin   = o->ks->ncand;
+        o->offset  = (count != NULL) ? *count : offset;
+        o->active  = CF_TRUE;
+        o->located = CF_TRUE;
+    } else if (o->located == CF_TRUE) {
+        if (ok == CF_TRUE) {
+            result = order_record(o, o->begin, o->offset);
+        }
+        o->located = CF_FALSE;
+    } else {
+        /* An event without a preceding location emitted no tracked band. */
+    }
+    return result;
+}
+
+#if CF_WITH_COMPOSE
 static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                             cf_bool textual, const cf_loc* at) {
     cfi_toml_observer* o     = (cfi_toml_observer*)ctx;
@@ -616,6 +645,8 @@ static void* order_work(void* ctx, size_t n) {
     return up->reserve_work(up->ctx, n);
 }
 
+#endif
+
 static cf_bool has_array_headers(const cf_blob* blob) {
     size_t  i;
     cf_bool found = CF_FALSE;
@@ -630,13 +661,14 @@ static cf_bool has_array_headers(const cf_blob* blob) {
 }
 
 static cf_bool order_decode_toml(cfi_toml_observer* o, const cf_blob* blob,
-                                 const cf_doc_sink* sink, cf_error* err) {
+                                 const cf_doc_sink* sink, cf_error* err,
+                                 cfi_toml_position_fn position) {
     cf_bool ok;
 
     if (o->scratch != NULL) {
-        ok = cfi_toml_decode_include(blob, sink, err, order_position, o, o->scratch);
+        ok = cfi_toml_decode_include(blob, sink, err, position, o, o->scratch);
     } else {
-        ok = cfi_toml_decode_ordered(blob, sink, err, order_position, o);
+        ok = cfi_toml_decode_ordered(blob, sink, err, position, o);
     }
     return ok;
 }
@@ -647,7 +679,7 @@ static cf_bool order_decode_toml(cfi_toml_observer* o, const cf_blob* blob,
 static cf_bool order_decode_leaf(void* ctx, const cf_codec* codec, const cf_blob* blob,
                                  const cf_doc_sink* sink, cf_error* err) {
     (void)codec;
-    return order_decode_toml((cfi_toml_observer*)ctx, blob, sink, err);
+    return order_decode_toml((cfi_toml_observer*)ctx, blob, sink, err, order_position);
 }
 #endif
 
@@ -657,30 +689,30 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
                                const cf_blob* blob, const cf_doc_sink* sink,
                                cf_error* err, cf_arena* scratch) {
     cfi_toml_observer o;
-    cf_doc_sink       proxy;
     cf_bool           ok;
 
     (void)memset(&o, 0, sizeof o);
-    o.next             = sink;
-    o.ks               = ks;
-    o.scratch          = scratch;
-    proxy              = *sink;
-    proxy.ctx          = &o;
-    proxy.begin_table  = order_table;
-    proxy.begin_array  = order_array;
-    proxy.scalar       = order_scalar;
-    proxy.end          = order_end;
-    proxy.reserve_text = order_text;
-    proxy.reserve_work = order_work;
+    o.ks      = ks;
+    o.scratch = scratch;
 #if CF_WITH_COMPOSE
     if (codec != cf_codec_by_name("toml")) {
+        cf_doc_sink proxy = *sink;
+
+        o.next             = sink;
+        proxy.ctx          = &o;
+        proxy.begin_table  = order_table;
+        proxy.begin_array  = order_array;
+        proxy.scalar       = order_scalar;
+        proxy.end          = order_end;
+        proxy.reserve_text = order_text;
+        proxy.reserve_work = order_work;
         ok = cfi_compose_decode_leaf(codec, blob, &proxy, err, order_decode_leaf, &o);
     } else
 #else
     (void)codec;
 #endif
     {
-        ok = order_decode_toml(&o, blob, &proxy, err);
+        ok = order_decode_toml(&o, blob, sink, err, order_direct);
     }
     if ((ok == CF_TRUE) && !cfi_ks_order_bands(ks, o.bands, o.n)) {
         ok = cf_error_set(err, CF_E_MEMORY, NULL, blob->name,

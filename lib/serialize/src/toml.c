@@ -214,7 +214,10 @@ static size_t toml_source_offset(const toml_scan* s, const char* at) {
     return (size_t)offset;
 }
 
-static void toml_position(toml_scan* s, const char* at, const char* count_at) {
+static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
+                             cf_bool ok) {
+    cf_bool result = ok;
+
     if ((s->position != NULL) && !s->plan && (s->order != NULL)) {
         if (at != NULL) {
             size_t offset = toml_source_offset(s, at);
@@ -222,28 +225,28 @@ static void toml_position(toml_scan* s, const char* at, const char* count_at) {
             if (count_at != NULL) {
                 size_t count = toml_source_offset(s, count_at);
 
-                s->position(s->position_ctx, offset, CF_TRUE, &count);
+                (void)s->position(s->position_ctx, offset, CF_TRUE, &count, CF_TRUE);
             } else {
-                s->position(s->position_ctx, offset, CF_TRUE, NULL);
+                (void)s->position(s->position_ctx, offset, CF_TRUE, NULL, CF_TRUE);
             }
         } else {
-            s->position(s->position_ctx, 0u, CF_FALSE, NULL);
+            result = s->position(s->position_ctx, 0u, CF_FALSE, NULL, ok);
         }
     }
+    return result;
 }
 
 static cf_bool toml_emit_begin(toml_scan* s, const char* name, size_t n, cf_bool array,
                                const char* at) {
     cf_bool ok;
 
-    toml_position(s, at, NULL);
+    (void)toml_position(s, at, NULL, CF_TRUE);
     if (array == CF_TRUE) {
         ok = s->out->begin_array(s->out->ctx, name, n);
     } else {
         ok = s->out->begin_table(s->out->ctx, name, n);
     }
-    toml_position(s, NULL, NULL);
-    return ok;
+    return toml_position(s, NULL, NULL, ok);
 }
 
 static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
@@ -251,19 +254,17 @@ static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
                                 const char* at) {
     cf_bool ok;
 
-    toml_position(s, at, NULL);
+    (void)toml_position(s, at, NULL, CF_TRUE);
     ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
-    toml_position(s, NULL, NULL);
-    return ok;
+    return toml_position(s, NULL, NULL, ok);
 }
 
 static cf_bool toml_emit_end(toml_scan* s, const char* at, const char* count_at) {
     cf_bool ok;
 
-    toml_position(s, at, count_at);
+    (void)toml_position(s, at, count_at, CF_TRUE);
     ok = s->out->end(s->out->ctx);
-    toml_position(s, NULL, NULL);
-    return ok;
+    return toml_position(s, NULL, NULL, ok);
 }
 
 static void toml_loc(const toml_scan* s, const char* at, cf_loc* out) {

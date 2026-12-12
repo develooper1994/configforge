@@ -180,10 +180,13 @@ typedef struct cf_doc_sink {
 
 #if CF_INTERNAL_API
 /* Internal positions, valid only during the sink callback. If set, count
-   points to a separate offset for the closing array's generated count. */
+   points to a separate offset for the closing array's generated count.
+   The completion call carries the success of the sink event and may
+   refuse it if recording the event ran out of space. */
 typedef struct cfi_toml_observer cfi_toml_observer;
-typedef void (*cfi_toml_position_fn)(cfi_toml_observer* ctx, size_t offset,
-                                     cf_bool located, const size_t* count);
+typedef cf_bool (*cfi_toml_position_fn)(cfi_toml_observer* ctx, size_t offset,
+                                        cf_bool located, const size_t* count,
+                                        cf_bool ok);
 #if CF_WITH_TOML
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
