@@ -55,7 +55,9 @@ typedef struct yp {
     int                 ntags;
     int                 depth;
     int                 flow;
-    int                 style; /* the next node's, for the event */
+    int                 style;       /* the next node's, for the event */
+    const char*         empty_at;    /* where the last empty node was emitted */
+    int                 empty_depth; /* and at which depth */
 } yp;
 
 /* A node's properties: an anchor in the document, and a tag resolved
@@ -276,6 +278,8 @@ static cf_bool yp_emit(yp* y, int kind, const yp_props* pr, const char* text, si
 
 /* A node with no content: an empty plain scalar, null to the reader. */
 static cf_bool yp_empty(yp* y, const yp_props* pr) {
+    y->empty_at    = y->p;
+    y->empty_depth = y->depth;
     return yp_emit(y, CF_YP_SCALAR, pr, "", 0, CF_TRUE, y->p);
 }
 
@@ -425,10 +429,14 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
         } else {
             return CF_TRUE;
         }
+        /* A property is separated from its node by white space (YAML
+           1.2.2 6.9.3); in flow, a flow indicator may end it. An anchor's
+           name stops at a flow indicator (6.9.2), so outside flow `&a]`
+           leaves a `]` that is not a node. */
         if (y->p < y->end && !yp_blankz((unsigned char)*y->p) &&
             !(y->flow > 0 && yp_flowind((unsigned char)*y->p))) {
             return yp_fail(y, CF_REASON_SYNTAX,
-                           "a property is followed by white space");
+                           "a property is not followed by white space");
         }
         yp_blanks(y);
     }
@@ -980,7 +988,9 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     if (c == '"' || c == '\'') {
         ++q;
         while (q < e && !yp_brk(*q)) {
-            if (c == '"' && *q == '\\' && q + 1 < e) {
+            if (c == '"' && *q == '\\' && q + 1 < e && !yp_brk(q[1])) {
+                /* an escaped line break ends the line all the same: an
+                   implicit key is on one line (YAML 1.2.2 7.4.2) */
                 q += 2;
                 continue;
             }
@@ -998,22 +1008,43 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     }
     if (c == '[' || c == '{') {
         int depth = 0;
+        int start = 0; /* at the start of a node: a quote opens a scalar */
         while (q < e && !yp_brk(*q)) {
+            if (*q == '#' && (start || yp_blank(q[-1]))) {
+                /* A comment ends the line, so the flow goes on past it; a
+                   '#' that starts a node is the reader's to refuse. */
+                return NULL;
+            }
             if (*q == '[' || *q == '{') {
                 ++depth;
+                start = 1;
             } else if (*q == ']' || *q == '}') {
                 if (--depth == 0) {
                     *json = 1;
                     return q + 1;
                 }
-            } else if (*q == '"' || *q == '\'') {
+                start = 0;
+            } else if (*q == ',' ||
+                       (*q == ':' && (q + 1 >= e || yp_blankz((unsigned char)q[1])))) {
+                start = 1;
+            } else if ((*q == '"' || *q == '\'') && start) {
+                /* A quote inside a plain scalar is part of it (7.3.3). */
                 int qc = (unsigned char)*q++;
-                while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
-                    q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                for (;;) {
+                    while (q < e && !yp_brk(*q) && (unsigned char)*q != qc) {
+                        q += (qc == '"' && *q == '\\' && q + 1 < e) ? 2 : 1;
+                    }
+                    if (q >= e || yp_brk(*q)) {
+                        return NULL;
+                    }
+                    if (qc != '\'' || q + 1 >= e || q[1] != '\'') {
+                        break;
+                    }
+                    q += 2; /* '' is a quote inside single quotes */
                 }
-                if (q >= e || yp_brk(*q)) {
-                    return NULL;
-                }
+                start = 0;
+            } else if (!yp_blank(*q)) {
+                start = 0;
             }
             ++q;
         }
@@ -1220,6 +1251,12 @@ static cf_bool yp_flow_collection(yp* y, int n, const yp_props* pr) {
             ++y->p;
             break;
         }
+        if (y->p < y->end && *y->p == '#') {
+            /* yp_flow_skip reads a comment only after white space (YAML
+               1.2.2 6.6), so a '#' here is glued to the node before it */
+            return yp_fail(y, CF_REASON_SYNTAX,
+                           "a comment needs white space before it");
+        }
         return yp_fail(y, CF_REASON_SYNTAX,
                        map ? "expected ',' or '}'" : "expected ',' or ']'");
     }
@@ -1291,11 +1328,14 @@ static int yp_tabbed(const yp* y) {
 
 /* The entries of a block mapping at column m. */
 static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
+    int empty_value = 0; /* the last entry's value was empty */
+
     if (!yp_deeper(y) || !yp_emit(y, CF_YP_MAP, pr, NULL, 0, CF_FALSE, y->p)) {
         return CF_FALSE;
     }
     for (;;) {
         if (*y->p == '?' && yp_blankz(yp_c(y, 1))) {
+            empty_value = 0;
             ++y->p;
             if (!yp_block_node(y, m, YP_EXPLICIT)) {
                 return CF_FALSE;
@@ -1309,11 +1349,22 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
                 if (!yp_block_node(y, m, YP_EXPLICIT)) {
                     return CF_FALSE;
                 }
+                empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
             } else if (!yp_empty(y, NULL)) {
                 return CF_FALSE;
             }
         } else {
             if (!yp_is_key(y)) {
+                /* A block scalar's header on the line after a key with no
+                   value, at the key's column: a header on a line of its own
+                   is indented more than its key (s-l+block-scalar, YAML
+                   1.2.2 8.2.3), so the key's value was empty and this line
+                   is neither a key nor a value. */
+                if (empty_value && (*y->p == '|' || *y->p == '>')) {
+                    return yp_fail(y, CF_REASON_SYNTAX,
+                                   "a block scalar's header is not indented more "
+                                   "than its key");
+                }
                 return yp_fail(y, CF_REASON_SYNTAX, "expected a key and ':'");
             }
             if (!yp_block_key(y)) {
@@ -1327,6 +1378,7 @@ static cf_bool yp_block_map(yp* y, int m, const yp_props* pr) {
             if (!yp_block_node(y, m, YP_VALUE)) {
                 return CF_FALSE;
             }
+            empty_value = (y->empty_at == y->p && y->empty_depth == y->depth);
         }
         if (!yp_skip(y)) {
             return CF_FALSE;

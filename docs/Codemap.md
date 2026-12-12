@@ -170,9 +170,10 @@
 - typedef cf_live_build_fn 112
 - typedef cf_live_check_fn 118
 - typedef cf_live_health_fn 125
-- struct cf_live_options 133-164
-- #define CF_LIVE_OPTIONS_INIT 167
-- struct cf_live_status 287-299
+- typedef cf_live_swap_fn 141
+- struct cf_live_options 150-186
+- #define CF_LIVE_OPTIONS_INIT 189
+- struct cf_live_status 309-321
 `lib/config/include/configforge/cf_log.h`
 - #define CONFIGFORGE_CF_LOG_H 26
 - enum cf_log_level 35-40
@@ -832,61 +833,61 @@
 - cf_ks_secret_digest_text 1137-1158
 - cf_ks_digest 1160-1193
 `lib/config/src/core/live.c`
-- struct cf_live 22-79
-- live_lock 89-93
-- live_unlock 95-97
-- live_enter 100-118
-- live_leave 121-123
-- live_release 125-129
-- live_member 135-138
-- live_pins 142-199
-- live_list 202-228
-- live_keep 232-267
-- live_build 274-318
-- live_watch 322-325
-- live_drop_kept 327-334
-- live_swap 344-383
-- live_drop_pending 385-391
-- live_rebuild_once 393-429
-- live_event 432-450
-- live_log 452-455
-- struct live_changed 460-463
-- live_key_changed 467-497
-- live_log_changes 500-510
-- live_log_restarts 514-534
-- live_record 538-574
-- live_rollback 578-609
-- live_confirm 611-618
-- live_probation 621-644
-- live_rebuild 646-650
-- cf_live_open 656-667
-- struct live_options_1_0 672-683
-- cf_live_open_with 689-763
-- cf_live_options_init 765-772
-- cf_live_close 774-787
-- cf_live_get 789-800
-- live_poll_body 803-836
-- live_reload_body 839-844
-- cf_live_pending 846-848
-- live_approve_body 851-860
-- live_reject_body 863-869
-- live_rollback_body 872-880
-- live_confirm_body 883-889
-- enum live_operation 893-902
-- live_edit 904-917
-- live_drive 919-967
-- cf_live_poll 969-971
-- cf_live_reload 973-975
-- cf_live_wait 977-979
-- cf_live_approve 981-983
-- cf_live_reject 985-987
-- cf_live_rollback 989-991
-- cf_live_confirm 993-997
-- cf_live_commit 1003-1013
-- cf_live_status_get 1015-1028
-- cf_live_last_error 1030-1046
-- cf_live_generation 1048-1053
-- cf_live_restarts 1055-1071
+- struct cf_live 22-82
+- live_lock 92-96
+- live_unlock 98-100
+- live_enter 103-121
+- live_leave 124-126
+- live_release 128-132
+- live_member 138-141
+- live_pins 145-202
+- live_list 205-231
+- live_keep 235-270
+- live_build 277-321
+- live_watch 325-328
+- live_drop_kept 330-337
+- live_swap 347-391
+- live_drop_pending 393-399
+- live_rebuild_once 401-437
+- live_event 440-458
+- live_log 460-463
+- struct live_changed 468-471
+- live_key_changed 475-505
+- live_log_changes 508-518
+- live_log_restarts 522-542
+- live_record 546-582
+- live_rollback 586-622
+- live_confirm 624-631
+- live_probation 634-657
+- live_rebuild 659-663
+- cf_live_open 669-680
+- struct live_options_1_0 685-696
+- cf_live_open_with 702-780
+- cf_live_options_init 782-789
+- cf_live_close 791-804
+- cf_live_get 806-817
+- live_poll_body 820-853
+- live_reload_body 856-861
+- cf_live_pending 863-865
+- live_approve_body 868-877
+- live_reject_body 880-886
+- live_rollback_body 889-897
+- live_confirm_body 900-906
+- enum live_operation 910-919
+- live_edit 921-934
+- live_drive 936-984
+- cf_live_poll 986-988
+- cf_live_reload 990-992
+- cf_live_wait 994-996
+- cf_live_approve 998-1000
+- cf_live_reject 1002-1004
+- cf_live_rollback 1006-1008
+- cf_live_confirm 1010-1014
+- cf_live_commit 1020-1030
+- cf_live_status_get 1032-1045
+- cf_live_last_error 1047-1063
+- cf_live_generation 1065-1070
+- cf_live_restarts 1072-1088
 `lib/config/src/core/misread.c`
 - claimed 19-26
 - slot_ready 28-30
@@ -1830,30 +1831,30 @@
 - js_string 197-251
 - js5_is_id 256-265
 - js5_name 268-309
-- js_number_value 316-341
-- js_number 343-397
-- js5_hex 401-440
-- js5_number 446-509
-- js_between 516-552
-- js_member_name 558-588
-- js_object 590-641
-- js_array 643-670
-- js_text 673-712
-- js_value 714-773
-- js_decode 775-812
-- json_decode 814-816
-- json5_decode 818-820
-- struct js_enc 828-837
-- typedef js_enc_fits 840
-- js_indent 846-855
-- js_sep 857-865
-- js_name 867-872
-- js_enc_open 874-894
-- js_enc_table 896-906
-- js_enc_array 908-910
-- js_enc_scalar 912-940
-- js_enc_end 942-961
-- json_encoder 963-980
+- js_number_value 316-342
+- js_number 344-398
+- js5_hex 402-441
+- js5_number 447-510
+- js_between 517-553
+- js_member_name 559-589
+- js_object 591-642
+- js_array 644-671
+- js_text 674-713
+- js_value 715-774
+- js_decode 776-813
+- json_decode 815-817
+- json5_decode 819-821
+- struct js_enc 829-838
+- typedef js_enc_fits 841
+- js_indent 847-856
+- js_sep 858-866
+- js_name 868-873
+- js_enc_open 875-895
+- js_enc_table 897-907
+- js_enc_array 909-911
+- js_enc_scalar 913-941
+- js_enc_end 943-962
+- json_encoder 964-981
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -2059,67 +2060,67 @@
 - yaml_encoder 1554-1569
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
-- struct yp 43-59
-- struct yp_props 63-68
-- yp_c 74-76
-- yp_blank 77-79
-- yp_brk 80-82
-- yp_blankz 83-85
-- yp_flowind 86-88
-- yp_col 90-92
-- yp_fail_at 94-100
-- yp_fail 102-104
-- yp_eat_break 106-109
-- yp_blanks 111-113
-- yp_comment_here 116-119
-- yp_printable 123-125
-- yp_word_odd 131-136
-- yp_comment 144-173
-- yp_skip 179-203
-- yp_line_rest 207-218
-- yp_indent 221-227
-- yp_fresh 230-238
-- yp_marker 241-246
-- yp_emit 252-275
-- yp_empty 278-280
-- yp_end 282-284
-- yp_anchor_char 290-292
-- yp_name 295-301
-- yp_tag_put 303-325
-- yp_tag 329-395
-- yp_props_read 398-435
-- yp_put 441-447
-- yp_put_cp 449-460
-- yp_colon 464-467
-- yp_plain_start 471-482
-- yp_plain_stop 486-500
-- yp_plain_line 503-539
-- yp_plain 543-611
-- yp_quoted_fold 616-654
-- yp_escape 666-686
-- yp_quoted 689-763
-- yp_block_breaks 768-822
-- yp_block_scalar 826-944
-- yp_peek_node 954-1040
-- yp_is_key 1044-1066
-- yp_deeper 1075-1080
-- yp_alias 1083-1099
-- yp_flow_skip 1103-1132
-- yp_flow_pair_value 1136-1151
-- yp_flow_key 1153-1168
-- yp_flow_collection 1170-1229
-- yp_flow_node 1232-1254
-- yp_block_key 1257-1279
-- yp_tabbed 1282-1290
-- yp_block_map 1293-1349
-- yp_block_seq 1352-1379
-- yp_same_seq 1384-1387
-- yp_none_here 1391-1394
-- yp_tab_before 1397-1406
-- yp_block_node 1408-1506
-- yp_directive 1513-1577
-- cf_yaml_parse 1579-1667
-- typedef cf_yamlparse_empty 1672
+- struct yp 43-61
+- struct yp_props 65-70
+- yp_c 76-78
+- yp_blank 79-81
+- yp_brk 82-84
+- yp_blankz 85-87
+- yp_flowind 88-90
+- yp_col 92-94
+- yp_fail_at 96-102
+- yp_fail 104-106
+- yp_eat_break 108-111
+- yp_blanks 113-115
+- yp_comment_here 118-121
+- yp_printable 125-127
+- yp_word_odd 133-138
+- yp_comment 146-175
+- yp_skip 181-205
+- yp_line_rest 209-220
+- yp_indent 223-229
+- yp_fresh 232-240
+- yp_marker 243-248
+- yp_emit 254-277
+- yp_empty 280-284
+- yp_end 286-288
+- yp_anchor_char 294-296
+- yp_name 299-305
+- yp_tag_put 307-329
+- yp_tag 333-399
+- yp_props_read 402-443
+- yp_put 449-455
+- yp_put_cp 457-468
+- yp_colon 472-475
+- yp_plain_start 479-490
+- yp_plain_stop 494-508
+- yp_plain_line 511-547
+- yp_plain 551-619
+- yp_quoted_fold 624-662
+- yp_escape 674-694
+- yp_quoted 697-771
+- yp_block_breaks 776-830
+- yp_block_scalar 834-952
+- yp_peek_node 962-1071
+- yp_is_key 1075-1097
+- yp_deeper 1106-1111
+- yp_alias 1114-1130
+- yp_flow_skip 1134-1163
+- yp_flow_pair_value 1167-1182
+- yp_flow_key 1184-1199
+- yp_flow_collection 1201-1266
+- yp_flow_node 1269-1291
+- yp_block_key 1294-1316
+- yp_tabbed 1319-1327
+- yp_block_map 1330-1401
+- yp_block_seq 1404-1431
+- yp_same_seq 1436-1439
+- yp_none_here 1443-1446
+- yp_tab_before 1449-1458
+- yp_block_node 1460-1558
+- yp_directive 1565-1629
+- cf_yaml_parse 1631-1719
+- typedef cf_yamlparse_empty 1724
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29
@@ -2787,26 +2788,27 @@
 - Compile time 420-444
 - What is deliberately not here 445-462
 `scripts/verify.cmake`
-- sizes 495-507
-- profiles 508-540
-- kqueue 541-569
-- tidy 570-584
-- clang 585-602
-- abi 603-722
-- wasm 723-752
-- proofs 753-767
-- eva 768-783
-- valgrind 784-819
-- shared 820-830
-- components 831-854
-- compilers 855-906
-- yaml 907-934
-- fuzz 935-957
-- coverage 958-995
-- mcdc 996-1048
-- tsan 1049-1083
-- msan 1084-1117
-- ubsan-strict 1118-1132
-- afl 1133-1160
-- infer 1161-1239
-- conformance 1240-1466
+- sizes 498-510
+- profiles 511-543
+- kqueue 544-572
+- tidy 573-587
+- clang 588-605
+- abi 606-725
+- wasm 726-755
+- proofs 756-770
+- eva 771-786
+- mutation 787-831
+- valgrind 832-867
+- shared 868-878
+- components 879-902
+- compilers 903-954
+- yaml 955-982
+- fuzz 983-1005
+- coverage 1006-1043
+- mcdc 1044-1096
+- tsan 1097-1131
+- msan 1132-1165
+- ubsan-strict 1166-1180
+- afl 1181-1208
+- infer 1209-1287
+- conformance 1288-1514

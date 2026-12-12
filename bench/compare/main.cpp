@@ -147,6 +147,8 @@ int size_of_name(const std::string& b) {
 std::string format_of(const std::string& b) {
     size_t      dot = b.find_last_of('.');
     std::string ext = dot == std::string::npos ? "" : b.substr(dot + 1);
+    if (ext == "cfg")
+        return "libconfig";
     if (ext == "bin")
         return b.substr(0, b.find('-'));
     return ext;

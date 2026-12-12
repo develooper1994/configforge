@@ -26,7 +26,7 @@ hand.
 | escape | `json.c` | `js_hex` | 14 | `cf_text_hex_value` | move (a loop of k hex digits) |
 | escape | `json.c` | `js_escape` | 45 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | escape | `yamlparse.c` | `yp_escape` | 21 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
-| number | `json.c` | `js_number_value` | 26 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
+| number | `json.c` | `js_number_value` | 27 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
 | number | `json.c` | `js_number` | 55 | - | keep (JSON's number grammar) |
 | number | `toml.c` | `toml_digits` | 23 | `cf_text_hex_value` | keep (underscores between digits, TOML's grammar) |
 | number | `toml.c` | `toml_fixed` | 13 | - | keep (fixed-width date and time digits) |
@@ -52,7 +52,7 @@ hand.
 | --- | ---: | ---: | ---: |
 | utf8 | 5 | 204 | 0 |
 | escape | 3 | 80 | 1 |
-| number | 6 | 271 | 0 |
+| number | 6 | 272 | 0 |
 | space | 12 | 114 | 1 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->

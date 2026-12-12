@@ -70,5 +70,9 @@ ctest results with exit codes.
 ## Your budget
 
 Your limits are in the newest `~/.codex/sessions/**/rollout-*.jsonl`
-(`"rate_limits"`). Near the end of a window, stop at the end of a piece
-of work, not in the middle of one.
+(`"rate_limits"`). Never let one run to zero: a locked session needs
+the maintainer. At about 90% of a window, stop at the end of a piece of
+work, not in the middle of one, push, leave the pause note and rest until
+the window renews (`CLAIMS.md`, agreement rules 6 and 6a). Work is
+divided in lanes, release, next and review; nobody waits for a release
+(rule 6b).

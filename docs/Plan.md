@@ -345,171 +345,187 @@ of a card's CI.
 | 50 | [C-10d-m](plan/C-change-2.md#c-10d-m) `configforge doctor pull` reads `http://` and `tcp:` targets, with a timeout and a size as options | 2.1.0 | medium | [C-10b](plan/C-change-2.md#c-10b) | done (6587728) |
 | 51 | [F-4b](plan/F-files.md#f-4b) `configforge doctor graph`, built only for a want F-4a's filters do not meet | 2.1.0 | medium | [F-4a](plan/F-files.md#f-4a) | done (20d3703) |
 | 52 | [Y-41-m](plan/Y-asked.md#y-41-m) Simple expressions: `"${= 8000 + 80}"`, total, inside a string | 2.1.0 | medium | [Y-42](plan/Y-asked.md#y-42) | done (1928531) |
-| 53 | [Y-29](plan/Y-asked.md#y-29) The manifest: inputs and their digests, the contract's digest, version, profile, open keys, the output's digest | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24), [Y-25](plan/Y-asked.md#y-25), [M-34](plan/M-maintainer.md#m-34) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 54 | [M-32](plan/M-maintainer.md#m-32) One digest a purpose: SHA-256 as the fingerprint's option | 2.2.0 | large | nothing | open |
-| 55 | [M-33](plan/M-maintainer.md#m-33) A digest function the program gives | 2.2.0 | medium | [M-32](plan/M-maintainer.md#m-32) | waits: [M-32](plan/M-maintainer.md#m-32) |
-| 56 | [M-34](plan/M-maintainer.md#m-34) A gate built on a SHA-256 fingerprint, in the Guide, with its test | 2.2.0 | small | [M-32](plan/M-maintainer.md#m-32), [M-33](plan/M-maintainer.md#m-33) | waits: [M-32](plan/M-maintainer.md#m-32) |
-| 57 | [Y-24](plan/Y-asked.md#y-24) `configforge gen build`: sources by rank, a contract, a target, deterministic output | 2.2.0 | medium | [Y-34](plan/Y-asked.md#y-34) | open |
-| 58 | [Y-25](plan/Y-asked.md#y-25) The open-key checks: what the compiler can prove about the keys left to run time | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 59 | [Y-26](plan/Y-asked.md#y-26) `CF_IMAGE_CONFIGURED`: an image that holds only what a source configured, and defaults and secrets out unless asked | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 60 | [Y-27](plan/Y-asked.md#y-27) The generated C: `gen build --target c` (plain typed code) and `--target c-baked` (the baked tables) | 2.2.0 | large | [Y-24](plan/Y-asked.md#y-24), [Y-26](plan/Y-asked.md#y-26) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 61 | [Y-28](plan/Y-asked.md#y-28) `cf_builder_errors`: every diagnostic with its place, and `gen build --json` and `gen check --all` | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), K-9c | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 62 | [Y-33](plan/Y-asked.md#y-33) The manifest inside the image (2.2.0, in the header M-12 reserves for it) | 2.2.0 | small | [Y-29](plan/Y-asked.md#y-29), [M-12](plan/M-maintainer.md#m-12) | waits: [Y-29](plan/Y-asked.md#y-29) |
-| 63 | [Y-31](plan/Y-asked.md#y-31) Guide recipes: CUE, Pkl, Jsonnet, Dhall, Nickel and KCL as front ends | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 64 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 65 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 66 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-30-m](plan/Y-asked.md#y-30-m) |
-| 67 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.3.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | open |
-| 68 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.2.0 | medium | nothing | done (18acbfc) |
-| 69 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | open |
-| 70 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
-| 71 | [X-21](plan/X-formats.md#x-21) Text and binary formats as two groups a build can take apart | 2.2.0 | medium | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
-| 72 | [K-7a](plan/K-correctness.md#k-7a) One table of formats: the lists that copy it read it | 2.2.0 | medium | nothing | done (18acbfc) |
-| 73 | [K-5a](plan/K-correctness.md#k-5a) TOML's joined path judged as one number | 2.2.0 | medium | nothing | done (9638708) |
-| 74 | [K-5b](plan/K-correctness.md#k-5b) INI's reader limits nesting as the others do | 2.2.0 | small | [K-5a](plan/K-correctness.md#k-5a) | done (d42f19f) |
-| 75 | [K-8](plan/K-correctness.md#k-8) The YAML reader's three differences from libyaml, fixed to YAML 1.2's text | 2.2.0 | medium | nothing | open |
-| 76 | [K-8b](plan/K-correctness.md#k-8b) An anchor whose name holds `?`, alone at the top: the built-in parser and libyaml differ | 2.2.0 | small | nothing | done (9638708) |
-| 77 | [K-1a](plan/K-correctness.md#k-1a) `.properties` read by Java's own `Properties`, and the two compared | 2.2.0 | medium | nothing | done (18acbfc) |
-| 78 | [K-1b](plan/K-correctness.md#k-1b) What the comparison with Java found, fixed | 2.2.0 | medium | [K-1a](plan/K-correctness.md#k-1a) | open |
-| 79 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | open |
-| 80 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | waits: [K-10a](plan/K-correctness.md#k-10a) |
-| 81 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10a](plan/K-correctness.md#k-10a) |
-| 82 | [M-36](plan/M-maintainer.md#m-36) Document depth and decode budget as application options | 2.2.0 | small | [M-10](plan/M-maintainer.md#m-10), [M-11a](plan/M-maintainer.md#m-11a) | open |
-| 83 | [K-2a](plan/K-correctness.md#k-2a) The other libraries' known weaknesses, searched and counted, as a table | 2.2.0 | medium | nothing | open |
-| 84 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | waits: [K-2a](plan/K-correctness.md#k-2a) |
-| 85 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
-| 86 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
-| 87 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | waits: [K-2c](plan/K-correctness.md#k-2c) |
-| 88 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | open |
-| 89 | [K-3b](plan/K-correctness.md#k-3b) The INI reader proved up to a bound | 2.2.0 | large | [K-3a](plan/K-correctness.md#k-3a) | waits: [K-3a](plan/K-correctness.md#k-3a) |
-| 90 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.2.0 | large | P-1b | open |
-| 91 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | waits: [K-4a](plan/K-correctness.md#k-4a) |
-| 92 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | waits: [K-4a](plan/K-correctness.md#k-4a) |
-| 93 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | waits: [K-4a](plan/K-correctness.md#k-4a) |
-| 94 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.2.0 | large | L-3b | open |
-| 95 | [L-14b](plan/L-tools-2.md#l-14b) EVA over the float printer: `cf_gen_digits` and `cf_f64_to_text` | 2.2.0 | large | [L-14a](plan/L-tools-2.md#l-14a) | waits: [L-14a](plan/L-tools-2.md#l-14a) |
-| 96 | [Y-15a](plan/Y-asked.md#y-15a) `lib/compress`: the two interfaces `cf_packer` and `cf_unpacker`, their options with the method's own defaults, the one-call `cf_pack` and `cf_unpack`, and a test backend | 2.3.0 | large | [Y-14](plan/Y-asked.md#y-14), [K-9b](plan/K-correctness.md#k-9b) | waits: [Y-14](plan/Y-asked.md#y-14) |
-| 97 | [Y-15b](plan/Y-asked.md#y-15b) Streaming `cf_unpacker` and `cf_packer`, and `cf_unpack_chain` | 2.3.0 | large | [Y-15a](plan/Y-asked.md#y-15a) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
-| 98 | [Y-16](plan/Y-asked.md#y-16) gzip through zlib: CF_WITH_ZLIB | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
-| 99 | [Y-17](plan/Y-asked.md#y-17) zstd through libzstd: CF_WITH_ZSTD | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16) | waits: [Y-16](plan/Y-asked.md#y-16) |
-| 100 | [Y-18](plan/Y-asked.md#y-18) The sources read through the layer: flags, extensions, provenance, bindings | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a), [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
-| 101 | [Y-21-m](plan/Y-asked.md#y-21-m) A built-in inflate for the embedded presets | 2.3.0 | large | [Y-16](plan/Y-asked.md#y-16), [Y-20](plan/Y-asked.md#y-20) | waits: [Y-16](plan/Y-asked.md#y-16) |
-| 102 | [Y-22-m](plan/Y-asked.md#y-22-m) xz and lz4 frames | 2.3.0 | medium | [Y-17](plan/Y-asked.md#y-17) | waits: [Y-17](plan/Y-asked.md#y-17) |
-| 103 | [Y-23-m](plan/Y-asked.md#y-23-m) zstd dictionaries on a source | 2.3.0 | medium | [Y-18](plan/Y-asked.md#y-18), [Y-20](plan/Y-asked.md#y-20) | waits: [Y-18](plan/Y-asked.md#y-18) |
-| 104 | [Y-19](plan/Y-asked.md#y-19) `configforge codec` through the layer, and a bomb corpus | 2.3.0 | small | [Y-18](plan/Y-asked.md#y-18) | waits: [Y-18](plan/Y-asked.md#y-18) |
-| 105 | [Y-14](plan/Y-asked.md#y-14) Compressed input by the program's own zlib: the D-103 recipe, a Guide section and an example | 2.3.0 | small | nothing | open |
-| 106 | [F-3a](plan/F-files.md#f-3a) Wave 6, the core: a change spliced into a document and checked by reading it back | 2.3.0 | large | F-1a, [F-3i](plan/F-files.md#f-3i), [F-3j](plan/F-files.md#f-3j) | waits: [F-3i](plan/F-files.md#f-3i) |
-| 107 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 108 | [F-3c](plan/F-files.md#f-3c) Wave 6, INI and .properties: a value changed, a line added or removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 109 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 110 | [F-3e](plan/F-files.md#f-3e) Wave 6, TOML: a key added | 2.3.0 | medium | [F-3d](plan/F-files.md#f-3d) | waits: [F-3d](plan/F-files.md#f-3d) |
-| 111 | [F-3f](plan/F-files.md#f-3f) Wave 6, YAML: a value changed, a key removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 112 | [F-3g](plan/F-files.md#f-3g) Wave 6, YAML: a key added | 2.3.0 | medium | [F-3f](plan/F-files.md#f-3f) | waits: [F-3f](plan/F-files.md#f-3f) |
-| 113 | [F-3h](plan/F-files.md#f-3h) Wave 6, TLV: a value changed, an entry added or removed, the bytes a layout skips kept | 2.3.0 | large | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 114 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.3.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | waits: [F-3i](plan/F-files.md#f-3i) |
-| 115 | [Y-20](plan/Y-asked.md#y-20) Writing: cf_pack, deterministic gzip and zstd, `convert --compress`, a compressed image | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), [Y-19](plan/Y-asked.md#y-19), [F-1b](plan/F-files.md#f-1b) | waits: [Y-16](plan/Y-asked.md#y-16) |
-| 116 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.3.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | open |
-| 117 | [F-2b](plan/F-files.md#f-2b) settings.c is the override source's example | 2.3.0 | small | [F-2a](plan/F-files.md#f-2a), [F-1b](plan/F-files.md#f-1b), [F-1b](plan/F-files.md#f-1b) | waits: [F-2a](plan/F-files.md#f-2a) |
-| 118 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | waits: [F-2a](plan/F-files.md#f-2a) |
-| 119 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.3.0 | small | [Y-9](plan/Y-asked.md#y-9) | open |
-| 120 | [F-3i](plan/F-files.md#f-3i) Wave 6, `configforge codec get`, `set` and `unset` | 2.3.0 | medium | F-1a, [F-3b](plan/F-files.md#f-3b), [F-3c](plan/F-files.md#f-3c), [F-3d](plan/F-files.md#f-3d), [F-3e](plan/F-files.md#f-3e), [F-3f](plan/F-files.md#f-3f), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | waits: [F-3b](plan/F-files.md#f-3b) |
-| 121 | [M-5](plan/M-maintainer.md#m-5) The stream: one interface for reading in pieces, with a fallback every codec has | 2.4.0 | large | nothing | open |
-| 122 | [M-6](plan/M-maintainer.md#m-6) The stream, native: CBOR and TLV (the length-prefixed formats first) | 2.4.0 | medium | [M-5](plan/M-maintainer.md#m-5) | waits: [M-5](plan/M-maintainer.md#m-5) |
-| 123 | [M-7](plan/M-maintainer.md#m-7) The stream, native: JSON, JSON5 and `.properties` | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-6](plan/M-maintainer.md#m-6) | waits: [M-5](plan/M-maintainer.md#m-5) |
-| 124 | [M-8](plan/M-maintainer.md#m-8) The stream, native: INI and TOML (the readers that look back) | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7) | waits: [M-5](plan/M-maintainer.md#m-5) |
-| 125 | [M-9](plan/M-maintainer.md#m-9) The stream, native: YAML, and the file source that uses it | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7), [M-8](plan/M-maintainer.md#m-8) | waits: [M-5](plan/M-maintainer.md#m-5) |
-| 126 | [M-14](plan/M-maintainer.md#m-14) Ways to read: the document tree (DOM), a public type of the serialization library | 2.4.0 | large | nothing | open |
-| 127 | [M-15](plan/M-maintainer.md#m-15) Ways to read: lazy, a structural index first | 2.4.0 | large | [M-14](plan/M-maintainer.md#m-14) | waits: [M-14](plan/M-maintainer.md#m-14) |
-| 128 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.4.0 | medium | nothing | open |
-| 129 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [M-14](plan/M-maintainer.md#m-14) |
-| 130 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-9](plan/M-maintainer.md#m-9) |
-| 131 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.4.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | open |
-| 132 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.5.0 | large | nothing | open |
-| 133 | [X-2](plan/X-formats.md#x-2) BSON | 2.5.0 | large | [X-1](plan/X-formats.md#x-1) | waits: [X-1](plan/X-formats.md#x-1) |
-| 134 | [X-3](plan/X-formats.md#x-3) UBJSON | 2.5.0 | medium | [X-2](plan/X-formats.md#x-2), [X-2](plan/X-formats.md#x-2) | waits: [X-2](plan/X-formats.md#x-2) |
-| 135 | [X-4](plan/X-formats.md#x-4) Smile | 2.5.0 | large | [X-3](plan/X-formats.md#x-3) | waits: [X-3](plan/X-formats.md#x-3) |
-| 136 | [X-5](plan/X-formats.md#x-5) Amazon Ion (binary): reader, read only | 2.5.0 | large | [X-4](plan/X-formats.md#x-4) | waits: [X-4](plan/X-formats.md#x-4) |
-| 137 | [X-6](plan/X-formats.md#x-6) Bencode, read only | 2.5.0 | medium | [X-5](plan/X-formats.md#x-5) | waits: [X-5](plan/X-formats.md#x-5) |
-| 138 | [X-7](plan/X-formats.md#x-7) Property lists, the binary form (bplist00) | 2.5.0 | large | [X-6](plan/X-formats.md#x-6), [X-1](plan/X-formats.md#x-1) | waits: [X-6](plan/X-formats.md#x-6) |
-| 139 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | waits: [X-7](plan/X-formats.md#x-7) |
-| 140 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | waits: [X-8](plan/X-formats.md#x-8) |
-| 141 | [X-10](plan/X-formats.md#x-10) HOCON, without substitutions and includes | 2.5.0 | large | [X-9](plan/X-formats.md#x-9) | waits: [X-9](plan/X-formats.md#x-9) |
-| 142 | [X-11](plan/X-formats.md#x-11) KDL (version 2) | 2.5.0 | large | [X-10](plan/X-formats.md#x-10) | waits: [X-10](plan/X-formats.md#x-10) |
-| 143 | [X-12](plan/X-formats.md#x-12) TLV as the standards have it: DER, SIMPLE-TLV, EMV and KLV | 2.5.0 | large | nothing | open |
-| 144 | [X-13](plan/X-formats.md#x-13) TLV as devices write it: field order, widths, an implied length, a packed head | 2.5.0 | large | [X-12](plan/X-formats.md#x-12) | waits: [X-12](plan/X-formats.md#x-12) |
-| 145 | [X-14](plan/X-formats.md#x-14) Formats bound to a schema: Avro's container, and what the rest waits on | 2.5.0 | large | [X-13](plan/X-formats.md#x-13) | waits: [X-13](plan/X-formats.md#x-13) |
-| 146 | [X-15](plan/X-formats.md#x-15) The benchmark learns the binary formats: MiB/s for each codec | 2.5.0 | medium | [X-1](plan/X-formats.md#x-1), [X-7](plan/X-formats.md#x-7) | waits: [X-1](plan/X-formats.md#x-1) |
-| 147 | [X-16](plan/X-formats.md#x-16) The benchmark learns the text formats and the read-only ones | 2.5.0 | medium | [X-15](plan/X-formats.md#x-15), [X-8](plan/X-formats.md#x-8), [X-11](plan/X-formats.md#x-11), [X-5](plan/X-formats.md#x-5), [X-14](plan/X-formats.md#x-14) | waits: [X-15](plan/X-formats.md#x-15) |
-| 148 | [X-17](plan/X-formats.md#x-17) Text handed to the sink where it lies | 2.5.0 | large | [X-16](plan/X-formats.md#x-16), P-1 | waits: [X-16](plan/X-formats.md#x-16) |
-| 149 | [M-1](plan/M-maintainer.md#m-1) Go (cgo): the module over the C library | 2.6.0 | large | nothing | open |
-| 150 | [M-2](plan/M-maintainer.md#m-2) Go: an example and a CI job | 2.6.0 | medium | [M-1](plan/M-maintainer.md#m-1) | waits: [M-1](plan/M-maintainer.md#m-1) |
-| 151 | [M-3](plan/M-maintainer.md#m-3) .NET (P/Invoke): the assembly over the C library | 2.6.0 | large | nothing | open |
-| 152 | [M-4](plan/M-maintainer.md#m-4) .NET: an example and a CI job | 2.6.0 | medium | [M-3](plan/M-maintainer.md#m-3) | waits: [M-3](plan/M-maintainer.md#m-3) |
-| 153 | [G-3](plan/G-guides.md#g-3) "Start here" in C, and the gate that keeps every such page true | 2.6.0 | medium | [G-1b](plan/G-guides.md#g-1b), [G-1b](plan/G-guides.md#g-1b), [G-2](plan/G-guides.md#g-2) | open |
-| 154 | [G-4](plan/G-guides.md#g-4) "Start here" in C++ | 2.6.0 | small | [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
-| 155 | [G-5](plan/G-guides.md#g-5) "Start here" in Rust | 2.6.0 | small | [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
-| 156 | [G-6](plan/G-guides.md#g-6) "Start here" in Python | 2.6.0 | small | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3), [G-4](plan/G-guides.md#g-4), [G-5](plan/G-guides.md#g-5) | waits: [G-3](plan/G-guides.md#g-3) |
-| 157 | [G-7](plan/G-guides.md#g-7) Recipes: reload events as log records, a report in OPA and CUE | 2.6.0 | medium | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
-| 158 | [G-8](plan/G-guides.md#g-8) A playground on the documentation site | 2.6.0 | large | [G-1b](plan/G-guides.md#g-1b), [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
-| 159 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.3.0 | large | [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
-| 160 | [M-22](plan/M-maintainer.md#m-22) Publishing by trusted publishing: the release workflow's registry jobs | 2.6.0 | large | nothing | open |
-| 161 | [M-24](plan/M-maintainer.md#m-24) The clean-machine install, in CI | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22), [M-23-m](plan/M-maintainer.md#m-23-m), [M-25-m](plan/M-maintainer.md#m-25-m) | waits: [M-22](plan/M-maintainer.md#m-22) |
-| 162 | [M-26](plan/M-maintainer.md#m-26) Wheels for each platform | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
-| 163 | [M-27](plan/M-maintainer.md#m-27) Recipes in the tree: Meson WrapDB, the Bazel Central Registry, conda-forge | 2.6.0 | large | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
-| 164 | [M-28](plan/M-maintainer.md#m-28) Embedded registries: ESP-IDF, PlatformIO, Zephyr | 2.6.0 | medium | [M-27](plan/M-maintainer.md#m-27) | waits: [M-27](plan/M-maintainer.md#m-27) |
-| 165 | [M-31](plan/M-maintainer.md#m-31) The monthly count of downloads, traffic and issues | 2.6.0 | small | nothing | open |
-| 166 | [P-3](plan/P-word-at-a-time.md#p-3) The readers' scans on lanes' four kept operations, kept only where they win | 2.7.0 | large | P-2 | open |
-| 167 | [P-7](plan/P-measured.md#p-7) Why a real number costs 2000 instructions a byte in JSON and TOML | 2.4.0 | large | [P-6](plan/P-measured.md#p-6) | open |
-| 168 | [P-8](plan/P-measured.md#p-8) CBOR writes a place for every scalar: build it by hand, same bytes | 2.4.0 | small | nothing | open |
-| 169 | [P-9](plan/P-measured.md#p-9) The second profile: the formats and the lines P-1 did not look at | 2.4.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3), [P-7](plan/P-measured.md#p-7), [P-8](plan/P-measured.md#p-8) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
-| 170 | [P-10](plan/P-measured.md#p-10) What the fastest libraries do, as a written survey with its numbers | 2.4.0 | medium | nothing | open |
-| 171 | [P-13](plan/P-measured.md#p-13) SSE2 and NEON: the measured case, in numbers and a recommendation | 2.4.0 | large | [P-3](plan/P-word-at-a-time.md#p-3), [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
-| 172 | [P-16](plan/P-measured.md#p-16) Eight digits at a time: a word body for `digits8`, measured in lanes | 2.4.0 | medium | [P-10](plan/P-measured.md#p-10) | waits: [P-10](plan/P-measured.md#p-10) |
-| 173 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.7.0 | small | nothing | open |
-| 174 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.7.0 | small | nothing | open |
-| 175 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
-| 176 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
-| 177 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | open |
-| 178 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | done (ac2ac71) |
-| 179 | [L-12b](plan/L-tools-2.md#l-12b) The matrix of every MISRA rule, made from the record | 2.1.0 | medium | [L-12a](plan/L-tools-2.md#l-12a) | done (d3520c0) |
-| 180 | [L-12c](plan/L-tools-2.md#l-12c) The compliance report, attached to each release | 2.1.0 | small | [L-12b](plan/L-tools-2.md#l-12b) | done (788f4e4) |
-| 181 | [L-13](plan/L-tools-2.md#l-13) verify sees the version CI sees | 2.1.0 | small | nothing | done (59927b4a2ad2afd66767f2079ad0682433460827) |
-| 182 | [L-15a](plan/L-tools-2.md#l-15a) The comparison with whole configuration libraries: time to look up | 2.1.0 | medium | nothing | done (347a9cd) |
-| 183 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | open |
-| 184 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | done (c2eecc36) |
-| 185 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | done (dac30fec) |
-| 186 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9) |
-| 187 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | done (163a1a956cfde700efa6e95d46dcba118486fad3) |
-| 188 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea) |
-| 189 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
-| 190 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
-| 191 | [P-11b](plan/P-measured.md#p-11b) Compact JSON from the encoder, and ConfigForge's line in the print-speed table | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11) | done (8c15342) |
-| 192 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | done (0deb319) |
-| 193 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
-| 194 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | done (d5d7a98) |
-| 195 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
-| 196 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
-| 197 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
-| 198 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
-| 199 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
-| 200 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
-| 201 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
-| 202 | [F-7](plan/F-files.md#f-7) Many small files: measured first, then the cost per file cut where it shows | 2.7.0 | medium | nothing | open |
-| 203 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
-| 204 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
-| 205 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
-| 206 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
-| 207 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
-| 208 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
-| 209 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
-| 210 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
-| 211 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.2.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
-| 212 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.2.0 | small | M-18 | parked: not now |
-| 213 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 214 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 215 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
-| 216 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
-| 217 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
+| 53 | [C-12](plan/C-change-2.md#c-12) Drift against the contract: `configforge diff --all --schema` says which values are out of range and which keys are secret | 2.2.0 | small | [C-3a](plan/C-change.md#c-3a), [C-4b](plan/C-change.md#c-4b) | open |
+| 54 | [G-10](plan/G-guides.md#g-10) The market research's remainder: the rows marked "(unconfirmed)" read on the tools' own pages | 2.2.0 | medium | nothing | open |
+| 55 | [Y-31](plan/Y-asked.md#y-31) Guide recipes: CUE, Pkl, Jsonnet, Dhall, Nickel and KCL as front ends | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 56 | [Y-29](plan/Y-asked.md#y-29) The manifest: inputs and their digests, the contract's digest, version, profile, open keys, the output's digest | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24), [Y-25](plan/Y-asked.md#y-25), [M-34](plan/M-maintainer.md#m-34) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 57 | [M-32](plan/M-maintainer.md#m-32) One digest a purpose: SHA-256 as the fingerprint's option | 2.2.0 | large | nothing | open |
+| 58 | [M-33](plan/M-maintainer.md#m-33) A digest function the program gives | 2.2.0 | medium | [M-32](plan/M-maintainer.md#m-32) | waits: [M-32](plan/M-maintainer.md#m-32) |
+| 59 | [M-34](plan/M-maintainer.md#m-34) A gate built on a SHA-256 fingerprint, in the Guide, with its test | 2.2.0 | small | [M-32](plan/M-maintainer.md#m-32), [M-33](plan/M-maintainer.md#m-33) | waits: [M-32](plan/M-maintainer.md#m-32) |
+| 60 | [Y-24](plan/Y-asked.md#y-24) `configforge gen build`: sources by rank, a contract, a target, deterministic output | 2.2.0 | medium | [Y-34](plan/Y-asked.md#y-34) | open |
+| 61 | [Y-25](plan/Y-asked.md#y-25) The open-key checks: what the compiler can prove about the keys left to run time | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 62 | [Y-26](plan/Y-asked.md#y-26) `CF_IMAGE_CONFIGURED`: an image that holds only what a source configured, and defaults and secrets out unless asked | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 63 | [Y-27](plan/Y-asked.md#y-27) The generated C: `gen build --target c` (plain typed code) and `--target c-baked` (the baked tables) | 2.2.0 | large | [Y-24](plan/Y-asked.md#y-24), [Y-26](plan/Y-asked.md#y-26) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 64 | [Y-28](plan/Y-asked.md#y-28) `cf_builder_errors`: every diagnostic with its place, and `gen build --json` and `gen check --all` | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), K-9c | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 65 | [Y-33](plan/Y-asked.md#y-33) The manifest inside the image (2.2.0, in the header M-12 reserves for it) | 2.2.0 | small | [Y-29](plan/Y-asked.md#y-29), [M-12](plan/M-maintainer.md#m-12) | waits: [Y-29](plan/Y-asked.md#y-29) |
+| 66 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 67 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 68 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-30-m](plan/Y-asked.md#y-30-m) |
+| 69 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.3.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | open |
+| 70 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.2.0 | medium | nothing | done (18acbfc) |
+| 71 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | open |
+| 72 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
+| 73 | [X-21](plan/X-formats.md#x-21) Text and binary formats as two groups a build can take apart | 2.2.0 | medium | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
+| 74 | [K-7a](plan/K-correctness.md#k-7a) One table of formats: the lists that copy it read it | 2.2.0 | medium | nothing | done (18acbfc) |
+| 75 | [K-5a](plan/K-correctness.md#k-5a) TOML's joined path judged as one number | 2.2.0 | medium | nothing | done (9638708) |
+| 76 | [K-5b](plan/K-correctness.md#k-5b) INI's reader limits nesting as the others do | 2.2.0 | small | [K-5a](plan/K-correctness.md#k-5a) | done (d42f19f) |
+| 77 | [K-8](plan/K-correctness.md#k-8) The YAML reader's three differences from libyaml, fixed to YAML 1.2's text | 2.1.0 | medium | nothing | done (eb41572) |
+| 78 | [K-8b](plan/K-correctness.md#k-8b) An anchor whose name holds `?`, alone at the top: the built-in parser and libyaml differ | 2.2.0 | small | nothing | done (9638708) |
+| 79 | [K-1a](plan/K-correctness.md#k-1a) `.properties` read by Java's own `Properties`, and the two compared | 2.2.0 | medium | nothing | done (18acbfc) |
+| 80 | [K-1b](plan/K-correctness.md#k-1b) What the comparison with Java found, fixed | 2.2.0 | medium | [K-1a](plan/K-correctness.md#k-1a) | open |
+| 81 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | open |
+| 82 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | waits: [K-10a](plan/K-correctness.md#k-10a) |
+| 83 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10a](plan/K-correctness.md#k-10a) |
+| 84 | [M-36](plan/M-maintainer.md#m-36) Document depth and decode budget as application options | 2.2.0 | small | [M-10](plan/M-maintainer.md#m-10), [M-11a](plan/M-maintainer.md#m-11a) | open |
+| 85 | [K-2a](plan/K-correctness.md#k-2a) The other libraries' known weaknesses, searched and counted, as a table | 2.2.0 | medium | nothing | open |
+| 86 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | waits: [K-2a](plan/K-correctness.md#k-2a) |
+| 87 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
+| 88 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
+| 89 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | waits: [K-2c](plan/K-correctness.md#k-2c) |
+| 90 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | open |
+| 91 | [K-3b](plan/K-correctness.md#k-3b) The INI reader proved up to a bound | 2.2.0 | large | [K-3a](plan/K-correctness.md#k-3a) | waits: [K-3a](plan/K-correctness.md#k-3a) |
+| 92 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
+| 93 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 94 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 95 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 96 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.2.0 | large | L-3b | done (351bf5b) |
+| 97 | [L-14b](plan/L-tools-2.md#l-14b) EVA over the float printer: `cf_gen_digits` and `cf_f64_to_text` | 2.2.0 | large | [L-14a](plan/L-tools-2.md#l-14a) | open |
+| 98 | [Y-48](plan/Y-asked.md#y-48) Compression, measured first: the library's own numbers on this repository's configuration files | 2.3.0 | small | nothing | open |
+| 99 | [Y-15a](plan/Y-asked.md#y-15a) `lib/compress`: the two interfaces `cf_packer` and `cf_unpacker`, their options with the method's own defaults, the one-call `cf_pack` and `cf_unpack`, and a test backend | 2.3.0 | large | [Y-14](plan/Y-asked.md#y-14), [K-9b](plan/K-correctness.md#k-9b) | open |
+| 100 | [Y-15b](plan/Y-asked.md#y-15b) Streaming `cf_unpacker` and `cf_packer`, and `cf_unpack_chain` | 2.3.0 | large | [Y-15a](plan/Y-asked.md#y-15a) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
+| 101 | [Y-16](plan/Y-asked.md#y-16) gzip through zlib: CF_WITH_ZLIB | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
+| 102 | [Y-17](plan/Y-asked.md#y-17) zstd through libzstd: CF_WITH_ZSTD | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16) | waits: [Y-16](plan/Y-asked.md#y-16) |
+| 103 | [Y-18](plan/Y-asked.md#y-18) The sources read through the layer: flags, extensions, provenance, bindings | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a), [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17) | waits: [Y-15a](plan/Y-asked.md#y-15a) |
+| 104 | [Y-21-m](plan/Y-asked.md#y-21-m) A built-in inflate for the embedded presets | 2.3.0 | large | [Y-16](plan/Y-asked.md#y-16), [Y-20](plan/Y-asked.md#y-20) | waits: [Y-16](plan/Y-asked.md#y-16) |
+| 105 | [Y-22-m](plan/Y-asked.md#y-22-m) xz and lz4 frames | 2.3.0 | medium | [Y-17](plan/Y-asked.md#y-17) | waits: [Y-17](plan/Y-asked.md#y-17) |
+| 106 | [Y-23-m](plan/Y-asked.md#y-23-m) zstd dictionaries on a source | 2.3.0 | medium | [Y-18](plan/Y-asked.md#y-18), [Y-20](plan/Y-asked.md#y-20) | waits: [Y-18](plan/Y-asked.md#y-18) |
+| 107 | [Y-19](plan/Y-asked.md#y-19) `configforge codec` through the layer, and a bomb corpus | 2.3.0 | small | [Y-18](plan/Y-asked.md#y-18) | waits: [Y-18](plan/Y-asked.md#y-18) |
+| 108 | [Y-49](plan/Y-asked.md#y-49) `configforge codec train`: a zstd dictionary from a directory of files | 2.3.0 | small | [Y-23-m](plan/Y-asked.md#y-23-m), [Y-19](plan/Y-asked.md#y-19), [Y-17](plan/Y-asked.md#y-17) | parked: steps are written when the card opens |
+| 109 | [Y-14](plan/Y-asked.md#y-14) Compressed input by the program's own zlib: the D-103 recipe, a Guide section and an example | 2.3.0 | small | nothing | done (5362869) |
+| 110 | [G-11](plan/G-guides.md#g-11) A Guide section "Small files", and what the CBOR writer does and does not promise | 2.3.0 | small | [Y-20](plan/Y-asked.md#y-20), [Y-48](plan/Y-asked.md#y-48) | waits: [Y-20](plan/Y-asked.md#y-20) |
+| 111 | [Y-20](plan/Y-asked.md#y-20) Writing: cf_pack, deterministic gzip and zstd, `convert --compress`, a compressed image | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), [Y-19](plan/Y-asked.md#y-19), [F-1b](plan/F-files.md#f-1b) | waits: [Y-16](plan/Y-asked.md#y-16) |
+| 112 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | parked: when asked |
+| 113 | [F-3a](plan/F-files.md#f-3a) Wave 6, the core: a change spliced into a document and checked by reading it back | 2.3.0 | large | F-1a, [F-3i](plan/F-files.md#f-3i), [F-3j](plan/F-files.md#f-3j) | waits: [F-3i](plan/F-files.md#f-3i) |
+| 114 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 115 | [F-3c](plan/F-files.md#f-3c) Wave 6, INI and .properties: a value changed, a line added or removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 116 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 117 | [F-3e](plan/F-files.md#f-3e) Wave 6, TOML: a key added | 2.3.0 | medium | [F-3d](plan/F-files.md#f-3d) | waits: [F-3d](plan/F-files.md#f-3d) |
+| 118 | [F-3f](plan/F-files.md#f-3f) Wave 6, YAML: a value changed, a key removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 119 | [F-3g](plan/F-files.md#f-3g) Wave 6, YAML: a key added | 2.3.0 | medium | [F-3f](plan/F-files.md#f-3f) | waits: [F-3f](plan/F-files.md#f-3f) |
+| 120 | [F-3h](plan/F-files.md#f-3h) Wave 6, TLV: a value changed, an entry added or removed, the bytes a layout skips kept | 2.3.0 | large | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 121 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.3.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | waits: [F-3i](plan/F-files.md#f-3i) |
+| 122 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.3.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | open |
+| 123 | [F-2b](plan/F-files.md#f-2b) settings.c is the override source's example | 2.3.0 | small | [F-2a](plan/F-files.md#f-2a), [F-1b](plan/F-files.md#f-1b), [F-1b](plan/F-files.md#f-1b) | waits: [F-2a](plan/F-files.md#f-2a) |
+| 124 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | waits: [F-2a](plan/F-files.md#f-2a) |
+| 125 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.3.0 | small | [Y-9](plan/Y-asked.md#y-9) | done (bbf5bd1) |
+| 126 | [F-3i](plan/F-files.md#f-3i) Wave 6, `configforge codec get`, `set` and `unset` | 2.3.0 | medium | F-1a, [F-3b](plan/F-files.md#f-3b), [F-3c](plan/F-files.md#f-3c), [F-3d](plan/F-files.md#f-3d), [F-3e](plan/F-files.md#f-3e), [F-3f](plan/F-files.md#f-3f), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | waits: [F-3b](plan/F-files.md#f-3b) |
+| 127 | [M-5](plan/M-maintainer.md#m-5) The stream: one interface for reading in pieces, with a fallback every codec has | 2.4.0 | large | nothing | open |
+| 128 | [M-6](plan/M-maintainer.md#m-6) The stream, native: CBOR and TLV (the length-prefixed formats first) | 2.4.0 | medium | [M-5](plan/M-maintainer.md#m-5) | waits: [M-5](plan/M-maintainer.md#m-5) |
+| 129 | [M-7](plan/M-maintainer.md#m-7) The stream, native: JSON, JSON5 and `.properties` | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-6](plan/M-maintainer.md#m-6) | waits: [M-5](plan/M-maintainer.md#m-5) |
+| 130 | [M-8](plan/M-maintainer.md#m-8) The stream, native: INI and TOML (the readers that look back) | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7) | waits: [M-5](plan/M-maintainer.md#m-5) |
+| 131 | [M-9](plan/M-maintainer.md#m-9) The stream, native: YAML, and the file source that uses it | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7), [M-8](plan/M-maintainer.md#m-8) | waits: [M-5](plan/M-maintainer.md#m-5) |
+| 132 | [M-14](plan/M-maintainer.md#m-14) Ways to read: the document tree (DOM), a public type of the serialization library | 2.4.0 | large | nothing | open |
+| 133 | [M-15](plan/M-maintainer.md#m-15) Ways to read: lazy, a structural index first | 2.4.0 | large | [M-14](plan/M-maintainer.md#m-14) | waits: [M-14](plan/M-maintainer.md#m-14) |
+| 134 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.4.0 | medium | nothing | open |
+| 135 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [M-14](plan/M-maintainer.md#m-14) |
+| 136 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-9](plan/M-maintainer.md#m-9) |
+| 137 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.4.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | open |
+| 138 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.5.0 | large | nothing | open |
+| 139 | [X-2](plan/X-formats.md#x-2) BSON | 2.5.0 | large | [X-1](plan/X-formats.md#x-1) | waits: [X-1](plan/X-formats.md#x-1) |
+| 140 | [X-3](plan/X-formats.md#x-3) UBJSON | 2.5.0 | medium | [X-2](plan/X-formats.md#x-2), [X-2](plan/X-formats.md#x-2) | waits: [X-2](plan/X-formats.md#x-2) |
+| 141 | [X-4](plan/X-formats.md#x-4) Smile | 2.5.0 | large | [X-3](plan/X-formats.md#x-3) | waits: [X-3](plan/X-formats.md#x-3) |
+| 142 | [X-5](plan/X-formats.md#x-5) Amazon Ion (binary): reader, read only | 2.5.0 | large | [X-4](plan/X-formats.md#x-4) | waits: [X-4](plan/X-formats.md#x-4) |
+| 143 | [X-6](plan/X-formats.md#x-6) Bencode, read only | 2.5.0 | medium | [X-5](plan/X-formats.md#x-5) | waits: [X-5](plan/X-formats.md#x-5) |
+| 144 | [X-7](plan/X-formats.md#x-7) Property lists, the binary form (bplist00) | 2.5.0 | large | [X-6](plan/X-formats.md#x-6), [X-1](plan/X-formats.md#x-1) | waits: [X-6](plan/X-formats.md#x-6) |
+| 145 | [X-8](plan/X-formats.md#x-8) Property lists, the XML form, with a built-in scanner | 2.5.0 | large | [X-7](plan/X-formats.md#x-7) | waits: [X-7](plan/X-formats.md#x-7) |
+| 146 | [X-9](plan/X-formats.md#x-9) HCL (HashiCorp Configuration Language 2), the literal subset | 2.5.0 | large | [X-8](plan/X-formats.md#x-8) | waits: [X-8](plan/X-formats.md#x-8) |
+| 147 | [X-10](plan/X-formats.md#x-10) HOCON, without substitutions and includes | 2.5.0 | large | [X-9](plan/X-formats.md#x-9) | waits: [X-9](plan/X-formats.md#x-9) |
+| 148 | [X-11](plan/X-formats.md#x-11) KDL (version 2) | 2.5.0 | large | [X-10](plan/X-formats.md#x-10) | waits: [X-10](plan/X-formats.md#x-10) |
+| 149 | [X-12](plan/X-formats.md#x-12) TLV as the standards have it: DER, SIMPLE-TLV, EMV and KLV | 2.5.0 | large | nothing | open |
+| 150 | [X-13](plan/X-formats.md#x-13) TLV as devices write it: field order, widths, an implied length, a packed head | 2.5.0 | large | [X-12](plan/X-formats.md#x-12) | waits: [X-12](plan/X-formats.md#x-12) |
+| 151 | [X-14](plan/X-formats.md#x-14) Formats bound to a schema: Avro's container, and what the rest waits on | 2.5.0 | large | [X-13](plan/X-formats.md#x-13) | waits: [X-13](plan/X-formats.md#x-13) |
+| 152 | [X-15](plan/X-formats.md#x-15) The benchmark learns the binary formats: MiB/s for each codec | 2.5.0 | medium | [X-1](plan/X-formats.md#x-1), [X-7](plan/X-formats.md#x-7) | waits: [X-1](plan/X-formats.md#x-1) |
+| 153 | [X-16](plan/X-formats.md#x-16) The benchmark learns the text formats and the read-only ones | 2.5.0 | medium | [X-15](plan/X-formats.md#x-15), [X-8](plan/X-formats.md#x-8), [X-11](plan/X-formats.md#x-11), [X-5](plan/X-formats.md#x-5), [X-14](plan/X-formats.md#x-14) | waits: [X-15](plan/X-formats.md#x-15) |
+| 154 | [X-17](plan/X-formats.md#x-17) Text handed to the sink where it lies | 2.5.0 | large | [X-16](plan/X-formats.md#x-16), P-1 | waits: [X-16](plan/X-formats.md#x-16) |
+| 155 | [X-22](plan/X-formats.md#x-22) `cf_schema_codec`: the interface, and Protobuf through a descriptor set | 2.5.0 | large | [X-14](plan/X-formats.md#x-14) | parked: steps are written when the card opens |
+| 156 | [X-23](plan/X-formats.md#x-23) Thrift (binary and compact protocols) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
+| 157 | [X-24](plan/X-formats.md#x-24) FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec` | 2.6.0 | medium | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
+| 158 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
+| 159 | [M-1](plan/M-maintainer.md#m-1) Go (cgo): the module over the C library | 2.6.0 | large | nothing | open |
+| 160 | [M-2](plan/M-maintainer.md#m-2) Go: an example and a CI job | 2.6.0 | medium | [M-1](plan/M-maintainer.md#m-1) | waits: [M-1](plan/M-maintainer.md#m-1) |
+| 161 | [M-3](plan/M-maintainer.md#m-3) .NET (P/Invoke): the assembly over the C library | 2.6.0 | large | nothing | open |
+| 162 | [M-4](plan/M-maintainer.md#m-4) .NET: an example and a CI job | 2.6.0 | medium | [M-3](plan/M-maintainer.md#m-3) | waits: [M-3](plan/M-maintainer.md#m-3) |
+| 163 | [G-3](plan/G-guides.md#g-3) "Start here" in C, and the gate that keeps every such page true | 2.6.0 | medium | [G-1b](plan/G-guides.md#g-1b), [G-1b](plan/G-guides.md#g-1b), [G-2](plan/G-guides.md#g-2) | open |
+| 164 | [G-4](plan/G-guides.md#g-4) "Start here" in C++ | 2.6.0 | small | [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
+| 165 | [G-5](plan/G-guides.md#g-5) "Start here" in Rust | 2.6.0 | small | [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
+| 166 | [G-6](plan/G-guides.md#g-6) "Start here" in Python | 2.6.0 | small | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3), [G-4](plan/G-guides.md#g-4), [G-5](plan/G-guides.md#g-5) | waits: [G-3](plan/G-guides.md#g-3) |
+| 167 | [G-7](plan/G-guides.md#g-7) Recipes: reload events as log records, a report in OPA and CUE | 2.6.0 | medium | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
+| 168 | [G-8](plan/G-guides.md#g-8) A playground on the documentation site | 2.6.0 | large | [G-1b](plan/G-guides.md#g-1b), [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
+| 169 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.3.0 | large | [G-3](plan/G-guides.md#g-3) | waits: [G-3](plan/G-guides.md#g-3) |
+| 170 | [M-22](plan/M-maintainer.md#m-22) Publishing by trusted publishing: the release workflow's registry jobs | 2.6.0 | large | nothing | open |
+| 171 | [M-24](plan/M-maintainer.md#m-24) The clean-machine install, in CI | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22), [M-23-m](plan/M-maintainer.md#m-23-m), [M-25-m](plan/M-maintainer.md#m-25-m) | waits: [M-22](plan/M-maintainer.md#m-22) |
+| 172 | [M-26](plan/M-maintainer.md#m-26) Wheels for each platform | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
+| 173 | [M-27](plan/M-maintainer.md#m-27) Recipes in the tree: Meson WrapDB, the Bazel Central Registry, conda-forge | 2.6.0 | large | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
+| 174 | [M-28](plan/M-maintainer.md#m-28) Embedded registries: ESP-IDF, PlatformIO, Zephyr | 2.6.0 | medium | [M-27](plan/M-maintainer.md#m-27) | waits: [M-27](plan/M-maintainer.md#m-27) |
+| 175 | [M-31](plan/M-maintainer.md#m-31) The monthly count of downloads, traffic and issues | 2.6.0 | small | nothing | open |
+| 176 | [G-12-m](plan/G-guides.md#g-12-m) Being found: a comparison page, a terminal recording, two articles, and the posts (parked) | 2.6.0 | medium | [G-3](plan/G-guides.md#g-3), [G-8](plan/G-guides.md#g-8), [L-15b](plan/L-tools-2.md#l-15b) | parked: not now |
+| 177 | [M-37-m](plan/M-maintainer.md#m-37-m) The serialization library as a repository of its own, with its own amalgamation (parked) | 2.6.0 | large | [X-21](plan/X-formats.md#x-21), [M-13](plan/M-maintainer.md#m-13) | parked: not now |
+| 178 | [P-3](plan/P-word-at-a-time.md#p-3) The readers' scans on lanes' four kept operations, kept only where they win | 2.7.0 | large | P-2 | open |
+| 179 | [P-7](plan/P-measured.md#p-7) Why a real number costs 2000 instructions a byte in JSON and TOML | 2.4.0 | large | [P-6](plan/P-measured.md#p-6) | open |
+| 180 | [P-8](plan/P-measured.md#p-8) CBOR writes a place for every scalar: build it by hand, same bytes | 2.4.0 | small | nothing | done (5769c89) |
+| 181 | [P-9](plan/P-measured.md#p-9) The second profile: the formats and the lines P-1 did not look at | 2.4.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3), [P-7](plan/P-measured.md#p-7), [P-8](plan/P-measured.md#p-8) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
+| 182 | [P-10](plan/P-measured.md#p-10) What the fastest libraries do, as a written survey with its numbers | 2.4.0 | medium | nothing | done (fb9d5b3) |
+| 183 | [P-13](plan/P-measured.md#p-13) SSE2 and NEON: the measured case, in numbers and a recommendation | 2.4.0 | large | [P-3](plan/P-word-at-a-time.md#p-3), [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
+| 184 | [P-16](plan/P-measured.md#p-16) Eight digits at a time: a word body for `digits8`, measured in lanes | 2.4.0 | medium | [P-10](plan/P-measured.md#p-10) | open |
+| 185 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.7.0 | small | nothing | open |
+| 186 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.7.0 | small | nothing | open |
+| 187 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
+| 188 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
+| 189 | [P-17](plan/P-measured.md#p-17) SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it | 2.7.0 | medium | [P-13](plan/P-measured.md#p-13), [P-3](plan/P-word-at-a-time.md#p-3) | parked: steps are written when P-13's numbers exist |
+| 190 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | done (1cad282) |
+| 191 | [L-11b](plan/L-tools.md#l-11b) The long mutation runs: the tests too long for a shard, in the background, in pieces, and the mutants of a change on its PR | 2.2.0 | medium | [L-11](plan/L-tools.md#l-11) | open |
+| 192 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | done (ac2ac71) |
+| 193 | [L-12b](plan/L-tools-2.md#l-12b) The matrix of every MISRA rule, made from the record | 2.1.0 | medium | [L-12a](plan/L-tools-2.md#l-12a) | done (d3520c0) |
+| 194 | [L-12c](plan/L-tools-2.md#l-12c) The compliance report, attached to each release | 2.1.0 | small | [L-12b](plan/L-tools-2.md#l-12b) | done (788f4e4) |
+| 195 | [L-13](plan/L-tools-2.md#l-13) verify sees the version CI sees | 2.1.0 | small | nothing | done (59927b4a2ad2afd66767f2079ad0682433460827) |
+| 196 | [L-15a](plan/L-tools-2.md#l-15a) The comparison with whole configuration libraries: time to look up | 2.1.0 | medium | nothing | done (347a9cd) |
+| 197 | [L-15b](plan/L-tools-2.md#l-15b) libconfig in the comparison | 2.1.0 | medium | [L-15a](plan/L-tools-2.md#l-15a) | done (3f65894) |
+| 198 | [L-17](plan/L-tools-2.md#l-17) Byte order and word size in CI: s390x, i386 and armv7 under qemu-user | 2.1.0 | medium | nothing | done (c2eecc36) |
+| 199 | [L-19a](plan/L-tools-2.md#l-19a) A Linux arm64 job | 2.1.0 | small | nothing | done (dac30fec) |
+| 200 | [L-19b](plan/L-tools-2.md#l-19b) A qemu line carries its date and commit | 2.1.0 | small | [L-17](plan/L-tools-2.md#l-17) | done (cacb5a85c5d58398aefed9c946f13629ffbc1ff9) |
+| 201 | [L-18b](plan/L-tools-2.md#l-18b) The Cortex-M `.text` of each part, in a table and a gate | 2.1.0 | medium | L-18a | done (163a1a956cfde700efa6e95d46dcba118486fad3) |
+| 202 | [P-5](plan/P-measured.md#p-5) A profile after every weekly benchmark, kept as an artifact and compared | 2.1.0 | medium | nothing | done (ccddeb235fbc58cfb28b4348ed8316651f9e76ea) |
+| 203 | [P-6](plan/P-measured.md#p-6) A cost that should not be there: bytes per instruction across sizes and formats | 2.1.0 | medium | nothing | done (69690d2c8d1282bfe0598f16e076ab8e9a9c2de4) |
+| 204 | [P-11](plan/P-measured.md#p-11) Print speed in the comparison: JSON, four libraries | 2.1.0 | large | nothing | done (0704b49) |
+| 205 | [P-11b](plan/P-measured.md#p-11b) Compact JSON from the encoder, and ConfigForge's line in the print-speed table | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11) | done (8c15342) |
+| 206 | [P-11c](plan/P-measured.md#p-11c) Compact output from every text writer, and `codec convert --compact` | 2.1.0 | medium | [P-11b](plan/P-measured.md#p-11b) | done (0deb319) |
+| 207 | [P-12](plan/P-measured.md#p-12) The README leads with the lines ConfigForge wins, made by a script from the numbers | 2.1.0 | medium | [P-11](plan/P-measured.md#p-11), [P-11](plan/P-measured.md#p-11) | done (1f82096) |
+| 208 | [P-14](plan/P-measured.md#p-14) The OpenSSF Scorecard: every finding read, every one the repository can meet met | 2.1.0 | medium | nothing | done (d5d7a98) |
+| 209 | [M-20](plan/M-maintainer.md#m-20) The evidence pack: the script that assembles it, with a manifest that never claims what is not there | 2.1.0 | medium | nothing | done (b0319e7b15a7b36ec089abf9363a47b1b6873205) |
+| 210 | [M-21](plan/M-maintainer.md#m-21) The evidence pack in the release | 2.1.0 | small | [M-20](plan/M-maintainer.md#m-20) | done (284b3bffa8dc885cccfbb04f43163445de02f29a) |
+| 211 | [M-35](plan/M-maintainer.md#m-35) A card's id is a link, in Plan.md's index and in the Roadmap | 2.1.0 | small | nothing | done (22a3947) |
+| 212 | [K-12](plan/K-correctness.md#k-12) A decimal read on x87 is rounded once, as on every other machine | 2.1.0 | medium | [L-17](plan/L-tools-2.md#l-17) | done (4d6d5d761e0c7f96a9c37731a202532bd2026425) |
+| 213 | [K-9h](plan/K-correctness.md#k-9h) Thread, signal and allocation lines beside the guarantee, held by `gate.guarantees` | 2.0.0 | medium | [K-9a](plan/K-correctness.md#k-9a) | done (b424389) |
+| 214 | [K-9i](plan/K-correctness.md#k-9i) Fork, callbacks, durability and inherited descriptors: one table, each row a test | 2.0.0 | small | nothing | done (922a272) |
+| 215 | [F-6](plan/F-files.md#f-6) The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured | 2.7.0 | small | nothing | open |
+| 216 | [F-7](plan/F-files.md#f-7) Many small files: measured first, then the cost per file cut where it shows | 2.7.0 | medium | nothing | open |
+| 217 | [L-28](plan/L-tools-2.md#l-28) The CERT C matrix: every rule, which tool sees it, and the review for the rest | 2.0.0 | medium | nothing | done (1d4e24a) |
+| 218 | [K-9k](plan/K-correctness.md#k-9k) The text of a system error without `strerror`'s shared buffer (CERT CON33-C) | 2.1.0 | small | [L-28](plan/L-tools-2.md#l-28) | done (a3bc664) |
+| 219 | [L-25](plan/L-tools-2.md#l-25) MC/DC measured by GCC's condition coverage, with a floor that only rises | 2.1.0 | medium | nothing | done (79296cf) |
+| 220 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
+| 221 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
+| 222 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
+| 223 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | waits: [K-2b](plan/K-correctness.md#k-2b) |
+| 224 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
+| 225 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
+| 226 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
+| 227 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.2.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
+| 228 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.2.0 | small | M-18 | parked: not now |
+| 229 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 230 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 231 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
+| 232 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
+| 233 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)

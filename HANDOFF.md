@@ -3,6 +3,46 @@
 Initial snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
+## Claude-Platform's queue (2026-12-11 20:40 UTC)
+
+The maintainer wants everything up to the 2.1.0 tag done without them,
+and then the other cards carried on, fully automatically.
+`promote.yml` fast-forwards `main` by itself after a green `ci full`
+dispatch on dev whose plan has every 2.1.0 card done
+(`scripts/work/release_ready.py`); a card `main` assigns to 2.1.0 may
+not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
+is left to the maintainer.
+
+0. Done: K-8 (eb41572), K-4a (b6ca563), #196 (the yamldiff comment scan
+   and the MISRA record, 72dbc56) and #197 (its tests). `ci full` on dev
+   is green at 72dbc56 (run 48892697869). No rc: L-11 is the last card
+   and its floors run is the only one left, so the maintainer is asked
+   for one tag, `v2.1.0`, not two.
+1. Done: L-11 landed as 1cad282 (#198, merged from the maintainer's
+   account after the scope question: the seven long tests go to L-11b's
+   background lane). Its reviewer asked that lane to have a real dispatch,
+   so L-11b is next after the tag.
+2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
+3. Ask the maintainer once for the tag `v2.1.0` on main.
+4. K-4b (claude/K-4b, 73a5a84; 2.2.0, PR after v2.1.0): `fuzz_tomldiff`
+   is built, but four classes have no rule because their refusal
+   message is shared, so the fuzzer still aborts on them:
+   (1) a non-ASCII bare key, which TOML 1.1 allows and ConfigForge
+   refuses (to fix);
+   (2) a leap second `:60`, which tomlc17 refuses as "invalid time";
+   (3) a float of more than about 50 digits, which ConfigForge refuses
+   as "malformed number";
+   (4) `1e-331`, which tomlc17 refuses as "error parsing float".
+   Next: give ConfigForge distinct messages for (1) and (3), as K-4a
+   did for JSON. tomlc17's shared messages in (2) and (4) are a real
+   choice: take it to the maintainer, or have the harness judge such
+   inputs itself. Then run the fuzzer clean for 5 minutes and open the
+   PR.
+5. After that, claim the next free cards (CLAIMS.md) and carry them on.
+   L-11b (written 2026-12-11 at the maintainer's request) runs the tests
+   too long for a shard in the background, in pieces, and adds a tier for
+   a PR's changed lines. It is a 2.2.0 card that waits on L-11.
+
 ## Start here
 
 1. Fetch `origin` and check `git status -sb` and the heads of `origin/dev`

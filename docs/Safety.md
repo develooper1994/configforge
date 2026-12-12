@@ -50,6 +50,21 @@ corpus_yamldiff -max_len=8192 -seed_inputs=seed_yaml,seed_yaml_utf8,seed_yamldif
 after `./fuzz_seeds`). It runs nightly in the `yamldiff` CI job, which may fail
 without failing a push, and is not a ctest test.
 
+`fuzz_jsondiff` (K-4a) does the same for JSON: the same bytes, a root that is
+not an object wrapped as `{"v": ...}`, go to ConfigForge's JSON reader and to
+yyjson read strictly, each side's values are compared as lines (dotted key,
+kind, text), and a difference that `tests/fuzz/jsondiff.known` does not
+document aborts. Both targets read their rule file through
+`tests/fuzz/diff_known.c`. yyjson is the commit `bench/compare/libraries.cmake`
+pins: fetch it with `cmake -DLIBS=<dir> -P scripts/bench/fetch.cmake`, configure
+the `fuzz` preset with `-DCF_DIFF_LIBS=<dir>` (without it the target is not
+built), and run it from the build's `tests/fuzz` (`./fuzz_jsondiff
+corpus_jsondiff -max_len=8192
+-seed_inputs=seed_json,seed_json_space,seed_json_utf8,seed_jsondiff` after
+`./fuzz_seeds`). It runs nightly, ten minutes, in the `diffs` CI job, which may
+fail without failing a push; only its seed is a ctest test
+(`fuzz.jsondiff.seed`). K-4b and K-4c add their targets to that job.
+
 ## Hardening: what the build adds to what ships
 
 The library and Doctor are built with `-fstack-protector-strong`,
@@ -110,6 +125,7 @@ or read memory never written (`tests/eva`, `verify -DEXTRA=eva`, the
 | ------- | ------ |
 | `eva_port.c` | every export of `lib/port/port.c` and its inline helpers |
 | `eva_numeric.c` | `cf_text_to_i64`, `cf_text_to_u64`, `cf_infer_scalar` (the integer half of `lib/numeric`) |
+| `eva_numeric_float.c` | `cf_text_to_f64` over every text of up to 64 bytes, `cf_f64_from_bits`, `cf_f64_from_f16_bits`, `cf_f64_from_f32_bits` over every pattern (the float readers of `lib/numeric`) |
 | `eva_base.c` | `lib/base`'s keys, errors and values |
 | `eva_alloc.c` | the growing arena |
 | `eva_arena_fixed.c` | the arena over a caller's fixed buffer, at every alignment |
@@ -118,11 +134,14 @@ An alarm is not a fault until it is shown to be one, and EVA's are often
 its own imprecision. `scripts/check/eva.cmake` runs every harness from
 scratch and fails on an alarm that `.eva-accepted.txt` does not list, and
 on an entry there that no alarm matches; each entry (a file, a function,
-an alarm kind) follows its reason. Today 33 are accepted: two on Frama-C's
-own contract for `__atomic_load_n` (`port.c`), one where `error.c` copies
-what `cf_vfmt` terminated (EVA's loop abstraction loses the terminator),
-two on `cf_wipe`'s memset through a volatile pointer (kept so the compiler
-cannot drop the wipe), and the rest in the arena: `cf_arena_free` reading
+an alarm kind) follows its reason. Today 45 are accepted: two on Frama-C's
+own contract for `__atomic_load_n` (`port.c`), thirteen in the float
+readers (D-154: the big integer's limbs, whose count EVA does not tie to
+the limbs written; the exponent's digits, whose range EVA loses through
+`cf_is_digit`; `ldexp` reaching the infinity that `cf_text_to_f64`
+refuses; and the bit conversions' non-finite results, which they return
+by design), two on `cf_wipe`'s memset through a volatile pointer (kept so
+the compiler cannot drop the wipe), and the rest in the arena: `cf_arena_free` reading
 each block's next before releasing it, `cf_arena_fixed` aligning the
 caller's buffer through an integer that EVA does not link back to the
 pointer (every access after it inherits the alarm), and `cf_block`'s
@@ -134,7 +153,13 @@ it is used for. It is kept on purpose.
 arena at offsets 1 to 15 under the sanitizers, where EVA cannot follow the
 alignment.
 
-The float half of `lib/numeric` is outside these harnesses (below).
+The float-text harness covers lengths 0 through 64. Longer inputs are
+exercised by tests and fuzzing rather than by this EVA harness. A green
+EVA run means the observed alarms match the reviewed list; it does not
+prove the properties behind accepted alarms. D-154 calls for a separate
+witness for imprecision, so the reason beside an alarm is not itself
+proof that the case was exercised by a sanitizer or by CBMC. The float
+printer is outside these harnesses.
 
 ## Memory that runs out
 
@@ -205,8 +230,9 @@ false, and the program closes the socket.
 
 ## Not yet proven
 
-The floating point parser and printer, the blob's file reader, the
-codecs' tokenizers (the INI reader first), and
-`cf_live`'s ticket lock (that it excludes, and always admits). Each is
+The float-text parser beyond the EVA harness's 64-byte bound, the
+floating point printer, the blob's file reader, the codecs' tokenizers
+(the INI reader first), and `cf_live`'s ticket lock (that it excludes, and
+always admits). Each is
 covered by the sanitizers, fuzzing and its tests, and none is claimed as
 proven until its harness is in `tests/proofs`.

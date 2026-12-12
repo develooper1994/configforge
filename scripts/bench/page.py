@@ -37,9 +37,9 @@ COMPARE = os.path.join(ROOT, "bench", "compare")
 STATIC = ("<!-- bench:static:begin -->", "<!-- bench:static:end -->")
 HISTORY = ("<!-- bench:history:begin -->", "<!-- bench:history:end -->")
 NO_HISTORY = "No history yet: the page is filled by CI from the branch bench-history."
-FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml"]
+FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml", "libconfig"]
 FORMAT_NAMES = {"json": "JSON", "yaml": "YAML", "toml": "TOML", "cbor": "CBOR",
-                "ini": "INI", "xml": "XML"}
+                "ini": "INI", "xml": "XML", "libconfig": "libconfig"}
 BEHIND, AHEAD = 0.97, 1.03
 CHECK_MESSAGE = ("docs/Performance.md is not what scripts/bench/page.py writes: "
                  "run python3 scripts/bench/page.py --write docs/Performance.md")
@@ -61,6 +61,15 @@ def libraries_pins():
     for m in re.finditer(r'set\(LIB_(\w+?)_(URL|TAG|COMMIT|DATE|LICENSE)\s+"([^"]*)"\)', text):
         pins.setdefault(m.group(1), {})[m.group(2)] = m.group(3)
     return pins
+
+
+def max_mib(adapter):
+    """The largest document size (MiB) the library of `adapter` is run on, from
+    settings.json `max_mib`; None: no cap (L-15b)."""
+    for lib in load_json("settings.json")["libraries"].values():
+        if adapter in lib["adapters"]:
+            return lib.get("max_mib")
+    return None
 
 
 def cell_text(s):
@@ -94,6 +103,8 @@ def static_block():
             licence = pin.get("LICENSE", "?")
             title = "[{}]({})".format(lib["title"], pin.get("URL", ""))
         reads = ", ".join(FORMAT_NAMES[f] for f in lib["formats"])
+        if lib.get("max_mib"):
+            reads += " (up to {} MiB)".format(lib["max_mib"])
         out.append("| {} | {} | {} | {} | {} | {} |".format(
             title, cell_text(version), commit, licence, reads, cell_text(lib["settings"])))
     out.append("")
@@ -142,6 +153,8 @@ def static_block():
         if adapter == "configforge" or mode != "strict":
             continue
         ref = probes.get(("configforge", fmt, "strict"), {})
+        if not res:  # no probe document in this format (libconfig)
+            continue
         gap = [p for p, v in res.items() if ref.get(p) == "refuse" and v == "read"]
         out.append("| {} | {} | {} |".format(adapter, FORMAT_NAMES[fmt],
                                           ", ".join(gap) if gap else "nothing ConfigForge checks"))
@@ -223,6 +236,9 @@ def validate(path):
             if k not in c:
                 bad.append("a cell has no " + k)
                 break
+        cap = max_mib(c["lib"]) if isinstance(c.get("lib"), str) else None
+        if cap is not None and type(c.get("size_mib")) is int and c["size_mib"] > cap:
+            bad.append("a cell of %s is above its max_mib of %d" % (c["lib"], cap))
         if c.get("mode") == "lookup" and c.get("accepted") is True:
             lookups, found = c.get("lookups"), c.get("found")
             if (type(lookups) is not int or type(found) is not int
@@ -552,6 +568,10 @@ def history_block(runs, base, outdir):
             peaks = ", ".join(f"{f} {kib / 1024.0:.1f}" for f, kib in sorted(mem.get(n, [])))
             out.append("| {} | {:.1f} | {} |".format(mark % n, sizes.get(n, 0) / 1024.0, peaks or "-"))
         out.append("")
+        for lib in load_json("settings.json")["libraries"].values():
+            if lib.get("max_mib"):
+                out.append("`-`: {} has no cell above {} MiB, by `max_mib` in settings.json: {}\n".format(
+                    lib["title"], lib["max_mib"], lib["notes"].strip().split(". ")[-1].strip()))
         out.append("#### What each library refuses\n")
         out.append("The probe table of the latest run (strict), and what each reader did with the "
                    "alias bomb `yaml-aliases` (nine levels of aliases of aliases):\n")

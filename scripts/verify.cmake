@@ -36,6 +36,9 @@
 #   proofs   the bounded proofs of tests/proofs under CBMC
 #   eva      Frama-C's EVA over port, numeric and base (tests/eva,
 #            .eva-accepted.txt): no alarm unaccounted for
+#   mutation Mull's mutants of lib/*/src against the unit tests, each component
+#            held above its floor in .mutation-floors.txt
+#            (scripts/check/mutation.py); hours, not minutes
 #   wasm     the unit tests built for wasm32-wasi, run under Node's WASI
 #   abi      the shared library against the last release's (abidiff);
 #            ABI_BASE=<tag> to compare with another
@@ -618,7 +621,7 @@ foreach(x ${EXTRA})
       configforge_read_version(this_version)
       execute_process(
         COMMAND ${GIT_EXE} describe --tags --abbrev=0 --match "v*" --exclude
-                "v${this_version}"
+                "v${this_version}" --exclude "v*-rc.*"
         WORKING_DIRECTORY "${REPO}"
         OUTPUT_VARIABLE ABI_BASE
         OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -781,6 +784,51 @@ foreach(x ${EXTRA})
       -DSTAGED=${ROOT}/build/staged/include
       -P
       ${ROOT}/scripts/check/eva.cmake)
+  elseif(x STREQUAL "mutation")
+    # Mull's mutants of lib/*/src against every unit test: the share each
+    # component's tests kill, held above .mutation-floors.txt. Hours, so
+    # never implied by a release: it is asked for. -DMUTATION_TESTS=<regex>
+    # runs only the tests the regex finds, and then no floor applies.
+    find_program(MULL_EXE mull-runner-21)
+    find_program(CLANG21_EXE clang-21)
+    find_program(
+      PYTHON3_EXE
+      NAMES python3 python
+      HINTS /opt/cf-tools/bin)
+    if(NOT MULL_EXE
+       OR NOT CLANG21_EXE
+       OR NOT PYTHON3_EXE
+       OR WIN32)
+      message("mutation              skipped: no mull-runner-21")
+      continue()
+    endif()
+    # The report directory is emptied first: a report never mixes two runs.
+    file(REMOVE_RECURSE "${ROOT}/build-mutation/mutation")
+    step("mutation configure" ${CMAKE_COMMAND} --preset mutation)
+    step("mutation build" ${build} --preset mutation ${parallel})
+    set(mutation_tests "")
+    set(mutation_floors --floors .mutation-floors.txt)
+    if(DEFINED MUTATION_TESTS)
+      set(mutation_tests --tests ${MUTATION_TESTS})
+      set(mutation_floors "")
+    endif()
+    step(
+      "mutation run"
+      ${PYTHON3_EXE}
+      scripts/check/mutation.py
+      run
+      --build
+      build-mutation
+      --out
+      build-mutation/mutation
+      ${mutation_tests})
+    step(
+      "mutation report"
+      ${PYTHON3_EXE}
+      scripts/check/mutation.py
+      report
+      ${mutation_floors}
+      build-mutation/mutation)
   elseif(x STREQUAL "valgrind")
     # Every unit test under Valgrind's memcheck: what AddressSanitizer
     # cannot see - a read of memory that was allocated and never
@@ -1451,7 +1499,7 @@ foreach(x ${EXTRA})
         "unknown EXTRA step '${x}': kqueue, tidy, clang, "
         "shared, components, valgrind, proofs, eva, wasm, abi, tsan, msan, "
         "ubsan-strict, afl, infer, yaml, profiles, sizes, compilers, fuzz, "
-        "coverage, mcdc or conformance")
+        "coverage, mcdc, mutation or conformance")
   endif()
 endforeach()
 

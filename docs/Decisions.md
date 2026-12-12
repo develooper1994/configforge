@@ -129,6 +129,7 @@ gets reopened every six months.
 | [D-151](decisions/D-151.md) | The public headers take no backlog; a deviation there is one a user adopts, listed | `include/`, `gate.misra` | **Decided** |
 | [D-152](decisions/D-152.md) | The MISRA matrix is generated, and says what no tool sees | `docs/compliance/Matrix.md`, `gate.misramatrix` | **Decided** |
 | [D-153](decisions/D-153.md) | The compliance report is the record and the matrix, one file | `scripts/generate/compliance_report.cmake`, `release.yml` | **Decided** |
+| [D-154](decisions/D-154.md) | EVA over the float half: a harness a function group, and accepted alarms by reason | `tests/eva`, `.eva-accepted.txt` | **Decided** |
 | [D-113](decisions/D-113.md) | A unit on an int definition: `cf_def.unit`, an open `cf_unit`, and the text read in the unit's base | definitions, `cf_numeric.h`, the contract | **Decided** |
 | [D-114](decisions/D-114.md) | `configforge diff` reads the contract | diff, definitions | **Decided** |
 | [D-115](decisions/D-115.md) | The flags of a changed key | diff, definitions | **Decided** |
@@ -176,8 +177,10 @@ gets reopened every six months.
 | [D-119](decisions/D-119.md) | The sample file and the man page are written from the contract | — | **Decided** |
 | [D-127](decisions/D-127.md) | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
+| [D-137](decisions/D-137.md) | What a difference between two readers means (K-4a) | — | **Decided** |
 | [D-138](decisions/D-138.md) | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
+| [D-140](decisions/D-140.md) | The YAML reader's three differences from libyaml, judged by YAML 1.2.2 (K-8) | — | **Decided**; K-8.2 and K-8.3 built, K-8.1 stopped (yaml-test-suite L24T/01). |
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
@@ -191,6 +194,7 @@ gets reopened every six months.
 | [D-190](decisions/D-190.md) | Every descriptor the library keeps is close-on-exec | — | **Decided** |
 | [D-191](decisions/D-191.md) | A second driver of a cf_live is refused | — | **Decided** |
 | [D-192](decisions/D-192.md) | The read path is measured; `cf_live_generation` takes no lock | — | **Decided** |
+| [D-194](decisions/D-194.md) | Workers are told of a swap by a function on the driving thread | — | **Decided** |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
 | [D-216](decisions/D-216.md) | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |

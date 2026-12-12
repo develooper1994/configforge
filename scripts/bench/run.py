@@ -14,7 +14,8 @@ documents are made once, here, and every library reads the same files.
 `quick` is ConfigForge alone: the `mixed`, `strings-plain`, `strings-escape`,
 `whitespace` and `numbers-edge` documents of each format that has them (the
 table in bench/compare/documents.json) at 4 MiB in speed (9 reps) and count,
-and `mixed` at 1 MiB in speed. `full` is every library and every document:
+and `mixed` at 1 MiB in speed. `full` is every library and every document (libconfig
+reads only `mixed`, converted from JSON by json_to_libconfig.py):
 speed and count at 1 MiB, speed at 16 and 256 MiB, memory at 16 MiB, print
 speed (`write`, P-11, D-167) of the JSON adapters that have a writer on
 `mixed`, `strings-plain`, `strings-escape` and `numbers-edge` at 16 MiB, the
@@ -78,8 +79,9 @@ def utc(ts=None):
 
 # ---- the documents --------------------------------------------------------
 
-def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False):
-    """Writes the documents of `sizes` into `docs`; {file: (bytes, fnv)}."""
+def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False, libconfig=()):
+    """Writes the documents of `sizes` into `docs`; {file: (bytes, fnv)}. The
+    `mixed` document of each size in `libconfig` is converted for libconfig too."""
     os.makedirs(docs, exist_ok=True)
     lines = {}
     for s in sizes:
@@ -94,7 +96,46 @@ def emit_docs(cfbench, docs, sizes, lookup=False, lookup_only=False):
         for ln in r.stdout.splitlines():
             name, n, fnv = ln.split()
             lines[name] = (int(n), fnv)
+    if libconfig:
+        convert_libconfig(docs, libconfig)
     return lines
+
+
+def libconfig_sizes(args, adapters, sizes):
+    """The sizes whose `mixed` document libconfig will read in this run: none
+    for a quick run (ConfigForge only), when libconfig is not chosen or has no
+    adapter, and none above its settings.json max_mib. The conversion of a
+    256 MiB document is minutes of work no cell would use (#172)."""
+    if args.scope == "quick":
+        return []
+    only = [x for x in (args.only or "").split(",") if x]
+    skip = [x for x in (getattr(args, "skip", "") or "").split(",") if x]
+    names = [a["adapter"] for a in adapters if a["lib"] == "libconfig"
+             and (not only or a["lib"] in only) and a["lib"] not in skip]
+    if not names:
+        return []
+    cap = load_json("settings.json")["libraries"].get("libconfig", {}).get("max_mib")
+    return [s for s in sizes if cap is None or s <= cap]
+
+
+def convert_libconfig(docs, sizes):
+    """libconfig reads its own syntax (L-15b): the `mixed` JSON document of each
+    size is converted to libconfig-mixed-<size>.cfg beside it, and its lookup
+    keys copied without the `null` ones (libconfig has no null)."""
+    for s in sizes:
+        src = os.path.join(docs, "json-mixed-%d.json" % s)
+        if not os.path.exists(src):
+            continue
+        dst = os.path.join(docs, "libconfig-mixed-%d.cfg" % s)
+        # a child process: the converter's peak memory must not be this
+        # process's, which every `memory` cell would inherit (ru_maxrss survives exec)
+        r = sh([sys.executable, os.path.join(HERE, "json_to_libconfig.py"), src, dst])
+        if r.returncode != 0:
+            sys.exit("run: json_to_libconfig failed on %s: %s" % (src, r.stderr.strip()))
+        if os.path.exists(src + ".keys"):
+            with open(src + ".keys", encoding="utf-8", newline="") as f, \
+                    open(dst + ".keys", "w", encoding="utf-8", newline="") as g:
+                g.writelines(ln for ln in f if not ln.rstrip("\r\n").endswith("\tn"))
 
 
 def doc_info(file):
@@ -105,7 +146,7 @@ def doc_info(file):
         return "yaml", "yaml-aliases", int(stem.split("-")[-1])
     parts = stem.split("-")
     size = int(parts[-1])
-    fmt = parts[0] if ext == "bin" else ext
+    fmt = parts[0] if ext == "bin" else ("libconfig" if ext == "cfg" else ext)
     name = "-".join(parts[1:-1]) if parts[0] == fmt else "-".join(parts[:-1])
     return fmt, name, size
 
@@ -155,6 +196,14 @@ def cell(adapter, fmt, doc, size, mode):
 
 
 def same_json(a, b):
+    """Compare JSON in a child so later memory cells start with a clean peak."""
+    # Decoding two large documents raises this process's resident set. A
+    # later comparator can inherit that peak across exec, hiding its growth.
+    cmd = [sys.executable, os.path.join(HERE, "run.py"), "--same-json", str(a), str(b)]
+    return sh(cmd).returncode == 0
+
+
+def compare_json_values(a, b):
     """Whether the JSON files at paths a and b hold equal values (Python's ==)."""
     try:
         with open(a, encoding="utf-8") as fa, open(b, encoding="utf-8") as fb:
@@ -169,6 +218,12 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
     work = tempfile.mkdtemp(prefix="cfb-run-")
     files = sorted(f for f in os.listdir(docs) if not f.endswith((".idx", ".keys")))
     sizes = [int(s) for s in args.sizes.split(",")]
+    caps = {}
+    for lib in load_json("settings.json")["libraries"].values():
+        for name in lib["adapters"]:
+            if lib.get("max_mib"):
+                caps[name] = lib["max_mib"]
+    told = set()
     for f in files:
         fmt, name, size = doc_info(f)
         if lookup_only and (size != 16 or name != "mixed"):
@@ -188,6 +243,14 @@ def run_cells(args, compare, docs, adapters, kind, lookup_adapters=(), lookup_on
             if kind == "quick" and ad["adapter"] != "configforge":
                 continue
             if args.only and ad["lib"] not in args.only.split(","):
+                continue
+            if getattr(args, "skip", "") and ad["lib"] in args.skip.split(","):
+                continue
+            if ad["adapter"] in caps and size > caps[ad["adapter"]]:
+                if (ad["adapter"], size) not in told:
+                    told.add((ad["adapter"], size))
+                    sys.stderr.write("run: %s is not run at %d MiB: settings.json max_mib is %d\n"
+                                     % (ad["adapter"], size, caps[ad["adapter"]]))
                 continue
             modes = []
             if kind == "quick":
@@ -344,8 +407,10 @@ def check_touch(compare, cfbench, work):
     """Every adapter of a format gives ConfigForge's counters on every 1 MiB
     document it can read (bench.touch)."""
     docs = os.path.join(work, "docs1")
-    emit_docs(cfbench, docs, [1])
     adapters = adapters_of(compare)
+    # libconfig's counters are checked against the JSON twin: it opts in
+    emit_docs(cfbench, docs, [1],
+              libconfig=[1] if any(a["lib"] == "libconfig" for a in adapters) else [])
     settings = load_json("settings.json")["libraries"]
     bad = 0
     for f in sorted(os.listdir(docs)):
@@ -366,6 +431,10 @@ def check_touch(compare, cfbench, work):
                 continue
             got[ad["adapter"]] = (ad, j)
         ref = got.get("configforge")
+        if fmt == "libconfig":  # the JSON document's counters, the nulls dropped
+            twin = os.path.join(docs, "json-%s-1.json" % name)
+            j = run_json([compare, "--lib", "configforge", "--doc", twin, "--mode", "count"])
+            ref = (None, j) if "touch" in j else None
         if ref is None:
             continue
         if not ref[1]["accepted"]:
@@ -458,6 +527,8 @@ def main(argv):
     ap.add_argument("--out")
     ap.add_argument("--flags", default="shipped")
     ap.add_argument("--only", default="")
+    ap.add_argument("--skip", default="",
+                    help="libraries not run, comma separated (the PR lookup check leaves out the slow ones)")
     ap.add_argument("--mixed-only", action="store_true")
     ap.add_argument("--lookup-only", action="store_true",
                     help="validate only typed lookup on mixed 16 MiB, without size or probe runs")
@@ -499,7 +570,8 @@ def main(argv):
     if args.lookup_only:
         need = [16]
     emit_docs(args.cfbench, docs, need, lookup=args.scope == "full",
-              lookup_only=args.lookup_only)
+              lookup_only=args.lookup_only,
+              libconfig=libconfig_sizes(args, adapters, need))
     lookup_adapters = (
         {(ad["adapter"], ad["format"]) for ad in adapters_of(compare, "--list-lookup")}
         if args.scope == "full" else ()
@@ -537,4 +609,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--same-json":
+        sys.exit(0 if compare_json_values(*sys.argv[2:]) else 1)
     sys.exit(main(sys.argv[1:]))

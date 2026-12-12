@@ -468,7 +468,8 @@ jobs:
           path: ${{ runner.temp }}/sizes.txt
       - id: arm_tools
         if: "!cancelled() && steps.changed.outputs.run == 'true'"
-        run: sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi
+        # Static C archives do not need the recommended bare-metal C++ runtime.
+        run: sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
       - id: measure_arm
         if: "!cancelled() && steps.arm_tools.outcome == 'success'"
         env:
@@ -623,7 +624,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: sudo apt-get update; sudo apt-get install -y clang llvm libclang-rt-21-dev
-      - run: cmake --preset msan && cmake --build --preset msan
+      - name: Build instrumented zlib for example.inflate
+        run: |
+          work=$(mktemp -d)
+          curl -fsSL https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz -o "$work/zlib.tar.gz"
+          echo "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  $work/zlib.tar.gz" | sha256sum --check
+          tar -xzf "$work/zlib.tar.gz" -C "$work" --strip-components=1
+          cd "$work"
+          CC=clang CFLAGS="-O1 -g -fno-omit-frame-pointer -fsanitize=memory -fsanitize-memory-track-origins=2" \
+            ./configure --static --prefix="$RUNNER_TEMP/cf-msan-zlib"
+          make -j2 install
+      - run: |
+          cmake --preset msan -DCF_MSAN_ZLIB_PREFIX="$RUNNER_TEMP/cf-msan-zlib"
+          cmake --build --preset msan
+          setarch "$(uname -m)" -R ctest --preset msan -R '^example[.]inflate$' --no-tests=error
       # Odd and even positions cover the entire preset's filtered test list.
       - run: setarch "$(uname -m)" -R ctest --preset msan -I "${{ matrix.first-test }},,2" --no-tests=error
 
@@ -745,8 +759,10 @@ jobs:
 
   # The built-in YAML parser against libyaml on the same bytes (card N-12).
   # Exploratory, so only on schedule or by hand, never a required check: a
-  # new class of difference is a finding to sort, not a red push. Report
-  # coarse failure categories without publishing input or crash output.
+  # new class of difference is a finding to sort, not a red push. A failure
+  # reports its category, the harness's own report (the two readings and the
+  # input in hex; the input is fuzzer-made bytes) and the kept input, so the
+  # next finding can be reproduced from the log.
   yamldiff:
     needs: changes
     if: needs.changes.outputs.full == 'true'
@@ -756,7 +772,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: sudo apt-get update; sudo apt-get install -y clang libyaml-dev
       - run: cmake --preset fuzz -B build-yamldiff
-      - run: cmake --build build-yamldiff --target fuzz_seeds fuzz_yamldiff -j4
+      - run: cmake --build build-yamldiff --target fuzz_seeds fuzz_yamldiff fuzz_yamldiff_rules yamldiff_verdict_test -j4
+      # the scan sides of yamldiff.known still let an unrelated difference abort
+      - run: ctest --test-dir build-yamldiff -R '^fuzz\.yamldiff\.rules\.' --output-on-failure
       - name: Prepare YAML reader comparison seeds
         working-directory: build-yamldiff/tests/fuzz
         run: |
@@ -786,7 +804,74 @@ jobs:
             elif grep -a -qE '^yamldiff: .*: line [0-9]+:' "$scratch/output"; then
               category=rules
             fi
+            awk '/^yamldiff:/ { on = 1 } on && /^==[0-9]+==/ { exit } on' \
+              "$scratch/output" | head -n 60
+            for f in "$scratch"/crash-* "$scratch"/leak-* "$scratch"/timeout-*; do
+              if [ -f "$f" ]; then
+                echo "kept input ${f##*/}:"
+                od -An -c "$f" | head -n 20
+              fi
+            done
             echo "::error::YAML reader comparison failed ($category)"
+            exit "$status"
+          fi
+
+  # ConfigForge's readers against other libraries on the same bytes (card
+  # K-4a; K-4b and K-4c add their targets): fuzz_jsondiff against yyjson,
+  # fetched at the commit bench/compare/libraries.cmake pins. Exploratory as
+  # yamldiff is: only on schedule or by hand, never a required check. A
+  # failure reports its category, the harness's report and the kept input,
+  # as yamldiff's does, so a finding can be reproduced from the log.
+  diffs:
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-26.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update; sudo apt-get install -y clang
+      - run: cmake -DLIBS="$HOME/cfb-libs" -P scripts/bench/fetch.cmake
+      - run: cmake --preset fuzz -B build-diffs -DCF_DIFF_LIBS="$HOME/cfb-libs"
+      - run: cmake --build build-diffs --target fuzz_seeds fuzz_jsondiff -j4
+      - run: ctest --test-dir build-diffs -R '^fuzz\.jsondiff\.' --output-on-failure
+      - name: Prepare JSON reader comparison seeds
+        working-directory: build-diffs/tests/fuzz
+        run: |
+          ./fuzz_seeds >/dev/null 2>&1 || {
+            status=$?
+            echo "::error::JSON comparison seed generation failed"
+            exit "$status"
+          }
+          mkdir -p corpus_jsondiff
+      - name: Compare JSON readers (ten minutes)
+        working-directory: build-diffs/tests/fuzz
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          status=0
+          ./fuzz_jsondiff corpus_jsondiff -max_total_time=600 -max_len=8192 \
+            -seed_inputs=seed_json,seed_json_space,seed_json_utf8,seed_jsondiff \
+            -artifact_prefix="$scratch/" >"$scratch/output" 2>&1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            category=comparison-runtime
+            if grep -a -qxF 'jsondiff: undocumented difference, side lib-refuses' "$scratch/output"; then
+              category=lib-refuses
+            elif grep -a -qxF 'jsondiff: undocumented difference, side cf-refuses' "$scratch/output"; then
+              category=cf-refuses
+            elif grep -a -qxF 'jsondiff: undocumented difference, side values' "$scratch/output"; then
+              category=values
+            elif grep -a -qE '^jsondiff: .*: line [0-9]+:' "$scratch/output"; then
+              category=rules
+            fi
+            awk '/^jsondiff:/ { on = 1 } on && /^==[0-9]+==/ { exit } on' \
+              "$scratch/output" | head -n 60
+            for f in "$scratch"/crash-* "$scratch"/leak-* "$scratch"/timeout-*; do
+              if [ -f "$f" ]; then
+                echo "kept input ${f##*/}:"
+                od -An -c "$f" | head -n 20
+              fi
+            done
+            echo "::error::JSON reader comparison failed ($category)"
             exit "$status"
           fi
 
@@ -911,7 +996,7 @@ jobs:
           cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DCF_BUILD_BENCH=ON
           cmake --build build-bench --target cf_bench
       - name: The gate's own tests
-        run: python3 -m unittest scripts/bench/test_gate.py scripts/bench/test_page.py
+        run: python3 -m unittest scripts/bench/test_gate.py scripts/bench/test_page.py scripts/bench/test_json_to_libconfig.py
       - name: Build the comparison, ConfigForge alone
         run: |
           cmake -S bench/compare -B build-cfb -DCMAKE_BUILD_TYPE=Release
