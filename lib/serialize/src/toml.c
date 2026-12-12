@@ -1727,34 +1727,39 @@ static void toml_track_reset(toml_scan* s) {
  * ------------------------------------------------------------------ */
 
 static cf_bool toml_close_to(toml_scan* s, int keep) {
-    while (s->nopen > keep) {
+    cf_bool ok = CF_TRUE;
+
+    while ((ok == CF_TRUE) && (s->nopen > keep)) {
         const toml_open* o        = &s->open[s->nopen - 1];
         const char*      count_at = NULL;
 
         if (o->kind == TOML_ARRAY) {
-            /* Remembered, so that reopening it later can be refused
-               by a sink without workspace, which has no plan: an event
-               stream cannot reopen an array, and appending to a closed
-               one would restart its numbering. */
-            if ((size_t)o->n + 1u > s->ccap &&
-                !cf_sink_grow(s->out, &s->closed, &s->ccap, 0, (size_t)o->n + 1u)) {
-                return toml_no_room(s);
-            }
-            memcpy(s->closed, s->names + o->at, o->n);
-            s->closed[o->n] = '\0';
-            s->closed_set   = CF_TRUE;
-            if (s->last_append != NULL) {
-                count_at = s->last_append[s->nopen - 1];
+            /* Remember the closed name for sinks without reorder workspace. */
+            size_t room = (size_t)o->n + 1u;
+
+            if ((room > s->ccap) &&
+                (cf_sink_grow(s->out, &s->closed, &s->ccap, 0u, room) != CF_TRUE)) {
+                ok = toml_no_room(s);
+            } else {
+                memcpy(s->closed, &s->names[o->at], o->n);
+                s->closed[o->n] = '\0';
+                s->closed_set   = CF_TRUE;
+                if (s->last_append != NULL) {
+                    count_at = s->last_append[s->nopen - 1];
+                }
             }
         }
-        if (!toml_emit_end(s, s->section_close, count_at)) {
-            return toml_fail(s, s->p, CF_REASON_STORAGE,
-                             "the document could not be recorded");
+        if (ok == CF_TRUE) {
+            if (toml_emit_end(s, s->section_close, count_at) == CF_TRUE) {
+                s->nused = o->at;
+                --s->nopen;
+            } else {
+                ok = toml_fail(s, s->p, CF_REASON_STORAGE,
+                               "the document could not be recorded");
+            }
         }
-        s->nused = o->at;
-        --s->nopen;
     }
-    return CF_TRUE;
+    return ok;
 }
 
 static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kind,
@@ -1786,7 +1791,7 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
             }
         }
         ok = toml_emit_begin(s, name, n, (kind == TOML_ARRAY) ? CF_TRUE : CF_FALSE, at);
-        memcpy(s->names + s->nused, name, n);
+        memcpy(&s->names[s->nused], name, n);
         s->names[s->nused + n] = '\0';
         o->n                   = (toml_len)n;
         s->nused += n + 1;
@@ -2028,6 +2033,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
                                 cf_error* err, cfi_toml_position_fn position,
                                 void* position_ctx) {
     cf_text_track tr;
+    cf_bool       ok;
 
     s->first = in->p + cf_blob_skip_bom(in);
     s->begin = in->p;
@@ -2052,20 +2058,21 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->order     = NULL;
     s->nsections = 0;
     s->body      = 0;
-    if (!toml_track_init(s)) {
-        return CF_FALSE;
+    ok           = toml_track_init(s);
+    if ((ok == CF_TRUE) && (s->track == CF_TRUE) && toml_has_tables(s)) {
+        ok = toml_plan(s, &tr);
     }
-    if (s->track && toml_has_tables(s) && !toml_plan(s, &tr)) {
-        return CF_FALSE;
-    }
-    if (s->order != NULL && position != NULL) {
+    if ((ok == CF_TRUE) && (s->order != NULL) && (position != NULL)) {
         s->last_append = (const char**)out->reserve_work(
-            out->ctx, TOML_MAX_DEPTH * sizeof *s->last_append);
+            out->ctx, (size_t)TOML_MAX_DEPTH * sizeof *s->last_append);
         if (s->last_append == NULL) {
-            return toml_no_room(s);
+            ok = toml_no_room(s);
         }
     }
-    return toml_read(s, &tr);
+    if (ok == CF_TRUE) {
+        ok = toml_read(s, &tr);
+    }
+    return ok;
 }
 
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,

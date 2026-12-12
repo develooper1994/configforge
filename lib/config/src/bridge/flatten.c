@@ -634,13 +634,15 @@ static cf_bool has_array_headers(const cf_blob* blob) {
 static cf_bool order_decode_toml(void* ctx, const cf_codec* codec, const cf_blob* blob,
                                  const cf_doc_sink* sink, cf_error* err) {
     const fl_order* o = (const fl_order*)ctx;
+    cf_bool         ok;
 
     (void)codec;
     if (o->scratch != NULL) {
-        return cfi_toml_decode_include(blob, sink, err, order_position, ctx,
-                                       o->scratch);
+        ok = cfi_toml_decode_include(blob, sink, err, order_position, ctx, o->scratch);
+    } else {
+        ok = cfi_toml_decode_ordered(blob, sink, err, order_position, ctx);
     }
-    return cfi_toml_decode_ordered(blob, sink, err, order_position, ctx);
+    return ok;
 }
 
 /* Only potentially reordered documents need these two stack records. In particular,
@@ -672,49 +674,80 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
     {
         ok = order_decode_toml(&o, codec, blob, &proxy, err);
     }
-    if (!ok) {
-        return CF_FALSE;
+    if ((ok == CF_TRUE) && !cfi_ks_order_bands(ks, o.bands, o.n)) {
+        ok = cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
+                          "no room to preserve document assignment order");
     }
-    if (!cfi_ks_order_bands(ks, o.bands, o.n)) {
-        return cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
-                            "no room to preserve document assignment order");
+    return ok;
+}
+
+typedef enum fl_toml_route {
+    FL_TOML_ORDINARY,
+    FL_TOML_INCLUDE,
+    FL_TOML_ORDERED,
+    FL_TOML_COMPOSED
+} fl_toml_route;
+
+static fl_toml_route flatten_toml_route(const cf_codec* codec, const cf_blob* blob,
+                                        const cf_arena* scratch) {
+    fl_toml_route   route = FL_TOML_ORDINARY;
+    const cf_codec* toml  = cf_codec_by_name("toml");
+
+    if (codec != NULL) {
+        if (codec == toml) {
+            if (has_array_headers(blob) == CF_TRUE) {
+                route = FL_TOML_ORDERED;
+            } else if (scratch != NULL) {
+                route = FL_TOML_INCLUDE;
+            } else {
+                /* An ordinary TOML read uses the public codec path. */
+            }
+        }
+#if CF_WITH_COMPOSE
+        else if (cfi_compose_leaf_codec(codec) == toml) {
+            /* A repair may introduce array headers that the original lacks. */
+            route = FL_TOML_COMPOSED;
+        } else {
+            /* Other codecs are unchanged. */
+        }
+#endif
     }
-    return CF_TRUE;
+    return route;
 }
 #endif
 
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
                          const cf_doc_sink* sink, cf_error* err, cf_arena* scratch) {
 #if CF_WITH_TOML
-    if (codec != NULL && codec == cf_codec_by_name("toml")) {
-        cf_bool array_headers = has_array_headers(blob);
+    fl_toml_route route = flatten_toml_route(codec, blob, scratch);
+    cf_bool       ok    = CF_FALSE;
 
-        if (array_headers == CF_TRUE || scratch != NULL) {
-            if (!cf_encoding_check(blob->name, blob->p, blob->n, err)) {
-                return CF_FALSE;
+    if (route == FL_TOML_ORDINARY) {
+        ok = cf_codec_decode(codec, blob, sink, err);
+    } else {
+        cf_bool check_text = CF_TRUE;
+
+        if (route == FL_TOML_COMPOSED) {
+            check_text =
+                ((codec->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) == 0u)
+                    ? CF_TRUE
+                    : CF_FALSE;
+        }
+        if ((check_text == CF_FALSE) ||
+            (cf_encoding_check(blob->name, blob->p, blob->n, err) == CF_TRUE)) {
+            if (route == FL_TOML_INCLUDE) {
+                ok = cfi_toml_decode_include(blob, sink, err, NULL, NULL, scratch);
+            } else {
+                ok = flatten_ordered(ks, codec, blob, sink, err, scratch);
             }
-            if (array_headers == CF_TRUE) {
-                return flatten_ordered(ks, codec, blob, sink, err, scratch);
-            }
-            return cfi_toml_decode_include(blob, sink, err, NULL, NULL, scratch);
         }
     }
-#if CF_WITH_COMPOSE
-    if (codec != NULL && codec != cf_codec_by_name("toml") &&
-        cfi_compose_leaf_codec(codec) == cf_codec_by_name("toml")) {
-        /* A repair may introduce array headers that the original lacks. */
-        if ((codec->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) == 0u &&
-            !cf_encoding_check(blob->name, blob->p, blob->n, err)) {
-            return CF_FALSE;
-        }
-        return flatten_ordered(ks, codec, blob, sink, err, scratch);
-    }
-#endif
+    return ok;
 #else
     (void)ks;
     (void)scratch;
-#endif
     return cf_codec_decode(codec, blob, sink, err);
+#endif
 }
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
