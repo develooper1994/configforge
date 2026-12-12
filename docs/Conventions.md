@@ -337,3 +337,10 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**Read what a consumer reads in its own source.** Y-40-m's card said both
+editors' servers show `markdownDescription`; Taplo's hover handler
+(`crates/taplo-lsp/src/handlers/hover.rs`) reads `x-taplo.docs.main` or
+`description`, never `markdownDescription`, so a TOML file would have shown
+none of the report's origins. When an output is for another program, find the
+line of that program that reads it, and name it in the decision (D-219).

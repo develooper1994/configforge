@@ -199,6 +199,7 @@ gets reopened every six months.
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
 | [D-216](decisions/D-216.md) | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |
 | [D-217](decisions/D-217.md) | Defined but never read needs a set of reports | — | Built: Y-38. |
+| [D-219](decisions/D-219.md) | The editor's hover comes from the schema, written with the report's origins | — | Built: Y-40-m. |
 | [D-223](decisions/D-223.md) | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
 | [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |

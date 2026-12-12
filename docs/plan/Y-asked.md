@@ -1595,7 +1595,7 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/analysis-tool.md` section 5, "Then, in this order" 7 (**F**, the language server, last) and section 6 (last row, 2.3.0, large); the Roadmap's "Later, and large" item (`docs/Done.md:184-185`). The research's reading of the field (yaml-language-server, Taplo, Even Better TOML) is that Y-36's recipes cover completion and hover from the schema already; the server adds what a schema cannot: the report's origins.
 * **needs**: Y-34, Y-36
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.1.0
 * **status**: open
 * **decided**:
   * **Decided (whether to build a server): no server of ours.** The existing servers (yaml-language-server, Taplo / Even Better TOML) already show a schema's `description` and `markdownDescription` on hover (Y-36's recipes); what they cannot know is the report's origins. So `configforge gen hover --schema S --report r.json [--out S.hover.json]` writes a copy of the contract's schema whose every key carries a `markdownDescription`: its description, default, range or enum, sensitivity, and, from the report, which source and place set it and what it overrides (value-blind: the report holds no values, and a sensitive key shows only its source). The editor is pointed at `S.hover.json` by Y-36's recipe. A subcommand of `gen`, no new program, no dependency, no public C interface. **Rejected:** a C program speaking LSP over stdio in `tools/lsp/` (a protocol server, its JSON-RPC and its editor plugins for one hover line the existing servers already render; `docs/research/analysis-tool.md` section 5 asks for the second option's cost to be measured first, and this card is that option); never (the report's origins stay out of the editor).
@@ -1615,6 +1615,7 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`configforge gen hover`: a schema whose hover text carries the report's origins, for yaml-language-server and Taplo (Y-40-m, D-219)"; `docs/Decisions.md`: D-219.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". No language server of ours: the second option of the card (the existing servers through the schema), built as `gen hover`, since its cost is one subcommand and a writer member; size medium; version 2.3.0 kept (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-12, Claude-Duet, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"): the writer's member is an internal-tier entry, `cf_schema_write_hover` (D-219, "The writer"); version 2.1.0, as docs/Maintaining.md's "Minor" moves a ready card to the version not yet tagged. Taplo reads `description`, not `markdownDescription`, so the description is the composed text too, plain.
 
 ## D-228 - Extensions keep the formats standard (the maintainer, 2026-11-26)
 

@@ -791,9 +791,10 @@ first user meets. In the order proposed:
   API.md are 11,000 lines between them; a newcomer needs one page that
   goes from the build to `explain()` in C, C++, Rust and Python, and
   links on from there.
-* Later, and large: a language server driven by the contract - a key's
-  description, default and range on hover, and, from a report, what
-  overrides it in production.
+* 🟩 **The contract on hover, with the report's origins.** (D-219,
+  [Y-40-m](plan/Y-asked.md#y-40-m)) Hover through the schema, no server of
+  ours: `configforge gen hover` writes the schema with each key's
+  description, default and range and, from a report, what set it.
 
 ### Critical-system standards, and large files (asked 2026-11-16; not yet cards)
 

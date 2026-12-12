@@ -618,6 +618,9 @@ typedef struct schema_ctx {
     cf_bool          closed;
     cf_error*        err;
     cf_bool          failed;
+    /* cf_schema_write_hover's texts, one per definition in
+       cf_defset_at's order, or NULL for cf_schema_write (D-219). */
+    const char* const* md;
 } schema_ctx;
 
 /* Every definition, then every open prefix, as one sequence: a level of
@@ -670,11 +673,17 @@ static void schema_indent(cf_sink* out, int depth) {
     }
 }
 
-static void schema_annotations(cf_sink* out, const cf_def* d) {
+/* `md`, when set, is written as "markdownDescription" beside the
+   description: what an editor that reads Markdown shows on hover
+   (D-219). cf_schema_write never passes one, so its output is as it was. */
+static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
     cf_bool secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
 
     if (d->description != NULL) {
         report_z_field(out, ", \"description\": ", d->description);
+    }
+    if (md != NULL) {
+        report_z_field(out, ", \"markdownDescription\": ", md);
     }
     if ((d->flags & CF_DEPRECATED) != 0) {
         cf_sink_puts(out, ", \"deprecated\": true");
@@ -690,13 +699,13 @@ static void schema_annotations(cf_sink* out, const cf_def* d) {
     }
 }
 
-static void schema_scalar(schema_ctx* s, const cf_def* d) {
+static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* out = s->out;
     cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
     if (d->unit != NULL && d->unit->name != NULL && d->unit->name[0] != '\0') {
         report_z_field(out, ", \"x-unit\": ", d->unit->name);
     }
-    schema_annotations(out, d);
+    schema_annotations(out, d, md);
     if (d->has_range && d->type == CF_TYPE_INT) {
         cf_sink_fmt(out, ", \"minimum\": %I, \"maximum\": %I", d->imin, d->imax);
     }
@@ -728,21 +737,21 @@ static void schema_scalar(schema_ctx* s, const cf_def* d) {
     cf_sink_puts(out, " }");
 }
 
-static void schema_leaf(schema_ctx* s, const cf_def* d) {
+static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
     cf_def item;
     if (d->list_mode == CF_LIST_NONE) {
-        schema_scalar(s, d);
+        schema_scalar(s, d, md);
         return;
     }
     cf_sink_puts(s->out, "{ \"type\": \"array\"");
-    schema_annotations(s->out, d);
+    schema_annotations(s->out, d, md);
     cf_sink_puts(s->out, ", \"items\": ");
     item             = *d;
     item.list_mode   = CF_LIST_NONE;
     item.has_default = CF_FALSE;
     item.description = NULL;
     item.flags       = 0;
-    schema_scalar(s, &item);
+    schema_scalar(s, &item, NULL);
     cf_sink_puts(s->out, " }");
 }
 
@@ -776,6 +785,7 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         const char*   bestkey = NULL;
         size_t        bestn   = 0;
         const cf_def* leaf    = NULL;
+        size_t        leafi   = 0;
         cf_bool       below   = CF_FALSE;
         cf_bool       opened  = CF_FALSE;
         size_t        clen;
@@ -809,7 +819,8 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         for (i = 0; schema_item(s, i, &key, &n, &d); ++i) {
             if (n == clen && memcmp(key, bestkey, clen) == 0) {
                 if (d != NULL) {
-                    leaf = d;
+                    leaf  = d;
+                    leafi = i;
                 } else {
                     opened = CF_TRUE;
                 }
@@ -823,7 +834,7 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         cf_sink_json_string(out, best, bestn);
         cf_sink_puts(out, ": ");
         if (leaf != NULL && !below && !opened) {
-            schema_leaf(s, leaf);
+            schema_leaf(s, leaf, (s->md != NULL) ? s->md[leafi] : NULL);
         } else {
             cf_sink_puts(out, "{\n");
             schema_object(s, bestkey, clen, (open || opened) ? CF_TRUE : CF_FALSE,
@@ -852,8 +863,9 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
     }
 }
 
-size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
-                       char* buf, size_t cap, cf_error* err) {
+static size_t schema_write(const cf_defset* ds, const char* title, cf_bool closed,
+                           const char* const* md, char* buf, size_t cap,
+                           cf_error* err) {
     cf_sink    out;
     schema_ctx s;
 
@@ -868,6 +880,7 @@ size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
     s.closed = closed;
     s.err    = err;
     s.failed = CF_FALSE;
+    s.md     = md;
 
     cf_sink_puts(
         &out, "{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n");
@@ -887,6 +900,17 @@ size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
     return out.len;
 }
 
+size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
+                       char* buf, size_t cap, cf_error* err) {
+    return schema_write(ds, title, closed, NULL, buf, cap, err);
+}
+
+size_t cf_schema_write_hover(const cf_defset* ds, const char* title, cf_bool closed,
+                             const char* const* md, char* buf, size_t cap,
+                             cf_error* err) {
+    return schema_write(ds, title, closed, md, buf, cap, err);
+}
+
 #else /* !CF_WITH_REPORT */
 
 size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
@@ -901,6 +925,13 @@ size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
                  "a JSON Schema needs CF_WITH_REPORT, and this build was compiled "
                  "without it");
     return 0;
+}
+
+size_t cf_schema_write_hover(const cf_defset* ds, const char* title, cf_bool closed,
+                             const char* const* md, char* buf, size_t cap,
+                             cf_error* err) {
+    (void)md;
+    return cf_schema_write(ds, title, closed, buf, cap, err);
 }
 
 size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
