@@ -43,7 +43,7 @@ last column; the "not now" section's cards are `not now`.
    - {2.3.0} the contract's and the tool's later additions, opened 2026-11-27: Y-39-m (`pattern`, relations), Y-40-m (`gen hover`)
 3. {2.2.0} **serialize: one table, one copy, correct** (lib/serialize)
    - module: X-18, X-19, X-20, X-21, K-7a, K-5a, K-5b, K-8, K-8b (written 2026-11-28 from a yamldiff finding), K-1a, K-1b, K-10a, K-10b (a number's text kept; underflow and infinity as options, defaults unchanged), K-10c-m (numbers beyond 64 bits or `double` accepted as text; opened 2026-11-27)
-   - proofs: K-2a, K-2b, K-2c, K-2d, K-2e, K-3a, K-3b, K-4a, K-4b, K-4c, K-4d, L-14a, L-14b
+   - proofs: K-2a, K-2b, K-2c, K-2d, K-2e, K-3a, K-3b, K-4a, K-4b, K-4c, K-4d, K-4e, L-14a, L-14b
 4. {2.3.0} **compress** (lib/compress, D-221; optional, OFF by default)
    - module: Y-48 (measured first: gzip, zstd, a dictionary and CBOR on this repository's own files; written 2026-12-11), Y-15a (`lib/compress`: the two interfaces, their options, the one-call shortcuts), Y-15b (streams and the chain), Y-16, Y-17, Y-18, Y-21-m (built-in inflate), Y-22-m (xz, lz4), Y-23-m (zstd dictionaries; opened 2026-11-27); tool: Y-19, Y-49 (`codec train`, a zstd dictionary from a directory); documents: Y-14, G-11 ("Small files" and what the CBOR writer promises; after Y-20); parked: Y-50-m (OpenZL, when asked); all four written 2026-12-11
 5. {2.3.0} **serialize: written back** (wave 6) and **config: written back**

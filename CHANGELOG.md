@@ -101,6 +101,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
   yaml-test-suite L24T/01 expects one there, so the conformance run lists it in `YAML_DESIGNED` with its reason (YAML 1.2.2 8.1.1.2) and the built-in parser's values floor is 109 of 109 (K-8.1 decided (A), 2026-11-27).
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
+- the TOML reader reads an array of tables reopened after another table, as TOML 1.0 and 1.1 allow: `[[a]]` again after `[b]`, and `[a.s]` into `a`'s last element after one (which was read as a table `a.s` beside the array). With a sink that lends workspace, a document with `[[` is read twice, the second time in an order that keeps each array together; each value keeps its own line. A sink without workspace still refuses the reopened `[[a]]`. Found by `fuzz_tomldiff` (K-4b, K-4e)
 
 ## 2.0.0 — 2026-11-28
 

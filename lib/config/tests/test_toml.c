@@ -149,8 +149,6 @@ static void test_refuses(void) {
             "a backslash and space not ending a line");
     refused("x = \"open\n", "not closed", "an unclosed string");
     refused("x = 1 2\n", "end of the line", "trailing text after a value");
-    refused("[[a]]\nk = 1\n[b]\n[[a]]\nk = 2\n", "reopened",
-            "an array of tables reopened after another table");
     refused("x = \"\\q\"\n", "unknown escape", "an unknown escape");
     refused("x = 0x\n", "malformed integer", "a prefix with no digits");
     /* The number grammar of TOML 1.0, which toml-test found loose. */
@@ -339,6 +337,61 @@ static void test_defined_once(void) {
     cf_config_free(c);
 }
 
+/* An array of tables reopened after another table (K-4e): TOML lets
+   [[a]] come again, and [a.b] add to a's last element, after other
+   tables; the reader reads the document in an order that keeps the
+   array together, and each value keeps its own line. */
+static void test_reopened(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+    char       ex[512];
+
+    c = load("[[a]]\nx = 1\n[b]\ny = 2\n[[a]]\nx = 2\n"
+             "[[n]]\nv = 1\n[n.sub]\nw = 1\n[c]\n[n.more]\nm = 1\n[[n]]\nv = 2\n"
+             "[[o]]\n[[o.i]]\nq = 1\n[d]\n[[o.i]]\nq = 2\n[[o]]\n[e]\n[[o.i]]\nq = 3\n"
+             "[t]\n[[t.arr]]\nk = 1\n[u]\n[[t.arr]]\nk = 2\n[t.z]\nz = 1\n",
+             &err);
+    check(c != NULL, "an array of tables reopened after another table builds");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(cf_array_count(c, "a") == 2 && cf_get_int(c, "a.0.x", 0) == 1 &&
+              cf_get_int(c, "a.1.x", 0) == 2 && cf_get_int(c, "b.y", 0) == 2,
+          "[[a]] [b] [[a]]: two elements, and b");
+    check(cf_array_count(c, "n") == 2 && cf_get_int(c, "n.0.sub.w", 0) == 1 &&
+              cf_get_int(c, "n.0.more.m", 0) == 1 && cf_get_int(c, "n.1.v", 0) == 2 &&
+              !cf_has(c, "n.more.m"),
+          "[n.more] after [c] adds to n's last element");
+    check(cf_array_count(c, "o") == 2 && cf_array_count(c, "o.0.i") == 2 &&
+              cf_get_int(c, "o.0.i.1.q", 0) == 2 && cf_array_count(c, "o.1.i") == 1 &&
+              cf_get_int(c, "o.1.i.0.q", 0) == 3,
+          "a nested array reopened in its own element, and a new one in the next");
+    check(cf_array_count(c, "t.arr") == 2 && cf_get_int(c, "t.arr.1.k", 0) == 2 &&
+              cf_get_int(c, "t.z.z", 0) == 1,
+          "an array of tables inside a table");
+    cf_explain(c, "a.1.x", ex, sizeof ex);
+    has(ex, "cf_toml.toml:6:", "a moved section keeps its line");
+    cf_explain(c, "b.y", ex, sizeof ex);
+    has(ex, "cf_toml.toml:4:", "and so does what it moved past");
+    cf_config_free(c);
+
+    /* What TOML still forbids: [[a]] over a table, a value or an inline
+       array, a header over the array, a table of its element defined
+       twice, and a key twice in a reopened element. */
+    refused("[a]\n[b]\n[[a]]\n", "not as an array of tables",
+            "[[a]] after [b] over a table a");
+    refused("a = 1\n[b]\n[[a]]\n", "not as an array of tables",
+            "[[a]] after [b] over a value");
+    refused("a = [{x = 1}]\n[b]\n[[a]]\n", "not as an array of tables",
+            "[[a]] after [b] over an inline array");
+    refused("[[a]]\n[b]\n[a]\n", "array of tables", "[a] after [b] over [[a]]");
+    refused("[[a]]\n[a.s]\n[b]\n[a.s]\n", "defined twice",
+            "a table of an element defined twice across another table");
+    refused("[[a]]\nx = 1\n[b]\n[[a]]\nx = 2\nx = 3\n",
+            "cf_toml.toml:6:", "a key twice in a reopened element, at its own line");
+}
+
 /* Many keys, one table: the definitions are a hash, not a list searched
    from the start, so the record grows and rehashes without losing one. */
 static void test_many_keys(void) {
@@ -507,6 +560,7 @@ int main(void) {
 #endif
     test_line_endings();
     test_defined_once();
+    test_reopened();
     test_many_keys();
     test_seeded();
 #if CF_WITH_EMIT

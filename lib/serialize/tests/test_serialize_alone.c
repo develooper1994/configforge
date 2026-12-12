@@ -409,6 +409,44 @@ static void test_compact_all(void) {
 #endif
 }
 
+#if CF_WITH_TOML
+/* An array of tables reopened after another table (K-4e): with
+   workspace the reader keeps the array's elements together in the
+   events, as one begin_array ... end; without it, it refuses. */
+static void test_toml_reopened(void) {
+    static const char doc[] = "[[a]]\nx = 1\n[b]\ny = 2\n[[a]]\nx = 2\n";
+    static const char want[] =
+        "T[];A[a];T[];S[x]21;E[];T[];S[x]22;E[];E[];T[b];S[y]22;E[];E[];";
+    const cf_codec* c = cf_codec_by_name("toml");
+    cf_blob         in;
+    cf_doc_sink     sink;
+    cf_error        err = CF_ERROR_INIT;
+
+    if (c == NULL) {
+        return;
+    }
+    check(read_trace(c, doc, &g_a), "toml: [[a]] [b] [[a]] is read");
+    check(strcmp(g_a.text, want) == 0,
+          "toml: the array's two elements are one array, before b");
+    if (strcmp(g_a.text, want) != 0) {
+        printf("  got: %s\n", g_a.text);
+    }
+
+    memset(&g_b, 0, sizeof g_b);
+    memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = tr_table;
+    sink.begin_array = tr_array;
+    sink.scalar      = tr_scalar;
+    sink.end         = tr_end;
+    sink.ctx         = &g_b;
+    cf_blob_mem(&in, doc, strlen(doc), "reopen.toml");
+    check(!cf_codec_decode(c, &in, &sink, &err) &&
+              strstr(err.message, "reopened") != NULL,
+          "toml: without workspace, the reopened array is refused, as before");
+}
+#endif
+
 #endif /* CF_WITH_JSON */
 
 static void test_version(void) {
@@ -430,6 +468,9 @@ int main(void) {
     test_writes();
     test_compact();
     test_compact_all();
+#if CF_WITH_TOML
+    test_toml_reopened();
+#endif
 #endif
     test_version();
     if (g_failed) {
