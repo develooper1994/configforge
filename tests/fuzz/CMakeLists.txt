@@ -280,6 +280,14 @@ if(CF_WITH_JSON AND CF_WITH_REAL)
   endif()
 endif()
 
+# tinycbor-version.h.in reads PROJECT_VERSION_MAJOR and _MINOR: set in a
+# function, so that they are not the project's for the rest of the directory.
+function(cd_tinycbor_version in out)
+  set(PROJECT_VERSION_MAJOR 7)
+  set(PROJECT_VERSION_MINOR 1)
+  configure_file("${in}" "${out}")
+endfunction()
+
 # K-4c: the same bytes to ConfigForge's CBOR reader and to tinycbor, as
 # fuzz_jsondiff does for JSON; a difference that cbordiff.known does not
 # document aborts. tinycbor is the commit bench/compare/libraries.cmake pins,
@@ -293,10 +301,8 @@ if(CF_WITH_CBOR AND CF_WITH_REAL)
     file(MAKE_DIRECTORY "${cd_gen}")
     configure_file("${CF_DIFF_LIBS}/tinycbor/src/tinycbor-export.h.in"
                    "${cd_gen}/tinycbor-export.h" COPYONLY)
-    set(PROJECT_VERSION_MAJOR 7)
-    set(PROJECT_VERSION_MINOR 1)
-    configure_file("${CF_DIFF_LIBS}/tinycbor/src/tinycbor-version.h.in"
-                   "${cd_gen}/tinycbor-version.h")
+    cd_tinycbor_version("${CF_DIFF_LIBS}/tinycbor/src/tinycbor-version.h.in"
+                        "${cd_gen}/tinycbor-version.h")
     # tinycbor is its own C, instrumented as the harness is
     add_library(
       cf_diff_tinycbor STATIC

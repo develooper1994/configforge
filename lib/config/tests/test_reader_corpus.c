@@ -257,12 +257,18 @@ static const char* const a_jsondiff[] = {"{\"v\":5E-90699 }",
 
 /* K-4c: one input a class of difference between the CBOR reader and tinycbor
    (tests/fuzz/cbordiff.known), each a document of its own at length 1, wrapped as the
-   fuzzer reads it (A1 61 76 before it): -2^64, which int64 cannot hold, and 41 nested
-   arrays. */
+   fuzzer reads it (A1 61 76 before it): -2^64, which int64 cannot hold, 41 nested
+   arrays, and the not-a-number floats the model holds as the text "nan" (D-62): a
+   half, a negative half, a single and a double, each with a payload bit set so that no
+   byte is NUL (the alphabet is C strings; an infinity's mantissa is all zero bits). */
 #define A10 "\x81\x81\x81\x81\x81\x81\x81\x81\x81\x81"
 static const char* const a_cbordiff[] = {
     "\xA1\x61\x76\x3B\xFF\xFF\xFF\xFF\xFF\xFF\xFF\xFF",
-    "\xA1\x61\x76" A10 A10 A10 A10 "\x81\x80"};
+    "\xA1\x61\x76" A10 A10 A10 A10 "\x81\x80",
+    "\xA1\x61\x76\xF9\x7E\x01",
+    "\xA1\x61\x76\xF9\xFE\x01",
+    "\xA1\x61\x76\xFA\x7F\xC0\x01\x01",
+    "\xA1\x61\x76\xFB\x7F\xF8\x01\x01\x01\x01\x01\x01"};
 
 #define N(a) (sizeof(a) / sizeof((a)[0]))
 static const run g_runs[] = {{"json", "json", a_json, N(a_json), 4},

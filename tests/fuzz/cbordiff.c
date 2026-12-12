@@ -17,7 +17,8 @@
  * both sides, as the model holds them (D-62). A byte string, a tag, a simple value
  * other than true, false and null, and a map key that is not text have no kind in the
  * model (D-91): ConfigForge refuses them as unsupported, tinycbor's walk stops at them,
- * and a document that reaches one on one side or both is not compared. The lines are
+ * and a document that reaches one on one side or both is not compared (that
+ * ConfigForge alone refuses as unsupported is a difference and aborts). The lines are
  * compared; both refusing is agreement. A difference that no rule of cbordiff.known
  * covers aborts, so libFuzzer keeps the input. The rule file and the line buffer are
  * diff_known.c's. C99, as tinycbor's header needs (stdbool); public headers only.
@@ -542,7 +543,12 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
         return 0;
     }
     if (!a_ok && ae.reason == CF_REASON_UNSUPPORTED && b_ok) {
-        return 0; /* a kind the model has not: not compared */
+        /* Unreachable: a kind the model has not stops tinycbor's walk
+           (CD_LIB_UNSUPPORTED, above), so tinycbor read the whole document
+           and ConfigForge refuses it as unsupported: a difference, which
+           the rules must name, not one to skip. */
+        cd_report(g_sides[CD_CF_REFUSES], in, size, a_ok, &a, ae.message, b_ok, &b, bm);
+        abort();
     }
     if (a_ok && !b_ok) {
         side = CD_LIB_REFUSES;
