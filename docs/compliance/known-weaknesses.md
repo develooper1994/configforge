@@ -121,3 +121,39 @@ How the search ran, so that the counts can be repeated:
 | KW-83 | libcbor: [#418](https://github.com/PJK/libcbor/issues/418), [#428](https://github.com/PJK/libcbor/issues/428) | R11 | cbor_load pre-allocates from a declared length: a 5-byte input allocates without a bound | | todo |
 | KW-84 | libcbor: [#464](https://github.com/PJK/libcbor/issues/464) | R2 | cbor_load recurses on nested definite containers: native stack overflow | | todo |
 | KW-85 | libcbor: [#15](https://github.com/PJK/libcbor/issues/15), [#16](https://github.com/PJK/libcbor/issues/16), [#67](https://github.com/PJK/libcbor/issues/67), [#99](https://github.com/PJK/libcbor/issues/99) | R11 | segfault in cbor_typeof, heap buffer overflows in cbor_new_definite_array and find_string, alignment faults on fuzzed input | | todo |
+
+## Supplemental source coverage (2026-12-12)
+
+The figures above preserve the original search. The follow-up below uses different
+search methods, so these counts are not added to the totals or to the 85 rows.
+They measure sources and candidate coverage, not confirmed reader weaknesses.
+
+- **SnakeYAML.** Atlassian [removed Bitbucket's issue tracker][bitbucket-sunset].
+  The [upstream project metadata][snakeyaml-pom] points to the
+  [Codeberg tracker][snakeyaml-tracker]. Its issue API returned 496 distinct
+  public issues over 10 pages (50 per page; all states, excluding pull requests).
+  A case-insensitive whole-word match on the original 13 terms in titles alone
+  matched 20 issues. This does not establish that the old Bitbucket archive was
+  fully migrated.
+- **libxml2.** The [upstream documentation][libxml2-docs] points to GNOME GitLab.
+  The project [issues API][gitlab-api] was accessible. It returned 1,209 public
+  items over 13 pages (100 per page, all states, oldest creation first), of
+  which 1,188 were distinct items of type issue. The same title-only filter
+  matched 161 issues.
+- **Expat.** The [official NVD product entry][expat-cpe] uses
+  `libexpat_project:libexpat`. Three complete [NVD API][nvd-api] queries with a
+  seven-second pause and a page size of 200 returned 48 non-rejected IDs for
+  `keywordSearch=expat`, 74 for `keywordSearch=libexpat`, and 68 for the
+  `virtualMatchString` product prefix `cpe:2.3:a:libexpat_project:libexpat`.
+  The union had 100 distinct IDs, 52 absent from the raw `expat` keyword result.
+  The supplemental queries recovered all six documented examples missed by
+  that keyword. These are raw source matches before filtering product scope;
+  they are not comparable to the original 33 reviewed Expat CVEs.
+
+[bitbucket-sunset]: https://community.atlassian.com/forums/Bitbucket-articles/Announcing-sunset-of-Bitbucket-Issues-and-Wikis/ba-p/3193882
+[snakeyaml-pom]: https://github.com/snakeyaml/snakeyaml/blob/master/pom.xml
+[snakeyaml-tracker]: https://codeberg.org/snakeyaml/snakeyaml/issues
+[libxml2-docs]: https://gnome.pages.gitlab.gnome.org/libxml2/html/index.html
+[gitlab-api]: https://docs.gitlab.com/api/issues/
+[expat-cpe]: https://nvd.nist.gov/products/cpe/detail/1703296
+[nvd-api]: https://nvd.nist.gov/developers/vulnerabilities
