@@ -13,6 +13,9 @@ on:
   pull_request:
     paths:
       - 'lib/*/src/**'
+      - 'scripts/check/mutation.py'
+      - 'scripts/check/mull.yml'
+      - '.github/workflows/mutation.yml'
   push:
     paths:
       - 'scripts/check/mutation.py'

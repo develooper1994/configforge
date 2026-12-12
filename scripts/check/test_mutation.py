@@ -258,7 +258,7 @@ class ListTestsTest(unittest.TestCase):
 
 
 class LongTest(unittest.TestCase):
-    def run_long(self, piece, found, unmutated=True, code=0):
+    def run_long(self, piece, found, unmutated=True, code=0, evidence=True):
         calls = {}
         saved = (
             mutation.build_with,
@@ -276,8 +276,10 @@ class LongTest(unittest.TestCase):
             calls["pattern"], calls["skipped"] = pattern, skipped
             return [test] if found else []
 
-        def fake_mull(t, out, workers, config=None, name=None):
+        def fake_mull(t, out, workers, config=None, name=None, transcript=None):
             calls["mull"] = (config, name)
+            if evidence:
+                transcript.write("No mutants found. Mutation score: infinitely high\n")
             return code, 3.0
 
         mutation.build_with = fake_build
@@ -313,7 +315,7 @@ class LongTest(unittest.TestCase):
         n = self.piece_of("unit.test_starve", "port")
         status, marker, calls = self.run_long(n, True)
         self.assertEqual(status, 0)
-        self.assertEqual(marker, "unit.test_starve port\nfinished\n")
+        self.assertEqual(marker, "unit.test_starve port\nfinished zero\n")
         self.assertTrue(calls["skipped"])
         self.assertEqual(calls["pattern"], "^unit\\.test_starve$")
         self.assertTrue(calls["mull"][0].endswith("mull-piece.yml"))
@@ -334,10 +336,58 @@ class LongTest(unittest.TestCase):
         n = self.piece_of("unit.test_starve", "port")
         status, marker, _ = self.run_long(n, True, code=1)
         self.assertEqual(status, 2)
-        self.assertIn("finished", marker)
+        self.assertNotIn("finished", marker)
+
+    def test_runner_zero_without_evidence_fails(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, evidence=False)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
 
     def test_piece_out_of_range(self):
         self.assertEqual(self.run_long(57, True)[0], 2)
+
+
+class LongReportTest(unittest.TestCase):
+    def test_valid_partial_and_failed_matrix(self):
+        original = mutation.read_pieces
+        piece = ("unit.example", "port", None)
+        mutation.read_pieces = lambda: [piece]
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                out = os.path.join(root, "mutation-long-1")
+                os.mkdir(out)
+                cmd = ["mutation.py", "report-long", root]
+                marker = os.path.join(out, "piece.txt")
+                log = os.path.join(out, "mull.log")
+
+                def run(extra=()):
+                    with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                        with contextlib.redirect_stderr(io.StringIO()):
+                            return mutation.main(cmd + list(extra)), stdout.getvalue()
+
+                self.assertEqual(run()[0], 2)
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write("unit.example port\nfinished zero\n")
+                with open(log, "w", encoding="utf-8") as handle:
+                    handle.write("runner stopped before producing a result\n")
+                self.assertEqual(run()[0], 2)
+                with open(log, "w", encoding="utf-8") as handle:
+                    handle.write("No mutants found. Mutation score: infinitely high\n")
+                self.assertIn("no eligible mutants", run()[1])
+                self.assertEqual(run(("--matrix-result", "failure")), (2, ""))
+
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write("unit.example port\nfinished sqlite\n")
+                make_report(
+                    os.path.join(out, "unit.example.port.sqlite"),
+                    [("m", "/x/lib/port/src/example.c", 1, mutation.FAILED)],
+                )
+                status, output = run()
+                self.assertEqual(status, 0)
+                self.assertIn("| port | 1 | 1 | 0 |", output)
+        finally:
+            mutation.read_pieces = original
 
 
 if __name__ == "__main__":

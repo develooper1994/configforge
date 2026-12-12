@@ -32,7 +32,8 @@ the unit tests in SKIPPED against the mutants of one component (or one file)
 of lib/. `long` runs piece <n>: it builds the tree with a Mull configuration
 narrowed to the piece's sources, runs the piece's test unmutated and under
 `mull-runner-21`, and writes `<out>/piece.txt` (the piece's line, then
-`finished` when the run ended), `<out>/costs.txt` and the report. Exit codes as
+`finished sqlite` or `finished zero` after verified success),
+`<out>/costs.txt`, the runner log and the report. Exit codes as
 `run`'s.
 
 `diff` builds with Mull's incremental mode (`gitDiffRef`, against the merge
@@ -199,7 +200,7 @@ def run_unmutated(test):
     return done.returncode == 0
 
 
-def run_mull(test, out, workers, config=CONFIG, name=None):
+def run_mull(test, out, workers, config=CONFIG, name=None, transcript=None):
     """Run one test under mull-runner-21; return (runner exit code, seconds).
 
     `config` is the MULL_CONFIG the runner reads, `name` the report's name."""
@@ -230,6 +231,8 @@ def run_mull(test, out, workers, config=CONFIG, name=None):
         cwd=test["cwd"],
         env=environment(test, {"MULL_CONFIG": config}),
         check=False,
+        stdout=transcript,
+        stderr=subprocess.STDOUT if transcript is not None else None,
         preexec_fn=limit_resources if resource is not None else None,
     )
     return done.returncode, time.monotonic() - start
@@ -415,21 +418,86 @@ def command_long(args):
             file=sys.stderr,
         )
         return 2
-    status = 0
     test = tests[0]
     if not run_unmutated(test):
         print(f"mutation: {test['name']} fails unmutated")
         return 2
     print(f"mutation: {piece_line(piece)} starts", flush=True)
-    code, seconds = run_mull(test, args.out, workers, config, piece_report_name(piece))
+    name = piece_report_name(piece)
+    report = os.path.join(args.out, name + ".sqlite")
+    if os.path.exists(report):
+        os.remove(report)
+    log = os.path.join(args.out, "mull.log")
+    with open(log, "w", encoding="utf-8") as transcript:
+        code, seconds = run_mull(test, args.out, workers, config, name, transcript)
     print(f"mutation: {piece_line(piece)} {seconds:.0f} s", flush=True)
-    if code != 0:
-        print(f"mutation: {test['name']}: mull-runner exit {code}")
-        status = 2
     write_costs(os.path.join(args.out, "costs.txt"), {test["name"]: seconds})
+    if code != 0:
+        print(f"mutation: {test['name']}: mull-runner exit {code}; see mull.log")
+        return 2
+    try:
+        receipt, _ = piece_evidence(args.out, piece)
+    except (OSError, ValueError, sqlite3.Error) as err:
+        print(f"mutation: {piece_line(piece)}: {err}", file=sys.stderr)
+        return 2
     with open(marker, "a", encoding="utf-8") as handle:
-        handle.write("finished\n")
-    return status
+        handle.write(f"finished {receipt}\n")
+    return 0
+
+
+def piece_evidence(out, piece):
+    """A current SQLite result or the pinned Mull runner's explicit zero result."""
+    report = os.path.join(out, piece_report_name(piece) + ".sqlite")
+    if os.path.isfile(report):
+        rows = read_mutants([report])
+        includes = re.compile(piece_include(piece))
+        if not rows or any(
+            not includes.search(str(row[2]).replace("\\", "/"))
+            for row in rows.values()
+        ):
+            raise ValueError("empty or out-of-scope SQLite result")
+        return "sqlite", report
+    with open(os.path.join(out, "mull.log"), encoding="utf-8", errors="replace") as log:
+        for line in log:
+            if "No mutants found. Mutation score: infinitely high" in line:
+                return "zero", None
+    raise ValueError("missing SQLite result and no confirmed zero-mutant result")
+
+
+def command_report_long(args):
+    pieces = read_pieces()
+    if not pieces:
+        print("mutation: no expected pieces", file=sys.stderr)
+        return 2
+    reports, errors = [], []
+    for n, piece in enumerate(pieces, 1):
+        out = os.path.join(args.directory, f"mutation-long-{n}")
+        try:
+            with open(os.path.join(out, "piece.txt"), encoding="utf-8") as marker:
+                lines = marker.read().splitlines()
+            if lines not in (
+                [piece_line(piece), "finished sqlite"],
+                [piece_line(piece), "finished zero"],
+            ):
+                raise ValueError("missing or mismatched success receipt")
+            receipt, report = piece_evidence(out, piece)
+            if lines[1] != f"finished {receipt}":
+                raise ValueError("result does not match its success receipt")
+            if report is not None:
+                reports.append(report)
+        except (OSError, ValueError, sqlite3.Error) as err:
+            errors.append(f"mutation: piece {n} ({piece_line(piece)}): {err}")
+    if errors:
+        for error in errors:
+            print(error, file=sys.stderr)
+        return 2
+    if args.matrix_result != "success":
+        return 2
+    if not reports:
+        print(f"All {len(pieces)} pieces verified: no eligible mutants.")
+        return 0
+    print(f"All {len(pieces)} pieces verified; {len(reports)} SQLite reports.")
+    return command_report(argparse.Namespace(paths=reports, floors=None))
 
 
 def merge_base(base):
@@ -618,6 +686,10 @@ def main(argv):
     lon.add_argument("--piece", required=True, type=int)
     lon.add_argument("--workers", type=int)
     lon.set_defaults(func=command_long)
+    lr = sub.add_parser("report-long")
+    lr.add_argument("directory")
+    lr.add_argument("--matrix-result", default="success")
+    lr.set_defaults(func=command_report_long)
     dif = sub.add_parser("diff")
     dif.add_argument("--build", required=True)
     dif.add_argument("--out", required=True)

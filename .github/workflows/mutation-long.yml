@@ -69,35 +69,15 @@ jobs:
         with:
           pattern: mutation-long-*
           path: long
-      - name: Score per component, and the pieces that did not finish
+      - name: Validate all piece receipts before scoring
         env:
-          PIECES: ${{ needs.list.outputs.pieces }}
+          RUN_RESULT: ${{ needs.run.result }}
         run: |
           set -o pipefail
-          failed=0
-          python3 scripts/check/mutation.py report long | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
-          {
-            echo
-            echo "Pieces that did not finish:"
-            echo
-          } >> "$GITHUB_STEP_SUMMARY"
-          unfinished=$(python3 - <<'PY'
-          import json, os
-          for n in json.loads(os.environ["PIECES"] or "[]"):
-              path = f"long/mutation-long-{n}/piece.txt"
-              if not os.path.exists(path):
-                  print(f"piece {n}: did not finish (no artifact)")
-                  continue
-              with open(path, encoding="utf-8") as handle:
-                  lines = handle.read().splitlines()
-              if "finished" not in lines:
-                  print(f"piece {n}: did not finish ({lines[0] if lines else ''})")
-          PY
-          )
-          if [ -n "$unfinished" ]; then
-            echo "$unfinished" | tee -a "$GITHUB_STEP_SUMMARY"
-            failed=1
-          else
-            echo "none" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RUN_RESULT" != success ]; then
+            echo "The piece matrix did not succeed; no score is published." |
+              tee -a "$GITHUB_STEP_SUMMARY"
           fi
-          exit "$failed"
+          python3 scripts/check/mutation.py report-long long \
+            --matrix-result "$RUN_RESULT" 2>&1 |
+            tee -a "$GITHUB_STEP_SUMMARY"
