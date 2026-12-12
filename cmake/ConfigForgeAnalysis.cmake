@@ -50,6 +50,15 @@ option(CF_FUZZ "libFuzzer harnesses (clang)" OFF)
 set(CF_FUZZ_SANITIZE
     "address,undefined"
     CACHE STRING "The sanitisers CF_FUZZ adds; empty for the flags' own")
+# The fuzzing engine a harness links (tests/fuzz). Empty: libFuzzer, and
+# every target instrumented for it here. OSS-Fuzz passes its
+# $LIB_FUZZING_ENGINE, and its compiler flags then instrument the code for
+# that engine (libFuzzer, AFL++, honggfuzz, or the coverage build), so
+# nothing is added here: libFuzzer's instrumentation in a coverage or AFL
+# build leaves hooks that no runtime there defines.
+set(CF_FUZZ_ENGINE
+    ""
+    CACHE STRING "The link argument of a fuzzing engine; empty for libFuzzer")
 if(CF_FUZZ AND NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
   message(FATAL_ERROR "CF_FUZZ needs clang: libFuzzer is part of it")
 endif()
@@ -164,9 +173,11 @@ function(configforge_apply_analysis tgt)
                 "$<TARGET_FILE_DIR:${tgt}>")
     endif()
   endif()
+  if(CF_FUZZ AND CF_FUZZ_ENGINE STREQUAL "")
+    target_compile_options(${tgt} PRIVATE -fsanitize=fuzzer-no-link)
+  endif()
   if(CF_FUZZ)
-    target_compile_options(${tgt} PRIVATE -fsanitize=fuzzer-no-link
-                                          -fno-omit-frame-pointer -g)
+    target_compile_options(${tgt} PRIVATE -fno-omit-frame-pointer -g)
     # Empty when the environment's flags choose the sanitisers, as
     # ClusterFuzzLite's do: one sanitiser a build, and a build with
     # another added is refused as a bad build.

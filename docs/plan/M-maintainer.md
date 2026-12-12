@@ -534,6 +534,13 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   * **Prepare in the repository.** Prepare a local submission checklist and verify
     the upstream-required files and ordinary build coverage, without opening an
     external PR or disclosing contact details.
+  * **Prepared, 2026-12-12.** `oss-fuzz/` builds on the Ubuntu 24.04 image
+    (`base_os_version: ubuntu-24-04`, the builder pinned by digest); the
+    harnesses link `$LIB_FUZZING_ENGINE` (`CF_FUZZ_ENGINE`), so the AFL++,
+    honggfuzz and coverage builds are no longer libFuzzer builds; each
+    harness's seed files are zipped as `<harness>_seed_corpus.zip`; and the
+    build script stops at its first failed step. `gate.ossfuzz` checks all
+    four. Not submitted: the application stays the maintainer's.
   * **Record to close.** Track the upstream decision and the first successful
     upstream build and started fuzzing run. Until then, keep the current local
     coverage described accurately and do not add an OSS-Fuzz badge.

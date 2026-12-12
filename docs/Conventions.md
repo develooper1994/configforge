@@ -332,6 +332,21 @@ its second of build time.
 had before the formatter touched it silently matches nothing. Two edits
 were lost that way. Assert that the patch target was found.
 
+**A script run as `bash <file>` ignores its `#!` options.**
+`scripts/fuzz/build_harnesses.sh` began `#!/bin/bash -eu`, and both
+builders ran it as `exec bash <file>`, so neither `-e` nor `-u` was ever
+on: a failed configure was followed by the copy loop and a zero exit, and
+OSS-Fuzz's coverage, AFL++ and honggfuzz builds reported nothing of
+their own. Put `set -eu` in the body of a script that another script runs.
+
+**A fuzzing build links the engine it is given, not libFuzzer.**
+The harnesses were compiled and linked with `-fsanitize=fuzzer` and every
+target with `-fsanitize=fuzzer-no-link`, which is right for libFuzzer
+and wrong for OSS-Fuzz's other builds: AFL++'s and honggfuzz's drivers
+bring their own `main`, and the coverage build has no runtime for the
+`__sanitizer_cov_*` hooks. Take the engine from `$LIB_FUZZING_ENGINE`
+(`CF_FUZZ_ENGINE`) and leave the instrumentation to the builder's flags.
+
 **Commit each verified unit.** Not each file and not each day: each
 thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
