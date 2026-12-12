@@ -397,6 +397,37 @@ static void test_writer(void) {
 
 /* (l) to (q): the replace refused when the file changed (D-186) */
 static char g_wi[] = "cf_wi.txt";
+/* F-7: a batch of replaces in one directory, each leaving out the
+   directory's sync, then the directory synced once. */
+static void test_batch(void) {
+    cf_error        err = CF_ERROR_INIT;
+    cf_file_options o;
+    char            buf[16];
+
+    cf_file_options_init(&o);
+    check(o.defer_directory_sync == CF_FALSE,
+          "the directory's sync is not deferred by default");
+    o.defer_directory_sync = CF_TRUE;
+    check(cf_file_replace("cf_wb1.txt", "one\n", 4, &o, &err), "a replace that defers");
+    check(cf_file_replace("cf_wb2.txt", "two\n", 4, &o, &err), "and another");
+    check(slurp("cf_wb1.txt", buf, sizeof buf) == 4 && memcmp(buf, "one\n", 4) == 0,
+          "the first is in place");
+    check(slurp("cf_wb2.txt", buf, sizeof buf) == 4 && memcmp(buf, "two\n", 4) == 0,
+          "the second is in place");
+    check(cf_file_sync_directory(".", &err), "the directory synced once");
+    check(err.code == CF_OK, "no error");
+    check(!cf_file_sync_directory("cf_no_such_dir", &err), "a directory not there");
+    check(err.code == CF_E_SOURCE, "CF_E_SOURCE");
+    check(strstr(err.message, "cf_no_such_dir") != NULL, "naming it");
+    check(strcmp(err.source, "cf_no_such_dir") == 0, "as the source");
+    check(!cf_file_sync_directory(NULL, &err) && err.code == CF_E_SOURCE,
+          "NULL refused");
+    check(!cf_file_sync_directory("", &err) && err.code == CF_E_SOURCE, "\"\" refused");
+    (void)remove("cf_wb1.txt");
+    (void)remove("cf_wb2.txt");
+    cf_error_clear(&err);
+}
+
 static void mine(void* user) {
     (void)spill((const char*)user, "mine");
 }
@@ -473,6 +504,8 @@ int main(void) {
         printf("skipped: no files to write\n");
         check(!cf_file_replace("cf_wf.txt", "x", 1, NULL, &err), "none: replace fails");
         check(err.code == CF_E_CAPABILITY, "none: CF_E_CAPABILITY");
+        check(!cf_file_sync_directory(".", &err), "none: a directory's sync fails");
+        check(err.code == CF_E_CAPABILITY, "none: that too CF_E_CAPABILITY");
         return cf_test_done();
     }
     /* what an earlier run that failed may have left */
@@ -485,5 +518,6 @@ int main(void) {
     test_options();
     test_writer();
     test_if();
+    test_batch();
     return cf_test_done();
 }

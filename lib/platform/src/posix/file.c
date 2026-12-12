@@ -103,6 +103,22 @@ cf_bool cfi_file_sync(void* stream) {
     return fsync(fileno((FILE*)stream)) == 0 ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
+    int fd = open(dir, O_RDONLY);
+    int ok;
+
+    if (fd < 0) {
+        (void)cfi_file_why(why, cap);
+        return CF_FALSE;
+    }
+    ok = (fsync(fd) == 0);
+    if (!ok) {
+        (void)cfi_file_why(why, cap);
+    }
+    (void)close(fd);
+    return ok ? CF_TRUE : CF_FALSE;
+}
+
 const char* cfi_file_why(char* buf, size_t cap) {
     return cfi_file_why_stdio(buf, cap);
 }
@@ -329,7 +345,7 @@ static int file_core(const char* path, const void* data, size_t size,
     x.tmp[0]  = '\0';
     x.why[0]  = '\0';
     if (file_steps(&x, path, data, size, use_sync, &st, exists, fail_at)) {
-        if (use_sync) {
+        if (use_sync && !r.defer_directory_sync) {
             file_sync_directory(path, x.tmp, sizeof x.tmp);
         }
         return 1;

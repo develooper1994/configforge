@@ -84,6 +84,13 @@ typedef struct cf_file_options {
     /* (2.0) cf_file_writer only: where the writer and its buffer come from.
        NULL: cf_default_allocator(). Read only where `size` reaches it. */
     const cf_allocator* allocator;
+    /* (2.7) cf_file_replace only: leave out the sync of the directory after
+       the rename, for a program that replaces many files in one directory
+       and then syncs it once with cf_file_sync_directory (F-7): a thousand
+       replaces pay one directory sync, not a thousand. Until that call the
+       new names may not survive a crash; each file's bytes are synced as
+       before. Default CF_FALSE. Read only where `size` reaches it. */
+    cf_bool defer_directory_sync;
 } cf_file_options;
 
 /* Sets every member to its default and `size`. A NULL `o` does nothing, and
@@ -96,6 +103,17 @@ typedef struct cf_file_options {
    close; a build with no allocator refuses it (CF_E_CAPABILITY).
    Guarantee: nothrow. */
 CF_API void cf_file_options_init(cf_file_options* o);
+
+/* The directory `dir` made durable: its entries, a rename into it among
+   them. What cf_file_replace does after its rename, for a batch of
+   replaces made with defer_directory_sync (F-7). POSIX: fsync of the
+   directory. Windows: nothing to do, since a replace's rename is written
+   through (MOVEFILE_WRITE_THROUGH), and true for a directory that exists.
+   A directory that cannot be opened or synced is CF_E_SOURCE, `cannot sync
+   '%s': <reason>`, source = dir; a build with no files, CF_E_CAPABILITY.
+   Guarantee: strong. Nothing is changed but the directory's durability. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_sync_directory(const char* dir,
+                                                                  cf_error*   err);
 
 /* ------------------------------------------------------------------ *
  * The writer: streaming, in place

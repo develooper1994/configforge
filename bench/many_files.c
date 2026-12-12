@@ -5,6 +5,7 @@
  *   cf_many_files read  <dir> [n]   each file's bytes read (cf_blob_file)
  *   cf_many_files load  <dir> [n]   each file loaded into a configuration
  *   cf_many_files write <dir> [n]   n files written by cf_file_replace
+ *   cf_many_files batch <dir> [n]   the same, the directory synced once
  *
  * n is 1000 unless given. The program times nothing: the system calls of
  * a load, and above all a replace's syncs, are wall time, which clock()
@@ -142,9 +143,14 @@ static int run_load(const char* dir, unsigned long count) {
     return 0;
 }
 
-static int run_write(const char* dir, unsigned long count) {
-    unsigned long s = 1ul, i;
+/* `batch`: every replace defers the directory's sync, and the directory
+   is synced once at the end (F-7's step 2). */
+static int run_write(const char* dir, unsigned long count, cf_bool batch) {
+    unsigned long   s = 1ul, i;
+    cf_file_options o;
 
+    cf_file_options_init(&o);
+    o.defer_directory_sync = batch;
     for (i = 0; i < count; ++i) {
         cf_error    err  = CF_ERROR_INIT;
         size_t      n    = text_of(i, &s);
@@ -153,7 +159,15 @@ static int run_write(const char* dir, unsigned long count) {
         if (path == NULL) {
             return 2;
         }
-        if (!cf_file_replace(path, g_text, n, NULL, &err)) {
+        if (!cf_file_replace(path, g_text, n, &o, &err)) {
+            fprintf(stderr, "cf_many_files: %s\n", err.message);
+            cf_error_clear(&err);
+            return 1;
+        }
+    }
+    if (batch) {
+        cf_error err = CF_ERROR_INIT;
+        if (!cf_file_sync_directory(dir, &err)) {
             fprintf(stderr, "cf_many_files: %s\n", err.message);
             cf_error_clear(&err);
             return 1;
@@ -167,7 +181,7 @@ int main(int argc, char** argv) {
     unsigned long count = MANY_DEFAULT;
 
     if (argc < 3) {
-        fprintf(stderr, "usage: cf_many_files make|read|load|write <dir> [n]\n");
+        fprintf(stderr, "usage: cf_many_files make|read|load|write|batch <dir> [n]\n");
         return 2;
     }
     if (argc > 3) {
@@ -183,7 +197,10 @@ int main(int argc, char** argv) {
         return run_load(argv[2], count);
     }
     if (strcmp(argv[1], "write") == 0) {
-        return run_write(argv[2], count);
+        return run_write(argv[2], count, CF_FALSE);
+    }
+    if (strcmp(argv[1], "batch") == 0) {
+        return run_write(argv[2], count, CF_TRUE);
     }
     fprintf(stderr, "cf_many_files: no mode '%s'\n", argv[1]);
     return 2;

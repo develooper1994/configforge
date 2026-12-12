@@ -68,6 +68,27 @@ cf_bool cfi_file_options(const cf_file_options* o, cf_file_options* out,
     if (o->size >= offsetof(cf_file_options, allocator) + sizeof(const cf_allocator*)) {
         out->allocator = o->allocator;
     }
+    if (o->size >= offsetof(cf_file_options, defer_directory_sync) + sizeof(cf_bool)) {
+        out->defer_directory_sync = o->defer_directory_sync;
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_file_sync_directory(const char* dir, cf_error* err) {
+    char why[128];
+
+    cf_error_clear(err);
+    if (dir == NULL || dir[0] == '\0') {
+        return cf_error_set(err, CF_E_SOURCE, NULL, dir, "no directory to sync");
+    }
+    if (cf_platform_write_steps() == 0u) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, dir,
+                            "this build has no files to sync");
+    }
+    if (!cfi_file_sync_dir(dir, why, sizeof why)) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, dir, "cannot sync '%s': %s", dir,
+                            why);
+    }
     return CF_TRUE;
 }
 

@@ -681,6 +681,31 @@ Each is chosen to hurt a reader. A letter says the document exists in that forma
 
 <!-- bench:static:end -->
 
+## Many files
+
+A thousand configuration files of 200 to 4096 bytes, the `conf.d` case
+(F-7): read, loaded one configuration a file, and written by
+`cf_file_replace`. `bench/many_files.c` (`cf_many_files`, built with
+`-DCF_BUILD_BENCH=ON`) times nothing; wall time is the shell's, and the
+system calls' share is `strace -f -T`'s.
+
+The machine: a cloud VM, 4 cores, ext4 on a virtio disk mounted
+`nobarrier` (a flush is cheap here, so every sync below is a floor),
+Linux 6.x, GCC 13, Release, 2026-12-12.
+
+| What | Time for 1000 files | Where it goes |
+| ---- | ------------------- | ------------- |
+| read (`cf_blob_file`) | 0.003 to 0.009 s | system calls |
+| load (one configuration a file) | 0.031 s | parsing about 90%: the read above is the rest |
+| write, a replace each | median 0.357 s (7 runs) | the file's fsync 52 to 69%, the directory's fsync 31 to 41% (median 35%, five runs) |
+| write, the directory synced once (`defer_directory_sync`, then `cf_file_sync_directory`) | median 0.283 s (7 runs), -21% | 1001 fsyncs in place of 2000 |
+
+The card's rule kept one change: the directory's syncs were above a third
+of the write's time, so a replace can defer its directory's sync and the
+program syncs the directory once at the end of a batch. The read's
+one-`read` change was not made, since a load is parsing. On a disk that
+honours flushes, every sync costs more, so the batch saves more there.
+
 ## Readers under threads
 
 `cf_bench live-get` times the pair `cfg = cf_live_get(live); cf_config_free(cfg);` on 1, 2, 4 and twice-the-cores threads, after a start barrier, as wall-clock time (Y-10). The control, `ref/1`, is `cf_config_ref` and `cf_config_free` on one snapshot from one thread, with no lock. Each cell is the median of three runs; a thread does 1,000,000 pairs, and 2,000 when there are more threads than cores (a cell there runs minutes at 1,000,000: the rates are per pair, so the cells compare). Not gated: the cell is wall-clock, and bench-gate gates instruction counts.

@@ -1231,8 +1231,8 @@
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
 - enum cf_sync_mode 63-69
-- struct cf_file_options 71-87
-- typedef cf_file_writer 109
+- struct cf_file_options 71-94
+- typedef cf_file_writer 127
 `lib/platform/include/configforge/cf_lock.h`
 - #define CONFIGFORGE_CF_LOCK_H 12
 - struct cf_lock 24-27
@@ -1260,35 +1260,36 @@
 - cfi_errno_text 80-93
 `lib/platform/src/file_layer.c`
 - cf_file_options_init 30-41
-- cfi_file_options 43-72
-- cfi_file_fail 74-77
-- file_dot_name 87-124
-- cfi_file_temp_name 126-139
-- cfi_file_lock_name 141-143
-- file_available 146-151
-- cf_file_replace 153-158
-- cfi_file_holds 160-197
-- cf_platform_write_file_if_hook 199-206
-- cf_platform_write_file_if 208-213
-- cf_file_writer_open 220-226
-- cf_file_writer_write 228-235
-- cf_file_writer_flush 237-241
-- cf_file_writer_sync 243-247
-- cf_file_writer_close 249-253
-- cf_platform_writer_syncs 255-258
-- cf_platform_writer_close_counted 260-268
-- cfi_file_why_stdio 272-274
-- struct cf_file_writer 276-287
-- writer_arg 289-294
-- writer_sync 297-310
-- writer_count 313-319
-- cf_file_writer_open 321-408
-- cf_file_writer_write 410-436
-- cf_file_writer_flush 438-449
-- cf_file_writer_sync 451-457
-- cf_platform_writer_syncs 459-461
-- cf_platform_writer_close_counted 463-492
-- cf_file_writer_close 494-496
+- cfi_file_options 43-75
+- cf_file_sync_directory 77-93
+- cfi_file_fail 95-98
+- file_dot_name 108-145
+- cfi_file_temp_name 147-160
+- cfi_file_lock_name 162-164
+- file_available 167-172
+- cf_file_replace 174-179
+- cfi_file_holds 181-218
+- cf_platform_write_file_if_hook 220-227
+- cf_platform_write_file_if 229-234
+- cf_file_writer_open 241-247
+- cf_file_writer_write 249-256
+- cf_file_writer_flush 258-262
+- cf_file_writer_sync 264-268
+- cf_file_writer_close 270-274
+- cf_platform_writer_syncs 276-279
+- cf_platform_writer_close_counted 281-289
+- cfi_file_why_stdio 293-295
+- struct cf_file_writer 297-308
+- writer_arg 310-315
+- writer_sync 318-331
+- writer_count 334-340
+- cf_file_writer_open 342-429
+- cf_file_writer_write 431-457
+- cf_file_writer_flush 459-470
+- cf_file_writer_sync 472-478
+- cf_platform_writer_syncs 480-482
+- cf_platform_writer_close_counted 484-513
+- cf_file_writer_close 515-517
 `lib/platform/src/file_prim.h`
 - struct cfi_file_guard 62-67
 `lib/platform/src/lock.c`
@@ -1306,7 +1307,8 @@
 - cf_platform_write_steps 75-77
 - cf_platform_now_ms 79-81
 - cfi_file_sync 83-86
-- cfi_file_why 88-93
+- cfi_file_sync_dir 88-92
+- cfi_file_why 94-99
 `lib/platform/src/none/none.c`
 - cf_platform_name 14-16
 - cf_platform_has_environ 18-20
@@ -1344,17 +1346,18 @@
 - cf_platform_has_files 86-88
 - cf_platform_now_ms 90-100
 - cfi_file_sync 102-104
-- cfi_file_why 106-108
-- cf_platform_write_steps 110-112
-- struct replace_state 115-124
-- file_injected 127-130
-- file_failed 133-136
-- file_unchanged 139-149
-- file_steps 154-251
-- file_sync_directory 258-278
-- file_core 282-356
-- cf_platform_write_file_with 358-367
-- cf_platform_write_file_if_with 369-381
+- cfi_file_sync_dir 106-120
+- cfi_file_why 122-124
+- cf_platform_write_steps 126-128
+- struct replace_state 131-140
+- file_injected 143-146
+- file_failed 149-152
+- file_unchanged 155-165
+- file_steps 170-267
+- file_sync_directory 274-294
+- file_core 298-372
+- cf_platform_write_file_with 374-383
+- cf_platform_write_file_if_with 385-397
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
@@ -1443,17 +1446,18 @@
 - cf_platform_has_files 61-63
 - cf_platform_now_ms 65-67
 - cfi_file_sync 69-73
-- cfi_file_why 75-78
-- cf_platform_write_steps 80-82
-- struct replace_state 85-95
-- file_injected 98-101
-- file_failed 104-107
-- file_failed_stdio 110-113
-- file_unchanged 116-131
-- file_steps 136-260
-- file_core 264-340
-- cf_platform_write_file_with 342-347
-- cf_platform_write_file_if_with 349-361
+- cfi_file_sync_dir 77-95
+- cfi_file_why 97-100
+- cf_platform_write_steps 102-104
+- struct replace_state 107-117
+- file_injected 120-123
+- file_failed 126-129
+- file_failed_stdio 132-135
+- file_unchanged 138-153
+- file_steps 158-282
+- file_core 286-362
+- cf_platform_write_file_with 364-369
+- cf_platform_write_file_if_with 371-383
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -2770,21 +2774,21 @@
 - Data flow 84-112
 - Construction is two-phase 113-125
 - Source kinds 126-142
-- Extension points, with recipes 143-334
+- Extension points, with recipes 143-335
 - Adding a format 145-182
 - Adding a platform capability 183-211
-- Features by platform 212-231
-- Writing a configuration out 232-258
-- Adding a flat source 259-275
-- Adding a definition attribute 276-283
-- Adding an error code, a value type, or an outcome 284-291
-- Options with defaults 292-326
-- Adding a Doctor rule 327-334
-- Where things live 335-364
-- The gates 365-392
-- Run time 393-419
-- Compile time 420-444
-- What is deliberately not here 445-462
+- Features by platform 212-232
+- Writing a configuration out 233-259
+- Adding a flat source 260-276
+- Adding a definition attribute 277-284
+- Adding an error code, a value type, or an outcome 285-292
+- Options with defaults 293-327
+- Adding a Doctor rule 328-335
+- Where things live 336-365
+- The gates 366-393
+- Run time 394-420
+- Compile time 421-445
+- What is deliberately not here 446-463
 `scripts/verify.cmake`
 - sizes 498-510
 - profiles 511-543
