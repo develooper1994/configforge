@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '17 4 * * 0'
   workflow_dispatch:
+  # A change to lib/*/src gets the score of the mutants on the lines it
+  # changed (job diff, card L-11b); the weekly jobs below do not run for it.
+  pull_request:
+    paths:
+      - 'lib/*/src/**'
   push:
     paths:
       - 'scripts/check/mutation.py'
@@ -22,6 +27,7 @@ permissions:
 
 jobs:
   run:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     strategy:
@@ -60,7 +66,7 @@ jobs:
 
   report:
     needs: run
-    if: always()
+    if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -78,3 +84,29 @@ jobs:
             exit 1
           fi
           python3 scripts/check/mutation.py report --floors .mutation-floors.txt reports | tee -a "$GITHUB_STEP_SUMMARY"
+
+  diff:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Mull reads `git diff` against the base, so the history must be there.
+          fetch-depth: 0
+      - name: clang 21 and Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-21 ninja-build
+      - name: Mull 0.39.1, from its release packages
+        # The two packages setup.sh pins, each checked against its checksum.
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-0.39.1-ubuntu-amd64-26.04.deb
+          echo "809546a5d76c11fa5bcd70a3abdbe74e87dacf15ef8573b9274e40701596c0a2  $RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb
+          echo "b8725bf3620b2a0b6f53ab249398cf0d61e3852dbd5941e0681a80b8f5fa9307  $RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" | sha256sum -c -
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP"/Mull-*.deb
+      - name: Mutants on the lines this change touches
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -o pipefail
+          python3 scripts/check/mutation.py diff --build build-md --out mutation-diff --base "origin/$BASE_REF" --workers 4 | tee -a "$GITHUB_STEP_SUMMARY"

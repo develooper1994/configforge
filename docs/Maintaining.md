@@ -465,6 +465,42 @@ branch. A skipped job counts as passed, so the required checks stay
 reporting; the workflow's `paths:` is not used for this, because a
 required check that never starts waits for ever.
 
+### Mutation testing in three tiers (L-11, L-11b)
+
+Mull's mutants of `lib/*/src` are run where each can be afforded; none of
+the three is a gate on a merge or a release.
+
+* **A pull request's diff** (minutes): a change under `lib/*/src` runs
+  the `diff` job of `mutation`. `scripts/check/mutation.py diff` builds
+  with Mull's incremental mode (`gitDiffRef` the merge base with the
+  base branch) and prints, into the job's summary, the score of the
+  mutants on the changed lines and each survivor.
+* **The weekly shards** (hours): `mutation`, eight shards of every unit
+  test but seven, held to the floors in `.mutation-floors.txt`.
+* **The long pieces** (as long as they take): the seven unit tests
+  `SKIPPED` in `mutation.py` are too long for a shard. `mutation-long`
+  (Saturdays) runs them in the 56 pieces of
+  `scripts/check/mutation-long.txt`, one test against the mutants of
+  one component (`<test> <component>`, or `<test> <component> <file>`),
+  at most eight at a time, each inside one job (358 minutes, the step
+  330). The report is by component and not held to a floor; the
+  summary lists the pieces that did not finish (no `finished` line in
+  their `piece.txt`, or no artifact). Nothing waits for the run.
+
+**A piece that did not finish** is replaced, by whoever reads the run,
+with one line per file of its component (`find lib/<component>/src
+-name '*.c' | sort`, the path below `src/`), in one commit with a line
+under card L-11b's notes; a one-file piece that still does not finish
+goes to the maintainer, not split further. `python3
+scripts/check/mutation.py pieces` prints the piece numbers.
+
+**What a finding means**: a survivor is a test that does not catch a
+wrong line, not a fault in the library; the card that raises the floors
+reads them. A test that fails unmutated, a crash of the library under a
+test or a sanitizer report is a fault: it gets a card under K at once
+and its fix lands as a patch release (an rc first only as under
+"Release candidates"), the run linked from the card.
+
 ## The machines
 
 ### The maintainer's Windows workstation
