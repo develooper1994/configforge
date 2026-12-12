@@ -53,7 +53,11 @@ is left to the maintainer.
    a Claude-Platform branch, fix Codex's wording nits, merge); #182
    (Codex's `cf_builder_document_limits`: merge dev, CI, an independent
    review, merge); then C-12,
-   G-10, K-10a, L-14b, claiming each in CLAIMS.md first.
+   G-10, K-10a, L-14b, claiming each in CLAIMS.md first. Also (maintainer, 2026-12-12: "gRPC can be evaluated too"): a
+   research card, documents only, on gRPC as a way configuration arrives
+   (xDS-style delivery, a remote source fed by the program's own gRPC
+   stack, health of the stream) on top of X-22's Protobuf reader, against
+   D-100-D-108's rule that the library does no I/O of its own.
 
 ## Start here
 
