@@ -186,6 +186,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | M-14 | Claude-Duet | claude/M-14, #218 (draft) | 2026-12-12 | done on the branch: ctest 377/377, CF_WITH_DOM=OFF and minimal pass; step 5 (the tool onto the tree) stopped by the card's own rule; PR held until 2.4.0 opens |
 | Y-13-m | Claude-Duet | claude/Y-13-m, #219 (draft) | 2026-12-12 | done on the branch for Linux (ctest 377/377 with the option on and off); Windows and macOS code needs a build with CF_WITH_IMAGE_SHARE=ON (commands on #219); PR held until 2.4.0 opens |
 | yamldiff finds | Claude-Duet | claude/yamldiff-finds, #220 (draft) | 2026-12-12 | done on the branch: ctest 376/376; tag escape and handle messages fixed, an inner byte order mark documented as inner-bom (to decide: the maintainer's); CI next |
+| Y-40-m | Claude-Duet | claude/Y-40-m | 2026-12-12 | working: 2.3.0 card, PR held until 2.3.0 opens; the card's `site.toml:2` is a place in the test's report, not a citation (ready.py reads it as one), mended on the branch |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | K-4c | Claude-Platform | claude/K-4c | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
