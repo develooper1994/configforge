@@ -79,6 +79,13 @@ expect_not(c_value "${hover}" "hunter2|fnv1a|length")
 md_of("key" "${hover}")
 expect(d "${md}" "not set by any source in this report")
 
+# (d2) a list: the report keeps it as tags.0, tags.1 and tags.count, so
+# its origin is read from those, not from a key named tags.
+md_of("tags" "${hover}")
+expect(d2_source "${md}" "set by `site.toml`")
+expect_not(d2_unset "${md}" "not set by any source")
+expect_not(d2_value "${md}" "production|active")
+
 # (e) `gen schema` writes what it wrote before the writer gained the member.
 # It writes its file in text mode, so on Windows the lines end in CRLF.
 set(S "${WORK}/schema.json")

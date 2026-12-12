@@ -4,15 +4,15 @@
   "profile": null,
   "predicted": true,
   "application": { "name": "hoverapp", "version": null },
-  "library": { "version": "2.1.0", "build": "a3583d8-dirty", "build_profile": "default", "features": ["ini", "json", "json5", "toml", "yaml", "properties", "cbor"], "limits": { "key": 256, "message": 256, "path": 512, "depth": 32 } },
+  "library": { "version": "2.1.0", "build": "db49951-dirty", "build_profile": "default", "features": ["ini", "json", "json5", "toml", "yaml", "properties", "cbor"], "limits": { "key": 256, "message": 256, "path": 512, "depth": 32 } },
   "generated": null,
-  "fingerprint": "fnv1a:fb60b955fb1c7af4",
+  "fingerprint": "fnv1a:887b434a780053b4",
   "sources": [{ "name": "site.toml", "kind": "file", "rank": 20, "format": "toml", "format_how": "extension" }, { "name": "default", "kind": "default", "rank": 40 }],
   "keys": {
     "db.password": {
       "definition": { "type": "text", "required": false, "sensitive": true, "deprecated": false, "description": "The database password."},
       "candidates": [
-        { "source": "site.toml", "present": true, "redacted": true, "length": 7, "digest": "fnv1a:4db147a54908e973", "at": "site.toml:5:12", "world_readable": true}
+        { "source": "site.toml", "present": true, "redacted": true, "length": 7, "digest": "fnv1a:4db147a54908e973", "at": "site.toml:6:12", "world_readable": true}
       ],
       "selected": { "source": "site.toml", "reason": "highest precedence with a usable value" }
     },
@@ -28,6 +28,27 @@
       "candidates": [
         { "source": "site.toml", "present": true, "value": 9090, "at": "site.toml:2:8"},
         { "source": "default", "present": true, "declared_default": true, "value": 8080, "outcome": "shadowed"}
+      ],
+      "selected": { "source": "site.toml", "reason": "highest precedence with a usable value" }
+    },
+    "server.tags.0": {
+      "definition": { "type": "text", "required": false, "sensitive": false, "deprecated": false, "list": { "key": "server.tags", "merge": "replace", "separator": null }, "description": "The labels the server reports."},
+      "candidates": [
+        { "source": "site.toml", "present": true, "value": "production", "at": "site.toml:3:9"}
+      ],
+      "selected": { "source": "site.toml", "reason": "highest precedence with a usable value" }
+    },
+    "server.tags.1": {
+      "definition": { "type": "text", "required": false, "sensitive": false, "deprecated": false, "list": { "key": "server.tags", "merge": "replace", "separator": null }, "description": "The labels the server reports."},
+      "candidates": [
+        { "source": "site.toml", "present": true, "value": "active", "at": "site.toml:3:23"}
+      ],
+      "selected": { "source": "site.toml", "reason": "highest precedence with a usable value" }
+    },
+    "server.tags.count": {
+      "definition": { "type": "int", "required": false, "sensitive": false, "deprecated": false, "list": { "key": "server.tags", "merge": "replace", "separator": null }, "min": 0, "max": 9223372036854775807, "description": "The labels the server reports."},
+      "candidates": [
+        { "source": "site.toml", "present": true, "value": 2}
       ],
       "selected": { "source": "site.toml", "reason": "highest precedence with a usable value" }
     }

@@ -292,6 +292,23 @@ static void hv_text(cf_sink* o, const cf_def* d, const rkey* k, cf_bool md) {
     hv_report(o, d, k, md);
 }
 
+/* The report's entry for the key `d` declares. A list has none of its
+   own name: the report keeps its elements as <key>.0, <key>.1, ... and
+   its length as <key>.count, whose candidates are the sources that set
+   the list (or its default), so the list's hover reads them from there. */
+static const rkey* hv_key(const report* r, const cf_def* d) {
+    const rkey* k   = doctor_find_key(r, d->key, strlen(d->key));
+    size_t      len = strlen(d->key);
+    char        count[CF_KEY_MAX + 8];
+
+    if (k != NULL || d->list_mode == CF_LIST_NONE || len + 7u > sizeof count) {
+        return k;
+    }
+    memcpy(count, d->key, len);
+    memcpy(count + len, ".count", 7u);
+    return doctor_find_key(r, count, len + 6u);
+}
+
 /* hv_text measured and then written into the arena; NULL when there is
    no room. */
 static const char* hv_compose(cf_arena* ar, const cf_def* d, const rkey* k,
@@ -407,7 +424,7 @@ int gen_hover(int argc, char** argv) {
     rc = (md == NULL) ? 2 : 0;
     for (i = 0; rc == 0 && i < n; ++i) {
         cf_def*     d = &ds.defs[i];
-        const rkey* k = doctor_find_key(&r, d->key, strlen(d->key));
+        const rkey* k = hv_key(&r, d);
         const char* text;
 
         md[i] = hv_compose(ar, d, k, CF_TRUE);

@@ -27,7 +27,8 @@
     "server": {
       "type": "object",
       "properties": {
-        "port": { "type": "integer", "description": "The port the server listens on. Default: 8080. From 1 to 65535. In this report it is set by site.toml at site.toml:2, over the default 8080.", "markdownDescription": "The port the server listens on.\n\nDefault: `8080`. From `1` to `65535`.\n\nIn this report it is set by `site.toml` at `site.toml:2`, over the default `8080`.", "default": 8080, "minimum": 1, "maximum": 65535 }
+        "port": { "type": "integer", "description": "The port the server listens on. Default: 8080. From 1 to 65535. In this report it is set by site.toml at site.toml:2, over the default 8080.", "markdownDescription": "The port the server listens on.\n\nDefault: `8080`. From `1` to `65535`.\n\nIn this report it is set by `site.toml` at `site.toml:2`, over the default `8080`.", "default": 8080, "minimum": 1, "maximum": 65535 },
+        "tags": { "type": "array", "description": "The labels the server reports. In this report it is set by site.toml.", "markdownDescription": "The labels the server reports.\n\nIn this report it is set by `site.toml`.", "items": { "type": "string" } }
       },
       "additionalProperties": false
     }

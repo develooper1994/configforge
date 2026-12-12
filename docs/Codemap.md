@@ -2732,9 +2732,10 @@
 - hv_contract 148-209
 - hv_report 213-275
 - hv_text 279-293
-- hv_compose 297-312
-- hv_write 316-344
-- gen_hover 346-430
+- hv_key 299-310
+- hv_compose 314-329
+- hv_write 333-361
+- gen_hover 363-447
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39
