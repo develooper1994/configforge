@@ -3,6 +3,16 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
+## 2.2.0 — unreleased
+
+### Added
+
+- `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document; two rules (a leap second, a float that underflows binary64) are judged by the harness, because tomlc17's message for them is shared with real errors (K-4b, D-137).
+
+### Changed
+
+- The TOML reader says "malformed number: too many digits" for a number whose text is longer than its digit buffer (39 bytes by default), apart from the other malformed numbers; it said "malformed number", or, for a long fraction or exponent, "no digit after the point" or "no digit in the exponent" (K-4b, D-82).
+
 ## 2.1.0 — 2026-12-11
 
 ### Added
