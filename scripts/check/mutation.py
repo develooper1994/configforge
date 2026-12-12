@@ -5,6 +5,9 @@ usage:
   mutation.py run --build <dir> --out <dir> [--shard I/N] [--tests <regex>]
                   [--workers <n>]
   mutation.py report [--floors <file>] <path>...
+  mutation.py pieces
+  mutation.py long --build <dir> --out <dir> --piece <n> [--workers <n>]
+  mutation.py diff --build <dir> --out <dir> --base <ref> [--workers <n>]
 
 `run` takes the unit tests of a build made with the `mutation` preset (Mull's
 plugin, clang 21), runs each once without Mull to see that it passes, then
@@ -22,6 +25,20 @@ component `<c>` of `lib/<c>/src`, how many mutants a unit test killed. With
 a line, `#` comments, `all` for every component) prints a line and the exit is
 1; a floor that names a component the reports lack, or a file that does not
 read, is an error: exit 2.
+
+`pieces` prints the piece numbers of `mutation-long.txt` as a JSON array, for
+the matrix of the `mutation-long` workflow (card L-11b). Each piece is one of
+the unit tests in SKIPPED against the mutants of one component (or one file)
+of lib/. `long` runs piece <n>: it builds the tree with a Mull configuration
+narrowed to the piece's sources, runs the piece's test unmutated and under
+`mull-runner-21`, and writes `<out>/piece.txt` (the piece's line, then
+`finished` when the run ended), `<out>/costs.txt` and the report. Exit codes as
+`run`'s.
+
+`diff` builds with Mull's incremental mode (`gitDiffRef`, against the merge
+base of HEAD and <base>), runs every unit test `run` would choose, and prints
+the score of the mutants on the changed lines and each survivor. Exit 2 when
+a test fails unmutated or a runner fails; survivors do not fail it.
 """
 
 import argparse
@@ -39,7 +56,9 @@ except ImportError:  # Windows: no limits, and Mull does not run there
     resource = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
 COSTS = os.path.join(HERE, "mutation-costs.txt")
+PIECES = os.path.join(HERE, "mutation-long.txt")
 CONFIG = os.path.join(HERE, "mull.yml")
 RUNNER = "mull-runner-21"
 
@@ -105,8 +124,10 @@ def read_costs(path):
     return costs
 
 
-def list_tests(build, pattern):
-    """Return the unit tests to mutate: dicts of name, command, cwd, env."""
+def list_tests(build, pattern, skipped=False):
+    """Return the unit tests to mutate: dicts of name, command, cwd, env.
+
+    With `skipped` true, only the tests in SKIPPED (the pieces of `long`)."""
     done = subprocess.run(
         ["ctest", "--test-dir", build, "--show-only=json-v1"],
         check=True,
@@ -119,7 +140,7 @@ def list_tests(build, pattern):
         name = test["name"]
         props = {p["name"]: p["value"] for p in test.get("properties", [])}
         command = test.get("command") or []
-        if not name.startswith("unit.") or name in SKIPPED:
+        if not name.startswith("unit.") or (name in SKIPPED) != skipped:
             continue
         if props.get("DISABLED") or props.get("WILL_FAIL"):
             continue
@@ -178,8 +199,10 @@ def run_unmutated(test):
     return done.returncode == 0
 
 
-def run_mull(test, out, workers):
-    """Run one test under mull-runner-21; return (runner exit code, seconds)."""
+def run_mull(test, out, workers, config=CONFIG, name=None):
+    """Run one test under mull-runner-21; return (runner exit code, seconds).
+
+    `config` is the MULL_CONFIG the runner reads, `name` the report's name."""
     command = [
         RUNNER,
         "--allow-surviving",
@@ -197,7 +220,7 @@ def run_mull(test, out, workers):
         # --out would put the report there, outside the artifact.
         os.path.abspath(out),
         "--report-name",
-        test["name"],
+        name or test["name"],
         "--no-test-output",
         "--no-mutant-output",
     ] + test["command"]
@@ -205,7 +228,7 @@ def run_mull(test, out, workers):
     done = subprocess.run(
         command,
         cwd=test["cwd"],
-        env=environment(test, {"MULL_CONFIG": CONFIG}),
+        env=environment(test, {"MULL_CONFIG": config}),
         check=False,
         preexec_fn=limit_resources if resource is not None else None,
     )
@@ -219,18 +242,12 @@ def parse_shard(text):
     return int(match[1]), int(match[2])
 
 
-def command_run(args):
-    index, count = parse_shard(args.shard)
-    workers = args.workers or os.cpu_count() or 1
-    tests = list_tests(args.build, args.tests)
-    if not tests:
-        print("mutation: no unit test selected", file=sys.stderr)
-        return 2
-    mine = deal(tests, read_costs(COSTS), count)[index - 1]
-    os.makedirs(args.out, exist_ok=True)
+def run_tests(tests, out, workers, config=CONFIG):
+    """Run `tests` unmutated, then under Mull; return 0, or 2 on a failure."""
+    os.makedirs(out, exist_ok=True)
     status = 0
     ready = []
-    for test in mine:
+    for test in tests:
         if run_unmutated(test):
             ready.append(test)
         else:
@@ -241,15 +258,26 @@ def command_run(args):
         # Named before it starts, and the costs rewritten after each test,
         # so that a shard stopped by its time limit still says what it ran.
         print(f"mutation: {test['name']} starts", flush=True)
-        code, seconds = run_mull(test, args.out, workers)
+        code, seconds = run_mull(test, out, workers, config)
         spent[test["name"]] = seconds
         print(f"mutation: {test['name']} {seconds:.0f} s", flush=True)
         if code != 0:
             print(f"mutation: {test['name']}: mull-runner exit {code}")
             status = 2
-        write_costs(os.path.join(args.out, "costs.txt"), spent)
-    write_costs(os.path.join(args.out, "costs.txt"), spent)
+        write_costs(os.path.join(out, "costs.txt"), spent)
+    write_costs(os.path.join(out, "costs.txt"), spent)
     return status
+
+
+def command_run(args):
+    index, count = parse_shard(args.shard)
+    workers = args.workers or os.cpu_count() or 1
+    tests = list_tests(args.build, args.tests)
+    if not tests:
+        print("mutation: no unit test selected", file=sys.stderr)
+        return 2
+    mine = deal(tests, read_costs(COSTS), count)[index - 1]
+    return run_tests(mine, args.out, workers)
 
 
 def write_costs(path, spent):
@@ -258,6 +286,186 @@ def write_costs(path, spent):
             f"{name} {seconds:.0f}\n"
             for name, seconds in sorted(spent.items(), key=lambda kv: (-kv[1], kv[0]))
         )
+
+
+def read_pieces(path=PIECES):
+    """Return the pieces of the file: (test, component, file or None)."""
+    pieces = []
+    with open(path, encoding="utf-8") as handle:
+        for number, raw in enumerate(handle, 1):
+            line = raw.rstrip("\n")
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts = line.split(" ")
+            if len(parts) not in (2, 3) or not all(parts):
+                raise SystemExit(
+                    f"mutation: {path}:{number}: want '<test> <component> [<file>]'"
+                )
+            pieces.append((parts[0], parts[1], parts[2] if len(parts) == 3 else None))
+    return pieces
+
+
+def piece_line(piece):
+    return " ".join(part for part in piece if part)
+
+
+def piece_report_name(piece):
+    test, component, source = piece
+    name = f"{test}.{component}"
+    if source:
+        name += "." + source.replace("/", "_").replace(".", "_")
+    return name
+
+
+def piece_include(piece):
+    """The includePaths regex of a piece's configuration."""
+    _, component, source = piece
+    regex = f".*/lib/{component}/src/"
+    return regex + re.escape(source) + "$" if source else regex + ".*"
+
+
+def quote(text):
+    return "'" + text.replace("'", "''") + "'"
+
+
+def config_text():
+    with open(CONFIG, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def piece_config(piece):
+    """mull.yml's mutators, and the piece's one includePaths entry."""
+    head = config_text().split("includePaths:", 1)[0]
+    return head + f"includePaths:\n  - {quote(piece_include(piece))}\n"
+
+
+def diff_config(ref, root):
+    """mull.yml plus Mull's incremental mode (0.39.1: gitDiffRef,
+    gitProjectRoot, gitDiffPaths; docs/IncrementalMutationTesting.rst)."""
+    text = config_text()
+    if not text.endswith("\n"):
+        text += "\n"
+    return (
+        text
+        + f"gitDiffRef: {quote(ref)}\n"
+        + f"gitProjectRoot: {quote(root)}\n"
+        + "gitDiffPaths:\n  - lib\n"
+    )
+
+
+def build_with(build, text, workers, config_name):
+    """Configure the `mutation` preset into `build`, write the configuration
+    there and build with it; return its path, or None when a step failed.
+
+    The plugin reads MULL_CONFIG when it compiles, so the build gets it in its
+    environment; the preset's own value only reaches the configure step."""
+    build = os.path.abspath(build)
+    done = subprocess.run(
+        ["cmake", "--preset", "mutation", "-B", build], cwd=ROOT, check=False
+    )
+    if done.returncode != 0:
+        print("mutation: configure failed")
+        return None
+    config = os.path.join(build, config_name)
+    with open(config, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    env = dict(os.environ, MULL_CONFIG=config)
+    done = subprocess.run(
+        ["cmake", "--build", build, "-j", str(workers)],
+        cwd=ROOT,
+        env=env,
+        check=False,
+    )
+    if done.returncode != 0:
+        print("mutation: NO BUILD")
+        return None
+    return config
+
+
+def command_pieces(args):
+    print(json.dumps(list(range(1, len(read_pieces()) + 1))))
+    return 0
+
+
+def command_long(args):
+    pieces = read_pieces()
+    if not 1 <= args.piece <= len(pieces):
+        print(
+            f"mutation: --piece {args.piece} is not in 1..{len(pieces)}",
+            file=sys.stderr,
+        )
+        return 2
+    piece = pieces[args.piece - 1]
+    workers = args.workers or os.cpu_count() or 1
+    os.makedirs(args.out, exist_ok=True)
+    marker = os.path.join(args.out, "piece.txt")
+    with open(marker, "w", encoding="utf-8") as handle:
+        handle.write(piece_line(piece) + "\n")
+    config = build_with(args.build, piece_config(piece), workers, "mull-piece.yml")
+    if config is None:
+        return 2
+    tests = list_tests(args.build, "^" + re.escape(piece[0]) + "$", skipped=True)
+    if len(tests) != 1:
+        print(
+            f"mutation: {piece[0]}: found {len(tests)} tests among the skipped, not 1",
+            file=sys.stderr,
+        )
+        return 2
+    status = 0
+    test = tests[0]
+    if not run_unmutated(test):
+        print(f"mutation: {test['name']} fails unmutated")
+        return 2
+    print(f"mutation: {piece_line(piece)} starts", flush=True)
+    code, seconds = run_mull(test, args.out, workers, config, piece_report_name(piece))
+    print(f"mutation: {piece_line(piece)} {seconds:.0f} s", flush=True)
+    if code != 0:
+        print(f"mutation: {test['name']}: mull-runner exit {code}")
+        status = 2
+    write_costs(os.path.join(args.out, "costs.txt"), {test["name"]: seconds})
+    with open(marker, "a", encoding="utf-8") as handle:
+        handle.write("finished\n")
+    return status
+
+
+def merge_base(base):
+    """The commit the change started from; `base` itself when git cannot say."""
+    done = subprocess.run(
+        ["git", "-C", ROOT, "merge-base", "HEAD", base],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    found = done.stdout.strip()
+    return found if done.returncode == 0 and found else base
+
+
+def command_diff(args):
+    workers = args.workers or os.cpu_count() or 1
+    ref = merge_base(args.base)
+    config = build_with(args.build, diff_config(ref, ROOT), workers, "mull-diff.yml")
+    if config is None:
+        return 2
+    tests = list_tests(args.build, None)
+    if not tests:
+        print("mutation: no unit test selected", file=sys.stderr)
+        return 2
+    status = run_tests(tests, args.out, workers, config)
+    print(f"Mutants on the lines changed since {ref}:\n")
+    reports = find_reports([args.out])
+    try:
+        merged = read_mutants(reports) if reports else {}
+    except sqlite3.Error as err:
+        print(f"mutation: cannot read a report: {err}", file=sys.stderr)
+        return 2
+    killed = sum(1 for e in merged.values() if e[1])
+    print(f"{len(merged)} mutants, {killed} killed, {show(killed, len(merged))}%")
+    alive = sorted((e[2], e[3], e[5]) for e in merged.values() if not e[1])
+    if alive:
+        print("\nSurvivors (a test that does not catch a wrong line):\n")
+        for filename, line, mutator in alive:
+            print(f"{filename}:{line} {mutator}")
+    return status
 
 
 def find_reports(paths):
@@ -398,6 +606,20 @@ def main(argv):
     rep.add_argument("--floors")
     rep.add_argument("paths", nargs="+")
     rep.set_defaults(func=command_report)
+    pie = sub.add_parser("pieces")
+    pie.set_defaults(func=command_pieces)
+    lon = sub.add_parser("long")
+    lon.add_argument("--build", required=True)
+    lon.add_argument("--out", required=True)
+    lon.add_argument("--piece", required=True, type=int)
+    lon.add_argument("--workers", type=int)
+    lon.set_defaults(func=command_long)
+    dif = sub.add_parser("diff")
+    dif.add_argument("--build", required=True)
+    dif.add_argument("--out", required=True)
+    dif.add_argument("--base", required=True)
+    dif.add_argument("--workers", type=int)
+    dif.set_defaults(func=command_diff)
     args = parser.parse_args(argv[1:])
     return args.func(args)
 

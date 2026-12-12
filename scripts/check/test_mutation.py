@@ -159,5 +159,186 @@ class RunMullTest(unittest.TestCase):
         self.assertTrue(os.path.isabs(seen["dir"]))
         self.assertEqual(seen["dir"], os.path.abspath("mutation-out"))
 
+
+class PieceTest(unittest.TestCase):
+    def test_file_of_pieces(self):
+        pieces = mutation.read_pieces()
+        self.assertEqual(len(pieces), 56)
+        self.assertEqual(len(set(pieces)), 56)
+        self.assertEqual({p[0] for p in pieces}, set(mutation.SKIPPED))
+        for test, component, source in pieces:
+            self.assertTrue(
+                os.path.isdir(os.path.join(mutation.ROOT, "lib", component, "src"))
+            )
+            if source:
+                self.assertTrue(
+                    os.path.isfile(
+                        os.path.join(mutation.ROOT, "lib", component, "src", source)
+                    )
+                )
+
+    def test_pieces_prints_the_numbers(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(mutation.main(["mutation.py", "pieces"]), 0)
+        self.assertEqual(out.getvalue().strip(), str(list(range(1, 57))))
+
+    def test_read_pieces_skips_comments_and_rejects_bad_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.txt")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("# c\n\nunit.a port\nunit.b base diag/report.c\n")
+            self.assertEqual(
+                mutation.read_pieces(path),
+                [("unit.a", "port", None), ("unit.b", "base", "diag/report.c")],
+            )
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("unit.a\n")
+            with self.assertRaises(SystemExit):
+                mutation.read_pieces(path)
+
+    def test_configuration_is_narrowed(self):
+        whole = mutation.piece_config(("unit.t", "port", None))
+        self.assertIn("cxx_default", whole)
+        self.assertIn("includePaths:\n  - '.*/lib/port/src/.*'\n", whole)
+        self.assertEqual(whole.count("includePaths"), 1)
+        one = mutation.piece_config(("unit.t", "base", "diag/report.c"))
+        self.assertIn(r"  - '.*/lib/base/src/diag/report\.c$'", one)
+
+    def test_include_matches_only_its_sources(self):
+        import re
+
+        regex = mutation.piece_include(("unit.t", "base", "diag/report.c"))
+        self.assertTrue(re.fullmatch(regex, "/x/lib/base/src/diag/report.c"))
+        self.assertFalse(re.fullmatch(regex, "/x/lib/base/src/diag/reportxc"))
+        self.assertFalse(re.fullmatch(regex, "/x/lib/port/src/diag/report.c"))
+        whole = mutation.piece_include(("unit.t", "port", None))
+        self.assertTrue(re.fullmatch(whole, "/x/lib/port/src/a/b.c"))
+        self.assertFalse(re.fullmatch(whole, "/x/lib/base/src/a.c"))
+
+    def test_report_name(self):
+        self.assertEqual(
+            mutation.piece_report_name(("unit.t", "port", None)), "unit.t.port"
+        )
+        self.assertEqual(
+            mutation.piece_report_name(("unit.t", "base", "diag/report.c")),
+            "unit.t.base.diag_report_c",
+        )
+
+    def test_diff_configuration(self):
+        text = mutation.diff_config("abc123", "/work/repo")
+        self.assertIn("cxx_default", text)
+        self.assertIn("gitDiffRef: 'abc123'\n", text)
+        self.assertIn("gitProjectRoot: '/work/repo'\n", text)
+
+
+class ListTestsTest(unittest.TestCase):
+    def listed(self, skipped):
+        names = ["unit.test_fuzz", "unit.test_roundtrip", "other.x"]
+        tests = [
+            {"name": n, "command": [os.path.realpath("/b/" + n)], "properties": []}
+            for n in names
+        ]
+
+        class Done:
+            stdout = __import__("json").dumps({"tests": tests})
+
+        saved = mutation.subprocess.run
+        mutation.subprocess.run = lambda *a, **k: Done()
+        try:
+            return [t["name"] for t in mutation.list_tests("/b", None, skipped=skipped)]
+        finally:
+            mutation.subprocess.run = saved
+
+    def test_default_drops_the_skipped(self):
+        self.assertEqual(self.listed(False), ["unit.test_roundtrip"])
+
+    def test_skipped_keeps_only_them(self):
+        self.assertEqual(self.listed(True), ["unit.test_fuzz"])
+
+
+class LongTest(unittest.TestCase):
+    def run_long(self, piece, found, unmutated=True, code=0):
+        calls = {}
+        saved = (
+            mutation.build_with,
+            mutation.list_tests,
+            mutation.run_unmutated,
+            mutation.run_mull,
+        )
+        test = {"name": "unit.test_starve", "command": ["t"], "cwd": ".", "env": []}
+
+        def fake_build(build, text, workers, name):
+            calls["config"] = text
+            return os.path.join(build, name)
+
+        def fake_list(build, pattern, skipped=False):
+            calls["pattern"], calls["skipped"] = pattern, skipped
+            return [test] if found else []
+
+        def fake_mull(t, out, workers, config=None, name=None):
+            calls["mull"] = (config, name)
+            return code, 3.0
+
+        mutation.build_with = fake_build
+        mutation.list_tests = fake_list
+        mutation.run_unmutated = lambda t: unmutated
+        mutation.run_mull = fake_mull
+        try:
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(
+                io.StringIO()
+            ), contextlib.redirect_stderr(io.StringIO()):
+                status = mutation.main(
+                    ["mutation.py", "long", "--build", d + "/b", "--out", d + "/o",
+                     "--piece", str(piece), "--workers", "1"]
+                )
+                marker = None
+                if os.path.exists(d + "/o/piece.txt"):
+                    with open(d + "/o/piece.txt", encoding="utf-8") as handle:
+                        marker = handle.read()
+        finally:
+            (
+                mutation.build_with,
+                mutation.list_tests,
+                mutation.run_unmutated,
+                mutation.run_mull,
+            ) = saved
+        return status, marker, calls
+
+    def piece_of(self, test, component):
+        pieces = mutation.read_pieces()
+        return pieces.index((test, component, None)) + 1
+
+    def test_a_finished_piece(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, calls = self.run_long(n, True)
+        self.assertEqual(status, 0)
+        self.assertEqual(marker, "unit.test_starve port\nfinished\n")
+        self.assertTrue(calls["skipped"])
+        self.assertEqual(calls["pattern"], "^unit\\.test_starve$")
+        self.assertTrue(calls["mull"][0].endswith("mull-piece.yml"))
+        self.assertEqual(calls["mull"][1], "unit.test_starve.port")
+        self.assertIn("/lib/port/src/", calls["config"])
+
+    def test_a_piece_that_does_not_finish_has_no_marker(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, unmutated=False)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_test_not_found(self):
+        n = self.piece_of("unit.test_starve", "port")
+        self.assertEqual(self.run_long(n, False)[0], 2)
+
+    def test_runner_failure(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, code=1)
+        self.assertEqual(status, 2)
+        self.assertIn("finished", marker)
+
+    def test_piece_out_of_range(self):
+        self.assertEqual(self.run_long(57, True)[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
