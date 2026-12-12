@@ -13,7 +13,8 @@ foreach(
   references
   migration
   flags
-  live)
+  live
+  start)
   add_executable(${ex}_cpp ${ex}.cpp)
   target_link_libraries(${ex}_cpp PRIVATE configforge)
   set_target_properties(
@@ -188,3 +189,21 @@ if(CF_WITH_INI)
     "serving on :8080, log info, 600 requests"
     "the same file again: unchanged")
 endif()
+
+# docs/start/cpp.md's program (G-4, D-160): run as the page runs it, held
+# to every line of start.expected, the output the page shows.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/start.expected start_lines)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                                    ${CMAKE_CURRENT_SOURCE_DIR}/start.expected)
+set(start_expect "")
+foreach(line ${start_lines})
+  string(REGEX REPLACE "([][+.*()^$?|\\{}])" "\\\\\\1" line "${line}")
+  list(APPEND start_expect "${line}")
+endforeach()
+string(REPLACE ";" "|||" start_expect "${start_expect}")
+add_test(
+  NAME example.start_cpp
+  COMMAND
+    ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:start_cpp>
+    -DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run -DARGS=--server.port=7000
+    "-DEXPECT=${start_expect}" -P ${CF_EXAMPLE_EXPECT})

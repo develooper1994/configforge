@@ -206,6 +206,7 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start"` exit 0.
 * **stop if**: a call the page needs is in neither section 13 nor `tier1.cpp`; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; no D-number; Roadmap unchanged (🟨).
+* **notes**: Claude-Duet, 2026-12-12: stacked on G-3 (#234) in one PR with G-5 and G-6, a commit each. `cf::Builder("start", argc, argv)` reads the environment too (`START_`), so the recorded output has an `env not present` line the C page's has not; the page says so. CHANGELOG line in the PR's description (dev has no 2.6.0 section).
 
 <a id="g-5"></a>
 ## G-5 - "Start here" in Rust
