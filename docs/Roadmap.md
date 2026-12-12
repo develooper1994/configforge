@@ -366,7 +366,7 @@ names its cause. Each is a trade-off, measured before it is kept.
    index from the bytes (keys a line, about) or, on a reload, from the
    generation before; an emitter's output (dump mode) sized from the key
    space it walks, so one pass writes it; branch hints on the readers'
-   hot paths; sequential read advice to the system for a large file
+   hot paths; ~~sequential read advice~~ to the system for a large file
    ([L-16b](plan/L-tools-2.md#l-16b): left out; the card's canonical
    trial, WSL with `hyperfine`, is not measured; a supplementary run on a
    cloud Linux VM gave +2.4% on a cold 256 MiB file).

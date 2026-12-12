@@ -298,6 +298,7 @@ section at its end).
 * **notes** (2026-12-12):
   * **Canonical trial: not measured.** The rule above asks for WSL and `hyperfine`; neither was there, so by the card the change is left out and recorded as "not measured here".
   * **Supplementary:** on a 4-core cloud Linux VM (ext4, GCC 13 Release), the same rule by a script instead of `hyperfine`: median 2.948 -> 3.020 s (+2.4%), slowest 3.510 -> 4.163 s; the cold read is 0.10-0.14 s of the three seconds. It agrees with leaving the advice out and does not stand in for the canonical trial (`docs/Maintaining.md`, "Measured").
+  * The Roadmap's "sequential read advice" is struck, as the docs bullet asks whether kept or not: the investigation is closed with the advice left out. The explanation beside it stays, naming the canonical trial as not measured.
 
 <a id="l-16c"></a>
 ## L-16c - Branch hints on the readers' hot paths, kept only where they pay
