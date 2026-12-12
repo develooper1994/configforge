@@ -246,7 +246,15 @@ typedef struct cf_include_loader {
                  loader.
      expr_max_ops: with CF_EXT_EXPR, the most operations and literals one
                  expression may hold; 256 by default, 0 is unlimited, chosen
-                 explicitly. */
+                 explicitly.
+     writable:   (2.3) CF_TRUE makes the file an overrides file (D-128, D-225):
+                 cf_write reads it again, applies the change and writes the
+                 whole document back in its format, once the program has
+                 granted it (cf_builder_writable). Its comments and layout are
+                 lost on the first write; `meta` is not kept. The format must
+                 be one that is written, and the encoding UTF-8; anything else
+                 is CF_E_CAPABILITY at cf_builder_create. CF_FALSE by
+                 default. */
 typedef struct cf_file_source_options {
     size_t                   size;
     const char*              format;
@@ -256,6 +264,7 @@ typedef struct cf_file_source_options {
     const char*              root;
     const cf_include_loader* loader;
     size_t                   expr_max_ops;
+    cf_bool                  writable;
 } cf_file_source_options;
 
 /* Guarantee: nothrow. A NULL `o` is ignored. */
@@ -277,6 +286,19 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
     cf_builder* b, const char* name, int rank, const char* path,
     const cf_file_source_options* o);
 /* clang-format on */
+
+/* An overrides file: cf_builder_file_with with CF_OPTIONAL and `writable`
+   set, the file's name choosing its format. Read like any file, the file
+   may be missing until the first write; writing stays off until the
+   program grants it (cf_builder_writable). A file the reader refuses is
+   never replaced, and a write that cannot keep the document whole writes
+   nothing (D-128).
+   Guarantee: basic. the failure is held by the builder; cf_builder_create
+   reports it. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 3) cf_bool cf_builder_overrides(cf_builder* b,
+                                                                const char* name,
+                                                                int         rank,
+                                                                const char* path);
 
 /* The extensions a text names, as the bits of cf_file_source_options.extensions:
    "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include

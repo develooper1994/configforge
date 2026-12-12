@@ -176,6 +176,7 @@ gets reopened every six months.
 | [D-118](decisions/D-118.md) | Help files are languages of `configforge gen` | — | **Decided** |
 | [D-119](decisions/D-119.md) | The sample file and the man page are written from the contract | — | **Decided** |
 | [D-127](decisions/D-127.md) | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
+| [D-128](decisions/D-128.md) | An override file is a file source that cf_write commits to | — | **Decided** (D-225); built in F-2a. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
 | [D-137](decisions/D-137.md) | What a difference between two readers means (K-4a) | — | **Decided** |
 | [D-138](decisions/D-138.md) | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |

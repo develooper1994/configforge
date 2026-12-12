@@ -4,6 +4,7 @@
 # One line a name, "name major.minor": the release it came in, which the next minor makes promised or removes (D-89).
 cf_builder_app_files 2.1
 cf_builder_file_with 2.1
+cf_builder_overrides 2.3
 cf_builder_track_misreads 2.1
 cf_extensions_parse 2.1
 cf_file_source_options_init 2.1

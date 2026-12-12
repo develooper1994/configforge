@@ -337,3 +337,12 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**A document written back keeps its own texts.** F-2a's card wrote an
+overrides file through `cf_emit`'s walk, which doubles each `${` because
+it writes a resolved configuration's values. The overrides file's key
+space holds the document's own texts, not resolved ones, so a reference
+in the file would have come back as text: `"${log.level}"` written as
+`"$${log.level}"`. The test that writes a file holding a reference found
+it. A text read from a document is written as it was read, and a value a
+program supplies is escaped once, where it enters.
