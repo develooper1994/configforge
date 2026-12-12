@@ -34,7 +34,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-1b
 * **goal**: a program writes `cf_emit`'s document to a file with one public call, `cf_emit_file(c, path, format, what, rank, options, err)`, that is `cf_emit` followed by F-1a's `cf_file_replace` and has no logic of its own; `examples/c/settings.c` uses it, and no example that saves opens a file with `fopen "wb"` for its settings.
-* **why**: F-1a is the file layer and knows nothing of configuration; the example and every program that saves a configuration use this third part (D-224: option C of the maintainer, in layers). The Roadmap item's "Done when ... every example that saves use it" (`docs/Roadmap.md:723-725`).
+* **why**: F-1a is the file layer and knows nothing of configuration; the example and every program that saves a configuration use this third part (D-224: option C of the maintainer, in layers). The Roadmap item's "Done when ... every example that saves use it" (`docs/Roadmap.md:666-668`).
 * **needs**: F-1a
 * **size**: small
 * **version**: 2.1.0
@@ -82,7 +82,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-2a
 * **goal**: `cf_builder_overrides(b, name, rank, path, flags)` adds a file read last, as `cf_builder_file` does, that `cf_write` commits to once the program has granted it (`cf_builder_writable`): the file is read, the changes applied, the whole document written back in its own format through F-1a's function, and the provenance names the file like any other.
-* **why**: between the store (SQLite, D-42) and wave 6 there is the common case `examples/c/settings.c` writes by hand: a program keeps what its user changed in a file of its own, and a store may not be there (`docs/Design.md:1976`: "the built-in overrides file where it is not"). The Roadmap item is "An override file the library owns" (`docs/Roadmap.md:726`).
+* **why**: between the store (SQLite, D-42) and wave 6 there is the common case `examples/c/settings.c` writes by hand: a program keeps what its user changed in a file of its own, and a store may not be there (`docs/Design.md:1976`: "the built-in overrides file where it is not"). The Roadmap item is "An override file the library owns" (`docs/Roadmap.md:669`).
 * **needs**: F-1a, Y-2 (the optimistic check, amended 2026-11-26), Y-42 (`cf_file_source_options`)
 * **size**: large (a source, a refactor of `cf_emit`, a contract for what a write does to a file)
 * **version**: 2.3.0
@@ -123,7 +123,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-2b
 * **goal**: `examples/c/settings.c` keeps what its user set in an override file through `cf_builder_overrides`, `cf_builder_writable` and `cf_write`, and writes no file itself; its output as a program is unchanged.
-* **why**: the Roadmap item is done "when `settings.c` is that source's example and no longer writes a file itself" (`docs/Roadmap.md:731-734`).
+* **why**: the Roadmap item is done "when `settings.c` is that source's example and no longer writes a file itself" (`docs/Roadmap.md:674-677`).
 * **needs**: F-2a, F-1b (F-1b's change to `save()` is what this card removes)
 * **size**: small
 * **version**: 2.3.0
@@ -143,7 +143,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
   6. ACCEPT; push; ACCEPT-CI.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R example` exit 0.
 * **stop if**: the example's expected output (the test's) cannot be kept by a change of the example alone; F-2a's `cf_builder_overrides` is not the four-argument shortcut of D-225 (`grep -n cf_builder_overrides lib/config/include/configforge/configforge.h`: report the real signature); the shortcut refuses a missing file.
-* **docs**: `CHANGELOG.md`, "### Changed": `examples/c/settings.c` keeps its user's settings in an override file (F-2b). `docs/Roadmap.md`: the item headed "An override file the library owns" becomes 🟩, with "(F-2a, F-2b)" (`docs/Roadmap.md:726`).
+* **docs**: `CHANGELOG.md`, "### Changed": `examples/c/settings.c` keeps its user's settings in an override file (F-2b). `docs/Roadmap.md`: the item headed "An override file the library owns" becomes 🟩, with "(F-2a, F-2b)" (`docs/Roadmap.md:669`).
 
 ---
 
@@ -152,7 +152,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3a
 * **goal**: an internal engine, `cfi_docedit` in `lib/serialize`, applies a list of changes (set a scalar, remove a key) to a document's bytes by splicing only the bytes a format's editor names, reads the result back through the codec, and returns it only when it holds exactly the old document's keys and values with the changes applied; a codec with no layout (CBOR) is rewritten through its encoder instead; a format with neither is refused by name.
-* **why**: wave 6 is "every operation on a file's data through its codec - read, add, change, remove, written back in its own format, keeping the layout where the format can" (`docs/Roadmap.md:144-146`, and the assessment's item, `docs/Roadmap.md:444-447`). `cf_emit.h:1-13` and `docs/Design.md:1943-1969` give the reason it was never attempted: a writer that gets the layout slightly wrong destroys what a person wrote. This card makes that impossible to do silently: nothing is returned that the reader does not read back as the old document plus the change.
+* **why**: wave 6 is "every operation on a file's data through its codec - read, add, change, remove, written back in its own format, keeping the layout where the format can" (`docs/Roadmap.md:144-146`, and the assessment's item, `docs/Roadmap.md:437-440`). `cf_emit.h:1-13` and `docs/Design.md:1943-1969` give the reason it was never attempted: a writer that gets the layout slightly wrong destroys what a person wrote. This card makes that impossible to do silently: nothing is returned that the reader does not read back as the old document plus the change.
 * **needs**: nothing (the writes through F-1a are F-3i's and F-3j's)
 * **size**: large (the engine, its checker, the editor interface, a toy editor for the tests, the decisions)
 * **version**: 2.3.0
@@ -385,7 +385,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3h
 * **goal**: the TLV editor, by byte offsets, sets, adds and removes an entry of a TLV document read through a layout, fixing the length of the entry's every enclosing nest, and every byte of an entry the layout skips or keeps unknown is as it was.
-* **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/Decisions.md:4082`). A rewrite through an encoder would lose the skipped; a splice cannot.
+* **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/decisions/D-93.md`). A rewrite through an encoder would lose the skipped; a splice cannot.
 * **needs**: F-3a
 * **size**: large (a length that changes in every enclosing nest, three value kinds, a layout)
 * **version**: 2.3.0
@@ -457,7 +457,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-3j
 * **goal**: a program edits a file in its own format with a public call that uses the engine and F-1a's write, in C, and the three Roadmap items it finishes are marked.
-* **why**: the tool is a program; the Roadmap says "every operation on a file's data" and a program is the other caller. `cf_edit` and `cf_write` do it for a configuration and its stores today (`docs/Roadmap.md:444-447`).
+* **why**: the tool is a program; the Roadmap says "every operation on a file's data" and a program is the other caller. `cf_edit` and `cf_write` do it for a configuration and its stores today (`docs/Roadmap.md:437-440`).
 * **needs**: F-3i, F-1b
 * **size**: medium
 * **version**: 2.3.0
@@ -494,7 +494,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-4a
 * **goal**: `docs/Doctor.md` section 7a holds two jq filters that draw a report's references as Graphviz DOT and as Mermaid, tested against a fixture report where jq is installed, and the card says which of the Roadmap's three wants they meet and which they do not.
-* **why**: the Roadmap item ("The references drawn", `docs/Roadmap.md:760-766`) applies "only if a report's JSON through jq proves not to be enough (as with the query language below)". Before a command is written, the question is answered with evidence, as `docs/Doctor.md:262-286` answers it for the other queries. Wave 5 is done, so the condition's first half is met.
+* **why**: the Roadmap item ("The references drawn", `docs/Roadmap.md:695-699`) applies "only if a report's JSON through jq proves not to be enough (as with the query language below)". Before a command is written, the question is answered with evidence, as `docs/Doctor.md:262-286` answers it for the other queries. Wave 5 is done, so the condition's first half is met.
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
@@ -526,11 +526,11 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 * **id**: F-4b
 * **goal**: if F-4a found that jq does not meet a want of the Roadmap's, `configforge doctor graph <report> [--format dot|mermaid]` writes the references, renames and sources of a report as a graph, never a value.
-* **why**: "The references drawn" (`docs/Roadmap.md:760-766`), `docs/Maintaining.md:93-96` and the 1.10.0 row of its versions table (lines 99-114): `doctor graph`, "if asked for".
+* **why**: "The references drawn" (`docs/Roadmap.md:695-699`), `docs/Maintaining.md:93-96` and the 1.10.0 row of its versions table (lines 99-114): `doctor graph`, "if asked for".
 * **needs**: F-4a
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (20d3703)
 * **decided**:
   * **Decided (whether to build it): B, unless F-4a's finding names a want the filters do not meet; then A, for that want only** (the Roadmap's own condition). **B**: F-4a's filters are the answer and the Roadmap item is closed with them (step 1). **A**: the command below, built by steps 2-8. Which one applies is read from F-4a's finding, not asked. Rejected: A whatever F-4a found (a second way to draw what jq already draws, with nothing to show it is wanted); B whatever F-4a found (a want the filters cannot meet would stay unmet).
   * If built (A): the command `configforge doctor graph <report> [--format dot|mermaid] [--key K] [--redact-all]`, in `tools/doctor/doctor.c` beside `history` (line 502), `dot` the default; the edges of F-4a's list and no other; `--key K` limits the graph to the keys reachable from `K` through references and renames; a node is a key name or `source:<name>`; a key that is sensitive is drawn (its name is not a secret) and has no `written` edge (a blind report has none); no value is ever printed (D-86: the same tests `doctor.redact` and `doctor.marker` run over the output with a marked secret). Exit codes as the other commands (`docs/Doctor.md:555-572`): 0 drawn, 1 a report it cannot read, 2 usage. Output is sorted (edges by source then target) so two runs are equal. Written by the library's own report reader (`cf_doctor_*`, `docs/Doctor.md:288-300`), not by a second JSON reader.
@@ -550,6 +550,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **docs**: (A) `CHANGELOG.md`, "## 2.1.0 — unreleased" (as F-4a's), "### Added": `configforge doctor graph` (F-4b, D-132); `docs/Decisions.md`: D-132; `docs/Roadmap.md`: the item headed "The references drawn" becomes 🟩. (B) the Roadmap mark only.
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the recommendation; `doctor graph` is built only when it is asked for, so the card stays parked until then.
   * 2026-11-27: the card opens at 2.1.0 (F-4a's version): B unless F-4a's finding names a want the filters do not meet, then A for that want; the finding decides, no one is asked (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-10, Claude (the maintainer's "en iyi kararları ver"; open to Codex's review): **B: closed by F-4a, with the cycle answered by the refusal.** F-4a's finding names one unmet want, "a cycle", and says why: the library refuses a cycle before a report exists (D-10, `CF_REFUSAL_REFERENCE`). `doctor graph` reads a report, so building A would not meet that want either: there is no report to draw. The Roadmap's condition ("A for the want the filters do not meet") therefore selects nothing that A can deliver. What an operator needs for a cycle is the refusal's own message and `reason_kind`, which Doctor already prints. Drawing a refused cycle would need the library to emit a report for a refused build: a library change, which is a new card if someone asks for it, not this one. Step 1 (B) applies: the Roadmap item is marked 🟩 (F-4a) with this reason; no D-132.
 
 <a id="f-6"></a>
 ## F-6 - The sync a replace needs, by platform: `fdatasync` on Linux, `F_FULLFSYNC` on macOS, kept only if measured

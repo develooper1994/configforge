@@ -118,7 +118,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-1
 * **goal**: `docs/Guide.md` has a section "At the same time" under "14. Threads" that tells a program, in the three cases a program meets, what the library guards and what it leaves to the program, and `docs/Decisions.md`'s D-14 sequel no longer says the lock is "a count taken from 0 to 1".
-* **why**: the maintainer asked "is there protection if read and write operations happen at the same time?" (`docs/research/concurrent-access.md:17-29`) and the answer is spread over D-14, `cf_live.h` and three plan cards; the one-line answer exists nowhere a user looks. The sequel's line is stale: the code replaced the one-count lock with a ticket lock after the one-count lock livelocked under tcc (`lib/config/src/core/live.c:78-85`, `live_lock` at 86-89). The Roadmap item is "Reads and writes at the same time, guarded by choice" (`docs/Roadmap.md:1555`); this card writes down what is true today and what the later cards of this topic will add.
+* **why**: the maintainer asked "is there protection if read and write operations happen at the same time?" (`docs/research/concurrent-access.md:17-29`) and the answer is spread over D-14, `cf_live.h` and three plan cards; the one-line answer exists nowhere a user looks. The sequel's line is stale: the code replaced the one-count lock with a ticket lock after the one-count lock livelocked under tcc (`lib/config/src/core/live.c:78-85`, `live_lock` at 86-89). The Roadmap item is "Reads and writes at the same time, guarded by choice" (`docs/Roadmap.md:1248`); this card writes down what is true today and what the later cards of this topic will add.
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
@@ -165,7 +165,7 @@ answer under "Organiser's answers"). Both are copied into
     and a second one that finds it locked is refused at once.
     ```
     The words "Files written back" are the Roadmap's wave 6 heading's own; the worker checks with `grep -n "written back" docs/Roadmap.md | head -3` that a heading with them exists, and uses its exact text.
-  * **The sequel.** `docs/Decisions.md:2194-2196`: replace "under a lock made of the port's one atomic (a count taken from 0 to 1), held for a pointer copy and an increment" with "under a ticket lock made of the port's atomics (the first version, a count taken from 0 to 1, livelocked under tcc; `lib/config/src/core/live.c`), held for a pointer copy and an increment". The Decision's other words stay.
+  * **The sequel.** `docs/decisions/D-48.md`: replace "under a lock made of the port's one atomic (a count taken from 0 to 1), held for a pointer copy and an increment" with "under a ticket lock made of the port's atomics (the first version, a count taken from 0 to 1, livelocked under tcc; `lib/config/src/core/live.c`), held for a pointer copy and an increment". The Decision's other words stay.
 * **files**: `docs/Guide.md`, `docs/Decisions.md`, `CHANGELOG.md`.
 * **steps**:
   1. `git switch main && git pull --ff-only`.
@@ -186,7 +186,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-4
 * **goal**: a file source added with `cf_file_source_options.lock` set to a `cf_locker` (Y-3: `cf_lock_sidecar()`, or the program's own) has every `cf_write` to it taken under that lock, waiting as long as the wait resolves to (below) before it is refused with `CF_E_BUSY`; `cf_file_source_options.write_attempts` (3 by default) sets how often a write applies its change again to a file that changed (Y-2), and the exhausted attempts are `CF_E_BUSY` too; and the SQLite store waits the same time (`sqlite3_busy_timeout`) before it is refused with `CF_E_BUSY`.
-* **why**: the Roadmap asks, as an option the program asks for, for "what the library does when the lock is held (wait with a bound, or refuse)" (`docs/Roadmap.md:1559-1561`). The store has locks of its own and no wait: no `sqlite3_busy_timeout` and no `PRAGMA busy_timeout` is set anywhere in `lib/`, so a second writer that finds the store locked fails at once with `SQLITE_BUSY` (`lib/config/src/bridge/store.c:231`, `BEGIN IMMEDIATE`). The program's reaction to "another writer holds it" (try later, tell the user that another program is saving) differs from a file that cannot be written, so it has a code of its own, `CF_E_BUSY` (Y-3; `docs/research/concurrent-access.md:469-476`). The maintainer decided the lock, the wait and the code (D-227, "Organiser's answers" under Y-3).
+* **why**: the Roadmap asks, as an option the program asks for, for "what the library does when the lock is held (wait with a bound, or refuse)" (`docs/Roadmap.md:1253-1254`). The store has locks of its own and no wait: no `sqlite3_busy_timeout` and no `PRAGMA busy_timeout` is set anywhere in `lib/`, so a second writer that finds the store locked fails at once with `SQLITE_BUSY` (`lib/config/src/bridge/store.c:231`, `BEGIN IMMEDIATE`). The program's reaction to "another writer holds it" (try later, tell the user that another program is saving) differs from a file that cannot be written, so it has a code of its own, `CF_E_BUSY` (Y-3; `docs/research/concurrent-access.md:469-476`). The maintainer decided the lock, the wait and the code (D-227, "Organiser's answers" under Y-3).
 * **needs**: Y-3, F-2a
 * **size**: medium (a public function, four members of an options struct, three call sites, one test)
 * **version**: 2.3.0
@@ -273,7 +273,7 @@ answer under "Organiser's answers"). Both are copied into
   * **The guard.** A `cf_refcount driving;` in `struct cf_live` (after `settling`, `lib/config/src/core/live.c:75`), `cf_ref_init(&l->driving, 0)` beside the ticket counters' (`lib/config/src/core/live.c:706-707`). Two static functions: `live_enter(l, what, err)`: `if (cf_ref_inc(&l->driving) != 1) { cf_ref_dec(&l->driving); cf_error_set(err, CF_E_POLICY, NULL, NULL, "...", what); return CF_FALSE; } return CF_TRUE;` and `live_leave(l)`: `(void)cf_ref_dec(&l->driving);`. The port has `cf_ref_inc` (returns the new value, as `live_lock`'s `cf_ref_inc(...) - 1` shows), `cf_ref_dec` and `cf_ref_get` and no compare-and-swap (`cf_port.h:357-360`); an increment that finds more than 1 is backed out, so of any set of simultaneous callers exactly the one that saw 1 proceeds, and the others are refused (never all refused: the first increment always sees 1 unless a call is already in).
   * **Structure.** Each driving function's body moves, unchanged, into a static function (`live_poll_body`, `live_reload_body`, `live_approve_body`, `live_reject_body`, `live_rollback_body`, `live_confirm_body`) and the public function is `enter; body; leave`. Inner calls go to the bodies: `cf_live_wait` is `enter`, the watcher wait, `live_poll_body`, `leave` (so the guard is held while it sleeps, which is right: a second driver during the wait is refused); `cf_live_commit` is `enter`, `cf_edit_commit`, `live_reload_body`, `leave`. `cf_live_get`, `cf_live_pending`, `cf_live_status_get`, `cf_live_last_error`, `cf_live_generation`, `cf_live_restarts`, `cf_live_open*` and `cf_live_close` are not guarded (`get`, `status_get`, `last_error` and `generation` are for any thread; `close` is the program's to order, D-14).
   * **A callback that drives is refused too.** `build`, `check`, `health`, `log` are called on the driving thread inside a driving call (`cf_live.h:131-162`'s comments; D-35); one that calls a driving call on its own `cf_live` finds the guard taken and is refused. That is the test's way to hold two drivers at once without a second thread, and it is the documented contract anyway.
-  * **`cf_live.h:69-73`** (its closing comment) gains: "A second one at the same moment is refused with `CF_LIVE_FAILED` and `CF_E_POLICY`, and changes nothing." **D-48**: its sequel at `docs/Decisions.md:2188-2200` gains the sentence "A driving call made while another runs is refused (D-191)." and the text Y-1 corrected is checked: `grep -c "ticket lock" docs/Decisions.md` finds it.
+  * **`cf_live.h:69-73`** (its closing comment) gains: "A second one at the same moment is refused with `CF_LIVE_FAILED` and `CF_E_POLICY`, and changes nothing." **D-48**: its sequel at `docs/decisions/D-48.md` gains the sentence "A driving call made while another runs is refused (D-191)." and the text Y-1 corrected is checked: `grep -c "ticket lock" docs/Decisions.md` finds it.
   * **D-191** (copy into `docs/Decisions.md` after D-190, titled "A second driver of a cf_live is refused"): Question: two threads calling the reload calls at once is outside the contract and nothing says so at run time. Options: nothing; a refusal; a lock that makes them wait. Decision: a refusal by one atomic increment, no new name, the guard held across a wait. Rejected: a lock that waits (only a spin is available in C89, and a driver that waits is a program that has two drivers: it should know); a new `cf_live_result` value; guarding `cf_live_get` (D-14: reads are free). Held to: `test_live`'s new case.
 * **files**: `lib/config/src/core/live.c`, `lib/config/include/configforge/cf_live.h`, `lib/config/tests/test_live.c`, `CHANGELOG.md`, `docs/Decisions.md`; last: `docs/Codemap.md` (generated).
 * **steps**:
@@ -392,7 +392,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-9
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (bbf5bd1)
 * **decided**:
   * **Decided 2 (workers told of a swap): (b)**, `swapped` in `cf_live_options`, with 2.2.0's changed keys (a different card) not waited for. **Rejected**: (a) nothing, the generation read at a safe point (it stays possible); (c) a descriptor per reader that becomes readable on a swap (platform code per reader and a second watcher; a new card if asked).
   * **The type and the members** (`lib/config/include/configforge/cf_live.h`, the type before `cf_live_options` at line 131, the members after `settle`, line 165; the research's wording):
@@ -409,7 +409,7 @@ answer under "Organiser's answers"). Both are copied into
     void*           swapped_user;
     ```
     `CF_LIVE_OPTIONS_INIT` (line 170) gains `, NULL, NULL` (two more zeros) at its end; the comment says "1.4: read only where `size` reaches them" as the 1.1 and 1.3 members' comments do (the header comment at 126-127 explains the size rule, D-51; use the next minor number the file's own pattern gives and say which in the commit).
-  * **Where it is called.** In `live_swap` (`live.c:314-350`), after `live_unlock(l)` and the fingerprint and the log of changes (`live.c:337-341`) and before the keep-or-free block (`live.c:343-349`): `if (l->swapped != NULL) { l->swapped(l->swapped_user, <the generation read under the lock>, old, next); }`, where `<the generation>` is captured under the lock in a local (`cf_u64 gen = l->generation;` before `live_unlock`). `old` is the previous snapshot, still alive here (it is released after the call), NULL on the first swap if it ever is. `l->swapped` and `l->swapped_user` are copied from the options in `cf_live_open_with` (`live.c:653`) only when `o->size` reaches the members (the same test the 1.3 `settle` member uses: `grep -n "settle" lib/config/src/core/live.c` shows it), else NULL. Every swap goes through `live_swap`, including approve, rollback (quiet) and commit's reload, so every named call reports. The rollback's `generation` is the unchanged one (a rollback does not count), and `prev` and `next` differ.
+  * **Where it is called.** In `live_swap` (`lib/config/src/core/live.c:344-380`), after `live_unlock(l)` and the fingerprint and the log of changes (`lib/config/src/core/live.c:367-371`) and before the keep-or-free block (`lib/config/src/core/live.c:373-379`): `if (l->swapped != NULL) { l->swapped(l->swapped_user, <the generation read under the lock>, old, next); }`, where `<the generation>` is captured under the lock in a local (`cf_u64 gen = l->generation;` before `live_unlock`). `old` is the previous snapshot, still alive here (it is released after the call), NULL on the first swap if it ever is. `l->swapped` and `l->swapped_user` are copied from the options in `cf_live_open_with` (`lib/config/src/core/live.c:689-740`) only when `o->size` reaches the members (the same test the 1.3 `settle` member uses: `grep -n "settle" lib/config/src/core/live.c` shows it), else NULL. Every swap goes through `live_swap`, including approve, rollback (quiet) and commit's reload, so every named call reports. The rollback's `generation` is the unchanged one (a rollback does not count), and `prev` and `next` differ.
   * **Callbacks and the guard.** `swapped` runs inside a driving call, so Y-9's guard is held: a `swapped` that calls a driving call is refused with `CF_E_POLICY`. The header comment says only `cf_live_get` and `cf_live_generation` are allowed.
   * **The changed keys.** 2.2.0's "a reload that names the keys it changed" is a different card; `swapped` gives both snapshots and `cf_diff_text` (`examples/c/live.c:100`) can be asked of them. This card does not wait for it.
   * **Bindings.** Not in this card (a binding wraps `cf_live_options` with its own members and its own gate decides; if a gate demands every member wrapped, stop and say which).
@@ -433,6 +433,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **Organiser's answers**:
   * 2026-11-27, the organiser: the choice 2 is (b), the card's recommendation (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-11, Claude-Conform (carrying the card): a rollback does not swap through `live_swap` but in `live_rollback` (`lib/config/src/core/live.c:578-615`), and it does count: it adds one to the generation, as `test_probation` holds. By the card's goal ("after every swap and rollback") and its header comment, `live_rollback` calls `swapped` too, after `live_watch` and its log, with `prev` the snapshot rolled back from, `next` the restored one and the generation read under its lock; `test_swapped`'s rollback case asserts the generation goes up by one.
 
 <a id="y-13-m"></a>
 ## Y-13-m - A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source
@@ -497,7 +498,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: nothing
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (5362869)
 * **decided**:
   * **The recipe** is D-103's: a composed codec of a base codec and a repair (`CF_WITH_COMPOSE`, `cmake/ConfigForgeOptions.cmake:19`). The repair is a function the program supplies: it receives the compressed bytes and returns the text. The example inflates with the program's own `zlib` (`inflateInit2(&zs, 16 + MAX_WBITS)` for gzip), checking the output against a limit the program chooses (the example uses 1 MiB and says why: it is the program's bound, not the library's; Y-15's bound replaces it).
   * **Named only, read only, no shared bound** (research section 4.1): the Guide says so in one sentence each, and names `lib/compress` (Y-15a) as the layer that detects and bounds.
@@ -660,6 +661,8 @@ answer under "Organiser's answers"). Both are copied into
 * **Organiser's answers**:
   * Streaming is what D-221 point 3 asks, split from Y-15a by point 7: Y-15a's structs carry `size`, so these members are appended and no caller of Y-15a is broken (the maintainer's standing approval, 2026-11-27).
   * A reader of a configuration still takes a whole document (`lib/serialize/include/configforge/cf_serialize.h`, the comment above `cf_blob`); the stream chains layers and serves programs with large inputs, and a codec reads its final output through `cf_unpack` into an arena (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 2: the zstd streaming `cf_unpacker` below libzstd 1.6.0. (a) a floor of 1.6.0 for everything (safe; excludes most distribution packages today); (b) 1.5.x with the whole-buffer call only and the streaming form refused below 1.6.0 (the research's lean, unless the advisory shows the whole-buffer call is affected too); (c) no floor, written down.
 
 ---
 
@@ -732,6 +735,8 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS (libzstd from vcpkg or the case skipped and said so); ACCEPT-CI; `ctest --test-dir build-zstd -R test_zstd` exit 0; a clean fuzz minute.
 * **stop if**: Y-16 is not landed; `ZSTD_d_windowLogMax` is not in the installed zstd (older than the floor): the floor was wrong, report; three failures of the same step.
 * **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "`CF_WITH_ZSTD`: zstd frames through libzstd with a window limit (Y-17, D-199)." `docs/Decisions.md`: D-199. Roadmap: Y-20.
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 2: the floor `CF_WITH_ZSTD` checks (configure, `#error`, `ZSTD_versionNumber()`). (a) 1.6.0; (b) 1.5.x with the whole-buffer API, streaming refused below 1.6.0 (Y-15b); (c) no floor, written down. Y-48's table is the measured side of this and of the default method (Y-20).
 
 ---
 
@@ -835,6 +840,8 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX with `-DCF_WITH_ZLIB=ON -DCF_WITH_ZSTD=ON`; ACCEPT-WINDOWS; ACCEPT-CI; `ctest -R "test_pack|codec"` exit 0.
 * **stop if**: F-1b or Y-19 is not landed; two packs differ on the same machine (a nondeterminism in the backend: report where); three failures of the same step.
 * **docs**: `CHANGELOG.md`, "## 2.2.0 — unreleased", "### Added": "`cf_pack`, `configforge codec convert --compress` and compressed images: gzip and zstd written deterministically (Y-20, D-201)." `docs/Decisions.md`: D-201. `docs/Roadmap.md`: the item "Compression" under "From the maintainer, 2026-11-26" 🟩.
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 4: the method `cf_pack` and `convert --compress` use when none is named. (a) both, no default, as written; (b) gzip (interchange: every tool opens it), with the Guide recommending zstd where the reader is this library or a current tool, and with a dictionary (the research's lean: the one comparison found shows the same size for gzip and zstd on small documents); (c) zstd. Y-48's table shows this repository's own sizes.
 
 ---
 
@@ -868,6 +875,8 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`CF_WITH_INFLATE`: gzip read with no dependency, OFF by default (Y-21-m, D-202)"; `docs/Decisions.md`: D-202.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". Build it, in its smallest form: reading only, behind `CF_WITH_INFLATE`, OFF by default and never beside `CF_WITH_ZLIB`; version 2.3.0, the version of Y-16 and Y-20 it needs (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 6: split this card into the inflate itself (small: about 1.6 to 2.9 KB of object code in uzlib's figures) and its bounds and fuzzing (the rest of the large size), and whether the same code also writes static-Huffman gzip so that the embedded presets can write a compressed image (a lower ratio).
 
 ---
 
@@ -897,6 +906,8 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`CF_WITH_LZMA` and `CF_WITH_LZ4`: xz and lz4 frames read, each OFF by default (Y-22-m, D-203)"; `docs/Decisions.md`: D-203.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". Both backends, xz first, each OFF by default; version 2.3.0, Y-17's (the maintainer's standing approval, 2026-11-27).
+* **notes**:
+  * TO DECIDE (maintainer), from docs/research/compression.md 8.5 item 2: the question of Y-17's floor for xz. (a) a floor of liblzma 5.8.5; (b) refuse 5.6.0 and 5.6.1 only, as this card decides now; (c) no floor, written down.
 
 ---
 
@@ -929,6 +940,83 @@ answer under "Organiser's answers"). Both are copied into
 * **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "zstd dictionaries, through the descriptor's `data` (Y-23-m, D-204)"; `docs/Decisions.md`: D-204.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". The first option, the card's recommendation: no new public name; version 2.3.0, Y-18's and Y-20's (the maintainer's standing approval, 2026-11-27).
+
+<a id="y-48"></a>
+## Y-48 - Compression, measured first: the library's own numbers on this repository's configuration files
+
+* **id**: Y-48
+* **goal**: `python3 scripts/bench/compress_sizes.py` prints, for this repository's own configuration files and by size class, the bytes as text, gzip -9, zstd 3, zstd 19, zstd 19 with a dictionary trained on other files, CBOR and CBOR with zstd 3, and the table is in `docs/research/compression.md` as section 8.6.
+* **why**: `docs/research/compression.md` section 8.5 item 1: "the sources above have no numbers for zstd on small configuration files and none for dictionaries on them; this would give the library's own", before Y-17 sets defaults; the maintainer's questions on the default method (Y-20), the floor (Y-17) and the dictionary tooling (Y-49, Y-23-m) are easier with the numbers in front of them.
+* **needs**: nothing
+* **size**: small
+* **version**: 2.3.0
+* **status**: open
+* **decided**:
+  * **The script** `scripts/bench/compress_sizes.py`: Python 3, standard library only (as its neighbours in `scripts/bench`), arguments `--codec <path of configforge-codec>` (required: it makes the CBOR; the tool built by `cmake --build build --target configforge_codec` is `build/tools/bin/configforge-codec`), `--zstd <path>` (default: `zstd` on the path), `--root <dir>` (default the repository root). The output is a Markdown table.
+  * **The corpus**: `git ls-files` in the root, the names ending `.toml`, `.yaml`, `.yml`, `.json`, `.ini`, `.properties` or `.xml`, from 1 byte to 64 KiB, taken in path order. Nothing else: no build output, no generated file, no file the repository does not track. At the time of writing that is 82 files from 9 bytes to 53 KiB with a median of 577 bytes (`.github/workflows`, `tests/`, `examples/recipes`, `bindings/rust/Cargo.toml` and the like). The script prints how many files and how many bytes at the top of its output.
+  * **Size classes** by the text's size in bytes: under 128, 128 to 1,023, 1,024 to 8,191, 8,192 and more. One row a class and a last row for all files; each row says how many files it has.
+  * **The columns** (the sum over a class's files, in bytes, and the percentage of the text's size): `text`; `gzip -9` (Python's `zlib.compressobj(9, zlib.DEFLATED, 31)`, which writes the 10-byte header and the 8-byte trailer); `zstd 3` and `zstd 19` (`zstd -3 -c <file>` and `zstd -19 -c <file>`, with the file's path and not standard input, so that the frame holds its content size and the checksum, as Y-20's `cf_zstd_packer` will write it); `zstd 19 + dict`; `CBOR` (`<codec> convert <file> --to cbor --out <temporary>`); `CBOR + zstd 3`. CBOR is made only from the files the tool reads; the CBOR columns say `<n> of <m> files` and the other columns of that row are the sums over all of the class's files, so the row also gives the text, gzip and zstd sums of the same `<n>` files (a second line, `(the same <n> files)`).
+  * **The dictionary** is trained five ways: the files in path order, file `i` in fold `i mod 5`; for each fold, `zstd --train <the files of the other four folds> --maxdict=4096 -o <dictionary>` (a small dictionary: the corpus is small; 4,096 is the value, and it is not tuned), then each file of the fold is compressed with `zstd -19 -D <dictionary> -c <file>`; a file is never compressed with a dictionary that saw it. When `zstd --train` refuses (it does when the samples are too few or too small), the column says `training refused: <the first line of zstd's message>` for that fold's files and the sum is over the others; that sentence is itself a result and is copied to the card's notes.
+  * **No zstd on the path**: the zstd columns say `not measured: no zstd`, the rest are printed, the exit status is 0. No dictionary, no CBOR program: the same.
+  * **Deterministic**: the same files and the same tools give the same table; the last lines of the output name the `zstd --version` line and the day.
+  * **The test** `scripts/bench/test_compress_sizes.py` (`unittest`, like `test_lead.py`): a temporary directory with three files (20, 300 and 3,000 bytes of repeating text, made by the test) and a fake git listing passed to the script's `corpus()` function; the size classes; the gzip column equal to what `zlib.compressobj(9, zlib.DEFLATED, 31)` gives in the test itself; with `--zstd` pointing at a path that does not exist the zstd columns say `not measured: no zstd`; the table's percentages. Registered as `bench.compress_sizes` in `cmake/ConfigForgeGates.cmake` beside `bench.lead` (`add_test(NAME bench.compress_sizes COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_compress_sizes.py WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})`).
+  * **Section 8.6** of `docs/research/compression.md`, appended after the paragraph "What I did not find": `### 8.6 Measured on this repository's own files (Y-48)`: the date, the corpus line, the command that makes the table, the table as the script printed it, and a paragraph of what is read off it as facts only (the smallest column of each class; from which class on gzip and zstd stop being larger than the text; whether CBOR + zstd beats zstd alone; whether the dictionary helped, and by how much, in each class). It recommends nothing: the choices are the maintainer's (the open questions written under the notes of Y-15b, Y-17, Y-20, Y-21-m and Y-22-m, and Y-49).
+* **files**: `scripts/bench/compress_sizes.py` (new), `scripts/bench/test_compress_sizes.py` (new), `cmake/ConfigForgeGates.cmake`, `docs/research/compression.md`; last: `CHANGELOG.md`, `docs/Codemap.md` (generated).
+* **steps**:
+  1. `git switch -c work/Y-48 dev`. Check `zstd --version` (version 1.5 or later); if it is missing, `apt-get install -y zstd` (a machine without it: note it, and the table's zstd columns cannot be made: stop, below).
+  2. Test first: `scripts/bench/test_compress_sizes.py`. **See it fail**: `python3 -m unittest scripts/bench/test_compress_sizes.py` exits non-zero (no module).
+  3. Write the script; the test passes. Register `bench.compress_sizes`; `cmake -S . -B build >/dev/null && ctest --test-dir build -R bench.compress_sizes` exit 0.
+  4. **See that the test can fail**: change the gzip level in the script from 9 to 6, see the gzip case fail, put it back.
+  5. Build the tool (`cmake --build build --target configforge_codec`), run `python3 scripts/bench/compress_sizes.py --codec build/tools/bin/configforge-codec`; check the totals by hand against `git ls-files` for one class (`wc -c` of its files).
+  6. Write section 8.6 as decided, with the output; the notes of this card get the "training refused" sentence if there was one.
+  7. Format (`python scripts/work/work.py format`), codemap last; ACCEPT; commit `Y-48: compression measured on this repository's own files`.
+* **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS (the test runs where Python does; the real run is Linux's); ACCEPT-CI; `ctest --preset default -R bench.compress_sizes` exit 0; section 8.6 holds every column for at least the all-files row.
+* **stop if**: no machine the card can use has `zstd` (the numbers for zstd are the point: report it); `configforge-codec` refuses most of the corpus (fewer than half of the files read: report which formats); three failures of the same step.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`scripts/bench/compress_sizes.py` and `docs/research/compression.md` section 8.6: gzip, zstd, a dictionary and CBOR measured on this repository's own configuration files (Y-48)"; no decision, no Roadmap change.
+* **notes**: empty.
+
+<a id="y-49"></a>
+## Y-49 - `configforge codec train`: a zstd dictionary from a directory of files
+
+* **id**: Y-49
+* **goal**: `configforge codec train <dir> --out <file>` trains a zstd dictionary from the files of a directory, says plainly when there are too few samples, and the Guide says that a raw file or the previous version of a file is also a dictionary.
+* **why**: `docs/research/compression.md` section 8.5 item 3: Y-23-m lets a source name a dictionary (D-204: the descriptor's `data`), and nothing in the library makes one; options (a) the subcommand, (b) a Guide sentence that a raw file is also a dictionary and the previous version of a file is the best one, (c) the 20-file fixture called a test of the mechanism, not of the gain.
+* **needs**: Y-23-m, Y-19, Y-17
+* **size**: small
+* **version**: 2.3.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Only under `CF_WITH_ZSTD` (the command uses libzstd's `ZDICT_trainFromBuffer`, declared in `zdict.h`): a build without it answers `codec: train needs CF_WITH_ZSTD` and exits 2. `tools/codec/CMakeLists.txt` says today that the tool is linked to `configforge_serialize` alone, "the proof that the serialization library is enough"; Y-19 already puts the compress layer under it, so the command is behind the option and the proof is kept for the default build.
+  * Says plainly when the samples are too few or too small: the message names the number of files read, their total size and what the library asked for; the dictionary is not written. Y-48's table (section 8.6 of the research) shows what the repository's own files give; the card quotes its figure for "too few".
+  * The Guide sentence goes in the "Compressed input" subsection, with Y-23-m's paragraph. The fixture of Y-23-m (twenty files) is described there as a test of the mechanism, not of the gain.
+  * **TO DECIDE (maintainer)**: the dictionary's default size (libzstd's own default is 112,640 bytes; Y-48 trains with 4,096), the name of the command (`train`), and whether the files are read as bytes (any file) or only files a codec detects.
+* **files**: known so far: `tools/codec/codec.c`, a new `tools/codec/train.c`, `tools/codec/CMakeLists.txt`, `tests/codec/` (the codec tool's tests), `docs/Tools.md` (the codec page), `docs/Guide.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `docs/Tools.md`, `docs/Guide.md`, `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release).
+* **notes**: empty.
+
+<a id="y-50-m"></a>
+## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)
+
+* **id**: Y-50-m
+* **goal**: with `-DCF_WITH_OPENZL=ON` a program can pack and unpack a large binary payload that has a layout (a TLV file, an image of numbers) with OpenZL through the same `cf_packer` and `cf_unpacker` interfaces as gzip and zstd.
+* **why**: `docs/research/compression.md` section 8.1 and section 8.5 item 7: format-aware compression for large binary payloads, behind an OFF option, "revisit when it tags a 1.0 or states a format guarantee, and when a user has such data. No card now".
+* **needs**: Y-15a
+* **size**: medium
+* **version**: 2.3.0
+* **status**: parked: when asked
+* **decided**:
+  * Not before a user has such data and OpenZL has a stable release or a written format guarantee (the research's condition). Never the format of a file the library promises to keep readable. OFF by default and in every profile.
+  * Shape, when the card opens: a backend in `lib/compress/src/` wired as Y-16 wires `CF_WITH_ZLIB` and Y-17 `CF_WITH_ZSTD`, with a fuzz target and a floor on the library's version.
+  * **TO DECIDE (maintainer)**: when to open it; whether OpenZL is told the layout from a `cf_tlv_layout` or reads a payload it is given trained.
+* **files**: none now; known so far: `lib/compress/src/` (a new file), `lib/compress/CMakeLists.txt`, `cmake/ConfigForgeOptions.cmake`, `docs/Dependencies.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: OpenZL has no release a distribution carries and no format guarantee (leave it parked).
+* **docs**: `CHANGELOG.md`, `docs/Dependencies.md`, `docs/Decisions.md`.
+* **notes**: empty.
 
 ---
 
@@ -1392,7 +1480,7 @@ answer under "Organiser's answers"). Both are copied into
   8. ACCEPT; push; ACCEPT-CI.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R recipes` exit 0 (skips are exits 0).
 * **stop if**: the schema the library writes is refused by yaml-language-server or Taplo when run by hand (report the message: it is a finding about `cf_schema`, not a Guide fix); three failures of the same step.
-* **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "A Guide page and `examples/recipes/` on checking files with yaml-language-server, Taplo and conftest from the contract's schema (Y-36)." Roadmap: the "conftest over a report" line (`docs/Roadmap.md:938-941`) is marked 🟩 by this card.
+* **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "A Guide page and `examples/recipes/` on checking files with yaml-language-server, Taplo and conftest from the contract's schema (Y-36)." Roadmap: the "conftest over a report" line (`docs/Roadmap.md:780-782`) is marked 🟩 by this card.
 
 ---
 
@@ -1504,7 +1592,7 @@ answer under "Organiser's answers"). Both are copied into
 
 * **id**: Y-40-m
 * **goal**: the editor shows, on hover over a key, the contract's description, default and range, and, from a report, what overrides it in production, through the language servers people already use.
-* **why**: `docs/research/analysis-tool.md` section 5, "Then, in this order" 7 (**F**, the language server, last) and section 6 (last row, 2.3.0, large); the Roadmap's "Later, and large" item (`docs/Roadmap.md:946-948`). The research's reading of the field (yaml-language-server, Taplo, Even Better TOML) is that Y-36's recipes cover completion and hover from the schema already; the server adds what a schema cannot: the report's origins.
+* **why**: `docs/research/analysis-tool.md` section 5, "Then, in this order" 7 (**F**, the language server, last) and section 6 (last row, 2.3.0, large); the Roadmap's "Later, and large" item (`docs/Done.md:184-185`). The research's reading of the field (yaml-language-server, Taplo, Even Better TOML) is that Y-36's recipes cover completion and hover from the schema already; the server adds what a schema cannot: the report's origins.
 * **needs**: Y-34, Y-36
 * **size**: medium
 * **version**: 2.3.0
@@ -1520,7 +1608,7 @@ answer under "Organiser's answers"). Both are copied into
   3. See it fail: `ctest --preset default -R gen_hover 2>&1 | tail -n 20` (no `hover` subcommand).
   4. Write `gen_hover` and the writer's `markdownDescription`. `ctest --preset default -R "gen_hover|gen_schema|gen_check"`.
   5. See that the test can fail: write the description without the report's origin behind a run-time-false condition; (b) fails; put it back.
-  6. `docs/Tools.md`, the Guide's recipe, D-219, CHANGELOG, the Roadmap's "Later, and large" item (`docs/Roadmap.md:946-948`) marked 🟩 with one line: hover through the schema, no server of ours. Format; codemap last. Commit `Y-40-m: gen hover, the report's origins in the schema's hover text (D-219)`.
+  6. `docs/Tools.md`, the Guide's recipe, D-219, CHANGELOG, the Roadmap's "Later, and large" item (`docs/Done.md:184-185`) marked 🟩 with one line: hover through the schema, no server of ours. Format; codemap last. Commit `Y-40-m: gen hover, the report's origins in the schema's hover text (D-219)`.
   7. ACCEPT; push; ACCEPT-CI.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gen_hover|gen_schema"` exit 0.
 * **stop if**: `cf_schema_write` drops a keyword the input schema holds (Y-30-m's relations, `pattern`), so the hover copy would validate less than the contract (report: the writer needs them first); three failures of the same step.
@@ -1621,7 +1709,7 @@ Approved in a side session ("I approve"). Copied into `docs/Decisions.md` by Y-4
 * **needs**: Y-42
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (1928531)
 * **decided**:
   * **Where.** An extension of D-228 (point 2): the bit `CF_EXT_EXPR` that Y-42 reserves; `cf_file_source_options.extensions` and `cf_extensions_parse("expr")` accept it once this card builds it (they refuse it with `CF_E_CAPABILITY` before), and the double extension `app.cfx.toml` turns it on with include and import. Without the bit a `${=` is read as today (a reference to the key `=...`, refused by the key rules as it is now).
   * **The syntax.** `${=` then an expression then `}`, inside a string value, anywhere in it, any number of times. The expression: integer literals (decimal, optional leading `-`), real literals (a point or an exponent), text literals in single quotes (`'a'`, a quote doubled to write one), parentheses, binary `+ - * /` and unary `-`, with the usual precedence (`* /` above `+ -`, left to right). `${key}` references inside the expression are replaced by their values first, by the machinery that already resolves references after precedence (`CF_CAND_TEMPLATE`), so the expression sees the numbers or the text: `${= ${base.port} + 80}` with `base.port` 8000 is 8080.

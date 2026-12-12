@@ -30,6 +30,7 @@ saying so here is a broken build, not a stale document.
 | Linux: `inotify`, `poll` | the platform's | Linux builds | system calls, through the C library |
 | BSD and macOS: `kqueue` | the platform's | macOS and BSD builds | in the system C library |
 | Windows: kernel32, shell32 | the platform's | Windows builds | `CommandLineToArgvW` is shell32's; every Windows toolchain links both by default |
+| Windows: ws2_32 (Winsock) | the platform's | Windows builds | `cf_serve_report`'s socket (C-10c-m); the build and `configforge.pc` link it, and a program built from the single-file amalgamation adds it itself |
 
 That is the whole list for a default build: no third-party dependency.
 TOML is built in like INI and JSON, with its own parser. One format is
@@ -56,6 +57,7 @@ system, no generated header, no options.
 | ------- | ------- | -------- |
 | libkqueue (`pkg-config: libkqueue`) | BSD-2-Clause | `CF_WAKE_KQUEUE=ON` on Linux: building and testing the macOS and BSD wait handle on a machine that is neither. Ubuntu 24.04 only (it left the archive in 26.04): CI's kqueue job runs there, and `EXTRA=kqueue` is skipped on 26.04 |
 | Threads (pthreads, through CMake's `Threads`) | the platform's | `test_threads`, the threading contract (D-14) under real threads |
+| zlib (CMake's `ZLIB`) | Zlib | the compressed-input example (`examples/c/inflate.c`, Y-14); skipped when absent. Never linked into the library: the program's own zlib inflates in its repair |
 
 ### 2b. Binary tools, run and never linked
 
@@ -86,6 +88,7 @@ system, no generated header, no options.
 | pkg-config | GPL-2.0-or-later | finding libkqueue; the install gate's pkg-config consumer |
 | libFuzzer (part of LLVM) | Apache-2.0 WITH LLVM-exception | `CF_FUZZ`, `EXTRA=fuzz`: the coverage-guided harnesses in `tests/fuzz` |
 | MemorySanitizer and clang's extra UBSan groups (clang's compiler-rt, `libclang-rt-21-dev`) | Apache-2.0 WITH LLVM-exception | the `msan` and `ubsan-strict` presets, `EXTRA=msan`, `EXTRA=ubsan-strict` and the CI jobs of those names. MSan follows initialised memory in shadow memory and needs every library in the program built with it, so the `msan` preset builds with expat, sqlite and C++ off, and **MSan covers no build with expat, libyaml, libfyaml or sqlite**: those are read by the `yaml` job and `EXTRA=yaml` (the built-in YAML parser it does cover) |
+| zlib 1.4 (the source release, checked against its SHA-256 in CI) | Zlib | the CI job `msan` only: built with MemorySanitizer so that `examples/c/inflate.c` (`example.inflate`) runs instrumented; never linked into ConfigForge |
 | AFL++ (`afl-fuzz`, `afl-clang-fast`; Ubuntu's `afl++` package, 4.33c on 26.04) | Apache-2.0 | `EXTRA=afl` and the CI job `afl`: the libFuzzer harnesses of `tests/fuzz` under a second fuzzer (`scripts/check/afl.cmake`); not linked |
 | GNU coreutils (`nproc`, optional) | GPL-3.0-or-later | `scripts/check/afl.cmake` only enables a second AFL++ worker on CI when four logical CPUs are available; missing tools or fewer CPUs retain the serial path |
 | gitleaks 8.30.1 (the release binary, checked against its checksum by `setup.sh` and CI) | MIT | the CI job `secrets`: every commit for a committed secret (`.gitleaks.toml`); by hand with `setup.sh`'s copy |

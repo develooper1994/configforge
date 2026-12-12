@@ -180,16 +180,16 @@ file(
 **Tests.** `unit.absent`, `doctor.action` [unix-bash].
 ")
 trace(1 "D-8: CTest has no test named unit.absent" --scopes=)
-# Unix report evidence is required where the transport tests are registered.
+# Report evidence is required where the transport tests are registered (Unix, Windows).
 file(WRITE "${BIN}/Decisions.md"
-     "## D-229 — Platform report channel\n**Tests.** `doctor.pull` [unix-doctor-report], `doctor.pull.tcp` [unix-doctor-report].\n")
+     "## D-229 — Platform report channel\n**Tests.** `doctor.pull` [doctor-report], `doctor.pull.tcp` [doctor-report].\n")
 trace(0 "" --scopes=)
 trace(1 "D-229: CTest has no test named doctor.pull
-D-229: CTest has no test named doctor.pull.tcp" --scopes=unix-doctor-report)
+D-229: CTest has no test named doctor.pull.tcp" --scopes=doctor-report)
 file(APPEND "${BIN}/ctest.txt" "  Test #11: doctor.pull\n")
-trace(1 "D-229: CTest has no test named doctor.pull.tcp" --scopes=unix-doctor-report)
+trace(1 "D-229: CTest has no test named doctor.pull.tcp" --scopes=doctor-report)
 file(APPEND "${BIN}/ctest.txt" "  Test #12: doctor.pull.tcp\n")
-trace(0 "" --scopes=unix-doctor-report)
+trace(0 "" --scopes=doctor-report)
 
 file(
   WRITE "${BIN}/Decisions.md"
@@ -203,4 +203,15 @@ trace(1 "D-75: CTest has no test named unit.refused.define1.c11"
 file(APPEND "${BIN}/ctest.txt"
      "  Test #13: unit.refused.key1.cxx11\n  Test #14: unit.refused.define1.c11\n")
 trace(0 "" --scopes=cxx-eleven,c-eleven-nonportable)
+# The ordinary trace gate is not registered under none-bare. Its hosted
+# preset separately runs the exact witness with noTestsAction=error.
+file(
+  WRITE "${BIN}/Decisions.md"
+  "## D-231 — Platform capability\n**Tests.** `platform.freestanding` [none-bare].\n"
+)
+trace(0 "" --scopes=)
+trace(1 "D-231: CTest has no test named platform.freestanding" --scopes=none-bare)
+file(APPEND "${BIN}/ctest.txt" "  Test #15: platform.freestanding\n")
+trace(0 "" --scopes=none-bare)
+
 trace_cleanup()

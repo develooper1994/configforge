@@ -84,7 +84,9 @@ static void test_reads(void) {
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
 /* An actual final line feed, unlike EOF alone, is subject to chomping
-   (YAML 1.2.2, section 8.1.1.2). */
+   (YAML 1.2.2, section 8.1.1.2). A header that ends the input has no
+   line after it, so keep has no break to keep (yaml-test-suite 2G84);
+   a last line of spaces is an empty line (JEF9). */
 static void test_block_scalar_final_break(void) {
     static const struct {
         const char* doc;
@@ -106,6 +108,9 @@ static void test_block_scalar_final_break(void) {
         {"note: |+\n  ready\n\n", "ready\n\n", "literal keep, trailing empty line"},
         {"note: >+\n  all\n  ready\n\n", "all ready\n\n",
          "folded keep, trailing empty line"},
+        {"note: |+", "", "literal keep, the header ends the input"},
+        {"note: >+ # c", "", "folded keep, the header and a comment end the input"},
+        {"note: |+\n  ", "\n", "literal keep, a last line of spaces"},
     };
     size_t i;
 
@@ -113,7 +118,7 @@ static void test_block_scalar_final_break(void) {
         cf_error   err = CF_ERROR_INIT;
         cf_config* c   = load(cases[i].doc, &err);
 
-        check(c != NULL && strcmp(cf_get_text(c, "note", ""), cases[i].text) == 0,
+        check(c != NULL && strcmp(cf_get_text(c, "note", "-"), cases[i].text) == 0,
               cases[i].label);
         cf_config_free(c);
     }
@@ -270,6 +275,36 @@ static void test_refuses(void) {
     refused(":sw #1: 0\nb:1: 0\nb::\n", "a mapping at the top",
             "a ' #' ends a plain scalar: the first line is one value");
 }
+
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* Refusals the built-in parser makes where libyaml reads YAML 1.1 (K-8,
+   tests/fuzz/yamldiff.known), each with a message that says why. */
+static void test_k8_messages(void) {
+    /* A block scalar's header on the line after its key is indented more
+       than the key (s-l+block-scalar, YAML 1.2.2 8.2.3). */
+    refused("motd :\n|\n  two\n",
+            "a block scalar's header is not indented more than its key",
+            "a literal header at its key's column");
+    refused("a: 1\nmotd:\n>\n  two\n",
+            "a block scalar's header is not indented more than its key",
+            "a folded header at its key's column");
+    refused("x:\n  motd: # c\n  |\n    two\n",
+            "a block scalar's header is not indented more than its key",
+            "a header at a nested key's column");
+    refused("? k\n:\n|\n  two\n",
+            "a block scalar's header is not indented more than its key",
+            "a header at an explicit key's column");
+    refused("motd:\nfoo\n", "expected a key and ':'",
+            "a plain line after a key stays as it was");
+    /* An anchor's name ends at a flow indicator (ns-anchor-char, 6.9.2) and
+       a property is separated from its node by white space (6.9.3). */
+    refused("&a:]:\n", "a property is not followed by white space",
+            "an anchor followed by a flow indicator outside flow");
+    refused("k: &a]\n", "a property is not followed by white space",
+            "a value's anchor followed by a flow indicator");
+}
+#endif
 
 /* The external scanners and the built-in reader agree on the
    distinction between a header's comment and the same bytes as text. */
@@ -653,6 +688,66 @@ static void test_seeded(void) {
 }
 
 /* A lone CR ends a comment, as it ends any YAML line: the next line is read. */
+/* A quote inside a plain scalar is part of it (YAML 1.2.2 7.3.3): in
+   `[s', ']: ']` the first `'` does not open a quoted scalar, so the line
+   holds no key (found by yamldiff, 2026-12-11). */
+static void test_flow_quote_in_plain(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("v: [s', ']: ']\n", &err);
+
+    check(c != NULL, "a quote inside a plain flow scalar opens nothing");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "v.0", ""), "s'") == 0 &&
+              strcmp(cf_get_text(c, "v.1", ""), "]: ") == 0,
+          "and the quoted scalar after it is read whole");
+    cf_config_free(c);
+    c = load("w: ['it''s: x', b]\n", &err);
+    check(c != NULL && strcmp(cf_get_text(c, "w.0", ""), "it's: x") == 0,
+          "'' inside single quotes does not end them");
+    cf_config_free(c);
+}
+
+static void test_flow_comment_in_scan(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("a: [x, #c]: \n b]\n", &err);
+
+    check(c != NULL, "a ']: ' inside a flow's comment makes no key");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "a.0", ""), "x") == 0 &&
+              strcmp(cf_get_text(c, "a.1", ""), "b") == 0,
+          "and the flow goes on after the comment");
+    cf_config_free(c);
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    /* The built-in reader's own refusal; libyaml reads the '#' as a
+       comment (yamldiff's documented rule). */
+    c = load("a: [x,#L]: \n b]\n", &err);
+    check(c == NULL &&
+              strstr(err.message, "a value cannot start with this character") != NULL,
+          "a '#' straight after ',' is refused as a value, not as a key");
+    cf_config_free(c);
+    /* A '#' straight after a node inside a flow is no comment either: a
+       comment needs white space before it (YAML 1.2.2 6.6). */
+    c = load("a: [[z]#\n ]\n", &err);
+    check(c == NULL &&
+              strstr(err.message, "a comment needs white space before it") != NULL,
+          "a '#' straight after a flow node is refused as a comment without space");
+    cf_config_free(c);
+    /* An implicit key is on one line (YAML 1.2.2 7.4.2): an escaped line
+       break in a double-quoted scalar carries it to the next. */
+    c = load("b: [\"y\\\n\":1\nac]\n", &err);
+    check(c == NULL && strstr(err.message, "expected ',' or ']'") != NULL,
+          "a double-quoted key over an escaped line break is no implicit key");
+    cf_config_free(c);
+#endif
+}
+
 static void test_cr_comment(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("# c\ra: 1\r", &err);
@@ -701,7 +796,13 @@ int main(void) {
     test_tags();
     test_refuses();
     test_block_header_comment();
+#if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    test_k8_messages();
+#endif
     test_cr_comment();
+    test_flow_quote_in_plain();
+    test_flow_comment_in_scan();
     test_alias_bytes();
     test_reanchor();
     test_reanchor_entries();

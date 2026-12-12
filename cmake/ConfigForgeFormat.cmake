@@ -160,8 +160,8 @@ if(LYCHEE_EXE)
   # to other sites are checked weekly by the docs workflow's job `links`.
   add_test(
     NAME gate.links
-    COMMAND ${LYCHEE_EXE} --offline --no-progress docs README.md CONTRIBUTING.md
-            CHANGELOG.md scripts/README.md
+    COMMAND ${LYCHEE_EXE} --config .lychee.toml --offline --no-progress docs
+            README.md CONTRIBUTING.md CHANGELOG.md scripts/README.md
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 else()
   message(STATUS "lychee not found: gate.links skipped")

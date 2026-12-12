@@ -123,19 +123,22 @@ foreach(bad "TODO" "short" "a reason; with a semicolon")
     "${TOOL}15.5 | lib/a/src/x.c | 2 | deviation | ${bad}\n")
 endforeach()
 
-# 7. A deviation in a public header is refused; a backlog line there is not.
-case(
-  header-deviation
-  1
-  "public header"
-  "lib/a/include/h.h:1:1: misra-c2012-8.4\n"
-  "${TOOL}8.4 | lib/a/include/h.h | 1 | deviation | ${REASON}\n")
+# 7. A backlog line in a public header is refused (D-151); a deviation
+#    or a tool line there is not.
 case(
   header-backlog
-  0
-  "1 reports in public headers"
-  "lib/a/include/h.h:1:1: misra-c2012-8.4\n"
-  "${TOOL}8.4 | lib/a/include/h.h | 1 | backlog | a later card fixes it\n")
+  1
+  "a public header takes no backlog"
+  "lib/x/include/y.h:1:1: misra-c2012-5.9\n"
+  "${TOOL}5.9 | lib/x/include/y.h | 1 | backlog | not yet looked at by anyone\n")
+foreach(kind deviation tool)
+  case(
+    header-${kind}
+    0
+    "1 reports in public headers"
+    "lib/x/include/y.h:1:1: misra-c2012-5.9\n"
+    "${TOOL}5.9 | lib/x/include/y.h | 1 | ${kind} | ${REASON}\n")
+endforeach()
 
 # 8. The gate holds no class of a rule: 17.3 takes each kind.
 foreach(kind deviation tool backlog)

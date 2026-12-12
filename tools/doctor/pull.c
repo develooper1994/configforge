@@ -9,22 +9,43 @@
 
 #include <stdio.h>
 
-#if CF_PLATFORM_POSIX && !defined(__wasi__)
+/* Sockets: POSIX, and Windows 10 and later for unix:<path> (C-10c-m). */
+#if (CF_PLATFORM_POSIX && !defined(__wasi__)) || CF_PLATFORM_WIN32
+#define PULL_SOCKETS 1
+#else
+#define PULL_SOCKETS 0
+#endif
+
+#if PULL_SOCKETS
 #include <configforge/cf_platform.h>
 
-#include <arpa/inet.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if CF_PLATFORM_WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <afunix.h>
+#include <windows.h>
+
+#define PULL_SOCK(fd) ((SOCKET)(unsigned)(fd))
+#define pull_close(fd) ((void)closesocket(PULL_SOCK(fd)))
+#define strncasecmp _strnicmp
+#else
+#include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
-#include <stdlib.h>
-#include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+
+#define pull_close(fd) ((void)close(fd))
+#endif
 
 #define PULL_TIMEOUT 10UL
 #define PULL_LIMIT (16UL * 1024 * 1024)
@@ -48,6 +69,7 @@ struct pull_target {
     int         local_socket;
 };
 
+#if CF_PLATFORM_POSIX
 static int pull_remaining(const struct timespec* start, int timeout_ms) {
     struct timespec now;
     long            seconds;
@@ -102,6 +124,7 @@ static int pull_connect(int fd, const struct sockaddr* address, socklen_t length
     errno = error;
     return error == 0 ? 0 : -1;
 }
+#endif
 
 /* Guarantee: a refusal never writes to stdout. */
 static int pull_refuse(const char* reason) {
@@ -159,6 +182,9 @@ static int pull_body(char* answer, size_t used) {
     length = used - (size_t)(body + 4 - answer);
     for (header = line + 2; header < body; header = line + 2) {
         line = strstr(header, "\r\n");
+        if (line == NULL) { /* unreachable: body ends in CRLF; for the analyzer */
+            break;
+        }
         if ((size_t)(line - header) >= sizeof "Content-Length:" - 1 &&
             strncasecmp(header, "Content-Length:", sizeof "Content-Length:" - 1) == 0) {
             unsigned long value;
@@ -440,6 +466,7 @@ static int pull_private(const struct addrinfo* entry) {
     return 0;
 }
 
+#if CF_PLATFORM_POSIX
 static int pull_open(const struct sockaddr* addr, socklen_t size,
                      const struct timespec* start, int timeout_ms, int* status) {
     int fd = socket(addr->sa_family, SOCK_STREAM, 0);
@@ -455,6 +482,7 @@ static int pull_open(const struct sockaddr* addr, socklen_t size,
     }
     return fd;
 }
+#endif
 
 static int pull_connection_refused(const char* target, const char* reason, int status) {
     fprintf(stderr, "doctor: pull: cannot connect to %s: %s\n", target, reason);
@@ -478,10 +506,165 @@ static int pull_connected(int fd, const struct pull_target* target,
         }
         free(request);
     }
-    close(fd);
+    pull_close(fd);
     return status;
 }
 
+#if CF_PLATFORM_WIN32
+/* Winsock's text for an error, without the line end FormatMessage adds. */
+static const char* pull_wsa_text(int error, char* buf, DWORD size) {
+    DWORD n = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                             NULL, (DWORD)error, 0, buf, size, NULL);
+    if (n == 0) {
+        (void)snprintf(buf, size, "error %d", error);
+        return buf;
+    }
+    while (n > 0 && (buf[n - 1] == '\n' || buf[n - 1] == '\r' || buf[n - 1] == '.')) {
+        buf[--n] = '\0';
+    }
+    return buf;
+}
+
+/* The same address and refusals as POSIX; a local connect does not wait. */
+static int pull_unix(const struct pull_target*  target,
+                     const struct pull_options* options, int timeout_ms) {
+    struct sockaddr_un address;
+    char               reason[256];
+    SOCKET             s;
+    int                error;
+
+    memset(&address, 0, sizeof address);
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, target->text, strlen(target->text) + 1);
+    s = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (s == INVALID_SOCKET) {
+        error = WSAGetLastError();
+        return pull_connection_refused(
+            target->text, pull_wsa_text(error, reason, (DWORD)sizeof reason), 3);
+    }
+    if (connect(s, (const struct sockaddr*)&address, (int)sizeof address) != 0) {
+        error = WSAGetLastError();
+        (void)closesocket(s);
+        return pull_connection_refused(
+            target->text, pull_wsa_text(error, reason, (DWORD)sizeof reason), 2);
+    }
+    if (PULL_SOCK((int)s) != s) {
+        (void)closesocket(s);
+        return pull_cannot_start();
+    }
+    return pull_connected((int)s, target, options, timeout_ms);
+}
+
+/* One deadline from start is shared by all the attempts, as on POSIX. The
+   socket is non-blocking for the connect only: the reads and writes after it
+   bound their own waits (cf_platform_fd_read and cf_platform_fd_write). */
+static int pull_connect_within(SOCKET s, const struct addrinfo* entry, ULONGLONG start,
+                               int timeout_ms) {
+    u_long    mode  = 1;
+    int       error = 0;
+    int       size  = (int)sizeof error;
+    WSAPOLLFD pending;
+
+    if (ioctlsocket(s, (long)FIONBIO, &mode) != 0) {
+        return WSAGetLastError();
+    }
+    if (connect(s, entry->ai_addr, (int)entry->ai_addrlen) != 0) {
+        int left = -1;
+
+        error = WSAGetLastError();
+        if (error != WSAEWOULDBLOCK) {
+            return error;
+        }
+        if (timeout_ms >= 0) {
+            ULONGLONG spent = GetTickCount64() - start;
+            left            = spent >= (ULONGLONG)timeout_ms
+                                  ? 0
+                                  : (int)((ULONGLONG)timeout_ms - spent);
+        }
+        pending.fd      = s;
+        pending.events  = POLLWRNORM;
+        pending.revents = 0;
+        switch (left == 0 ? 0 : WSAPoll(&pending, 1, left)) {
+        case 0:
+            return WSAETIMEDOUT;
+        case 1:
+            break;
+        default:
+            return WSAGetLastError();
+        }
+        if (getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&error, &size) != 0) {
+            return WSAGetLastError();
+        }
+        if (error != 0) {
+            return error;
+        }
+    }
+    mode = 0;
+    return ioctlsocket(s, (long)FIONBIO, &mode) != 0 ? WSAGetLastError() : 0;
+}
+
+/* The same addresses, refusals and messages as POSIX, with Winsock's text. */
+static int pull_network(const struct pull_target*  target,
+                        const struct pull_options* options, int timeout_ms) {
+    struct addrinfo        hints;
+    struct addrinfo*       results = NULL;
+    const struct addrinfo* entry;
+    char                   reason[256];
+    ULONGLONG              start;
+    SOCKET                 s      = INVALID_SOCKET;
+    int                    status = 2;
+    int                    error  = 0;
+    int                    resolved;
+
+    memset(&hints, 0, sizeof hints);
+    hints.ai_family   = target->literal_v6 ? AF_INET6 : AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_protocol = IPPROTO_TCP;
+    hints.ai_flags    = AI_NUMERICSERV | (target->literal_v6 ? AI_NUMERICHOST : 0);
+    resolved          = getaddrinfo(target->host, target->service, &hints, &results);
+    if (resolved != 0) {
+        return pull_connection_refused(
+            target->text, pull_wsa_text(resolved, reason, (DWORD)sizeof reason), 2);
+    }
+    start = GetTickCount64();
+    for (entry = results; entry != NULL; entry = entry->ai_next) {
+        if (pull_private(entry)) {
+            s = socket(entry->ai_family, SOCK_STREAM, 0);
+            if (s == INVALID_SOCKET) {
+                error  = WSAGetLastError();
+                status = 3;
+                continue;
+            }
+            status = 2;
+            error  = pull_connect_within(s, entry, start, timeout_ms);
+            if (error == 0) {
+                break;
+            }
+            (void)closesocket(s);
+            s = INVALID_SOCKET;
+            if (error == WSAETIMEDOUT) {
+                break;
+            }
+        }
+    }
+    freeaddrinfo(results);
+    if (s != INVALID_SOCKET) {
+        if (PULL_SOCK((int)s) != s) {
+            (void)closesocket(s);
+            return pull_cannot_start();
+        }
+        return pull_connected((int)s, target, options, timeout_ms);
+    }
+    if (error == WSAETIMEDOUT) {
+        return pull_timeout(options->seconds);
+    }
+    return pull_connection_refused(
+        target->text,
+        error == 0 ? "not a private address"
+                   : pull_wsa_text(error, reason, (DWORD)sizeof reason),
+        status);
+}
+#else
 static int pull_unix(const struct pull_target*  target,
                      const struct pull_options* options, int timeout_ms) {
     struct sockaddr_un address;
@@ -554,10 +737,11 @@ static int pull_network(const struct pull_target*  target,
         target->text, error == 0 ? "not a private address" : strerror(error), status);
 }
 #endif
+#endif
 
 /* Guarantee: closes its socket and validates the entire answer before printing. */
 int doctor_pull(int argc, char** argv) {
-#if CF_PLATFORM_POSIX && !defined(__wasi__)
+#if PULL_SOCKETS
     struct pull_options options;
     struct pull_target  target;
     const char*         problem;
@@ -576,12 +760,26 @@ int doctor_pull(int argc, char** argv) {
         return pull_refuse(problem);
     }
     timeout_ms = options.seconds == 0 ? -1 : (int)(options.seconds * 1000UL);
+#if CF_PLATFORM_WIN32
+    {
+        WSADATA wsa;
+        int     status;
+        if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+            return pull_cannot_start();
+        }
+        status = target.local_socket ? pull_unix(&target, &options, timeout_ms)
+                                     : pull_network(&target, &options, timeout_ms);
+        (void)WSACleanup();
+        return status;
+    }
+#else
     return target.local_socket ? pull_unix(&target, &options, timeout_ms)
                                : pull_network(&target, &options, timeout_ms);
+#endif
 #else
     (void)argc;
     (void)argv;
-    fputs("doctor: pull: needs a POSIX system\n", stderr);
+    fputs("doctor: pull: needs sockets\n", stderr);
     return 2;
 #endif
 }

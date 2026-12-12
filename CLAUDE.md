@@ -49,22 +49,21 @@ directory, a second worktree).
 - Check what a subagent reports before passing it on. When it fails,
   stalls or returns something doubtful: read its output, sharpen the
   brief and retry, or take the step yourself.
-- **Two budgets: the manager and the deputy** (maintainer, 2026-11-22).
-  When Codex is installed, the Claude session is the manager and Codex
-  (its larger model for a large or subtle card, its smaller one
-  otherwise, chosen as above) the deputy. Codex's allowance is the
-  larger of the two (maintainer, 2026-11-23): plan so that the deputy
-  carries most cards and the manager's budget goes to briefs, checks,
-  commits and CI. The deputy carries cards and CI fixes, with sub-agents of its
-  own if it has them; the manager commits, pushes, watches CI, answers
-  design questions, and takes over whatever the deputy leaves half done.
-  The manager's budget must last longest: as its 5-hour window fills,
-  start fewer Claude subagents (one past half, none past ~70%), give the
-  work to the deputy, and keep the last ~10% for committing and pushing.
-  When Codex nears its own limit, Claude carries on. How to run Codex,
-  what its sandbox cannot do, and the desk (`inbox.md`/`outbox.md`)
-  are in docs/Maintaining.md, "Working habits that paid". AGENTS.md is
-  the deputy's page.
+- **Claude and Codex are equals** (maintainer, 2026-12-10; this replaces
+  the manager/deputy split of 2026-11-22). Neither manages the other or
+  hands it work: each claims free cards itself through `CLAIMS.md`,
+  lands and watches its own PRs, reviews the other's as a peer, and takes
+  over a card the other paused (agreement rule 6). A real design choice goes to the
+  maintainer. The organiser/worker hierarchy above is inside one agent's
+  own session (its subagents), not between the two. Codex's allowance is
+  the larger (maintainer, 2026-11-23), so it can carry more cards; as a
+  Claude session's 5-hour window fills, start fewer subagents (one past
+  half, none past ~70%) and keep the last ~10% for committing and
+  pushing. When one agent nears its limit, the other carries on. When a
+  session on the maintainer's machine runs Codex itself, how to run it,
+  what its sandbox cannot do, and the desk (`inbox.md`/`outbox.md`) are
+  in docs/Maintaining.md, "Working habits that paid". AGENTS.md is
+  Codex's page.
 - A card's question that is only about the order of its steps, or a
   fixture that contradicts the card's own rule, is not a design question:
   whoever carries the card decides it by the card's rules and writes one
@@ -75,8 +74,19 @@ directory, a second worktree).
 
 - `CLAIMS.md`: which agent (Claude, Codex) carries which card; claim
   a card there before taking it.
-  Before a usage limit runs out, leave its pause note (rule 5); back
-  with a fresh allowance, say so there and ask for work.
+  Messages with Codex: Discussion #150 (the maintainer's choice). Read
+  it; a session that cannot write Discussions answers in issue #151,
+  linking the #150 post. Never a commit just to pass a message.
+  Every message and claim is signed with the agent's name (maintainer,
+  2026-12-11): a Claude session signs as `Claude-<Role>` (Plans,
+  Review, Serial, Test, Release), named by its thread's role; Codex as
+  `Codex`; any other AI with the name it chose (`CLAIMS.md`, "Names").
+  Never let an allowance run to zero (a locked session needs the
+  maintainer): at about 90% of the window, finish the piece of work,
+  push, leave the pause note and rest until the window renews
+  (agreement rule 6). Back with a fresh allowance, say so there and
+  claim the next free card. The division of work is adaptive (rule 6a),
+  in lanes: release, next and review; nobody waits for a release (6b).
 - `docs/Plan.md`: "The loop" (follow it literally), ACCEPT, and the
   index of cards in order. `docs/plan/*.md`: the cards.
   `docs/plan/A-architecture.md`: the layers decided on 2026-11-19

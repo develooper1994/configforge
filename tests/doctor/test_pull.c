@@ -1,6 +1,6 @@
 /*
  * test_pull.c - Doctor reads the report from accepted Unix and TCP sockets (C-10b,
- * C-10d-m).
+ * C-10d-m), and on Windows from an AF_UNIX socket (C-10c-m).
  */
 
 #ifndef _POSIX_C_SOURCE
@@ -14,8 +14,22 @@
 
 #include "../support/cf_test.h"
 
-#if CF_PLATFORM_POSIX && CF_WITH_REPORT
+#if (CF_PLATFORM_POSIX || CF_PLATFORM_WIN32) && CF_WITH_REPORT
 
+#include <stdio.h>
+#include <string.h>
+
+#if CF_PLATFORM_WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <afunix.h>
+#include <windows.h>
+
+typedef HANDLE pull_child;
+#define PULL_SOCK(fd) ((SOCKET)(unsigned)(fd))
+#define pull_close(fd) ((void)closesocket(PULL_SOCK(fd)))
+#define pull_unlink(path) ((void)remove(path))
+#else
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -29,6 +43,12 @@
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+typedef pid_t pull_child;
+#define PULL_SOCK(fd) (fd)
+#define pull_close(fd) ((void)close(fd))
+#define pull_unlink(path) ((void)unlink(path))
+#endif
 
 #define PULL_SOCKET "cf_pull.sock"
 #define PULL_OUTPUT "cf_pull_out.json"
@@ -50,6 +70,121 @@ static cf_config* make_config(void) {
     return cf_builder_create(builder, &err);
 }
 
+#if CF_PLATFORM_WIN32
+/* Guarantee: the listening socket is owned by the caller on success, and no
+   child inherits it (POSIX closes its copy before exec). */
+static int open_listener(void) {
+    struct sockaddr_un address;
+    SOCKET             s = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    if (s == INVALID_SOCKET) {
+        return -1;
+    }
+    (void)SetHandleInformation((HANDLE)s, HANDLE_FLAG_INHERIT, 0);
+    memset(&address, 0, sizeof address);
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, PULL_SOCKET, sizeof PULL_SOCKET);
+    if (bind(s, (const struct sockaddr*)&address, (int)sizeof address) != 0 ||
+        listen(s, 1) != 0 || PULL_SOCK((int)s) != s) {
+        (void)closesocket(s);
+        return -1;
+    }
+    return (int)s;
+}
+
+/* An inheritable handle to a new file for the child's output. */
+static HANDLE capture_file(const char* path) {
+    SECURITY_ATTRIBUTES sa;
+    sa.nLength              = (DWORD)sizeof sa;
+    sa.lpSecurityDescriptor = NULL;
+    sa.bInheritHandle       = TRUE;
+    return CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS,
+                       FILE_ATTRIBUTE_NORMAL, NULL);
+}
+
+/* Guarantee: NULL on failure; otherwise the caller owns the process handle.
+   Doctor's standard output and error go to the capture files. The target is
+   quoted: one of them holds a space. */
+static pull_child start_doctor(char* doctor, char* target, int listener, char* flag,
+                               char* value) {
+    static char         line[2048]; /* static: off the stack frame */
+    static wchar_t      wide[2048];
+    STARTUPINFOW        si;
+    PROCESS_INFORMATION pi;
+    HANDLE              out = capture_file(PULL_OUTPUT);
+    HANDLE              err = capture_file(PULL_ERRORS);
+    int                 n;
+    BOOL                started = FALSE;
+
+    (void)listener;
+    memset(&pi, 0, sizeof pi);
+    if (flag != NULL) {
+        n = snprintf(line, sizeof line, "\"%s\" pull %s %s \"%s\"", doctor, flag, value,
+                     target);
+    } else {
+        n = snprintf(line, sizeof line, "\"%s\" pull \"%s\"", doctor, target);
+    }
+    if (out != INVALID_HANDLE_VALUE && err != INVALID_HANDLE_VALUE && n > 0 &&
+        n < (int)sizeof line &&
+        MultiByteToWideChar(CP_UTF8, 0, line, -1, wide,
+                            (int)(sizeof wide / sizeof wide[0])) > 0) {
+        memset(&si, 0, sizeof si);
+        si.cb         = (DWORD)sizeof si;
+        si.dwFlags    = STARTF_USESTDHANDLES;
+        si.hStdInput  = GetStdHandle(STD_INPUT_HANDLE);
+        si.hStdOutput = out;
+        si.hStdError  = err;
+        started = CreateProcessW(NULL, wide, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+    }
+    if (out != INVALID_HANDLE_VALUE) {
+        (void)CloseHandle(out);
+    }
+    if (err != INVALID_HANDLE_VALUE) {
+        (void)CloseHandle(err);
+    }
+    if (!started) {
+        return NULL;
+    }
+    (void)CloseHandle(pi.hThread);
+    return pi.hProcess;
+}
+
+/* Guarantee: the status is the child's exit code or -1; the handle is closed. */
+static int exit_code(pull_child child) {
+    DWORD code   = 0;
+    int   status = -1;
+
+    if (WaitForSingleObject(child, 60000) == WAIT_OBJECT_0 &&
+        GetExitCodeProcess(child, &code)) {
+        status = (int)code;
+    }
+    (void)CloseHandle(child);
+    return status;
+}
+
+static void stop_doctor(pull_child child) {
+    (void)TerminateProcess(child, 1);
+}
+
+static int started(pull_child child) {
+    return child != NULL;
+}
+
+/* An accepted connection within `ms`, or -1. */
+static int accept_within(int listener, int ms) {
+    WSAPOLLFD ready;
+    ready.fd      = PULL_SOCK(listener);
+    ready.events  = POLLRDNORM;
+    ready.revents = 0;
+    if (WSAPoll(&ready, 1, ms) == 1 && (ready.revents & POLLRDNORM) != 0) {
+        SOCKET s = accept(PULL_SOCK(listener), NULL, NULL);
+        if (s != INVALID_SOCKET && PULL_SOCK((int)s) == s) {
+            return (int)s;
+        }
+    }
+    return -1;
+}
+#else
 /* Guarantee: the listening descriptor is owned by the caller on success. */
 static int open_listener(void) {
     struct sockaddr_un address;
@@ -134,6 +269,27 @@ static int exit_code(pid_t child) {
     return WEXITSTATUS(status);
 }
 
+static void stop_doctor(pull_child child) {
+    kill(child, SIGKILL);
+}
+
+static int started(pull_child child) {
+    return child >= 0;
+}
+
+/* An accepted connection within `ms`, or -1. */
+static int accept_within(int listener, int ms) {
+    struct pollfd ready;
+    ready.fd      = listener;
+    ready.events  = POLLIN;
+    ready.revents = 0;
+    if (poll(&ready, 1, ms) == 1 && (ready.revents & POLLIN) != 0) {
+        return accept(listener, NULL, NULL);
+    }
+    return -1;
+}
+#endif
+
 /* Guarantee: whenever accepted, the connection is closed before reaping Doctor. */
 enum pull_fixture { SERVE, CLOSE, IDLE, REDIRECT, OVER_LIMIT };
 
@@ -182,25 +338,19 @@ static void reply_over_limit(int fd) {
 
 static void run_request(char* doctor, char* target, int listener, const cf_config* cfg,
                         enum pull_fixture fixture, int want, char* flag, char* value) {
-    pid_t         child = start_doctor(doctor, target, listener, flag, value);
-    struct pollfd ready;
-    int           fd = -1;
+    pull_child child = start_doctor(doctor, target, listener, flag, value);
+    int        fd;
 
-    check(child >= 0, "fork Doctor");
-    if (child < 0) {
+    check(started(child), "start Doctor");
+    if (!started(child)) {
         return;
     }
-    ready.fd      = listener;
-    ready.events  = POLLIN;
-    ready.revents = 0;
-    if (poll(&ready, 1, 10000) == 1 && (ready.revents & POLLIN) != 0) {
-        fd = accept(listener, NULL, NULL);
-    }
+    fd = accept_within(listener, 10000);
     check(fd >= 0, "Doctor connects within 10 seconds");
     if (fd >= 0) {
         if (fixture == IDLE) {
             check(exit_code(child) == want, "Doctor times out with a connected peer");
-            close(fd);
+            pull_close(fd);
             return;
         }
         if (fixture == SERVE) {
@@ -211,9 +361,9 @@ static void run_request(char* doctor, char* target, int listener, const cf_confi
         } else if (fixture == OVER_LIMIT) {
             reply_over_limit(fd);
         }
-        close(fd);
+        pull_close(fd);
     } else {
-        kill(child, SIGKILL);
+        stop_doctor(child);
     }
     check(exit_code(child) == want, "Doctor returns the expected status");
 }
@@ -230,15 +380,27 @@ static void read_capture(const char* path, char* out, size_t cap) {
         check(fgetc(file) == EOF && ferror(file) == 0, "read the entire capture");
         fclose(file);
     }
+#if CF_PLATFORM_WIN32
+    { /* Doctor's streams are in text mode there: compare with "\n" lines. */
+        size_t from = 0;
+        size_t to   = 0;
+        for (; out[from] != '\0'; ++from) {
+            if (out[from] != '\r' || out[from + 1] != '\n') {
+                out[to++] = out[from];
+            }
+        }
+        out[to] = '\0';
+    }
+#endif
 }
 
 /* Guarantee: a rejected target leaves stdout empty and explains the refusal. */
 static void check_refused(char* doctor, char* target, const char* message) {
-    char  capture[256];
-    pid_t child = start_doctor(doctor, target, -1, NULL, NULL);
+    char       capture[256];
+    pull_child child = start_doctor(doctor, target, -1, NULL, NULL);
 
-    check(child >= 0, "fork Doctor for an invalid target");
-    if (child < 0) {
+    check(started(child), "start Doctor for an invalid target");
+    if (!started(child)) {
         return;
     }
     check(exit_code(child) == 2, "Doctor refuses the target with status 2");
@@ -280,30 +442,39 @@ static int open_tcp(int family, unsigned* port) {
     struct sockaddr_in6 v6;
     struct sockaddr*    addr;
     socklen_t           size;
-    int                 fd = socket(family, SOCK_STREAM, 0);
+#if CF_PLATFORM_WIN32
+    SOCKET s  = socket(family, SOCK_STREAM, 0);
+    int    fd = s == INVALID_SOCKET || PULL_SOCK((int)s) != s ? -1 : (int)s;
 
+    if (fd < 0 && s != INVALID_SOCKET) {
+        (void)closesocket(s);
+    }
+#else
+    int fd = socket(family, SOCK_STREAM, 0);
+#endif
+
+    memset(&v4, 0, sizeof v4);
+    memset(&v6, 0, sizeof v6);
     if (fd < 0) {
         return -1;
     }
     if (family == AF_INET6) {
-        memset(&v6, 0, sizeof v6);
-        v6.sin6_family = AF_INET6;
-        v6.sin6_addr   = in6addr_loopback;
-        addr           = (struct sockaddr*)&v6;
-        size           = (socklen_t)sizeof v6;
+        v6.sin6_family           = AF_INET6;
+        v6.sin6_addr.s6_addr[15] = 1; /* ::1, without in6addr_loopback's symbol */
+        addr                     = (struct sockaddr*)&v6;
+        size                     = (socklen_t)sizeof v6;
     } else {
-        memset(&v4, 0, sizeof v4);
         v4.sin_family = AF_INET;
         if (inet_pton(AF_INET, "127.0.0.1", &v4.sin_addr) != 1) {
-            close(fd);
+            pull_close(fd);
             return -1;
         }
         addr = (struct sockaddr*)&v4;
         size = (socklen_t)sizeof v4;
     }
-    if (bind(fd, addr, size) != 0 || listen(fd, 1) != 0 ||
-        getsockname(fd, addr, &size) != 0) {
-        close(fd);
+    if (bind(PULL_SOCK(fd), addr, size) != 0 || listen(PULL_SOCK(fd), 1) != 0 ||
+        getsockname(PULL_SOCK(fd), addr, &size) != 0) {
+        pull_close(fd);
         return -1;
     }
     *port = ntohs(family == AF_INET6 ? v6.sin6_port : v4.sin_port);
@@ -315,7 +486,7 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
     char     timeout[] = "--timeout";
     char     limit[]   = "--max-size";
     char     one[]     = "1";
-    char     small[]   = "100";
+    char     cap[]     = "100"; /* not `small`: a macro of rpcndr.h */
     char     zero[]    = "0";
     unsigned port;
     int      listener;
@@ -332,7 +503,7 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
     listener = open_tcp(AF_INET, &port);
     check(listener >= 0, "listen on IPv4 loopback");
     if (listener >= 0) {
-        pid_t child;
+        pull_child child;
 
         (void)snprintf(target, sizeof target, "http://127.0.0.1:%u/report", port);
         run_request(doctor, target, listener, cfg, SERVE, 0, NULL, NULL);
@@ -343,17 +514,20 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
         (void)snprintf(target, sizeof target, "http://localhost:%u", port);
         run_request(doctor, target, listener, cfg, SERVE, 0, timeout, zero);
         check_report();
+        /* An address, not localhost: Windows spends about 2 s on a refused
+           ::1 before it tries 127.0.0.1, and one second is the whole budget. */
+        (void)snprintf(target, sizeof target, "http://127.0.0.1:%u", port);
         run_request(doctor, target, listener, cfg, IDLE, 2, timeout, one);
         check_error("no answer within 1 s");
-        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, small);
+        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, cap);
         check_error("the answer is longer than 100");
         (void)snprintf(target, sizeof target, "http://127.0.0.1:%u/redirect", port);
         run_request(doctor, target, listener, cfg, REDIRECT, 2, NULL, NULL);
         check_error("the program answered HTTP/1.0 302 Found");
-        close(listener);
+        pull_close(listener);
         (void)snprintf(target, sizeof target, "tcp:127.0.0.1:%u", port);
         child = start_doctor(doctor, target, -1, NULL, NULL);
-        check(child > 0 && exit_code(child) == 2, "Doctor refuses a closed port");
+        check(started(child) && exit_code(child) == 2, "Doctor refuses a closed port");
         check_error("cannot connect to ");
     }
     listener = open_tcp(AF_INET6, &port);
@@ -366,7 +540,7 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
         (void)snprintf(target, sizeof target, "http://[::1]:%u/report", port);
         run_request(doctor, target, listener, cfg, SERVE, 0, NULL, NULL);
         check_report();
-        close(listener);
+        pull_close(listener);
     } else {
         puts("IPv6 loopback unavailable; skipping bracketed IPv6");
     }
@@ -375,7 +549,7 @@ static void check_tcp(char* doctor, const cf_config* cfg) {
 static void check_socket(char* doctor, const cf_config* cfg) {
     char target[] = "unix:" PULL_SOCKET;
     char limit[]  = "--max-size";
-    char small[]  = "100";
+    char cap[]    = "100"; /* not `small`: a macro of rpcndr.h */
     int  listener = open_listener();
 
     check(listener >= 0, "listen on " PULL_SOCKET);
@@ -384,15 +558,15 @@ static void check_socket(char* doctor, const cf_config* cfg) {
         check_report();
         run_request(doctor, target, listener, NULL, CLOSE, 2, NULL, NULL);
         check_error("the answer is cut short");
-        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, small);
+        run_request(doctor, target, listener, NULL, OVER_LIMIT, 2, limit, cap);
         check_error("the answer is longer than 100");
-        close(listener);
+        pull_close(listener);
     }
 }
 
 #endif
 
-#if CF_PLATFORM_POSIX && CF_WITH_REPORT
+#if (CF_PLATFORM_POSIX || CF_PLATFORM_WIN32) && CF_WITH_REPORT
 static void check_targets(char* doctor) {
     char empty[]       = "unix:";
     char tcp[]         = "tcp:localhost";
@@ -423,7 +597,34 @@ static void check_targets(char* doctor) {
 
 /* Guarantee: the tests remove their socket and captures before returning. */
 int main(int argc, char** argv) {
-#if CF_PLATFORM_POSIX && CF_WITH_REPORT
+#if CF_PLATFORM_WIN32 && CF_WITH_REPORT
+    WSADATA wsa;
+    int     tcp   = argc == 3 && strcmp(argv[2], "tcp") == 0;
+    int     valid = argc == 2 || tcp;
+
+    check(valid, "pass the path to Doctor and optionally tcp");
+    check(WSAStartup(MAKEWORD(2, 2), &wsa) == 0, "Winsock starts");
+    if (valid) {
+        cf_config* cfg = make_config();
+        check(cfg != NULL, "build a report fixture");
+        if (cfg != NULL) {
+            if (tcp) {
+                check_tcp(argv[1], cfg);
+            } else {
+                pull_unlink(PULL_SOCKET);
+                check_socket(argv[1], cfg);
+                pull_unlink(PULL_SOCKET);
+            }
+            cf_config_free(cfg);
+        }
+        if (tcp) {
+            check_targets(argv[1]);
+        }
+        pull_unlink(PULL_OUTPUT);
+        pull_unlink(PULL_ERRORS);
+    }
+    (void)WSACleanup();
+#elif CF_PLATFORM_POSIX && CF_WITH_REPORT
     int tcp   = argc == 3 && strcmp(argv[2], "tcp") == 0;
     int valid = argc == 2 || tcp;
 

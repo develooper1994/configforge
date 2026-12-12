@@ -59,7 +59,30 @@ bool parse(const char* p, size_t n, bool strict, Touch& t) {
 // projection, not the original JSON number kind. Its native tree cannot
 // distinguish a real such as 1.0 from the integer 1.
 
-const Adapter a = {"cjson", "cjson", "json", CFB_VERSION, parse};
+#ifndef CFB_PARSE_ONLY
+// Print speed (D-167): cJSON_ParseWithLength outside the timer, then
+// cJSON_PrintUnformatted of the tree. cJSON keeps every number as a double and
+// prints it with 15 significant digits when that reads back equal, so integers
+// past 2^53 do not come back unchanged: that is its number model, and run.py
+// marks the cell (`exact`).
+bool write(const char* p, size_t n, void (*begin)(), void (*end)(), WriteResult& out) {
+    cJSON* root = cJSON_ParseWithLength(p, n);
+    if (!root)
+        return false;
+    begin();
+    char* s = cJSON_PrintUnformatted(root);
+    end();
+    bool ok = s != nullptr;
+    if (ok)
+        cfb_count_written(out, s, std::strlen(s));
+    cJSON_free(s);
+    cJSON_Delete(root);
+    return ok;
+}
+#endif
+
+const Adapter a = {"cjson", "cjson", "json", CFB_VERSION,
+                   parse CFB_WRITE_NO_LOOKUP(write)};
 Registrar     r(&a);
 
 } // namespace

@@ -3,11 +3,28 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.1.0 — unreleased
+## 2.1.0 — 2026-12-11
 
 ### Added
 
 - Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (eight shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (95.1% of 6,896 killed when first measured). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
+- `fuzz_jsondiff`: ConfigForge's JSON reader against yyjson under libFuzzer, each difference covered by a rule with its reason in `tests/fuzz/jsondiff.known`; the rule file's reader is shared with `fuzz_yamldiff` (`tests/fuzz/diff_known.c`) (K-4a, D-137). The JSON reader now says "malformed number: out of range" for a number its types cannot hold, apart from the other malformed numbers.
+- libconfig joins the library comparison, in the benchmark only (LGPL-2.1-or-later, never linked into anything shipped): it reads the `mixed` document converted to its own syntax by `scripts/bench/json_to_libconfig.py` (L-15b).
+- Frama-C EVA covers the float readers of lib/numeric: `cf_text_to_f64` and the bit conversions, each accepted alarm with its reason (L-14a, D-154).
+- `swapped` in `cf_live_options`: a function called on the driving thread after every swap and rollback, for posting to a program's own workers (Y-12, D-194).
+- A Guide section and `examples/c/inflate.c` on reading a gzip file through a composed codec with the program's own zlib (Y-14).
+- The safety manual (docs/compliance/safety-manual.md), its citations held by gate.manual (D-235).
+- `${= ...}` simple expressions in strings, off by default (Y-41-m, D-228).
+- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m); `http://` and `tcp:` targets there over Winsock (C-10d-m).
+- The README's speed lines are written by `scripts/bench/lead.py` from the weekly benchmark's numbers, wins first and losses after (D-168, P-12).
+- `docs/Performance.md` surveys what yyjson, simdjson and RapidJSON do, row by row, with the source and the numbers (D-166, P-10).
+- The JSON encoder writes compact text on request (`CF_ENCODE_COMPACT`, D-242), and ConfigForge's print speed is in the comparison (P-11b).
+- TOML, YAML, INI and JSON5 write compact text on request too (`CF_ENCODE_COMPACT`), and `configforge codec convert`/`format` take `--compact` (D-243, P-11c).
+- `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
+- Every decision is traced to its tests (L-26b).
+- Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).
+- The MISRA matrix (`docs/compliance/Matrix.md`): every rule and directive with its status, generated from the record and held by `gate.misramatrix` (L-12b, D-152).
+- `gate.misra` refuses a `backlog` record in a public header; the 43 reports left there, each bound to the ABI or the C89 syntax a caller writes, are recorded deviations a user adopts (L-12a, D-151).
 - Full comparisons can measure typed native lookup on a deterministic sample
   of mixed-document scalar paths (L-15a); quick comparison cells are unchanged.
 - A scalar definition can convert one part of a deprecated setting with `migrate_from_key` and `migrate_from` (C-9-m).
@@ -48,8 +65,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A deprecated key's definition can carry a migration (`cf_def.migrate`, C-9): a function run on each value written under the old name, whose result reaches the new key at the same rank, so `timeout_s = 30` becomes `timeout_ms` 30000; `explain()` says `(from timeout_s, converted)`; `examples/c/migration.c` shows it (D-122)
 - `cf_serve_report` and `cf_serve_options_init` (experimental in 2.1, C-10a, D-123): one HTTP/1.0 `GET /report` answered on a socket the program's own loop accepted, with the value-blind report; no thread, no state, POSIX
 - `configforge doctor pull unix:<path>` (C-10b) asks a running program for its value-blind report over a socket and writes it to standard output. `examples/c/serve.c` answers it from a `poll` loop with `cf_serve_report`.
-- On POSIX, `configforge doctor pull` also accepts `http://` and `tcp:` targets
-  on loopback or a private network, with `--timeout` and `--max-size` on all
+- On POSIX and on Windows 10 and later, `configforge doctor pull` also accepts
+  `http://` and `tcp:` targets on loopback or a private network, with `--timeout` and `--max-size` on all
   three target forms (C-10d-m).
 - The CERT C matrix (docs/compliance/Cert.md): every rule with how it is checked, held by gate.cert (D-236).
 - The Guide's "At the same time": what is guarded for threads, for several programs and one file, and for a reader of a file being written (Y-1).
@@ -62,6 +79,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The built-in YAML parser's refusal of a block scalar's header at the column of the key above it (`motd:` and then `|` on the next line) says "a block scalar's header is not indented more than its key" where it said "expected a key and ':'" (YAML 1.2.2 8.2.3; K-8.2, D-140).
+- Its refusal of a property glued to what follows it, such as an anchor followed by a flow indicator outside flow (`&a:]`), says "a property is not followed by white space"; the message read backwards before (YAML 1.2.2 6.9.2 and 6.9.3; K-8.3, D-140).
+- `.properties` reads every one of the 60 compared documents as Java's `Properties.load(Reader)` does; the byte-order mark Java keeps in the first key is a difference by design (D-108), so the comparison's floor is 60/60 and a new difference fails it (K-1b).
+- The CBOR reader builds each value's place without a formatted print: 42% fewer instructions on `cbor/mixed` with GCC, 40% with Clang (P-8).
+- The Roadmap's finished items are on `docs/Done.md` (G-2).
+- `docs/Decisions.md` is the index; each decision is `docs/decisions/D-<n>.md` (G-1b, D-159).
 - INI refuses a section deeper than `CF_MAX_DEPTH - 1` tables (31 by default) with `CF_REASON_DEPTH`, matching `cf_format_limits("ini")` (K-5b, D-109)
 - a TOML key line whose header path and dotted key together exceed `CF_KEY_MAX - 2` bytes is refused by name (`CF_REASON_TOO_LONG`, "the key is too long"); it was read before and refused later by the key space, and `cf_format_limits("toml")` is now exact (K-5a, D-109)
 - `cf_live_generation` reads an atomic and takes no lock (Y-10, D-192)
@@ -75,6 +98,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
+  yaml-test-suite L24T/01 expects one there, so the conformance run lists it in `YAML_DESIGNED` with its reason (YAML 1.2.2 8.1.1.2) and the built-in parser's values floor is 109 of 109 (K-8.1 decided (A), 2026-11-27).
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 

@@ -719,7 +719,7 @@ static void cv_emit(cv_out* o, cv_node* n) {
 /* The tree into the target's encoder, which writes into `out`. False
    when the encoder or the walk failed. */
 static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink* out,
-                      size_t* non_text) {
+                      size_t* non_text, unsigned encode_flags) {
     cf_doc_sink sink;
     cv_out      o;
     /* The encoder's state, as cf_emit holds it, aligned through the
@@ -733,6 +733,9 @@ static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink
     memset(&o, 0, sizeof o);
     if (!c->encoder(out, state.b, &sink)) {
         return CF_FALSE;
+    }
+    if (encode_flags != 0u) {
+        ((cf_encoder_head*)state.b)->flags |= encode_flags;
     }
     o.sink  = &sink;
     o.check = check;
@@ -824,7 +827,7 @@ static void cv_find(cv_check* k, cv_node* root, size_t* non_text) {
         }
     }
     cf_sink_init(&nothing, NULL, 0);
-    if (!cv_run(c, root, k, &nothing, non_text)) {
+    if (!cv_run(c, root, k, &nothing, non_text, 0u)) {
         *non_text = (size_t)-1;
     } else if (k->known) {
         cv_drop_empty(root, k->holds);
@@ -833,13 +836,13 @@ static void cv_find(cv_check* k, cv_node* root, size_t* non_text) {
 
 /* The tree as bytes in the target's format, from the arena. */
 static cf_bool cv_bytes(const cf_codec* target, cv_node* root, cf_arena* ar,
-                        cf_blob* out, cf_error* err) {
+                        cf_blob* out, unsigned encode_flags, cf_error* err) {
     cf_sink s;
     char*   buf = NULL;
     cf_bool ok;
 
     cf_sink_init(&s, NULL, 0);
-    ok = cv_run(target, root, NULL, &s, NULL);
+    ok = cv_run(target, root, NULL, &s, NULL, encode_flags);
     if (ok) {
         size_t len = s.len;
 
@@ -849,7 +852,7 @@ static cf_bool cv_bytes(const cf_codec* target, cv_node* root, cf_arena* ar,
             return CF_FALSE;
         }
         cf_sink_init(&s, buf, len + 1u);
-        ok     = cv_run(target, root, NULL, &s, NULL) && s.len == len;
+        ok     = cv_run(target, root, NULL, &s, NULL, encode_flags) && s.len == len;
         out->p = buf;
         out->n = len;
     }
@@ -863,7 +866,8 @@ static cf_bool cv_bytes(const cf_codec* target, cv_node* root, cf_arena* ar,
 }
 
 int cv_convert(cf_arena* ar, const cf_blob* in, const cf_codec* from,
-               const cf_codec* to, cv_result* res, cf_error* err) {
+               const cf_codec* to, cv_result* res, unsigned encode_flags,
+               cf_error* err) {
     cv_tree  t;
     cv_check k;
     size_t   non_text = 0;
@@ -895,7 +899,7 @@ int cv_convert(cf_arena* ar, const cf_blob* in, const cf_codec* from,
         return 3;
     }
     res->as_text = non_text;
-    if (!cv_bytes(to, t.root, ar, &res->out, err)) {
+    if (!cv_bytes(to, t.root, ar, &res->out, encode_flags, err)) {
         return (err->code == CF_E_MEMORY) ? 2 : 3;
     }
     return 0;

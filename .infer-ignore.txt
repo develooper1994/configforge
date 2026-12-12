@@ -49,7 +49,6 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot_mask
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_app_builder
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_bool
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_codec
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_create
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir

@@ -13,7 +13,7 @@ configuration compiler. Not just a text merger, parser and converter, but
 a configuration compiler. I have not made it fully clear, and I do not
 know the competitors either."
 
-**As the Roadmap holds it** (docs/Roadmap.md:1576-1584): sources, contract
+**As the Roadmap holds it** (docs/Done.md:337-341): sources, contract
 and rules in, one checked artifact out, with what a compiler gives (a
 front end, an intermediate form, passes that check and fold, diagnostics
 with places, a target chosen). To start from: the image format
@@ -560,7 +560,7 @@ as a full report is a credential-bearing file. For the image this needs
 
 **G. Rules across keys.** Three ways: (1) none in the library, and the
 report handed to OPA or CUE, as the Roadmap's recipes already plan
-(docs/Roadmap.md:938-940); (2) a fixed, declarative set in the contract
+(docs/Roadmap.md:780-782); (2) a fixed, declarative set in the contract
 - "if a is set, b is required", "a and b exclude each other", "a <= b",
 "one of" - each total and linear, C89, the same at run time and at
 build time; JSON Schema has `dependentRequired` for the first; (3) an

@@ -26,10 +26,10 @@ asks for.
 
 | Standard | Kind | Scope here | Status |
 | -------- | ---- | ---------- | ------ |
-| **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the matrix and the public headers' zero are planned, below |
+| **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the public headers hold no backlog (D-151); `docs/compliance/Matrix.md` lists every rule and directive with its status, held by `gate.misramatrix` (D-152) |
 | **SEI CERT C** | coding, C, security | the library, Doctor | partly: clang-tidy's `cert-*` checks run as errors on every build (`.clang-tidy`); `docs/compliance/Cert.md` lists every rule with how it is checked or read, held by `gate.cert` |
-| **CWE** (Top 25, and CWE-658, weaknesses of C) | weakness catalogue | everything that reads untrusted bytes | planned: a table from each weakness to the design rule, test, fuzzer or proof that holds it |
-| **MISRA C++:2023** (absorbs AUTOSAR C++14) | coding, C++ | the C++ wrapper, `configforge.hpp` | later: the wrapper is a thin header over the C API |
+| **CWE** (Top 25, and CWE-658, weaknesses of C) | weakness catalogue | everything that reads untrusted bytes | planned (L-29): a table from each weakness to the design rule, test, fuzzer or proof that holds it |
+| **MISRA C++:2023** (absorbs AUTOSAR C++14) | coding, C++ | the C++ wrapper, `configforge.hpp` | later (L-30-m): the wrapper is a thin header over the C API |
 | **ISO 26262, IEC 61508, IEC 62304, DO-178C, EN 50128** | process | none by itself | not claimed; what the library can give a user's process is listed at the end |
 
 ### Considered and excluded
@@ -79,13 +79,17 @@ or SIMD scans (`CF_LANES_BACKENDS=scalar`). The matrix
 and the gate are checked against this profile first; the full library is
 reported against too, with its extra deviations listed separately.
 
-**The public headers come first, and take no deviation.** A user's own
+**The public headers come first, and take no backlog.** A user's own
 checker reads `include/` inside every file of theirs that includes it,
 so a violation there is a finding in their project, and a deviation
 there is one they must adopt. The `.c` files they can set aside as
-adopted code, with this page's records; the headers they cannot. The
-gate's first target is therefore `include/` with no violation and no
-record, before the sources are counted.
+adopted code, with this page's records; the headers they cannot. So a
+header report is fixed wherever a compatible change can remove it, and
+`gate.misra` refuses any `backlog` line in `include/` (D-151). What is
+left is bound to the ABI or to the syntax a caller writes (unions, a
+variadic entry, X-macro lists, `#` and `##`): each is a `deviation` in
+`docs/compliance/deviations.txt` whose reason names the construct, and
+a user adopts exactly those lines (`grep /include/` there lists them).
 
 **Rules about a whole program.** Some rules can be judged only where
 the program is whole: unused macros, types and tags (the Rule 2 group),
@@ -106,7 +110,7 @@ record, because the gate that reads it is CMake (D-112):
 | `<rule> \| <file> \| <count> \| <kind> \| <reason>` | the exact number of reports of that rule in that file |
 
 A kind is `deviation` (decided, permanent, the reason naming its row above or
-a D-number; refused in a public header), `tool` (the code complies and the
+a D-number; in a public header one a user adopts, D-151), `tool` (the code complies and the
 addon is wrong) or `backlog` (a real report no one has decided on: counted,
 never growing, the first card to take the rule turns its lines into a fix or a
 deviation). A record is by file and count, not file and line: a line number
@@ -148,8 +152,8 @@ What runs, and where. A row is "planned" until its gate is in the tree.
 | CERT C rules no tool sees | the matrix: each rule's check, proof, decision or review | `gate.cert`: the page is its list regenerated, and a clang-tidy cell names a check `.clang-tidy` leaves on | every commit | done (L-28) |
 | MISRA C rules a free tool can see | cppcheck with its MISRA addon, on the MISRA profile | `gate.misra`: fails a report the record lacks and a record line that matches no report | every commit (tier 1), the `profiles (misra)` job | done (N-19) |
 | Records and suppressions agree | `gate.misra` reads `deviations.txt` and scans `lib/` | there are no suppressions: one fails the gate, and a record no report uses fails as stale | every commit | done (N-19) |
-| The compliance report | the same run, written as Markdown | uploaded as a CI artifact and attached to each release: every rule, its status, its count, its record | each release | planned |
-| CWE coverage | the CWE table, checked to name only tests, fuzzers and proofs that exist | `gate.cwe` | every commit | planned |
+| The compliance report | the same run, written as Markdown | uploaded as a CI artifact and attached to each release: every rule, its status, its count, its record | each release | done (L-12c) |
+| CWE coverage | the CWE table, checked to name only tests, fuzzers and proofs that exist | `gate.cwe` | every commit | planned (L-29) |
 | Rules no tool checks (MISRA's "undecidable" and the directives) | a review checklist, one line per rule, kept with the matrix | read at each release; the report says when it was last read | each release | planned |
 | A qualified tool's run | Polyspace, Helix QAC or PC-lint Plus | none in CI (licensed); a run's report is attached when one is made | when available | not done |
 
@@ -166,9 +170,9 @@ A library is not certified on its own, but the evidence a process
 standard asks for can be prepared once here and reused by every user:
 
 * **Requirements traced to tests**: the [decision-to-test table](compliance/Trace.md)
-  lists actual CTest names checked by `gate.trace`. Unmapped decisions remain
-  explicitly marked to do (L-26a/L-26b); this table is not a claim that the
-  tests cover every requirement.
+  lists actual CTest names checked by `gate.trace`. Every decision is traced
+  (L-26a/L-26b): to its tests, or to a `none:` reason where only CI holds it;
+  this table is not a claim that the tests cover every requirement.
 * **Structural coverage**: statement and branch coverage are measured by
   the `coverage` build; MC/DC, which DO-178C level A and ISO 26262 ASIL D
   ask for, is measured with GCC 14's `-fcondition-coverage` by the `mcdc`
@@ -180,15 +184,17 @@ standard asks for can be prepared once here and reused by every user:
 * **Test effectiveness**: the share of Mull's mutants of the library's
   sources that a unit test kills, per component, held above the floors in
   `.mutation-floors.txt` (`EXTRA=mutation`, the weekly `mutation` workflow;
-  95.1% of 6,896 on 2026-11-26, the first measurement; the first CI run
-  of the workflow sets the floors).
-* **A safety manual** (planned, `docs/compliance/safety-manual.md`):
-  what a user must hold for the evidence here to apply to their
-  program. The build it was shown for (the `misra` preset, the version
-  and commit id), and the assumptions of use: memory from a fixed
+  88.6% of 8,457 on 2026-12-11, the first full CI run, which set the
+  floors; the unit tests too long for a shard are left to card L-11b).
+* **A safety manual** ([`docs/compliance/safety-manual.md`](compliance/safety-manual.md),
+  L-27, D-235): what a user must hold for the evidence here to apply to
+  their program. The build it was shown for (the `misra` preset, the
+  version and commit id), and the assumptions of use: memory from a fixed
   arena, every returned status checked, the sources left out of the
-  profile not linked. This is the document ISO 26262 asks of a
-  component developed out of context.
+  profile not linked. Each assumption points at its evidence, or says
+  "not shown"; `gate.manual` fails when a path or a test it cites does
+  not exist. This is the document ISO 26262 asks of a component
+  developed out of context.
 * **Static analysis and proofs**: the tables above and Safety.md's CBMC
   proofs.
 * **Known limits**: Safety.md's "Not yet proven", and the deviation
@@ -226,18 +232,19 @@ CERT C matrix, `gate.cert`), written 2026-11-28.
 
 1. The MISRA profile preset, and cppcheck's addon run against it to
    count what there is. Done (A-11, N-19).
-2. The public headers with no violation, and the gate on them. Open: 30
-   backlog lines (93 reports) in `include/` directories. Rule 15.5 reports
-   from the shared enum definitions are gone; L-12a keeps the rest open
-   until the gate can refuse any `backlog` in a public header.
+2. The public headers with no backlog, and the gate on them. Done
+   (L-12a, D-151): every report a compatible change could remove is gone;
+   the 19 lines left in `include/` (43 reports) are deviations bound to
+   the ABI or the C89 syntax, and `gate.misra` refuses a `backlog` line
+   there.
 3. The deviation records for the conflicts above, and `gate.misra` on
    the sources. Done (N-19): 6,337 reports in 613 lines, 33 of them lines
    in `include/` directories, all `backlog`; the four deviations above are
    recorded, 17.3 is the addon's.
 4. The CERT matrix of rules clang-tidy does not see. Done (L-28): `docs/compliance/Cert.md`, generated from `docs/compliance/cert.txt`, held by `gate.cert`.
-5. The CWE table and `gate.cwe`.
-6. The compliance report as a release artifact, and the safety manual.
-7. MISRA C++:2023 for the wrapper.
+5. The CWE table and `gate.cwe` (L-29).
+6. The compliance report as a release artifact, and the safety manual. The report is done (L-12c, D-153) and so is the manual (L-27, D-235).
+7. MISRA C++:2023 for the wrapper (L-30-m).
 8. A qualified tool's run, when one can be had.
 
 This work comes before the optimization cards

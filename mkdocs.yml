@@ -43,6 +43,8 @@ validation:
   links:
     anchors: warn
     unrecognized_links: warn
+  nav:
+    omitted_files: info
 
 nav:
   - Home: README.md
@@ -68,6 +70,7 @@ nav:
       - Conventions: docs/Conventions.md
       - Dependencies: docs/Dependencies.md
       - Roadmap: docs/Roadmap.md
+      - Done: docs/Done.md
       - Market: docs/Market.md
       - Changelog: CHANGELOG.md
       - Security: SECURITY.md

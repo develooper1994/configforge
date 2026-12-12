@@ -1,7 +1,7 @@
 # Reads and writes at the same time, guarded by choice
 
 Research for the Roadmap item of that name ("From the maintainer,
-2026-11-26", `docs/Roadmap.md:1555-1562`). It is not a card. It says what
+2026-11-26", `docs/Roadmap.md:1248-1255`). It is not a card. It says what
 the library promises today, what other libraries and systems do, what
 breaks, and what fits this library, and it ends with the cards it implies
 and the choices that are the maintainer's.
@@ -30,7 +30,7 @@ There are three questions in it, and they have different answers:
 
 ### As it stands in the library today
 
-**Threads.** The contract is D-14 (`docs/Decisions.md:705-735`), written
+**Threads.** The contract is D-14 (`docs/decisions/D-14.md`), written
 into the public header (`lib/config/include/configforge/configforge.h:702-715`):
 
 ```text
@@ -39,7 +39,7 @@ synchronise.
 ```
 
 A built configuration is an immutable snapshot, reference counted. A
-change is a new snapshot (`cf_derive`, `docs/Decisions.md:1570-1579`), so
+change is a new snapshot (`cf_derive`, `docs/decisions/D-34.md`), so
 a thread reading the old one never sees it move. There is no lock on the
 read path, by decision.
 
@@ -60,7 +60,7 @@ Reloads go through `cf_live` (`lib/config/include/configforge/cf_live.h:15-73`):
 * A `CF_SINGLE_THREADED` build has no atomics and one thread
   (`lib/port/include/configforge/cf_port.h:319-345`).
 
-One stale line: D-14's sequel (`docs/Decisions.md:2194-2196`) says the
+One stale line: D-14's sequel (`docs/decisions/D-48.md`) says the
 lock is "a count taken from 0 to 1". The code replaced that with a ticket
 lock after the one-count lock livelocked under tcc (`live.c:78-85`). The
 decision text should say so.
@@ -104,7 +104,7 @@ change while it was read. On Windows the file is opened with `_wfopen`
 (`lib/platform/src/win32/file.c:22`), which does not share delete access:
 while it is open, a rename over it fails. Change detection compares
 modification time and size and is documented as a hint
-(`docs/Decisions.md:1689-1695`): it can miss a rewrite of the same length
+(`docs/decisions/D-35.md`): it can miss a rewrite of the same length
 inside one clock tick. A reload that fails to read or build keeps the
 running snapshot (`cf_live.h:38-40`), and `settle` (`cf_live.h:161`)
 waits some polls after a change is seen, so a burst of writes is read
@@ -387,7 +387,7 @@ Each case below is one a source shows, not one imagined.
 
 13. **A change detector that misses a change.** Modification time and
     size miss a rewrite of the same length inside one tick
-    (`docs/Decisions.md:1689-1695`). A check made only before a read
+    (`docs/decisions/D-35.md`). A check made only before a read
     cannot tell that the file changed during it.
 
 14. **A wait with no bound, or a refusal with no wait.** git's `-1`
@@ -427,7 +427,7 @@ a decision; and D-127/D-128 as the F cards draft them.
 
 T1 already answers the maintainer's question for threads. T2 is
 reasonable, but it is the Roadmap's next item, "Threads and processes
-made easier" (`docs/Roadmap.md:1585-1594`), and belongs to its research.
+made easier" (`docs/Roadmap.md:1273-1279`), and belongs to its research.
 T3 contradicts D-14 and is not considered further.
 
 ### Processes writing one file
@@ -528,7 +528,7 @@ on the read path.
    D-128 with "lose one only in a window of microseconds".
 3. **Write the promise down now** (documentation only, straight to
    `main`): a Guide section "At the same time" with the three answers of
-   section 1, the stale "0 to 1" line of `docs/Decisions.md:2194` fixed,
+   section 1, the stale "0 to 1" line of `docs/decisions/D-48.md` fixed,
    and the cases a program must handle itself (other writers, network
    filesystems).
 

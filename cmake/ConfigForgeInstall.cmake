@@ -133,6 +133,11 @@ if(CF_WITH_PREFERENCES AND APPLE)
   string(APPEND CF_PC_LIBS_PRIVATE " -framework CoreFoundation")
   string(APPEND CF_PC_SERIALIZE_LIBS_PRIVATE " -framework CoreFoundation")
 endif()
+# Winsock: win32.c's descriptor functions (C-10c-m), in the configuration
+# library only; the serialization library has no win32.c.
+if(WIN32 AND NOT CF_PLATFORM STREQUAL "none")
+  string(APPEND CF_PC_LIBS_PRIVATE " -lws2_32")
+endif()
 string(STRIP "${CF_PC_LIBS_PRIVATE}" CF_PC_LIBS_PRIVATE)
 string(STRIP "${CF_PC_SERIALIZE_LIBS_PRIVATE}" CF_PC_SERIALIZE_LIBS_PRIVATE)
 configure_file("${CF_REPO_ROOT}/cmake/templates/configforge.pc.in"

@@ -32,13 +32,13 @@ D-145 HOCON; D-146 KDL; D-147 TLV as it is met; D-148 formats bound to a
 schema; D-149 the codec benchmark and text handed over in place; D-150 the
 serialization sources' layout.
 
-Not here: "whole or as a stream" (`docs/Roadmap.md:188-`) is the 2.0 stream
+Not here: "whole or as a stream" (`docs/Roadmap.md:181-`) is the 2.0 stream
 reader, the maintainer's.
 
 Common to the codec cards (so a card need not say it again):
 
 * Every new codec is an option of the build, on by default, with no
-  dependency (`docs/Roadmap.md:192-194`: every format is an option of the
+  dependency (`docs/Roadmap.md:185-187`: every format is an option of the
   build): `CF_WITH_<NAME>`, in the list `CF_FEATURES`
   (`cmake/ConfigForgeOptions.cmake:112-130`).
 * Every text a codec reads is checked UTF-8 by `cf_text_is_utf8`
@@ -67,7 +67,7 @@ Common to the codec cards (so a card need not say it again):
 
 * **id**: X-1
 * **goal**: `cf_codec_by_name("msgpack")` reads and writes MessagePack (the specification at github.com/msgpack/msgpack, `spec.md`) as the JSON-shaped model of D-91, is in every preset that has CBOR, is read to the values the msgpack-test-suite states, is fuzzed, and is documented.
-* **why**: a device or service that keeps its settings in MessagePack has them copied into JSON to be read, and the copy is what `explain()` then names (D-91's question again). This is the first of the formats of `docs/Roadmap.md:168-170` and the pattern the next five follow.
+* **why**: a device or service that keeps its settings in MessagePack has them copied into JSON to be read, and the copy is what `explain()` then names (D-91's question again). This is the first of the formats of `docs/Done.md:9-11` and the pattern the next five follow.
 * **needs**: nothing (the codec table and the CBOR reader it copies from are in the tree).
 * **size**: large (a codec of about 700 lines and its wiring in about 20 files; a worker that passes ~60 turns stops, and the writer becomes X-1b).
 * **version**: 2.5.0
@@ -82,7 +82,7 @@ Common to the codec cards (so a card need not say it again):
   * **Detection from content: none.** `0x80-0x8f` are UTF-8 continuation bytes like CBOR's, but `0xde` and `0xdf` are lead bytes text may begin with, and CBOR owns `0xa0-0xbb` (`detect.c:184-190`). A MessagePack document is chosen by extension or by name; `look_orders` (`detect.c:168-174`) does not change, and `test_detect.c` gets a case that `81 a1 61 01` is read by no detector. Rejected: trying MessagePack last for every unrecognised binary file (a false positive reads garbage as a map).
   * **D-141**, to copy into `docs/Decisions.md` after D-112 (heading `## D-141 — MessagePack, and what a binary codec after CBOR follows`) with this text: "**Question.** Can a configuration kept in MessagePack be read as itself? **Decision.** Yes: `CF_WITH_MSGPACK`, the JSON model of D-91 with byte strings and every extension type refused by name, the top a map, duplicate keys read, places by byte offset. Written with a 32-bit count in every container head, patched at the container's end when its bytes were stored, because MessagePack has no indefinite length and the events carry no count. Not detected from content. **The pattern.** Every later binary codec (D-142) states the same six things: what it refuses, its top, its duplicate keys, its places, how it writes a count, its detection. **Held to.** `test_msgpack`; the msgpack-test-suite at its pinned commit (N of N read, the rest refused by name for the model); the reader fuzzed (`fuzz.msgpack`)." The worker replaces N with the measured score.
   * **Vectors.** `github.com/kawanet/msgpack-test-suite`, its JSON export (`dist/msgpack-test-suite.json`: each exam has `msgpack: [hex, ...]` equivalent encodings and the value under `nil`, `bool`, `number`, `string`, `array`, `map`, `binary`, `bignum` or `timestamp`). Fetched like `cbor-test-vectors` (`scripts/check/conformance.py:14-22, 400-427`) into `<suites-dir>/msgpack-test-suite` at a commit the worker records in `docs/Conformance.md` (table at line 54). Each exam's value is wrapped as `{"v": <value>}` (`81 a1 76` then the encoding), so a lone value is a configuration, as `conform.c` wraps JSON's. Exams of kind `binary`, `bignum` and `timestamp` are counted apart as "refused for the model" (as `MODEL` does for YAML, `conformance.py:58-70`). The invalid set, there being none in the suite, is `INVALID_MSGPACK` in `conformance.py`, scored as `INVALID_CBOR` is (`conformance.py:368-399`): a truncated `str 8`, `c1`, a map cut after a key, an `array 32` of 4294967295 items with no bytes, a `str` of bytes `ff fe`, a map key `01`, a byte after the map.
-  * **Reference library.** Where the Python package `msgpack` is installed (as `json5` is, `scripts/buildenv/dev-setup.sh`), `conformance.py` also writes one document through `msgpack.packb` and the same document through `cf_emit`, and checks both read to the same keys (`docs/Roadmap.md:194-196`): a function `msgpack_values` next to `cbor_values` (`conformance.py:430-`), scored as `msgpack-values`; skipped with a line where the package is absent.
+  * **Reference library.** Where the Python package `msgpack` is installed (as `json5` is, `scripts/buildenv/dev-setup.sh`), `conformance.py` also writes one document through `msgpack.packb` and the same document through `cf_emit`, and checks both read to the same keys (`docs/Roadmap.md:187-188`): a function `msgpack_values` next to `cbor_values` (`conformance.py:430-`), scored as `msgpack-values`; skipped with a line where the package is absent.
 * **files**: create `lib/serialize/src/msgpack.c`, `lib/config/tests/test_msgpack.c`. Change, in this order: `cmake/ConfigForgeOptions.cmake:17` (the `option`) and `:117` (`CF_FEATURES`, after `CBOR`); `cmake/templates/cf_build_options.h.in:23` (`#define CF_WITH_MSGPACK @CF_OPT_MSGPACK@`); `lib/port/include/configforge/cf_build_options.h` (regenerated by the configure step, not edited); every `cmake/profiles/*.cmake` that sets `CF_WITH_CBOR` (`grep -l CF_WITH_CBOR cmake/profiles`: `default` and `misra` at line 7, `full`, `minimal`, `server`, `embedded-json`, `embedded-cbor`): the same line for MSGPACK, ON where CBOR is ON, OFF in `minimal`, `embedded-json` and `embedded-cbor`; `lib/serialize/CMakeLists.txt:33` (`MSGPACK:msgpack` in the `foreach`); `lib/serialize/src/codec.c:37-38` and `:61-62` (extern and `cf_codecs[]` entry, in `#if CF_WITH_MSGPACK`) and `:336` (the `cf_formats[]` row); `lib/config/src/core/version.c:55-57` (the feature list); `lib/config/tests/CMakeLists.txt:77` (`test_msgpack`); `lib/config/tests/test_features.c:44`, `test_kinds.c:43` (binary: msgpack), `test_detect.c` (the no-detection case); `lib/serialize/tests/test_holds.c:29` and `:277`, `tests/codec/pairs.c:36`, `tools/codec/pairs.c:17` (the writer lists: `"msgpack"` after `"cbor"`); `tests/codec/convert.cmake:428-470` (a round trip `a.json` to `a.msgpack` and back, as cbor's); `tests/fuzz/CMakeLists.txt:47-48` (reader) and `:56-70` (`all_readers`: after `ber`, so its number is 15); `tests/fuzz/libfuzzer.c:51-56` (`#elif CF_FUZZ_TARGET == 15` then `feed_codec("msgpack", &v);`); `lib/config/tests/test_fuzz.c:558-562, 677, 694, 818, 880` (a seed `g_msgpack` holding a member of each kind the codec takes, `write_seed("seed_msgpack", ...)`, `fuzz_bytes(cf_codec_by_name("msgpack"), ...)`); `scripts/check/conformance.py`; `scripts/check/pairs.py:44` (the vectors as pairs); `tests/conformance/floor.txt` (`msgpack <valid> <invalid>`, `msgpack-values <n>`: the scores the first run gives); `scripts/generate/amalgamate.py:76` (`serialize/src/msgpack.c` after `cbor.c`). Last: `docs/Formats.md` (rows at 15 and 41, the holds table at 69 and the pair table after it), `docs/Conformance.md`, `docs/Decisions.md`, `CHANGELOG.md`, `docs/Roadmap.md`, `docs/Codemap.md` and `docs/API.md` (generated).
 * **steps**:
   1. `git switch -c work/X-1 dev`; `python scripts/work/brief.py X-1`.
@@ -124,7 +124,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps 1-10 with: step 3's exact writer bytes for `{"a": 1, "b": [true, null]}` are the worker's hand count from the rules above (`10 61 00 01 00 00 00` is `a`; `04 62 00` then the array document `0c 00 00 00 08 30 00 01 0a 31 00 00` is `b`; the top's length `1b 00 00 00` first and a closing `00`: 27 bytes), checked with `python3 -c "import bson; print(bson.encode({'a':1,'b':[True,None]}).hex())"` where `pymongo` is installed - the two must agree. Step 3 also: an array whose first element is named "1" is refused; a length that says 9 for an 8-byte document; a string of length 0. Step 9's negative proof: skip the array-name check when `k != 3`.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_bson|fuzz.seeds"` exit 0; the bson-corpus scores on `tests/conformance/floor.txt` (`bson <valid> <invalid>`), exit 0; the `minimal` preset builds with BSON off.
 * **stop if**: as X-1; and a corpus file of a read kind that the model above cannot read to its extended JSON's value (the card is wrong, not the reader: note it).
-* **docs**: `CHANGELOG.md` under `## 2.1.0 — unreleased`, `### Added`: "BSON: `CF_WITH_BSON`, reader and writer, held to the MongoDB bson-corpus (D-142)"; `docs/Roadmap.md:168` append "BSON done (X-2)"; `docs/Decisions.md` D-142 with the BSON paragraph; `docs/Formats.md`; `docs/Conformance.md`.
+* **docs**: `CHANGELOG.md` under `## 2.1.0 — unreleased`, `### Added`: "BSON: `CF_WITH_BSON`, reader and writer, held to the MongoDB bson-corpus (D-142)"; `docs/Done.md:9` append "BSON done (X-2)"; `docs/Decisions.md` D-142 with the BSON paragraph; `docs/Formats.md`; `docs/Conformance.md`.
 
 <a id="x-3"></a>
 ## X-3 - UBJSON
@@ -146,7 +146,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps with step 7 reduced to the reference comparison. Step 9's negative proof: skip the `#`-count bounds check when the count's marker is not `l`.
 * **accept**: X-1's accept with `test_ubjson` and `ubjson-values` on the floor.
 * **stop if**: as X-1; the draft and `py-ubjson` disagree on an example (write both under notes: the maintainer picks).
-* **docs**: `CHANGELOG.md` `## 2.1.0 — unreleased`, `### Added`: "UBJSON: `CF_WITH_UBJSON` (D-142)"; `docs/Roadmap.md:168` "UBJSON done (X-3)"; D-142's UBJSON paragraph; `docs/Formats.md`.
+* **docs**: `CHANGELOG.md` `## 2.1.0 — unreleased`, `### Added`: "UBJSON: `CF_WITH_UBJSON` (D-142)"; `docs/Done.md:9` "UBJSON done (X-3)"; D-142's UBJSON paragraph; `docs/Formats.md`.
 
 <a id="x-4"></a>
 ## X-4 - Smile
@@ -171,7 +171,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps; step 3 begins with the 256-byte token walk; step 7 is the fixtures. Step 9's negative proof: accept a back-reference to index 0 when `n != 5`.
 * **accept**: X-1's accept with `test_smile`.
 * **stop if**: as X-1; no JDK and no `pysmile` on any machine (the card cannot have a vector: write it under notes); the specification's table and Jackson's output disagree.
-* **docs**: `CHANGELOG.md` `### Added`: "Smile: `CF_WITH_SMILE`, with shared names and strings read (D-142)"; `docs/Roadmap.md:168` "Smile done (X-4)"; D-142 paragraph; `docs/Formats.md`.
+* **docs**: `CHANGELOG.md` `### Added`: "Smile: `CF_WITH_SMILE`, with shared names and strings read (D-142)"; `docs/Done.md:9` "Smile done (X-4)"; D-142 paragraph; `docs/Formats.md`.
 
 <a id="x-5"></a>
 ## X-5 - Amazon Ion (binary): reader, read only
@@ -195,7 +195,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps 1-5 and 7-10 (no step 6); step 3 includes the symbol-table cases (a local table, an unknown id, an import refused, a NOP pad, an annotation ignored). Step 9's negative proof: let a symbol id equal to the table size read as the last symbol when `n != 11`.
 * **accept**: X-1's, without the writer lists; `detect-ion` scored.
 * **stop if**: as X-1.
-* **docs**: `CHANGELOG.md` `### Added`: "Amazon Ion: `CF_WITH_ION`, a reader of the binary form with its symbol tables (D-142)"; `docs/Roadmap.md:168` "Ion done (X-5; read only, a writer is a later card)"; D-142 paragraph; `docs/Formats.md` ("write: no").
+* **docs**: `CHANGELOG.md` `### Added`: "Amazon Ion: `CF_WITH_ION`, a reader of the binary form with its symbol tables (D-142)"; `docs/Done.md:9` "Ion done (X-5; read only, a writer is a later card)"; D-142 paragraph; `docs/Formats.md` ("write: no").
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number. The writer: read only, a writer later as its own card (the maintainer's standing approval, 2026-11-27).
 
 <a id="x-6"></a>
@@ -217,7 +217,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps 1-5 and 7-10. Step 9's negative proof: accept `i-0e` when the document is longer than 7 bytes.
 * **accept**: X-1's, without the writer lists.
 * **stop if**: as X-1.
-* **docs**: `CHANGELOG.md` `### Added`: "Bencode: `CF_WITH_BENCODE`, a reader (D-142)"; `docs/Roadmap.md:168-170`: the item is marked 🟩 with the note "Ion and Bencode read only: written back with wave 6"; D-142's last paragraph; `docs/Formats.md`.
+* **docs**: `CHANGELOG.md` `### Added`: "Bencode: `CF_WITH_BENCODE`, a reader (D-142)"; `docs/Done.md:9-11`: the item is marked 🟩 with the note "Ion and Bencode read only: written back with wave 6"; D-142's last paragraph; `docs/Formats.md`.
 
 <a id="x-7"></a>
 ## X-7 - Property lists, the binary form (bplist00)
@@ -229,7 +229,7 @@ Common to the codec cards (so a card need not say it again):
 * **size**: large
 * **version**: 2.5.0
 * **status**: open
-* **decided**: Names: `CF_WITH_PLIST` (one option for the binary and the XML form: X-8 adds `plist.c`'s second codec in `plist_xml.c` under the same option), `lib/serialize/src/bplist.c`, `cf_codec_bplist`, `"bplist"`, `".bplist"` only (a `.plist` file may be either form, so `".plist"` belongs to the codec of X-8, which hands a file that begins `bplist00` to this one; `cf_codec_bplist` is registered **after** `cf_codec_plist` in `cf_codecs[]`, `codec.c:61-62`, and X-7 alone, before X-8, has `.plist` unclaimed), `test_bplist.c`, fuzz number 21. Read only (`CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS | CF_CODEC_BINARY`): the Roadmap item (`docs/Roadmap.md:171-172`) asks for reading, and writing back is wave 6's.
+* **decided**: Names: `CF_WITH_PLIST` (one option for the binary and the XML form: X-8 adds `plist.c`'s second codec in `plist_xml.c` under the same option), `lib/serialize/src/bplist.c`, `cf_codec_bplist`, `"bplist"`, `".bplist"` only (a `.plist` file may be either form, so `".plist"` belongs to the codec of X-8, which hands a file that begins `bplist00` to this one; `cf_codec_bplist` is registered **after** `cf_codec_plist` in `cf_codecs[]`, `codec.c:61-62`, and X-7 alone, before X-8, has `.plist` unclaimed), `test_bplist.c`, fuzz number 21. Read only (`CF_CODEC_READ | CF_CODEC_TYPED | CF_CODEC_ARRAYS | CF_CODEC_BINARY`): the Roadmap item (`docs/Done.md:12-13`) asks for reading, and writing back is wave 6's.
   * **Layout read.** The header `bplist00` (another version: "a property list version <v>", `CF_REASON_UNSUPPORTED`); the trailer, the last 32 bytes: 5 unused, a sort-version byte (ignored), `offset_size` (1 byte, 1 to 8), `ref_size` (1 byte, 1 to 8), `num_objects`, `top_object`, `offset_table_offset` (each 8 bytes, big-endian). Checked before any object is read: `offset_size` and `ref_size` in 1..8; `num_objects` times `offset_size` fits between `offset_table_offset` and the trailer; every offset read from the table is below `offset_table_offset` and at least 8; `top_object < num_objects` ("a property list with a bad trailer: <what>", `CF_REASON_SYNTAX`).
   * **Objects**, by the marker's high nibble: `00` null, `08` false, `09` true (`0f` fill and any other low nibble: "an unused marker <n>", `CF_REASON_SYNTAX`); `1n` integer of `2^n` bytes (n 0 to 3; n 4, 16 bytes, "an integer past 64 bits signed", `CF_REASON_NUMBER_RANGE`; 8-byte integers are signed, 1, 2 and 4-byte ones unsigned, as the format has them); `2n` real (n 2: 4 bytes, n 3: 8 bytes, big-endian; Infinity and NaN as the text, D-62); `5n` ASCII string (every byte below 0x80 else `CF_REASON_UTF8`); `6n` UTF-16BE string, `n` counting 16-bit units, converted to UTF-8 (a lone surrogate "a string that is not UTF-16", `CF_REASON_UTF8`); `An` array (`n` references of `ref_size` bytes); `Dn` dictionary (`n` key references then `n` value references; every key must be a string, "a key that is a <what>"). Length nibble `f`: an integer object follows with the count. **Refused by name** (`CF_REASON_UNSUPPORTED`, "<kind>, which a configuration has no type for"): `33` date, `4n` data, `8n` UID, `Cn` set.
   * **A graph, not a tree.** Objects reach each other by index. Cycles are caught by the depth counter (`CF_MAX_DEPTH`, "a property list that contains itself", `CF_REASON_DEPTH`); sharing is a DAG and would make a small file expand without bound, so the reader counts every object it reaches and refuses at the count `num_objects + 1` ("more objects reached than the file holds", `CF_REASON_BUDGET`): a tree reaches each at most once, a shared object reaches it twice and the count is exceeded only when the file is hostile or shares nothing useful. (Rejected: a visited bitmap, which needs `num_objects` bits of memory the reader may not have.)
@@ -241,7 +241,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps 1-5, 7-10 (no step 6); step 3 first checks the trailer refusals one by one (each of the five conditions), the graph bound (a self-containing array, a shared child referenced `num_objects` times), a UTF-16 pair, a 16-byte integer. Step 7's floor row `bplist <valid> <invalid>` counts the fixtures and a list `INVALID_BPLIST` (a trailer cut, `offset_size` 0, an offset past the table, a dictionary with an integer key, a cycle). Step 9's negative proof: let the visit count start at 1 when `n != 4`.
 * **accept**: X-1's (no writer lists); `detect-bplist`.
 * **stop if**: as X-1; `plistlib` and the reader disagree on a fixture and the reader is right by Apple's `CFBinaryPList.c` (note both: the maintainer decides which is the reference).
-* **docs**: `CHANGELOG.md` `## 2.1.0 — unreleased`, `### Added`: "binary property lists: `CF_WITH_PLIST`, a reader (D-143)"; `docs/Roadmap.md:171` "binary plists done (X-7)"; D-143; `docs/Formats.md`; `docs/Dependencies.md` unchanged.
+* **docs**: `CHANGELOG.md` `## 2.1.0 — unreleased`, `### Added`: "binary property lists: `CF_WITH_PLIST`, a reader (D-143)"; `docs/Done.md:12` "binary plists done (X-7)"; D-143; `docs/Formats.md`; `docs/Dependencies.md` unchanged.
 
 <a id="x-8"></a>
 ## X-8 - Property lists, the XML form, with a built-in scanner
@@ -262,7 +262,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps (text codec: the fuzz seed pair `seed_plist`, `seed_plist_utf8`); step 3's first cases are the two refusals of the scanner's design (an internal subset, an entity); step 9's negative proof: accept a `DOCTYPE` with `[` when the file is longer than 99 bytes.
 * **accept**: X-1's (no writer lists).
 * **stop if**: as X-1.
-* **docs**: `CHANGELOG.md` `### Added`: "XML property lists: `cf_codec_plist`, a reader that takes either form (D-143)"; `docs/Roadmap.md:171` the item "Formats a configuration is really kept in": "property lists done (X-7, X-8)", the mark stays until X-11; D-143 paragraph; `docs/Formats.md`.
+* **docs**: `CHANGELOG.md` `### Added`: "XML property lists: `cf_codec_plist`, a reader that takes either form (D-143)"; `docs/Done.md:12` the item "Formats a configuration is really kept in": "property lists done (X-7, X-8)", the mark stays until X-11; D-143 paragraph; `docs/Formats.md`.
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number. The scanner: built in, no dependency (the maintainer's standing approval, 2026-11-27).
 
 <a id="x-9"></a>
@@ -289,7 +289,7 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps 1-5 and 7-10 (no step 6; text fuzz seeds `seed_hcl`, `seed_hcl_utf8`); step 3 covers each construct above, each refusal's wording and `line:col`, and the nesting limit; step 9's negative proof: let a `${` inside a heredoc pass when the heredoc is longer than 40 bytes.
 * **accept**: X-1's (no writer lists), with `hcl` on the floor.
 * **stop if**: as X-1; a `specsuite` file that is literal-only and that the model above cannot read to `hcl2json`'s value (the card is wrong: note it).
-* **docs**: `CHANGELOG.md` `### Added`: "HCL: `CF_WITH_HCL`, a reader of the literal subset (D-144)"; `docs/Roadmap.md` item "Formats a configuration is really kept in": "HCL done (X-9)"; D-144; `docs/Formats.md`; `docs/Roadmap.md:572-574` (the "weighed and not taken" note about HCL) gets "taken 2026-11-13 as values only (D-144)".
+* **docs**: `CHANGELOG.md` `### Added`: "HCL: `CF_WITH_HCL`, a reader of the literal subset (D-144)"; `docs/Roadmap.md` item "Formats a configuration is really kept in": "HCL done (X-9)"; D-144; `docs/Formats.md`; `docs/Roadmap.md:565-567` (the "weighed and not taken" note about HCL) gets "taken 2026-11-13 as values only (D-144)".
 
 <a id="x-10"></a>
 ## X-10 - HOCON, without substitutions and includes
@@ -417,14 +417,14 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-1's steps 1-5 and 7-10 (no step 6); step 3 includes a schema parsed from the header's JSON (every kind, a named type referred to twice, a recursion), the refusals above and the 257-type schema; step 9's negative proof: let the sync marker check pass when the block's count is 3.
 * **accept**: X-1's (read-only, no writer lists), `detect-avro` and `avro` and `avro-values` on the floor.
 * **stop if**: as X-1; the JSON reader cannot build the node table into work storage without a new sink callback (a new public interface: stop, note it); neither `fastavro` nor `avro` exists on any machine (no valid fixtures: note it).
-* **docs**: `CHANGELOG.md` `### Added`: "Avro: `CF_WITH_AVRO`, a reader of the object container file (D-148)"; `docs/Roadmap.md:173-176` "Avro done (X-14); Protobuf, Thrift, FlatBuffers and Cap'n Proto wait on a schema interface (D-148)", the mark stays ⬜; D-148 and its index row; `docs/Formats.md`.
+* **docs**: `CHANGELOG.md` `### Added`: "Avro: `CF_WITH_AVRO`, a reader of the object container file (D-148)"; `docs/Roadmap.md:166-169` "Avro done (X-14); Protobuf, Thrift, FlatBuffers and Cap'n Proto wait on a schema interface (D-148)", the mark stays ⬜; D-148 and its index row; `docs/Formats.md`.
 
 <a id="x-15"></a>
 ## X-15 - The benchmark learns the binary formats: MiB/s for each codec
 
 * **id**: X-15
 * **goal**: `cf_bench` makes documents in MessagePack, BSON, UBJSON, Smile, bencode and binary plist (the binary codecs of X-1 to X-7 that exist when the card opens; Ion and Avro have no writer here and are measured by X-16's fixture route), reads them under callgrind and for speed, and the benchmark page (D-111) shows a MiB/s row for each.
-* **why**: "A benchmark first, megabytes a second for each codec" (`docs/Roadmap.md:184-185`): the Roadmap asks for the number before any speed work, and D-111 keeps a history of it.
+* **why**: "A benchmark first, megabytes a second for each codec" (`docs/Roadmap.md:177-178`): the Roadmap asks for the number before any speed work, and D-111 keeps a history of it.
 * **needs**: X-1 to X-7 (only the codecs that landed are measured; the card adds a cell per codec present)
 * **size**: medium
 * **version**: 2.5.0
@@ -447,7 +447,7 @@ Common to the codec cards (so a card need not say it again):
   7. Docs; format; `cmake -P scripts/generate/codemap.cmake` and `cmake -P scripts/generate/apiref.cmake` last; ACCEPT.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI (bench-gate included: it must stay green: the new cells are not gated, so it only checks that the old ones did not move); `build/bench/cf_bench docs <each new format>` exit 0.
 * **stop if**: a format's `values` differs from JSON's at the same record count (the benchmark writer or the reader is wrong: find which with the codec's own test first); the instruction counts of the five old formats move (the card touched what it must not).
-* **docs**: `CHANGELOG.md` `## 2.1.0 — unreleased`, `### Added`: "the benchmark measures MessagePack, BSON, UBJSON, Smile, bencode and binary property lists (D-149)"; `docs/Roadmap.md:184` "Fast, and without copying where it can be": "benchmark: binary formats done (X-15)", the mark stays until X-17; `docs/Decisions.md` D-149 (first paragraph) and its row; `docs/Performance.md`.
+* **docs**: `CHANGELOG.md` `## 2.1.0 — unreleased`, `### Added`: "the benchmark measures MessagePack, BSON, UBJSON, Smile, bencode and binary property lists (D-149)"; `docs/Roadmap.md:177` "Fast, and without copying where it can be": "benchmark: binary formats done (X-15)", the mark stays until X-17; `docs/Decisions.md` D-149 (first paragraph) and its row; `docs/Performance.md`.
 
 <a id="x-16"></a>
 ## X-16 - The benchmark learns the text formats and the read-only ones
@@ -466,14 +466,14 @@ Common to the codec cards (so a card need not say it again):
 * **steps**: X-15's steps with the text and read-only writers; step 4's check is each format's `values` against JSON's at the same record count (Avro's and Ion's `values` count the same leaves).
 * **accept**: X-15's.
 * **stop if**: as X-15; a mapping makes a format's value count differ by design (KDL's null for a bare node: the record has none, so it does not).
-* **docs**: `CHANGELOG.md` `### Added`: "the benchmark measures HCL, HOCON, KDL, property lists, Ion and Avro (D-149)"; `docs/Roadmap.md:184`; `docs/Performance.md`.
+* **docs**: `CHANGELOG.md` `### Added`: "the benchmark measures HCL, HOCON, KDL, property lists, Ion and Avro (D-149)"; `docs/Roadmap.md:177`; `docs/Performance.md`.
 
 <a id="x-17"></a>
 ## X-17 - Text handed to the sink where it lies
 
 * **id**: X-17
 * **goal**: a reader of a format that stores a string whole hands the sink the text where it lies in the document, and each reader's change stays only where it measures as paying.
-* **why**: today `js_text` reads a JSON string twice (once to measure, once to decode) and refuses a string over 255 bytes when the sink has no text storage, though most strings hold no escape and could be handed over as they lie (`lib/serialize/src/json.c:628-668`); the binary readers of X-1 to X-6 and CBOR (`cbor_definite`, `cbor.c:214-230`) already do. "Kept where measured, as D-76 was" (`docs/Roadmap.md:186-187`).
+* **why**: today `js_text` reads a JSON string twice (once to measure, once to decode) and refuses a string over 255 bytes when the sink has no text storage, though most strings hold no escape and could be handed over as they lie (`lib/serialize/src/json.c:628-668`); the binary readers of X-1 to X-6 and CBOR (`cbor_definite`, `cbor.c:214-230`) already do. "Kept where measured, as D-76 was" (`docs/Roadmap.md:179-180`).
 * **needs**: X-16 (the cells to measure); P-1's benchmark in the tree
 * **size**: large (four readers, one commit each)
 * **version**: 2.5.0
@@ -498,18 +498,18 @@ Common to the codec cards (so a card need not say it again):
   5. The baseline from CI (`gate.py --write` of `bench-quick`), `docs/Performance.md`, `docs/Decisions.md`, the one line in P-3's notes; format; `cmake -P scripts/generate/codemap.cmake` and `cmake -P scripts/generate/apiref.cmake` last; ACCEPT.
 * **accept**: ACCEPT-LINUX with step 4e passing for the last state; ACCEPT-WINDOWS; ACCEPT-CI (bench-gate: "N% fewer instructions" for the cells that moved); `ctest --preset default -R test_inplace` exit 0 in the default and `CF_LANES_BACKENDS=scalar` builds.
 * **stop if**: a candidate cannot be made without changing what a reader returns (a value test, a conformance case or a fuzzer finding moves): revert it, note the input, go to the next; no candidate keeps its change: close the card with the table and no code change, D-149's second paragraph saying so; ~60 turns: stop at a pushed commit, the candidates not done become X-17b.
-* **docs**: `CHANGELOG.md` `### Changed`: "readers hand the sink a plain string where it lies (JSON, TOML, YAML, INI; each kept where it measured as paying; D-149)"; `docs/Roadmap.md:184-187` "Fast, and without copying where it can be" to 🟩 (as measured); D-149's second paragraph; `docs/Performance.md`.
+* **docs**: `CHANGELOG.md` `### Changed`: "readers hand the sink a plain string where it lies (JSON, TOML, YAML, INI; each kept where it measured as paying; D-149)"; `docs/Roadmap.md:177-180` "Fast, and without copying where it can be" to 🟩 (as measured); D-149's second paragraph; `docs/Performance.md`.
 
 <a id="x-18"></a>
 ## X-18 - The helpers each reader writes again: a table, kept true by a gate
 
 * **id**: X-18
 * **goal**: `docs/Layout.md` lists, for each of the five kinds of helper the readers write for themselves (UTF-8, escapes, numbers, whitespace and comments, line and column), where each copy is, its length in lines and whether `lib/text` or `lib/numeric` already has it, and a test fails when the table no longer matches the code.
-* **why**: "First step: a table of the duplicated helpers across the readers, with line counts" (`docs/Roadmap.md:1033-1035`): the split and the merge that follow (X-19, X-20) keep a change only where it removes duplicated code, so the duplicated code is measured first.
+* **why**: "First step: a table of the duplicated helpers across the readers, with line counts" (`docs/Roadmap.md:854-856`): the split and the merge that follow (X-19, X-20) keep a change only where it removes duplicated code, so the duplicated code is measured first.
 * **needs**: nothing (D-102's `lib/text`, `lib/numeric` and `docs/Codemap.md` are in the tree)
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (18acbfc)
 * **decided**: The table is **made by a script from two inputs**: the generated `docs/Codemap.md` (`### file` then `- <symbol> <first>-<last>` lines, from which a function's length is `last - first + 1`) and a hand-kept list `scripts/generate/helpers.txt`, one line a copy: `<kind> | <file> | <function> | <held in lib/ by> `, where kind is one of `utf8`, `escape`, `number`, `space`, `line` and the last column is a `lib/text` or `lib/numeric` function that does the same (`-` when none). The script `scripts/generate/helpers.py` (Python 3, stdlib only) writes `docs/Layout.md` between markers `<!-- helpers:begin -->` and `<!-- helpers:end -->` (a table `| Kind | File | Function | Lines | In lib/ | Decision`, then per kind a total of lines in readers and the count of copies), and `helpers.py --check` exits 1 when the written table differs from what it would write or a `helpers.txt` line names a function the Codemap does not list. The check is a ctest `gate.helpers` registered in `cmake/ConfigForgeGates.cmake` beside `gate.layering` (`:71`), run in the `default` preset.
   * **The first list** (the worker completes it by the procedure below, and the ones named here are certain, from the tree at e4fff61): `space`: `js_space` (`json.c:72`), `toml_blank` (`toml.c:187`), `toml_comment` (`toml.c:202`), `toml_space_lines` (`toml.c:209`), `toml_end_of_line` (`toml.c:217`), `yp_blank` (`yamlparse.c:76`), `yp_blanks` (`:110`), `yp_comment` (`:143`), `yp_skip` (`:178`), `yp_line_rest` (`:206`), `prop_eol` (`properties.c:56`), `prop_next_line` (`:61`); `escape`: `js_hex` (`json.c:83`), `js_escape` (`:144`), `yp_escape` (`yamlparse.c:661`); `number`: `js_number_value` (`json.c:312`), `js_number` (`:339`), `toml_digits` (`toml.c:874`), `toml_number` (`:1010`); `line`: `toml_newline` (`toml.c:244`), `yp_eat_break` (`yamlparse.c:105`). **Procedure to complete it**: for each kind, `grep -n` in `lib/serialize/src/*.c` for the helper's work, not its name: `utf8`: `0xC0`, `0xE0`, `0x80` masks and `utf8` in a function name outside `lib/text`; `escape`: `case 'n'`/`\\u`/`'\\''` switch arms; `number`: `strtod`, `strtoll`, a digit loop with `* 10`, `cf_number_`; `space`: `' ' ||` `'\t'` loops; `line`: `'\n'` with `++line` or `cf_text_track`; each hit that is a function of its own gets a row; a hit inside a larger function gets a row naming it with a note "inline" and its lines counted as the block's.
   * **Decisions it records per kind** in `docs/Layout.md`'s last column (to be read by X-20, not obeyed here): `move` (a copy that does what `lib/text` or `lib/numeric` does), `keep` (it differs on purpose: YAML's `yp_printable`, TOML's two-byte line break, `docs/plan/A-architecture.md:450`), `shared` (already one copy).
@@ -532,7 +532,7 @@ Common to the codec cards (so a card need not say it again):
 
 * **id**: X-19
 * **goal**: each writer of the serialization library is a file of its own (`json_emit.c`, `toml_emit.c`, `ini_emit.c`, `yaml_emit.c`, `cbor_emit.c`), a read-only build links none of them, and every test and number is unchanged.
-* **why**: "so a read-only build links no printer, a review reads one stage, and the MISRA matrix and coverage count per stage" (`docs/Roadmap.md:1018-1022`). Each printer already stands apart inside its file under `#if CF_WITH_EMIT` (`json.c:773-974`, `toml.c:1498-1746`, `ini.c:527-733`, `yaml.c:1123-1339`, `cbor.c:698-967`), 200 to 250 lines each, so the move is mechanical and the first of the splits that removes nothing but gains a build and a review unit.
+* **why**: "so a read-only build links no printer, a review reads one stage, and the MISRA matrix and coverage count per stage" (`docs/Done.md:297-301`). Each printer already stands apart inside its file under `#if CF_WITH_EMIT` (`json.c:773-974`, `toml.c:1498-1746`, `ini.c:527-733`, `yaml.c:1123-1339`, `cbor.c:698-967`), 200 to 250 lines each, so the move is mechanical and the first of the splits that removes nothing but gains a build and a review unit.
 * **needs**: X-18 (its table says what the lexer/parser split would have removed: nothing; the card records that in D-150)
 * **size**: medium
 * **version**: 2.2.0
@@ -561,7 +561,7 @@ Common to the codec cards (so a card need not say it again):
 
 * **id**: X-20
 * **goal**: each row of `docs/Layout.md` marked `move` is replaced by a call into `lib/text` or `lib/numeric`, one commit a row, kept only where the table's count of repeated lines falls and no cell of the benchmark gets worse.
-* **why**: "UTF-8 validation, escape decoding, number text to value, whitespace and comment skips, and the line/column count are likely written once per format; one internal layer holds each once, tested once" (`docs/Roadmap.md:1023-1028`); D-102 made the layer, the copies that stayed are this card's.
+* **why**: "UTF-8 validation, escape decoding, number text to value, whitespace and comment skips, and the line/column count are likely written once per format; one internal layer holds each once, tested once" (`docs/Roadmap.md:845-849`); D-102 made the layer, the copies that stayed are this card's.
 * **needs**: X-19 (the files are in their final places; `docs/plan/A-architecture.md:588-` D-102's callers)
 * **size**: large (a commit per row; the rows are counted when X-18 lands, and a card of more than ~8 rows is split into X-20a and X-20b by the worker before it starts)
 * **version**: 2.2.0
@@ -587,7 +587,7 @@ Common to the codec cards (so a card need not say it again):
 
 * **id**: X-21
 * **goal**: `CF_WITH_TEXT_FORMATS` and `CF_WITH_BINARY_FORMATS` are build options that, when OFF, leave out every format of their family, each format's own option still deciding when its family is ON; the profiles and `docs/Limits.md`-style tables say which format is in which family.
-* **why**: "the text formats (JSON, YAML, TOML, INI, properties, XML) and the binary ones (CBOR, TLV, blob) as two groups a build can take apart, beside the per-format options" (`docs/Roadmap.md:1029-1031`): an embedded build that reads only binary configuration sets one option, not seven.
+* **why**: "the text formats (JSON, YAML, TOML, INI, properties, XML) and the binary ones (CBOR, TLV, blob) as two groups a build can take apart, beside the per-format options" (`docs/Roadmap.md:850-852`): an embedded build that reads only binary configuration sets one option, not seven.
 * **needs**: X-19 (the files per format are settled)
 * **size**: medium
 * **version**: 2.2.0
@@ -597,7 +597,7 @@ Common to the codec cards (so a card need not say it again):
   * **How.** In `cmake/ConfigForgeOptions.cmake`, before the per-format options (`:12-23`), `option(CF_WITH_TEXT_FORMATS "the text formats: INI, TOML, YAML, XML, .properties, and the text codecs after them" ON)` and `option(CF_WITH_BINARY_FORMATS "the binary formats: CBOR, TLV and the codecs after them" ON)`, and each member's `option(...)` becomes `cmake_dependent_option(CF_WITH_<FMT> "<its text>" ON "CF_WITH_<FAMILY>_FORMATS" OFF)` (`include(CMakeDependentOption)`, available from CMake 3.10, the floor `lib/serialize/CMakeLists.txt:8`): with the family OFF the member is forced OFF whatever it was set to and is hidden in the GUI; with it ON it takes the value the user or the profile gave. The two family options are **not** added to `CF_FEATURES` (`:112-130`): they are not features of the library, they are switches over features; `cf_has_feature` is unchanged. The profiles (`cmake/profiles/*.cmake`) that turn members OFF individually keep doing so; `minimal`, `embedded-json` and `embedded-cbor` set the family that applies to ON and the others' members OFF as they do now (the worker checks each profile's result with `cmake -L` before and after: the same `CF_WITH_*` values).
   * **A family OFF with a member that needs the other side**: `PLIST` binary needs nothing of text; `COMPOSE` needs the base codec it wraps (unchanged). `CF_WITH_TEXT_FORMATS=OFF` with `CF_WITH_DOTENV=ON` is fine (dotenv is a source's reader, not a family member); documented.
   * **`docs/Formats.md`** gains a column "Family" in the kind table (`docs/Formats.md:32-41`, "Kind": text or binary is already there: the family is the same word, so no column: **the page says in one sentence that `CF_WITH_TEXT_FORMATS` and `CF_WITH_BINARY_FORMATS` switch those two kinds**). `docs/Guide.md`'s build-options section gets the two options.
-  * **The single-file build: decided (2), wait.** Roadmap item: "a generated amalgamation (`configforge_serialize.c`, as SQLite ships), for embedded users who drop one file into their build". `scripts/generate/amalgamate.py` already makes one file for the whole library (`:76`), and `docs/Roadmap.md:1007-1010` records that S-4 left a second amalgamation for the serialization library alone out "for a library nobody asked for alone". This card adds no amalgamation; the families make the whole-library file smaller when a family is OFF, which is what an embedded user wants today. **Rejected**: a second output `configforge_serialize.c` of `amalgamate.py --only serialize` with its own gate (a card X-21b if someone asks: the script's `--only`, its test that the output compiles alone with `-DCF_WITH_TEXT_FORMATS=OFF`, the gate).
+  * **The single-file build: decided (2), wait.** Roadmap item: "a generated amalgamation (`configforge_serialize.c`, as SQLite ships), for embedded users who drop one file into their build". `scripts/generate/amalgamate.py` already makes one file for the whole library (`:76`), and `docs/Done.md:190-192` records that S-4 left a second amalgamation for the serialization library alone out "for a library nobody asked for alone". This card adds no amalgamation; the families make the whole-library file smaller when a family is OFF, which is what an embedded user wants today. **Rejected**: a second output `configforge_serialize.c` of `amalgamate.py --only serialize` with its own gate (a card X-21b if someone asks: the script's `--only`, its test that the output compiles alone with `-DCF_WITH_TEXT_FORMATS=OFF`, the gate).
   * **D-150's fourth paragraph**, appended: "**Families.** `CF_WITH_TEXT_FORMATS` and `CF_WITH_BINARY_FORMATS` force their members OFF when OFF and leave each member's own option when ON; JSON is in neither (the report reads it). The single-file build waits for a user (S-4's decision)."
 * **files**: `cmake/ConfigForgeOptions.cmake:12-23`, `cmake/profiles/*.cmake` (only if a profile's resulting values change: they must not), `tests/matrix/` (the feature matrix test, `grep -n "CF_WITH_" tests/matrix/*` to find where combinations are built: add `-DCF_WITH_TEXT_FORMATS=OFF` and `-DCF_WITH_BINARY_FORMATS=OFF` rows), `.github/workflows/ci.yml:175` (the profile matrix is unchanged; a row for each family OFF is added to the matrix job that builds `minimal`-like configurations, if one exists; otherwise the ctest in `tests/matrix`), `docs/Formats.md`, `docs/Guide.md`, `docs/Decisions.md`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
@@ -614,3 +614,87 @@ Common to the codec cards (so a card need not say it again):
 * **Organiser's answers**:
   * 2026-11-27, the organiser: the single-file build waits for a user (the card's recommendation, S-4's decision); no amalgamation here (the maintainer's standing approval, 2026-11-27).
 
+<a id="x-22"></a>
+## X-22 - `cf_schema_codec`: the interface, and Protobuf through a descriptor set
+
+* **id**: X-22
+* **goal**: `cf_schema_codec(out, kind, bytes, n, message_name, err)` makes a `cf_codec` from a schema the program holds, and with `CF_SCHEMA_PROTOBUF` that codec reads a Protobuf message, named by its full name, using a `FileDescriptorSet`, as the JSON model.
+* **why**: X-14 settled one function family for the formats that carry no schema in their bytes (D-148: Protobuf, Thrift, FlatBuffers, Cap'n Proto) and wrote no code for it; `docs/Roadmap.md` ("Formats bound to a schema") lists all four as asked and not built.
+* **needs**: X-14
+* **size**: large
+* **version**: 2.5.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * **The interface is X-14's answer, not reopened**: one new public function modelled on `cf_tlv_codec`: `cf_schema_codec(out, kind, bytes, n, message_name, err)` as a macro over a sized form `cf_schema_codec_sized(out, out_size, ...)` beside `cf_tlv_codec_sized` in `lib/serialize/include/configforge/cf_serialize.h`. `kind` is an enum `cf_schema_kind`; this card adds `CF_SCHEMA_PROTOBUF`, X-23 to X-25 add their own (an enum only grows). `bytes` and `n` are the schema, owned by the program for the codec's life (the library never copies or frees them, as `data` of `cf_codec` is today). `message_name` is the full name of the top message (`pkg.Name`). The result is a read-only codec with the caps `cf_tlv_codec` gives: `CF_CODEC_SCHEMA` (it cannot be read without the schema), `CF_CODEC_BINARY`, `CF_CODEC_NAMED_ONLY`; it reads through `decode_self` and `data`, as `cf_tlv_codec` does (D-92, D-93).
+  * **Protobuf reads its schema from its own wire format**: a `FileDescriptorSet` is itself a Protobuf message, so the descriptor reader is a small wire-format reader written for this card (varints, length-delimited fields, no allocation beyond the sink's work storage, bounds checked against the bytes left). This is the largest part of the card.
+  * **The data model** follows Avro's (X-14): a message is a table, a repeated field an array, an enum its symbol's text, integers and floats their values, a field not in the schema refused by number. Bytes fields are refused by name, as Avro's `bytes` is (a configuration has no type for bytes).
+  * **TO DECIDE (maintainer)**: whether the build option is one for the interface (`CF_WITH_SCHEMA_CODECS`) with a switch for each kind, or one option each (`CF_WITH_PROTOBUF`, `CF_WITH_THRIFT`, ...) as every other format has; and the handling of `oneof`, `map<,>` fields, proto2 groups and unknown fields in a read.
+  * **Vectors**: messages written by the reference implementation (`protoc` and a language runtime), committed as fixtures with the script that made them, as X-14 does for Avro (`scripts/check/avro_fixtures.py`); a fuzz target and a floor row in `tests/conformance/floor.txt`.
+* **files**: known so far: `lib/serialize/include/configforge/cf_serialize.h`, `lib/serialize/src/tlv.c` (the model to read first), `lib/serialize/src/codec.c`, a new `lib/serialize/src/schema_codec.c` and `lib/serialize/src/protobuf.c`, `lib/serialize/CMakeLists.txt`, `cmake/ConfigForgeOptions.cmake`, `docs/Formats.md`, `docs/Decisions.md` (the decision made when the card opens: D-148's follow-on), `CHANGELOG.md`. The rest is X-14's file list for a read-only binary codec.
+* **steps**: written when the card opens, from X-14's steps 1 to 5 and 7 to 10 once X-14 has landed and its Avro work shows what a read-only binary codec needs.
+* **accept**: written when the card opens; at least ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI and the floor rows of the reference vectors.
+* **stop if**: the descriptor reader cannot build its table in the sink's work storage (`reserve_work`, as X-14's Avro schema table does) without a new sink callback, which would be a new public interface (stop, note it); written in full when the card opens.
+* **docs**: `CHANGELOG.md` "### Added" for the version's section; `docs/Roadmap.md` ("Formats bound to a schema") marked for Protobuf; the decision and its index row.
+* **notes**: empty.
+
+<a id="x-23"></a>
+## X-23 - Thrift (binary and compact protocols) through `cf_schema_codec`
+
+* **id**: X-23
+* **goal**: `cf_schema_codec` with `CF_SCHEMA_THRIFT` reads a Thrift struct in the binary protocol and in the compact protocol, using a struct definition the program gives.
+* **why**: the same Roadmap item as X-22: Thrift is the second schema-bound format asked for, and the interface exists after X-22.
+* **needs**: X-22
+* **size**: medium
+* **version**: 2.6.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Built on X-22's interface and data model; a read-only codec. X-14's text says the Thrift schema is a struct definition the program describes, "Thrift's JSON-described struct" (X-14, "How a program gives a schema"): the schema bytes are that JSON text, read with the library's own JSON reader. A `.thrift` file is not parsed.
+  * **TO DECIDE (maintainer)**: the exact JSON shape of the struct description (field ids, names, types, nested structs, lists, maps, sets), and whether the binary and the compact protocol are two kinds (`CF_SCHEMA_THRIFT_BINARY`, `CF_SCHEMA_THRIFT_COMPACT`) or one kind with a protocol named in the schema text.
+  * Vectors: Apache Thrift's own test data where the repository holds it, else messages written by the reference library and committed with the script that wrote them (the way X-14 does for Avro).
+* **files**: known so far: `lib/serialize/src/thrift.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens; the reference vectors on the floor.
+* **stop if**: written when the card opens.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
+* **notes**: empty.
+
+<a id="x-24"></a>
+## X-24 - FlatBuffers by its binary schema (`.bfbs`) through `cf_schema_codec`
+
+* **id**: X-24
+* **goal**: `cf_schema_codec` with `CF_SCHEMA_FLATBUFFERS` reads a FlatBuffers buffer using a binary schema (`.bfbs`) the program holds, as the JSON model.
+* **why**: the same Roadmap item as X-22 ("then FlatBuffers by its binary schema").
+* **needs**: X-22
+* **size**: medium
+* **version**: 2.6.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Built on X-22's interface; read only. The schema is the compiled binary schema, itself a FlatBuffer, so the schema reader is a small FlatBuffers reader (offsets and vtables, every offset checked against the bytes left).
+  * A FlatBuffers buffer holds offsets, so a hostile buffer can point anywhere: every read is bounded by the buffer's length and a cycle or a depth past `CF_MAX_DEPTH` is a refusal with a reason (a reason name is chosen when the card opens, from `cf_reason.def`).
+  * **TO DECIDE (maintainer)**: whether the file identifier (the four-character tag some buffers carry) is checked when the schema names one.
+* **files**: known so far: `lib/serialize/src/flatbuffers.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
+* **notes**: empty.
+
+<a id="x-25"></a>
+## X-25 - Cap'n Proto by its compiled schema through `cf_schema_codec`
+
+* **id**: X-25
+* **goal**: `cf_schema_codec` with `CF_SCHEMA_CAPNP` reads a Cap'n Proto message using a compiled schema the program holds, as the JSON model.
+* **why**: the same Roadmap item as X-22 ("and Cap'n Proto"); the last of the four.
+* **needs**: X-22
+* **size**: large
+* **version**: 2.6.0
+* **status**: parked: steps are written when the card opens
+* **decided**:
+  * Built on X-22's interface; read only. The compiled schema is itself a Cap'n Proto message (a `CodeGeneratorRequest`), so the schema reader is a pointer-and-segment reader, with every pointer checked against its segment and a traversal limit as the Cap'n Proto specification asks for.
+  * **TO DECIDE (maintainer)**: whether packed messages and multi-segment messages are read in this card or refused by name until asked; and whether groups and unions are read (as tables) or refused.
+* **files**: known so far: `lib/serialize/src/capnp.c` (new), the files X-22 touched for a kind, `tests/conformance/floor.txt`, `docs/Formats.md`, `docs/Decisions.md`, `CHANGELOG.md`.
+* **steps**: written when the card opens.
+* **accept**: written when the card opens.
+* **stop if**: written when the card opens.
+* **docs**: `CHANGELOG.md` "### Added"; `docs/Roadmap.md` ("Formats bound to a schema"); `docs/Formats.md`.
+* **notes**: empty.

@@ -90,6 +90,39 @@ The text of diagnostic messages remains outside that promise.
   a CHANGELOG entry runs `version.cmake`, as 1.6.0 was opened on
   2026-11-16 - and is not touched again until the release.
 
+**Release candidates** (the maintainer, 2026-12-11; from 2.1.0 on;
+the form after SemVer 2.0 and the practice of Python, Rust and
+Kubernetes).
+
+* **Never released unchecked.** A version is released only after the
+  standard checks: every card of its milestone done and the full CI
+  tier green on the commit tagged. A release candidate skips none of
+  them; it only does not wait for a check of hours (a mutation run, a
+  benchmark of a day) or, in an emergency, for one that cannot finish
+  in time.
+* **The tag.** `vX.Y.Z-rc.N`, N from 1 (the dot is SemVer's: `rc.10`
+  sorts after `rc.9`, `rc10` would not). `cf_version.h`, the packages
+  and their registries keep `X.Y.Z`; nothing goes to crates.io or PyPI
+  for an rc.
+* **One more rc for each fault.** A fault a check finds in rc.N is
+  fixed on `dev` through the loop, and the fixed commit, green again,
+  becomes rc.N+1. The fix and the dated CHANGELOG are all that may
+  separate the final release from its last rc: no card, no feature.
+  `dev` may move on meanwhile; the final tag then goes on the last rc's
+  commit, or on a branch `release/X.Y` cut from it that holds only the
+  fixes.
+* **Where it lives.** An rc may stay on `dev`; its CHANGELOG section may
+  still say "unreleased". The release workflow publishes it as a
+  prerelease that is never the latest and opens no announcement.
+  `promote.yml` and the ABI base count only plain `vX.Y.Z` tags. Its
+  assets named by the tag (amalgamation, compliance report, Windows and
+  macOS archives) say `X.Y.Z-rc.N`; those named by the build itself
+  (the musl archive, its SBOM, the evidence archive) say `X.Y.Z`, as the
+  final release's will: the release they sit on tells them apart.
+* **The final tag** follows when the long checks have passed on the
+  last rc's code, never before. A fault in a version already released
+  is a patch, `X.Y.Z+1`, which may have rcs of its own the same way.
+
 **The milestones** (decided 2026-11-16, laid out again 2026-11-19; on
 2026-11-20 the three 1.7.0 items that had no card - digests, trusted
 publishing, `doctor graph` - moved to 1.10.0, beside the newcomer's other
@@ -268,7 +301,7 @@ The rules that follow from it are in CLAUDE.md, "Habits" (Tokens).
 `docs/Codemap.md` lists line ranges for source definitions and planning
 headings, so a worker can find a range before opening a file.
 `gate.codemap` checks those ranges. Find decisions with
-`grep -n "^## D-<n>" docs/Decisions.md`.
+`cat docs/decisions/D-<n>.md`.
 `python scripts/work/brief.py <card>` prints the worker instructions,
 the card and its cited excerpts, including decision sections.
 
@@ -306,6 +339,10 @@ token budget).
   moves 30%; read the minimum and the bytes asked of the allocator.
 * **Batch the checks of a unit into one script per shell call** - fewer
   calls, and on Windows each `wsl` call costs disk (below).
+* **An item that turns 🟩 leaves the Roadmap in the same commit**: mark
+  it, then run `python scripts/docs/move_done.py` (`--check` exits 1 while
+  one is left). It moves the item to `docs/Done.md` under its heading and
+  is run by hand, not by `work.py`.
 * **Write source through a file, not a heredoc**: heredocs lost
   backslashes again and again here (`'\0'`, `"\n"`, a line
   continuation). Check the result byte for byte.

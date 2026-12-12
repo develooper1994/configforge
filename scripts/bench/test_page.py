@@ -116,6 +116,36 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(validate(changed(cells={"lib": "x"})), 1)
 
 
+class CapTest(unittest.TestCase):
+    """settings.json `max_mib` (L-15b): libconfig's parse is quadratic, so no
+    cell of it above 16 MiB is run, and a results file with one is refused."""
+
+    def test_the_settings_cap_libconfig_only(self):
+        self.assertEqual(page.max_mib("libconfig"), 16)
+        self.assertIsNone(page.max_mib("yyjson"))
+
+    def test_a_cell_above_the_cap_is_refused_for_a_capped_library_only(self):
+        cell = dict(GOOD["cells"][0], lib="libconfig", format="libconfig", mode="speed")
+        self.assertEqual(validate(changed(kind="full", cells=[dict(cell, size_mib=16)])), 0)
+        self.assertEqual(validate(changed(kind="full", cells=[dict(cell, size_mib=256)])), 1)
+        other = dict(cell, lib="yyjson", format="json", size_mib=256)
+        self.assertEqual(validate(changed(kind="full", cells=[other])), 0)
+
+    @mock.patch.object(run, "taskset", return_value=[])
+    @mock.patch.object(run, "run_json", return_value={})
+    def test_run_skips_every_cell_above_the_cap(self, _call, _taskset):
+        args = SimpleNamespace(sizes="16,256", mixed_only=False, only="", cold=True, reps=1)
+        adapters = [{"adapter": "libconfig", "lib": "libconfig", "format": "libconfig"}]
+        with tempfile.TemporaryDirectory() as docs:
+            for name in ("libconfig-mixed-16.cfg", "libconfig-mixed-256.cfg"):
+                open(os.path.join(docs, name), "wb").close()
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                cells = run.run_cells(args, "compare", docs, adapters, "full", ())
+            self.assertEqual({c["size_mib"] for c in cells}, {16})
+            self.assertIn("max_mib", err.getvalue())
+
+
 class LookupRunTest(unittest.TestCase):
     @mock.patch.object(run, "sh", return_value=SimpleNamespace(
         returncode=0, stdout="json-mixed-16.json 16777216 deadbeef\n", stderr=""))
@@ -154,6 +184,66 @@ class LookupRunTest(unittest.TestCase):
                                         listed, lookup_only=True)
             self.assertEqual([c["mode"] for c in just_lookup], ["lookup"])
             call.assert_called_once()
+
+
+class PrintSpeedTest(unittest.TestCase):
+    """The print-speed table (P-11, D-167): `write` cells, 16 MiB, JSON."""
+
+    @staticmethod
+    def full(*cells):
+        run_ = copy.deepcopy(GOOD)
+        run_.update(kind="full")
+        run_["cells"] = [
+            dict({"format": "json", "doc": "mixed", "size_mib": 16, "mode": "write",
+                  "accepted": True, "bytes": 1000, "exact": True}, **cell)
+            for cell in cells]
+        return run_
+
+    def block(self, *cells):
+        with tempfile.TemporaryDirectory() as out:
+            return page.history_block([self.full(*cells)], "", out)
+
+    def test_a_write_cell_has_its_own_table(self):
+        text = self.block({"lib": "configforge", "mib_s": 900.0},
+                          {"lib": "yyjson", "mib_s": 600.0})
+        self.assertIn("#### Print speed (MiB/s of output)", text)
+        self.assertIn("| JSON | `mixed` | 16 | 900.0 | yyjson | 600.0 |", text)
+
+    def test_a_write_cell_is_not_a_parse_cell(self):
+        text = self.block({"lib": "configforge", "mib_s": 900.0},
+                          {"lib": "yyjson", "mib_s": 600.0})
+        for title in ("Where ConfigForge is behind", "Level", "Ahead"):
+            section = text.split("#### " + title)[1].split("####")[0]
+            self.assertNotIn("`mixed`", section)
+
+    def test_a_cell_that_changes_values_is_marked_and_out_of_the_ratios(self):
+        text = self.block({"lib": "configforge", "mib_s": 900.0},
+                          {"lib": "yyjson", "mib_s": 600.0},
+                          {"lib": "cjson", "mib_s": 5000.0, "exact": False})
+        table = text.split("#### Print speed (MiB/s of output)")[1].split("####")[0]
+        self.assertIn("| yyjson | 600.0 |", table)
+        self.assertNotIn("| cjson |", table)
+        self.assertIn("\u2260", table)
+        self.assertIn("cJSON stores numbers as double", table)
+
+    def test_without_a_configforge_cell_each_writer_shows_its_own_speed(self):
+        cells = []
+        for doc in ("mixed", "numbers-edge"):
+            cells += [{"lib": "yyjson", "doc": doc, "mib_s": 700.0},
+                      {"lib": "rapidjson", "doc": doc, "mib_s": 500.0, "exact": True},
+                      {"lib": "cjson", "doc": doc, "mib_s": 300.0,
+                       "exact": doc != "numbers-edge"}]
+        text = self.block(*cells)
+        table = text.split("#### Print speed (MiB/s of output)")[1].split("####")[0]
+        self.assertNotIn("None in the latest runs.", table)
+        self.assertIn("| JSON | `mixed` | 16 | yyjson | 700.0 |", table)
+        self.assertIn("| JSON | `numbers-edge` | 16 | rapidjson | 500.0 |", table)
+        self.assertIn("| JSON | `mixed` | 16 | cjson | 300.0 |", table)
+        self.assertNotIn("| JSON | `numbers-edge` | 16 | cjson |", table)
+        self.assertIn("\u2260", table)
+        self.assertIn("cJSON stores numbers as double", table)
+        self.assertNotIn("| ConfigForge", table)
+        self.assertNotIn("%", table)
 
 
 if __name__ == "__main__":

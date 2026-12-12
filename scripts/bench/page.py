@@ -37,9 +37,9 @@ COMPARE = os.path.join(ROOT, "bench", "compare")
 STATIC = ("<!-- bench:static:begin -->", "<!-- bench:static:end -->")
 HISTORY = ("<!-- bench:history:begin -->", "<!-- bench:history:end -->")
 NO_HISTORY = "No history yet: the page is filled by CI from the branch bench-history."
-FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml"]
+FORMATS = ["json", "yaml", "toml", "cbor", "ini", "xml", "libconfig"]
 FORMAT_NAMES = {"json": "JSON", "yaml": "YAML", "toml": "TOML", "cbor": "CBOR",
-                "ini": "INI", "xml": "XML"}
+                "ini": "INI", "xml": "XML", "libconfig": "libconfig"}
 BEHIND, AHEAD = 0.97, 1.03
 CHECK_MESSAGE = ("docs/Performance.md is not what scripts/bench/page.py writes: "
                  "run python3 scripts/bench/page.py --write docs/Performance.md")
@@ -61,6 +61,15 @@ def libraries_pins():
     for m in re.finditer(r'set\(LIB_(\w+?)_(URL|TAG|COMMIT|DATE|LICENSE)\s+"([^"]*)"\)', text):
         pins.setdefault(m.group(1), {})[m.group(2)] = m.group(3)
     return pins
+
+
+def max_mib(adapter):
+    """The largest document size (MiB) the library of `adapter` is run on, from
+    settings.json `max_mib`; None: no cap (L-15b)."""
+    for lib in load_json("settings.json")["libraries"].values():
+        if adapter in lib["adapters"]:
+            return lib.get("max_mib")
+    return None
 
 
 def cell_text(s):
@@ -94,6 +103,8 @@ def static_block():
             licence = pin.get("LICENSE", "?")
             title = "[{}]({})".format(lib["title"], pin.get("URL", ""))
         reads = ", ".join(FORMAT_NAMES[f] for f in lib["formats"])
+        if lib.get("max_mib"):
+            reads += " (up to {} MiB)".format(lib["max_mib"])
         out.append("| {} | {} | {} | {} | {} | {} |".format(
             title, cell_text(version), commit, licence, reads, cell_text(lib["settings"])))
     out.append("")
@@ -142,6 +153,8 @@ def static_block():
         if adapter == "configforge" or mode != "strict":
             continue
         ref = probes.get(("configforge", fmt, "strict"), {})
+        if not res:  # no probe document in this format (libconfig)
+            continue
         gap = [p for p, v in res.items() if ref.get(p) == "refuse" and v == "read"]
         out.append("| {} | {} | {} |".format(adapter, FORMAT_NAMES[fmt],
                                           ", ".join(gap) if gap else "nothing ConfigForge checks"))
@@ -223,6 +236,9 @@ def validate(path):
             if k not in c:
                 bad.append("a cell has no " + k)
                 break
+        cap = max_mib(c["lib"]) if isinstance(c.get("lib"), str) else None
+        if cap is not None and type(c.get("size_mib")) is int and c["size_mib"] > cap:
+            bad.append("a cell of %s is above its max_mib of %d" % (c["lib"], cap))
         if c.get("mode") == "lookup" and c.get("accepted") is True:
             lookups, found = c.get("lookups"), c.get("found")
             if (type(lookups) is not int or type(found) is not int
@@ -376,15 +392,18 @@ def charts(runs, out, base):
                 f.write(svg_chart(title, ylabel, series, base))
 
 
-def ratios(runs):
-    """Rows of the comparison, from the latest three headline full runs."""
+def ratios(runs, mode="speed"):
+    """Rows of the comparison, from the latest three headline full runs. `mode`
+    is the cells' mode: "speed" (reading) or "write" (printing, P-11). A cell
+    whose output is not the document's value (`exact` false) is out of the
+    ratios (D-167)."""
     full = [r for r in runs if r["kind"] == "full" and headline(r)][-3:]
     table = {}
     for r in full:
         best = {}
         cf = {}
         for c in r["cells"]:
-            if c["mode"] != "speed" or "mib_s" not in c:
+            if c["mode"] != mode or "mib_s" not in c or c.get("exact") is False:
                 continue
             key = (c["format"], c["doc"], c["size_mib"])
             if c["lib"] == "configforge":
@@ -403,6 +422,42 @@ def ratios(runs):
         last = v[-1]
         rows.append((ratio, key, statistics.median(x[1] for x in v), last[2], last[3], last[4]))
     return rows
+
+
+# Why a library's printed output may differ from the document it read (D-167).
+INEXACT_WHY = {"cjson": "cJSON stores numbers as double"}
+
+
+def inexact_writes(runs):
+    """Notes on the print-speed cells of the latest headline full run that change
+    values: kept visible, with their speed, and out of the ratios."""
+    fulls = [r for r in runs if r["kind"] == "full" and headline(r)]
+    if not fulls:
+        return []
+    out = []
+    for c in sorted(cells_of(fulls[-1], mode="write", exact=False), key=lambda x: (x["format"], x["doc"], x["lib"])):
+        if "mib_s" not in c:
+            continue
+        why = INEXACT_WHY.get(c["lib"], "its output is not the document's value")
+        out.append("\u2260 `%s` on `%s` (%s, %d MiB) prints at %.1f MiB/s but changes values: %s; "
+                   "it is out of the ratios.\n" % (c["lib"], c["doc"], FORMAT_NAMES[c["format"]], c["size_mib"], c["mib_s"], why))
+    return out
+
+
+def writers_alone(runs, with_ratio):
+    """Rows of the print-speed table for documents where ConfigForge has no
+    write cell (it has no compact writer): each exact writer's own speed, from
+    the latest headline full run. `with_ratio` holds the keys already in a ratio row."""
+    fulls = [r for r in runs if r["kind"] == "full" and headline(r)]
+    if not fulls:
+        return []
+    cells = [c for c in cells_of(fulls[-1], mode="write") if "mib_s" in c and c.get("exact") is not False]
+    cf = {(c["format"], c["doc"], c["size_mib"]) for c in cells if c["lib"] == "configforge"}
+    cf |= set(with_ratio)
+    return sorted(((c["format"], c["doc"], c["size_mib"], c["lib"], c["mib_s"], fulls[-1]["commit"])
+                   for c in cells if c["lib"] != "configforge"
+                   and (c["format"], c["doc"], c["size_mib"]) not in cf),
+                  key=lambda r: (r[0], r[1], -r[4]))
 
 
 def lookup_table(run):
@@ -460,6 +515,24 @@ def history_block(runs, base, outdir):
     table("Where ConfigForge is behind", sorted([r for r in non_xml if r[0] < BEHIND], key=lambda r: r[0]), "")
     table("Level", sorted([r for r in non_xml if BEHIND <= r[0] <= AHEAD], key=lambda r: r[0]), "")
     table("Ahead", sorted([r for r in non_xml if r[0] > AHEAD], key=lambda r: -r[0]), "")
+    write_rows = ratios(runs, "write")
+    alone = writers_alone(runs, [r[1] for r in write_rows])
+    if write_rows or not alone:
+        table("Print speed (MiB/s of output)", sorted(write_rows, key=lambda r: r[0]), "")
+    else:
+        out.append("#### Print speed (MiB/s of output)\n")
+    if alone:
+        out.append("ConfigForge has no compact writer, so these documents have no ratio: each "
+                   "library's own speed is listed.\n")
+        out.append("| Format | Document | MiB | Library | MiB/s | Commit |")
+        out.append("| ------ | -------- | --: | ------- | ----: | ------ |")
+        for fmt, doc, size, lib, mib_s, commit in alone:
+            link = f"[`{commit[:7]}`]({base}{commit})" if base else f"`{commit[:7]}`"
+            out.append("| %s | `%s` | %d | %s | %.1f | %s |" % (FORMAT_NAMES[fmt], doc, size, lib, mib_s, link))
+        out.append("")
+    out.append("Each library writes the document it has already read, compact, to a buffer in memory; "
+               "the speed is the bytes written per second, by that library's own output (D-167).\n")
+    out.extend(inexact_writes(runs))
     out.append("The XML reader is expat with the layer's own handlers and flattening on top, so "
                "its line is expat's plus what the layer costs: the rows below are an overhead "
                "of the layer, not a place where it is behind.\n")
@@ -495,6 +568,10 @@ def history_block(runs, base, outdir):
             peaks = ", ".join(f"{f} {kib / 1024.0:.1f}" for f, kib in sorted(mem.get(n, [])))
             out.append("| {} | {:.1f} | {} |".format(mark % n, sizes.get(n, 0) / 1024.0, peaks or "-"))
         out.append("")
+        for lib in load_json("settings.json")["libraries"].values():
+            if lib.get("max_mib"):
+                out.append("`-`: {} has no cell above {} MiB, by `max_mib` in settings.json: {}\n".format(
+                    lib["title"], lib["max_mib"], lib["notes"].strip().split(". ")[-1].strip()))
         out.append("#### What each library refuses\n")
         out.append("The probe table of the latest run (strict), and what each reader did with the "
                    "alias bomb `yaml-aliases` (nine levels of aliases of aliases):\n")

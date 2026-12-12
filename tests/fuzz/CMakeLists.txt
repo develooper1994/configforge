@@ -165,7 +165,7 @@ if(CF_WITH_YAML)
   if(CF_LIBYAML_INCLUDE_DIR AND CF_LIBYAML_LIBRARY)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_yamldiff"
          "a: 1\nb: [x, y]\nc:\n  d: \"e\"\n")
-    add_executable(fuzz_yamldiff yamldiff.c yamldiff_builtin.c
+    add_executable(fuzz_yamldiff yamldiff.c diff_known.c yamldiff_builtin.c
                                  yamldiff_libyaml.c)
     target_include_directories(
       fuzz_yamldiff PRIVATE ${CF_LIBYAML_INCLUDE_DIR}
@@ -179,7 +179,103 @@ if(CF_WITH_YAML)
     target_compile_options(fuzz_yamldiff PRIVATE -fsanitize=fuzzer)
     target_link_options(fuzz_yamldiff PRIVATE -fsanitize=fuzzer)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_yamldiff")
+
+    # The scan sides (anchor-name, flow-question, last-spaces, unicode-break)
+    # cover a difference only where the input without their feature agrees.
+    # yamldiff_rules has every rule but the flow-map key one, so `{o\n: 1}` is
+    # an undocumented difference: alone it aborts, and with a scan side's
+    # feature beside it it must still abort; the feature alone passes. Not a
+    # fuzz run: one input each, deterministic.
+    # file(READ), not file(STRINGS): a rule's text holds `;`, a list separator
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/yamldiff.known" yd_rules)
+    string(REGEX REPLACE "[^\n]*did not find expected ',' or '}'[^\n]*\n" "" yd_rules
+                         "${yd_rules}")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules.known" "${yd_rules}")
+    add_executable(fuzz_yamldiff_rules yamldiff.c diff_known.c
+                                       yamldiff_builtin.c yamldiff_libyaml.c)
+    target_include_directories(
+      fuzz_yamldiff_rules PRIVATE ${CF_LIBYAML_INCLUDE_DIR}
+                                  ${CMAKE_SOURCE_DIR}/lib/serialize/src)
+    target_compile_definitions(
+      fuzz_yamldiff_rules
+      PRIVATE "YD_KNOWN=\"${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules.known\"")
+    target_link_libraries(fuzz_yamldiff_rules PRIVATE configforge_serialize
+                                                      ${CF_LIBYAML_LIBRARY})
+    configforge_apply_analysis(fuzz_yamldiff_rules)
+    target_compile_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
+    target_link_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
+    # name and whether the run aborts; the inputs are in yamldiff_rules/
+    foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 flowc:1 flowqcomm:1 ubreak.alone:0
+                          anchor.alone:0 flowq.alone:0 flowqcomm.alone:0 flowc.alone:0 last.alone:0)
+      string(REPLACE ":" ";" parts "${case}")
+      list(GET parts 0 name)
+      list(GET parts 1 fails)
+      # a crash's artifact goes into the build tree, not the source
+      add_test(NAME fuzz.yamldiff.rules.${name}
+               COMMAND fuzz_yamldiff_rules
+                       "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/yamldiff_rules_"
+                       "${CMAKE_CURRENT_SOURCE_DIR}/yamldiff_rules/${name}.yaml")
+      set_tests_properties(fuzz.yamldiff.rules.${name} PROPERTIES LABELS fuzz
+                                                                  WILL_FAIL ${fails})
+    endforeach()
+    # the verdict on a scan side's copy, the readers left out: a copy too
+    # large to compare is a difference, so the scan side waives nothing
+    add_executable(yamldiff_verdict_test yamldiff_verdict_test.c)
+    configforge_apply_analysis(yamldiff_verdict_test)
+    add_test(NAME fuzz.yamldiff.rules.verdict COMMAND yamldiff_verdict_test)
+    set_tests_properties(fuzz.yamldiff.rules.verdict PROPERTIES LABELS fuzz)
   else()
     message(STATUS "fuzz.yamldiff: libyaml not found, not built")
+  endif()
+endif()
+
+# K-4a: the same bytes to ConfigForge's JSON reader and to yyjson, in one
+# process; a difference that jsondiff.known does not document aborts. yyjson
+# is the commit bench/compare/libraries.cmake pins, in the directory
+# `cmake -DLIBS=<dir> -P scripts/bench/fetch.cmake` fills, given here as
+# -DCF_DIFF_LIBS=<dir>; without it there is no such target. Exploratory, as
+# fuzz_yamldiff: run by hand and nightly (the diffs job of ci.yml), never
+# by ctest, but for one deterministic case, the seed, which must pass. It
+# needs the real numbers too: the seed holds 1.5, which a build without them
+# refuses and yyjson reads.
+set(CF_DIFF_LIBS
+    ""
+    CACHE PATH
+          "The directory scripts/bench/fetch.cmake fetched the libraries into")
+if(CF_WITH_JSON AND CF_WITH_REAL)
+  if(CF_DIFF_LIBS AND EXISTS "${CF_DIFF_LIBS}/yyjson/src/yyjson.c")
+    # yyjson is its own C, built with its own settings but instrumented as
+    # the harness is, so coverage guides the fuzzer through it too
+    add_library(cf_diff_yyjson STATIC "${CF_DIFF_LIBS}/yyjson/src/yyjson.c")
+    set_target_properties(cf_diff_yyjson PROPERTIES C_STANDARD 99)
+    target_include_directories(cf_diff_yyjson
+                               PUBLIC "${CF_DIFF_LIBS}/yyjson/src")
+    configforge_apply_analysis(cf_diff_yyjson)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_jsondiff"
+         "{\"a\": 1, \"b\": [true, null], \"c\": {\"d\": \"e\", \"f\": 1.5}}")
+    add_executable(fuzz_jsondiff jsondiff.c diff_known.c)
+    target_include_directories(fuzz_jsondiff
+                               PRIVATE ${CMAKE_SOURCE_DIR}/tests/conformance)
+    target_compile_definitions(
+      fuzz_jsondiff
+      PRIVATE "JD_KNOWN=\"${CMAKE_CURRENT_SOURCE_DIR}/jsondiff.known\"")
+    target_link_libraries(fuzz_jsondiff PRIVATE configforge_serialize
+                                                cf_diff_yyjson)
+    configforge_apply_analysis(fuzz_jsondiff)
+    target_compile_options(fuzz_jsondiff PRIVATE -fsanitize=fuzzer)
+    target_link_options(fuzz_jsondiff PRIVATE -fsanitize=fuzzer)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_jsondiff")
+    add_test(
+      NAME fuzz.jsondiff.seed
+      COMMAND
+        fuzz_jsondiff
+        "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/jsondiff_seed_"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_jsondiff")
+    set_tests_properties(fuzz.jsondiff.seed PROPERTIES LABELS fuzz)
+  else()
+    message(
+      STATUS
+        "fuzz.jsondiff: no yyjson in CF_DIFF_LIBS (scripts/bench/fetch.cmake), not built"
+    )
   endif()
 endif()

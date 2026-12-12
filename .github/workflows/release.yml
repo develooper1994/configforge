@@ -60,11 +60,23 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           v="${v//\//-}"
+          # A release candidate, vX.Y.Z-rc.N (SemVer 2.0: the dot makes rc.10
+          # follow rc.9), is X.Y.Z before its long checks end
+          # (docs/Maintaining.md, "Release candidates"): its section may
+          # still say "unreleased".
+          base="$v"
+          if [[ "$v" =~ ^([0-9]+[.][0-9]+[.][0-9]+)-rc[.][1-9][0-9]*$ ]]; then
+            base="${BASH_REMATCH[1]}"
+          elif [[ "$v" == *-* ]]; then
+            echo "tag $v is neither X.Y.Z nor X.Y.Z-rc.N"; exit 1
+          fi
           built=$(cmake -P scripts/release/version.cmake)
-          [ "$built" = "$v" ] || { echo "tag $v, cf_version.h says $built"; exit 1; }
-          head=$(grep -E "^## $v( |$)" CHANGELOG.md || true)
-          [ -n "$head" ] || { echo "CHANGELOG.md has no section for $v"; exit 1; }
-          case "$head" in *unreleased*) echo "CHANGELOG.md still says: $head"; exit 1 ;; esac
+          [ "$built" = "$base" ] || { echo "tag $v, cf_version.h says $built"; exit 1; }
+          head=$(grep -E "^## $base( |$)" CHANGELOG.md || true)
+          [ -n "$head" ] || { echo "CHANGELOG.md has no section for $base"; exit 1; }
+          if [ "$base" = "$v" ]; then
+            case "$head" in *unreleased*) echo "CHANGELOG.md still says: $head"; exit 1 ;; esac
+          fi
 
   amalgamation:
     needs: check
@@ -86,6 +98,11 @@ jobs:
 
           The amalgamation: one C file, every option in `cf_build_options.h` at its default.
           EOF
+      - name: The compliance report
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          v="${v//\//-}"
+          cmake -DVERSION="$v" -DTAG="$GITHUB_REF_NAME" -DCOMMIT="$GITHUB_SHA" -DOUT="dist/configforge-$v-compliance.md" -P scripts/generate/compliance_report.cmake
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: amalgamation, path: dist/* }
 
@@ -259,9 +276,9 @@ jobs:
           mv dist/buildinfo-*.md buildinfo/
       - name: Validate the evidence archive before attesting it
         run: |
-          v="${GITHUB_REF_NAME#v}"
-          v="${v//\//-}"
-          python3 scripts/release/evidence.py --notes "dist/configforge-$v-evidence.tar.gz" > evidence-notes.md
+          # Named by cf_version.h's X.Y.Z, also for a release candidate.
+          version=$(cmake -P scripts/release/version.cmake)
+          python3 scripts/release/evidence.py --notes "dist/configforge-$version-evidence.tar.gz" > evidence-notes.md
       - name: Checksum the release payloads
         run: (cd dist && test ! -e SHA256SUMS && sha256sum -- ./* > SHA256SUMS)
       - name: Provenance for every file published
@@ -274,8 +291,9 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           v="${v//\//-}"
+          base="${v%%-rc.*}"
           # This version's section of the CHANGELOG, and nothing else.
-          awk -v v="$v" '
+          awk -v v="$base" '
             $0 ~ "^## " v "( |$)" { on = 1; next }
             on && /^## / { exit }
             on { print }' CHANGELOG.md > notes.md
@@ -289,8 +307,15 @@ jobs:
             printf '\n'
             cat evidence-notes.md
           } >> notes.md
-          # Each release opens its discussion under Announcements.
-          gh release create "$GITHUB_REF_NAME" dist/* --title "ConfigForge $v"             --notes-file notes.md --discussion-category Announcements
+          # Each release opens its discussion under Announcements; a release
+          # candidate is a prerelease, never the latest, and announces nothing.
+          if [ "$base" = "$v" ]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --title "ConfigForge $v" \
+              --notes-file notes.md --discussion-category Announcements
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "ConfigForge $v" \
+              --notes-file notes.md --prerelease --latest=false
+          fi
 
   # The Rust crate, published to crates.io after the GitHub release
   # exists (L-24). The token is the secret CARGO_REGISTRY_TOKEN, given to
@@ -300,7 +325,8 @@ jobs:
   # crates.io refuses an account without a verified email.
   crates:
     needs: publish
-    if: vars.PUBLISH_CRATES == 'true'
+    # A release candidate goes to no registry.
+    if: vars.PUBLISH_CRATES == 'true' && !contains(github.ref_name, '-rc.')
     runs-on: ubuntu-26.04
     permissions:
       contents: read

@@ -46,8 +46,10 @@ typedef struct cv_result {
    would give (1 a document `from` refuses, 2 a bound or no memory, 3 a
    refusal the passes let through) with `err` set; for 3, *res holds the
    findings made before it. `to` must write and its state must fit.
-   Nothing is printed. */
+   `encode_flags` are or-ed into the encoder's head (CF_ENCODE_COMPACT,
+   D-243); 0 touches nothing. Nothing is printed. */
 int cv_convert(cf_arena* ar, const cf_blob* in, const cf_codec* from,
-               const cf_codec* to, cv_result* res, cf_error* err);
+               const cf_codec* to, cv_result* res, unsigned encode_flags,
+               cf_error* err);
 
 #endif /* CONFIGFORGE_CODEC_CONVERT_CORE_H */

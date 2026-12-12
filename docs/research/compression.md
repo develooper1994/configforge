@@ -3,14 +3,14 @@
 Research for the Roadmap item "Compression" (docs/Roadmap.md, "From the
 maintainer, 2026-11-26"). Not a card and not a decision: what the world
 does, what breaks, what fits this library, and what is left for the
-maintainer to decide. Written 2026-11-26.
+maintainer to decide. Written 2026-11-26; section 8 added 2026-12-11.
 
 ## 1. The question
 
 **As the maintainer asked it** (Turkish, translated): "Data compression
 could be added."
 
-**As the Roadmap holds it** (docs/Roadmap.md:1563-1566): a document or an
+**As the Roadmap holds it** (docs/Roadmap.md:1256-1259): a document or an
 image read from, and written to, a compressed file (gzip, zstd), chosen by
 name or by magic bytes, as a composed codec (D-103) so no reader changes;
 a new optional dependency each, behind its own build option.
@@ -649,3 +649,454 @@ docs/Maintaining.md "Versions".
 31. CVE-2022-37434 (zlib `inflateGetHeader`): https://nvd.nist.gov/vuln/detail/CVE-2022-37434
 32. CVE-2018-25032 (zlib deflate memory corruption): https://nvd.nist.gov/vuln/detail/CVE-2018-25032
 33. Fifield, "A better zip bomb", WOOT 2019: https://www.usenix.org/conference/woot19/presentation/fifield
+
+Sources 34 onward belong to section 8.
+
+34. OpenZL, repository, BSD licence, README: https://github.com/facebook/openzl
+35. OpenZL, releases (v0.1.0 2025-10-06, v0.2.0 2026-05-07, v0.3.0 2026-09-29): https://github.com/facebook/openzl/releases
+36. Meta Engineering, "Introducing OpenZL: an open source format-aware compression framework" (2025-10-06): https://engineering.fb.com/2025/10/06/developer-tools/openzl-open-source-format-aware-compression-framework
+37. Collet et al., "OpenZL: A Graph-Based Model for Compression", arXiv 2510.03203 (v2 2025-10-30): https://arxiv.org/abs/2510.03203
+38. Collet et al., "OpenZL: Using Graphs to Compress Smaller and Faster", arXiv 2605.09928 (2026-05-11): https://arxiv.org/abs/2605.09928
+39. OpenZL, documentation (C API reference; SDDL, the Simple Data Description Language, at /sddl/): https://openzl.org/
+40. Zstandard, releases (v1.5.7 2025-02-19, v1.6.0 2026-11-23): https://github.com/facebook/zstd/releases
+41. Zstandard v1.6.0, release notes: https://github.com/facebook/zstd/releases/tag/v1.6.0
+42. Zstandard, `lib/README.md` (build options, decoder-only, minify): https://github.com/facebook/zstd/blob/dev/lib/README.md
+43. Zstandard seekable format, specification: https://github.com/facebook/zstd/blob/dev/contrib/seekable_format/zstd_seekable_compression_format.md
+44. Meta Engineering, "Smaller and faster data compression with Zstandard" (2016-08-31), the small-data dictionary example: https://engineering.fb.com/2016/08/31/core-infra/smaller-and-faster-data-compression-with-zstandard/
+45. Chrome for Developers, "Shared dictionary compression for HTTP" (2024-03-06): https://developer.chrome.com/blog/shared-dictionary-compression
+46. Chrome for Developers, "Improving Google Search with Compression Dictionaries" (2025-05-14): https://developer.chrome.com/blog/search-compression-dictionaries
+47. Cloudflare, shared dictionaries: https://developers.cloudflare.com/speed/optimization/content/shared-dictionaries/
+48. Can I use, Compression Dictionary Transport: https://caniuse.com/wf-compression-dictionary-transport
+49. Brotli, releases (v1.2.0 2025-10, v1.2.1): https://github.com/google/brotli/releases
+50. Red Hat, CVE-2026-111497 (Brotli decoder, out-of-bounds write): https://access.redhat.com/security/cve/CVE-2026-111497
+51. RFC 8949, Concise Binary Object Representation (CBOR), STD 94 (2020-12): https://www.rfc-editor.org/rfc/rfc8949
+52. Bormann and Gutschow, Packed CBOR, draft-ietf-cbor-packed-19 (2026-02-02), datatracker: https://datatracker.ietf.org/doc/draft-ietf-cbor-packed/
+53. Viotti and Kinderkhedia, "A Benchmark of JSON-compatible Binary Serialization Specifications", arXiv 2201.03051 (2022-01): https://arxiv.org/abs/2201.03051
+54. The benchmark's results, per document, with gzip level 9, LZ4 and LZMA: https://jviotti.github.io/binary-json-size-benchmark
+55. Viotti and Kinderkhedia, "Benchmarking JSON BinPack", arXiv 2211.12799 (2022-11): https://arxiv.org/abs/2211.12799
+56. JSON BinPack, repository (being merged into Blaze): https://github.com/sourcemeta/jsonbinpack
+57. "Smaller, faster serialization for Ruby apps and beyond!" (2025-05-05), a blog with a zstd table: https://oldmoe.blog/2025/05/05/smaller-faster-serialization-for-ruby-apps-and-beyond/
+58. QCBOR: https://github.com/laurencelundblade/QCBOR
+59. libcbor: https://github.com/PJK/libcbor
+60. tinycbor: https://github.com/intel/tinycbor
+61. MessagePack, specification: https://github.com/msgpack/msgpack/blob/master/spec.md
+62. Amazon Ion 1.1, final comment period (2025-02-26): https://amazon-ion.github.io/ion-docs/news/specification/2025/02/26/ion-1_1-final-comment-period.html
+63. ion-c, releases: https://github.com/amazon-ion/ion-c/releases
+64. FlatBuffers, releases: https://github.com/google/flatbuffers/releases
+65. Cap'n Proto, news and release notes: https://capnproto.org/news/
+66. XZ Utils, project page (5.8.5, 2026-12-03): https://tukaani.org/xz/
+67. LZ4, releases: https://github.com/lz4/lz4/releases
+68. LZAV: https://github.com/avaneev/lzav
+69. uzlib: https://github.com/pfalcon/uzlib
+70. Linux kernel, "zstd changes for v6.15-rc1" (zstd 1.5.7 import): https://lkml.iu.edu/hypermail/linux/kernel/2503.3/03282.html
+71. Phoronix, zstd-compressed firmware in Linux 5.19: https://phoronix.com/news/Zstd-Firmware-Linux-5.19-Next
+72. Command Linux, "Zstandard 1.6.0 released with memory disclosure security fix" (secondary report of the CVE's range): https://commandlinux.com/news/zstandard-160-released-with-memory-disclosure-security-fix-and-performance-gains/
+73. Debian security tracker, libzstd: https://security-tracker.debian.org/tracker/source-package/libzstd
+74. Phoronix, zstd for the kernel image and initrd (Linux 5.9): https://phoronix.com/news/Zstd-Firmware-Compress-Patch
+
+## 8. Newer methods (2026-12)
+
+Added 2026-12-11. **As the maintainer asked it** (Turkish, translated):
+"serialization + gzip is the old method; there are newer methods.
+Research it well. Keep json+gzip anyway." So gzip stays (Y-14 and Y-16
+unchanged). This section asks what else exists, and what the library
+should do about it. Nothing here is decided; 8.5 lists options.
+
+Every number below is from the source named next to it. None was
+measured for this library. Where no source has a number, the text says
+so. Sources 34 onward are the ones added for this section.
+
+In short:
+
+* For a single small ConfigForge document, this survey does not
+  establish a size winner. The comparison in 8.2 found similar
+  aggregate sizes for gzip and zstd on one set of small JSON records.
+* The large gains come from something that is shared across files
+  (a dictionary, 8.2) or from a different encoding (8.3), not from a
+  newer entropy coder.
+* The library already has the second: CBOR (D-91) and the image.
+* OpenZL (8.1) is for large structured data, and its format is not
+  stable yet.
+
+### 8.1 Format-aware compression: OpenZL, and its relatives
+
+**What it is.** OpenZL [34, 36, 37] is a compression framework from Meta,
+announced 2025-10-06. A compressor is a directed graph of codecs: it
+splits the input into streams (a column of integers, a column of
+strings), transforms each, and codes each with the best coder. A frame
+embeds the graph it used, so one universal decoder reads every frame
+[36, 37]. The shape of the input is given in SDDL, the Simple Data
+Description Language, which is only for parsing: it says which bytes are
+which fields [36, 39]. A trainer searches for a good graph on samples
+[36]. The papers say it is meant to replace hand-written, format-specific
+compressors with less code to keep [37, 38].
+
+**Version and status.** v0.1.0 2025-10-06, v0.2.0 2026-05-07, v0.3.0
+2026-09-29 [35]. The README says the API, the compressed format and the
+codecs "are all subject to (and will!) change" [34]; it also says the
+core is production-ready at Meta [34]. The frame format version went from
+24 to 27 in v0.3.0; to be read by v0.2.0, a writer must set the format
+version back to 24 [35].
+SDDL was rewritten in v0.2.0 (SDDL2); the first language is deprecated
+[35, 39]. A second paper appeared 2026-05-11 [38].
+
+**Licence and build.** BSD (3-clause, per its LICENSE file) [34]. It
+needs a C11 and a C++17 compiler and CMake 3.20.2 or newer [34]. Its
+documentation has a C API reference (openzl.org) [39]. No source gives a
+library size.
+
+**What it is for.** Vectors, tables and trees of numbers, strings or
+binary: time series, tensors, database tables; the examples are Parquet
+and CSV [36]. Its documentation says its components "work best on
+homogenous streams" [39]. SDDL's types are fixed-width numbers with a
+byte order (`UInt32LE`, `Float64BE`) in records and arrays [39]. It is
+not a parser for JSON, TOML or YAML text; no source says it handles
+them. Meta's own words for text: for unstructured text (enwik, dickens)
+there is no benefit, and "when OpenZL doesn't understand the input file
+format, it simply falls back to zstd" [36].
+
+**Numbers (Meta's, one file, M1 CPU).** The Silesia file `sao`: zstd -3
+x1.31, xz -9 x1.64, OpenZL x2.06 (3,516,649 bytes) [36]. v0.3.0's
+release notes claim about 35% better than `zstd -19` on the authors' own
+numeric streams at level 7 and above, and a faster native LZ coder
+(about 33% faster decompression than v0.2.0 at level 1) [35]. v0.3.0
+also added zstd trained dictionaries [35]. No source measures it on small
+text documents, and none gives the per-frame overhead.
+
+**Fit for this library.**
+
+* A dependency-free C89 core: no. OpenZL is C11 and C++17, and moving. It can only be an optional backend behind an option, like
+  libfyaml.
+* Configuration documents: no measured OpenZL gain on ConfigForge inputs.
+  Meta's generic-text result is not a benchmark of these documents.
+* Where it could fit: a large binary payload with a layout, which
+  is what the TLV codecs (D-93) read ("fixed widths or BER-TLV") and what
+  an image of many numbers would be. That is a guess; no source tests it.
+* A stored format must stay readable for years. A format whose version
+  number changes in every release (24 to 27 in one) is wrong for a file
+  the library promises to read; fine for a cache the program rewrites.
+
+**Similar work.** *JSON BinPack* [55, 56]: a binary encoding of JSON driven
+by a JSON Schema (2020-12). Its authors' benchmark of 27 documents: the
+schema-driven mode is 76.1% smaller (median; 66.8% average) than the best
+compressed JSON, and the schema-less mode 30.6% smaller than JSON text
+(median) [55]. The project says it is being merged into Blaze [56]; no
+release is listed, the licence is not shown on the page I read. The idea
+(a schema removes the field names and types from the bytes) is what the
+library's contract and its JSON Schema writer could give, but it is
+research, not a product; Avro and Protocol Buffers (2.12) are the
+established ones. *Blosc*, *Parquet*'s encodings and the like are
+columnar numeric work and were not studied.
+
+### 8.2 Dictionaries for many small documents
+
+**What the sources say.** A dictionary helps most when there are many
+small, similar documents; the smaller the file, the larger the gain,
+and little is expected past about 100 KB per file (`zdict.h` [7]).
+
+* **The measured case** [44]: about 1,000 JSON user records of a bit
+  under 1 KB each, about 850 KB in all. Compressed one by one, with gzip
+  or with zstd, just over 300 KB (about 2.8x, the same for both). With one
+  65,599-byte trained dictionary, about 122 KB (about 6.9x), not counting
+  the dictionary. Meta's summary: "anywhere from 2x to 5x better" than
+  without. It is a 2016 article on early zstd; the later releases keep
+  the mechanism.
+* **Training** (`zdict.h` [7]): "a few thousands samples" and a total of
+  about 100 times the dictionary size (about 10 MB for 100 KB). With
+  too few samples training fails, and the advice is then to use no
+  dictionary. v1.6.0 fixed out-of-bounds reads in `zdict` with small
+  training sets [41].
+* **A hand-made dictionary** is allowed: a buffer that does not start
+  with the dictionary magic is used as raw content (`ZSTD_dct_auto`,
+  `zstd.h` in the v1.6.0 sources). So one representative file, or a
+  concatenation, is a dictionary with no training.
+* **zstd since 1.5.6** (2024-03) [40, 41]. v1.5.7 (2025-02-19): small-data
+  compression up to 30% faster, dictionary compression about 5% faster
+  at low levels. v1.6.0 (2026-11-23): bug fixes (8.4), legacy format off
+  by default, and the experimental multiple-dictionary option now needs
+  an exact dictionary ID match, so a frame that names a missing nonzero
+  ID is an error. No format change is listed in either (1.6.0 clarifies
+  the specification's `Block_Maximum_Size`).
+* **OpenZL v0.3.0** reads zstd trained dictionaries too [35].
+
+**Brotli and HTTP.** RFC 9841 (2025-09, informational) [16] adds shared
+dictionaries, large windows and a framing format to Brotli: a 4-byte
+signature, and a dictionary named by a 256-bit HighwayHash, which the RFC
+says is for a trusted set, not against collisions made on purpose. RFC
+9842, Compression Dictionary Transport (2025-09, Proposed Standard)
+[25] defines the HTTP side: headers `Use-As-Dictionary`,
+`Available-Dictionary` and `Dictionary-ID`, and two codings: `dcb`
+(Brotli, 36-byte header with the dictionary's SHA-256) and `dcz` (zstd,
+40-byte header); HTTPS and same-origin only; a dictionary is treated like a
+cookie, because it can track a user. Deployment: Chrome and Edge 130
+(2024-10) [48]; Firefox and Safari not, in the sources read [48]; Cloudflare
+has a passthrough beta (2026-04) [47]; no source on Fastly or Akamai.
+Numbers, from web pages and not from configuration: Angular 1.8.3
+compressed with 1.7.9 as the dictionary, just over 4 KiB, against about
+53 KiB with plain Brotli (172 KiB original) [45]; Google Search HTML 23%
+smaller than plain Brotli on average, and one result 107 kB to 60 kB [46].
+The results suggest testing the previous version of a file as a
+candidate dictionary; they do not establish that it is always best. `zstd --patch-from` is the same idea for zstd
+[40]. Brotli's built-in dictionary is described in 2.5; this
+survey found no evidence quantifying its effect on small TOML or YAML
+configuration files.
+
+**Fit.** Zstd dictionaries are already Y-23-m and 4.6. What the sources
+add: (a) training wants thousands of samples, so Y-23-m's fixture of twenty
+small TOML files exercises the code but is not how a user will get a good
+dictionary; (b) a user needs a way to make one (`zstd --train`, or a
+`configforge` subcommand over `ZDICT_trainFromBuffer`, which needs the
+compression half of libzstd [42]); (c) the dictionary must be kept
+with the data; and a dictionary is also a fixed cost: 65 KB against files
+of 1 KB to 10 KB is worth it only for a fleet or a store. HTTP's
+transport is not this library's job. Brotli stays "by the program's own
+backend".
+
+### 8.3 Compact binary encodings instead of text plus compression
+
+**The idea.** Do not compress the text; send fewer bytes to begin with.
+Binary encodings drop punctuation and quotes and write numbers as
+numbers. They do not remove repeated key names, which compressors do.
+
+**What exists (status, licence, C).**
+
+* **CBOR**, RFC 8949 (STD 94, 2020-12) [51]. Design goals: small code, no
+  schema, extensible; the RFC says compact code ranks before compact data
+  [51]. Section 4.2 defines deterministic encoding (shortest integers, no
+  indefinite lengths, map keys sorted bytewise) [51]; that is what a
+  digest or a diff needs. C libraries: QCBOR (C99, under 4 KB object code
+  in its smallest build, encode-only 1,100 to 2,700 bytes on M4 `-Os`,
+  no `malloc`, permissive licence) [58]; libcbor (C99, MIT) [59];
+  tinycbor (MIT) [60]. None is C89. **This library already has a CBOR
+  codec, read and written (D-91, `CF_WITH_CBOR`, README: 8.6 KB)**, and
+  the `embedded-cbor` preset.
+* **Packed CBOR** [52]: tags that point back to earlier text (a
+  table of shared strings and values), so that a repeated key is
+  stored once and the result still reads without a decompress step.
+  `draft-ietf-cbor-packed-19` is dated 2026-02-02; its datatracker page
+  says expired, "Revised I-D Needed" after working-group last call, no RFC
+  number; the draft itself still marks its tag numbers as proposals for
+  early allocation [52]. Not stable.
+* **MessagePack** [61]: no standards body is named; the specification
+  page shows "last modified 2017-08-09" and does not mention
+  deduplication. In the benchmark below it has the same bytes as CBOR on
+  tiny documents, and a little more after gzip on the two larger ones.
+* **BSON** (MongoDB): MongoDB's document format. The benchmark [53]
+  includes it; I read only its CBOR and MessagePack columns and did not
+  study BSON's version or licence.
+* **Amazon Ion**: text and binary forms; Ion 1.1 ended its final comment
+  period on 2025-03-12 and adds macros and a more compact binary
+  encoding [62]; ion-c 1.1.7 is its latest release [63] (the page shows no
+  year and no licence). It has symbol tables, which are the same "say each
+  key once" idea as packed CBOR. No source I read shows ion-c with Ion
+  1.1 written; it is a larger dependency than CBOR for a small gain.
+* **FlatBuffers** (v25.12.19, 2025-12-19) [64] and **Cap'n Proto** (1.0,
+  2023-07, C++14) [65]: zero-copy, read in place, with a schema and
+  generated code. Neither is C (flatcc is a separate C project that I did
+  not study); Cap'n Proto's optional packing only squeezes zero bytes and
+  loses zero-copy [65]. This library has its own in-place format: the
+  image, validated where it lies (`cf_image_open`, docs/ImageFormat.md).
+  They add nothing the image does not give.
+
+**Measured sizes (bytes; gzip level 9; the benchmark of Viotti and
+Kinderkhedia, SchemaStore documents) [53, 54].** The documents are
+configuration files of real tools:
+
+| Document | JSON | JSON gzip | CBOR | CBOR gzip | MessagePack gzip |
+| -------- | ---- | --------- | ---- | --------- | ---------------- |
+| CircleCI definition (blank) | 14 | 34 | 10 | 30 | 30 |
+| CommitLint configuration (basic) | 25 | 45 | 17 | 37 | 37 |
+| TSLint definition (basic) | 67 | 68 | 51 | 62 | 62 |
+| Travis CI notifications | 673 | 154 | 627 | 147 | 157 |
+| ESLint configuration | 1141 | 488 | 979 | 504 | 525 |
+
+What it shows, for documents of this kind:
+
+* Up to 67 bytes of JSON, gzip makes the file larger or no smaller (14
+  to 34 bytes, 25 to 45, 67 to 68): gzip's header and trailer are 18
+  bytes [3] and the deflate block adds a little. Uncompressed CBOR (17
+  bytes) beats gzipped JSON (45).
+* From about 600 bytes on, compressed text wins: Travis CI 154 bytes of
+  gzipped JSON against 627 of CBOR; ESLint 488 against 979.
+* CBOR plus gzip is about the same as JSON plus gzip (147 against 154; 504
+  against 488). Binary encoding and compression do not add up.
+* The benchmark has gzip, LZ4 and LZMA, no zstd, and no dictionary [53].
+
+A zstd table from a blog [57] (11 kinds of documents, 10 records each,
+about 3 KB average, plain zstd, no dictionary, no stated method): JSON
+3,096 bytes raw, 952 with zstd; CBOR 2,625 and 992; MessagePack 2,239 and
+1,012. The author concludes that with zstd JSON "compresses to a smaller
+absolute size" than MessagePack in most cases [57]. One blog, one data
+set: indicative only.
+
+**Fit.** Binary encoding is not a replacement for compression; it is a
+replacement for the 100-byte-and-smaller case and for a device that cannot
+afford an inflater. It helps where a device cannot afford an
+inflater (the CBOR codec is 8.6 KB, README) and a compressor is
+unwanted; it loses to text plus gzip for ordinary files of a few hundred
+bytes and up. The library has it, so the work is a measurement and a
+Guide paragraph, not a codec.
+
+### 8.4 Other things current in 2024 to 2026
+
+**zstd's own fixes, and a floor.** v1.6.0 (2026-11-23) [41] is mostly a
+bug-fix release: out-of-bounds reads and writes, use-after-free, and
+uninitialised memory exposed in streaming decompression of malformed
+data; its notes name CVE-2026-124851 (an edit says "CVE published") [41].
+A secondary write-up gives the affected range as 1.5.1 to 1.5.7 and a
+leak of up to 64 KiB of an internal buffer; I could not check that
+against the advisory [72]. Debian's tracker, as a search result showed it,
+had 1.6.0 only in sid, with 1.5.x in the stable releases [73]. The notes
+name the streaming path; whether the whole-buffer call is affected is
+not known to me. That
+bears on 4.4's "floor to set by the APIs used" for libzstd: a floor of
+1.6.0 would exclude today's distribution packages; a lower floor admits
+a known fault in the streaming path, which is the path Y-15b adds.
+Legacy-format support is now off by default, which agrees with the card.
+
+**Brotli's decoder too.** CVE-2026-111497, an out-of-bounds write in the
+decoder reachable by a crafted stream; fixed in 1.0.10, 1.1.1 and 1.2.1
+[49, 50] (Red Hat rates it Important, 8.1 [50]). A reason to keep Brotli
+"by the program's own backend" and out of the built-in list.
+
+**xz, after the backdoor.** XZ Utils 5.8.5 is dated 2026-12-03 and its page
+says it fixes security and data-corruption bugs in all stable releases;
+5.6.0 and 5.6.1 stay marked as backdoored; the 5.2, 5.4 and 5.6
+branches get critical fixes only and "won't be maintained after 2026" if
+nobody uses them; reports go through a private channel; the main repository
+is on GitHub; liblzma's core is 0BSD [66]. Y-22-m refuses 5.6.0 and 5.6.1;
+a floor at 5.8.5 may be the better rule. I found no source showing a
+wave of projects leaving xz because of it.
+
+**LZ4.** 1.10.0 (2024-07-22) added multithreaded compression in the
+command-line tool; 1.11.0 added it to `liblz4` and faster small-data
+compression; 1.11.1 fixed an out-of-bounds write introduced in 1.11.0
+at levels 10 and up [67] (the page shows no year for 1.11.x). Library
+BSD-2-Clause, programs GPL [67]. It is a speed choice, not a size
+choice; for configuration the case is thin.
+
+**Seekable zstd.** A format of independent frames with a seek table in a
+skippable frame at the end, for reading a range without the whole file;
+specification 0.1.0, 2017, in `contrib` [43]. A configuration file is
+read whole (cf_serialize.h:36-40), so it adds nothing. It would matter only
+for one archive of many documents; archives are on the "not to build" list.
+
+**Linux.** zstd for the kernel image and initramfs since 5.9 [74]; for
+firmware since 5.19, where a news report says it is slightly larger than
+xz and much faster to load [71]; the kernel's zstd was updated to 1.5.7 in
+6.15 [70]. This shows that a zstd decoder can run freestanding, inside a
+kernel, but that is the kernel's own copy of a large code base.
+
+**Fast codecs.** LZAV (MIT, header-only C and C++, in-memory only, no
+streaming, up to 2 GB): the README's headline speeds are 480+ MB/s
+compress and 2800+ MB/s decompress, and it says LZ4 may be better on data
+under 50 KB [68]. Speed is not what a configuration file needs.
+
+**Small decoders, in bytes.** uzlib: ANSI C, zlib licence; inflate
+object code 2,891 bytes (x86, `-m32 -Os`) and 1,620 bytes (Cortex-M4,
+`-Os`); plus a 1,284-byte state; it also writes deflate, with static
+Huffman codes only, at a lower ratio than zlib [69]. tinf: the author
+says its code adds about 2 KB [14]. These are the sizes behind Y-21-m's
+"built-in inflate", and show it is a small job in the plain case; the
+card's size L is for the `misra` rules, the fuzzing against zlib and the
+bounds, not for the inflate loop. zstd's lib README gives no decoder-only
+size, only that its literals buffer is 64 kB by default
+(`ZSTD_DECODER_INTERNAL_BUFFER`), and that `ZSTD_LIB_MINIFY=1` picks
+the smallest build [42]; 4.5's "over 100 KiB context" stands. libdeflate
+is C11 and whole-buffer [12].
+
+**Frame overhead.** A zstd frame by RFC 8878 [5] is
+a 4-byte magic, a frame header of at least 2 bytes, 3 bytes per block, and
+an optional 4-byte checksum; gzip adds 18 bytes around the deflate data
+[3]. So the fixed cost is about 9 bytes against 18 at best (my sum from the
+two RFCs); no source I read measured it for configuration.
+
+### 8.5 What changes in the plan
+
+Options for the maintainer, none decided. Each says which card it
+touches. In the order I would take them, most value for this library
+first.
+
+1. **Measure first.** A small card, before Y-17 sets defaults: a test
+   or script that takes this repository's own configuration files
+   (`examples/`, the test corpora, the Doctor reports) and prints the
+   size as text, text + gzip -9, text + zstd (levels 3 and 19), text + zstd
+   with a dictionary trained on the rest, CBOR (D-91) and CBOR + zstd.
+   The sources above have no numbers for zstd on small configuration files
+   and none for dictionaries on them; this would give the library's
+   own. Touches: none; the result feeds options 2, 3, 4. Size S.
+   Alternative: skip it and decide from section 8.2 and 8.3.
+
+2. **A zstd floor and the streaming path.** Decide, before Y-17, what
+   floor `CF_WITH_ZSTD` checks (4.4): (a) 1.6.0, safe, excludes most
+   distribution packages today; (b) 1.5.x with the whole-buffer
+   API only, and Y-15b's streaming `cf_unpacker` for zstd refused below
+   1.6.0; (c) no floor, written down. My lean: (b), unless the advisory shows
+   the whole-buffer call is affected too. Touches Y-17 (floor, `ZSTD_versionNumber()` check), Y-15b
+   (streaming), Y-22-m (the same question for xz: a floor 5.8.5 or the
+   refusal of 5.6.0 and 5.6.1 only). Size S, a few lines of a card.
+
+3. **Keep Y-23-m, and add tooling to it.** The sources support a
+   dictionary card as written (decided in D-204: `data` is the
+   dictionary). Options to add: (a) a `configforge` subcommand that
+   trains one from a directory of files (`ZDICT_trainFromBuffer`) and
+   says plainly when there are too few samples; (b) a Guide sentence that a
+   raw file is also a dictionary and that the previous version of a
+   file is the best one; (c) change the fixture of twenty files to a note
+   that it tests the mechanism, not the gain. Touches Y-23-m, Y-19
+   (`configforge codec`). Size S to M. Not proposed: the HTTP
+   dictionary transport (RFC 9842) or Brotli shared dictionaries
+   (RFC 9841) as built-in backends; a program that needs them uses
+   its own `cf_unpacker`.
+
+4. **Zstd as the recommended method for writing, gzip as the one every
+   tool opens.** (a) As planned: both, no preference. (b) `convert
+   --compress` and `cf_pack` default to gzip (interchange), and the
+   Guide recommends zstd where the reader is also this library or a
+   current tool, and where a dictionary is used. (c) The default is zstd.
+   The reasons for zstd are speed, dictionaries and the kernel's and
+   browsers' adoption, not size: the only comparison I found (8.2)
+   shows the same size for gzip and zstd on small documents, so (b)
+   fits the evidence. Touches Y-17 (nothing changes), Y-20 (which is the
+   default when `level`/method is not named). gzip is untouched in
+   all three: Y-14 and Y-16 stay.
+
+5. **Binary encoding as the alternative to text plus compression:
+   document, do not build.** CBOR exists. A Guide section "Small
+   files": below about 100 bytes use CBOR (or the image) and no
+   compression; above, compress the text; do not compress CBOR for
+   a gain, it is not one (8.3). Optional: `convert --to cbor` writes the
+   deterministic form of RFC 8949 section 4.2, so that a digest of it is
+   stable (touches Y-20's "digest of the uncompressed bytes"; check what
+   D-91's writer does now). Packed CBOR (draft 19, expired) and
+   Ion 1.1: not until an RFC. FlatBuffers, Cap'n Proto, MessagePack,
+   BSON: no. Touches no card except Y-20's wording. Size S.
+
+6. **A built-in inflate stays Y-21-m, and may be cheaper than its size
+   says.** The plain inflate is about 1.6 KB to 2.9 KB of object code
+   in uzlib's figures. If the maintainer wants gzip on the embedded
+   presets, the card could be split: the inflate (small, plain) and the
+   bounds and fuzzing (the rest of the L). The same code could write
+   static-Huffman gzip, so the embedded presets could also write one
+   (a lower ratio). Touches Y-21-m only.
+
+7. **OpenZL as a later optional backend, not before it settles.** Behind
+   `CF_WITH_OPENZL`, OFF by default, in the same `cf_unpacker` interface
+   as any other method; only for large binary payloads with a layout
+   (TLV, an image of numbers), and never as the format of a file the
+   library promises to keep readable. Revisit when it tags a 1.0 or
+   states a format guarantee, and when a user has such data. No card
+   now; one line in Y-22-m's "later" list. Size M when asked.
+
+8. **Not proposed:** JSON BinPack and any schema-driven encoding of
+   configuration (research, not a product; the library's contract could
+   one day drive one: a separate question); LZAV, LZ4 in the first
+   release (Y-22-m keeps it "when asked"); seekable zstd; Brotli as a
+   built-in; xz as a first-class method.
+
+**What I did not find.** Published sizes of zstd, Brotli or OpenZL on
+small configuration files; any OpenZL support for text formats such as
+JSON or TOML; a dictionary benchmark on configuration files; a current
+(2025 or 2026) size table for Ion 1.1 or Packed CBOR; Fastly's or
+Akamai's position on dictionary transport; ion-c's licence and Ion 1.1
+support from the pages I read.

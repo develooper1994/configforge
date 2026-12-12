@@ -36,9 +36,9 @@ For a 2.3.0 card, the CHANGELOG heading is `## 2.3.0 — unreleased`: if
 `CHANGELOG.md` lacks it, create it directly above `## 1.9.0 — unreleased`
 with the same sub-headings. A new decision after G-1b is a new file
 `docs/decisions/D-<n>.md` (its first line `## D-<n> — <title>`, the shape of
-docs/Decisions.md:11-26) and a row in the index of `docs/Decisions.md`.
+the preface of `docs/Decisions.md`) and a row in the index of `docs/Decisions.md`.
 Before G-1b it is a section appended to `docs/Decisions.md` and a row in the
-index (docs/Decisions.md:30-132).
+index (the index of `docs/Decisions.md`).
 
 <a id="g-1a"></a>
 ## G-1a - The tools that read a decision follow the split
@@ -51,7 +51,7 @@ index (docs/Decisions.md:30-132).
 * **version**: 2.1.0
 * **status**: done (9638708)
 * **decided**:
-  * **Layout (D-159, text below).** One decision, one file: `docs/decisions/D-<n>.md`, `<n>` exactly as the heading writes it (`D-01`, `D-70`, `D-112`; two digits at least, as now). The file begins with the decision's own `## D-<n> — <title>` line and holds its text unchanged. `docs/Decisions.md` keeps its title, "How to Use This Document" and "Decision Index" (lines 1-133); each index row's ID cell becomes a link `[D-01](decisions/D-01.md)`; the sections themselves leave. A section with no index row is a G-1b stop (D-18 to D-22 have rows, `docs/Decisions.md:51-55`; the sections are not in numeric order in the file: D-60 and D-62 come after D-112, so no tool may assume order).
+  * **Layout (D-159, text below).** One decision, one file: `docs/decisions/D-<n>.md`, `<n>` exactly as the heading writes it (`D-01`, `D-70`, `D-112`; two digits at least, as now). The file begins with the decision's own `## D-<n> — <title>` line and holds its text unchanged. `docs/Decisions.md` keeps its title, "How to Use This Document" and "Decision Index" (lines 1-133); each index row's ID cell becomes a link `[D-01](decisions/D-01.md)`; the sections themselves leave. A section with no index row is a G-1b stop (D-18 to D-22 have rows, `docs/Decisions.md`, the index; the sections are not in numeric order in the file: D-60 and D-62 come after D-112, so no tool may assume order).
   * **The five readers, and how each follows.**
     1. `scripts/work/brief.py:70-90` `resolve`: for `decision`, `path` is `docs/decisions/<decision>.md` if that file exists, else `docs/Decisions.md`; with the new file the section is the whole file (the existing `sections(lines)` walk finds its `## ` heading, so the loop and the `re.match(rf"^{decision}\b", title)` test stay as they are). A card that writes `D-7` for the heading `D-07` is looked up as `D-07` as well (try the name as written, then padded to two digits). The label stays `docs/Decisions.md, D-70` (tests/work/test_brief.py:29 expects it): keep it so a brief reads the same before and after.
     2. `cmake/gates/GateLimits.cmake:24-34`: a reference `D-<n>` in `docs/Limits.md` is satisfied by `docs/decisions/D-<n>.md` existing, or by the old `## D-<n>` heading in `docs/Decisions.md`. Error wording kept: "docs/Limits.md names D-<n>, which docs/Decisions.md does not have".
@@ -86,15 +86,15 @@ index (docs/Decisions.md:30-132).
 * **needs**: G-1a
 * **size**: medium (a script does the move; the rest is five small edits)
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (62023b7)
 * **decided**:
   * **The splitter** is `scripts/docs/split_decisions.py`, run once and kept (so the commit shows how). It reads `docs/Decisions.md`; a decision is the text from a `## D-<n>` heading (outside code fences: reuse the fence rule of `scripts/work/brief.py:20-34`, import `sections`) to the next `## ` heading at the same level; text before the first (lines 1-~133: title, "How to Use This Document", "Decision Index") belongs to the preface. The sections are not in numeric order: the last decision in the file is D-62 (line 5186), not D-112. After D-62's own text come a `---` line (5307), an unheaded status-audit passage and `## Closing Phase 0` (5320) to the end: the rule is that the last decision ends at the last `---` line before the first `## ` heading that is not `## D-`, and everything from that `---` to the end of the file is the foot of the index file (so the passage and "Closing Phase 0" stay in `docs/Decisions.md`). Every other decision ends at the next `## ` heading.
   * **Links.** In a moved file, `](Design.md)` and every relative link that does not start with `http`, `#` or `../` gains `../` (the file is one directory deeper); `](#d-<n>...)` anchors to another decision become `](D-<n>.md)`; an anchor into the same decision stays. The splitter lists every link it changed and every `#anchor` it could not resolve; the unresolved are fixed by hand in the same commit (a handful is expected). `mkdocs build --strict` has `validation.links` at `warn` for anchors (mkdocs.yml:42-45): after the split the build must have no new warning.
   * **Index.** In `docs/Decisions.md`, each row's ID cell `D-01` becomes `[D-01](decisions/D-01.md)`; nothing else in the row changes. Any decision with a section and no row (D-18 to D-22 have rows): the splitter stops and prints them; G-1b adds the row with status read from the section's "Status" line (stop if there is none).
   * **Site.** `mkdocs.yml` nav under Design keeps `Decisions: docs/Decisions.md`; the files are found by links alone (`scripts/docs/docs_site.py` already maps `docs/` into `docs/` of the site). `mkdocs build --strict` warns of pages in the docs dir that the nav omits: set `validation.nav.omitted_files: info` if it does (read `mkdocs.yml:42-45` for the key's place); do not list 111 files in the nav.
   * **Tool follow-up.** `scripts/generate/limits.cmake:430` writes `](decisions/D-109.md)`; regenerate `docs/Limits.md` (`cmake -P scripts/generate/limits.cmake`: read its header for arguments; `gate.limits` compares). `docs/Maintaining.md:265`: "`cat docs/decisions/D-<n>.md`". `docs/Maintaining.md:255` (the token measurement) is history: unchanged. `docs/Codemap.md` has no entry for markdown: regenerate and check `git diff --stat docs/Codemap.md` is empty or lines only.
-  * **Other documents' citations.** `grep -rn "Decisions.md" docs README.md CONTRIBUTING.md .github CLAUDE.md AGENTS.md` shows prose citations ("D-36 in `docs/Decisions.md`", CONTRIBUTING.md:290): each stays true because the index is in that file and names the decision's link; leave them. A citation by line number into Decisions.md (`Decisions.md:<n>`) is rewritten to the decision's file: the grep earlier found only docs/Design.md's prose at the cited text "with the decision in Decisions.md" (line 683), left as it is.
-  * **Cards and notes** in `docs/plan/*.md`, `docs/research/*.md` and `HANDOFF.md` cite `docs/Decisions.md:<range>` (read cold 2026-11-26: 16 in docs/plan and HANDOFF, 10 in docs/research/concurrent-access.md and threads-and-processes.md): `grep -rn "Decisions\.md:[0-9]" docs HANDOFF.md`; each such citation is rewritten to `docs/decisions/D-<n>.md` by hand (the range's decision is the heading above it in the old file; `git show main:docs/Decisions.md | sed -n <range>p` finds it). If more than 40 are found, stop (a split card for the citations). `docs/plan/G-guides.md` itself cites Decisions.md ranges (`docs/Decisions.md:11-26`, `30-132`): rewrite those too, to `docs/Decisions.md` "the index" or the file named.
+  * **Other documents' citations.** `grep -rn "Decisions.md" docs README.md CONTRIBUTING.md .github CLAUDE.md AGENTS.md` shows prose citations ("D-36 in `docs/Decisions.md`", CONTRIBUTING.md:290): each stays true because the index is in that file and names the decision's link; leave them. A citation by line number into Decisions.md (`Decisions.md:<n>`) is rewritten as a citation of the decision's file: the grep earlier found only docs/Design.md's prose at the cited text "with the decision in Decisions.md" (line 683), left as it is.
+  * **Cards and notes** in `docs/plan/*.md`, `docs/research/*.md` and `HANDOFF.md` cite `docs/Decisions.md:<range>` (read cold 2026-11-26: 16 in docs/plan and HANDOFF, 10 in docs/research/concurrent-access.md and threads-and-processes.md): `grep -rn "Decisions\.md:[0-9]" docs HANDOFF.md`; each such citation is replaced by hand with `docs/decisions/D-<n>.md` (the range's decision is the heading above it in the old file; `git show HEAD:docs/Decisions.md | sed -n <range>p` finds it). If more than 40 are found, stop (a split card for the citations). `docs/plan/G-guides.md` itself cites Decisions.md ranges (its preface and its index, by line): rewrite those too, to `docs/Decisions.md` "the index" or the file named.
 * **files**: `scripts/docs/split_decisions.py` (new), `docs/decisions/*.md` (111 new), `docs/Decisions.md`, `scripts/generate/limits.cmake`, `docs/Limits.md` (generated), `docs/Maintaining.md`, `mkdocs.yml`, `docs/plan/*.md`, `docs/research/*.md` and `HANDOFF.md` (citations), `tests/work/test_split_decisions.py` (new), `tests/work/CMakeLists.txt`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
   1. `git switch -c work/G-1b dev` (after G-1a has landed).
@@ -110,23 +110,25 @@ index (docs/Decisions.md:30-132).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI, with the `docs` workflow green (mkdocs `--strict` and `check_docs.py`); `ctest --preset default -R "gate\.(decisions|limits|links|codemap)|work\."` exit 0; the section count of step 2 equals `ls docs/decisions | wc -l`.
 * **stop if**: more than 10 anchors are unresolved or the count of step 2 differs from the files made; `mkdocs build --strict` fails on a link the splitter could not decide; the `docs` workflow was red on `main` before the card (read `gh run list --workflow docs --branch main --limit 1`); three failures on the same thing.
 * **docs**: no new D-number (D-159 is G-1a's); CHANGELOG as above; Roadmap: "Documents kept short" stays ⬜ with the line "G-1b done" (G-2 marks it 🟩).
+* **Organiser's answers** (2026-12-10, Claude, under the maintainer's "en iyi kararları ver"; open to Codex's review on the PR that adds this line):
+  * **The count.** Step 2's oracle and ACCEPT's count are read from the branch the card is cut from (`git show HEAD:docs/Decisions.md`, i.e. `dev` at the cut), not from `main`: `main` lags `dev` by the nightly promotion, so `main`'s 137 sections against `dev`'s 170 is the lag, not a loss. The card's "111 new files" and every other fixed count are the counts of 2026-11-26 and read as "one file per section". The rule that matters is unchanged: every `## D-<n>` section outside a fence becomes one file, none is dropped or merged (checked 2026-12-10: 170 sections on `dev`, no number twice), and `--check` proves the byte count. A section added to `dev` while the card runs is moved by running the splitter again before the squash.
 
 <a id="g-2"></a>
 ## G-2 - The Roadmap's finished items on a page of their own
 
 * **id**: G-2
 * **goal**: `docs/Done.md` holds every Roadmap item marked 🟩 (the detail of each, with its heading), `docs/Roadmap.md` holds what is left, and nothing that was written is lost.
-* **why**: the Roadmap is 1,565 lines and a card's author needs the part that is not finished; the "At a glance" table already says what is done in one row (docs/Roadmap.md:29-~75).
+* **why**: the Roadmap is 1,565 lines and a card's author needs the part that is not finished; the "At a glance" table already says what is done in one row (docs/Roadmap.md:31-~75).
 * **needs**: G-1b (both change `mkdocs.yml`; this card also states the Done page's place in the same pattern)
 * **size**: medium
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (ca57c1f)
 * **decided**:
-  * **What moves.** Whole items marked 🟩 in the detail sections, not in "At a glance": a bullet that begins `* 🟩 **` with its indented continuation, and a heading that begins `### 🟩` (for example `docs/Roadmap.md:637`) with everything to the next heading. A 🟨 item stays whole, with the text saying what is done and what remains (the maintainer's rule at docs/Roadmap.md:7-10). ✅ items already leave at a release (docs/Roadmap.md:24-26): the Done page is for 🟩 and is emptied of an item when it is released, as the Roadmap is.
+  * **What moves.** Whole items marked 🟩 in the detail sections, not in "At a glance": a bullet that begins `* 🟩 **` with its indented continuation, and a heading that begins `### 🟩` (for example `docs/Roadmap.md:631`) with everything to the next heading. A 🟨 item stays whole, with the text saying what is done and what remains (the maintainer's rule at docs/Roadmap.md:7-9). ✅ items already leave at a release (docs/Roadmap.md:24-26): the Done page is for 🟩 and is emptied of an item when it is released, as the Roadmap is.
   * **Where.** `docs/Done.md`, title `# Done, not yet released`, the preface "Items of the Roadmap marked 🟩: on `main` and verified, not in a published version. Each keeps the heading it had; the Roadmap's row in "At a glance" links here", then the moved items grouped under the heading they came from (`## <Roadmap's ## or ### heading>` then the item). The order inside is the Roadmap's order.
   * **What stays in the Roadmap.** "At a glance" keeps every row (it is the whole list in one table); a 🟩 row's last cell gains a link to the item's anchor on the Done page when the cell has none. In place of a moved item the Roadmap keeps nothing (the row says where it went). The "Marks" paragraph (docs/Roadmap.md:24-26, read it first: it says now that a ✅ item "moves to the CHANGELOG at the next release and leaves this page; until then it stays here, marked") gains the sentence: "An item marked 🟩 moves to docs/Done.md in the same commit; one marked ✅ moves to the CHANGELOG at the next release and leaves".
   * **A mover that can be rerun.** `scripts/docs/move_done.py [--check] [<roadmap> <done>]` (defaults `docs/Roadmap.md`, `docs/Done.md`; stdlib; idempotent: a second run moves nothing; with `--check` it exits 1 when a 🟩 item is still in the Roadmap). It is not wired into `scripts/work/work.py`: it is run by hand when an item turns 🟩 (the Roadmap's own rule moves it in the same commit as the mark); a line in docs/Maintaining.md under "Working habits" says so.
-  * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1514-1523`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed is rewritten to the new line numbers by `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
+  * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1207-1216`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed gets the new line numbers from `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
 * **files**: `scripts/docs/move_done.py` (new), `tests/work/test_move_done.py` (new), `docs/Done.md` (new), `docs/Roadmap.md`, `tests/work/CMakeLists.txt`, `mkdocs.yml` (nav: after the `Roadmap` entry, whichever group holds it: `grep -n Roadmap mkdocs.yml`; add `Done: docs/Done.md` beside it, same indent), `docs/Maintaining.md`, `docs/plan/*.md` and `HANDOFF.md` (citations), `CHANGELOG.md`.
 * **steps**:
   1. `git switch -c work/G-2 dev`.
@@ -139,13 +141,15 @@ index (docs/Decisions.md:30-132).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `python scripts/docs/move_done.py --check` exit 0; `ctest --preset default -R work.move_done` exit 0.
 * **stop if**: an item marked 🟩 has a part that another item cites by heading and the heading is gone; more than 40 citations; three failures on the same thing.
 * **docs**: no D-number; CHANGELOG as above; Roadmap: "Documents kept short" 🟩 (its heading text: "Documents kept short.").
+* **Organiser's answers** (2026-12-10, Claude, under the maintainer's "en iyi kararları ver"):
+  * **138 citations, not 40.** The limit was set for a hand rewrite. The rewrite is done by a script instead, from the mover's own line map: each old Roadmap line is known to have gone to a line of `docs/Roadmap.md` or `docs/Done.md`, so `docs/Roadmap.md:a-b` becomes the file and range those lines now hold (a range split across both files names the file that holds most of it, and the worker lists those). No citation is pointed at a new text: one that was stale before the move stays exactly as stale. Proof: `ready.py` over every open card gives no `cites:` failure that it did not give on `dev` before the card, and the script prints `<n> citations rewritten, <m> split`.
 
 <a id="g-3"></a>
 ## G-3 - "Start here" in C, and the gate that keeps every such page true
 
 * **id**: G-3
 * **goal**: `docs/start/c.md` takes a reader from the build to `explain()` in C in under 100 lines, every code block in it is a file that is built and run by a test, and `gate.start` fails when a page's block and its file differ.
-* **why**: Design.md, Decisions.md and API.md are 11,000 lines between them; the Guide is 1,700. A newcomer needs the one path that works, and a page whose code is not tested rots (docs/Roadmap.md:942-947).
+* **why**: Design.md, Decisions.md and API.md are 11,000 lines between them; the Guide is 1,700. A newcomer needs the one path that works, and a page whose code is not tested rots (docs/Done.md:180-185).
 * **needs**: G-1b (D-160 is a file in `docs/decisions/`; the nav lines are the same ones G-1b and G-2 edit)
 * **size**: medium
 * **version**: 2.6.0
@@ -165,7 +169,7 @@ index (docs/Decisions.md:30-132).
   4. Write `examples/c/start.c` (at most 40 lines, C89, regions 1 to 5 as the page's headings 2 to 5 need) from `explain_demo.c`. Build and run: `cmake --preset default && cmake --build --preset default --target start && ctest --preset default -R "example\.start$"`; record the output into `examples/c/start.expected` (strip no line; the example prints no time or path that varies, else the example is changed so it does not).
   5. Write `docs/start/c.md` by the form above. The first line after the title: "Five minutes, from the build to a value and the reason it has that value. Everything here runs: the code is `examples/c/start.c`."
   6. Register `gate.start`; `ctest --preset default -R "gate\.start"` exit 0. See it fail once: change one character in a region of the example, run, restore.
-  7. Add the nav group "Start here" (`mkdocs.yml`, before Guide) with `C: docs/start/c.md`; the README and Guide lines; D-160; CHANGELOG "## 2.3.0 — unreleased" "### Added": "`docs/start/c.md`, a page from the build to `explain()` in C, its code tested, and `gate.start` (G-3, D-160)"; Roadmap: item `**"Start here", one page a language.**` (`docs/Roadmap.md:942`, now ⬜) is 🟨 (C done; C++, Rust, Python are G-4 to G-6): rewrite its marker, keep the text.
+  7. Add the nav group "Start here" (`mkdocs.yml`, before Guide) with `C: docs/start/c.md`; the README and Guide lines; D-160; CHANGELOG "## 2.3.0 — unreleased" "### Added": "`docs/start/c.md`, a page from the build to `explain()` in C, its code tested, and `gate.start` (G-3, D-160)"; Roadmap: item `**"Start here", one page a language.**` (`docs/Done.md:180`, now ⬜) is 🟨 (C done; C++, Rust, Python are G-4 to G-6): rewrite its marker, keep the text.
   8. `python -m mkdocs build --strict 2>&1 | tail -n 20` (where installed); format, codemap, apiref, ACCEPT.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start|example\.start|work\.start"` exit 0.
 * **stop if**: no function the example needs is in the Guide's section 2 or `explain_demo.c`; the example's output varies between runs; three failures on the same thing.
@@ -251,7 +255,7 @@ index (docs/Decisions.md:30-132).
 
 * **id**: G-7
 * **goal**: the Guide has a "Recipes" section with two recipes whose code is tested: each reload's events as OpenTelemetry log records, and a report as the input to an OPA (Rego) policy and to a CUE check about values per profile.
-* **why**: the fingerprint as a resource attribute is in the Guide (docs/Guide.md:1286-1296); the other two halves of the item remain (docs/Roadmap.md:938-941). A recipe is a page of someone else's tool's syntax: the library gives no code for it (no tracing SDK, no policy engine is a dependency).
+* **why**: the fingerprint as a resource attribute is in the Guide (docs/Guide.md:1286-1296); the other two halves of the item remain (docs/Roadmap.md:780-782). A recipe is a page of someone else's tool's syntax: the library gives no code for it (no tracing SDK, no policy engine is a dependency).
 * **needs**: G-2 (the mover), G-3 (the markers and `gate.start`)
 * **size**: medium
 * **version**: 2.6.0
@@ -269,7 +273,7 @@ index (docs/Decisions.md:30-132).
   3. See it fail: run it; the failure names the missing file. Write `report.rego` and `report.cue`; both tests pass where `opa` and `cue` are installed (`opa version`, `cue version`); on a machine without them record in the commit message that the two were not run, and CI will not run them either (see decided).
   4. Write `examples/c/recipe_otel.c`; build and run; its output is a JSON line per event; the expect regex proves `"configforge.event"` is in it.
   5. Write the Guide section; extend `scripts/check/start.py`'s walk; `ctest --preset default -R "gate\.start|recipes|example.*recipe"` exit 0; `gate.codespell` and `gate.links` on the new files.
-  6. CHANGELOG "## 2.3.0 — unreleased" "### Added" (G-7); Roadmap `**Recipes, not code**` (`docs/Roadmap.md:938`, now 🟨) becomes 🟩 and its parenthesis about the fingerprint recipe is deleted as done; then `python scripts/docs/move_done.py` (G-2).
+  6. CHANGELOG "## 2.3.0 — unreleased" "### Added" (G-7); Roadmap `**Recipes, not code**` (`docs/Roadmap.md:780`, now 🟨) becomes 🟩 and its parenthesis about the fingerprint recipe is deleted as done; then `python scripts/docs/move_done.py` (G-2).
   7. Format, codemap, apiref, ACCEPT.
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate\.start|example.*recipe"` exit 0; `ctest -R recipes` exit 0 where `opa` and `cue` are installed, "skipped" printed where they are not.
 * **stop if**: `secrets.c` cannot be reduced to a program that writes the two reports without a library change; the log-record mapping needs a field `cf_log_event` does not carry (read `cf_log.h`: the card is split instead of the library changed); three failures on the same thing.
@@ -280,7 +284,7 @@ index (docs/Decisions.md:30-132).
 
 * **id**: G-8
 * **goal**: the documentation site has a page `playground.html` where a reader pastes a contract and a file, presses a button, and sees `explain()` and the provenance, the library running as WebAssembly in the browser, nothing installed.
-* **why**: "Being found" (docs/Roadmap.md:906-915): a newcomer sees why a value is what it is before they install anything. A WebAssembly build exists (tier 2, D-55, `cmake/toolchains/wasm32-wasi.cmake`, `verify -DEXTRA=wasm` at `scripts/verify.cmake:695-724`); it runs the unit tests under Node, never in a browser.
+* **why**: "Being found" (docs/Roadmap.md:748-757): a newcomer sees why a value is what it is before they install anything. A WebAssembly build exists (tier 2, D-55, `cmake/toolchains/wasm32-wasi.cmake`, `verify -DEXTRA=wasm` at `scripts/verify.cmake:695-724`); it runs the unit tests under Node, never in a browser.
 * **needs**: G-1b (D-162 is a file), G-3 (the page's example text is the C start page's contract)
 * **size**: large (a build, an in-memory entry point, a page, a workflow change)
 * **version**: 2.6.0
@@ -314,7 +318,7 @@ index (docs/Decisions.md:30-132).
 
 * **id**: G-9
 * **goal**: one small open-source daemon's configuration code is replaced by this library in a local fork, and what that showed is written as findings, each a fix or an idea in the Roadmap.
-* **why**: every example here was written for the library (docs/Roadmap.md:754-759); a real program shows what the Guide does not.
+* **why**: every example here was written for the library (docs/Roadmap.md:689-694); a real program shows what the Guide does not.
 * **needs**: nothing (G-3 helps: its page is the first thing the port follows)
 * **size**: large (a port of unfamiliar code; the card stops at ~60 turns and splits)
 * **version**: 2.3.0
@@ -345,7 +349,7 @@ index (docs/Decisions.md:30-132).
 
 * **id**: G-9-m
 * **goal**: the ported daemon is published and the findings are written up where people read them.
-* **why**: the Roadmap's "done" is "the change is published with what it found" (docs/Roadmap.md:758-759); publishing is the maintainer's.
+* **why**: the Roadmap's "done" is "the change is published with what it found" (docs/Roadmap.md:693-694); publishing is the maintainer's.
 * **needs**: G-9
 * **size**: small (the maintainer's own steps)
 * **version**: 2.3.0
@@ -370,3 +374,91 @@ index (docs/Decisions.md:30-132).
 * **accept**: the link resolves (`ctest -R gate.links`).
 * **stop if**: the upstream's licence forbids a published fork carrying the change (read the licence file first).
 * **docs**: Roadmap "Used by a program not written for it." 🟩.
+
+<a id="g-10"></a>
+## G-10 - The market research's remainder: the rows marked "(unconfirmed)" read on the tools' own pages
+
+* **id**: G-10
+* **goal**: every "(unconfirmed)" mark in `docs/Market.md` is replaced by what the tool's own repository or site says, with the day it was read, or is kept with the reason the page could not be read; confdiff's licence and features are read from its repository and written down.
+* **why**: `docs/Roadmap.md`, "Market research before the next step": "Left: confdiff's real features and licence, and the rows marked unconfirmed." The page says fields 1, 3 and 5 look open; that claim stands on rows that "come from memory or secondary pages" (`docs/Market.md`, the third paragraph), and `gen build` and its documents (Y-24, Y-31) will make claims against these tools.
+* **needs**: nothing
+* **size**: medium (about 45 tools read one by one; the work is reading, not writing)
+* **version**: 2.2.0
+* **status**: open
+* **decided**:
+  * **What is read, and where.** For a tool with a repository on GitHub: `gh api repos/<owner>/<repo> --jq '{license: .license.spdx_id, archived: .archived, pushed: .pushed_at}'` and `gh api repos/<owner>/<repo>/releases/latest --jq '.tag_name + " " + .published_at'` (a repository with no release answers 404: use `pushed`). The owner and repository come from the tool's own site or documentation, never from memory; where the licence file and GitHub's answer differ (`NOASSERTION`, a dual licence), the licence file is read and quoted by its name. For a tool that is not on GitHub or is a service (AWS Config, AppConfig, LaunchDarkly, Azure App Configuration and the like): the vendor's own page for its licence or price model (`commercial`, with the page's address) and its status. A page that cannot be read after one try (an error, a login wall, a block) leaves the cell as it is, with `(unconfirmed: <why>)`; no second try, no guess.
+  * **What "active" says**: `yes, <tag or "push"> of <date>` when the latest release or, with none, the latest push is within 365 days of the day of reading; `no, last release <date>` when older; `archived` when the repository is archived; `discontinued` only where the vendor says so. The day of reading is `date -u +%F`, written once per section under its heading: "Read on <date>: licence from the repository's licence file, activity from the latest release or push."
+  * **The cells.** The Tool cell becomes a link to the repository or site the facts were read from, as the dyff and diffx rows are; the License cell the SPDX name or the vendor's word; the Active cell as above. The "Fields" column is not touched. A sentence "License and activity are unconfirmed for all rows" under a heading is replaced by the "Read on" line when every row of the table was read.
+  * **confdiff**: its repository is found from the page the row links (`https://zeli.app/story/49464310`) and the package listings; its LICENSE file and README are read. The paragraph under "Semantic diff" gains: its licence by the file's name, its formats, and a yes or no, each with the README line that says so, for: units compared as values, ranges or a contract, secrets compared by digest, provenance of a value (which layer it came from), and pull request output beyond redaction. If it has a command line option or a document for any of those, it is quoted by name.
+  * **diffx** (the "To check before building" list): the repository's README and a search of its tree at the latest tag for the words `unit`, `schema` and `secret` (`gh api repos/<owner>/<repo>/git/trees/<tag>?recursive=1` for the file list, then each source file read by `gh api repos/<owner>/<repo>/contents/<path>?ref=<tag>`, or a clone into the scratchpad); the result is one sentence replacing "no support for units, schema or secrets is mentioned there, so check the source".
+  * **The studies** (the "How large the problem is" lines marked unconfirmed: the paper's own wording, the parameter counts, and the items of "To check before building" about papers and the SRE book): read where the paper is free to read (arXiv, the authors' page); a paywalled one stays "(unconfirmed: paywalled)". Numbers are copied as the paper writes them, never recomputed.
+  * **If a reading changes a field's rating** (for example confdiff does cover units), the field's paragraph under "Five fields, and how open each is" is corrected to say so in plain words, and the change is named in the card's notes. Strategy ("Where the project stands") is the maintainer's and is not edited; a finding that contradicts it is written under notes and in the report.
+  * **The list "To check before building"** is replaced by what remains unconfirmed after the reading, or removed with its heading when nothing does.
+* **files**: `docs/Market.md`; last: `docs/Roadmap.md`, `CHANGELOG.md`, `docs/Codemap.md` (generated).
+* **steps**:
+  1. `git switch -c work/G-10 dev`. `grep -n "unconfirmed" docs/Market.md > "$SCRATCH/market-before.txt"` (the scratch directory outside the tree) and `grep -c unconfirmed docs/Market.md` (57 at the time of writing).
+  2. Read the tools one section at a time, in the page's order (configuration languages, policy, semantic diff, stores, flags, drift, secrets, "why is this value", embedded), writing each row as decided; save each answer of `gh api` in the scratch directory, not in the tree. Commit after each section: `G-10: Market.md, <section> read on its own pages`.
+  3. confdiff, diffx and the studies as decided.
+  4. **See it fail**: `ctest --preset default -R "gate.codespell"` and `python scripts/check/check_docs.py` on the edited page exit 0; then put a made-up word into one cell, see `gate.codespell` name it, remove it. (There is no test of the facts: a reader checks them against the addresses in the page; the card's report lists any row left unconfirmed and why.)
+  5. `grep -c unconfirmed docs/Market.md`: every remaining mark has a reason after it.
+  6. `docs/Roadmap.md`: the sentence "Left: confdiff's real features and licence, and the rows marked unconfirmed." becomes "Done on <date> (G-10): ..." with the count of rows still unconfirmed, and the item's mark (🟨) becomes 🟩 only when none is left. `CHANGELOG.md`. Format, codemap last; ACCEPT.
+* **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate.codespell|gate.codemap"` exit 0; `python scripts/check/check_docs.py` exit 0; no cell reads "(unconfirmed)" without a reason.
+* **stop if**: neither `gh` nor a page fetch can reach any tool's site (nothing to read: report the error and stop); a finding that makes a claim of the Roadmap or of `docs/Compliance.md` false (report it, do not edit them); three failures of the same step.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Changed": "`docs/Market.md`: licence and activity of the tools read on their own pages (G-10)"; `docs/Roadmap.md` as step 6.
+* **notes**: empty.
+
+<a id="g-11"></a>
+## G-11 - A Guide section "Small files", and what the CBOR writer does and does not promise
+
+* **id**: G-11
+* **goal**: `docs/Guide.md` has a subsection "Small files" in section 8 that says when to leave a file uncompressed, when to compress its text and why not to compress CBOR, with sizes measured on this repository's own files, and says exactly what `convert --to cbor` writes; a test holds the CBOR statements.
+* **why**: `docs/research/compression.md` section 8.5 item 5: "document, do not build": below about 100 bytes CBOR or the image with no compression, above compress the text, do not compress CBOR for a gain; and the question whether `convert --to cbor` writes RFC 8949's deterministic form, which Y-20's "digest of the uncompressed bytes" may rely on. The writer's own comment answers it: it does not (`lib/serialize/src/cbor.c`, the comment above `cbor_enc`: maps and arrays have an indefinite length and the keys are in the walk's order, "not deterministic encoding's").
+* **needs**: Y-20, Y-48
+* **size**: small
+* **version**: 2.3.0
+* **status**: open
+* **decided**:
+  * **Where**: a subsection `### Small files` in `docs/Guide.md`, after "### Compressed input" and before `## 9. Secrets` (find them with `grep -n "^### Compressed input\|^## 9" docs/Guide.md`).
+  * **What it says**, in this order, in the house style (short sentences, no table of options):
+    1. A compressed file has a fixed cost: gzip adds 18 bytes around the data; a zstd frame adds a 4-byte magic, a frame header of at least 2 bytes, 3 bytes per block and an optional 4-byte checksum (`docs/research/compression.md`, section 8.4, "Frame overhead", from RFC 1952 and RFC 8878; Y-20 writes the checksum). For a file of a few dozen bytes the output is larger than the input.
+    2. The measured sizes: the table of `docs/research/compression.md` section 8.6 (Y-48) by size class, copied as the three or four numbers that matter (the smallest class where gzip and zstd stop being larger than the text, and CBOR's size against text). The Guide gives the crossover Y-48 measured, in bytes, and the day and the corpus ("this repository's own files, 2026-..."). It does not repeat the research's "about 100 bytes" if the table says otherwise.
+    3. So: under the crossover, write the file as it is, or as CBOR (`configforge codec convert app.toml --to cbor`) or as an image (`cf_image_write`), with no compression. Over it, compress the text; gzip is what every tool opens, zstd is faster and takes a dictionary (Y-23-m); a program that reads both through this library takes both. Do not compress CBOR: the measured gain is nothing or negative (Y-48's CBOR + zstd column says which).
+    4. **What the CBOR writer promises** (read from `lib/serialize/src/cbor.c`, the writer's comment and `cbor_put_head`, `cbor_put_real`): integers and floats in the shortest form that holds them (RFC 8949 section 4.1, preferred serialization), maps and arrays of indefinite length (`BF ... FF` and `9F ... FF`), keys in the order the document has them. So the same document gives the same bytes on every run, but it is not RFC 8949's core deterministic encoding (section 4.2, which asks for definite lengths and keys sorted by their bytes): two documents with the same content and keys in another order give different bytes. A digest of the file is therefore not a digest of the content; for an identity of the content the Guide names `cf_fingerprint` (its paragraph is found with `grep -n "cf_fingerprint(cfg)" docs/Guide.md`: FNV-1a over every key, type and value).
+  * **Test** (written first): in `tests/codec/convert.cmake`, inside the existing `if(CBOR)` block after the case that compares `a.cbor` with `piped.cbor`: (a) the first byte of `a.cbor`, read with `file(READ "${WORK}/a.cbor" head HEX LIMIT 1)`, is `bf` (a top-level map of indefinite length; the file `a.json` is an object); (b) two files `ord1.json` = `{"a":1,"b":2}` and `ord2.json` = `{"b":2,"a":1}` converted to `ord1.cbor` and `ord2.cbor` differ (`cmake -E compare_files` exits non-zero). Each has a message that names the Guide sentence it holds: `cbor: the Guide says maps are indefinite-length` and `cbor: the Guide says key order is kept`. If a later card makes the writer deterministic, these two cases and the Guide paragraph change together.
+  * **Stays out**: a deterministic CBOR writer (a code change with its own decision: see notes); packed CBOR, Ion 1.1, FlatBuffers, Cap'n Proto, MessagePack and BSON as alternatives (the research says no).
+* **files**: `docs/Guide.md`, `tests/codec/convert.cmake`; last: `CHANGELOG.md`, `docs/Codemap.md` (generated).
+* **steps**:
+  1. `git switch -c work/G-11 dev` (after Y-20 and Y-48 have landed).
+  2. Test first: the two cases in `tests/codec/convert.cmake`. `cmake --build build && ctest --preset default -R codec.convert` exit 0 (they describe what the writer does today).
+  3. **See that the test can fail**: change `bf` to `a2` in case (a), see `codec.convert` fail with the message, put it back.
+  4. Write the Guide subsection as decided, with Y-48's numbers; each number carries its source (`docs/research/compression.md` section 8.6).
+  5. `python scripts/check/check_docs.py`; `ctest --preset default -R "gate.codespell|codec.convert"` exit 0; format; codemap last; ACCEPT.
+* **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "codec.convert|gate.codespell"` exit 0; every size in the new subsection appears in `docs/research/compression.md` section 8.6.
+* **stop if**: Y-48's table is not in `compression.md` (the card waits for it: do not use the research's 100 bytes as a measured figure); `cbor.c` no longer has the indefinite-length writer (read the new writer and write what it does); three failures of the same step.
+* **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`docs/Guide.md` \"Small files\": when to compress a small file, and what the CBOR writer promises, held by `codec.convert` (G-11)". `docs/research/compression.md` section 8.5 item 5: one sentence at its end, "Answered by G-11: the writer is the preferred serialization with indefinite-length containers, not the core deterministic form."
+* **notes**: TO DECIDE (maintainer), from `docs/research/compression.md` 8.5 item 5: whether `convert --to cbor` should have an option for RFC 8949 section 4.2's core deterministic form (definite lengths, keys sorted bytewise), so that a digest of the file is a digest of the content. Options: (a) no, document only (this card); (b) `--canonical`, which needs a buffering pass in the writer (the sink writes in one pass today, `cbor.c`) and a decision; (c) deterministic by default (changes every CBOR output: refused by the 1.x promise unless the maintainer says so). Not built by this card.
+
+<a id="g-12-m"></a>
+## G-12-m - Being found: a comparison page, a terminal recording, two articles, and the posts (parked)
+
+* **id**: G-12-m
+* **goal**: an honest comparison page of ConfigForge with libconfig, inih, toml++, figment and .NET's `GetDebugView` is on the documentation site, a short terminal recording is in the README, two articles (why a value is what it is; a C89 YAML reader that passes all of yaml-test-suite) are written, and the maintainer has posted them where the C, C++, Rust and embedded communities and the curated lists read.
+* **why**: `docs/Roadmap.md`, "Being found": only the playground is carded (G-8); the rest of the item ("An honest comparison page ...; a short terminal recording; two articles ...; then the C, C++, Rust and embedded communities and the curated lists") had no card. Posting, accounts and what is said in the maintainer's name are the maintainer's.
+* **needs**: G-3, G-8, L-15b
+* **size**: medium (the page, the recording and the drafts; posting is the maintainer's)
+* **version**: 2.6.0
+* **status**: parked: not now
+* **Resume plan** (preparation only until the maintainer opens the card):
+  * **Start when.** The maintainer says which venues and which of the two articles first, and that the playground (G-8) is live.
+  * **Prepare in the repository.** The comparison page `docs/Comparison.md` (name to be confirmed when the card opens) from the numbers of `docs/Performance.md` and `bench/compare` (L-15a, L-15b: what is measured, with the libraries' versions) and from each library's own documentation read for the features compared (what each reads, whether it explains a value's origin, its licence and last release, as G-10 reads them); drafts of the two articles in `docs/articles/` as Markdown, each claim linked to a test, a number or a gate; the recording made with a tool the maintainer names, with the commands written out so it can be made again.
+  * **Record to close.** Each venue, the date and the address of the post, written by the maintainer; a venue that declined is recorded as declined.
+* **decided**:
+  * Not decided: the page's name and place in `mkdocs.yml`; the recording tool; the venues. **TO DECIDE (maintainer)**: those three, when the card opens.
+  * The page says where another library is better (a smaller footprint, a longer history, a different grammar): honesty is the point of the card, and every sentence about another library cites the page it was read from, with the day.
+  * Written in the project's voice, as every document here.
+* **files**: none by an agent now; known so far: `docs/Comparison.md` (new), `docs/articles/` (new), `mkdocs.yml`, `README.md` (the recording), `docs/Roadmap.md`.
+* **steps**: written when the card opens.
+* **accept**: the page builds (`mkdocs build --strict` where mkdocs is installed) and passes `check_docs.py`; each article draft has every claim linked; the maintainer's record of the posts.
+* **stop if**: a library the page compares has changed its licence or its features since the day read (reread it first); the maintainer prefers no comparison page: drop and record as dropped.
+* **docs**: `docs/Roadmap.md`, "Being found": 🟩 when the playground is live and the articles are published.
+* **notes**: empty.

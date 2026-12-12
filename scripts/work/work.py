@@ -247,7 +247,17 @@ def cmd_verify(a):
     # The last release, so that verify's abi step has a tag to compare with.
     base = ""
     rc, out = capture(
-        ["git", "describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD"]
+        [
+            "git",
+            "describe",
+            "--tags",
+            "--abbrev=0",
+            "--match",
+            "v*",
+            "--exclude",
+            "v*-rc.*",
+            "HEAD",
+        ]
     )
     if rc == 0:
         base = out.strip()

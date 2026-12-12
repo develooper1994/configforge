@@ -250,6 +250,52 @@ if(TARGET configforge_doctor)
   endif()
 endif()
 
+# Compressed input by the program's own zlib (Y-14): a composed codec
+# whose repair inflates. zlib is the program's, never the library's, so
+# the example uses system zlib except in MSan builds. Those may opt in to
+# an instrumented static archive; never fall back to an uninstrumented one.
+if(CF_WITH_TOML AND CF_WITH_COMPOSE)
+  set(inflate_zlib "")
+  if(CF_SANITIZE_MEMORY)
+    if(CF_MSAN_ZLIB_PREFIX)
+      set(zlib_archive "${CF_MSAN_ZLIB_PREFIX}/lib/libz.a")
+      set(zlib_include "${CF_MSAN_ZLIB_PREFIX}/include")
+      if(NOT EXISTS "${zlib_archive}" OR NOT EXISTS "${zlib_include}/zlib.h")
+        message(FATAL_ERROR "CF_MSAN_ZLIB_PREFIX lacks the static zlib install")
+      endif()
+      add_library(cf_msan_zlib STATIC IMPORTED)
+      set_target_properties(
+        cf_msan_zlib
+        PROPERTIES IMPORTED_LOCATION "${zlib_archive}"
+                   INTERFACE_INCLUDE_DIRECTORIES "${zlib_include}")
+      set(inflate_zlib cf_msan_zlib)
+    endif()
+  else()
+    find_package(ZLIB)
+    if(ZLIB_FOUND)
+      set(inflate_zlib ZLIB::ZLIB)
+    endif()
+  endif()
+  if(inflate_zlib)
+    add_executable(inflate inflate.c)
+    target_link_libraries(inflate PRIVATE configforge ${inflate_zlib})
+    target_compile_definitions(
+      inflate
+      PRIVATE INFLATE_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data/app.toml.gz")
+    set_target_properties(
+      inflate
+      PROPERTIES C_STANDARD 90
+                 C_STANDARD_REQUIRED ON
+                 C_EXTENSIONS OFF)
+    configforge_apply_warnings(inflate)
+    configforge_apply_analysis(inflate)
+    example_expect(inflate ${CMAKE_CURRENT_BINARY_DIR}/inflate-run
+                   "server.port = 8080")
+  else()
+    message(STATUS "usable zlib not found: examples/c/inflate.c is skipped")
+  endif()
+endif()
+
 # A Windows application, its user's settings and the administrator's
 # policy, both in the Registry. Built everywhere; its output is checked
 # where there is a Registry to read.

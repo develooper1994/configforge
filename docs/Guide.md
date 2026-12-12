@@ -973,6 +973,31 @@ binding and `gen build --extensions` use.
 C++ has `Builder::fileWithOptions(name, rank, path, "include,import", root, maxDepth)`
 and Rust `Builder::file_with(..., "include,import", root, max_depth)`.
 
+### Simple expressions
+
+With the `expr` extension on (`cf_extensions_parse("expr", ...)`, `CF_EXT_EXPR`, or a
+file named `app.cfx.toml`) a string value that holds `${= expression}` is evaluated, so
+the file stays valid TOML, JSON or YAML:
+
+```toml
+port = "${= 8000 + 80}"                              # the integer 8080
+url  = "http://${host}:${= ${base.port} + 80}/"      # a text
+```
+
+* **What it knows.** Integers, reals, texts in single quotes (a doubled quote writes
+  one), parentheses, unary `-` and `+ - * /` with the usual precedence. `+` joins two
+  texts. No functions, loops or conditions: for more, use CUE, Pkl, Jsonnet or Dhall in
+  front of the library.
+* **Types.** int and int give int (`7 / 2` is refused, `7.0 / 2` is 3.5); an int and a
+  real give a real; a text and a number are refused (`cannot add text and int`).
+  A value that is only one expression is typed by the key's definition.
+* **Bounds.** `expr_max_ops` (256 by default, 0 unlimited) bounds the operations of one
+  expression; overflow, division by zero and a non-finite real are `CF_E_CONVERT`, with
+  the reason `expression`, the key, the place and the column. A sensitive key's error
+  quotes nothing.
+* **Off by default.** Without the extension a `${=` is read as before: a reference to a
+  key `=...`, refused by the key rules. `$${=` is a literal.
+
 ### Files in another encoding
 
 Inside the library every text is UTF-8 (D-108). A file written in another
@@ -1071,6 +1096,37 @@ belongs to the program, is not checked. XML is read by the encoding it
 declares, and the binary formats check the text strings they hold. The
 contents of a secrets or credentials directory are opaque bytes the
 library never parses or prints, and are not checked.
+
+### Compressed input
+
+ConfigForge links no compressor. A program that has zlib reads a `.toml.gz`
+with the recipe above: a composition whose repair inflates. The repair
+receives the compressed bytes in `in`, which are not text, and lends the
+inflated text in `out` until the decode returns; the TOML codec reads it.
+`examples/c/inflate.c` is the whole program, run by the suite where zlib
+is found.
+
+```c
+static cf_bool gz_repair(void* ctx, const cf_blob* in, cf_blob* out,
+                         cf_error* err) {
+    /* inflateInit2(&zs, 16 + MAX_WBITS) reads gzip framing; inflate into
+       a buffer kept in ctx, and stop with cf_error_set past your limit */
+    ...
+    out->p = (const char*)text;
+    out->n = used;
+    return CF_TRUE;
+}
+```
+
+Make and register the codec as for `json5+braces`, with `base` set to
+`cf_codec_by_name("toml")` and a name such as `toml+gzip`, and pass that
+name to `cf_builder_document` with the file's bytes.
+
+The limit on the inflated size is your program's: the example uses 1 MiB
+because it is the program's bound, not the library's. The composed codec
+is named only, so it is never chosen from content, and read only. It
+shares no bound with anything else. `lib/compress` (Y-15a) is planned as
+the layer that detects compressed input and bounds it.
 
 ## 9. Secrets
 
@@ -2096,6 +2152,24 @@ The image carries values, not the child's contract. The child's
 definitions determine policies such as `CF_RESTART` and sensitivity.
 This handoff is a copy, not shared pages or a live link. Use trusted
 paths and non-secret values; do not treat an image as encryption.
+
+### Tell workers of a swap
+
+Set `swapped` (and `swapped_user`) in `cf_live_options`. The library calls
+it on the driving thread after every swap and rollback, with the new
+generation and both snapshots, so the program can post a closure to each
+of its workers. The two snapshots are lent for the call only: a worker
+that reads the configuration later takes its own with `cf_live_get` and
+frees it with `cf_config_free`. Inside the function the program may call
+`cf_live_get` and `cf_live_generation`. A driving call is refused:
+`cf_live_poll`, `cf_live_wait`, `cf_live_reload`, `cf_live_approve`,
+`cf_live_rollback` and `cf_live_commit` with `CF_LIVE_FAILED` and
+`CF_E_POLICY`; `cf_live_reject` does nothing; `cf_live_confirm` returns
+`CF_FALSE`. `cf_live_close`, `cf_live_status_get` and any other call into
+the same handle must not be made from it, and are not checked. A worker
+that needs the very snapshot it was told of takes its reference with
+`cf_live_get` inside the function and posts that; one taken later may be
+of a newer generation.
 
 The application still owns when requests take snapshots, when to reload,
 which settings need a worker restart, and which files or handles reach a

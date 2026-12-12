@@ -1337,10 +1337,11 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 #if CF_WITH_EMIT
 
 typedef struct yaml_enc {
-    cf_sink*      out;
-    int           depth; /* containers open, the top-level one included */
-    unsigned char is_seq[CF_MAX_DEPTH + 1];
-    unsigned char empty[CF_MAX_DEPTH + 1]; /* opened, nothing in it yet */
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
+    cf_sink*        out;
+    int             depth; /* containers open, the top-level one included */
+    unsigned char   is_seq[CF_MAX_DEPTH + 1];
+    unsigned char   empty[CF_MAX_DEPTH + 1]; /* opened, nothing in it yet */
 } yaml_enc;
 
 /* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
@@ -1422,12 +1423,37 @@ static void yaml_key(cf_sink* out, const char* p, size_t n) {
     }
 }
 
+static cf_bool yaml_compact(const yaml_enc* e) {
+    return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
+}
+
+/* Compact (D-243): the document is one flow collection on one line. The
+   document's own bracket is written before its first member, so that an
+   empty document stays nothing at all. A member: a comma unless it is
+   the first, then its key and ": " in a mapping. */
+static void yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
+    if (e->depth == 1 && e->empty[1]) {
+        cf_sink_putc(e->out, e->is_seq[1] ? '[' : '{');
+    } else if (!e->empty[e->depth]) {
+        cf_sink_putc(e->out, ',');
+    }
+    e->empty[e->depth] = 0;
+    if (!e->is_seq[e->depth]) {
+        yaml_key(e->out, name, n);
+        cf_sink_puts(e->out, ": ");
+    }
+}
+
 /* Where a member starts: its indentation, its name or its dash. A
    container that had nothing in it yet is given its line break first,
    since until now it might have been written as {} or []. */
 static void yaml_lead(yaml_enc* e, const char* name, size_t n) {
     int i;
 
+    if (yaml_compact(e)) {
+        yaml_lead_flow(e, name, n);
+        return;
+    }
     if (e->depth > 1 && e->empty[e->depth]) {
         cf_sink_putc(e->out, '\n');
     }
@@ -1449,6 +1475,9 @@ static cf_bool yaml_enc_open(yaml_enc* e, const char* name, size_t n, cf_bool se
     }
     if (e->depth > 0) {
         yaml_lead(e, name, n);
+        if (yaml_compact(e)) {
+            cf_sink_putc(e->out, seq ? '[' : '{');
+        }
     }
     ++e->depth;
     e->is_seq[e->depth] = (unsigned char)(seq ? 1 : 0);
@@ -1473,7 +1502,9 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     (void)textual;
     (void)at;
     yaml_lead(e, name, n);
-    cf_sink_putc(e->out, ' ');
+    if (!yaml_compact(e)) {
+        cf_sink_putc(e->out, ' ');
+    }
     switch (v->type) {
     case CF_TYPE_NULL:
         cf_sink_puts(e->out, "null");
@@ -1492,7 +1523,9 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
         }
         break;
     }
-    cf_sink_putc(e->out, '\n');
+    if (!yaml_compact(e)) {
+        cf_sink_putc(e->out, '\n');
+    }
     return CF_TRUE;
 }
 
@@ -1501,6 +1534,13 @@ static cf_bool yaml_enc_end(void* ctx) {
 
     if (e->depth <= 0) {
         return CF_FALSE;
+    }
+    if (yaml_compact(e)) {
+        if (e->depth > 1 || !e->empty[1]) {
+            cf_sink_putc(e->out, e->is_seq[e->depth] ? ']' : '}');
+        }
+        --e->depth; /* no line feed after the root, as JSON's (D-242) */
+        return CF_TRUE;
     }
     if (e->depth > 1 && e->empty[e->depth]) {
         cf_sink_puts(e->out, e->is_seq[e->depth] ? " []\n" : " {}\n");
@@ -1531,7 +1571,8 @@ static cf_bool yaml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
 const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 "yaml",
                                 ".yaml;.yml",
-                                CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS,
+                                CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS |
+                                    CF_CODEC_COMPACT,
                                 yaml_decode,
                                 yaml_encoder,
                                 sizeof(yaml_enc),

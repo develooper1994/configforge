@@ -124,8 +124,28 @@ size_t lookup(const char* p, size_t n, bool, const LookupKey* keys, size_t nkeys
     return found;
 }
 
+#ifndef CFB_PARSE_ONLY
+// Print speed (D-167): yyjson_read outside the timer, then yyjson_write with no
+// flag (compact) of the document it holds, into the buffer it allocates.
+bool write(const char* p, size_t n, void (*begin)(), void (*end)(), WriteResult& out) {
+    yyjson_doc* doc = yyjson_read(p, n, 0);
+    if (!doc)
+        return false;
+    size_t len = 0;
+    begin();
+    char* s = yyjson_write(doc, YYJSON_WRITE_NOFLAG, &len);
+    end();
+    bool ok = s != nullptr;
+    if (ok)
+        cfb_count_written(out, s, len);
+    std::free(s);
+    yyjson_doc_free(doc);
+    return ok;
+}
+#endif
+
 const Adapter a = {"yyjson", "yyjson", "json", CFB_VERSION,
-                   parse CFB_LOOKUP_CALLBACK(lookup)};
+                   parse CFB_LOOKUP_CALLBACK(lookup) CFB_WRITE_CALLBACK(write)};
 Registrar     r(&a);
 
 } // namespace

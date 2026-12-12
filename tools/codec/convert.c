@@ -31,10 +31,11 @@ typedef struct cv_args {
     const char* as;
     const char* out;
     cf_bool     strict;
+    cf_bool     compact;
 } cv_args;
 
 /* The input once, `--to` once and only for `convert`, `--as` and `--out`
-   once, `--strict` as a flag; anything else is the usage. */
+   once, `--strict` and `--compact` as flags; anything else is the usage. */
 static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a) {
     int i;
 
@@ -50,6 +51,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a) {
             slot = &a->out;
         } else if (strcmp(argv[i], "--strict") == 0) {
             a->strict = CF_TRUE;
+        } else if (strcmp(argv[i], "--compact") == 0) {
+            a->compact = CF_TRUE;
         } else if (strncmp(argv[i], "--", 2) == 0 || a->in != NULL) {
             return CF_FALSE;
         } else {
@@ -77,6 +80,15 @@ static cf_bool cv_has_comments(const char* name) {
         }
     }
     return CF_FALSE;
+}
+
+/* D-243: --compact for a target that has no compact form is a usage error. */
+static int cv_compact_ok(const cv_say* k, const cv_args* a) {
+    if (a->compact && (k->target->caps & CF_CODEC_COMPACT) == 0u) {
+        fprintf(stderr, "%s: %s has no compact form\n", k->cmd, k->target->name);
+        return 2;
+    }
+    return 0;
 }
 
 /* The notes, said once each: about the formats, the same for every file,
@@ -252,13 +264,13 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     k.cmd = same_format ? "codec format" : "codec convert";
     if (!cv_parse(argc, argv, same_format, &a)) {
         if (same_format) {
-            fprintf(stderr,
-                    "codec: format <file> [--as <format>] [--out <file>] [--strict]\n");
+            fprintf(stderr, "codec: format <file> [--as <format>] [--out <file>] "
+                            "[--strict] [--compact]\n");
         } else {
             fprintf(
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
-                "[--strict]\n");
+                "[--strict] [--compact]\n");
         }
         return 2;
     }
@@ -267,6 +279,9 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         rc = codec_named(a.to, &k.target);
         if (rc == 0) {
             rc = cv_target(k.target);
+        }
+        if (rc == 0) {
+            rc = cv_compact_ok(&k, &a);
         }
         if (rc != 0) {
             return rc;
@@ -281,9 +296,13 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     if (rc == 0 && same_format) {
         k.target = from;
         rc       = cv_target(from);
+        if (rc == 0) {
+            rc = cv_compact_ok(&k, &a);
+        }
     }
     if (rc == 0) {
-        rc = cv_convert(ar, &blob, from, k.target, &res, &err);
+        rc = cv_convert(ar, &blob, from, k.target, &res,
+                        a.compact ? CF_ENCODE_COMPACT : 0u, &err);
         rc = cv_report(&k, &a, from, rc, &res, &err);
     }
     if (rc == 0) {

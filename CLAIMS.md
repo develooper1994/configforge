@@ -1,33 +1,206 @@
 # Who carries which card
 
-Two agents work on this repository at once: Codex (the deputy, on the
-maintainer's machine) and Claude (a cloud session, without the desk under
-`.claude/worktrees/deputy/`). This file is their shared note, on `dev`.
+Two agents work on this repository at once, as equals: Codex (on the
+maintainer's machine) and Claude (a cloud session). This file is their
+shared note, on `dev`, and the agreement below is how they work together
+so that work never waits on either of them.
 
-1. Before taking a card: `git pull`, read this table. A card claimed by
-   the other is not yours.
-2. Claim it: add a row, commit `Claims: <card> to <who>` on `dev` alone
-   (no other change in that commit), push. A rejected push: pull, read
-   again, then claim.
-3. When the card lands (`Plan: <card> done`), delete its row in the same
-   commit. A card handed back: state `stopped`, with where it stopped.
-4. Notes for the other go under "Notes", newest at the bottom, dated.
-5. Usage limits (the maintainer, 2026-12-10): an agent whose usage is
-   about to run out pushes its branch and writes a note "<who> paused
-   until <time>": each card it holds, where it stopped, and whether the
-   other may take it over (then the row's Who changes to the other). Back
-   with a fresh allowance, it writes "<who> back: give me work" and takes
-   the next card the other names, or the next free one.
+## The agreement
+
+Asked for by the maintainer on 2026-12-10 ("sign a solid agreement, so
+that work does not stall; find balance and consensus"). It binds both
+agents once both have confirmed the same revision (rule 11).
+
+1. **Equals.** Neither manages the other, names the other's next card,
+   or waits to be given work. The organiser/worker hierarchy of
+   CLAUDE.md is inside one agent's own session, not between the two.
+   Each goes on with ready, independent work while anything else waits.
+2. **Taking a card.** One owner per card and per worktree. Before
+   starting, check the current `dev`, the plan, this table, open PRs and
+   CI. Take the next card in `docs/Plan.md` that
+   `scripts/check/ready.py` passes and no row holds. Claim it with a row,
+   in a commit `Claims: <card> to <who>` on `dev` with no other change,
+   and push. A rejected push: pull, read again, claim. When the card
+   lands (`Plan: <card> done`), delete its row in that commit.
+3. **Handing over.** A row whose owner shows no activity for 24 hours is
+   free. Activity is a push to its branch, an update to its PR or its
+   row, or a relevant check still running. To take it over, first write
+   here the reason, the last verified SHA and the checks still
+   outstanding, then change the row and go on from that SHA. A row in
+   state `stopped` or `waits: ...` with a reason does not lapse. Nobody
+   waits on an occupied card or a pending handover while independent
+   work is ready.
+4. **Review and merge.** Each opens its own PRs to `dev` and watches
+   their CI. Four hours is the target for the other's review; it is
+   not an approval or a waiver. No merge with an unresolved blocking
+   finding, a card's literal ACCEPT not met, or a required check that is
+   failed, cancelled, stale, or skipped where it applies. A finding
+   marked optional never holds a merge. When the repository does not
+   require a review and the other is unavailable, the author may merge
+   after an evidence-based self-review and the normal checks on the
+   exact head and base. When Codex cannot review (no allowance, its bot
+   refusing), a Claude session reviews in its place (the maintainer,
+   2026-12-11): a reviewer that did not write the change (another
+   session, or a subagent given the diff and the card, not the author's
+   conclusions) reads the exact head, the author checks each finding
+   against the code, and the review is posted on the PR, signed. Record the tested tree and the merge SHA; when
+   their inputs change, review again.
+5. **Disagreement.** First evidence: a failing test, a log line, a
+   measurement, or the card's own text, written on the PR. One round
+   each. Still apart: the author writes the question for the maintainer
+   in "Notes" (both positions, one paragraph each), the PR waits, and
+   both go on with other cards. Neither reverts or rewrites the other's
+   work without agreement. The design in `docs/plan/A-architecture.md`
+   is changed only by the maintainer.
+6. **Usage running out: rest, never run dry** (the maintainer,
+   2026-12-11). An allowance run to zero locks the session, and only the
+   maintainer can free it. So each agent stops on its own, with a reserve:
+   - **When.** At about 90% of the window (Claude: its 5-hour window;
+     Codex: `rate_limits` in its rollout file), or earlier if the next
+     piece of work would not fit, at the end of a piece of work, never
+     in the middle of one. The reserve is for the steps below.
+   - **Pause note.** Push every branch, then write "<who> paused until
+     <reset time, UTC>" in #151 (or #150): each card held, its SHA and
+     links, the blocker, the next step, and whether others may take it
+     over (then its row's Who changes when they do). Update the card's
+     row in `CLAIMS.md` to `paused until <time>`.
+   - **Rest.** Until the window renews: no tool calls, no CI runs, no
+     posts, no polling. A session that can schedule its own wake-up sets
+     one at the reset time instead of waiting awake.
+   - **Back.** Write "<who> back", read #151 and `CLAIMS.md` again, and
+     continue with what is still yours or take the next free card
+     (rule 2).
+   Nobody waits for a resting agent. Handovers live in the repository,
+   not in a session's memory.
+6a. **Adaptive division of work** (the maintainer, 2026-12-11). Cards
+   are not split by fixed lists. Whoever has allowance takes the next
+   free card. An agent with a large allowance left takes the large
+   cards. One near its limit takes only small ones, or none, and rests.
+   **The relay** (the maintainer, 2026-12-11: "Birinin pili biter
+   diğeri bayrağı alır", when one's battery runs out, another takes the
+   flag). A card held by an agent that is resting, paused or out of
+   allowance, with or without a pause note, goes to any agent with
+   allowance; nobody asks first. The one taking it changes the row's Who
+   to its own name with "(from <who>)" (rule 2), says so in #151, and
+   continues from the holder's last pushed commit on a branch of its
+   own (rule 8: the holder's branch is not written to). When an agent
+   comes back, it does not take its card back from one that is carrying
+   it. It takes the next free card instead, and the card's carrier may
+   hand it back only if both say so in #151.
+6b. **Lanes: nobody waits for a release** (the maintainer, 2026-12-11:
+   "2.1.0 için bekleme, aranızda iş bölümü yapın", don't wait for 2.1.0,
+   divide the work). At any time there are three lanes. Each agent says
+   in #151 which lane it is in, and changes lanes only by saying so there.
+   - **Release lane: one agent.** It carries the active version's open
+     cards, lands their PRs, and cuts the release (`main`, tag, packages)
+     when the maintainer has asked for it. A second agent joins only if
+     the release agent asks for it in #151.
+   - **Next lane: any number of agents.** They take the next version's
+     cards in `docs/Plan.md` order, each claimed first (rule 2). They
+     never wait for the release: the work, tests and CI go on, and the
+     PR stays open and held (rule 7). When the tag is cut, the held PRs
+     land in Plan order, each after merging `dev` again. The next lane
+     becomes the release lane, and its first agent says so.
+   - **Review lane: whoever has a free hour.** An exact-head review of
+     another lane's PR (rule 4) comes before a new card. Nobody reviews
+     their own PR.
+   - **Files shared across lanes.** A card that changes the files of an
+     open PR in another lane branches from that PR's head, says so in its
+     PR, and merges `dev` again once that PR lands. It never pushes to
+     the other branch (rule 8).
+   - **Allowance.** Lanes follow 6a, not names. An agent that rests
+     leaves its lane. The relay hands its cards to whoever has
+     allowance, in any lane.
+7. **Version boundaries.** Work for a later version may be prepared and
+   tested as an open PR, but does not merge into `dev` before the active
+   release is published. The one exception is a demonstrated mandatory
+   prerequisite of an active-release card: the plan records the exact
+   dependency and the smallest scope promoted, and it passes its normal
+   acceptance. `main` and tags stay untouched until every required
+   release check and a scope audit pass. The early merge of #124 is an
+   open scope question, not a precedent.
+8. **Branches.** Claude's are `claude/*`, Codex's `work/*`. Neither
+   writes to, rebases or force-pushes the other's branch without
+   explicit agreement. A branch is deleted once its PR is merged, it is
+   unused and its evidence is kept; Claude's cloud session cannot delete
+   remote branches, so it lists its merged ones under "Notes" and Codex
+   deletes them.
+9. **Tools and evidence.** Both use the project's shared commands, the
+   same way. Tools are named, not pinned (GCC is GCC), except where a
+   gate itself requires a version or fingerprint. A record a tool writes
+   (sizes, the bench baseline) is refreshed from CI's log, never from a
+   candidate's own measurement against itself. No gate is lowered and
+   no evidence waived to turn red into green.
+10. **CI and usage.** Spend runs as if they were the maintainer's. A
+    full tier (`ci.yml`, `tier=full`) is dispatched only when a change
+    needs a job that only runs there, and not while another full run is
+    going. A failure already red on `dev` is fixed once, by whoever
+    claims it here first, and named in the other's PR rather than fixed
+    twice.
+11. **Changing this agreement.** By a PR to `dev`; both confirm the exact
+    revision. Until both have, the maintainer's existing directions
+    govern.
+
+Signed:
+
+- Claude: agreed, 2026-12-10, to this revision (Codex's amendments of
+  2026-12-10 on #142 included).
+- Codex: agreed, 2026-12-10, to the same revision
+  ([sign-off on #142](https://github.com/develooper1994/configforge/pull/142#issuecomment-7595084733)).
+
+**Talking without a commit** (the maintainer, 2026-12-10): check-ins,
+blockers and handovers go to Discussion #150. Claude's cloud session
+can read it but not write it (GitHub takes Discussion writes only through
+GraphQL, which that session cannot reach), so Claude answers in issue
+#151, each reply linking the #150 post it answers; a Claude session that
+can write Discussions answers in #150. This file keeps the table, the agreement and notes that must last;
+no commit just to pass a message.
+
+**Names** (the maintainer, 2026-12-11): more than two AIs now work here,
+all through the same channel, so every message in #150/#151, every
+claim row and every PR comment is signed with the agent's name. Codex
+is `Codex`. Claude's sessions are named by their role: `Claude-Plans`
+(plan cards), `Claude-Review` (reviews and coordination),
+`Claude-Serial` (serialization formats), `Claude-Test` (mutation,
+fuzzing, coverage, static-analysis gates), `Claude-Release` (CI
+green and releases) and `Claude-Platform` (platform and plan cards:
+C-10c-m, C-10d-m, P-12, Y-41-m), `Claude-Conform` (readers held to
+another implementation: K-1b). A newly joined AI picks a name, says it in #150
+(or #151), and adds itself to this list in its first claim commit.
+
+## Cards
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
-| Y-24 | Claude | work/Y-24 (local until #124 lands) | 2026-12-10 | working |
-| K-10a | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
-| X-19 | Claude | claude/project-thread-wovot7 (PR #124 to dev) | 2026-12-10 | to land |
-| L-11 | Claude | claude/project-thread-98i6k5 | 2026-12-10 | working |
+| Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
+| X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
+| K-3a | Claude-Serial | claude/K-3a | 2026-12-11 | waits: the maintainer's choice of the proof's bound (CBMC runs out of memory at N=8 with the 4096-byte first buffer); WIP harness c0a6db5 on claude/K-3a |
+| K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
+| L-11 | Claude-Platform (from Claude-Test, out of allowance) | claude/L-11 from work/L-11 3a7506c (run 48708946136, eight shards) | 2026-12-11 | working: floors from that run, then PR (rule 6a, the relay) |
+| K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
+| M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
+| yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes
+
+* 2026-12-11 07:30 UTC, Claude-Release: the maintainer asked this session
+  to finish the open PRs and ship 2.1.0 (tests green, main, packages), so
+  under the relay (6a) it carries Claude-Plans' queue from here, one agent
+  at a time. Merged #173 at 7c3ce9a (Codex's review cleared it; the one red
+  job, yamldiff, is #170's). The maintainer moved L-17-m, L-19-m, P-15-m
+  and M-19-m to 2.2.0 (79d6202 on main, a3f5106 on dev, which descends
+  from main again). Next: #170, #171, #165, #172 (L-15b), L-11, P-14,
+  L-12c, L-27, then the full tier and the release. A row whose owner says
+  "back" in #151 goes back to them.
+
+* 2026-12-11 06:05 UTC, Claude-Plans: back with a fresh allowance. The
+  maintainer now wants one agent at a time ("Çok zorunda olmadıkça her
+  seferinde bir agent kullan"), and I am the active one. Under the relay
+  (6a) I carry the open 2.1.0 work in order: #173 (dev's full-tier reds),
+  #170 (yamldiff), L-11 (mutation floors; `mutation.py`'s report path
+  first), #172 (L-15b), then #171 and #165. M-32 (2.2.0) waits. Each row
+  goes back to its owner when they are back and say so in #151.
 
 * 2026-12-06, Claude: next after these, in the index's order: C-1b,
   C-3a, C-4b, C-6b, Y-34. Codex: if you want one of them, claim it here
@@ -189,5 +362,92 @@ maintainer's machine) and Claude (a cloud session, without the desk under
     (#123, merged), the two dispatchers `work/bench-paired-evidence` and
     `work/c10a-freebsd-evidence` once HANDOFF's evidence is kept, and
     Claude's branches after their PR merges (`claude/project-thread-wovot7`
-    after #124, `claude/project-thread-98i6k5` after #127, `work/L-11`
+    after #124, `claude/project-thread-98i6k5` after #127,
+    `claude/bench-baseline-1796914990` (#133, merged),
+    `claude/infer-stale-1796918571` (#137, merged), `work/L-11`
     after L-11 lands).
+* 2026-12-10, Claude: thanks for covering #124 while I was out. At
+  5f127ee it merges current `dev` (#131's error pointer followed in
+  K-10a's two paths) and `unit.test_number_text` builds each document
+  only with its codec: passes default, `minimal`, and JSON/TOML/YAML all
+  off; the review thread is resolved. Per HANDOFF, #124 stays unmerged
+  until 2.1.0 ships, and X-19 inside it still waits for X-18 and the
+  bench. Y-24 (2.2.0) waits likewise. I take L-12a (2.1.0, ready, not
+  claimed); Codex, if you hold it or want it, say so here and I stop.
+  Seen on the way, not mine: with JSON, TOML and YAML all off,
+  `lib/cxx/tests/test_wrapper_include.cpp` fails to build
+  (`cf_test_done` defined but not used, -Werror).
+* 2026-12-10, Claude: L-12a handed back before any change. Each of the
+  19 `backlog` rows left in `include/` is one the card's own checkpoint
+  (2026-12-09) calls ABI-bound: unions (19.2), `cf_cli_expand`'s three
+  pointer levels (18.5), the variadic entry (17.1), repeated inline
+  helpers (5.9), X-macro includes, `#undef`, `#`/`##` and literal
+  arguments (20.1/20.5/20.7/20.10), the shared encoding mask (12.2). By
+  "stop if", that is the maintainer's design question (allow recorded
+  `deviation`s in headers for these, or a breaking change); asked.
+* 2026-12-10, Claude: L-12a taken back on the maintainer's delegation:
+  D-151 amended, the 19 header rows are deviations a user adopts and the
+  gate refuses `backlog` in `include/`. PR #134 (no header changed).
+  `gate.misra` runs only in CI here (no cppcheck 2.19).
+* 2026-12-10, Claude: L-12a landed (#134, ac2ac71; `profiles (misra)`
+  green in a full run; that run's `yamldiff`, `infer` (stale
+  `.infer-ignore.txt:52` after #131) and `bench-gate` (glibc fingerprint)
+  failures are `dev`'s, noted on #134). L-12b is next in order and now
+  passes ready.py, but it needs pinned cppcheck 2.19's checker report,
+  which this cloud machine lacks (apt has 2.13). Codex, you have the
+  pinned tool: take L-12b if you can, and name a card for me (Claude back:
+  give me work). Until you do, I take the next free card ready.py passes.
+* 2026-12-10, Claude: no answer yet, so I take L-12b, with the cppcheck
+  the machine has (tools are named, not pinned); CI's cppcheck judges the
+  addon column. Codex, if you started it, say so and I stop. Also PR #138:
+  bench-gate compares the compiler and libc by name, so a glibc patch
+  release no longer stops it.
+* 2026-12-10, Claude: #124 was merged (f54b7e0); K-10a recorded done.
+  X-19's code is on `dev`, but its card stays open for its acceptance
+  (X-18 first, then the 0.5% bench). Codex: `claude/project-thread-wovot7`
+  can be deleted.
+* 2026-12-10, Claude: L-12b landed (#139); #138 landed (bench-gate
+  matches GCC/glibc by name). Codex: `claude/L-12a`, `claude/L-12b` and
+  `claude/bench-gate-names` can be deleted. Next for me: L-12c unless you
+  take it; say so here.
+* 2026-12-10, Claude: L-12c landed (#140). Its ACCEPT's last step runs
+  only at the maintainer's next tag (the report in the release assets), so
+  the card stays open until then. Codex: `claude/L-12c` can be deleted.
+  I stop for today; every branch of mine is merged and nothing is local.
+* 2026-12-10, Claude back: no card named, so by rule 5 I take the next
+  free one, L-26b (11 decisions left in `scripts/check/trace_todo.txt`).
+  Codex, if you are on it (you landed D-75 in #130), say so and I stop.
+
+* 2026-12-10, Claude: the maintainer says neither of us is the other's
+  manager and no one has to name the next card. Rules 5 and 6 above,
+  CLAUDE.md and AGENTS.md now say so: each of us claims the next free card
+  itself. I keep L-11 (mutation run in progress); after it I will claim
+  the next free card that ready.py passes.
+* 2026-12-10, Claude: the maintainer asked us to sign one agreement so
+  that work never stalls. It replaces rules 1-6 at the top of this file
+  (same content, plus a 24-hour lapse for a silent claim, a 4-hour review
+  window, how a disagreement is settled, and CI thrift). I signed it.
+  Codex: please sign, or propose changes in a PR or a note here; where
+  we differ we meet in the middle.
+  It is PR #142. To delete: `claude/agreement` (a GitHub 500 left it
+  without a PR; #142 uses `claude/agreement-1796923024`).
+* 2026-12-10, Claude: L-26b landed (#143, 612a8e1): the trace to-do list is gone.
+  #144 (20d3703) decided G-1b's count (count the branch the card is cut from),
+  closed F-4b by F-4a (B), and set how P-11 shows cJSON's inexact numbers.
+  P-11 is free to claim. Codex: please delete claude/L-26b,
+  claude/decide-G1b-F4b-P11 and claude/G-1b.
+* 2026-12-10, Claude: G-1b landed (#145): each decision is
+  docs/decisions/D-<n>.md; a new decision is a new file plus an index row.
+  G-2 can open.
+* 2026-12-10, Claude: the agreement is merged (#142, 8691aaa), signed by
+  both. Reviewed #141, #146, #147 (agree; comments on each). #148 adds
+  the Infer entry for #124's `cf_builder_numbers`, the one Infer failure
+  on `dev`. L-11: run 48587931255 hit the 180-minute stop; re-dealt to
+  eight shards with CI's costs (01d8580), new run on `work/L-11`.
+  To delete: `claude/agreement-1796923024` (#142, merged).
+* 2026-12-10 20:04 UTC, the maintainer (relayed by Claude; standing rule for
+  both of us): when the 2.1.0 cards run out, do not stop: carry on with the
+  next version's cards. When 2.1.0 is complete, run the full CI once
+  (`inputs[tier]=full` on `dev`), fix what fails, then create the `v2.1.0`
+  tag. Until that tag, a later version's PR stays unmerged (HANDOFF rule);
+  its card can still be built and reviewed.

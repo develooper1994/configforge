@@ -152,12 +152,33 @@ function(configforge_add_gates tgt)
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # The comparator uses only Python fixtures, not a benchmark executable.
     add_test(
+      NAME bench.lead
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_lead.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # libconfig's converter and the choice of what run.py converts (L-15b).
+    add_test(
+      NAME bench.libconfig
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_json_to_libconfig.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # README.md's "How fast" block is what scripts/bench/lead.py writes from
+    # bench/lead.json (P-12, D-168). On every system: the card's ACCEPT runs
+    # it on Windows too.
+    add_test(NAME gate.readmelead
+             COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
+                     ${CMAKE_SOURCE_DIR}/cmake/gates/GateReadmelead.cmake)
+    add_test(
       NAME bench.profdiff
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_profdiff.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     add_test(
       NAME bench.scaling
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # The survey table in docs/Performance.md keeps its form: eight cells, a
+    # baseline cell or "-", one verdict from D-166's list (P-10).
+    add_test(
+      NAME bench.survey
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_survey.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endif()
 
@@ -189,6 +210,12 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateLimits.cmake)
+  # The MISRA matrix is the record and the rule list, regenerated (D-152).
+  add_test(
+    NAME gate.misramatrix
+    COMMAND
+      ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
+      ${CMAKE_SOURCE_DIR}/cmake/gates/GateMisraMatrix.cmake)
   # Only a build with the default test surface can check default-test names.
   cf_profile_parse("${CMAKE_SOURCE_DIR}/cmake/profiles/default.cmake"
                    trace_default)
@@ -233,9 +260,12 @@ function(configforge_add_gates tgt)
     if(CF_TEST_PROPERTIES_JAVA)
       list(APPEND trace_scopes properties-java)
     endif()
-    # The Doctor tests select their Unix transports only with JSON and reports.
-    if(UNIX AND CF_WITH_JSON AND CF_WITH_REPORT)
-      list(APPEND trace_scopes unix-doctor-report)
+    # doctor.pull and doctor.pull.tcp: with JSON and reports, on Unix and on
+    # Windows (tests/doctor/CMakeLists.txt registers them there).
+    if((UNIX OR WIN32)
+       AND CF_WITH_JSON
+       AND CF_WITH_REPORT)
+      list(APPEND trace_scopes doctor-report)
     endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)
@@ -248,6 +278,12 @@ function(configforge_add_gates tgt)
         ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
         -DCONFIG=$<CONFIG> "-DTRACE_SCOPES=${trace_scopes}" -P
         ${CMAKE_SOURCE_DIR}/cmake/gates/GateTrace.cmake)
+    # The safety manual cites tests of the default surface, as the trace does.
+    add_test(
+      NAME gate.manual
+      COMMAND
+        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateManual.cmake)
   endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).
