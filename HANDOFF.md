@@ -57,7 +57,7 @@ is left to the maintainer.
    research card, documents only, on gRPC as a way configuration arrives
    (xDS-style delivery, a remote source fed by the program's own gRPC
    stack, health of the stream) on top of X-22's Protobuf reader, against
-   D-100-D-108's rule that the library does no I/O of its own.
+   the layers D-100-D-108 decide (where a network source may sit).
 
 ## Start here
 
