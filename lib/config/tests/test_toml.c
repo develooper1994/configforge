@@ -379,9 +379,9 @@ static void test_reopened(void) {
     /* Absolute headers must not count the open path a second time when
        the replay puts a child header immediately after its array. */
     {
-        char name[131];
-        char doc[384];
-        char key[144];
+        static char name[CF_KEY_MAX / 2 + 3];
+        static char doc[2 * sizeof name + 40];
+        static char key[sizeof name + 6];
 
         memset(name, 'a', sizeof name - 1u);
         name[sizeof name - 1u] = '\0';

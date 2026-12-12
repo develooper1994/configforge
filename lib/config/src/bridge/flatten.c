@@ -473,7 +473,7 @@ static const char fl_over_budget[] =
 typedef struct fl_order {
     const cf_doc_sink* next;
     cf_keyspace*       ks;
-    char*              bands;
+    cfi_order_band*    bands;
     size_t             n;
     size_t             capacity;
     size_t             offset;
@@ -498,21 +498,43 @@ static void order_position(void* ctx, size_t offset) {
     o->located  = CF_TRUE;
 }
 
-static cf_bool order_record(fl_order* o, size_t begin) {
-    cfi_order_band* slot;
+/* Keep band storage typed: arena allocations have the alignment needed for
+   records, while the codec's string buffer has only a char pointer contract. */
+static cf_bool order_grow(fl_order* o) {
+    const size_t    max = ((size_t)-1) / sizeof *o->bands;
+    size_t          cap;
+    cfi_order_band* bands;
 
-    if (!o->active || begin == o->ks->ncand) {
-        return CF_TRUE;
-    }
-    if (!o->located || o->n >= (size_t)-1 / sizeof *slot ||
-        !cf_sink_grow(o->next, &o->bands, &o->capacity, o->n * sizeof *slot,
-                      (o->n + 1) * sizeof *slot)) {
+    if (o->capacity >= max) {
         return CF_FALSE;
     }
-    slot         = &((cfi_order_band*)o->bands)[o->n++];
-    slot->begin  = begin;
-    slot->end    = o->ks->ncand;
-    slot->offset = o->offset;
+    cap   = o->capacity == 0u
+                ? 1u
+                : (o->capacity > max / (size_t)2u ? max : o->capacity * (size_t)2u);
+    bands = (cfi_order_band*)cf_arena_alloc(o->ks->arena, cap * sizeof *bands);
+    if (bands == NULL) {
+        return CF_FALSE;
+    }
+    if (o->n != 0u) {
+        memcpy(bands, o->bands, o->n * sizeof *bands);
+    }
+    o->bands    = bands;
+    o->capacity = cap;
+    return CF_TRUE;
+}
+
+static cf_bool order_record(fl_order* o, size_t begin) {
+    if (o->active && begin != o->ks->ncand) {
+        cfi_order_band* slot;
+        if (!o->located || ((o->n == o->capacity) && !order_grow(o))) {
+            return CF_FALSE;
+        }
+        slot         = &o->bands[o->n];
+        slot->begin  = begin;
+        slot->end    = o->ks->ncand;
+        slot->offset = o->offset;
+        ++o->n;
+    }
     return CF_TRUE;
 }
 
@@ -584,7 +606,7 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
         !cfi_toml_decode_ordered(blob, &proxy, err, order_position)) {
         return CF_FALSE;
     }
-    if (!cfi_ks_order_bands(ks, (cfi_order_band*)o.bands, o.n)) {
+    if (!cfi_ks_order_bands(ks, o.bands, o.n)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
                             "no room to preserve document assignment order");
     }
