@@ -1,0 +1,232 @@
+package configforge
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// The port the tests define: 8080 by default, 1 to 65535.
+func port() *Builder {
+	return New().DefineInt("server.port", 8080, 1, 65535)
+}
+
+func refusal(t *testing.T, err error) *Error {
+	t.Helper()
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatalf("want an *Error, got %T: %v", err, err)
+	}
+	return e
+}
+
+func TestDefaults(t *testing.T) {
+	cfg, err := port().Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	v, err := cfg.Int("server.port")
+	if err != nil || v != 8080 {
+		t.Fatalf("server.port = %d, %v; want 8080", v, err)
+	}
+}
+
+func TestMemoryWins(t *testing.T) {
+	cfg, err := port().Memory("override", RankUserFile, map[string]any{"server.port": 9090}).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if v, err := cfg.Int("server.port"); err != nil || v != 9090 {
+		t.Fatalf("server.port = %d, %v; want 9090", v, err)
+	}
+	if !cfg.Has("server.port") || cfg.Has("server.host") {
+		t.Fatal("Has: server.port is there, server.host is not")
+	}
+}
+
+// What the Python and .NET bindings read for the same input.
+func TestRangeRefused(t *testing.T) {
+	_, err := port().Memory("m", RankUserFile, map[string]any{"server.port": 70000}).Create()
+	e := refusal(t, err)
+	if e.Name != "validate" || e.Key != "server.port" || e.Code == 0 {
+		t.Fatalf("got %+v", e)
+	}
+	if e.Message != "server.port: 70000 is outside 1..65535" {
+		t.Fatalf("message %q", e.Message)
+	}
+	if e.Error() != e.Message {
+		t.Fatalf("Error() %q is not the message", e.Error())
+	}
+}
+
+// The members after the inline store (line, column, reason) are what a
+// parse error fills.
+func TestPlaceOfAParseError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(path, []byte("{\n  \"a\": 1,\n  \"b\": }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := New().File("f", RankUserFile, path).Create()
+	e := refusal(t, err)
+	if e.Name != "source" || e.Source != path || e.Line != 3 || e.Col != 8 || e.Reason != "syntax" {
+		t.Fatalf("got %+v", e)
+	}
+	if !strings.HasPrefix(e.Message, path+":3:8: ") {
+		t.Fatalf("message %q", e.Message)
+	}
+}
+
+func TestOptionalFile(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "absent.json")
+	if _, err := port().File("f", RankUserFile, missing).Create(); err == nil {
+		t.Fatal("a missing file is refused")
+	}
+	cfg, err := port().File("f", RankUserFile, missing, Optional).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Close()
+}
+
+func TestTypes(t *testing.T) {
+	cfg, err := New().
+		DefineBool("debug", false).
+		DefineText("name", "x").
+		DefineReal("gain", 0.5, 0, 1).
+		Memory("m", RankUserFile, map[string]any{"debug": true, "name": "api", "gain": 0.25}).
+		Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if b, err := cfg.Bool("debug"); err != nil || !b {
+		t.Fatalf("debug = %v, %v", b, err)
+	}
+	if s, err := cfg.Text("name"); err != nil || s != "api" {
+		t.Fatalf("name = %q, %v", s, err)
+	}
+	if r, err := cfg.Real("gain"); err != nil || r != 0.25 {
+		t.Fatalf("gain = %v, %v", r, err)
+	}
+	if _, err := cfg.Int("absent"); err == nil {
+		t.Fatal("a key that is not there is refused")
+	}
+}
+
+func TestMemoryType(t *testing.T) {
+	_, err := port().Memory("m", RankUserFile, map[string]any{"server.port": []int{1}}).Create()
+	e := refusal(t, err)
+	if e.Name != "argument" || e.Key != "server.port" {
+		t.Fatalf("got %+v", e)
+	}
+}
+
+// The Python binding's schema test, in Go.
+const schemaText = `{"$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "properties": {"server": {"type": "object", "properties": {
+  "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 8080}}}}}`
+
+func TestSchema(t *testing.T) {
+	cfg, err := New().Schema(schemaText, "s.json").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if v, err := cfg.Int("server.port"); err != nil || v != 8080 {
+		t.Fatalf("server.port = %d, %v", v, err)
+	}
+	_, err = New().Schema(schemaText, "s.json").
+		Memory("m", RankUserFile, map[string]any{"server.port": 70000}).Create()
+	if e := refusal(t, err); e.Key != "server.port" {
+		t.Fatalf("got %+v", e)
+	}
+	path := filepath.Join(t.TempDir(), "s.schema.json")
+	if err := os.WriteFile(path, []byte(schemaText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg2, err := New().SchemaFile(path).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg2.Close()
+}
+
+func TestExplain(t *testing.T) {
+	cfg, err := port().Memory("override", RankUserFile, map[string]any{"server.port": 9090}).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	text, err := cfg.Explain("server.port")
+	if err != nil || !strings.Contains(text, "override") || !strings.Contains(text, "9090") {
+		t.Fatalf("explain %q, %v", text, err)
+	}
+}
+
+func TestClosed(t *testing.T) {
+	cfg, err := port().Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Close()
+	if _, err := cfg.Int("server.port"); !errors.Is(err, ErrClosed) {
+		t.Fatalf("after Close: %v", err)
+	}
+	if _, err := cfg.Explain("server.port"); !errors.Is(err, ErrClosed) {
+		t.Fatalf("explain after Close: %v", err)
+	}
+	cfg.Close() // a second Close does nothing
+}
+
+func TestBuilderOnce(t *testing.T) {
+	b := port()
+	cfg, err := b.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Close()
+	if _, err := b.Create(); err == nil {
+		t.Fatal("a builder is created once")
+	}
+}
+
+func TestApp(t *testing.T) {
+	cfg, err := App("goapp", []string{"goapp", "--server.port=7070"}).
+		DefineInt("server.port", 8080, 1, 65535).Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if v, err := cfg.Int("server.port"); err != nil || v != 7070 {
+		t.Fatalf("server.port = %d, %v", v, err)
+	}
+}
+
+// Reads from many goroutines while one closes: -race checks the guard.
+func TestConcurrent(t *testing.T) {
+	cfg, err := port().Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				if _, err := cfg.Int("server.port"); err != nil && !errors.Is(err, ErrClosed) {
+					t.Error(err)
+					return
+				}
+			}
+		}()
+	}
+	cfg.Close()
+	wg.Wait()
+}

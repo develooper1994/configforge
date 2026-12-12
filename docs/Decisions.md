@@ -216,6 +216,7 @@ gets reopened every six months.
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
 decided independently.
 | [D-170](decisions/D-170.md) | Public Scorecard result | Repository evidence | **Decided** |
+| [D-171](decisions/D-171.md) | The Go binding is cgo over the amalgamation (M-1) | bindings | **Decided**; built in M-1. Publishing is M-2. |
 
 ---
 
