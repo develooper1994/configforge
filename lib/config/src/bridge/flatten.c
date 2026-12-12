@@ -584,7 +584,8 @@ static cf_bool has_array_headers(const cf_blob* blob) {
 /* Only reordered documents need these two stack records. In particular,
    ordinary includes may call the reader hundreds of times on one stack. */
 static cf_bool flatten_ordered(cf_keyspace* ks, const cf_blob* blob,
-                               const cf_doc_sink* sink, cf_error* err) {
+                               const cf_doc_sink* sink, cf_error* err,
+                               cf_arena* scratch) {
     fl_order    o;
     cf_doc_sink proxy;
 
@@ -599,9 +600,14 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_blob* blob,
     proxy.end          = order_end;
     proxy.reserve_text = order_text;
     proxy.reserve_work = order_work;
-    if (!cf_encoding_check(blob->name, blob->p, blob->n, err) ||
-        !cfi_toml_decode_ordered(blob, &proxy, err, order_position)) {
-        return CF_FALSE;
+    if (scratch != NULL) {
+        if (!cfi_toml_decode_include(blob, &proxy, err, order_position, scratch)) {
+            return CF_FALSE;
+        }
+    } else {
+        if (!cfi_toml_decode_ordered(blob, &proxy, err, order_position)) {
+            return CF_FALSE;
+        }
     }
     if (!cfi_ks_order_bands(ks, o.bands, o.n)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
@@ -612,13 +618,24 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_blob* blob,
 #endif
 
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
-                         const cf_doc_sink* sink, cf_error* err) {
+                         const cf_doc_sink* sink, cf_error* err, cf_arena* scratch) {
 #if CF_WITH_TOML
-    if ((codec == cf_codec_by_name("toml")) && (has_array_headers(blob) == CF_TRUE)) {
-        return flatten_ordered(ks, blob, sink, err);
+    if (codec != NULL && codec == cf_codec_by_name("toml")) {
+        cf_bool array_headers = has_array_headers(blob);
+
+        if (array_headers == CF_TRUE || scratch != NULL) {
+            if (!cf_encoding_check(blob->name, blob->p, blob->n, err)) {
+                return CF_FALSE;
+            }
+            if (array_headers == CF_TRUE) {
+                return flatten_ordered(ks, blob, sink, err, scratch);
+            }
+            return cfi_toml_decode_include(blob, sink, err, NULL, scratch);
+        }
     }
 #else
     (void)ks;
+    (void)scratch;
 #endif
     return cf_codec_decode(codec, blob, sink, err);
 }
@@ -630,7 +647,7 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
     if (f->budget == 0) {
         cf_flatten_budget(f, cf_decode_budget(blob->n));
     }
-    ok = cfi_flatten_read(f->ks, codec, blob, cf_flatten_sink(f), err);
+    ok = cfi_flatten_read(f->ks, codec, blob, cf_flatten_sink(f), err, NULL);
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,

@@ -708,7 +708,8 @@ static cf_bool inc_codec(const cfi_include* inc, const cf_blob* raw,
 
 /* The reader's events through the adapter into the flattener. */
 static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
-                          const cf_codec* codec, const cf_blob* text, const char* ptr) {
+                          const cf_codec* codec, const cf_blob* text, const char* ptr,
+                          cf_arena* bytes) {
     inc_adapter ad;
     inc_seg*    segs;
     size_t      nseg;
@@ -743,7 +744,7 @@ static cf_bool inc_decode(cfi_include* inc, const char* from, unsigned line,
     ad.sink.key_limit    = ad.up->key_limit;
 
     cf_error_clear(&inc->derr);
-    ok = cfi_flatten_read(f->ks, codec, text, &ad.sink, &inc->derr);
+    ok = cfi_flatten_read(f->ks, codec, text, &ad.sink, &inc->derr, bytes);
     if (!ok) {
         if (!inc->failed && !f->failed && !f->overflow && !f->over_key &&
             !f->over_text && !f->over_budget && !cfi_arena_refused(f->ks->arena)) {
@@ -858,7 +859,7 @@ static cf_bool inc_one(cfi_include* inc, const char* from, unsigned line,
     fr.name  = name;
     inc->cur = &fr;
     ++inc->depth;
-    ok = inc_decode(inc, from, line, codec, &text, ptr);
+    ok = inc_decode(inc, from, line, codec, &text, ptr, bytes);
     --inc->depth;
     inc->cur = fr.up;
     cf_blob_arena_done(bytes, inc->ar);

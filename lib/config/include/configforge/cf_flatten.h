@@ -141,7 +141,7 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
    a refusal from the sink reads to it as a key it could not add. */
 /* The internal ConfigForge reader adjusts TOML replay precedence. */
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
-                         const cf_doc_sink* sink, cf_error* err);
+                         const cf_doc_sink* sink, cf_error* err, cf_arena* scratch);
 
 CF_NODISCARD CF_API cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec,
                                               const cf_blob* blob, const char* path,

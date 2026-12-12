@@ -184,6 +184,9 @@ typedef void (*cfi_toml_position_fn)(void* ctx, size_t offset);
 #if CF_WITH_TOML
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position);
+cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position,
+                                cf_arena* scratch);
 #endif
 
 /* What a reader may build a key of: the sink's key_limit when it reaches

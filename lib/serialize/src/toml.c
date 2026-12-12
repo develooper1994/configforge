@@ -40,6 +40,7 @@
  */
 
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -207,7 +208,9 @@ static const cf_text_syntax toml_syntax = {CF_BLANK_TOML, CF_NL_TOML,
 
 static void toml_position(toml_scan* s, const char* at) {
     if (s->position != NULL && !s->plan && s->order != NULL) {
-        s->position(s->out->ctx, (size_t)(at - s->begin));
+        ptrdiff_t offset = at - s->begin;
+
+        s->position(s->out->ctx, (size_t)offset);
     }
 }
 
@@ -1761,7 +1764,7 @@ static cf_bool toml_header(toml_scan* s) {
     if (s->track && !toml_define_header(s, &k, at, is_array, &existed, &through)) {
         return CF_FALSE;
     }
-    if (s->plan) {
+    if (s->plan == CF_TRUE) {
         return toml_plan_add(s, at, &tr, &k) && toml_end_of_line(s);
     }
 
@@ -1817,7 +1820,7 @@ static cf_bool toml_header(toml_scan* s) {
             return CF_FALSE;
         }
     }
-    if (is_array) {
+    if (is_array == CF_TRUE) {
         if (s->last_append != NULL) {
             s->last_append[s->nopen - 1] = at;
         }
@@ -1828,8 +1831,8 @@ static cf_bool toml_header(toml_scan* s) {
     return toml_end_of_line(s);
 }
 
-/* Lines up to the next header, or with `all` to the end, headers too. */
-static cf_bool toml_lines(toml_scan* s, cf_bool all) {
+/* Read up to the next header, or to EOF when headers are included. */
+static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
     for (;;) {
         if (!toml_space_lines(s)) {
             return CF_FALSE;
@@ -1838,7 +1841,7 @@ static cf_bool toml_lines(toml_scan* s, cf_bool all) {
             return CF_TRUE;
         }
         if (*s->p == '[') {
-            if (!all) {
+            if (!read_headers) {
                 return CF_TRUE;
             }
             if (!toml_header(s)) {
@@ -1953,47 +1956,70 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
     return CF_TRUE;
 }
 
-cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
+static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position) {
-    toml_scan     s;
     cf_text_track tr;
 
-    s.first = in->p + cf_blob_skip_bom(in);
-    s.begin = in->p;
-    s.end   = in->p + in->n;
-    s.file  = (in->name != NULL) ? in->name : "<toml>";
-    cf_text_track_init(&tr, s.first);
-    s.out         = out;
-    s.err         = err;
-    s.position    = position;
-    s.last_append = NULL;
-    s.names       = s.names_buf;
-    s.ncap        = sizeof s.names_buf;
-    s.closed      = s.closed_buf;
-    s.ccap        = sizeof s.closed_buf;
-    s.klimit      = cf_sink_key_limit(out);
-    if (s.klimit > (size_t)65535u) {
-        s.klimit = 65535u;
+    s->first = in->p + cf_blob_skip_bom(in);
+    s->begin = in->p;
+    s->end   = in->p + in->n;
+    s->file  = (in->name != NULL) ? in->name : "<toml>";
+    cf_text_track_init(&tr, s->first);
+    s->out         = out;
+    s->err         = err;
+    s->position    = position;
+    s->last_append = NULL;
+    s->names       = s->names_buf;
+    s->ncap        = sizeof s->names_buf;
+    s->closed      = s->closed_buf;
+    s->ccap        = sizeof s->closed_buf;
+    s->klimit      = cf_sink_key_limit(out);
+    if (s->klimit > (size_t)65535u) {
+        s->klimit = 65535u;
     }
-    s.plan      = CF_FALSE;
-    s.starved   = CF_FALSE;
-    s.order     = NULL;
-    s.nsections = 0;
-    s.body      = 0;
-    if (!toml_track_init(&s)) {
+    s->plan      = CF_FALSE;
+    s->starved   = CF_FALSE;
+    s->order     = NULL;
+    s->nsections = 0;
+    s->body      = 0;
+    if (!toml_track_init(s)) {
         return CF_FALSE;
     }
-    if (s.track && toml_has_tables(&s) && !toml_plan(&s, &tr)) {
+    if (s->track && toml_has_tables(s) && !toml_plan(s, &tr)) {
         return CF_FALSE;
     }
-    if (s.order != NULL && position != NULL) {
-        s.last_append = (const char**)out->reserve_work(
-            out->ctx, TOML_MAX_DEPTH * sizeof *s.last_append);
-        if (s.last_append == NULL) {
-            return toml_no_room(&s);
+    if (s->order != NULL && position != NULL) {
+        s->last_append = (const char**)out->reserve_work(
+            out->ctx, TOML_MAX_DEPTH * sizeof *s->last_append);
+        if (s->last_append == NULL) {
+            return toml_no_room(s);
         }
     }
-    return toml_read(&s, &tr);
+    return toml_read(s, &tr);
+}
+
+cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position) {
+    toml_scan scan;
+
+    return toml_decode_scan(&scan, in, out, err, position);
+}
+
+/* An included document already owns a byte arena. Use it for the reader
+   frame too, so following an include does not retain a large scan on the
+   calling thread's stack. The caller releases it with the blob. */
+cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position,
+                                cf_arena* scratch) {
+    toml_scan* scan = (toml_scan*)cf_arena_alloc(scratch, sizeof(toml_scan));
+
+    if (scan == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, in->name,
+                           "no room for TOML include reader state");
+        cf_error_place(err, CF_REASON_STORAGE, 0, 0);
+        return CF_FALSE;
+    }
+    return toml_decode_scan(scan, in, out, err, position);
 }
 
 static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
