@@ -13,9 +13,14 @@
  * "child <handle>" and passes the handle in PROC_THREAD_ATTRIBUTE_HANDLE_LIST.
  */
 
-/* memfd_create, for (b): glibc and musl declare it under _GNU_SOURCE. */
-#if defined(__linux__) && !defined(_GNU_SOURCE)
-#define _GNU_SOURCE 1 /* NOLINT(bugprone-reserved-identifier) */
+/* fork, waitpid and mmap are POSIX; syscall, for (b), is in glibc's
+   default feature set. Not _GNU_SOURCE: it turns on glibc's C23 names,
+   and glibc 2.43 makes strstr a _Generic macro there, which -pedantic
+   in C89 refuses inside cf_test.h. The memfd is made through syscall,
+   as the library makes it (posix.c), so no GNU declaration is needed. */
+#if defined(__linux__) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200112L /* NOLINT(bugprone-reserved-identifier) */
+#define _DEFAULT_SOURCE 1       /* NOLINT(bugprone-reserved-identifier) */
 #endif
 
 #include <configforge/configforge.h>
@@ -48,6 +53,15 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001u
+#endif
+#ifndef MFD_ALLOW_SEALING
+#define MFD_ALLOW_SEALING 0x0002u
+#endif
+#endif
 #endif
 #endif
 
@@ -280,9 +294,14 @@ static void test_refusals(void) {
     const char* writable = "it can be written";
 #endif
 
-#if defined(__linux__) || (defined(__FreeBSD__) && defined(MFD_ALLOW_SEALING))
+#if (defined(__linux__) && defined(SYS_memfd_create)) ||                               \
+    (defined(__FreeBSD__) && defined(MFD_ALLOW_SEALING))
     /* (b) a memfd made here, written and not sealed */
+#if defined(__linux__)
+    fd = (int)syscall(SYS_memfd_create, "unsealed", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+#else
     fd = memfd_create("unsealed", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+#endif
     check(fd >= 0, "a memfd for the test");
     if (fd >= 0) {
         memset(page, 'x', sizeof page);
