@@ -96,6 +96,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- The XML reader refuses an XML declaration whose version is not `1.` and digits (XML 1.0 2.8: `0.0`, `1.A0`, `8` and `1.` were read; expat takes any text there), by name, as libxml2 does; found by `fuzz_xmldiff` (#205).
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.

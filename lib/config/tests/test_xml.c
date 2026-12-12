@@ -141,6 +141,29 @@ static void test_refuses(void) {
     refused("<c><Bad>1</Bad></c>", "not a valid key", "a name the library cannot hold");
 }
 
+/* #205: XML 1.0 2.8, VersionNum ::= '1.' [0-9]+ */
+static void test_declared_version(void) {
+    static const char* const bad[] = {"0.0", "1.A0", "8", "1.", "2.0", "1.0a", ""};
+    static const char* const ok[]  = {"1.0", "1.1", "1.10"};
+    char                     doc[128];
+    size_t                   i;
+
+    for (i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        sprintf(doc, "<?xml version=\"%s\"?><c><a>x</a></c>", bad[i]);
+        refused(doc, "the XML declaration's version is not 1.<digits>",
+                "a version that is not 1. and digits is refused");
+    }
+    for (i = 0; i < sizeof ok / sizeof ok[0]; ++i) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* c;
+
+        sprintf(doc, "<?xml version=\"%s\"?><c><a>x</a></c>", ok[i]);
+        c = load(doc, &err);
+        check(c != NULL, "a version of 1. and digits is read");
+        cf_config_free(c);
+    }
+}
+
 static void test_empty_root(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("<config/>", &err);
@@ -336,6 +359,7 @@ int main(void) {
     test_reads();
     test_same_as_json();
     test_refuses();
+    test_declared_version();
     test_empty_root();
     test_typed_by_contract();
     test_names_by_level();
