@@ -52,6 +52,9 @@ endif()
 if(CF_BUILD_TOOLS AND TARGET configforge_codec)
   add_subdirectory(codec)
 endif()
+if(CF_BUILD_TOOLS AND TARGET configforge_query)
+  add_subdirectory(query)
+endif()
 
 # The front door, `configforge <command>`, and the programs it runs.
 if(CF_BUILD_TOOLS AND TARGET configforge_front)

@@ -2296,9 +2296,9 @@
 - codec_recode 209-283
 `tools/configforge/front.h`
 `tools/configforge/main.c`
-- help 31-48
-- is_name 51-64
-- main 66-98
+- help 31-50
+- is_name 53-66
+- main 68-100
 `tools/configforge/run_posix.c`
 - out_of_memory 31-34
 - runnable 37-46
@@ -2764,6 +2764,96 @@
 - start 387-400
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
+`tools/query/main.c`
+- struct q_guard 33-37
+- q_authorize 43-63
+- q_late 65-70
+- q_progress 72-74
+- struct q_cell 80-84
+- struct q_result 86-93
+- result_free 95-110
+- dup_bytes 112-121
+- collect 124-205
+- shown 211-213
+- shown_len 215-217
+- pad 219-223
+- print_table 226-261
+- json_text 263-282
+- json_number 285-295
+- print_json 298-322
+- csv_field 326-346
+- print_csv 348-367
+- usage 373-386
+- statement_of 390-421
+- only_space 423-430
+`tools/query/node_view.c`
+- q_type_name 12-32
+- bare_key 38-53
+- q_path_put 55-86
+- q_path_write 88-94
+- hex_digit 96-107
+- parse_quoted 111-152
+- q_path_parse 154-213
+- struct qv_ctx 221-232
+- qv_fail 234-242
+- qv_add 246-321
+- qv_open 323-337
+- qv_table 339-341
+- qv_array 343-345
+- qv_end 347-354
+- integer_text 357-372
+- qv_scalar 374-431
+- qv_text 434-449
+- qv_work 451-459
+- read_bytes 462-489
+- q_view_read 491-547
+- q_view_free 549-556
+- q_view_find 558-567
+`tools/query/query.h`
+- enum q_type 30-39
+- struct q_node 44-52
+- struct q_view 55-60
+- struct q_seg 78-83
+`tools/query/source.c`
+- ident 16-31
+- dup_n 33-40
+- stem_of 43-56
+- entry_parse 59-125
+- entry_free 127-133
+- q_entries_add 135-183
+- q_entries_free 185-192
+- schema_of 194-196
+- q_entries_check 198-213
+- quote_ident 220-229
+- typedef sql_writer 232
+- sql_of 234-248
+- exec 250-263
+- attach_sql 266-269
+- q_schema 271-289
+- table_name 292-296
+- charge 299-307
+- bind_node_value 309-332
+- node_bytes 334-336
+- sql_type 338-355
+- nodes_create 358-362
+- nodes_insert 364-368
+- stage_nodes 370-403
+- struct rec_cols 408-413
+- recs_create 415-431
+- recs_insert 433-444
+- col_of 446-455
+- stage_records 457-570
+- struct copy_ctx 576-580
+- plain_type 584-594
+- copy_create 596-613
+- copy_insert 615-626
+- copy_select 628-631
+- stage_sqlite 633-702
+- q_stage 704-721
+`tools/query/source.h`
+- struct q_entry 17-24
+- struct q_entries 26-29
+- struct q_budget 32-34
 `docs/Architecture.md`
 - The one decision everything else follows from 9-21
 - Layers 22-83
