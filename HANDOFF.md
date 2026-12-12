@@ -18,10 +18,10 @@ is left to the maintainer.
    is green at 72dbc56 (run 48892697869). No rc: L-11 is the last card
    and its floors run is the only one left, so the maintainer is asked
    for one tag, `v2.1.0`, not two.
-1. L-11 (claude/L-11, f846490): the eighth run was green on every shard;
-   the floors come from it (a703314), and their run is 48895163431. Then open
-   a PR to dev, squash-merge it, set the status to `done (<hash>)`, and
-   put its CHANGELOG line under 2.1.0 (re-date it if the tag is later).
+1. Done: L-11 landed as 1cad282 (#198, merged from the maintainer's
+   account after the scope question: the seven long tests go to L-11b's
+   background lane). Its reviewer asked that lane to have a real dispatch,
+   so L-11b is next after the tag.
 2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
 3. Ask the maintainer once for the tag `v2.1.0` on main.
 4. K-4b (claude/K-4b, 73a5a84; 2.2.0, PR after v2.1.0): `fuzz_tomldiff`
