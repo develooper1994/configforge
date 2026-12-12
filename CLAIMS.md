@@ -194,6 +194,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | G-10 | Claude-Duet | claude/G-10, #227 (ready for review) | 2026-12-12 | done on the branch: 57 marks read down to 5, each with its reason; every gate passes; documentation only, its CHANGELOG line under 2.1.0 as the card allows |
 | F-2a | Claude-Duet | claude/F-2a, #228 (draft) | 2026-12-12 | done on the branch: default ctest 377/377, minimal builds and passes, clang-tidy clean; MSVC C5287 in the test fixed (bb27aac); references in the file kept (a fix to the card, D-128); a 2.3.0 card, the PR held as a draft |
 | F-2b | Claude-Duet | claude/F-2b (from F-2a's head), #229 (draft) | 2026-12-12 | done on the branch: example.settings and the gates pass (82/82); --set types the value by the contract (a fix to the card); waits on #228; a 2.3.0 card, the PR held as a draft |
+| M-5 | Claude-Duet | claude/M-5 | 2026-12-12 | working: cf_feed, cf_codec_decode_stream with the fallback, the read window (D-173); a 2.4.0 card, the PR held as a draft |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
 | K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
