@@ -332,6 +332,12 @@ its second of build time.
 had before the formatter touched it silently matches nothing. Two edits
 were lost that way. Assert that the patch target was found.
 
+**Push nothing to a branch while its full CI run is going.** `ci`'s
+concurrency group (`ci-<ref>`, cancel-in-progress off `main`) cancels the
+running workflow when a push starts another: P-7's baseline commit, pushed
+as soon as bench-gate had passed, cancelled the dispatched full run's
+`yamldiff` job before it finished. Wait for the whole run, then push.
+
 **Commit each verified unit.** Not each file and not each day: each
 thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
