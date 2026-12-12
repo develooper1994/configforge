@@ -20,14 +20,15 @@ remains says why it could not be read.
 - **Yin et al., SOSP 2011.** 546 real misconfigurations were studied:
   309 from a commercial storage system deployed at thousands of
   customers, and 237 from four open source systems. 70.0% to 85.5% were
-  mistakes in setting parameters.
-  [NetApp page](https://www.netapp.com/atg/publications/publications-an-empirical-study-on-configuration-errors-in-commercial-and-open-source-systems-20115823)
-  (on 2026-12-12 it leads to NetApp's home page),
+  mistakes in setting parameters. Of the cases in the storage vendor's
+  (COMP-A's) customer-support database, 27% were configuration related
+  (section 3, Figure 1(a)); the figure is about that one vendor's cases,
+  not customer cases in general.
+  [Paper (SOSP 2011 proceedings)](https://sigops.org/s/conferences/sosp/2011/current/2011-Cascais/printable/12-yin.pdf),
   [Illinois repository](https://www.ideals.illinois.edu/items/31156)
   (its description says "38.1%~53.7% of parameter mistakes are caused by
-  illegal parameters"). Two later papers quote "27% of customer cases" as
-  configuration related; neither page has that wording (unconfirmed: the
-  paper itself could not be read).
+  illegal parameters"). The NetApp page that used to carry the paper
+  leads to NetApp's home page on 2026-12-12.
 - **Google SRE Workbook, appendix C.** In postmortems from 2010 to 2017,
   a configuration push triggered 31% of outages and a binary push 37%.
   [Table C-1](https://sre.google/workbook/postmortem-analysis/). The
@@ -54,13 +55,16 @@ remains says why it could not be read.
   [report in The Star](https://www.thestar.com.my/tech/tech-news/2021/10/05/facebook-says-root-cause-of-outage-was-faulty-configuration-change).
 - **Xu et al., FSE 2015.** Systems carry far more parameters than users
   need: for parameters with many options, real users typically use two or
-  three.
-  [Summary](https://neverworkintheory.org/2016/06/09/too-many-knobs.html),
+  three. The paper counts the parameters ("knobs") of four systems
+  (Table 2): Storage-A 412, Apache 587, MySQL 461, Hadoop 312. Its study
+  of how users set them (Table 3) covers fewer: Storage-A 412, Apache 90,
+  MySQL 221 (only the parameters common to the versions studied), and
+  leaves Hadoop out because its dataset "is not large enough to be
+  statistically significant".
+  [Paper (ESEC/FSE 2015 proceedings)](https://cs.unibg.it/esecfse_proceedings/fse15/p307-xu.pdf),
+  [summary](https://neverworkintheory.org/2016/06/09/too-many-knobs.html),
   which quotes the paper: "Only a small percentage (6.1%-16.7%) of
-  configuration parameters are set by the majority of users". The
-  parameter counts in the paper were not read (unconfirmed: the paper's
-  page, [10.1145/2786805.2786852](https://doi.org/10.1145/2786805.2786852),
-  could not be fetched).
+  configuration parameters are set by the majority of users".
 - **Liu, Zhou, Zhang et al., arXiv 2024, "Rethinking Software
   Misconfigurations in the Real World: An Empirical Study and Literature
   Analysis".** [Paper](https://arxiv.org/pdf/2412.11121). It studies "772
@@ -221,7 +225,7 @@ Read on 2026-12-12: licence from the repository's licence file (GitHub's detecti
 | Tool | Kind | License | Active | Fields |
 | ---- | ---- | ------- | ------ | ------ |
 | [Zephyr Kconfig and devicetree](https://github.com/zephyrproject-rtos/zephyr) | build-time options | Apache-2.0 | yes, push of 2026-12-12 | 5 p |
-| [Linux Kconfig](https://github.com/torvalds/linux) | build-time options | GPL-2.0 WITH Linux-syscall-note (its COPYING file) | yes, push of 2026-12-11 | 5 p |
+| [Linux Kconfig](https://github.com/torvalds/linux) | build-time options | GPL-2.0 (the SPDX lines of `scripts/kconfig/`) | yes, push of 2026-12-11 | 5 p |
 | [Yocto](https://github.com/openembedded/openembedded-core) | build system | MIT and GPL-2.0-only ([OpenEmbedded-Core's LICENSE](https://raw.githubusercontent.com/openembedded/openembedded-core/master/LICENSE)) | yes, push of OpenEmbedded-Core's mirror of 2026-12-11; poky's master "is no longer being updated" (its README) | 5 p |
 | [ESP-IDF menuconfig, sdkconfig](https://github.com/espressif/esp-idf) | build-time options | Apache-2.0 | yes, push of 2026-12-09 | 5 p |
 | AUTOSAR configuration tools | ARXML tools | commercial (unconfirmed: a class of vendors' products, not one tool with one page) | yes (unconfirmed: as for the licence) | 5 p |
@@ -290,8 +294,6 @@ These are decisions to weigh, not settled ones.
 
 What remained unconfirmed after the reading of 2026-12-12 (G-10):
 
-- The "27% of customer cases" wording of Yin et al. and the parameter
-  counts of Xu et al.: neither paper could be read from here.
 - AUTOSAR configuration tools: a class of products, with no one page.
 - The latest release of each repository: activity is the latest push.
 - Fields 2 and 4: whether a dedicated tool exists needs a new search.

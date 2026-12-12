@@ -1145,8 +1145,8 @@ from parts that exist:
   project adds the contract and provenance to dyff, conftest and gitleaks
   rather than competing with them. Done on 2026-12-12 ([G-10](plan/G-guides.md#g-10)): every row
   read on the tool's own repository or vendor page, and confdiff's licence
-  and features read in its repository; 5 marks remain unconfirmed, each
-  with its reason. The question, as asked:
+  and features read in its repository; the two studies read in their
+  papers; 3 marks remain unconfirmed, each with its reason. The question, as asked:
   who already sells what to these people, and where nobody does: configuration languages (Cue,
   KCL, Pkl), policy (OPA and conftest), diff tools (dyff, graphtage,
   difftastic), stores (Consul, AppConfig), and GitOps (Argo, Flux).
