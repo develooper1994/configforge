@@ -142,7 +142,7 @@ tool"), compared across formats. For the five questions:
   output. It also ships an MCP server.
 
 diffx, at its tag v0.7.1 of 2026-03-18 (a shallow clone of
-[its repository]({GH}kako-jun/diffx)): no Rust source uses the word
+[its repository](https://github.com/kako-jun/diffx)): no Rust source uses the word
 "unit" or "secret", and "schema" appears once, in a test's comment. Its
 README's options are `--ignore-keys-regex`, `--array-id-key`,
 `--epsilon`, `--ignore-case` and `--ignore-whitespace`.

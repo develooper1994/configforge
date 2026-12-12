@@ -337,3 +337,10 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**A generated page is read before it is committed.** G-10 wrote
+`docs/Market.md` from a script of replacements, and one replacement was
+a plain string where the others were f-strings: the page held the link
+`({GH}kako-jun/diffx)`, which only CI's `links` job found, since lychee is
+not installed here. Search the written page for the template's own
+markers (`grep -n "{" page.md`) before the commit.
