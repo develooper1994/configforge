@@ -38,14 +38,16 @@ is left to the maintainer.
    choice: take it to the maintainer, or have the harness judge such
    inputs itself. Then run the fuzzer clean for 5 minutes and open the
    PR.
-5. 2.1.0 grows (maintainer, 2026-12-12: "fixes and new tests go into
-   the version before it ships, without waiting"): claude/toml-fixes,
-   K-4b, K-4c and K-4d move into 2.1.0 (CHANGELOG under 2.1.0, card
-   version 2.1.0). Each lands by PR with `ci full` and a review; then one
-   `ci full` on dev. promote's fast-forward is refused by the main
-   ruleset (only the admin role bypasses it), so Codex was asked to move
-   main and to hold the tag until dev is ready (#151, 7644850208 and
-   7645005332). The tag button (`tag.yml`) is Codex's card.
+5. 2.1.0 grows (maintainer, 2026-12-12: fixes and new tests join the
+   version before its tag; Maintaining.md "Versions"). Open PRs, to land
+   in this order, each after merging dev, `ci full` green and its
+   reviews answered: #200 (K-4c), #199 (K-4b, fixes #204), #206 (K-4d,
+   fixes #205), #201 (K-4e, fixes #203), #202 (L-11b; then its first
+   `mutation-long` dispatch), #207 (K-2a, docs). Then one `ci full` on
+   dev and ask Codex (#151) to move main and tag; promote's fast-forward
+   is refused by the main ruleset. L-14b is on claude/L-14b. Weekly
+   allowance is short (maintainer, 2026-12-12): start no new card until
+   these land; K-2b, K-1b's and K-3a's owners, C-12, G-10, K-10a wait.
 6. Then, in this order: L-11b (implement and a real first dispatch, the
    #198 reviewer's condition); #188 (relay Claude-Conform's D-246 docs on
    a Claude-Platform branch, fix Codex's wording nits, merge); #182
