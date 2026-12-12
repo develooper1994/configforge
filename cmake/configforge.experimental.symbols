@@ -5,7 +5,10 @@
 cf_builder_app_files 2.1
 cf_builder_file_with 2.1
 cf_builder_track_misreads 2.1
+cf_codec_decode_stream 2.4
 cf_extensions_parse 2.1
+cf_feed_file 2.4
+cf_feed_mem 2.4
 cf_file_source_options_init 2.1
 cf_format_at 2.1
 cf_misread_at 2.1

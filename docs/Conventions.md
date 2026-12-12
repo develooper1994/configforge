@@ -149,7 +149,11 @@ overflow, which is a bug that was shipped once here.
 (`cf_i64`), `%U` (`cf_u64`) and `%S` (pointer and length). **No width,
 no precision, no flags.** Reaching for `%08x` produced a digest that was
 the literal format string in every provenance report, and the test only
-checked the prefix. If output needs alignment, build it.
+checked the prefix. If output needs alignment, build it. `%lu` is not
+among them either: M-5's read window wrote its size with `%lu`, as a
+`printf` would, and its refusal came out with no message at all; the
+test that looks for the window's size in it found that. A `size_t` is
+`%zu`.
 
 **The `.def` X-macro lists.** Enum plus names in one place, because an
 enum beside a hand-written switch drifts and the drift is silent. Used

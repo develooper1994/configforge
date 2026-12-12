@@ -85,8 +85,8 @@ configforge_apply_warnings(configforge)
 configforge_apply_hardening(configforge)
 cf_profile_report()
 message(STATUS "limits: keys ${CF_KEY_MAX}, messages ${CF_MESSAGE_MAX}, "
-               "paths ${CF_PATH_MAX}, nesting ${CF_MAX_DEPTH}; stack budget "
-               "${CF_STACK_BUDGET} bytes per function")
+               "paths ${CF_PATH_MAX}, nesting ${CF_MAX_DEPTH}, window "
+               "${CF_STREAM_WINDOW}; stack budget ${CF_STACK_BUDGET} bytes")
 configforge_generate_options(configforge)
 configforge_apply_options(configforge)
 configforge_apply_analysis(configforge)

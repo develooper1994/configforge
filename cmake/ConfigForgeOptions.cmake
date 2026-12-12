@@ -84,6 +84,12 @@ set(CF_PATH_MAX
 set(CF_MAX_DEPTH
     32
     CACHE STRING "Deepest nesting a document may have (4-1024)")
+# The read window of a streaming reader (D-173): how far it looks back
+# and ahead over a cf_feed. A value or a look-back past it is refused.
+set(CF_STREAM_WINDOW
+    4096
+    CACHE STRING
+          "Bytes a streaming reader looks back and ahead (256-1048576)")
 set(CF_STACK_BUDGET
     2048
     CACHE
@@ -97,6 +103,7 @@ foreach(
   CF_MESSAGE_MAX:64:65535
   CF_PATH_MAX:64:65535
   CF_MAX_DEPTH:4:1024
+  CF_STREAM_WINDOW:256:1048576
   CF_STACK_BUDGET:0:1048576)
   string(REPLACE ":" ";" lim "${lim}")
   list(GET lim 0 name)
@@ -168,7 +175,7 @@ foreach(f ${CF_FEATURES})
     list(APPEND _CF_OPTION_DEFS "-DCF_WITH_${f}=0")
   endif()
 endforeach()
-foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH)
+foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH CF_STREAM_WINDOW)
   list(APPEND _CF_OPTION_DEFS "-D${lim}=${${lim}}")
 endforeach()
 if(CF_FORCE_PORTABLE)
@@ -257,7 +264,13 @@ function(configforge_apply_options tgt)
       target_compile_definitions(${tgt} PUBLIC CF_WITH_${f}=0)
     endif()
   endforeach()
-  foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH)
+  foreach(
+    lim
+    CF_KEY_MAX
+    CF_MESSAGE_MAX
+    CF_PATH_MAX
+    CF_MAX_DEPTH
+    CF_STREAM_WINDOW)
     target_compile_definitions(${tgt} PUBLIC ${lim}=${${lim}})
   endforeach()
 

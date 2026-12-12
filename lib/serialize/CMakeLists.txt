@@ -20,6 +20,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/backends.cmake)
 set(cf_serialize_sources
     src/blob.c
     src/codec.c
+    src/window.c
     src/detect.c
     src/tlv.c
     src/compose.c

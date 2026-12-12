@@ -183,6 +183,12 @@ function(cf_limits_section2 out)
       "the first level (see the depth rule below)")
   string(
     CONCAT
+      bounds_CF_STREAM_WINDOW
+      "bytes a streaming reader looks back and ahead over a `cf_feed`; a "
+      "value or a look-back longer is refused with the reason \"budget\" "
+      "(D-173)")
+  string(
+    CONCAT
       bounds_CF_STACK_BUDGET
       "bytes a library function's stack frame may take; `0` measures without "
       "checking")
@@ -195,6 +201,7 @@ function(cf_limits_section2 out)
     CF_MESSAGE_MAX
     CF_PATH_MAX
     CF_MAX_DEPTH
+    CF_STREAM_WINDOW
     CF_STACK_BUDGET)
     if(NOT optionstext MATCHES "set\\(${name}[ \n\t]+([0-9]+)[ \n\t]+CACHE")
       message(FATAL_ERROR "${name}: no default in ${options}")

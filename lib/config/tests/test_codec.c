@@ -132,10 +132,18 @@ static void test_registered(void) {
 
 /* The conflicts a registry for the whole process could not show. */
 static void test_registered_refusals(void) {
-    static const cf_codec nameless = {
-        sizeof(cf_codec), "", ".x", CF_CODEC_READ, kv_decode, NULL, 0, NULL, NULL};
-    static const cf_codec mute = {
-        sizeof(cf_codec), "mute", ".m", 0, NULL, NULL, 0, NULL, NULL};
+    static const cf_codec nameless = {sizeof(cf_codec),
+                                      "",
+                                      ".x",
+                                      CF_CODEC_READ,
+                                      kv_decode,
+                                      NULL,
+                                      0,
+                                      NULL,
+                                      NULL,
+                                      NULL};
+    static const cf_codec mute     = {
+        sizeof(cf_codec), "mute", ".m", 0, NULL, NULL, 0, NULL, NULL, NULL};
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b   = cf_build(NULL);
     cf_config*  c;

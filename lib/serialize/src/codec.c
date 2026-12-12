@@ -290,6 +290,83 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
 }
 
 /* ------------------------------------------------------------------ *
+ * Reading a feed (D-173)
+ * ------------------------------------------------------------------ */
+
+/* Whether the codec has decode_stream: compiled with it, and set. */
+static cf_bool codec_has_stream(const cf_codec* c) {
+    if (c->size < offsetof(cf_codec, decode_stream) + sizeof(c->decode_stream)) {
+        return CF_FALSE;
+    }
+    return (c->decode_stream != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool sink_has_work(const cf_doc_sink* out);
+
+/* The piece the fallback asks a feed for: a window's worth, so that a
+   feed written for a streaming reader is called as one would call it. */
+#define FEED_PIECE ((size_t)CF_STREAM_WINDOW)
+
+cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink* out,
+                               cf_error* err) {
+    const char* name;
+    char*       buf = NULL;
+    size_t      cap = 0;
+    size_t      len = 0;
+    cf_blob     whole;
+
+    if (in == NULL || in->size < offsetof(cf_feed, name) + sizeof in->name ||
+        in->read == NULL) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                            "a feed without its size or its read (cf_feed_mem, "
+                            "cf_feed_file)");
+    }
+    name = (in->name != NULL) ? in->name : "<feed>";
+    if (c != NULL && c->size >= CODEC_SIZE_1_0 && codec_has_stream(c)) {
+        return c->decode_stream(c, in, out, err);
+    }
+    if (!cf_codec_can_read(c)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                            "format '%s' can be written but not read",
+                            (c != NULL && c->name != NULL) ? c->name : "");
+    }
+    if (!sink_has_work(out)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                            "this sink has no room for a whole input; give it "
+                            "reserve_work");
+    }
+    /* The whole input, gathered: room for a piece more each time, and one
+       byte past the end for the terminator a reader may want. */
+    for (;;) {
+        size_t got;
+
+        if (len > (size_t)-1 - FEED_PIECE - 1u ||
+            !cf_sink_grow(out, &buf, &cap, len, len + FEED_PIECE + 1u)) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, name,
+                                "no room to gather '%s' whole (%zu bytes so far)", name,
+                                len);
+        }
+        got = in->read(in->ctx, buf + len, cap - len - 1u, err);
+        if (got == (size_t)-1) {
+            return CF_FALSE;
+        }
+        if (got > cap - len - 1u) {
+            return cf_error_set(err, CF_E_SOURCE, NULL, name,
+                                "the feed '%s' returned more bytes than it was given "
+                                "room for",
+                                name);
+        }
+        if (got == 0) {
+            break;
+        }
+        len += got;
+    }
+    buf[len] = '\0';
+    cf_blob_mem(&whole, buf, len, name);
+    return cf_codec_decode(c, &whole, out, err);
+}
+
+/* ------------------------------------------------------------------ *
  * Formats this library knows about, compiled in or not
  *
  * A file the build cannot read has to produce an error that names the
