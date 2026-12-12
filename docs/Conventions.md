@@ -252,6 +252,12 @@ declarations, and assert the build before believing the result.
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
 
+**A script's tests run on Windows too.** `check.mutation` runs in the
+Windows matrix even though Mull runs only on Linux. `os.killpg` and
+`signal.SIGKILL` are POSIX only: #208's first push called them
+unguarded and the Windows job failed. Guard a POSIX call with
+`hasattr`, and skip a test of POSIX-only behaviour with its reason.
+
 ## Working practice
 
 Two rules earned during this work:
