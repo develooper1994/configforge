@@ -369,6 +369,11 @@ static void all_lines(void) {
             continue; /* the golden is the built-in parser's */
         }
 #endif
+#if !CF_WITH_CBOR
+        if (strcmp(g_runs[i].reader, "cbor") == 0) {
+            continue; /* other readers still have their ordinary golden checks */
+        }
+#endif
         for (len = 0; len <= g_runs[i].length; ++len) {
             char line[96];
             line_for(&g_runs[i], len, line);
@@ -389,7 +394,6 @@ int main(int argc, char** argv) {
     volatile unsigned max_depth   = CF_MAX_DEPTH;
     volatile unsigned with_real   = CF_WITH_REAL;
     volatile unsigned with_dotenv = CF_WITH_DOTENV;
-    volatile unsigned with_cbor   = CF_WITH_CBOR;
 
     if (argc >= 4 && strcmp(argv[1], "--dump") == 0) {
         size_t i;
@@ -403,16 +407,18 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (key_max != 256u || message_max != 256u || path_max != 512u ||
-        max_depth != 32u || !with_real || !with_dotenv || !with_cbor) {
+        max_depth != 32u || !with_real || !with_dotenv) {
         printf("skipped: the golden is the default build's "
-               "(limits %u/%u/%u/%u, CF_WITH_REAL=%u, CF_WITH_DOTENV=%u, "
-               "CF_WITH_CBOR=%u)\n",
-               key_max, message_max, path_max, max_depth, with_real, with_dotenv,
-               with_cbor);
+               "(limits %u/%u/%u/%u, CF_WITH_REAL=%u, CF_WITH_DOTENV=%u)\n",
+               key_max, message_max, path_max, max_depth, with_real, with_dotenv);
         return 0;
     }
     all_lines();
     if (argc >= 2 && strcmp(argv[1], "--write") == 0) {
+#if !CF_WITH_CBOR
+        fprintf(stderr, "cannot rewrite the full golden with CBOR disabled\n");
+        return 1;
+#else
         f = fopen(CF_READER_CORPUS_GOLDEN, "wb");
         if (f == NULL) {
             printf("cannot write %s\n", CF_READER_CORPUS_GOLDEN);
@@ -421,6 +427,7 @@ int main(int argc, char** argv) {
         fwrite(g_got, 1, strlen(g_got), f);
         fclose(f);
         return 0;
+#endif
     }
     f = fopen(CF_READER_CORPUS_GOLDEN, "rb");
     check(f != NULL, "the golden file is there");
