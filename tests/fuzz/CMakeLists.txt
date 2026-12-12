@@ -279,3 +279,57 @@ if(CF_WITH_JSON AND CF_WITH_REAL)
     )
   endif()
 endif()
+
+# K-4d: the same bytes to ConfigForge's XML reader and to libxml2's SAX2
+# parser, well-formedness only; a difference that xmldiff.known does not
+# document aborts. libxml2 is the commit bench/compare/libraries.cmake pins
+# (-DFUZZ=ON to scripts/bench/fetch.cmake), in CF_DIFF_LIBS; without it there
+# is no such target. It is built here from its own sources and a C compiler
+# alone, as a static library of this target only: no iconv, zlib, lzma, ICU,
+# HTTP, threads, modules, programs or tests, and nothing is installed. It
+# loads nothing from outside (XML_PARSE_NONET, XML_PARSE_NO_XXE; no DTD, no
+# entity substitution). Exploratory, as fuzz_jsondiff, but for one
+# deterministic case, the seed, which must pass.
+if(CF_WITH_XML)
+  if(CF_DIFF_LIBS AND EXISTS "${CF_DIFF_LIBS}/libxml2/parser.c")
+    set(BUILD_SHARED_LIBS OFF)
+    set(LIBXML2_WITH_ICONV OFF)
+    set(LIBXML2_WITH_ICU OFF)
+    set(LIBXML2_WITH_ZLIB OFF)
+    set(LIBXML2_WITH_LZMA OFF)
+    set(LIBXML2_WITH_HTTP OFF)
+    set(LIBXML2_WITH_THREADS OFF)
+    set(LIBXML2_WITH_MODULES OFF)
+    set(LIBXML2_WITH_PYTHON OFF)
+    set(LIBXML2_WITH_PROGRAMS OFF)
+    set(LIBXML2_WITH_TESTS OFF)
+    set(LIBXML2_WITH_DOCS OFF)
+    set(LIBXML2_WITH_CATALOG OFF)
+    set(LIBXML2_WITH_READLINE OFF)
+    set(LIBXML2_INSTALL OFF)
+    add_subdirectory("${CF_DIFF_LIBS}/libxml2" "${CMAKE_CURRENT_BINARY_DIR}/libxml2"
+                     EXCLUDE_FROM_ALL)
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff"
+         "<config port=\"8080\"><server><host>a.example</host></server><peer>x</peer><peer>y</peer></config>")
+    add_executable(fuzz_xmldiff xmldiff.c diff_known.c)
+    target_compile_definitions(
+      fuzz_xmldiff
+      PRIVATE "XD_KNOWN=\"${CMAKE_CURRENT_SOURCE_DIR}/xmldiff.known\"")
+    target_link_libraries(fuzz_xmldiff PRIVATE configforge_serialize LibXml2)
+    configforge_apply_analysis(fuzz_xmldiff)
+    target_compile_options(fuzz_xmldiff PRIVATE -fsanitize=fuzzer)
+    target_link_options(fuzz_xmldiff PRIVATE -fsanitize=fuzzer)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_xmldiff")
+    add_test(
+      NAME fuzz.xmldiff.seed
+      COMMAND
+        fuzz_xmldiff "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/xmldiff_seed_"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff")
+    set_tests_properties(fuzz.xmldiff.seed PROPERTIES LABELS fuzz)
+  else()
+    message(
+      STATUS
+        "fuzz.xmldiff: no libxml2 in CF_DIFF_LIBS (scripts/bench/fetch.cmake -DFUZZ=ON), not built"
+    )
+  endif()
+endif()
