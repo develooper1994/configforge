@@ -74,65 +74,108 @@ static cf_bool td_judged_side(const char* side, const char* key, unsigned line) 
     return CF_TRUE;
 }
 
-/* Whether the input holds a time whose seconds are 60: `dd:dd:60` not
-   followed by a digit. TOML's time-second allows 00-60 (a leap second). */
-static cf_bool td_leap_second(const unsigned char* d, size_t n) {
-    size_t i;
+/* A judged side only applies when it is the whole reason for the refusal:
+   the input is rewritten without the feature (td_leap_second,
+   td_float_underflow) and must then parse in tomlc17. A match inside a
+   comment or a string alone cannot hide another refusal that way. */
+static cf_bool td_parses(const char* p, size_t n) {
+    toml_result_t r  = toml_parse(p, (int)n);
+    cf_bool       ok = r.ok ? CF_TRUE : CF_FALSE;
 
+    toml_free(r);
+    return ok;
+}
+
+/* Copies `d` to `out` with each time whose seconds are 60 (`dd:dd:60` not
+   followed by a digit; TOML's time-second allows 00-60, a leap second)
+   written with 59. Whether there was one. */
+static cf_bool td_leap_second(const unsigned char* d, size_t n, char* out) {
+    size_t  i;
+    cf_bool found = CF_FALSE;
+
+    if (n > 0) {
+        memcpy(out, d, n);
+    }
     for (i = 0; i + 8 <= n; ++i) {
         if (d[i + 2] == ':' && d[i + 5] == ':' && d[i + 6] == '6' && d[i + 7] == '0' &&
             d[i] >= '0' && d[i] <= '9' && d[i + 1] >= '0' && d[i + 1] <= '9' &&
             d[i + 3] >= '0' && d[i + 3] <= '9' && d[i + 4] >= '0' && d[i + 4] <= '9' &&
             (i + 8 == n || d[i + 8] < '0' || d[i + 8] > '9')) {
-            return CF_TRUE;
+            out[i + 6] = '5';
+            out[i + 7] = '9';
+            found      = CF_TRUE;
         }
     }
-    return CF_FALSE;
+    return found;
 }
 
-/* Whether the input holds a float (a run of digits, `_`, `.`, `+`, `-`
-   with an `e` or `E`) whose value is not zero but below the smallest
-   normal double, so that strtod reports a range error and a value under
-   DBL_MIN: the decimal exponent underflows binary64. */
-static cf_bool td_float_underflow(const unsigned char* d, size_t n) {
-    size_t i = 0;
+/* Copies `d` to `out` with each float (a run of digits, `_`, `.`, `+`, `-`
+   with an `e` or `E`) whose value is at most the smallest normal double and
+   for which strtod reports a range error (it rounds to a subnormal or zero;
+   glibc also does so for
+   2.2250738585072012e-308, which is DBL_MIN itself: the decimal exponent
+   underflows binary64) written as 1.0. The length of
+   the copy, in `*outn`; whether there was one. A replacement is never
+   longer than the run it replaces. */
+static cf_bool td_float_underflow(const unsigned char* d, size_t n, char* out,
+                                  size_t* outn) {
+    static char t[TD_INPUT_MAX + 1];
+    size_t      i     = 0;
+    size_t      k     = 0;
+    cf_bool     found = CF_FALSE;
 
     while (i < n) {
-        char   t[96];
         size_t m = 0;
         size_t j = i;
 
         while (j < n && (d[j] == '_' || d[j] == '.' || d[j] == '+' || d[j] == '-' ||
                          d[j] == 'e' || d[j] == 'E' || (d[j] >= '0' && d[j] <= '9'))) {
-            if (d[j] != '_' && m + 1 < sizeof t) {
+            if (d[j] != '_') {
                 t[m++] = (char)d[j];
             }
             ++j;
         }
         if (j > i) {
-            double v;
-            char*  end;
+            double  v;
+            char*   end;
+            cf_bool under;
 
             t[m]  = '\0';
             errno = 0;
             v     = strtod(t, &end);
-            if (errno == ERANGE && *end == '\0' && fabs(v) < DBL_MIN &&
-                strpbrk(t, "eE") != NULL) {
-                return CF_TRUE;
+            under = (errno == ERANGE && *end == '\0' && fabs(v) <= DBL_MIN &&
+                     strpbrk(t, "eE") != NULL)
+                        ? CF_TRUE
+                        : CF_FALSE;
+            if (under) {
+                memcpy(out + k, "1.0", 3);
+                k += 3;
+                found = CF_TRUE;
+            } else {
+                memcpy(out + k, d + i, j - i);
+                k += j - i;
             }
+            i = j;
+        } else {
+            out[k++] = (char)d[i++];
         }
-        i = (j > i) ? j : i + 1u;
     }
-    return CF_FALSE;
+    *outn = k;
+    return found;
 }
 
-/* Whether a judged side covers the refusal of tomlc17 with message `msg`. */
+/* Whether a judged side covers the refusal of tomlc17 with message `msg`:
+   its input with the feature rewritten away must parse. */
 static cf_bool td_judged(const unsigned char* d, size_t n, const char* msg) {
-    if (g_leap_second && strstr(msg, "invalid time") != NULL && td_leap_second(d, n)) {
+    static char copy[TD_INPUT_MAX + 16];
+    size_t      m;
+
+    if (g_leap_second && strstr(msg, "invalid time") != NULL &&
+        td_leap_second(d, n, copy) && td_parses(copy, n)) {
         return CF_TRUE;
     }
     if (g_float_underflow && strstr(msg, "error parsing float") != NULL &&
-        td_float_underflow(d, n)) {
+        td_float_underflow(d, n, copy, &m) && td_parses(copy, m)) {
         return CF_TRUE;
     }
     return CF_FALSE;

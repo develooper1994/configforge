@@ -295,6 +295,11 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
                                PUBLIC "${CF_DIFF_LIBS}/tomlc17/src")
     configforge_apply_analysis(cf_diff_tomlc17)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff" "[s]\nk = 1\n")
+    # the boundaries of the judged sides: DBL_MIN, for which glibc's strtod
+    # reports ERANGE, and a leap second
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
+         "t = 2.2250738585072012e-308\n")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap" "t = 12:34:60\n")
     add_executable(fuzz_tomldiff tomldiff.c diff_known.c)
     target_compile_definitions(
       fuzz_tomldiff
@@ -312,7 +317,9 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
       COMMAND
         fuzz_tomldiff
         "-artifact_prefix=${CMAKE_CURRENT_BINARY_DIR}/tomldiff_seed_"
-        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff")
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap")
     set_tests_properties(fuzz.tomldiff.seed PROPERTIES LABELS fuzz)
   else()
     message(

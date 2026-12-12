@@ -876,6 +876,7 @@ jobs:
             exit "$status"
           fi
       - name: Prepare TOML reader comparison seeds
+        if: ${{ !cancelled() }}
         working-directory: build-diffs/tests/fuzz
         run: |
           ./fuzz_seeds >/dev/null 2>&1 || {
@@ -885,13 +886,14 @@ jobs:
           }
           mkdir -p corpus_tomldiff
       - name: Compare TOML readers (ten minutes)
+        if: ${{ !cancelled() }}
         working-directory: build-diffs/tests/fuzz
         run: |
           scratch=$(mktemp -d)
           trap 'rm -rf -- "$scratch"' EXIT
           status=0
           ./fuzz_tomldiff corpus_tomldiff -max_total_time=600 -max_len=8192 \
-            -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff \
+            -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff,seed_tomldiff_min,seed_tomldiff_leap \
             -artifact_prefix="$scratch/" >"$scratch/output" 2>&1 || status=$?
           if [ "$status" -ne 0 ]; then
             category=comparison-runtime

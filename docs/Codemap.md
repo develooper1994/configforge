@@ -1944,26 +1944,26 @@
 - toml_fixed 922-934
 - toml_time 938-966
 - toml_datetime 974-1023
-- toml_number 1025-1163
-- toml_keyval 1169-1208
-- toml_array 1213-1265
-- toml_inline_table 1270-1325
-- toml_value 1327-1401
-- toml_close_to 1413-1436
-- toml_push 1438-1477
-- toml_header 1479-1552
-- toml_decode 1554-1607
-- struct toml_enc 1627-1639
-- typedef toml_enc_fits 1642
-- toml_quote 1655-1670
-- toml_compact 1672-1674
-- toml_enc_lead 1679-1706
-- toml_enc_open_inline 1708-1721
-- toml_enc_table 1723-1751
-- toml_enc_array 1753-1755
-- toml_enc_scalar 1757-1798
-- toml_enc_end 1800-1821
-- toml_encoder 1823-1838
+- toml_number 1025-1166
+- toml_keyval 1172-1211
+- toml_array 1216-1268
+- toml_inline_table 1273-1328
+- toml_value 1330-1404
+- toml_close_to 1416-1439
+- toml_push 1441-1480
+- toml_header 1482-1555
+- toml_decode 1557-1610
+- struct toml_enc 1630-1642
+- typedef toml_enc_fits 1645
+- toml_quote 1658-1673
+- toml_compact 1675-1677
+- toml_enc_lead 1682-1709
+- toml_enc_open_inline 1711-1724
+- toml_enc_table 1726-1754
+- toml_enc_array 1756-1758
+- toml_enc_scalar 1760-1801
+- toml_enc_end 1803-1824
+- toml_encoder 1826-1841
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22

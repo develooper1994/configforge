@@ -1101,7 +1101,10 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         if (s->p < s->end && (*s->p == 'e' || *s->p == 'E')) {
             is_real  = CF_TRUE;
             buf[n++] = *s->p++;
-            if (s->p < s->end && (*s->p == '+' || *s->p == '-') && n + 1 < sizeof buf) {
+            if (s->p < s->end && (*s->p == '+' || *s->p == '-')) {
+                if (n + 1 >= sizeof buf) { /* the sign is a byte of the limit too */
+                    return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
+                }
                 buf[n++] = *s->p++;
             }
             if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
