@@ -71,6 +71,15 @@ The text of diagnostic messages remains outside that promise.
   `main` gathers under the one unreleased heading until then. A changed
   default, or an input refused that was accepted, goes in that minor's
   "### Changed" with its D-number.
+* **The scope is dynamic** (the maintainer, 2026-12-12: "fixes and new
+  tests go into the version before it ships, without waiting; versioning
+  is dynamic"). Until its tag is cut, a version takes every fix and every
+  new test that is ready: the card's `version` moves to it, its entry goes
+  under that version's CHANGELOG heading, and it lands by the usual PR,
+  `ci full` and review; one more `ci full` on dev then precedes promote.
+  A card is never held back for the next milestone only because its
+  planned number was later. Only a card that is not ready waits; no
+  release waits for one (rule 6b). The heading's date is the tag's day.
 * **Major**: made when the promise must break. What breaks it waits
   for the next major and is done there together, so a major is rare
   and holds every break at once. 2.0.0 is the first, and the numbering
