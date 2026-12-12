@@ -19,9 +19,9 @@ int main(void) {
     volatile double zero = 0.0;
     char            buf[BUF];
     size_t          cap = (size_t)Frama_C_interval(0, BUF);
-    double v = Frama_C_double_interval(-1.7976931348623157e+308,
-                                       1.7976931348623157e+308);
-    size_t          n;
+    double          v =
+        Frama_C_double_interval(-1.7976931348623157e+308, 1.7976931348623157e+308);
+    size_t n;
 
     /* EVA keeps no relation between n and cap: one state a capacity lets the
        check below hold (without it the check fires for n in 3..39). */

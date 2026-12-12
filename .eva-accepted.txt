@@ -110,3 +110,39 @@ lib/numeric/src/numeric.c cf_slow_path precondition_of_ldexp
 lib/numeric/src/numeric.c cf_f64_from_bits is_nan_or_infinite
 lib/numeric/src/numeric.c cf_f64_from_f16_bits is_nan_or_infinite
 lib/numeric/src/numeric.c cf_f64_from_f32_bits is_nan_or_infinite
+
+# The float printer (card L-14b, D-154; tests/eva/eva_numeric_print.c).
+# cf_gen_digits: frexp and ldexp have only Frama-C's libc contracts, which
+# give EVA no range for m (0.5 <= m < 1), for e2 (-1021..1024 for a finite
+# normal v) or for the scaled mantissa (2^52 <= scaled < 2^53). It takes
+# (cf_u64)scaled as possibly outside 0..2^64-1 (numeric.c:399), and e2 - 53,
+# -e and e + 2 (:400, :418) as possibly overflowing an int. The unit tests'
+# round-trip oracle (lib/numeric/tests) runs the boundary doubles, the
+# powers of two and the subnormals through this code under the sanitizers.
+lib/numeric/src/numeric.c cf_gen_digits float_to_int
+lib/numeric/src/numeric.c cf_gen_digits signed_overflow
+
+# The subnormal branch scales with ldexp(v, 1074) (numeric.c:390). Frama-C's
+# contract for ldexp states its precondition in double arithmetic,
+# \is_finite(x * pow(2.0, exp)), and 2.0^1074 is an infinity in a double, so
+# the precondition is false for every x and EVA cuts the branch: the lines
+# after it are not analysed in this run (no property is reported there).
+# The exact result is f * 2^-1074 < 2^52, finite. The subnormal doubles are
+# in lib/numeric/tests (the smallest two, DBL_MIN's neighbours) and run
+# under the sanitizers; nothing here proves that branch.
+lib/numeric/src/numeric.c cf_gen_digits precondition_of_ldexp
+
+# The digits d[0..n-1] of cf_digits are written before n is raised (the
+# digit loop, the carry loop, cf_f64_to_text's reads stay below g.n), but
+# EVA does not tie n to the written prefix of d: the same abstraction as
+# cf_big's limbs above. The reads at numeric.c:491, :495, :505 and
+# :570-:610 are reported as possibly uninitialized.
+lib/numeric/src/numeric.c cf_gen_digits initialization
+lib/numeric/src/numeric.c cf_f64_to_text initialization
+
+# The decimal exponent k of cf_gen_digits counts the scaling steps of its
+# first loop (one per power of ten between v and 1, at most 324 either way);
+# EVA widens the loop's counter, so ++k and --k (:430, :440, :501), k - 1
+# (:559) and -exp10 (:605) are reported as possibly overflowing. The loop
+# abstraction loses the bound, as with the exponent of cf_text_to_f64.
+lib/numeric/src/numeric.c cf_f64_to_text signed_overflow

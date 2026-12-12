@@ -66,8 +66,9 @@ set(flags_numeric)
 set(flags_numeric_float "-eva-slevel-function=cf_text_to_f64:200"
                         -eva-split-limit 200)
 # the printer's loops (digit generation): D-154
-set(flags_numeric_print "-eva-slevel-function=cf_gen_digits:500,cf_f64_to_text:100"
-                        -eva-split-limit 200)
+set(flags_numeric_print
+    "-eva-slevel-function=cf_gen_digits:500,cf_f64_to_text:100"
+    -eva-split-limit 200)
 set(flags_base ${split_flags})
 set(flags_alloc)
 
