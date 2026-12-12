@@ -450,6 +450,34 @@ static void XMLCALL xml_doctype(void* ctx, const XML_Char* name, const XML_Char*
              name);
 }
 
+/* XML 1.0 2.8: VersionNum ::= '1.' [0-9]+. expat takes any text there, so
+   the declaration is held to it here (#205). A text declaration, which
+   has no version, is left alone. */
+static void XMLCALL xml_decl(void* ctx, const XML_Char* version,
+                             const XML_Char* encoding, int standalone) {
+    xml_scan* s = (xml_scan*)ctx;
+    size_t    i;
+    cf_bool   ok = CF_FALSE;
+
+    (void)encoding;
+    (void)standalone;
+    if (version == NULL) {
+        return;
+    }
+    if (version[0] == '1' && version[1] == '.' && version[2] != '\0') {
+        ok = CF_TRUE;
+        for (i = 2; version[i] != '\0'; ++i) {
+            if (version[i] < '0' || version[i] > '9') {
+                ok = CF_FALSE;
+            }
+        }
+    }
+    if (!ok) {
+        xml_fail(s, CF_REASON_SYNTAX, "the XML declaration's version is not 1.<digits>",
+                 NULL);
+    }
+}
+
 /* ================================================================== *
  * The second pass: the events
  * ================================================================== */
@@ -664,6 +692,7 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     XML_SetElementHandler(first, xml_scan_start, xml_scan_end);
     XML_SetCharacterDataHandler(first, xml_scan_text);
     XML_SetStartDoctypeDeclHandler(first, xml_doctype);
+    XML_SetXmlDeclHandler(first, xml_decl);
     ok = xml_run(&s, in);
 
     if (ok && s.nflags == 0) {

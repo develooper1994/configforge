@@ -331,7 +331,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: ConfigForge's XML reader sits on expat (`lib/serialize/src/xml.c:1`, and `bench/compare/libraries.cmake:14-16` says the comparison links the same expat), so expat on the other side compares a library with itself; what can differ is only this reader's own rules (the key mapping, D-23).
 * **needs**: K-4a
 * **size**: medium
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: open
 * **decided**: as K-4a: the lines `<dotted key>\t<kind>\t<text>` are made from the second parser's events by D-23's mapping (written once in the target, from `lib/serialize/src/xml.c:3-24`), the sides `lib-refuses`, `cf-refuses`, `values`, and the `diffs` job gets `fuzz_xmldiff`; what is only well-formedness is compared as accept or refuse alone.
   * **The second parser** (decided 2026-11-27): (B), libxml2's SAX2 interface at its newest release at least 30 days old, pinned and fetched like the others (`bench/compare/libraries.cmake`: a commit, its date, a licence), used for accept or refuse of well-formedness only (its DOCTYPE and namespace handling differ from what this reader refuses by name, so values are not compared; values stay with D-23's tests). It is an optional dependency, OFF by default: fetched only by `scripts/bench/fetch.cmake` for the `diffs` job and linked only into `fuzz_xmldiff`, never into the library, the tools or a default build. Rejected: (A) closing XML by reason (expat and libxml2 have disagreed in places that were CVEs in both, and a well-formedness difference is the confusion the Roadmap names); (C) tinyxml2 or pugixml (C++: the target would be C++, for no reading the C parser lacks).
@@ -341,6 +341,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **stop if**: as K-4a; the library's licence, or its build, needs more than a C compiler and its own sources.
 * **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Added".
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number. The second parser: libxml2, optional and OFF by default, in the `diffs` job only (the maintainer's standing approval, 2026-11-27).
+* **notes**: Moved to 2.1.0 by the maintainer, 2026-12-12: fixes and new tests go into the version before it ships. Carried 2026-12-12 on `claude/K-4d`: libxml2 v2.15.4 (2026-09-01, `9649899`), built by `tests/fuzz/CMakeLists.txt` with `add_subdirectory` from its own CMake, iconv, zlib, lzma, ICU, HTTP, threads, modules and catalogs off; the XML codec needs `-DCF_WITH_XML=ON` (the `fuzz` preset has it off) and expat, so the `diffs` job installs `libexpat1-dev`. The classes are the reader's refusals by name (nine rules) and one real difference: expat refuses an `encoding` libxml2 reads itself (windows-1252). The `lib-refuses` side found nothing. `dk_load` no longer reads `sides[-1]` for a target with no input side. The Roadmap item stays 🟨: TOML and CBOR are on other branches; "XML (well-formedness)" is in its text.
 
 <a id="k-5a"></a>
 ## K-5a - TOML's joined path judged as one number

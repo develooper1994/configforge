@@ -9,6 +9,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (eight shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (88.6% of 8,457 killed on CI on 2026-12-11, the run the floors come from; the seven unit tests too long for a shard are left to L-11b). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
 - `fuzz_jsondiff`: ConfigForge's JSON reader against yyjson under libFuzzer, each difference covered by a rule with its reason in `tests/fuzz/jsondiff.known`; the rule file's reader is shared with `fuzz_yamldiff` (`tests/fuzz/diff_known.c`) (K-4a, D-137). The JSON reader now says "malformed number: out of range" for a number its types cannot hold, apart from the other malformed numbers.
+- `fuzz_xmldiff`: ConfigForge's XML reader against libxml2's SAX2 parser under libFuzzer, well-formedness only (accept or refuse), each difference covered by a rule with its reason in `tests/fuzz/xmldiff.known`; libxml2 is optional, off by default, fetched at a pinned commit for the `diffs` job only and linked into that one target (K-4d, D-137).
 - libconfig joins the library comparison, in the benchmark only (LGPL-2.1-or-later, never linked into anything shipped): it reads the `mixed` document converted to its own syntax by `scripts/bench/json_to_libconfig.py` (L-15b).
 - Frama-C EVA covers the float readers of lib/numeric: `cf_text_to_f64` and the bit conversions, each accepted alarm with its reason (L-14a, D-154).
 - `swapped` in `cf_live_options`: a function called on the driving thread after every swap and rollback, for posting to a program's own workers (Y-12, D-194).
@@ -95,6 +96,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- The XML reader refuses an XML declaration whose version is not `1.` and digits (XML 1.0 2.8: `0.0`, `1.A0`, `8` and `1.` were read; expat takes any text there), by name, as libxml2 does; found by `fuzz_xmldiff` (#205).
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
