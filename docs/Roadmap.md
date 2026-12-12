@@ -364,8 +364,9 @@ names its cause. Each is a trade-off, measured before it is kept.
 6. 🟨 **D-76, sizes and work predicted, then checked** (the file buffer done): a file's buffer
    from the size the system reports; the key space and the definitions'
    index from the bytes (keys a line, about) or, on a reload, from the
-   generation before; an emitter's output (dump mode) sized from the key
-   space it walks, so one pass writes it; branch hints on the readers'
+   generation before; ~~an emitter's output (dump mode) sized from the key
+   space it walks, so one pass writes it~~ (measured: no pass to drop,
+   `docs/Maintaining.md` "Measured"); branch hints on the readers'
    hot paths; sequential read advice to the system for a large file.
    Each kept only where `bench/` shows it pays, and the numbers - the
    ones that did not pay too - go in Maintaining.md's "Measured".
