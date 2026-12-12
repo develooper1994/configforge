@@ -12,7 +12,15 @@
  * fresh malloc object a call, so that CBMC bounds-checks each buffer by
  * itself.
  *
+ * The reader's first buffer is CF_BLOB_FIRST_CAP, 4096 in a build; the
+ * proof is built with 16 (the maintainer, 2026-12-12), because CBMC runs
+ * out of memory on 4096-byte objects. 16 is more than any file here can
+ * fill, so the paths are the same as a build's: the prediction kept, the
+ * prediction refused and the first buffer taken instead, and growth from
+ * a prediction that was too small.
+ *
  * cbmc-sources: lib/serialize/src/blob.c lib/base/src/error.c lib/port/src/port.c
+ * cbmc-defines: CF_BLOB_FIRST_CAP=16
  */
 
 #include <configforge/cf_alloc.h>
@@ -23,11 +31,19 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifndef N
 #define N 8
 #endif
 typedef char cf_proof_n_is_small[(N <= 10) ? 1 : -1];
+
+/* Run without the cbmc-defines line, the proof would ask CBMC for the
+   4096-byte buffers it cannot hold: refuse to build instead. */
+#if !defined(CF_BLOB_FIRST_CAP) || CF_BLOB_FIRST_CAP != 16
+#error "proof_blob_file is built with -DCF_BLOB_FIRST_CAP=16 (cbmc-defines)"
+#endif
+typedef char cf_proof_first_cap_is_unfilled[(N + 1 < CF_BLOB_FIRST_CAP) ? 1 : -1];
 
 size_t  nondet_size(void);
 char    nondet_char(void);
@@ -79,7 +95,6 @@ size_t fread(void* p, size_t size, size_t count, FILE* f) {
     size_t want = size * count;
     size_t most = flen - pos;
     size_t got;
-    size_t i;
     (void)f;
     /* Every read that returns bytes uses up one of the at most N the file
        has, and a read that returns none ends the reader's loop: so no
@@ -92,10 +107,12 @@ size_t fread(void* p, size_t size, size_t count, FILE* f) {
     }
     got = nondet_size();
     __CPROVER_assume(got <= most);
-    for (i = 0; i < N; ++i) {
-        if (i < got) {
-            ((char*)p)[i] = data[pos + i];
-        }
+    /* One copy, not a loop of byte writes: CBMC encodes each byte written
+       through a pointer into an object of unknown size as an update of the
+       whole object, and the loop made the formula 57 million clauses at
+       N = 8 (out of memory); the copy makes it under 2 million. */
+    if (got != 0) {
+        memcpy(p, data + pos, got);
     }
     pos += got;
     if (got < want) {
@@ -116,8 +133,8 @@ int fclose(FILE* f) {
 
 void* cf_arena_alloc(cf_arena* ar, size_t n) {
     (void)ar;
-    /* The reader asks for the predicted size, then for 4096 if that was
-       refused, then doubles a buffer it has filled. A file of N bytes
+    /* The reader asks for the predicted size, then for CF_BLOB_FIRST_CAP if
+       that was refused, then doubles a buffer it has filled. A file of N bytes
        (N <= 10) fills a buffer of at most N + 1 bytes, and the smallest
        prediction is 3 (2 + 1), so it doubles at most twice: no execution
        asks more than 4 times. Saying so spares CBMC the paths of buffers

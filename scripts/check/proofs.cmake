@@ -8,6 +8,8 @@
 #
 # Each harness says which library sources it proves, on a line
 #   cbmc-sources: lib/numeric/src/numeric.c lib/port/src/port.c
+# and, when it needs one, the build options it is proved with, on a line
+#   cbmc-defines: CF_BLOB_FIRST_CAP=16
 cmake_minimum_required(VERSION 3.10)
 
 if(NOT DEFINED SRC
@@ -32,13 +34,21 @@ foreach(h ${harnesses})
   string(REGEX REPLACE ".*cbmc-sources:[ \t]*" "" line "${line}")
   string(REGEX REPLACE "[ \t]*\\*/.*" "" line "${line}")
   separate_arguments(rel UNIX_COMMAND "${line}")
+  file(STRINGS "${h}" dline REGEX "cbmc-defines:")
+  string(REGEX REPLACE ".*cbmc-defines:[ \t]*" "" dline "${dline}")
+  string(REGEX REPLACE "[ \t]*\\*/.*" "" dline "${dline}")
+  separate_arguments(defs UNIX_COMMAND "${dline}")
+  set(defines "")
+  foreach(d ${defs})
+    list(APPEND defines "-D${d}")
+  endforeach()
   set(sources "")
   foreach(r ${rel})
     list(APPEND sources "${SRC}/${r}")
   endforeach()
   execute_process(
     COMMAND
-      ${CBMC_EXE} "${h}" ${sources} -I "${STAGED}" -DCF_INTERNAL_API=1
+      ${CBMC_EXE} "${h}" ${sources} -I "${STAGED}" -DCF_INTERNAL_API=1 ${defines}
       --bounds-check --pointer-check --signed-overflow-check --div-by-zero-check
       --undefined-shift-check --unwind ${UNWIND} --unwinding-assertions
     RESULT_VARIABLE rc
