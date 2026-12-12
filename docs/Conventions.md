@@ -344,3 +344,10 @@ editors' servers show `markdownDescription`; Taplo's hover handler
 `description`, never `markdownDescription`, so a TOML file would have shown
 none of the report's origins. When an output is for another program, find the
 line of that program that reads it, and name it in the decision (D-219).
+
+**Compare a text-mode file by its lines.** Y-40-m's test compared
+`gen schema`'s output byte for byte with a golden file; `gen schema` writes
+with `fopen(path, "w")`, so on Windows its lines end in CRLF and the test
+failed there while it passed on Linux. A file written in text mode is
+compared with `compare_files --ignore-eol`, as `examples/recipes` does; a
+file written whole in binary (`cf_file_replace`) is compared byte for byte.

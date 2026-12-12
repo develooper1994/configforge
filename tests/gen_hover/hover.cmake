@@ -37,9 +37,11 @@ function(expect_not name text pattern)
   endif()
 endfunction()
 
+# same(<name> <a> <b> [<option>]): the option is --ignore-eol for a file
+# written in text mode, which has CRLF line ends on Windows.
 function(same name a b)
-  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files "${a}" "${b}"
-                  RESULT_VARIABLE differ)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${ARGN} "${a}"
+                          "${b}" RESULT_VARIABLE differ)
   if(NOT differ EQUAL 0)
     message(FATAL_ERROR "${name}: ${a} and ${b} differ")
   endif()
@@ -78,6 +80,7 @@ md_of("key" "${hover}")
 expect(d "${md}" "not set by any source in this report")
 
 # (e) `gen schema` writes what it wrote before the writer gained the member.
+# It writes its file in text mode, so on Windows the lines end in CRLF.
 set(S "${WORK}/schema.json")
 execute_process(
   COMMAND "${GEN}" schema --from good.toml --title checkapp --out "${S}"
@@ -87,7 +90,7 @@ execute_process(
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "e: gen schema exited ${rc}")
 endif()
-same(e "${S}" "${DIR}/schema.golden.json")
+same(e "${S}" "${DIR}/schema.golden.json" --ignore-eol)
 
 # (f) a missing report is unusable input: exit 2, the file named, nothing
 # written.
