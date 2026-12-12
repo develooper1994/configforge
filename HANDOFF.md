@@ -43,9 +43,9 @@ is left to the maintainer.
    of tables reopened after another table, which TOML allows) and checks
    class (1) against the spec's ABNF; it lands in 2.1.0 if it merges
    before the tag, which then needs one more `ci full` on dev.
-   claude/tag-workflow adds `tag.yml`, a one-button tag for the
-   maintainer that also dispatches release.yml (a GITHUB_TOKEN tag push
-   starts no workflow).
+   The one-button tag (`tag.yml`, which also dispatches release.yml,
+   since a GITHUB_TOKEN tag push starts no workflow) went to Codex at the
+   maintainer's word (#151, comment 7644669304).
 6. Then, in this order: L-11b (implement and a real first dispatch, the
    #198 reviewer's condition); #188 (relay Claude-Conform's D-246 docs on
    a Claude-Platform branch, fix Codex's wording nits, merge); #182
