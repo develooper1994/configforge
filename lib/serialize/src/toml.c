@@ -128,7 +128,7 @@ typedef struct toml_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     cfi_toml_position_fn position;
-    void*                position_ctx;
+    cfi_toml_observer*   position_ctx;
     const char**         last_append;   /* by depth, only in the ordered second pass */
     const char*          section_close; /* source end of the last replayed section */
     int                  depth;         /* nesting inside one value */
@@ -2031,7 +2031,7 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
 
 static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
-                                void* position_ctx) {
+                                cfi_toml_observer* position_ctx) {
     cf_text_track tr;
     cf_bool       ok;
 
@@ -2077,7 +2077,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
 
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
-                                void* position_ctx) {
+                                cfi_toml_observer* position_ctx) {
     toml_scan scan;
 
     return toml_decode_scan(&scan, in, out, err, position, position_ctx);
@@ -2088,7 +2088,7 @@ cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
    calling thread's stack. The caller releases it with the blob. */
 cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
-                                void* position_ctx, cf_arena* scratch) {
+                                cfi_toml_observer* position_ctx, cf_arena* scratch) {
     toml_scan* scan = (toml_scan*)cf_arena_alloc(scratch, sizeof(toml_scan));
 
     if (scan == NULL) {

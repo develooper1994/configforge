@@ -374,41 +374,42 @@
 - cf_flatten_lists 448-452
 - cf_decode_budget 454-459
 - cf_flatten_budget 461-466
-- struct fl_order 473-487
+- struct cfi_toml_observer 473-487
 - order_table 489-497
 - order_array 499-507
-- order_position 509-524
-- order_grow 528-553
-- order_record 555-576
-- order_scalar 578-587
-- order_end 589-609
-- order_text 611-614
-- order_work 616-619
-- has_array_headers 621-632
-- order_decode_toml 634-646
-- flatten_ordered 650-682
-- enum fl_toml_route 684-689
-- flatten_toml_route 691-716
-- cfi_flatten_read 719-751
-- cf_flatten_decode 753-781
-- all_digits 819-830
-- seg_len 833-840
-- count_value 847-861
-- index_value 867-882
-- group_is_array 911-965
-- struct emit_ctx 967-970
-- included 972-980
-- any_included 985-994
-- run_end 998-1013
-- fl_key_fail 1024-1032
-- too_deep 1034-1037
-- emit_group 1051-1078
-- emit_table 1080-1142
-- emit_array 1147-1200
-- cf_doc_emit 1202-1204
-- cf_doc_emit_where 1206-1225
-- cf_doc_emit 1229-1231
-- cf_doc_emit_where 1233-1241
+- order_position 509-522
+- order_grow 526-551
+- order_record 553-574
+- order_scalar 576-585
+- order_end 587-607
+- order_text 609-612
+- order_work 614-617
+- has_array_headers 619-630
+- order_decode_toml 632-642
+- order_decode_leaf 647-651
+- flatten_ordered 656-690
+- enum fl_toml_route 692-697
+- flatten_toml_route 699-724
+- cfi_flatten_read 727-759
+- cf_flatten_decode 761-789
+- all_digits 827-838
+- seg_len 841-848
+- count_value 855-869
+- index_value 875-890
+- group_is_array 919-973
+- struct emit_ctx 975-978
+- included 980-988
+- any_included 993-1002
+- run_end 1006-1021
+- fl_key_fail 1032-1040
+- too_deep 1042-1045
+- emit_group 1059-1086
+- emit_table 1088-1150
+- emit_array 1155-1208
+- cf_doc_emit 1210-1212
+- cf_doc_emit_where 1214-1233
+- cf_doc_emit 1237-1239
+- cf_doc_emit_where 1241-1249
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -1671,20 +1672,21 @@
 - struct cf_blob 43-47
 - struct cf_sink 89-93
 - struct cf_doc_sink 146-179
-- typedef cfi_toml_position_fn 184
-- struct cf_codec 280-304
-- #define CF_ENCODER_STATE_MAX 310
-- struct cf_encoder_head 318-320
-- typedef cfi_compose_leaf_fn 363
-- struct cf_tlv_tag 473-489
-- struct cf_tlv_layout 494-507
-- #define CF_TLV_LAYOUT_INIT 509
-- #define cf_tlv_codec 528
-- struct cf_compose 532-541
-- #define CF_COMPOSE_INIT 543
-- #define cf_codec_compose 555
-- enum cf_detect_how 574-580
-- struct cf_detect 585-589
+- typedef cfi_toml_observer 184
+- typedef cfi_toml_position_fn 185
+- struct cf_codec 281-305
+- #define CF_ENCODER_STATE_MAX 311
+- struct cf_encoder_head 319-321
+- typedef cfi_compose_leaf_fn 364
+- struct cf_tlv_tag 474-490
+- struct cf_tlv_layout 495-508
+- #define CF_TLV_LAYOUT_INIT 510
+- #define cf_tlv_codec 529
+- struct cf_compose 533-542
+- #define CF_COMPOSE_INIT 544
+- #define cf_codec_compose 556
+- enum cf_detect_how 575-581
+- struct cf_detect 586-590
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
