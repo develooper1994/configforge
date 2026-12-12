@@ -1,0 +1,97 @@
+// The binding's five cases, the same as every binding's (M-1 step 2):
+// a default, a source that beats it, a refusal at Create, Explain naming
+// the winner's source, and use after Dispose.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ConfigForge;
+using Xunit;
+
+namespace ConfigForge.Tests;
+
+public class BuilderTests
+{
+    private static Builder Port() =>
+        new Builder().DefineInt("server.port", 8080, 1, 65535);
+
+    [Fact]
+    public void Defaults()
+    {
+        using Config cfg = Port().Create();
+        Assert.Equal(8080, cfg.GetInt("server.port"));
+        Assert.True(cfg.Has("server.port"));
+        Assert.False(cfg.Has("server.host"));
+    }
+
+    [Fact]
+    public void MemoryWins()
+    {
+        using Config cfg = Port()
+            .Memory("override", Rank.UserFile,
+                    new Dictionary<string, object> { ["server.port"] = 9090 })
+            .Create();
+        Assert.Equal(9090, cfg.GetInt("server.port"));
+        Assert.True(cfg.TryGetInt("server.port", out long port));
+        Assert.Equal(9090, port);
+        Assert.False(cfg.TryGetInt("server.host", out _));
+    }
+
+    [Fact]
+    public void RangeRefused()
+    {
+        Builder b = Port().Memory(
+            "m", Rank.UserFile, new Dictionary<string, object> { ["server.port"] = 70000 });
+        ConfigForgeException e = Assert.Throws<ConfigForgeException>(() => b.Create());
+        // What the Python binding reads for the same input.
+        Assert.Equal("validate", e.Name);
+        Assert.Equal("server.port", e.Key);
+        Assert.Equal("server.port: 70000 is outside 1..65535", e.Message);
+        Assert.NotEqual(0, e.Code);
+    }
+
+    // Not one of the five: the members after the inline store (line,
+    // column, reason) are where the layout read from the library's limits
+    // could go wrong, and a parse error is the one that fills them.
+    [Fact]
+    public void PlaceOfAParseError()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"cf-dotnet-{Guid.NewGuid():N}.json");
+        File.WriteAllText(path, "{\n  \"a\": 1,\n  \"b\": }\n");
+        try
+        {
+            Builder b = new Builder().File("f", Rank.UserFile, path);
+            ConfigForgeException e = Assert.Throws<ConfigForgeException>(() => b.Create());
+            Assert.Equal("source", e.Name);
+            Assert.Equal(path, e.Source);
+            Assert.Equal(3, e.Line);
+            Assert.Equal(8, e.Column);
+            Assert.Equal("syntax", e.Reason);
+            Assert.StartsWith(path + ":3:8: ", e.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Explain()
+    {
+        using Config cfg = Port()
+            .Memory("override", Rank.UserFile,
+                    new Dictionary<string, object> { ["server.port"] = 9090 })
+            .Create();
+        string text = cfg.Explain("server.port");
+        Assert.Contains("override", text, StringComparison.Ordinal);
+        Assert.Contains("9090", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Disposed()
+    {
+        Config cfg = Port().Create();
+        cfg.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => cfg.GetInt("server.port"));
+        cfg.Dispose(); // a second Dispose does nothing
+    }
+}

@@ -337,3 +337,10 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**A binding's test expects what the library says.** The .NET binding's
+first range test expected the refusal to name the memory source that held
+70000. The library names the key and leaves the source empty for a
+validation refusal, and the Python binding reads the same. A binding's test
+copies the library's answer from a binding that already reads it, so the
+test checks the binding, not a guess about the library.
