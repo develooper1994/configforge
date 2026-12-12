@@ -87,7 +87,7 @@ typedef enum toml_kind { TOML_TABLE, TOML_ARRAY, TOML_ELEMENT } toml_kind;
    spent on nothing (the budget is two). */
 typedef struct toml_open {
     toml_len  at; /* the name, in toml_scan.names */
-    toml_len  n;
+    toml_len  n;  /* for an unnamed element, its closed-path mark */
     toml_kind kind;
 } toml_open;
 
@@ -132,12 +132,10 @@ typedef struct toml_scan {
     char*              names; /* names_buf, or a block the sink lent (D-176) */
     size_t             ncap;
     size_t             nused;
-    char*              closed; /* last array of tables left: closed_buf or a block */
-    size_t             ccap;
-    cf_bool            closed_set; /* and whether there was one */
-    size_t             klimit;     /* the longest a key may be (cf_sink_key_limit) */
+    size_t             closed_used;
+    size_t             klimit; /* the longest a key may be (cf_sink_key_limit) */
     char               names_buf[CF_KEY_MAX];
-    char               closed_buf[CF_KEY_MAX];
+    unsigned char      closed_buf[CF_KEY_MAX + TOML_MAX_DEPTH + sizeof(toml_len)];
 
     /* The definitions, when the sink lends workspace; node 0 is the root,
        and a bucket or a chain of 0 is empty, since the root is no one's
@@ -1643,21 +1641,87 @@ static void toml_track_reset(toml_scan* s) {
  * that element, which is what TOML means by it.
  * ------------------------------------------------------------------ */
 
-static cf_bool toml_close_to(toml_scan* s, int keep) {
+/* Retain the full segment lengths and bytes for closed arrays. An
+   element's mark discards its own arrays when the next element starts.
+   If the history no longer fits, refuse rather than reusing an index. */
+static cf_bool toml_remember_closed(toml_scan* s, int keep) {
+    int            parent = s->nopen - 2;
+    size_t         bytes  = s->nused;
+    toml_len       record_size;
+    unsigned char* record;
+    int            i;
+
+    while (parent >= 0 && s->open[parent].kind != TOML_ELEMENT) {
+        --parent;
+    }
+    if (parent >= keep) {
+        return CF_TRUE; /* the containing element is also closing */
+    }
+    for (i = 0; i < s->nopen; ++i) {
+        if (s->open[i].kind != TOML_ELEMENT) {
+            bytes += sizeof(toml_len) - 1u;
+        }
+    }
+    if (bytes > (size_t)(toml_len)-1 ||
+        bytes + sizeof record_size > sizeof s->closed_buf - s->closed_used) {
+        return toml_no_room(s);
+    }
+    record      = s->closed_buf + s->closed_used;
+    record_size = (toml_len)bytes;
+    memcpy(record, &record_size, sizeof record_size);
+    record += sizeof record_size;
+    for (i = 0; i < s->nopen; ++i) {
+        const toml_open* part = &s->open[i];
+
+        if (part->kind != TOML_ELEMENT) {
+            memcpy(record, &part->n, sizeof part->n);
+            record += sizeof part->n;
+            memcpy(record, s->names + part->at, part->n);
+            record += part->n;
+        }
+    }
+    s->closed_used += sizeof record_size + bytes;
+    return CF_TRUE;
+}
+
+/* A header into a closed array cannot be represented by the event stream. */
+static cf_bool toml_closed_prefix(const toml_scan* s, const toml_dkey* k) {
+    size_t pos = 0;
+
+    while (pos < s->closed_used) {
+        const unsigned char* record = s->closed_buf + pos;
+        toml_len             record_size;
+        size_t               matched = 0;
+        int                  i;
+
+        memcpy(&record_size, record, sizeof record_size);
+        record += sizeof record_size;
+        for (i = 0; i < k->n && matched < record_size; ++i) {
+            toml_len len;
+
+            memcpy(&len, record + matched, sizeof len);
+            if (len != k->len[i] ||
+                memcmp(record + matched + sizeof len, TOML_SEG(k, i), len) != 0) {
+                break;
+            }
+            matched += sizeof len + len;
+        }
+        if (matched == record_size) {
+            return CF_TRUE;
+        }
+        pos += sizeof record_size + record_size;
+    }
+    return CF_FALSE;
+}
+
+static cf_bool toml_close_to(toml_scan* s, int keep, cf_bool remember) {
     while (s->nopen > keep) {
         const toml_open* o = &s->open[s->nopen - 1];
-        if (o->kind == TOML_ARRAY) {
-            /* Remembered, so that reopening it later can be refused
-               by a sink without workspace, which has no plan: an event
-               stream cannot reopen an array, and appending to a closed
-               one would restart its numbering. */
-            if ((size_t)o->n + 1u > s->ccap &&
-                !cf_sink_grow(s->out, &s->closed, &s->ccap, 0, (size_t)o->n + 1u)) {
-                return toml_no_room(s);
-            }
-            memcpy(s->closed, s->names + o->at, o->n);
-            s->closed[o->n] = '\0';
-            s->closed_set   = CF_TRUE;
+        if (o->kind == TOML_ELEMENT) {
+            s->closed_used = o->n;
+        } else if (remember && !s->track && o->kind == TOML_ARRAY &&
+                   !toml_remember_closed(s, keep)) {
+            return CF_FALSE;
         }
         if (!s->out->end(s->out->ctx)) {
             return toml_fail(s, s->p, CF_REASON_STORAGE,
@@ -1680,7 +1744,8 @@ static cf_bool toml_push(toml_scan* s, const char* name, size_t n, toml_kind kin
     o->at = (toml_len)s->nused;
     o->n  = 0;
     if (kind == TOML_ELEMENT) {
-        ok = s->out->begin_table(s->out->ctx, NULL, 0);
+        o->n = (toml_len)s->closed_used;
+        ok   = s->out->begin_table(s->out->ctx, NULL, 0);
     } else {
         if (s->nused + n + 1 > s->ncap) {
             if (s->klimit <= (size_t)CF_KEY_MAX - 1u) {
@@ -1755,7 +1820,8 @@ static cf_bool toml_header(toml_scan* s) {
         }
         /* The same array of tables again: a new element in it. */
         if (is_array && i == n - 1 && s->open[o].kind == TOML_ARRAY) {
-            if (!toml_close_to(s, o + 1) || !toml_push(s, NULL, 0, TOML_ELEMENT)) {
+            if (!toml_close_to(s, o + 1, CF_TRUE) ||
+                !toml_push(s, NULL, 0, TOML_ELEMENT)) {
                 return CF_FALSE;
             }
             return toml_end_of_line(s);
@@ -1763,23 +1829,13 @@ static cf_bool toml_header(toml_scan* s) {
         ++i;
         keep = o + 1;
     }
-    if (!toml_close_to(s, keep)) {
+    if (!toml_close_to(s, keep, CF_TRUE)) {
         return CF_FALSE;
     }
-    /* An array of tables seen before and not open now is being reopened:
-       [[a]] again, or [a.b] into a's last element, after another table.
-       The plan reads such a document in an order where that does not
-       happen, so this is a sink without workspace (which falls back to the
-       last array's name, and sees [[a]] only), or one that ran out of it.
-       With the definitions kept, it is known exactly - [[a.b]] in the
-       second element of [[a]] is a new array, not the first one's. The
-       first reading only records. */
-    if (!s->plan &&
-        ((is_array &&
-          (s->track ? existed
-                    : (s->closed_set && strlen(s->closed) == (size_t)k.len[n - 1] &&
-                       memcmp(s->closed, TOML_SEG(&k, n - 1), k.len[n - 1]) == 0))) ||
-         (through >= i))) {
+    /* The plan groups arrays and their children before emitting them.
+       Without a plan, an array already closed cannot be reopened. */
+    if (!s->plan && (s->track ? ((is_array && existed) || through >= i)
+                              : toml_closed_prefix(s, &k))) {
         return s->starved
                    ? toml_no_room(s)
                    : toml_fail(s, at, CF_REASON_STRUCTURE,
@@ -1823,14 +1879,13 @@ static cf_bool toml_lines(toml_scan* s, cf_bool all) {
 /* One reading of the document, from its first byte: in its own order, or
    the plan's (s->order). */
 static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
-    s->p          = s->first;
-    s->tr         = *tr;
-    s->depth      = 0;
-    s->nopen      = 0;
-    s->nused      = 0;
-    s->closed[0]  = '\0';
-    s->closed_set = CF_FALSE;
-    s->body       = 0;
+    s->p           = s->first;
+    s->tr          = *tr;
+    s->depth       = 0;
+    s->nopen       = 0;
+    s->nused       = 0;
+    s->closed_used = 0;
+    s->body        = 0;
     if (!s->out->begin_table(s->out->ctx, NULL, 0)) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
@@ -1854,7 +1909,7 @@ static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
             }
         }
     }
-    if (!toml_close_to(s, 0)) {
+    if (!toml_close_to(s, 0, CF_FALSE)) {
         return CF_FALSE;
     }
     (void)s->out->end(s->out->ctx);
@@ -1936,8 +1991,6 @@ static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     s.err    = err;
     s.names  = s.names_buf;
     s.ncap   = sizeof s.names_buf;
-    s.closed = s.closed_buf;
-    s.ccap   = sizeof s.closed_buf;
     s.klimit = cf_sink_key_limit(out);
     if (s.klimit > (size_t)65535u) {
         s.klimit = 65535u;

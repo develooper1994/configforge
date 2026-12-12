@@ -444,6 +444,36 @@ static void test_toml_reopened(void) {
     check(!cf_codec_decode(c, &in, &sink, &err) &&
               strstr(err.message, "reopened") != NULL,
           "toml: without workspace, the reopened array is refused, as before");
+    {
+        static const char* const reopened[] = {
+            "[[a]]\nx = 1\n[[c]]\n[b]\n[[a]]\nx = 2\n",
+            "[[a]]\n[b]\n[a.s]\nx = 1\n",
+            "[[a]]\n[[a.b]]\n[a.c]\n[a.b.s]\nx = 1\n",
+        };
+        static const char* const distinct[] = {
+            "[[a]]\n[[x.a]]\n",
+            "[[a]]\n[[a.b]]\n[[a]]\n[[a.b]]\n",
+            "[['a.b']]\n[a.b]\nx = 1\n",
+        };
+        size_t i;
+
+        for (i = 0; i < sizeof reopened / sizeof reopened[0]; ++i) {
+            memset(&g_b, 0, sizeof g_b);
+            cf_error_clear(&err);
+            cf_blob_mem(&in, reopened[i], strlen(reopened[i]), "reopen.toml");
+            check(!cf_codec_decode(c, &in, &sink, &err) &&
+                      strstr(err.message, "reopened") != NULL,
+                  "toml: a closed array or its child is refused without workspace");
+        }
+        for (i = 0; i < sizeof distinct / sizeof distinct[0]; ++i) {
+            memset(&g_b, 0, sizeof g_b);
+            cf_error_clear(&err);
+            cf_blob_mem(&in, distinct[i], strlen(distinct[i]), "distinct.toml");
+            check(cf_codec_decode(c, &in, &sink, &err),
+                  "toml: distinct arrays are accepted without workspace");
+        }
+        cf_error_clear(&err);
+    }
 }
 #endif
 
