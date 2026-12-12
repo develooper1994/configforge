@@ -185,6 +185,11 @@ whose size changes while it is read is still read whole.
   `configforge doctor pull unix:/run/myapp.sock`. Done when an example
   serves it from `cf_watcher`'s kind of loop and Doctor reads it.
 
+* 🟩 **"Start here", one page a language.** Done: [C](start/c.md), [C++](start/cpp.md), [Rust](start/rust.md) and [Python](start/python.md) (G-3 to G-6, D-160), each page's code a tested example. Design.md, Decisions.md and
+  API.md are 11,000 lines between them; a newcomer needs one page that
+  goes from the build to `explain()` in C, C++, Rust and Python, and
+  links on from there.
+
 ## Suggestions of 2026-11-17 (not yet cards)
 
 * 🟩 **verify sees the version CI sees.** A staged `verify` copy carries

@@ -10,7 +10,7 @@ Internal is promised for 1.x.
 
 New to the library? Start here: five minutes from the build to a value
 and the reason it has that value, in [C](start/c.md),
-[C++](start/cpp.md) or [Rust](start/rust.md).
+[C++](start/cpp.md), [Rust](start/rust.md) or [Python](start/python.md).
 
 1. [Getting it into a build](#1-getting-it-into-a-build)
 2. [The first program](#2-the-first-program)
@@ -39,7 +39,7 @@ lines.
 | Example | What it shows | Section |
 | ------- | ------------- | ------- |
 | `tier0.c`, `tier0.cpp`, `tier0.rs` | the smallest complete program: command line, environment, defaults | 2 |
-| `start.c`, `start.cpp`, `start.rs` | [Start here](start/c.md)'s program: a contract, a value, an override, and why it has the value | 2 |
+| `start.c`, `start.cpp`, `start.rs`, `start.py` | [Start here](start/c.md)'s program: a contract, a value, an override, and why it has the value | 2 |
 | `tier1.c`, `tier1.cpp` | the same with a contract | 3, 13 |
 | `layers.c`, `layers.cpp`, `layers.rs` | six sources at once, and why each value won | 4 |
 | `explain_demo.c` | `explain()` on one key | 5 |

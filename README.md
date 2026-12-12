@@ -667,7 +667,7 @@ is an optional presentation of the same files.
   settled it. One is still open (D-12), and it says why
 * [`docs/Architecture.md`](docs/Architecture.md) — the layers, the rules that keep them, and recipes for adding a format, a source, a definition attribute or a Doctor rule
 * [`docs/Conventions.md`](docs/Conventions.md) — naming, memory, errors, project idioms, the forbidden list, and what a good test looks like here
-* [`docs/start/`](docs/start/c.md) — five minutes, from the build to a value and the reason it has it, in [C](docs/start/c.md), [C++](docs/start/cpp.md) and [Rust](docs/start/rust.md); its code is a tested example (D-160)
+* [`docs/start/`](docs/start/c.md) — five minutes, from the build to a value and the reason it has it, in [C](docs/start/c.md), [C++](docs/start/cpp.md), [Rust](docs/start/rust.md) and [Python](docs/start/python.md); its code is a tested example (D-160)
 * [`docs/Guide.md`](docs/Guide.md) — **start here**: from the first line of code to a device with no heap, every program it quotes run by the suite; its first table lists every example in `examples/` by the situation it shows
 * [`docs/API.md`](docs/API.md) — every function, its header comment and implementation links; generated, and checked against headers and source by `gate.apiref`
 * [`docs/Design.md`](docs/Design.md) — the full specification
