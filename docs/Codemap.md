@@ -158,11 +158,10 @@
 - typedef cf_expr_fn 204
 - struct cf_keyspace 208-239
 - struct cf_list_part 244-251
-- struct cfi_order_band 306-310
-- #define CF_KS_CONV_OK 347
-- #define CF_KS_CONV_SKIP 348
-- #define CF_KS_CONV_FAIL 349
-- typedef cf_ks_convert_fn 350
+- #define CF_KS_CONV_OK 342
+- #define CF_KS_CONV_SKIP 343
+- #define CF_KS_CONV_FAIL 344
+- typedef cf_ks_convert_fn 345
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -374,43 +373,42 @@
 - cf_flatten_lists 448-452
 - cf_decode_budget 454-459
 - cf_flatten_budget 461-466
-- struct cfi_toml_observer 473-490
-- order_table 493-501
-- order_array 503-511
-- order_position 513-527
-- order_grow 532-557
-- order_record 559-580
-- order_direct 584-602
-- order_scalar 605-614
-- order_end 616-636
-- order_text 638-641
-- order_work 643-646
-- has_array_headers 650-661
-- order_decode_toml 663-674
-- order_decode_leaf 679-683
-- flatten_ordered 688-722
-- enum fl_toml_route 724-729
-- flatten_toml_route 731-756
-- cfi_flatten_read 759-791
-- cf_flatten_decode 793-821
-- all_digits 859-870
-- seg_len 873-880
-- count_value 887-901
-- index_value 907-922
-- group_is_array 951-1005
-- struct emit_ctx 1007-1010
-- included 1012-1020
-- any_included 1025-1034
-- run_end 1038-1053
-- fl_key_fail 1064-1072
-- too_deep 1074-1077
-- emit_group 1091-1118
-- emit_table 1120-1182
-- emit_array 1187-1240
-- cf_doc_emit 1242-1244
-- cf_doc_emit_where 1246-1265
-- cf_doc_emit 1269-1271
-- cf_doc_emit_where 1273-1281
+- struct cfi_toml_observer 473-491
+- order_table 494-502
+- order_array 504-512
+- order_position 514-528
+- order_record 531-552
+- order_direct 556-574
+- order_scalar 577-586
+- order_end 588-608
+- order_text 610-613
+- order_work 615-618
+- has_array_headers 622-633
+- order_decode_toml 635-646
+- order_decode_leaf 651-655
+- flatten_ordered 660-700
+- enum fl_toml_route 702-707
+- flatten_toml_route 709-734
+- cfi_flatten_read 737-769
+- cf_flatten_decode 771-799
+- all_digits 837-848
+- seg_len 851-858
+- count_value 865-879
+- index_value 885-900
+- group_is_array 929-983
+- struct emit_ctx 985-988
+- included 990-998
+- any_included 1003-1012
+- run_end 1016-1031
+- fl_key_fail 1042-1050
+- too_deep 1052-1055
+- emit_group 1069-1096
+- emit_table 1098-1160
+- emit_array 1165-1218
+- cf_doc_emit 1220-1222
+- cf_doc_emit_where 1224-1243
+- cf_doc_emit 1247-1249
+- cf_doc_emit_where 1251-1259
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -824,36 +822,33 @@
 - ks_fail 569-577
 - cf_ks_append_list 579-661
 - cf_ks_reject 663-666
-- band_after 685-694
-- band_sift 696-715
-- bands_contiguous 717-731
-- bands_reorder 733-765
-- cfi_ks_order_bands 770-786
-- cand_cmp 790-817
-- cand_merge 819-836
-- cand_sort 838-863
-- cf_ks_candidate_count 869-871
-- cf_ks_resolve 873-956
-- cf_ks_infer_untyped 960-979
-- cf_ks_at_mut 981-986
-- cf_ks_reselect 988-1012
-- cf_ks_is_sorted 1014-1027
-- cf_ks_lower_bound 1029-1047
-- cf_ks_find 1049-1070
-- cf_ks_get 1072-1078
-- cf_ks_count 1080-1082
-- cf_ks_at 1084-1089
-- fnv1a 1100-1112
-- ks_value_bytes 1116-1123
-- cf_ks_value_digest 1125-1131
-- cf_ks_digest_text 1135-1150
-- struct sip_state 1159-1161
-- sip_round 1163-1178
-- sip_word 1182-1193
-- cf_siphash24 1195-1229
-- ks_hex_digits 1233-1241
-- cf_ks_secret_digest_text 1243-1264
-- cf_ks_digest 1266-1299
+- cand_cmp 684-711
+- cand_merge 713-737
+- cand_sort 739-765
+- cfi_ks_mark_order 768-774
+- cfi_ks_finish_order 779-813
+- cf_ks_candidate_count 820-822
+- cf_ks_resolve 824-907
+- cf_ks_infer_untyped 911-930
+- cf_ks_at_mut 932-937
+- cf_ks_reselect 939-963
+- cf_ks_is_sorted 965-978
+- cf_ks_lower_bound 980-998
+- cf_ks_find 1000-1021
+- cf_ks_get 1023-1029
+- cf_ks_count 1031-1033
+- cf_ks_at 1035-1040
+- fnv1a 1051-1063
+- ks_value_bytes 1067-1074
+- cf_ks_value_digest 1076-1082
+- cf_ks_digest_text 1086-1101
+- struct sip_state 1110-1112
+- sip_round 1114-1129
+- sip_word 1133-1144
+- cf_siphash24 1146-1180
+- ks_hex_digits 1184-1192
+- cf_ks_secret_digest_text 1194-1215
+- cf_ks_digest 1217-1250
 `lib/config/src/core/live.c`
 - struct cf_live 22-82
 - live_lock 92-96

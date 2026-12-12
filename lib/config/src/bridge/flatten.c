@@ -471,15 +471,16 @@ static const char fl_over_budget[] =
 
 #if CF_WITH_TOML
 struct cfi_toml_observer {
-    cf_keyspace*    ks;
-    cfi_order_band* bands;
-    size_t          n;
-    size_t          capacity;
-    size_t          offset;
-    size_t          begin;
-    cf_bool         active;
-    cf_bool         located;
-    cf_arena*       scratch;
+    cf_keyspace* ks;
+    size_t       first;
+    size_t       end;
+    cf_bool      marked;
+    cf_bool      contiguous;
+    size_t       offset;
+    size_t       begin;
+    cf_bool      active;
+    cf_bool      located;
+    cf_arena*    scratch;
 #if CF_WITH_COMPOSE
     const cf_doc_sink* next;
     size_t             depth;
@@ -527,53 +528,24 @@ static cf_bool order_position(cfi_toml_observer* o, size_t offset, cf_bool locat
 }
 #endif
 
-/* Keep band storage typed: arena allocations have the alignment needed for
-   records, while the codec's string buffer has only a char pointer contract. */
-static cf_bool order_grow(cfi_toml_observer* o) {
-    const size_t    max = ((size_t)-1) / sizeof *o->bands;
-    cf_bool         ok  = CF_FALSE;
-    size_t          cap;
-    cfi_order_band* bands;
-
-    if (o->capacity < max) {
-        if (o->capacity == 0u) {
-            cap = 1u;
-        } else if (o->capacity > (max / 2u)) {
-            cap = max;
-        } else {
-            cap = o->capacity * 2u;
-        }
-        bands = (cfi_order_band*)cf_arena_alloc(o->ks->arena, cap * sizeof *bands);
-        if (bands != NULL) {
-            if (o->n != 0u) {
-                (void)memcpy(bands, o->bands, o->n * sizeof *bands);
-            }
-            o->bands    = bands;
-            o->capacity = cap;
-            ok          = CF_TRUE;
-        }
-    }
-    return ok;
-}
-
 static cf_bool order_record(cfi_toml_observer* o, size_t begin, size_t offset) {
     cf_bool ok = CF_TRUE;
 
     if ((o->active == CF_TRUE) && (begin != o->ks->ncand)) {
         if (o->located == CF_TRUE) {
-            if (o->n == o->capacity) {
-                ok = order_grow(o);
+            if (o->marked == CF_FALSE) {
+                o->first      = begin;
+                o->contiguous = CF_TRUE;
+                o->marked     = CF_TRUE;
+            } else if (o->end != begin) {
+                o->contiguous = CF_FALSE;
+            } else {
+                /* The preceding output ends where this event starts. */
             }
+            cfi_ks_mark_order(o->ks, begin, offset);
+            o->end = o->ks->ncand;
         } else {
             ok = CF_FALSE;
-        }
-        if (ok == CF_TRUE) {
-            cfi_order_band* slot = &o->bands[o->n];
-
-            slot->begin  = begin;
-            slot->end    = o->ks->ncand;
-            slot->offset = offset;
-            ++o->n;
         }
     }
     return ok;
@@ -714,9 +686,15 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
     {
         ok = order_decode_toml(&o, blob, sink, err, order_direct);
     }
-    if ((ok == CF_TRUE) && !cfi_ks_order_bands(ks, o.bands, o.n)) {
-        ok = cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
-                          "no room to preserve document assignment order");
+    if (o.marked == CF_TRUE) {
+        const cf_bool commit =
+            ((ok == CF_TRUE) && (o.contiguous == CF_TRUE)) ? CF_TRUE : CF_FALSE;
+        const cf_bool ordered = cfi_ks_finish_order(ks, o.first, o.end, commit);
+
+        if ((ok == CF_TRUE) && ((ordered == CF_FALSE) || (commit == CF_FALSE))) {
+            ok = cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
+                              "no room to preserve document assignment order");
+        }
     }
     return ok;
 }

@@ -681,112 +681,6 @@ cf_bool cf_ks_reject(cf_keyspace* ks, const char* key, size_t keylen, int source
  * total and the sort does not have to be stable to be reproducible.
  * ------------------------------------------------------------------ */
 
-#if CF_WITH_TOML
-static cf_bool band_after(const cfi_order_band* a, const cfi_order_band* b) {
-    cf_bool result;
-
-    if (a->offset != b->offset) {
-        result = (a->offset > b->offset) ? CF_TRUE : CF_FALSE;
-    } else {
-        result = (a->begin > b->begin) ? CF_TRUE : CF_FALSE;
-    }
-    return result;
-}
-
-static void band_sift(cfi_order_band* bands, size_t start, size_t n) {
-    size_t         root  = start;
-    size_t         half  = n / 2u;
-    cfi_order_band first = bands[root];
-
-    while (root < half) {
-        size_t child = (root * 2u) + 1u;
-        size_t right = child + 1u;
-
-        if ((right < n) && band_after(&bands[right], &bands[child])) {
-            child = right;
-        }
-        if (!band_after(&bands[child], &first)) {
-            break;
-        }
-        bands[root] = bands[child];
-        root        = child;
-    }
-    bands[root] = first;
-}
-
-static cf_bool bands_contiguous(const cfi_order_band* bands, size_t n, size_t limit) {
-    size_t  i;
-    size_t  next = bands[0].begin;
-    cf_bool ok   = CF_TRUE;
-
-    for (i = 0u; i < n; ++i) {
-        if ((bands[i].begin != next) || (bands[i].end <= next) ||
-            (bands[i].end > limit)) {
-            ok = CF_FALSE;
-            break;
-        }
-        next = bands[i].end;
-    }
-    return ok;
-}
-
-static void bands_reorder(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
-    size_t i;
-    size_t j;
-    size_t first = bands[0].begin;
-    size_t last  = bands[n - 1u].end;
-    size_t next  = first;
-
-    for (i = n / 2u; i > 0u; --i) {
-        band_sift(bands, i - 1u, n);
-    }
-    for (i = n - 1u; i > 0u; --i) {
-        cfi_order_band top = bands[0];
-        bands[0]           = bands[i];
-        bands[i]           = top;
-        band_sift(bands, 0u, i);
-    }
-    for (i = 0u; i < n; ++i) {
-        for (j = bands[i].begin; j < bands[i].end; ++j) {
-            ks->cands[j].seq = next;
-            ++next;
-        }
-    }
-    /* Replay and rename also consume insertion order. Restore the
-       record-index invariant rather than only fixing the final sort. */
-    for (i = first; i < last; ++i) {
-        while (ks->cands[i].seq != i) {
-            size_t      dest = ks->cands[i].seq;
-            cf_cand_rec item = ks->cands[i];
-            ks->cands[i]     = ks->cands[dest];
-            ks->cands[dest]  = item;
-        }
-    }
-}
-
-/* Reorder this document's candidates by source position before resolving
-   the key space. A nested include or import occupies a contiguous range
-   with a local order already assigned by its own decode. */
-cf_bool cfi_ks_order_bands(cf_keyspace* ks, cfi_order_band* bands, size_t n) {
-    cf_bool ok = CF_TRUE;
-
-    if (n >= 2u) {
-        ok = bands_contiguous(bands, n, ks->ncand);
-        if (ok == CF_TRUE) {
-            size_t i;
-            for (i = 1u; i < n; ++i) {
-                if (band_after(&bands[i - 1u], &bands[i]) == CF_TRUE) {
-                    bands_reorder(ks, bands, n);
-                    break;
-                }
-            }
-        }
-    }
-    return ok;
-}
-
-#endif /* CF_WITH_TOML */
-
 static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
     int r = cf_cmp_bytes(a->key, a->keylen, b->key, b->keylen);
 
@@ -817,11 +711,18 @@ static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
 }
 
 static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t mid,
-                       size_t hi) {
+                       size_t hi, cf_bool by_position) {
     size_t i = lo, j = mid, k = lo;
 
     while (i < mid && j < hi) {
-        if (cand_cmp(src[i], src[j]) <= 0) {
+        cf_bool take_left;
+
+        if (by_position == CF_TRUE) {
+            take_left = (src[i]->seq <= src[j]->seq) ? CF_TRUE : CF_FALSE;
+        } else {
+            take_left = (cand_cmp(src[i], src[j]) <= 0) ? CF_TRUE : CF_FALSE;
+        }
+        if (take_left == CF_TRUE) {
             dst[k++] = src[i++];
         } else {
             dst[k++] = src[j++];
@@ -835,7 +736,8 @@ static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t m
     }
 }
 
-static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n) {
+static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
+                               cf_bool by_position) {
     cf_cand_rec** a;
     cf_cand_rec** b;
     size_t        width, i;
@@ -853,7 +755,7 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n) {
         for (i = 0; i < n; i += 2 * width) {
             size_t mid = (i + width < n) ? i + width : n;
             size_t hi  = (i + 2 * width < n) ? i + 2 * width : n;
-            cand_merge(a, b, i, mid, hi);
+            cand_merge(a, b, i, mid, hi, by_position);
         }
         tmp = a;
         a   = b;
@@ -861,6 +763,55 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n) {
     }
     return a;
 }
+
+#if CF_WITH_TOML
+void cfi_ks_mark_order(cf_keyspace* ks, size_t first, size_t offset) {
+    size_t i;
+
+    for (i = first; i < ks->ncand; ++i) {
+        ks->cands[i].seq = offset;
+    }
+}
+
+/* Ties keep physical order (including a nested read's already ordered
+   output). Always restore insertion indices, including when a decoder
+   or the sorter refuses. */
+cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool commit) {
+    cf_bool       ok = CF_TRUE;
+    size_t        i;
+    cf_cand_rec** sorted = NULL;
+
+    if (commit == CF_TRUE) {
+        for (i = first + 1u; i < end; ++i) {
+            if (ks->cands[i - 1u].seq > ks->cands[i].seq) {
+                sorted = cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE);
+                if (sorted == NULL) {
+                    ok = CF_FALSE;
+                }
+                break;
+            }
+        }
+    }
+    if (sorted == NULL) {
+        for (i = first; i < end; ++i) {
+            ks->cands[i].seq = i;
+        }
+    } else {
+        for (i = first; i < end; ++i) {
+            sorted[i - first]->seq = i;
+        }
+        for (i = first; i < end; ++i) {
+            while (ks->cands[i].seq != i) {
+                size_t      dest = ks->cands[i].seq;
+                cf_cand_rec item = ks->cands[i];
+                ks->cands[i]     = ks->cands[dest];
+                ks->cands[dest]  = item;
+            }
+        }
+    }
+    return ok;
+}
+#endif
 
 /* ------------------------------------------------------------------ *
  * Resolution
@@ -884,7 +835,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_TRUE;
     }
 
-    sorted = cand_sort(ks->arena, ks->cands, ks->ncand);
+    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE);
     if (sorted == NULL) {
         /* Reported rather than swallowed. This used to set the count to
            zero and return void, so a caller out of arena got a
