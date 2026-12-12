@@ -302,9 +302,19 @@ static int yp_bom_document(const yp* y, const char* q) {
     }
 }
 
-/* "---" or "..." at a line's start, then white space or the end; or a byte
-   order mark there that begins the next document (yp_bom_document), which
-   ends this one as a marker does: the document loop skips the mark. */
+/* "---" or "..." at a line's start, then white space or the end: the
+   c-forbidden of 9.1.4, the only marker a quoted value cannot hold. */
+static int yp_dashes(const yp* y) {
+    return y->p == y->tr.line_start && y->end - y->p >= 3 &&
+           ((y->p[0] == '-' && y->p[1] == '-' && y->p[2] == '-') ||
+            (y->p[0] == '.' && y->p[1] == '.' && y->p[2] == '.')) &&
+           yp_blankz(yp_c(y, 3));
+}
+
+/* yp_dashes, or a byte order mark at a line's start that begins the next
+   document (yp_bom_document), which ends this one as a marker does: the
+   document loop skips the mark. Inside a quoted value the mark is text
+   (D-248), so yp_quoted_fold asks yp_dashes alone. */
 static int yp_marker(const yp* y) {
     if (y->p != y->tr.line_start) {
         return 0;
@@ -312,10 +322,7 @@ static int yp_marker(const yp* y) {
     if (y->p < y->end && (unsigned char)*y->p == 0xEFu && yp_bom_at(y, y->p)) {
         return yp_bom_document(y, y->p);
     }
-    return y->end - y->p >= 3 &&
-           ((y->p[0] == '-' && y->p[1] == '-' && y->p[2] == '-') ||
-            (y->p[0] == '.' && y->p[1] == '.' && y->p[2] == '.')) &&
-           yp_blankz(yp_c(y, 3));
+    return yp_dashes(y);
 }
 
 /* ------------------------------------------------------------------ *
@@ -734,7 +741,7 @@ static cf_bool yp_quoted_fold(yp* y, size_t* k, int n, cf_bool escaped) {
     {
         const char* q = y->p;
         y->p          = y->tr.line_start;
-        if (yp_marker(y)) {
+        if (yp_dashes(y)) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a document marker inside a quoted value");
         }

@@ -318,6 +318,25 @@ static void test_fuzz_finds(void) {
     } else {
         printf("  %s\n", err.message);
     }
+    /* A quoted value's line that starts with a BOM and then "---" is the
+       value's text, not a document's start: c-forbidden is "---" itself at
+       the line's start (the Codex review on #220; libyaml reads it). */
+    c = load("{a: \"first\n\xef\xbb\xbf--- second\",\n"
+             " b: 'first\n\xef\xbb\xbf--- second',\n"
+             " e: \"first \\uFEFF--- second\"}\n",
+             &err);
+    check(c != NULL, "a BOM then --- inside a quoted value is the value's text");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), cf_get_text(c, "e", "?"),
+                   "double-quoted: folded, the BOM kept, as its escape");
+        check_text(cf_get_text(c, "b", ""), cf_get_text(c, "e", "?"),
+                   "single-quoted: the same");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    refused("{a: \"first\n--- second\"}\n", "a document marker inside a quoted value",
+            "--- itself at a quoted value's line start is still refused");
     refused("a: 1\n\xef\xbb\xbf"
             "b: 2\n",
             "a byte order mark may stand only before", "a BOM at a key's start");
