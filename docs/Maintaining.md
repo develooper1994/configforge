@@ -71,6 +71,15 @@ The text of diagnostic messages remains outside that promise.
   `main` gathers under the one unreleased heading until then. A changed
   default, or an input refused that was accepted, goes in that minor's
   "### Changed" with its D-number.
+* **The scope is dynamic** (the maintainer, 2026-12-12: "fixes and new
+  tests go into the version before it ships, without waiting; versioning
+  is dynamic"). Until its tag is cut, a version takes every fix and every
+  new test that is ready: the card's `version` moves to it, its entry goes
+  under that version's CHANGELOG heading, and it lands by the usual PR,
+  `ci full` and review; one more `ci full` on dev then precedes promote.
+  A card is never held back for the next milestone only because its
+  planned number was later. Only a card that is not ready waits; no
+  release waits for one (rule 6b). The heading's date is the tag's day.
 * **Major**: made when the promise must break. What breaks it waits
   for the next major and is done there together, so a major is rare
   and holds every break at once. 2.0.0 is the first, and the numbering
@@ -158,6 +167,17 @@ goes on after it, so the table plans as far ahead as is useful and no
 further (the maintainer, 2026-11-19).
 
 ## Lessons made into checks
+
+**Every bug found is recorded before it is fixed** (the maintainer,
+2026-12-12). A fault found in code already on `dev` or released, by a
+fuzzer, a review, a test or by chance, gets a GitHub issue labelled
+`bug` first: the input that shows it, what happens, what should, and
+the cause when known. The fix's PR says `Fixes #N` and adds the test
+that fails without it. A fault found in a PR's own new code is fixed in
+that PR, its review thread being the record. A fault in a library the
+fuzzers compare against is reported upstream, once confirmed at the
+library's current head and not already reported, and the `.known`
+rule's reason links that report.
 
 Since 2026-10-30 the way the work is done is improved with the code,
 every round. After each verified commit:
@@ -455,6 +475,42 @@ A push to `main` whose subject is `ID-n: ...` or `Plan: ... done (...)`
 branch. A skipped job counts as passed, so the required checks stay
 reporting; the workflow's `paths:` is not used for this, because a
 required check that never starts waits for ever.
+
+### Mutation testing in three tiers (L-11, L-11b)
+
+Mull's mutants of `lib/*/src` are run where each can be afforded; none of
+the three is a gate on a merge or a release.
+
+* **A pull request's diff** (minutes): a change under `lib/*/src` runs
+  the `diff` job of `mutation`. `scripts/check/mutation.py diff` builds
+  with Mull's incremental mode (`gitDiffRef` the merge base with the
+  base branch) and prints, into the job's summary, the score of the
+  mutants on the changed lines and each survivor.
+* **The weekly shards** (hours): `mutation`, eight shards of every unit
+  test but seven, held to the floors in `.mutation-floors.txt`.
+* **The long pieces** (as long as they take): the seven unit tests
+  `SKIPPED` in `mutation.py` are too long for a shard. `mutation-long`
+  (Saturdays) runs them in the 56 pieces of
+  `scripts/check/mutation-long.txt`, one test against the mutants of
+  one component (`<test> <component>`, or `<test> <component> <file>`),
+  at most eight at a time, each inside one job (358 minutes, the step
+  330). The report is by component and not held to a floor; the
+  summary lists the pieces that did not finish (no `finished` line in
+  their `piece.txt`, or no artifact). Nothing waits for the run.
+
+**A piece that did not finish** is replaced, by whoever reads the run,
+with one line per file of its component (`find lib/<component>/src
+-name '*.c' | sort`, the path below `src/`), in one commit with a line
+under card L-11b's notes; a one-file piece that still does not finish
+goes to the maintainer, not split further. `python3
+scripts/check/mutation.py pieces` prints the piece numbers.
+
+**What a finding means**: a survivor is a test that does not catch a
+wrong line, not a fault in the library; the card that raises the floors
+reads them. A test that fails unmutated, a crash of the library under a
+test or a sanitizer report is a fault: it gets a card under K at once
+and its fix lands as a patch release (an rc first only as under
+"Release candidates"), the run linked from the card.
 
 ## The machines
 

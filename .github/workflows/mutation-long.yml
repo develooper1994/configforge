@@ -1,0 +1,83 @@
+name: mutation-long
+
+# The unit tests the weekly `mutation` run leaves out because one of them
+# cannot finish inside a shard (card L-11b): each against the mutants of one
+# component, in pieces (scripts/check/mutation-long.txt) that each finish
+# inside one job. Nothing waits for this workflow: not a required check, no
+# release waits for it, and its reports are never mixed with `mutation`'s.
+on:
+  schedule:
+    - cron: '41 2 * * 6'
+  workflow_dispatch:
+
+# Read-only unless a job asks for more.
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-26.04
+    outputs:
+      pieces: ${{ steps.pieces.outputs.pieces }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: pieces
+        run: echo "pieces=$(python3 scripts/check/mutation.py pieces)" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: list
+    runs-on: ubuntu-26.04
+    timeout-minutes: 358
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        piece: ${{ fromJSON(needs.list.outputs.pieces) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: clang 21 and Ninja
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-21 ninja-build
+      - name: Mull 0.39.1, from its release packages
+        # The two packages setup.sh pins, each checked against its checksum.
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-0.39.1-ubuntu-amd64-26.04.deb
+          echo "809546a5d76c11fa5bcd70a3abdbe74e87dacf15ef8573b9274e40701596c0a2  $RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb
+          echo "b8725bf3620b2a0b6f53ab249398cf0d61e3852dbd5941e0681a80b8f5fa9307  $RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" | sha256sum -c -
+          sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP"/Mull-*.deb
+      - name: Build with the piece's configuration and run its test under mull-runner
+        # Stopped before the job's own limit, so that the costs and the piece
+        # line are still printed and kept.
+        timeout-minutes: 330
+        run: python3 scripts/check/mutation.py long --build build-ml --out mutation-long-out --piece ${{ matrix.piece }} --workers 4
+      - name: Time the piece took
+        if: always()
+        run: cat mutation-long-out/costs.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: mutation-long-${{ matrix.piece }}
+          path: mutation-long-out
+
+  report:
+    needs: [list, run]
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: mutation-long-*
+          path: long
+      - name: Validate all piece receipts before scoring
+        env:
+          RUN_RESULT: ${{ needs.run.result }}
+        run: |
+          set -o pipefail
+          if [ "$RUN_RESULT" != success ]; then
+            echo "The piece matrix did not succeed; no score is published." |
+              tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          python3 scripts/check/mutation.py report-long long \
+            --matrix-result "$RUN_RESULT" 2>&1 |
+            tee -a "$GITHUB_STEP_SUMMARY"
