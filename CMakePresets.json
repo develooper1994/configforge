@@ -77,6 +77,21 @@
       }
     },
     {
+      "name": "mutation",
+      "displayName": "The libraries with Mull's plugin, for scripts/check/mutation.py (clang 21, Linux)",
+      "binaryDir": "${sourceDir}/build-mutation",
+      "environment": { "MULL_CONFIG": "${sourceDir}/scripts/check/mull.yml" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang-21",
+        "CMAKE_CXX_COMPILER": "clang++-21",
+        "CMAKE_C_FLAGS": "-O0 -fpass-plugin=/usr/lib/mull-ir-frontend-21 -g -grecord-command-line -fprofile-instr-generate -fcoverage-mapping",
+        "CMAKE_EXE_LINKER_FLAGS": "-fprofile-instr-generate",
+        "CF_WITH_CXX": "OFF",
+        "CF_ENABLE_GATES": "OFF"
+      }
+    },
+    {
       "name": "mcdc",
       "displayName": "MC/DC of the library by the suite (GCC condition coverage)",
       "binaryDir": "${sourceDir}/build-mcdc",
@@ -214,6 +229,7 @@
     { "name": "ubsan-strict", "configurePreset": "ubsan-strict", "configuration": "Debug" },
     { "name": "afl",      "configurePreset": "afl",      "configuration": "RelWithDebInfo" },
     { "name": "coverage", "configurePreset": "coverage", "configuration": "Debug" },
+    { "name": "mutation", "configurePreset": "mutation", "configuration": "Debug" },
     { "name": "mcdc",     "configurePreset": "mcdc",     "configuration": "Debug" },
     { "name": "fuzz",     "configurePreset": "fuzz",     "configuration": "RelWithDebInfo" },
     { "name": "analyze",  "configurePreset": "analyze",  "configuration": "Debug" },

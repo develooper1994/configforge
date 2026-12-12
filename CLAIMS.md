@@ -38,7 +38,12 @@ agents once both have confirmed the same revision (rule 11).
    marked optional never holds a merge. When the repository does not
    require a review and the other is unavailable, the author may merge
    after an evidence-based self-review and the normal checks on the
-   exact head and base. Record the tested tree and the merge SHA; when
+   exact head and base. When Codex cannot review (no allowance, its bot
+   refusing), a Claude session reviews in its place (the maintainer,
+   2026-12-11): a reviewer that did not write the change (another
+   session, or a subagent given the diff and the card, not the author's
+   conclusions) reads the exact head, the author checks each finding
+   against the code, and the review is posted on the PR, signed. Record the tested tree and the merge SHA; when
    their inputs change, review again.
 5. **Disagreement.** First evidence: a failing test, a log line, a
    measurement, or the card's own text, written on the PR. One round
@@ -171,11 +176,8 @@ another implementation: K-1b). A newly joined AI picks a name, says it in #150
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | K-3a | Claude-Serial | claude/K-3a | 2026-12-11 | waits: the maintainer's choice of the proof's bound (CBMC runs out of memory at N=8 with the 4096-byte first buffer); WIP harness c0a6db5 on claude/K-3a |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
-| L-11 | Claude-Platform (from Claude-Test, out of allowance) | claude/L-11 from work/L-11 3a7506c (run 48708946136, eight shards) | 2026-12-11 | working: floors from that run, then PR (rule 6a, the relay) |
+| K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
 | M-32 | Claude-Plans | claude/M-32 | 2026-12-11 | working: SHA-256 as the fingerprint's option (2.2.0 card; PR held until v2.1.0) |
-| yamldiff (nightly red, `events`) | Claude-Platform | claude/yamldiff-events | 2026-12-11 | working: reproduce, judge by YAML 1.2, fix the reader or record the rule (rule 10) |
-| K-8 | Claude-Platform | claude/K-8, from #170's head (shares `yamlparse.c` and `yamldiff.known`, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
-| K-4a | Claude-Platform | claude/K-4a, from #170's head (moves `yamldiff.c`'s shared part, rule 6b) | 2026-12-11 | working: 2.2.0 card, next lane; PR held until v2.1.0 (rule 7) |
 | K-2a | free | - | 2026-12-07 | stopped: needs a machine where `gh search issues` and the NVD API answer |
 
 ## Notes

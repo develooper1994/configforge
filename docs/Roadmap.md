@@ -841,7 +841,11 @@ first user meets. In the order proposed:
 
 ### Suggestions of 2026-11-17 (not yet cards)
 
-* ⬜ **Tests that are known to catch.** Coverage says a line ran, not
+* 🟩 **verify sees the version CI sees.** A staged `verify` copy carries
+  its base commit ID before pending changes are committed, and
+  `gen.version.id` requires it. A plain directory copy can still report
+  no Git ID ([L-13](plan/L-tools-2.md#l-13)).
+* 🟩 **Tests that are known to catch** (card [L-11](plan/L-tools.md#l-11)). Coverage says a line ran, not
   that a wrong line would fail a test. Mutation testing (mull, for C
   through LLVM) on the core and the readers, its score reported beside
   coverage; evidence `docs/Compliance.md` can cite.
@@ -1084,7 +1088,7 @@ first user meets. In the order proposed:
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; JSON, TOML, XML and CBOR remain). The same input
+* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; TOML, XML and CBOR remain). The same input
   goes to ConfigForge and to another library's reader for the format
   (yyjson or RapidJSON for JSON, libyaml for YAML, toml++ for TOML,
   expat for XML, tinycbor for CBOR). Where one accepts and the other
@@ -1215,6 +1219,7 @@ maintainer; each is a card to write.
 5. **Mutation testing on the core and the readers** (Suggestions of
    2026-11-17). Coverage says a line ran, not that a wrong line fails a
    test; the score beside coverage shows where the tests are weak.
+   Done in 2.1.0 (card [L-11](plan/L-tools.md#l-11)).
 6. **`gate.misra` on the `misra` profile** (Critical-system standards).
    Done in 1.9.0 (card N-19): the addon runs on every commit in the
    `profiles (misra)` job, and a report the record lacks, or a record line
@@ -1231,15 +1236,16 @@ maintainer; each is a card to write.
    configuration). N-3 gave the difftool for flat JSON; a driver makes
    `git diff` and `git log -p` show changes by value in every format.
 
-* **Three more differences between the YAML readers, "to decide"** (found by
-  N-12's differential fuzzer against libyaml, not examined): a literal block
-  scalar whose last line is only spaces, with no line break after it (the
-  built-in parser ends its text with a line feed, libyaml does not; base64 in
-  N-12's notes), and two inputs libyaml accepts and the built-in parser refuses
-  (a block scalar header at the mapping's own column; an anchor followed by
-  tabs; both in N-12's notes, items 4 and 5, removed with the card in 70ad1c3: `git show 70ad1c3^:docs/plan/N-next.md`, lines 302-314). A lone CR inside a
-  comment, once listed here, is closed by N-20: the comment skip ends it at LF
-  or CR, and rows hold that.
+* **A literal block scalar whose last line ends the input, "to decide"**
+  (card [K-8](plan/K-correctness.md#k-8), its first part, stopped): clip at the
+  end of input keeps no line feed since PR #50, as the card decided and as libyaml
+  reads it, but yaml-test-suite's L24T/01 (`foo: |\n  x\n   `) is
+  `"x\n \n"`, so `yaml-values` is 109/110, below its floor. Which reading
+  the library follows goes to the maintainer. The other two differences
+  (a block scalar's header at its key's column, a property glued to a flow
+  indicator) keep their refusals with messages that say why (the card's other two
+  parts, D-140). A lone CR inside a comment, once listed here, is closed by N-20:
+  the comment skip ends it at LF or CR, and rows hold that.
 
 After the features above (the maintainer, 2026-11-24):
 

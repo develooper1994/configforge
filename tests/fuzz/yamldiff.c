@@ -23,6 +23,8 @@
  * libyaml drops it); yd_last_spaces is its scan. A seventh, unicode-break
  * (key `-`), covers any difference on an input that holds U+0085, U+2028 or
  * U+2029 (line breaks in YAML 1.1 and libyaml, content in YAML 1.2).
+ * The rule file and the line buffer are diff_known.c's, shared with the
+ * other differential targets (K-4a); the scan sides are this file's.
  * C89, public headers only.
  */
 
@@ -40,6 +42,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "diff_known.h"
+
 #ifndef YD_KNOWN
 #error "YD_KNOWN names the file of documented differences"
 #endif
@@ -49,171 +53,38 @@ extern const cf_codec cf_codec_yaml_libyaml;
 
 int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size);
 
-enum { YD_INPUT_MAX = 8192, YD_OUT_MAX = 262144, YD_RULES = 64, YD_NEEDLE_MAX = 64 };
+enum { YD_INPUT_MAX = 8192 };
 
 static const char* const g_sides[YD_SIDES] = {"lib-refuses", "bi-refuses", "events"};
 
-typedef struct yd_rule {
-    int    side;
-    size_t n;
-    char   needle[YD_NEEDLE_MAX];
-} yd_rule;
-
-static yd_rule g_rules[YD_RULES];
-static size_t  g_nrules;
-static int     g_loaded;
-static cf_bool g_anchor_name;
-static cf_bool g_flow_question;
-static cf_bool g_last_spaces;
-static cf_bool g_unicode_break;
+/* The rule file (diff_known.c) and the scan sides it names. */
+static dk_known g_known;
+static cf_bool  g_anchor_name;
+static cf_bool  g_flow_question;
+static cf_bool  g_last_spaces;
+static cf_bool  g_unicode_break;
 
 /* One side: the lines of its events, and the room its reader asked for. */
-typedef struct yd_out {
-    char      b[YD_OUT_MAX];
-    size_t    n;
-    cf_bool   over;
-    cf_arena* ar;
-} yd_out;
+typedef dk_out yd_out;
 
-static void yd_die(const char* what, unsigned line) {
-    fprintf(stderr, "yamldiff: %s: line %u: %s\n", YD_KNOWN, line, what);
-    abort();
-}
+/* A scan side's line of the rule file, which dk_load leaves to this file:
+   its key is `-`. */
+static cf_bool yd_scan_side(const char* side, const char* key, unsigned line) {
+    static const char* const names[4] = {"anchor-name", "unicode-break", "last-spaces",
+                                         "flow-question"};
+    static cf_bool* const flags[4] = {&g_anchor_name, &g_unicode_break, &g_last_spaces,
+                                      &g_flow_question};
+    size_t                i;
 
-static int yd_hex(int c) {
-    if (c >= '0' && c <= '9') {
-        return c - '0';
-    }
-    if (c >= 'a' && c <= 'f') {
-        return c - 'a' + 10;
-    }
-    if (c >= 'A' && c <= 'F') {
-        return c - 'A' + 10;
-    }
-    return -1;
-}
+    for (i = 0; i < 4u; ++i) {
+        if (strcmp(side, names[i]) == 0) {
+            if (strcmp(key, "-") != 0) {
+                char what[64];
 
-/* A key's bytes, from its escaped text; the length, or 0 for a bad one. */
-static size_t yd_unescape(const char* s, size_t len, char* out) {
-    size_t i = 0;
-    size_t n = 0;
-
-    while (i < len) {
-        char c = s[i++];
-
-        if (n >= (size_t)YD_NEEDLE_MAX) {
-            return 0;
-        }
-        if (c != '\\') {
-            out[n++] = c;
-        } else if (i < len && s[i] == 'n') {
-            out[n++] = '\n';
-            ++i;
-        } else if (i < len && s[i] == 't') {
-            out[n++] = '\t';
-            ++i;
-        } else if (i < len && s[i] == '\\') {
-            out[n++] = '\\';
-            ++i;
-        } else if (i + 2 < len && s[i] == 'x' && yd_hex(s[i + 1]) >= 0 &&
-                   yd_hex(s[i + 2]) >= 0) {
-            out[n++] = (char)(yd_hex(s[i + 1]) * 16 + yd_hex(s[i + 2]));
-            i += 3;
-        } else {
-            return 0;
-        }
-    }
-    return n;
-}
-
-/* The rules, once. A file that is missing or has a bad line ends the run. */
-static void yd_load(void) {
-    FILE*    f = fopen(YD_KNOWN, "rb");
-    char     line[512];
-    unsigned no = 0;
-
-    g_loaded = 1;
-    if (f == NULL) {
-        yd_die("cannot be opened", 0);
-    }
-    while (fgets(line, (int)sizeof line, f) != NULL) {
-        size_t len = strlen(line);
-        char*  t1;
-        char*  t2;
-        size_t k;
-        int    side = -1;
-
-        ++no;
-        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
-            line[--len] = '\0';
-        }
-        if (len == 0 || line[0] == '#') {
-            continue;
-        }
-        t1 = strchr(line, '\t');
-        t2 = (t1 != NULL) ? strchr(t1 + 1, '\t') : NULL;
-        if (t1 == NULL || t2 == NULL) {
-            yd_die("a rule has three fields, tab-separated", no);
-        }
-        *t1 = '\0';
-        *t2 = '\0';
-        for (k = 0; k < (size_t)YD_SIDES; ++k) {
-            if (strcmp(line, g_sides[k]) == 0) {
-                side = (int)k;
+                sprintf(what, "the key of %s is -", names[i]);
+                dk_die(&g_known, what, line);
             }
-        }
-        if (strcmp(line, "anchor-name") == 0) {
-            if (strcmp(t1 + 1, "-") != 0) {
-                yd_die("the key of anchor-name is -", no);
-            }
-            g_anchor_name = CF_TRUE;
-            continue;
-        }
-        if (strcmp(line, "unicode-break") == 0) {
-            if (strcmp(t1 + 1, "-") != 0) {
-                yd_die("the key of unicode-break is -", no);
-            }
-            g_unicode_break = CF_TRUE;
-            continue;
-        }
-        if (strcmp(line, "last-spaces") == 0) {
-            if (strcmp(t1 + 1, "-") != 0) {
-                yd_die("the key of last-spaces is -", no);
-            }
-            g_last_spaces = CF_TRUE;
-            continue;
-        }
-        if (strcmp(line, "flow-question") == 0) {
-            if (strcmp(t1 + 1, "-") != 0) {
-                yd_die("the key of flow-question is -", no);
-            }
-            g_flow_question = CF_TRUE;
-            continue;
-        }
-        if (side < 0) {
-            yd_die("the side is lib-refuses, bi-refuses or events", no);
-        }
-        if (g_nrules >= (size_t)YD_RULES) {
-            yd_die("too many rules", no);
-        }
-        g_rules[g_nrules].side = side;
-        g_rules[g_nrules].n =
-            yd_unescape(t1 + 1, strlen(t1 + 1), g_rules[g_nrules].needle);
-        if (g_rules[g_nrules].n < ((side == YD_EVENTS) ? 3u : 8u)) {
-            yd_die("a key is 3 bytes (events) or 8 bytes (a refusal) at least, escapes "
-                   "valid",
-                   no);
-        }
-        ++g_nrules;
-    }
-    (void)fclose(f);
-}
-
-static cf_bool yd_has(const unsigned char* d, size_t n, const char* needle, size_t m) {
-    size_t i;
-
-    for (i = 0; i + m <= n; ++i) {
-        if (memcmp(d + i, needle, m) == 0) {
+            *flags[i] = CF_TRUE;
             return CF_TRUE;
         }
     }
@@ -258,7 +129,8 @@ static cf_bool yd_anchor_name(const unsigned char* d, size_t n) {
 /* Whether a `?` or `:` starts a node inside a flow collection with a byte after
    it that is neither white space nor a flow indicator: a `?` or `:` after `[`,
    `{`, `,` or white space while more `[` and `{` than `]` and `}` have come before it
-   (quotes and comments are not told apart, so the scan may find more). */
+   (a comment is skipped; quotes are not told apart, so the scan may find
+   more). */
 static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
     size_t i;
     size_t depth = 0;
@@ -267,6 +139,13 @@ static cf_bool yd_flow_question(const unsigned char* d, size_t n) {
         unsigned char p;
         unsigned char c;
 
+        if (d[i] == '#' && (i == 0 || yd_is_space(d[i - 1]))) {
+            /* A comment's `}` or `]` closes nothing: skip to its line's end. */
+            while (i + 1 < n && d[i + 1] != '\n' && d[i + 1] != '\r') {
+                ++i;
+            }
+            continue;
+        }
         if (d[i] == '[' || d[i] == '{') {
             ++depth;
             continue;
@@ -344,7 +223,12 @@ static size_t yd_strip_flowq(unsigned char* d, size_t n) {
 
     for (i = 0; i + 1 < n; ++i) {
         unsigned char p = (i == 0) ? (unsigned char)' ' : d[i - 1];
-        if (d[i] == '[' || d[i] == '{') {
+        if (d[i] == '#' && yd_is_space(p)) {
+            /* As yd_flow_question: a comment closes nothing. */
+            while (i + 2 < n && d[i + 1] != '\n' && d[i + 1] != '\r') {
+                ++i;
+            }
+        } else if (d[i] == '[' || d[i] == '{') {
             ++depth;
         } else if (d[i] == ']' || d[i] == '}') {
             depth -= (depth > 0) ? 1u : 0u;
@@ -414,8 +298,6 @@ static cf_bool yd_scan_covers(unsigned scan, const unsigned char* d, size_t n,
    compares the input without it (above). */
 static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char* msg,
                           unsigned off, int depth) {
-    size_t r;
-
     if (g_anchor_name && (off & YD_SCAN_ANCHOR) == 0u && yd_anchor_name(d, n) &&
         yd_scan_covers(YD_SCAN_ANCHOR, d, n, off, depth)) {
         return CF_TRUE;
@@ -429,75 +311,25 @@ static cf_bool yd_covered(int side, const unsigned char* d, size_t n, const char
         return CF_TRUE;
     }
     if (g_unicode_break && (off & YD_SCAN_UBREAK) == 0u &&
-        (yd_has(d, n, "\302\205", 2) || yd_has(d, n, "\342\200\250", 3) ||
-         yd_has(d, n, "\342\200\251", 3)) &&
+        (dk_has(d, n, "\302\205", 2) || dk_has(d, n, "\342\200\250", 3) ||
+         dk_has(d, n, "\342\200\251", 3)) &&
         yd_scan_covers(YD_SCAN_UBREAK, d, n, off, depth)) {
         return CF_TRUE;
     }
-    if (side != YD_EVENTS) {
-        d = (const unsigned char*)msg;
-        n = strlen(msg);
-    }
-    for (r = 0; r < g_nrules; ++r) {
-        if (g_rules[r].side == side && yd_has(d, n, g_rules[r].needle, g_rules[r].n)) {
-            return CF_TRUE;
-        }
-    }
-    return CF_FALSE;
-}
-
-static void yd_put(yd_out* o, const char* s, size_t n) {
-    if (o->over || o->n + n > sizeof o->b) {
-        o->over = CF_TRUE;
-        return;
-    }
-    memcpy(o->b + o->n, s, n);
-    o->n += n;
-}
-
-static void yd_puts(yd_out* o, const char* s) {
-    yd_put(o, s, strlen(s));
-}
-
-/* Text, quoted, with nothing in it that starts a line of its own. */
-static void yd_quoted(yd_out* o, const char* p, size_t n) {
-    static const char hex[] = "0123456789abcdef";
-    size_t            i;
-
-    yd_puts(o, "\"");
-    for (i = 0; i < n; ++i) {
-        unsigned char ch = (unsigned char)p[i];
-
-        if (ch == '\\') {
-            yd_puts(o, "\\\\");
-        } else if (ch == '"') {
-            yd_puts(o, "\\\"");
-        } else if (ch < 0x20 || ch == 0x7f) {
-            char e[4];
-
-            e[0] = '\\';
-            e[1] = 'x';
-            e[2] = hex[ch >> 4];
-            e[3] = hex[ch & 15u];
-            yd_put(o, e, sizeof e);
-        } else {
-            yd_put(o, p + i, 1);
-        }
-    }
-    yd_puts(o, "\"");
+    return dk_covered(&g_known, side, d, n, msg);
 }
 
 static cf_bool yd_table(void* ctx, const char* name, size_t n) {
-    yd_puts((yd_out*)ctx, "T ");
-    yd_quoted((yd_out*)ctx, name, n);
-    yd_puts((yd_out*)ctx, "\n");
+    dk_puts((yd_out*)ctx, "T ");
+    dk_quoted((yd_out*)ctx, name, n);
+    dk_puts((yd_out*)ctx, "\n");
     return CF_TRUE;
 }
 
 static cf_bool yd_array(void* ctx, const char* name, size_t n) {
-    yd_puts((yd_out*)ctx, "A ");
-    yd_quoted((yd_out*)ctx, name, n);
-    yd_puts((yd_out*)ctx, "\n");
+    dk_puts((yd_out*)ctx, "A ");
+    dk_quoted((yd_out*)ctx, name, n);
+    dk_puts((yd_out*)ctx, "\n");
     return CF_TRUE;
 }
 
@@ -506,28 +338,28 @@ static cf_bool yd_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     yd_out* o = (yd_out*)ctx;
 
     (void)at;
-    yd_puts(o, "S ");
-    yd_quoted(o, name, n);
-    yd_puts(o, " ");
-    yd_puts(o, cf_type_name(v->type));
-    yd_puts(o, " ");
+    dk_puts(o, "S ");
+    dk_quoted(o, name, n);
+    dk_puts(o, " ");
+    dk_puts(o, cf_type_name(v->type));
+    dk_puts(o, " ");
     if (v->type == CF_TYPE_TEXT) {
-        yd_quoted(o, v->u.t.p, v->u.t.n);
+        dk_quoted(o, v->u.t.p, v->u.t.n);
     } else {
         char text[CF_VALUE_TEXT_MAX + 1];
 
         text[cf_value_to_text(v, text, sizeof text)] = '\0';
-        yd_puts(o, text);
+        dk_puts(o, text);
     }
     if (textual) {
-        yd_puts(o, " (textual)");
+        dk_puts(o, " (textual)");
     }
-    yd_puts(o, "\n");
+    dk_puts(o, "\n");
     return CF_TRUE;
 }
 
 static cf_bool yd_end(void* ctx) {
-    yd_puts((yd_out*)ctx, "E\n");
+    dk_puts((yd_out*)ctx, "E\n");
     return CF_TRUE;
 }
 
@@ -655,8 +487,9 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     cf_bool              b_ok;
     int                  side;
 
-    if (!g_loaded) {
-        yd_load();
+    if (!g_known.loaded) {
+        dk_load(&g_known, "yamldiff", YD_KNOWN, g_sides, YD_SIDES, YD_EVENTS,
+                yd_scan_side);
     }
     if (size > sizeof in) {
         size = sizeof in;

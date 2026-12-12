@@ -142,6 +142,22 @@ if ! /opt/cf-tools/bin/infer --version 2>/dev/null | grep -qF "$INFER_VERSION"; 
 fi
 ln -sf /opt/cf-tools/bin/infer /usr/local/bin/infer
 
+# Mull (EXTRA=mutation, CI workflow `mutation`: the unit tests against mutants
+# of lib/*/src, scripts/check/mutation.py), as the two packages of its release
+# for Ubuntu 26.04 and LLVM 21, each checked against its pinned SHA-256. The
+# packages take the LLVM libraries from the distribution's archive.
+MULL_VERSION=0.39.1
+MULL_SHA256=809546a5d76c11fa5bcd70a3abdbe74e87dacf15ef8573b9274e40701596c0a2
+MULL21_SHA256=b8725bf3620b2a0b6f53ab249398cf0d61e3852dbd5941e0681a80b8f5fa9307
+if ! mull-runner-21 --version 2>/dev/null | grep -qF "$MULL_VERSION"; then
+  curl -fsSL -o /tmp/mull.deb "https://github.com/mull-project/mull/releases/download/$MULL_VERSION/Mull-$MULL_VERSION-ubuntu-amd64-26.04.deb"
+  echo "$MULL_SHA256  /tmp/mull.deb" | sha256sum -c -
+  curl -fsSL -o /tmp/mull-21.deb "https://github.com/mull-project/mull/releases/download/$MULL_VERSION/Mull-21-$MULL_VERSION-LLVM-21.1.8-ubuntu-amd64-26.04.deb"
+  echo "$MULL21_SHA256  /tmp/mull-21.deb" | sha256sum -c -
+  apt-get install -y --no-install-recommends /tmp/mull.deb /tmp/mull-21.deb
+  rm -f /tmp/mull.deb /tmp/mull-21.deb
+fi
+
 # Frama-C (EXTRA=eva, CI workflow `eva`: EVA over port, numeric and base),
 # only when FRAMAC=1 is in the environment: it builds OCaml and Frama-C from
 # source through opam and takes 20 to 40 minutes. opam is its pinned release

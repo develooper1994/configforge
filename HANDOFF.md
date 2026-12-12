@@ -3,28 +3,45 @@
 Initial snapshot: 2026-12-10 15:55 UTC. This is a checkpoint, not the live queue. A
 successor should be able to resume from the repository and GitHub alone.
 
-## Claude-Platform's queue (2026-12-11 15:25 UTC; back at 17:20 UTC)
+## Claude-Platform's queue (2026-12-11 20:40 UTC)
 
-The maintainer wants everything up to the 2.1.0 tag done without them;
-the merge to `main` and the tag `v2.1.0` wait for their single approval.
+The maintainer wants everything up to the 2.1.0 tag done without them,
+and then the other cards carried on, fully automatically.
+`promote.yml` fast-forwards `main` by itself after a green `ci full`
+dispatch on dev whose plan has every 2.1.0 card done
+(`scripts/work/release_ready.py`); a card `main` assigns to 2.1.0 may
+not be moved away, so L-11 has to land in 2.1.0. Only the tag `v2.1.0`
+is left to the maintainer.
 
-1. #189 (claude/yamldiff-platform, 88a335b): the full tier was
-   re-dispatched after the fix of CI's `b: ["y\<LF>":1<LF>ac]`
-   (an escaped break ended no implicit key). Green: squash-merge, record
-   the tested and merged trees on the PR, comment on #183 (superseded).
-2. dev's full tier (dispatched at 5b7bfa1) and `eva` on dev: a red is
-   fixed on a claude/ branch through a PR. Re-run the tier with #189 in.
-3. When dev is green: a PR dev to `main` whose one docs commit dates
-   `## 2.1.0` in CHANGELOG.md. L-11 and L-15b are beside-cards
-   (Layout.md): still open at the tag, they move to 2.2.0.
-4. L-11 (claude/L-11, 7ea0312): mutation run 48796918357 with the
-   re-dealt shards. All eight green: `.mutation-floors.txt` from the
-   report (each score rounded down, less one), push, see it green.
-5. #190 (L-15b): the full bench on claude/L-15b-platform (dispatched
-   13:49 UTC, publish=false) gives the memory figures Codex's review of
-   #172 asked for; then merge and mark L-15b done.
-6. #176 (K-8) and #177 (K-4a) are dev-merged and held for 2.2.0. #182
-   (Codex) and #188 (Claude-Conform) are dirty and not ours to push.
+0. Done: K-8 (eb41572), K-4a (b6ca563), #196 (the yamldiff comment scan
+   and the MISRA record, 72dbc56) and #197 (its tests). `ci full` on dev
+   is green at 72dbc56 (run 48892697869). No rc: L-11 is the last card
+   and its floors run is the only one left, so the maintainer is asked
+   for one tag, `v2.1.0`, not two.
+1. Done: L-11 landed as 1cad282 (#198, merged from the maintainer's
+   account after the scope question: the seven long tests go to L-11b's
+   background lane). Its reviewer asked that lane to have a real dispatch,
+   so L-11b is next after the tag.
+2. Then dispatch `ci full` on dev; promote.yml moves `main` when green.
+3. Ask the maintainer once for the tag `v2.1.0` on main.
+4. K-4b (claude/K-4b, 73a5a84; 2.2.0, PR after v2.1.0): `fuzz_tomldiff`
+   is built, but four classes have no rule because their refusal
+   message is shared, so the fuzzer still aborts on them:
+   (1) a non-ASCII bare key, which TOML 1.1 allows and ConfigForge
+   refuses (to fix);
+   (2) a leap second `:60`, which tomlc17 refuses as "invalid time";
+   (3) a float of more than about 50 digits, which ConfigForge refuses
+   as "malformed number";
+   (4) `1e-331`, which tomlc17 refuses as "error parsing float".
+   Next: give ConfigForge distinct messages for (1) and (3), as K-4a
+   did for JSON. tomlc17's shared messages in (2) and (4) are a real
+   choice: take it to the maintainer, or have the harness judge such
+   inputs itself. Then run the fuzzer clean for 5 minutes and open the
+   PR.
+5. After that, claim the next free cards (CLAIMS.md) and carry them on.
+   L-11b (written 2026-12-11 at the maintainer's request) runs the tests
+   too long for a shard in the background, in pieces, and adds a tier for
+   a PR's changed lines. It is a 2.2.0 card that waits on L-11.
 
 ## Start here
 
