@@ -1100,3 +1100,61 @@ JSON or TOML; a dictionary benchmark on configuration files; a current
 (2025 or 2026) size table for Ion 1.1 or Packed CBOR; Fastly's or
 Akamai's position on dictionary transport; ion-c's licence and Ion 1.1
 support from the pages I read.
+
+### 8.6 Measured on this repository's own files (Y-48)
+
+Measured on 2026-12-12 with zstd 1.5.5 and the `configforge-codec` of the
+`default` preset, by:
+
+```sh
+python3 scripts/bench/compress_sizes.py --codec build/tools/bin/configforge-codec
+```
+
+The corpus is every tracked `.toml`, `.yaml`, `.yml`, `.json`, `.ini`,
+`.properties` and `.xml` file from 1 byte to 64 KiB. Each cell is the sum
+of a class's files and its share of their text; a dictionary never saw the
+file it compressed (five folds); the CBOR columns count only the files the
+codec read, and the row under each gives the other columns for those same
+files. The output as the script printed it:
+
+98 files, 192,294 bytes (git ls-files: .toml, .yaml, .yml, .json, .ini, .properties, .xml)
+
+| Class | Files | text | gzip -9 | zstd 3 | zstd 19 | zstd 19 + dict | CBOR | CBOR + zstd 3 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| under 128 | 36 | 1,333 (100.0%) | 1,890 (141.8%) | 1,732 (129.9%) | 1,672 (125.4%) | 1,662 (124.7%) | 655 (57.6%), 29 of 36 files | 1,032 (90.8%), 29 of 36 files |
+| (the same 29 files) | 29 | 1,137 (100.0%) | 1,592 (140.0%) | 1,474 (129.6%) | 1,416 (124.5%) | 1,400 (123.1%) |  |  |
+| 128 to 1,023 | 32 | 16,327 (100.0%) | 8,363 (51.2%) | 8,539 (52.3%) | 8,317 (50.9%) | 6,650 (40.7%) | 10,530 (69.1%), 29 of 32 files | 6,632 (43.5%), 29 of 32 files |
+| (the same 29 files) | 29 | 15,234 (100.0%) | 7,779 (51.1%) | 7,948 (52.2%) | 7,744 (50.8%) | 6,139 (40.3%) |  |  |
+| 1,024 to 8,191 | 25 | 66,296 (100.0%) | 23,871 (36.0%) | 25,181 (38.0%) | 23,950 (36.1%) | 20,338 (30.7%) | 40,205 (64.5%), 22 of 25 files | 18,018 (28.9%), 22 of 25 files |
+| (the same 22 files) | 22 | 62,345 (100.0%) | 22,138 (35.5%) | 23,325 (37.4%) | 22,195 (35.6%) | 18,738 (30.1%) |  |  |
+| 8,192 and more | 5 | 108,338 (100.0%) | 29,300 (27.0%) | 31,456 (29.0%) | 28,282 (26.1%) | 27,102 (25.0%) | 74,551 (68.8%), 5 of 5 files | 24,065 (22.2%), 5 of 5 files |
+| all | 98 | 192,294 (100.0%) | 63,424 (33.0%) | 66,908 (34.8%) | 62,221 (32.4%) | 55,752 (29.0%) | 125,941 (67.3%), 85 of 98 files | 49,747 (26.6%), 85 of 98 files |
+| (the same 85 files) | 85 | 187,054 (100.0%) | 60,809 (32.5%) | 64,203 (34.3%) | 59,637 (31.9%) | 53,379 (28.5%) |  |  |
+
+zstd: *** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***; day: 2026-12-12
+
+What the table says, as facts only:
+
+* **The smallest column of each class.** Under 128 bytes, CBOR (57.6% of the
+  text of the 29 files it read). From 128 to 1,023, zstd 19 with a
+  dictionary (40.7%; 40.3% on the 29 files CBOR read, against 43.5% for
+  CBOR with zstd 3). From 1,024 to 8,191, CBOR with zstd 3 (28.9%, against
+  30.1% for the dictionary on the same 22 files). From 8,192 on, CBOR with
+  zstd 3 (22.2%).
+* **Where compression stops being larger than the text.** Under 128 bytes
+  every compressed column is larger than the text (gzip 141.8%, zstd 3
+  129.9%, zstd 19 125.4%, with a dictionary 124.7%); from 128 bytes on,
+  every one is smaller.
+* **CBOR with zstd 3 against zstd 3 alone**, on the same files: smaller in
+  every class (90.8% against 129.6%, 43.5% against 52.2%, 28.9% against
+  37.4%, 22.2% against 29.0%).
+* **The dictionary** (4,096 bytes, zstd 19): no fold refused to train. It
+  saved 10 bytes under 128 (124.7% against 125.4%), 1,667 bytes from 128
+  to 1,023 (40.7% against 50.9%), 3,612 bytes from 1,024 to 8,191 (30.7%
+  against 36.1%) and 1,180 bytes from 8,192 on (25.0% against 26.1%).
+* **The codec** read 85 of the 98 files as CBOR; the 13 it did not are
+  not in the CBOR columns.
+
+The choices these numbers bear on are the maintainer's (the notes of
+Y-15b, Y-17, Y-20, Y-21-m and Y-22-m, and Y-49); this section recommends
+nothing.

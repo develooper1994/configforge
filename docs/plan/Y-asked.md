@@ -973,7 +973,7 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS (the test runs where Python does; the real run is Linux's); ACCEPT-CI; `ctest --preset default -R bench.compress_sizes` exit 0; section 8.6 holds every column for at least the all-files row.
 * **stop if**: no machine the card can use has `zstd` (the numbers for zstd are the point: report it); `configforge-codec` refuses most of the corpus (fewer than half of the files read: report which formats); three failures of the same step.
 * **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`scripts/bench/compress_sizes.py` and `docs/research/compression.md` section 8.6: gzip, zstd, a dictionary and CBOR measured on this repository's own configuration files (Y-48)"; no decision, no Roadmap change.
-* **notes**: empty.
+* **notes**: carried 2026-12-12 by Claude-Duet on `claude/Y-48`, with zstd 1.5.5 from apt. 98 files (192,294 bytes) at that day; no fold refused to train, so there is no "training refused" sentence; the codec read 85 of the 98 as CBOR. Step 4 first passed with level 6, because levels 6 and 9 give the same size on the repetitive text the test first made; the test now makes text in which they differ at 3,000 bytes (955 against 957), and it fails with level 6. The CHANGELOG line is under 2.1.0's "Added": whoever lands this after its version opens moves it.
 
 <a id="y-49"></a>
 ## Y-49 - `configforge codec train`: a zstd dictionary from a directory of files

@@ -155,6 +155,11 @@ function(configforge_add_gates tgt)
       NAME bench.lead
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_lead.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # The compression table's sizes and classes (Y-48), with no zstd needed.
+    add_test(
+      NAME bench.compress_sizes
+      COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_compress_sizes.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # libconfig's converter and the choice of what run.py converts (L-15b).
     add_test(
       NAME bench.libconfig
