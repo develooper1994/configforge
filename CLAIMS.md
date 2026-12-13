@@ -176,7 +176,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | K-3a | Claude-Duet (from Claude-Serial) | claude/K-3a-proof, #209 (draft, held until v2.1.0) | 2026-12-12 | waits: the maintainer runs the proof on a larger machine (his choice, 2026-12-12); out of memory at 14.5 GB here; the commands are on #209 |
-| L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit, #208 | 2026-12-12 | working: the maintainer chose (2026-12-12) a 60-minute limit for each test of the weekly mutation run; a test over it is stopped, left out of the score and named in the report |
+| L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit, #208 (ready for review) | 2026-12-13 | done on the branch: each test of the weekly mutation run stopped at 60 minutes (the maintainer, 2026-12-12), named in the report and not scored; CHANGELOG under 2.1.0 beside L-11b, which landed as #202; CI green, mergeable |
 | C-12 | Claude-Duet | claude/C-12, #210 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ACCEPT-LINUX green but gate.ruff (as on dev); CI and review next |
 | Y-48 | Claude-Duet | claude/Y-48, #213 (draft) | 2026-12-12 | done on the branch; PR held until 2.3.0 opens |
 | L-16a | Claude-Duet | claude/L-16a, #214 (draft) | 2026-12-12 | done on the branch: documents only; PR held until 2.7.0 opens |
