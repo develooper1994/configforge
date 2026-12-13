@@ -2742,8 +2742,8 @@
 - hv_text 279-293
 - hv_key 299-310
 - hv_compose 314-329
-- hv_write 333-361
-- gen_hover 363-447
+- hv_write 333-360
+- gen_hover 362-447
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39
