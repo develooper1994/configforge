@@ -278,6 +278,125 @@ static void test_refuses(void) {
 
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* Three differences fuzz_yamldiff found on 2026-12-12 (CI of #199, #200
+   and #206), each judged by YAML 1.2.2, fixed, and its libyaml side
+   documented in tests/fuzz/yamldiff.known. */
+static void test_fuzz_finds(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+
+    /* A '%' in a tag escapes two hexadecimal digits (ns-uri-char, 5.6);
+       one at the tag's end, or one digit before it, was kept as text. */
+    refused("a: !!x%=\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' and one byte at a tag's end");
+    refused("a: !!x%4\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' and one digit at a tag's end");
+    refused("a: !!x%\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' at a tag's end");
+    /* A handle between two '!' is letters, digits and '-' (6.8.2.2), and a
+       suffix holds no '!' (ns-tag-char): `!%00aw!` is neither. */
+    refused("a: !%00aw!\n", "a tag's handle between two '!' holds only letters",
+            "a handle of other characters");
+    refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n", "tag:e.com,2000:x is not one",
+            "a declared handle still resolves (refused only as an unknown tag)");
+    /* A byte order mark (D-248, YAML 1.2.2): kept inside a quoted scalar,
+       as JSON may hold one (5.2, nb-json), and equal to the escape; refused
+       in a plain or block scalar, a key's plain start and a comment
+       (nb-char); before a document, after "..." or straight before "---",
+       a document starts (9.2 [211]). */
+    c = load("a: '\xef\xbb\xbf"
+             "x'\nb: \"\xef\xbb\xbf"
+             "x\"\ne: \"\\uFEFFx\"\n",
+             &err);
+    check(c != NULL, "a BOM inside quoted scalars is read");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), cf_get_text(c, "e", "?"),
+                   "a single-quoted BOM equals the escape");
+        check_text(cf_get_text(c, "b", ""), cf_get_text(c, "e", "?"),
+                   "a double-quoted BOM equals the escape");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    /* A quoted value's line that starts with a BOM and then "---" is the
+       value's text, not a document's start: c-forbidden is "---" itself at
+       the line's start (the Codex review on #220; libyaml reads it). */
+    c = load("{a: \"first\n\xef\xbb\xbf--- second\",\n"
+             " b: 'first\n\xef\xbb\xbf--- second',\n"
+             " e: \"first \\uFEFF--- second\"}\n",
+             &err);
+    check(c != NULL, "a BOM then --- inside a quoted value is the value's text");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), cf_get_text(c, "e", "?"),
+                   "double-quoted: folded, the BOM kept, as its escape");
+        check_text(cf_get_text(c, "b", ""), cf_get_text(c, "e", "?"),
+                   "single-quoted: the same");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    refused("{a: \"first\n--- second\"}\n", "a document marker inside a quoted value",
+            "--- itself at a quoted value's line start is still refused");
+    refused("a: 1\n\xef\xbb\xbf"
+            "b: 2\n",
+            "a byte order mark may stand only before", "a BOM at a key's start");
+    refused("a: x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
+            "a BOM inside a plain value");
+    refused("a: |\n  x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
+            "a BOM inside a block scalar");
+    refused("a: [x\xef\xbb\xbf]\n", "a byte order mark may stand only before",
+            "a BOM inside a flow plain value");
+    refused("a: 1 # c\xef\xbb\xbf\n", "a byte order mark may stand only before",
+            "a BOM inside a comment");
+    refused("a: &n\xef\xbb\xbf"
+            "x 1\n",
+            "a byte order mark may stand only before", "a BOM inside an anchor's name");
+    refused("a: &\xef\xbb\xbf"
+            "n 1\n",
+            "a byte order mark may stand only before",
+            "a BOM as an anchor's first byte");
+    refused("a: &n 1\nb: *n\xef\xbb\xbf\n", "a byte order mark may stand only before",
+            "a BOM inside an alias's name");
+    refused("a: &n 1\nb: [*n\xef\xbb\xbf]\n", "a byte order mark may stand only before",
+            "a BOM inside a flow alias's name");
+    refused("a: 1\n\xef\xbb\xbf\nb: 2\n", "expected a key",
+            "a BOM alone on a line, with no document after it");
+    /* The loader takes one document, so "a second document" is the proof
+       that the BOM began one. */
+    refused("a: 1\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM straight before the next \"---\"");
+    refused("a: 1\n\xef\xbb\xbf# c\n\n---\nb: 2\n", "second document",
+            "a BOM, comment lines, then \"---\"");
+    refused("a: |\n  x\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM ends a block scalar's document");
+    refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM after \"...\"");
+    /* 9.2 [211]: a mark and comment lines may close the stream with no
+       "---" after them (found by yamldiff, libyaml reads it the same way). */
+    c = load("a: 1\n\xef\xbb\xbf \n", &err);
+    check(c != NULL, "a BOM and a blank to the stream's end are read");
+    cf_config_free(c);
+    c = load("a: 1\n\xef\xbb\xbf# c\n\n", &err);
+    check(c != NULL, "a BOM and comment lines to the stream's end are read");
+    cf_config_free(c);
+    c = load("a: |\n  x\n\xef\xbb\xbf", &err);
+    check(c != NULL, "a BOM at the stream's end ends a block scalar's document");
+    cf_config_free(c);
+    c = load("\xef\xbb\xbf"
+             "a: \"\\uFEFFx\"\n",
+             &err);
+    check(c != NULL, "a BOM at the start, and an escaped U+FEFF in a value, read");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""),
+                   "\xef\xbb\xbf"
+                   "x",
+                   "the escape gives U+FEFF");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+}
+
 /* Refusals the built-in parser makes where libyaml reads YAML 1.1 (K-8,
    tests/fuzz/yamldiff.known), each with a message that says why. */
 static void test_k8_messages(void) {
@@ -616,6 +735,37 @@ static void test_round_trip(void) {
 }
 #endif
 
+#if CF_WITH_EMIT && (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* U+FEFF in a value is written as the escape \uFEFF, which the reader takes
+   back; written as it is, the reader would refuse it (test_fuzz_finds). */
+static void test_bom_written(void) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_config*  a   = load("a: \"x\\uFEFFy\"\nb: [\"\\uFEFF\"]\n", &err);
+    cf_config*  b;
+    static char out[512];
+    size_t      n;
+
+    check(a != NULL, "values that hold U+FEFF are read");
+    if (a == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    n = cf_emit(a, "yaml", CF_EMIT_ALL, 0, out, sizeof out, &err);
+    check(n > 0 && n < sizeof out, "and written as YAML");
+    has(out, "\"x\\uFEFFy\"", "U+FEFF in a value is written escaped");
+    lacks(out, "\xef\xbb\xbf", "and never as its bytes");
+    b = load(out, &err);
+    check(b != NULL && cf_digest(a) == cf_digest(b),
+          "what was written reads back the same");
+    if (b == NULL) {
+        printf("  %s\n--- written:\n%s\n", err.message, out);
+    }
+    cf_config_free(a);
+    cf_config_free(b);
+}
+#endif
+
 /* A reader seeds its name tables a decode (D-81). Nothing a caller can see
    may depend on the seed, so the same document read twice, through two
    arenas that lie at different addresses, gives the same keys in the same
@@ -799,6 +949,7 @@ int main(void) {
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
     test_k8_messages();
+    test_fuzz_finds();
 #endif
     test_cr_comment();
     test_flow_quote_in_plain();
@@ -812,6 +963,10 @@ int main(void) {
 #if CF_WITH_EMIT
     test_empty_written();
     test_round_trip();
+#endif
+#if CF_WITH_EMIT && (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    test_bom_written();
 #endif
 #else
     test_disabled();
