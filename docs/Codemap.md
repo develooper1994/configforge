@@ -1986,13 +1986,14 @@
 - xml_scan_end 399-424
 - xml_scan_text 426-440
 - xml_doctype 442-451
-- xml_here 457-461
-- xml_sink_failed 463-465
-- xml_emit_start 467-528
-- xml_emit_text 530-547
-- xml_emit_end 549-583
-- xml_run 587-635
-- xml_decode 637-699
+- xml_decl 456-479
+- xml_here 485-489
+- xml_sink_failed 491-493
+- xml_emit_start 495-556
+- xml_emit_text 558-575
+- xml_emit_end 577-611
+- xml_run 615-663
+- xml_decode 665-728
 `lib/serialize/src/yaml.c`
 - struct yaml_level 78-81
 - struct yaml_ev 88-96
