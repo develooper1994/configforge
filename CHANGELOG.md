@@ -107,6 +107,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 - `configforge gen check --report` with several files names each candidate after its own file: every file used to share one rank, so the report named them all after the first (#241)
+- two sources at one rank (two files a program adds at `CF_RANK_USER_FILE`) are named apart: `explain()` and the report named every candidate of a rank after the first source of that rank, so the later file's winning value carried the earlier file's name and a source that supplied nothing was hidden; a candidate now records the source that gave it (`cf_candidate.origin`, D-249)
 
 ## 2.0.0 — 2026-11-28
 
