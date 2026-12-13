@@ -487,7 +487,12 @@ the three is a gate on a merge or a release.
   base branch) and prints, into the job's summary, the score of the
   mutants on the changed lines and each survivor.
 * **The weekly shards** (hours): `mutation`, eight shards of every unit
-  test but seven, held to the floors in `.mutation-floors.txt`.
+  test but seven, held to the floors in `.mutation-floors.txt`. Each test
+  has 60 minutes under Mull (the maintainer, 2026-12-12): one still
+  running then is stopped with its mutants, left out of the score and
+  named in the report ("Stopped at the 60-minute limit"). It is not a
+  failure; whoever reads the run moves a test named there week after
+  week into `SKIPPED` and `mutation-long.txt`.
 * **The long pieces** (as long as they take): the seven unit tests
   `SKIPPED` in `mutation.py` are too long for a shard. `mutation-long`
   (Saturdays) runs them in the 56 pieces of
