@@ -3014,6 +3014,12 @@ Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and 
 
 Implementation: [`cf_flatten_decode` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L771).
 
+`blob` through `codec` into the flattener's key space, bounded by
+cf_decode_budget(blob->n) unless a budget is set already. False
+with `err` set: the codec's reason, or, when the budget refused a
+key, the budget's, naming `path` - whatever the codec said, since
+a refusal from the sink reads to it as a key it could not add.
+
 ```c
 CF_NODISCARD CF_API cf_bool cf_source_read_blob(const struct cf_source* s, cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob, const char* path, cf_error* err);
 ```
