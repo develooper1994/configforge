@@ -416,6 +416,10 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
     return (size_t)-1;
 }
 
+/* The refusal of a byte past ASCII in a bare key. */
+#define TOML_BARE_ASCII                                                                \
+    "a bare key holds only ASCII letters, digits, '_' and '-'; quote it"
+
 static cf_bool toml_bare(int c) {
     return (cf_is_alnum(c) || c == '_' || c == '-') ? CF_TRUE : CF_FALSE;
 }
@@ -433,6 +437,13 @@ static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
             return (size_t)-1;
         }
         dst[n++] = *s->p++;
+    }
+    /* TOML 1.1, Keys: a bare key is A-Za-z0-9_- only; a key with any other
+       letter is quoted. Said apart from "expected a key", so the user
+       learns the fix (K-4b: tomlc17 reads such a key). */
+    if (s->p < s->end && (unsigned char)*s->p >= 0x80u) {
+        toml_fail(s, s->p, CF_REASON_SYNTAX, TOML_BARE_ASCII);
+        return (size_t)-1;
     }
     if (n == 0) {
         toml_fail(s, s->p, CF_REASON_SYNTAX, "expected a key");

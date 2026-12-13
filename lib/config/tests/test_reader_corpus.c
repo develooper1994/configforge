@@ -259,8 +259,8 @@ static const char* const a_jsondiff[] = {"{\"v\":5E-90699 }",
    (tests/fuzz/tomldiff.known), each a document of its own at length 1: a byte that is
    no UTF-8, an array of tables reopened after another table, a dotted key of 11 parts,
    a time with a fraction of 130 digits, a key of 300 bytes, a float of 60 digits (too
-   many digits), a leap second and 1e-331 (both judged by the harness); and the class
-   without a rule: a bare key of non-ASCII letters. */
+   many digits), a leap second and 1e-331 (both judged by the harness), and a bare key
+   of non-ASCII letters (refused by its own message). */
 #define D10 "1111111111"
 #define D100 D10 D10 D10 D10 D10 D10 D10 D10 D10 D10
 static const char* const a_tomldiff[] = {"s = \"caf\xE9\"\n",

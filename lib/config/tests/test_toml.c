@@ -152,6 +152,13 @@ static void test_refuses(void) {
     refused("[[a]]\nk = 1\n[b]\n[[a]]\nk = 2\n", "reopened",
             "an array of tables reopened after another table");
     refused("x = \"\\q\"\n", "unknown escape", "an unknown escape");
+    /* TOML 1.1, Keys: a bare key is ASCII; tomlc17 reads more (K-4b). */
+    refused("caf\xc3\xa9 = 1\n", "bare key holds only ASCII",
+            "a bare key with a letter past ASCII");
+    refused("a.\xc3\xa9 = 1\n", "bare key holds only ASCII",
+            "a dotted key whose part starts past ASCII");
+    refused("[[u\xd8\x94p]]\n", "bare key holds only ASCII",
+            "a table header with a letter past ASCII (the fuzzer's find)");
     refused("x = 0x\n", "malformed integer", "a prefix with no digits");
     /* The number grammar of TOML 1.0, which toml-test found loose. */
     refused("x = 01\n", "leading zero", "a leading zero");
