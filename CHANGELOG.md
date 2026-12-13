@@ -19,12 +19,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A Guide section and `examples/c/inflate.c` on reading a gzip file through a composed codec with the program's own zlib (Y-14).
 - The safety manual (docs/compliance/safety-manual.md), its citations held by gate.manual (D-235).
 - `${= ...}` simple expressions in strings, off by default (Y-41-m, D-228).
-- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m); `http://` and `tcp:` targets there over Winsock (C-10d-m).
+- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m).
 - The README's speed lines are written by `scripts/bench/lead.py` from the weekly benchmark's numbers, wins first and losses after (D-168, P-12).
 - `docs/Performance.md` surveys what yyjson, simdjson and RapidJSON do, row by row, with the source and the numbers (D-166, P-10).
-- The JSON encoder writes compact text on request (`CF_ENCODE_COMPACT`, D-242), and ConfigForge's print speed is in the comparison (P-11b).
+- The JSON encoder writes compact text on request (`CF_ENCODE_COMPACT`, D-242). The benchmark page compares JSON print speed for ConfigForge, yyjson, RapidJSON and cJSON using `cfb_compare --mode write` (D-167, P-11, P-11b).
 - TOML, YAML, INI and JSON5 write compact text on request too (`CF_ENCODE_COMPACT`), and `configforge codec convert`/`format` take `--compact` (D-243, P-11c).
-- `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
 - Every decision is traced to its tests (L-26b).
 - Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).
 - The MISRA matrix (`docs/compliance/Matrix.md`): every rule and directive with its status, generated from the record and held by `gate.misramatrix` (L-12b, D-152).
@@ -71,7 +70,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge doctor pull unix:<path>` (C-10b) asks a running program for its value-blind report over a socket and writes it to standard output. `examples/c/serve.c` answers it from a `poll` loop with `cf_serve_report`.
 - On POSIX and on Windows 10 and later, `configforge doctor pull` also accepts
   `http://` and `tcp:` targets on loopback or a private network, with `--timeout` and `--max-size` on all
-  three target forms (C-10d-m).
+  three target forms; Windows uses Winsock for the network targets (C-10d-m).
 - The CERT C matrix (docs/compliance/Cert.md): every rule with how it is checked, held by gate.cert (D-236).
 - The Guide's "At the same time": what is guarded for threads, for several programs and one file, and for a reader of a file being written (Y-1).
 - MC/DC measured with GCC's condition coverage and held by a floor (EXTRA=mcdc, D-233)
