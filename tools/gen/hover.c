@@ -114,14 +114,16 @@ static cf_bool hv_default_shown(const cf_def* d) {
 
 /* A place as the report wrote it, less its column: `site.toml:2`. */
 static void hv_place(cf_sink* o, const char* at, cf_bool md) {
-    size_t   len, k;
-    long     line, column;
-    cf_value v;
-    char     num[CF_VALUE_TEXT_MAX + 1];
-    char     buf[CF_PLATFORM_NAME_MAX + CF_VALUE_TEXT_MAX + 2];
+    size_t len;
+    long   line, column;
 
     if (doctor_place_of(at, &len, &line, &column) && column != 0 &&
         len < CF_PLATFORM_NAME_MAX) {
+        size_t   k;
+        cf_value v;
+        char     num[CF_VALUE_TEXT_MAX + 1];
+        char     buf[CF_PLATFORM_NAME_MAX + CF_VALUE_TEXT_MAX + 2];
+
         cf_value_int(&v, (cf_i64)line);
         k = cf_value_to_text(&v, num, sizeof num);
         memcpy(buf, at, len);
@@ -213,7 +215,6 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
 static void hv_report(cf_sink* o, const cf_def* d, const rkey* k, cf_bool md) {
     const cand* won = NULL;
     size_t      j;
-    cf_bool     over = CF_FALSE;
 
     if (k != NULL) {
         for (j = 0; j < k->nc; ++j) {
@@ -234,6 +235,8 @@ static void hv_report(cf_sink* o, const cf_def* d, const rkey* k, cf_bool md) {
         cf_sink_puts(o, ".");
         return;
     } else {
+        cf_bool over = CF_FALSE;
+
         cf_sink_puts(o, "In this report it is set by ");
         hv_who(o, won, md);
         for (j = 0; j < k->nc; ++j) {
