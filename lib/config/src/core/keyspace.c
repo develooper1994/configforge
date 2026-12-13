@@ -725,11 +725,18 @@ static int cand_cmp(const cf_cand_rec* a, const cf_cand_rec* b) {
 }
 
 static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t mid,
-                       size_t hi) {
+                       size_t hi, cf_bool by_position) {
     size_t i = lo, j = mid, k = lo;
 
     while (i < mid && j < hi) {
-        if (cand_cmp(src[i], src[j]) <= 0) {
+        cf_bool take_left;
+
+        if (by_position == CF_TRUE) {
+            take_left = (src[i]->seq <= src[j]->seq) ? CF_TRUE : CF_FALSE;
+        } else {
+            take_left = (cand_cmp(src[i], src[j]) <= 0) ? CF_TRUE : CF_FALSE;
+        }
+        if (take_left == CF_TRUE) {
             dst[k++] = src[i++];
         } else {
             dst[k++] = src[j++];
@@ -743,7 +750,8 @@ static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t m
     }
 }
 
-static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n) {
+static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
+                               cf_bool by_position) {
     cf_cand_rec** a;
     cf_cand_rec** b;
     size_t        width, i;
@@ -761,7 +769,7 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n) {
         for (i = 0; i < n; i += 2 * width) {
             size_t mid = (i + width < n) ? i + width : n;
             size_t hi  = (i + 2 * width < n) ? i + 2 * width : n;
-            cand_merge(a, b, i, mid, hi);
+            cand_merge(a, b, i, mid, hi, by_position);
         }
         tmp = a;
         a   = b;
@@ -769,6 +777,55 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n) {
     }
     return a;
 }
+
+#if CF_WITH_TOML
+void cfi_ks_mark_order(cf_keyspace* ks, size_t first, size_t offset) {
+    size_t i;
+
+    for (i = first; i < ks->ncand; ++i) {
+        ks->cands[i].seq = offset;
+    }
+}
+
+/* Ties keep physical order (including a nested read's already ordered
+   output). Always restore insertion indices, including when a decoder
+   or the sorter refuses. */
+cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool commit) {
+    cf_bool       ok = CF_TRUE;
+    size_t        i;
+    cf_cand_rec** sorted = NULL;
+
+    if (commit == CF_TRUE) {
+        for (i = first + 1u; i < end; ++i) {
+            if (ks->cands[i - 1u].seq > ks->cands[i].seq) {
+                sorted = cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE);
+                if (sorted == NULL) {
+                    ok = CF_FALSE;
+                }
+                break;
+            }
+        }
+    }
+    if (sorted == NULL) {
+        for (i = first; i < end; ++i) {
+            ks->cands[i].seq = i;
+        }
+    } else {
+        for (i = first; i < end; ++i) {
+            sorted[i - first]->seq = i;
+        }
+        for (i = first; i < end; ++i) {
+            while (ks->cands[i].seq != i) {
+                size_t      dest = ks->cands[i].seq;
+                cf_cand_rec item = ks->cands[i];
+                ks->cands[i]     = ks->cands[dest];
+                ks->cands[dest]  = item;
+            }
+        }
+    }
+    return ok;
+}
+#endif
 
 /* ------------------------------------------------------------------ *
  * Resolution
@@ -792,7 +849,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_TRUE;
     }
 
-    sorted = cand_sort(ks->arena, ks->cands, ks->ncand);
+    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE);
     if (sorted == NULL) {
         /* Reported rather than swallowed. This used to set the count to
            zero and return void, so a caller out of arena got a

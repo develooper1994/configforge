@@ -179,6 +179,23 @@ typedef struct cf_doc_sink {
 } cf_doc_sink;
 
 #if CF_INTERNAL_API
+/* Internal positions, valid only during the sink callback. If set, count
+   points to a separate offset for the closing array's generated count.
+   The completion call carries the success of the sink event and may
+   refuse it if recording the event ran out of space. */
+typedef struct cfi_toml_observer cfi_toml_observer;
+typedef cf_bool (*cfi_toml_position_fn)(cfi_toml_observer* ctx, size_t offset,
+                                        cf_bool located, const size_t* count,
+                                        cf_bool ok);
+#if CF_WITH_TOML
+cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position,
+                                cfi_toml_observer* position_ctx);
+cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cfi_toml_position_fn position,
+                                cfi_toml_observer* position_ctx, cf_arena* scratch);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
@@ -344,6 +361,17 @@ CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
    library only. */
 cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
                              const cf_doc_sink* out, cf_error* err);
+
+#if CF_INTERNAL_API && CF_WITH_COMPOSE
+/* Internal leaf dispatch after the composition's own repairs and filters. */
+typedef cf_bool (*cfi_compose_leaf_fn)(void* ctx, const cf_codec* codec,
+                                       const cf_blob* blob, const cf_doc_sink* sink,
+                                       cf_error* err);
+const cf_codec* cfi_compose_leaf_codec(const cf_codec* codec);
+cf_bool         cfi_compose_decode_leaf(const cf_codec* self, const cf_blob* in,
+                                        const cf_doc_sink* down, cf_error* err,
+                                        cfi_compose_leaf_fn leaf, void* ctx);
+#endif
 
 /* Names a format this library knows about whether or not it was
    compiled in, so the error can say which option to turn on.

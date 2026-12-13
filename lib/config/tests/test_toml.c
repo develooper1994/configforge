@@ -149,8 +149,6 @@ static void test_refuses(void) {
             "a backslash and space not ending a line");
     refused("x = \"open\n", "not closed", "an unclosed string");
     refused("x = 1 2\n", "end of the line", "trailing text after a value");
-    refused("[[a]]\nk = 1\n[b]\n[[a]]\nk = 2\n", "reopened",
-            "an array of tables reopened after another table");
     refused("x = \"\\q\"\n", "unknown escape", "an unknown escape");
     refused("x = 0x\n", "malformed integer", "a prefix with no digits");
     /* The number grammar of TOML 1.0, which toml-test found loose. */
@@ -339,6 +337,133 @@ static void test_defined_once(void) {
     cf_config_free(c);
 }
 
+/* An array of tables reopened after another table (K-4e): TOML lets
+   [[a]] come again, and [a.b] add to a's last element, after other
+   tables; the reader reads the document in an order that keeps the
+   array together, and each value keeps its own line. */
+static void test_reopened(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+    char       ex[512];
+
+    c = load("[[a]]\nx = 1\n[b]\ny = 2\n[[a]]\nx = 2\n"
+             "[[n]]\nv = 1\n[n.sub]\nw = 1\n[c]\n[n.more]\nm = 1\n[[n]]\nv = 2\n"
+             "[[o]]\n[[o.i]]\nq = 1\n[d]\n[[o.i]]\nq = 2\n[[o]]\n[e]\n[[o.i]]\nq = 3\n"
+             "[t]\n[[t.arr]]\nk = 1\n[u]\n[[t.arr]]\nk = 2\n[t.z]\nz = 1\n",
+             &err);
+    check(c != NULL, "an array of tables reopened after another table builds");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(cf_array_count(c, "a") == 2 && cf_get_int(c, "a.0.x", 0) == 1 &&
+              cf_get_int(c, "a.1.x", 0) == 2 && cf_get_int(c, "b.y", 0) == 2,
+          "[[a]] [b] [[a]]: two elements, and b");
+    check(cf_array_count(c, "n") == 2 && cf_get_int(c, "n.0.sub.w", 0) == 1 &&
+              cf_get_int(c, "n.0.more.m", 0) == 1 && cf_get_int(c, "n.1.v", 0) == 2 &&
+              !cf_has(c, "n.more.m"),
+          "[n.more] after [c] adds to n's last element");
+    check(cf_array_count(c, "o") == 2 && cf_array_count(c, "o.0.i") == 2 &&
+              cf_get_int(c, "o.0.i.1.q", 0) == 2 && cf_array_count(c, "o.1.i") == 1 &&
+              cf_get_int(c, "o.1.i.0.q", 0) == 3,
+          "a nested array reopened in its own element, and a new one in the next");
+    check(cf_array_count(c, "t.arr") == 2 && cf_get_int(c, "t.arr.1.k", 0) == 2 &&
+              cf_get_int(c, "t.z.z", 0) == 1,
+          "an array of tables inside a table");
+    cf_explain(c, "a.1.x", ex, sizeof ex);
+    has(ex, "cf_toml.toml:6:", "a moved section keeps its line");
+    cf_explain(c, "b.y", ex, sizeof ex);
+    has(ex, "cf_toml.toml:4:", "and so does what it moved past");
+    cf_config_free(c);
+
+    /* Absolute headers must not count the open path a second time when
+       the replay puts a child header immediately after its array. */
+    {
+        static char name[CF_KEY_MAX / 2 + 3];
+        static char doc[2 * sizeof name + 40];
+        static char key[sizeof name + 6];
+
+        memset(name, 'a', sizeof name - 1u);
+        name[sizeof name - 1u] = '\0';
+        (void)sprintf(doc, "[[%s]]\nx = 1\n[b]\ny = 2\n[%s.s]\nz = 3\n", name, name);
+        (void)sprintf(key, "%s.0.s.z", name);
+        c = load(doc, &err);
+        check(c != NULL && cf_get_int(c, key, 0) == 3 && cf_get_int(c, "b.y", 0) == 2,
+              "a long absolute header is resolved under its array element");
+        cf_config_free(c);
+    }
+
+    /* A leaf reopened under the last element does not turn subsequent
+       sibling elements into deeper nesting during the planning pass. */
+    {
+        static const char start[] = "[[a]]\n[b]\n[a.extra]\ny = 2\n";
+        static const char entry[] = "[[a]]\nx = 1\n";
+        static char       doc[sizeof start + 40u * (sizeof entry - 1u)];
+        size_t            i;
+
+        memcpy(doc, start, sizeof start - 1u);
+        for (i = 0; i < 40u; ++i) {
+            memcpy(doc + sizeof start - 1u + i * (sizeof entry - 1u), entry,
+                   sizeof entry - 1u);
+        }
+        doc[sizeof doc - 1u] = '\0';
+        c                    = load(doc, &err);
+        check(c != NULL && cf_array_count(c, "a") == 41u &&
+                  cf_get_int(c, "a.0.extra.y", 0) == 2 &&
+                  cf_get_int(c, "a.40.x", 0) == 1,
+              "reopened siblings do not accumulate nesting depth");
+        cf_config_free(c);
+    }
+
+    /* What TOML still forbids: [[a]] over a table, a value or an inline
+       array, a header over the array, a table of its element defined
+       twice, and a key twice in a reopened element. */
+    refused("[a]\n[b]\n[[a]]\n", "not as an array of tables",
+            "[[a]] after [b] over a table a");
+    refused("a = 1\n[b]\n[[a]]\n", "not as an array of tables",
+            "[[a]] after [b] over a value");
+    refused("a = [{x = 1}]\n[b]\n[[a]]\n", "not as an array of tables",
+            "[[a]] after [b] over an inline array");
+    refused("[[a]]\n[b]\n[a]\n", "array of tables", "[a] after [b] over [[a]]");
+    refused("[[a]]\n[a.s]\n[b]\n[a.s]\n", "defined twice",
+            "a table of an element defined twice across another table");
+    refused("[[a]]\nx = 1\n[b]\n[[a]]\nx = 2\nx = 3\n",
+            "cf_toml.toml:6:", "a key twice in a reopened element, at its own line");
+}
+
+static void test_reopened_source_order(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+    cf_config* derived;
+    c = load("[[p.a]]\n[p]\n\"a.0.s.x\" = 1\n[p.a.s]\nx = 2\n", &err);
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 2,
+          "a later nested scalar wins over a dotted quoted member");
+    if (c != NULL) {
+        derived = cf_derive(c, "unchanged", NULL, 0, &err);
+        check(derived != NULL && cf_get_int(derived, "p.a.0.s.x", 0) == 2,
+              "derived snapshots retain source order");
+        cf_config_free(derived);
+    }
+    cf_config_free(c);
+    c = load("[[p.a]]\n[p.a.s]\nx = 2\n[p]\n\"a.0.s.x\" = 1\n", &err);
+    check(c != NULL && cf_get_int(c, "p.a.0.s.x", 0) == 1,
+          "a later dotted quoted member wins over a nested scalar");
+    cf_config_free(c);
+    c = load("[[p.a]]\nx = 1\n[p]\n\"a.count\" = 1\n[[p.a]]\nx = 2\n", &err);
+    check(c != NULL && cf_array_count(c, "p.a") == 2,
+          "an array element added later determines the array length");
+    cf_config_free(c);
+    c = load("[[p.a]]\nx = 1\n[[p.a]]\nx = 2\n[p]\n\"a.count\" = 1\n", &err);
+    check(c != NULL && cf_array_count(c, "p.a") == 1,
+          "an authored count after the array takes precedence");
+    cf_config_free(c);
+    c = load("[[p.a]]\nx = 1\n[[p.a]]\nx = 2\n[p]\n\"a.count\" = 1\n[p.a.s]\ny = 2\n",
+             &err);
+    check(c != NULL && cf_array_count(c, "p.a") == 1,
+          "replaying a later nested table must not override a written count");
+    cf_config_free(c);
+}
+
 /* Many keys, one table: the definitions are a hash, not a list searched
    from the start, so the record grows and rehashes without losing one. */
 static void test_many_keys(void) {
@@ -507,6 +632,8 @@ int main(void) {
 #endif
     test_line_endings();
     test_defined_once();
+    test_reopened();
+    test_reopened_source_order();
     test_many_keys();
     test_seeded();
 #if CF_WITH_EMIT
