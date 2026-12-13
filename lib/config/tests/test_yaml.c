@@ -371,6 +371,17 @@ static void test_fuzz_finds(void) {
             "a BOM ends a block scalar's document");
     refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
             "a BOM after \"...\"");
+    /* 9.2 [211]: a mark and comment lines may close the stream with no
+       "---" after them (found by yamldiff, libyaml reads it the same way). */
+    c = load("a: 1\n\xef\xbb\xbf \n", &err);
+    check(c != NULL, "a BOM and a blank to the stream's end are read");
+    cf_config_free(c);
+    c = load("a: 1\n\xef\xbb\xbf# c\n\n", &err);
+    check(c != NULL, "a BOM and comment lines to the stream's end are read");
+    cf_config_free(c);
+    c = load("a: |\n  x\n\xef\xbb\xbf", &err);
+    check(c != NULL, "a BOM at the stream's end ends a block scalar's document");
+    cf_config_free(c);
     c = load("\xef\xbb\xbf"
              "a: \"\\uFEFFx\"\n",
              &err);

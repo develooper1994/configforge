@@ -281,7 +281,8 @@ static int yp_dashes_at(const yp* y, const char* q) {
    document: YAML 1.2.2 9.2 [211] lets one, then comment lines, stand before
    an explicit document ("---") with no "..." before them. The lines after
    it are looked at as far as the first that is neither blank nor a
-   comment, which is a "---" when it begins a document. */
+   comment, which is a "---" when it begins a document, or the stream's
+   end, where the explicit document is optional. */
 static int yp_bom_document(const yp* y, const char* mark) {
     const char* q = mark + 3;
     for (;;) {
@@ -297,7 +298,10 @@ static int yp_bom_document(const yp* y, const char* mark) {
             }
         }
         if ((q >= y->end) || (yp_brk(*q) == 0)) {
-            return 0; /* the end, or content: no document begins */
+            /* content: no document begins. The stream's end: [211] lets the
+               explicit document after the mark and its comments be left out,
+               so the mark ends this document and nothing follows. */
+            return (q >= y->end) ? 1 : 0;
         }
         q += ((*q == '\r') && ((y->end - q) > 1) && (q[1] == '\n')) ? 2 : 1;
     }
