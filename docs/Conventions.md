@@ -157,6 +157,14 @@ for value types, error codes and candidate outcomes; **not** used for
 the codec registry or the source list, where `#if` guards and non-flat
 structure would make it less readable rather than more.
 
+**One rank per source.** A candidate holds its source's rank, not the
+source, and `explain()`, `cf_inspect` and the report name a candidate's
+source by looking that rank up. Code that adds several sources gives
+each a rank of its own, the later one lower when it should win
+(`cf_builder_app_files`, `gen check`). `gen check` gave every file
+`CF_RANK_USER_FILE`, and its report named the second file's winning
+value after the first file while `at` pointed at the second.
+
 ## Forbidden
 
 Every locale-sensitive C library function, on every toolchain, at every
