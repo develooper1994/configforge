@@ -387,7 +387,7 @@ of a card's CI.
 | 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
 | 93 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
 | 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.1.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
-| 95 | [K-4e](plan/K-correctness.md#k-4e) An array of tables reopened after another table, read | 2.1.0 | medium | nothing | open |
+| 95 | [K-4e](plan/K-correctness.md#k-4e) An array of tables reopened after another table, read | 2.1.0 | medium | nothing | done (84192c1e1b9248d5fc9992fd4f203ab4b867336b) |
 | 96 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.1.0 | large | L-3b | done (351bf5b) |
 | 97 | [L-14b](plan/L-tools-2.md#l-14b) EVA over the float printer: `cf_gen_digits` and `cf_f64_to_text` | 2.2.0 | large | [L-14a](plan/L-tools-2.md#l-14a) | open |
 | 98 | [Y-48](plan/Y-asked.md#y-48) Compression, measured first: the library's own numbers on this repository's configuration files | 2.3.0 | small | nothing | open |
