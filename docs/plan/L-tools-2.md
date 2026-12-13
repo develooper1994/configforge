@@ -276,7 +276,7 @@ section at its end).
 * **why**: the item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:357-363`) lists "sequential read advice to the system for a large file" as not done; the file buffer is already sized from the size the stream reports (`lib/serialize/src/blob.c:69-85`, `cf_blob_file`, the one reader of a file's bytes: `fopen`, `fseek`/`ftell`, then `fread` in chunks).
 * **needs**: nothing
 * **size**: small
-* **version**: 2.7.0
+* **version**: 2.1.0
 * **status**: open
 * **decided**:
   * **Where** (read cold 2026-11-26: the reader is not in `posix.c`, and `lib/platform` has no `tests/` directory): `cf_platform_fopen` in `lib/platform/src/posix/file.c:44-75`, the one open of a file for every reader (`blob.c:69`). After `fopen` succeeds and `mode[0] == 'r'`: `fd = fileno(f)`, `fstat(fd, &st)`, and when `S_ISREG(st.st_mode)` and `st.st_size >= CF_ADVISE_MIN` and `#if defined(POSIX_FADV_SEQUENTIAL)`, `(void)posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL)`; the result is ignored (it is advice). `file.c` gets the feature-macro guard `posix.c:18-21` has (`_POSIX_C_SOURCE 200112L` on Linux when not defined) before its first include, `<fcntl.h>` and `<sys/stat.h>`. `CF_ADVISE_MIN` is 1 MiB (decided: below it the kernel's default read-ahead already covers a file, and a configuration file is rarely over it; the number is a `#define` beside the function with this reason as its comment). No public name, header or signature changes.
@@ -295,6 +295,10 @@ section at its end).
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS (the file is guarded by `CF_PLATFORM_POSIX`), ACCEPT-CI; `ctest --preset default -R test_file` exit 0.
 * **stop if**: `hyperfine` is absent and cannot be installed without a password the worker may not type (leave the change out; report "not measured"); `cf_platform_fopen` has another caller that opens for reading a file that is not read whole (report it: the advice would be wrong there).
 * **docs**: `CHANGELOG.md`, "## 2.4.0 — unreleased" (add the heading under the open ones if absent), "### Changed" only if kept: "A large file is read with the system told it is read sequentially"; `docs/Maintaining.md` "Measured"; `docs/Roadmap.md` item "D-76, sizes and work predicted, then checked": struck "sequential read advice", kept or not.
+* **notes** (2026-12-12):
+  * **Canonical trial: not measured.** The rule above asks for WSL and `hyperfine`; neither was there, so by the card the change is left out and recorded as "not measured here".
+  * **Supplementary:** on a 4-core cloud Linux VM (ext4, GCC 13 Release), the same rule by a script instead of `hyperfine`: median 2.948 -> 3.020 s (+2.4%), slowest 3.510 -> 4.163 s; the cold read is 0.10-0.14 s of the three seconds. It agrees with leaving the advice out and does not stand in for the canonical trial (`docs/Maintaining.md`, "Measured").
+  * The Roadmap's "sequential read advice" is struck, as the docs bullet asks whether kept or not: the investigation is closed with the advice left out. The explanation beside it stays, naming the canonical trial as not measured.
 
 <a id="l-16c"></a>
 ## L-16c - Branch hints on the readers' hot paths, kept only where they pay
