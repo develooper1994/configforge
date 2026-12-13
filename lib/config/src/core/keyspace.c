@@ -464,7 +464,7 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
         }
         ks->cands[ks->ncand - 1].cand.written      = c.written;
         ks->cands[ks->ncand - 1].cand.expr_max_ops = c.expr_max_ops;
-        ks->cands[ks->ncand - 1].cand.origin       = c.origin; /* the same source's */
+        ks->cands[ks->ncand - 1u].cand.origin      = c.origin; /* the same source's */
     }
     return CF_TRUE;
 }
