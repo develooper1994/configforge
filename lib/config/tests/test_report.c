@@ -719,6 +719,30 @@ static void test_predicted_refusal(void) {
     cf_config_free(cfg);
 }
 
+/* Whether a line of `text` holds both `a` and `b`. */
+static int line_has(const char* text, const char* a, const char* b) {
+    const char* p = text;
+
+    while ((p = strstr(p, a)) != NULL) {
+        const char* start = p;
+        const char* end   = strchr(p, '\n');
+        size_t      n;
+
+        while (start > text && start[-1] != '\n') {
+            --start;
+        }
+        n = (end != NULL) ? (size_t)(end - start) : strlen(start);
+        {
+            const char* q = strstr(start, b);
+            if (q != NULL && (size_t)(q - start) < n) {
+                return 1;
+            }
+        }
+        p += strlen(a);
+    }
+    return 0;
+}
+
 /* Two sources at one rank, as two files at CF_RANK_USER_FILE are: the later
    wins, and explain() and the report name each candidate after the source
    that gave it, not after the first source of that rank. A third source of
@@ -767,6 +791,28 @@ static void test_same_rank(void) {
     has(buf, "first.toml", "explain names the shadowed source");
     has(buf, "third.toml",
         "explain lists the source of that rank that supplied nothing");
+
+    /* A derived configuration's inherited values carry no origin: named by
+       rank as before, and no source of that rank is called absent. */
+    {
+        static const cf_pair change[] = {{"other.key", "2"}};
+        cf_config*           d        = cf_derive(cfg, "admin", change, 1, &err);
+
+        check(d != NULL, "same-rank derive");
+        if (d != NULL) {
+            check(cf_get_int(d, "server.port", 0) == 8082,
+                  "the derived keeps the winner");
+            (void)cf_explain(d, "server.port", buf, sizeof buf);
+            check(!line_has(buf, "second.toml", "not present"),
+                  "the winner's source is not called absent in a derived one");
+            check(!line_has(buf, "first.toml", "not present"),
+                  "the shadowed source is not called absent in a derived one");
+            (void)cf_inspect(d, buf, sizeof buf);
+            lacks(buf, "source 'second.toml' supplied nothing",
+                  "inspect does not call the second source of the rank empty");
+            cf_config_free(d);
+        }
+    }
     cf_config_free(cfg);
 }
 

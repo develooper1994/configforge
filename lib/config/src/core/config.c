@@ -2646,19 +2646,6 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     return ok;
 }
 
-/* Whether `s` gave candidate `cand`: by the source its load recorded, or,
-   when no load recorded one, by rank. Two sources may share a rank. */
-static cf_bool write_from(const cf_config* c, const cf_candidate* cand,
-                          const cf_source* s) {
-    if (cand->source != s->rank) {
-        return CF_FALSE;
-    }
-    if (cand->origin > 0 && (size_t)cand->origin <= c->sv.count) {
-        return (c->sv.items[cand->origin - 1] == s) ? CF_TRUE : CF_FALSE;
-    }
-    return CF_TRUE;
-}
-
 /* Only an existing contributing element has an unambiguous local
    coordinate. A count-free source instead writes final-index patches.
    Item constraints are shared by every index, so mapping cannot change
@@ -2700,7 +2687,7 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         length = cf_ks_find(&c->keys, physical, n);
         for (candidate = length != NULL ? length->chain : NULL; candidate != NULL;
              candidate = candidate->next) {
-            if (write_from(c, candidate, s) &&
+            if (candidate->source == s->rank &&
                 (candidate->flags & CF_CAND_LIST_RESULT) == 0) {
                 contributes = CF_TRUE;
                 break;
@@ -2716,7 +2703,8 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         }
         for (candidate = element->chain; candidate != NULL;
              candidate = candidate->next) {
-            if (write_from(c, candidate, s) && cf_outcome_can_win(candidate->outcome)) {
+            if (candidate->source == s->rank &&
+                cf_outcome_can_win(candidate->outcome)) {
                 break;
             }
         }

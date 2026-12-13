@@ -34,6 +34,22 @@ const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c
     return NULL;
 }
 
+/* Whether `s` may have given `c`: the source its origin names, or, with no
+   origin (an inherited value, a default), any source of its rank, so that
+   no source of that rank is called absent on a guess. */
+static cf_bool cand_from(const cf_source_view* sv, const cf_candidate* c,
+                         const cf_source* s) {
+    if (c->source != s->rank) {
+        return CF_FALSE;
+    }
+    if (c->origin > 0 && (size_t)c->origin <= sv->count &&
+        sv->items[c->origin - 1] != NULL &&
+        sv->items[c->origin - 1]->rank == c->source) {
+        return (sv->items[c->origin - 1] == s) ? CF_TRUE : CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 /* To column `to`, and always by at least one space: a source name or a
    value as wide as its column ran into the next one - "features.inifalse"
    - which is a column nobody can read. */
@@ -138,7 +154,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
                 continue;
             }
             for (c = e->chain; c != NULL; c = c->next) {
-                if (cfi_cand_source(sv, c) == s) {
+                if (cand_from(sv, c, s)) {
                     present = 1;
                     break;
                 }
@@ -239,16 +255,20 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                 const cf_entry*     e = cf_ks_at(ks, i);
                 const cf_candidate* c;
                 for (c = e->chain; c != NULL; c = c->next) {
-                    const cf_source* from = cfi_cand_source(sv, c);
                     for (j = 0; j < nsrc; ++j) {
-                        if (from != NULL && sv->items[first + j] == from) {
+                        if (sv->items[first + j] != NULL &&
+                            cand_from(sv, c, sv->items[first + j])) {
                             if (supplied[j] < 0xFFFF) {
                                 ++supplied[j];
                             }
                             if (c->outcome == CF_OUT_SELECTED && wins[j] < 0xFFFF) {
                                 ++wins[j];
                             }
-                            break;
+                            /* With no origin, every source of the rank may
+                               have given it: none is called empty. */
+                            if (c->origin > 0) {
+                                break;
+                            }
                         }
                     }
                 }

@@ -102,7 +102,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
   yaml-test-suite L24T/01 expects one there, so the conformance run lists it in `YAML_DESIGNED` with its reason (YAML 1.2.2 8.1.1.2) and the built-in parser's values floor is 109 of 109 (K-8.1 decided (A), 2026-11-27).
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
-- two sources at one rank (two files a program adds at `CF_RANK_USER_FILE`) are named apart: `explain()`, the report and `cf_write` named every candidate of a rank after the first source of that rank, so the later file's winning value carried the earlier file's name and a source that supplied nothing was hidden; a candidate now records the source that gave it (`cf_candidate.origin`, D-249)
+- two sources at one rank (two files a program adds at `CF_RANK_USER_FILE`) are named apart: `explain()` and the report named every candidate of a rank after the first source of that rank, so the later file's winning value carried the earlier file's name and a source that supplied nothing was hidden; a candidate now records the source that gave it (`cf_candidate.origin`, D-249)
 
 ## 2.0.0 — 2026-11-28
 
