@@ -331,19 +331,18 @@ static const char* hv_compose(cf_arena* ar, const cf_def* d, const rkey* k,
 /* The schema written, whole or not at all, to `path`, or to standard
    output when it is NULL. 0, or 2. */
 static int hv_write(const cf_defset* ds, const char* title, const char* const* md,
-                    const char* path, cf_arena* ar) {
-    cf_error err  = CF_ERROR_INIT;
-    size_t   need = cf_schema_write_hover(ds, title, CF_TRUE, md, NULL, 0, &err);
-    char*    buf;
+                    const char* path, cf_arena* ar, cf_error* err) {
+    size_t need = cf_schema_write_hover(ds, title, CF_TRUE, md, NULL, 0, err);
+    char*  buf;
 
     if (need == 0) {
-        fprintf(stderr, "gen: %s\n", err.message);
+        fprintf(stderr, "gen: %s\n", err->message);
         return 2;
     }
     buf = (char*)cf_arena_alloc(ar, need + 1u);
     if (buf == NULL ||
-        cf_schema_write_hover(ds, title, CF_TRUE, md, buf, need + 1u, &err) != need) {
-        fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err.message);
+        cf_schema_write_hover(ds, title, CF_TRUE, md, buf, need + 1u, err) != need) {
+        fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
     if (path == NULL) {
@@ -353,8 +352,8 @@ static int hv_write(const cf_defset* ds, const char* title, const char* const* m
         }
         return 0;
     }
-    if (!cf_file_replace(path, buf, need, NULL, &err)) {
-        fprintf(stderr, "gen: %s\n", err.message);
+    if (!cf_file_replace(path, buf, need, NULL, err)) {
+        fprintf(stderr, "gen: %s\n", err->message);
         return 2;
     }
     return 0;
@@ -438,7 +437,8 @@ int gen_hover(int argc, char** argv) {
     if (rc != 0) {
         fprintf(stderr, "gen: cannot start\n");
     } else {
-        rc = hv_write(&ds, title, md, out, ar);
+        /* Reuse the operation's error storage even when hv_write is inlined. */
+        rc = hv_write(&ds, title, md, out, ar, &err);
     }
     doctor_release(&r);
     cf_doctor_free(D);
