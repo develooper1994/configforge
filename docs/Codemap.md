@@ -2736,15 +2736,15 @@
 - hv_value 82-90
 - hv_default 94-109
 - hv_default_shown 111-113
-- hv_place 116-134
-- hv_who 138-144
-- hv_contract 148-209
-- hv_report 213-275
-- hv_text 279-293
-- hv_key 299-310
-- hv_compose 314-329
-- hv_write 333-361
-- gen_hover 363-453
+- hv_place 116-136
+- hv_who 140-146
+- hv_contract 150-211
+- hv_report 215-278
+- hv_text 282-296
+- hv_key 302-313
+- hv_compose 317-332
+- hv_write 336-364
+- gen_hover 366-456
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39
