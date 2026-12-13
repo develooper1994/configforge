@@ -11,9 +11,12 @@ import contextlib
 import io
 import os
 import sqlite3
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -55,6 +58,20 @@ def make_report(path, rows):
         )
     conn.commit()
     conn.close()
+
+
+def running(pid):
+    """Whether `pid` still runs: gone, or a zombie nobody reaped (a
+    container whose first process does not reap orphans), is not."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
+            return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
 
 
 class ReportTest(unittest.TestCase):
@@ -158,6 +175,458 @@ class RunMullTest(unittest.TestCase):
             mutation.subprocess.run = saved
         self.assertTrue(os.path.isabs(seen["dir"]))
         self.assertEqual(seen["dir"], os.path.abspath("mutation-out"))
+
+
+class PieceTest(unittest.TestCase):
+    def test_file_of_pieces(self):
+        pieces = mutation.read_pieces()
+        self.assertEqual(len(pieces), 56)
+        self.assertEqual(len(set(pieces)), 56)
+        self.assertEqual({p[0] for p in pieces}, set(mutation.SKIPPED))
+        for test, component, source in pieces:
+            self.assertTrue(
+                os.path.isdir(os.path.join(mutation.ROOT, "lib", component, "src"))
+            )
+            if source:
+                self.assertTrue(
+                    os.path.isfile(
+                        os.path.join(mutation.ROOT, "lib", component, "src", source)
+                    )
+                )
+
+    def test_pieces_prints_the_numbers(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(mutation.main(["mutation.py", "pieces"]), 0)
+        self.assertEqual(out.getvalue().strip(), str(list(range(1, 57))))
+
+    def test_read_pieces_skips_comments_and_rejects_bad_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.txt")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("# c\n\nunit.a port\nunit.b base diag/report.c\n")
+            self.assertEqual(
+                mutation.read_pieces(path),
+                [("unit.a", "port", None), ("unit.b", "base", "diag/report.c")],
+            )
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("unit.a\n")
+            with self.assertRaises(SystemExit):
+                mutation.read_pieces(path)
+
+    def test_configuration_is_narrowed(self):
+        whole = mutation.piece_config(("unit.t", "port", None))
+        self.assertIn("cxx_default", whole)
+        self.assertIn("includePaths:\n  - '.*/lib/port/src/.*'\n", whole)
+        self.assertEqual(whole.count("includePaths"), 1)
+        one = mutation.piece_config(("unit.t", "base", "diag/report.c"))
+        self.assertIn(r"  - '.*/lib/base/src/diag/report\.c$'", one)
+
+    def test_include_matches_only_its_sources(self):
+        import re
+
+        regex = mutation.piece_include(("unit.t", "base", "diag/report.c"))
+        self.assertTrue(re.fullmatch(regex, "/x/lib/base/src/diag/report.c"))
+        self.assertFalse(re.fullmatch(regex, "/x/lib/base/src/diag/reportxc"))
+        self.assertFalse(re.fullmatch(regex, "/x/lib/port/src/diag/report.c"))
+        whole = mutation.piece_include(("unit.t", "port", None))
+        self.assertTrue(re.fullmatch(whole, "/x/lib/port/src/a/b.c"))
+        self.assertFalse(re.fullmatch(whole, "/x/lib/base/src/a.c"))
+
+    def test_report_name(self):
+        self.assertEqual(
+            mutation.piece_report_name(("unit.t", "port", None)), "unit.t.port"
+        )
+        self.assertEqual(
+            mutation.piece_report_name(("unit.t", "base", "diag/report.c")),
+            "unit.t.base.diag_report_c",
+        )
+
+    def test_diff_configuration(self):
+        text = mutation.diff_config("abc123", "/work/repo")
+        self.assertIn("cxx_default", text)
+        self.assertIn("gitDiffRef: 'abc123'\n", text)
+        self.assertIn("gitProjectRoot: '/work/repo'\n", text)
+
+
+class ListTestsTest(unittest.TestCase):
+    def listed(self, skipped):
+        names = ["unit.test_fuzz", "unit.test_roundtrip", "other.x"]
+        tests = [
+            {"name": n, "command": [os.path.realpath("/b/" + n)], "properties": []}
+            for n in names
+        ]
+
+        class Done:
+            stdout = __import__("json").dumps({"tests": tests})
+
+        saved = mutation.subprocess.run
+        mutation.subprocess.run = lambda *a, **k: Done()
+        try:
+            return [t["name"] for t in mutation.list_tests("/b", None, skipped=skipped)]
+        finally:
+            mutation.subprocess.run = saved
+
+    def test_default_drops_the_skipped(self):
+        self.assertEqual(self.listed(False), ["unit.test_roundtrip"])
+
+    def test_skipped_keeps_only_them(self):
+        self.assertEqual(self.listed(True), ["unit.test_fuzz"])
+
+
+class LongTest(unittest.TestCase):
+    def run_long(self, piece, found, unmutated=True, code=0, evidence=True):
+        calls = {}
+        saved = (
+            mutation.build_with,
+            mutation.list_tests,
+            mutation.run_unmutated,
+            mutation.run_mull,
+        )
+        test = {"name": "unit.test_starve", "command": ["t"], "cwd": ".", "env": []}
+
+        def fake_build(build, text, workers, name):
+            calls["config"] = text
+            return os.path.join(build, name)
+
+        def fake_list(build, pattern, skipped=False):
+            calls["pattern"], calls["skipped"] = pattern, skipped
+            return [test] if found else []
+
+        def fake_mull(t, out, workers, config=None, name=None, transcript=None):
+            calls["mull"] = (config, name)
+            if evidence:
+                transcript.write("No mutants found. Mutation score: infinitely high\n")
+            return code, 3.0
+
+        mutation.build_with = fake_build
+        mutation.list_tests = fake_list
+        mutation.run_unmutated = lambda t: unmutated
+        mutation.run_mull = fake_mull
+        try:
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(
+                io.StringIO()
+            ), contextlib.redirect_stderr(io.StringIO()):
+                status = mutation.main(
+                    ["mutation.py", "long", "--build", d + "/b", "--out", d + "/o",
+                     "--piece", str(piece), "--workers", "1"]
+                )
+                marker = None
+                if os.path.exists(d + "/o/piece.txt"):
+                    with open(d + "/o/piece.txt", encoding="utf-8") as handle:
+                        marker = handle.read()
+        finally:
+            (
+                mutation.build_with,
+                mutation.list_tests,
+                mutation.run_unmutated,
+                mutation.run_mull,
+            ) = saved
+        return status, marker, calls
+
+    def piece_of(self, test, component):
+        pieces = mutation.read_pieces()
+        return pieces.index((test, component, None)) + 1
+
+    def test_a_finished_piece(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, calls = self.run_long(n, True)
+        self.assertEqual(status, 0)
+        self.assertEqual(marker, "unit.test_starve port\nfinished zero\n")
+        self.assertTrue(calls["skipped"])
+        self.assertEqual(calls["pattern"], "^unit\\.test_starve$")
+        self.assertTrue(calls["mull"][0].endswith("mull-piece.yml"))
+        self.assertEqual(calls["mull"][1], "unit.test_starve.port")
+        self.assertIn("/lib/port/src/", calls["config"])
+
+    def test_a_piece_that_does_not_finish_has_no_marker(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, unmutated=False)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_test_not_found(self):
+        n = self.piece_of("unit.test_starve", "port")
+        self.assertEqual(self.run_long(n, False)[0], 2)
+
+    def test_runner_failure(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, code=1)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_runner_zero_without_evidence_fails(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, evidence=False)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_piece_out_of_range(self):
+        self.assertEqual(self.run_long(57, True)[0], 2)
+
+
+class LongReportTest(unittest.TestCase):
+    def test_valid_partial_and_failed_matrix(self):
+        original = mutation.read_pieces
+        piece = ("unit.example", "port", None)
+        mutation.read_pieces = lambda: [piece]
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                out = os.path.join(root, "mutation-long-1")
+                os.mkdir(out)
+                cmd = ["mutation.py", "report-long", root]
+                marker = os.path.join(out, "piece.txt")
+                log = os.path.join(out, "mull.log")
+
+                def run(extra=()):
+                    stdout = io.StringIO()
+                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+                        return mutation.main(cmd + list(extra)), stdout.getvalue()
+
+                self.assertEqual(run()[0], 2)
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write("unit.example port\nfinished zero\n")
+                with open(log, "w", encoding="utf-8") as handle:
+                    handle.write("runner stopped before producing a result\n")
+                self.assertEqual(run()[0], 2)
+                with open(log, "w", encoding="utf-8") as handle:
+                    handle.write("No mutants found. Mutation score: infinitely high\n")
+                self.assertIn("no eligible mutants", run()[1])
+                self.assertEqual(run(("--matrix-result", "failure")), (2, ""))
+
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write("unit.example port\nfinished sqlite\n")
+                make_report(
+                    os.path.join(out, "unit.example.port.sqlite"),
+                    [("m", "/x/lib/port/src/example.c", 1, mutation.FAILED)],
+                )
+                status, output = run()
+                self.assertEqual(status, 0)
+                self.assertIn("| port | 1 | 1 | 0 |", output)
+        finally:
+            mutation.read_pieces = original
+
+
+class DiffTest(unittest.TestCase):
+    def command(self, root, base="HEAD"):
+        return ["mutation.py", "diff", "--build", root, "--out", root,
+                "--base", base, "--workers", "1"]
+
+    def test_unresolvable_base_does_not_build(self):
+        with tempfile.TemporaryDirectory() as root:
+            stderr = io.StringIO()
+            with mock.patch.object(mutation, "build_with") as build, contextlib.redirect_stderr(stderr):
+                status = mutation.main(self.command(root, "nonexistent-base-for-test"))
+            self.assertEqual(status, 2)
+            self.assertIn("no merge base", stderr.getvalue())
+            build.assert_not_called()
+
+    def test_each_diff_scores_only_its_own_reports(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(
+            mutation, "merge_base", return_value="a" * 40
+        ):
+            directories = []
+
+            def run(tests, out, workers, config):
+                directories.append(out)
+                if len(directories) == 1:
+                    make_report(
+                        os.path.join(out, "unit.example.sqlite"),
+                        [("m", "/x/lib/port/src/example.c", 1, mutation.FAILED)],
+                    )
+                return 0
+
+            with contextlib.ExitStack() as contexts:
+                contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "run_tests", side_effect=run))
+                with contextlib.redirect_stdout(io.StringIO()) as first:
+                    first_status = mutation.main(self.command(root))
+                with contextlib.redirect_stdout(io.StringIO()) as second:
+                    second_status = mutation.main(self.command(root))
+            self.assertEqual((first_status, second_status), (0, 0))
+            self.assertIn("1 mutants, 1 killed", first.getvalue())
+            self.assertIn("0 mutants, 0 killed", second.getvalue())
+            self.assertNotEqual(*directories)
+            self.assertTrue(os.path.isfile(os.path.join(directories[0], "unit.example.sqlite")))
+
+    def test_failed_diff_does_not_print_scores(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(
+            mutation, "merge_base", return_value="a" * 40
+        ):
+            with contextlib.ExitStack() as contexts:
+                contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "run_tests", return_value=2))
+                stdout = contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stderr = contexts.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                status = mutation.main(self.command(root))
+            self.assertEqual(status, 2)
+            self.assertIn("incomplete diff run", stderr.getvalue())
+            self.assertNotIn("killed", stdout.getvalue())
+
+
+class TestLimitTest(unittest.TestCase):
+    """A test over its limit is stopped, left out of the score and named
+    (the maintainer, 2026-12-12: 60 minutes a test)."""
+
+    def test_the_limit_is_an_hour(self):
+        self.assertEqual(mutation.TEST_LIMIT, 60 * 60)
+
+    @unittest.skipUnless(
+        hasattr(os, "killpg"), "process groups are POSIX; Mull runs only on Linux"
+    )
+    def test_run_limited_kills_what_the_test_started(self):
+        # A runner that leaves a child behind: at the limit both must go,
+        # or a mutant would keep a shard busy after its test was stopped.
+        with tempfile.TemporaryDirectory() as work:
+            pidfile = os.path.join(work, "child")
+            start = time.monotonic()
+            code = mutation.run_limited(
+                ["sh", "-c", f"sleep 60 & echo $! > {pidfile}; wait"],
+                0.5,
+                cwd=work,
+            )
+            self.assertIsNone(code)
+            self.assertLess(time.monotonic() - start, 10)
+            with open(pidfile, encoding="utf-8") as handle:
+                child = int(handle.read())
+            for _ in range(50):
+                if not running(child):
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("the test's child outlived the limit")
+
+    def test_run_limited_passes_the_exit_code(self):
+        self.assertEqual(mutation.run_limited(["sh", "-c", "exit 3"], 30), 3)
+
+    def test_run_limited_stops_the_group_when_interrupted(self):
+        if not hasattr(os, "killpg"):
+            self.skipTest("no process groups")
+        with tempfile.TemporaryDirectory() as work:
+            pidfile = os.path.join(work, "child")
+            real_wait = subprocess.Popen.wait
+            calls = []
+
+            def interrupted(proc, timeout=None):
+                if not calls:
+                    calls.append(proc)
+                    for _ in range(100):
+                        if os.path.exists(pidfile) and os.path.getsize(pidfile) > 0:
+                            break
+                        time.sleep(0.05)
+                    raise KeyboardInterrupt
+                return real_wait(proc, timeout=timeout)
+
+            with mock.patch.object(
+                subprocess.Popen, "wait", interrupted
+            ), self.assertRaises(KeyboardInterrupt):
+                mutation.run_limited(
+                    ["sh", "-c", f"sleep 60 & echo $! > {pidfile}; wait"], 30, cwd=work
+                )
+            with open(pidfile, encoding="utf-8") as handle:
+                child = int(handle.read())
+            for _ in range(50):
+                if not running(child):
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("the test's child outlived the interrupt")
+
+    def test_a_report_given_by_path_reads_the_stop_beside_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            good = os.path.join(root, "unit.a.sqlite")
+            slow = os.path.join(root, "unit.slow.sqlite")
+            make_report(good, [("a1", "/x/lib/port/src/p.c", 10, mutation.FAILED)])
+            make_report(slow, [("s1", "/x/lib/port/src/p.c", 11, mutation.PASSED)])
+            with open(os.path.join(root, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.slow 3600\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mutation.main(["mutation.py", "report", good, slow])
+        self.assertEqual(code, 0)
+        self.assertIn("| all | 1 | 1 | 0 | 100.0% |", out.getvalue())
+        self.assertIn("not scored (1):", out.getvalue())
+
+    def test_a_report_of_only_stopped_tests_names_them(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.slow 3600\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = mutation.main(["mutation.py", "report", root])
+        self.assertEqual(code, 0)
+        self.assertIn("not scored (1):", out.getvalue())
+        self.assertIn("unit.slow", out.getvalue())
+
+    def test_a_rerun_forgets_its_tests_earlier_stop(self):
+        tests = [{"name": "unit.quick", "command": ["true"], "cwd": ".", "env": {}}]
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+            mutation, "run_unmutated", return_value=True
+        ), mock.patch.object(
+            mutation, "run_mull", lambda *a, **k: (0, 2.0)
+        ), contextlib.redirect_stdout(io.StringIO()):
+            with open(os.path.join(out, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.quick 3600\nunit.other 3600\n")
+            self.assertEqual(mutation.run_tests(tests, out, 1, limit=7), 0)
+            self.assertEqual(
+                mutation.read_costs(os.path.join(out, "stopped.txt")),
+                {"unit.other": 3600.0},
+            )
+
+    def test_a_stopped_test_is_named_and_not_scored(self):
+        tests = [
+            {"name": "unit.slow", "command": ["true"], "cwd": ".", "env": {}},
+            {"name": "unit.quick", "command": ["true"], "cwd": ".", "env": {}},
+        ]
+
+        def fake_mull(test, out, workers, config=mutation.CONFIG, limit=None):
+            self.assertEqual(limit, 7)
+            if test["name"] == "unit.slow":
+                # Whatever a stopped runner left behind must not be scored.
+                open(os.path.join(out, "unit.slow.sqlite"), "w").close()
+                return None, 7.0
+            return 0, 2.0
+
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+            mutation, "run_unmutated", return_value=True
+        ), mock.patch.object(mutation, "run_mull", fake_mull), contextlib.redirect_stdout(
+            io.StringIO()
+        ) as printed:
+            status = mutation.run_tests(tests, out, 1, limit=7)
+            self.assertEqual(status, 0)
+            self.assertFalse(os.path.exists(os.path.join(out, "unit.slow.sqlite")))
+            with open(os.path.join(out, "stopped.txt"), encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "unit.slow 7\n")
+            self.assertEqual(
+                mutation.read_costs(os.path.join(out, "costs.txt")),
+                {"unit.slow": 7.0, "unit.quick": 2.0},
+            )
+        self.assertIn("mutation: unit.slow stopped at the limit", printed.getvalue())
+
+    def test_the_report_names_stopped_tests_and_skips_their_reports(self):
+        with tempfile.TemporaryDirectory() as root:
+            shard = os.path.join(root, "mutation-3")
+            os.mkdir(shard)
+            make_report(
+                os.path.join(shard, "unit.a.sqlite"),
+                [("a1", "/x/lib/port/src/p.c", 10, mutation.FAILED)],
+            )
+            make_report(
+                os.path.join(shard, "unit.slow.sqlite"),
+                [("s1", "/x/lib/port/src/p.c", 11, mutation.PASSED)],
+            )
+            with open(os.path.join(shard, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.slow 3600\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mutation.main(["mutation.py", "report", root])
+        self.assertEqual(code, 0)
+        self.assertIn("| all | 1 | 1 | 0 | 100.0% |", out.getvalue())
+        self.assertIn("Stopped at the 60-minute limit, not scored (1):", out.getvalue())
+        self.assertIn("unit.slow", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
