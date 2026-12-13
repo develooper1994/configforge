@@ -361,7 +361,7 @@ of a card's CI.
 | 66 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 67 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 68 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-30-m](plan/Y-asked.md#y-30-m) |
-| 69 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.3.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | open |
+| 69 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.1.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | open |
 | 70 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.1.0 | medium | nothing | done (18acbfc) |
 | 71 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | open |
 | 72 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
@@ -386,7 +386,7 @@ of a card's CI.
 | 91 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
 | 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
 | 93 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
-| 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.1.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
 | 95 | [K-4e](plan/K-correctness.md#k-4e) An array of tables reopened after another table, read | 2.1.0 | medium | nothing | open |
 | 96 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.1.0 | large | L-3b | done (351bf5b) |
 | 97 | [L-14b](plan/L-tools-2.md#l-14b) EVA over the float printer: `cf_gen_digits` and `cf_f64_to_text` | 2.2.0 | large | [L-14a](plan/L-tools-2.md#l-14a) | open |
@@ -478,7 +478,7 @@ of a card's CI.
 | 183 | [P-13](plan/P-measured.md#p-13) SSE2 and NEON: the measured case, in numbers and a recommendation | 2.4.0 | large | [P-3](plan/P-word-at-a-time.md#p-3), [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
 | 184 | [P-16](plan/P-measured.md#p-16) Eight digits at a time: a word body for `digits8`, measured in lanes | 2.4.0 | medium | [P-10](plan/P-measured.md#p-10) | open |
 | 185 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.7.0 | small | nothing | open |
-| 186 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.7.0 | small | nothing | open |
+| 186 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.1.0 | small | nothing | open |
 | 187 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
 | 188 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
 | 189 | [P-17](plan/P-measured.md#p-17) SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it | 2.7.0 | medium | [P-13](plan/P-measured.md#p-13), [P-3](plan/P-word-at-a-time.md#p-3) | parked: steps are written when P-13's numbers exist |

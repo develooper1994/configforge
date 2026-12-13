@@ -389,6 +389,14 @@ cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
 struct cf_config;
 const char* cfi_source_name(const struct cf_config* c, int rank);
 
+/* The source of candidate `c` in `sv`: the one its origin names, else the
+   first of its rank (two sources may share one), else NULL. Internal:
+   explain(), the report. */
+struct cf_source;
+struct cf_source_view;
+const struct cf_source* cfi_cand_source(const struct cf_source_view* sv,
+                                        const cf_candidate*          c);
+
 /* ------------------------------------------------------------------ *
  * Applying the contract
  *

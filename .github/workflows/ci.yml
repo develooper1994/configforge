@@ -829,11 +829,11 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: sudo apt-get update; sudo apt-get install -y clang
-      - run: cmake -DLIBS="$HOME/cfb-libs" -P scripts/bench/fetch.cmake
-      - run: cmake --preset fuzz -B build-diffs -DCF_DIFF_LIBS="$HOME/cfb-libs"
-      - run: cmake --build build-diffs --target fuzz_seeds fuzz_jsondiff -j4
-      - run: ctest --test-dir build-diffs -R '^fuzz\.jsondiff\.' --output-on-failure
+      - run: sudo apt-get update; sudo apt-get install -y clang libexpat1-dev
+      - run: cmake -DLIBS="$HOME/cfb-libs" -DFUZZ=ON -P scripts/bench/fetch.cmake
+      - run: cmake --preset fuzz -B build-diffs -DCF_WITH_XML=ON -DCF_DIFF_LIBS="$HOME/cfb-libs"
+      - run: cmake --build build-diffs --target fuzz_seeds fuzz_jsondiff fuzz_xmldiff -j4
+      - run: ctest --test-dir build-diffs -R '^fuzz\.(jsondiff|xmldiff)\.' --output-on-failure
       - name: Prepare JSON reader comparison seeds
         working-directory: build-diffs/tests/fuzz
         run: |
@@ -872,6 +872,36 @@ jobs:
               fi
             done
             echo "::error::JSON reader comparison failed ($category)"
+            exit "$status"
+          fi
+      - name: Compare XML readers (ten minutes, well-formedness)
+        working-directory: build-diffs/tests/fuzz
+        run: |
+          scratch=$(mktemp -d)
+          trap 'rm -rf -- "$scratch"' EXIT
+          status=0
+          mkdir -p corpus_xmldiff
+          ./fuzz_xmldiff corpus_xmldiff -max_total_time=600 -max_len=8192 \
+            -seed_inputs=seed_xml,seed_xmldiff,seed_xmldiff_prolog \
+            -artifact_prefix="$scratch/" >"$scratch/output" 2>&1 || status=$?
+          if [ "$status" -ne 0 ]; then
+            category=comparison-runtime
+            if grep -a -qxF 'xmldiff: undocumented difference, side lib-refuses' "$scratch/output"; then
+              category=lib-refuses
+            elif grep -a -qxF 'xmldiff: undocumented difference, side cf-refuses' "$scratch/output"; then
+              category=cf-refuses
+            elif grep -a -qE '^xmldiff: .*: line [0-9]+:' "$scratch/output"; then
+              category=rules
+            fi
+            awk '/^xmldiff:/ { on = 1 } on && /^==[0-9]+==/ { exit } on' \
+              "$scratch/output" | head -n 60
+            for f in "$scratch"/crash-* "$scratch"/leak-* "$scratch"/timeout-*; do
+              if [ -f "$f" ]; then
+                echo "kept input ${f##*/}:"
+                od -An -c "$f" | head -n 20
+              fi
+            done
+            echo "::error::XML reader comparison failed ($category)"
             exit "$status"
           fi
 

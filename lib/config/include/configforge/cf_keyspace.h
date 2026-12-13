@@ -144,6 +144,12 @@ typedef struct cf_candidate {
     /* Appended, so the members above keep their places (Y-41-m): with
        CF_CAND_EXPR, the bound of the source that wrote it. */
     size_t expr_max_ops;
+    /* Appended too: 1 + the index, in its configuration's sources, of the
+       source whose load added it; 0 when no load did (a default, a
+       derived configuration's inherited value, a synthesized count).
+       Two sources may share a rank, so this, not `source`, says which one
+       it was; 0 falls back to the first source of that rank. */
+    int origin;
 } cf_candidate;
 
 /* Why the contract refused a value, decided where it is refused and
@@ -236,6 +242,10 @@ typedef struct cf_keyspace {
     cf_expr_fn expr_eval;
     size_t     expr_max_ops;
     cf_bool    expr_on;
+    /* 1 + the index of the source being loaded, 0 between loads: what
+       each candidate added records as its origin. Set by the
+       configuration around each source's load. */
+    int loading;
 } cf_keyspace;
 
 /* Internal append plan: source-local bounds and final offsets.
