@@ -486,7 +486,7 @@ of a card's CI.
 | 191 | [Y-45](plan/Y-asked.md#y-45) `configforge query`, remote proof: a PostgreSQL provider, pushdown on and off, failures as errors (D-246) | 2.3.0 | medium | [Y-43](plan/Y-asked.md#y-43) | waits: [Y-43](plan/Y-asked.md#y-43) |
 | 192 | [Y-46](plan/Y-asked.md#y-46) `configforge query`, the cost: the native pipeline against a staged-import baseline (D-246) | 2.3.0 | small | [Y-43](plan/Y-asked.md#y-43) | waits: [Y-43](plan/Y-asked.md#y-43) |
 | 193 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | done (1cad282) |
-| 194 | [L-11b](plan/L-tools.md#l-11b) The long mutation runs: the tests too long for a shard, in the background, in pieces, and the mutants of a change on its PR | 2.1.0 | medium | [L-11](plan/L-tools.md#l-11) | done (7440d95) |
+| 194 | [L-11b](plan/L-tools.md#l-11b) The long mutation runs: the tests too long for a shard, in the background, in pieces, and the mutants of a change on its PR | 2.2.0 | medium | [L-11](plan/L-tools.md#l-11) | open |
 | 195 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | done (ac2ac71) |
 | 196 | [L-12b](plan/L-tools-2.md#l-12b) The matrix of every MISRA rule, made from the record | 2.1.0 | medium | [L-12a](plan/L-tools-2.md#l-12a) | done (d3520c0) |
 | 197 | [L-12c](plan/L-tools-2.md#l-12c) The compliance report, attached to each release | 2.1.0 | small | [L-12b](plan/L-tools-2.md#l-12b) | done (788f4e4) |
