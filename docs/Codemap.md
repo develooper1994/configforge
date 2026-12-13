@@ -959,16 +959,16 @@
 - cf_diff_text 281-304
 `lib/config/src/diag/explain.c`
 - origin_source 20-30
-- cfi_cand_source 32-46
-- cand_from 51-64
-- pad 69-80
-- explain_value 82-101
-- is_secret 103-105
-- explain_entry 107-185
-- cf_ks_explain 187-190
-- cf_ks_inspect 192-195
-- cf_ks_explain_redacted 197-218
-- cf_ks_inspect_redacted 220-312
+- cfi_cand_source 32-47
+- cand_from 52-65
+- pad 70-81
+- explain_value 83-102
+- is_secret 104-106
+- explain_entry 108-186
+- cf_ks_explain 188-191
+- cf_ks_inspect 193-196
+- cf_ks_explain_redacted 198-219
+- cf_ks_inspect_redacted 221-313
 `lib/config/src/diag/report.c`
 - report_quote_z 43-49
 - report_z_field 51-54
@@ -2124,8 +2124,8 @@
 - yp_tab_before 1566-1575
 - yp_block_node 1577-1675
 - yp_directive 1682-1746
-- cf_yaml_parse 1748-1846
-- typedef cf_yamlparse_empty 1851
+- cf_yaml_parse 1748-1849
+- typedef cf_yamlparse_empty 1854
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

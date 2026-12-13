@@ -102,6 +102,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- The built-in YAML reader reads a double-quoted value whose `\L` and `\P` escapes make it longer than the document (each is two bytes for a three-byte character); it refused it as "a value is longer than the document" (found by yamldiff)
 - The built-in YAML reader names the cause when a tag's `%` is not followed by two hexadecimal digits at the tag's end (`!!x%4`, `!!x%=`; the bytes were kept as text and the tag refused as unknown) and when a tag's handle between two `!` holds other than letters, digits and `-` (`!%00aw!`; called an undeclared handle). Such documents were refused before and still are. Found by `fuzz_yamldiff`.
 - A byte order mark in YAML, as YAML 1.2.2 reads it (D-248): the built-in reader keeps one inside a quoted scalar, refuses one in a plain or block scalar, a comment or an anchor's or alias's name (it was kept as content), reads one before a `---` as the start of the next document, and reads one followed only by blank or comment lines at the stream's end; the YAML writer writes U+FEFF as `\uFEFF`.
 - The XML reader refuses an XML declaration whose version is not `1.` and digits (XML 1.0 2.8: `0.0`, `1.A0`, `8` and `1.` were read; expat takes any text there), by name, as libxml2 does; found by `fuzz_xmldiff` (#205).

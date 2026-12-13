@@ -371,6 +371,16 @@ static void test_fuzz_finds(void) {
             "a BOM ends a block scalar's document");
     refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
             "a BOM after \"...\"");
+    /* "\L" is two bytes for three: twenty of them make a value longer than
+       the document, which the reader used to refuse (found by yamldiff). */
+    c = load("a: \"\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\"\n",
+             &err);
+    check(c != NULL, "a value of escapes longer than its document is read");
+    if (c != NULL) {
+        const char* v = cf_get_text(c, "a", "");
+        check(strlen(v) == 60u, "twenty U+2028, three bytes each");
+    }
+    cf_config_free(c);
     /* 9.2 [211]: a mark and comment lines may close the stream with no
        "---" after them (found by yamldiff, libyaml reads it the same way). */
     c = load("a: 1\n\xef\xbb\xbf \n", &err);

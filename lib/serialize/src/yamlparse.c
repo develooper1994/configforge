@@ -1757,8 +1757,11 @@ cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* e
     y.file = file;
     y.err  = err;
     y.ev   = ev;
-    y.cap  = in->n + 1;
-    y.buf  = (ev->work != NULL) ? (char*)ev->work(ev->ctx, y.cap) : NULL;
+    /* One value at a time, and a value may outgrow its own text: "\L" and
+       "\P" are two bytes for a three-byte character (YAML 1.2.2 5.7), so
+       the most a value can be is half as long again as the document. */
+    y.cap = in->n + (in->n / 2u) + 2u;
+    y.buf = (ev->work != NULL) ? (char*)ev->work(ev->ctx, y.cap) : NULL;
     if (y.buf == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, file,
                             "%s: no room to read YAML: the reader needs its "

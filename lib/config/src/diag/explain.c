@@ -31,9 +31,10 @@ static const cf_source* origin_source(const cf_source_view* sv, const cf_candida
 
 const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c) {
     const cf_source* s = NULL;
-    size_t           i = 0;
 
     if ((sv != NULL) && (c != NULL)) {
+        size_t i = 0;
+
         s = origin_source(sv, c);
         while ((s == NULL) && (i < sv->count)) {
             if ((sv->items[i] != NULL) && (sv->items[i]->rank == c->source)) {
@@ -50,11 +51,11 @@ const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c
    no source of that rank is called absent on a guess. */
 static cf_bool cand_from(const cf_source_view* sv, const cf_candidate* c,
                          const cf_source* s) {
-    const cf_source* o;
-    cf_bool          from = CF_FALSE;
+    cf_bool from = CF_FALSE;
 
     if (c->source == s->rank) {
-        o    = origin_source(sv, c);
+        const cf_source* o = origin_source(sv, c);
+
         from = CF_TRUE;
         if ((o != NULL) && (o != s)) {
             from = CF_FALSE;
