@@ -1362,8 +1362,9 @@ static const cf_text_escaper yaml_escaper = {"\"\""
    back as written: the C0 controls, DEL, and the C1 controls, which
    libyaml refuses outright - but for U+0085, which it takes for a line
    break and folds into a space - and U+FFFE and U+FFFF, which it refuses
-   as well. False for a string that is not UTF-8, with the scalar left
-   unfinished. */
+   as well; and U+FEFF, a byte order mark, which YAML allows only before a
+   document and the reader refuses inside one (YAML 1.2.2 5.2). False for a string that
+   is not UTF-8, with the scalar left unfinished. */
 static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
     size_t i = 0;
 
@@ -1378,7 +1379,9 @@ static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
             return CF_FALSE;
         }
         elen = cf_text_escape(&yaml_escaper, cp, esc);
-        if (elen == 0) {
+        if (cp == 0xFEFFu) {
+            cf_sink_write(out, "\\uFEFF", 6);
+        } else if (elen == 0) {
             cf_sink_write(out, p + i, len);
         } else {
             cf_sink_write(out, esc, elen);
