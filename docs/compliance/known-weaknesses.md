@@ -1,6 +1,6 @@
 # Known weaknesses of the other libraries
 
-Searched 2026-12-12: 241 CVEs and 1256 issues found in 18 libraries; 85 are rows.
+Searched 2026-12-12: 241 CVEs and 1256 issues found in 18 libraries; 84 are rows.
 
 | library | repository | CVEs | issues | rows |
 | --- | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Searched 2026-12-12: 241 CVEs and 1256 issues found in 18 libraries; 85 are rows
 | RapidJSON | Tencent/rapidjson | 5 | 226 | 6 |
 | cJSON | DaveGamble/cJSON | 20 | 151 | 6 |
 | json-c | json-c/json-c | 4 | 84 | 4 |
-| Jansson | akheron/jansson | 3 | 51 | 3 |
+| Jansson | akheron/jansson | 3 | 51 | 2 |
 | yyjson | ibireme/yyjson | 1 | 18 | 0 |
 | simdjson | simdjson/simdjson | 2 | 154 | 5 |
 | expat | libexpat/libexpat | 33 | 72 | 11 |
@@ -29,7 +29,7 @@ How the search ran, so that the counts can be repeated:
 
 - The libraries are the eighteen of the Roadmap's list; no other is searched. A repository comes from `bench/compare/libraries.cmake` where the library is in it (libyaml, rapidyaml, RapidJSON, cJSON, yyjson, simdjson, toml++, tinycbor, inih) and otherwise from the references of its NVD entries (PyYAML, yaml-cpp, json-c, Jansson, expat, libxml2, tinyxml2, SnakeYAML). libcbor has no NVD entry and its repository is the project's own.
 - CVEs: one request a library to the NVD's API, `https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=<library>&resultsPerPage=200`, 7 seconds apart, with the library's name as the keyword (`toml%2B%2B` for toml++; `tomlplusplus` was also tried and found nothing). Every library answered with fewer than 200 results, so no paging was needed. The requests returned 329 entries; **CVEs** counts the 241 that are about the library itself. The rest were dropped: another product that carries the name (python-cjson, Redis's Lua cjson, XML::Parser, lxml, xmloxide, the PHP extension simdjson_plus, yaml-cpp, which calls itself "LibYaml-C++"), a product that merely embeds or calls the library (Apache bRPC, ShardingSphere and other users of SnakeYAML or PyYAML, Chrome, Python or Firefox reporting Expat, ImageMagick, PHP, PostgreSQL, Apple's operating systems), and rejected entries. Each remaining entry was read for its description, CWE and references.
-- Issues: for each library with a GitHub tracker and each term of {overflow, crash, hang, timeout, stack, recursion, fuzz, OSS-Fuzz, CVE, segfault, heap-buffer-overflow, stack-overflow, quadratic}, the search `repo:<owner/name> is:issue <term>` through `gh api search/issues` (all states, 100 results a page). **Issues** counts the distinct issues the thirteen terms returned for a library, whatever they are about. For two terms of RapidJSON (`crash`, `stack`) the tracker has more than 100 matches and only the first page was read. A row cites only the reports whose title says that a reader crashed, hung, read out of bounds, ran out of resources or read differently; the other results (questions, build errors, feature requests, emitters, API misuse) are counted and not cited.
+- Issues: for each library with a GitHub tracker and each term of {overflow, crash, hang, timeout, stack, recursion, fuzz, OSS-Fuzz, CVE, segfault, heap-buffer-overflow, stack-overflow, quadratic}, the search `repo:<owner/name> is:issue <term>` through `gh api search/issues` (all states, 100 results a page). **Issues** counts the distinct issues the thirteen terms returned for a library, whatever they are about. For two terms of RapidJSON (`crash`, `stack`) the tracker has more than 100 matches and only the first page was read. A row cites only the reports whose title says that a reader crashed, hung, read out of bounds, ran out of resources or read differently; the other results (questions, build errors, feature requests, emitters, API misuse) are counted and not cited. KW-40 (Jansson, CVE-2020-36325 and #548) was withdrawn on 2026-12-13: the issue's own discussion, which the maintainer accepted, shows it needs a buffer that is not NUL-terminated passed to `json_loads`, against its API; the id is not reused.
 - Two trackers were not reached and were not retried: SnakeYAML's is on Bitbucket (`bitbucket.org/snakeyaml/snakeyaml`) and libxml2's is on GNOME's GitLab (`gitlab.gnome.org/GNOME/libxml2`); `gh` searches GitHub only, and the GitHub mirror of libxml2 has no issues. Their rows come from the NVD alone.
 - The NVD's keyword search matches whole words: `expat` did not return entries that say only `libexpat` (CVE-2019-15903, CVE-2022-43680, CVE-2024-8176 and CVE-2024-45490 to CVE-2024-45492 are named in Expat's issues #317, #649, #893 and #887 to #889). Entries found only that way are not counted as CVEs; their issues are cited where a row has one.
 - A row was chosen from its report's title, then five whose report, read whole, is not a reader's weakness were taken out (a writer, a program's own values, a caller breaking the API: yyjson #65, json-c #923, RapidJSON #2283, inih #68 and #209). The rest are not yet read whole: K-2b reads each row's source when it names the row's test, and takes out a row that is not a reader's weakness, saying why.
@@ -75,7 +75,6 @@ How the search ran, so that the counts can be repeated:
 | KW-37 | json-c: [#403](https://github.com/json-c/json-c/issues/403), [#407](https://github.com/json-c/json-c/issues/407), [#416](https://github.com/json-c/json-c/issues/416), [#623](https://github.com/json-c/json-c/issues/623), [#841](https://github.com/json-c/json-c/issues/841), [#881](https://github.com/json-c/json-c/issues/881) | R11 | json_tokener_parse crashes on a quote, a malformed text, or with a depth of 0 | | todo |
 | KW-38 | Jansson: [CVE-2013-6401](https://nvd.nist.gov/vuln/detail/CVE-2013-6401), [#642](https://github.com/akheron/jansson/issues/642) | R4 | predictable hash collisions in the object table, and an endless loop in the hash table code: hang | | todo |
 | KW-39 | Jansson: [CVE-2016-4425](https://nvd.nist.gov/vuln/detail/CVE-2016-4425), [#282](https://github.com/akheron/jansson/issues/282), [#372](https://github.com/akheron/jansson/issues/372) | R2 | deep nesting exhausts the stack in json_loads | | todo |
-| KW-40 | Jansson: [CVE-2020-36325](https://nvd.nist.gov/vuln/detail/CVE-2020-36325), [#548](https://github.com/akheron/jansson/issues/548) | R5 | out-of-bounds read in json_loads (the vendor says it needs a buffer that is not NUL-terminated, against the API) | | todo |
 | KW-41 | simdjson: [CVE-2026-88358](https://nvd.nist.gov/vuln/detail/CVE-2026-88358), [#906](https://github.com/simdjson/simdjson/issues/906), [#1260](https://github.com/simdjson/simdjson/issues/1260), [#1308](https://github.com/simdjson/simdjson/issues/1308), [#1309](https://github.com/simdjson/simdjson/issues/1309), [#1310](https://github.com/simdjson/simdjson/issues/1310) | R5 | reads past the end on an incomplete or truncated document (parse_unpadded, parse_eight_digits_unrolled, ndjson) | | todo |
 | KW-42 | simdjson: [#187](https://github.com/simdjson/simdjson/issues/187), [#1273](https://github.com/simdjson/simdjson/issues/1273), [#2045](https://github.com/simdjson/simdjson/issues/2045), [#2093](https://github.com/simdjson/simdjson/issues/2093) | R8 | number parsing: a crash on 19 digits with e0, a power out of range, a stack overflow on integer parse, a double result wrong by integer overflow | | todo |
 | KW-43 | simdjson: [#21](https://github.com/simdjson/simdjson/issues/21) | R2 | exceeding maxdepth crashes the program | | todo |
@@ -125,7 +124,7 @@ How the search ran, so that the counts can be repeated:
 ## Supplemental source coverage (2026-12-12)
 
 The figures above preserve the original search. The follow-up below uses different
-search methods, so these counts are not added to the totals or to the 85 rows.
+search methods, so these counts are not added to the totals or to the 84 rows.
 They measure sources and candidate coverage, not confirmed reader weaknesses.
 
 - **SnakeYAML.** Atlassian [removed Bitbucket's issue tracker][bitbucket-sunset].
