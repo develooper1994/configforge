@@ -9,7 +9,19 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <stddef.h>
 #include <string.h>
+
+/* cf_candidate reaches a program only through the library's own pointers
+   (an entry's chain, cf_diff's callback) and is never allocated or
+   indexed by one, so a member is appended and every earlier one keeps
+   its offset (Y-41-m, D-249). These hold that rule where it can break:
+   the last two members stay last and in this order. cf_keyspace's
+   members are internal (D-51, D-88) and get no such check. */
+CF_STATIC_ASSERT(offsetof(cf_candidate, origin) > offsetof(cf_candidate, expr_max_ops),
+                 candidate_origin_appended);
+CF_STATIC_ASSERT(offsetof(cf_candidate, origin) + sizeof(int) <= sizeof(cf_candidate),
+                 candidate_origin_last_fits);
 
 /* ================================================================== *
  * Keys
@@ -297,6 +309,7 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->cand.source       = source;
     r->cand.flags        = flags;
     r->cand.expr_max_ops = 0;
+    r->cand.origin       = ks->loading;
     if (ks->expr_on && (flags & CF_CAND_AUTHORED) != 0) {
         r->cand.flags |= CF_CAND_EXPR;
         r->cand.expr_max_ops = ks->expr_max_ops;
@@ -451,6 +464,7 @@ static cf_bool cf_ks_rename_impl(cf_keyspace* ks, const char* from, size_t froml
         }
         ks->cands[ks->ncand - 1].cand.written      = c.written;
         ks->cands[ks->ncand - 1].cand.expr_max_ops = c.expr_max_ops;
+        ks->cands[ks->ncand - 1u].cand.origin      = c.origin; /* the same source's */
     }
     return CF_TRUE;
 }
