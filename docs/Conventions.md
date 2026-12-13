@@ -356,3 +356,10 @@ around it.
 the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
 from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
 turned every full-tier job red on #220. Refresh both in one commit.
+
+**A generated page is read before it is committed.** G-10 wrote
+`docs/Market.md` from a script of replacements, and one replacement was
+a plain string where the others were f-strings: the page held the link
+`({GH}kako-jun/diffx)`, which only CI's `links` job found, since lychee is
+not installed here. Search the written page for the template's own
+markers (`grep -n "{" page.md`) before the commit.

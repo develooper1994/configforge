@@ -1091,7 +1091,7 @@ first user meets. In the order proposed:
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card [K-4c](plan/K-correctness.md#k-4c): CBOR against tinycbor; TOML and XML remain). The same input
+* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card [K-4c](plan/K-correctness.md#k-4c): CBOR against tinycbor; card [K-4d](plan/K-correctness.md#k-4d): XML (well-formedness) against libxml2's SAX2 parser; TOML and the rest remain). The same input
   goes to ConfigForge and to another library's reader for the format
   (yyjson or RapidJSON for JSON, libyaml for YAML, toml++ for TOML,
   expat for XML, tinycbor for CBOR). Where one accepts and the other
@@ -1146,8 +1146,10 @@ from parts that exist:
   3 (pull requests) and 5 (embedded configuration checked at build time)
   look open; structural diff and Kubernetes policy are crowded, so the
   project adds the contract and provenance to dyff, conftest and gitleaks
-  rather than competing with them. Left ([G-10](plan/G-guides.md#g-10)): confdiff's real features and
-  licence, and the rows marked unconfirmed. The question, as asked:
+  rather than competing with them. Done on 2026-12-12 ([G-10](plan/G-guides.md#g-10)): every row
+  read on the tool's own repository or vendor page, and confdiff's licence
+  and features read in its repository; the two studies read in their
+  papers; 3 marks remain unconfirmed, each with its reason. The question, as asked:
   who already sells what to these people, and where nobody does: configuration languages (Cue,
   KCL, Pkl), policy (OPA and conftest), diff tools (dyff, graphtage,
   difftastic), stores (Consul, AppConfig), and GitOps (Argo, Flux).

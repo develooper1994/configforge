@@ -78,6 +78,20 @@ is in the directory `scripts/bench/fetch.cmake` fills) and run from the build's
 runs it ten minutes after `fuzz_jsondiff`, and only its seed is a ctest test
 (`fuzz.cbordiff.seed`).
 
+`fuzz_xmldiff` (K-4d) compares well-formedness only: the same bytes go to
+ConfigForge's XML reader and to libxml2's SAX2 parser (`XML_PARSE_NONET`,
+`XML_PARSE_NO_XXE`, no DTD loading, no entity substitution), each answers
+accept or refuse, and a difference that `tests/fuzz/xmldiff.known` does not
+document aborts. Most rules are what the reader refuses by name (D-23: a
+DOCTYPE, a namespace prefix, mixed content, ...). libxml2 is the commit
+`bench/compare/libraries.cmake` pins, optional and off by default: fetch it
+with `cmake -DLIBS=<dir> -DFUZZ=ON -P scripts/bench/fetch.cmake`, configure
+the `fuzz` preset with `-DCF_WITH_XML=ON -DCF_DIFF_LIBS=<dir>`, and run it from
+the build's `tests/fuzz` (`./fuzz_xmldiff corpus_xmldiff -max_len=8192
+-seed_inputs=seed_xml,seed_xmldiff,seed_xmldiff_prolog`). It runs in the
+`diffs` job; its seed and the case a documented class
+(`tests/fuzz/xmldiff_cases/`) are ctest tests (`fuzz.xmldiff.*`).
+
 ## Hardening: what the build adds to what ships
 
 The library and Doctor are built with `-fstack-protector-strong`,
