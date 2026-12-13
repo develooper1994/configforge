@@ -958,16 +958,17 @@
 - cf_diff_json 269-279
 - cf_diff_text 281-304
 `lib/config/src/diag/explain.c`
-- cfi_cand_source 18-35
-- cand_from 40-51
-- pad 56-67
-- explain_value 69-88
-- is_secret 90-92
-- explain_entry 94-172
-- cf_ks_explain 174-177
-- cf_ks_inspect 179-182
-- cf_ks_explain_redacted 184-205
-- cf_ks_inspect_redacted 207-299
+- origin_source 20-30
+- cfi_cand_source 32-46
+- cand_from 51-64
+- pad 69-80
+- explain_value 82-101
+- is_secret 103-105
+- explain_entry 107-185
+- cf_ks_explain 187-190
+- cf_ks_inspect 192-195
+- cf_ks_explain_redacted 197-218
+- cf_ks_inspect_redacted 220-312
 `lib/config/src/diag/report.c`
 - report_quote_z 43-49
 - report_z_field 51-54
