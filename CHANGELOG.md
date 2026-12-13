@@ -12,6 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The seven unit tests the weekly mutation run leaves out run in the weekly `mutation-long` workflow: 56 pieces of one test and one component each (`scripts/check/mutation-long.txt`), reported and not held to a floor; a pull request that changes `lib/*/src` gets the score of the mutants on its changed lines from the `diff` job of `mutation` (L-11b; docs/Maintaining.md).
 - The weekly `mutation` run gives each unit test 60 minutes under Mull: a test still running then is stopped with every mutant it started, left out of the score and named in the report, so that a new slow test no longer holds a shard for three hours (L-11b; docs/Maintaining.md).
 - `fuzz_jsondiff`: ConfigForge's JSON reader against yyjson under libFuzzer, each difference covered by a rule with its reason in `tests/fuzz/jsondiff.known`; the rule file's reader is shared with `fuzz_yamldiff` (`tests/fuzz/diff_known.c`) (K-4a, D-137). The JSON reader now says "malformed number: out of range" for a number its types cannot hold, apart from the other malformed numbers.
+- `fuzz_xmldiff`: ConfigForge's XML reader against libxml2's SAX2 parser under libFuzzer, well-formedness only (accept or refuse), each difference covered by a rule with its reason in `tests/fuzz/xmldiff.known`; libxml2 is optional, off by default, fetched at a pinned commit for the `diffs` job only and linked into that one target (K-4d, D-137).
 - libconfig joins the library comparison, in the benchmark only (LGPL-2.1-or-later, never linked into anything shipped): it reads the `mixed` document converted to its own syntax by `scripts/bench/json_to_libconfig.py` (L-15b).
 - Frama-C EVA covers the float readers of lib/numeric: `cf_text_to_f64` and the bit conversions, each accepted alarm with its reason (L-14a, D-154).
 - `swapped` in `cf_live_options`: a function called on the driving thread after every swap and rollback, for posting to a program's own workers (Y-12, D-194).
@@ -83,6 +84,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- `docs/Market.md`: licence and activity of the tools read on their own pages, confdiff's and diffx's features read in their repositories, and the studies read where they could be (G-10).
 - The TOML reader says "malformed number: too many digits" for a number whose text is longer than its digit buffer (39 bytes by default), apart from the other malformed numbers; it said "malformed number", or, for a long fraction or exponent, "no digit after the point" or "no digit in the exponent" (K-4b, D-82).
 - The built-in YAML parser's refusal of a block scalar's header at the column of the key above it (`motd:` and then `|` on the next line) says "a block scalar's header is not indented more than its key" where it said "expected a key and ':'" (YAML 1.2.2 8.2.3; K-8.2, D-140).
 - Its refusal of a property glued to what follows it, such as an anchor followed by a flow indicator outside flow (`&a:]`), says "a property is not followed by white space"; the message read backwards before (YAML 1.2.2 6.9.2 and 6.9.3; K-8.3, D-140).
@@ -102,6 +104,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - The built-in YAML reader names the cause when a tag's `%` is not followed by two hexadecimal digits at the tag's end (`!!x%4`, `!!x%=`; the bytes were kept as text and the tag refused as unknown) and when a tag's handle between two `!` holds other than letters, digits and `-` (`!%00aw!`; called an undeclared handle). Such documents were refused before and still are. Found by `fuzz_yamldiff`.
 - A byte order mark in YAML, as YAML 1.2.2 reads it (D-248): the built-in reader keeps one inside a quoted scalar, refuses one in a plain or block scalar, a comment or an anchor's or alias's name (it was kept as content), reads one before a `---` as the start of the next document, and reads one followed only by blank or comment lines at the stream's end; the YAML writer writes U+FEFF as `\uFEFF`.
+- The XML reader refuses an XML declaration whose version is not `1.` and digits (XML 1.0 2.8: `0.0`, `1.A0`, `8` and `1.` were read; expat takes any text there), by name, as libxml2 does; found by `fuzz_xmldiff` (#205).
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
@@ -109,6 +112,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
 - `configforge gen check --report` with several files names each candidate after its own file: every file used to share one rank, so the report named them all after the first (#241)
+- two sources at one rank (two files a program adds at `CF_RANK_USER_FILE`) are named apart: `explain()` and the report named every candidate of a rank after the first source of that rank, so the later file's winning value carried the earlier file's name and a source that supplied nothing was hidden; a candidate now records the source that gave it (`cf_candidate.origin`, D-249)
 
 ## 2.0.0 — 2026-11-28
 
