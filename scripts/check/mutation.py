@@ -295,7 +295,15 @@ def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT):
             print(f"mutation: {test['name']} fails unmutated")
             status = 2
     spent = {}
-    stopped = {}
+    # A record left by an earlier run into the same directory names tests
+    # that may finish this time: theirs go, the others stay.
+    stopped_path = os.path.join(out, STOPPED)
+    names = {test["name"] for test in tests}
+    stopped = {k: v for k, v in read_costs(stopped_path).items() if k not in names}
+    if stopped:
+        write_costs(stopped_path, stopped)
+    elif os.path.exists(stopped_path):
+        os.remove(stopped_path)
     for test in ready:
         # Named before it starts, and the costs rewritten after each test,
         # so that a shard stopped by its time limit still says what it ran.
@@ -310,7 +318,7 @@ def run_tests(tests, out, workers, config=CONFIG, limit=TEST_LIMIT):
                 if os.path.exists(path):
                     os.remove(path)
             stopped[test["name"]] = seconds
-            write_costs(os.path.join(out, STOPPED), stopped)
+            write_costs(stopped_path, stopped)
             print(
                 f"mutation: {test['name']} stopped at the limit"
                 f" ({limit / 60:.0f} min); left out of the score",

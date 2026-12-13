@@ -59,6 +59,20 @@ def make_report(path, rows):
     conn.close()
 
 
+def running(pid):
+    """Whether `pid` still runs: gone, or a zombie nobody reaped (a
+    container whose first process does not reap orphans), is not."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
+            return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return True
+
+
 class ReportTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -477,9 +491,7 @@ class TestLimitTest(unittest.TestCase):
             with open(pidfile, encoding="utf-8") as handle:
                 child = int(handle.read())
             for _ in range(50):
-                try:
-                    os.kill(child, 0)
-                except ProcessLookupError:
+                if not running(child):
                     break
                 time.sleep(0.1)
             else:
@@ -487,6 +499,21 @@ class TestLimitTest(unittest.TestCase):
 
     def test_run_limited_passes_the_exit_code(self):
         self.assertEqual(mutation.run_limited(["sh", "-c", "exit 3"], 30), 3)
+
+    def test_a_rerun_forgets_its_tests_earlier_stop(self):
+        tests = [{"name": "unit.quick", "command": ["true"], "cwd": ".", "env": {}}]
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+            mutation, "run_unmutated", return_value=True
+        ), mock.patch.object(
+            mutation, "run_mull", lambda *a, **k: (0, 2.0)
+        ), contextlib.redirect_stdout(io.StringIO()):
+            with open(os.path.join(out, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.quick 3600\nunit.other 3600\n")
+            self.assertEqual(mutation.run_tests(tests, out, 1, limit=7), 0)
+            self.assertEqual(
+                mutation.read_costs(os.path.join(out, "stopped.txt")),
+                {"unit.other": 3600.0},
+            )
 
     def test_a_stopped_test_is_named_and_not_scored(self):
         tests = [
