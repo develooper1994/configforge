@@ -149,9 +149,26 @@ static void test_declared_version(void) {
     size_t                   i;
 
     for (i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* c;
+
         sprintf(doc, "<?xml version=\"%s\"?><c><a>x</a></c>", bad[i]);
-        refused(doc, "the XML declaration's version is not 1.<digits>",
-                "a version that is not 1. and digits is refused");
+        c = load(doc, &err);
+        check(c == NULL, "a version that is not 1. and digits is refused");
+        if (c == NULL) {
+            check(err.code == CF_E_SOURCE && err.reason == CF_REASON_SYNTAX &&
+                      err.where.line == 1 && err.where.col > 0 &&
+                      err.offset < strlen(doc),
+                  "the invalid version reports a located syntax error");
+            /* A newer Expat can refuse it before our version callback. Both
+               diagnostics identify the declaration; other failures still fail. */
+            check(strstr(err.message,
+                         "the XML declaration's version is not 1.<digits>") != NULL ||
+                      strstr(err.message, "XML declaration not well-formed") != NULL,
+                  err.message);
+        }
+        cf_config_free(c);
+        cf_error_clear(&err);
     }
     for (i = 0; i < sizeof ok / sizeof ok[0]; ++i) {
         cf_error   err = CF_ERROR_INIT;

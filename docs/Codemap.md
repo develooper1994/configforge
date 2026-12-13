@@ -1972,28 +1972,30 @@
 - struct xml_slot 84-88
 - struct xml_level 90-95
 - struct xml_scan 97-132
-- xml_offset 135-139
-- xml_fail 142-156
-- xml_grow 160-178
-- xml_plain_name 180-189
-- xml_slot_of 197-213
-- xml_slot_put 215-223
-- xml_index_room 229-258
-- xml_find 261-275
-- xml_remember 277-307
-- xml_close_run 310-317
-- xml_scan_start 319-397
-- xml_scan_end 399-424
-- xml_scan_text 426-440
-- xml_doctype 442-451
-- xml_decl 456-479
-- xml_here 485-489
-- xml_sink_failed 491-493
-- xml_emit_start 495-556
-- xml_emit_text 558-575
-- xml_emit_end 577-611
-- xml_run 615-663
-- xml_decode 665-728
+- typedef xml_byte_index 139
+- typedef xml_byte_index 144
+- xml_offset 148-152
+- xml_fail 155-169
+- xml_grow 173-191
+- xml_plain_name 193-202
+- xml_slot_of 210-226
+- xml_slot_put 228-236
+- xml_index_room 242-271
+- xml_find 274-288
+- xml_remember 290-320
+- xml_close_run 323-330
+- xml_scan_start 332-410
+- xml_scan_end 412-437
+- xml_scan_text 439-453
+- xml_doctype 455-464
+- xml_decl 469-492
+- xml_here 498-502
+- xml_sink_failed 504-506
+- xml_emit_start 508-569
+- xml_emit_text 571-588
+- xml_emit_end 590-624
+- xml_run 628-676
+- xml_decode 678-741
 `lib/serialize/src/yaml.c`
 - struct yaml_level 78-81
 - struct yaml_ev 88-96
