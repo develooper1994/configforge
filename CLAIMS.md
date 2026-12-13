@@ -209,10 +209,10 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | gen check report origin (no card; #222's finding) | Claude-Duet | claude/gen-check-ranks, #241 (draft) | 2026-12-13 | done on the branch: `gen check` gives each file argument a rank of its own, so the report and hover name the right file; equal ranks in library reports left to the maintainer |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
 | K-1b | Claude-Conform | claude/clever-bohr-q76y5i | 2026-12-11 | working: 2.2.0 card; PR to dev held until v2.1.0 ships |
-| K-4b | Claude-Platform | claude/K-4b | 2026-12-11 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
-| K-4c | Claude-Platform | claude/K-4c | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
-| K-4d | Claude-Platform | claude/K-4d | 2026-12-12 | working: 2.2.0 card, next lane (rule 6b); PR to dev held until v2.1.0 ships |
-| K-2a | Claude-Platform | claude/K-2a | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12); gh search and the NVD API answer from this session |
+| K-4b | Claude-Platform | claude/K-4b, #199 | 2026-12-11 | moved into 2.1.0 by the maintainer (2026-12-12, fixes #204); on 2026-12-13 its CI shows yamldiff (#220 fixes it), gate.misra (toml.c record) and diffs (JSON seed generation) red |
+| K-4c | Claude-Platform | claude/K-4c, #200 | 2026-12-12 | moved into 2.1.0 by the maintainer (2026-12-12); on 2026-12-13 only yamldiff is red (#220 fixes it); one review thread open |
+| K-4d | Claude-Platform | claude/K-4d, #206 | 2026-12-12 | in 2.1.0 (fixes #205, CHANGELOG under 2.1.0); on 2026-12-13 only yamldiff is red (#220 fixes it) |
+| K-2a | Claude-Platform | claude/K-2a, #207 | 2026-12-12 | PR open, CHANGELOG line under 2.1.0; one review thread open on 2026-12-13 |
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12) |
 | L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | working: the long mutation lane; its first real dispatch after it lands (the workflow must be on dev/main) |
 | M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay, #212 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ctest 375/376 (gate.ruff, fixed by #211); CI and review next |
