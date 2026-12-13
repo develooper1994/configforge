@@ -13,11 +13,11 @@
  * as fields: each is brought to the fields first and printed by the one
  * function (a fraction to six digits, an offset in minutes, `Z` and `+00:00`
  * the same). An integer is `int` (int64), a float `real`, as `%.17g` of the
- * double. A string's CRLF is one LF on both sides (td_string). Every table and array
- * opened gets a line of its own, empty text. The lines are compared; both refusing is
- * agreement. A difference that no rule of tomldiff.known covers aborts, so libFuzzer
- * keeps the input. The rule file and the line buffer are diff_known.c's. C99, as
- * tomlc17.h needs (inline, stdbool); public headers only.
+ * double. A string's CRs before an LF are one LF on both sides (td_string). Every table
+ * and array opened gets a line of its own, empty text. The lines are compared; both
+ * refusing is agreement. A difference that no rule of tomldiff.known covers aborts, so
+ * libFuzzer keeps the input. The rule file and the line buffer are diff_known.c's. C99,
+ * as tomlc17.h needs (inline, stdbool); public headers only.
  */
 
 #undef CF_INTERNAL_API
@@ -226,7 +226,9 @@ static void td_line(dk_out* o, const td_path* path, const char* kind, const char
    multi-line string (Multi-line basic strings: "TOML parsers should feel free
    to normalize newline to whatever makes sense for their platform"):
    ConfigForge reads CRLF as LF and tomlc17 keeps it, so both are written
-   with a CRLF as one LF; a lone CR stays. */
+   with a run of CRs before an LF as one LF; a lone CR stays. A run, not one
+   CR: an escaped `\r` before a raw CRLF is CR LF from ConfigForge and
+   CR CR LF from tomlc17, and the two must still meet. */
 static void td_string(dk_out* o, const td_path* path, const char* t, size_t n) {
     static char norm[TD_INPUT_MAX + 16];
     size_t      i, k = 0;
@@ -236,8 +238,16 @@ static void td_string(dk_out* o, const td_path* path, const char* t, size_t n) {
         return;
     }
     for (i = 0; i < n; ++i) {
-        if (t[i] == '\r' && i + 1 < n && t[i + 1] == '\n') {
-            continue;
+        if (t[i] == '\r') {
+            size_t j = i;
+
+            while (j < n && t[j] == '\r') {
+                ++j;
+            }
+            if (j < n && t[j] == '\n') {
+                i = j - 1u;
+                continue;
+            }
         }
         norm[k++] = t[i];
     }
