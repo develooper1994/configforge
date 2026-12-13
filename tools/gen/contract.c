@@ -203,6 +203,7 @@ int gen_check(int argc, char** argv) {
     cf_error          err    = CF_ERROR_INIT;
     int               nfiles = 0;
     int               i;
+    int               rank;
 
     for (i = 0; i < argc; ++i) {
         const char* arg = argv[i];
@@ -258,6 +259,13 @@ int gen_check(int argc, char** argv) {
         return 2;
     }
     cf_builder_unknown(b, unknown);
+    /* Each file has a rank of its own, the later file one lower so that
+       it still wins: a candidate holds its source's rank, and the report
+       names the source by that rank, so two files at one rank would both
+       be named after the first (docs/plan/C-change-2.md, as
+       cf_builder_app_files does). The builder refuses a 17th source, so
+       the ranks run from CF_RANK_USER_FILE down to 5, above CF_RANK_CLI. */
+    rank = CF_RANK_USER_FILE;
     for (i = 0; i < argc; ++i) {
         const char* arg = argv[i];
         if (arg == NULL) {
@@ -269,7 +277,8 @@ int gen_check(int argc, char** argv) {
             strcmp(arg, "--unknown") == 0) {
             ++i;
         } else {
-            cf_builder_file(b, arg, CF_RANK_USER_FILE, arg, NULL, 0);
+            cf_builder_file(b, arg, rank, arg, NULL, 0);
+            --rank;
         }
     }
     c = (report != NULL) ? cfi_builder_create_predicted(b, &err)

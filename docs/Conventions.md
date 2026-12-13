@@ -157,6 +157,14 @@ for value types, error codes and candidate outcomes; **not** used for
 the codec registry or the source list, where `#if` guards and non-flat
 structure would make it less readable rather than more.
 
+**One rank per source.** A candidate holds its source's rank, not the
+source, and `explain()`, `cf_inspect` and the report name a candidate's
+source by looking that rank up. Code that adds several sources gives
+each a rank of its own, the later one lower when it should win
+(`cf_builder_app_files`, `gen check`). `gen check` gave every file
+`CF_RANK_USER_FILE`, and its report named the second file's winning
+value after the first file while `at` pointed at the second.
+
 ## Forbidden
 
 Every locale-sensitive C library function, on every toolchain, at every
@@ -337,6 +345,11 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**A size baseline carries its README table.** `docs/sizes.txt` feeds
+the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
+from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
+turned every full-tier job red on #220. Refresh both in one commit.
 
 **Read what a consumer reads in its own source.** Y-40-m's card said both
 editors' servers show `markdownDescription`; Taplo's hover handler

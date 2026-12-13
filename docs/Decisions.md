@@ -212,6 +212,7 @@ gets reopened every six months.
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
 | [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
 | [D-246](decisions/D-246.md) | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | — | Proposed: Y-43 to Y-46. |
+| [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
