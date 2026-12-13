@@ -14,6 +14,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -158,6 +159,296 @@ class RunMullTest(unittest.TestCase):
             mutation.subprocess.run = saved
         self.assertTrue(os.path.isabs(seen["dir"]))
         self.assertEqual(seen["dir"], os.path.abspath("mutation-out"))
+
+
+class PieceTest(unittest.TestCase):
+    def test_file_of_pieces(self):
+        pieces = mutation.read_pieces()
+        self.assertEqual(len(pieces), 56)
+        self.assertEqual(len(set(pieces)), 56)
+        self.assertEqual({p[0] for p in pieces}, set(mutation.SKIPPED))
+        for test, component, source in pieces:
+            self.assertTrue(
+                os.path.isdir(os.path.join(mutation.ROOT, "lib", component, "src"))
+            )
+            if source:
+                self.assertTrue(
+                    os.path.isfile(
+                        os.path.join(mutation.ROOT, "lib", component, "src", source)
+                    )
+                )
+
+    def test_pieces_prints_the_numbers(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(mutation.main(["mutation.py", "pieces"]), 0)
+        self.assertEqual(out.getvalue().strip(), str(list(range(1, 57))))
+
+    def test_read_pieces_skips_comments_and_rejects_bad_lines(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.txt")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("# c\n\nunit.a port\nunit.b base diag/report.c\n")
+            self.assertEqual(
+                mutation.read_pieces(path),
+                [("unit.a", "port", None), ("unit.b", "base", "diag/report.c")],
+            )
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("unit.a\n")
+            with self.assertRaises(SystemExit):
+                mutation.read_pieces(path)
+
+    def test_configuration_is_narrowed(self):
+        whole = mutation.piece_config(("unit.t", "port", None))
+        self.assertIn("cxx_default", whole)
+        self.assertIn("includePaths:\n  - '.*/lib/port/src/.*'\n", whole)
+        self.assertEqual(whole.count("includePaths"), 1)
+        one = mutation.piece_config(("unit.t", "base", "diag/report.c"))
+        self.assertIn(r"  - '.*/lib/base/src/diag/report\.c$'", one)
+
+    def test_include_matches_only_its_sources(self):
+        import re
+
+        regex = mutation.piece_include(("unit.t", "base", "diag/report.c"))
+        self.assertTrue(re.fullmatch(regex, "/x/lib/base/src/diag/report.c"))
+        self.assertFalse(re.fullmatch(regex, "/x/lib/base/src/diag/reportxc"))
+        self.assertFalse(re.fullmatch(regex, "/x/lib/port/src/diag/report.c"))
+        whole = mutation.piece_include(("unit.t", "port", None))
+        self.assertTrue(re.fullmatch(whole, "/x/lib/port/src/a/b.c"))
+        self.assertFalse(re.fullmatch(whole, "/x/lib/base/src/a.c"))
+
+    def test_report_name(self):
+        self.assertEqual(
+            mutation.piece_report_name(("unit.t", "port", None)), "unit.t.port"
+        )
+        self.assertEqual(
+            mutation.piece_report_name(("unit.t", "base", "diag/report.c")),
+            "unit.t.base.diag_report_c",
+        )
+
+    def test_diff_configuration(self):
+        text = mutation.diff_config("abc123", "/work/repo")
+        self.assertIn("cxx_default", text)
+        self.assertIn("gitDiffRef: 'abc123'\n", text)
+        self.assertIn("gitProjectRoot: '/work/repo'\n", text)
+
+
+class ListTestsTest(unittest.TestCase):
+    def listed(self, skipped):
+        names = ["unit.test_fuzz", "unit.test_roundtrip", "other.x"]
+        tests = [
+            {"name": n, "command": [os.path.realpath("/b/" + n)], "properties": []}
+            for n in names
+        ]
+
+        class Done:
+            stdout = __import__("json").dumps({"tests": tests})
+
+        saved = mutation.subprocess.run
+        mutation.subprocess.run = lambda *a, **k: Done()
+        try:
+            return [t["name"] for t in mutation.list_tests("/b", None, skipped=skipped)]
+        finally:
+            mutation.subprocess.run = saved
+
+    def test_default_drops_the_skipped(self):
+        self.assertEqual(self.listed(False), ["unit.test_roundtrip"])
+
+    def test_skipped_keeps_only_them(self):
+        self.assertEqual(self.listed(True), ["unit.test_fuzz"])
+
+
+class LongTest(unittest.TestCase):
+    def run_long(self, piece, found, unmutated=True, code=0, evidence=True):
+        calls = {}
+        saved = (
+            mutation.build_with,
+            mutation.list_tests,
+            mutation.run_unmutated,
+            mutation.run_mull,
+        )
+        test = {"name": "unit.test_starve", "command": ["t"], "cwd": ".", "env": []}
+
+        def fake_build(build, text, workers, name):
+            calls["config"] = text
+            return os.path.join(build, name)
+
+        def fake_list(build, pattern, skipped=False):
+            calls["pattern"], calls["skipped"] = pattern, skipped
+            return [test] if found else []
+
+        def fake_mull(t, out, workers, config=None, name=None, transcript=None):
+            calls["mull"] = (config, name)
+            if evidence:
+                transcript.write("No mutants found. Mutation score: infinitely high\n")
+            return code, 3.0
+
+        mutation.build_with = fake_build
+        mutation.list_tests = fake_list
+        mutation.run_unmutated = lambda t: unmutated
+        mutation.run_mull = fake_mull
+        try:
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(
+                io.StringIO()
+            ), contextlib.redirect_stderr(io.StringIO()):
+                status = mutation.main(
+                    ["mutation.py", "long", "--build", d + "/b", "--out", d + "/o",
+                     "--piece", str(piece), "--workers", "1"]
+                )
+                marker = None
+                if os.path.exists(d + "/o/piece.txt"):
+                    with open(d + "/o/piece.txt", encoding="utf-8") as handle:
+                        marker = handle.read()
+        finally:
+            (
+                mutation.build_with,
+                mutation.list_tests,
+                mutation.run_unmutated,
+                mutation.run_mull,
+            ) = saved
+        return status, marker, calls
+
+    def piece_of(self, test, component):
+        pieces = mutation.read_pieces()
+        return pieces.index((test, component, None)) + 1
+
+    def test_a_finished_piece(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, calls = self.run_long(n, True)
+        self.assertEqual(status, 0)
+        self.assertEqual(marker, "unit.test_starve port\nfinished zero\n")
+        self.assertTrue(calls["skipped"])
+        self.assertEqual(calls["pattern"], "^unit\\.test_starve$")
+        self.assertTrue(calls["mull"][0].endswith("mull-piece.yml"))
+        self.assertEqual(calls["mull"][1], "unit.test_starve.port")
+        self.assertIn("/lib/port/src/", calls["config"])
+
+    def test_a_piece_that_does_not_finish_has_no_marker(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, unmutated=False)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_test_not_found(self):
+        n = self.piece_of("unit.test_starve", "port")
+        self.assertEqual(self.run_long(n, False)[0], 2)
+
+    def test_runner_failure(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, code=1)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_runner_zero_without_evidence_fails(self):
+        n = self.piece_of("unit.test_starve", "port")
+        status, marker, _ = self.run_long(n, True, evidence=False)
+        self.assertEqual(status, 2)
+        self.assertNotIn("finished", marker)
+
+    def test_piece_out_of_range(self):
+        self.assertEqual(self.run_long(57, True)[0], 2)
+
+
+class LongReportTest(unittest.TestCase):
+    def test_valid_partial_and_failed_matrix(self):
+        original = mutation.read_pieces
+        piece = ("unit.example", "port", None)
+        mutation.read_pieces = lambda: [piece]
+        try:
+            with tempfile.TemporaryDirectory() as root:
+                out = os.path.join(root, "mutation-long-1")
+                os.mkdir(out)
+                cmd = ["mutation.py", "report-long", root]
+                marker = os.path.join(out, "piece.txt")
+                log = os.path.join(out, "mull.log")
+
+                def run(extra=()):
+                    stdout = io.StringIO()
+                    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(io.StringIO()):
+                        return mutation.main(cmd + list(extra)), stdout.getvalue()
+
+                self.assertEqual(run()[0], 2)
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write("unit.example port\nfinished zero\n")
+                with open(log, "w", encoding="utf-8") as handle:
+                    handle.write("runner stopped before producing a result\n")
+                self.assertEqual(run()[0], 2)
+                with open(log, "w", encoding="utf-8") as handle:
+                    handle.write("No mutants found. Mutation score: infinitely high\n")
+                self.assertIn("no eligible mutants", run()[1])
+                self.assertEqual(run(("--matrix-result", "failure")), (2, ""))
+
+                with open(marker, "w", encoding="utf-8") as handle:
+                    handle.write("unit.example port\nfinished sqlite\n")
+                make_report(
+                    os.path.join(out, "unit.example.port.sqlite"),
+                    [("m", "/x/lib/port/src/example.c", 1, mutation.FAILED)],
+                )
+                status, output = run()
+                self.assertEqual(status, 0)
+                self.assertIn("| port | 1 | 1 | 0 |", output)
+        finally:
+            mutation.read_pieces = original
+
+
+class DiffTest(unittest.TestCase):
+    def command(self, root, base="HEAD"):
+        return ["mutation.py", "diff", "--build", root, "--out", root,
+                "--base", base, "--workers", "1"]
+
+    def test_unresolvable_base_does_not_build(self):
+        with tempfile.TemporaryDirectory() as root:
+            stderr = io.StringIO()
+            with mock.patch.object(mutation, "build_with") as build, contextlib.redirect_stderr(stderr):
+                status = mutation.main(self.command(root, "nonexistent-base-for-test"))
+            self.assertEqual(status, 2)
+            self.assertIn("no merge base", stderr.getvalue())
+            build.assert_not_called()
+
+    def test_each_diff_scores_only_its_own_reports(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(
+            mutation, "merge_base", return_value="a" * 40
+        ):
+            directories = []
+
+            def run(tests, out, workers, config):
+                directories.append(out)
+                if len(directories) == 1:
+                    make_report(
+                        os.path.join(out, "unit.example.sqlite"),
+                        [("m", "/x/lib/port/src/example.c", 1, mutation.FAILED)],
+                    )
+                return 0
+
+            with contextlib.ExitStack() as contexts:
+                contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "run_tests", side_effect=run))
+                with contextlib.redirect_stdout(io.StringIO()) as first:
+                    first_status = mutation.main(self.command(root))
+                with contextlib.redirect_stdout(io.StringIO()) as second:
+                    second_status = mutation.main(self.command(root))
+            self.assertEqual((first_status, second_status), (0, 0))
+            self.assertIn("1 mutants, 1 killed", first.getvalue())
+            self.assertIn("0 mutants, 0 killed", second.getvalue())
+            self.assertNotEqual(*directories)
+            self.assertTrue(os.path.isfile(os.path.join(directories[0], "unit.example.sqlite")))
+
+    def test_failed_diff_does_not_print_scores(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(
+            mutation, "merge_base", return_value="a" * 40
+        ):
+            with contextlib.ExitStack() as contexts:
+                contexts.enter_context(mock.patch.object(mutation, "build_with", return_value="mull.yml"))
+                contexts.enter_context(mock.patch.object(mutation, "list_tests", return_value=[object()]))
+                contexts.enter_context(mock.patch.object(mutation, "run_tests", return_value=2))
+                stdout = contexts.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stderr = contexts.enter_context(contextlib.redirect_stderr(io.StringIO()))
+                status = mutation.main(self.command(root))
+            self.assertEqual(status, 2)
+            self.assertIn("incomplete diff run", stderr.getvalue())
+            self.assertNotIn("killed", stdout.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
