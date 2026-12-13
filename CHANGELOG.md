@@ -3,12 +3,13 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.1.0 — 2026-12-11
+## 2.1.0 — unreleased
 
 ### Added
 
 - Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (eight shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (88.6% of 8,457 killed on CI on 2026-12-11, the run the floors come from; the seven unit tests too long for a shard are left to L-11b). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
 - The seven unit tests the weekly mutation run leaves out run in the weekly `mutation-long` workflow: 56 pieces of one test and one component each (`scripts/check/mutation-long.txt`), reported and not held to a floor; a pull request that changes `lib/*/src` gets the score of the mutants on its changed lines from the `diff` job of `mutation` (L-11b; docs/Maintaining.md).
+- The weekly `mutation` run gives each unit test 60 minutes under Mull: a test still running then is stopped with every mutant it started, left out of the score and named in the report, so that a new slow test no longer holds a shard for three hours (L-11b; docs/Maintaining.md).
 - `fuzz_jsondiff`: ConfigForge's JSON reader against yyjson under libFuzzer, each difference covered by a rule with its reason in `tests/fuzz/jsondiff.known`; the rule file's reader is shared with `fuzz_yamldiff` (`tests/fuzz/diff_known.c`) (K-4a, D-137). The JSON reader now says "malformed number: out of range" for a number its types cannot hold, apart from the other malformed numbers.
 - libconfig joins the library comparison, in the benchmark only (LGPL-2.1-or-later, never linked into anything shipped): it reads the `mixed` document converted to its own syntax by `scripts/bench/json_to_libconfig.py` (L-15b).
 - Frama-C EVA covers the float readers of lib/numeric: `cf_text_to_f64` and the bit conversions, each accepted alarm with its reason (L-14a, D-154).
@@ -61,7 +62,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - CI runs the suite for s390x (big endian), i386 and armv7 under qemu-user (L-17, D-156)
 - `--profile NAME` or `NAME_PROFILE` (experimental in 2.1, C-7, D-120): `cf_builder_app_files` also reads `config.<profile>.<ext>` beside each base file, ranked just above it (the user's at 19, a system's at 29); `cf_profile` and the report's `profile` are the library's, a `cf_report_info.profile` of the caller's still wins; a name is 1 to 32 letters, digits, `_` and `-`
 - `cf_builder_app_files(b, name, format)` (experimental in 2.1, C-11, D-124): a program's system file and `conf.d` and its user's file, read from where its platform keeps them (`$XDG_CONFIG_DIRS` or `/etc` and `$XDG_CONFIG_HOME` or `~/.config`; `%PROGRAMDATA%` and `%APPDATA%`; `/Library/Application Support` and `~/Library/Application Support`), a missing file no error and each path in the report; `cf_app` is unchanged; `examples/c/layers.c` uses it
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
+- `cf_emit_file` writes a configuration to a file whole or not at all, on F-1a's `cf_file_replace`; `examples/c/settings.c` uses it (F-1b, D-224)
 - `cf_builder_track_misreads`, `cf_misreads` and `cf_misread_at` (experimental in 2.1, C-8a, D-121): a typed read of a key the contract does not define, or of another type, is recorded without a lock, and the report lists it under `"misreads"`
 - A deprecated key's definition can carry a migration (`cf_def.migrate`, C-9): a function run on each value written under the old name, whose result reaches the new key at the same rank, so `timeout_s = 30` becomes `timeout_ms` 30000; `explain()` says `(from timeout_s, converted)`; `examples/c/migration.c` shows it (D-122)
 - `cf_serve_report` and `cf_serve_options_init` (experimental in 2.1, C-10a, D-123): one HTTP/1.0 `GET /report` answered on a socket the program's own loop accepted, with the value-blind report; no thread, no state, POSIX
@@ -77,6 +78,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - JSON Schema definitions can name `duration` or `size` with `x-unit`. The schema writer preserves the name, reports and generated contracts include it, and `cf_emit` writes the base-unit integer (C-2b).
 - `configforge gen` writes Bash, Zsh, Fish and PowerShell completion scripts from JSON Schema (C-6a, D-118).
 - The Guide and `examples/recipes/` demonstrate schema checks in the YAML language server and Taplo, plus a Conftest policy with source locations (Y-36).
+- `docs/compliance/known-weaknesses.md`: the known weaknesses of eighteen other libraries (libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml, RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2, tinyxml2, inih, toml++, tinycbor, libcbor), searched in the NVD and in their issue trackers on 2026-12-12 and counted: 241 CVEs and 1256 issues found, 84 rows, each with its rule R1 to R11 and its state `todo` (K-2a).
 
 ### Changed
 
@@ -96,18 +98,20 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- The built-in YAML reader names the cause when a tag's `%` is not followed by two hexadecimal digits at the tag's end (`!!x%4`, `!!x%=`; the bytes were kept as text and the tag refused as unknown) and when a tag's handle between two `!` holds other than letters, digits and `-` (`!%00aw!`; called an undeclared handle). Such documents were refused before and still are. Found by `fuzz_yamldiff`.
+- A byte order mark in YAML, as YAML 1.2.2 reads it (D-248): the built-in reader keeps one inside a quoted scalar, refuses one in a plain or block scalar, a comment or an anchor's or alias's name (it was kept as content), reads one before a `---` as the start of the next document, and reads one followed only by blank or comment lines at the stream's end; the YAML writer writes U+FEFF as `\uFEFF`.
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
   yaml-test-suite L24T/01 expects one there, so the conformance run lists it in `YAML_DESIGNED` with its reason (YAML 1.2.2 8.1.1.2) and the built-in parser's values floor is 109 of 109 (K-8.1 decided (A), 2026-11-27).
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
+- `configforge gen check --report` with several files names each candidate after its own file: every file used to share one rank, so the report named them all after the first (#241)
 
 ## 2.0.0 — 2026-11-28
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - `Thread:`, `Signal:` and `Alloc:` lines beside a function's guarantee, the weakest by default, checked by `gate.guarantees`: a word it does not know, and a `Signal: safe` or `Alloc: none` on a function whose call data reaches an allocator, a call through a pointer, stdio or a lock, are refused; `docs/Guarantees.md` lists the three columns, and the `cf_get_*` and `cf_try_*` readers and `cf_key_valid` are the first to carry them (K-9h, D-238).
 - A table in docs/Guarantees.md of what holds across fork, callbacks, a crash and exec, each row with its test; `gate.guarantees` refuses a row naming a test that does not exist (K-9i).
 - `cf_error_set_long`: as `cf_error_set`, with each of the three texts allowed a cap of bytes (0, none) and a text past the old arrays' size held in a block the error owns (M-11b, D-176).
@@ -162,7 +166,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - OSS-Fuzz project files (`oss-fuzz/`), the harness build shared with
   ClusterFuzzLite (`scripts/fuzz/build_harnesses.sh`) and `gate.ossfuzz`
   (M-18).
@@ -289,7 +292,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - A `cf_live` swap logs one `"key-changed"` event at debug level for each
   key it changed, naming the key and the source its new value comes from
   and never a value, before the swap's `"reload"` event.
@@ -476,7 +478,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **`configforge <command>`**: one front door for the tools, as git has
   it - `configforge doctor lint` runs `configforge-doctor` (D-99).
   `cmake --install` installs the tools.
@@ -567,7 +568,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - `CF_WITH_PREFERENCES` (off): the build option for macOS's user
   defaults, which W3-F2c reads. `cf_builder_preferences` reads a domain
   as a source, macOS only, with `CF_WITH_PREFERENCES`; elsewhere it fails
@@ -681,7 +681,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **What kind of format a codec is**, told to the program (D-97):
   `CF_CODEC_SCHEMA` (cannot be read without a schema or layout the
   program gives; a TLV codec has it), `cf_codec_select` to find the
@@ -828,7 +827,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **The format of a file is chosen from its name, then its content**
   (D-73). A file with no extension, or one no format claims, is read as
   the format its content turns out to be, decided by reading it with
@@ -878,7 +876,6 @@ change since.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **JSON5, and with it JSONC** (D-66): `.json5` and `.jsonc` files are
   read by the JSON reader in its JSON5 mode - comments, trailing commas,
   unquoted and single-quoted names, single-quoted strings, `\v`, `\0`,
@@ -1005,7 +1002,6 @@ publishing. What it would have carried is listed under 1.3.1.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - MSVC's analyzer (`/analyze`) under `CF_ANALYZER`, on every C target,
   and in verify's Windows quick run (the analyze preset). Of its findings
   in the library and Doctor, five were fixed in the code and five are
@@ -1140,7 +1136,6 @@ publishing. What it would have carried is listed under 1.3.1.
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - Probation for a reload: with `probation` set in `cf_live_options`, a
   swap keeps the snapshot it replaced for that many polls.
   `cf_live_rollback` returns readers to it, as does a `health` function
@@ -1418,7 +1413,6 @@ key that is both a value and a table (`docs/Guide.md`, section 10;
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **The development environment in one command**:
   `scripts/buildenv/dev-setup.sh` (apt, Homebrew, or a container) and
   `dev-setup.ps1` (winget for MSVC and the tools, and the WSL
@@ -1875,7 +1869,6 @@ key that is both a value and a table (`docs/Guide.md`, section 10;
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **The version is written in one place** (D-40). `cf_version.h` is the
   source; CMake reads it before `project()`, the Conan recipe reads it,
   and `cmake -DTO=x.y.z -P scripts/version.cmake` rewrites the header,
@@ -1900,7 +1893,6 @@ key that is both a value and a table (`docs/Guide.md`, section 10;
 
 ### Added
 
-- cf_emit_file writes a configuration to a file whole or not at all, on F-1a's cf_file_replace; xamples/c/settings.c uses it (F-1b, D-224)
 - **Releases from a tag** (`.github/workflows/release.yml`): the source,
   the amalgamation, and the library with Doctor for Linux, Windows and
   macOS, each built and tested on its platform before it is packaged,

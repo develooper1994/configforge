@@ -152,7 +152,7 @@ Left out on purpose, with the reason:
 * **needs**: nothing
 * **size**: small
 * **status**: done (5769c89)
-* **version**: 2.4.0
+* **version**: 2.1.0
 * **decided**:
   * **Same bytes.** The new body of `cbor_place` (`cbor.c:183-188`): `n = strlen(s->name)`; copy `min(n, sizeof s->where - 1 - 7 - 20)` bytes of `s->name` into `s->where` (`char where[CF_PATH_MAX + 32]`, `cbor.c:47`) with `memcpy`, where 7 is the length of `", byte "` and 20 the most digits of a `cf_u64`; then `", byte "`; then `cf_u64_to_text((cf_u64)off, s->where + k, sizeof s->where - k)`, which terminates (`lib/port/include/configforge/cf_port.h:410-414`: "Always terminates when cap > 0"); `at->file = s->where; at->line = 0; at->col = 0;` as now. `cf_fmt`'s `%s` cuts at the buffer's end with no marker; this cuts the name to the room left, so the offset is never cut: for a name over the room the old text lost the offset, and the new keeps it. That one difference is accepted and tested (`decided` here, not a design question): the name `s->name` is a file or a label, no longer than `CF_PATH_MAX` in any test or use, so the room is never short.
   * **Not changed**: `cbor_fail` and `cbor_definite`'s `cf_error_set` calls (error paths, 92 and 214-218). `cf_text_is_utf8` (candidate 7 of P-3).
@@ -213,7 +213,7 @@ Left out on purpose, with the reason:
 * **needs**: nothing
 * **size**: medium
 * **status**: done (fb9d5b3)
-* **version**: 2.4.0
+* **version**: 2.1.0
 * **decided**:
   * **D-166 (text to copy).** "D-166 — Optimisation ideas are surveyed against source, and each has one verdict. `docs/Performance.md`, 'What the fastest libraries do', holds a row for each idea of yyjson, simdjson and RapidJSON that a ConfigForge optimisation card might take, with the library's file and line at the commit pinned in `bench/compare/libraries.cmake`, the counterpart in this tree, the benchmark cell and both libraries' numbers, and a verdict: `take as a lanes operation`, `take as a layer operation` (restated for every format), `JSON only` (the exception, named as one), `already here`, or `not taken` with the reason. Ideas are taken, not code (C++, and the licences differ). `scripts/bench/check_survey.py` checks the table's form; it cannot check that the reading was right: a reader checks that cold."
   * **The ideas, one row each (twelve; the worker reads the pinned source and fills what it finds, and a row it cannot find in the source says `not found in <commit>` and gets the verdict `not taken`):**

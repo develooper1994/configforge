@@ -157,6 +157,14 @@ for value types, error codes and candidate outcomes; **not** used for
 the codec registry or the source list, where `#if` guards and non-flat
 structure would make it less readable rather than more.
 
+**One rank per source.** A candidate holds its source's rank, not the
+source, and `explain()`, `cf_inspect` and the report name a candidate's
+source by looking that rank up. Code that adds several sources gives
+each a rank of its own, the later one lower when it should win
+(`cf_builder_app_files`, `gen check`). `gen check` gave every file
+`CF_RANK_USER_FILE`, and its report named the second file's winning
+value after the first file while `at` pointed at the second.
+
 ## Forbidden
 
 Every locale-sensitive C library function, on every toolchain, at every
@@ -252,6 +260,12 @@ declarations, and assert the build before believing the result.
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
 
+**A script's tests run on Windows too.** `check.mutation` runs in the
+Windows matrix even though Mull runs only on Linux. `os.killpg` and
+`signal.SIGKILL` are POSIX only: #208's first push called them
+unguarded and the Windows job failed. Guard a POSIX call with
+`hasattr`, and skip a test of POSIX-only behaviour with its reason.
+
 ## Working practice
 
 Two rules earned during this work:
@@ -337,3 +351,8 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**A size baseline carries its README table.** `docs/sizes.txt` feeds
+the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
+from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
+turned every full-tier job red on #220. Refresh both in one commit.
