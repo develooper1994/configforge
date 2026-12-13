@@ -1610,9 +1610,9 @@ answer under "Organiser's answers"). Both are copied into
   5. See that the test can fail: write the description without the report's origin behind a run-time-false condition; (b) fails; put it back.
   6. `docs/Tools.md`, the Guide's recipe, D-219, CHANGELOG, the Roadmap's "Later, and large" item (`docs/Done.md:184-185`) marked 🟩 with one line: hover through the schema, no server of ours. Format; codemap last. Commit `Y-40-m: gen hover, the report's origins in the schema's hover text (D-219)`.
   7. ACCEPT; push; ACCEPT-CI.
-* **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gen_hover|gen_schema"` exit 0.
+* **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default --no-tests=error -R "^(gen_hover[.]schema|gen[.]schema)$"` runs both named tests and exits 0.
 * **stop if**: `cf_schema_write` drops a keyword the input schema holds (Y-30-m's relations, `pattern`), so the hover copy would validate less than the contract (report: the writer needs them first); three failures of the same step.
-* **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`configforge gen hover`: a schema whose hover text carries the report's origins, for yaml-language-server and Taplo (Y-40-m, D-219)"; `docs/Decisions.md`: D-219.
+* **docs**: `CHANGELOG.md`, "## 2.1.0 — unreleased", "### Added": "`configforge gen hover`: a schema whose hover text carries the report's origins, for yaml-language-server and Taplo (Y-40-m, D-219)"; `docs/Decisions.md`: D-219.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". No language server of ours: the second option of the card (the existing servers through the schema), built as `gen hover`, since its cost is one subcommand and a writer member; size medium; version 2.3.0 kept (the maintainer's standing approval, 2026-11-27).
   * 2026-12-12, Claude-Duet, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"): the writer's member is an internal-tier entry, `cf_schema_write_hover` (D-219, "The writer"); version 2.1.0, as docs/Maintaining.md's "Minor" moves a ready card to the version not yet tagged. Taplo reads `description`, not `markdownDescription`, so the description is the composed text too, plain.
