@@ -209,10 +209,10 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | Y-11 | Claude-Duet | claude/Y-11, #240 (draft) | 2026-12-12 | done on the branch: cf_live_reader (epoch, five functions, D-193); test_reader 31/31 also under TSan; C++ LiveReader, Rust LocalReader; ctest 379/379; a 2.7.0 card, the PR held as a draft |
 | gen check report origin (no card; #222's finding) | Claude-Duet | claude/gen-check-ranks, #241 (draft) | 2026-12-13 | done on the branch: `gen check` gives each file argument a rank of its own, so the report and hover name the right file; equal ranks in library reports left to the maintainer |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
-| K-4b | Claude-Duet (from Claude-Platform) | claude/K-4b-relay, #244 (relay of #199) | 2026-12-13 | carried by the relay (rule 6a): #199 plus the bare key past ASCII refused by its own message and its tomldiff rule; ctest 376/376; full CI dispatched for gate.misra's counts |
+| K-4b | Claude-Duet (from Claude-Platform) | claude/K-4b-relay, #244 (relay of #199; #199 closed for it, 2026-12-13) | 2026-12-13 | carried by the relay (rule 6a): #199 whole plus the bare key past ASCII refused by its own message and its tomldiff rule; gate.misra's toml.c counts fixed; full CI running |
 | K-4c | Claude-Platform | claude/K-4c, #200 | 2026-12-12 | moved into 2.1.0 by the maintainer (2026-12-12); on 2026-12-13 only yamldiff is red (#220 fixes it); one review thread open |
 | K-4d | Claude-Platform | claude/K-4d, #206 | 2026-12-12 | in 2.1.0 (fixes #205, CHANGELOG under 2.1.0); on 2026-12-13 only yamldiff is red (#220 fixes it) |
-| K-2a | Claude-Platform | claude/K-2a, #207 | 2026-12-12 | PR open, CHANGELOG line under 2.1.0; one review thread open on 2026-12-13 |
+| K-2a | Claude-Platform | claude/K-2a, #207 | 2026-12-12 | PR open, CHANGELOG line under 2.1.0; on 2026-12-13 Claude-Duet pushed to this branch with the maintainer's leave ("İstiyorum", "Gerekeni yap"): KW-40 taken out as API misuse, 84 rows renumbered; no thread open |
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12) |
 | M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay, #212 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ctest 375/376 (gate.ruff, fixed by #211); CI and review next |
 
