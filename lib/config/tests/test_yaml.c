@@ -348,6 +348,17 @@ static void test_fuzz_finds(void) {
             "a BOM inside a flow plain value");
     refused("a: 1 # c\xef\xbb\xbf\n", "a byte order mark may stand only before",
             "a BOM inside a comment");
+    refused("a: &n\xef\xbb\xbf"
+            "x 1\n",
+            "a byte order mark may stand only before", "a BOM inside an anchor's name");
+    refused("a: &\xef\xbb\xbf"
+            "n 1\n",
+            "a byte order mark may stand only before",
+            "a BOM as an anchor's first byte");
+    refused("a: &n 1\nb: *n\xef\xbb\xbf\n", "a byte order mark may stand only before",
+            "a BOM inside an alias's name");
+    refused("a: &n 1\nb: [*n\xef\xbb\xbf]\n", "a byte order mark may stand only before",
+            "a BOM inside a flow alias's name");
     refused("a: 1\n\xef\xbb\xbf\nb: 2\n", "expected a key",
             "a BOM alone on a line, with no document after it");
     /* The loader takes one document, so "a second document" is the proof

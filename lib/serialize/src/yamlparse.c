@@ -130,7 +130,8 @@ static int yp_printable(int c) {
    a document (5.2; c-byte-order-mark in l-document-prefix and before an
    explicit document, 9.2 [211]) and, for JSON's sake, inside a quoted
    scalar (5.2: nb-json holds it), which keeps it. nb-char leaves it out, so
-   a plain or block scalar and a comment hold none (D-248). The writer
+   a plain or block scalar, a comment and an anchor's or alias's name
+   hold none (D-248). The writer
    escapes it (\uFEFF), as 5.2 recommends. */
 static int yp_bom_at(const yp* y, const char* q) {
     return y->end - q >= 3 && (unsigned char)q[0] == 0xEFu &&
@@ -376,7 +377,8 @@ static int yp_anchor_char(int c) {
 /* An anchor's or an alias's name, after its '&' or '*'. */
 static size_t yp_name(yp* y) {
     const char* q = y->p;
-    while (y->p < y->end && yp_anchor_char((unsigned char)*y->p)) {
+    while (y->p < y->end && yp_anchor_char((unsigned char)*y->p) &&
+           yp_bom_at(y, y->p) == 0) {
         ++y->p;
     }
     return (size_t)(y->p - q);
@@ -510,8 +512,10 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
             ++y->p;
             pr->anchor = y->p;
             pr->alen   = yp_name(y);
-            if (pr->alen == 0) {
-                return yp_fail(y, CF_REASON_SYNTAX, "an anchor has a name");
+            if ((pr->alen == 0) || (yp_bom_at(y, y->p) != 0)) {
+                return yp_fail(y, CF_REASON_SYNTAX,
+                               (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
+                                                         : "an anchor has a name");
             }
         } else if (c == '!') {
             if (pr->has_tag) {
@@ -1084,7 +1088,7 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     c = (unsigned char)*q;
     if (c == '*') {
         ++q;
-        while (q < e && yp_anchor_char((unsigned char)*q)) {
+        while (q < e && yp_anchor_char((unsigned char)*q) && yp_bom_at(y, q) == 0) {
             ++q;
         }
         return q;
@@ -1227,8 +1231,11 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
     ++y->p;
     name = y->p;
     nlen = yp_name(y);
-    if (nlen == 0) {
-        return yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
+    if ((nlen == 0) || (yp_bom_at(y, y->p) != 0)) {
+        /* A mark ends no name (ns-anchor-char, 6.9.2): refused at the mark. */
+        return (yp_bom_at(y, y->p) != 0)
+                   ? yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside)
+                   : yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
     }
     return y->ev->alias(y->ev->ctx, name, nlen, y->tr.line, yp_col(y, at));
 }
