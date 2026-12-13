@@ -105,7 +105,8 @@ def prepare(cppcheck, work):
     for name in ("cppcheckdata.py", "misra_9.py"):
         shutil.copyfile(installed.with_name(name), work / name)
     target = work / "misra.py"
-    target.write_text(fix(source), encoding="utf-8", newline="\n")
+    with target.open("w", encoding="utf-8", newline="\n") as output:
+        output.write(fix(source))
     return target
 
 
