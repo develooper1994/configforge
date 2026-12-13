@@ -386,7 +386,7 @@ of a card's CI.
 | 91 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
 | 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
 | 93 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
-| 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.1.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
 | 95 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.1.0 | large | L-3b | done (351bf5b) |
 | 96 | [L-14b](plan/L-tools-2.md#l-14b) EVA over the float printer: `cf_gen_digits` and `cf_f64_to_text` | 2.2.0 | large | [L-14a](plan/L-tools-2.md#l-14a) | open |
 | 97 | [Y-48](plan/Y-asked.md#y-48) Compression, measured first: the library's own numbers on this repository's configuration files | 2.3.0 | small | nothing | open |
@@ -477,7 +477,7 @@ of a card's CI.
 | 182 | [P-13](plan/P-measured.md#p-13) SSE2 and NEON: the measured case, in numbers and a recommendation | 2.4.0 | large | [P-3](plan/P-word-at-a-time.md#p-3), [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
 | 183 | [P-16](plan/P-measured.md#p-16) Eight digits at a time: a word body for `digits8`, measured in lanes | 2.4.0 | medium | [P-10](plan/P-measured.md#p-10) | open |
 | 184 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.7.0 | small | nothing | open |
-| 185 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.7.0 | small | nothing | open |
+| 185 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.1.0 | small | nothing | open |
 | 186 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
 | 187 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
 | 188 | [P-17](plan/P-measured.md#p-17) SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it | 2.7.0 | medium | [P-13](plan/P-measured.md#p-13), [P-3](plan/P-word-at-a-time.md#p-3) | parked: steps are written when P-13's numbers exist |

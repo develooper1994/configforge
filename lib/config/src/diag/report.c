@@ -67,20 +67,6 @@ static void report_digest(cf_sink* out, const cf_value* v, const cf_defset* ds) 
     cf_sink_fmt(out, ", \"digest\": \"%S\"", text, n);
 }
 
-static const cf_source* source_of(const cf_source_view* sv, int rank) {
-    size_t i;
-
-    if (sv == NULL) {
-        return NULL;
-    }
-    for (i = 0; i < sv->count; ++i) {
-        if (sv->items[i] != NULL && sv->items[i]->rank == rank) {
-            return sv->items[i];
-        }
-    }
-    return NULL;
-}
-
 static void report_default(cf_sink* out, const cf_def* d) {
     size_t i;
     if (d->list_mode == CF_LIST_NONE) {
@@ -210,7 +196,7 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
                              const cf_source_view* sv, const cf_def* d,
                              cf_report_mode mode, const cf_keyspace* ks,
                              const cf_defset* ds, cf_bool predicted) {
-    const cf_source* s        = source_of(sv, c->source);
+    const cf_source* s        = cfi_cand_source(sv, c);
     const char*      original = cf_ks_original_key(ks, c);
     cf_bool          defined  = (d != NULL && (d->flags & CF_SENSITIVE) != 0);
     cf_bool          like     = (d == NULL && (c->flags & CF_CAND_SECRET_LIKE) != 0);
@@ -358,7 +344,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
     }
     cf_sink_fmt(out, "\n%s  ],\n%s  \"selected\": ", indent, indent);
     if (e != NULL && e->selected != NULL) {
-        const cf_source* s = source_of(sv, e->selected->source);
+        const cf_source* s = cfi_cand_source(sv, e->selected);
         report_z_field(out, "{ \"source\": ", (s != NULL) ? s->name : "?");
         report_z_field(out, ", \"reason\": ",
                        (e->selected->flags & CF_CAND_LIST_RESULT) != 0

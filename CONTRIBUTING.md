@@ -126,6 +126,28 @@ commands.
    once per milestone, by the first card that needs a CHANGELOG entry,
    not after each release (`docs/Maintaining.md`, "Versions").
 
+## The test policy
+
+Every change that adds or changes behaviour adds or changes an automated
+test in the same commit, and that test runs in `ctest`, which CI runs on
+every pull request on Linux, macOS and Windows.
+
+* **New functionality** (a function, an option, a format, a tool's
+  command) comes with tests of what it does and of what it refuses:
+  each refusal's message and reason, and its place where it has one.
+* **A bug fix** comes with a test that fails on the code before the fix
+  and passes after it.
+* **The test is seen to fail** before the change is called done, as step
+  3 above says. A test that cannot fail is not counted.
+* **A reader of untrusted bytes** is also fuzzed: its seed goes into
+  `tests/fuzz` and `test_fuzz.c`, and a libFuzzer target into
+  `tests/fuzz/libfuzzer.c`.
+* **The pull request says what was tested and how**, and what was not
+  run, with the reason (a platform or a tool that was not at hand).
+
+A pull request without its tests is not merged; one whose tests fail in
+CI is fixed before it is reviewed.
+
 ## Things that have bitten, so they need not again
 
 * **MSVC has no C89 mode.** The GCC-style gates (headers, amalgamation,

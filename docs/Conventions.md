@@ -260,6 +260,12 @@ declarations, and assert the build before believing the result.
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
 
+**A script's tests run on Windows too.** `check.mutation` runs in the
+Windows matrix even though Mull runs only on Linux. `os.killpg` and
+`signal.SIGKILL` are POSIX only: #208's first push called them
+unguarded and the Windows job failed. Guard a POSIX call with
+`hasattr`, and skip a test of POSIX-only behaviour with its reason.
+
 ## Working practice
 
 Two rules earned during this work:
@@ -351,6 +357,12 @@ the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
 from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
 turned every full-tier job red on #220. Refresh both in one commit.
 
+**A generated page is read before it is committed.** G-10 wrote
+`docs/Market.md` from a script of replacements, and one replacement was
+a plain string where the others were f-strings: the page held the link
+`({GH}kako-jun/diffx)`, which only CI's `links` job found, since lychee is
+not installed here. Search the written page for the template's own
+markers (`grep -n "{" page.md`) before the commit.
 **Read what a consumer reads in its own source.** Y-40-m's card said both
 editors' servers show `markdownDescription`; Taplo's hover handler
 (`crates/taplo-lsp/src/handlers/hover.rs`) reads `x-taplo.docs.main` or
