@@ -1,0 +1,6 @@
+[server]
+port = 9090
+tags = ["production", "active"]
+
+[db]
+password = "hunter2"
