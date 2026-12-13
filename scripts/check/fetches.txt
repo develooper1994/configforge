@@ -27,4 +27,5 @@ scripts/work/work.py	-	data git fetch of this repository's origin, run by the ma
 .github/workflows/eva.yml	https://github.com/ocaml/opam/releases/download/2.6.1/	sha256 the next line, sha256sum -c (workflow eva)
 scripts/buildenv/setup.sh	https://github.com/ocaml/opam/releases/download/	sha256 the next line, sha256sum -c (FRAMAC=1)
 .github/workflows/mutation.yml	https://github.com/mull-project/mull/releases/download/0.39.1/	sha256 the line after each download, sha256sum -c (workflow mutation)
+.github/workflows/mutation-long.yml	https://github.com/mull-project/mull/releases/download/0.39.1/	sha256 the line after each download, sha256sum -c (workflow mutation-long)
 .github/workflows/ci.yml	https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz	sha256 the next line, sha256sum --check (job msan, example.inflate only)

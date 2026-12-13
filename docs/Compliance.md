@@ -185,7 +185,8 @@ standard asks for can be prepared once here and reused by every user:
   sources that a unit test kills, per component, held above the floors in
   `.mutation-floors.txt` (`EXTRA=mutation`, the weekly `mutation` workflow;
   88.6% of 8,457 on 2026-12-11, the first full CI run, which set the
-  floors; the unit tests too long for a shard are left to card L-11b).
+  floors); the tests too long for the weekly run, in the weekly
+  `mutation-long` workflow, reported, not held to a floor.
 * **A safety manual** ([`docs/compliance/safety-manual.md`](compliance/safety-manual.md),
   L-27, D-235): what a user must hold for the evidence here to apply to
   their program. The build it was shown for (the `misra` preset, the
