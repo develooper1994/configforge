@@ -337,3 +337,8 @@ thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
 verifies exactly what the commit will contain, not the working tree
 around it.
+
+**A size baseline carries its README table.** `docs/sizes.txt` feeds
+the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
+from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
+turned every full-tier job red on #220. Refresh both in one commit.
