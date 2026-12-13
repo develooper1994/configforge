@@ -442,7 +442,7 @@ static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
        letter is quoted. Said apart from "expected a key", so the user
        learns the fix (K-4b: tomlc17 reads such a key). */
     if (s->p < s->end && (unsigned char)*s->p >= 0x80u) {
-        toml_fail(s, s->p, CF_REASON_SYNTAX, TOML_BARE_ASCII);
+        (void)toml_fail(s, s->p, CF_REASON_SYNTAX, TOML_BARE_ASCII);
         return (size_t)-1;
     }
     if (n == 0) {
@@ -896,14 +896,14 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
    underscores; false when there is no digit, or an underscore is not
    between two. */
 static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t* n,
-                           cf_bool* full) {
+                           cf_bool* outgrew) {
     cf_bool any = CF_FALSE;
 
     for (;;) {
         int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
         if (d >= 0 && d < base) {
             if (*n + 1 >= cap) {
-                *full = CF_TRUE;
+                *outgrew = CF_TRUE;
                 return CF_FALSE;
             }
             buf[(*n)++] = *s->p++;
@@ -1038,7 +1038,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* the digits of either kind */
     size_t      n       = 0;
     cf_bool     is_real = CF_FALSE;
-    cf_bool     full    = CF_FALSE; /* the digits outgrew buf */
+    cf_bool     outgrew = CF_FALSE; /* the digits outgrew buf */
     int         base    = 10;
 
     *textual = CF_FALSE;
@@ -1074,16 +1074,16 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         }
         base = (s->p[1] == 'x') ? 16 : (s->p[1] == 'o') ? 8 : 2;
         s->p += 2;
-        if (!toml_digits(s, base, buf, sizeof buf, &n, &full)) {
-            if (full) {
+        if (!toml_digits(s, base, buf, sizeof buf, &n, &outgrew)) {
+            if (outgrew) {
                 return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
             }
             return toml_fail(s, start, CF_REASON_NUMBER, "malformed integer");
         }
     } else {
         size_t first = n;
-        if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
-            if (full) {
+        if (!toml_digits(s, 10, buf, sizeof buf, &n, &outgrew)) {
+            if (outgrew) {
                 return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
             }
             return toml_fail(s, start, n == 0 ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
@@ -1101,8 +1101,8 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         if (s->p < s->end && *s->p == '.') {
             is_real  = CF_TRUE;
             buf[n++] = *s->p++;
-            if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
-                if (full) {
+            if (!toml_digits(s, 10, buf, sizeof buf, &n, &outgrew)) {
+                if (outgrew) {
                     return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
                 }
                 return toml_fail(s, start, CF_REASON_NUMBER,
@@ -1118,8 +1118,8 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
                 }
                 buf[n++] = *s->p++;
             }
-            if (!toml_digits(s, 10, buf, sizeof buf, &n, &full)) {
-                if (full) {
+            if (!toml_digits(s, 10, buf, sizeof buf, &n, &outgrew)) {
+                if (outgrew) {
                     return toml_fail(s, start, CF_REASON_NUMBER, TOML_TOO_MANY);
                 }
                 return toml_fail(s, start, CF_REASON_NUMBER,
