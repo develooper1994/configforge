@@ -15,14 +15,19 @@
 #define CF_COL_SOURCE 12
 #define CF_COL_VALUE 22
 
-static const cf_source* find_source(const cf_source_view* sv, int rank) {
+const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c) {
     size_t i;
 
-    if (sv == NULL) {
+    if (sv == NULL || c == NULL) {
         return NULL;
     }
+    if (c->origin > 0 && (size_t)c->origin <= sv->count &&
+        sv->items[c->origin - 1] != NULL &&
+        sv->items[c->origin - 1]->rank == c->source) {
+        return sv->items[c->origin - 1];
+    }
     for (i = 0; i < sv->count; ++i) {
-        if (sv->items[i] != NULL && sv->items[i]->rank == rank) {
+        if (sv->items[i] != NULL && sv->items[i]->rank == c->source) {
             return sv->items[i];
         }
     }
@@ -88,7 +93,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
     }
 
     for (c = e->chain; c != NULL; c = c->next) {
-        const cf_source* s        = find_source(sv, c->source);
+        const cf_source* s        = cfi_cand_source(sv, c);
         const char*      original = cf_ks_original_key(ks, c);
 
         at   = cf_fmt_append(buf, cap, at, "  ");
@@ -133,7 +138,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
                 continue;
             }
             for (c = e->chain; c != NULL; c = c->next) {
-                if (c->source == s->rank) {
+                if (cfi_cand_source(sv, c) == s) {
                     present = 1;
                     break;
                 }
@@ -234,9 +239,9 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                 const cf_entry*     e = cf_ks_at(ks, i);
                 const cf_candidate* c;
                 for (c = e->chain; c != NULL; c = c->next) {
+                    const cf_source* from = cfi_cand_source(sv, c);
                     for (j = 0; j < nsrc; ++j) {
-                        if (sv->items[first + j] != NULL &&
-                            sv->items[first + j]->rank == c->source) {
+                        if (from != NULL && sv->items[first + j] == from) {
                             if (supplied[j] < 0xFFFF) {
                                 ++supplied[j];
                             }

@@ -719,6 +719,57 @@ static void test_predicted_refusal(void) {
     cf_config_free(cfg);
 }
 
+/* Two sources at one rank, as two files at CF_RANK_USER_FILE are: the later
+   wins, and explain() and the report name each candidate after the source
+   that gave it, not after the first source of that rank. A third source of
+   the rank that supplied nothing is still listed as supplying nothing. */
+static void test_same_rank(void) {
+    static const cf_pair first[]  = {{"server.port", "8081"}};
+    static const cf_pair second[] = {{"server.port", "8082"}};
+    static const cf_pair third[]  = {{"other.key", "1"}};
+    cf_error             err      = CF_ERROR_INIT;
+    cf_builder*          b        = cf_build(NULL);
+    cf_report_info       info     = CF_REPORT_INFO_INIT;
+    cf_config*           cfg;
+    static char          buf[16384];
+    const char*          sel;
+
+    check(b != NULL, "same-rank builder");
+    if (b == NULL) {
+        return;
+    }
+    cf_builder_memory(b, "first.toml", CF_RANK_USER_FILE, first, 1);
+    cf_builder_memory(b, "second.toml", CF_RANK_USER_FILE, second, 1);
+    cf_builder_memory(b, "third.toml", CF_RANK_USER_FILE, third, 1);
+    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    cf_builder_unknown(b, CF_UNKNOWN_IGNORE);
+    cfg = cf_builder_create(b, &err);
+    check(cfg != NULL, "same-rank build");
+    if (cfg == NULL) {
+        return;
+    }
+    check(cf_get_int(cfg, "server.port", 0) == 8082,
+          "the later of two equal ranks wins");
+
+    info.mode = CF_REPORT_FULL;
+    (void)cf_report(cfg, &info, buf, sizeof buf);
+    has(buf, "{ \"source\": \"second.toml\", \"present\": true, \"value\": 8082",
+        "the winner is named after the source that gave it");
+    has(buf, "{ \"source\": \"first.toml\", \"present\": true, \"value\": 8081",
+        "the shadowed value keeps its own source's name");
+    sel = strstr(buf, "\"server.port\": {");
+    sel = (sel != NULL) ? strstr(sel, "\"selected\": { \"source\": ") : NULL;
+    check(sel != NULL && strncmp(sel + 24, "\"second.toml\"", 13) == 0,
+          "selected names the source that won");
+
+    (void)cf_explain(cfg, "server.port", buf, sizeof buf);
+    has(buf, "second.toml", "explain names the winner's source");
+    has(buf, "first.toml", "explain names the shadowed source");
+    has(buf, "third.toml",
+        "explain lists the source of that rank that supplied nothing");
+    cf_config_free(cfg);
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 1 << 16);
 
@@ -732,6 +783,7 @@ int main(void) {
     test_invalid_modes();
     test_info_size();
     test_predicted_refusal();
+    test_same_rank();
     test_report_is_valid_json(ar);
     test_explain_json(ar);
     test_replay();
