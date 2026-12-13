@@ -11,6 +11,7 @@ import contextlib
 import io
 import os
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import time
@@ -499,6 +500,50 @@ class TestLimitTest(unittest.TestCase):
 
     def test_run_limited_passes_the_exit_code(self):
         self.assertEqual(mutation.run_limited(["sh", "-c", "exit 3"], 30), 3)
+
+    def test_run_limited_stops_the_group_when_interrupted(self):
+        if not hasattr(os, "killpg"):
+            self.skipTest("no process groups")
+        with tempfile.TemporaryDirectory() as work:
+            pidfile = os.path.join(work, "child")
+            real_wait = subprocess.Popen.wait
+            calls = []
+
+            def interrupted(proc, timeout=None):
+                if not calls:
+                    calls.append(proc)
+                    for _ in range(100):
+                        if os.path.exists(pidfile) and os.path.getsize(pidfile) > 0:
+                            break
+                        time.sleep(0.05)
+                    raise KeyboardInterrupt
+                return real_wait(proc, timeout=timeout)
+
+            with mock.patch.object(
+                subprocess.Popen, "wait", interrupted
+            ), self.assertRaises(KeyboardInterrupt):
+                mutation.run_limited(
+                    ["sh", "-c", f"sleep 60 & echo $! > {pidfile}; wait"], 30, cwd=work
+                )
+            with open(pidfile, encoding="utf-8") as handle:
+                child = int(handle.read())
+            for _ in range(50):
+                if not running(child):
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("the test's child outlived the interrupt")
+
+    def test_a_report_of_only_stopped_tests_names_them(self):
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.slow 3600\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = mutation.main(["mutation.py", "report", root])
+        self.assertEqual(code, 0)
+        self.assertIn("not scored (1):", out.getvalue())
+        self.assertIn("unit.slow", out.getvalue())
 
     def test_a_rerun_forgets_its_tests_earlier_stop(self):
         tests = [{"name": "unit.quick", "command": ["true"], "cwd": ".", "env": {}}]

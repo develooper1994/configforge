@@ -222,14 +222,27 @@ def run_limited(command, limit, **kwargs):
     try:
         return proc.wait(timeout=limit)
     except subprocess.TimeoutExpired:
-        if hasattr(os, "killpg"):
-            os.killpg(proc.pid, signal.SIGKILL)
-        else:
-            # Windows has no process groups here; Mull runs only on Linux,
-            # so only the runner itself is there to stop.
-            proc.kill()
-        proc.wait()
+        stop_group(proc)
         return None
+    except BaseException:
+        # A session of its own does not get the terminal's Ctrl-C: stop it
+        # here, or the runner and its mutants outlive this script.
+        stop_group(proc)
+        raise
+
+
+def stop_group(proc):
+    """Kill `proc` and everything it started, and reap it."""
+    if hasattr(os, "killpg"):
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    else:
+        # Windows has no process groups here; Mull runs only on Linux,
+        # so only the runner itself is there to stop.
+        proc.kill()
+    proc.wait()
 
 
 def run_mull(test, out, workers, config=CONFIG, name=None, transcript=None, limit=None):
@@ -688,12 +701,29 @@ def show(killed, total):
     return f"{t // 10}.{t % 10}"
 
 
+def print_stopped(stopped):
+    print(
+        f"\nStopped at the {TEST_LIMIT // 60}-minute limit, not scored"
+        f" ({len(stopped)}):\n"
+    )
+    for name in sorted(stopped):
+        print(name)
+
+
 def command_report(args):
     stopped = find_stopped(args.paths)
     reports = [
         r for r in find_reports(args.paths)
         if os.path.basename(r)[: -len(".sqlite")] not in stopped
     ]
+    if not reports and stopped:
+        # Every test stopped at the limit: nothing to score, which is not a
+        # failure, but the floors cannot be judged on nothing.
+        print_stopped(stopped)
+        if args.floors:
+            print("mutation: no test finished, so no floor can be judged", file=sys.stderr)
+            return 2
+        return 0
     if not reports:
         print("mutation: no report found", file=sys.stderr)
         return 2
@@ -728,12 +758,7 @@ def command_report(args):
             for filename, line, column, mutator in alive[:20]:
                 print(f"{filename}:{line}:{column} {mutator}")
     if stopped:
-        print(
-            f"\nStopped at the {TEST_LIMIT // 60}-minute limit, not scored"
-            f" ({len(stopped)}):\n"
-        )
-        for name in sorted(stopped):
-            print(name)
+        print_stopped(stopped)
     if not args.floors:
         return 0
     try:
