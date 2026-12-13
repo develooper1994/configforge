@@ -626,10 +626,14 @@ def command_diff(args):
 
 
 def find_stopped(paths):
-    """The tests named in the `stopped.txt` files at any depth of `paths`."""
+    """The tests named in the `stopped.txt` files at any depth of `paths`,
+    and beside a report given by its own path."""
     names = set()
     for path in paths:
         if not os.path.isdir(path):
+            beside = os.path.join(os.path.dirname(path) or ".", STOPPED)
+            if os.path.isfile(beside):
+                names.update(read_costs(beside))
             continue
         for top, _, files in os.walk(path):
             if STOPPED in files:

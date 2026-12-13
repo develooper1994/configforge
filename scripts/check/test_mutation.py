@@ -534,6 +534,21 @@ class TestLimitTest(unittest.TestCase):
             else:
                 self.fail("the test's child outlived the interrupt")
 
+    def test_a_report_given_by_path_reads_the_stop_beside_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            good = os.path.join(root, "unit.a.sqlite")
+            slow = os.path.join(root, "unit.slow.sqlite")
+            make_report(good, [("a1", "/x/lib/port/src/p.c", 10, mutation.FAILED)])
+            make_report(slow, [("s1", "/x/lib/port/src/p.c", 11, mutation.PASSED)])
+            with open(os.path.join(root, "stopped.txt"), "w", encoding="utf-8") as handle:
+                handle.write("unit.slow 3600\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mutation.main(["mutation.py", "report", good, slow])
+        self.assertEqual(code, 0)
+        self.assertIn("| all | 1 | 1 | 0 | 100.0% |", out.getvalue())
+        self.assertIn("not scored (1):", out.getvalue())
+
     def test_a_report_of_only_stopped_tests_names_them(self):
         with tempfile.TemporaryDirectory() as root:
             with open(os.path.join(root, "stopped.txt"), "w", encoding="utf-8") as handle:
