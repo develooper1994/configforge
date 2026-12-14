@@ -43,3 +43,25 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/cf-product"
           python3 scripts/check/infer.py binfer .
+
+      - name: Compose issue trace (diagnostic only)
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/cf-product"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("binfer/infer-out/report.json")
+          if not p.is_file():
+              print("No analyzer report produced")
+              raise SystemExit(0)
+          matches = [r for r in json.loads(p.read_text(encoding="utf-8"))
+                     if r.get("bug_type") == "BUFFER_OVERRUN_L2"
+                     and r.get("file", "").endswith("/compose.c")
+                     and "compose_decode_leaf" in r.get("procedure", "")]
+          print("Matched Compose reports:", len(matches))
+          for r in matches[:4]:
+              print(json.dumps({k: r.get(k) for k in ("file", "line", "procedure", "qualifier")}))
+              for f in r.get("bug_trace", [])[:60]:
+                  print(json.dumps({k: f.get(k) for k in ("filename", "line_number", "column_number", "level", "description")}))
+          PY
