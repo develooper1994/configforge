@@ -32,7 +32,7 @@ if(CF_LANES_BACKENDS STREQUAL "scalar")
   set(LANES_DEFINITIONS LANES_SCALAR_ONLY=1)
 endif()
 
-# Experimental vector backend is opt-in and is not added to the default
+# Experimental vector backend is opt-in and is not enabled by the default
 # amalgamation or Rust build. CPU detection is independently removable.
 option(LANES_CPU_PROBE "Build runtime CPU/OS capability detection" ON)
 option(LANES_ENABLE_AVX2 "Build the experimental x86-64 AVX2 backend" OFF)
