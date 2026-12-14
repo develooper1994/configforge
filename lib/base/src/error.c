@@ -204,26 +204,18 @@ static void text_put(cf_error* e, int slot, const char* text, size_t n, char* bl
     if (inline_text != NULL) {
         size_t count;
 
-        /* Scan before writing because inline_text can alias our inline store.
-           Then memmove preserves that aliasing without a full key-sized scratch
-           buffer. Keep the individual key/source bounds at their reads. */
+        /* For key and source n has already been measured by text_len.
+           Copy at most the selected field's capacity, with memmove because
+           the source can point into our own inline store. */
         switch (slot) {
         case TEXT_KEY:
-            count = 0u;
-            while ((count < n) && (count < sizeof e->cfi_key - 1u) &&
-                   (inline_text[count] != '\0')) {
-                ++count;
-            }
+            count = (n < sizeof e->cfi_key) ? n : (sizeof e->cfi_key - 1u);
             (void)memmove(e->cfi_key, inline_text, count);
             e->cfi_key[count] = '\0';
             e->key            = e->cfi_key;
             break;
         case TEXT_SOURCE:
-            count = 0u;
-            while ((count < n) && (count < sizeof e->cfi_source - 1u) &&
-                   (inline_text[count] != '\0')) {
-                ++count;
-            }
+            count = (n < sizeof e->cfi_source) ? n : (sizeof e->cfi_source - 1u);
             (void)memmove(e->cfi_source, inline_text, count);
             e->cfi_source[count] = '\0';
             e->source            = e->cfi_source;
