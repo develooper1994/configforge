@@ -22,7 +22,7 @@
 
 ## Rakipler kim?
 
-Aday listeye girmek hız puanı almak değildir. Yalnızca **aynı girdiyi doğrulayıp aynı çıktıyı üreten** koşular karşılaştırma tablosuna girer.
+Aday listeye girmek hız puanı almak değildir. Yalnızca **aynı girdiyi doğrulayıp aynı çıktıyı üreten** koşular karşılaştırma tablosuna girer. Rakip seçiminde programlama dili filtre değildir. Dil ve çalışma ortamını yanında yazarız. İlk çalıştırma ile ısınmış koşuyu ayrı ölçeriz; JIT, GC, girdi kopyası veya FFI maliyetini gizlemeyiz.
 
 | Format | İlk kıyaslanacak rakipler |
 | --- | --- |
