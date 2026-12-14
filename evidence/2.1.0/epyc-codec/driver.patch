@@ -1,0 +1,26 @@
+diff --git a/tools/codec/codec.c b/tools/codec/codec.c
+index 1a5efa1f..af1f1438 100644
+--- a/tools/codec/codec.c
++++ b/tools/codec/codec.c
+@@ -79,7 +79,7 @@ static int usage(void) {
+     return 2;
+ }
+ 
+-int main(int argc, char** argv) {
++static int codec_once(int argc, char** argv) {
+     if (argc >= 2 && strcmp(argv[1], "formats") == 0) {
+         return codec_formats(argc - 2, argv + 2);
+     }
+@@ -113,3 +113,12 @@ int main(int argc, char** argv) {
+     }
+     return usage();
+ }
++
++int main(int argc, char** argv) {
++    unsigned long i;
++    for (i = 0; i < 12000UL; ++i) {
++        const int status = codec_once(argc, argv);
++        if (status != 0) { return status; }
++    }
++    return 0;
++}

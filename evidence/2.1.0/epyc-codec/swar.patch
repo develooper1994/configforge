@@ -1,0 +1,24 @@
+diff --git a/lib/text/src/utf8.c b/lib/text/src/utf8.c
+index 901869ac..84ad2a66 100644
+--- a/lib/text/src/utf8.c
++++ b/lib/text/src/utf8.c
+@@ -56,7 +56,18 @@ size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp) {
+ }
+ 
+ size_t cf_text_utf8_valid(const char* p, size_t n) {
+-    return lanes_scalar()->utf8_valid((const unsigned char*)p, n);
++    const unsigned char* bytes = (const unsigned char*)p;
++    size_t skip = 0;
++    if (n >= 64u) {
++        const lanes_ops* word = lanes_swar();
++        if (word != NULL) {
++            skip = word->ascii_run(bytes, n);
++        }
++    }
++    if (skip == n) {
++        return n;
++    }
++    return skip + lanes_scalar()->utf8_valid(bytes + skip, n - skip);
+ }
+ 
+ size_t cf_text_utf8_encode(cf_u32 cp, char out[4]) {

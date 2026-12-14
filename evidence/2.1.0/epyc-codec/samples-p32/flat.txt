@@ -1,0 +1,13 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  Ts/call  Ts/call  name    
+ 30.56      0.11     0.11                             js_string
+ 27.78      0.21     0.10                             cf_text_skip
+ 22.22      0.29     0.08                             scalar_utf8_valid
+  5.56      0.31     0.02                             js_object
+  5.56      0.33     0.02                             js_text
+  2.78      0.34     0.01                             cf_std_alloc
+  2.78      0.35     0.01                             cf_text_track_col
+  2.78      0.36     0.01                             keep_end

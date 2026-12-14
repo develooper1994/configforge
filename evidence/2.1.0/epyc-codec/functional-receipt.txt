@@ -1,0 +1,7 @@
+check plain.json 0
+check escapes.json 0
+check ordinary.json5 0
+check invalid-newline.json 1
+check unclosed.json 1
+convert plain.json --to json --compact 0
+convert escapes.json --to json --compact 0
