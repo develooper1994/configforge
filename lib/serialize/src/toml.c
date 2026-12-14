@@ -68,13 +68,21 @@
 #define CF_TOML_RADIX_CPU32 0
 #endif
 
-#if CF_TOML_RADIX_TARGET_ID != 0 && CF_TOML_RADIX_RUN
+/* A runtime byte-order probe cannot change the compiler's target ISA.
+   If auto can only choose the reference, omit both the probe and dispatch. */
+#if CF_TOML_RADIX_TARGET_ID == 32 || (CF_TOML_RADIX_TARGET_ID == 1 && CF_TOML_RADIX_CPU32)
+#define CF_TOML_RADIX_MAY_USE32 1
+#else
+#define CF_TOML_RADIX_MAY_USE32 0
+#endif
+
+#if CF_TOML_RADIX_MAY_USE32 && CF_TOML_RADIX_RUN
 #define CF_TOML_RADIX_DISPATCH 1
 #else
 #define CF_TOML_RADIX_DISPATCH 0
 #endif
 
-#if CF_TOML_RADIX_TARGET_ID != 0 && (CF_TOML_RADIX_CPU32 || CF_TOML_RADIX_TARGET_ID == 32) && \
+#if CF_TOML_RADIX_MAY_USE32 && \
     CF_TOML_RADIX_BUILD_ENDIAN != 0 && \
     (CF_TOML_RADIX_ENDIAN_ID == 0 || CF_TOML_RADIX_ENDIAN_ID == CF_TOML_RADIX_BUILD_ENDIAN) && \
     !CF_TOML_RADIX_DISPATCH
@@ -1186,7 +1194,7 @@ static cf_i32 toml_initial_radix(void) {
     } else if (bytes[0] == 1u && bytes[1] == 2u && bytes[2] == 3u && bytes[3] == 4u) {
         endian = 2;
     }
-    return ((CF_TOML_RADIX_CPU32 || CF_TOML_RADIX_TARGET_ID == 32) && endian != 0 &&
+    return (endian != 0 &&
             (CF_TOML_RADIX_ENDIAN_ID == 0 || endian == CF_TOML_RADIX_ENDIAN_ID))
                ? 32 : 64;
 }

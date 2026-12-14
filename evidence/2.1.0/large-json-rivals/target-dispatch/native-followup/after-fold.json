@@ -1,0 +1,1022 @@
+{
+  "core": 8,
+  "protocol": "9 paired repeats, two independent panels, 35ms CPU untimed warmup, 105ms CPU minimum, process CPU excluding I/O and startup",
+  "summary": {
+    "1:tiny_dec": {
+      "portable_vs_stock": {
+        "median": 4.02,
+        "exploratory_95pct": [
+          -11.33,
+          62.33
+        ]
+      },
+      "automatic_vs_portable": {
+        "median": -0.32,
+        "exploratory_95pct": [
+          -9.95,
+          3.38
+        ]
+      },
+      "fixed32_vs_portable": {
+        "median": -5.3,
+        "exploratory_95pct": [
+          -21.66,
+          5.95
+        ]
+      }
+    },
+    "1:tiny_radix": {
+      "portable_vs_stock": {
+        "median": -15.31,
+        "exploratory_95pct": [
+          -25.59,
+          0.05
+        ]
+      },
+      "automatic_vs_portable": {
+        "median": 0.63,
+        "exploratory_95pct": [
+          -9.39,
+          10.2
+        ]
+      },
+      "fixed32_vs_portable": {
+        "median": 2.39,
+        "exploratory_95pct": [
+          -11.13,
+          37.95
+        ]
+      }
+    },
+    "1:wide_radix": {
+      "portable_vs_stock": {
+        "median": -38.13,
+        "exploratory_95pct": [
+          -43.67,
+          -30.49
+        ]
+      },
+      "automatic_vs_portable": {
+        "median": -0.13,
+        "exploratory_95pct": [
+          -22.04,
+          8.76
+        ]
+      },
+      "fixed32_vs_portable": {
+        "median": 16.83,
+        "exploratory_95pct": [
+          4.1,
+          36.31
+        ]
+      }
+    },
+    "2:tiny_dec": {
+      "portable_vs_stock": {
+        "median": 0.35,
+        "exploratory_95pct": [
+          -13.91,
+          8.97
+        ]
+      },
+      "automatic_vs_portable": {
+        "median": 1.26,
+        "exploratory_95pct": [
+          -12.09,
+          10.09
+        ]
+      },
+      "fixed32_vs_portable": {
+        "median": -0.99,
+        "exploratory_95pct": [
+          -9.04,
+          12.31
+        ]
+      }
+    },
+    "2:tiny_radix": {
+      "portable_vs_stock": {
+        "median": -15.69,
+        "exploratory_95pct": [
+          -21.21,
+          -8.44
+        ]
+      },
+      "automatic_vs_portable": {
+        "median": 4.62,
+        "exploratory_95pct": [
+          -16.68,
+          28.51
+        ]
+      },
+      "fixed32_vs_portable": {
+        "median": 6.17,
+        "exploratory_95pct": [
+          -5.16,
+          13.18
+        ]
+      }
+    },
+    "2:wide_radix": {
+      "portable_vs_stock": {
+        "median": -40.8,
+        "exploratory_95pct": [
+          -43.06,
+          -22.26
+        ]
+      },
+      "automatic_vs_portable": {
+        "median": 6.9,
+        "exploratory_95pct": [
+          -24.8,
+          11.58
+        ]
+      },
+      "fixed32_vs_portable": {
+        "median": 21.04,
+        "exploratory_95pct": [
+          -2.54,
+          26.95
+        ]
+      }
+    }
+  },
+  "raw": {
+    "1:tiny_dec": [
+      {
+        "order": [
+          "automatic",
+          "fixed32",
+          "portable",
+          "stock"
+        ],
+        "cpu": {
+          "automatic": 0.00013821805394736842,
+          "fixed32": 0.00013127025875,
+          "portable": 0.0001386134525065963,
+          "stock": 0.00013103800498753118
+        },
+        "input_sha256": "8ebadbc533f4786a5263d54480e8adf104083ddf236502d27609c5bff5b53ecb",
+        "receipt": "1536 a883b263cd5fabb7"
+      },
+      {
+        "order": [
+          "fixed32",
+          "portable",
+          "automatic",
+          "stock"
+        ],
+        "cpu": {
+          "fixed32": 0.00012816130487804879,
+          "portable": 0.00012904242506142508,
+          "automatic": 0.00012843442787286065,
+          "stock": 0.00012426402130177516
+        },
+        "input_sha256": "29a9343aa938630c63a1738138f14502bcdd855a066d6ae108336d83ffbc26b8",
+        "receipt": "1536 05467753abdee944"
+      },
+      {
+        "order": [
+          "portable",
+          "automatic",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "portable": 0.00012995693316831684,
+          "automatic": 0.00013556886580645163,
+          "fixed32": 0.00013768926963350785,
+          "stock": 0.0001249316099881094
+        },
+        "input_sha256": "91de358a6cd9a9dd2ce026fe6506ab97c810bbeaca8b58a405182dc30fabcaed",
+        "receipt": "1536 4b9a5f822f68d7a1"
+      },
+      {
+        "order": [
+          "stock",
+          "portable",
+          "fixed32",
+          "automatic"
+        ],
+        "cpu": {
+          "stock": 0.00014527208852005533,
+          "portable": 0.00012880918259803922,
+          "fixed32": 0.00012356393764705883,
+          "automatic": 0.00013316265019011405
+        },
+        "input_sha256": "528073f920e31d49add9e90554899a0e3a830a370f6656861255739363b42d02",
+        "receipt": "1536 27bfe206a0c03baf"
+      },
+      {
+        "order": [
+          "portable",
+          "automatic",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "portable": 0.0001373955071895425,
+          "automatic": 0.00012436091124260355,
+          "fixed32": 0.00011993622031963471,
+          "stock": 0.0001255019366786141
+        },
+        "input_sha256": "f8181ac5d5b4c00c1f0b6b9f95a6a9e68d0c4b198b3150be4353ab3be6081e6e",
+        "receipt": "1536 c7d052186869d411"
+      },
+      {
+        "order": [
+          "portable",
+          "fixed32",
+          "automatic",
+          "stock"
+        ],
+        "cpu": {
+          "portable": 0.00013271524873737374,
+          "fixed32": 0.00012466713404507709,
+          "automatic": 0.0001322909974811083,
+          "stock": 0.00012859793023255813
+        },
+        "input_sha256": "952b275670667c7ab8bb3511abd797293ab5d49a29a6a259597fd9e961db44d0",
+        "receipt": "1536 9a2c64b65ea910ae"
+      },
+      {
+        "order": [
+          "stock",
+          "fixed32",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.0001393047824933687,
+          "fixed32": 0.00012581599640718564,
+          "automatic": 0.00014012052266666668,
+          "portable": 0.0002261313612903226
+        },
+        "input_sha256": "49e356a9ec51729d6a5c5e2cd918e91101752a0762b6428050ff63394117ed70",
+        "receipt": "1536 230a5f9402bb1d3a"
+      },
+      {
+        "order": [
+          "fixed32",
+          "stock",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.00014397981506849317,
+          "stock": 0.0002230181210191083,
+          "automatic": 0.00016550704251968502,
+          "portable": 0.0001837982687609075
+        },
+        "input_sha256": "8a775ceda6c75a979ed296fd75546a4c6a2a7100d08704e6255388af35e87280",
+        "receipt": "1536 b1aafdfa535fe275"
+      },
+      {
+        "order": [
+          "stock",
+          "fixed32",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.00012301327049180327,
+          "fixed32": 0.00026140691791044773,
+          "automatic": 0.00024606284777517565,
+          "portable": 0.00024329995601851852
+        },
+        "input_sha256": "dc87b74235adf5379b317e223c2cce3da673fc61067592fd9e99af8f974fd468",
+        "receipt": "1536 e789c488ffca680e"
+      }
+    ],
+    "1:tiny_radix": [
+      {
+        "order": [
+          "portable",
+          "automatic",
+          "stock",
+          "fixed32"
+        ],
+        "cpu": {
+          "portable": 0.00018617024778761062,
+          "automatic": 0.0001873456203208556,
+          "stock": 0.00014431247527472527,
+          "fixed32": 0.0001559268753709199
+        },
+        "input_sha256": "36382c916334af13a24b26ba5a3df8a22e03ae95a4e2ee11df5e4b9df40510e4",
+        "receipt": "1536 f01a429ea1cb7fb5"
+      },
+      {
+        "order": [
+          "stock",
+          "portable",
+          "automatic",
+          "fixed32"
+        ],
+        "cpu": {
+          "stock": 0.00019326406985294118,
+          "portable": 0.00014940375142045452,
+          "automatic": 0.00014300394285714286,
+          "fixed32": 0.00015209972214182347
+        },
+        "input_sha256": "9cb438fe52355903df8112ffb4e633e0e2b1c0a2f16cb42d6d7f7ec521699996",
+        "receipt": "1536 a49eb57dd58ca851"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.00014673047765363127,
+          "automatic": 0.00012790173447015834,
+          "stock": 0.0001714716313213703,
+          "portable": 0.00016305209937888198
+        },
+        "input_sha256": "86666d5a40ee2ac6f8ec2ca447271562cb3f4ccf72380830166ce2ca9b4d2e28",
+        "receipt": "1536 6752c98d4489f3b5"
+      },
+      {
+        "order": [
+          "automatic",
+          "fixed32",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "automatic": 0.00014458032462173314,
+          "fixed32": 0.0001680397344,
+          "stock": 0.0001552851669128508,
+          "portable": 0.00012181254756380511
+        },
+        "input_sha256": "cc0c3f76b50a99ab8273333eab01dac0291e7a87a900126f318443737c6ef67e",
+        "receipt": "1536 9566f39fb0f32c34"
+      },
+      {
+        "order": [
+          "stock",
+          "fixed32",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.00016086665696784074,
+          "fixed32": 0.0001394990517928287,
+          "automatic": 0.0001480776014084507,
+          "portable": 0.00013624083657587548
+        },
+        "input_sha256": "24358525fc6c9a561f3bd926189665b5b0ad820c89279e08cb84c5f56bdec653",
+        "receipt": "1536 92b89cb288393b78"
+      },
+      {
+        "order": [
+          "fixed32",
+          "stock",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.0001529307976710335,
+          "stock": 0.00018354248865619545,
+          "automatic": 0.00012375679269729093,
+          "portable": 0.0001365830961038961
+        },
+        "input_sha256": "b7a61757084de4d085ce54cb379354840e98dc0bae3692cd4ab310abc92dd04e",
+        "receipt": "1536 e87651219a90915a"
+      },
+      {
+        "order": [
+          "stock",
+          "automatic",
+          "portable",
+          "fixed32"
+        ],
+        "cpu": {
+          "stock": 0.00014996254208273895,
+          "automatic": 0.0001415277614555256,
+          "portable": 0.00015003739571428572,
+          "fixed32": 0.00013333705203045685
+        },
+        "input_sha256": "93ba4f9e81d69b153ef12692bc93caefacad3e2886d7938799aaee4d227568ff",
+        "receipt": "1536 de50de6a141f127a"
+      },
+      {
+        "order": [
+          "portable",
+          "stock",
+          "fixed32",
+          "automatic"
+        ],
+        "cpu": {
+          "portable": 0.00011963325028441411,
+          "stock": 0.0001735014092409241,
+          "fixed32": 0.00014026860347129505,
+          "automatic": 0.0001318403851944793
+        },
+        "input_sha256": "eca26478a40a2ec293166128276b37d58e8615604cf13129cbadc1ec8e233416",
+        "receipt": "1536 fc9446c167ffaac8"
+      },
+      {
+        "order": [
+          "fixed32",
+          "stock",
+          "portable",
+          "automatic"
+        ],
+        "cpu": {
+          "fixed32": 0.00018907753776978417,
+          "stock": 0.00014236752232746957,
+          "portable": 0.00013681985546875,
+          "automatic": 0.00015030603433476396
+        },
+        "input_sha256": "8226f26b5074dd98edd5a4359747c951fdf84105cdb6d8ded1bf802a6e75e547",
+        "receipt": "1536 599fd65492e57d59"
+      }
+    ],
+    "1:wide_radix": [
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "portable",
+          "stock"
+        ],
+        "cpu": {
+          "fixed32": 0.0009132898782608696,
+          "automatic": 0.000824644496124031,
+          "portable": 0.0007582397841726619,
+          "stock": 0.0012454089294117647
+        },
+        "input_sha256": "57b316cf3235ef9bbb0639941d39137e5f4f81c314bd7384a45a899aeece4f74",
+        "receipt": "6912 705f0faf9ff4a228"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.0010330410000000002,
+          "automatic": 0.000882966731092437,
+          "stock": 0.001272006373493976,
+          "portable": 0.0008841265294117647
+        },
+        "input_sha256": "e081a54d1d2ab58eeac13a3c0c04539a795fa34043e4365508823b9a3363eb5d",
+        "receipt": "6912 c4fb4eb7b9c9b6ac"
+      },
+      {
+        "order": [
+          "fixed32",
+          "portable",
+          "stock",
+          "automatic"
+        ],
+        "cpu": {
+          "fixed32": 0.0010157537596153846,
+          "portable": 0.0009151517652173913,
+          "stock": 0.0011744383666666667,
+          "automatic": 0.000706155355704698
+        },
+        "input_sha256": "48c2d96f61e829cee09aedd8520209bfe29f00dcc3b2336eb60699b09215acfd",
+        "receipt": "6912 c225a417df9ac3ce"
+      },
+      {
+        "order": [
+          "automatic",
+          "fixed32",
+          "portable",
+          "stock"
+        ],
+        "cpu": {
+          "automatic": 0.000605629867816092,
+          "fixed32": 0.00105893233,
+          "portable": 0.0007768511838235294,
+          "stock": 0.0013791630512820512
+        },
+        "input_sha256": "0aa08e0ba08ad4dae0536c255d0b483be7b22af3d08fb522b0e3378412393cc5",
+        "receipt": "6912 bcc4cbed24127fd2"
+      },
+      {
+        "order": [
+          "fixed32",
+          "portable",
+          "stock",
+          "automatic"
+        ],
+        "cpu": {
+          "fixed32": 0.0007957348712121212,
+          "portable": 0.0007003224768211921,
+          "stock": 0.0011437798043478261,
+          "automatic": 0.0007138418648648648
+        },
+        "input_sha256": "3b5dc94ff450bc489912da1086702ce84c5628c0fb0921a351e6feca13e92cca",
+        "receipt": "6912 7bda4953e71c30dc"
+      },
+      {
+        "order": [
+          "automatic",
+          "portable",
+          "stock",
+          "fixed32"
+        ],
+        "cpu": {
+          "automatic": 0.000642833987804878,
+          "portable": 0.0007268908620689655,
+          "stock": 0.0011459105760869566,
+          "fixed32": 0.0007567273237410072
+        },
+        "input_sha256": "6f34e5fe60c4c9462fb07929488f522a95e803eb2003906c4042106ff5a407a8",
+        "receipt": "6912 ae68aecb688bcbb2"
+      },
+      {
+        "order": [
+          "portable",
+          "fixed32",
+          "stock",
+          "automatic"
+        ],
+        "cpu": {
+          "portable": 0.0007430112167832167,
+          "fixed32": 0.0007497125177304964,
+          "stock": 0.0010847037525773197,
+          "automatic": 0.0007227449726027398
+        },
+        "input_sha256": "13d6c72381d5d6d8ce054bc9dc3279f6aadf07f85c29de5e70f124a75999d8f1",
+        "receipt": "6912 90e769a1da623a78"
+      },
+      {
+        "order": [
+          "portable",
+          "automatic",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "portable": 0.0006970050397350993,
+          "automatic": 0.000822317921875,
+          "fixed32": 0.0009667622293577981,
+          "stock": 0.001241063894117647
+        },
+        "input_sha256": "f6dba413e164f12230458fbd6a7a3830167560d41b8a02b4a2f9bd38bcc66fdd",
+        "receipt": "6912 4fbc5c8ecd43d5ac"
+      },
+      {
+        "order": [
+          "fixed32",
+          "portable",
+          "automatic",
+          "stock"
+        ],
+        "cpu": {
+          "fixed32": 0.0008764118333333333,
+          "portable": 0.0007501313642857144,
+          "automatic": 0.0007640365652173914,
+          "stock": 0.0012124464367816092
+        },
+        "input_sha256": "8f68860b95de950d1c94056974d7ddf468a41aeb7eec889a20e22a456841303f",
+        "receipt": "6912 48c2ca51d09fb328"
+      }
+    ],
+    "2:tiny_dec": [
+      {
+        "order": [
+          "portable",
+          "fixed32",
+          "stock",
+          "automatic"
+        ],
+        "cpu": {
+          "portable": 0.00019024046739130434,
+          "fixed32": 0.00017304538714991763,
+          "stock": 0.00018660360746003554,
+          "automatic": 0.00015380605710102487
+        },
+        "input_sha256": "ac36e74702ad6877d5525f9b6cf4e5684e1e42c30f1cc48a4a066169cd773f2b",
+        "receipt": "1536 b59d900f46e65836"
+      },
+      {
+        "order": [
+          "stock",
+          "fixed32",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.0001545266911764706,
+          "fixed32": 0.00014940184495021338,
+          "automatic": 0.00015345023503649636,
+          "portable": 0.00013302502025316456
+        },
+        "input_sha256": "e836899edbb173146015b47f789a00ad2f7bc07c64fc8d086c951f86f3a30d16",
+        "receipt": "1536 37bc1dccbbc910a0"
+      },
+      {
+        "order": [
+          "automatic",
+          "fixed32",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "automatic": 0.00015086973601147777,
+          "fixed32": 0.00016592209478672986,
+          "stock": 0.0001461823783031989,
+          "portable": 0.00017162602287581702
+        },
+        "input_sha256": "7d5fdbde010acb59b494f4e5193ad709dbd593cebadf52b1654fc6977bd0680c",
+        "receipt": "1536 0ca5b2109e4837ce"
+      },
+      {
+        "order": [
+          "portable",
+          "stock",
+          "automatic",
+          "fixed32"
+        ],
+        "cpu": {
+          "portable": 0.00014455369601100413,
+          "stock": 0.00013265711994949494,
+          "automatic": 0.00013568488888888888,
+          "fixed32": 0.00013048400248447204
+        },
+        "input_sha256": "029b3ed4aa4fe7e202710e637e1dea63add60feb6041327d10e37df63f1ef1ed",
+        "receipt": "1536 b418c7cb7ac419a0"
+      },
+      {
+        "order": [
+          "stock",
+          "portable",
+          "fixed32",
+          "automatic"
+        ],
+        "cpu": {
+          "stock": 0.00015852024624624623,
+          "portable": 0.00013367337659033078,
+          "fixed32": 0.00013009098143564358,
+          "automatic": 0.00013542551159793814
+        },
+        "input_sha256": "80f844f213af3b2a9aca010b63c7ea5e3a4b176cf5b82e47962a082771f4e9ee",
+        "receipt": "1536 f709900b07d7b5f4"
+      },
+      {
+        "order": [
+          "stock",
+          "fixed32",
+          "portable",
+          "automatic"
+        ],
+        "cpu": {
+          "stock": 0.00013320523447401774,
+          "fixed32": 0.0001348803080872914,
+          "portable": 0.00013367756743002545,
+          "automatic": 0.00014717054901960784
+        },
+        "input_sha256": "d94896147665c61d71d8aa30e53aa01239d239eaea11f3ba69d3edce0f21722a",
+        "receipt": "1536 b7c500085fd30df0"
+      },
+      {
+        "order": [
+          "automatic",
+          "portable",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "automatic": 0.0001369124002607562,
+          "portable": 0.00013520417374517375,
+          "fixed32": 0.00013386241401273886,
+          "stock": 0.00012959949321824908
+        },
+        "input_sha256": "cd5b8a8642f99b308f7b19c1096b413cab50453b9b623a59a431fd8fbafaa165",
+        "receipt": "1536 d0316a8494e05f82"
+      },
+      {
+        "order": [
+          "stock",
+          "portable",
+          "fixed32",
+          "automatic"
+        ],
+        "cpu": {
+          "stock": 0.00013432179283887467,
+          "portable": 0.00013084760199004976,
+          "fixed32": 0.0001684869954887218,
+          "automatic": 0.0001387309141347424
+        },
+        "input_sha256": "52c831bc47759216643c9d6dd5e30740ab54add3a93b8047423c9d1d9a14fb53",
+        "receipt": "1536 d6fcb475c2710027"
+      },
+      {
+        "order": [
+          "portable",
+          "stock",
+          "automatic",
+          "fixed32"
+        ],
+        "cpu": {
+          "portable": 0.00014277402717391305,
+          "stock": 0.00015815086616541353,
+          "automatic": 0.00014076830254350735,
+          "fixed32": 0.0001502271616595136
+        },
+        "input_sha256": "fdbbd3a0ceb7c4afc74c4c84118f0d6ac398ef36c206d6aa426404eac8c0e241",
+        "receipt": "1536 8d71ceb412e00cca"
+      }
+    ],
+    "2:tiny_radix": [
+      {
+        "order": [
+          "automatic",
+          "portable",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "automatic": 0.00011049360778128286,
+          "portable": 0.00013261351893939394,
+          "fixed32": 0.00012580368578255676,
+          "stock": 0.00014483623862068966
+        },
+        "input_sha256": "50652961b1ff6ce8331e4ee86a28e07a233e8b876a708d3ddd829020e8630552",
+        "receipt": "1536 6a6e2ca862d21b64"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.00011692956729699667,
+          "automatic": 0.00011522194633077766,
+          "stock": 0.00013739101699346406,
+          "portable": 0.00011013079895287958
+        },
+        "input_sha256": "74aa2f16648e4dbab897041ce60c94f66baac271a1212fc043a6b057acd3f56a",
+        "receipt": "1536 a623d352bf374ee2"
+      },
+      {
+        "order": [
+          "stock",
+          "fixed32",
+          "automatic",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.00017897292844974445,
+          "fixed32": 0.0001287030698529412,
+          "automatic": 0.00012065921125143513,
+          "portable": 0.00011371806926406926
+        },
+        "input_sha256": "e8e8f72745399ddb44f7ddfa09164663986755fdff84b21ab5bc66ff107629a5",
+        "receipt": "1536 81222eb084f2c089"
+      },
+      {
+        "order": [
+          "stock",
+          "automatic",
+          "fixed32",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.00013084080099502488,
+          "automatic": 0.0001371557898172324,
+          "fixed32": 0.00012525794874851013,
+          "portable": 0.00011557858415841584
+        },
+        "input_sha256": "0c54b43198d70caa882044f17ca5c0c6f56f2b7c66f4f3e8fb06a59136d7cdce",
+        "receipt": "1536 c72fb8bac89ca28d"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.0001261685942376951,
+          "automatic": 0.00011399955856832972,
+          "stock": 0.00014706565966386554,
+          "portable": 0.00011587503858875412
+        },
+        "input_sha256": "e9a3589f8b08fc466b6002d5ca1aeb6ecec1c9f7df4e74fa97b0122ea4f223f7",
+        "receipt": "1536 0e7fa0904a0eef89"
+      },
+      {
+        "order": [
+          "fixed32",
+          "stock",
+          "portable",
+          "automatic"
+        ],
+        "cpu": {
+          "fixed32": 0.00012783256569343066,
+          "stock": 0.00013855581865965835,
+          "portable": 0.00013478980616174582,
+          "automatic": 0.00012004042694063928
+        },
+        "input_sha256": "5cbe4afefce8078bc18991e9758b4c5a63a357f7838d0e34f7d7fac9756b4604",
+        "receipt": "1536 8d73d59ea2c9658a"
+      },
+      {
+        "order": [
+          "fixed32",
+          "portable",
+          "stock",
+          "automatic"
+        ],
+        "cpu": {
+          "fixed32": 0.00018533189770723104,
+          "portable": 0.00012485408680142687,
+          "stock": 0.00013647522207792208,
+          "automatic": 0.00018453836028119508
+        },
+        "input_sha256": "9f6e734d004fc4b8af6a15de2b737525e5d0192f75c1b0fe335bac13879a822f",
+        "receipt": "1536 f9eb6915d3e904cd"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "portable",
+          "stock"
+        ],
+        "cpu": {
+          "fixed32": 0.00014502402068965517,
+          "automatic": 0.0001274741031553398,
+          "portable": 0.00019161509306569343,
+          "stock": 0.00023041301315789473
+        },
+        "input_sha256": "992ece48396717bce76e783c4b37c0f37ac34d06164f92862cc5dd5199c1f956",
+        "receipt": "1536 38e275dee69e8547"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "portable",
+          "stock"
+        ],
+        "cpu": {
+          "fixed32": 0.0001362647120622568,
+          "automatic": 0.00017924698122866894,
+          "portable": 0.00013948443559096946,
+          "stock": 0.00016545028301886793
+        },
+        "input_sha256": "9e07a1ba826cf7c8e0c00b0c8bb0c704f498992b21c87a7974c01810a53f49a0",
+        "receipt": "1536 7190883e68815a91"
+      }
+    ],
+    "2:wide_radix": [
+      {
+        "order": [
+          "portable",
+          "automatic",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "portable": 0.0009133570347826087,
+          "automatic": 0.0006827753376623377,
+          "fixed32": 0.0009941359905660378,
+          "stock": 0.0011748466222222223
+        },
+        "input_sha256": "b172b3e83c7aca89a8d46a87561842bc268b4e310b3b587732e090e3dba57598",
+        "receipt": "6912 6ae411cbbf5168ca"
+      },
+      {
+        "order": [
+          "portable",
+          "automatic",
+          "fixed32",
+          "stock"
+        ],
+        "cpu": {
+          "portable": 0.0007044757933333334,
+          "automatic": 0.0007531112928571428,
+          "fixed32": 0.0008557649430894309,
+          "stock": 0.0011462185217391305
+        },
+        "input_sha256": "04d2176de513082e06d7b0d1e5f8746d96eb42a00ff995cb03ecbed2667755d6",
+        "receipt": "6912 6895c93d698d7354"
+      },
+      {
+        "order": [
+          "stock",
+          "automatic",
+          "fixed32",
+          "portable"
+        ],
+        "cpu": {
+          "stock": 0.0011803655168539325,
+          "automatic": 0.0010100166826923077,
+          "fixed32": 0.0008540109593495935,
+          "portable": 0.0006720784649681528
+        },
+        "input_sha256": "bb50ce57a4e3c17fcce29ab7d14430ae3f1b8cc73ca1c67da99760c4381b037d",
+        "receipt": "6912 aaed76297018a254"
+      },
+      {
+        "order": [
+          "fixed32",
+          "stock",
+          "portable",
+          "automatic"
+        ],
+        "cpu": {
+          "fixed32": 0.000791534060150376,
+          "stock": 0.001119251755319149,
+          "portable": 0.0009403970892857143,
+          "automatic": 0.0007071775906040269
+        },
+        "input_sha256": "d388736cb0802b1e44fe7ff0633e113e840ec3723728538b6d3a1f30391dc6d4",
+        "receipt": "6912 b192db86f52c8974"
+      },
+      {
+        "order": [
+          "automatic",
+          "portable",
+          "stock",
+          "fixed32"
+        ],
+        "cpu": {
+          "automatic": 0.0007094884832214766,
+          "portable": 0.0006484053395061729,
+          "stock": 0.0010977920729166666,
+          "fixed32": 0.0007137385067567568
+        },
+        "input_sha256": "1425ae00145ac30fc0cd5656b7015332ab775e068c9dc065b9d5d096b02da02f",
+        "receipt": "6912 e4876f8f563cd3ea"
+      },
+      {
+        "order": [
+          "stock",
+          "portable",
+          "automatic",
+          "fixed32"
+        ],
+        "cpu": {
+          "stock": 0.001091566030612245,
+          "portable": 0.0006367851272727273,
+          "automatic": 0.0006487111049382716,
+          "fixed32": 0.0007731155588235294
+        },
+        "input_sha256": "5d9eb20658887e8ea6a142f29a5da97c273209c357fe52dc5734663ddad44d9e",
+        "receipt": "6912 0889198364c5145e"
+      },
+      {
+        "order": [
+          "automatic",
+          "fixed32",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "automatic": 0.000683487564935065,
+          "fixed32": 0.0008370989444444445,
+          "stock": 0.0011093710736842105,
+          "portable": 0.0008589015433070866
+        },
+        "input_sha256": "6f0ed3943bce6505ec8d9ddb2d87bfe402b0c0d98b29662d80e016e6db16118c",
+        "receipt": "6912 33dfd36c8dc089c2"
+      },
+      {
+        "order": [
+          "stock",
+          "automatic",
+          "portable",
+          "fixed32"
+        ],
+        "cpu": {
+          "stock": 0.00145024198630137,
+          "automatic": 0.0007294825763888889,
+          "portable": 0.0006537982670807454,
+          "fixed32": 0.0008300161811023622
+        },
+        "input_sha256": "22ce975ca4f58f405169195d07629b068fffb4492ee2c4155194d901cd27243d",
+        "receipt": "6912 82351369270046b2"
+      },
+      {
+        "order": [
+          "fixed32",
+          "automatic",
+          "stock",
+          "portable"
+        ],
+        "cpu": {
+          "fixed32": 0.0007611762753623189,
+          "automatic": 0.0006821101419354839,
+          "stock": 0.001062281707070707,
+          "portable": 0.0006288889820359281
+        },
+        "input_sha256": "3cae3f8a27b0badf63e9f7adb7be729f2ab7c079d8e849777a184241bfefc38d",
+        "receipt": "6912 d533260df6a5d1d0"
+      }
+    ]
+  }
+}
