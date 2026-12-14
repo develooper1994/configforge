@@ -11,6 +11,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
+                                     cf_error* err);
+#endif
+
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -225,6 +230,8 @@ int codec_check(int argc, char** argv) {
         }
         rc = codec_read(argv[a], as, ar, &blob, &c, &how);
         if (rc == 0) {
+            cf_bool ok;
+
             memset(&sink, 0, sizeof sink);
             sink.size         = sizeof sink;
             sink.begin_table  = keep_table;
@@ -234,7 +241,15 @@ int codec_check(int argc, char** argv) {
             sink.ctx          = ar;
             sink.reserve_text = lend_text;
             sink.reserve_work = lend_work;
-            if (cf_codec_decode(c, &blob, &sink, &err)) {
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+            if (strcmp(c->name, "json") == 0) {
+                ok = cfi_json_check_discard_text(&blob, &sink, &err);
+            } else
+#endif
+            {
+                ok = cf_codec_decode(c, &blob, &sink, &err);
+            }
+            if (ok) {
                 printf("%s: ok\n", argv[a]);
             } else {
                 printf("%s: %s\n", argv[a], err.message);

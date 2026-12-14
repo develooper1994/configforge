@@ -25,6 +25,13 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+#include "configforge/cf_encoding.h"
+/* The statically linked codec check tool is the only caller.
+ * It passes its discard-only sink, which still provides key scratch. */
+cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
+                                     cf_error* err);
+#endif
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
@@ -52,6 +59,9 @@ typedef struct js_scan {
     size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
     int                depth;
     cf_bool            json5;
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    cf_bool            discard_text;
+#endif
 } js_scan;
 
 #define JS_MAX_DEPTH CF_MAX_DEPTH
@@ -681,6 +691,13 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     if (n == (size_t)-1) {
         return CF_FALSE;
     }
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    if (s->discard_text) {
+        /* Grammar/escape/range checks have already run. The CLI sink
+           discards text values; keys still take the ordinary path. */
+        return CF_TRUE;
+    }
+#endif
     if (n >= sizeof local) {
         if (s->out->size <
                 offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
@@ -774,8 +791,12 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
 }
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
-                         cf_bool json5) {
+                         cf_bool json5, cf_bool discard_text) {
     js_scan s;
+
+#ifndef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    (void)discard_text;
+#endif
 
     s.p     = in->p + cf_blob_skip_bom(in);
     s.begin = in->p;
@@ -786,6 +807,9 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     s.err    = err;
     s.depth  = 0;
     s.json5  = json5;
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    s.discard_text = discard_text;
+#endif
     s.kbuf   = s.scratch;
     s.kcap   = sizeof s.scratch;
     s.klimit = cf_sink_key_limit(out);
@@ -813,11 +837,22 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
 }
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_FALSE);
+    return js_decode(in, out, err, CF_FALSE, CF_FALSE);
 }
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
+                                     cf_error* err) {
+    /* Match cf_codec_decode's whole-document UTF-8 error precedence. */
+    if (!cf_encoding_check(in->name, in->p, in->n, err)) {
+        return CF_FALSE;
+    }
+    return js_decode(in, out, err, CF_FALSE, CF_TRUE);
+}
+#endif
+
 static cf_bool json5_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_TRUE);
+    return js_decode(in, out, err, CF_TRUE, CF_FALSE);
 }
 
 #if CF_WITH_EMIT
