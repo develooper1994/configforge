@@ -1,0 +1,40 @@
+name: lanes evidence preview
+on:
+  push:
+    branches: [work/2.1.0-size-evidence]
+    paths:
+      - '.github/workflows/bench-lanes-preview.yml'
+      - 'evidence/2.1.0/lanes-history-preview/**'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: evidence
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'f74779ccee4a4ada01e7b74e91ede6dcbad031cb5'
+          persist-credentials: false
+          path: product
+      - name: Verify path and collect two independent receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C product rev-parse HEAD)" = 'f74779ccee4a4ada01e7b74e91ede6dcbad031cb5'
+          d="evidence/evidence/2.1.0/lanes-history-preview"
+          mkdir out
+          bash "$d/collect.sh" product out/run-a.json
+          bash "$d/collect.sh" product out/run-b.json
+          python3 "$d/verify_receipt.py" out/run-a.json
+          python3 "$d/receipt.py" compare out/run-a.json out/run-b.json | tee out/difference.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lanes-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out/*.json
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "profile": "lanes-ascii-4096-v1",
+  "case": {
+    "operation": "ascii_run",
+    "bytes": 4096,
+    "calls_per_sample": 32768
+  },
+  "product_sha": "f74779ccee4aada01e7b74e91ede6dcbad031cb5",
+  "utc": "2026-12-14T13:45:47.861968+00:00",
+  "run_id": null,
+  "cohort": {
+    "arch": "x86_64",
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+    "flags": "-std=c89 -O2 -Wall -Wextra -Werror",
+    "probe_sha256": "6a55bd4012b0a8fa2b167cdb3d6ab9afd8c3edc87671c56bd69269e0cdc9b18d",
+    "runner": "local"
+  },
+  "proof": {
+    "requested": "swar",
+    "resolved": "swar64",
+    "observed": "ascii_word_loop",
+    "word_loop_hits": 159744,
+    "scalar_only_request_rc": 77
+  },
+  "samples": {
+    "scalar_ms": [
+      40.809,
+      41.923,
+      50.818,
+      46.0,
+      46.856,
+      49.506,
+      47.342,
+      78.875,
+      43.135,
+      44.33,
+      40.244
+    ],
+    "swar_ms": [
+      7.867,
+      8.09,
+      8.855,
+      8.605,
+      7.566,
+      7.095,
+      7.969,
+      6.5,
+      8.732,
+      8.009,
+      8.296
+    ]
+  }
+}

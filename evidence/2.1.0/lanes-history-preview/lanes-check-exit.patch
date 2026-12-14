@@ -1,0 +1,54 @@
+diff --git a/bench/lanes.c b/bench/lanes.c
+index 5cf6b0ef..cf90e778 100644
+--- a/bench/lanes.c
++++ b/bench/lanes.c
+@@ -105,12 +105,12 @@ static int agree(const lanes_ops* a, const lanes_ops* b, const kase* k) {
+     return 1;
+ }
+ 
+-static void report(const lanes_ops* ref, const lanes_ops* swar, const kase* k) {
++static int report(const lanes_ops* ref, const lanes_ops* swar, const kase* k) {
+     size_t s;
+ 
+     if (!agree(ref, swar, k)) {
+         printf("%-11s %-26s  DIFFER\n", k->op, k->what);
+-        return;
++        return 0;
+     }
+     printf("%-11s %-26s", k->op, k->what);
+     for (s = 0; s < SPANS; ++s) {
+@@ -121,6 +121,7 @@ static void report(const lanes_ops* ref, const lanes_ops* swar, const kase* k) {
+     }
+     printf("   (scalar %.0f MB/s at %lu)\n", rate(ref, k, g_spans[SPANS - 1]) / 1e6,
+            (unsigned long)g_spans[SPANS - 1]);
++    return 1;
+ }
+ 
+ /* Text that a JSON string or a blank scan runs through: letters and
+@@ -167,7 +168,7 @@ int run_lanes(int argc, char** argv) {
+     unsigned char    json[3], blanks[4];
+     kase             cases[16];
+     size_t           nc = 0, i, s;
+-    int              j, any = 0;
++    int              j, any = 0, all_agree = 1;
+ 
+     if (text == NULL || cnt == NULL || ctl == NULL || u0 == NULL || u1 == NULL ||
+         u2 == NULL) {
+@@ -279,7 +280,9 @@ int run_lanes(int argc, char** argv) {
+             }
+         }
+         if (want) {
+-            report(ref, swar, &cases[i]);
++            if (!report(ref, swar, &cases[i])) {
++                all_agree = 0;
++            }
+             any = 1;
+         }
+     }
+@@ -292,5 +295,5 @@ int run_lanes(int argc, char** argv) {
+     free(u0);
+     free(u1);
+     free(u2);
+-    return any ? 0 : 1;
++    return any && all_agree ? 0 : 1;
+ }
