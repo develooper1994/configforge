@@ -1,0 +1,57 @@
+=== short_text ===
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+ 44.74      0.17     0.17      161     1.06     1.06  scalar_utf8_valid
+ 18.42      0.24     0.07  1127000     0.00     0.00  toml_string
+ 15.79      0.30     0.06 11750424     0.00     0.00  cf_text_utf8_decode
+  7.90      0.33     0.03      161     0.19     0.19  void std::__introsort_loop<__gnu_cxx::__normal_iterator<row*, std::vector<row, std::allocator<row> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<parse(std::basic_string_view<char, std::char_traits<char> >)::{lambda(row const&, row const&)#1}> >(__gnu_cxx::__normal_iterator<row*, std::vector<row, std::allocator<row> > >, __gnu_cxx::__normal_iterator<row*, std::vector<row, std::allocator<row> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<parse(std::basic_string_view<char, std::char_traits<char> >)::{lambda(row const&, row const&)#1}>)
+  2.63      0.34     0.01   563500     0.00     0.00  scalar(void*, char const*, unsigned long, cf_value const*, int, cf_loc const*)
+  2.63      0.35     0.01   561085     0.00     0.00  reserve_text(void*, unsigned long)
+  2.63      0.36     0.01     2093     0.00     0.00  void std::vector<row, std::allocator<row> >::_M_realloc_append<row>(row&&)
+  2.63      0.37     0.01      161     0.06     0.99  toml_keyval
+  2.63      0.38     0.01                             _init
+  0.00      0.38     0.00  2817500     0.00     0.00  cf_text_blanks
+  0.00      0.38     0.00  1127161     0.00     0.00  toml_emit_end
+  0.00      0.38     0.00   563661     0.00     0.00  cf_text_skip
+  0.00      0.38     0.00   563500     0.00     0.00  cf_text_track_col
+=== large_ascii ===
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+ 90.05      1.81     1.81      966     1.87     1.87  toml_string
+  9.45      2.00     0.19      161     1.18     1.18  scalar_utf8_valid
+  0.50      2.01     0.01  2097176     0.00     0.00  std::istreambuf_iterator<char, std::char_traits<char> >::_M_get() const
+  0.00      2.01     0.00     3220     0.00     0.00  cf_text_blanks
+  0.00      2.01     0.00     1610     0.00     0.00  toml_emit_end
+  0.00      2.01     0.00      966     0.00     0.00  reserve_work(void*, unsigned long)
+  0.00      2.01     0.00      966     0.00     0.00  cf_text_skip
+  0.00      2.01     0.00      644     0.00     0.00  cf_cmp_ascii_ci
+  0.00      2.01     0.00      644     0.00     0.00  cf_text_track_col
+  0.00      2.01     0.00      644     0.00     0.00  cf_text_track_line
+  0.00      2.01     0.00      644     0.00     0.00  toml_end_of_line
+  0.00      2.01     0.00      644     0.00     0.00  toml_key
+  0.00      2.01     0.00      644     0.00     0.00  toml_room
+=== wide_radix ===
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  us/call  us/call  name    
+ 25.00      0.03     0.03  1030561     0.03     0.03  toml_emit_end
+ 25.00      0.06     0.03   515200     0.06     0.10  toml_value
+ 25.00      0.09     0.03   512785     0.06     0.06  reserve_text(void*, unsigned long)
+  8.33      0.10     0.01 19915056     0.00     0.00  cf_text_hex_value
+  8.33      0.11     0.01     2093     4.78     4.78  void std::vector<row, std::allocator<row> >::_M_realloc_append<row>(row&&)
+  8.33      0.12     0.01      161    62.11    62.11  void std::__introsort_loop<__gnu_cxx::__normal_iterator<row*, std::vector<row, std::allocator<row> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<parse(std::basic_string_view<char, std::char_traits<char> >)::{lambda(row const&, row const&)#1}> >(__gnu_cxx::__normal_iterator<row*, std::vector<row, std::allocator<row> > >, __gnu_cxx::__normal_iterator<row*, std::vector<row, std::allocator<row> > >, long, __gnu_cxx::__ops::_Iter_comp_iter<parse(std::basic_string_view<char, std::char_traits<char> >)::{lambda(row const&, row const&)#1}>)
+  0.00      0.12     0.00  2576000     0.00     0.00  cf_text_blanks
+  0.00      0.12     0.00   515361     0.00     0.00  cf_text_skip
+  0.00      0.12     0.00   515200     0.00     0.02  scalar(void*, char const*, unsigned long, cf_value const*, int, cf_loc const*)
+  0.00      0.12     0.00   515200     0.00     0.00  cf_text_track_col
+  0.00      0.12     0.00   515200     0.00     0.00  cf_text_track_line
+  0.00      0.12     0.00   515200     0.00     0.00  cf_value_int
+  0.00      0.12     0.00   515200     0.00     0.02  toml_emit_scalar

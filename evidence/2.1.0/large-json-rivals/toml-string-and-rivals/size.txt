@@ -1,0 +1,4 @@
+   text	   data	    bss	    dec	    hex	filename
+ 234302	   6440	    568	 241310	  3ae9e	../ordered/configforge
+ 234374	   6440	    568	 241382	  3aee6	../ordered/cf_copy
+ 235142	   6440	    568	 242150	  3b1e6	../ordered/cf_word

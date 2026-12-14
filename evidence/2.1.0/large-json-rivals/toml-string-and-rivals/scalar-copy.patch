@@ -1,0 +1,26 @@
+--- a/lib/serialize/src/toml.c
++++ b/lib/serialize/src/toml.c
+@@ -1481,11 +1481,18 @@
+                                     "no room to decode a TOML string");
+             }
+         }
+-        /* The second pass reads the same lines again. */
+-        s->p  = start;
+-        s->tr = tr;
+-        if (toml_string(s, text, n + 1, CF_TRUE) == (size_t)-1) {
+-            return CF_FALSE;
++        /* Single-line strings have only two delimiters and every basic
++           escape shrinks. Equal lengths prove no bytes need decoding.
++           Multiline strings and escapes keep the original second pass. */
++        if (n == (size_t)(s->p - start) - 2u) {
++            memmove(text, start + 1, n);
++            text[n] = '\0';
++        } else {
++            s->p  = start;
++            s->tr = tr;
++            if (toml_string(s, text, n + 1, CF_TRUE) == (size_t)-1) {
++                return CF_FALSE;
++            }
+         }
+         cf_value_text(&v, text, n);
+         return toml_emit_scalar(s, name, nlen, &v, CF_FALSE, &at, start)
