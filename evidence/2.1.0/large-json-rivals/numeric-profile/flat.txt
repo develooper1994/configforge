@@ -1,0 +1,14 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  Ts/call  Ts/call  name    
+ 60.28      0.88     0.88                             cf_text_to_f64
+ 26.03      1.26     0.38                             big_mul_u32.constprop.0
+  4.11      1.32     0.06                             big_shl
+  3.42      1.37     0.05                             js_value
+  2.74      1.41     0.04                             big_add
+  1.37      1.43     0.02                             cf_port_description
+  0.68      1.44     0.01                             cf_text_skip
+  0.68      1.45     0.01                             cf_value_real
+  0.68      1.46     0.01                             unit_number
