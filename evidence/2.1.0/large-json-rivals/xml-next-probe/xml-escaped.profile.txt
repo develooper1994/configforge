@@ -1,0 +1,32 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  us/call  us/call  name    
+ 20.59      0.07     0.07  4998121     0.01     0.01  xml_slot_of
+ 17.65      0.13     0.06                             xml_emit_text
+ 11.77      0.17     0.04  1377500     0.03     0.04  scalar(void*, char const*, unsigned long, cf_value const*, int, cf_loc const*)
+ 11.77      0.21     0.04                             xml_scan_end
+  8.82      0.24     0.03     4959     6.05     6.05  alloc(void*, unsigned long)
+  7.35      0.27     0.03                             xml_scan_text
+  5.88      0.29     0.02     7163     2.79     2.79  void std::vector<std::pair<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, std::allocator<std::pair<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >::_M_realloc_append<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >(std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >&&)
+  5.88      0.31     0.02                             _init
+  2.94      0.32     0.01                             xml_emit_end
+  2.94      0.33     0.01                             xml_emit_start
+  2.94      0.34     0.01                             xml_scan_start
+  1.47      0.34     0.01                             cf_yaml_parse
+  0.00      0.34     0.00  4998121     0.00     0.00  cf_text_hash
+  0.00      0.34     0.00  1377500     0.00     0.00  cf_value_text
+  0.00      0.34     0.00  1377500     0.00     0.06  xml_remember
+  0.00      0.34     0.00     3306     0.00     0.00  cf_cmp_ascii_ci
+  0.00      0.34     0.00     1102     0.00     0.00  xml_run
+  0.00      0.34     0.00      551     0.00     0.00  end(void*)
+  0.00      0.34     0.00      551     0.00     0.00  root(void*, char const*, unsigned long)
+  0.00      0.34     0.00      551     0.00     0.00  std::vector<std::pair<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >, std::allocator<std::pair<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > >::~vector()
+  0.00      0.34     0.00      551     0.00     0.00  cf_blob_mem
+  0.00      0.34     0.00      551     0.00     0.00  cf_codec_by_name
+  0.00      0.34     0.00      551     0.00     0.00  cf_codec_decode
+  0.00      0.34     0.00      551     0.00     0.00  cf_error_clear
+  0.00      0.34     0.00      551     0.00     0.00  cf_text_seed
+  0.00      0.34     0.00      551     0.00     0.00  xml_decode
+  0.00      0.34     0.00        2     0.00     0.00  std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::basic_string<std::allocator<char> >(char const*, std::allocator<char> const&)
