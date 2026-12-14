@@ -10,6 +10,22 @@
 | TOML, aynı 2 MiB girdide toml++ | Deney 2,43 ms / 7.060 KiB; toml++ 0,78 ms / 8.936 KiB. Rakip bu girdide daha hızlı, bizim deney daha az bellek kullandı. | Tek iş yükü; tüm TOML için sonuç değil. |
 | YAML, CBOR, XML, JSON5, INI, Java Properties ve TLV | Adaylar, yayınlar ve eşdeğer iş ölçütleri aşağıda. | Bu sayfada henüz rakip hız puanı yok. |
 
+## Rakipler kim?
+
+Aday listeye girmek hız puanı almak değildir. Yalnızca **aynı girdiyi doğrulayıp aynı çıktıyı üreten** koşular karşılaştırma tablosuna girer.
+
+| Format | İlk kıyaslanacak rakipler |
+| --- | --- |
+| JSON | [simdjson](https://github.com/simdjson/simdjson), [yyjson](https://github.com/ibireme/yyjson), [RapidJSON](https://github.com/Tencent/rapidjson) |
+| JSON5 | [json5cpp](https://github.com/mqnc/json5cpp), [JSON5 referansı](https://github.com/json5/json5), [pyjson5](https://github.com/Kijewski/pyjson5) |
+| TOML | [toml++](https://github.com/marzer/tomlplusplus) ve [toml11](https://github.com/ToruNiina/toml11) ölçüldü. [toml-rs](https://github.com/toml-rs/toml) ayrı bir aday. |
+| YAML | [LibYAML](https://github.com/yaml/libyaml) ve [libfyaml](https://github.com/pantoniou/libfyaml), ConfigForge içindeki iki alternatif okuyucu. [rapidyaml](https://github.com/biojppm/rapidyaml) bağımsız rakip. |
+| XML | [libxml2](https://gitlab.gnome.org/GNOME/libxml2), [pugixml](https://pugixml.org/), [yxml](https://dev.yorhel.nl/yxml). [Expat](https://github.com/libexpat/libexpat), kendi altyapı referansımız. |
+| CBOR | [TinyCBOR](https://github.com/intel/tinycbor), [QCBOR](https://github.com/laurencelundblade/QCBOR), [libcbor](https://github.com/PJK/libcbor) |
+| INI | [inih](https://github.com/benhoyt/inih), [iniparser](https://github.com/ndevilla/iniparser), [SimpleIni](https://github.com/brofield/simpleini) |
+| Java Properties | [OpenJDK](https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/util/Properties.java), [javaproperties](https://docs.rs/javaproperties/latest/javaproperties/), [Apache Commons Configuration](https://commons.apache.org/proper/commons-configuration/userguide/howto_properties.html) |
+| TLV | Rakip ancak birebir aynı ikili düzeni okursa geçerli; ilk kıyas o düzene özel referans okuyucuyla. |
+
 ## Kodu ve ham veriyi aç
 
 - **[JSON ölçümleri ve yeniden çalıştırma](evidence/2.1.0/large-json-rivals/string-path/README.md)** · [İlk tur](evidence/2.1.0/large-json-rivals/string-path/trial-a.jsonl) · [İkinci tur](evidence/2.1.0/large-json-rivals/string-path/trial-b.jsonl) · [Bağımsız scalar doğrulaması](evidence/2.1.0/large-json-rivals/string-path/holdout-memmove.jsonl).
