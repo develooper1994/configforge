@@ -33,6 +33,20 @@ def invocations(work, split):
             ["convert", toml, "--to", "json", "--strict", "--compact"],
             ["convert", js, "--to", "toml", "--strict"]]
 
+ARCHIVED = {
+    "train": ["examples/recipes/app.toml", "examples/recipes/app.yaml",
+              "examples/c/flags/features.ini"],
+    "heldout": ["examples/c/layers/app.toml", "examples/c/layers/conf.d/10-site.ini",
+                "tests/codec/data/u16le.utf8.json"],
+}
+
+
+def archive_commands(src, split):
+    paths = [src / p for p in ARCHIVED[split]]
+    return [["check", *(str(p) for p in paths)],
+            ["convert", str(paths[0 if split == "heldout" else 1]), "--to", "json",
+             "--strict", "--compact"]]
+
 
 def timing(path, args):
     before = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -55,11 +69,16 @@ def main():
     p.add_argument("work", type=Path)
     p.add_argument("baseline", type=Path)
     p.add_argument("--candidate", type=Path)
+    p.add_argument("--source", required=True, type=Path)
     args = p.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
+    source = args.source.resolve()
+    archive_hashes = {k: {f: digest(source / f) for f in paths} for k, paths in ARCHIVED.items()}
+    if set(archive_hashes["train"].values()) & set(archive_hashes["heldout"].values()):
+        raise ValueError("exact archive file content overlaps")
     if args.mode == "train":
         synthetic(args.work, "train", 480, 24680)
-        for cmd in invocations(args.work, "train"):
+        for cmd in invocations(args.work, "train") + archive_commands(source, "train"):
             for _ in range(5):
                 timing(args.baseline.resolve(), cmd)
         return
@@ -71,7 +90,7 @@ def main():
     rng = random.Random(717)
     bins = {"lto":args.baseline.resolve(), "pgo_lto":args.candidate.resolve()}
     measurements = []
-    for cmd in invocations(args.work, "heldout"):
+    for ordinal, cmd in enumerate(invocations(args.work, "heldout") + archive_commands(source, "heldout")):
         result = {}
         for name, path in bins.items():
             run = subprocess.run([str(path), *cmd], capture_output=True, check=True, timeout=25)
@@ -84,13 +103,13 @@ def main():
             rng.shuffle(order)
             for name in order:
                 samples[name].append(timing(bins[name], cmd))
-        measurements.append(dict(action=cmd[0], format=("check" if cmd[0] == "check" else cmd[3]),
+        measurements.append(dict(corpus="generated" if ordinal<3 else "archive",action=cmd[0], format=("check" if cmd[0] == "check" else cmd[3]),
                                  heldout_stdout_hash=hashlib.sha256(result["lto"][0]).hexdigest(),
                                  timings={name:dict(median_wall_ms=round(statistics.median(w for w,c in s),3),
                                                     median_cpu_ms=round(statistics.median(c for w,c in s),3))
                                           for name,s in samples.items()}))
     print(json.dumps(dict(executables={n:dict(bytes=f.stat().st_size,sha256=digest(f)) for n,f in bins.items()},
-                          cases=measurements, repetitions_per_case=21, provider_requests=0),indent=2))
+                          cases=measurements, archive_hashes=archive_hashes, repetitions_per_case=21, provider_requests=0),indent=2))
 
 
 if __name__ == "__main__":

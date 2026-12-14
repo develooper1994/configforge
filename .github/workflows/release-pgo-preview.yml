@@ -58,8 +58,8 @@ jobs:
           }
           compile generate
           mkdir "$work/raw"
-          LLVM_PROFILE_FILE="$work/raw/codec-%p.profraw" python3 "$lab/pilot.py" train "$work/data" "$work/generate/tools/bin/configforge-codec"
-          test "$(find "$work/raw" -type f -name '*.profraw' | wc -l)" -eq 15
+          LLVM_PROFILE_FILE="$work/raw/codec-%p.profraw" python3 "$lab/pilot.py" train "$work/data" "$work/generate/tools/bin/configforge-codec" --source "$src"
+          test "$(find "$work/raw" -type f -name '*.profraw' | wc -l)" -eq 25
           "$profdata" merge -o "$work/codec.profdata" "$work/raw/"*.profraw
           test -s "$work/codec.profdata"
           "$profdata" show "$work/codec.profdata" > "$report/profile-summary.txt"
@@ -68,7 +68,7 @@ jobs:
           for mode in baseline use; do
             strip -o "$work/$mode-codec" "$work/$mode/tools/bin/configforge-codec"
           done
-          python3 "$lab/pilot.py" compare "$work/data" "$work/baseline-codec" --candidate "$work/use-codec" | tee "$report/metrics.json"
+          python3 "$lab/pilot.py" compare "$work/data" "$work/baseline-codec" --candidate "$work/use-codec" --source "$src" | tee "$report/metrics.json"
           test -z "$(git -C "$src" status --porcelain)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
