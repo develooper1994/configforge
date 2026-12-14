@@ -383,32 +383,32 @@
 - order_end 588-608
 - order_text 610-613
 - order_work 615-618
-- has_array_headers 622-633
-- order_decode_toml 635-646
-- order_decode_leaf 651-655
-- flatten_ordered 660-700
-- enum fl_toml_route 702-707
-- flatten_toml_route 709-734
-- cfi_flatten_read 737-769
-- cf_flatten_decode 771-799
-- all_digits 837-848
-- seg_len 851-858
-- count_value 865-879
-- index_value 885-900
-- group_is_array 929-983
-- struct emit_ctx 985-988
-- included 990-998
-- any_included 1003-1012
-- run_end 1016-1031
-- fl_key_fail 1042-1050
-- too_deep 1052-1055
-- emit_group 1069-1096
-- emit_table 1098-1160
-- emit_array 1165-1218
-- cf_doc_emit 1220-1222
-- cf_doc_emit_where 1224-1243
-- cf_doc_emit 1247-1249
-- cf_doc_emit_where 1251-1259
+- has_array_headers 622-644
+- order_decode_toml 646-657
+- order_decode_leaf 662-666
+- flatten_ordered 671-711
+- enum fl_toml_route 713-718
+- flatten_toml_route 720-745
+- cfi_flatten_read 748-780
+- cf_flatten_decode 782-810
+- all_digits 848-859
+- seg_len 862-869
+- count_value 876-890
+- index_value 896-911
+- group_is_array 940-994
+- struct emit_ctx 996-999
+- included 1001-1009
+- any_included 1014-1023
+- run_end 1027-1042
+- fl_key_fail 1053-1061
+- too_deep 1063-1066
+- emit_group 1080-1107
+- emit_table 1109-1171
+- emit_array 1176-1229
+- cf_doc_emit 1231-1233
+- cf_doc_emit_where 1235-1254
+- cf_doc_emit 1258-1260
+- cf_doc_emit_where 1262-1270
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -1986,37 +1986,37 @@
 - toml_array 1298-1351
 - toml_inline_table 1356-1412
 - toml_value 1414-1494
-- toml_has_tables 1519-1533
-- toml_plan_room 1536-1570
-- toml_plan_append 1574-1588
-- toml_plan_add 1596-1637
-- toml_plan_init 1640-1659
-- toml_plan_order 1663-1708
-- toml_track_reset 1711-1718
-- toml_close_to 1730-1764
-- toml_push 1766-1806
-- toml_header 1808-1900
-- toml_lines 1903-1922
-- toml_read 1926-1969
-- toml_dry_open 1972-1977
-- toml_dry_scalar 1979-1988
-- toml_dry_end 1990-1993
-- toml_plan 2001-2031
-- toml_decode_scan 2033-2077
-- cfi_toml_decode_ordered 2079-2085
-- cfi_toml_decode_include 2090-2102
-- toml_decode 2104-2106
-- struct toml_enc 2126-2138
-- typedef toml_enc_fits 2141
-- toml_quote 2154-2169
-- toml_compact 2171-2173
-- toml_enc_lead 2178-2205
-- toml_enc_open_inline 2207-2220
-- toml_enc_table 2222-2250
-- toml_enc_array 2252-2254
-- toml_enc_scalar 2256-2297
-- toml_enc_end 2299-2320
-- toml_encoder 2322-2337
+- toml_has_tables 1519-1538
+- toml_plan_room 1541-1575
+- toml_plan_append 1579-1593
+- toml_plan_add 1601-1642
+- toml_plan_init 1645-1664
+- toml_plan_order 1668-1713
+- toml_track_reset 1716-1723
+- toml_close_to 1735-1769
+- toml_push 1771-1811
+- toml_header 1813-1905
+- toml_lines 1908-1927
+- toml_read 1931-1974
+- toml_dry_open 1977-1982
+- toml_dry_scalar 1984-1993
+- toml_dry_end 1995-1998
+- toml_plan 2006-2036
+- toml_decode_scan 2038-2084
+- cfi_toml_decode_ordered 2086-2092
+- cfi_toml_decode_include 2097-2109
+- toml_decode 2111-2113
+- struct toml_enc 2133-2145
+- typedef toml_enc_fits 2148
+- toml_quote 2161-2176
+- toml_compact 2178-2180
+- toml_enc_lead 2185-2212
+- toml_enc_open_inline 2214-2227
+- toml_enc_table 2229-2257
+- toml_enc_array 2259-2261
+- toml_enc_scalar 2263-2304
+- toml_enc_end 2306-2327
+- toml_encoder 2329-2344
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
