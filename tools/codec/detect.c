@@ -13,7 +13,7 @@
 
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
 cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
-                                     cf_error* err);
+                                    cf_error* err);
 #endif
 
 #ifdef _WIN32

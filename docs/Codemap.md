@@ -1847,42 +1847,43 @@
 - ini_enc_end 704-714
 - ini_encoder 716-732
 `lib/serialize/src/json.c`
-- struct js_scan 41-55
-- js_loc 62-66
-- js_fail 68-73
-- js_space 76-84
-- js_hex 87-100
-- js_too_long 107-109
-- js_put 111-121
-- js_put_cp 123-128
-- js_escape 148-192
-- js_string 197-251
-- js5_is_id 256-265
-- js5_name 268-309
-- js_number_value 316-342
-- js_number 344-398
-- js5_hex 402-441
-- js5_number 447-510
-- js_between 517-553
-- js_member_name 559-589
-- js_object 591-642
-- js_array 644-671
-- js_text 674-713
-- js_value 715-774
-- js_decode 776-813
-- json_decode 815-817
-- json5_decode 819-821
-- struct js_enc 829-838
-- typedef js_enc_fits 841
-- js_indent 847-856
-- js_sep 858-866
-- js_name 868-873
-- js_enc_open 875-895
-- js_enc_table 897-907
-- js_enc_array 909-911
-- js_enc_scalar 913-941
-- js_enc_end 943-962
-- json_encoder 964-981
+- struct js_scan 48-65
+- js_loc 72-76
+- js_fail 78-83
+- js_space 86-94
+- js_hex 97-110
+- js_too_long 117-119
+- js_put 121-131
+- js_put_cp 133-138
+- js_escape 158-202
+- js_string 207-261
+- js5_is_id 266-275
+- js5_name 278-319
+- js_number_value 326-352
+- js_number 354-408
+- js5_hex 412-451
+- js5_number 457-520
+- js_between 527-563
+- js_member_name 569-599
+- js_object 601-652
+- js_array 654-681
+- js_text 684-730
+- js_value 732-791
+- js_decode 793-837
+- json_decode 839-841
+- cfi_json_check_discard_text 844-851
+- json5_decode 854-856
+- struct js_enc 864-873
+- typedef js_enc_fits 876
+- js_indent 882-891
+- js_sep 893-901
+- js_name 903-908
+- js_enc_open 910-930
+- js_enc_table 932-942
+- js_enc_array 944-946
+- js_enc_scalar 948-976
+- js_enc_end 978-997
+- json_encoder 999-1016
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -2302,16 +2303,16 @@
 - struct cv_finding 31-35
 - struct cv_result 37-42
 `tools/codec/detect.c`
-- read_stdin 24-56
-- codec_named 58-75
-- codec_read 77-125
-- codec_detect 127-150
-- keep_table 155-160
-- keep_scalar 162-171
-- keep_end 173-176
-- lend_text 178-180
-- lend_work 182-184
-- codec_check 186-252
+- read_stdin 29-61
+- codec_named 63-80
+- codec_read 82-130
+- codec_detect 132-155
+- keep_table 160-165
+- keep_scalar 167-176
+- keep_end 178-181
+- lend_text 183-185
+- lend_work 187-189
+- codec_check 191-267
 `tools/codec/dump.c`
 - struct dp_frame 30-35
 - struct dp_ctx 37-46

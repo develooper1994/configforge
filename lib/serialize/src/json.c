@@ -30,7 +30,7 @@
 /* The statically linked codec check tool is the only caller.
  * It passes its discard-only sink, which still provides key scratch. */
 cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
-                                     cf_error* err);
+                                    cf_error* err);
 #endif
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
@@ -60,7 +60,7 @@ typedef struct js_scan {
     int                depth;
     cf_bool            json5;
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-    cf_bool            discard_text;
+    cf_bool discard_text;
 #endif
 } js_scan;
 
@@ -803,10 +803,10 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     s.end   = in->p + in->n;
     s.file  = (in->name != NULL) ? in->name : json5 ? "<json5>" : "<json>";
     cf_text_track_init(&s.tr, s.p);
-    s.out    = out;
-    s.err    = err;
-    s.depth  = 0;
-    s.json5  = json5;
+    s.out   = out;
+    s.err   = err;
+    s.depth = 0;
+    s.json5 = json5;
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     s.discard_text = discard_text;
 #endif
@@ -842,7 +842,7 @@ static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
 cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
-                                     cf_error* err) {
+                                    cf_error* err) {
     /* Match cf_codec_decode's whole-document UTF-8 error precedence. */
     if (!cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
