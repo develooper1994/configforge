@@ -340,6 +340,46 @@ treating a skipped benchmark as success. Report trends first; make a new
 metric blocking only after repeatability is proved and the project
 accepts the gate explicitly.
 
+
+#### Operation inventory and actual backend status
+
+As of the pre-2.1.0 product candidate, `lanes_built()` returns scalar
+and the native-width SWAR table if compiled; CPU feature detection is
+not a built SIMD implementation. `lanes_by_isa()` selects only scalar or
+the compiled word table. SWAR's retained word implementations are
+`find_byte`, `find_lt`, `ascii_run` and `count_byte`; distinguish
+table operations that delegate to scalar, including the present
+`find_any` and `utf8_valid`. The production text reader uses the
+scalar UTF-8 table today. The native EPYC SIMD prototypes and the
+hosted SWAR ASCII execution receipt do not establish product vector
+dispatch or a native NEON result. The separate build switch for
+runtime selection is still proposed.
+
+Use a stable operation ID, its input distribution, semantic oracle,
+and an explicit implementation/measurement state. Track a native result,
+a cross-build, an unavailable mode, and a scalar fallback separately.
+Extend the existing history instead of inventing another permanent
+store. Not every row is implemented or scheduled in CI today.
+
+| Tier | Separate operations to track |
+| --- | --- |
+| Primitive | Byte/set/class search, line break and whitespace runs, escaped/quote delimiters, ASCII prefix, UTF-8 prefix validation, byte counting and digits-to-value (including digits8). Test hit at start/middle/end/miss, every tail and alignment, and sparse/dense matches. |
+| Token | Key and plain/escaped/multilingual string scan, unescape and copy, integer and real extraction, comments, BOM and newline tracking. Retain error offsets and numeric behavior. |
+| Codec | Format detection, read/transcode, strict check, event decode, value materialization, emit and conversion. Keep format/read/write capabilities separately; test same-format and cross-format only where supported, and count lossy or refused conversions separately. |
+| CLI | Cold one-file startup, warm file, ordered tiny batches, manifest candidate, large input, valid/mixed-error batches; separate filesystem/open/read overhead from decoder work. |
+| Resolver | Snapshot build and merge, source/key precedence, typed lookup success/miss, bulk lookups, provenance/why, generated reports/schema, and rollback on failure. Separate build cost from query latency and memory retained by a snapshot. |
+| Refresh and packaging | Unchanged source check, reload one/all sources, readers during reload, load/unload and cleanup, fixed budget exhaustion, binary text/data/stripped/pkg size, heap/peak RSS/stack. Compare hosted and constrained profiles separately. |
+
+Acceptance toward 2.4.0: retain a smaller improvement when repeatable,
+semantically equivalent and within each target's resource budget. The
+20% competitor goal is a research target, not a merge threshold or a
+reason to skip smaller wins. Check dispatch-off code removal, one
+immutable backend selection per context, and native x86-64/AArch64
+before enabling a vector in shipped builds. If a vector or optimized
+operation cannot meet its semantic and resource conditions, keep scalar
+as the verified fallback. Draft #258 is a JSON check optimization,
+not proof of SIMD infrastructure. 2.1.0 remains independent.
+
 ---
 
 ## After P-3: what else is weighed, by the same rule
