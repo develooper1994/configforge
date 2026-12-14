@@ -1,0 +1,12 @@
+265056 shared-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255330	   1560	 160040	 416930	  65ca2	shared-mem-stripped
+265056 cursor-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255498	   1560	 160040	 417098	  65d4a	cursor-mem-stripped
+265056 exponent-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255498	   1560	 160040	 417098	  65d4a	exponent-mem-stripped
+265056 merged-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255562	   1560	 160040	 417162	  65d8a	merged-mem-stripped

@@ -107,3 +107,16 @@ also cannot replace the current reference (buffered long loses).
 Retain the tested shared/combined/array-cursor references for their
 specific lanes. No product change; no repeat of this same split
 without a different mechanism.
+
+## Profile-first exponent/cursor combination
+
+[Optimized stage samples and factorial comparison](../numeric-stage-fusion/README.md).
+Short shared reads spent 43–48% of sampled positions in mantissa,
+grammar and exponent, ~12–13% in exact conversion. A bounded single-pass
+exponent fused with the structural cursor gave medium-case CPU
+medians ~6% below cursor alone in two fresh panels, but intervals
+cross parity; formatted CPU went +0.77/+4.05%. Exponent alone did
+not establish a win, 26,140 exact receipts matched. Preserve earlier
+winners and reject the fusion as a general default. Avoid reiterating
+the same arithmetic; a new architecture must show less real scanning
+or data movement while retaining all exact diagnostics and events.
