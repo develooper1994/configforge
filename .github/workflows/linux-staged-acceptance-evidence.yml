@@ -2,6 +2,7 @@ name: Linux staged acceptance evidence
 on:
   push:
     branches: [work/acceptance-2.1.0-linux]
+    paths: ['.github/workflows/linux-staged-acceptance-evidence.yml']
 
 permissions:
   contents: read
@@ -11,24 +12,25 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
-      - name: Check out the immutable release-candidate snapshot
+      - name: Check out the evidence wrapper
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          fetch-depth: 0
           persist-credentials: false
       - name: Install standard Linux acceptance prerequisites
-        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y cppcheck locales ninja-build
           sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8
-      - name: Run the Plan's staged five profiles
+      - name: Run the Plan's exact staged five profiles
         shell: bash
         run: |
           set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/cf-product" 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          cd "$RUNNER_TEMP/cf-product"
           git add -A
-          test "$(git rev-parse HEAD)" = 9ff0cb65ed6bf564145fa44671e2b975c3cad987
-          test "$(git write-tree)" = 0f6803f829adffbfb889a03c57d7b76208baf4bf
+          test "$(git rev-parse HEAD)" = 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          test "$(git write-tree)" = '3b3151ed7df2b0fd3586b40c976d34516e95158c'
           test -z "$(git status --porcelain)"
           gcc --version
           cppcheck --version
