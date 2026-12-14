@@ -1,0 +1,12 @@
+long-15-19 digits 77.356120 2db33396ae330da8 0 digit8_hits=0
+long-15-19 simd 27.924479 2db33396ae330da8 0 digit8_hits=9825
+long-15-19 simdswar 39.519206 2db33396ae330da8 0 digit8_hits=9825
+long-15-19 simdbounded 41.119954 2db33396ae330da8 0 digit8_hits=0
+long-41-110 digits 237.757324 d283382454f3f9c4 0 digit8_hits=40822
+long-41-110 simd 183.489421 d283382454f3f9c4 0 digit8_hits=54708
+long-41-110 simdswar 269.571126 d283382454f3f9c4 0 digit8_hits=54708
+long-41-110 simdbounded 177.909505 d283382454f3f9c4 0 digit8_hits=0
+mixed digits 171.787109 afc59ff896f35600 0 digit8_hits=8035
+mixed simd 112.319336 afc59ff896f35600 0 digit8_hits=18314
+mixed simdswar 146.856934 afc59ff896f35600 0 digit8_hits=18314
+mixed simdbounded 122.290365 afc59ff896f35600 0 digit8_hits=0

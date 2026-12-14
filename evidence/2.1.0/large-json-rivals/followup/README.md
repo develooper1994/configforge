@@ -1,5 +1,7 @@
 # Large JSON follow-up: rival techniques, exact math, and remaining gaps
 
+**Numeric correction:** The scratch wide/compact bounds were wrong at full integer width. [Correction and audited remeasurement](../number-micro/README.md) supersede these numeric results for release decisions; historical observations below are retained.
+
 Scope: a scratch ConfigForge 2.4.0 research candidate, **not** a product
 branch, merge, default change or 2.1.0 gate. Follow the
 [previous setup and rival pins](../README.md) on the same x86-64 AMD EPYC
