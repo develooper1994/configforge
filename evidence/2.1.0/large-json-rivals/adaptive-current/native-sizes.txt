@@ -1,0 +1,6 @@
+   text	   data	    bss	    dec	    hex	filename
+ 276976	    936	    224	 278136	  43e78	prefix-codec
+prefix-stripped 288840
+   text	   data	    bss	    dec	    hex	filename
+ 278344	    936	    224	 279504	  443d0	hybrid-codec
+hybrid-stripped 288840
