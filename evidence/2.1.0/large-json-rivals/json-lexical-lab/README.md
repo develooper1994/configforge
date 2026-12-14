@@ -70,3 +70,6 @@ Benchmark AVX2, scalar and simdjson doing equivalent validation on
 pinned versions. Then use document-size and workload-specific cutoffs.
 Measure other formats and their own rivals after the JSON baseline is
 stable, rather than treating JSON numbers as a proxy for every codec.
+
+The intentionally mismatching digit receipt is a check of the checker;
+it must exit nonzero with the expected diagnostic on every CI runner.
