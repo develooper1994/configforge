@@ -21,6 +21,7 @@
 
 #include "convert_core.h"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -735,7 +736,14 @@ static cf_bool cv_run(const cf_codec* c, cv_node* root, cv_check* check, cf_sink
         return CF_FALSE;
     }
     if (encode_flags != 0u) {
-        ((cf_encoder_head*)state.b)->flags |= encode_flags;
+        unsigned flags;
+        char* slot = state.b + offsetof(cf_encoder_head, flags);
+
+        /* Access the common flag field without strengthening the alignment
+           of a char pointer, including on 32-bit Arm toolchains. */
+        (void)memcpy(&flags, slot, sizeof flags);
+        flags |= encode_flags;
+        (void)memcpy(slot, &flags, sizeof flags);
     }
     o.sink  = &sink;
     o.check = check;
