@@ -1,0 +1,19 @@
+305224 shared-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 293303	    936	    224	 294463	  47e3f	shared-stripped
+305224 unroll0-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 293303	    936	    224	 294463	  47e3f	unroll0-stripped
+305224 unroll4-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 293647	    936	    224	 294807	  47f97	unroll4-stripped
+305224 unroll8-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 293831	    936	    224	 294991	  4804f	unroll8-stripped
+88c00f7b31665533aa3a75c6ba841cd8226bb73fe774447859e065beb9b0e493  json-shared.c
+28b7ff96e9f3ec67f1e5717198ab16a987116dbac56bf7c546e1d8eb70a7819b  json-unroll0.c
+cac1ec411c91427451d9a5a9f47f0b4115da38337c857db958f9243f86944c44  json-unroll4.c
+d1ecc56e22919020a05ba1d8848591e9ef91eabd302675778f885c1472453cd6  json-unroll8.c
+ea25433262740f50bd12689314ea03126de6c90d3f9415b164890049cd5d7411  numeric-shared.c
+model name	: AMD EPYC 9V74 80-Core Processor
+gcc (Compiler-Explorer-Build-gcc--binutils-2.44) 16.2.0

@@ -96,3 +96,14 @@ crossing parity. Mixed CLI against combined ranges from -6.67% to
 allocation in the cursor. Keep the tested combined/scalar references.
 This is not a universal successor or an overall rival win. Don't
 repeat this same branch/state rewrite just to find a favorable seed.
+
+## Scalar decimal loop unfolding
+
+[Independent 4/8-digit trial](../unroll-digits/README.md): the isolated
+digit loop won by about 18–19% versus the scalar cursor control only
+within particular run widths. It did not establish an end-to-end
+successor in either full-document panel. The simple delimiter control
+also cannot replace the current reference (buffered long loses).
+Retain the tested shared/combined/array-cursor references for their
+specific lanes. No product change; no repeat of this same split
+without a different mechanism.
