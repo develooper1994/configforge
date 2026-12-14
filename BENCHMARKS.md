@@ -8,7 +8,8 @@
 | JSON, büyük metnin AVX2 denemesi | 4 MiB düz metinde yaklaşık %84 daha kısa sürdü; çalıştırılabilir dosya büyüdü. | Araştırma; varsayılan değil. |
 | TOML, küçük metinler ve 2 MiB düz metin | Kısa metinlerde %24–27 daha az CPU süresi. Blok taramayla 2 MiB girdide %86 daha az CPU; tepe bellek kendi referansına göre değişmedi. | Araştırma; sayı ağırlıklı kontrol ve farklı hedefler kesinleşmeden sürüme girmez. |
 | TOML, aynı 2 MiB girdide toml++ | Deney 2,43 ms / 7.060 KiB; toml++ 0,78 ms / 8.936 KiB. Rakip bu girdide daha hızlı, bizim deney daha az bellek kullandı. | Tek iş yükü; tüm TOML için sonuç değil. |
-| YAML, CBOR, XML, JSON5, INI, Java Properties ve TLV | Adaylar, yayınlar ve eşdeğer iş ölçütleri aşağıda. | Bu sayfada henüz rakip hız puanı yok. |
+| YAML, 4.200 düz metin anahtarı | rapidyaml 2,00–2,09 ms; ConfigForge’un yerleşik okuyucusu 2,76–2,83 ms. Kaçış ağırlıklı girdide yaklaşık başa baş. | [İlk kıyas](evidence/2.1.0/large-json-rivals/yaml-rival-pilot/README.md); yalnız aynı işi yapan dört yol. |
+| CBOR, XML, JSON5, INI, Java Properties ve TLV | Adaylar, yayınlar ve eşdeğer iş ölçütleri aşağıda. | Bu sayfada henüz rakip hız puanı yok. |
 
 ## Rakipler kim?
 
@@ -30,6 +31,7 @@ Aday listeye girmek hız puanı almak değildir. Yalnızca **aynı girdiyi doğr
 
 - **[JSON ölçümleri ve yeniden çalıştırma](evidence/2.1.0/large-json-rivals/string-path/README.md)** · [İlk tur](evidence/2.1.0/large-json-rivals/string-path/trial-a.jsonl) · [İkinci tur](evidence/2.1.0/large-json-rivals/string-path/trial-b.jsonl) · [Bağımsız scalar doğrulaması](evidence/2.1.0/large-json-rivals/string-path/holdout-memmove.jsonl).
 - **[TOML ölçümleri ve yeniden çalıştırma](evidence/2.1.0/large-json-rivals/toml-string-and-rivals/README.md)** · [Rakiplerle aynı girdi](evidence/2.1.0/large-json-rivals/toml-string-and-rivals/word-vs-rivals.jsonl) · [Deneme A](evidence/2.1.0/large-json-rivals/toml-string-and-rivals/ordered-a.jsonl) · [Deneme B](evidence/2.1.0/large-json-rivals/toml-string-and-rivals/ordered-b.jsonl) · [Doğruluk arşivi ve dışarıda kalanlar](evidence/2.1.0/large-json-rivals/toml-string-and-rivals/vendor-oracle.jsonl).
+- **[YAML ölçümleri ve yeniden çalıştırma](evidence/2.1.0/large-json-rivals/yaml-rival-pilot/README.md)** · [Ham A](evidence/2.1.0/large-json-rivals/yaml-rival-pilot/a.jsonl) · [Ham B](evidence/2.1.0/large-json-rivals/yaml-rival-pilot/b.jsonl) · [Eşleşmeyenler dahil doğruluk kontrolü](evidence/2.1.0/large-json-rivals/yaml-rival-pilot/fixtures.jsonl).
 - **[Format bazında araştırmalar ve rakipler](evidence/2.1.0/large-json-rivals/format-rival-survey.md)** · Birincil kaynaklar, karşılaştırılacak işlemler, sınırlar ve ölçüm sırası.
 - **[Daha eski deneyler ve elenen yöntemler](evidence/2.1.0/large-json-rivals/evolution-lexer/METHOD-LEDGER.md)** · Dışarıda kalan veya tekrarlanmaması gereken denemeler de burada.
 
