@@ -1,0 +1,371 @@
+{
+  "core": 8,
+  "results": {
+    "long_string": {
+      "median_percent": -94.89232468506017,
+      "pairs": [
+        {
+          "sha256": "b9b27313bb0b51bf6257887ccff47e82b1298df0cea5e5029855a3135862136c",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0005256107172774869,
+            "avx2": 2.6846488859060403e-05
+          },
+          "delta_percent": -94.89232468506017
+        },
+        {
+          "sha256": "6034a43ab071a2b97e2e372f037f601f6eaa4d95385883883c9d92324a73c153",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0005027105477386934,
+            "avx2": 2.781863783031989e-05
+          },
+          "delta_percent": -94.46627130553468
+        },
+        {
+          "sha256": "b173ad1b2643e0e3263648ad833f02e63860fe1ea4e08537895086ae6108b563",
+          "bytes": 524490,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 2.36423536643026e-05,
+            "scalar": 0.000499619671641791
+          },
+          "delta_percent": -95.26792978614876
+        },
+        {
+          "sha256": "98e6102234ad4cc63d50aaf6179537c5376fd8622656a41cdf28c85e38b7f3e3",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0005070402828282828,
+            "avx2": 2.2899461415159145e-05
+          },
+          "delta_percent": -95.48369977875812
+        },
+        {
+          "sha256": "73856d079556979ff593afaed604cff182e701deb9f33f2bb3d28e5b9aa24fbf",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.00044003979824561406,
+            "avx2": 2.256472157039711e-05
+          },
+          "delta_percent": -94.87211800833471
+        },
+        {
+          "sha256": "d32d9297c83b99a8fa1ceb5b639b45fb04ced9c5d8f705a14d978a51c5fc2d4d",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0004468172991071428,
+            "avx2": 2.9465396876841483e-05
+          },
+          "delta_percent": -93.40549326632586
+        },
+        {
+          "sha256": "3c6a79205e9db209396431141f27b9e1e1d616011ad54f9ebd8702258c843da2",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0004664599720930233,
+            "avx2": 2.3085913896583566e-05
+          },
+          "delta_percent": -95.05082637787842
+        },
+        {
+          "sha256": "948595f7dd1baeddc14faeeaaa47fb9a63b7465116900d148ebc2c7274746a89",
+          "bytes": 524490,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 2.297015709692237e-05,
+            "scalar": 0.0005276238157894737
+          },
+          "delta_percent": -95.64648971302545
+        },
+        {
+          "sha256": "825cc6fac66d108e0434ca5d6292ac41191779548589b825c12c375ad7b7b874",
+          "bytes": 524490,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0004789556842105263,
+            "avx2": 2.6799123232862095e-05
+          },
+          "delta_percent": -94.40467581525091
+        }
+      ]
+    },
+    "dense_structure": {
+      "median_percent": -0.9689111192221489,
+      "pairs": [
+        {
+          "sha256": "fd0db6f9c098c2c9eba11a6ac81d814296ecc221732ed1929f806e89ef5dacc2",
+          "bytes": 506747,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.00047156083568075115,
+            "avx2": 0.00048561009223300973
+          },
+          "delta_percent": 2.9793094526132435
+        },
+        {
+          "sha256": "a384006b50f7b90f9e0734675f8c3b5eb5262137cd5c917ae15d8453a8dfff3a",
+          "bytes": 506685,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 0.0005300337407407407,
+            "scalar": 0.0005455690652173914
+          },
+          "delta_percent": -2.8475449703989963
+        },
+        {
+          "sha256": "fb608f5ce4c609accf92f31b3b9620fc1c6d0cea7e42ede3339097dfda41b295",
+          "bytes": 506717,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 0.0004756804407582939,
+            "scalar": 0.0005669514438202247
+          },
+          "delta_percent": -16.098557302708283
+        },
+        {
+          "sha256": "22a28348487b23aae829a16d0e484a2e1e0b692182243475368faeda52ab4d99",
+          "bytes": 506704,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.0005444168315217392,
+            "avx2": 0.0005191580829015545
+          },
+          "delta_percent": -4.639597300763487
+        },
+        {
+          "sha256": "490b4b7de54d39447080702461b48f57338f9304ca7b6539e351a6e0aa932ebe",
+          "bytes": 506674,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.00045317679638009047,
+            "avx2": 0.0004577215205479452
+          },
+          "delta_percent": 1.0028589733978688
+        },
+        {
+          "sha256": "c3c07ccd7fd403caf60c40fb8c5f2a62aeece0a338d01a8f05e57675d1c670a2",
+          "bytes": 506616,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.00044954715695067263,
+            "avx2": 0.0004774421761904762
+          },
+          "delta_percent": 6.205137505266078
+        },
+        {
+          "sha256": "576dac92905e66de099bb96dccbe07f7e2d387656828bee9cedb87555234b874",
+          "bytes": 506683,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 0.00047669725714285713,
+            "scalar": 0.00045598830454545455
+          },
+          "delta_percent": 4.541553454544411
+        },
+        {
+          "sha256": "7694a9d814f4c242137383eb72438222568c4bbcab1bf7c06a69b634c16fd5be",
+          "bytes": 506736,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 0.0004461695644444444,
+            "scalar": 0.0004521941036036036
+          },
+          "delta_percent": -1.332290516649537
+        },
+        {
+          "sha256": "127a830031d777417e175d2e19e18c21f9c86f91c5c9f96b555cfce5be9301c9",
+          "bytes": 506643,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 0.00046166458525345624,
+            "avx2": 0.00045719146575342467
+          },
+          "delta_percent": -0.9689111192221489
+        }
+      ]
+    },
+    "tiny": {
+      "median_percent": 6.494739048093234,
+      "pairs": [
+        {
+          "sha256": "7b81d79da3fc4666c9a38c2ab95211399b993728fb1a6cbe7719729e6e8d2645",
+          "bytes": 38,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 1.7423550012544954e-07,
+            "avx2": 1.846988966092992e-07
+          },
+          "delta_percent": 6.005318362971956
+        },
+        {
+          "sha256": "96d9d5ce242f56dc7a8986503851e9605f1c8b6a5fd94d894a4a2548ae2db101",
+          "bytes": 38,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 1.8212074225031736e-07,
+            "scalar": 1.9948573577317676e-07
+          },
+          "delta_percent": -8.704879802836674
+        },
+        {
+          "sha256": "3469181a21cb09790637da8d0e41a093d8638882e301a6600fbbd05e640e2a3b",
+          "bytes": 38,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 2.0159450736423638e-07,
+            "avx2": 1.9256792246455794e-07
+          },
+          "delta_percent": -4.477594661529849
+        },
+        {
+          "sha256": "407e810b950851c4bfdfe6bbe136b200997f16189874b68ab26e35fdbf681b0c",
+          "bytes": 38,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 1.9551729349475234e-07,
+            "scalar": 1.6750202174845227e-07
+          },
+          "delta_percent": 16.725333493808357
+        },
+        {
+          "sha256": "9e143b9bfd83c14d9f4af4d33dd1a45cc961a5f2af9cb8d9f8be48099d141588",
+          "bytes": 38,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 1.7908782813322685e-07,
+            "scalar": 1.681658922628567e-07
+          },
+          "delta_percent": 6.494739048093234
+        },
+        {
+          "sha256": "9c516551e4ac649252626d48464da7259d7bc35838987f388032abb23fa152d9",
+          "bytes": 38,
+          "order": [
+            "avx2",
+            "scalar"
+          ],
+          "cpu_seconds_per_document": {
+            "avx2": 1.9018841373539117e-07,
+            "scalar": 1.774935188258452e-07
+          },
+          "delta_percent": 7.152314627331302
+        },
+        {
+          "sha256": "7221b0e39538017cf585777236eaf5e3d264809caf608df2eda8ad93513779e3",
+          "bytes": 38,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 1.7113361593184777e-07,
+            "avx2": 1.9556233157196887e-07
+          },
+          "delta_percent": 14.274644702096161
+        },
+        {
+          "sha256": "c47ce278c9eeda076dad8fe4da983f428364cfef3c7afd72710cc34bd8eb2c21",
+          "bytes": 38,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 1.8810938176017577e-07,
+            "avx2": 2.0126295578459253e-07
+          },
+          "delta_percent": 6.992513558513802
+        },
+        {
+          "sha256": "608f90881c12308d6c9bad6451f447f20457a660c358b82f4235d292332d7049",
+          "bytes": 37,
+          "order": [
+            "scalar",
+            "avx2"
+          ],
+          "cpu_seconds_per_document": {
+            "scalar": 2.0141190747137435e-07,
+            "avx2": 1.9105428419677042e-07
+          },
+          "delta_percent": -5.142507910599081
+        }
+      ]
+    }
+  }
+}

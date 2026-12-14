@@ -1,0 +1,48 @@
+name: JSON lexical correctness lab
+on:
+  push:
+    branches: [work/json-lexical-correctness]
+    paths:
+      - '.github/workflows/json-lexical-correctness.yml'
+      - 'evidence/2.1.0/large-json-rivals/json-lexical-lab/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: json-lexical-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  parity:
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            backend: --require-avx2
+          - runner: ubuntu-26.04-arm
+            backend: --scalar
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: evidence/2.1.0/large-json-rivals/json-lexical-lab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Compare exact lexical receipts
+        env:
+          LAB_BACKEND: ${{ matrix.backend }}
+        run: |
+          cc -O3 -std=c11 -Wall -Wextra -Werror lexical.c -o lexical
+          ./lexical "${LAB_BACKEND}"
+          set +e
+          ./lexical --self-test-failure > negative.log 2>&1
+          rc=$?
+          set -e
+          test "$rc" = 1
+          grep -F 'decimal8 mismatch case 0' negative.log
+      - name: Recheck under memory and undefined-behavior instrumentation
+        env:
+          LAB_BACKEND: ${{ matrix.backend }}
+        run: |
+          cc -O1 -g -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer lexical.c -o lexical-san
+          ./lexical-san "${LAB_BACKEND}"
