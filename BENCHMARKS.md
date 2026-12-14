@@ -2,6 +2,8 @@
 
 **Önce sonuç, sonra kanıt.** Burada hız farkı aynı girdi ve aynı çıktı için ölçülür. “%50 daha az süre”, işin yarı sürede bitmesi demektir. Aşağıdaki satırlar bir genel hız sıralaması ya da sürüm vaadi değildir.
 
+**[Format ve veri türüne göre filtrele →](BENCHMARK-FILTERS.md)** · [Etiket kataloğu](benchmark-tags.json). Örneğin [tam sayı](BENCHMARK-FILTERS.md#veri-tam-sayi), [kaçış dizileri](BENCHMARK-FILTERS.md#veri-kacis) veya [XML](BENCHMARK-FILTERS.md#format-xml) sonuçlarına doğrudan git.
+
 | Ne ölçüldü? | Ne çıktı? | Durum |
 | --- | --- | --- |
 | JSON, 4 MiB düz metin | İkinci ayrıştırmayı atlayan yol %51 daha kısa sürdü. Çok sayıda kısa metinde %34. | [#262 sürüm adayı](https://github.com/develooper1994/configforge/pull/262); aday, yayımlanmış değişiklik değil. |
