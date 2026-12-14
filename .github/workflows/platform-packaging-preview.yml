@@ -1,0 +1,148 @@
+# Dry-run the three platform packaging jobs from .github/workflows/release.yml at
+# 9ff0cb65ed6bf564145fa44671e2b975c3cad987; this standalone workflow is not a release.
+name: 2.1.0 platform packaging preview
+on:
+  push:
+    branches: [work/release-packaging-preview-2.1.0]
+permissions:
+  contents: read
+env:
+  CF_PREVIEW_SHA: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+  CF_PREVIEW_TREE: 0f6803f829adffbfb889a03c57d7b76208baf4bf
+jobs:
+  linux-musl:
+    timeout-minutes: 35
+    runs-on: ubuntu-26.04
+    container: alpine:3.20
+    steps:
+      - run: apk add --no-cache build-base cmake ninja git python3 tar
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: source-a
+          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: source-second
+          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          persist-credentials: false
+      - name: Build, test and compare both archives
+        run: |
+          set -eu
+          source_a="$GITHUB_WORKSPACE/source-a"
+          source_second="$GITHUB_WORKSPACE/source-second"
+          test "$(git -C "$source_a" rev-parse HEAD)" = "$CF_PREVIEW_SHA"
+          test "$(git -C "$source_second" rev-parse HEAD)" = "$CF_PREVIEW_SHA"
+          test "$(git -C "$source_a" rev-parse 'HEAD^{tree}')" = "$CF_PREVIEW_TREE"
+          test "$(git -C "$source_second" rev-parse 'HEAD^{tree}')" = "$CF_PREVIEW_TREE"
+          v=$(cd "$source_a" && cmake -P scripts/release/version.cmake)
+          test "$v" = 2.1.0
+          SOURCE_DATE_EPOCH=$(git -C "$source_a" show -s --format=%ct HEAD)
+          export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
+          umask 022
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+
+          # Linked statically, the tools carry musl, whose MIT licence asks
+          # for its notice in every copy; Alpine does not ship the text,
+          # so it comes from musl's own repository, at the version used.
+          m=$(apk info musl | sed -n '1s/^musl-\([0-9.]*\)-r.*/\1/p')
+          notice="$work/musl-COPYRIGHT"
+          wget -q -O "$notice" "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v$m"
+          grep -q "MIT license" "$notice"
+
+          sh "$source_a/scripts/release/linux_musl.sh" \
+            "$source_a" "$work/a" "$v" "$notice"
+          sh "$source_second/scripts/release/linux_musl.sh" \
+            "$source_second" "$work/second" "$v" "$notice"
+
+          archive="configforge-$v-linux-x86_64-musl.tar.gz"
+          if ! cmake -E compare_files "$work/a/$archive" "$work/second/$archive"; then
+            cmake -E sha256sum "$work/a/$archive" "$work/second/$archive"
+            diff -qr "$work/a/stage" "$work/second/stage" || true
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$work/a/$archive" dist/
+          # The SBOM beside the archive, so it is attested and listed in
+          # SHA256SUMS like the archive: exactly one in the staged tree.
+          sbom=$(find "$work/a/stage" -name configforge.spdx.json)
+          [ -n "$sbom" ] && [ "$(echo "$sbom" | wc -l)" -eq 1 ] || exit 1
+          cp "$sbom" "dist/configforge-$v-linux-x86_64-musl.spdx.json"
+          # How this archive was built, read from the build's own cache.
+          cmake -DBUILD="$work/a/build" -DNAME=linux-musl             -DOUT="$PWD/dist/buildinfo-linux-musl.md"             -P "$source_a/scripts/release/buildinfo.cmake"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: preview-linux-musl, path: dist/* }
+
+  windows:
+    timeout-minutes: 35
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          persist-credentials: false
+      - name: Build, test, install
+        shell: pwsh
+        run: |
+          # Without this a pwsh step fails only on its last command's exit
+          # code, and a failing ctest in the middle would ship.
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -ne $env:CF_PREVIEW_SHA) { throw "Wrong candidate commit" }
+          if ((git rev-parse 'HEAD^{tree}') -ne $env:CF_PREVIEW_TREE) { throw "Wrong candidate tree" }
+          $v = cmake -P scripts/release/version.cmake
+          if ($v -ne '2.1.0') { throw "Wrong candidate version" }
+          cmake -S . -B build -DCMAKE_INSTALL_PREFIX="$PWD/stage/configforge-$v"
+          cmake --build build --config Release
+          ctest --test-dir build -C Release --output-on-failure
+          cmake --install build --config Release
+          # The library keeps the DLL runtime (/MD), which is what a program
+          # linking it expects. Doctor is built again on its own with the
+          # static one (/MT): the /MD build needs VCRUNTIME140.dll, which a
+          # clean Windows does not have, and this one needs only KERNEL32.
+          # Its own tests run against the binary that ships.
+          cmake -S . -B build-doctor -DCMAKE_POLICY_DEFAULT_CMP0091=NEW `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          # The whole tree, not a list of targets: a list missed doctor_gen
+          # when its test was added, and the release failed on its tag.
+          cmake --build build-doctor --config Release
+          ctest --test-dir build-doctor -C Release -R "^(doctor|front)\." --output-on-failure
+          New-Item -ItemType Directory -Force "stage/configforge-$v/bin" | Out-Null
+          Copy-Item build-doctor/tools/bin/Release/*.exe "stage/configforge-$v/bin/"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "stage/configforge-$v" -DestinationPath "dist/configforge-$v-windows-x64.zip"
+          # The library's build, the one the archive's headers and library came from.
+          cmake -DBUILD=build -DNAME=windows -DOUT="$PWD/dist/buildinfo-windows.md" `
+            -P scripts/release/buildinfo.cmake
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: preview-windows, path: dist/* }
+
+  macos:
+    timeout-minutes: 35
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          persist-credentials: false
+      - name: Build, test, install
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CF_PREVIEW_SHA"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$CF_PREVIEW_TREE"
+          v=$(cmake -P scripts/release/version.cmake)
+          test "$v" = 2.1.0
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PWD/stage/configforge-$v"
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+          cmake --install build
+          mkdir -p "stage/configforge-$v/bin"
+          for p in configforge configforge-doctor; do
+            install -s -m 755 "build/tools/bin/$p" "stage/configforge-$v/bin/$p"
+          done
+          mkdir -p dist
+          tar -C stage -czf "dist/configforge-$v-macos-arm64.tar.gz" "configforge-$v"
+          cmake -DBUILD=build -DNAME=macos -DOUT="$PWD/dist/buildinfo-macos.md"             -P scripts/release/buildinfo.cmake
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: preview-macos, path: dist/* }
