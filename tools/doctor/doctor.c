@@ -29,6 +29,7 @@
 
 #include "adapters.h"
 #include "engine.h"
+#include "configforge/cf_serialize.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -568,6 +569,9 @@ int main(int argc, char** argv) {
     cf_doctor* D;
     int        rc;
 
+#if CF_WITH_TOML
+    cf_toml_prepare();
+#endif
     /* An adapter writes a report rather than reading one, so it takes no
        report argument and is dispatched before anything expects one. */
     if (argc >= 2 && strcmp(argv[1], "import-git") == 0) {

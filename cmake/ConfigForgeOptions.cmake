@@ -244,12 +244,58 @@ function(configforge_generate_options tgt)
     ${tgt} BEFORE PUBLIC $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/generated>)
 endfunction()
 
+# TOML integer arithmetic width is an implementation detail, not a value type.
+set(CF_TOML_RADIX_TARGET "portable" CACHE STRING "TOML radix: portable, auto, word32")
+set_property(CACHE CF_TOML_RADIX_TARGET PROPERTY STRINGS portable auto word32)
+set(CF_TOML_RADIX_ENDIAN "auto" CACHE STRING "Expected byte order: auto, little, big")
+set_property(CACHE CF_TOML_RADIX_ENDIAN PROPERTY STRINGS auto little big)
+option(CF_TOML_RADIX_RUNTIME "Resolve the TOML radix target at first use" OFF)
+if(NOT CF_TOML_RADIX_TARGET MATCHES "^(portable|auto|word32)$")
+  message(FATAL_ERROR "CF_TOML_RADIX_TARGET must be portable, auto or word32")
+endif()
+if(NOT CF_TOML_RADIX_ENDIAN MATCHES "^(auto|little|big)$")
+  message(FATAL_ERROR "CF_TOML_RADIX_ENDIAN must be auto, little or big")
+endif()
+set(_cf_radix_target 0)
+set(_cf_radix_expect 0)
+set(_cf_radix_build_endian 0)
+if(CF_WITH_TOML AND NOT CF_TOML_RADIX_TARGET STREQUAL "portable" AND NOT CF_FORCE_PORTABLE)
+  if(CF_TOML_RADIX_TARGET STREQUAL "word32")
+    set(_cf_radix_target 32)
+  else()
+    set(_cf_radix_target 1)
+  endif()
+  if(CF_TOML_RADIX_ENDIAN STREQUAL "little")
+    set(_cf_radix_expect 1)
+  elseif(CF_TOML_RADIX_ENDIAN STREQUAL "big")
+    set(_cf_radix_expect 2)
+  endif()
+  if(NOT CF_TOML_RADIX_RUNTIME)
+    include(TestBigEndian)
+    test_big_endian(_cf_radix_big)
+    if(DEFINED _cf_radix_big)
+      if(_cf_radix_big)
+        set(_cf_radix_build_endian 2)
+      else()
+        set(_cf_radix_build_endian 1)
+      endif()
+    endif()
+  endif()
+endif()
+
 # Turn the CF_WITH_* options into compile definitions on a target.
 #
 # ~~~
 # configforge_apply_options(<target>)
 # ~~~
 function(configforge_apply_options tgt)
+  if(NOT _cf_radix_target EQUAL 0)
+    target_compile_definitions(
+      ${tgt} PRIVATE CF_TOML_RADIX_TARGET_ID=${_cf_radix_target}
+                     CF_TOML_RADIX_ENDIAN_ID=${_cf_radix_expect}
+                     CF_TOML_RADIX_BUILD_ENDIAN=${_cf_radix_build_endian}
+                     CF_TOML_RADIX_RUN=$<BOOL:${CF_TOML_RADIX_RUNTIME}>)
+  endif()
   foreach(f ${CF_FEATURES})
     if(CF_WITH_${f})
       target_compile_definitions(${tgt} PUBLIC CF_WITH_${f}=1)

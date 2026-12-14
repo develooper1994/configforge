@@ -106,7 +106,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 35
+- [`cf_serialize.h`](#cf_serializeh) - 36
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 39
 - [`cf_text.h`](#cf_texth) - 25
@@ -4972,7 +4972,7 @@ CF_API cf_i32 cf_ref_get(const cf_refcount* rc);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_ref_init` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L23), [`cf_ref_inc` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L27), [`cf_ref_dec` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L43), [`cf_ref_get` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L61).
+Implementation: [`cf_ref_init` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L23), [`cf_ref_inc` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L27), [`cf_ref_dec` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L43), [`cf_ref_get` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L89).
 
 Sets the initial count. Not a plain assignment at the call site:
 the member is volatile on some builds and its spelling is this
@@ -4992,7 +4992,7 @@ CF_API int cf_cmp_ascii_ci(const char* a, size_t alen, const char* b, size_t ble
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_cmp_bytes` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L85), [`cf_cmp_ascii_ci` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L102).
+Implementation: [`cf_cmp_bytes` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L113), [`cf_cmp_ascii_ci` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L130).
 
 Byte-wise comparison. Never strcoll: ordering must be reproducible.
 
@@ -5005,7 +5005,7 @@ CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L147), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L123).
+Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L175), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L151).
 
 Write the decimal form of v. Returns the length written, or 0 when
 cap is too small. Always terminates when cap > 0.
@@ -5031,7 +5031,7 @@ when cap > 0.
 CF_API size_t cf_fmt(char* buf, size_t cap, const char* fmt, ...);
 ```
 
-Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L312).
+Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L340).
 
 Guarantee: nothrow. The text is cut to `cap`, NUL-terminated; the return is the full
 length.
@@ -5040,7 +5040,7 @@ length.
 CF_API size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...);
 ```
 
-Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L327).
+Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L355).
 
 Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
 
@@ -5048,7 +5048,7 @@ Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
 CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
 ```
 
-Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L303).
+Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L331).
 
 Guarantee: nothrow. As cf_fmt.
 
@@ -5060,7 +5060,7 @@ report so that a restricted build is distinguishable from a full one.
 CF_API const char* cf_port_description(void);
 ```
 
-Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L355).
+Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L383).
 
 Guarantee: nothrow.
 
@@ -5449,6 +5449,15 @@ UTF-8: cf_encoding_check looks first, and refuses the rest with their
 place. (1.5; the check 1.8, D-108)
 Guarantee: basic. `in` is not changed; `out` may have been given the events before
 the refusal.
+
+```c
+CF_API void cf_toml_prepare(void);
+```
+
+Implementation: [`cf_toml_prepare` (lib/serialize/src/toml.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/toml.c#L1209).
+
+Optionally warm TOML's immutable runtime policy before decoding or
+starting workers. Idempotent; fixed-target builds have nothing to probe.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);

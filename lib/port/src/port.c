@@ -56,6 +56,34 @@ cf_i32 cf_ref_dec(cf_refcount* rc) {
 #endif
 }
 
+cf_i32 cf_ref_publish(cf_refcount* slot, cf_i32 value) {
+#if defined(CF_ATOMIC_GCC_ATOMIC)
+    cf_i32 old = 0;
+    (void)__atomic_compare_exchange_n(&slot->v, &old, value, 0,
+                                      __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    return old == 0 ? value : old;
+#elif defined(CF_ATOMIC_GCC_SYNC)
+    cf_i32 old = __sync_val_compare_and_swap(&slot->v, 0, value);
+    return old == 0 ? value : old;
+#elif defined(CF_ATOMIC_WIN32)
+    cf_i32 old = (cf_i32)InterlockedCompareExchange((LONG volatile*)&slot->v,
+                                                       (LONG)value, 0);
+    return old == 0 ? value : old;
+#elif defined(CF_ATOMIC_C11)
+    cf_i32 old = 0;
+    (void)atomic_compare_exchange_strong_explicit((_Atomic cf_i32*)&slot->v,
+                                                      &old, value,
+                                                      memory_order_acq_rel,
+                                                      memory_order_acquire);
+    return old == 0 ? value : old;
+#else
+    if (slot->v == 0) {
+        slot->v = value;
+    }
+    return slot->v;
+#endif
+}
+
 /* A read the compiler cannot keep in a register or move: a loop that
    waits on it (cf_live's lock) must see another thread's write. */
 cf_i32 cf_ref_get(const cf_refcount* rc) {

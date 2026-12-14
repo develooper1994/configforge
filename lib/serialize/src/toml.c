@@ -48,8 +48,40 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
-#include <string.h>
 #include <stddef.h>
+#include <string.h>
+
+/* libc/OS policy stays outside the digit loop. No endian-specific byte loads. */
+#ifndef CF_TOML_RADIX_TARGET_ID
+#define CF_TOML_RADIX_TARGET_ID 0
+#define CF_TOML_RADIX_ENDIAN_ID 0
+#define CF_TOML_RADIX_BUILD_ENDIAN 0
+#define CF_TOML_RADIX_RUN 0
+#endif
+
+/* Do not infer CPU instruction width from pointer width alone: x32 and
+   AArch64 ILP32 are not ARMv7 or i386. Unknown families are conservative. */
+#if (defined(__arm__) || defined(_M_ARM) || defined(__i386__) || defined(_M_IX86) || \
+    ((defined(__powerpc__) || defined(__ppc__)) && !defined(__powerpc64__)))
+#define CF_TOML_RADIX_CPU32 1
+#else
+#define CF_TOML_RADIX_CPU32 0
+#endif
+
+#if CF_TOML_RADIX_TARGET_ID != 0 && CF_TOML_RADIX_RUN
+#define CF_TOML_RADIX_DISPATCH 1
+#else
+#define CF_TOML_RADIX_DISPATCH 0
+#endif
+
+#if CF_TOML_RADIX_TARGET_ID != 0 && (CF_TOML_RADIX_CPU32 || CF_TOML_RADIX_TARGET_ID == 32) && \
+    CF_TOML_RADIX_BUILD_ENDIAN != 0 && \
+    (CF_TOML_RADIX_ENDIAN_ID == 0 || CF_TOML_RADIX_ENDIAN_ID == CF_TOML_RADIX_BUILD_ENDIAN) && \
+    !CF_TOML_RADIX_DISPATCH
+#define CF_TOML_RADIX_FIXED32 1
+#else
+#define CF_TOML_RADIX_FIXED32 0
+#endif
 
 #if CF_WITH_TOML
 
@@ -121,6 +153,9 @@ typedef struct toml_node {
 } toml_node;
 
 typedef struct toml_scan {
+#if CF_TOML_RADIX_DISPATCH
+    cf_bool radix_word32;
+#endif
     const char*          p;
     const char*          end;
     const char*          file;
@@ -1120,52 +1155,75 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
     return CF_TRUE;
 }
 
-/* Known power-of-two radix: preserve syntax and
-   error order. Report overflow only after syntax, even for long tails. */
+#if !CF_TOML_RADIX_FIXED32
+#define CF_TOML_RADIX_FUNCTION toml_radix_ref
+#define CF_TOML_RADIX_WORD32 0
+#include "toml_radix.inc"
+#undef CF_TOML_RADIX_WORD32
+#undef CF_TOML_RADIX_FUNCTION
+#endif
+
+#if CF_TOML_RADIX_FIXED32 || CF_TOML_RADIX_DISPATCH
+#define CF_TOML_RADIX_FUNCTION toml_radix_word
+#define CF_TOML_RADIX_WORD32 1
+#include "toml_radix.inc"
+#undef CF_TOML_RADIX_WORD32
+#undef CF_TOML_RADIX_FUNCTION
+#endif
+
+/* First use resolves an immutable policy per loaded library. An initial
+   concurrent caller may compute the same result; CAS publishes only one.
+   No getenv, CPUID, endian branch or atomic access per digit. */
+#if CF_TOML_RADIX_DISPATCH
+static cf_i32 toml_initial_radix(void) {
+    const cf_u32 word = (cf_u32)0x01020304UL;
+    unsigned char bytes[sizeof word];
+    int endian = 0;
+
+    (void)memcpy(bytes, &word, sizeof word);
+    if (bytes[0] == 4u && bytes[1] == 3u && bytes[2] == 2u && bytes[3] == 1u) {
+        endian = 1;
+    } else if (bytes[0] == 1u && bytes[1] == 2u && bytes[2] == 3u && bytes[3] == 4u) {
+        endian = 2;
+    }
+    return ((CF_TOML_RADIX_CPU32 || CF_TOML_RADIX_TARGET_ID == 32) && endian != 0 &&
+            (CF_TOML_RADIX_ENDIAN_ID == 0 || endian == CF_TOML_RADIX_ENDIAN_ID))
+               ? 32 : 64;
+}
+#endif
+
+/* Internal observability; not part of the installed public interface. */
+int cfi_toml_radix_backend(void);
+int cfi_toml_radix_backend(void) {
+#if CF_TOML_RADIX_DISPATCH
+    static cf_refcount cached = {0};
+    cf_i32 old = cf_ref_get(&cached);
+    return (int)(old == 0 ? cf_ref_publish(&cached, toml_initial_radix()) : old);
+#elif CF_TOML_RADIX_FIXED32
+    return 32;
+#else
+    return 64;
+#endif
+}
+
+void cf_toml_prepare(void) {
+#if CF_TOML_RADIX_DISPATCH
+    (void)cfi_toml_radix_backend();
+#endif
+}
+
 static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v,
                              int base) {
-    unsigned int shift = (base == 16) ? 4u : (base == 8) ? 3u : 1u;
-    cf_bool overflow = CF_FALSE;
-    cf_u64 acc = 0u;
-    cf_bool any = CF_FALSE;
-    for (;;) {
-        int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
-        if (d >= 0 && d < base) {
-            any = CF_TRUE;
-            ++s->p;
-            if (acc > (CF_U64_MAX >> shift)) {
-                overflow = CF_TRUE;
-            }
-            acc = (acc << shift) | (cf_u64)d;
-            continue;
-        }
-        if (any && (size_t)(s->end - s->p) > 1u && *s->p == '_') {
-            int next = cf_text_hex_value((unsigned char)s->p[1]);
-            if (next >= 0 && next < base) {
-                ++s->p;
-                continue;
-            }
-        }
-        break;
+#if CF_TOML_RADIX_FIXED32
+    return toml_radix_word(s, start, v, base);
+#else
+#if CF_TOML_RADIX_DISPATCH
+    if (s->radix_word32) {
+        return toml_radix_word(s, start, v, base);
     }
-    if (!any) {
-        return toml_fail(s, start, CF_REASON_NUMBER, "malformed integer");
-    }
-    if (s->p < s->end && (cf_is_alpha((unsigned char)*s->p) || *s->p == '_' ||
-                          *s->p == '.' || cf_is_digit((unsigned char)*s->p))) {
-        return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
-    }
-    if (overflow) {
-        return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
-                         "the integer does not fit in 64 bits");
-    }
-    if (acc > (cf_u64)CF_I64_MAX) {
-        return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
-                         "a hexadecimal, octal or binary integer is unsigned and "
-                         "must fit in 63 bits");
-    }
-    cf_value_int(v, (cf_i64)acc);
-    return CF_TRUE;
+#endif
+    return toml_radix_ref(s, start, v, base);
+#endif
 }
 
 static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
@@ -2069,6 +2127,9 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     cf_bool       ok;
     size_t        bom = cf_blob_skip_bom(in);
 
+#if CF_TOML_RADIX_DISPATCH
+    s->radix_word32 = cfi_toml_radix_backend() == 32;
+#endif
     s->first = in->p + bom;
     s->begin = in->p;
     s->end   = in->p + in->n;

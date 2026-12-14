@@ -1,0 +1,118 @@
+{
+  "configurations": {
+    "arm-auto-auto-ON": {
+      "expected": 32,
+      "selected": 32,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "arm-word32-big-OFF": {
+      "expected": 64,
+      "selected": 64,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "powerpc-auto-auto-ON": {
+      "expected": 32,
+      "selected": 32,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "powerpc-auto-big-OFF": {
+      "expected": 32,
+      "selected": 32,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "powerpc-word32-little-ON": {
+      "expected": 64,
+      "selected": 64,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "x86_64-auto-auto-ON": {
+      "expected": 64,
+      "selected": 64,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "x86_64-portable-auto-OFF": {
+      "expected": 64,
+      "selected": 64,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "x86_64-word32-big-ON": {
+      "expected": 64,
+      "selected": 64,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    },
+    "x86_64-word32-little-OFF": {
+      "expected": 32,
+      "selected": 32,
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      }
+    }
+  },
+  "armv7_cli": {
+    "receipt": {
+      "accepted_exact": 2350,
+      "long_exact": 6,
+      "prefix_zeros": 65536,
+      "rejected": 30,
+      "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+    },
+    "unit_toml_passed": true,
+    "compact_value": 1
+  },
+  "native_startup": {
+    "processes": 15,
+    "threads_per_process": 16
+  }
+}

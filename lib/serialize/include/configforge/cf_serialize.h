@@ -351,6 +351,12 @@ CF_API const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n,
 CF_NODISCARD CF_API cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in,
                                             const cf_doc_sink* out, cf_error* err);
 
+#if CF_WITH_TOML
+/* Optionally warm TOML's immutable runtime policy before decoding or
+   starting workers. Idempotent; fixed-target builds have nothing to probe. */
+CF_API void cf_toml_prepare(void);
+#endif
+
 /* Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)
    Guarantee: strong. A pure check; it changes nothing. */
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);

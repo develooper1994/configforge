@@ -362,6 +362,9 @@ CF_API void   cf_ref_init(cf_refcount* rc, cf_i32 n);
 CF_API cf_i32 cf_ref_inc(cf_refcount* rc);
 CF_API cf_i32 cf_ref_dec(cf_refcount* rc);
 CF_API cf_i32 cf_ref_get(const cf_refcount* rc);
+/* Publish a nonzero immutable value into a zero-initialized slot.
+   If another caller already published, return its value. */
+cf_i32 cf_ref_publish(cf_refcount* slot, cf_i32 value);
 #endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *

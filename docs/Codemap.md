@@ -1640,33 +1640,34 @@
 - #define CF_ATOMIC_NONE 342
 - #define CF_ATOMIC_KIND 343
 - struct cf_refcount 352-354
-- cf_is_digit 376-378
-- cf_is_upper 379-381
-- cf_is_lower 382-384
-- cf_is_alpha 385-387
-- cf_is_alnum 388-390
-- cf_is_space 391-394
-- cf_to_lower 395-397
-- cf_to_upper 398-400
-- #define CF_I64_DIGITS 413
+- cf_is_digit 379-381
+- cf_is_upper 382-384
+- cf_is_lower 385-387
+- cf_is_alpha 388-390
+- cf_is_alnum 391-393
+- cf_is_space 394-397
+- cf_to_lower 398-400
+- cf_to_upper 401-403
+- #define CF_I64_DIGITS 416
 `lib/port/src/port.c`
 - cf_ref_init 23-25
 - cf_ref_inc 27-41
 - cf_ref_dec 43-57
-- cf_ref_get 61-79
-- cf_cmp_bytes 85-100
-- cf_cmp_ascii_ci 102-117
-- cf_u64_to_text 123-145
-- cf_i64_to_text 147-170
-- struct cf_fmt_out 179-183
-- cf_put 185-190
-- cf_puts_n 192-197
-- cf_put_hex 199-212
-- cf_vformat 214-301
-- cf_vfmt 303-310
-- cf_fmt 312-325
-- cf_fmt_append 327-349
-- cf_port_description 355-365
+- cf_ref_publish 59-85
+- cf_ref_get 89-107
+- cf_cmp_bytes 113-128
+- cf_cmp_ascii_ci 130-145
+- cf_u64_to_text 151-173
+- cf_i64_to_text 175-198
+- struct cf_fmt_out 207-211
+- cf_put 213-218
+- cf_puts_n 220-225
+- cf_put_hex 227-240
+- cf_vformat 242-329
+- cf_vfmt 331-338
+- cf_fmt 340-353
+- cf_fmt_append 355-377
+- cf_port_description 383-393
 `lib/serialize/include/configforge/cf_serialize.h`
 - #define CONFIGFORGE_CF_SERIALIZE_H 21
 - struct cf_blob 43-47
@@ -1677,16 +1678,16 @@
 - struct cf_codec 284-308
 - #define CF_ENCODER_STATE_MAX 314
 - struct cf_encoder_head 322-324
-- typedef cfi_compose_leaf_fn 367
-- struct cf_tlv_tag 477-493
-- struct cf_tlv_layout 498-511
-- #define CF_TLV_LAYOUT_INIT 513
-- #define cf_tlv_codec 532
-- struct cf_compose 536-545
-- #define CF_COMPOSE_INIT 547
-- #define cf_codec_compose 559
-- enum cf_detect_how 578-584
-- struct cf_detect 589-593
+- typedef cfi_compose_leaf_fn 373
+- struct cf_tlv_tag 483-499
+- struct cf_tlv_layout 504-517
+- #define CF_TLV_LAYOUT_INIT 519
+- #define cf_tlv_codec 538
+- struct cf_compose 542-551
+- #define CF_COMPOSE_INIT 553
+- #define cf_codec_compose 565
+- enum cf_detect_how 584-590
+- struct cf_detect 595-599
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1940,83 +1941,87 @@
 - cf_tlv_codec_sized 1094-1122
 - cf_tlv_codec_sized 1126-1139
 `lib/serialize/src/toml.c`
-- typedef toml_len 64
-- enum toml_kind 83-93
-- enum toml_def 101-109
-- struct toml_node 111-121
-- struct toml_scan 123-174
-- struct toml_section 178-181
-- struct toml_item 185-189
-- struct toml_dkey 197-204
-- toml_source_offset 211-215
-- toml_position 217-237
-- toml_emit_begin 239-250
-- toml_emit_scalar 252-260
-- toml_emit_end 262-268
-- toml_loc 270-274
-- toml_fail 276-281
-- toml_blank 283-285
-- toml_comment_result 287-296
-- toml_comment 298-303
-- toml_space_lines 305-310
-- toml_end_of_line 313-322
-- toml_put 326-336
-- toml_newline 340-348
-- toml_string 355-513
-- toml_bare 515-517
-- toml_key_segment 520-539
-- toml_key_measure 545-559
-- toml_key_grow 564-581
-- toml_key 584-627
-- toml_fail_named 639-662
-- toml_no_room 664-669
-- toml_hash 673-690
-- toml_find 694-708
-- toml_room 713-762
-- toml_add 767-796
-- toml_track_init 801-829
-- toml_define_key 834-878
-- toml_define_header 886-980
-- toml_digits 987-1009
-- toml_fixed 1020-1032
-- toml_time 1036-1064
-- toml_datetime 1072-1121
-- toml_number 1123-1248
-- toml_keyval 1254-1293
-- toml_array 1298-1351
-- toml_inline_table 1356-1412
-- toml_value 1414-1494
-- toml_has_tables 1519-1538
-- toml_plan_room 1541-1575
-- toml_plan_append 1579-1593
-- toml_plan_add 1601-1642
-- toml_plan_init 1645-1664
-- toml_plan_order 1668-1713
-- toml_track_reset 1716-1723
-- toml_close_to 1735-1769
-- toml_push 1771-1811
-- toml_header 1813-1905
-- toml_lines 1908-1927
-- toml_read 1931-1974
-- toml_dry_open 1977-1982
-- toml_dry_scalar 1984-1993
-- toml_dry_end 1995-1998
-- toml_plan 2006-2036
-- toml_decode_scan 2038-2084
-- cfi_toml_decode_ordered 2086-2092
-- cfi_toml_decode_include 2097-2109
-- toml_decode 2111-2113
-- struct toml_enc 2133-2145
-- typedef toml_enc_fits 2148
-- toml_quote 2161-2176
-- toml_compact 2178-2180
-- toml_enc_lead 2185-2212
-- toml_enc_open_inline 2214-2227
-- toml_enc_table 2229-2257
-- toml_enc_array 2259-2261
-- toml_enc_scalar 2263-2304
-- toml_enc_end 2306-2327
-- toml_encoder 2329-2344
+- typedef toml_len 96
+- enum toml_kind 115-125
+- enum toml_def 133-141
+- struct toml_node 143-153
+- struct toml_scan 155-209
+- struct toml_section 213-216
+- struct toml_item 220-224
+- struct toml_dkey 232-239
+- toml_source_offset 246-250
+- toml_position 252-272
+- toml_emit_begin 274-285
+- toml_emit_scalar 287-295
+- toml_emit_end 297-303
+- toml_loc 305-309
+- toml_fail 311-316
+- toml_blank 318-320
+- toml_comment_result 322-331
+- toml_comment 333-338
+- toml_space_lines 340-345
+- toml_end_of_line 348-357
+- toml_put 361-371
+- toml_newline 375-383
+- toml_string 390-548
+- toml_bare 550-552
+- toml_key_segment 555-574
+- toml_key_measure 580-594
+- toml_key_grow 599-616
+- toml_key 619-662
+- toml_fail_named 674-697
+- toml_no_room 699-704
+- toml_hash 708-725
+- toml_find 729-743
+- toml_room 748-797
+- toml_add 802-831
+- toml_track_init 836-864
+- toml_define_key 869-913
+- toml_define_header 921-1015
+- toml_digits 1022-1044
+- toml_fixed 1055-1067
+- toml_time 1071-1099
+- toml_datetime 1107-1156
+- toml_initial_radix 1178-1192
+- cfi_toml_radix_backend 1197-1207
+- cf_toml_prepare 1209-1213
+- toml_radix_int 1215-1227
+- toml_number 1229-1333
+- toml_keyval 1339-1378
+- toml_array 1383-1436
+- toml_inline_table 1441-1497
+- toml_value 1499-1579
+- toml_has_tables 1604-1623
+- toml_plan_room 1626-1660
+- toml_plan_append 1664-1678
+- toml_plan_add 1686-1727
+- toml_plan_init 1730-1749
+- toml_plan_order 1753-1798
+- toml_track_reset 1801-1808
+- toml_close_to 1820-1854
+- toml_push 1856-1896
+- toml_header 1898-1990
+- toml_lines 1993-2012
+- toml_read 2016-2059
+- toml_dry_open 2062-2067
+- toml_dry_scalar 2069-2078
+- toml_dry_end 2080-2083
+- toml_plan 2091-2121
+- toml_decode_scan 2123-2172
+- cfi_toml_decode_ordered 2174-2180
+- cfi_toml_decode_include 2185-2197
+- toml_decode 2199-2201
+- struct toml_enc 2221-2233
+- typedef toml_enc_fits 2236
+- toml_quote 2249-2264
+- toml_compact 2266-2268
+- toml_enc_lead 2273-2300
+- toml_enc_open_inline 2302-2315
+- toml_enc_table 2317-2345
+- toml_enc_array 2347-2349
+- toml_enc_scalar 2351-2392
+- toml_enc_end 2394-2415
+- toml_encoder 2417-2432
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2245,7 +2250,7 @@
 `tools/codec/codec.c`
 - codec_report 29-37
 - usage 39-80
-- main 82-115
+- main 82-118
 `tools/codec/codec.h`
 `tools/codec/convert.c`
 - struct cv_say 23-26
@@ -2261,42 +2266,42 @@
 - cv_report 211-250
 - codec_convert 252-313
 `tools/codec/convert_core.c`
-- enum cv_nkind 38-55
-- struct cv_tree 58-70
-- struct cv_check 73-85
-- struct cv_out 90-96
-- cv_max_name 107-112
-- cv_fnv 114-122
-- cv_hash 124-132
-- cv_slot 136-149
-- cv_room 152-178
-- cv_new 183-221
-- cv_member 228-292
-- cv_open 294-302
-- cv_rec_table 304-306
-- cv_rec_array 308-310
-- cv_rec_scalar 312-327
-- cv_rec_end 329-337
-- cv_rec_text 340-342
-- cv_rec_work 344-346
-- cv_esc 354-377
-- cv_path 381-406
-- cv_note 410-457
-- cv_plain_name 461-473
-- cv_pass_names 476-489
-- cv_pass_arrays 493-524
-- cv_array_kind 529-549
-- cv_pass_bits 559-617
-- cv_as_text 628-649
-- cv_refused 652-666
-- cv_emit_members 671-689
-- cv_emit 691-717
-- cv_run 721-747
-- cv_record 754-781
-- cv_drop_empty 787-807
-- cv_find 810-835
-- cv_bytes 838-866
-- cv_convert 868-906
+- enum cv_nkind 39-56
+- struct cv_tree 59-71
+- struct cv_check 74-86
+- struct cv_out 91-97
+- cv_max_name 108-113
+- cv_fnv 115-123
+- cv_hash 125-133
+- cv_slot 137-150
+- cv_room 153-179
+- cv_new 184-222
+- cv_member 229-293
+- cv_open 295-303
+- cv_rec_table 305-307
+- cv_rec_array 309-311
+- cv_rec_scalar 313-328
+- cv_rec_end 330-338
+- cv_rec_text 341-343
+- cv_rec_work 345-347
+- cv_esc 355-378
+- cv_path 382-407
+- cv_note 411-458
+- cv_plain_name 462-474
+- cv_pass_names 477-490
+- cv_pass_arrays 494-525
+- cv_array_kind 530-550
+- cv_pass_bits 560-618
+- cv_as_text 629-650
+- cv_refused 653-667
+- cv_emit_members 672-690
+- cv_emit 692-718
+- cv_run 722-755
+- cv_record 762-789
+- cv_drop_empty 795-815
+- cv_find 818-843
+- cv_bytes 846-874
+- cv_convert 876-914
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35
@@ -2420,26 +2425,26 @@
 - main 804-883
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
-- text_field 47-72
-- baseline_stale 74-88
-- sarif_text 90-102
-- sarif_quote 104-108
-- sarif_level 110-114
-- predicted_note 116-120
-- print_predicted_notes 122-131
-- print_sarif 133-215
-- md_cell 226-249
-- print_markdown 254-313
-- print_text 315-324
-- cand_line 332-343
-- type_field 347-353
-- cmd_dump 355-388
-- cmd_explain 390-420
-- usage 422-479
-- load 482-489
-- read_list 498-565
-- main 567-607
-- run 609-851
+- text_field 48-73
+- baseline_stale 75-89
+- sarif_text 91-103
+- sarif_quote 105-109
+- sarif_level 111-115
+- predicted_note 117-121
+- print_predicted_notes 123-132
+- print_sarif 134-216
+- md_cell 227-250
+- print_markdown 255-314
+- print_text 316-325
+- cand_line 333-344
+- type_field 348-354
+- cmd_dump 356-389
+- cmd_explain 391-421
+- usage 423-480
+- load 483-490
+- read_list 499-566
+- main 568-611
+- run 613-855
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80

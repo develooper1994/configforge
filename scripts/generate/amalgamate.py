@@ -169,7 +169,9 @@ def strip_header(text, incdirs):
 SYSTEM_INCLUDE = re.compile(r'^\s*#\s*include\s*<([^>]+)>\s*$')
 
 
-def strip_source(text, incdirs, seen):
+SOURCE_TEMPLATE = re.compile(r'^\s*#\s*include\s*"([a-zA-Z0-9_]+[.]inc)"\s*$')
+
+def strip_source(text, incdirs, seen, source_dir):
     """Drop local includes, and a system header a source before this one
     already included outside any #if.
 
@@ -183,6 +185,12 @@ def strip_source(text, incdirs, seen):
     out = []
     depth = 0
     for line in text.splitlines():
+        template = SOURCE_TEMPLATE.match(line)
+        if template is not None:
+            # Compile the template once for each selected macro instance.
+            with open(os.path.join(source_dir, template.group(1)), encoding="utf-8") as f:
+                out.extend(f.read().splitlines())
+            continue
         if re.match(r'^\s*#\s*if', line):
             depth += 1
         elif re.match(r'^\s*#\s*endif', line):
@@ -335,7 +343,7 @@ def main():
         p = os.path.join(src, "lib", s)
         with open(p, encoding="utf-8") as f:
             body.append(banner(s))
-            body.append(strip_source(f.read(), incdirs, seen))
+            body.append(strip_source(f.read(), incdirs, seen, os.path.dirname(f.name)))
 
     # Into a configforge/ subdirectory, so that <configforge/configforge.h>
     # is the only spelling anywhere: the same source compiles against the

@@ -80,6 +80,9 @@ static int usage(void) {
 }
 
 int main(int argc, char** argv) {
+#if CF_WITH_TOML
+    cf_toml_prepare();
+#endif
     if (argc >= 2 && strcmp(argv[1], "formats") == 0) {
         return codec_formats(argc - 2, argv + 2);
     }
