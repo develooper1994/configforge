@@ -275,6 +275,51 @@ replace a baseline. Start with an informational dashboard and validate
 runner variance before making a release gate. Treat differing answers
 as failure, not an informational speed row (see #257).
 
+
+#### Multi-stage correctness, performance and resource matrix
+
+None of these stages widens 2.1.0 or changes its existing gates.
+A claim about a backend, parser or target requires the matching row;
+success on a microbenchmark does not make an untested CLI or platform
+green. The current preview proves one SWAR micro-operation, not this
+whole matrix.
+
+| Stage | Test or benchmark | Record |
+| --- | --- | --- |
+| 0. Reproducibility | Pin implementation and harness SHAs, data hashes, build options, toolchain, CPU/OS/runner and target ISA. Separate cold start, cold storage, warm filesystem and warmed in-process loops. | Input bytes, document and item counts, runner class, clock, corpus mix, cache/concurrency settings and protocol version. |
+| 1. Correctness and real dispatch | Compare with the scalar oracle and approved format suites. Check decoded values, normalized output where applicable, status, diagnostic code and first error location. Exercise short/tail/unaligned input, split UTF-8, escapes, malformed or truncated input, empty files, large valid documents, memory limits and equivalent forced/default modes. Run positive and unavailable/disabled/fallback controls and concurrent contexts where supported. Audit executed paths in a separate build; do not time instrumentation. | Requested, compiled, runnable, selected and observed path per operation; assertions executed and skip reasons. Built-only is not native execution; an unproved timing is not a backend result. |
+| 2. Kernel microbenchmarks | Test scan/copy/UTF-8/numeric kernels at zero, short, near word and vector boundaries, and long lengths. Vary alignment, match position, delimiters, escapes, ASCII versus multilingual text and branch density. Compare scalar bulk processing, SWAR, and permitted SIMD widths. | Time per call/byte, bytes per second, cycles, instructions, branch misses and cache misses if available. Validate outputs outside timed loops; record raw pairs. |
+| 3. End-to-end workloads | Measure one tiny and one large document, many tiny mixed documents, realistic batches, and read/check/convert operations. Compare one process, startup-inclusive invocations, native batch/manifest and in-process parsing. Sweep useful sizes and concurrency, hold file ordering and result semantics fixed. Use real hold-outs and multi-format corpora separate from tuning. | Wall and user/system CPU time, documents/s and MiB/s; median and tail latency with sample count, I/O bytes/read calls, process count/syscalls where available. Separate warm and cold results; never infer cold behavior from warm caches. |
+| 4. Memory and footprint | Measure allocator counters outside timing, clean single-process lifetime and batch peak, and whether memory remains after each batch; test constrained profiles and stack usage. Inspect code, executable and package sizes with unchanged stripping/link mode. | Allocation count and total bytes, peak live heap/arena, retained bytes, process peak RSS or platform equivalent, peak process-tree memory for subprocess comparisons, stack high-water or compiler frame budget (label which), binary text/data/BSS, stripped and archive bytes. Do not sum per-process peaks or treat RSS and heap as interchangeable. |
+| 5. Cross-target, repeat and archive | Run baseline and candidate on the same supported runner with interleaved randomized pairs, fixed warm-up and bounded exemplars. Cover native x86-64 and AArch64 with GCC/Clang and relevant stable compiler profiles, plus supported Windows/embedded fallback where applicable. Reproduce gains on a second independent run and on held-out files. | Keep raw samples and medians/spread; label OS-specific counter protocols, and report unsupported/blocked measurements as unavailable, never zero. Store verified cohorts in existing `bench-history`; do not silently replace baselines. |
+
+**Performance decisions.** Choose metrics, tolerances and resource budgets
+before seeing candidate data for each target. Use at least 21 paired runs
+for a speed decision with tight noise limits, and more or mark
+inconclusive when spread is too high. Report p95 only with enough
+observations to support a tail claim (at least 100 in the planned tail
+suite), not from the quick check. Restart the process for peak-RSS
+measurements; do not use RSS sampled after exit or a Python child's
+inherited high-water mark as a codec result. Separate microbenchmarks,
+allocator-instrumented runs, and realistic CLI jobs. A resource loss
+needs an explicit rationale and target budget; exact correctness and
+path verification are mandatory before accepting gains. Preserve
+existing benchmark limits and never compensate for a regression by
+quietly widening a threshold.
+
+**CI tiers after integration.** PR: bounded correctness, forced backend
+and fallback controls, a small multi-format workload and recording
+smoke; no flaky wall-clock release block. Nightly: the full paired
+kernel/CLI workload, larger files, RAM/peak/size, native x86-64 and
+AArch64, history and trend reports. Release candidate: cold and warm
+packages on supported targets, full parity and resource acceptance on
+one exact product SHA, including portable/no-dispatch and relevant
+embedded profiles. Stop heavy runs on budget exhaustion, keep partial
+records separately, and attach failures for investigation rather than
+treating a skipped benchmark as success. Report trends first; make a new
+metric blocking only after repeatability is proved and the project
+accepts the gate explicitly.
+
 ---
 
 ## After P-3: what else is weighed, by the same rule
