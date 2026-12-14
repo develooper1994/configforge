@@ -1,0 +1,54 @@
+name: Pinned release size evidence
+on:
+  push:
+    branches: [work/2.1.0-size-evidence]
+    paths: [.github/workflows/release-size-evidence.yml]
+permissions:
+  contents: read
+jobs:
+  size-evidence:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64, cortex-m4]
+    env:
+      TARGET: ${{ matrix.target }}
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          persist-credentials: false
+      - name: Verify exact product commit and tree
+        run: |
+          test "$(git rev-parse HEAD)" = 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          test "$(git rev-parse HEAD^{tree})" = '3b3151ed7df2b0fd3586b40c976d34516e95158c'
+          test -z "$(git status --porcelain)"
+          printf '%s\n' 'f74779ccee4aada01e7b74e91ede6dcbad031cb5' '3b3151ed7df2b0fd3586b40c976d34516e95158c'
+      - name: Install canonical build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils libexpat1-dev libsqlite3-dev
+          if [ "$TARGET" = cortex-m4 ]; then
+            sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+          fi
+      - name: Measure without changing the checkout
+        run: |
+          args=()
+          if [ "$TARGET" = cortex-m4 ]; then
+            args+=(-DTOOLCHAIN=cmake/toolchains/arm-none-eabi.cmake -DSIZE_PROGRAM=arm-none-eabi-size)
+          fi
+          cmake -DWRITE=ON "${args[@]}" -DWORK="$RUNNER_TEMP/size-builds" -DOUT="$RUNNER_TEMP/size-$TARGET.txt" -P scripts/check/sizes.cmake
+          cat "$RUNNER_TEMP/size-$TARGET.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: size-${{ matrix.target }}-f74779cc
+          path: ${{ runner.temp }}/size-${{ matrix.target }}.txt
+      - name: Compare unchanged baseline
+        run: |
+          baseline=docs/sizes.txt
+          if [ "$TARGET" = cortex-m4 ]; then baseline=docs/sizes-cortexm.txt; fi
+          cmake -DCHECK=ON -DBASELINE="$baseline" -DMEASURED="$RUNNER_TEMP/size-$TARGET.txt" -P scripts/check/sizes.cmake
+          test -z "$(git status --porcelain)"
