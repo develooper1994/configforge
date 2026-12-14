@@ -1,0 +1,39 @@
+name: Pinned release static analysis
+on:
+  push:
+    branches: [work/2.1.0-infer-evidence]
+    paths: [.github/workflows/release-infer-evidence.yml]
+permissions:
+  contents: read
+jobs:
+  infer-only:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: '3f1cf5e64b7e968a1d47c7ed44beedbb92e31440'
+          persist-credentials: false
+      - name: Verify exact product input
+        run: |
+          test "$(git rev-parse HEAD)" = '3f1cf5e64b7e968a1d47c7ed44beedbb92e31440'
+          test "$(git rev-parse HEAD^{tree})" = '7d01e61ca614a23b5dcfc023db95c59d7c02a012'
+          test -z "$(git status --porcelain)"
+      - name: Install clang and what Infer's binary loads
+        run: sudo apt-get update; sudo apt-get install -y clang libffi8 libzstd1 zlib1g
+      - name: Install pinned Infer
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/infer.tar.xz" https://github.com/facebook/infer/releases/download/v1.3.0/infer-linux-x86_64-v1.3.0.tar.xz
+          echo "02be62ba931cb43e2d42bbf7abf4bd9a410cf8464cce5453934e25c90a825850  $RUNNER_TEMP/infer.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/infer"
+          tar -xJf "$RUNNER_TEMP/infer.tar.xz" -C "$RUNNER_TEMP/infer" --strip-components=1
+          ldd "$RUNNER_TEMP"/infer/lib/infer/infer/bin/infer | grep 'not found' || true
+      - name: Build the libraries with clang
+        run: |
+          cmake -S . -B binfer -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF -DCF_WITH_CXX=OFF -DCF_WITH_XML=OFF -DCF_WITH_SQLITE=OFF
+          cmake --build binfer --target configforge configforge_serialize
+      - name: Run existing defensive static checker
+        run: |
+          "$RUNNER_TEMP/infer/bin/infer" run --compilation-database binfer/compile_commands.json --project-root . --results-dir binfer/infer-out --no-default-checkers --pulse --bufferoverrun --liveness --disable-issue-type INTEGER_OVERFLOW_L2 --disable-issue-type BUFFER_OVERRUN_L3 --disable-issue-type BUFFER_OVERRUN_L4 --disable-issue-type BUFFER_OVERRUN_L5 --report-force-relative-path
+      - name: Findings against unchanged .infer-ignore.txt
+        run: python3 scripts/check/infer.py binfer .
