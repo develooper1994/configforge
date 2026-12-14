@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "formats": {
+    "json": "JSON",
+    "json5": "JSON5",
+    "toml": "TOML",
+    "yaml": "YAML",
+    "xml": "XML",
+    "cbor": "CBOR",
+    "ini": "INI",
+    "properties": "Java Properties",
+    "tlv": "TLV"
+  },
+  "types": {
+    "duz-metin": "Düz metin",
+    "kisa-metin": "Çok sayıda kısa metin",
+    "unicode": "Unicode / UTF-8",
+    "kacis": "Kaçış dizileri",
+    "tam-sayi": "Tam sayı",
+    "ondalik": "Ondalık sayı",
+    "bilimsel": "Bilimsel gösterim",
+    "diger-tabanlar": "2, 8 ve 16 tabanı",
+    "mantiksal": "Mantıksal değer",
+    "karma": "Karma içerik",
+    "gecerlilik": "Doğruluk ve ret kontrolleri"
+  },
+  "cases": [
+    {
+      "id": "json-duz",
+      "format": "json",
+      "title": "JSON: doğrulanmış düz metin ve çok sayıda kısa değer",
+      "status": "Sürüm adayı #262",
+      "tags": [
+        "duz-metin",
+        "kisa-metin",
+        "unicode",
+        "gecerlilik"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/string-path/README.md"
+    },
+    {
+      "id": "json-avx",
+      "format": "json",
+      "title": "JSON: AVX2 ile uzun metin, kaçış ve kısa metin kontrolleri",
+      "status": "Araştırma",
+      "tags": [
+        "duz-metin",
+        "kisa-metin",
+        "unicode",
+        "kacis"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/string-path/README.md"
+    },
+    {
+      "id": "json-tamsayi",
+      "format": "json",
+      "title": "JSON: geniş 64 bit tam sayılar, ilk ve ısınmış çalıştırma",
+      "status": "Araştırma",
+      "tags": [
+        "tam-sayi"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/first-warm-radix/README.md"
+    },
+    {
+      "id": "json-ondalik",
+      "format": "json",
+      "title": "JSON: kısa ondalıklar; tam sayı ve üslü sayı kontrolleri",
+      "status": "Araştırma",
+      "tags": [
+        "ondalik",
+        "tam-sayi",
+        "bilimsel",
+        "gecerlilik"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/mantissa-cursor/README.md"
+    },
+    {
+      "id": "json-us",
+      "format": "json",
+      "title": "JSON: bilimsel gösterim ve üs ayrıştırma aşamaları",
+      "status": "Araştırma",
+      "tags": [
+        "bilimsel",
+        "ondalik"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/numeric-stage-fusion/README.md"
+    },
+    {
+      "id": "json5-duz",
+      "format": "json5",
+      "title": "JSON5: düz nesnede karma alanlar ve uzun metin",
+      "status": "Rakip pilotu",
+      "tags": [
+        "duz-metin",
+        "tam-sayi",
+        "ondalik",
+        "karma"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/json5-rival-pilot/README.md"
+    },
+    {
+      "id": "json5-politika",
+      "format": "json5",
+      "title": "JSON5: −0, üslü sayı, geniş tamsayı, NaN/Infinity ve sözdizimi farkları",
+      "status": "Yalnız doğruluk; hız sırası yok",
+      "tags": [
+        "tam-sayi",
+        "ondalik",
+        "bilimsel",
+        "kacis",
+        "gecerlilik"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/json5-rival-pilot/policy.jsonl"
+    },
+    {
+      "id": "toml-metin",
+      "format": "toml",
+      "title": "TOML: büyük düz metin, kısa metin ve kaçış ağırlıklı değerler",
+      "status": "Rakip pilotu + araştırma",
+      "tags": [
+        "duz-metin",
+        "kisa-metin",
+        "unicode",
+        "kacis"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/toml-string-and-rivals/README.md"
+    },
+    {
+      "id": "toml-radix",
+      "format": "toml",
+      "title": "TOML: geniş ikili, sekizli ve onaltılı tam sayılar",
+      "status": "Doğruluk adayı #261 + rakip pilotu",
+      "tags": [
+        "tam-sayi",
+        "diger-tabanlar",
+        "gecerlilik"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/toml-string-and-rivals/README.md"
+    },
+    {
+      "id": "toml-karma",
+      "format": "toml",
+      "title": "TOML: karma metin, tam sayı, ondalık ve mantıksal değerler",
+      "status": "Rakip pilotu",
+      "tags": [
+        "duz-metin",
+        "tam-sayi",
+        "ondalik",
+        "mantiksal",
+        "karma"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/toml-string-and-rivals/confirmed-a.jsonl"
+    },
+    {
+      "id": "yaml-metin",
+      "format": "yaml",
+      "title": "YAML: düz metin alanları ve yoğun kaçış dizileri",
+      "status": "Rakip pilotu",
+      "tags": [
+        "duz-metin",
+        "unicode",
+        "kacis",
+        "gecerlilik"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/yaml-rival-pilot/README.md"
+    },
+    {
+      "id": "xml-metin",
+      "format": "xml",
+      "title": "XML: UTF-8 öğe metni ve XML kaçışları",
+      "status": "Rakip pilotu",
+      "tags": [
+        "duz-metin",
+        "unicode",
+        "kacis"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/xml-rival-pilot/README.md"
+    },
+    {
+      "id": "xml-profil",
+      "format": "xml",
+      "title": "XML: ilk taramada tekrar kontrolünü atlama denemesi",
+      "status": "Elenen deney",
+      "tags": [
+        "duz-metin",
+        "unicode",
+        "kacis"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/xml-next-probe/README.md"
+    },
+    {
+      "id": "cbor-harita",
+      "format": "cbor",
+      "title": "CBOR: aynı haritada metin ve işaretli 64 bit tam sayılar",
+      "status": "Rakip pilotu",
+      "tags": [
+        "duz-metin",
+        "unicode",
+        "tam-sayi",
+        "karma"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/flat-cbor-ini-properties-tlv/README.md"
+    },
+    {
+      "id": "ini-metinsel",
+      "format": "ini",
+      "title": "INI: bölümlü metin anahtarları ve değerleri",
+      "status": "Rakip pilotu",
+      "tags": [
+        "duz-metin"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/flat-cbor-ini-properties-tlv/README.md"
+    },
+    {
+      "id": "properties-metinsel",
+      "format": "properties",
+      "title": "Java Properties: ASCII metin anahtarları ve değerleri",
+      "status": "Rakip pilotu; farklı çalışma ortamı",
+      "tags": [
+        "duz-metin"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/flat-cbor-ini-properties-tlv/README.md"
+    },
+    {
+      "id": "tlv-deger",
+      "format": "tlv",
+      "title": "TLV: sabit düzende 32 bit tam sayı ve mantıksal değer",
+      "status": "Sabit düzen referansı; genel rakip değil",
+      "tags": [
+        "tam-sayi",
+        "mantiksal",
+        "karma"
+      ],
+      "report": "evidence/2.1.0/large-json-rivals/flat-cbor-ini-properties-tlv/README.md"
+    }
+  ]
+}
