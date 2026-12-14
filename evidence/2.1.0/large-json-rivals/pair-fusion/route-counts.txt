@@ -1,0 +1,8 @@
+short-small 1024 fused attempts=1024 exact=1022
+short-small 1024 fused-cooldown attempts=1010 exact=1008
+short-large 208000 fused attempts=208000 exact=207706
+short-large 208000 fused-cooldown attempts=205956 exact=205664
+mixed 54000 fused attempts=54000 exact=27157
+mixed 54000 fused-cooldown attempts=12136 exact=6155
+long 16000 fused attempts=16000 exact=0
+long 16000 fused-cooldown attempts=2000 exact=0
