@@ -1,0 +1,35 @@
+name: TOML scan benchmark evidence
+on:
+  push:
+    branches: [work/toml-scan-perf-evidence]
+permissions:
+  contents: read
+jobs:
+  release-quick-counter:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 3f1cf5e64b7e968a1d47c7ed44beedbb92e31440
+          persist-credentials: false
+      - name: Build the pinned candidate and existing benchmark
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3f1cf5e64b7e968a1d47c7ed44beedbb92e31440
+          test "$(git rev-parse 'HEAD^{tree}')" = 7d01e61ca614a23b5dcfc023db95c59d7c02a012
+          sudo apt-get update
+          sudo apt-get install -y valgrind libexpat1-dev
+          cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DCF_BUILD_BENCH=ON
+          cmake --build build-bench --target cf_bench
+          cmake -S bench/compare -B build-cfb -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-cfb --target cfb_compare
+      - name: Measure the standard quick corpus without changing the baseline
+        run: python3 scripts/bench/run.py --scope quick --build build-cfb --cfbench build-bench/bench/cf_bench --out bench-quick.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: toml-scan-quick-evidence
+          path: bench-quick.json
+          if-no-files-found: error
+      - name: Evaluate the unchanged release gate
+        run: python3 scripts/bench/gate.py bench-quick.json
