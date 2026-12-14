@@ -8,7 +8,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-emulator, binary = sys.argv[1:]
+emulator, binary = sys.argv[1:3]
+extra = sys.argv[3:]
+assert extra in ([], ["--word32-boundaries"]), extra
 rng = random.Random(847225901)
 spelling = ((2, "0b", "b"), (8, "0o", "o"), (16, "0x", "x"))
 accepted = {}
@@ -16,6 +18,11 @@ rejected = []
 for base, prefix, fmt in spelling:
     values = {0, 1, base - 1, base, 2**38, 2**39 - 1, 2**39, 2**40,
               2**62, 2**63 - 1} | {rng.randrange(2**63) for _ in range(40)}
+    if extra:
+        values.update((1 << n) + delta for n in (7, 8, 15, 16, 23, 24, 30, 31, 32, 33, 47, 48, 62)
+                      for delta in (-1, 0, 1))
+        values.update((hi << 32) | lo for hi in (0, 1, 0x7fff, 0x7fffffff)
+                      for lo in (0, 1, 0x7fffffff, 0x80000000, 0xffffffff))
     for value in sorted(values):
         for pad in (0, 39, 127, 1024):
             digits = "0" * pad + format(value, fmt)

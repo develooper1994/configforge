@@ -1,0 +1,54 @@
+{
+  "arm-linux-gnueabihf": {
+    "bits": 32,
+    "endianness": "little",
+    "scalar64": {
+      "elf": "ELF 32-bit LSB executable, ARM, EABI5 version 1 (GNU/Linux), statically linked, BuildID[sha1]=6a5fe60af533f3bf5f0d678f43ff3ff8e3216a8f, for GNU/Linux 3.2.0, not stripped",
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      },
+      "toml_ctest_passed": true
+    },
+    "word32": {
+      "elf": "ELF 32-bit LSB executable, ARM, EABI5 version 1 (GNU/Linux), statically linked, BuildID[sha1]=c3c58a926864dd353a46a0a319359584ef56defc, for GNU/Linux 3.2.0, not stripped",
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      },
+      "toml_ctest_passed": true
+    }
+  },
+  "powerpc-linux-gnu": {
+    "bits": 32,
+    "endianness": "big",
+    "scalar64": {
+      "elf": "ELF 32-bit MSB executable, PowerPC or cisco 4500, version 1 (SYSV), statically linked, BuildID[sha1]=6367a31ee0ad3362100b913f312ef1f4c3b39888, for GNU/Linux 3.2.0, not stripped",
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      },
+      "toml_ctest_passed": true
+    },
+    "word32": {
+      "elf": "ELF 32-bit MSB executable, PowerPC or cisco 4500, version 1 (SYSV), statically linked, BuildID[sha1]=f04797f49bcada21e8fffe708d2349f69061d0b9, for GNU/Linux 3.2.0, not stripped",
+      "receipt": {
+        "accepted_exact": 2350,
+        "long_exact": 6,
+        "prefix_zeros": 65536,
+        "rejected": 30,
+        "typed_output_sha256": "504324e5d2456f482c508c47f89c4d13e32a8fccc30cb6992f0fca9a8825b00d"
+      },
+      "toml_ctest_passed": true
+    }
+  }
+}
