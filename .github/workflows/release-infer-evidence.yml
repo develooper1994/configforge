@@ -16,10 +16,10 @@ jobs:
           persist-credentials: false
       - name: Verify exact product input
         run: |
-          git worktree add --detach "$RUNNER_TEMP/cf-product" '78065ecf18e7c4254b8ba1d93426e607da74addc'
+          git worktree add --detach "$RUNNER_TEMP/cf-product" 'c1af911f8f2d04b58c7189ca519b0a3764157881'
           cd "$RUNNER_TEMP/cf-product"
-          test "$(git rev-parse HEAD)" = '78065ecf18e7c4254b8ba1d93426e607da74addc'
-          test "$(git rev-parse HEAD^{tree})" = '219f7b9edf71a832bcc7fda4abe050dbc348e0ac'
+          test "$(git rev-parse HEAD)" = 'c1af911f8f2d04b58c7189ca519b0a3764157881'
+          test "$(git rev-parse HEAD^{tree})" = '52461a8d8c047ba9d15db7484ecf97f944a1971a'
           test -z "$(git status --porcelain)"
       - name: Install clang and what Infer's binary loads
         run: sudo apt-get update; sudo apt-get install -y clang libffi8 libzstd1 zlib1g
