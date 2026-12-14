@@ -620,16 +620,27 @@ static void* order_work(void* ctx, size_t n) {
 #endif
 
 static cf_bool has_array_headers(const cf_blob* blob) {
-    size_t  i;
-    cf_bool found = CF_FALSE;
+    const char* p = (const char*)blob->p;
+    size_t      n = blob->n;
 
-    for (i = 1u; i < blob->n; ++i) {
-        if ((blob->p[i - 1u] == '[') && (blob->p[i] == '[')) {
-            found = CF_TRUE;
-            break;
+    while (n > 1u) {
+        size_t      span = n - 1u;
+        const char* hit;
+        size_t      skip;
+
+        /* Keep the pointer distance representable on small targets. */
+        if (span > 4096u) {
+            span = 4096u;
         }
+        hit  = (const char*)memchr(p, '[', span);
+        skip = (hit == NULL) ? span : (size_t)(hit - p) + 1u;
+        if ((hit != NULL) && (p[skip] == '[')) {
+            return CF_TRUE;
+        }
+        p += skip;
+        n -= skip;
     }
-    return found;
+    return CF_FALSE;
 }
 
 static cf_bool order_decode_toml(cfi_toml_observer* o, const cf_blob* blob,

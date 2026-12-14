@@ -1516,18 +1516,23 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
  * ------------------------------------------------------------------ */
 
 /* Whether the document may have an array of tables: a [[ anywhere. */
-static cf_bool toml_has_tables(const toml_scan* s) {
-    const char* p = s->first;
+static cf_bool toml_has_tables(const char* p, size_t n) {
+    while (n > 1u) {
+        size_t      span = n - 1u;
+        const char* hit;
+        size_t      skip;
 
-    while (p < s->end) {
-        if (*p == '[') {
-            ++p;
-            if ((p < s->end) && (*p == '[')) {
-                return CF_TRUE;
-            }
-        } else {
-            ++p;
+        /* Keep the pointer distance representable on small targets. */
+        if (span > 4096u) {
+            span = 4096u;
         }
+        hit  = (const char*)memchr(p, '[', span);
+        skip = (hit == NULL) ? span : (size_t)(hit - p) + 1u;
+        if ((hit != NULL) && (p[skip] == '[')) {
+            return CF_TRUE;
+        }
+        p += skip;
+        n -= skip;
     }
     return CF_FALSE;
 }
@@ -2035,8 +2040,9 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
                                 cfi_toml_observer* position_ctx) {
     cf_text_track tr;
     cf_bool       ok;
+    size_t        bom = cf_blob_skip_bom(in);
 
-    s->first = in->p + cf_blob_skip_bom(in);
+    s->first = in->p + bom;
     s->begin = in->p;
     s->end   = in->p + in->n;
     s->file  = (in->name != NULL) ? in->name : "<toml>";
@@ -2060,7 +2066,8 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->nsections = 0;
     s->body      = 0;
     ok           = toml_track_init(s);
-    if ((ok == CF_TRUE) && (s->track == CF_TRUE) && toml_has_tables(s)) {
+    if ((ok == CF_TRUE) && (s->track == CF_TRUE) &&
+        toml_has_tables(s->first, in->n - bom)) {
         ok = toml_plan(s, &tr);
     }
     if ((ok == CF_TRUE) && (s->order != NULL) && (position != NULL)) {
