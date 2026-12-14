@@ -15,17 +15,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
           path: evidence
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 'f74779ccee4a4ada01e7b74e91ede6dcbad031cb5'
-          persist-credentials: false
-          path: product
       - name: Verify path and collect two independent receipts
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C product rev-parse HEAD)" = 'f74779ccee4a4ada01e7b74e91ede6dcbad031cb5'
+          git -C evidence worktree add --detach "$GITHUB_WORKSPACE/product" 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          test "$(git -C product rev-parse HEAD)" = 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
           d="evidence/evidence/2.1.0/lanes-history-preview"
           mkdir out
           bash "$d/collect.sh" product out/run-a.json
