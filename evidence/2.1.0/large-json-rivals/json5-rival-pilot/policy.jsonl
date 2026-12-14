@@ -5,4 +5,4 @@
 {"case": "negative-zero", "input": "{x:-0}", "statuses": [0, 0, 0], "rows": ["1:x17:n0000000000000000\n", "1:x17:n8000000000000000\n", "1:x17:n8000000000000000\n"], "errors": [[], [], []]}
 {"case": "decimal-exponent", "input": "{x:0.5e3}", "statuses": [0, 0, 0], "rows": ["1:x17:n407f400000000000\n", "1:x17:n407f400000000000\n", "1:x17:n407f400000000000\n"], "errors": [[], [], []]}
 {"case": "wide-integer", "input": "{x:9007199254740993}", "statuses": [0, 0, 0], "rows": ["1:x17:n4340000000000000\n", "1:x17:n4340000000000000\n", "1:x17:n4340000000000000\n"], "errors": [[], [], []]}
-{"case": "invalid-leading-zero", "input": "{x:01}", "statuses": [3, 3, 1], "rows": ["", "", ""], "errors": [["pilot.json5:1:4: malformed number: a leading zero"], ["JSON5: invalid character '1' at 1:5"], ["/workspace/scratch/c300e74ebcb8/rival-json5-turn/reference/lib/parse.js:676"]]}
+{"case": "invalid-leading-zero", "input": "{x:01}", "statuses": [3, 3, 1], "rows": ["", "", ""], "errors": [["pilot.json5:1:4: malformed number: a leading zero"], ["JSON5: invalid character '1' at 1:5"], ["reference/lib/parse.js:676"]]}
