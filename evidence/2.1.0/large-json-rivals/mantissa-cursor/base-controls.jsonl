@@ -1,0 +1,11 @@
+{"format": "json5", "source": "{\"value\":0xFF}", "ret": 0, "value": 255}
+{"format": "json5", "source": "{\"value\":-0xFF}", "ret": 0, "value": -255}
+{"format": "toml", "source": "value=0xFF\n", "ret": 0, "value": 255}
+{"format": "toml", "source": "value=0o377\n", "ret": 0, "value": 255}
+{"format": "toml", "source": "value=0b11111111\n", "ret": 0, "value": 255}
+{"format": "toml", "source": "value=0b1111_1111\n", "ret": 0, "value": 255}
+{"format": "json", "source": "{\"value\":0xFF}", "ret": 1, "value": null}
+{"format": "json", "source": "{\"value\":0o377}", "ret": 1, "value": null}
+{"format": "json", "source": "{\"value\":0b11111111}", "ret": 1, "value": null}
+{"format": "json5", "source": "{\"value\":0o377}", "ret": 1, "value": null}
+{"format": "json5", "source": "{\"value\":0b11111111}", "ret": 1, "value": null}

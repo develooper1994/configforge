@@ -120,3 +120,15 @@ not establish a win, 26,140 exact receipts matched. Preserve earlier
 winners and reject the fusion as a general default. Avoid reiterating
 the same arithmetic; a new architecture must show less real scanning
 or data movement while retaining all exact diagnostics and events.
+
+## Bounded mantissa cursor and number-type split
+
+[Exact split and fresh previous-candidate holdout](../mantissa-cursor/README.md).
+One local prefix cursor across integer/fraction digits, still 19
+digits and exact fallback. 30,255 matched receipts. Short, unexponented
+decimals in array+mantissa save 6.79% / 5.36% CPU vs array-only, and
+4.76% in the fresh holdout (8.12% vs the previous exponent combination).
+Treat as scoped only; signed integer and scientific groups did not
+establish a general gain. 11 format/radix capability checks pass;
+no added syntax and no radix throughput claim. Retain prior defaults
+and do not average incompatible numeric categories.

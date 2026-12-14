@@ -1,0 +1,17 @@
+Test project /tmp/cfmant/build
+    Start 102: unit.test_toml
+1/6 Test #102: unit.test_toml ...................   Passed    0.02 sec
+    Start 103: unit.test_json5
+2/6 Test #103: unit.test_json5 ..................   Passed    0.00 sec
+    Start 128: unit.test_codec_edges
+3/6 Test #128: unit.test_codec_edges ............   Passed    0.00 sec
+    Start 140: unit.test_reason
+4/6 Test #140: unit.test_reason .................   Passed    0.00 sec
+    Start 317: codec.check
+5/6 Test #317: codec.check ......................   Passed    0.02 sec
+    Start 321: codec.convert
+6/6 Test #321: codec.convert ....................   Passed    0.09 sec
+
+100% tests passed out of 6
+
+Total Test time (real) =   0.13 sec

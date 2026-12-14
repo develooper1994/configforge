@@ -1,0 +1,17 @@
+265056 shared-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255330	   1560	 160040	 416930	  65ca2	shared-mem-stripped
+265056 cursor-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255498	   1560	 160040	 417098	  65d4a	cursor-mem-stripped
+260960 mantissa-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 254954	   1560	 160040	 416554	  65b2a	mantissa-mem-stripped
+260960 both-mem-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 255018	   1560	 160040	 416618	  65b6a	both-mem-stripped
+88c00f7b31665533aa3a75c6ba841cd8226bb73fe774447859e065beb9b0e493  json-shared.c
+0f40d56d6fe5d6be2d4c01fa38f88bfadda893884b648ec0685bfd2f90a2e8f9  json-cursor.c
+89b3372e6b2c4adad4cd4460e3562ca3c3d13c0514c2604a17247bf3b3ca4e2e  json-mantissa.c
+88afe6d387738b8b304378c95de31477ed4e8312be57744da5e01f61e187791c  json-both.c
+ea25433262740f50bd12689314ea03126de6c90d3f9415b164890049cd5d7411  numeric-shared.c
