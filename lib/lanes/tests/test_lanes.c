@@ -641,11 +641,24 @@ static void test_selection(void) {
               "the word table has every operation");
         check(lanes_swar() == w && lanes_by_isa(w->isa) == w,
               "lanes_by_isa finds the word table");
+#ifdef LANES_AVX2_EXPERIMENT
+        {
+            const lanes_ops* avx = lanes_by_isa(LANES_ISA_AVX2);
+            check(built == (LANES_ISA_SCALAR | w->isa | LANES_ISA_AVX2), "built AVX2");
+            check((avx != NULL) == ((cpu & LANES_ISA_AVX2) != 0u), "AVX2 needs CPU/OS");
+            check(lanes_best() == (avx != NULL ? avx : w), "best runnable backend");
+        }
+#else
         check(built == (LANES_ISA_SCALAR | w->isa), "scalar and the word backend");
         check(lanes_best() == w, "the best of what is built is the word backend");
+#endif
     }
 #endif
     for (bit = LANES_ISA_SWAR32; bit <= LANES_ISA_SVE; bit <<= 1) {
+#ifdef LANES_AVX2_EXPERIMENT
+        if (bit == LANES_ISA_AVX2)
+            continue;
+#endif
         if (w == NULL || bit != w->isa) {
             check(lanes_by_isa(bit) == NULL, "a backend not built is NULL");
         }
@@ -654,11 +667,16 @@ static void test_selection(void) {
     check(lanes_by_isa(LANES_ISA_SCALAR | LANES_ISA_SWAR32) == NULL,
           "two bits are no backend");
 
+#ifndef LANES_NO_CPU_PROBE
 #if defined(__x86_64__) || defined(_M_X64) || defined(_M_AMD64)
     check((cpu & LANES_ISA_SSE2) != 0, "x86-64 has SSE2");
 #endif
 #if defined(__aarch64__) || defined(_M_ARM64)
     check((cpu & LANES_ISA_NEON) != 0, "AArch64 has NEON");
+#endif
+#else
+    check(cpu == (LANES_ISA_SCALAR | LANES_ISA_SWAR32 | LANES_ISA_SWAR64),
+          "probe OFF exposes only portable backends");
 #endif
     /* Wider sets imply the narrower ones, on x86. */
     if (cpu & LANES_ISA_AVX512) {

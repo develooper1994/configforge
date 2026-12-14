@@ -1128,14 +1128,30 @@
 - snapshot_load 24-27
 - snapshot_destroy 29-31
 - cf_source_snapshot 41-52
+`lib/lanes/src/avx2.c`
+- load 16-18
+- wide_find_byte 20-31
+- wide_find_lt 33-45
+- wide_ascii_run 47-55
+- wide_utf8_valid 57-61
+- wide_count_byte 63-72
+- wide_find_any 74-109
+- avx_find_byte 114-122
+- avx_find_any 124-129
+- avx_find_lt 131-139
+- avx_ascii_run 141-149
+- avx_utf8_valid 151-156
+- avx_count_byte 158-166
+- avx_digits8_fallback 168-170
+- lanes_avx2_table 177-179
 `lib/lanes/src/lanes.c`
-- lanes_cpuid 52-81
-- lanes_xcr0 84-95
-- lanes_cpu_x86 97-135
-- lanes_cpu 139-162
-- lanes_built 164-168
-- lanes_by_isa 170-181
-- lanes_best 185-189
+- lanes_cpuid 61-90
+- lanes_xcr0 93-104
+- lanes_cpu_x86 106-144
+- lanes_cpu 149-175
+- lanes_built 177-185
+- lanes_by_isa 187-203
+- lanes_best 207-217
 `lib/lanes/src/scalar.c`
 - lanes_set_init 10-18
 - scalar_find_byte 20-29
