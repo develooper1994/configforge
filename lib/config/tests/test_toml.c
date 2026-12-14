@@ -132,6 +132,56 @@ static void refused(const char* text, const char* needle, const char* what) {
     cf_config_free(c);
 }
 
+static void test_radix_width(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("b = 0b1111111111111111111111111111111111111111\n"
+                          "o = 0o777777777777777777777\n"
+                          "h = 0x7fff_ffff_ffff_ffff\n",
+                          &err);
+    char       text[384];
+    size_t     n;
+
+    check(c != NULL, "radix literals fitting i64 are not limited by text storage");
+    if (c != NULL) {
+        check(cf_get_int(c, "b", -1) == (cf_i64)(((cf_u64)1u << 40u) - 1u),
+              "forty binary digits keep the exact integer");
+        check(cf_get_int(c, "o", -1) == CF_I64_MAX, "maximum signed i64 in octal");
+        check(cf_get_int(c, "h", -1) == CF_I64_MAX, "maximum signed i64 in hex");
+    }
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    memcpy(text, "x = 0b", 6u);
+    for (n = 6u; n < 262u; n += 2u) {
+        text[n]      = '0';
+        text[n + 1u] = '_';
+    }
+    memset(text + n, '1', 63u);
+    n += 63u;
+    text[n++] = '\n';
+    text[n]   = '\0';
+    c         = load(text, &err);
+    check(c != NULL && cf_get_int(c, "x", -1) == CF_I64_MAX,
+          "256 leading zero bytes with separators do not consume integer width");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    memcpy(text, "x = 0b", 6u);
+    memset(text + 6u, '1', 64u);
+    text[70] = '\n';
+    text[71] = '\0';
+    refused(text, "must fit in 63 bits", "binary above signed i64 is rejected");
+    text[70] = '1';
+    text[71] = '\n';
+    text[72] = '\0';
+    refused(text, "does not fit in 64 bits", "binary above unsigned i64 is rejected");
+    text[71] = 'q';
+    text[72] = '\n';
+    text[73] = '\0';
+    refused(text, "malformed number",
+            "malformed suffix takes precedence over overflow");
+}
+
 static void test_refuses(void) {
     refused("x = '''", "not closed", "a literal multi-line opening at end of input");
     refused("x = \"\"\"", "not closed", "a basic multi-line opening at end of input");
@@ -625,6 +675,7 @@ int main(void) {
     test_reads();
     test_floats();
     test_refuses();
+    test_radix_width();
     test_values();
     test_toml_1_1();
 #if CF_WITH_REAL
