@@ -221,6 +221,37 @@ for the vectors actually exercised; do not count cross-builds or skipped
 backend tests as execution. Keep scalar semantics, C89/MISRA builds,
 and existing release acceptance intact.
 
+
+#### More than JSON, and a separate path for tiny documents
+
+The shared primitives belong below the codecs, but qualification is per
+format and per workload. Start with TOML basic/literal strings and
+whitespace, built-in YAML quoted/plain scans, INI and Java Properties line
+and delimiter scans, JSON5-specific stops, and CBOR text validation and
+byte spans. Keep TOML multiline handling, YAML alternate parsers, and
+JSON5 on their reference paths until each has its own evidence. XML and
+CSV can join where the active build actually has a reader and a measured
+scan; document unsupported operations rather than extrapolating.
+Preserve output values, encoding and error locations; test comments,
+escapes, CRLF and UTF-8 where relevant, and preserve typed CBOR and field
+bounds. No change is accepted merely because another format sped up.
+
+Treat many tiny documents as a distinct benchmark: per-file I/O,
+allocations, dispatch and process startup can dominate. The
+[700-document pilot](https://github.com/develooper1994/configforge/tree/f0c0ebe3c3a59818844f82d792b66517ce6fc342/evidence/2.1.0/small-document-batches)
+covered seven formats and verified that the existing one-command batch
+beats one process per file (3.63 ms versus 989.57 ms, warm local test).
+A Linux regular-file size-hint prototype did not improve the single
+batch; do not carry it forward on these numbers. For inventories that
+would exceed argv limits, prototype a bounded NUL-delimited manifest mode
+inside the existing executable (no helper subprocess in the product).
+Keep input order and per-file diagnostics, explicit limits and partial
+completion semantics; do not retain document content across records.
+Use scalar/portable SWAR for short spans unless target-specific
+end-to-end evidence favors SIMD. Measure warm and cold storage, mixed
+small files and large single files separately, recording CPU, elapsed,
+peak memory and code size. This remains outside 2.1.0.
+
 ---
 
 ## After P-3: what else is weighed, by the same rule
