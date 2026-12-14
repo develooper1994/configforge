@@ -153,6 +153,45 @@ The rules every card here keeps:
     * docs/plan/P-word-at-a-time.md:120 (step 4b, 'make the run one byte longer (m + 1)'): Candidate 7 (`i += ascii_run(...)`) and candidate 8 (one find_byte, no run length m) have no `m`. Candidates 4 and 5 skip a run rather than copy one. The card does not say which deliberate fault proves those four tests can fail.
     * docs/plan/P-word-at-a-time.md:99 ('const char* next_<kind>', 'p > next_<kind>') vs lib/lanes/include/lanes/lanes.h:109-112 and :82-98: The lanes operations take `const unsigned char*` and return an index, or n when nothing is found, not a pointer. The card does not state the conversion (next = p + op((const unsigned char*)p, bound - p, c)). It also does not state that 'not found' becomes the bound, which is why the `p > next_<kind>` re-search rule works for inner kinds bounded by the outermost result. Small, but it is the exact place an off-by-one would make test_runs fail.
 
+
+### EPYC evidence and integration order (14 December 2026)
+
+This is an update to the existing P-3 plan, not a new card, release
+prerequisite, or change to its 2.4.0 dependency. The
+[measured scratch build and replay](https://github.com/develooper1994/configforge/tree/582e62c12bc0d4bcf8ca6305f14e6acfd870dc8d/evidence/2.1.0/epyc-codec)
+used GCC 14.2 on EPYC 9V74. On two real JSON inputs the 256-bit
+prefix scan plus the SWAR ASCII prefix reduced median user CPU by 41%
+and 23% (elapsed time by 36% and 20%) versus the same native scalar
+baseline. A full-block-only scan regressed the real presets and
+escape-heavy inputs, the 512-bit trial did not win, and the small
+archive gave no clear gain. These are warm, repeated codec operations
+on one host, not cold CLI startup, ARM, or a release build.
+
+1. **Pin the behavior and baseline.** Use the unchanged scalar reader as
+   the oracle. Compare stdout, values, and the first refusal, including
+   code and location. Cover JSON5 fallback, short and long strings,
+   escapes, mixed UTF-8, size/capacity limits, and buffer tails.
+2. **Take the least expensive improvement first.** Compare bulk scalar
+   span handling with portable SWAR; measure string scanning and UTF-8
+   validation separately before combining them. Keep bounds and exact
+   diagnostics, avoid re-scanning the same span, and profile whitespace
+   separately once strings improve.
+3. **Add optional vectors only through the existing architecture.**
+   Resolve D-101 caller selection and D-102 text-layer ownership before
+   connecting backends. Start with the portable reference retained and
+   the 256-bit x86 candidate only where supported; compare native AArch64
+   NEON separately. The experiment's `-march=native` build is not a
+   portable AVX2 binary. Do not change default SIMD settings, C89/MISRA
+   scalar behavior, the SDK ABI, or embedded support.
+4. **Accept each change on measured results, not vector width.** Run
+   pinned baseline and candidate with GCC and Clang, supported native
+   targets, real hold-out inputs, the existing gated cells, and both
+   warm parsing and cold CLI runs. Record CPU, elapsed time, peak RAM,
+   text/stripped size, and stack impact on constrained targets. Keep
+   only repeatable end-to-end gains without a correctness regression
+   or an unexplained resource regression. Do not change existing
+   thresholds to rescue an experiment. Keep 2.1.0 independent.
+
 ---
 
 ## After P-3: what else is weighed, by the same rule
