@@ -1,0 +1,86 @@
+# ConfigForge performance evolution ledger
+
+Purpose: avoid repeating experiments or claiming a win on a different
+contract. This is a research decision record on the existing evidence
+branch, **not** a product default, CI rule, 2.1.0 release requirement or
+commit that promotes a candidate. Keep one reference per genuinely
+different workload and preserve the exact source, compiler, rival
+release, build flags, corpus digests and observable result.
+
+## Selection rule
+
+1. Find the actual costly stage and read the exact current upstream code
+   of the rival that won that stage. Form a falsifiable hypothesis;
+   adapt ideas rather than copy third-party implementations.
+2. Make one narrow variant and explicitly name its parent/reference.
+   Runtime admission must depend on real work shape available in the
+   program, never on a fixture name, seed, machine-specific cheat or a
+   previously timed result hidden in code.
+3. Correctness is non-negotiable in this lane: numeric bits and signed
+   zero, type, input consumption, source positions, event order and
+   error precedence. Any mismatch disqualifies the affected receipt
+   before timing. An explicitly opted-in approximation belongs in
+   its own separately labeled trade-off, not this ranking.
+4. Freeze all binaries. Use same verified current stable compiler and
+   rival versions, runtime backends and core budget. Use a fixed
+   reproducible panel for long-term comparison *and* fresh seeded
+   paired holdout cohorts for decisions. Within a pair every reader
+   receives the same file; between pairs and holdouts inputs differ.
+5. Compare paired ratios and uncertainty, not unrelated medians or a
+   best-of-N sample. Observe end-to-end CPU, wall, peak RSS and
+   stripped binary size separately. If controls indicate a credible
+   slowdown in a supported winning lane, keep the old route there.
+   If variance prevents ruling out a material drop, mark inconclusive
+   and retain the reference; collect a stronger panel rather than
+   loosen gates. If a route improves only one shape, promotion needs
+   a selective policy proven on representative mixed inputs and its
+   full overhead measured. Exploratory scorecards are diagnostic;
+   labels are **not** permission to regress or cross-platform claims.
+6. Escalate to a new algorithm when measured remaining cost does not
+   shrink under isolated tuning, or when a source-backed alternative
+   removes a pass or a data structure rather than speeding small
+   instructions. Keep the current exact path alongside it and prove
+   output equivalence and memory bounds on independent cases before
+   replacing anything. Architecture experiments may start small and
+   read-only even while existing-path tuning still pays.
+
+## Earlier survivors and losses
+
+| Idea | Status and why | Immutable evidence to resume from |
+|---|---|---|
+| Do not materialize discardable string values in an explicit strict check | Candidate wins in large, string-heavy validation; do not equate validation-only work to materializing typed output | [Draft #258](https://github.com/develooper1994/configforge/pull/258) |
+| Native AVX2 ASCII prefix validation and SWAR primitives | Experiment won some large ASCII spans; tiny and dense UTF-8 do not inherit this result. Real backend activation and portable/ARM proof remain required | [Large JSON baseline](https://github.com/develooper1994/configforge/blob/556545733540552c2bc8177ce8c7c2ee4816f19c/evidence/2.1.0/large-json-rivals/README.md) and [lanes #259](https://github.com/develooper1994/configforge/pull/259) |
+| Cached decimal powers and deferred exact fallback | Survives as a separate exact-number candidate. Compact/wide storage trade-off is workload-specific. Original width-bound mistake was corrected; do not rank superseded numbers as current | [Corrected lexical-number experiments](../number-micro/README.md) |
+| Pair arithmetic, digit-pair LUT, 4-byte SWAR | No general promotion. Pair arithmetic narrowly helped the tiny kernel; the LUT and SWAR4 lost on typical short numbers. Do not repeat simply with another seed | [Digit-pair and initial one-pass results](../pair-fusion/README.md) |
+| Speculative eager short-real pass, and seven-token cooldown | Eager one-pass helped homogeneous short numeric JSON, but long misses meant duplicate scanning. Cooldown didn't give robust fallback; retain results, not a default | [Exact fused experiment](../pair-fusion/README.md) |
+| Single shared JSON lexical state with exact decimal facts | Current reference candidate for mixed/long: two independent CPU panels gained ~22–23% mixed and ~16–19% long, short CLI inconclusive. Buffered checks beat simdjson on those subsets, yyjson still wins | [Shared lexical winner baseline](../shared-lexical/README.md) |
+| Add SWAR8 to that shared state | Long gain may be useful selectively; mixed and short regressed. Don't use as the universal successor | [Paired SWAR8 ablation](../shared-lexical/README.md) |
+
+## Current experiment: rival-inspired control-flow specialization
+
+The fastest remaining relevant comparator, yyjson 0.13.0, uses a
+[dedicated minified/pretty dispatch and character classification](https://github.com/ibireme/yyjson/blob/0.13.0/src/yyjson.c)
+around its iterative array-state control flow. Compare similar
+principles without adopting its DOM representation or dropping
+ConfigForge's typed events and diagnostics. The narrow baseline is
+the shared exact numeric lexer above. Current candidates share its
+number code verbatim and alter whitespace/container/location
+dispatch only. See the current [experiment and raw data](README.md).
+
+Skipping an already-completed whitespace normalization, specializing
+strict JSON's four whitespace characters while keeping the JSON5
+path, and optionally inlining the byte column calculation isolate
+different costs. If these do not leave enough end-to-end headroom,
+the next *algorithmic* experiment is a bounded structural token
+cursor: one read-only cursor hands off already classified separator/
+value positions in event order, keeping exact offsets and validation
+precedence. This borrows the separation of token discovery from event
+delivery, not a DOM/tape dependency. Measure the extra index/queue
+memory versus time and keep streaming fallback. Threading is still
+design-only, not part of this experiment.
+
+| Latest idea | Disposition after the new experiments |
+|---|---|
+| Skip the second trivia check and specialize strict JSON whitespace | Keep the combined probe for formatted JSON as an evidence-backed challenger, with +11.52–13.06% CPU savings in three fresh runs. Leave shared as default research reference in unproven shapes. |
+| Extra inlined column computation, strictspace-only, ready-only | Keep in the record as ablations. They do not replace the tested-formatted combined candidate and do not establish a universal speed floor. |
+| Early layout hint chooses the new route | Rejected as a default: selected pretty parsing gained, but fallback compact-large/mixed cost increased in a separate paired cohort. Do not repeat the same hint with new seeds hoping it wins. If retrying selection, change the mechanism (e.g. whole-function specialization) and remeasure all lanes. |
