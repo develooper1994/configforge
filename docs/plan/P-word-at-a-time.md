@@ -195,6 +195,24 @@ on one host, not cold CLI startup, ARM, or a release build.
 
 Follow-up on the same EPYC: the [one-copy JSON trial](https://github.com/develooper1994/configforge/tree/447420a468b863944275d00ece51306b6ad190c9/evidence/2.1.0/epyc-profile-followup) removed the redundant replay after measuring an already validated unescaped strict string, retaining the same NUL-terminated sink storage. Presets took 18–24% less CPU over the previous optimized baseline in two rounds. Promote this to a portable candidate for the P-3 matrix before spending another SIMD tier; leave the whitespace vector scratch variant out unless representative real files justify it. No speed gain is assumed for other formats. Preserve exact escapes, long string capacity and refusal semantics.
 
+
+#### 2.4.0 performance delivery
+
+Use the existing P-3 2.4.0 target to deliver the improvements that pass
+the full matrix, not merely publish the experiments. First candidate:
+strict JSON's measured one-copy path, with portable correctness and
+error parity. Then qualify existing SWAR and the measured 256-bit
+JSON prefix independently; ship an ISA backend only after native and
+fallback acceptance. Keep the existing one-process argv batch as the
+baseline for tiny documents; the bounded native manifest is a candidate,
+not a claim that existing batch behavior is new. Report what ships and
+on which targets. Do not include the rejected full-block/always-vector
+whitespace variants, unsupported platform measurements, or PGO by
+association. Keep the 2.1.0 candidate and release gates unchanged;
+its existing TOML preparation improvement is already separate.
+The [algorithm research and proposed span pipeline](P-processing-research.md)
+is a later experimental track, not a 2.4.0 commitment.
+
 #### Build and runtime controls (proposed acceptance contract)
 
 Build-time inclusion, CPU probing, and a caller's choice are independent.
