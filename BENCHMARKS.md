@@ -20,7 +20,7 @@
 
 ## Sürüm günlüğü ve ölçüm ortamı
 
-**[Ne değişti, ne öğrendik, hangi donanımda?](evidence/2.1.0/large-json-rivals/VERSION-NOTES.md)** Yayımlanmış sürümle araştırma adayı ayrı. Bu tur: AMD EPYC 9V74, Debian 13 x86-64, GCC/G++ 14.2.0 Release; paylaşımlı bulut. [Sıradaki geliştirme: XML profili ve elenen ilk deneme](evidence/2.1.0/large-json-rivals/xml-next-probe/README.md).
+**[Ne değişti, ne öğrendik, hangi donanımda?](evidence/2.1.0/large-json-rivals/VERSION-NOTES.md)** Yayımlanmış sürümle araştırma adayı ayrı. Bu tur: AMD EPYC 9V74, Debian 13 x86-64, GCC/G++ 14.2.0 Release; paylaşımlı bulut. [XML profili](evidence/2.1.0/large-json-rivals/xml-next-probe/README.md) · [Ad indeksi deneyi](evidence/2.1.0/large-json-rivals/xml-index-probe/README.md): büyük benzersiz öğelerde yaklaşık %1,4, tekrarlı kardeşlerde tutarsız; birleşmedi.
 
 ## Rakipler kim?
 

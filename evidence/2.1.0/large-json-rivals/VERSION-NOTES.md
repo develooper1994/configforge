@@ -19,6 +19,7 @@ Aşağıdaki aday farkları v2.0.0'a karşı kazanım olarak okunmamalı.
 | YAML’da aynı metin çıktısını dört okuyucudan aldık. | rapidyaml büyük düz testte önde; kaçış ağırlıklı test başa baş. 50 seçili resmî vakanın 25'i ortak. | Uyuşmayanlar zaman sıralamasında yok. |
 | JSON5, CBOR, INI, Properties, XML ve TLV pilotlarını ekledik. | Dar ortak işlerde sonuçlar formata göre değişiyor: XML’de pugixml açık ara önde; TLV'de sabit düzenli referans çok daha hızlı. | Tüm formatları veya sürümü tek yüzdelik skorla özetlemiyoruz. |
 | XML’de zaten metin olarak işaretlenmiş öğeyi tekrar taramamayı denedik. | Aynı sonuçlara rağmen kazanç tekrarlanmadı; bir büyük kontrol yavaşladı. | Elendi. Sonraki aday: ad indeksindeki aramalar ve veri hareketi. |
+| XML ad indeksinde ikinci aramayı ve büyüme sonrası yeniden eklemeyi kaldırdık. | 3.200 doğruluk kıyası + zamanlama girdileri birebir; ölçümler gürültüden ayrışmadı, text +104 B. | [Araştırma dalında kayıt](xml-index-probe/README.md); sürüme alınmadı. |
 
 ## Her yeni sürüm kaydının içeriği
 
