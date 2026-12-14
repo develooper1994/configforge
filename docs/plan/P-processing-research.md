@@ -82,3 +82,81 @@ do not add a DOM or a second grammar engine.
   concurrent parser into the product merely because it wins one workload.
   Require a distinct proposal and comparable baseline evidence. This
   document does not assign new architectural ideas to a release.
+
+
+## Second pass: rival source and methods audit
+
+This is a source/methodology comparison, not locally measured rival
+throughput. Use the pins already listed in
+[`bench/compare/libraries.cmake`](../../bench/compare/libraries.cmake)
+rather than comparing whatever upstream master does today.
+
+| Rival and reference | What actually saves work | What to compare, or not copy |
+| --- | --- | --- |
+| [yyjson reader API](https://ibireme.github.io/yyjson/doc/doxygen/html/api.html) | Default materializes a document; optional in-situ mode reuses writable padded input for text. The allocator interface lets small documents reuse a pool. | Our pinned adapter uses default flags and walks the DOM, not in-situ. Add an explicitly separate in-situ row charging writable-copy/padding/lifetime and peak memory, plus plain default and reused allocator rows. Borrow the idea of separating input, scratch and retained storage, not the mutable-buffer requirement. Check large integer/range semantics before declaring equivalent results. |
+| [simdjson paper §§ 2–3](https://arxiv.org/abs/1902.08318), [On-Demand paper §§ 2–4](https://arxiv.org/html/2312.17149v2) and [performance notes](https://github.com/simdjson/simdjson/blob/master/doc/performance.md) | Vector indexing and parser reuse are distinct gains; selective access saves decoding only when not reading all values. The benchmark can omit allocation. | Our adapter already reuses a parser, uses padded data and visits all values in its On-Demand parse row. Keep fresh/reused, full walk and projection as separate rows. Charge input preparation, *including whether a copy was needed*, and capacity retained after a large file followed by many small ones. Never equate a selective traversal with full ConfigForge validation. |
+| [RapidJSON SAX](https://rapidjson.org/md_doc_sax.html) and [sajson bounded allocation](https://github.com/chadaustin/sajson#bounded) | Event delivery avoids a tree for RapidJSON; a fixed caller buffer for sajson contains stack and result tree within that budget. | Compare SAX to the same ConfigForge event contract, not to ConfigForge snapshot build. Use a budget sweep as a separate embedded axis: maximum workload handled correctly at a given budget, time, peak, and explicit exhaustion. No caller buffer should silently grow. |
+| [tomlc17 design](https://github.com/cktan/tomlc17/blob/main/DESIGN.md) / [toml++ API](https://marzer.github.io/tomlplusplus/index.html) | tomlc17 uses borrowed token spans, normalizes strings later, separates growable metadata from immutable pooled strings, and isolates large allocations; both competitors build a document tree. | Learn token lifetime separation and a separate large-value lane, not tomlc17's global mutable allocator hook or its current pool thresholds. For ConfigForge distinguish strict validation/events, ordered outputs and resolver snapshots. Our adapter itself grants TOML work storage in strict mode; do not credit an under-provisioned run as equal validation. Use tables/dotted keys, arrays of tables, multi-line strings and repeats, not only scalar keys. |
+| [libfyaml event/document API summary](https://github.com/pantoniou/libfyaml/blob/master/README.md), [libyaml input API](https://github.com/yaml/libyaml/blob/master/src/api.c) | An event reader can run without building a document; direct input slices and input callbacks have different ownership and I/O costs. | Pair stream events with stream events; compare tree/alias composition separately. Require identical defined alias, duplicate-key, indentation and diagnostic policies; record unsupported features rather than exclude their cost. Our existing matrix includes libyaml and rapidyaml; a libfyaml event comparator is a candidate, not a claimed existing row. |
+| [Mushtak & Lemire, Fast Number Parsing Without Fallback](https://arxiv.org/html/2212.06644) | Removes a fallback case under a stated significand/IEEE conversion domain, not every number-token fallback. | Only optimize if number-heavy profiling puts it on the critical path. Compare the exact integer types, IEEE rounding and range handling, negative zero, long significands, exponents and TOML/JSON5 rules; unsupported code paths must retain the reference conversion. |
+
+### What the papers do and do not establish
+
+- Keiser & Lemire separate coordinate projection and JSON-to-MessagePack
+  in their study. The former's timing excludes disk reads; use the
+  latter's full-work idea for an equivalents-only conversion comparison,
+  not its absolute throughput as a target. Pin our corpus and hash it
+  instead of inferring byte counts from an external table.
+- In the [Gareau–Lemire stream paper](https://www.jaelgareau.com/en/publication/gareau_lemire-vldb26/paper.pdf)
+  the Pison comparison changes materially when a required padded copy is
+  charged. Use this as a methodological lesson: disk/preparation, parser,
+  and result materialization are separate counters and also measured as
+  one full run. Thread count and framing must match.
+- ConfigForge's current `Touch` parse digest in
+  [`bench/compare/touch.h`](../../bench/compare/touch.h) is a
+  cheap timed workload witness. It gives the same string contribution
+  to different same-length strings and only counts booleans in some
+  adapters. A stronger **untimed** equivalence pass must compare complete
+  typed event or normalized output transcripts. This is not a claim that
+  the independent conformance tests are absent. Include a synthetic
+  same-length value swap and true/false swap as negative controls;
+  neither should pass the new oracle. Keep hashing and diagnostics out
+  of the timed run.
+
+### Competitive target and ranked experiments
+
+Proposed research target, not a achieved result or a release gate:
+**at least 20% lower median end-to-end CPU time than the fastest
+semantically equivalent pinned rival on each of two primary workloads**,
+with the paired interval supporting a real improvement in two independent
+rounds. Primary workloads: (A) many short independent files or documents;
+(B) real mixed strict JSON validation/event delivery. No material
+regression in p95 latency, peak RSS, binary/text footprint or correctness
+on the agreed target budget. Declare thresholds before tuning, publish
+losing rows, and qualify x86 and Arm separately. Full conversion,
+TOML/YAML native equivalents and constrained memory are separate rows,
+not pooled into a headline. A failure to find an equivalent rival is
+labeled incomparable, not a win.
+
+1. **Measure reusable but bounded scratch first.** Reuse metadata across
+   small documents, not retained values: preserve zeroization for
+   config payloads, cap retained capacity, and compare fresh, reused,
+   and one-large-followed-by-many-small cases. Do not reuse a context
+   across incompatible policies or share mutable process-wide state.
+   Measure process starts, allocations, bytes copied and RSS independently.
+2. **Prototype a selective materializer, not a selective validator.**
+   Gate the already checked span by consumer demand: validate-and-drop,
+   borrow only within the callback, or own by exact-sized copy.
+   Count selected fields and copied bytes and maintain a separate
+   validated-token count. Compare against the portable one-copy reader
+   and rival SAX/default modes first. Schema/projection lookup may cache
+   a plan, never previous document bytes or results.
+3. **Only then pay for an index or parallelism.** Try block-local masks
+   versus full structural offsets when profiling still shows rescans,
+   and worker-local arenas only for explicitly framed documents under a
+   total memory budget. A smaller speed win with materially lower RAM
+   can be retained for a constrained profile but is not an overall
+   competitor win.
+
+No measured victory, new dependency, publication, or 2.1.0 change is
+claimed by this audit.
