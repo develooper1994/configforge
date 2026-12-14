@@ -193,6 +193,8 @@ on one host, not cold CLI startup, ARM, or a release build.
    thresholds to rescue an experiment. Keep 2.1.0 independent.
 
 
+Follow-up on the same EPYC: the [one-copy JSON trial](https://github.com/develooper1994/configforge/tree/447420a468b863944275d00ece51306b6ad190c9/evidence/2.1.0/epyc-profile-followup) removed the redundant replay after measuring an already validated unescaped strict string, retaining the same NUL-terminated sink storage. Presets took 18–24% less CPU over the previous optimized baseline in two rounds. Promote this to a portable candidate for the P-3 matrix before spending another SIMD tier; leave the whitespace vector scratch variant out unless representative real files justify it. No speed gain is assumed for other formats. Preserve exact escapes, long string capacity and refusal semantics.
+
 #### Build and runtime controls (proposed acceptance contract)
 
 Build-time inclusion, CPU probing, and a caller's choice are independent.
