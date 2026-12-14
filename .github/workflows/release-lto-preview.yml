@@ -1,0 +1,84 @@
+name: Linux musl CLI LTO package preview
+on:
+  push:
+    branches: [work/2.1.0-size-evidence]
+    paths: [.github/workflows/release-lto-preview.yml]
+permissions:
+  contents: read
+jobs:
+  cli-lto-preview:
+    runs-on: ubuntu-26.04
+    container: alpine:3.20
+    timeout-minutes: 20
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      CTEST_PARALLEL_LEVEL: '2'
+    steps:
+      - run: apk add --no-cache build-base cmake ninja git python3 tar
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          path: product
+          persist-credentials: false
+      - name: Build and compare staged packages without publishing
+        shell: sh
+        run: |
+          set -eu
+          src="$GITHUB_WORKSPACE/product"
+          test "$(git -C "$src" rev-parse HEAD)" = 'f74779ccee4aada01e7b74e91ede6dcbad031cb5'
+          test "$(git -C "$src" rev-parse HEAD^{tree})" = '3b3151ed7df2b0fd3586b40c976d34516e95158c'
+          test -z "$(git -C "$src" status --porcelain)"
+          v=$(cd "$src" && cmake -P scripts/release/version.cmake)
+          SOURCE_DATE_EPOCH=$(git -C "$src" show -s --format=%ct HEAD)
+          export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=C
+          work=$(mktemp -d)
+          report="$GITHUB_WORKSPACE/lto-receipt"
+          mkdir "$report"
+          gcc --version | head -1
+          m=$(apk info musl | sed -n '1s/^musl-\([0-9.]*\)-r.*/\1/p')
+          test -n "$m"
+          wget -q -O "$work/musl-COPYRIGHT" "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v$m"
+          grep -q 'MIT license' "$work/musl-COPYRIGHT"
+          sh "$src/scripts/release/linux_musl.sh" "$src" "$work/default" "$v" "$work/musl-COPYRIGHT"
+          cmake -S "$src" -B "$work/lto" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXE_LINKER_FLAGS=-static -DCF_WITH_CXX=OFF -DCF_BUILD_TESTING=ON \
+            -DCF_LTO=ON -DCF_GC_SECTIONS=ON -DCMAKE_INSTALL_PREFIX=/opt/configforge > "$report/lto-configure.txt" 2>&1
+          grep -F 'CF_LTO: on;' "$report/lto-configure.txt"
+          cmake --build "$work/lto"
+          ctest --test-dir "$work/lto" --output-on-failure --no-tests=error -R '^(front|doctor|codec|diff|gen)\.'
+          mkdir "$work/candidate"
+          cp -a "$work/default/stage/configforge-$v" "$work/candidate/"
+          old="$work/default/stage/configforge-$v"
+          new="$work/candidate/configforge-$v"
+          printf 'tool default_bytes candidate_bytes\n' > "$report/size.txt"
+          for p in configforge configforge-codec configforge-diff configforge-doctor configforge-gen; do
+            test -f "$old/bin/$p"
+            install -s -m 755 "$work/lto/tools/bin/$p" "$new/bin/$p"
+            if readelf -l "$new/bin/$p" | grep -q INTERP; then exit 1; fi
+            printf '%s %s %s\n' "$p" "$(wc -c < "$old/bin/$p")" "$(wc -c < "$new/bin/$p")" >> "$report/size.txt"
+          done
+          for p in include lib share; do
+            diff -qr "$old/$p" "$new/$p"
+          done
+          printf '[server]\nport = 443\n' > "$work/example.toml"
+          for p in "$old" "$new"; do
+            "$p/bin/configforge" --version
+            "$p/bin/configforge" codec convert "$work/example.toml" --to json --strict --compact > "$p.result" 2> "$p.stderr"
+          done
+          cmp "$old.result" "$new.result"
+          cmp "$old.stderr" "$new.stderr"
+          python3 -c 'import json,sys; assert json.load(open(sys.argv[1])) == {"server": {"port": 443}}' "$new.result"
+          tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner --format=gnu \
+            -C "$work/candidate" -czf "$work/lto-preview.tar.gz" "configforge-$v"
+          printf 'default_archive_bytes %s\ncandidate_archive_bytes %s\n' \
+            "$(wc -c < "$work/default/configforge-$v-linux-x86_64-musl.tar.gz")" "$(wc -c < "$work/lto-preview.tar.gz")" >> "$report/size.txt"
+          sha256sum "$work/default/configforge-$v-linux-x86_64-musl.tar.gz" "$work/lto-preview.tar.gz" > "$report/archive-hashes.txt"
+          cat "$report/size.txt"
+          printf 'Non-LTO SDK files preserved byte-for-byte; package preview only.\n'
+          test -z "$(git -C "$src" status --porcelain)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: linux-musl-cli-lto-receipt
+          path: lto-receipt/*.txt
+          retention-days: 7
