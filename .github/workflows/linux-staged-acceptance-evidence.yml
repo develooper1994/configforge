@@ -1,0 +1,36 @@
+name: Linux staged acceptance evidence
+on:
+  push:
+    branches: [work/acceptance-2.1.0-linux]
+
+permissions:
+  contents: read
+
+jobs:
+  staged-five-presets:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out the immutable release-candidate snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          persist-credentials: false
+      - name: Install standard Linux acceptance prerequisites
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck locales ninja-build
+          sudo locale-gen tr_TR.UTF-8 de_DE.UTF-8
+      - name: Run the Plan's staged five profiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -A
+          test "$(git rev-parse HEAD)" = 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          test "$(git write-tree)" = 0f6803f829adffbfb889a03c57d7b76208baf4bf
+          test -z "$(git status --porcelain)"
+          gcc --version
+          cppcheck --version
+          cmake --version
+          cmake -DSOURCE=index -DJOBS=3 -DWORK="$RUNNER_TEMP/cfv" -P scripts/verify.cmake
