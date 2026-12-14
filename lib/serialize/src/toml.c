@@ -1120,6 +1120,54 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
     return CF_TRUE;
 }
 
+/* Known power-of-two radix: preserve syntax and
+   error order. Report overflow only after syntax, even for long tails. */
+static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v,
+                             int base) {
+    unsigned int shift = (base == 16) ? 4u : (base == 8) ? 3u : 1u;
+    cf_bool overflow = CF_FALSE;
+    cf_u64 acc = 0u;
+    cf_bool any = CF_FALSE;
+    for (;;) {
+        int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
+        if (d >= 0 && d < base) {
+            any = CF_TRUE;
+            ++s->p;
+            if (acc > (CF_U64_MAX >> shift)) {
+                overflow = CF_TRUE;
+            }
+            acc = (acc << shift) | (cf_u64)d;
+            continue;
+        }
+        if (any && (size_t)(s->end - s->p) > 1u && *s->p == '_') {
+            int next = cf_text_hex_value((unsigned char)s->p[1]);
+            if (next >= 0 && next < base) {
+                ++s->p;
+                continue;
+            }
+        }
+        break;
+    }
+    if (!any) {
+        return toml_fail(s, start, CF_REASON_NUMBER, "malformed integer");
+    }
+    if (s->p < s->end && (cf_is_alpha((unsigned char)*s->p) || *s->p == '_' ||
+                          *s->p == '.' || cf_is_digit((unsigned char)*s->p))) {
+        return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
+    }
+    if (overflow) {
+        return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
+                         "the integer does not fit in 64 bits");
+    }
+    if (acc > (cf_u64)CF_I64_MAX) {
+        return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
+                         "a hexadecimal, octal or binary integer is unsigned and "
+                         "must fit in 63 bits");
+    }
+    cf_value_int(v, (cf_i64)acc);
+    return CF_TRUE;
+}
+
 static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     const char* start = s->p;
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* the digits of either kind */
@@ -1160,9 +1208,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         }
         base = (s->p[1] == 'x') ? 16 : (s->p[1] == 'o') ? 8 : 2;
         s->p += 2;
-        if (!toml_digits(s, base, buf, sizeof buf, &n)) {
-            return toml_fail(s, start, CF_REASON_NUMBER, "malformed integer");
-        }
+        return toml_radix_int(s, start, v, base);
     } else {
         size_t first = n;
         if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
@@ -1203,25 +1249,6 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     if (s->p < s->end && (cf_is_alpha((unsigned char)*s->p) || *s->p == '_' ||
                           *s->p == '.' || cf_is_digit((unsigned char)*s->p))) {
         return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
-    }
-    if (base != 10) {
-        cf_u64 acc = 0;
-        size_t i;
-        for (i = (buf[0] == '+' || buf[0] == '-') ? 1u : 0u; i < n; ++i) {
-            cf_u64 d = (cf_u64)cf_text_hex_value((unsigned char)buf[i]);
-            if (acc > (CF_U64_MAX - d) / (cf_u64)base) {
-                return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
-                                 "the integer does not fit in 64 bits");
-            }
-            acc = acc * (cf_u64)base + d;
-        }
-        if (acc > (cf_u64)CF_I64_MAX || buf[0] == '-' || buf[0] == '+') {
-            return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
-                             "a hexadecimal, octal or binary integer is unsigned and "
-                             "must fit in 63 bits");
-        }
-        cf_value_int(v, (cf_i64)acc);
-        return CF_TRUE;
     }
     if (!is_real) {
         cf_i64 i;
