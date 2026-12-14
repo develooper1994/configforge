@@ -1944,79 +1944,79 @@
 - enum toml_kind 83-93
 - enum toml_def 101-109
 - struct toml_node 111-121
-- struct toml_scan 123-174
-- struct toml_section 178-181
-- struct toml_item 185-189
-- struct toml_dkey 197-204
-- toml_source_offset 211-215
-- toml_position 217-237
-- toml_emit_begin 239-250
-- toml_emit_scalar 252-260
-- toml_emit_end 262-268
-- toml_loc 270-274
-- toml_fail 276-281
-- toml_blank 283-285
-- toml_comment_result 287-296
-- toml_comment 298-303
-- toml_space_lines 305-310
-- toml_end_of_line 313-322
-- toml_put 326-336
-- toml_newline 340-348
-- toml_string 355-513
-- toml_bare 515-517
-- toml_key_segment 520-539
-- toml_key_measure 545-559
-- toml_key_grow 564-581
-- toml_key 584-627
-- toml_fail_named 639-662
-- toml_no_room 664-669
-- toml_hash 673-690
-- toml_find 694-708
-- toml_room 713-762
-- toml_add 767-796
-- toml_track_init 801-829
-- toml_define_key 834-878
-- toml_define_header 886-980
-- toml_digits 987-1009
-- toml_fixed 1020-1032
-- toml_time 1036-1064
-- toml_datetime 1072-1121
-- toml_number 1123-1248
-- toml_keyval 1254-1293
-- toml_array 1298-1351
-- toml_inline_table 1356-1412
-- toml_value 1414-1494
-- toml_has_tables 1519-1538
-- toml_plan_room 1541-1575
-- toml_plan_append 1579-1593
-- toml_plan_add 1601-1642
-- toml_plan_init 1645-1664
-- toml_plan_order 1668-1713
-- toml_track_reset 1716-1723
-- toml_close_to 1735-1769
-- toml_push 1771-1811
-- toml_header 1813-1905
-- toml_lines 1908-1927
-- toml_read 1931-1974
-- toml_dry_open 1977-1982
-- toml_dry_scalar 1984-1993
-- toml_dry_end 1995-1998
-- toml_plan 2006-2036
-- toml_decode_scan 2038-2084
-- cfi_toml_decode_ordered 2086-2092
-- cfi_toml_decode_include 2097-2109
-- toml_decode 2111-2113
-- struct toml_enc 2133-2145
-- typedef toml_enc_fits 2148
-- toml_quote 2161-2176
-- toml_compact 2178-2180
-- toml_enc_lead 2185-2212
-- toml_enc_open_inline 2214-2227
-- toml_enc_table 2229-2257
-- toml_enc_array 2259-2261
-- toml_enc_scalar 2263-2304
-- toml_enc_end 2306-2327
-- toml_encoder 2329-2344
+- struct toml_scan 123-173
+- struct toml_section 177-180
+- struct toml_item 184-188
+- struct toml_dkey 196-203
+- toml_source_offset 210-214
+- toml_position 216-236
+- toml_emit_begin 238-249
+- toml_emit_scalar 251-259
+- toml_emit_end 261-267
+- toml_loc 269-273
+- toml_fail 275-280
+- toml_blank 282-284
+- toml_comment_result 286-295
+- toml_comment 297-302
+- toml_space_lines 304-309
+- toml_end_of_line 312-321
+- toml_put 325-335
+- toml_newline 339-347
+- toml_string 354-512
+- toml_bare 514-516
+- toml_key_segment 519-538
+- toml_key_measure 544-558
+- toml_key_grow 563-580
+- toml_key 583-626
+- toml_fail_named 638-661
+- toml_no_room 663-668
+- toml_hash 672-689
+- toml_find 693-707
+- toml_room 712-761
+- toml_add 766-795
+- toml_track_init 800-828
+- toml_define_key 833-877
+- toml_define_header 885-979
+- toml_digits 986-1008
+- toml_fixed 1019-1031
+- toml_time 1035-1063
+- toml_datetime 1071-1120
+- toml_number 1122-1247
+- toml_keyval 1253-1292
+- toml_array 1297-1350
+- toml_inline_table 1355-1411
+- toml_value 1413-1493
+- toml_has_tables 1518-1537
+- toml_plan_room 1540-1574
+- toml_plan_append 1578-1592
+- toml_plan_add 1600-1641
+- toml_plan_init 1644-1663
+- toml_plan_order 1667-1712
+- toml_track_reset 1715-1722
+- toml_close_to 1734-1768
+- toml_push 1770-1810
+- toml_header 1812-1904
+- toml_lines 1907-1926
+- toml_read 1930-1973
+- toml_dry_open 1976-1981
+- toml_dry_scalar 1983-1992
+- toml_dry_end 1994-1997
+- toml_plan 2005-2035
+- toml_decode_scan 2037-2083
+- cfi_toml_decode_ordered 2085-2091
+- cfi_toml_decode_include 2096-2108
+- toml_decode 2110-2112
+- struct toml_enc 2132-2144
+- typedef toml_enc_fits 2147
+- toml_quote 2160-2175
+- toml_compact 2177-2179
+- toml_enc_lead 2184-2211
+- toml_enc_open_inline 2213-2226
+- toml_enc_table 2228-2256
+- toml_enc_array 2258-2260
+- toml_enc_scalar 2262-2303
+- toml_enc_end 2305-2326
+- toml_encoder 2328-2343
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
