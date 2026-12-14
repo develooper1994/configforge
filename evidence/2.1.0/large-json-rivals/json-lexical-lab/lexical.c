@@ -37,6 +37,7 @@ static void emit(result* r, size_t i, unsigned char c) {
         r->offsets[r->count] = i;
     ++r->count;
 }
+#if LAB_HAVE_AVX2
 static void event(result* r, size_t i, unsigned char c) {
     state* s = &r->st;
     if (s->odd && (s->previous == SIZE_MAX || s->previous + 1u != i))
@@ -55,6 +56,8 @@ static void event(result* r, size_t i, unsigned char c) {
     }
     s->previous = i;
 }
+
+#endif
 
 static result scalar_scan(const unsigned char* p, size_t n, size_t* offsets) {
     result r = {0u, 0u, {0u, 0u, SIZE_MAX}, offsets};
