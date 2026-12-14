@@ -144,3 +144,15 @@ octal medians on these arrays. Original and fused paths still share a
 binary-digit capacity limit (39 accepted, 40 rejected despite fitting
 i64). Fix this separately rather than adding outright rejection to
 benchmark wins or changing old semantics silently. No defaults changed.
+
+## Mixed JSON/TOML composition and full-width TOML correctness
+
+[Single-process mixed evidence and capacity controls](../mixed-format-composition/README.md):
+retained array + mantissa JSON and full-width fused TOML are the
+safecap challenger. Separate additional 10+ digit JSON early exit
+did not establish an incremental win once combined. Third panel
+safecap ~24% lower CPU on radix-heavy input and ~18% lower on mixed;
+common controls +3.33% median, uncertain. Stripped harness length
+and paired peak RSS unchanged. No default replaced. Confirmed exact
+TOML 63-bit binary decoding in the scratch candidate; retain the
+capacity fix as separate release work, not a benchmark trick.

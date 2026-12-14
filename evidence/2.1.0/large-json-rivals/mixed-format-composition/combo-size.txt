@@ -1,0 +1,18 @@
+265024 ref-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 256700	   1528	     16	 258244	  3f0c4	ref-stripped
+265024 json-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 257084	   1528	     16	 258628	  3f244	json-stripped
+265024 toml-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 256412	   1528	     16	 257956	  3efa4	toml-stripped
+265024 combined-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 256796	   1528	     16	 258340	  3f124	combined-stripped
+265024 capacity-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 256796	   1528	     16	 258340	  3f124	capacity-stripped
+265024 safecap-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 256412	   1528	     16	 257956	  3efa4	safecap-stripped
