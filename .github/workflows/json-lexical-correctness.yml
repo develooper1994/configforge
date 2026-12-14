@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/json-lexical-correctness.yml'
       - 'evidence/2.1.0/large-json-rivals/json-lexical-lab/**'
+      - 'evidence/2.1.0/large-json-rivals/string-path/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,3 +47,27 @@ jobs:
         run: |
           cc -O1 -g -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer lexical.c -o lexical-san
           ./lexical-san "${LAB_BACKEND}"
+  string-path:
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Compare decoded output and error places under ASan and UBSan
+        env:
+          ASAN_OPTIONS: halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+          LAB_LINK_FLAGS: -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie
+        run: |
+          cmake -S . -B "${RUNNER_TEMP}/string-build" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCF_SANITIZE=ON \
+            -DCMAKE_C_FLAGS=-fno-pie -DCMAKE_EXE_LINKER_FLAGS=-no-pie
+          cmake --build "${RUNNER_TEMP}/string-build" --target configforge_serialize --parallel 2
+          cd evidence/2.1.0/large-json-rivals/string-path
+          python3 variant.py "${RUNNER_TEMP}/string-build" "${RUNNER_TEMP}/string-bin"
+          for seed in 914386 452093; do
+            python3 run.py "${RUNNER_TEMP}/string-bin" "$seed" --exact-only
+          done
