@@ -12,12 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: '3f1cf5e64b7e968a1d47c7ed44beedbb92e31440'
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify exact product input
         run: |
-          test "$(git rev-parse HEAD)" = '3f1cf5e64b7e968a1d47c7ed44beedbb92e31440'
-          test "$(git rev-parse HEAD^{tree})" = '7d01e61ca614a23b5dcfc023db95c59d7c02a012'
+          git worktree add --detach "$RUNNER_TEMP/cf-product" '78065ecf18e7c4254b8ba1d93426e607da74addc'
+          cd "$RUNNER_TEMP/cf-product"
+          test "$(git rev-parse HEAD)" = '78065ecf18e7c4254b8ba1d93426e607da74addc'
+          test "$(git rev-parse HEAD^{tree})" = '219f7b9edf71a832bcc7fda4abe050dbc348e0ac'
           test -z "$(git status --porcelain)"
       - name: Install clang and what Infer's binary loads
         run: sudo apt-get update; sudo apt-get install -y clang libffi8 libzstd1 zlib1g
@@ -30,10 +32,14 @@ jobs:
           ldd "$RUNNER_TEMP"/infer/lib/infer/infer/bin/infer | grep 'not found' || true
       - name: Build the libraries with clang
         run: |
+          cd "$RUNNER_TEMP/cf-product"
           cmake -S . -B binfer -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCF_BUILD_TESTING=OFF -DCF_BUILD_EXAMPLES=OFF -DCF_BUILD_TOOLS=OFF -DCF_WITH_CXX=OFF -DCF_WITH_XML=OFF -DCF_WITH_SQLITE=OFF
           cmake --build binfer --target configforge configforge_serialize
       - name: Run existing defensive static checker
         run: |
+          cd "$RUNNER_TEMP/cf-product"
           "$RUNNER_TEMP/infer/bin/infer" run --compilation-database binfer/compile_commands.json --project-root . --results-dir binfer/infer-out --no-default-checkers --pulse --bufferoverrun --liveness --disable-issue-type INTEGER_OVERFLOW_L2 --disable-issue-type BUFFER_OVERRUN_L3 --disable-issue-type BUFFER_OVERRUN_L4 --disable-issue-type BUFFER_OVERRUN_L5 --report-force-relative-path
       - name: Findings against unchanged .infer-ignore.txt
-        run: python3 scripts/check/infer.py binfer .
+        run: |
+          cd "$RUNNER_TEMP/cf-product"
+          python3 scripts/check/infer.py binfer .
