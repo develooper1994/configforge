@@ -84,3 +84,15 @@ design-only, not part of this experiment.
 | Skip the second trivia check and specialize strict JSON whitespace | Keep the combined probe for formatted JSON as an evidence-backed challenger, with +11.52–13.06% CPU savings in three fresh runs. Leave shared as default research reference in unproven shapes. |
 | Extra inlined column computation, strictspace-only, ready-only | Keep in the record as ablations. They do not replace the tested-formatted combined candidate and do not establish a universal speed floor. |
 | Early layout hint chooses the new route | Rejected as a default: selected pretty parsing gained, but fallback compact-large/mixed cost increased in a separate paired cohort. Do not repeat the same hint with new seeds hoping it wins. If retrying selection, change the mechanism (e.g. whole-function specialization) and remeasure all lanes. |
+
+## Bounded array cursor follow-up
+
+[The scoped array-cursor challenger](../array-cursor/README.md) passes
+24,304 exact receipts with no extra scan or index. Against shared,
+large formatted buffered parsing saves 20.73%/20.99%; against combined,
+the two medians save 5.85%/5.65% with one exploratory band still
+crossing parity. Mixed CLI against combined ranges from -6.67% to
++8.73%, and process RSS is +156 KiB vs combined despite no extra
+allocation in the cursor. Keep the tested combined/scalar references.
+This is not a universal successor or an overall rival win. Don't
+repeat this same branch/state rewrite just to find a favorable seed.

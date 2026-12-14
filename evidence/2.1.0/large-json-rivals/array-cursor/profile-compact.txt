@@ -1,0 +1,23 @@
+Flat profile:
+
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total           
+ time   seconds   seconds    calls  ms/call  ms/call  name    
+ 57.39      1.67     1.67      360     4.64     6.60  js_value_ready
+ 14.09      2.08     0.41                             scalar_utf8_valid
+ 10.14      2.38     0.30 45000000     0.00     0.00  cfi_number_f64_parts
+  6.53      2.57     0.19 45001080     0.00     0.00  js5_name
+  4.47      2.70     0.13 45000000     0.00     0.00  scalar(void*, char const*, unsigned long, cf_value const*, int, cf_loc const*)
+  2.75      2.78     0.08 90001800     0.00     0.00  js_space
+  2.06      2.84     0.06                             _init
+  0.69      2.86     0.02      720     0.03     0.03  end(void*)
+  0.69      2.88     0.02                             cf_value_real
+  0.52      2.89     0.02                             cf_text_to_f64
+  0.34      2.90     0.01                             cf_text_track_line
+  0.34      2.91     0.01                             js_enc_array
+  0.00      2.91     0.00      720     0.00     0.00  container(void*, char const*, unsigned long)
+  0.00      2.91     0.00      360     0.00     0.00  cfi_json_check_discard_text
+  0.00      2.91     0.00      360     0.00     6.63  js_decode
+  0.00      2.91     0.00      360     0.00     6.63  js_object
+  0.00      2.91     0.00      360     0.00     0.00  js_string
+  0.00      2.91     0.00        2     0.00     0.00  std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >::basic_string<std::allocator<char> >(char const*, std::allocator<char> const&)
