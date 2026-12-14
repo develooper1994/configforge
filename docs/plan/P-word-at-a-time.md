@@ -252,6 +252,29 @@ end-to-end evidence favors SIMD. Measure warm and cold storage, mixed
 small files and large single files separately, recording CPU, elapsed,
 peak memory and code size. This remains outside 2.1.0.
 
+
+#### Evidence and performance history
+
+A backend name in a timed row does not prove that a word or vector loop
+ran. Require a separate correctness and execution audit for the exact
+operation and case, then measure without audit instrumentation.
+A backend that was only built, unavailable on the runner, or reached a
+scalar fallback must not be plotted as executed SIMD. The
+[SWAR ASCII receipt pilot](https://github.com/develooper1994/configforge/tree/a287e5d742577c7c5e9be623cfd547f8cac223c6/evidence/2.1.0/lanes-history-preview)
+checks the executed word-loop line and includes a scalar-only negative
+control; it does not prove production codec dispatch.
+
+Keep raw paired repeats, distribution, input identity, exact product and
+benchmark revisions, compiler and flags, machine/runner cohort, and
+requested, available and observed backend status. Compare only like
+cohorts and separate cold I/O, warm parsing, and operation-level series.
+Store validated records alongside the existing `bench-history`, not in
+a second permanent store. The first-party CI writer must verify run and
+artifact provenance and append data by run/attempt, never implicitly
+replace a baseline. Start with an informational dashboard and validate
+runner variance before making a release gate. Treat differing answers
+as failure, not an informational speed row (see #257).
+
 ---
 
 ## After P-3: what else is weighed, by the same rule
