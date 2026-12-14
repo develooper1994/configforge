@@ -176,12 +176,21 @@ static void text_save(cf_error* e, int slot, cf_bool owner, char* block) {
 /* Labels are strings, not adopted formatted blocks. Measure on this
    path so that the bound refers to the same pointer we copy below. */
 static void text_put_label(cf_error* e, int slot, const char* text, size_t cap) {
-    char*        dst   = slot == TEXT_KEY ? e->cfi_key : e->cfi_source;
-    const char** at    = slot == TEXT_KEY ? &e->key : &e->source;
-    size_t       room  = slot == TEXT_KEY ? sizeof e->cfi_key : sizeof e->cfi_source;
+    char*        dst;
+    const char** at;
+    size_t       room;
     cf_bool      owner = (e->size >= ERROR_SIZE_HEAP) ? CF_TRUE : CF_FALSE;
     char*        block = NULL;
 
+    if (slot == TEXT_KEY) {
+        dst  = e->cfi_key;
+        at   = &e->key;
+        room = sizeof e->cfi_key;
+    } else {
+        dst  = e->cfi_source;
+        at   = &e->source;
+        room = sizeof e->cfi_source;
+    }
     if (text == NULL || *text == '\0') {
         *at = "";
     } else {

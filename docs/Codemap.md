@@ -55,12 +55,12 @@
 - text_release 146-154
 - text_len 157-161
 - text_save 164-174
-- text_put_label 178-204
-- text_put_message 208-240
-- cf_error_clear 242-251
-- cf_error_copy 253-272
-- cf_error_set 274-301
-- cf_error_set_long 303-344
+- text_put_label 178-213
+- text_put_message 217-249
+- cf_error_clear 251-260
+- cf_error_copy 262-281
+- cf_error_set 283-310
+- cf_error_set_long 312-353
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46
