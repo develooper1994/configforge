@@ -132,3 +132,15 @@ Treat as scoped only; signed integer and scientific groups did not
 establish a general gain. 11 format/radix capability checks pass;
 no added syntax and no radix throughput claim. Retain prior defaults
 and do not average incompatible numeric categories.
+
+## First/warm controls, integer exit and fused TOML radix
+
+[First/warm controls and exact receipts](../first-warm-radix/README.md).
+The early19 candidate reduces warmed signed wide-int CPU about 6.5%
+and 9.8% versus array+mantissa in two panels; tiny integers and general
+decimal/scientific paths retain their references. Fused radix (not
+shift-only) archives a 27–32% warmed binary/hex win and ~17–20% in the
+octal medians on these arrays. Original and fused paths still share a
+binary-digit capacity limit (39 accepted, 40 rejected despite fitting
+i64). Fix this separately rather than adding outright rejection to
+benchmark wins or changing old semantics silently. No defaults changed.

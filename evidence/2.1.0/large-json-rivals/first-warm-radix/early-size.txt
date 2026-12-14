@@ -1,0 +1,9 @@
+260904 both-int-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 254195	   1504	      8	 255707	  3e6db	both-int-stripped
+260904 early9-int-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 254387	   1504	      8	 255899	  3e79b	early9-int-stripped
+265000 early19-int-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 254515	   1504	      8	 256027	  3e81b	early19-int-stripped
