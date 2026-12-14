@@ -192,6 +192,35 @@ on one host, not cold CLI startup, ARM, or a release build.
    or an unexplained resource regression. Do not change existing
    thresholds to rescue an experiment. Keep 2.1.0 independent.
 
+
+#### Build and runtime controls (proposed acceptance contract)
+
+Build-time inclusion, CPU probing, and a caller's choice are independent.
+These names describe the proposed interface; they do not claim the
+current 2.1.0 build implements it.
+
+| Control | Proposed behavior |
+| --- | --- |
+| `CF_LANES_BACKENDS=scalar\|c89\|all` | Retain the existing build umbrella: scalar only; scalar and portable SWAR; or all eligible, enabled backends. Restrict SIMD further via the planned `CF_WITH_SIMD` and an explicit backend allowlist. An explicitly requested backend unsupported by the target/compiler is a configure error; auto-discovery may omit it and must report why. |
+| `CF_LANES_RUNTIME_DISPATCH=ON\|OFF` | Independent build switch. ON makes caller-opted runtime selection available. OFF omits feature probes, automatic selection and runtime switching from the build; there is no startup scan, environment override, or per-document detection. Preserve any existing public ABI with explicit unavailable responses where necessary, not by silently accepting a request. |
+| Fixed mode (dispatch OFF) | Use a build-selected scalar or word-width SWAR baseline for portable artifacts. A fixed SIMD artifact is an explicit, separately labeled target with a declared minimum ISA and OS register-state requirement; never the general-purpose package. Reject incompatible build combinations. |
+| Runtime mode (dispatch ON) | Allow a caller to keep the scalar default, request `auto`, or request a named backend when constructing the context. Check both compiled and usable features, including OS support on x86. Explicit unavailable selections fail with a clear error; only `auto` falls back to a safe built backend. Keep one immutable selection per context and no mutable global setting. |
+
+Resolve a backend outside the hot loop. Build SIMD code in separate,
+ISA-scoped translation units; prove the generic paths stay runnable on
+baseline CPUs and that LTO does not leak wider instructions into them.
+Do not equate the widest available vector with the fastest method:
+measure the adopted per-operation policy, keeping existing API behavior
+until a compatible change is made. CI must distinguish compiled,
+available on the executing CPU, and actually exercised. Cover the
+scalar-only, SWAR-only, SIMD-with-dispatch, and fixed-target builds;
+verify dispatch-OFF binaries contain no active probe path and test
+explicit unsupported selection, automatic fallback, and parallel
+contexts with different choices. Run native x86-64 and AArch64 tests
+for the vectors actually exercised; do not count cross-builds or skipped
+backend tests as execution. Keep scalar semantics, C89/MISRA builds,
+and existing release acceptance intact.
+
 ---
 
 ## After P-3: what else is weighed, by the same rule
