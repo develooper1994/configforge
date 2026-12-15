@@ -695,12 +695,20 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
                                 "no room to decode a JSON string");
         }
     }
-    /* Measuring counted the lines a continuation holds: count again. */
-    s->p             = start;
-    s->tr.line       = at->line;
-    s->tr.line_start = start - (at->col - 1u);
-    if (js_string(s, text, n + 1) == (size_t)-1) {
-        return CF_FALSE;
+    /* Every strict JSON escape shrinks, so equal lengths prove the
+       validated payload is already decoded. Keep the sink's NUL/storage
+       contract; JSON5 can have continuations and uses its original path. */
+    if ((s->json5 == CF_FALSE) && (&start[n] == &s->p[-2])) {
+        (void)memmove(text, &start[1], n);
+        text[n] = '\0';
+    } else {
+        /* Measuring counted the lines a continuation holds: count again. */
+        s->p             = start;
+        s->tr.line       = at->line;
+        s->tr.line_start = start - (at->col - 1u);
+        if (js_string(s, text, n + 1) == (size_t)-1) {
+            return CF_FALSE;
+        }
     }
     cf_value_text(&v, text, n);
     /* Typed: JSON said this is a string, so a definition that declared

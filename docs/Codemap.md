@@ -1868,22 +1868,22 @@
 - js_member_name 559-589
 - js_object 591-642
 - js_array 644-671
-- js_text 674-713
-- js_value 715-774
-- js_decode 776-813
-- json_decode 815-817
-- json5_decode 819-821
-- struct js_enc 829-838
-- typedef js_enc_fits 841
-- js_indent 847-856
-- js_sep 858-866
-- js_name 868-873
-- js_enc_open 875-895
-- js_enc_table 897-907
-- js_enc_array 909-911
-- js_enc_scalar 913-941
-- js_enc_end 943-962
-- json_encoder 964-981
+- js_text 674-721
+- js_value 723-782
+- js_decode 784-821
+- json_decode 823-825
+- json5_decode 827-829
+- struct js_enc 837-846
+- typedef js_enc_fits 849
+- js_indent 855-864
+- js_sep 866-874
+- js_name 876-881
+- js_enc_open 883-903
+- js_enc_table 905-915
+- js_enc_array 917-919
+- js_enc_scalar 921-949
+- js_enc_end 951-970
+- json_encoder 972-989
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54

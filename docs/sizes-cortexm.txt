@@ -16,3 +16,5 @@ off|CF_WITH_REPORT|7628
 off|CF_WITH_REAL|5818
 all|parts|162335
 profile|minimal|169761
+
+# Measurement rehearsal: values retained until this CI run records both targets.
