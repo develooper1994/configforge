@@ -209,6 +209,25 @@ static void test_refuses(void) {
     refused("x = 1_\n", "malformed", "a trailing underscore");
     refused("x = +0x1\n", "no sign", "a sign on a hexadecimal integer");
     refused("x = 1x\n", "malformed", "a letter after the digits");
+    /* Capacity diagnostics distinguish truncation from a malformed token. */
+    refused("x = 100000000000000000000000000000000000000000000000\n", "too many digits",
+            "decimal integer exceeds the numeric text buffer");
+    refused("x = 0x111111111111111111111111111111111111111111111111\n",
+            "does not fit in 64 bits", "hexadecimal integer exceeds the value range");
+    refused("x = 1.0000000000000000000000000000000000000000000000\n", "too many digits",
+            "fraction exceeds the numeric text buffer");
+    refused("x = 1e0000000000000000000000000000000000000000000000\n", "too many digits",
+            "exponent digits exceed the numeric text buffer");
+    refused("x = 1e+\n", "no digit in the exponent", "missing exponent digit");
+    refused("x = 1.\n", "no digit after the point", "missing fractional digit");
+#if CF_WITH_REAL
+    refused("x = 1.000000000000000000000000000000000000e-5\n", "too many digits",
+            "exponent sign exceeds the numeric text buffer");
+    refused("x = 100000000000000000000000000000000000000.1\n", "too many digits",
+            "point exceeds the numeric text buffer");
+    refused("x = 100000000000000000000000000000000000000e1\n", "too many digits",
+            "exponent marker exceeds the numeric text buffer");
+#endif
     /* What TOML 1.0 says a document is made of. */
     refused("x = 1 # a\x01"
             "b\n",
@@ -668,6 +687,37 @@ static void test_round_trip(void) {
 }
 #endif
 
+/* A pair can begin on either side of a prefilter block, including
+   a boundary with a lone opening bracket earlier in a comment. */
+static void test_table_scan_boundaries(void) {
+    static const size_t starts[] = {2u, 63u, 64u, 65u, 127u, 128u, 129u, 1024u};
+    static const char   suffix[] = "[[q]]\nx=1\n[z]\na=3\n[[q]]\nx=2\n";
+    char                doc[1100];
+    size_t              i;
+
+    for (i = 0u; i < sizeof starts / sizeof starts[0]; ++i) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* conf;
+        size_t     at = starts[i];
+
+        (void)memset(doc, 'x', at);
+        doc[0] = '#';
+        if (at > 2u) {
+            doc[1] = '[';
+        }
+        doc[at - 1u] = '\n';
+        (void)memcpy(&doc[at], suffix, sizeof suffix);
+        conf = load(doc, &err);
+        check(conf != NULL, "TOML table pair works across scan boundaries");
+        if (conf != NULL) {
+            check(cf_get_int(conf, "q.0.x", 0) == 1, "first element survives");
+            check(cf_get_int(conf, "q.1.x", 0) == 2, "reopened element survives");
+            cf_config_free(conf);
+        }
+        cf_error_clear(&err);
+    }
+}
+
 #endif /* CF_WITH_TOML */
 
 int main(void) {
@@ -685,6 +735,7 @@ int main(void) {
     test_defined_once();
     test_reopened();
     test_reopened_source_order();
+    test_table_scan_boundaries();
     test_many_keys();
     test_seeded();
 #if CF_WITH_EMIT

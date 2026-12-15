@@ -157,7 +157,6 @@ typedef struct toml_scan {
     cf_u32      body;
     cf_u32      seed;  /* what every hash of a name starts from */
     const char* begin; /* the input's first byte, for an offset */
-    const char* first; /* the first byte after a byte-order mark */
 
     /* The plan (toml_plan), on the first of two readings: the sections,
        a header and the lines after it, in the document's order, and the
@@ -979,6 +978,8 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
     return CF_TRUE;
 }
 
+#define TOML_NUMBER_CAPACITY "malformed number: too many digits"
+
 /* One run of digits in `base`, as the TOML 1.0 ABNF writes it: a digit,
    then digits each optionally after one underscore - so an underscore
    only ever stands between two digits. Appended to buf without the
@@ -991,6 +992,7 @@ static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t
         int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
         if (d >= 0 && d < base) {
             if (*n + 1 >= cap) {
+                *n = cap; /* Sentinel: no byte was appended. */
                 return CF_FALSE;
             }
             buf[(*n)++] = *s->p++;
@@ -1120,10 +1122,40 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
     return CF_TRUE;
 }
 
+/* Append the marker and optional exponent sign. Report capacity via the
+   same sentinel as toml_digits. The caller already checked the marker. */
+static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
+                                cf_bool exponent) {
+    size_t  room = cap - 1u;
+    cf_bool ok   = CF_FALSE;
+
+    if (*n < room) {
+        buf[*n] = *s->p;
+        ++(*n);
+        ++s->p;
+        if ((exponent == CF_TRUE) && (s->p < s->end) &&
+            ((*s->p == '+') || (*s->p == '-'))) {
+            if (*n < room) {
+                buf[*n] = *s->p;
+                ++(*n);
+                ++s->p;
+            } else {
+                *n = cap;
+            }
+        }
+        if (*n < cap) {
+            ok = toml_digits(s, 10, buf, cap, n);
+        }
+    } else {
+        *n = cap;
+    }
+    return ok;
+}
+
 /* Known power-of-two radix: preserve syntax and
    error order. Report overflow only after syntax, even for long tails. */
 static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v, int base) {
-    unsigned int shift    = (base == 16) ? 4u : (base == 8) ? 3u : 1u;
+    unsigned int shift    = (base == 16) ? 4u : ((base == 8) ? 3u : 1u);
     cf_bool      overflow = CF_FALSE;
     cf_u64       acc      = 0u;
     cf_bool      any      = CF_FALSE;
@@ -1172,7 +1204,6 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* the digits of either kind */
     size_t      n       = 0;
     cf_bool     is_real = CF_FALSE;
-    int         base    = 10;
 
     *textual = CF_FALSE;
     /* Four digits and '-', or two and ':', begin a date or a time. */
@@ -1201,6 +1232,7 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
     if (s->end - s->p >= 2 && s->p[0] == '0' &&
         (s->p[1] == 'x' || s->p[1] == 'o' || s->p[1] == 'b')) {
+        int base;
         if (n > 0) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "a hexadecimal, octal or binary integer has no sign");
@@ -1208,11 +1240,14 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
         base = (s->p[1] == 'x') ? 16 : (s->p[1] == 'o') ? 8 : 2;
         s->p += 2;
         return toml_radix_int(s, start, v, base);
-    } else {
+    }
+    {
         size_t first = n;
         if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
-            return toml_fail(s, start, n == 0 ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
-                             (n == 0) ? "expected a value" : "malformed number");
+            return toml_fail(
+                s, start, n == 0 ? CF_REASON_SYNTAX : CF_REASON_NUMBER,
+                n == sizeof buf ? TOML_NUMBER_CAPACITY
+                                : ((n == 0) ? "expected a value" : "malformed number"));
         }
         /* Digits then '-' or ':' that were not a date or a time above. */
         if (s->p < s->end && (*s->p == ':' || (*s->p == '-' && first == 0))) {
@@ -1223,23 +1258,22 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "malformed number: a leading zero");
         }
-        if (s->p < s->end && *s->p == '.') {
-            is_real  = CF_TRUE;
-            buf[n++] = *s->p++;
-            if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+        if ((s->p < s->end) && (*s->p == '.')) {
+            is_real = CF_TRUE;
+            if (!toml_number_part(s, buf, sizeof buf, &n, CF_FALSE)) {
                 return toml_fail(s, start, CF_REASON_NUMBER,
-                                 "malformed number: no digit after the point");
+                                 (n == sizeof buf)
+                                     ? TOML_NUMBER_CAPACITY
+                                     : "malformed number: no digit after the point");
             }
         }
-        if (s->p < s->end && (*s->p == 'e' || *s->p == 'E')) {
-            is_real  = CF_TRUE;
-            buf[n++] = *s->p++;
-            if (s->p < s->end && (*s->p == '+' || *s->p == '-') && n + 1 < sizeof buf) {
-                buf[n++] = *s->p++;
-            }
-            if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+        if ((s->p < s->end) && ((*s->p == 'e') || (*s->p == 'E'))) {
+            is_real = CF_TRUE;
+            if (!toml_number_part(s, buf, sizeof buf, &n, CF_TRUE)) {
                 return toml_fail(s, start, CF_REASON_NUMBER,
-                                 "malformed number: no digit in the exponent");
+                                 (n == sizeof buf)
+                                     ? TOML_NUMBER_CAPACITY
+                                     : "malformed number: no digit in the exponent");
             }
         }
     }
@@ -1542,25 +1576,31 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
  * ------------------------------------------------------------------ */
 
 /* Whether the document may have an array of tables: a [[ anywhere. */
-static cf_bool toml_has_tables(const char* p, size_t n) {
-    while (n > 1u) {
-        size_t      span = n - 1u;
-        const char* hit;
-        size_t      skip;
+cf_bool cfi_toml_has_tables(const char* p, size_t n) {
+    size_t  at    = 1u;
+    cf_bool found = CF_FALSE;
 
-        /* Keep the pointer distance representable on small targets. */
-        if (span > 4096u) {
-            span = 4096u;
+    /* A quick absence test skips an entire ordinary document. On a hit,
+       prefilter short spans without converting memchr's returned pointer. */
+    if ((n > 1u) && (memchr(&p[at], '[', n - at) != NULL)) {
+        while ((found == CF_FALSE) && (at < n)) {
+            const size_t left = n - at;
+            const size_t span = (left < 32u) ? left : 32u;
+            const size_t end  = at + span;
+
+            if (memchr(&p[at], '[', span) != NULL) {
+                while (at < end) {
+                    if ((p[at] == '[') && (p[at - 1u] == '[')) {
+                        found = CF_TRUE;
+                        break;
+                    }
+                    ++at;
+                }
+            }
+            at = end;
         }
-        hit  = (const char*)memchr(p, '[', span);
-        skip = (hit == NULL) ? span : (size_t)(hit - p) + 1u;
-        if ((hit != NULL) && (p[skip] == '[')) {
-            return CF_TRUE;
-        }
-        p += skip;
-        n -= skip;
     }
-    return CF_FALSE;
+    return found;
 }
 
 /* Room for one more section and two more items. */
@@ -1682,7 +1722,7 @@ static cf_bool toml_plan_init(toml_scan* s, const cf_text_track* tr) {
     if (s->sections == NULL || s->items == NULL) {
         return toml_no_room(s);
     }
-    s->sections[0].at = s->first;
+    s->sections[0].at = tr->line_start;
     s->sections[0].tr = *tr;
     toml_plan_append(s, 0, 0, 0u);
     s->nsections = 1;
@@ -1955,7 +1995,7 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
 /* One reading of the document, from its first byte: in its own order, or
    the plan's (s->order). */
 static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
-    s->p             = s->first;
+    s->p             = tr->line_start;
     s->tr            = *tr;
     s->depth         = 0;
     s->nopen         = 0;
@@ -1963,8 +2003,8 @@ static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
     s->closed[0]     = '\0';
     s->closed_set    = CF_FALSE;
     s->body          = 0;
-    s->section_close = s->first;
-    if (!toml_emit_begin(s, NULL, 0u, CF_FALSE, s->first)) {
+    s->section_close = tr->line_start;
+    if (!toml_emit_begin(s, NULL, 0u, CF_FALSE, tr->line_start)) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
@@ -2066,13 +2106,13 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
                                 cfi_toml_observer* position_ctx) {
     cf_text_track tr;
     cf_bool       ok;
-    size_t        bom = cf_blob_skip_bom(in);
+    size_t        bom   = cf_blob_skip_bom(in);
+    const char*   first = in->p + bom;
 
-    s->first = in->p + bom;
     s->begin = in->p;
     s->end   = in->p + in->n;
     s->file  = (in->name != NULL) ? in->name : "<toml>";
-    cf_text_track_init(&tr, s->first);
+    cf_text_track_init(&tr, first);
     s->out          = out;
     s->err          = err;
     s->position     = position;
@@ -2093,7 +2133,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->body      = 0;
     ok           = toml_track_init(s);
     if ((ok == CF_TRUE) && (s->track == CF_TRUE) &&
-        toml_has_tables(s->first, in->n - bom)) {
+        cfi_toml_has_tables(first, in->n - bom)) {
         ok = toml_plan(s, &tr);
     }
     if ((ok == CF_TRUE) && (s->order != NULL) && (position != NULL)) {
