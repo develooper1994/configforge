@@ -188,6 +188,8 @@ typedef cf_bool (*cfi_toml_position_fn)(cfi_toml_observer* ctx, size_t offset,
                                         cf_bool located, const size_t* count,
                                         cf_bool ok);
 #if CF_WITH_TOML
+/* True when the input contains two adjacent opening brackets. */
+cf_bool cfi_toml_has_tables(const char* p, size_t n);
 cf_bool cfi_toml_decode_ordered(const cf_blob* in, const cf_doc_sink* out,
                                 cf_error* err, cfi_toml_position_fn position,
                                 cfi_toml_observer* position_ctx);
