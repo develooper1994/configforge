@@ -56,11 +56,11 @@
 - text_len 157-161
 - text_save 164-174
 - text_put_label 178-213
-- text_put_message 217-249
-- cf_error_clear 251-260
-- cf_error_copy 262-281
-- cf_error_set 283-310
-- cf_error_set_long 312-353
+- text_put_message 217-252
+- cf_error_clear 254-263
+- cf_error_copy 265-284
+- cf_error_set 286-313
+- cf_error_set_long 315-356
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46
@@ -1868,22 +1868,22 @@
 - js_member_name 559-589
 - js_object 591-642
 - js_array 644-671
-- js_text 674-721
-- js_value 723-782
-- js_decode 784-821
-- json_decode 823-825
-- json5_decode 827-829
-- struct js_enc 837-846
-- typedef js_enc_fits 849
-- js_indent 855-864
-- js_sep 866-874
-- js_name 876-881
-- js_enc_open 883-903
-- js_enc_table 905-915
-- js_enc_array 917-919
-- js_enc_scalar 921-949
-- js_enc_end 951-970
-- json_encoder 972-989
+- js_text 674-728
+- js_value 730-789
+- js_decode 791-828
+- json_decode 830-832
+- json5_decode 834-836
+- struct js_enc 844-853
+- typedef js_enc_fits 856
+- js_indent 862-871
+- js_sep 873-881
+- js_name 883-888
+- js_enc_open 890-910
+- js_enc_table 912-922
+- js_enc_array 924-926
+- js_enc_scalar 928-956
+- js_enc_end 958-977
+- json_encoder 979-996
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
