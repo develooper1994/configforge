@@ -240,7 +240,10 @@ static void text_put_message(cf_error* e, const char* text, size_t n, char* bloc
         }
     }
     if (inline_text != NULL) {
-        size_t count = (n < room) ? n : (room - 1u);
+        size_t count = n;
+        if (count >= sizeof e->cfi_message) {
+            count = sizeof e->cfi_message - 1u;
+        }
         (void)memmove(e->cfi_message, inline_text, count);
         e->cfi_message[count] = '\0';
         e->message            = e->cfi_message;

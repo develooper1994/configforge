@@ -107,6 +107,7 @@ typedef struct string_probe {
     char   text[320];
     int    reservations;
     int    strings;
+    size_t payload;
 } string_probe;
 
 static char* string_storage(void* ctx, size_t n) {
@@ -137,14 +138,14 @@ static cf_bool string_scalar(void* ctx, const char* name, size_t n, const cf_val
               "JSON Unicode escape still decodes an embedded NUL");
         break;
     case 3:
-        check(n == 1u && name[0] == 'c' && v->u.t.n == 302u && v->u.t.p == t->text &&
-                  at->line == 3u,
-              "long JSON string uses the existing sink workspace");
-        if (v->u.t.n == 302u) {
-            for (i = 0; i < 300u; ++i) {
+        check(n == 1u && name[0] == 'c' && v->u.t.n == t->payload + 2u &&
+                  ((v->u.t.p == t->text) == (t->payload >= 254u)) && at->line == 3u,
+              "plain JSON string uses the expected storage");
+        if (v->u.t.n == t->payload + 2u) {
+            for (i = 0; i < t->payload; ++i) {
                 check(v->u.t.p[i] == 'z', "long JSON string data");
             }
-            check(memcmp(v->u.t.p + 300u, "\303\251", 2u) == 0,
+            check(memcmp(v->u.t.p + t->payload, "\303\251", 2u) == 0,
                   "plain UTF-8 remains byte-exact");
         }
         break;
@@ -154,7 +155,7 @@ static cf_bool string_scalar(void* ctx, const char* name, size_t n, const cf_val
     return CF_TRUE;
 }
 
-static void test_string_delivery(void) {
+static void string_delivery(size_t payload) {
     static const char prefix[] = "{\"a\":\"\",\n\"b\":\"x\\u0000y\",\n\"c\":\"";
     static const char suffix[] = "\303\251\"}";
     const cf_codec*   json     = cf_codec_by_name("json");
@@ -165,6 +166,7 @@ static void test_string_delivery(void) {
     char              doc[sizeof prefix - 1u + 300u + sizeof suffix];
 
     memset(&t, 0, sizeof t);
+    t.payload = payload;
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = on_table;
@@ -174,12 +176,20 @@ static void test_string_delivery(void) {
     sink.reserve_text = string_storage;
     sink.ctx          = &t;
     memcpy(doc, prefix, sizeof prefix - 1u);
-    memset(doc + sizeof prefix - 1u, 'z', 300u);
-    memcpy(doc + sizeof prefix - 1u + 300u, suffix, sizeof suffix);
-    cf_blob_mem(&in, doc, sizeof doc - 1u, "strings.json");
+    memset(doc + sizeof prefix - 1u, 'z', payload);
+    memcpy(doc + sizeof prefix - 1u + payload, suffix, sizeof suffix);
+    cf_blob_mem(&in, doc, sizeof prefix - 1u + payload + sizeof suffix - 1u,
+                "strings.json");
     check(cf_codec_decode(json, &in, &sink, &err), "JSON strings decode");
-    check(t.strings == 3 && t.reservations == 1, "three strings, one reservation");
+    check(t.strings == 3 && t.reservations == (payload >= 254u ? 1 : 0),
+          "only plain strings beyond the inline capacity reserve text");
     cf_error_clear(&err);
+}
+
+static void test_string_delivery(void) {
+    string_delivery(253u);
+    string_delivery(254u);
+    string_delivery(300u);
 }
 
 static void test_writes(void) {
