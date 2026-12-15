@@ -1,0 +1,74 @@
+{
+  "original": {
+    "total": 1427408,
+    "files": {
+      "configforge": 16616,
+      "configforge-doctor": 388640,
+      "configforge-gen": 530720,
+      "configforge-codec": 242472,
+      "configforge-diff": 248960
+    },
+    "loaded_segment_sizes_equal": true,
+    "smoke": 7
+  },
+  "debug": {
+    "total": 1420144,
+    "files": {
+      "configforge": 16432,
+      "configforge-doctor": 386352,
+      "configforge-gen": 528432,
+      "configforge-codec": 241176,
+      "configforge-diff": 247752
+    },
+    "loaded_segment_sizes_equal": true,
+    "smoke": 7
+  },
+  "unneeded": {
+    "total": 1333672,
+    "files": {
+      "configforge": 14376,
+      "configforge-doctor": 362576,
+      "configforge-gen": 497072,
+      "configforge-codec": 226736,
+      "configforge-diff": 232912
+    },
+    "loaded_segment_sizes_equal": true,
+    "smoke": 7
+  },
+  "all": {
+    "total": 1333672,
+    "files": {
+      "configforge": 14376,
+      "configforge-doctor": 362576,
+      "configforge-gen": 497072,
+      "configforge-codec": 226736,
+      "configforge-diff": 232912
+    },
+    "loaded_segment_sizes_equal": true,
+    "smoke": 7
+  },
+  "all-no-comment": {
+    "total": 1333152,
+    "files": {
+      "configforge": 14272,
+      "configforge-doctor": 362472,
+      "configforge-gen": 496968,
+      "configforge-codec": 226632,
+      "configforge-diff": 232808
+    },
+    "loaded_segment_sizes_equal": true,
+    "smoke": 7
+  },
+  "no-section-headers": {
+    "total": 1322952,
+    "files": {
+      "configforge": 12296,
+      "configforge-doctor": 360416,
+      "configforge-gen": 494912,
+      "configforge-codec": 224576,
+      "configforge-diff": 230752
+    },
+    "loaded_segment_sizes_equal": true,
+    "smoke": 7
+  }
+}
