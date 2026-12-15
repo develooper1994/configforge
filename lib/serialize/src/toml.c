@@ -1122,6 +1122,36 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
     return CF_TRUE;
 }
 
+/* Append the marker and optional exponent sign. Report capacity via the
+   same sentinel as toml_digits. The caller already checked the marker. */
+static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
+                                cf_bool exponent) {
+    size_t  room = cap - 1u;
+    cf_bool ok   = CF_FALSE;
+
+    if (*n < room) {
+        buf[*n] = *s->p;
+        ++(*n);
+        ++s->p;
+        if ((exponent == CF_TRUE) && (s->p < s->end) &&
+            ((*s->p == '+') || (*s->p == '-'))) {
+            if (*n < room) {
+                buf[*n] = *s->p;
+                ++(*n);
+                ++s->p;
+            } else {
+                *n = cap;
+            }
+        }
+        if (*n < cap) {
+            ok = toml_digits(s, 10, buf, cap, n);
+        }
+    } else {
+        *n = cap;
+    }
+    return ok;
+}
+
 static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     const char* start = s->p;
     char        buf[CF_VALUE_TEXT_MAX + 8]; /* the digits of either kind */
@@ -1184,34 +1214,20 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
             return toml_fail(s, start, CF_REASON_NUMBER,
                              "malformed number: a leading zero");
         }
-        if (s->p < s->end && *s->p == '.') {
-            if (n + 1 >= sizeof buf) {
-                return toml_fail(s, start, CF_REASON_NUMBER, TOML_NUMBER_CAPACITY);
-            }
-            is_real  = CF_TRUE;
-            buf[n++] = *s->p++;
-            if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+        if ((s->p < s->end) && (*s->p == '.')) {
+            is_real = CF_TRUE;
+            if (!toml_number_part(s, buf, sizeof buf, &n, CF_FALSE)) {
                 return toml_fail(s, start, CF_REASON_NUMBER,
-                                 n == sizeof buf
+                                 (n == sizeof buf)
                                      ? TOML_NUMBER_CAPACITY
                                      : "malformed number: no digit after the point");
             }
         }
-        if (s->p < s->end && (*s->p == 'e' || *s->p == 'E')) {
-            if (n + 1 >= sizeof buf) {
-                return toml_fail(s, start, CF_REASON_NUMBER, TOML_NUMBER_CAPACITY);
-            }
-            is_real  = CF_TRUE;
-            buf[n++] = *s->p++;
-            if (s->p < s->end && (*s->p == '+' || *s->p == '-')) {
-                if (n + 1 >= sizeof buf) {
-                    return toml_fail(s, start, CF_REASON_NUMBER, TOML_NUMBER_CAPACITY);
-                }
-                buf[n++] = *s->p++;
-            }
-            if (!toml_digits(s, 10, buf, sizeof buf, &n)) {
+        if ((s->p < s->end) && ((*s->p == 'e') || (*s->p == 'E'))) {
+            is_real = CF_TRUE;
+            if (!toml_number_part(s, buf, sizeof buf, &n, CF_TRUE)) {
                 return toml_fail(s, start, CF_REASON_NUMBER,
-                                 n == sizeof buf
+                                 (n == sizeof buf)
                                      ? TOML_NUMBER_CAPACITY
                                      : "malformed number: no digit in the exponent");
             }
@@ -1535,25 +1551,31 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
  * ------------------------------------------------------------------ */
 
 /* Whether the document may have an array of tables: a [[ anywhere. */
-static cf_bool toml_has_tables(const char* p, size_t n) {
-    while (n > 1u) {
-        size_t      span = n - 1u;
-        const char* hit;
-        size_t      skip;
+cf_bool cfi_toml_has_tables(const char* p, size_t n) {
+    size_t  at    = 1u;
+    cf_bool found = CF_FALSE;
 
-        /* Keep the pointer distance representable on small targets. */
-        if (span > 4096u) {
-            span = 4096u;
+    /* A quick absence test skips an entire ordinary document. On a hit,
+       prefilter short spans without converting memchr's returned pointer. */
+    if ((n > 1u) && (memchr(&p[at], '[', n - at) != NULL)) {
+        while ((found == CF_FALSE) && (at < n)) {
+            const size_t left = n - at;
+            const size_t span = (left < 32u) ? left : 32u;
+            const size_t end  = at + span;
+
+            if (memchr(&p[at], '[', span) != NULL) {
+                while (at < end) {
+                    if ((p[at] == '[') && (p[at - 1u] == '[')) {
+                        found = CF_TRUE;
+                        break;
+                    }
+                    ++at;
+                }
+            }
+            at = end;
         }
-        hit  = (const char*)memchr(p, '[', span);
-        skip = (hit == NULL) ? span : (size_t)(hit - p) + 1u;
-        if ((hit != NULL) && (p[skip] == '[')) {
-            return CF_TRUE;
-        }
-        p += skip;
-        n -= skip;
     }
-    return CF_FALSE;
+    return found;
 }
 
 /* Room for one more section and two more items. */
@@ -2086,7 +2108,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->body      = 0;
     ok           = toml_track_init(s);
     if ((ok == CF_TRUE) && (s->track == CF_TRUE) &&
-        toml_has_tables(first, in->n - bom)) {
+        cfi_toml_has_tables(first, in->n - bom)) {
         ok = toml_plan(s, &tr);
     }
     if ((ok == CF_TRUE) && (s->order != NULL) && (position != NULL)) {
