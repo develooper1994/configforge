@@ -1,5 +1,5 @@
 # Dry-run the three platform packaging jobs from .github/workflows/release.yml at
-# 9ff0cb65ed6bf564145fa44671e2b975c3cad987; this standalone workflow is not a release.
+# 30cbeca03e681d1716f138c65f091613264b55db; this standalone workflow is not a release.
 name: 2.1.0 platform packaging preview
 on:
   push:
@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 env:
-  CF_PREVIEW_SHA: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
-  CF_PREVIEW_TREE: 0f6803f829adffbfb889a03c57d7b76208baf4bf
+  CF_PREVIEW_SHA: 30cbeca03e681d1716f138c65f091613264b55db
+  CF_PREVIEW_TREE: 6a8467d2cdb0db22af7c2c88be728c7740b42085
 jobs:
   linux-musl:
     timeout-minutes: 35
@@ -19,12 +19,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: source-a
-          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          ref: 30cbeca03e681d1716f138c65f091613264b55db
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: source-second
-          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          ref: 30cbeca03e681d1716f138c65f091613264b55db
           persist-credentials: false
       - name: Build, test and compare both archives
         run: |
@@ -80,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          ref: 30cbeca03e681d1716f138c65f091613264b55db
           persist-credentials: false
       - name: Build, test, install
         shell: pwsh
@@ -123,7 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: 9ff0cb65ed6bf564145fa44671e2b975c3cad987
+          ref: 30cbeca03e681d1716f138c65f091613264b55db
           persist-credentials: false
       - name: Build, test, install
         run: |
