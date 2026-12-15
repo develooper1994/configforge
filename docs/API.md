@@ -1,6696 +1,947 @@
-# API reference
-
-Generated from the public headers by `scripts/generate/apiref.cmake`, and
-checked against them by `gate.apiref`: edit the comment in the
-header, then run the script. Every function is listed with the
-comment written above it, under the section of the header it is
-in; the types are in the headers themselves. Implementation links
-open the source on `main`, with platform variants listed together.
-
-## What 1.x promises
-
-Three tiers. **Promised**: every function not marked otherwise
-below; semantic versioning holds it (D-56) - within 1.x a program
-built against an earlier release links and runs against a later
-one. **Experimental**: marked so, with the release it came in;
-exported, and outside the promise until the next minor release,
-which makes it promised or removes it (D-89). **Internal**: marked
-so; declared only where `CF_INTERNAL_API` is 1, the library's own
-build, Doctor's and the tests' (D-51, D-88); free to change in any
-release. The flags a definition takes are bits 0-15 and a source's
-bits 16 and up; an unknown bit is refused by name.
-
-A struct the caller fills and the library reads - `cf_error`,
-`cf_def`, `cf_live_options`, `cf_live_status`, `cf_log_event`,
-`cf_report_info` and Doctor's `cf_doctor_gate` - begins with
-`size`, so 1.x can append a member (D-51): start from
-`CF_ERROR_INIT`, `cf_def_init`, `CF_LIVE_OPTIONS_INIT`,
-`CF_REPORT_INFO_INIT` or `CF_DOCTOR_GATE_INIT`, or set `size` to
-`sizeof` the struct. Their members are in the headers.
-
-In C11 and later `configforge.h` also has `cf_get(cfg, key, &out)`,
-a macro typed by `out` - `int`, `long`, `long long`, `_Bool`,
-`const char*`, and `double` where `CF_WITH_REAL` is on - that calls
-the matching `cf_get_*` below; C++ has `get<T>` instead.
-
-**The serialization library**, `configforge_serialize`, is made of
-the headers `cf_port.h`, `cf_error.h`, `cf_numeric.h`, `cf_value.h`,
-`cf_alloc.h`, `cf_platform_file.h`, `cf_serialize.h` and
-`cf_serialize_version.h`, and holds their functions to the same three
-tiers; `libconfigforge` carries every one of them, so a program links
-one library or the other, never both.
-
-Every error carries one of these codes, stable from 1.0;
-`cf_code_name` and `cf_code_description` give the last two columns.
-
-| Code | Name | Meaning |
-| ---- | ---- | ------- |
-| `CF_OK` | `ok` | no error |
-| `CF_E_KEY` | `key` | malformed or unknown key |
-| `CF_E_DEFINITION` | `definition` | a definition contradicts itself |
-| `CF_E_CONVERT` | `convert` | text does not denote that type |
-| `CF_E_VALIDATE` | `validate` | outside a range, or not permitted |
-| `CF_E_REQUIRED` | `required` | a required parameter has no value |
-| `CF_E_SOURCE` | `source` | a source could not be read |
-| `CF_E_CAPABILITY` | `capability` | a source cannot do what was asked |
-| `CF_E_POLICY` | `policy` | policy conflict |
-| `CF_E_MEMORY` | `memory` | allocation refused or arena full |
-| `CF_E_BUSY` | `busy` | another writer holds it; try again |
-
-Document refusals also carry a reason and, where known, a line and column.
-
-| Reason | Name | Meaning |
-| ------ | ---- | ------- |
-| `CF_REASON_NONE` | `none` | no document refusal |
-| `CF_REASON_SYNTAX` | `syntax` | the bytes break the format's grammar |
-| `CF_REASON_UTF8` | `utf-8` | bytes that are not UTF-8 |
-| `CF_REASON_ENCODING` | `encoding` | invalid or inapplicable source encoding |
-| `CF_REASON_TRUNCATED` | `truncated` | the input ends inside a construct |
-| `CF_REASON_TRAILING` | `trailing` | text or bytes after the document |
-| `CF_REASON_EMPTY` | `empty` | no document where one is required |
-| `CF_REASON_TOP_LEVEL` | `top-level` | the document is not a table at its top |
-| `CF_REASON_DEPTH` | `depth` | nesting deeper than CF_MAX_DEPTH |
-| `CF_REASON_TOO_LONG` | `too-long` | a key, string, name or length over a library limit |
-| `CF_REASON_BUDGET` | `budget` | a document over the reader's size budget |
-| `CF_REASON_ESCAPE` | `escape` | a malformed, unknown or invalid escape |
-| `CF_REASON_CONTROL` | `control-character` | a control character where the format forbids it |
-| `CF_REASON_NUMBER` | `number` | a malformed number, date or time |
-| `CF_REASON_NUMBER_RANGE` | `number-range` | a number the library's types cannot hold |
-| `CF_REASON_DUPLICATE_KEY` | `duplicate-key` | a key, table or attribute defined twice |
-| `CF_REASON_KEY` | `key` | a name or value that cannot be a key |
-| `CF_REASON_STRUCTURE` | `structure` | a shape the key space cannot hold |
-| `CF_REASON_UNSUPPORTED` | `unsupported` | a construct this library does not read |
-| `CF_REASON_STORAGE` | `storage` | the consumer or its workspace refused |
-| `CF_REASON_EXPRESSION` | `expression` | an expression that cannot be evaluated |
-
-- [`configforge.h`](#configforgeh) - 102
-- [`cf_alloc.h`](#cf_alloch) - 12
-- [`cf_define.h`](#cf_defineh) - 29
-- [`cf_doctor.h`](#cf_doctorh) - 28
-- [`cf_edit.h`](#cf_edith) - 9
-- [`cf_emit.h`](#cf_emith) - 2
-- [`cf_encoding.h`](#cf_encodingh) - 4
-- [`cf_entry.h`](#cf_entryh) - 14
-- [`cf_error.h`](#cf_errorh) - 13
-- [`cf_explain.h`](#cf_explainh) - 4
-- [`cf_file.h`](#cf_fileh) - 7
-- [`cf_flatten.h`](#cf_flattenh) - 10
-- [`cf_image.h`](#cf_imageh) - 10
-- [`cf_iterate.h`](#cf_iterateh) - 5
-- [`cf_keyspace.h`](#cf_keyspaceh) - 37
-- [`cf_live.h`](#cf_liveh) - 18
-- [`cf_lock.h`](#cf_lockh) - 2
-- [`cf_log.h`](#cf_logh) - 1
-- [`cf_numeric.h`](#cf_numerich) - 15
-- [`cf_platform.h`](#cf_platformh) - 31
-- [`cf_platform_file.h`](#cf_platform_fileh) - 10
-- [`cf_port.h`](#cf_porth) - 12
-- [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 35
-- [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
-- [`cf_source.h`](#cf_sourceh) - 39
-- [`cf_text.h`](#cf_texth) - 25
-- [`cf_value.h`](#cf_valueh) - 12
-- [`cf_version.h`](#cf_versionh) - 8
-
-## configforge.h
-
-configforge.h - the public interface.
-
-One include. Everything below is reachable from here, and nothing
-above Tier 0 has to be learned to use Tier 0.
-
-    cf_error    err = CF_ERROR_INIT;
-    cf_config*  cfg;
-    cf_i64      port;
-
-    cfg = cf_app("myapp", argc, argv, &err);
-    if (cfg == NULL) { fputs(err.message, stderr); return 1; }
-    port = cf_get_int(cfg, "server.port", 8080);
-    cf_config_free(cfg);
-
-### Tier 0
-
-The conventional sources and the conventional precedence for a named
-application:
-
-    command line  >  environment (NAME_)  >  built-in default
-
-cf_app reads no file. For files, start from cf_app_builder, which
-holds the same two sources, and add cf_builder_file at
-CF_RANK_USER_FILE or CF_RANK_SYS_FILE, or call cf_builder_app_files,
-which reads the platform's places. Both take the command line as
-UTF-8. Neither expands response files (@file): an argument that starts
-with @ is an ordinary argument, so an untrusted one cannot inject
-options or tell which files exist. Expansion is opt-in, on a builder:
-cf_builder_response_files.
-
-```c
-CF_NODISCARD CF_API cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err);
-```
-
-Implementation: [`cf_app` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2260).
-
-Guarantee: strong. Nothing of the caller's changes; NULL, with `err` set, when no
-configuration can be made.
-
-### Tier 1 and 2
-
-The builder owns an arena; the configuration inherits it. A builder
-is consumed by cf_builder_create whether that succeeds or fails, so
-there is exactly one way to release it and no path that leaks.
-Abandoning one without creating is cf_builder_abort.
-
-The per-call error is deferred rather than returned: a definition
-block reads as a block, and the first failure is reported once by
-cf_builder_create. Adding a check after every line would be the
-ceremony this design exists to remove.
-
-```c
-CF_NODISCARD CF_API cf_builder* cf_build(const cf_allocator* alloc);
-```
-
-Implementation: [`cf_build` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L273).
-
-Guarantee: strong. Nothing exists to change; NULL when the allocator fails.
-
-```c
-CF_NODISCARD CF_API cf_builder* cf_build_in(cf_arena* arena);
-```
-
-Implementation: [`cf_build_in` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L277).
-
-Build inside a buffer the caller owns.
-
-This is the freestanding path, and it was missing: cf_arena_fixed
-existed and nothing in the builder accepted an arena, so the claim
-that a target with no heap can hand over a buffer had no way to be
-true. Found by writing the test for it.
-
-The arena is borrowed, not owned: cf_config_free releases the
-configuration's hold on it and never frees the caller's buffer.
-Everything the configuration points at lives in that buffer, so it
-has to outlive the configuration - which on the target this exists
-for is a static array, and outlives everything.
- Guarantee: strong. Nothing exists to change; NULL when the arena cannot hold a builder,
- and the arena is then as it was.
-
-```c
-CF_NODISCARD CF_API cf_builder* cf_app_builder(const char* name, int argc, char* const* argv);
-```
-
-Implementation: [`cf_app_builder` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L313).
-
-cf_app's builder, before create: the command line (CF_RANK_CLI) and
-the NAME_ environment (CF_RANK_ENV), for adding files and definitions
-to.
-Guarantee: strong. Nothing exists to change; NULL when no builder can be made. A
-source that cannot be added is held for cf_builder_create.
-
-```c
-CF_API cf_bool cf_builder_response_files(cf_builder* b);
-```
-
-Implementation: [`cf_builder_response_files` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L358).
-
-Turns response files on for a builder made by cf_app_builder (1.5):
-an argument `@path` past argv[0] (and before a `--`) is replaced by the
-lines of that file, one argument per line (cf_cli_expand). Off by
-default, because the command line may carry arguments the program does
-not trust.
-
-Call it before cf_builder_create. A response file that cannot be read
-fails the builder, and cf_builder_create reports it; the call itself
-returns CF_FALSE then, and for a builder with no command line (one from
-cf_build). Calling it twice is harmless.
-
-A program that relied on the old default - cf_app expanding @file -
-starts from cf_app_builder, calls this, and then cf_builder_create.
-cf_app itself never expands.
- Guarantee: basic. the builder stays valid; a response file that cannot be read is held
- for cf_builder_create. CF_FALSE with nothing held for a NULL builder or one with no
- command line.
-
-```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_builder_app_files` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L491).
-
-Adds a program's files from where its platform keeps them (2.1, D-124), as
-ordinary optional file sources, each named by its path, so that a path
-looked at and empty is in cf_inspect and the report. `name` is the
-program's directory name: 1 to 64 of A-Z a-z 0-9 . _ - , not "." or "..";
-`format` is a name a codec of this build knows, and the extension: the
-file is config.&lt;format>. The environment is the builder's (the one
-cf_builder_env was given, else the process's).
-
-  POSIX    system: each of the first three absolute entries of
-           $XDG_CONFIG_DIRS, else /etc; user: $XDG_CONFIG_HOME, else
-           $HOME/.config
-  Windows  %PROGRAMDATA% and %APPDATA%
-  macOS    /Library/Application Support and ~/Library/Application Support
-
-under &lt;base>/&lt;name>/: config.&lt;format>, and for a system base conf.d/. A
-value that is not an absolute path is ignored. The k-th system file is
-rank CF_RANK_SYS_FILE + 3k, its conf.d CF_RANK_SYS_DROPIN + 3k; the
-user's file is CF_RANK_USER_FILE. A program that adds sources of its own
-between 28 and 36 shares that band. cf_app is unchanged.
-Guarantee: basic. A refused name or format fails the builder (CF_E_POLICY),
-which cf_builder_create reports; CF_FALSE for a NULL or failed builder.
-
-```c
-CF_EXPERIMENTAL(2, 1) const char* cf_profile(const cf_config* c);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_profile` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L339).
-
-The configuration profile the program ran under (D-120): the text key
-`profile`, given as `--profile NAME`, `--profile=NAME` or `&lt;PREFIX>PROFILE`
-when cf_builder_app_files was called, which then also reads
-config.&lt;profile>.&lt;format> beside each base file, ranked just above it (the
-user's at CF_RANK_USER_PROFILE, a system's at 29 + 3k). A name is 1 to 32
-bytes of letters, digits, '_' and '-'; another text fails the builder
-(CF_E_POLICY). The report's `profile` is this unless the caller's
-cf_report_info names one. NULL for none or a NULL `c`; owned by `c`.
-Guarantee: nothrow. A read; the pointer lives as long as `c`.
-
-```c
-CF_API void cf_builder_abort(cf_builder* b);
-```
-
-Implementation: [`cf_builder_abort` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L284).
-
-Frees a builder that will not be created; a cf_build_in arena is the
-caller's and is left alone.
-Guarantee: nothrow. A NULL builder is accepted; the builder is consumed.
-
-```c
-CF_API cf_bool cf_builder_memory(cf_builder* b, const char* name, int rank, const cf_pair* pairs, size_t count);
-CF_API cf_bool cf_builder_env(cf_builder* b, const char* name, int rank, const char* prefix, char* const* environment);
-CF_API cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int argc, char* const* argv);
-```
-
-Implementation: [`cf_builder_memory` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L605), [`cf_builder_env` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L615), [`cf_builder_cli` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L627).
-
-The pairs, the environment and the command line are borrowed: the
-builder keeps the pointer, not a copy, and reads it when
-cf_builder_create runs, so what it points at has to stay valid until
-that returns - an argument vector filled in an inner block is gone by
-then. What the configuration holds is its own copy, so none of the
-three has to outlive it. The name and the prefix are copied at once.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* path, const char* format, unsigned flags);
-```
-
-Implementation: [`cf_builder_file` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L718).
-
-The format is the one named, else the extension's, else - when the name
-gives none - the one the content turns out to be (D-73; cf_codec_detect
-says how). A name's format that cannot read the file is an error that
-adds the format the content looks like, as a hint. A file whose format
-this build left out is an error that says which option to turn on;
-CF_OPTIONAL makes a *missing* file acceptable, and never makes an
-unreadable one acceptable.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L981).
-
-Guarantee: nothrow. A NULL `o` is ignored.
-
-```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with( cf_builder* b, const char* name, int rank, const char* path, const cf_file_source_options* o);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_builder_file_with` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L789).
-
-A file as a source, with options. `o` NULL is cf_builder_file(b, name, rank, path,
-NULL, 0); cf_builder_file is this call over the matching options. A path whose last
-two extensions are `.cfx.` and a format's (`app.cfx.toml`) also turns CF_EXT_INCLUDE,
-CF_EXT_IMPORT and CF_EXT_EXPR on, in either call. With include and import on, a table that holds
-`"$include": "base.toml"` (the whole document) or `"$import": "shared.yaml#/db"` (a
-part, by RFC 6901) reads that document at the member's place, from the file's own
-directory and below (`root`), `max_depth` deep, a cycle always refused; a changed
-included file is noticed by cf_changed and the watchers. An `extensions` that clears
-CF_EXT_REF is refused (CF_E_CAPABILITY), as is an options `size`
-that does not reach `flags` (a member is read only where `size` reaches it).
-Guarantee: basic. the failure is held by the builder; cf_builder_create reports it.
-
-```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_extensions_parse(const char* text, unsigned*   bits, cf_error*   err);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L992).
-
-The extensions a text names, as the bits of cf_file_source_options.extensions:
-"include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include
-and import; lowercase, separated by commas, spaces ignored). An unknown name is
-CF_E_DEFINITION, listing the four; `expr` adds CF_EXT_EXPR. The
-one place the names are read, for `configforge gen build --extensions` and every
-binding.
-Guarantee: strong. `*bits` is written only on success.
-
-```c
-CF_API cf_bool cf_builder_document(cf_builder* b, const char* name, int rank, const char* bytes, size_t n, const char* format, unsigned flags);
-```
-
-Implementation: [`cf_builder_document` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L873).
-
-A document the program holds in memory - fetched from a server,
-embedded in the binary, read from a database - as a source (D-73).
-`format` is named, or NULL for the name's extension and then the
-content, as for a file. Its places in explain() are `name` and the
-line. The `n` bytes are copied: the builder does not borrow them past
-the call, so a buffer freed afterwards is never read, and the document
-is read again on every reload.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_env_document(cf_builder* b, const char* name, int rank, const char* variable, const char* format, unsigned flags);
-```
-
-Implementation: [`cf_builder_env_document` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L879).
-
-A whole document in one environment variable (`APP_CONFIG='{"server":
-{"port": 8080}}'`), opt-in per variable, read as a document is: the
-format named, or NULL for the content to decide (D-73). The variable
-is looked up at every load, so a reload sees what it holds then. Its
-places in explain() are the variable's name and the line; `name` is the
-source's (NULL: the variable). A variable that is not set is an error,
-and nothing with CF_OPTIONAL. The sources of pairs - cf_builder_env -
-are another thing: there is no format in `APP_PORT=80`.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank, const char* path, const struct cf_codec* codec, unsigned flags);
-```
-
-Implementation: [`cf_builder_file_codec` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L886).
-
-A file read by a codec the caller supplies, for a format this library
-does not have; see cf_source_file_codec. The codec must outlive the
-configuration.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_codec(cf_builder* b, const struct cf_codec* codec);
-```
-
-Implementation: [`cf_builder_codec` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1107).
-
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API const struct cf_codec* cf_config_codec(const cf_config* c, const char* format);
-```
-
-Implementation: [`cf_config_codec` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1131).
-
-The codec a configuration reads and writes `format` with: one its
-builder was given, else the built-in one, else NULL.
-Guarantee: nothrow. NULL when no codec of that name is known.
-
-```c
-CF_API cf_bool cf_builder_dotenv(cf_builder* b, const char* name, int rank, const char* path, const char* prefix, unsigned flags);
-```
-
-Implementation: [`cf_builder_dotenv` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L919).
-
-A .env file, read with the environment's key mapping: a .env file is
-an environment written down, so the escape and the natural spelling
-behave identically in both.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_dir(cf_builder* b, const char* name, int rank, const char* path, const char* format, unsigned flags);
-```
-
-Implementation: [`cf_builder_dir` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1047).
-
-A drop-in directory: every file in byte order, all at one rank, so
-10-base losing to 90-site is precedence rather than a merge rule and
-explain() names the file that won.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_secrets(cf_builder* b, const char* name, int rank, const char* path, const char* prefix, unsigned flags);
-```
-
-Implementation: [`cf_builder_secrets` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L941).
-
-A directory of secrets, one file a key, as containers mount them and
-systemd passes credentials (cf_source_secrets says how names map).
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_credentials(cf_builder* b, const char* name, int rank, const char* prefix, unsigned flags);
-```
-
-Implementation: [`cf_builder_credentials` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L963).
-
-systemd's credentials (LoadCredential=, SetCredential=,
-ImportCredential=): the directory $CREDENTIALS_DIRECTORY names, looked
-up at every load, read as cf_builder_secrets reads one - a credential's
-id is its key, or is mapped as an environment variable's name with
-`prefix`; the one trailing newline is dropped; CF_SENSITIVE is the
-contract's to give. Every value's place in explain() and in a report is
-"systemd credential &lt;id> (&lt;file>)"; `name` is the source's (NULL:
-"credentials"). The variable unset or empty is an error that names it,
-and nothing with CF_OPTIONAL; set, it must name a directory that can be
-read whole, optional or not (D-78, D-80). Not Linux only: the variable
-is read wherever it is set. Under CF_WITH_DIR, as the secrets
-directory is.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_registry(cf_builder* b, const char* name, int rank, const char* root, unsigned flags);
-```
-
-Implementation: [`cf_builder_registry` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L984).
-
-A key of the Windows Registry and its subkeys (cf_source_registry
-says how names and types map). Windows only; elsewhere it fails by
-name, CF_OPTIONAL or not.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_preferences(cf_builder* b, const char* name, int rank, const char* domain, unsigned flags);
-```
-
-Implementation: [`cf_builder_preferences` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1005).
-
-macOS's user defaults (CFPreferences) for one domain, as `defaults
-read &lt;domain>` shows them: the current user's, on any host. A
-dictionary is a section and an array a list, as in a JSON file:
-Server = { Port = 9443; } is server.port. Names are lowered and a
-name no key can carry is an error naming it; a string is text the
-contract types (`defaults write` writes strings unless told -int),
-a number is an int or a real, a boolean a bool, and a date or data
-is refused by name. Each value's place in explain() and a report is
-"defaults &lt;domain> &lt;path>", Server/Port. `name` is the source's
-(NULL: the domain). A domain with no values is an error, and nothing
-with CF_OPTIONAL. macOS only, under CF_WITH_PREFERENCES (off by
-default: it links CoreFoundation); elsewhere it fails by name,
-CF_OPTIONAL or not. Not watched: cf_changed does not see a change to
-it, as it does not for the Registry. The other scopes (this host
-only, any user, managed) are not read (D-87).
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_store(cf_builder* b, const char* name, int rank, const char* path, unsigned flags);
-```
-
-Implementation: [`cf_builder_store` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1026).
-
-A SQLite store (CF_WITH_SQLITE): typed values, each with what its
-writer said about it. cf_write writes one, when it is granted.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_writable(cf_builder* b, const char* source_name);
-```
-
-Implementation: [`cf_builder_writable` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1646).
-
-Allow cf_write to write the source of this name - the program's
-permission, as against the source's capability. Every source is read
-only until granted. A grant to a source that cannot be written, or to
-no source of that name, fails cf_builder_create, before anything is
-read. A derived configuration keeps the grants of the one it came
-from.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_source(cf_builder* b, const cf_source* s);
-```
-
-Implementation: [`cf_builder_source` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1162).
-
-Register a source the caller built itself. The source object is
-copied, so the caller's may be on the stack; any state it points at
-must outlive the configuration.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_define(cf_builder* b, const cf_def* d);
-```
-
-Implementation: [`cf_builder_define` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1261).
-
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_schema(cf_builder* b, const char* text, size_t n, const char* name);
-CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
-```
-
-Implementation: [`cf_builder_schema` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1235), [`cf_builder_schema_file` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1248).
-
-The contract from a JSON Schema - the text, or a file - as
-cf_defset_schema reads one: the definitions cf_schema would write
-back. A keyword it does not read is refused by name and place, and
-cf_builder_create reports it. (1.2)
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_open(cf_builder* b, const char* prefix);
-```
-
-Implementation: [`cf_builder_open` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1190).
-
-Exempt a prefix from unknown-key rejection, for a key space the
-program cannot know in advance: a plugin's settings are not in the
-contract because the plugin is not either.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API void cf_limit_options_init(cf_limit_options* o);
-```
-
-Implementation: [`cf_limit_options_init` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1227).
-
-Guarantee: nothrow.
-
-```c
-CF_API cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o);
-```
-
-Implementation: [`cf_builder_limits` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1203).
-
-Sets the limits of `b`, before or between its calls to cf_builder_open.
-CF_FALSE for a NULL `b`, or an `o` whose `size` does not reach
-`max_open_prefixes`; and, with the failure held for cf_builder_create as
-the builder's others are (CF_E_DEFINITION, "more than N open
-prefixes"), when `b` already holds more prefixes than the new limit. A
-derived configuration (cf_derive) and a write keep the limit.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_bool(cf_builder* b, const char* key, cf_bool dflt, unsigned flags);
-```
-
-Implementation: [`cf_builder_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1274).
-
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_int(cf_builder* b, const char* key, cf_i64 dflt, cf_i64 min, cf_i64 max, unsigned flags);
-```
-
-Implementation: [`cf_builder_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1286).
-
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_text(cf_builder* b, const char* key, const char* dflt, unsigned flags);
-```
-
-Implementation: [`cf_builder_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1299).
-
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_real(cf_builder* b, const char* key, double dflt, double min, double max, unsigned flags);
-```
-
-Implementation: [`cf_builder_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1313).
-
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API cf_bool cf_builder_key(cf_builder* b, const char* key, cf_type type, const char* dflt, const char* min, const char* max, unsigned flags);
-```
-
-Implementation: [`cf_builder_key` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1368).
-
-One spelling for every scalar type (D-74), and the one every binding
-passes through. The default and the bounds are text, read by the
-rules a file's value is; `type` names the type, or is CF_TYPE_NULL
-for "the default decides": "true" a bool, "8080" an int, "0.5" a
-real, anything else text. `min` and `max` bound an int or a real and
-are NULL for no range. A default or a bound that does not read as the
-type is refused, a range on a bool or text is refused, and so is a
-key with neither a type nor a default. (1.3)
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API void cf_builder_unknown(cf_builder* b, cf_unknown_policy policy);
-```
-
-Implementation: [`cf_builder_unknown` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1417).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
-```
-
-Implementation: [`cf_builder_on_invalid` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1423).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min);
-```
-
-Implementation: [`cf_builder_log` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1550).
-
-Where what deserves a log line and is not an error goes (cf_log.h):
-unknown keys under CF_UNKNOWN_WARN, deprecated keys in use, values
-refused and fallen back from. Events below `min` are not made. A
-configuration derived from this one logs to the same place.
-Guarantee: nothrow.
-
-```c
-CF_API void cf_builder_track_reads(cf_builder* b);
-```
-
-Implementation: [`cf_builder_track_reads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1433).
-
-Record which keys the program reads, for finding configuration
-nothing uses. Off by default, and nothing changes for a read when it
-is off. On, a key counts as read the first time cf_get_*, cf_try_*,
-cf_has or cf_type_of asks for it through this snapshot; listing or
-reporting is not a read. Reads stay safe concurrently (D-14): the
-flag is atomic and written once. A configuration derived from this
-one tracks too, from nothing. cf_was_read and cf_read_count answer;
-cf_report adds "read" to every key, a boolean, so a blind report
-still carries no value.
-Guarantee: nothrow.
-
-```c
-CF_EXPERIMENTAL(2, 1) void cf_builder_track_misreads(cf_builder* b);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_builder_track_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1439).
-
-Record the reads the contract does not have (D-121): a typed read
-(cf_get_*, cf_try_*) of a key the contract does not define and that is
-under no open prefix, or whose value, or definition when it has no
-value, has another type than the read asked for. cf_has, cf_type_of
-and cf_explain ask what is there, and are not reads. Off by default;
-independent of cf_builder_track_reads. A configuration derived from
-this one tracks too, from nothing. Sixteen distinct (key, kind,
-wanted) are kept, claimed without a lock; the rest are lost. No value
-is recorded. cf_misreads and cf_misread_at answer, and cf_report adds
-a "misreads" array.
-Guarantee: nothrow.
-
-```c
-CF_API cf_bool cf_builder_digest_key(cf_builder* b, const unsigned char* key, size_t n);
-```
-
-Implementation: [`cf_builder_digest_key` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1445).
-
-Digest every sensitive value under this key (D-85): SipHash-2-4,
-written "sip24:&lt;id>:&lt;16 hex digits>", in place of the unkeyed
-FNV-1a digest, wherever a value-blind report, a full one or the
-fingerprint stands a digest for a secret. Without a key a digest
-can be tested against guesses - a PIN in a moment; with one it
-cannot, and reports made under one key still compare. `id` is the
-key's own digest, so two keys are told apart without either being
-shown. `n` must be 16; the bytes are copied and wiped with the
-configuration, and a derived configuration keeps them.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API void cf_sizing_options_init(cf_sizing_options* o);
-```
-
-Implementation: [`cf_sizing_options_init` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1490).
-
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_builder_sizing(cf_builder* b, const cf_sizing_options* o);
-```
-
-Implementation: [`cf_builder_sizing` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1499).
-
-Sets the sizing mode of what this builder creates; the last call wins,
-and once cf_builder_create has run the mode is fixed. NULL options are
-the defaults, CF_SIZING_MANUAL. CF_FALSE, with the error held for
-cf_builder_create, for a NULL builder, options too small to hold a cap,
-an unknown mode, SEMI with a cap of 0 (CF_E_POLICY), or a mode other than
-MANUAL in a build with fixed limits (CF_E_CAPABILITY). A derived
-configuration keeps its original's mode.
-Guarantee: basic. the builder stays valid and holds its first failure; the mode and
-the cap are as they were when the options are refused.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_config_sizing(const cf_config* c, cf_sizing_options* o);
-```
-
-Implementation: [`cf_config_sizing` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1540).
-
-Fills `o` (its `size` is read first and kept) with the mode and cap this
-configuration was built with. CF_FALSE for a NULL argument or options
-too small to hold a cap.
-Guarantee: strong. A query; `o` is not written when it returns CF_FALSE.
-
-```c
-CF_NODISCARD CF_API cf_config* cf_builder_create(cf_builder* b, cf_error* err);
-```
-
-Implementation: [`cf_builder_create` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1900).
-
-Guarantee: strong. The configuration is made apart and published at the end. The
-builder is consumed whether this succeeds or fails, and the failure is in `err`; no
-half-made configuration exists.
-
-```c
-CF_NODISCARD CF_API cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error*   err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cfi_builder_create_predicted` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2252).
-
-Builds only for gen's predicted report (D-214), not to run a program.
-Keeps rejected candidates and missing required definitions for reporting;
-unreadable sources still fail. Consumes the builder as cf_builder_create.
-
-### Reading
-
-These do not fail. Everything that can go wrong was detected while
-the configuration was being built and reported once, there.
-
-A read of the wrong type returns the fallback rather than coercing:
-with a definition present that is a programming error, and coercing
-would hide it. cf_try_* distinguishes absent from wrong-type for
-callers who want to know, and cf_type_of answers directly.
-
-```c
-CF_API cf_bool cf_get_bool(const cf_config* c, const char* key, cf_bool fallback);
-CF_API cf_i64 cf_get_int(const cf_config* c, const char* key, cf_i64 fallback);
-CF_API const char* cf_get_text(const cf_config* c, const char* key, const char* fallback);
-```
-
-Implementation: [`cf_get_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2963), [`cf_get_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2968), [`cf_get_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2973).
-
-Guarantee: nothrow. The fallback for an absent key or another type.
-Thread: safe.
-Signal: safe.
-Alloc: none.
-
-```c
-CF_API double cf_get_real(const cf_config* c, const char* key, double fallback);
-```
-
-Implementation: [`cf_get_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2995).
-
-Guarantee: nothrow. The fallback for an absent key or another type.
-Thread: safe.
-Signal: safe.
-Alloc: none.
-
-```c
-CF_API const char* cf_get_text_n(const cf_config* c, const char* key, size_t* len, const char* fallback);
-```
-
-Implementation: [`cf_get_text_n` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2978).
-
-Pointer and length, for text that may contain anything. The stored
-value is NUL-terminated as well, so cf_get_text stays free.
-Guarantee: nothrow. The fallback for an absent key or another type.
-Thread: safe.
-Signal: safe.
-Alloc: none.
-
-```c
-CF_NODISCARD CF_API cf_code cf_try_bool(const cf_config* c, const char* key, cf_bool* out);
-CF_NODISCARD CF_API cf_code cf_try_int(const cf_config* c, const char* key, cf_i64* out);
-CF_NODISCARD CF_API cf_code cf_try_text(const cf_config* c, const char* key, const char** out, size_t* len);
-```
-
-Implementation: [`cf_try_bool` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3015), [`cf_try_int` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3024), [`cf_try_text` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3033).
-
-CF_OK, CF_E_KEY when absent, CF_E_CONVERT on a type mismatch.
-Guarantee: strong. A read; the configuration is untouched and `out` is unspecified
-unless the result is CF_OK.
-Thread: safe.
-Signal: safe.
-Alloc: none.
-
-```c
-CF_NODISCARD CF_API cf_code cf_try_real(const cf_config* c, const char* key, double* out);
-```
-
-Implementation: [`cf_try_real` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3049).
-
-Guarantee: strong. A read; the configuration is untouched and `out` is unspecified
-unless the result is CF_OK.
-Thread: safe.
-Signal: safe.
-Alloc: none.
-
-```c
-CF_API cf_type cf_type_of(const cf_config* c, const char* key);
-```
-
-Implementation: [`cf_type_of` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3059).
-
-CF_TYPE_NULL when the key is absent.
-Guarantee: nothrow. CF_TYPE_NULL for an absent key.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_has(const cf_config* c, const char* key);
-```
-
-Implementation: [`cf_has` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3064).
-
-Guarantee: strong. A query; it changes nothing.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_tracks_reads(const cf_config* c);
-CF_NODISCARD CF_API cf_bool cf_was_read(const cf_config* c, const char* key);
-```
-
-Implementation: [`cf_tracks_reads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3102), [`cf_was_read` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3106).
-
-Read coverage (cf_builder_track_reads). CF_FALSE and 0 for a
-configuration that does not track. cf_read_count counts keys, not
-reads; neither of these is itself a read.
-Guarantee: strong. A query; it changes nothing.
-
-```c
-CF_API size_t cf_read_count(const cf_config* c);
-```
-
-Implementation: [`cf_read_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3117).
-
-Guarantee: nothrow.
-
-```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_tracks_misreads(const cf_config* c);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_tracks_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3068).
-
-Misreads (cf_builder_track_misreads). cf_misreads is the number of
-distinct (key, kind, wanted) recorded, 0 for a configuration that does
-not track or NULL. cf_misread_at gives the i-th in the order first
-recorded: CF_FALSE past the end or when not tracking; any out pointer
-may be NULL; `*key` is owned by the configuration and valid until it
-is freed (cut at CF_KEY_MAX - 1 bytes). `found` is CF_TYPE_NULL for an
-undefined key. Neither is itself a read.
-Guarantee: strong. A query; it changes nothing.
-
-```c
-CF_EXPERIMENTAL(2, 1) size_t cf_misreads(const cf_config* c);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3072).
-
-Guarantee: strong. A query; it changes nothing.
-
-```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_misread_at(const cf_config* c, size_t i, const char** key, cf_misread_kind* kind, cf_type* wanted, cf_type* found);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_misread_at` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3076).
-
-Guarantee: strong. A query; it changes nothing.
-
-### Diagnostics
-
-No setup, no flag, no build option. The provenance chain is what
-get() reads, so printing it costs nothing that was not already paid.
-
-A key defined CF_SENSITIVE has its chain shown in full and its values
-shown as "&lt;sensitive, N bytes>": which source won and where it was
-set is the question, and it is not the secret.
-
-```c
-CF_API size_t cf_explain(const cf_config* c, const char* key, char* buf, size_t cap);
-```
-
-Implementation: [`cf_explain` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3135).
-
-Guarantee: strong. The configuration is untouched; the size needed is returned and
-`buf` is the caller's.
-
-```c
-CF_API size_t cf_explain_json(const cf_config* c, const char* key, cf_report_mode mode, char* buf, size_t cap);
-```
-
-Implementation: [`cf_explain_json` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3199).
-
-The same chain as JSON, for an administration endpoint or a tool:
-cf_report_key_write says what it holds. CF_REPORT_BLIND is what an
-endpoint wants - presence, origin, length and digest for a sensitive
-key, never its value.
-Guarantee: strong. As cf_explain.
-
-```c
-CF_API size_t cf_inspect(const cf_config* c, char* buf, size_t cap);
-```
-
-Implementation: [`cf_inspect` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3146).
-
-Guarantee: strong. As cf_explain.
-
-```c
-CF_API size_t cf_diff(const cf_config* before, const cf_config* after, cf_diff_fn fn, void* ctx);
-```
-
-Implementation: [`cf_diff` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L35).
-
-The number of changed keys; `fn` may be NULL to only count them.
-Guarantee: nothrow. Neither configuration is touched; `fn` may stop it.
-
-```c
-CF_API size_t cf_diff_text(const cf_config* before, const cf_config* after, char* buf, size_t cap);
-```
-
-Implementation: [`cf_diff_text` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L281).
-
-One line per change, with where each new value came from, and the
-values of CF_SENSITIVE keys redacted as explain() redacts them:
-
-  server.port: 8080 -> 9443 (file app.ini:2:8)
-  log.level: added, "debug" (cli)
-  cache.size: 64, now from file app.ini:7:14, was from default
-  db.password: changed, &lt;sensitive> (env)
-
-Measure-or-write, like every renderer here.
-Guarantee: strong. Neither configuration is touched; the size needed is returned and
-`buf` is the caller's.
-
-```c
-CF_API size_t cf_diff_json(const cf_config* before, const cf_config* after, char* buf, size_t cap);
-```
-
-Implementation: [`cf_diff_json` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L269).
-
-The same changes as JSON Lines, one object a line, for a log pipeline:
-
-  {"key": "server.port", "change": "value", "before": 8080,
-   "after": 9443, "from": {"source": "file", "at": "app.ini:2:8"}}
-
-"change" is added, removed, value or origin; "from" is where the
-new value is, "was_from" where the old one was when that differs. A
-CF_SENSITIVE key has "sensitive": true and no values. Measure-or-write.
-Guarantee: strong. Neither configuration is touched; the size needed is returned and
-`buf` is the caller's.
-
-```c
-CF_API cf_u64 cf_digest(const cf_config* c);
-```
-
-Implementation: [`cf_digest` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3170).
-
-Order-independent over the resolved configuration, identical on
-every platform and in both portability modes.
-Guarantee: nothrow.
-
-```c
-CF_API cf_u64 cf_fingerprint(const cf_config* c);
-```
-
-Implementation: [`cf_fingerprint` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3174).
-
-What identifies this configuration where operators look - a log line,
-a trace, a report's "fingerprint": as cf_digest, except that a secret
-counts by the digest a value-blind report shows for it, never by its
-value, so the fingerprint can be published wherever a blind report
-could. Two configurations with the same values and secrets have the
-same one, on every platform. Not cryptographic: it tells changes
-apart, and proves nothing. (1.1)
-Guarantee: nothrow.
-
-```c
-CF_API size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap);
-```
-
-Implementation: [`cf_fingerprint_format` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3179).
-
-`fp` as reports and logs write it, "fnv1a:" and sixteen hex digits,
-in `buf` as far as `cap` allows; the length it needs, 22. (1.1)
-Guarantee: nothrow. `buf` is the caller's; the length needed is returned.
-
-```c
-CF_API size_t cf_report(const cf_config* c, const cf_report_info* info, char* buf, size_t cap);
-```
-
-Implementation: [`cf_report` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3211).
-
-The provenance report: the whole key space with every candidate,
-serialised. Doctor compares two of them; the library can read one
-back with cf_builder_replay. Measure-or-write. `info` starts from
-CF_REPORT_INFO_INIT, or is NULL for a blind report that names
-nothing; one that did not start there is refused, as cf_report_write
-says, and nothing is written.
-
-A full report contains every value and is therefore a
-credential-bearing artifact. The blind form keeps presence, origin,
-length and a digest, which is everything an audit needs and nothing
-a leak would want.
-Guarantee: strong. The configuration is untouched; an `info` that did not start from
-CF_REPORT_INFO_INIT writes nothing; the size needed is returned and `buf` is the
-caller's.
-
-```c
-CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_serve_options_init` (lib/config/src/diag/serve.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/serve.c#L232).
-
-The defaults above. A NULL pointer is accepted and left alone.
-Guarantee: nothrow.
-
-```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_serve_report(const cf_config* c, int fd, const cf_serve_options* opt, cf_error*               err);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_serve_report` (lib/config/src/diag/serve.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/serve.c#L241).
-
-A running program answers one request for its report (D-123). `fd` is a
-connected stream socket (AF_UNIX or AF_INET) the program's own loop
-accepted; it is made non-blocking for the call, restored before return and
-never closed, and the library accepts, listens, binds and keeps nothing:
-no thread, no state. On Windows 10 and later the int holds the SOCKET (a
-program passes (int)s and has called WSAStartup), and the socket's mode is
-left as it is: each wait is bounded all the same, on a socket with the
-overlapped attribute (socket(), accept(), or WSASocket with
-WSA_FLAG_OVERLAPPED; not bounded on one without it); after a timeout
-there the program closes the socket, whose state Winsock calls
-indeterminate.
-One HTTP/1.0 request is
-read (the headers, at most 4096 bytes, each wait at most `timeout_ms`) and
-one answer written:
-`GET /report` is 200 with the value-blind report (always blind: an
-`opt->info` asking for CF_REPORT_FULL is refused with CF_E_POLICY), another
-target 404, another method 405, a malformed request 400, a build without
-CF_WITH_REPORT 501. Any of these is an answer and CF_TRUE. CF_FALSE with
-`err` (CF_E_SOURCE) when nothing could be answered: a timeout, the peer
-closing first, an I/O error, a descriptor that is not a socket. `opt` that
-did not start from CF_SERVE_OPTIONS_INIT: CF_FALSE, CF_E_CAPABILITY. A build
-without descriptor I/O (the none platform, wasi): CF_FALSE, CF_E_CAPABILITY.
-Guarantee: basic. The configuration is untouched; the descriptor stays open
-and the program's, and a failed call may have written part of an answer.
-Thread: safe.
-Signal: unsafe.
-Alloc: may.
-
-```c
-CF_API size_t cf_schema(const cf_config* c, const char* title, char* buf, size_t cap);
-```
-
-Implementation: [`cf_schema` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3156).
-
-The configuration's contract as a JSON Schema, closed when it rejects
-unknown keys (CF_UNKNOWN_REJECT). See cf_schema_write.
-Guarantee: strong. The configuration is untouched; the size needed is returned and
-`buf` is the caller's.
-
-```c
-CF_API size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix, char* buf, size_t cap);
-```
-
-Implementation: [`cf_usage` (lib/config/src/diag/usage.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/usage.c#L174).
-
-The --help text of a program, from its contract: for each definition
-its flags (its aliases, then --key), value, description, and one line
-of what the contract knows - required, default, range, length,
-repeatable, environment name, deprecated, sensitive. A sensitive
-key's default is not shown. `env_prefix` is the one given to
-cf_builder_env ("MYAPP_" for cf_app); NULL leaves the environment
-name out. `program` NULL is "program". Measure-or-write: the length
-of the whole text, without the NUL; NULL `buf` only measures, and a
-short one gets the prefix that fits. It does not intercept --help:
-a program declares a bool and calls this. (1.8)
-Guarantee: strong. The configuration is untouched; the size needed is returned and
-`buf` is the caller's.
-
-```c
-CF_API cf_bool cf_builder_replay(cf_builder* b, const char* name, int rank, const char* path, unsigned flags);
-```
-
-Implementation: [`cf_builder_replay` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1141).
-
-Load a full report as a source. Reproduces exactly the configuration
-a process was running, rather than a reconstruction from files that
-may have changed since. `flags` is a source's: CF_OPTIONAL, or 0.
-Guarantee: basic. the builder stays valid and holds its first failure;
-cf_builder_create reports it (nowhere to hold it for a NULL builder).
-
-```c
-CF_API size_t cf_count(const cf_config* c);
-CF_API const cf_apply_report* cf_apply_stats(const cf_config* c);
-CF_API const cf_keyspace* cf_keys(const cf_config* c);
-CF_API const cf_source_view* cf_sources(const cf_config* c);
-CF_API const cf_defset* cf_defs(const cf_config* c);
-```
-
-Implementation: [`cf_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3183), [`cf_apply_stats` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3187), [`cf_keys` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3242), [`cf_sources` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3191), [`cf_defs` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3195).
-
-How many keys the configuration knows. A key is known once anything
-supplied it, so one that has no value is counted too: every candidate
-for it was refused, or it is an element beyond the end of its array.
-cf_has says which keys have one.
-Guarantee: nothrow.
-
-### Ownership and threads
-
-The contract, decision D-14:
-
-  Reads are safe concurrently. Building and releasing are the
-  caller's to synchronise.
-
-Concurrent reads are the entire point of an immutable snapshot;
-locking the read path would contradict the performance model and buy
-nothing, because there is nothing to protect. An unstated threading
-contract is assumed to be full internal locking by users and nothing
-at all by implementers, which is why this is written down rather than
-left to be inferred.
-
-A snapshot is reference counted, so a reader can keep using one while
-another is built. The count is atomic; everything it protects is
-immutable.
-
-### Changing a value
-
-A snapshot is immutable, so setting one means deriving another. The
-original stays valid and unchanged, which is the point: a reader
-holding it keeps seeing a configuration that does not move underneath
-it, and a thread reading while another sets needs no lock because
-nothing is being written.
-
-The derived configuration is independent - it copies what it needs -
-so neither has to outlive the other. That costs a pass over the key
-space, which is microseconds for a configuration and buys the caller
-one less lifetime to reason about.
-
-Provenance survives. The new value arrives from a source of its own,
-above the command line because the user just did it deliberately, and
-the value it displaced is still in the chain. explain() afterwards
-says "set at run time, and before that it came from the file", which
-is the question people actually ask after changing a setting.
-
-```c
-CF_NODISCARD CF_API cf_config* cf_derive(const cf_config* base, const char* source_name, const cf_pair* pairs, size_t count, cf_error* err);
-```
-
-Implementation: [`cf_derive` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2425).
-
-Guarantee: strong. The derived configuration is made apart; on failure `base` is as
-it was and nothing is left behind.
-
-```c
-CF_NODISCARD CF_API cf_config* cf_derive_in(const cf_config* base, cf_arena* arena, const char*    source_name, const cf_pair* pairs, size_t count, cf_error* err);
-```
-
-Implementation: [`cf_derive_in` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2447).
-
-The same, inside an arena the caller owns. A configuration built with
-cf_build_in has no allocator to borrow, so it must use this one.
-Guarantee: strong. As cf_derive; the caller's arena is used only for what the derived
-configuration holds.
-
-### Keeping a change
-
-Deriving changes a snapshot; nothing outlives the process. To keep a
-change, write it to a source - which asks three questions first, and
-any "no" refuses every item before one is written:
-
-  capability     can that source be written at all? Only a store can
-                 (Design.md, section 39).
-  permission     did the program grant it (cf_builder_writable)?
-  authorization  would the contract accept each value from that
-                 source? The read side's own rules decide - type,
-                 range, allowed spellings, unknown keys, and a key's
-                 policy (D-33): a key that may only be set from the
-                 environment is not written to a store, because
-                 writing past an operator's lock would lift it. A
-                 command (CF_TRANSIENT) is never written.
-
-`meta` - who, when, why - goes with each value, and is what explain()
-shows as where it was set once the store is read again. The
-configuration does not change: it is a snapshot. Rebuild, or derive,
-to see the write.
-
-Declared APPEND lists use final indices here. Setting an existing
-element owned by the target translates to its source-local index;
-a target without a list count may set or remove final-index patches.
-Changing a count, deleting a contributing element, or addressing
-another contributor's element is CF_E_CAPABILITY before any write.
-Such structural edits need a complete source-local list update, not
-an ambiguous change to the aggregate count. REPLACE lists keep their
-ordinary index keys. The source's write callback sees local keys.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* items, size_t count, const char* meta, cf_error* err);
-```
-
-Implementation: [`cf_write` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2755).
-
-Guarantee: strong. The configuration (the read snapshot) never changes; every item is
-checked before one is written, and a store writes them in one transaction that is
-rolled back on failure.
-
-### Change notification
-
-Pollable, never a callback: a library that owns a thread and calls
-you back has made a threading decision that belongs to you.
-
-    if (cf_changed(cfg)) {
-        cf_config* next = rebuild();
-        cf_config_free(cfg);
-        cfg = next;
-    }
-
-The old snapshot stays valid while anything holds it, so reloading
-changes no contract: cf_get_text's pointer is valid until *that*
-configuration is released, watched or not.
-
-What is compared is modification time and size. That is cheap,
-portable and pollable, and it misses a file rewritten inside one
-clock tick at the same length. Treat a true as worth acting on, not
-as a guarantee; the exact answer is to rebuild and compare digests,
-which costs the re-read you were about to do anyway.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_changed(const cf_config* c);
-```
-
-Implementation: [`cf_changed` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2832).
-
-Guarantee: strong. A query; it changes nothing.
-
-```c
-CF_API size_t cf_watch_count(const cf_config* c);
-```
-
-Implementation: [`cf_watch_count` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2821).
-
-Guarantee: nothrow.
-
-```c
-CF_API const char* cf_watch_path(const cf_config* c, size_t i);
-```
-
-Implementation: [`cf_watch_path` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2825).
-
-Guarantee: nothrow. NULL for an index past the end.
-
-### A handle an event loop can wait on
-
-For a program that already has a loop and would rather wait than
-poll. Still not a callback and still no thread: the library hands
-over something to wait on, and the waiting is the caller's.
-
-    cf_watcher* w = cf_watcher_open(cfg, NULL, &err);
-
-    add cf_watcher_fd(w) (POSIX) or cf_watcher_handle(w) (Windows)
-    to the loop, and when it is ready:
-
-    cf_watcher_drain(w);
-    if (cf_changed(cfg)) {
-        rebuild and swap, then close w and open one on the new
-        configuration, whose files may not be the same ones
-    }
-
-With no loop at all, cf_watcher_wait(w, timeout_ms) waits and drains
-in one call, on whichever thread the caller gives it.
-
-A wake-up means "ask now", never "it changed". What is watched is
-each file's directory - editors save by renaming a new file over the
-old one - so a neighbour can wake it, and cf_changed is the answer.
-Drain before asking: the other order can consume a wake-up for a
-change that arrived after the question.
-
-The watcher copies what it needs, so the configuration it was opened
-on may be released first. It is the caller's to use from one thread
-at a time; the configuration's own threading contract is unchanged.
-
-Linux (inotify), macOS and the BSDs (kqueue), and Windows. Elsewhere
-cf_watcher_open fails with CF_E_CAPABILITY and says so, and
-cf_changed works as before.
-
-```c
-CF_NODISCARD CF_API cf_watcher* cf_watcher_open(const cf_config* c, const cf_allocator* a, cf_error* err);
-```
-
-Implementation: [`cf_watcher_open` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2855).
-
-`a` NULL means the default allocator. Fails when the configuration
-read no file, since there would be nothing to wake it.
-Guarantee: strong. Nothing exists to change; NULL, with `err` set, when no watcher
-can be made.
-
-```c
-CF_API int cf_watcher_fd(const cf_watcher* w);
-```
-
-Implementation: [`cf_watcher_fd` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2874).
-
--1 where it is not a descriptor.
-Guarantee: nothrow.
-
-```c
-CF_API void* cf_watcher_handle(const cf_watcher* w);
-```
-
-Implementation: [`cf_watcher_handle` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2878).
-
-NULL where it is not a HANDLE.
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_watcher_drain(cf_watcher* w);
-```
-
-Implementation: [`cf_watcher_drain` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2882).
-
-Guarantee: strong. A failed drain leaves the watcher valid, to be asked again.
-
-```c
-CF_API int cf_watcher_wait(cf_watcher* w, long timeout_ms);
-```
-
-Implementation: [`cf_watcher_wait` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2886).
-
-1 woken (and drained), 0 timed out, -1 failed. Negative: no limit.
-Guarantee: basic. A failure (-1) leaves the watcher valid, but wake-ups may have been
-consumed.
-
-```c
-CF_API void cf_watcher_close(cf_watcher* w);
-```
-
-Implementation: [`cf_watcher_close` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2890).
-
-Guarantee: nothrow. A NULL watcher is accepted.
-
-```c
-CF_API void cf_config_ref(cf_config* c);
-```
-
-Implementation: [`cf_config_ref` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2894).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_config_free(cf_config* c);
-```
-
-Implementation: [`cf_config_free` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L2900).
-
-Guarantee: nothrow. A NULL configuration is accepted.
-
-## cf_alloc.h
-
-cf_alloc.h - allocation interface and arena.
-
-Every allocation in the library passes through a cf_allocator, so a
-caller can supply their own, and so the fixed-capacity profile can
-refuse to allocate at all rather than growing silently.
-
-Snapshots are immutable and are freed whole, which is exactly what
-an arena is for: allocation is a pointer bump and release is one
-call, with no per-object bookkeeping anywhere.
-
-```c
-CF_API const cf_allocator* cf_default_allocator(void);
-```
-
-Implementation: [`cf_default_allocator` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L33).
-
-malloc and free. NULL on targets built with CF_NO_STDLIB.
-Guarantee: nothrow. NULL on a target built with CF_NO_STDLIB.
-
-### Arena
-
-Two flavours. A growing arena takes blocks from an allocator; a
-fixed arena works inside a buffer the caller supplies and fails
-cleanly when it is exhausted, which is the freestanding profile.
-
-```c
-CF_NODISCARD CF_API cf_arena* cf_arena_new(const cf_allocator* a, size_t block_size);
-```
-
-Implementation: [`cf_arena_new` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L100).
-
-`block_size` is a hint: anything below 1 KiB is replaced by a sensible
-default, because an arena that takes sixty-four bytes at a time is a
-malloc wrapper with extra steps. Said out loud because a silently
-ignored parameter is how a test ends up measuring the default three
-times and reporting it as three results.
-Guarantee: strong. Nothing exists to change; NULL when the allocator fails.
-
-```c
-CF_API cf_arena* cf_arena_fixed(void* buffer, size_t size);
-```
-
-Implementation: [`cf_arena_fixed` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L132).
-
-Guarantee: strong. Nothing exists to change; NULL when the buffer is NULL or too
-small.
-
-```c
-CF_API void cf_arena_free(cf_arena* ar);
-```
-
-Implementation: [`cf_arena_free` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L223).
-
-Release the arena, zeroing every byte it handed out first. A
-configuration's arena holds its values - passwords and tokens among
-them - and the text of every file it read, and memory handed back to
-an allocator is memory the next allocation, a core dump or a swap
-file can show to someone else. A fixed arena is zeroed and not
-released: the buffer is the caller's.
-Guarantee: nothrow.
-
-```c
-CF_API void cf_arena_wipe(cf_arena* ar);
-```
-
-Implementation: [`cf_arena_wipe` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L212).
-
-Zero every byte the arena has handed out, without releasing it. For a
-caller who owns the arena - cf_build_in - and is done with what lived
-in it: nothing allocated from it may be used afterwards.
-Guarantee: nothrow.
-
-```c
-CF_API const cf_allocator* cf_arena_allocator(const cf_arena* ar);
-```
-
-Implementation: [`cf_arena_allocator` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L192).
-
-The allocator this arena takes blocks from, or NULL for a fixed one.
-Needed so that deriving a configuration keeps using the allocator the
-caller supplied rather than quietly falling back to malloc.
-Guarantee: nothrow.
-
-```c
-CF_API void* cf_arena_alloc(cf_arena* ar, size_t n);
-```
-
-Implementation: [`cf_arena_alloc` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L246).
-
-Guarantee: strong. NULL when a fixed arena is exhausted or the allocator refuses; the
-arena is as it was.
-
-```c
-CF_API void* cf_arena_calloc(cf_arena* ar, size_t n);
-```
-
-Implementation: [`cf_arena_calloc` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L297).
-
-Guarantee: strong. As cf_arena_alloc; the bytes are zeroed only once the request is
-served.
-
-```c
-CF_NODISCARD CF_API char* cf_arena_dup(cf_arena* ar, const char* s, size_t len);
-```
-
-Implementation: [`cf_arena_dup` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L305).
-
-Copy len bytes and terminate. Stored text is NUL-terminated in
-addition to carrying a length, so the convenience accessors are
-free and an embedded NUL is detectable by the caller.
-Guarantee: strong. As cf_arena_alloc; NULL also for a NULL `s`.
-
-```c
-CF_API size_t cf_arena_used(const cf_arena* ar);
-```
-
-Implementation: [`cf_arena_used` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L322).
-
-Guarantee: nothrow.
-
-```c
-CF_API size_t cf_arena_capacity(const cf_arena* ar);
-```
-
-Implementation: [`cf_arena_capacity` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L326).
-
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_arena_is_fixed(const cf_arena* ar);
-```
-
-Implementation: [`cf_arena_is_fixed` (lib/base/src/alloc.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/alloc.c#L330).
-
-Guarantee: strong. A query; it changes nothing, and a NULL arena is not fixed.
-
-## cf_define.h
-
-cf_define.h - definitions, the typed contract.
-
-A definition is what turns configuration from a bag of strings into
-a contract. With one present, the definition decides the type and no
-inference happens at all; without one, Tier 0 inference applies and
-is deliberately timid.
-
-Definitions are also what make the useful diagnostics possible: typo
-detection needs the set of legal keys, required-parameter checking
-needs to know what is required, and redaction needs to know what is
-sensitive. None of that can be recovered from the values alone.
-
-```c
-CF_API void cf_def_init_sized(cf_def* d, size_t size, cf_type type, const char* key);
-```
-
-Implementation: [`cf_def_init_sized` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L36).
-
-Initialise a descriptor: every field zero, `size` the caller's
-sizeof(cf_def), so a library from a later 1.x writes no further than
-the caller's struct reaches (D-51). Call it as cf_def_init, which
-passes that size; cf_def_init_sized is for a binding that lays out
-cf_def itself.
-Guarantee: nothrow. A NULL `d` is ignored; a `size` below 1.0's writes only
-`d->size`, which cf_builder_define then refuses by name.
-
-### Definition set
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_init` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L50).
-
-```c
-CF_NODISCARD CF_API cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_define` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L434).
-
-Copies the descriptor. Rejects a definition that contradicts itself:
-a default outside its own range, an empty enum, a range on a type
-that has none. Those are programming errors and are worth refusing
-at the point they are written.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_def_bool(cf_defset* ds, const char* key, cf_bool dflt, unsigned flags, cf_error* err);
-CF_NODISCARD CF_API cf_bool cf_def_int(cf_defset* ds, const char* key, cf_i64 dflt, cf_i64 min, cf_i64 max, unsigned flags, cf_error* err);
-CF_NODISCARD CF_API cf_bool cf_def_text(cf_defset* ds, const char* key, const char* dflt, unsigned flags, cf_error* err);
-CF_NODISCARD CF_API cf_bool cf_def_real(cf_defset* ds, const char* key, double dflt, double min, double max, unsigned flags, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_def_bool` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L605), [`cf_def_int` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L617), [`cf_def_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L634), [`cf_def_real` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L647).
-
-```c
-CF_API void cf_defset_seal(cf_defset* ds);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_seal` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L768).
-
-Sorts for binary lookup; calling twice is harmless.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defset_open(cf_defset* ds, const char* prefix, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_open` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L694).
-
-Exempt a prefix from unknown-key rejection.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* unit);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_unit` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L82).
-
-Register a named unit before reading a schema. The descriptor and its name
-stay valid for the lifetime of definitions that use it. Duplicate names,
-including duration and size, are refused.
-Guarantee: strong. A refusal leaves the registrations unchanged.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* name, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_schema` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L793).
-
-Definitions from a JSON Schema (draft 2020-12 or 2019-09), the reverse
-of cf_schema_write: an object's properties are keys, a leaf's type,
-range, length, enum, default, x-unit, deprecated and writeOnly (sensitive) its
-definition, "required" CF_REQUIRED, an array of scalars a list, and
-additionalProperties true an open prefix. A keyword this library does
-not read - $ref, allOf, pattern and the rest - is refused by name and
-place rather than dropped: a constraint the program believes in and
-the library does not enforce is worse than an error. Read by the JSON
-reader, so CF_E_CAPABILITY in a build without CF_WITH_JSON. `name`
-is what errors call the text. (1.2)
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defset_schema_file(cf_defset* ds, const char* path, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_schema_file` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L842).
-
-The same, from a file. (1.2)
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defset_is_open(const cf_defset* ds, const char* key, size_t keylen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_is_open` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L719).
-
-Is this key under an exempt prefix? Matches at a segment boundary
-only, so opening "plugins" does not open "pluginsomething".
-
-```c
-CF_API const cf_def* cf_defset_find(const cf_defset* ds, const char* key, size_t keylen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_find` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L885).
-
-Authored descriptors are returned for exact keys. A declared list's
-count and canonical decimal indices return immutable scalar
-projections; an item projection's key is the list root. Enumeration
-still returns only authored descriptors.
-
-```c
-CF_API const cf_def* cf_defset_list(const cf_defset* ds, const char* key, size_t keylen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_list` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L914).
-
-The declared list containing a key, including its root. Unlike find,
-this also finds a list whose caller supplied an invalid member name,
-so the apply pass can refuse that member instead of treating it as
-an unrelated, undefined setting.
-
-```c
-CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1115).
-
-The fingerprint of `ks` under these definitions (cf_fingerprint): as
-cf_ks_digest, except that a key defined CF_SENSITIVE enters by its
-cf_ks_value_digest text, as a value-blind report shows it, rather
-than by its value. `ds` may be NULL: nothing is sensitive.
-
-```c
-CF_API cf_u64 cf_fingerprint_seed(void);
-CF_API cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char* type, const char* text, size_t n);
-```
-
-Implementation: [`cf_fingerprint_seed` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1099), [`cf_fingerprint_step` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1105).
-
-The fingerprint a step at a time, for a reader that holds keys as text -
-Doctor, recomputing a report's - and not as a key space: start from the
-seed, then give each selected entry in key order its key, the type name
-(cf_type_name) and the value's text, or for a secret the text of its
-cf_ks_value_digest. cf_defset_fingerprint is these steps over a key
-space, so the two cannot disagree.
-Guarantee: nothrow. A hash of what is given; a NULL key, type or text is empty.
-
-```c
-CF_API size_t cf_defset_count(const cf_defset* ds);
-CF_API const cf_def* cf_defset_at(const cf_defset* ds, size_t i);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_count` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L919), [`cf_defset_at` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L923).
-
-```c
-CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key, size_t keylen, size_t* distance);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_defset_nearest` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1048).
-
-Nearest defined key by edit distance, or NULL when nothing is close.
-This is what turns "unknown key server.pot" into "did you mean
-server.port", and it is available only because the definition set is
-a contract rather than documentation.
-
-```c
-CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_def_refusal` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L121).
-
-Whether `v`, a value of the definition's own type, is one the definition
-permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
-spelling, length). A value of another type is CF_REFUSAL_NONE. The
-library's own test, with no message and no bound (D-115).
-
-### Applying the contract
-
-Run after cf_ks_resolve. Converts every textual candidate to the
-type its definition names, validates it, and marks failures as
-rejected with a reason rather than discarding them. Re-selects
-afterwards, so a rejected winner hands over to the next candidate
-down the chain only when that is what the definition asked for.
-
-```c
-CF_API void cf_policy_text(const char* const* policy, char* buf, size_t cap);
-```
-
-Implementation: [`cf_policy_text` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L859).
-
-Renders a policy list as the specification writes it: "env > local".
-Shared because both the rejection message and the coherence check
-below want the same spelling, and two renderings of one thing drift.
-Guarantee: nothrow. Measure-or-write as cf_fmt: the text is cut where `cap` ends,
-a NULL `buf` stores nothing, and a NULL or empty policy gives "".
-
-```c
-CF_NODISCARD CF_API cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names, cf_unknown_policy    unknown, cf_apply_report* report, cf_error* err);
-```
-
-Implementation: [`cf_defs_apply` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L1485).
-
-Applies the definitions to the key space: types, defaults, policy, lists, arrays.
-Guarantee: basic. `ks` stays valid but may be applied up to the key that failed
-(the caller drops it, as the builder does); `ds` is untouched, `report` is zeroed
-first, and a NULL `ks` or `ds` fails with `err` set before anything is touched.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_defaults(struct cf_source* s, const char* name, int rank, const cf_defset* ds);
-```
-
-Implementation: [`cf_source_defaults` (lib/config/src/sources/defaults.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/defaults.c#L94).
-
-Definition defaults, as an ordinary source. Declared here because
-it is the one source that reads a definition set; it is implemented
-with the others.
-
-A default is a value from the lowest-precedence source rather than a
-separate mechanism, which is why explain() shows one losing to a
-file with no special case anywhere - and why it has a name to print
-rather than a question mark.
-Guarantee: strong. A NULL `s` fails before anything is touched; otherwise `s` is
-set whole. The definitions are only referred to.
-
-```c
-CF_API void cf_source_env_defs(struct cf_source* s, const cf_defset* ds);
-```
-
-Implementation: [`cf_source_env_defs` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L92).
-
-Give the environment source the key list, so it accepts the natural
-single-underscore spelling as well as the escaped one. Without a
-contract only the escaped spelling can be enumerated unambiguously;
-with one, both work and nobody has to type the escape.
-Guarantee: nothrow. Stores the pointer; a NULL `s` is ignored.
-
-```c
-CF_API void cf_source_dotenv_defs(struct cf_source* s, const cf_defset* ds);
-```
-
-Implementation: [`cf_source_dotenv_defs` (lib/config/src/bridge/dotenv.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dotenv.c#L173).
-
-Give a .env file the same natural names and list separators.
-Guarantee: nothrow. As cf_source_env_defs.
-
-```c
-CF_API void cf_source_file_defs(struct cf_source* s, const cf_defset* ds);
-```
-
-Implementation: [`cf_source_file_defs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L666).
-
-Give a file, or a directory of them, the list separators, for a format
-that carries no types (cf_flatten_lists): a declared list splits an
-INI value as it splits the environment's. (1.2)
-Guarantee: nothrow. As cf_source_env_defs.
-
-```c
-CF_API void cf_source_cli_defs(struct cf_source* s, const cf_defset* ds);
-```
-
-Implementation: [`cf_source_cli_defs` (lib/config/src/sources/cli.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/cli.c#L113).
-
-Give the command-line source the key list, which is what unlocks
---key value, --no-key and aliases. Without it only the = form carries
-a value, because nothing else can be parsed correctly.
-Guarantee: nothrow. As cf_source_env_defs.
-
-## cf_doctor.h
-
-cf_doctor.h - ConfigForge Doctor's rules, as a library.
-
-The `doctor` program is this library with a command line around it.
-A program can run the same rules on itself - at startup, before it
-serves, a service can refuse a production configuration whose
-password came from the command line - and a test can assert that a
-configuration has no findings, without starting a process or writing
-a report to disk.
-
-    cf_doctor* d = cf_doctor_new();
-    cf_doctor_lint(d, cfg, "production", &err);
-    for (i = 0; i &lt; cf_doctor_count(d); ++i) {
-        const cf_finding* f = cf_doctor_finding(d, i);
-        fprintf(stderr, "%s %s %s: %s\n", f->rule, f->level, f->key, f->message);
-    }
-    cf_doctor_free(d);
-
-Doctor reads provenance reports and never resolves configuration
-itself (Doctor.md): linting a cf_config writes its report in memory
-and reads that, so the rules see exactly what `doctor lint` sees.
-Findings accumulate across calls on one context until it is freed;
-a context is used by one thread at a time.
-
-A separate library, libconfigforge_doctor, static, and not part of
-the configuration library: a device that reads configuration does not
-carry the rules that audit it.
-
-```c
-CF_DOCTOR_API cf_doctor* cf_doctor_new(void);
-CF_DOCTOR_API void cf_doctor_free(cf_doctor* d);
-```
-
-Implementation: [`cf_doctor_new` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2581), [`cf_doctor_free` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2591).
-
-A context, or NULL when there is no memory for one.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_accept(cf_doctor* d, const char* rule, const char* key);
-CF_DOCTOR_API cf_bool cf_doctor_baseline(cf_doctor* d, const char* path, cf_error* err);
-```
-
-Implementation: [`cf_doctor_accept` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2647), [`cf_doctor_baseline` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2659).
-
-A finding already accepted - "CFD001", "server.port" - so it is
-counted and not reported. cf_doctor_baseline reads them from a file,
-one per line, as `doctor --baseline` does; a missing file is an empty
-baseline.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_severity(cf_doctor* d, const char* rule, const char* level, const char* profile, cf_error* err);
-CF_DOCTOR_API cf_bool cf_doctor_severity_file(cf_doctor* d, const char* path, cf_error* err);
-```
-
-Implementation: [`cf_doctor_severity` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2667), [`cf_doctor_severity_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2690).
-
-Where a project disagrees with a rule's default: `level` is "error",
-"warning", "info" or "off", for every profile or only `profile`.
-cf_doctor_severity_file reads a `doctor --severity` file. Neither
-takes effect for findings already recorded.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_lint(cf_doctor* d, const cf_config* c, const char* profile, cf_error* err);
-CF_DOCTOR_API cf_bool cf_doctor_lint_report(cf_doctor* d, const char* json, size_t n, const char* name, cf_error* err);
-CF_DOCTOR_API cf_bool cf_doctor_lint_file(cf_doctor* d, const char* path, cf_error* err);
-```
-
-Implementation: [`cf_doctor_lint` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2768), [`cf_doctor_lint_report` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2737), [`cf_doctor_lint_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2753).
-
-Lint one configuration. A cf_config is reported in memory, with every
-value, so the type and range rules can run; `profile` is the one the
-report states, which some severities depend on, and may be NULL. A
-report - text, or a file - is linted as `doctor lint` lints it, with
-the profile it carries. False with `err` set when the input cannot be
-read; true otherwise, whatever was found.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_only_changed_file(cf_doctor* d, const char* path, cf_error* err);
-CF_DOCTOR_API size_t cf_doctor_unchanged_count(const cf_doctor* d);
-```
-
-Implementation: [`cf_doctor_only_changed_file` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2605), [`cf_doctor_unchanged_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2631).
-
-`doctor lint --base B --only-changed`: from now on a lint reports only
-what a change touched - the keys whose candidates differ from the
-report in `path`, or that only one of the two has, and the sources
-those came from - so a large configuration can adopt Doctor one change
-at a time. The rest are counted (cf_doctor_unchanged_count), not
-recorded. A later call replaces the base. (1.2)
-
-```c
-CF_DOCTOR_API void cf_doctor_redact_all(cf_doctor* d, cf_bool on);
-```
-
-Implementation: [`cf_doctor_redact_all` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2635).
-
-From now on, nothing this context reports shows the value of any
-key, as if each were sensitive: a finding says that a value
-changed, was refused or came from somewhere, not what it is.
-Comparisons still use the values a full report carries. For
-output that goes where the configuration should not, such as a
-pull-request comment.
-
-```c
-CF_DOCTOR_API void cf_doctor_drift_by_source(cf_doctor* d, cf_bool on);
-```
-
-Implementation: [`cf_doctor_drift_by_source` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2641).
-
-Compare and show the kind of source of each value in drift findings.
-Guarantee: nothrow. A null context is allowed.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_diff(cf_doctor* d, const cf_config* a, const cf_config* b, cf_error* err);
-CF_DOCTOR_API cf_bool cf_doctor_diff_report(cf_doctor* d, const char* a, size_t an, const char* aname, const char* b, size_t bn, const char* bname, cf_error* err);
-CF_DOCTOR_API cf_bool cf_doctor_diff_files(cf_doctor* d, const char* a, const char* b, cf_error* err);
-```
-
-Implementation: [`cf_doctor_diff` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2822), [`cf_doctor_diff_report` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2784), [`cf_doctor_diff_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2804).
-
-Compare two: what one has and the other lacks, values from sources
-of different kinds, overrides in one and not the other, and every
-value that differs - `doctor diff`.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_history_files(cf_doctor* d, const char* const* paths, size_t n, const char* key, cf_error* err);
-CF_DOCTOR_API cf_bool cf_doctor_blame_files(cf_doctor* d, const char* const* paths, size_t n, const char* key, cf_error* err);
-```
-
-Implementation: [`cf_doctor_history_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2896), [`cf_doctor_blame_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2916).
-
-A sequence of reports, oldest first - one service's report from each
-deployment - in the order given; a report's own date is not trusted
-to order it. cf_doctor_history_files adds an info finding, rule
-"HISTORY", for each change from one report to the next: a key added
-or removed, now set or no longer set, a value that changed, a value
-that came from another source, and a step that cannot be settled
-because one report has only a digest the other cannot match. `key`
-limits it to one key, NULL for every key. cf_doctor_blame_files adds
-one, rule "BLAME": the report since which `key` has been as the last
-report has it, and what changed there, placed where that report says
-the value was set. Neither puts a value in a message.
-False with `err` set, and nothing found, when a report cannot be
-read, `key` is in none of them, or there is no memory to record the
-result.
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_drift_files(cf_doctor* d, const char* const* paths, size_t n, const char* key, cf_error* err);
-```
-
-Implementation: [`cf_doctor_drift_files` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3032).
-
-A set of reports, in no order - one host's report each (1.9.0). For
-each key on which they do not all agree, cf_doctor_drift_files adds a
-warning finding, rule "DRIFT", whose message groups the reports by
-what they hold: the values, or only "value 1", "value 2" for a secret
-or under cf_doctor_redact_all, and "absent from" the reports that lack
-the key. A set whose reports cannot all be compared for a key, a digest
-on one side and none of its kind on the other, gets an info finding,
-rule "CFD020", for that key instead. The source of a value is not
-compared. `key` limits it to one key, NULL for every key. False with
-`err` set, and nothing found, when a report cannot be read, there are
-fewer than two reports or more than 1024, `key` is in none of them, or
-there is no memory to record the result.
-
-```c
-CF_DOCTOR_API size_t cf_doctor_count(const cf_doctor* d);
-CF_DOCTOR_API const cf_finding* cf_doctor_finding(cf_doctor* d, size_t i);
-```
-
-Implementation: [`cf_doctor_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2940), [`cf_doctor_finding` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2944).
-
-The findings so far, in the order they were found.
-
-```c
-CF_DOCTOR_API size_t cf_doctor_count_at(const cf_doctor* d, const char* level);
-```
-
-Implementation: [`cf_doctor_count_at` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2959).
-
-How many at a level - "error", "warning", "info" - or "accepted", for
-the ones the baseline accepted.
-
-```c
-CF_DOCTOR_API size_t cf_doctor_stale_count(const cf_doctor* d);
-CF_DOCTOR_API cf_bool cf_doctor_stale(const cf_doctor* d, size_t i, const char** rule, const char** key);
-```
-
-Implementation: [`cf_doctor_stale_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2978), [`cf_doctor_stale` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L2992).
-
-Baseline entries that matched nothing: a fix worth noticing, or a
-rule that quietly stopped working.
-
-### Doctor as the gate a reload passes through
-
-The preflight a service runs at startup, run again on every snapshot
-cf_live is about to hand out, so an edit an hour later is refused as
-the same mistake would have been at startup - before a reader sees
-it, with the running configuration left serving:
-
-    static cf_doctor_gate gate = CF_DOCTOR_GATE_INIT;
-    cf_live_options       o    = CF_LIVE_OPTIONS_INIT;
-    gate.profile = "production";
-    o.mode       = CF_LIVE_AUTO;
-    o.build      = build;      o.build_user = &app;
-    o.check      = cf_doctor_live_check;
-    o.check_user = &gate;
-    cf_live* live = cf_live_open_with(&o, &err);
-
-```c
-CF_DOCTOR_API cf_bool cf_doctor_live_check(void* user, const cf_config* running, const cf_config* next, cf_error* err);
-```
-
-Implementation: [`cf_doctor_live_check` (tools/doctor/gate.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/gate.c#L35).
-
-A cf_live_check_fn: `user` is a cf_doctor_gate, or NULL for the
-defaults. Refuses `next` when a finding reaches `fail_on`, the first
-such finding in `err` - "CFD007 error db.password: ..." with where it
-was set as the error's source. A gate that did not start from
-CF_DOCTOR_GATE_INIT - its size is below 1.0's - refuses every
-snapshot, saying so.
-
-```c
-CF_DOCTOR_API size_t cf_doctor_rule_count(void);
-CF_DOCTOR_API const char* cf_doctor_rule_id(size_t i);
-CF_DOCTOR_API const char* cf_doctor_rule_text(const char* id);
-```
-
-Implementation: [`cf_doctor_rule_count` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3013), [`cf_doctor_rule_id` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3017), [`cf_doctor_rule_text` (tools/doctor/engine.c)](https://github.com/develooper1994/configforge/blob/main/tools/doctor/engine.c#L3021).
-
-The rule catalogue (Doctor.md): each rule's id and what it finds.
-
-## cf_edit.h
-
-cf_edit.h - creating, changing and deleting settings, as one change.
-
-Reading is the snapshot's (cf_get_*, explain). Writing goes to a
-source that can be written - a store (cf_builder_store) the program
-granted with cf_builder_writable - and an edit gathers a change to it
-before anything is written:
-
-    cf_edit* e = cf_edit_begin(cfg, "store", &err);
-    cf_edit_set_int(e, "pool.size", 32);
-    cf_edit_set_text(e, "log.level", "debug");
-    cf_edit_unset(e, "feature.beta");            -- the next source down supplies it
-    if (!cf_edit_commit(e, "admin, 2026-10-30: incident 42", &err)) { ... }
-
-Commit holds the whole change to the contract - the types, ranges and
-spellings, and each key's policy (D-33) - and writes it in one
-transaction, its note beside every value, or writes nothing and says
-why. The snapshot does not change: rebuild, or under cf_live call
-cf_live_commit, which commits and reloads in one step.
-
-An edit is used by one thread. Its strings are copied, so the caller's
-may go as soon as each call returns.
-
-```c
-CF_NODISCARD CF_API cf_edit* cf_edit_begin(struct cf_config* c, const char* target, cf_error* err);
-```
-
-Implementation: [`cf_edit_begin` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L32).
-
-A change to `target`, a source of `c` by name. The edit keeps its own
-reference to `c`. NULL, with `err` saying why, when `c` or `target`
-is NULL or there is no memory - an edit allocates from the allocator the
-configuration was built with, and from the default one for a
-configuration built in a fixed buffer, which has none. Whether the
-source exists, can be written and may be, is asked at commit with the
-rest, so every refusal comes from one place.
-Guarantee: strong. The checks come before anything is made: on NULL, `c` is
-untouched and no edit exists; on success `c` gains one reference, which
-commit or abort gives back.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_edit_set_text(cf_edit* e, const char* key, const char* value);
-CF_NODISCARD CF_API cf_bool cf_edit_set_int(cf_edit* e, const char* key, cf_i64 value);
-CF_NODISCARD CF_API cf_bool cf_edit_set_bool(cf_edit* e, const char* key, cf_bool value);
-CF_NODISCARD CF_API cf_bool cf_edit_set_real(cf_edit* e, const char* key, double value);
-```
-
-Implementation: [`cf_edit_set_text` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L116), [`cf_edit_set_int` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L136), [`cf_edit_set_bool` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L146), [`cf_edit_set_real` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L157).
-
-Set a key: as text, which the contract types as it types a file's, or
-already typed. A key set twice keeps the second. False for no memory
-or a key that is not one, which commit then reports.
-Guarantee: basic. The edit stays valid: the first refusal is held for commit, the
-keys set before it stay set, and cf_edit_abort drops it. The target is not read
-or written until commit.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_edit_unset(cf_edit* e, const char* key);
-```
-
-Implementation: [`cf_edit_unset` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L168).
-
-Delete a key from the target, so that the next source down - a file,
-the defaults - supplies it again.
-Guarantee: basic. As cf_edit_set_text.
-
-```c
-CF_API size_t cf_edit_count(const cf_edit* e);
-```
-
-Implementation: [`cf_edit_count` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L178).
-
-How many keys the edit changes.
-Guarantee: nothrow. 0 for a NULL edit.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_edit_commit(cf_edit* e, const char* note, cf_error* err);
-```
-
-Implementation: [`cf_edit_commit` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L190).
-
-Check and write the whole change, `note` (who, when, why) beside each
-value. Consumes the edit either way.
-Guarantee: strong. Nothing is written until the whole document is made; a
-failure leaves the target as it was and the error is the first refusal, or
-the check's. A NULL edit fails with `err` set.
-
-```c
-CF_API void cf_edit_abort(cf_edit* e);
-```
-
-Implementation: [`cf_edit_abort` (lib/config/src/core/edit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/edit.c#L182).
-
-Drop the edit; nothing is written.
-Guarantee: nothrow. A NULL edit is accepted; the edit is consumed.
-
-## cf_emit.h
-
-cf_emit.h - writing a configuration out.
-
-Restricted, on purpose, to a file ConfigForge owns and rewrites in
-full. Editing a hand-written file in place means preserving its
-comments, its ordering and its whitespace: the parser would have to
-keep a concrete syntax tree that every codec then maintains, and
-getting it slightly wrong silently destroys something a person wrote.
-
-What "save settings" actually needs is an overrides file, which is
-what git config, systemd drop-ins and sudoers.d all are.
-
-```c
-CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_what what, int rank, char* buf, size_t cap, cf_error* err);
-```
-
-Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L232).
-
-Measure-or-write, like everything else that renders: with a NULL
-buffer nothing is stored and the length still accumulates.
-`rank` is read only for CF_EMIT_FROM_RANK.
-Refuses rather than truncates: a format with no array syntax meeting
-an array it would have to write is an error before anything is
-written, not a surprise halfway through a file. An array that `what`
-leaves out is not one it would have to write.
-A configuration nested deeper than CF_MAX_DEPTH (cf_build_options.h)
-is refused as CF_E_KEY in every format: it is as deep as a reader
-takes, and a file past that could not be read back.
-A selected key that is both a value and a container is also CF_E_KEY.
-Literal ${ in a text value is written as $${ so construction from
-the emitted file preserves it, rather than expanding it again.
-The lower-level cf_doc_emit does not interpret or escape references.
-Whatever the reason, a refusal returns 0 with `err` set, and a buffer
-that was given holds an empty string - not the front of a document
-that the walk had written before it came to the reason.
-Guarantee: strong. The configuration is untouched; a refusal returns 0 with
-`err` set and an empty `buf`, and the size needed is returned otherwise.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
-```
-
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L348).
-
-cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
-old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
-is CF_E_CAPABILITY. `o` NULL: the defaults of cf_file_replace (CF_SYNC_COMMIT,
-one sync a save). A refusal of cf_emit keeps its own message and writes
-nothing; a failed write is cf_file_replace's `cannot write '%s': &lt;reason>`.
-Returns CF_TRUE when the file holds the document.
-Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
-returns CF_FALSE with `err` set.
-
-## cf_encoding.h
-
-cf_encoding.h - another encoding, read only by name (D-108).
-
-Every text inside the library is UTF-8. A file in another encoding is
-read when the program names the encoding: a CF_ENCODING_* value in the
-flags of its source, or its name in the tools and the bindings. The
-bytes are recoded to UTF-8 as they are read. A byte-order mark is a
-declaration, not a guess: UTF-16's, in either order, makes the file
-UTF-16.
-
-Public, so that the serialization library's own program reaches it as
-the configuration library does.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_encoding_by_name(const char* name, unsigned* flags);
-```
-
-Implementation: [`cf_encoding_by_name` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L114).
-
-CF_TRUE and *flags the encoding's value for one of: "utf-8",
-"iso-8859-1" or "latin1", "windows-1252" or "cp1252",
-"windows-1254" or "cp1254", "iso-8859-9" or "latin5",
-"utf-16le", "utf-16be"; ASCII case ignored. CF_FALSE otherwise.
-Guarantee: strong. `flags` is written only when the name is known.
-
-```c
-CF_API const char* cf_encoding_name(unsigned flags);
-```
-
-Implementation: [`cf_encoding_name` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L129).
-
-The canonical name ("windows-1254") of the encoding in `flags`,
-or NULL for a value above CF_ENCODING_LAST.
-Guarantee: nothrow. NULL for a value above CF_ENCODING_LAST.
-
-```c
-CF_API size_t cf_encoding_recode(unsigned from, const char* in, size_t n, char* out, size_t cap, size_t* bad);
-```
-
-Implementation: [`cf_encoding_recode` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L222).
-
-Recodes n bytes of `from` (any value but CF_ENCODING_UTF8) into
-UTF-8 at out, which holds cap bytes. Returns the bytes written, or
-(size_t)-1 with *bad the offset of the first byte of what has no
-character: Windows-1252's 0x81, 0x8D, 0x8F, 0x90, 0x9D;
-Windows-1254's those and 0x8E, 0x9E; an unpaired UTF-16
-surrogate; a last half code unit. Enough room: 3 * n for the
-single-byte encodings (0x80 to 0x9F of the Windows pages are
-mostly U+20xx, three bytes), 3 * (n / 2) for UTF-16. With less
-room it returns (size_t)-1 with *bad == n, an offset no byte has,
-having written nothing past cap.
-Guarantee: strong. Only `out` and `*bad` are written; `out` is unspecified after a
-failure, and nothing is written past `cap`.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_encoding_check(const char* origin, const char* p, size_t n, cf_error* err);
-```
-
-Implementation: [`cf_encoding_check` (lib/text/src/encoding.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/encoding.c#L293).
-
-CF_TRUE when the n bytes at p are UTF-8. Otherwise CF_FALSE, and
-err set (CF_E_SOURCE) to
-"&lt;origin>:&lt;line>:&lt;column>: byte 0x&lt;XX> is not valid UTF-8&lt;hint>",
-the place of the first byte that is not, counted as every reader
-counts (lines by LF, columns in bytes from 1). The hint, when the bytes
-that are not part of a valid sequence look like another encoding and
-the input has no multi-byte UTF-8 of its own, says which and how to
-read it so: "; it may be windows-1254 (Turkish): read it with
-CF_ENCODING_WINDOWS_1254, or the encoding windows-1254 in the tools".
-It never changes a value. A NULL origin is "input". (D-108)
-Guarantee: strong. The input is never changed; on a refusal only `err` is written.
-
-## cf_entry.h
-
-cf_entry.h - flat entry producers, and how a source spells a key.
-
-Sources divide by what they have to do with the bytes.
-
-  flat        env, command line, .env files, a registry
-              already key-and-value; the work is lexing and naming
-  hierarchical  JSON, TOML, XML, INI
-              a document; the work is parsing, and the flattener
-              turns the events into keys
-  direct      memory pairs, defaults, a replayed report
-              no bytes to read at all
-
-The middle group already had a seam: a parser is an event producer
-and never touches a key space. The first group did not, and each of
-its sources reached into the key space itself. That made every lexer
-need an arena and a key space to be tested at all, and it put the
-decision "what does a candidate look like" in three files.
-
-A lexer now produces entries into a sink. Recording them into a key
-space is one implementation of that sink; a test's implementation is
-an array.
-
-### Key mapping
-
-Each flat source spells a key its own way, and the spelling is a
-separate concern from the lexing. Keeping them apart is what makes
-the direction that matters possible: given a definition, a source
-can be asked what *it* would call that key, which is how the
-environment gains its natural single-underscore spelling once a
-contract exists.
-
-```c
-CF_API void cf_keymap_init(cf_keymap* m, cf_keymap_kind kind, const char* prefix);
-```
-
-Implementation: [`cf_keymap_init` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L183).
-
-Guarantee: nothrow. A NULL map is ignored.
-
-```c
-CF_API size_t cf_keymap_to_key(const cf_keymap* m, const char* raw, size_t n, char* out, size_t cap);
-```
-
-Implementation: [`cf_keymap_to_key` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L191).
-
-Source spelling to canonical. Returns the length written, or 0 when
-the name does not belong to this source or does not derive a valid
-key. Skipped rather than repaired: PATH and HOME land here.
-Guarantee: nothrow. 0 for a NULL argument, a name that does not belong or derives
-no valid key, or a `cap` too small; `out` is the caller's.
-
-```c
-CF_API size_t cf_keymap_from_key(const cf_keymap* m, const char* key, size_t n, cf_bool escaped, char* out, size_t cap);
-```
-
-Implementation: [`cf_keymap_from_key` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L232).
-
-Canonical to source spelling. `escaped` selects between the form the
-mapping can read back unaided and the natural one a person writes:
-
-  server.tls_min_version
-    escaped -> MYAPP_SERVER__TLS_MIN_VERSION   enumerable
-    natural -> MYAPP_SERVER_TLS_MIN_VERSION    ambiguous alone,
-                                               unambiguous with a
-                                               definition to match
-Both are accepted when a contract exists, which is the whole gain:
-the escape is what enumeration needs, and nobody has to type it.
-Guarantee: nothrow. 0 for a NULL argument or a `cap` too small; `out` is the
-caller's.
-
-### Entry sink
-
-```c
-CF_NODISCARD CF_API cf_bool cf_keysink_init(cf_keysink* k, cf_keyspace* ks, int rank);
-```
-
-Implementation: [`cf_keysink_init` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L304).
-
-Guarantee: strong. A NULL sink or key space fails with the key space as it was.
-
-```c
-CF_API const cf_entry_sink* cf_keysink_of(cf_keysink* k);
-```
-
-Implementation: [`cf_keysink_of` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L318).
-
-Guarantee: nothrow. NULL for a NULL sink.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_listsink_init(cf_listsink* out, cf_keyspace* ks, int rank, const struct cf_defset* defs, cf_bool repeated);
-```
-
-Implementation: [`cf_listsink_init` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L144).
-
-Guarantee: strong. A NULL `out` or key space fails with the key space as it was;
-`out` is then empty.
-
-```c
-CF_API const cf_entry_sink* cf_listsink_of(cf_listsink* out);
-```
-
-Implementation: [`cf_listsink_of` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L161).
-
-Guarantee: nothrow. NULL for a NULL sink.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_listsink_finish(cf_listsink* out);
-```
-
-Implementation: [`cf_listsink_finish` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L165).
-
-Guarantee: basic. The sink and the key space stay valid; the counts of some lists
-may be recorded, so the caller drops them. False for a NULL sink or one that
-already failed.
-
-### Lexers
-
-No arena, no key space, no source object. Everything these need is
-an argument, which is what makes them testable against an array.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_lex_env(char* const* environment, const cf_keymap* map, const cf_entry_sink* out, cf_error* err);
-```
-
-Implementation: [`cf_lex_env` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L326).
-
-Entries that do not belong to this prefix, or do not derive a valid
-key, are skipped. An environment is shared with every other program
-on the machine, so refusing it would be refusing the machine.
-Guarantee: basic. `err` is set and the sink stays valid; the entries read before
-the failure stay recorded in it, so the caller drops what it records into.
-
-```c
-CF_API const char* cf_env_value(char* const* environment, const char* name, size_t* n);
-```
-
-Implementation: [`cf_env_value` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L51).
-
-One variable's value, borrowed from the environment, and its length in
-`n` (which may be NULL); NULL when it is not set - an empty value is
-"" and set. The first of two with one name, as getenv takes it.
-Guarantee: nothrow. NULL for a NULL environment or name, and for a variable that is
-not set.
-
-### Command line
-
---key=value        everywhere
-  --key              true, when the key is a flag or undeclared
-  --key value        when a declaration says the key takes one
-  --no-key           false, when the key is a declared flag
-  -k value           when a declaration names the alias
-  --                 stop
-
-The forms below the first two need to know whether an option takes a
-value, which is the one thing a command line cannot be parsed
-correctly without. A parser that guesses eats positional arguments,
-and getopt takes a spec for exactly this reason.
-
-So the lexer asks. Tier 0 passes no spec and gets the two forms that
-need no knowledge; Tier 1 passes one built from the definitions and
-gets the rest. Same shape as the environment's two spellings: a
-contract buys capability, and its absence buys predictability rather
-than guesswork.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_lex_cli(int argc, char* const* argv, const cf_keymap* map, const cf_cli_spec* spec, const cf_entry_sink* out, cf_error* err);
-```
-
-Implementation: [`cf_lex_cli` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L400).
-
-`spec` may be NULL, which is Tier 0.
-
-A malformed option is rejected rather than skipped. A command line
-belongs to this program alone, so an unparsable option is the user's
-typo, and ignoring it is how a misspelled flag becomes an hour of
-confusion.
-
-Guarantee: basic. `err` is set and the sink stays valid; the entries read before
-the failure stay recorded in it, so the caller drops what it records into.
-
-### Response files
-
-myapp @args.txt --port=8080
-
-One argument per line, `#` comments, blank lines skipped. Accepted
-because the Windows command-line length limit is real and this is the
-universal way around it.
-
-Nothing runs this on its own: cf_app and cf_app_builder leave an
-argument that starts with @ alone, and a program turns expansion on
-with cf_builder_response_files (D-79).
-
-Expansion is a separate pass rather than something the lexer does, so
-the lexer keeps needing nothing but its arguments. Nesting is
-refused: a response file that includes another is a command line
-nobody can follow from the one they typed, and one that includes
-itself is a loop.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena* arena, int* out_argc, char*** out_argv, cf_error* err);
-```
-
-Implementation: [`cf_cli_expand` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L564).
-
-Guarantee: basic. The arena stays valid and keeps the copies made so far until it
-is released; `*out_argc` and `*out_argv` are then unspecified and `err` is set.
-
-### The command line in UTF-8
-
-The real portability problem with a command line is not syntax. On
-Windows `main`'s argv arrives in the active ANSI code page, so a
-value containing any non-ASCII character is wrong before any parser
-sees it - and what the code page dropped cannot be converted back,
-which is why the Windows path reads GetCommandLineW rather than
-converting argv.
-
-Identity everywhere else, so a caller writes the same two lines on
-every platform and only one of them needed them.
-
-```c
-CF_API char* const* cf_cli_args(int argc, char* const* argv, cf_arena* arena, int* out_argc);
-```
-
-Implementation: [`cf_cli_args` (lib/config/src/sources/compat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/compat.c#L28).
-
-Guarantee: basic. The arena may keep the arguments converted so far until it is
-released; when the command line cannot be converted the result is `argv` and
-`*out_argc` is `argc`. `out_argc` must not be NULL.
-
-### A .env file
-
-# comment
-  KEY=value
-  export KEY=value        the shell convention, accepted and ignored
-  KEY="quoted value"
-
-The same shape as the environment, which is the point: a .env file is
-an environment written down. It takes the same key mapping, so the
-escape and the natural spelling behave identically in both.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_lex_dotenv(const char* text, size_t n, const char* origin, const cf_keymap* map, const cf_entry_sink* out, cf_error* err);
-```
-
-Implementation: [`cf_lex_dotenv` (lib/config/src/sources/entry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/entry.c#L666).
-
-Guarantee: basic. `err` is set and the sink stays valid; the entries read before
-the failure stay recorded in it, so the caller drops what it records into.
-
-## cf_error.h
-
-cf_error.h - the error model.
-
-Errors are concentrated at construction rather than spread across
-every read. Once a configuration exists, reading is infallible for
-any key with a default or a definition, so almost everything here is
-a construction-time condition.
-
-The error is a caller-supplied struct. Not a thread-local
-last-error, because global error state contradicts a stated
-principle; not an allocation, because the failure path has to work
-in the fixed-capacity profile, which is exactly where allocation
-fails.
-
-### Keys
-
-Canonical form is dotted, lowercase ASCII, and at most CF_KEY_MAX - 1
-bytes, so that a key and its terminator fit the buffers sized by the
-limit. Comparison is byte-wise and case-sensitive: case-insensitive
-keys are Viper's most-reported defect, because they silently collapse
-two distinct parameters. Derivation to MYAPP_SERVER_PORT and
---server-port belongs to the source that needs it, not here.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_key_valid(const char* key, size_t len);
-```
-
-Implementation: [`cf_key_valid` (lib/base/src/key.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/key.c#L11).
-
-Guarantee: strong. A pure check; CF_FALSE says the key is not canonical.
-Thread: safe.
-Signal: safe.
-Alloc: none.
-
-```c
-CF_API void cf_error_clear(cf_error* e);
-```
-
-Implementation: [`cf_error_clear` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L254).
-
-Empties `e`: code CF_OK, key, source, message, place and reason empty, and
-frees a long text it owned. `size` is kept, so a cleared error can be
-reused. NULL is ignored.
-Guarantee: nothrow.
-
-```c
-CF_API void cf_error_copy(cf_error* dst, const cf_error* src);
-```
-
-Implementation: [`cf_error_copy` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L265).
-
-What `src` says, copied into `dst`: 1.0's fields always, a later field
-where dst->size covers it. The texts are copied into `dst`'s own store
-(a long one into a block `dst` owns), never pointed at in `src`. If
-src->size does not cover a later field, that field is cleared. dst->size
-is kept. Safe with NULL on either side.
-Guarantee: nothrow. A text that needs a block and gets none is cut to the
-old array's size; a NULL side is ignored.
-
-```c
-CF_API cf_bool cf_error_set(cf_error* e, cf_code code, const char* key, const char* source, const char* fmt, ...);
-```
-
-Implementation: [`cf_error_set` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L286).
-
-Set code, key, source and a formatted message, clearing place and reason.
-Safe with a NULL
-error, so every call site can report unconditionally instead of
-guarding. Returns CF_FALSE so a caller can write
-`return cf_error_set(err, ...);`
-The key is cut at CF_KEY_MAX - 1 bytes, the source at CF_SOURCE_MAX - 1
-and the message at CF_MESSAGE_MAX - 1, whatever the sizing mode: what
-cf_error_set writes is what it always wrote. cf_error_set_long is the
-call that keeps more.
-Guarantee: nothrow. The texts are cut to fit; a NULL `e` is ignored.
-
-```c
-CF_API cf_bool cf_error_set_long(cf_error* e, cf_code code, const char* key, const char* source, size_t cap, const char* fmt, ...);
-```
-
-Implementation: [`cf_error_set_long` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L315).
-
-As cf_error_set, with each of the three texts allowed `cap` bytes; 0 means
-no cap (the sizing mode's cap, from cf_config_sizing, when the caller knows
-one). A text past the old array's size goes to a block the error owns. A
-build with CF_FIXED_LIMITS never allocates, and when an allocation fails the
-text is cut, as cf_error_set cuts it. Returns CF_FALSE.
-Guarantee: nothrow. The texts are cut to `cap` and to what can be
-allocated; a NULL `e` is ignored.
-
-```c
-CF_API const char* cf_code_name(cf_code c);
-```
-
-Implementation: [`cf_code_name` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L20).
-
-Guarantee: nothrow. "?" for an unknown code.
-
-```c
-CF_API const char* cf_code_description(cf_code c);
-```
-
-Implementation: [`cf_code_description` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L32).
-
-Guarantee: nothrow. "unknown" for an unknown code.
-
-```c
-CF_API const char* cf_reason_name(int reason);
-```
-
-Implementation: [`cf_reason_name` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L44).
-
-The name ("number-range") and description of a reason. Returns "?" and
-"unknown", respectively, for an unknown value.
-Guarantee: nothrow.
-
-```c
-CF_API const char* cf_reason_description(int reason);
-```
-
-Implementation: [`cf_reason_description` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L90).
-
-Guarantee: nothrow.
-
-```c
-CF_API const char* cf_reason_severity(int reason);
-```
-
-Implementation: [`cf_reason_severity` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L76).
-
-Whether a refusal is "error" (the input is malformed by its format's own
-rules), "warning" (well formed, refused for a limit or a policy) or "none";
-and the CWE it defends, such as "CWE-674", or "" for none. "?" and "" for
-an unknown value. Promoted in 2.0.
-Guarantee: nothrow.
-
-```c
-CF_API const char* cf_reason_weakness(int reason);
-```
-
-Implementation: [`cf_reason_weakness` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L83).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_error_place(cf_error* e, int reason, unsigned int line, unsigned int col);
-```
-
-Implementation: [`cf_error_place` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L115).
-
-Sets where (file NULL, line, col) and reason on an error whose message
-is already set, where e->size reaches them. NULL is ignored.
-Guarantee: nothrow.
-
-```c
-CF_API void cf_error_place_at(cf_error* e, int reason, unsigned int line, unsigned int col, size_t offset);
-```
-
-Implementation: [`cf_error_place_at` (lib/base/src/error.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/error.c#L102).
-
-As cf_error_place, and the byte offset of the cause in the input (the
-index of the byte, from 0) where e->size reaches it; (size_t)-1 says the
-reader has none. cf_error_place leaves it (size_t)-1. Promised since 2.1
-(experimental in 2.0, D-89).
-Guarantee: nothrow.
-
-## cf_explain.h
-
-cf_explain.h - the feature the library exists for.
-
-explain() is not a debugging extra bolted onto a resolver. It is the
-provenance chain printed, and the chain is what get() reads. That
-ordering is the reason this works at all: a resolver that selected a
-winner and discarded the rest could not explain itself afterwards,
-and retrofitting the chain would mean rewriting the resolver.
-
-```c
-CF_API size_t cf_ks_explain(const cf_keyspace* ks, const cf_source_view* sv, const char* key, size_t keylen, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_explain` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L184).
-
-The low-level renderers. The public API in configforge.h wraps
-these; these take a key space and a source list directly, which is
-what the tests and the Doctor tool need.
-
-```c
-CF_API size_t cf_ks_inspect(const cf_keyspace* ks, const cf_source_view* sv, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_inspect` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L189).
-
-Render every key. Sources that never win appear in the trailing
-summary, which is what makes a dead source visible.
-
-```c
-CF_API size_t cf_ks_explain_redacted(const cf_keyspace* ks, const cf_source_view* sv, const cf_defset* ds, const char* key, size_t keylen, char* buf, size_t cap);
-CF_API size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv, const cf_defset* ds, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_explain_redacted` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L194), [`cf_ks_inspect_redacted` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L217).
-
-The same two, with every value of a key that `ds` marks CF_SENSITIVE
-shown as "&lt;sensitive>", and as "&lt;sensitive, N bytes>" when it is text:
-what a blind report gives, and nothing more. The chain - which source
-won, which lost, and where each was set - is shown in full, because
-that is the question and it is not the secret.
-
-cf_explain and cf_inspect pass the configuration's own definitions. A
-diagnostic is where a secret is most often pasted: into a ticket, a
-chat, a log somebody else reads. The two above are the raw renderers
-for a key space with no definitions.
-
-## cf_file.h
-
-cf_file.h - the file layer: a file replaced whole or not at all, and a
-writer for a program that writes continuously (D-224, D-127).
-
-It knows nothing of configuration and any program can use it alone:
-a write that goes through here is never half a file that the next
-start reads. Three layers, each usable without the one above:
-
-  cf_file_options  how a file is written: buffering, durability, and the
-                   wait of a rename on Windows. Every setting has a
-                   default, and a NULL `options` anywhere below is those
-                   defaults.
-  cf_file_writer   streaming, in place, no temporary: records, logs.
-  cf_file_replace  a file made to hold exactly the bytes given, by a
-                   temporary in the same directory, synced once and put
-                   in place by one rename.
-
-(The third, cf_emit_file, writes a configuration and is cf_emit.h's.)
-
-Buffering is C's setvbuf, and durability is the platform's own sync
-(fsync, FlushFileBuffers). Paths are UTF-8 everywhere (D-15). A build
-for the `none` platform has no files to write: every call but
-cf_file_options_init fails with CF_E_CAPABILITY, `this build has no
-files to write`, and a program built for it still links.
-
-```c
-CF_API void cf_file_options_init(cf_file_options* o);
-```
-
-Implementation: [`cf_file_options_init` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L30).
-
-Sets every member to its default and `size`. A NULL `o` does nothing, and
-a NULL `options` in any call below is these defaults. A `size` below the
-members above is CF_E_SOURCE, `file options of an unknown size`.
-`sync_ms` needs a clock: a platform with none refuses a writer that asks
-for CF_SYNC_EVERY with sync_ms != 0 (CF_E_CAPABILITY, `this platform has
-no clock for sync_ms`). A writer, and its `buffer_size` above 0, are taken
-from `allocator` (default: cf_default_allocator()) and released at the
-close; a build with no allocator refuses it (CF_E_CAPABILITY).
-Guarantee: nothrow.
-
-### The writer: streaming, in place
-
-cf_file_writer_open opens `path` for writing (truncated, or appended
-to with options->append) - no temporary: a crash leaves what was
-written. A failure of any call is CF_E_SOURCE, `cannot write '%s':
-&lt;reason>`, source = path. One writer, one thread (D-128).
-
-```c
-CF_NODISCARD CF_API cf_file_writer* cf_file_writer_open(const char* path, const cf_file_options* o, cf_error* err);
-```
-
-Implementation: [`cf_file_writer_open` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L220).
-
-Guarantee: basic. On failure no writer exists and nothing leaks; the file may
-have been created or truncated.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_file_writer_write(cf_file_writer* w, const void* data, size_t size, cf_error* err);
-```
-
-Implementation: [`cf_file_writer_write` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L228).
-
-Guarantee: basic. The writer stays valid; some of the bytes may be on disk.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_file_writer_flush(cf_file_writer* w, cf_error* err);
-```
-
-Implementation: [`cf_file_writer_flush` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L237).
-
-To the system, not forced to the device.
-Guarantee: basic. The writer stays valid; bytes may be on disk.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_file_writer_sync(cf_file_writer* w, cf_error* err);
-```
-
-Implementation: [`cf_file_writer_sync` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L243).
-
-Flush, then forced to the device.
-Guarantee: basic. The writer stays valid; bytes may be on disk.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_file_writer_close(cf_file_writer* w, cf_error* err);
-```
-
-Implementation: [`cf_file_writer_close` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L249).
-
-The last flush, the sync the policy asks for, the close. Always frees
-`w`, whether it returns true or not; NULL is fine.
-Guarantee: basic. `w` is released whether it fails or not; bytes may be on disk.
-
-### The replace: a file whole or not at all
-
-True when `path` holds exactly `size` bytes of `data`; false with `err`
-set (CF_E_SOURCE, source = path) and the old file, or its absence, as it
-was, and no temporary left. The temporary is `.&lt;name>.cf-tmp-&lt;k>` in the
-same directory, written, synced (by default: see CF_SYNC_DEFAULT) and put
-in place by one rename. On Windows a rename fails while another handle
-holds the target without delete sharing, and is retried for `retry_ms`.
-
-A symbolic link is refused (name the file it points to), as is a path
-that is not a regular file and, on Windows, a read-only one. The mode of
-the file replaced is kept on POSIX; on Windows no attribute or ACL is
-copied and the new file takes the directory's.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_file_replace(const char* path, const void* data, size_t size, const cf_file_options* o, cf_error* err);
-```
-
-Implementation: [`cf_file_replace` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L153).
-
-Guarantee: strong. On failure the target is as it was and no temporary is left.
-
-## cf_flatten.h
-
-cf_flatten.h - document events to and from the flat key space.
-
-INTERNAL (D-51): exported for ConfigForge Doctor and the tests, and
-outside the 1.x promise - a minor release may change it. Its functions
-are declared only under CF_INTERNAL_API (D-51, D-88). A program uses
-the configforge.h functions instead.
-
-The bridge between the serialization layer and the configuration
-model. It lives on this side of the boundary on purpose: the
-serialization layer may use the leaf types and may not touch a key
-space, which is what keeps extracting it later a directory move.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank);
-CF_API const cf_doc_sink* cf_flatten_sink(cf_flatten* f);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_flatten_init` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L421), [`cf_flatten_sink` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L444).
-
-```c
-CF_API void cf_flatten_lists(cf_flatten* f, const struct cf_defset* ds);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_flatten_lists` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L448).
-
-For a format that carries no types - INI, .properties - whose values
-the definitions decide: a declared list with a separator splits its
-text value, `ports = 80,443` the elements 80 and 443. (1.2)
-
-```c
-CF_API size_t cf_decode_budget(size_t n);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_decode_budget` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L454).
-
-CF_DECODE_FACTOR times n, and CF_DECODE_FLOOR more, saturated at
-SIZE_MAX rather than wrapped.
-
-```c
-CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_flatten_budget` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L461).
-
-Bound what the flattener adds from now on to `bytes`, counted as
-D-82 counts them; 0 is no bound.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob, const char* path, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_flatten_decode` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L758).
-
-`blob` through `codec` into the flattener's key space, bounded by
-cf_decode_budget(blob->n) unless a budget is set already. False
-with `err` set: the codec's reason, or, when the budget refused a
-key, the budget's, naming `path` - whatever the codec said, since
-a refusal from the sink reads to it as a key it could not add.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_read_blob(const struct cf_source* s, cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob, const char* path, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_source_read_blob` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L88).
-
-A document's bytes through a codec into the key space, at the source's
-rank, the source's definitions deciding lists for a format without
-types: what the file and directory sources do with each file, for a
-source of one's own that has bytes to read. False with `err` set.
-
-```c
-CF_API const cf_codec* cf_source_by_content(const cf_codec* const* own, size_t n, const cf_blob* blob, const char* path, cf_arena* scratch, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_source_by_content` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L201).
-
-The codec the content of `blob` says (D-73; cf_codec_detect), `own`
-(n of them) a program's codecs looked at first; NULL with `err` set,
-naming `path`, when the bytes are empty, read by no format, or read
-differently by two loose ones. `scratch` is the trial readers' work
-space (cf_blob_arena). What the file and directory sources do for a
-file whose name gives no format.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink* out, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1207).
-
-Walk a resolved key space, emitting the document it describes.
-Structure is reconstructed from the sorted keys with nothing built:
-the keys under one prefix are a contiguous run, so the sort is
-already the tree.
-
-A group of keys is an array when it is exactly the one a reader
-records: the indexes 0 to n - 1 as a reader writes them, none missing,
-and a `count` of n, and nothing else. Any other group is a table, with
-its indexes and `count` as members, so that what is written reads back
-as the same keys; a table with a member called `count` is a table. The
-members of an array come out in index order, whatever they are, and
-carry no name; in a table the scalars come first, then the arrays,
-then the tables, because a format that has written a sub-table's
-header cannot go back to its parent. A selected key that is both a
-scalar and a container prefix is refused as CF_E_KEY, naming the key,
-rather than written as two members with the same name.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out, cf_emit_pred pred, const void* ctx, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1211).
-
-## cf_image.h
-
-cf_image.h - the binary snapshot image.
-
-The one thing a binary form does that no text format can: load
-without parsing and without allocating. That is what a target with
-no filesystem, no heap and a boot-time budget needs, and it is the
-artifact the freestanding profile was missing - build-time
-configuration was described as a source and had nothing to be.
-
-Not a codec. The key space is already a sorted array plus a string
-arena, so the image is a picture of that rather than a document, and
-routing it through the document event model would mean inventing a
-shape that happens to match the layout. See decision D-28.
-
-    magic     "CFGB", major, minor
-    layout    header | key index | values | strings
-    order     little endian, always
-    integrity the determinism digest, checked on load
-
-Optionally the whole candidate chain travels with it, so a device
-with no filesystem can still answer why a value is what it is.
-
-```c
-CF_API size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned flags, char* buf, size_t cap);
-```
-
-Implementation: [`cf_image_write` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L196).
-
-Write the image. Measure-or-write, like everything else that renders:
-with a NULL buffer nothing is stored and the length still
-accumulates.
-Guarantee: strong. The key space is only read; the size needed is returned
-(0 for a NULL one) and `buf` is the caller's.
-
-### Reading
-
-The image is used in place. Nothing is copied, nothing is allocated,
-and the buffer must outlive the view - which is exactly the point on
-a target where the buffer is a `const char[]` in flash.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err);
-```
-
-Implementation: [`cf_image_open` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L380).
-
-Validates the header, the bounds and the digest. Refuses rather than
-guesses: a truncated image and a corrupt one look the same from
-inside, and neither should produce a configuration.
-Guarantee: basic. `img` is always valid: a refusal leaves it zeroed, an empty
-image, so a caller that ignores the result iterates nothing; `err` says why.
-
-```c
-CF_API size_t cf_image_count(const cf_image* img);
-```
-
-Implementation: [`cf_image_count` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L496).
-
-Guarantee: nothrow. 0 for a NULL image.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_image_at(const cf_image* img, size_t i, const char** key, size_t* klen, cf_value* v);
-CF_NODISCARD CF_API cf_bool cf_image_get(const cf_image* img, const char* key, size_t klen, cf_value* v);
-```
-
-Implementation: [`cf_image_at` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L536), [`cf_image_get` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L571).
-
-Guarantee: strong. A read of the image; false for an index past the end, a NULL
-image or a record that points outside it, and then `key`, `klen` and `v` are
-unspecified.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* err);
-```
-
-Implementation: [`cf_image_load` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L646).
-
-Load an image into a key space at a rank, which is what a source
-does. Text values point into the image, so it must outlive the
-configuration.
-Guarantee: basic. The key space stays valid and may hold the keys added before
-a refusal; the image is only read, and `err` says why.
-
-### As a source
-
-```c
-CF_API size_t cf_source_image_state_size(void);
-```
-
-Implementation: [`cf_source_image_state_size` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L772).
-
-Guarantee: nothrow. A size.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_image_mem(cf_source* s, const char* name, int rank, const char* buf, size_t n, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_image_mem` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L792).
-
-From memory: a build-time image linked into the program. No file, no
-parser, no allocation - the freestanding path.
-Guarantee: strong. The arguments are checked before `s` or `state` is touched;
-CF_FALSE leaves both as they were. The image is read at load, not here.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_image_file(cf_source* s, const char* name, int rank, const char* path, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_image_file` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L805).
-
-From a file, for hosted targets.
-Guarantee: strong. As cf_source_image_mem.
-
-```c
-CF_API const cf_error* cf_source_image_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L814).
-
-Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
-an image source).
-
-## cf_iterate.h
-
-cf_iterate.h - walking a prefix.
-
-The questions a program actually asks of a configuration are rarely
-"what is server.port", which a plain get answers. They are "what are
-the elements of this array" and "which plugins are configured", and
-both needed the caller to build keys by hand and guess where to stop.
-
-Both are a scan from one binary search, because the key space is
-sorted. Nothing is allocated: the iterator is the caller's.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_iter_keys(cf_iter* it, const struct cf_config* c, const char* prefix);
-```
-
-Implementation: [`cf_iter_keys` (lib/config/src/core/iterate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/iterate.c#L62).
-
-Every key under `prefix`, in key order. That is byte order, not the
-order a document had it: under an array "upstream.10" comes before
-"upstream.2", so an array is read with cf_array_count and cf_array_key
-below. A prefix matches at a segment boundary only, so "server" does
-not match "servername" - the bug every hand-written prefix check has.
-An empty or NULL prefix walks the whole configuration.
-Guarantee: strong. Reads a finished configuration and changes nothing but `it`;
-false for a NULL `it` or a configuration with no key space, with `it` then
-empty, so cf_iter_next is false too.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_iter_children(cf_iter* it, const struct cf_config* c, const char* prefix);
-```
-
-Implementation: [`cf_iter_children` (lib/config/src/core/iterate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/iterate.c#L66).
-
-Each distinct immediate child of `prefix`, once, in key order:
-
-    plugins.auth.enabled     -> auth
-    plugins.auth.timeout
-    plugins.cache.size       -> cache
-
-This is how a program discovers what is configured rather than being
-told in advance, which is what plugin and per-tenant configuration
-both need.
-
-Guarantee: strong. As cf_iter_keys.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_iter_next(cf_iter* it);
-```
-
-Implementation: [`cf_iter_next` (lib/config/src/core/iterate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/iterate.c#L70).
-
-Guarantee: strong. Changes nothing but `it`; false when the walk is done, and for
-a NULL or empty `it`.
-
-### Arrays
-
-```c
-CF_API size_t cf_array_count(const struct cf_config* c, const char* key);
-```
-
-Implementation: [`cf_array_count` (lib/config/src/core/iterate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/iterate.c#L124).
-
-The recorded length, which is not the same as the number of index
-keys present: an element below it may be missing. The length is also
-where the array ends - the source that wins "&lt;key>.count" fixes it,
-and an element at or past it, from any source, is not in the
-configuration: it is not read, listed or written, and explain() shows
-it as a "truncated" candidate. A count that is not an integer, or is
-negative, fixes nothing, and nor does one that is a template.
-Guarantee: nothrow. 0 for a NULL key and for a configuration with no length
-recorded.
-
-```c
-CF_API size_t cf_array_key(char* buf, size_t cap, const char* key, size_t index);
-```
-
-Implementation: [`cf_array_key` (lib/config/src/core/iterate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/iterate.c#L145).
-
-Builds "&lt;key>.&lt;index>", so a loop does not have to. Measure-or-write
-like everything else that renders.
-Guarantee: nothrow. Measure-or-write, as cf_fmt: the text is cut where `cap` ends.
-
-## cf_keyspace.h
-
-cf_keyspace.h - the flat key space and the provenance chain.
-
-The 1.x promise (D-51) covers what a source written by a program uses:
-cf_key_valid, cf_ks_arena and the cf_ks_add* functions, called from a
-source's load. The cf_keyspace struct's members, and every other
-cf_ks_ function, are INTERNAL - exported for ConfigForge Doctor and the
-tests, and free to change in a minor release. Those functions are
-declared only under CF_INTERNAL_API (D-51, D-88).
-
-This is the core data structure, and the ordering of the design
-depends on it: the chain is not a diagnostic that was added later,
-it is what get() reads. A resolver that selected a winner and threw
-the rest away could not explain itself afterwards.
-
-### Keys
-
-Canonical form is dotted, lowercase ASCII, and at most CF_KEY_MAX - 1
-bytes, so that a key and its terminator fit the buffers sized by the
-limit. Comparison is byte-wise and case-sensitive: case-insensitive
-keys are Viper's most-reported defect, because they silently collapse
-two distinct parameters. Derivation to MYAPP_SERVER_PORT and
---server-port belongs to the source that needs it, not here.
-
-```c
-CF_API size_t cf_key_segments(const char* key, size_t len);
-```
-
-Implementation: [`cf_key_segments` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L30).
-
-Number of dot-separated segments, 0 when the key is invalid.
-Guarantee: nothrow. 0 for an invalid key.
-
-```c
-CF_API int cf_key_cmp(const char* a, size_t alen, const char* b, size_t blen);
-```
-
-Implementation: [`cf_key_cmp` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L44).
-
-Byte-wise, never strcoll: a reproducible snapshot hash depends on a
-reproducible order.
-Guarantee: nothrow.
-
-### Provenance
-
-```c
-CF_API const char* cf_outcome_name(cf_outcome o);
-```
-
-Implementation: [`cf_outcome_name` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L48).
-
-Guarantee: nothrow. "?" for a value that is no outcome.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
-```
-
-Implementation: [`cf_outcome_can_win` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L91).
-
-Whether a candidate with this outcome may still be selected. The
-resolver asks this instead of listing the losing outcomes, so a new
-one cannot be added and forgotten in the one place it matters.
-Guarantee: strong. A pure check; it changes nothing, and false is also the
-answer for a value that is no outcome.
-
-```c
-CF_API const char* cf_refusal_name(cf_refusal k);
-CF_API const char* cf_refusal_text(cf_refusal k);
-```
-
-Implementation: [`cf_refusal_name` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L79), [`cf_refusal_text` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L85).
-
-The kind's short name ("range"), as the report writes it, and the fixed
-wording a sensitive key's reason takes ("out of range"). "" and "" for
-CF_REFUSAL_NONE.
-Guarantee: nothrow. "" for a value that is no refusal kind; the comment covers
-cf_refusal_text, which falls back the same way.
-
-### Key space
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_init(cf_keyspace* ks, cf_arena* arena, size_t hint);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_init` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L119).
-
-```c
-CF_API cf_arena* cf_ks_arena(const cf_keyspace* ks);
-```
-
-Implementation: [`cf_ks_arena` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L193).
-
-The arena everything in this space lives in. Sources that have to
-read a document into memory borrow it, so a configuration remains
-one arena and one release.
-Guarantee: nothrow. NULL for a NULL space.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_add(cf_keyspace* ks, const char* key, size_t keylen, int source, const cf_value* value, const char* at);
-```
-
-Implementation: [`cf_ks_add` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L342).
-
-Record a candidate. Keys and text are copied into the arena, so the
-caller's buffers need not outlive the call. Candidates may arrive in
-any order; the chain is kept ordered by precedence.
-Guarantee: basic. The space stays valid and holds what was added before; a failed
-call adds no candidate, and the arena keeps the copies it made until it is
-released. False for a NULL or resolved space, an invalid key, or no room.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_add_text(cf_keyspace* ks, const char* key, size_t keylen, int source, const char* text, size_t textlen, const char* at);
-```
-
-Implementation: [`cf_ks_add_text` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L347).
-
-Record a candidate as written, leaving its type to be decided.
-Guarantee: basic. As cf_ks_add.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_add_authored(cf_keyspace* ks, const char* key, size_t keylen, int source, const cf_value* value, const char* at);
-```
-
-Implementation: [`cf_ks_add_authored` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L359).
-
-Record a typed candidate that somebody wrote - a JSON string, say -
-so the reserved syntax applies to it as it does to raw text.
-Guarantee: basic. As cf_ks_add.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_add_resolved(cf_keyspace* ks, const char* key, size_t keylen, int source, const cf_value* value, const char* at);
-```
-
-Implementation: [`cf_ks_add_resolved` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L514).
-
-Guarantee: basic. As cf_ks_add.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_add_default(cf_keyspace* ks, const char* key, size_t keylen, int source, const cf_value* value);
-```
-
-Implementation: [`cf_ks_add_default` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L365).
-
-Record a definition's default (CF_CAND_DEFAULT).
-Guarantee: basic. As cf_ks_add.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_rename(cf_keyspace* ks, const char* from, size_t fromlen, const char* to, size_t tolen);
-CF_NODISCARD CF_API cf_bool cf_ks_rename_list(cf_keyspace* ks, const char* from, size_t fromlen, const char* to, size_t tolen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_rename` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L472), [`cf_ks_rename_list` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L483).
-
-Before resolution: every candidate of `from` offered to `to` as well,
-CF_CAND_RENAMED. The old key keeps its own, for code that still reads
-it. False when there is no room.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_rename_with(cf_keyspace* ks, const char* from, size_t fromlen, const char* to, size_t tolen, cf_ks_convert_fn conv, void* ctx);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_rename_with` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L477).
-
-As cf_ks_rename, with `conv` (or NULL) called on each copy; a converted
-copy's place says "(from &lt;old>, converted)". False on no room and on a FAIL
-of the hook, which the caller tells apart by the error it set in `ctx`.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen, const cf_candidate* c);
-```
-
-Implementation: [`cf_ks_add_candidate` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L488).
-
-Record a copy of another key space's candidate, at its rank, with what
-it was - textual, a default, the template it was made from - and not
-what it was waiting for: it is not read for references again.
-Guarantee: strong. The candidate is added with its `written` text or not at all;
-false leaves the key space as it was.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_replay` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L554).
-
-Internal snapshot replay, in original insertion order and at the
-source-local keys of appended lists. Derived counts are not replayed.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen, const cf_list_part* parts, size_t count, const cf_candidate* result, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_append_list` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L593).
-
-Internal: plans are collected before this changes the key index.
-Resolve once after applying all plans.
-
-```c
-CF_API const char* cf_ks_original_key(const cf_keyspace* ks, const cf_candidate* c);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_original_key` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L526).
-
-The source-local key before remapping, or NULL if it never moved.
-c must be an owned candidate of this space, not a copied descriptor.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_reject(cf_keyspace* ks, const char* key, size_t keylen, int source, const cf_value* value, const char* at, const char* reason);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_reject` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L677).
-
-Record a candidate that failed conversion or validation. It never
-wins, and it is never erased: explain() has to be able to say that
-the environment did supply a value and why it was refused.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_resolve(cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_resolve` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L838).
-
-Sorts and groups the candidates. Returns false when there was no room
-to do it, which is not the same as an empty configuration: the caller
-must distinguish, or a target out of memory gets a snapshot with no
-keys and nothing to say why.
-
-```c
-CF_API size_t cf_ks_candidate_count(const cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_candidate_count` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L834).
-
-Candidates appended so far, which is what an out-of-room message
-should name: the caller sized a buffer, not a key count.
-
-```c
-CF_API void cf_ks_infer_untyped(cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_infer_untyped` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L925).
-
-Tier 0 typing. Every textual candidate that no definition claimed
-gets a type by inference, which is deliberately timid: see D-24.
-
-This is a separate pass rather than something the sources do,
-because a source cannot know whether a definition exists for the key
-it just read. Running it before the definitions were applied would
-mean inferring first and overriding afterwards, which is how a
-declared type ends up losing to a guess.
-
-```c
-CF_API cf_entry* cf_ks_at_mut(cf_keyspace* ks, size_t i);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_at_mut` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L946).
-
-Mutable access, for the passes that legitimately change outcomes:
-applying definitions marks candidates rejected. Casting away const
-at the call site would work and would also hide which passes write,
-so the write path is named instead.
-
-```c
-CF_API void cf_ks_reselect(cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_reselect` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L953).
-
-Recompute the selected candidate of every entry. Needed after
-anything that changes an outcome, which in practice means after the
-definitions have been applied and some winners have been refused.
-
-```c
-CF_API const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key, size_t keylen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_find` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1014).
-
-Binary search over the resolved entries. NULL when absent, and NULL
-before cf_ks_resolve: a half-built space has no answer to give, and
-returning a provisional one would be worse than returning none.
-
-```c
-CF_API size_t cf_ks_lower_bound(const cf_keyspace* ks, const char* key, size_t keylen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_lower_bound` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L994).
-
-Index of the first key that is not less than `key`, which is where a
-prefix scan starts. Returns cf_ks_count when every key sorts before
-it. The space is sorted, so this is a binary search and a prefix scan
-costs O(log n) plus the matches rather than a walk.
-
-```c
-CF_API const cf_value* cf_ks_get(const cf_keyspace* ks, const char* key, size_t keylen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_get` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1037).
-
-The selected value, or NULL when the key is absent or every
-candidate was rejected.
-
-```c
-CF_API size_t cf_ks_count(const cf_keyspace* ks);
-CF_API const cf_entry* cf_ks_at(const cf_keyspace* ks, size_t i);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_count` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1045), [`cf_ks_at` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1049).
-
-```c
-CF_NODISCARD CF_API cf_bool cf_ks_is_sorted(const cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_is_sorted` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L979).
-
-Verifies the ordering invariant the design depends on.
-
-```c
-CF_API cf_u64 cf_ks_digest(const cf_keyspace* ks);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_digest` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1231).
-
-Order-independent digest over the resolved space. Two runs that
-produce the same configuration produce the same digest, on every
-platform and in both portability modes. This is the determinism
-requirement made checkable.
-
-```c
-CF_API cf_u64 cf_ks_value_digest(const cf_value* v);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_value_digest` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1090).
-
-FNV-1a over one value's canonical text: what a value-blind report
-says of a secret, so that "did it change" has an answer and "what is
-it" has none. Not cryptographic, and not presented as one.
-
-```c
-CF_API size_t cf_ks_digest_text(cf_u64 h, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_digest_text` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1100).
-
-A digest as a report writes it, "fnv1a:" and sixteen hex digits, in
-`buf` as far as `cap` allows; the length it needs, 22.
-
-```c
-CF_API cf_u64 cf_siphash24(const unsigned char* key, const void* p, size_t n);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_siphash24` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1160).
-
-SipHash-2-4 of `n` bytes under the 16-byte `key` (D-85). INTERNAL:
-exported for the tests' vectors.
-
-```c
-CF_API size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ks_secret_digest_text` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1208).
-
-The digest a report and the fingerprint stand for a secret's value:
-cf_ks_digest_text(cf_ks_value_digest(v)) when `key` is NULL, else
-"sip24:&lt;id>:&lt;16 hex digits>" (D-85). Into `buf` as far as `cap`
-allows; the length it needs, at most 31.
-
-## cf_live.h
-
-cf_live.h - a configuration that reloads, under a mode the program
-chooses.
-
-cf_changed and cf_watcher say a file moved on; what to do then is a
-rebuild, a check and a swap that readers on other threads must not
-see half done. cf_live is that, once, so every program does not write
-it again:
-
-    static cf_builder* build(void* user) {
-        cf_builder* b = cf_app_builder("myapp", 0, NULL);
-        cf_builder_int(b, "server.port", 8080, 1, 65535, CF_RESTART);
-        cf_builder_text(b, "log.level", "info", 0);
-        return b;
-    }
-
-    cf_live* live = cf_live_open(CF_LIVE_AUTO, build, NULL, NULL, NULL, &err);
-
-    on any thread, for each request:
-        cf_config* cfg = cf_live_get(live);
-        ... read cfg ...
-        cf_config_free(cfg);
-
-    on one thread, in the event loop or a timer:
-        cf_live_poll(live, &err);
-
-Three modes:
-
-  CF_LIVE_MANUAL   nothing reloads until cf_live_reload is called -
-                   an admin command, a SIGHUP.
-  CF_LIVE_APPROVE  a change is noticed and built, then waits:
-                   cf_live_pending shows it, cf_live_approve swaps it
-                   in, cf_live_reject drops it. An operator, or a
-                   Doctor preflight in `check`, decides.
-  CF_LIVE_AUTO     a change is noticed, built, checked and swapped.
-
-Still no thread and no callback from a thread of the library's: the
-caller's loop calls cf_live_poll, or cf_live_wait where it has none.
-A build or a check that fails leaves the running snapshot in place,
-and the error says why - a reload never makes a program worse.
-
-A key defined CF_RESTART cannot change while the program runs: the
-port it listens on, the size of a pool it allocated. Its new value
-does not reach readers; the running one is kept as the top source,
-named "running", so explain() shows both - the file's new value
-shadowed, the running one selected - and cf_live_restarts lists the
-keys waiting for a restart.
-A declared scalar list is held as a whole, including its count, when
-any member changes. Its resolved values are not appended or expanded
-again. The held members remain pinned in derived views of that
-snapshot; a fresh build after restart reads the new list normally.
-
-Probation: a swap a program cannot vouch for until it has run on it -
-a pool that connects, a route that answers. With `probation` set in
-cf_live_options, the snapshot a swap replaced is kept, and for that
-many polls the new one is on probation: cf_live_rollback returns
-readers to the kept one, a `health` function asked at each of those
-polls does it by answering CF_FALSE, and cf_live_confirm, or the last
-of the polls, releases it. The library has no clock - C89 has none
-worth the name - so the program's own poll interval is the unit: ten
-polls a second apart is ten seconds. A swap during probation keeps the
-snapshot that was last confirmed, not the one under suspicion, and
-starts the count again. The files that were rolled back from still say
-what they said, so the values they build to are not swapped in again:
-a poll rebuilds them, finds the rejected values and stays where it is,
-until a file says something else. cf_live_reload is asked for, so it is
-a retry and may swap them in again.
-
-cf_live_get may be called from any thread, at any time - in a build
-with threads: a CF_SINGLE_THREADED build (cf_has_feature reports
-"single-threaded") has one. The others belong to one thread at a
-time, the one that drives the reloads. A second one at the same
-moment is refused with CF_LIVE_FAILED and CF_E_POLICY, and changes
-nothing.
-
-```c
-CF_API void cf_live_options_init(cf_live_options* o);
-```
-
-Implementation: [`cf_live_options_init` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L782).
-
-The same, as a call a binding can make: `size`, and every member at
-its default - what the macro sets. A NULL `o` does nothing.
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err);
-```
-
-Implementation: [`cf_live_open_with` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L702).
-
-Builds and checks the first snapshot, and fails as that does. A size
-below 1.0's is refused; NULL options are refused too, since `build` is
-required (docs/Architecture.md, "Options with defaults").
-Guarantee: strong. The options are checked before anything is made; a refusal
-or a failed first build leaves nothing behind but `err`.
-
-```c
-CF_NODISCARD CF_API cf_live* cf_live_open(cf_live_mode mode, cf_live_build_fn build, cf_live_check_fn check, void* user, const cf_allocator* a, cf_error* err);
-```
-
-Implementation: [`cf_live_open` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L669).
-
-The shorthand: one `user` for both functions. `check` may be NULL; `a`
-NULL is the default allocator.
-Guarantee: strong. As cf_live_open_with.
-
-```c
-CF_API void cf_live_close(cf_live* l);
-```
-
-Implementation: [`cf_live_close` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L791).
-
-Stops the reloads and frees them with the snapshots they hold; a reader's own
-reference to a snapshot outlives it.
-Guarantee: nothrow. A NULL `l` is accepted; `l` is consumed.
-
-```c
-CF_API struct cf_config* cf_live_get(cf_live* l);
-```
-
-Implementation: [`cf_live_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L806).
-
-The current snapshot, with a reference the caller releases with
-cf_config_free. Any thread. A reader keeps the snapshot it got for as
-long as it holds it, so one request sees one configuration.
-Guarantee: nothrow. NULL for a NULL `l`; the reference is the caller's.
-
-```c
-CF_API cf_live_result cf_live_poll(cf_live* l, cf_error* err);
-```
-
-Implementation: [`cf_live_poll` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L986).
-
-Under APPROVE and AUTO: if a file of the running snapshot (or of the
-one pending) has changed, rebuild. MANUAL: CF_LIVE_UNCHANGED.
-Guarantee: strong. A failed rebuild keeps serving the snapshot readers had:
-CF_LIVE_FAILED, `err` set, the failure counted in the status.
-
-```c
-CF_API cf_live_result cf_live_reload(cf_live* l, cf_error* err);
-```
-
-Implementation: [`cf_live_reload` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L990).
-
-Rebuild now, in any mode, as if a file had changed: SWAPPED, PENDING
-under APPROVE, or UNCHANGED when the rebuild found the same values
-(the file stamps are refreshed, and no new generation counted).
-Guarantee: strong. As cf_live_poll: a failed reload keeps serving the snapshot it
-had.
-
-```c
-CF_API cf_live_result cf_live_wait(cf_live* l, long timeout_ms, cf_error* err);
-```
-
-Implementation: [`cf_live_wait` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L994).
-
-cf_live_poll after waiting up to `timeout_ms` for a file to change,
-on a watcher cf_live keeps open on the running snapshot's files. For
-a program with no loop of its own, on a thread it gives to this.
-Where the platform has no watcher, or the snapshot read no file, it
-polls at once: C89 has no portable way to sleep. Under MANUAL there
-is nothing to wait for and it returns UNCHANGED at once, so a thread
-looping on it spins: use cf_live_reload there.
-Guarantee: strong. As cf_live_poll.
-
-```c
-CF_NODISCARD CF_API cf_live_result cf_live_commit(cf_live* l, struct cf_edit* e, const char* note, cf_error* err);
-```
-
-Implementation: [`cf_live_commit` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1020).
-
-Commit `e` (cf_edit.h) and reload, in one step: the change an
-administrator made reaches readers the way an edit to a file does,
-through the build, the check and the mode - under APPROVE it waits to
-be approved. CF_LIVE_FAILED, with `err` saying why, when the commit
-was refused, and nothing was written: the log has an "edit-refused"
-event, and the status is not touched, since nothing was reloaded. An
-edit that commits and then fails the build or the check is a failed
-reload like any other. Consumes the edit.
-Guarantee: strong. A refused commit writes nothing and touches no snapshot; one
-that commits and then fails the build or the check keeps serving the snapshot
-readers had, as cf_live_reload.
-
-```c
-CF_API const struct cf_config* cf_live_pending(const cf_live* l);
-```
-
-Implementation: [`cf_live_pending` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L863).
-
-The snapshot waiting for approval, or NULL; it stays the cf_live's.
-Guarantee: nothrow. NULL for a NULL `l`.
-
-```c
-CF_API cf_live_result cf_live_approve(cf_live* l, cf_error* err);
-```
-
-Implementation: [`cf_live_approve` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L998).
-
-Makes the pending snapshot the one readers get; CF_LIVE_UNCHANGED when none waits.
-Guarantee: strong. Nothing waiting, or a NULL `l` (FAILED, `err` set), changes
-nothing; otherwise the swap is whole.
-
-```c
-CF_API void cf_live_reject(cf_live* l);
-```
-
-Implementation: [`cf_live_reject` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1002).
-
-Drops the pending snapshot; the running one is untouched.
-Refused while another call drives: does nothing.
-Guarantee: nothrow. A NULL `l` is accepted.
-
-```c
-CF_API cf_live_result cf_live_rollback(cf_live* l, const char* reason, cf_error* err);
-```
-
-Implementation: [`cf_live_rollback` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1006).
-
-Readers get the snapshot the probationary swap replaced, and the
-probation ends: CF_LIVE_ROLLED_BACK, the generation one more, a
-"reload-rolled-back" event with `reason`. CF_LIVE_FAILED, with `err`
-saying so and nothing else touched, when no swap is on probation.
-`reason` may be NULL. (1.1)
-Guarantee: strong. With no swap on probation nothing is touched; otherwise the
-old snapshot is back whole.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_live_confirm(cf_live* l);
-```
-
-Implementation: [`cf_live_confirm` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1010).
-
-Ends the probation: the snapshot readers have is the one to keep, and
-the one before it is released. False when none was on probation. A
-"reload-confirmed" event. (1.1) Refused while another call drives:
-does nothing and returns CF_FALSE.
-Guarantee: strong. False changes nothing.
-
-```c
-CF_API cf_u64 cf_live_generation(cf_live* l);
-```
-
-Implementation: [`cf_live_generation` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1065).
-
-How many snapshots readers have been given: 1 after open, one more a
-swap. A reader can tell that what it holds is no longer current.
-Reads an atomic and takes no lock; compare it for equality: it counts
-swaps modulo 2^32.
-Guarantee: nothrow. 0 for a NULL `l`.
-
-```c
-CF_API size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap);
-```
-
-Implementation: [`cf_live_restarts` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1072).
-
-The CF_RESTART keys whose new value waits for a restart, one a line,
-in `buf` as far as `cap` allows; the length it needs, 0 for none.
-Guarantee: nothrow. Measure-or-write: the text is cut where `cap` ends and is
-terminated; a NULL `buf` stores nothing.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_live_status_get(cf_live* l, cf_live_status* out);
-```
-
-Implementation: [`cf_live_status_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1032).
-
-Copies the status into `out`, whose `size` the caller sets, as far as
-it reaches (D-51): a caller built against a later, larger struct gets
-what this library has, one built against an earlier gets what it
-asked for. False for a NULL, or a size smaller than 1.0's.
-Guarantee: strong. False writes nothing to `out`; the live is only read.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_live_last_error(cf_live* l, cf_error* err);
-```
-
-Implementation: [`cf_live_last_error` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1047).
-
-The last failure's error, copied into `err` (cf_error_copy); false,
-and `err` cleared, when no reload has failed. Any thread.
-Guarantee: strong. The live is only read; the copy is the caller's.
-
-## cf_lock.h
-
-cf_lock.h - a lock that plugs in (D-227, D-220).
-
-A write may exclude another writer, and what does it is the program's
-choice: `cf_lock_none()` takes nothing (the default), `cf_lock_sidecar()`
-takes a kernel lock on a file kept beside the one written, and a program
-may fill a `cf_locker` of its own (a service it asks, a database lock, an
-embedded mutex), as it fills a `cf_packer`. The locker knows nothing of
-configuration; it is given a path and a wait.
-
-```c
-CF_API const cf_locker* cf_lock_none(void);
-```
-
-Implementation: [`cf_lock_none` (lib/platform/src/lock.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/lock.c#L47).
-
-The built-in lockers, as functions (no data is exported from the
-library): the default, which takes nothing and always succeeds, and the
-kernel lock on the file `&lt;dir>/.&lt;base>.cf-lock` beside `path`, which is
-kept and never removed. A `cf_lock_sidecar()` on the `none` platform
-returns a locker whose `take` fails CF_E_CAPABILITY, `this build has no
-files to lock`.
-Guarantee: nothrow. A constant; nothing is taken.
-
-```c
-CF_API const cf_locker* cf_lock_sidecar(void);
-```
-
-Implementation: [`cf_lock_sidecar` (lib/platform/src/lock.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/lock.c#L53).
-
-Guarantee: nothrow. A constant; nothing is taken until the locker is used.
-
-## cf_log.h
-
-cf_log.h - what the library has to say that is not an error.
-
-An error stops a configuration and comes back in a cf_error. Some
-things deserve a line in the program's log without stopping anything:
-a key nobody defined, under CF_UNKNOWN_WARN; a deprecated key still in
-use; a value the contract refused and fell back from; each reload, and
-the keys waiting for a restart. Each is an event with a level, a
-stable name a log pipeline can match on, and the key and source it is
-about, handed to a function the program gives:
-
-    static void to_syslog(void* user, const cf_log_event* e) {
-        syslog(e->level >= CF_LOG_WARN ? LOG_WARNING : LOG_INFO,
-               "configforge %s %s: %s", e->event, e->key ? e->key : "-",
-               e->message);
-    }
-    cf_builder_log(b, to_syslog, NULL, CF_LOG_INFO);
-
-The library never writes to stderr or anywhere else by itself. An
-event's strings belong to the library and are valid during the call.
-The function is called on the thread that creates the configuration,
-or that drives a cf_live's reloads.
-
-```c
-CF_API const char* cf_log_level_name(cf_log_level level);
-```
-
-Implementation: [`cf_log_level_name` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3246).
-
-The name of a level: "debug", "info", "warn", "error".
-Guarantee: nothrow. A static name; "?" for a level out of range.
-
-## cf_numeric.h
-
-cf_numeric.h - locale-independent numeric conversion, and units.
-
-INTERNAL (D-51), but for the units at the end: the conversions are
-exported for ConfigForge Doctor and the tests, and outside the 1.x
-promise - a minor release may change them. Their functions are declared
-only under CF_INTERNAL_API (D-51, D-88). A program uses the
-configforge.h functions instead. The units ("30s", "512MiB"; D-113,
-D-222) are public, in their first minor release (D-89).
-
-strtod, atoi and printf("%f") all follow the active locale's decimal
-separator, so a configuration file written on one machine would not
-parse identically on another. These conversions are therefore always
-the library's own, at every standard level and on every toolchain.
-
-Floating point uses exact integer digit generation (Steele & White /
-Burger & Dybvig), which produces the shortest decimal string that
-round-trips, identically on every platform. Decision D-25.
-
-### Integers
-
-```c
-CF_NODISCARD CF_API cf_bool cf_text_to_i64(const char* s, size_t len, cf_i64* out, size_t* end);
-CF_NODISCARD CF_API cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* out, size_t* end);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_to_i64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L55), [`cf_text_to_u64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L28).
-
-Parse an optionally signed decimal integer. Returns CF_TRUE on
-success. Rejects overflow, empty input, and surrounding space;
-callers trim deliberately. When end is NULL the whole input must be
-consumed; otherwise *end receives the number of bytes consumed.
-
-### Floating point
-
-Disable with CF_WITH_REAL=0 on targets where CF_REAL is not needed.
-The exact digit generator uses about 1 KB of stack, which is the
-only part of the library that a very small target might refuse.
-
-```c
-CF_API size_t cf_f64_to_text(double v, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L531).
-
-Write the shortest decimal string that reads back as exactly v.
-Output is identical on every platform. Returns the length written,
-or 0 when cap is too small or v is not finite.
-
-NaN and infinity are deliberately not representable: a configuration
-value cannot be either, and rejecting them here keeps every codec
-from having to invent a spelling.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L740).
-
-Parse a C-locale floating point number. The decimal separator is
-always '.', never the locale's. Accepts the forms produced by
-cf_f64_to_text and the usual hand-written ones.
-
-Range: a number from 10^309 up, or one that would round to infinity,
-is refused. Below the smallest subnormal the result is zero. At most
-290 significant digits decide the value; later digits move only the
-exponent and the rounding, so a literal of hundreds of digits is read
-as what it is, and one lying exactly on a halfway point may be one
-unit in the last place off.
-
-```c
-CF_API cf_u64 cf_f64_bits(double d);
-CF_API double cf_f64_from_bits(cf_u64 bits);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L906), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L912).
-
-A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5)
-
-```c
-CF_API double cf_f64_from_f16_bits(cf_u32 bits);
-CF_API double cf_f64_from_f32_bits(cf_u32 bits);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L921), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L938).
-
-A half- and a single-precision pattern (in the low 16 and 32 bits) as
-a double, exactly, the non-finite ones included. (1.5)
-
-### Tier 0 type inference
-
-Used only when no definition exists. Deliberately timid: see the
-Type Inference section of the specification and decision D-24.
-
-```c
-CF_API cf_scalar_kind cf_infer_scalar(const char* s, size_t len);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1031).
-
-### Units: durations and sizes (D-113, D-222)
-
-`"1h30m"` and `"512MiB"` read as the whole number of the unit's base
-(5400000 ms, 536870912 B). A unit is an open value: the two built-in
-ones are reached through cf_unit_duration_get and cf_unit_size_get
-(functions, not data, so that a shared library on every platform
-exports them), and a program writes a cf_unit of its own with its own
-parser. The parsers know no configuration: cf_def.unit (cf_define.h)
-is what binds a key to one. Every abbreviation the two read is a row
-of the table in docs/Guide.md, "Durations and sizes".
-
-Notation: case-sensitive, no whitespace, no locale. A fraction ("1.5h")
-is read when the result is a whole number of base units, and refused
-otherwise, never rounded. A bare number is the base unit. A suffixed
-form has no sign. Every product and sum is checked against the
-largest cf_i64 before it is made; an overflow is a refusal.
-
-```c
-CF_EXPERIMENTAL(2, 1) void cf_unit_options_init(cf_unit_options* o);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1378).
-
-The defaults above. A NULL pointer is accepted and left alone.
-Guarantee: nothrow.
-
-```c
-CF_EXPERIMENTAL(2, 1) const cf_unit* cf_unit_duration_get(void);
-CF_EXPERIMENTAL(2, 1) const cf_unit* cf_unit_size_get(void);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1781), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1785).
-
-The two built-in units, valid for the life of the program.
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64*      out, const char** reason);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1389).
-
-`u->parse`, usable alone: NULL arguments (no unit, no text, no place for the
-number) are refused. `reason` may be NULL, and is NULL on a refusal that has
-no sentence of its own (the text is not in the unit's notation).
-Guarantee: strong.
-
-```c
-CF_EXPERIMENTAL(2, 1) size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1400).
-
-`u->format`: a duration as "1h30m", a size as "512MiB" (the largest exact
-suffix), a negative number as the bare number. Returns the length written
-(the text is terminated), or 0 with an empty string when `cap` is too small
-or the unit has no formatter.
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n, cf_i64*      out, const char** reason);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_table_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1316).
-
-One term, or a sum of terms, `number` and an abbreviation, read exactly (no
-floating point): the notation above, over this table. A bare number
-(optionally signed) is the base unit when `allow_bare`.
-Guarantee: strong.
-
-## cf_platform.h
-
-cf_platform.h - what the platform provides, behind one door.
-
-INTERNAL (D-51): exported for ConfigForge Doctor and the tests, and
-outside the 1.x promise - a minor release may change it. Its functions
-are declared only under CF_INTERNAL_API (D-51, D-88), but
-cf_platform_name and the cf_platform_has_ queries, which are promised:
-a program may ask what the build can do. A program uses the
-configforge.h functions instead.
-
-Three things a configuration library needs that C89 has no answer
-for: the process environment, the command line as UTF-8, and a
-directory listing. Each has a POSIX shape, a Windows shape, and a
-target with neither.
-
-The rule is the same one the portability layer follows for compilers:
-**the build picks the file, the call site never asks**. A platform
-implementation lives in src/platform/&lt;name>/ and is the only place
-allowed to name a platform macro, which gate.semgrep enforces.
-
-Each implementation guards its whole body with its own
-CF_PLATFORM_* macro. That guard is not a scattered #ifdef: it exists
-so the amalgamation, which is one translation unit and cannot have
-the build choose for it, can carry every platform and let the
-preprocessor select.
-
-### Which platform
-
-Decided in cf_platform_file.h, included above, and nowhere else:
-CF_PLATFORM_WIN32, CF_PLATFORM_POSIX and CF_PLATFORM_NONE. NONE can be
-set by hand for a target that has none of this, and then every
-capability below reports that it is absent rather than pretending.
-
-```c
-CF_API const char* cf_platform_name(void);
-```
-
-Implementation: [`cf_platform_name` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L14), [`cf_platform_name` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L93), [`cf_platform_name` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L39).
-
-The name this build was compiled for, for explain() and the report.
-Guarantee: nothrow.
-
-### Capabilities
-
-Queried rather than assumed, so a caller can say "this build cannot
-list a directory" instead of handing back an empty one - which looks
-exactly like an empty configuration and is the more dangerous of the
-two answers.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_environ(void);
-```
-
-Implementation: [`cf_platform_has_environ` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L18), [`cf_platform_has_environ` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L97), [`cf_platform_has_environ` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L43).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_dir_list(void);
-```
-
-Implementation: [`cf_platform_has_dir_list` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L22), [`cf_platform_has_dir_list` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L101), [`cf_platform_has_dir_list` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L47).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_wide_args(void);
-```
-
-Implementation: [`cf_platform_has_wide_args` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L26), [`cf_platform_has_wide_args` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L105), [`cf_platform_has_wide_args` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L51).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-### The environment
-
-```c
-CF_API char* const* cf_platform_environ(void);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_environ` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L30), [`cf_platform_environ` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L111), [`cf_platform_environ` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L55).
-
-NULL where none is reachable, which is not an error: a program with
-no environment is a normal thing on a small target.
-
-### A descriptor
-
-What cf_serve_report needs of a connected stream socket (D-123): a
-capability query, a socket test, the non-blocking flag, and a read and
-a write each bounded by a time. POSIX, and Windows 10 and later, where
-the int holds the SOCKET, the mode is left alone (it cannot be read
-back) and each send is bounded by SO_SNDTIMEO, read back and restored
-(C-10c-m); the none platform says no. The channel is a part behind an interface
-(D-229).
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_fd_io(void);
-```
-
-Implementation: [`cf_platform_has_fd_io` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L34), [`cf_platform_has_fd_io` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L119), [`cf_platform_has_fd_io` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L965).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_fd_is_socket(int fd);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_fd_is_socket` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L38), [`cf_platform_fd_is_socket` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L123), [`cf_platform_fd_is_socket` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L969).
-
-Guarantee: strong. A query on the descriptor; it changes nothing.
-
-```c
-CF_API int cf_platform_fd_nonblock(int fd, int on);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_fd_nonblock` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L43), [`cf_platform_fd_nonblock` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L129), [`cf_platform_fd_nonblock` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L983).
-
-Set (`on` true) or clear O_NONBLOCK; returns the flag as it was, 1 or 0, or
--1 on failure.
-Guarantee: basic. The flag may be left as it was found when -1 is returned.
-
-```c
-CF_API long cf_platform_fd_read(int fd, void* buf, size_t cap, long timeout_ms);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_fd_read` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L49), [`cf_platform_fd_read` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L170), [`cf_platform_fd_read` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L991).
-
-Bytes read (at most `cap`), 0 at end of stream, -1 on failure, -2 when
-`timeout_ms` passed with nothing to read; negative: no limit.
-Guarantee: basic. Nothing but `buf` is written; the descriptor's position is
-the stream's.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_fd_write(int fd, const void* buf, size_t n, long timeout_ms);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_fd_write` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L57), [`cf_platform_fd_write` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L190), [`cf_platform_fd_write` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1030).
-
-Every byte of `buf`, or false: each wait is at most `timeout_ms` (negative:
-no limit). A peer that went away is a false return and never a signal.
-Guarantee: basic. Some of the bytes may have been written when false is returned.
-
-### The command line in UTF-8
-
-On Windows `main`'s argv arrives in the active ANSI code page, so a
-value containing any non-ASCII character is wrong before any parser
-sees it - and what the code page dropped cannot be converted back,
-which is why the Windows implementation reads the wide command line
-rather than converting argv. Identity everywhere else, so a caller
-writes the same two lines on every platform.
-
-```c
-CF_API char* const* cf_platform_args(int argc, char* const* argv, cf_arena* arena, int* out_argc);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_args` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L65), [`cf_platform_args` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L254), [`cf_platform_args` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L59).
-
-### Directory listing
-
-```c
-CF_API int cf_platform_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX], int max, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_dir_list` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L99), [`cf_platform_dir_list` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1012), [`cf_platform_dir_list` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L336).
-
-Names only, no path, no order, dotfiles already skipped. Returns the
-count, or -1 with `err` set. The caller sorts, because the order
-decides which file wins and that is the caller's rule, not the
-platform's.
-
-Only files are listed, and links are followed to see what they
-name, because a Kubernetes mount is links to files. A subdirectory
-is skipped. Anything else - a FIFO, a socket, a device, a link to
-nothing - is -2 with `err` naming it: opened as a file, a FIFO waits
-for a writer for ever. -2 is also more than `max` files, or a name
-too long for a slot. -1 is a directory that cannot be read at all,
-which an optional source may accept; -2 is one that was read and
-cannot be handed over whole, which nothing should, because the file
-left out could be the one that decides a value.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_trusted_dir(void);
-```
-
-Implementation: [`cf_platform_has_trusted_dir` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L109), [`cf_platform_has_trusted_dir` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1017), [`cf_platform_has_trusted_dir` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L389).
-
-Whether this platform can say who may write to a directory and its
-files (POSIX: yes; Windows and a build with no operating system:
-no - an access control list is not a mode, and an answer that
-guessed would be wrong both ways).
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_API int cf_platform_dir_list_trusted(const char* path, char (*names)[CF_PLATFORM_NAME_MAX], int max, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_dir_list_trusted` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L113), [`cf_platform_dir_list_trusted` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1025), [`cf_platform_dir_list_trusted` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L393).
-
-cf_platform_dir_list, and in the same pass the check of D-83: the
-directory, every entry and every file an entry names must be ones
-nobody but their owner and root can change, and a sticky
-directory's entries must belong to root, to the directory's owner
-or to the program's user. -2 with
-`err` naming the first that is not, as for any entry that cannot be
-handed over (CF_OPTIONAL does not excuse it). Where
-cf_platform_has_trusted_dir is false it is cf_platform_dir_list.
-
-### The Windows Registry
-
-Every value under one key, in UTF-8, each with the path of the
-subkey holding it. Windows only; everywhere else the walk fails and
-says so, because a registry source that read nothing on Linux would
-look exactly like an empty one.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_registry(void);
-```
-
-Implementation: [`cf_platform_has_registry` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L135), [`cf_platform_has_registry` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L312), [`cf_platform_has_registry` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L706).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_API int cf_platform_registry_walk(const char* root, cf_arena* arena, cf_platform_reg_fn fn, void* ctx, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_registry_walk` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L139), [`cf_platform_registry_walk` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L316), [`cf_platform_registry_walk` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L890).
-
-Every value under `root` - "HKCU\\Software\\MyApp", HKCU, HKLM, HKCR,
-HKU or HKCC first - and every subkey's, to CF_MAX_DEPTH. Buffers come
-from `arena`. 0 when walked, 1 when `root` does not exist, -1 with
-`err` set.
-
-### macOS's user defaults
-
-One domain's values as a document - dictionaries, arrays and values
-in order - with each value's path for explain(). macOS only, under
-CF_WITH_PREFERENCES; everywhere else the walk fails and says so,
-because a source that read nothing would look exactly like an empty
-domain.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_preferences(void);
-```
-
-Implementation: [`cf_platform_has_preferences` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L152), [`cf_platform_has_preferences` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L335), [`cf_platform_has_preferences` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1084).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_API int cf_platform_preferences_walk(const char* domain, cf_arena* arena, cf_platform_pref_fn fn, void* ctx, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_preferences_walk` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L156), [`cf_platform_preferences_walk` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L537), [`cf_platform_preferences_walk` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L1088).
-
-Every value of `domain` ("com.example.app") in the scope W3-F2b's
-answer names. Buffers come from `arena`. 0 when walked, 1 when the
-domain has no values, -1 with `err` set.
-
-### File stamps
-
-Modification time and size, which is what a change check compares.
-Cheap, portable and pollable - and it misses a file rewritten inside
-one clock tick with the same length, which is said out loud here
-rather than discovered later. The exact answer is to rebuild and
-compare digests.
-
-A directory is stamped by what it holds: the latest modification time
-among it and its entries, and their total size plus their count, with
-dotfiles skipped as the listing skips them. A directory's own time
-moves when an entry is added or removed and not when one is edited in
-place, so stamping only the directory missed the commonest change to
-a drop-in directory there is.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_stamp(const char* path, cf_stamp* out);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_stamp` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L89), [`cf_platform_stamp` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L288), [`cf_platform_stamp` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L239).
-
-False when the path cannot be stamped, which is not an error: a file
-that is not there yet has a stamp saying so, and its arrival is a
-change like any other.
-
-```c
-CF_NODISCARD CF_API int cf_platform_lock_take(cf_lock* held, const char* path, unsigned long wait_ms, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_lock_take` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L72), [`cf_platform_lock_take` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L736), [`cf_platform_lock_take` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L171).
-
-The sidecar lock on `path`.cf-lock: 1 with it held; 0 with err set: CF_E_BUSY
-"'%s' is busy: another writer holds its lock; try again" after `wait_ms`,
-CF_E_SOURCE "cannot lock '%s': %s" when the lock file cannot be opened.
-`held->handle` is a file descriptor on POSIX, (long)(INT_PTR) of the HANDLE
-on Windows, -1 when not held. (D-227)
-
-```c
-CF_API void cf_platform_lock_give(cf_lock* held);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_lock_give` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L83), [`cf_platform_lock_give` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L792), [`cf_platform_lock_give` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L232).
-
-Releases and closes; does nothing for a lock not held. The lock file is kept.
-
-### Who can read a file
-
-1 when every user of the machine can read it, 0 when not, -1 when
-this platform cannot say. Windows says -1: whether "everyone" may read
-a file is a walk over an access control list with inheritance and
-group membership in it, and an answer that guessed would be wrong in
-both directions - which, for the one question this exists to answer,
-"is this secret exposed", is worse than no answer.
-
-```c
-CF_API int cf_platform_world_readable(const char* path);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_world_readable` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L118), [`cf_platform_world_readable` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L611), [`cf_platform_world_readable` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L264).
-
-### Creating a file only its owner can read
-
-For a file that may hold a secret and does not exist yet, such as a
-new store. cf_platform_has_private_create says whether this platform
-can do it; a caller that gets false creates the file its own way
-rather than failing, because the default mode is what it had before.
-
-cf_platform_create_private returns 1 when it created an empty file
-that only its owner can read and write, 0 when the path already
-exists (it is left exactly as it was, mode and contents; "exists" is
-an answer, not an error), and -1 with `err` set, naming the path and
-the reason, when it cannot be created - a directory that is not
-there, no permission. It never replaces or truncates anything.
-
-POSIX creates it with mode 0600 in the same call that creates it
-(O_CREAT | O_EXCL), not by changing the mode afterwards, so there is
-no moment at which another user could open it; the umask can only
-remove bits from 0600, never add them. Windows creates it
-(CREATE_NEW) with a protected access control list that grants full
-access to the file's owner alone and inherits nothing from the
-directory. What that does not do: an administrator can still take
-ownership, and backup software still reads it. A build with no
-operating system has no answer and reports it.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_private_create(void);
-```
-
-Implementation: [`cf_platform_has_private_create` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L123), [`cf_platform_has_private_create` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L803), [`cf_platform_has_private_create` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L269).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_API int cf_platform_create_private(const char* path, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_create_private` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L127), [`cf_platform_create_private` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L807), [`cf_platform_create_private` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L273).
-
-### A handle to wait on (D-35, option 3)
-
-Something an event loop can wait on beside its own descriptors: an
-inotify descriptor on Linux, a kqueue descriptor on macOS and the
-BSDs, an event HANDLE on Windows. It is not a callback and it owns no
-thread - the caller waits, on a thread of its choosing, when it
-chooses.
-
-What is watched is the directory each path lives in, or the path
-itself when that is a directory. Editors save by writing a new file
-and renaming it over the old one, and a watch on the old file follows
-it into the bin. So a wake-up means "ask now", never "it changed": a
-neighbouring file wakes it too, and cf_changed stays the authority.
-
-A directory that does not exist yet is watched through its nearest
-ancestor that does, and drain() moves the watch down as the missing
-levels appear - so an optional file in a directory nobody has created
-still wakes the caller when it arrives.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_wake(void);
-```
-
-Implementation: [`cf_platform_has_wake` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L173), [`cf_platform_has_wake` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1150), [`cf_platform_has_wake` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L568).
-
-Guarantee: strong. A capability query; it changes nothing.
-
-```c
-CF_NODISCARD CF_API cf_platform_wake* cf_platform_wake_open(const char* const* paths, size_t              n, const cf_allocator* a, cf_error*           err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_wake_open` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L177), [`cf_platform_wake_open` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1154), [`cf_platform_wake_open` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L572).
-
-NULL with `err` set, naming the path and the reason. The paths are
-copied; nothing passed here need outlive the call.
-
-```c
-CF_API int cf_platform_wake_fd(const cf_platform_wake* w);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_wake_fd` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L187), [`cf_platform_wake_fd` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1203), [`cf_platform_wake_fd` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L621).
-
-A descriptor that becomes readable, or -1 where the handle is not a
-descriptor.
-
-```c
-CF_API void* cf_platform_wake_handle(const cf_platform_wake* w);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_wake_handle` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L192), [`cf_platform_wake_handle` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1207), [`cf_platform_wake_handle` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L626).
-
-A HANDLE that becomes signalled, or NULL where the handle is not one.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_wake_drain(cf_platform_wake* w);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_wake_drain` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L197), [`cf_platform_wake_drain` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1217), [`cf_platform_wake_drain` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L630).
-
-Consume what woke the handle and re-arm anything that needs it. False
-when some path can no longer wake it; polling cf_changed still works.
-
-```c
-CF_API int cf_platform_wake_wait(cf_platform_wake* w, long timeout_ms);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_wake_wait` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L202), [`cf_platform_wake_wait` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1265), [`cf_platform_wake_wait` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L662).
-
-Wait up to `timeout_ms` (negative: without limit). 1 when woken, and
-then already drained; 0 on timeout; -1 when waiting failed.
-
-```c
-CF_API void cf_platform_wake_close(cf_platform_wake* w);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_wake_close` (lib/platform/src/none/none.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/none.c#L208), [`cf_platform_wake_close` (lib/platform/src/posix/posix.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/posix.c#L1290), [`cf_platform_wake_close` (lib/platform/src/win32/win32.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/win32.c#L682).
-
-## cf_platform_file.h
-
-cf_platform_file.h - which platform this is, and opening a file by a
-UTF-8 path: the one thing of the platform layer that the serialization
-library uses.
-
-INTERNAL (D-51): exported for ConfigForge Doctor and the tests, and
-outside the 1.x promise. Its function is declared only under
-CF_INTERNAL_API (D-51, D-88). cf_platform.h includes this header, so
-everything that saw the declaration there still does.
-
-It is a header of its own so that the serialization library can open a
-file without carrying the environment, the directory listing, the
-Registry or the change handle behind cf_platform.h. For the same
-reason it holds the choice of platform: the three files that
-implement the opener guard themselves by it (src/platform/&lt;name>/file.c),
-and may include nothing of the platform layer but this.
-
-### Which platform
-
-Decided here and nowhere else. CF_PLATFORM_NONE can be set by hand
-for a target that has none of this, and then every capability below
-reports that it is absent rather than pretending.
-
-### Opening a file by a UTF-8 path
-
-fopen, with the path in UTF-8 everywhere (D-15). On Windows fopen
-takes the active code page, which cannot spell most of the world's
-names - a home directory under a Turkish or Greek user name cannot
-be opened through it on a Western code page - so the Windows
-implementation converts to UTF-16 and calls _wfopen. Identity
-elsewhere.
-
-Returns a FILE* as void*, so that this header does not include
-&lt;stdio.h> for everyone who includes the library: gate.interface
-holds the public headers to the system headers they need. NULL when
-the file cannot be opened, or on a build with no stdio.
-
-```c
-CF_API void* cf_platform_fopen(const char* path, const char* mode);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_fopen` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L24), [`cf_platform_fopen` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L44), [`cf_platform_fopen` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L45).
-
-```c
-CF_NODISCARD CF_API cf_bool cf_platform_has_files(void);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_has_files` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L36), [`cf_platform_has_files` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L86), [`cf_platform_has_files` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L61).
-
-Whether this build has files to open: CF_TRUE on posix and win32, and on
-none unless CF_NO_STDIO is defined. A reader asks before it opens, so that
-a build with no files answers CF_E_CAPABILITY and not a plain "cannot
-open" (K-11b, D-220).
-
-```c
-CF_API int cf_platform_write_file_with(const char* path, const void* data, size_t size, const cf_file_options* o, unsigned  fail_at, void (*on_retry)(void* user), void* user, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L358), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L342).
-
------------------------------------------------------------------- *
-The core of cf_file_replace (cf_file.h; D-224, D-127)
-
-1 or 0, failing at step `fail_at` (1 to cf_platform_write_steps()) as if
-that system call had failed (0: no failure), and calling `on_retry(user)`
-before each sleep of the Windows rename retry when not NULL (for the
-test, which closes the holder there). No global state (D-101).
-cf_file_replace is this with fail_at 0 and no hook.
-------------------------------------------------------------------
-
-### The replace refused when the file changed (D-186)
-
-```c
-CF_API int cf_platform_write_file_if(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, const cf_file_options* o, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_write_file_if` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L208).
-
-1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
-longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-exist), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
-and the file as the other writer left it. 0 with `err` set for any other
-failure, as cf_file_replace.
-
-```c
-CF_API int cf_platform_write_file_if_hook(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, const cf_file_options* o, void (*between)(void* user), void* user, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_write_file_if_hook` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L199).
-
-The same, calling `between(user)` once, after the temporary is complete
-and before the comparison: for the test, which changes the file there. No
-global state (D-101). NULL: no call.
-
-```c
-CF_API int cf_platform_write_file_if_with(const char* path, const void* data, size_t size, const void* expect, size_t expect_size, const cf_file_options* o, unsigned fail_at, void (*between)(void* user), void* user, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L369), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L349).
-
-The core of both, failing at step `fail_at` as cf_platform_write_file_with
-does (the test's loop over the steps).
-
-```c
-CF_API unsigned cf_platform_write_steps(void);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_write_steps` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L75), [`cf_platform_write_steps` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L110), [`cf_platform_write_steps` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L80).
-
-How many steps can fail: POSIX 6, Windows 5, none 0.
-
-```c
-CF_API unsigned long cf_platform_now_ms(void);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_now_ms` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L79), [`cf_platform_now_ms` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L90), [`cf_platform_now_ms` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L65).
-
-A monotonic millisecond counter from an arbitrary start, for
-CF_SYNC_EVERY's sync_ms: clock_gettime(CLOCK_MONOTONIC) where that is
-defined, GetTickCount64 on Windows; (unsigned long)-1 where there is no
-clock.
-
-```c
-CF_API unsigned long cf_platform_writer_syncs(const cf_file_writer* w);
-CF_NODISCARD CF_API cf_bool cf_platform_writer_close_counted(cf_file_writer* w, unsigned long*  syncs, cf_error*       err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_platform_writer_syncs` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L255), [`cf_platform_writer_close_counted` (lib/platform/src/file_layer.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/file_layer.c#L260).
-
-For the test: how many syncs this writer has issued, and the close that
-says so (cf_file_writer_close, which also reports it in *syncs when that
-is not NULL). A count of the writer's own, never a global.
-
-## cf_port.h
-
-cf_port.h - ConfigForge portability layer.
-
-This is the ONLY header in the project permitted to test __STDC_VERSION__,
-_MSC_VER, __GNUC__ or any comparable macro. Enforced by CI.
-
-Baseline is C89. Where the toolchain offers more, it is used - but only for
-capability and performance, never for anything whose output is part of a
-contract. See the Portability Layer section of the specification.
-
-Define CF_FORCE_PORTABLE to disable every opportunistic upgrade. CI builds
-the whole suite both ways and compares the output byte for byte.
-
-### Standard level detection
-
-### Build features
-
-In a header of their own, because there are two versions of it: the
-source tree's holds defaults, and the one generated at configure time
-holds the values a compiled library actually used. An installed
-library ships the generated one, so a consumer cannot disagree with
-it by accident - and disagreeing is not a small thing, because
-CF_WITH_REAL decides whether cf_value's union has a double in it.
-
-Included here rather than where each option is used, so that every
-translation unit agrees whether or not it includes that header. A
-feature macro visible in one file and absent in another is how two
-objects end up with different struct layouts.
-
-### 64-bit integer
-
-Required. A build without one fails here rather than silently
-narrowing CF_INT, because a value model that varies per platform
-makes cross-platform determinism impossible.
-
-### Boolean
-
-Deliberately not _Bool even where available: an ABI type must not
-change size with the consumer's language standard.
-
-### GCC's extensions
-
-CF_GNUC is GCC's version where GCC's extensions are really there, and
-0 where they are not. __GNUC__ alone cannot say: the Portable C
-Compiler defines it as 4 to get past system headers that test for it,
-and has neither the atomic builtins nor all of the attributes, so a
-test of __GNUC__ chose __sync_add_and_fetch and pcc stopped at the
-first file. Everything below asks CF_GNUC.
-
-### inline
-
-### What a later standard can say (D-53)
-
-The library is C89 so that it builds everywhere; a program compiled
-as a later standard gets what that standard adds to the same
-declarations, as the C++ header does for C++.
-
-CF_NODISCARD marks a call whose result is the only way to know it
-failed - a create, a try, an open, a write. C23's and C++17's
-[[nodiscard]], which a (void) cast silences where ignoring is meant.
-Not GCC's warn_unused_result, which a cast does not silence, so code
-that ignores a result on purpose would have no way to say so.
-
-### Export control
-
-CF_API marks every function a program may call. In a static build it
-is nothing. In a shared one it is what makes the library usable at
-all on Windows - a DLL exports only what is marked, so without it the
-DLL exported nothing - and on ELF and Mach-O it pairs with
--fvisibility=hidden, so the library's internals stay internal and the
-dynamic symbol table holds the interface and nothing else.
-
-CF_SHARED comes from cf_build_options.h, which states the build's
-facts: a consumer of an installed DLL gets dllimport without being
-told. CF_BUILDING_LIBRARY is defined only while the library's own
-sources compile.
-
-### Compile-time assertion
-
-The C89 fallback is the negative-array-size idiom. The typedef name
-carries the line number so two assertions can share a scope.
-
-### Function attributes
-
-### Atomic reference counting
-
-Snapshot acquire/release needs one atomic increment. Toolchains with
-no atomic support get a single-threaded build, refused at compile
-time if threads were requested. Stated in the support matrix rather
-than hidden.
-
-```c
-CF_API void cf_ref_init(cf_refcount* rc, cf_i32 n);
-CF_API cf_i32 cf_ref_inc(cf_refcount* rc);
-CF_API cf_i32 cf_ref_dec(cf_refcount* rc);
-CF_API cf_i32 cf_ref_get(const cf_refcount* rc);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_ref_init` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L23), [`cf_ref_inc` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L27), [`cf_ref_dec` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L43), [`cf_ref_get` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L61).
-
-Sets the initial count. Not a plain assignment at the call site:
-the member is volatile on some builds and its spelling is this
-layer's business, not the caller's.
-
-### ASCII-only character handling
-
-NEVER use &lt;ctype.h>. tolower/toupper/isspace/isdigit are
-locale-dependent: in a Turkish locale toupper('i') is 'I' with a dot
-and tolower('I') loses it, so key normalisation through the C library
-resolves different keys on a Turkish system than on an English one.
-
-```c
-CF_API int cf_cmp_bytes(const char* a, size_t alen, const char* b, size_t blen);
-CF_API int cf_cmp_ascii_ci(const char* a, size_t alen, const char* b, size_t blen);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_cmp_bytes` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L85), [`cf_cmp_ascii_ci` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L102).
-
-Byte-wise comparison. Never strcoll: ordering must be reproducible.
-
-### Integers
-
-```c
-CF_API size_t cf_i64_to_text(cf_i64 v, char* buf, size_t cap);
-CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L147), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L123).
-
-Write the decimal form of v. Returns the length written, or 0 when
-cap is too small. Always terminates when cap > 0.
-
-### Bounded formatting
-
-snprintf is C99. The C89 fallback is not "use sprintf" - an unbounded
-formatter is a defect at any standard level - so a small bounded
-formatter is implemented instead, and used unconditionally so that
-output is identical in both portability modes.
-
-Supported conversions: %s %c %d %i %u %zu %x %% and the ConfigForge
-extensions %I (cf_i64), %U (cf_u64) and %S (a const char* followed
-by a size_t, for a slice that is not NUL-terminated). Width,
-precision and flags are deliberately not supported; callers that
-need alignment build it themselves.
-
-Returns the number of characters that would have been written,
-excluding the terminator, as snprintf does. Always NUL-terminates
-when cap > 0.
-
-```c
-CF_API size_t cf_fmt(char* buf, size_t cap, const char* fmt, ...);
-```
-
-Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L312).
-
-Guarantee: nothrow. The text is cut to `cap`, NUL-terminated; the return is the full
-length.
-
-```c
-CF_API size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...);
-```
-
-Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L327).
-
-Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
-
-```c
-CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
-```
-
-Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L303).
-
-Guarantee: nothrow. As cf_fmt.
-
-### Build description, reported in explain() and in the provenance
-
-report so that a restricted build is distinguishable from a full one.
-
-```c
-CF_API const char* cf_port_description(void);
-```
-
-Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L355).
-
-Guarantee: nothrow.
-
-## cf_report.h
-
-cf_report.h - the provenance report.
-
-The artifact D-16 specifies. It is the interface between the library
-and Doctor, between ConfigForge and any foreign-ecosystem adapter,
-and - through Report Replay - a source format the library itself has
-to read. Changing it later breaks all three, which is why the schema
-is versioned from v1 and why the blind and full forms are
-distinguishable at the top rather than by inspection.
-
-```c
-CF_API size_t cf_report_write(const cf_keyspace* ks, const cf_defset* ds, const cf_source_view* sv, const cf_report_info* info, char* buf, size_t cap);
-```
-
-Implementation: [`cf_report_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L426).
-
-Render the report. Measure-or-write: with a NULL buffer nothing is
-stored and the length still accumulates. `info` may be NULL, for a
-blind report that names nothing. 0, and an empty `buf`, when there is
-no key space or `info` did not start from CF_REPORT_INFO_INIT - its
-size is below 1.0's - or its mode is neither CF_REPORT_BLIND nor
-CF_REPORT_FULL. A call with no error to give refuses by writing
-nothing.
-Guarantee: strong. Key space, definitions and sources are read, never
-written; `buf` is the caller's and holds an empty string on a refusal.
-
-### Misreads (D-121), internal, not exported
-
-```c
-CF_API size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds, const cf_source_view* sv, const char* key, size_t keylen, cf_report_mode mode, char* buf, size_t cap);
-```
-
-Implementation: [`cf_report_key_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L363).
-
-One key as the report writes it, alone - explain() for a machine:
-
-  { "configforge_key": 1, "key": "server.port",
-    "value": { "definition": ..., "candidates": [...], "selected": ... } }
-
-The object under "value" is exactly what the report holds under
-"keys.&lt;key>", so whatever reads one reads the other. A key nobody
-supplied has no candidates and a null selection. `mode` redacts as
-the report does. Unsupported modes return 0 and an empty buffer.
-Measure-or-write; 0 without CF_WITH_REPORT.
-Guarantee: strong. As cf_report_write.
-
-```c
-CF_API size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed, char* buf, size_t cap, cf_error* err);
-```
-
-Implementation: [`cf_schema_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L889).
-
-The definitions as a JSON Schema (draft 2020-12), for editors: a file
-that names it gets completion, documentation and validation as it is
-typed, from the contract the program declared. Design.md, section 41.
-
-`closed` puts "additionalProperties": false on every object, and true
-on a prefix opened with cf_defset_open, so an editor flags a misspelt
-key the way CF_UNKNOWN_REJECT does and cf_defset_schema reads the
-schema back as the same definitions. "required" is never
-written - a required key may come from the environment, so a file
-without it is not wrong - and neither is a sensitive key's default.
-Measure-or-write; 0 with `err` set when the keys nest deeper than
-CF_MAX_DEPTH, or in a build without CF_WITH_REPORT.
-Guarantee: strong. The definitions are read, never written; a refusal sets `err`
-and leaves an empty `buf`.
-
-```c
-CF_API size_t cf_schema_write_hover(const cf_defset* ds, const char* title, cf_bool closed, const char* const* md, char* buf, size_t cap, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_schema_write_hover` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L894).
-
-INTERNAL (D-51, D-219): cf_schema_write with a "markdownDescription"
-beside each definition's description, for `configforge gen hover`.
-md[i] is the text for cf_defset_at(ds, i), or NULL for none; `md`
-NULL writes what cf_schema_write writes. An item of a list gets none:
-the list carries it. The texts are copied out, never kept.
-Guarantee: strong, as cf_schema_write.
-
-### Report Replay
-
-A full report loaded as a source reproduces, on a developer's
-machine, exactly the configuration a production process was running.
-Not an approximation, and not a reconstruction from files that may
-have changed since.
-
-A blind report cannot be replayed, because it has no values. That is
-refused rather than half-applied.
-
-```c
-CF_API size_t cf_source_replay_state_size(void);
-```
-
-Implementation: [`cf_source_replay_state_size` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1129).
-
-Guarantee: nothrow. A size.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_replay(cf_source* s, const char* name, int rank, const char* path, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_replay` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1133).
-
-Guarantee: strong. The arguments are checked before `s` or `state` is touched;
-CF_FALSE leaves both as they were. The file is read at load, not here.
-
-```c
-CF_API const cf_error* cf_source_replay_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_replay_error` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1153).
-
-Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
-a replay source).
-
-## cf_serialize.h
-
-cf_serialize.h - the serialization layer.
-
-Reading a configuration file and writing a provenance report are the
-same problem seen from two sides: bytes to a key space, and a key
-space to bytes. They are solved once, here, in a layer that knows
-nothing about configuration semantics.
-
-    bytes  &lt;->  blob / sink          byte source and sink
-                codec                format grammar, both directions
-                document events      begin_table, begin_array, scalar
-                flattener            events &lt;-> flat key space
-
-The flattener is deliberately not in this file. This layer may use
-the leaf types - values, errors, arenas - and may not touch the key
-space, the definitions or the sources. That boundary is checked in
-CI so that extracting this layer later stays a directory move.
-
-### Bytes in
-
-A whole document in memory rather than a streaming reader.
-Configuration files are kilobytes; a streaming parser would be twice
-the code, would need its own pushback buffer, and would give up both
-zero-copy string slices and trivially exact locations. The one thing
-streaming buys - bounded memory over a huge document - is not a
-property any configuration file needs.
-
-```c
-CF_API void cf_blob_mem(cf_blob* b, const char* p, size_t n, const char* name);
-```
-
-Implementation: [`cf_blob_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L21).
-
-Guarantee: nothrow.
-
-```c
-CF_API size_t cf_blob_skip_bom(const cf_blob* b);
-```
-
-Implementation: [`cf_blob_skip_bom` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L30).
-
-How many bytes a reader skips at the start of a document: 3 when it
-begins with a UTF-8 byte order mark (EF BB BF), else 0. A mark is not
-part of the text, and only the first bytes are one.
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_text_is_utf8(const char* p, size_t n);
-```
-
-Implementation: [`cf_text_is_utf8` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L38).
-
-Whether n bytes are UTF-8 as RFC 3629 has it: no overlong form, no
-surrogate (U+D800 to U+DFFF), nothing past U+10FFFF, no sequence cut
-short. A NUL is a character like any other. (1.5)
-Guarantee: strong. A pure check; it changes nothing.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err);
-```
-
-Implementation: [`cf_blob_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L59).
-
-Reads a whole file into the arena. CF_E_SOURCE when it cannot be
-opened or read; the caller decides whether that is fatal.
-Guarantee: basic. `b` is untouched; the arena keeps the bytes it took and stays
-valid; nothing leaks.
-
-```c
-CF_API cf_arena* cf_blob_arena(cf_arena* ar);
-```
-
-Implementation: [`cf_blob_arena` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L42).
-
-Where a file's bytes go for one reading (D-61): an arena of their own,
-from `ar`'s allocator, so that they are gone once the reader is done -
-the key space keeps copies of the values - or `ar` itself when it is
-fixed and has none to lend. NULL when there is no room for one.
-cf_blob_arena_done frees it, zeroed, when it was its own.
-Guarantee: strong. NULL when there is no room; `ar` is as it was.
-
-```c
-CF_API void cf_blob_arena_done(cf_arena* bytes, cf_arena* ar);
-```
-
-Implementation: [`cf_blob_arena_done` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L51).
-
-Guarantee: nothrow.
-
-### Bytes out
-
-Measure-or-write, exactly like cf_fmt: with a NULL buffer nothing is
-stored and the length still accumulates, so a caller sizes a buffer
-by rendering once into nothing.
-
-```c
-CF_API void cf_sink_init(cf_sink* s, char* buf, size_t cap);
-```
-
-Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L158).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_sink_write(cf_sink* s, const char* p, size_t n);
-```
-
-Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L164).
-
-Guarantee: basic. The sink stays valid; past its room the text is cut and the length
-still counts.
-
-```c
-CF_API void cf_sink_putc(cf_sink* s, char c);
-```
-
-Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L176).
-
-Guarantee: basic. As cf_sink_write.
-
-```c
-CF_API void cf_sink_puts(cf_sink* s, const char* z);
-```
-
-Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L183).
-
-Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
-
-```c
-CF_API void cf_sink_fmt(cf_sink* s, const char* fmt, ...);
-```
-
-Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L189).
-
-Guarantee: basic. As cf_sink_write.
-
-```c
-CF_API void cf_sink_terminate(cf_sink* s);
-```
-
-Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L209).
-
-Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a NUL.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_sink_overflowed(const cf_sink* s);
-```
-
-Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L215).
-
-Guarantee: strong. A query; it changes nothing.
-
-```c
-CF_API void cf_sink_json_string(cf_sink* out, const char* p, size_t n);
-```
-
-Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L231).
-
-JSON, written by hand where a document is not the key space's (a
-report, a diff): text as a JSON string, escaped; a value as JSON.
-Guarantee: basic. As cf_sink_write.
-
-```c
-CF_API void cf_sink_json_value(cf_sink* out, const cf_value* v);
-```
-
-Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L248).
-
-Guarantee: basic. As cf_sink_write.
-
-### Locations
-
-```c
-CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
-```
-
-Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L274).
-
-"app.toml:14:3", or just the file when there is no position.
-Guarantee: nothrow. Cut to `cap`; the return is the full length.
-
-### Document events
-
-A parser is an event producer, never a source. It emits these and
-knows nothing about keys; one shared flattener owns key
-construction, array counting and location formatting.
-
-Without that split the key rules would live in every parser and
-would drift apart, which is the repetition this project exists to
-remove - applied to its own internals.
-
-`name` is the member name inside a table and NULL inside an array,
-where position is the name.
-
-```c
-CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L424).
-
-What a reader may build a key of: the sink's key_limit when it reaches
-that member and lends workspace, otherwise CF_KEY_MAX - 1.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t keep, size_t need);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L433).
-
-Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
-   bytes stay: when it is short, a block of twice the size (or `need`, if
-   more) from reserve_work, the kept bytes copied. CF_FALSE, with *buf and
-cap as they were, when the sink lends no workspace or is out of it.
-
-### Codecs
-
-```c
-CF_API const cf_codec* cf_codec_by_name(const char* name);
-```
-
-Implementation: [`cf_codec_by_name` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L147).
-
-Compiled-in codecs only. NULL when the format exists but this build
-left it out, which the caller must report rather than ignore: a
-configuration system whose purpose is explaining where values come
-from must not have a build option that makes a file invisible.
-Guarantee: nothrow. NULL for a name with no compiled-in codec.
-
-```c
-CF_API const cf_codec* cf_codec_by_path(const char* path);
-```
-
-Implementation: [`cf_codec_by_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L207).
-
-Guarantee: nothrow. NULL for a path no compiled-in codec claims.
-
-```c
-CF_API const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n, const char* name, const char* path);
-```
-
-Implementation: [`cf_codec_among` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L222).
-
-Among a caller's codecs (cf_builder_codec): the one called `name`
-when it is not NULL, else the one whose extensions match `path`;
-NULL for none. The built-in codecs are not looked at.
-Guarantee: nothrow. NULL for none.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink* out, cf_error* err);
-```
-
-Implementation: [`cf_codec_decode` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L279).
-
-Reads `in` through `c`: its decode_self when its size reaches that
-member and it is set, else its decode. False with `err` set when it
-refuses the bytes, or has neither. A text codec that does not declare
-its own encoding (CF_CODEC_SELF_ENCODED) reads only bytes that are
-UTF-8: cf_encoding_check looks first, and refuses the rest with their
-place. (1.5; the check 1.8, D-108)
-Guarantee: basic. `in` is not changed; `out` may have been given the events before
-the refusal.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
-```
-
-Implementation: [`cf_codec_can_read` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L257).
-
-Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)
-Guarantee: strong. A pure check; it changes nothing.
-
-```c
-CF_API const char* cf_format_of_path(const char* path);
-```
-
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L339).
-
-Names a format this library knows about whether or not it was
-compiled in, so the error can say which option to turn on.
-Guarantee: nothrow.
-
-```c
-CF_API const char* cf_format_option(const char* format);
-```
-
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L397).
-
-Guarantee: nothrow.
-
-```c
-CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);
-```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L354).
-
-The name of the i-th format of the table, in table order, or NULL past
-the end: every format this library knows about, whether or not this
-build compiled its codec (cf_codec_at lists the built ones). The one
-list the tools that print or test every format run through. (2.1)
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
-```
-
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L363).
-
-CF_TRUE and *holds the bits of the format called `format`, whether
-or not this build has its codec; CF_FALSE, *holds untouched, for a
-format this library has no writer for (xml, properties) and for a
-name it does not know. (1.8)
-Guarantee: strong. `holds` is written only on success.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
-```
-
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L381).
-
-CF_TRUE and the limits of the reader of the format called `format`:
-max_path the longest joined path of names (dots counted) to a table,
-   array or value that the format both writes and reads back, a length
-   the reader and the writer both take and not the first one refused
-   (TOML's reader judges a header and a dotted key of a line as the one
-   joined path); (size_t)-1 when there is none; and
-max_depth the most tables and arrays one inside another below the
-   document it accepts ((size_t)-1 for none; 0 for a format with no
-   nesting). A format never writes what its own reader refuses, so the
-   converter leaves out a table past these. CF_FALSE, both untouched, for
-   a name this library does not know. (1.8)
-   Guarantee: strong. Both outputs are written only on success.
-
-```c
-CF_API size_t cf_codec_count(void);
-```
-
-Implementation: [`cf_codec_count` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L66).
-
-Guarantee: nothrow.
-
-```c
-CF_API const cf_codec* cf_codec_at(size_t i);
-```
-
-Implementation: [`cf_codec_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L74).
-
-Guarantee: nothrow. NULL past the last codec.
-
-```c
-CF_API size_t cf_codec_select(unsigned all_of, unsigned none_of, const cf_codec** out, size_t cap);
-```
-
-Implementation: [`cf_codec_select` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L78).
-
-The built-in codecs whose caps hold every bit of `all_of` and none of
-`none_of`, in registry order: at most `cap` of them are written to
-`out` (NULL when `cap` is 0), and the number that match in all is
-returned, as the size cf_report needs is. (1.5)
-Guarantee: nothrow. At most `cap` are written; the return is the number that match.
-
-```c
-CF_API size_t cf_codec_kind(const cf_codec* c, char* buf, size_t cap);
-```
-
-Implementation: [`cf_codec_kind` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L108).
-
-What kind of format `c` is, as text for a person, comma-separated in
-this order: "text" or "binary"; "self-describing" or "schema-bound";
-"typed" or "untyped"; "arrays", "arrays of values" or "no arrays";
-"read and written", "read" or "written" ("neither read nor written"
-for a codec that does neither). Returns the length needed, as
-snprintf does; a NULL codec gives 0 and an empty string. (1.5)
-Guarantee: nothrow. Cut to `cap`; the return is the length needed.
-
-### Tag, length, value, by a layout the program gives (D-93)
-
-TLV has no one standard, so it is a codec the program makes: the
-layout says how wide a tag and a length are and in which byte
-order, how the document ends, and what each tag is - its key, its
-type, and for a nested one the tags inside it. Each value is placed
-in explain() as "&lt;file>, byte &lt;n>", n the offset of its tag. A tag
-the layout does not name is refused unless the layout says to skip
-or keep it. Read only: writing back keeps what a layout skips, and
-is wave 6's.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size, const cf_tlv_layout* layout, cf_error*            err);
-```
-
-Implementation: [`cf_tlv_codec_sized` (lib/serialize/src/tlv.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/tlv.c#L1094).
-
-A codec that reads `layout`, made in `out`: the program owns `out`,
-the layout, and every table and key it points to, and each must
-outlive every configuration that reads with the codec - as any codec
-given to cf_builder_codec must; a `static` one is the usual way.
-The layout is checked whole here, and false with `err` set
-(CF_E_DEFINITION, the layout's name as source) names the first
-mistake; `out` then reads nothing. The codec is named the layout's
-name, takes its extensions, reads only, and is never chosen from
-content (CF_CODEC_NAMED_ONLY). Off in a build without CF_WITH_TLV,
-and says so. (1.5)
-Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
-nothing else is touched.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_codec_compose_sized(cf_codec* out, size_t out_size, const cf_compose* spec, cf_error*         err);
-```
-
-Implementation: [`cf_codec_compose_sized` (lib/serialize/src/compose.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/compose.c#L239).
-
-Make a named, read-only codec in the program's storage. Keep out, spec,
-the base, the name and both contexts alive while any configuration uses
-the codec. A repair lends its bytes until decoding returns. A filter
-fills the four document callbacks of up and forwards events to down.
-A build without CF_WITH_COMPOSE refuses with CF_E_CAPABILITY.
-Guarantee: strong. `out` is the caller's output and reads nothing after a refusal;
-nothing else is touched.
-
-### The format from the name, then the content (D-73)
-
-Several simple strategies in turn, the first that answers deciding, and
-each says why it did: the format a program names; the name's extension;
-and, when the name gives none, the content. The content is never taken
-on a guess at a few bytes: a look at the first bytes only orders the
-candidates, and the decision is by reading - each codec reads the bytes
-into a sink that keeps a hash of the events, and one that accepts them
-and yields at least one keyed value is a candidate. A strict format
-(the builder's own, CBOR, JSON, JSON5, TOML, XML) is taken at once; a loose
-one (YAML, INI) only when no other loose format reads the bytes into
-different events, else the bytes are refused as ambiguous. Properties,
-whose grammar accepts nearly any text, is never chosen from content.
-
-```c
-CF_API const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t n, const cf_blob* in, const char* name, cf_arena* ar, cf_detect* out);
-```
-
-Implementation: [`cf_codec_detect` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L242).
-
-The codec for `in`, or NULL. `own` (n of them) are a builder's own
-codecs, looked at first, as for extensions; `name`, when not NULL, is a
-file name to take the extension's format from - that format is returned
-as it stands, without reading, so no document read before is read
-differently; with no name, or none whose extension a codec claims, the
-content decides. `ar` is the trial readers' work space, and is not
-reset: pass one that can be thrown away (cf_blob_arena), or NULL for one
-made and released inside the call. `out`, when not NULL, says how the
-answer was reached.
-Guarantee: basic. `ar`, when lent, keeps what the trial readers took and stays valid;
-nothing leaks.
-
-## cf_serialize_version.h
-
-cf_serialize_version.h - the serialization library's version (D-90).
-
-configforge_serialize is made of the headers cf_port.h, cf_error.h,
-cf_numeric.h, cf_value.h, cf_alloc.h, cf_platform_file.h, cf_serialize.h
-and this one. It does not include cf_version.h, which declares what this
-library does not define.
-
-```c
-CF_API const char* cf_serialize_version(void);
-```
-
-Implementation: [`cf_serialize_version` (lib/serialize/src/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/version.c#L15).
-
-The version the serialization library was compiled as: "1.7.0", and the
-same as one number. (1.7)
-Guarantee: nothrow.
-
-```c
-CF_API int cf_serialize_version_number(void);
-```
-
-Implementation: [`cf_serialize_version_number` (lib/serialize/src/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/version.c#L20).
-
-Guarantee: nothrow.
-
-## cf_source.h
-
-cf_source.h - sources.
-
-A source produces candidates. It does not resolve anything and it
-does not know what other sources exist; precedence is a rank it is
-given, and the key space does the rest. That is what lets a source
-be tested in isolation, and it is why the resolver has no per-source
-special cases in it.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_load(const cf_source* s, cf_keyspace* ks);
-```
-
-Implementation: [`cf_source_load` (lib/config/src/sources/memory.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/memory.c#L89).
-
-Guarantee: basic. The key space stays valid and may hold some of the source's keys;
-the caller drops it. The reason is the source's own (cf_source_file_error and its
-kin) or the key space's refusal. A NULL or unfilled source, or a NULL key space,
-fails and adds nothing.
-
-```c
-CF_API void cf_source_destroy(cf_source* s);
-```
-
-Implementation: [`cf_source_destroy` (lib/config/src/sources/memory.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/memory.c#L96).
-
-Guarantee: nothrow. A NULL or unfilled source is accepted; no source owns memory,
-its state is the caller's.
-
-### A view over the sources
-
-Defined here rather than with the diagnostics that consume it: it is
-a view over sources, and having it in cf_explain.h meant the core
-could not name a source without including the top layer. The apply
-pass needs exactly that to resolve a per-parameter policy, which is
-what made the misplacement visible.
-
-### Memory source
-
-Explicit pairs. Also serves as the defaults source: a default is a
-value from the lowest-precedence source, not a separate mechanism.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_memory(cf_source* s, const char* name, int rank, const cf_pair* pairs, size_t count);
-```
-
-Implementation: [`cf_source_memory` (lib/config/src/sources/memory.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/memory.c#L70).
-
-Guarantee: strong. A NULL `s` or `pairs` fails with `s` as it was; the pairs are
-borrowed.
-
-### Environment source
-
-The environment is passed in rather than taken from a global,
-because C89 has no portable environ and because a source that can be
-handed a fake environment can be tested properly.
-
-Key derivation, with no definitions present:
-
-    MYAPP_SERVER__PORT   ->  server.port
-    MYAPP_TLS_MIN_VERSION ->  tls_min_version
-
-A double underscore is the separator; a single underscore is a
-literal underscore in the key. The obvious alternative, mapping a
-single underscore to a dot, cannot be reversed: MYAPP_A_B_C could be
-a.b.c, a.b_c, a_b.c or a_b_c, and picking one silently is exactly
-the kind of guess this library exists to avoid. .NET reached the
-same conclusion and uses the same escape.
-
-Variables that do not carry the prefix, or that derive an invalid
-key, are skipped rather than guessed at.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_env(cf_source* s, const char* name, int rank, const char* prefix, char* const* environment);
-```
-
-Implementation: [`cf_source_env` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L77).
-
-Guarantee: strong. A NULL `s` fails with `s` as it was; the prefix and the
-environment are borrowed.
-
-```c
-CF_API char* const* cf_environ(void); /* cf_platform_environ, kept for callers */
-```
-
-Implementation: [`cf_environ` (lib/config/src/sources/compat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/compat.c#L24).
-
-The platform environment, or NULL where none is reachable.
-Guarantee: nothrow. NULL where no environment is reachable.
-
-```c
-CF_API size_t cf_env_key(const char* prefix, const char* var, size_t varlen, char* out, size_t cap);
-```
-
-Implementation: [`cf_env_key` (lib/config/src/sources/env.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/env.c#L99).
-
-Exposed for testing: derive a canonical key from a variable name.
-Returns the length written, or 0 when the name does not belong to
-this prefix or does not derive a valid key.
-Guarantee: nothrow. 0 for a name that does not belong to the prefix, derives no
-valid key or does not fit `cap`; `out` is the caller's.
-
-### Command line source
-
-Accepted forms:
-
-    --server.port=8080       value
-    --tls.enabled            bool true
-    --                       stop parsing
-
-The separate form "--key value" is deliberately absent at Tier 0: it
-cannot be parsed correctly without knowing which options take
-values, and a parser that guesses eats positional arguments. It
-becomes available at Tier 1, where definitions say.
-
-Keys are written with dots, not dashes. A command line can carry a
-dot, so there is no reason to introduce an ambiguous escape the way
-the environment needs one.
-
-Arguments that are not options are ignored: they are the program's
-positional arguments, not configuration.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_cli(cf_source* s, const char* name, int rank, int argc, char* const* argv);
-```
-
-Implementation: [`cf_source_cli` (lib/config/src/sources/cli.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/cli.c#L98).
-
-Guarantee: strong. A NULL `s` fails with `s` as it was; argv is borrowed.
-
-### File source
-
-Reads bytes, picks the codec - the format named, else the extension's,
-else the content's (D-73) - and hands the events to the flattener. It
-parses nothing itself.
-
-A format that is not compiled in fails loudly and names the option
-to turn on. Silently skipping the file would be the one thing a
-library about provenance must never do.
-
-```c
-CF_API size_t cfi_app_places(cf_arena* ar, cf_app_platform platform, char* const* environment, const char* name, const char* format, const char* profile, cf_app_place* out, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cfi_app_places` (lib/config/src/sources/appfiles.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/appfiles.c#L286).
-
-Writes at most `cap` (>= CF_APP_PLACES_MAX) places into `out`, in the order
-they are added, their strings in `ar`; returns how many, or (size_t)-1 for
-no room, a smaller `cap` or a path past CF_PATH_MAX. `profile` (NULL for
-none) adds the profile files. Reads nothing but `environment`.
-Guarantee: basic. A refusal leaves `out` unspecified.
-
-```c
-CF_NODISCARD CF_API cf_bool cfi_builder_app_files(struct cf_builder* b, const char* name, const char* format, cf_app_platform platform, char* const*    environment);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cfi_builder_app_files` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L419).
-
-cf_builder_app_files on a named platform and environment.
-Guarantee: basic. As cf_builder_app_files.
-
-```c
-CF_API int cfi_app_profile(int argc, char* const* argv, char* const* environment, const char* prefix, char* out, size_t cap);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cfi_app_profile` (lib/config/src/sources/appfiles.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/appfiles.c#L390).
-
-The profile a program was started with (D-120): `--profile=NAME` or
-`--profile NAME` in argv[1..] up to a `--` (the last wins, an empty NAME is
-"no profile" and ends the search), else `&lt;prefix>PROFILE` of `environment`.
-A name is 1 to 32 bytes of letters, digits, `_` and `-`. Returns 1 with the
-name in `out`, 0 for none, -1 for a text that is no name (cut to fit in
-`out`). `cap` is the room of `out`; 0 finds nothing.
-Guarantee: basic. Reads only its arguments; `out` is written only when `cap`
-is above 0.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path, unsigned attempts, void (*between)(void* user), void* user, cf_error* err);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_file_read_stable` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L59).
-
-cf_blob_file, but the file is stamped before and after the read and read
-again when the stamp moved (mtime, size or presence), up to `attempts`
-reads in all (0 reads as 3, the default); CF_E_SOURCE "'%s' changed while
-it was read" when all of them saw it move. `between(user)`, when not NULL,
-is called after each stamp and before the read: for the test, which
-changes the file there. A file that cannot be opened fails as
-cf_blob_file's does, with no retry (an absent file is not a file being
-written).
-
-```c
-CF_API size_t cf_source_file_state_size(void);
-```
-
-Implementation: [`cf_source_file_state_size` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L686).
-
-Guarantee: nothrow. A constant.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path, const char* format, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_file` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L574).
-
-Guarantee: strong. A NULL `s`, `path` or `state`, a `state` smaller than the state
-size, or an encoding the build does not know fails with `s` and `state` as they
-were.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_file_codec(cf_source* s, const char* name, int rank, const char* path, const struct cf_codec* codec, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_file_codec` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L598).
-
-The same, with the codec handed over rather than looked up: a format
-this library does not have, written against cf_doc_sink - over
-libyaml's events, expat's callbacks, anything that streams. The codec
-is borrowed and must outlive the configuration.
-
-Explicit rather than registered. A registry code could add to at run
-time would be global mutable state, which this library has none of,
-and two parts of one program registering different codecs under one
-name would be a conflict nobody could see.
-Guarantee: strong. As cf_source_file; a codec that cannot read fails the same way.
-
-```c
-CF_API const cf_error* cf_source_file_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_file_error` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L690).
-
-The reason a file source failed, or NULL when it did not. Sources
-return a plain boolean because most cannot fail in interesting ways;
-a file can fail in a dozen, and the caller needs the detail.
-Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
-one whose last load did not fail.
-
-```c
-CF_API void cf_source_file_codecs(cf_source* s, const struct cf_codec* const* codecs, size_t n);
-```
-
-Implementation: [`cf_source_file_codecs` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L644).
-
-A program's own codecs for a file or a document, looked at before the
-built-in ones, for the extension and for the content (D-73). The list
-is borrowed and must outlive the source.
-Guarantee: nothrow. A NULL source, or one of another kind, is ignored.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_document(cf_source* s, const char* name, int rank, const char* bytes, size_t n, const char* format, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L611).
-
-A document the program holds in memory, as a source: the same reading
-as a file's, from `bytes` (n of them) instead of a path. `name` is what
-locations and explain() show; `format` is named, or NULL for the name's
-extension and then the content (D-73). The bytes are borrowed here and
-must outlive the source; cf_builder_document copies them.
-Guarantee: strong. As cf_source_file; a NULL `name`, or NULL `bytes` with `n` above
-0, fails the same way.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_env_document(cf_source* s, const char* name, int rank, const char* variable, const char* format, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_env_document` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L627).
-
-A whole document in one environment variable, as a source (D-73),
-opt-in per variable: its value is read as a document, `format` named,
-or NULL for the content to decide, as for cf_source_document. Looked up
-in the platform's environment at every load, so a reload sees what the
-variable holds then. `name` is the source's (NULL: the variable); what
-explain() and locations show is the variable. The variable is borrowed
-and must outlive the source; cf_builder_env_document copies it. A
-variable that is not set is an error, or nothing with CF_OPTIONAL.
-Guarantee: strong. As cf_source_document; a NULL or empty variable name, or one
-holding '=', fails the same way.
-
-```c
-CF_API const char* cf_source_file_format(const cf_source* s, cf_detect_how* how);
-```
-
-Implementation: [`cf_source_file_format` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L654).
-
-The format a file or document source read with at its last load, by
-the codec's name, and how it was chosen (CF_DETECT_NAMED, _EXTENSION or
-_CONTENT; `how` may be NULL). NULL before a load, for a source that is
-neither, and when no format was chosen. A load that failed in the
-chosen format still names it.
-Guarantee: nothrow. NULL for a NULL source or one of another kind, with `*how` then
-CF_DETECT_NONE.
-
-```c
-CF_API const char* cf_source_file_encoding(const cf_source* s);
-```
-
-Implementation: [`cf_source_file_encoding` (lib/config/src/bridge/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/file.c#L696).
-
-The encoding the last load of a file, document or environment-document
-source read, by its canonical name: "utf-8", "utf-16le" or "utf-16be"
-(a byte-order mark said so), or the one named in the flags, such as
-"windows-1254". NULL before a load and for any other kind of source.
-(1.8, D-108)
-Guarantee: nothrow. NULL for a NULL source or one of another kind.
-
-```c
-CF_API size_t cf_source_dotenv_state_size(void);
-```
-
-Implementation: [`cf_source_dotenv_state_size` (lib/config/src/bridge/dotenv.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dotenv.c#L136).
-
-Guarantee: nothrow. A constant.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_dotenv(cf_source* s, const char* name, int rank, const char* path, const char* prefix, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_dotenv` (lib/config/src/bridge/dotenv.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dotenv.c#L140).
-
-Guarantee: strong. A NULL `s`, `path` or `state`, a `state` smaller than the state
-size, or an encoding the build does not know fails with `s` and `state` as they
-were.
-
-```c
-CF_API const cf_error* cf_source_dotenv_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_dotenv_error` (lib/config/src/bridge/dotenv.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dotenv.c#L163).
-
-Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
-one whose last load did not fail.
-
-### A drop-in directory
-
-conf.d is how systemd, sudo, apt and a dozen others let a package add
-configuration without editing a file it does not own. Files are read
-in byte order, and every one shares the source's rank, so 10-base
-losing to 90-site is precedence rather than a merge rule and
-explain() names the file that won.
-
-Dotfiles are skipped: an editor's .swp and a package manager's
-.dpkg-new both land in such a directory and neither is
-configuration.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_snapshot(cf_source* s, const char* name, const cf_keyspace* ks);
-```
-
-Implementation: [`cf_source_snapshot` (lib/config/src/sources/snapshot.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/snapshot.c#L41).
-
-An existing key space, replayed. Every candidate at the rank it
-originally had, not only the winners: a library whose premise is
-explaining itself must not lose provenance at the moment a value
-changes, which is exactly when somebody asks.
-Guarantee: strong. A NULL `s` or `ks` fails with `s` as it was; `ks` is borrowed
-and must outlive the source.
-
-```c
-CF_API const char* cf_source_path(const cf_source* s);
-```
-
-Implementation: [`cf_source_path` (lib/config/src/sources/compat.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/sources/compat.c#L17).
-
-The file a source reads, or NULL.
-Guarantee: nothrow. NULL for a NULL source and for one with no path.
-
-```c
-CF_API size_t cf_source_dir_state_size(void);
-```
-
-Implementation: [`cf_source_dir_state_size` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L303).
-
-Guarantee: nothrow. A constant.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_dir(cf_source* s, const char* name, int rank, const char* path, const char* format, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_dir` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L307).
-
-Guarantee: strong. A NULL `s`, `path` or `state`, a `state` smaller than the state
-size, or an encoding the build does not know fails with `s` and `state` as they
-were.
-
-```c
-CF_API const cf_error* cf_source_dir_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_dir_error` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L330).
-
-Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
-one whose last load did not fail.
-
-```c
-CF_API void cf_source_dir_codecs(cf_source* s, const struct cf_codec* const* codecs, size_t n);
-```
-
-Implementation: [`cf_source_dir_codecs` (lib/config/src/bridge/dir.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/dir.c#L340).
-
-A program's own codecs for the directory's files, looked at before the
-built-in ones (cf_builder_codec, D-68). The list is borrowed and must
-outlive the source.
-Guarantee: nothrow. A NULL source, or one of another kind, is ignored.
-
-### A directory of secrets (CF_WITH_DIR)
-
-One file a key, as Docker and Kubernetes mount secrets and systemd
-hands over credentials: the file named db.password is db.password;
-one named as an environment variable would be - MYAPP_DB__PASSWORD,
-with `prefix` "MYAPP_" - is mapped as the environment's is; a name
-that is neither is an error. The value is the file's content without
-its one trailing newline, as text for the contract to type and, for
-a secret, to mark CF_SENSITIVE. Dotfiles are skipped, which is also
-what Kubernetes' own ..data entries are.
-
-```c
-CF_API size_t cf_source_secrets_state_size(void);
-```
-
-Implementation: [`cf_source_secrets_state_size` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L256).
-
-Guarantee: nothrow. A constant.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_secrets(cf_source* s, const char* name, int rank, const char* path, const char* prefix, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_secrets` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L284).
-
-Guarantee: strong. A NULL `s`, `path` or `state`, or a `state` smaller than the
-state size, fails with `s` and `state` as they were.
-
-```c
-CF_API const cf_error* cf_source_secrets_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_secrets_error` (lib/config/src/bridge/secrets.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/secrets.c#L302).
-
-Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
-one whose last load did not fail.
-
-### A key of the Windows Registry
-
-Every value under `root` - HKCU\Software\MyApp - and under its
-subkeys, which are sections: Server\Port is server.port. Names are
-lowered. REG_DWORD and REG_QWORD are integers, REG_SZ is text the
-contract types, REG_EXPAND_SZ is not expanded, REG_MULTI_SZ is a list
-(key.0, key.1, key.count); any other type, and a set unnamed value,
-is an error naming it. explain() shows each value's full path.
-CF_OPTIONAL makes a missing key acceptable. Windows only: on any
-other platform the source fails, optional or not, and says why.
-
-```c
-CF_API size_t cf_source_registry_state_size(void);
-```
-
-Implementation: [`cf_source_registry_state_size` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L212).
-
-Guarantee: nothrow. A constant.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_registry(cf_source* s, const char* name, int rank, const char* root, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_registry` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L216).
-
-Guarantee: strong. A NULL `s`, `root` or `state`, or a `state` smaller than the
-state size, fails with `s` and `state` as they were.
-
-```c
-CF_API const cf_error* cf_source_registry_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_registry_error` (lib/config/src/bridge/registry.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/registry.c#L237).
-
-Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
-one whose last load did not fail.
-
-### A SQLite store (CF_WITH_SQLITE)
-
-The flat key space in one table - configforge(key, type, value,
-meta) - read in key order, each value typed by its row, and located
-as "&lt;path>: &lt;meta>", so whatever the writer said about a change is
-what explain() says about it after a restart. The store is opened
-read only and never created by reading; CF_OPTIONAL makes a
-missing one acceptable. Without CF_WITH_SQLITE the source fails, and
-says which option it needs.
-
-```c
-CF_API size_t cf_source_store_state_size(void);
-```
-
-Implementation: [`cf_source_store_state_size` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L345).
-
-Guarantee: nothrow. A constant.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_source_store(cf_source* s, const char* name, int rank, const char* path, unsigned flags, void* state, size_t state_size);
-```
-
-Implementation: [`cf_source_store` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L349).
-
-Guarantee: strong. A NULL `s`, `path` or `state`, or a `state` smaller than the
-state size, fails with `s` and `state` as they were.
-
-```c
-CF_API const cf_error* cf_source_store_error(const cf_source* s);
-```
-
-Implementation: [`cf_source_store_error` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L369).
-
-Guarantee: nothrow. NULL for a NULL source, for a source of another kind and for
-one whose last load did not fail.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_store_set(const char* path, const cf_write_item* items, size_t count, const char* meta, cf_error* err);
-```
-
-Implementation: [`cf_store_set` (lib/config/src/bridge/store.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/store.c#L198).
-
-Write `items` to the store at `path`, creating it and its table if
-need be, in one transaction: every item or none, and a key that is
-not valid refuses the lot before anything is written. `meta` - who,
-when, why - is stored with each and is what explain() shows as where
-the value was set; NULL stores none. Hand-written documents are never
-written: a store is where a running program's changes go (Design.md,
-section 39).
-
-This writes what it is given and asks nothing; it is the tool for
-provisioning a store. A running program writes through cf_write,
-which asks whether it may.
-Guarantee: basic. The store holds none of `items` (one transaction, rolled back),
-but a store that did not exist may be left behind, empty; `err` is set.
-
-## cf_text.h
-
-cf_text.h - the text helpers every reader shares: UTF-8 decoded,
-validated and encoded, a hexadecimal digit read, and the hash of a
-reader's name table (D-102).
-
-INTERNAL (D-51): exported for the tests, and outside the 1.x promise - a
-minor release may change it. Its functions are declared only under
-CF_INTERNAL_API (D-51, D-88). A program uses cf_text_is_utf8 from
-cf_serialize.h instead.
-
-```c
-CF_API size_t cf_text_utf8_decode(const char* p, const char* end, cf_u32* cp);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_utf8_decode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L15).
-
-The code point at p, and its length, or 0 when p does not start a
-whole, valid sequence before end, and 0 when p == end. *cp is written
-only when the length is not 0. Valid is RFC 3629's: no overlong form,
-no surrogate, nothing above U+10FFFF.
-
-```c
-CF_API size_t cf_text_utf8_valid(const char* p, size_t n);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_utf8_valid` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L58).
-
-The length of the longest valid prefix of p[0..n), through lanes_scalar().
-
-```c
-CF_API size_t cf_text_utf8_encode(cf_u32 cp, char out[4]);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_utf8_encode` (lib/text/src/utf8.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/utf8.c#L62).
-
-Writes cp into out[0..3] and returns 1 to 4; the caller has refused
-surrogates and values above 0x10FFFF.
-
-```c
-CF_API int cf_text_hex_value(int c);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_hex_value` (lib/text/src/hex.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hex.c#L7).
-
-0-15 for a hex digit of either case, -1 otherwise.
-
-```c
-CF_API void cf_text_esc_decode(const cf_text_esc_family* f, const char* p, const char* end, cf_text_esc* r);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_esc_decode` (lib/text/src/escape.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/escape.c#L29).
-
-Decodes the escape whose letter is at p (the byte after the
-backslash), reading nothing at or past end. Moves nothing.
-
-```c
-CF_API size_t cf_text_escape(const cf_text_escaper* e, cf_u32 cp, char out[8]);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_escape` (lib/text/src/escape.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/escape.c#L130).
-
-The escape for cp into out (at most 6 bytes are written; out holds
-8) and its length, or 0 when cp is written as it is.
-
-```c
-CF_API size_t cf_text_ref_count(const char* p, size_t n);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_ref_count` (lib/text/src/refs.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/refs.c#L14).
-
-The "${" of a reference. How many of them n bytes hold.
-
-```c
-CF_API size_t cf_text_ref_next(const char* p, size_t n, size_t from);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_ref_next` (lib/text/src/refs.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/refs.c#L25).
-
-The index of the '$' of the first "${" at or after `from`, or n.
-
-```c
-CF_API size_t cf_text_ref_unescape(const char* p, size_t n, char* out);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_ref_unescape` (lib/text/src/refs.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/refs.c#L36).
-
-"$${" read as "${", into out, which holds n bytes; the length.
-
-```c
-CF_API void cf_text_ref_widen(char* buf, size_t from, size_t end, size_t limit);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_ref_widen` (lib/text/src/refs.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/refs.c#L48).
-
-buf[from..end) widened in place, each "${" written "$${": from the
-back, with extra = cf_text_ref_count(buf + from, end - from); a
-byte is stored only where its new place is below `limit`.
-
-```c
-CF_API size_t cf_text_break(unsigned rule, const char* p, const char* end);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_break` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L10).
-
-The length of the break at p, or 0.
-
-```c
-CF_API const char* cf_text_eol(unsigned rule, const char* p, const char* end);
-CF_API const char* cf_text_blanks(unsigned set, const char* p, const char* end);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_eol` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L31), [`cf_text_blanks` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L38).
-
-The first break at or after p, or end.
-
-```c
-CF_API size_t cf_text_trim(const char* p, size_t n, const char** out);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_trim` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L48).
-
-Trim space, TAB and CR at both ends as INI and dotenv do.
-
-```c
-CF_API void cf_text_track_init(cf_text_track* t, const char* start);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_track_init` (lib/text/src/track.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/track.c#L7).
-
-```c
-CF_API void cf_text_track_line(cf_text_track* t, const char* after);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_track_line` (lib/text/src/track.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/track.c#L12).
-
-A line ends. The next starts at after.
-
-```c
-CF_API unsigned int cf_text_track_col(const cf_text_track* t, const char* at);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_track_col` (lib/text/src/track.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/track.c#L17).
-
-The 1-based column in bytes.
-
-```c
-CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp, const char* end, const char** bad);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_skip` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L123).
-
-Past blanks, comments and line breaks, counting each break in t.
-On refusal, bad and pp point at the refused byte or the end of an
-unclosed comment. On success, bad is untouched.
-
-```c
-CF_API int cf_text_comment(const cf_text_syntax* sy, const char** pp, const char* end, const char** bad);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_comment` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L67).
-
-One '#' comment at pp, to its line's end. The TOML rule consumes a
-CR before LF and checks the comment body.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_text_fail(cf_error* err, cf_code code, const char* file, unsigned int line, unsigned int col, int reason, const char* fmt, ...);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_fail` (lib/text/src/fail.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/fail.c#L34).
-
-Sets err with no key, file as source, and "file:line:col: body".
-With col 0 the message is "file:line: body". line is at least 1.
-fmt uses cf_fmt's conversions, including %S. Returns CF_FALSE.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_text_fail_at(cf_error* err, cf_code code, const char* file, unsigned int line, unsigned int col, size_t offset, int reason, const char* fmt, ...);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_fail_at` (lib/text/src/fail.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/fail.c#L13).
-
-As cf_text_fail, and the byte offset of the cause in the input, from 0
-((size_t)-1 when the caller has none): what cf_error_place_at stores.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_text_is_ecma_space(cf_u32 cp);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_is_ecma_space` (lib/text/src/space.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/space.c#L59).
-
-The ECMAScript 5.1 whitespace and line terminators beyond the basic
-ASCII spaces and CR/LF, including VT, FF, U+2028 and U+2029.
-
-```c
-CF_API size_t cf_text_seed(const void* where);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_seed` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L23).
-
-The seed the readers' name tables use: made of two addresses, `where`
-and a local's, and never 0.
-
-```c
-CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_hash` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L34).
-
-FNV-1a of n bytes from seed, in a size_t. The same in 32 bits agrees
-with its low 32 bits, so a bucket chosen by the low bits is the same.
-
-```c
-CF_API void cf_text_place(const char* p, size_t at, unsigned unit, cf_u32* line, cf_u32* col);
-```
-
-Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
-
-Implementation: [`cf_text_place` (lib/text/src/place.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/place.c#L16).
-
-The line and column, both from 1, of the byte at offset `at` of p, in the
-original's units (D-108): bytes for `unit` 1, two-byte code units for
-CF_ENCODING_UTF16LE or CF_ENCODING_UTF16BE, a line ending at each LF
-unit. For a refusal of bytes that are not UTF-8 (A-5) and of a byte with
-no character in the encoding named (A-4).
-
-## cf_value.h
-
-cf_value.h - the value model.
-
-Five types. Structure is a naming convention on the key, never a
-shape in the data: see the Value Model section of the design. That
-decision is what keeps a C implementation reasonable, because there
-is no recursive value and therefore no ownership graph.
-
-```c
-CF_API const char* cf_type_name(cf_type t);
-```
-
-Implementation: [`cf_type_name` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L12).
-
-Guarantee: nothrow.
-
-```c
-CF_API const char* cf_type_json_name(cf_type t);
-```
-
-Implementation: [`cf_type_json_name` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L31).
-
-JSON Schema spells the same types differently; the report and the
-schema generator both need that spelling. Two names, one list.
-Guarantee: nothrow.
-
-```c
-CF_API void cf_value_null(cf_value* v);
-```
-
-Implementation: [`cf_value_null` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L48).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_value_bool(cf_value* v, cf_bool b);
-```
-
-Implementation: [`cf_value_bool` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L53).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_value_int(cf_value* v, cf_i64 i);
-```
-
-Implementation: [`cf_value_int` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L58).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_value_real(cf_value* v, double r);
-```
-
-Implementation: [`cf_value_real` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L64).
-
-Guarantee: nothrow.
-
-```c
-CF_API void cf_value_text(cf_value* v, const char* p, size_t n);
-```
-
-Implementation: [`cf_value_text` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L70).
-
-Guarantee: nothrow. The text is referenced, not copied.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_value_from_text(cf_type t, const char* s, size_t n, cf_value* out);
-```
-
-Implementation: [`cf_value_from_text` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L76).
-
-Convert text to the requested type. Returns CF_FALSE when the text
-does not denote a value of that type; the caller then reports a
-conversion failure naming the parameter and the source, which is
-the only place conversion errors are allowed to appear.
-Guarantee: strong. `out` is written only when the text denotes the type.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_value_infer(const char* s, size_t n, cf_value* out);
-```
-
-Implementation: [`cf_value_infer` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L130).
-
-Infer a type from text. Used only where no definition exists, and
-deliberately timid: see decision D-24.
-Guarantee: strong. `out` is written only on success.
-
-```c
-CF_API size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap);
-```
-
-Implementation: [`cf_value_to_text` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L151).
-
-Canonical text form. Identical on every platform, which is what
-makes the determinism hash and the golden fixtures meaningful.
-Returns the length written, or 0 when cap is too small.
-Guarantee: nothrow. When `cap` is too small, `buf` is left an empty string and the
-length is 0.
-
-```c
-CF_API int cf_value_cmp(const cf_value* a, const cf_value* b);
-```
-
-Implementation: [`cf_value_cmp` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L208).
-
-Guarantee: nothrow.
-
-```c
-CF_NODISCARD CF_API cf_bool cf_value_equal(const cf_value* a, const cf_value* b);
-```
-
-Implementation: [`cf_value_equal` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L241).
-
-Guarantee: strong. A pure comparison; it changes nothing.
-
-## cf_version.h
-
-cf_version.h - one place the version exists.
-
-A version that lives in two places is a version that disagrees with
-itself. These three macros are the only place it is written by hand:
-CMake reads them before project(), the Conan recipe reads them, and
-the one copy that cannot read anything - the vcpkg manifest - is
-rewritten with this file by `cmake -DTO=x.y.z -P scripts/release/version.cmake`
-and checked against it by gate.version, as is the CHANGELOG's newest
-section. A release is the tag vX.Y.Z on a commit where these say
-X.Y.Z; the release workflow refuses any other.
-
-Compatibility, restated from the design:
-
-    0.x   nothing is promised; the C interface is not frozen
-    1.0   the C interface freezes and semantic versioning begins
-
-After 1.0 the C interface is additive only: no signature changes, no
-struct layout changes. Descriptor structs carry a size field so that
-fields can be added without either.
-
-```c
-CF_API const char* cf_version(void);
-CF_API int cf_version_number(void);
-```
-
-Implementation: [`cf_version` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L13), [`cf_version_number` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L17).
-
-The version the library was *compiled* as, which is not necessarily
-the header the caller compiled against. A program that links a shared
-build can compare the two and say so, which is the only way that
-mismatch is ever noticed before it misbehaves.
-Guarantee: nothrow. Static text and a number; nothing is allocated.
-
-```c
-CF_NODISCARD CF_API const char* cf_build_id(void);
-```
-
-Implementation: [`cf_build_id` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L31).
-
-The commit the library was built from, as git abbreviates it -
-"20d0f4b" - with "-dirty" when the tree had uncommitted changes, or ""
-when the build could not know (no git, or a copy that is neither a
-checkout nor a git archive). Build metadata, not part of the version:
-two builds of 0.2.0 compare equal by cf_version_number() and can still
-be told apart by this. Never NULL. Set at build time, not configure
-time, so it follows a checkout without reconfiguring; a build without
-CMake can pass -DCF_BUILD_ID="\"...\"".
-Guarantee: strong. A pure query of a constant (a nothrow function cannot be
-CF_NODISCARD, so the word is strong); nothing changes.
-
-```c
-CF_NODISCARD CF_API const char* cf_build_profile(void);
-```
-
-Implementation: [`cf_build_profile` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L35).
-
-The build profile this library was built with (D-105): "default",
-"minimal", "file:acme", or "unspecified" for a build of the sources
-that named none. Never NULL.
-Guarantee: strong. As cf_build_id.
-
-```c
-CF_API size_t cf_feature_count(void);
-CF_API const char* cf_feature_at(size_t i);
-CF_API cf_bool cf_has_feature(const char* name);
-```
-
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L116), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L120), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L147).
-
-What this build can do, as a NUL-terminated list: "ini", "json",
-"real", and so on. Recorded in the provenance report as well, so a
-report from a restricted build is distinguishable from a full one.
-"lists" means the sized definition supports scalar lists, their
-flat-source forms and append merging; it is present in every build
-that implements them, including a minimal build.
-Guarantee: nothrow. Reads a constant table; cf_feature_at gives NULL past the
-end and cf_has_feature false for a NULL name.
-
-```c
-CF_API size_t cf_build_limit(const char* name);
-```
-
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L128).
-
-A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
-"message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"
-(CF_MAX_DEPTH); 0 for a name it does not know. The first three size
-cf_error's buffers, so they are part of a build's ABI (D-45): a
-program, or a binding that mirrors cf_error, compiled against other
-limits must not trust the layout, and this is how it can tell.
-Guarantee: nothrow. 0 for a NULL or unknown name.
-
+YЄзЉx-®йЬjЧќўлiєЪ+Љ§j[h‘йЬўйнЧNыг”иµ©hєЪn¶X§zНHИTH™Y™\™[ЩB‚‘Щ[™\]Yњ›ЫHHX›XИXY\њИћHШЬљ\ЛЩЩ[™\]KШ\\™Y‹ЫXZЩX[™ЪXЪЩYYШZ[њЭ[HћHШ]K\\™Y€Y]HЫЫ[Y[ќ[€BљXY\‹[€ќ[€HШЬљ\€]™\ћHќ[Э[Ы€\И\ЭYЪ]BЫЫ[Y[ќЬљ][€X›Э™H][™\€HЩXЭ[Ы€Щ€HXY\€]\Вљ[ЋИH\\И\™H[€HXY\њИ[\Щ[™\Л€[\[Y[ќ][Ы€[љЬВ›Ь[€HЫЭ\ЩHЫ€XZ[Ъ]]›Ь›H\љX[ќИ\ЭYЩЩ]\‹‚‚€ИИЪ]Kћ›ЫZ\Щ\В‚•™YHY\њЛ€
+Љ”›ЫZ\ЩY
+ЉЋ€]™\ћHќ[Э[Ы€›ЭX\љЩYЭ\ќЪ\ЩB™[ЭОИЩ[X[ќXИ™\њЪ[Ыљ[™ИЫИ]
+MMЉHHЪ][€KћH›ЩЬ[BќZ[YШZ[њЭ[€X\›Y\€™[X\ЩH[љЬИ[™ќ[њИYШZ[њЭH]\‚›Ы™K€
+Љ‘^\љ[Y[ќ[
+ЉЋ€X\љЩYЫЛЪ]H™[X\ЩH]Ш[YH[ЋВ™^ЬќY[™Э]ЪYHH›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩKќЪXЪXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]
+NJK€
+Љ’[ќ\›[
+ЉЋ€X\љЩYњЫОИXЫ\™YЫ›HЪ\™HС—ТS•T“ђSРTX\ИKHXњ\ћIЬИЭЫ‚ќZ[ШЭЬ‰ЬИ[™H\ЭЙИ
+MLKN
+NИњ™YHИЪ[™ЩH[€[ћBњ™[X\ЩK€H›YЬИHYљ[љ][Ы€ZЩ\И\™Hљ]ИLMH[™HЫЭ\ЩIЬВљ]ИM€[™\И[€[љЫ›ЭЫ€љ]\И™Yќ\ЩYћH[YK‚‚ђHЭќXЭHШ[\€љ[И[™HXњ\ћH™XYИHЩ—Щ\њ›ЬЩ—ЩYЩ—Ы]™WЫЬ[ЫњШЩ—Ы]™WЬЭ]\ШЩ—ЫЩЧЩ]™[ќЩ—Ь™\ЬќЪ[™›Ш[™ШЭЬ‰ЬИЩ—ЩШЭЬ—ЩШ]XH™YЪ[њИЪ]Ъ^™XЫИKћШ[€\[™HY[X™\€
+MLJN€Э\ќњ›ЫBС—СT”“Ф—ТS’UЩ—ЩY—Ъ[љ]С—УU‘WУФSУ”ЧТS’UС—Ф‘TФ•ТS‘“ЧТS’UЬ€С—СРХФ—СРUWТS’UЬ€Щ]Ъ^™XВЪ^™[ЩHЭќXЭ€Z\€Y[X™\њИ\™H[€HXY\њЛ‚‚’[€МLH[™]\€ЫЫ™љYЩ›Ь™ЩKљ[ЫИ\ИЩ—ЩЩ]
+Щ™ЛЩ^K	›Э]
+XHXXЬ›И\YћHЭ]H[ќЫ™ШЫ™ИЫ™ШР›ЫЫЫЫњЭЪ\Љ[™ЭX›XЪ\™HС—ХТUФ‘PS\ИЫ€H]Ш[ВќHX]Ъ[™ИЩ—ЩЩ]К™[ЭОИККИ\ИЩ][њЭXY‚‚ЉЉ•HЩ\љX[^][Ы€Xњ\ћJЉ‹ЫЫ™љYЩ›Ь™ЩWЬЩ\љX[^™X\ИXYHЩ‚ќHXY\њИЩ—ЬЬќљЩ—Щ\њ›Ь‹љЩ—Ыќ[Y\љXЛљЩ—Э[YKљЩ—Ш[ШЛљЩ—Ь]›Ь›WЩљ[KљЩ—ЬЩ\љX[^™Kљ[™Щ—ЬЩ\љX[^™WЭ™\њЪ[Ы‹љ[™ЫИZ\€ќ[Э[ЫњИИHШ[YH™YBќY\њОИXЫЫ™љYЩ›Ь™ЩXШ\њљY\И]™\ћHЫ™HЩ€[KЫИH›ЩЬ[H[љЬВ›Ы™HXњ\ћHЬ€HЭ\‹™]™\€›Э‚‚‘]™\ћH\њ›Ь€Ш\њљY\ИЫ™HЩ€\ЩHЫЩ\ЛЭX›Hњ›ЫHKЊВЩ—ШЫЩWЫ[YX[™Щ—ШЫЩWЩ\ШЬљ\[ЫЪ]™HH\ЭЫИЫЫ[[њЛ‚‚џЫЩH[YHYX[љ[™ИџKKKHKKKHKKKKKKHџС—УТШЪШ›И\њ›Ь€џС—СWТСVXЩ^XX[›Ь›YYЬ€[љЫ›ЭЫ€Щ^HџС—СWСQ’S’USУYљ[љ][ЫHYљ[љ][Ы€ЫЫќYXЭИ]Щ[€џС—СWРУУ•‘T•ЫЫќ™\ќ^Щ\И›Э[›ЭH]\HџС—СWХђSQUX[Y]XЭ]ЪYHH[™ЩKЬ€›Э\›Z]YџС—СWФ‘TURT‘Q™\]Z\™YH™\]Z\™Y\[Y]\€\И›И[YHџС—СWФУХTђСXЫЭ\ЩXHЫЭ\ЩHЫЭ[›Э™H™XYџС—СWРРTP’SUXШ\Xљ[]XHЫЭ\ЩHШ[››ЭИЪ]Ш\И\ЪЩYџС—СWФУPЦXЫXЮXЫXЮHЫЫ™›XЭџС—СWУQSSФ–XY[[ЬћX[ШШ][Ы€™Yќ\ЩYЬ€\™[Hќ[џС—СWР•TЦXќ\ЮX[›Э\€Ьљ]\€ЫИ]ИћHYШZ[€‚‘ШЭ[Y[ќ™Yќ\Ш[И[ЫИШ\њћHH™X\ЫЫ€[™Ъ\™HЫ›ЭЫ‹H[™H[™ЫЫ[[‹‚‚џ™X\ЫЫ€[YHYX[љ[™ИџKKKKKHKKKHKKKKKKHџС—Ф‘PTУУ—У“У‘X›Ы™X›ИШЭ[Y[ќ™Yќ\Ш[џС—Ф‘PTУУ—ФЦS•VЮ[ќ^Hћ]\Ињ™XZИH›Ь›X]	ЬИЬ[[X\€џС—Ф‘PTУУ—ХUЋ]‹Nћ]\И]\™H›ЭU‹NџС—Ф‘PTУУ—СSђУСS‘Ш[ЫЩ[™Ш[ќ[YЬ€[\XШX›HЫЭ\ЩH[ЫЩ[™ИџС—Ф‘PTУУ—Х•SђРUQќ[Ш]YH[њ][™И[њЪYHHЫЫњЭќXЭџС—Ф‘PTУУ—ХђRSS‘ШZ[[™Ш^Ь€ћ]\ИYќ\€HШЭ[Y[ќџС—Ф‘PTУУ—СSTX[\X›ИШЭ[Y[ќЪ\™HЫ™H\И™\]Z\™YџС—Ф‘PTУУ—ХФУU‘SЬ[]™[HШЭ[Y[ќ\И›ЭHX›H]]ИЬџС—Ф‘PTУУ—СT\™\Э[™ИY\\€[€С—УPVСTџС—Ф‘PTУУ—ХУЧУУ‘ШЫЛ[Ы™ШHЩ^KЭљ[™Л[YHЬ€[™ЭЭ™\€HXњ\ћH[Z]џС—Ф‘PTУУ—Р•QСUќYЩ]HШЭ[Y[ќЭ™\€H™XY\‰ЬИЪ^™HќYЩ]џС—Ф‘PTУУ—СTРРTX\ШШ\XHX[›Ь›YY[љЫ›ЭЫ€Ь€[ќ[Y\ШШ\HџС—Ф‘PTУУ—РУУ•“УЫЫќ›ЫXЪ\XЭ\HЫЫќ›ЫЪ\XЭ\€Ъ\™HH›Ь›X]›ЬљYИ]џС—Ф‘PTУУ—У•SP‘Tќ[X™\HX[›Ь›YYќ[X™\‹]HЬ€[YHџС—Ф‘PTУУ—У•SP‘T—ФђS‘СXќ[X™\‹\[™ЩXHќ[X™\€HXњ\ћIЬИ\\ИШ[››ЭЫџС—Ф‘PTУУ—СTPРUWТСVX\XШ]KZЩ^XHЩ^KX›HЬ€]љXќ]HYљ[™YЪXЩHџС—Ф‘PTУУ—ТСVXЩ^XH[YHЬ€[YH]Ш[››Э™HHЩ^HџС—Ф‘PTУУ—ФХ•PХT‘XЭќXЭ\™XHЪ\HHЩ^HЬXЩHШ[››ЭЫџС—Ф‘PTУУ—ХS”ХTФ•Q[њЭ\ЬќYHЫЫњЭќXЭ\ИXњ\ћHЩ\И›Э™XYџС—Ф‘PTУУ—ФХФђQСXЭЬYЩXHЫЫњЭ[Y\€Ь€]ИЫЬљЬЬXЩH™Yќ\ЩYџС—Ф‘PTУУ—СV‘TФТSУ^™\ЬЪ[Ы[€^™\ЬЪ[Ы€]Ш[››Э™H][X]Y‚‹HШЫЫ™љYЩ›Ь™ЩKљJШЫЫ™љYЩ›Ь™ЩZ
+HHL‚‹HШЩ—Ш[ШЛљJШЩ—Ш[ШЪ
+HHL‚‹HШЩ—ЩYљ[™KљJШЩ—ЩYљ[™Z
+HHЋB‹HШЩ—ЩШЭЬ‹љJШЩ—ЩШЭЬљ
+HHЋ‹HШЩ—ЩY]љJШЩ—ЩY]
+HHB‹HШЩ—Щ[Z]љJШЩ—Щ[Z]
+HH‚‹HШЩ—Щ[ЫЩ[™ЛљJШЩ—Щ[ЫЩ[™Ъ
+HH‹HШЩ—Щ[ќћKљJШЩ—Щ[ќћZ
+HHM‹HШЩ—Щ\њ›Ь‹љJШЩ—Щ\њ›Ьљ
+HHLВ‹HШЩ—Щ^Z[‹љJШЩ—Щ^Z[љ
+HH‹HШЩ—Щљ[KљJШЩ—Щљ[Z
+HHВ‹HШЩ—Щ›][‹љJШЩ—Щ›][љ
+HHL‹HШЩ—Ъ[XYЩKљJШЩ—Ъ[XYЩZ
+HHL‹HШЩ—Ъ]\]KљJШЩ—Ъ]\]Z
+HHB‹HШЩ—ЪЩ^\ЬXЩKљJШЩ—ЪЩ^\ЬXЩZ
+HHНВ‹HШЩ—Ы]™KљJШЩ—Ы]™Z
+HHN‹HШЩ—ЫШЪЛљJШЩ—ЫШЪЪ
+HH‚‹HШЩ—ЫЩЛљJШЩ—ЫЩЪ
+HHB‹HШЩ—Ыќ[Y\љXЛљJШЩ—Ыќ[Y\љXЪ
+HHMB‹HШЩ—Ь]›Ь›KљJШЩ—Ь]›Ь›Z
+HHМB‹HШЩ—Ь]›Ь›WЩљ[KљJШЩ—Ь]›Ь›WЩљ[Z
+HHL‹HШЩ—ЬЬќљJШЩ—ЬЬќ
+HHL‚‹HШЩ—Ь™\ЬќљJШЩ—Ь™\Ьќ
+HHВ‹HШЩ—ЬЩ\љX[^™KљJШЩ—ЬЩ\љX[^™Z
+HHНB‹HШЩ—ЬЩ\љX[^™WЭ™\њЪ[Ы‹љJШЩ—ЬЩ\љX[^™WЭ™\њЪ[Ыљ
+HH‚‹HШЩ—ЬЫЭ\ЩKљJШЩ—ЬЫЭ\ЩZ
+HHОB‹HШЩ—Э^љJШЩ—Э^
+HHЌB‹HШЩ—Э[YKљJШЩ—Э[YZ
+HHL‚‹HШЩ—Э™\њЪ[Ы‹љJШЩ—Э™\њЪ[Ыљ
+HH‚€ИИЫЫ™љYЩ›Ь™ЩKљ‚ЫЫ™љYЩ›Ь™ЩKљHHX›XИ[ќ\™XЩK‚‚“Ы™H[ЫYK€]™\ћ][™И™[ЭИ\И™XXЪX›Hњ›ЫH\™K[™›Э[™ВX›Э™HY\€\ИИ™HX\›™YИ\ЩHY\€‚‚€Щ—Щ\њ›Ь€\њ€HС—СT”“Ф—ТS’UВ€Щ—ШЫЫ™љYК€Щ™ОВ€Щ—ЪMЌЬќВ‚€Щ™ИHЩ—Ш\
+›^X\‹\™ШЛ\™Э‹	™\њЉNВ€Y€
+Щ™ИOH•S
+HИњ]К\њ‹›Y\ЬШYЩKЭ\њЉNИ™]\›€NИB€ЬќHЩ—ЩЩ]Ъ[ќ
+Щ™ЛњЩ\ќ™\‹њЬќ‹
+NВ€Щ—ШЫЫ™љYЧЩњ™YJЩ™КNВ‚€ИИИY\€‚•HЫЫќ™[ќ[Ы[ЫЭ\Щ\И[™HЫЫќ™[ќ[Ы[™XЩY[ЩH›Ь€H[YY\XШ][ЫЋ‚‚€ЫЫ[X[™[™H€[ќљ\›Ы›Y[ќ
+ђSQWКH€ќZ[Z[€Y][‚Щ—Ш\™XYИ›Иљ[K€›Ь€љ[\ЛЭ\ќњ›ЫHЩ—Ш\ШќZ[\‹ЪXЪљЫИHШ[YHЫИЫЭ\Щ\Л[™YЩ—ШќZ[\—Щљ[H]ђС—ФђS’ЧХTСT—С’SHЬ€С—ФђS’ЧФЦTЧС’SKЬ€Ш[Щ—ШќZ[\—Ш\Щљ[\ЛќЪXЪ™XYИH]›Ь›IЬИXЩ\Л€›ЭZЩHHЫЫ[X[™[™H\В•U‹N€™Z]\€^[™И™\ЬЫњЩHљ[\И
+љ[JN€[€\™Э[Y[ќ]Э\ќВќЪ]\И[€Ь™[\ћH\™Э[Y[ќЫИ[€[ќќ\ЭYЫ™HШ[››Э[љ™XЭ›Ь[ЫњИЬ€[ЪXЪљ[\И^\Э€^[њЪ[Ы€\ИЬZ[‹Ы€HќZ[\Ћ‚Щ—ШќZ[\—Ь™\ЬЫњЩWЩљ[\Л‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЫ™љYК€Щ—Ш\
+ЫЫњЭЪ\Љ€[YK[ќ\™ШЛЪ\Љ€ЫЫњЭ
+€\™Э‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЊЌЊ
+K‚‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™ИЩ€HШ[\‰ЬИЪ[™Щ\ОИ•SЪ]\њЩ]Ъ[€›ВЫЫ™љYЭ\][Ы€Ш[€™HXYK‚‚€ИИИY\€H[™‚‚•HќZ[\€ЭЫњИ[€\™[NИHЫЫ™љYЭ\][Ы€[љ\љ]И]€HќZ[\‚љ\ИЫЫњЭ[YYћHЩ—ШќZ[\—ШЬ™X]HЪ]\€]ЭXШЩYYИЬ€Z[ЛЫВќ\™H\И^XЭHЫ™HШ^HИ™[X\ЩH][™›И]]XZЬЛ‚ђX[™Ыљ[™ИЫ™HЪ]Э]Ь™X][™И\ИЩ—ШќZ[\—ШX›Ьќ‚‚•H\‹XШ[\њ›Ь€\ИY™\њ™Y]\€[€™]\›™Y€HYљ[љ][Ы‚›ШЪИ™XYИ\ИH›ШЪЛ[™Hљ\њЭZ[\™H\И™\ЬќYЫЩHћBЩ—ШќZ[\—ШЬ™X]K€Y[™ИHЪXЪИYќ\€]™\ћH[™HЫЭ[™HBЩ\™[[ЫћH\И\ЪYЫ€^\ЭИИ™[[Э™K‚‚ВђС—У“СTРРT‘С—РTHЩ—ШќZ[\Љ€Щ—ШќZ[
+ЫЫњЭЩ—Ш[ШШ]ЬЉ€[ШКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЌМКK‚‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™И^\ЭИИЪ[™ЩNИ•SЪ[€H[ШШ]Ь€Z[Л‚‚ВђС—У“СTРРT‘С—РTHЩ—ШќZ[\Љ€Щ—ШќZ[Ъ[ЉЩ—Ш\™[J€\™[JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[Ъ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЌНКK‚‚ђќZ[[њЪYHHќY™™\€HШ[\€ЭЫњЛ‚‚•\И\ИHњ™Y\Э[™[™И][™]Ш\ИZ\ЬЪ[™О€Щ—Ш\™[WЩљ^Y™^\ЭY[™›Э[™И[€HќZ[\€XШЩ\Y[€\™[KЫИHЫZ[Bќ]H\™Щ]Ъ]›ИX\Ш[€[™Э™\€HќY™™\€Y›ИШ^HИ™BќќYK€›Э[™ћHЬљ][™ИH\Э›Ь€]‚‚•H\™[H\И›Ьњ›ЭЩY›ЭЭЫ™Y€Щ—ШЫЫ™љYЧЩњ™YH™[X\Щ\ИBЫЫ™љYЭ\][Ы‰ЬИЫЫ€][™™]™\€њ™Y\ИHШ[\‰ЬИќY™™\‹‚‘]™\ћ][™ИHЫЫ™љYЭ\][Ы€Ъ[ќИ]]™\И[€]ќY™™\‹ЫИ]љ\ИИЭ]]™HHЫЫ™љYЭ\][Ы€HЪXЪЫ€H\™Щ]\И^\ЭВ™›Ь€\ИHЭ]XИ\њ^K[™Э]]™\И]™\ћ][™Л‚€ЭX\[ќYN€Э›Ы™Л€›Э[™И^\ЭИИЪ[™ЩNИ•SЪ[€H\™[HШ[››ЭЫHќZ[\‹€[™H\™[H\И[€\И]Ш\Л‚‚ВђС—У“СTРРT‘С—РTHЩ—ШќZ[\Љ€Щ—Ш\ШќZ[\ЉЫЫњЭЪ\Љ€[YK[ќ\™ШЛЪ\Љ€ЫЫњЭ
+€\™ЭЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\ШќZ[\
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМLКK‚‚Щ—Ш\	ЬИќZ[\‹™Y›Ь™HЬ™X]N€HЫЫ[X[™[™H
+С—ФђS’ЧРУJH[™ќHђSQWИ[ќљ\›Ы›Y[ќ
+С—ФђS’ЧСS•ЉK›Ь€Y[™Иљ[\И[™Yљ[љ][ЫњВќЛ‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™И^\ЭИИЪ[™ЩNИ•SЪ[€›ИќZ[\€Ш[€™HXYK€BњЫЭ\ЩH]Ш[››Э™HYY\И[›Ь€Щ—ШќZ[\—ШЬ™X]K‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ь™\ЬЫњЩWЩљ[\КЩ—ШќZ[\Љ€ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ь™\ЬЫњЩWЩљ[\Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУНN
+K‚‚•\›њИ™\ЬЫњЩHљ[\ИЫ€›Ь€HќZ[\€XYHћHЩ—Ш\ШќZ[\€
+KЌJN‚[€\™Э[Y[ќ]\Э\™Э–МH
+[™™Y›Ь™HHKX
+H\И™\XЩYћHB›[™\ИЩ€]љ[KЫ™H\™Э[Y[ќ\€[™H
+Щ—ШЫWЩ^[™
+K€Щ™€ћB™Y][™XШ]\ЩHHЫЫ[X[™[™HX^HШ\њћH\™Э[Y[ќИH›ЩЬ[HЩ\В››Эќ\Э‚‚ђШ[]™Y›Ь™HЩ—ШќZ[\—ШЬ™X]K€H™\ЬЫњЩHљ[H]Ш[››Э™H™XY™Z[ИHќZ[\‹[™Щ—ШќZ[\—ШЬ™X]H™\ЬќИ]ИHШ[]Щ[‚њ™]\›њИС—СђSСH[‹[™›Ь€HќZ[\€Ъ]›ИЫЫ[X[™[™H
+Ы™Hњ›ЫBЩ—ШќZ[
+K€Ш[[™И]ЪXЩH\И\›[\ЬЛ‚‚ђH›ЩЬ[H]™[YYЫ€HЫY][HЩ—Ш\^[™[™Иљ[HBњЭ\ќИњ›ЫHЩ—Ш\ШќZ[\‹Ш[И\Л[™[€Щ—ШќZ[\—ШЬ™X]K‚Щ—Ш\]Щ[€™]™\€^[™Л‚€ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[YИH™\ЬЫњЩHљ[H]Ш[››Э™H™XY\И[€›Ь€Щ—ШќZ[\—ШЬ™X]K€С—СђSСHЪ]›Э[™И[›Ь€H•SќZ[\€Ь€Ы™HЪ]›В€ЫЫ[X[™[™K‚‚ВђС—СVT’SQS•S
+‹JHЩ—Ш›ЫЫЩ—ШќZ[\—Ш\Щљ[\КЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YKЫЫњЭЪ\Љ€›Ь›X]
+NВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ш\Щљ[\Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLJK‚‚ђYИH›ЩЬ[IЬИљ[\Ињ›ЫHЪ\™H]И]›Ь›HЩY\И[H
+‹ЊKLLЌ
+K\В›Ь™[\ћHЬ[Ы[љ[HЫЭ\Щ\ЛXXЪ[YYћH]И]ЫИ]H]›ЫЪЩY][™[\H\И[€Щ—Ъ[њЬXЭ[™H™\Ьќ€[YX\ИBњ›ЩЬ[IЬИ\™XЭЬћH[YN€HИЌЩ€KV€K^€NH€ИH›Э‹€€Ь€‹‹€ЋВ›Ь›X]\ИH[YHHЫЩXИЩ€\ИќZ[Ы›ЭЬЛ[™H^[њЪ[ЫЋ€B™љ[H\ИЫЫ™љYЛ‰›Щ›Ь›X]‹€H[ќљ\›Ы›Y[ќ\ИHќZ[\‰ЬИ
+HЫ™BЩ—ШќZ[\—Щ[ќ€Ш\ИЪ]™[‹[ЩHH›ШЩ\ЬЙЬКK‚‚€ФТVЮ\Э[N€XXЪЩ€Hљ\њЭ™YHXњЫЫ]H[ќљY\ИЩ‚€	ЧРУУ‘’QЧСT”Л[ЩHЩ]ОИ\Щ\Ћ€	ЧРУУ‘’QЧТУQK[ЩB€	УQKЛЫЫ™љYВ€Ъ[™ЭЬИ	T“СФђSQUIH[™	PTUIB€XXУФИУXњ\ћKР\XШ][Ы€Э\Ьќ[™‹УXњ\ћKР\XШ][Ы€Э\Ьќ‚ќ[™\€	›Ш\ЩO‹Й›Ы[YO‹О€ЫЫ™љYЛ‰›Щ›Ь›X]‹[™›Ь€HЮ\Э[H\ЩHЫЫ™‹™Л€Bќ[YH]\И›Э[€XњЫЫ]H]\ИYЫ›Ь™Y€HЛ]Ю\Э[Hљ[H\Вњ[љИС—ФђS’ЧФЦTЧС’SH
+ИЪЛ]ИЫЫ™‹™С—ФђS’ЧФЦTЧС“ФS€
+ИЪОИBќ\Щ\‰ЬИљ[H\ИС—ФђS’ЧХTСT—С’SK€H›ЩЬ[H]YИЫЭ\Щ\ИЩ€]ИЭЫ‚™]ЩY[€Ћ[™Н€Ъ\™\И][™€Щ—Ш\\И[Ъ[™ЩY‚‘ЭX\[ќYN€\ЪXЛ€H™Yќ\ЩY[YHЬ€›Ь›X]Z[ИHќZ[\€
+С—СWФУPЦJKќЪXЪЩ—ШќZ[\—ШЬ™X]H™\ЬќОИС—СђSСH›Ь€H•SЬ€Z[YќZ[\‹‚‚ВђС—СVT’SQS•S
+‹JHЫЫњЭЪ\Љ€Щ—Ь›Щљ[JЫЫњЭЩ—ШЫЫ™љYК€КNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Ь›Щљ[X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМОJK‚‚•HЫЫ™љYЭ\][Ы€›Щљ[HH›ЩЬ[H[€[™\€
+LLЊ
+N€H^Щ^B›Щљ[XЪ]™[€\ИK\›Щљ[HђSQXK\›Щљ[OSђSQXЬ€	›Ф‘Q’V”“С’SXќЪ[€Щ—ШќZ[\—Ш\Щљ[\ИШ\ИШ[YЪXЪ[€[ЫИ™XYВЫЫ™љYЛ‰›Ь›Щљ[O‹‰›Щ›Ь›X]€™\ЪYHXXЪ\ЩHљ[K[љЩYќ\ЭX›Э™H]
+Bќ\Щ\‰ЬИ]С—ФђS’ЧХTСT—Ф“С’SKHЮ\Э[IЬИ]ЋH
+ИЪКK€H[YH\ИHИМ‚ћ]\ИЩ€]\њЛYЪ]Л	ЧЙИ[™	ЛIОИ[›Э\€^Z[ИHќZ[\‚ЉС—СWФУPЦJK€H™\Ьќ	ЬИ›Щљ[X\И\И[›\ЬИHШ[\‰ЬВЩ—Ь™\ЬќЪ[™›И[Y\ИЫ™K€•S›Ь€›Ы™HЬ€H•SШИЭЫ™YћHШ‚‘ЭX\[ќYN€›Э›ЭЛ€H™XYИHЪ[ќ\€]™\И\ИЫ™И\ИШ‚‚ВђС—РTH›ЪYЩ—ШќZ[\—ШX›Ьќ
+Щ—ШќZ[\Љ€ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ШX›Ьќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋ
+K‚‚‘њ™Y\ИHќZ[\€]Ъ[›Э™HЬ™X]YИHЩ—ШќZ[Ъ[€\™[H\ИBШ[\‰ЬИ[™\ИYќ[Ы™K‚‘ЭX\[ќYN€›Э›ЭЛ€H•SќZ[\€\ИXШЩ\YИHќZ[\€\ИЫЫњЭ[YY‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЫY[[ЬћJЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЩ—ЬZ\Љ€Z\њЛЪ^™WЭЫЭ[ќ
+NВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Щ[ќЉЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€™Yљ^Ъ\Љ€ЫЫњЭ
+€[ќљ\›Ы›Y[ќ
+NВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ШЫJЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛ[ќ\™ШЛЪ\Љ€ЫЫњЭ
+€\™ЭЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЫY[[ЬћX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЊJKШЩ—ШќZ[\—Щ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЊMJKШЩ—ШќZ[\—ШЫX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЊЌКK‚‚•HZ\њЛH[ќљ\›Ы›Y[ќ[™HЫЫ[X[™[™H\™H›Ьњ›ЭЩY€BќZ[\€ЩY\ИHЪ[ќ\‹›ЭHЫЬK[™™XYИ]Ъ[‚Щ—ШќZ[\—ШЬ™X]Hќ[њЛЫИЪ]]Ъ[ќИ]\ИИЭ^H[Y[ќ[ќ]™]\›њИH[€\™Э[Y[ќ™XЭЬ€љ[Y[€[€[›™\€›ШЪИ\ИЫЫ™HћBќ[‹€Ъ]HЫЫ™љYЭ\][Ы€ЫИ\И]ИЭЫ€ЫЬKЫИ›Ы™HЩ€Bќ™YH\ИИЭ]]™H]€H[YH[™H™Yљ^\™HЫЬYY]ЫЩK‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Щљ[JЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€]ЫЫњЭЪ\Љ€›Ь›X][њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Щљ[X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМN
+K‚‚•H›Ь›X]\ИHЫ™H[YY[ЩHH^[њЪ[Ы‰ЬЛ[ЩHHЪ[€H[YB™Ъ]™\И›Ы™HHHЫ™HHЫЫќ[ќ\›њИЭ]И™H
+MМОИЩ—ШЫЩXЧЩ]XЭњШ^\ИЭКK€H[YIЬИ›Ь›X]]Ш[››Э™XYHљ[H\И[€\њ›Ь€]YИH›Ь›X]HЫЫќ[ќЫЪЬИZЩK\ИH[ќ€Hљ[HЪЬЩH›Ь›X]ќ\ИќZ[YќЭ]\И[€\њ›Ь€]Ш^\ИЪXЪЬ[Ы€И\›€ЫЋВђС—УФSУђSXZЩ\ИH
+›Z\ЬЪ[™К€љ[HXШЩ\X›K[™™]™\€XZЩ\И[‚ќ[њ™XYX›HЫ™HXШЩ\X›K‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—СVT’SQS•S
+‹JH›ЪYЩ—Щљ[WЬЫЭ\ЩWЫЬ[ЫњЧЪ[љ]
+Щ—Щљ[WЬЫЭ\ЩWЫЬ[ЫњК€КNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЬЫЭ\ЩWЫЬ[ЫњЧЪ[љ]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[ЫYKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[ЫYKИУNJK‚‚‘ЭX\[ќYN€›Э›ЭЛ€H•SШ\ИYЫ›Ь™Y‚‚ВђС—У“СTРРT‘С—СVT’SQS•S
+‹JHЩ—Ш›ЫЫЩ—ШќZ[\—Щљ[WЭЪ]
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€]ЫЫњЭЩ—Щљ[WЬЫЭ\ЩWЫЬ[ЫњК€КNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Щљ[WЭЪ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУОJK‚‚ђHљ[H\ИHЫЭ\ЩKЪ]Ь[ЫњЛ€Ш•S\ИЩ—ШќZ[\—Щљ[J‹[YK[љЛ]“•S
+NИЩ—ШќZ[\—Щљ[H\И\ИШ[Э™\€HX]Ъ[™ИЬ[ЫњЛ€H]ЪЬЩH\ЭќЫИ^[њЪ[ЫњИ\™HЩћ[™H›Ь›X]	ЬИ
+\ЩћќЫ[
+H[ЫИ\›њИС—СVТSђУQKђС—СVТSTФ•[™С—СVСV€Ы‹[€Z]\€Ш[€Ъ][ЫYH[™[\ЬќЫ‹HX›H]ЫВ‰[ЫYHЋ€\ЩKќЫ[
+HЪЫHШЭ[Y[ќ
+HЬ€‰[\ЬќЋ€њЪ\™YћX[[ЛЩ€
+Bњ\ќћH‘ђИЋLJH™XYИ]ШЭ[Y[ќ]HY[X™\‰ЬИXЩKњ›ЫHHљ[IЬИЭЫ‚™\™XЭЬћH[™™[ЭИ
+›ЫЭ
+KX^Щ\Y\HЮXЫH[Ш^\И™Yќ\ЩYИHЪ[™ЩYљ[ЫYYљ[H\И›ЭXЩYћHЩ—ШЪ[™ЩY[™HШ]Ъ\њЛ€[€^[њЪ[ЫњШ]ЫX\њВђС—СVФ‘Q€\И™Yќ\ЩY
+С—СWРРTP’SUJK\И\И[€Ь[ЫњИЪ^™Xќ]Щ\И›Э™XXЪ›YЬШ
+HY[X™\€\И™XYЫ›HЪ\™HЪ^™X™XXЪ\И]
+K‚‘ЭX\[ќYN€\ЪXЛ€HZ[\™H\И[ћHHќZ[\ЋИЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]‚‚ВђС—У“СTРРT‘С—СVT’SQS•S
+‹JHЩ—Ш›ЫЫЩ—Щ^[њЪ[ЫњЧЬ\њЩJЫЫњЭЪ\Љ€^[њЪYЫ™Y
+€љ]ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Щ^[њЪ[ЫњЧЬ\њЩX
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[ЫYKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[ЫYKИУNLЉK‚‚•H^[њЪ[ЫњИH^[Y\Л\ИHљ]ИЩ€Щ—Щљ[WЬЫЭ\ЩWЫЬ[ЫњЛ™^[њЪ[ЫњО‚€љ[ЫYK[\Ьќ€\ИС—СVФ‘Q€\ИЬЩHЫИ
+™YYИ›Э[™Л[\И[ЫYB[™[\ЬќИЭЩ\Ш\ЩKЩ\\]YћHЫЫ[X\ЛЬXЩ\ИYЫ›Ь™Y
+K€[€[љЫ›ЭЫ€[YH\ВђС—СWСQ’S’USУ‹\Э[™ИH›Э\ЋИ^YИС—СVСV‹€B›Ы™HXЩHH[Y\И\™H™XY›Ь€ЫЫ™љYЩ›Ь™ЩHЩ[€ќZ[KY^[њЪ[ЫњШ[™]™\ћBљ[™[™Л‚‘ЭX\[ќYN€Э›Ы™Л€
+љ]Ш\ИЬљ][€Ы›HЫ€ЭXШЩ\ЬЛ‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЩШЭ[Y[ќ
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€ћ]\ЛЪ^™WЭ‹ЫЫњЭЪ\Љ€›Ь›X][њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЩШЭ[Y[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМКK‚‚ђHШЭ[Y[ќH›ЩЬ[HЫИ[€Y[[ЬћHH™]ЪYњ›ЫHHЩ\ќ™\‹™[X™YY[€Hљ[\ћK™XYњ›ЫHH]X\ЩHH\ИHЫЭ\ЩH
+MМКK‚›Ь›X]\И[YYЬ€•S›Ь€H[YIЬИ^[њЪ[Ы€[™[€BЫЫќ[ќ\И›Ь€Hљ[K€]ИXЩ\И[€^Z[Љ
+H\™H[YX[™B›[™K€Hћ]\И\™HЫЬYY€HќZ[\€Щ\И›Э›Ьњ›ЭИ[H\ЭќHШ[ЫИHќY™™\€њ™YYYќ\ќШ\™И\И™]™\€™XY[™HШЭ[Y[ќљ\И™XYYШZ[€Ы€]™\ћH™[ШY‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Щ[ќ—ЩШЭ[Y[ќ
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€\љXX›KЫЫњЭЪ\Љ€›Ь›X][њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Щ[ќ—ЩШЭ[Y[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУОJK‚‚ђHЪЫHШЭ[Y[ќ[€Ы™H[ќљ\›Ы›Y[ќ\љXX›H
+TРУУ‘’QПIЮИњЩ\ќ™\€Ћ‚ћИњЬќЋ€_IШ
+KЬZ[€\€\љXX›K™XY\ИHШЭ[Y[ќ\О€B™›Ь›X][YYЬ€•S›Ь€HЫЫќ[ќИXЪYH
+MМКK€H\љXX›Bљ\ИЫЪЩY\]]™\ћHШYЫИH™[ШYЩY\ИЪ]]ЫИ[‹€]ВњXЩ\И[€^Z[Љ
+H\™HH\љXX›IЬИ[YH[™H[™NИ[YX\ИBњЫЭ\ЩIЬИ
+•S€H\љXX›JK€H\љXX›H]\И›ЭЩ]\И[€\њ›Ь‹[™›Э[™ИЪ]С—УФSУђS€HЫЭ\Щ\ИЩ€Z\њИHЩ—ШќZ[\—Щ[ќ€B\™H[›Э\€[™О€\™H\И›И›Ь›X][€TФФ•N‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Щљ[WШЫЩXКЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€]ЫЫњЭЭќXЭЩ—ШЫЩXК€ЫЩXЛ[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Щљ[WШЫЩXШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЉK‚‚ђHљ[H™XYћHHЫЩXИHШ[\€Э\Y\Л›Ь€H›Ь›X]\ИXњ\ћB™Щ\И›Э]™NИЩYHЩ—ЬЫЭ\ЩWЩљ[WШЫЩXЛ€HЫЩXИ]\ЭЭ]]™HBЫЫ™љYЭ\][Ы‹‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ШЫЩXКЩ—ШќZ[\Љ€‹ЫЫњЭЭќXЭЩ—ШЫЩXК€ЫЩXКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ШЫЩXШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLLКK‚‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЫЫњЭЭќXЭЩ—ШЫЩXК€Щ—ШЫЫ™љYЧШЫЩXКЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€›Ь›X]
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЫ™љYЧШЫЩXШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLLМJK‚‚•HЫЩXИHЫЫ™љYЭ\][Ы€™XYИ[™Ьљ]\И›Ь›X]Ъ]€Ы™H]ВќZ[\€Ш\ИЪ]™[‹[ЩHHќZ[Z[€Ы™K[ЩH•S‚‘ЭX\[ќYN€›Э›ЭЛ€•SЪ[€›ИЫЩXИЩ€][YH\ИЫ›ЭЫ‹‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЩЭ[ќЉЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€]ЫЫњЭЪ\Љ€™Yљ^[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЩЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLNJK‚‚ђH™[ќ€љ[K™XYЪ]H[ќљ\›Ы›Y[ќ	ЬИЩ^HX\[™О€H™[ќ€љ[H\В[€[ќљ\›Ы›Y[ќЬљ][€ЭЫ‹ЫИH\ШШ\H[™H]\[Ь[[™В™Z]™HY[ќXШ[H[€›Э‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Щ\ЉЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€]ЫЫњЭЪ\Љ€›Ь›X][њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Щ\
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLКK‚‚ђH›ЬZ[€\™XЭЬћN€]™\ћHљ[H[€ћ]HЬ™\‹[]Ы™H[љЛЫВЊLX\ЩHЬЪ[™ИИL\Ъ]H\И™XЩY[ЩH]\€[€HY\™ЩHќ[H[™™^Z[Љ
+H[Y\ИHљ[H]ЫЫ‹‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЬЩXЬ™]КЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€]ЫЫњЭЪ\Љ€™Yљ^[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЬЩXЬ™]Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMJK‚‚ђH\™XЭЬћHЩ€ЩXЬ™]ЛЫ™Hљ[HHЩ^K\ИЫЫќZ[™\њИ[Э[ќ[H[™њЮ\Э[Y\ЬЩ\ИЬ™Y[ќX[И
+Щ—ЬЫЭ\ЩWЬЩXЬ™]ИШ^\ИЭИ[Y\ИX\
+K‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ШЬ™Y[ќX[КЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€™Yљ^[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ШЬ™Y[ќX[Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMЊКK‚‚њЮ\Э[Y	ЬИЬ™Y[ќX[И
+ШYЬ™Y[ќX[KЩ]Ь™Y[ќX[K’[\ЬќЬ™Y[ќX[JN€H\™XЭЬћH	Ф‘QS•PSЧСT‘PХФ–H[Y\ЛЫЪЩYќ\]]™\ћHШY™XY\ИЩ—ШќZ[\—ЬЩXЬ™]И™XYИЫ™HHHЬ™Y[ќX[	ЬВљY\И]ИЩ^KЬ€\ИX\Y\И[€[ќљ\›Ы›Y[ќ\љXX›IЬИ[YHЪ]™Yљ^ИHЫ™HZ[[™И™]Ы[™H\И›ЬYИС—ФСS”ТUU‘H\ИBЫЫќXЭ	ЬИИЪ]™K€]™\ћH[YIЬИXЩH[€^Z[Љ
+H[™[€H™\Ьќ\В€њЮ\Э[YЬ™Y[ќX[	›ЪY€
+	›Щљ[OЉHЋИ[YX\ИHЫЭ\ЩIЬИ
+•S‚€Ь™Y[ќX[ИЉK€H\љXX›H[њЩ]Ь€[\H\И[€\њ›Ь€][Y\И][™›Э[™ИЪ]С—УФSУђSИЩ]]]\Э[YHH\™XЭЬћH]Ш[€™Bњ™XYЪЫKЬ[Ы[Ь€›Э
+MОN
+K€›Э[ќ^Ы›N€H\љXX›Bљ\И™XYЪ\™]™\€]\ИЩ]€[™\€С—ХТUСT‹\ИHЩXЬ™]В™\™XЭЬћH\Л‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ь™YЪ\ЭћJЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€›ЫЭ[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ь™YЪ\ЭћX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУN
+K‚‚ђHЩ^HЩ€HЪ[™ЭЬИ™YЪ\ЭћH[™]ИЭXљЩ^\И
+Щ—ЬЫЭ\ЩWЬ™YЪ\ЭћBњШ^\ИЭИ[Y\И[™\\ИX\
+K€Ъ[™ЭЬИЫ›NИ[Щ]Ъ\™H]Z[ИћB›[YKС—УФSУђSЬ€›Э‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ь™Y™\™[Щ\КЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€ЫXZ[‹[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ь™Y™\™[Щ\Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLJK‚‚›XXУФЙЬИ\Щ\€Y][И
+С”™Y™\™[Щ\КH›Ь€Ы™HЫXZ[‹\ИY][Вњ™XY	›ЩЫXZ[ЏЪЭЬИ[N€HЭ\њ™[ќ\Щ\‰ЬЛЫ€[ћHЬЭ€B™XЭ[Ы\ћH\ИHЩXЭ[Ы€[™[€\њ^HH\Э\И[€H”УУ€љ[N‚”Щ\ќ™\€HИЬќHMОИH\ИЩ\ќ™\‹њЬќ€[Y\И\™HЭЩ\™Y[™B›[YH›ИЩ^HШ[€Ш\њћH\И[€\њ›Ь€[Z[™И]ИHЭљ[™И\И^BЫЫќXЭ\\И
+Y][ИЬљ]XЬљ]\ИЭљ[™ЬИ[›\ЬИЫZ[ќ
+KHќ[X™\€\И[€[ќЬ€H™X[H›ЫЫX[€H›ЫЫ[™H]HЬ€]Bљ\И™Yќ\ЩYћH[YK€XXЪ[YIЬИXЩH[€^Z[Љ
+H[™H™\Ьќ\В€™Y][И	›ЩЫXZ[Џ€	›Ь]€‹Щ\ќ™\‹ФЬќ€[YX\ИHЫЭ\ЩIЬВЉ•S€HЫXZ[ЉK€HЫXZ[€Ъ]›И[Y\И\И[€\њ›Ь‹[™›Э[™ВќЪ]С—УФSУђS€XXУФИЫ›K[™\€С—ХТUФ‘Q‘T‘SђСTИ
+Щ™€ћB™Y][€][љЬИЫЬ™Q›Э[™][ЫЉNИ[Щ]Ъ\™H]Z[ИћH[YKђС—УФSУђSЬ€›Э€›ЭШ]ЪY€Щ—ШЪ[™ЩYЩ\И›ЭЩYHHЪ[™ЩHВљ]\И]Щ\И›Э›Ь€H™YЪ\ЭћK€HЭ\€ШЫЬ\И
+\ИЬЭ›Ы›K[ћH\Щ\‹X[YЩY
+H\™H›Э™XY
+NКK‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЬЭЬ™JЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€][њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЬЭЬ™X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЌЉK‚‚ђHФS]HЭЬ™H
+С—ХТUФФSUJN€\Y[Y\ЛXXЪЪ]Ъ]]ВќЬљ]\€ШZYX›Э]]€Щ—ЭЬљ]HЬљ]\ИЫ™KЪ[€]\ИЬ[ќY‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЭЬљ]X›JЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€ЫЭ\ЩWЫ[YJNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЭЬљ]X›X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMЌЉK‚‚ђ[ЭИЩ—ЭЬљ]HИЬљ]HHЫЭ\ЩHЩ€\И[YHHH›ЩЬ[IЬВњ\›Z\ЬЪ[Ы‹\ИYШZ[њЭHЫЭ\ЩIЬИШ\Xљ[]K€]™\ћHЫЭ\ЩH\И™XY›Ы›H[ќ[Ь[ќY€HЬ[ќИHЫЭ\ЩH]Ш[››Э™HЬљ][‹Ь€В››ИЫЭ\ЩHЩ€][YKZ[ИЩ—ШќZ[\—ШЬ™X]K™Y›Ь™H[ћ][™И\Вњ™XY€H\љ]™YЫЫ™љYЭ\][Ы€ЩY\ИHЬ[ќИЩ€HЫ™H]Ш[YB™њ›ЫK‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЬЫЭ\ЩJЩ—ШќZ[\Љ€‹ЫЫњЭЩ—ЬЫЭ\ЩJ€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЬЫЭ\ЩX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLMЊЉK‚‚”™YЪ\Э\€HЫЭ\ЩHHШ[\€ќZ[]Щ[‹€HЫЭ\ЩHШљ™XЭ\ВЫЬYYЫИHШ[\‰ЬИX^H™HЫ€HЭXЪОИ[ћHЭ]H]Ъ[ќИ]›]\ЭЭ]]™HHЫЫ™љYЭ\][Ы‹‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЩYљ[™JЩ—ШќZ[\Љ€‹ЫЫњЭЩ—ЩYЉ€
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЩYљ[™X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЌЊJK‚‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЬШЪ[XJЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€^Ъ^™WЭ‹ЫЫњЭЪ\Љ€[YJNВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЬШЪ[XWЩљ[JЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€]
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЬШЪ[XX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЊНJKШЩ—ШќZ[\—ЬШЪ[XWЩљ[X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЌ
+K‚‚•HЫЫќXЭњ›ЫHH”УУ€ШЪ[XHHH^Ь€Hљ[HH\ВЩ—ЩYњЩ]ЬШЪ[XH™XYИЫ™N€HYљ[љ][ЫњИЩ—ЬШЪ[XHЫЭ[Ьљ]BXЪЛ€HЩ^]ЫЬ™]Щ\И›Э™XY\И™Yќ\ЩYћH[YH[™XЩK[™Щ—ШќZ[\—ШЬ™X]H™\ЬќИ]€
+KЊЉB‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЫЬ[ЉЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€™Yљ^
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЫЬ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLNL
+K‚‚‘^[\H™Yљ^њ›ЫH[љЫ›ЭЫ‹ZЩ^H™Z™XЭ[Ы‹›Ь€HЩ^HЬXЩHBњ›ЩЬ[HШ[››ЭЫ›ЭИ[€Y[ЩN€HYЪ[‰ЬИЩ][™ЬИ\™H›Э[€BЫЫќXЭ™XШ]\ЩHHYЪ[€\И›ЭZ]\‹‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTH›ЪYЩ—Ы[Z]ЫЬ[ЫњЧЪ[љ]
+Щ—Ы[Z]ЫЬ[ЫњК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы[Z]ЫЬ[ЫњЧЪ[љ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЊЌКK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ы[Z]КЩ—ШќZ[\Љ€‹ЫЫњЭЩ—Ы[Z]ЫЬ[ЫњК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ы[Z]Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЊКK‚‚”Щ]ИH[Z]ИЩ€™Y›Ь™HЬ€™]ЩY[€]ИШ[ИИЩ—ШќZ[\—ЫЬ[‹‚ђС—СђSСH›Ь€H•SЬ€[€ШЪЬЩHЪ^™XЩ\И›Э™XXЪX^ЫЬ[—Ь™Yљ^\ШИ[™Ъ]HZ[\™H[›Ь€Щ—ШќZ[\—ШЬ™X]H\ВќHќZ[\‰ЬИЭ\њИ\™H
+С—СWСQ’S’USУ‹›[Ь™H[€€Ь[‚њ™Yљ^\ИЉKЪ[€[™XYHЫИ[Ь™H™Yљ^\И[€H™]И[Z]€B™\љ]™YЫЫ™љYЭ\][Ы€
+Щ—Щ\љ]™JH[™HЬљ]HЩY\H[Z]‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ш›ЫЫ
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€Щ^KЩ—Ш›ЫЫ›[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ш›ЫЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЌН
+K‚‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ъ[ќ
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€Щ^KЩ—ЪMЌ›Щ—ЪMЌZ[‹Щ—ЪMЌX^[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ъ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЋЉK‚‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Э^
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\Љ€›[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Э^
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLЋNJK‚‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ь™X[
+Щ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€Щ^KЭX›H›ЭX›HZ[‹ЭX›HX^[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ь™X[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLМLКK‚‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЪЩ^JЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€Щ^KЩ—Э\H\KЫЫњЭЪ\Љ€›ЫЫњЭЪ\Љ€Z[‹ЫЫњЭЪ\Љ€X^[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЪЩ^X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLНЋ
+K‚‚“Ы™HЬ[[™И›Ь€]™\ћHШШ[\€\H
+MН
+K[™HЫ™H]™\ћHљ[™[™Вњ\ЬЩ\И›ЭYЪ€HY][[™H›Э[™И\™H^™XYћHBњќ[\ИHљ[IЬИ[YH\ОИ\X[Y\ИH\KЬ€\ИС—ХTWУ•S™›Ь€ќHY][XЪY\ИЋ€ќќYH€H›ЫЫЋ€[€[ќЊЌH€Bњ™X[[ћ][™И[ЩH^€Z[[™X^›Э[™[€[ќЬ€H™X[[™\™H•S›Ь€›И[™ЩK€HY][Ь€H›Э[™]Щ\И›Э™XY\ИBќ\H\И™Yќ\ЩYH[™ЩHЫ€H›ЫЫЬ€^\И™Yќ\ЩY[™ЫИ\ИBљЩ^HЪ]™Z]\€H\H›Ь€HY][€
+KЊКB‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTH›ЪYЩ—ШќZ[\—Э[љЫ›ЭЫЉЩ—ШќZ[\Љ€‹Щ—Э[љЫ›ЭЫ—ЬЫXЮHЫXЮJNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Э[љЫ›ЭЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMMКK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—ШќZ[\—ЫЫ—Ъ[ќ[Y
+Щ—ШќZ[\Љ€‹Щ—ЫЫ—Ъ[ќ[Y[ЩJNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЫЫ—Ъ[ќ[Y
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMЊКK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—ШќZ[\—ЫЩКЩ—ШќZ[\Љ€‹Щ—ЫЩЧЩ›€›‹›ЪY
+€\Щ\‹Щ—ЫЩЧЫ]™[Z[ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЫЩШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMML
+K‚‚•Ъ\™HЪ]\Щ\ќ™\ИHЩИ[™H[™\И›Э[€\њ›Ь€ЫЩ\И
+Щ—ЫЩЛљ
+N‚ќ[љЫ›ЭЫ€Щ^\И[™\€С—ХS’У“ХУ—ХРT“‹\™XШ]YЩ^\И[€\ЩK[Y\Вњ™Yќ\ЩY[™[[€XЪИњ›ЫK€]™[ќИ™[ЭИZ[\™H›ЭXYK€BЫЫ™љYЭ\][Ы€\љ]™Yњ›ЫH\ИЫ™HЩЬИИHШ[YHXЩK‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—ШќZ[\—ЭXЪЧЬ™XYКЩ—ШќZ[\Љ€ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЭXЪЧЬ™XYШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMМКK‚‚”™XЫЬ™ЪXЪЩ^\ИH›ЩЬ[H™XYЛ›Ь€љ[™[™ИЫЫ™љYЭ\][Ы‚››Э[™И\Щ\Л€Щ™€ћHY][[™›Э[™ИЪ[™Щ\И›Ь€H™XYЪ[€]љ\ИЩ™‹€Ы‹HЩ^HЫЭ[ќИ\И™XYHљ\њЭ[YHЩ—ЩЩ]К‹Щ—ЭћWК‹Щ—Ъ\ИЬ€Щ—Э\WЫЩ€\ЪЬИ›Ь€]›ЭYЪ\ИЫ\ЪЭИ\Э[™ИЬ‚њ™\Ьќ[™И\И›ЭH™XY€™XYИЭ^HШY™HЫЫЭ\њ™[ќH
+LM
+N€B™›YИ\И]ЫZXИ[™Ьљ][€ЫЩK€HЫЫ™љYЭ\][Ы€\љ]™Yњ›ЫH\В›Ы™HXЪЬИЫЛњ›ЫH›Э[™Л€Щ—ЭШ\ЧЬ™XY[™Щ—Ь™XYШЫЭ[ќ[њЭЩ\ЋВЩ—Ь™\ЬќYИњ™XY€И]™\ћHЩ^KH›ЫЫX[‹ЫИH›[™™\ЬќњЭ[Ш\њљY\И›И[YK‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—СVT’SQS•S
+‹JH›ЪYЩ—ШќZ[\—ЭXЪЧЫZ\Ь™XYКЩ—ШќZ[\Љ€ЉNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЭXЪЧЫZ\Ь™XYШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMОJK‚‚”™XЫЬ™H™XYИHЫЫќXЭЩ\И›Э]™H
+LLЊJN€H\Y™XYЉЩ—ЩЩ]К‹Щ—ЭћWКЉHЩ€HЩ^HHЫЫќXЭЩ\И›ЭYљ[™H[™]\Вќ[™\€›ИЬ[€™Yљ^Ь€ЪЬЩH[YKЬ€Yљ[љ][Ы€Ъ[€]\И›Вќ[YK\И[›Э\€\H[€H™XY\ЪЩY›Ь‹€Щ—Ъ\ЛЩ—Э\WЫЩ‚[™Щ—Щ^Z[€\ЪИЪ]\И\™K[™\™H›Э™XYЛ€Щ™€ћHY][Вљ[™\[™[ќЩ€Щ—ШќZ[\—ЭXЪЧЬ™XYЛ€HЫЫ™љYЭ\][Ы€\љ]™Yњ›ЫBќ\ИЫ™HXЪЬИЫЛњ›ЫH›Э[™Л€Ъ^Y[€\Э[Э
+Щ^KЪ[™ќШ[ќY
+H\™HЩ\ЫZ[YYЪ]Э]HШЪОИH™\Э\™HЬЭ€›И[YBљ\И™XЫЬ™Y€Щ—ЫZ\Ь™XYИ[™Щ—ЫZ\Ь™XYШ][њЭЩ\‹[™Щ—Ь™\ЬќYВH›Z\Ь™XYИ€\њ^K‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЩYЩ\ЭЪЩ^JЩ—ШќZ[\Љ€‹ЫЫњЭ[њЪYЫ™YЪ\Љ€Щ^KЪ^™WЭЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЩYЩ\ЭЪЩ^X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMJK‚‚‘YЩ\Э]™\ћHЩ[њЪ]]™H[YH[™\€\ИЩ^H
+NJN€Ъ\\ЪL‹MќЬљ][€њЪ\Ќ‰›ЪYЋ‰›МM€^YЪ]П€‹[€XЩHЩ€H[љЩ^YY‘“•‹LXHYЩ\ЭЪ\™]™\€H[YKX›[™™\ЬќHќ[Ы™HЬ€B™љ[™Щ\њљ[ќЭ[™ИHYЩ\Э›Ь€HЩXЬ™]€Ъ]Э]HЩ^HHYЩ\ЭШ[€™H\ЭYYШZ[њЭЭY\ЬЩ\ИHHS€[€H[ЫY[ќИЪ]Ы™H]Ш[››Э[™™\ЬќИXYH[™\€Ы™HЩ^HЭ[ЫЫ\\™K€Y\ИBљЩ^IЬИЭЫ€YЩ\ЭЫИЫИЩ^\И\™HЫ\\ќЪ]Э]Z]\€™Z[™ВњЪЭЫ‹€]\Э™HMЋИHћ]\И\™HЫЬYY[™Ъ\YЪ]BЫЫ™љYЭ\][Ы‹[™H\љ]™YЫЫ™љYЭ\][Ы€ЩY\И[K‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTH›ЪYЩ—ЬЪ^љ[™ЧЫЬ[ЫњЧЪ[љ]
+Щ—ЬЪ^љ[™ЧЫЬ[ЫњК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЪ^љ[™ЧЫЬ[ЫњЧЪ[љ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУML
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ШќZ[\—ЬЪ^љ[™КЩ—ШќZ[\Љ€‹ЫЫњЭЩ—ЬЪ^љ[™ЧЫЬ[ЫњК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ЬЪ^љ[™Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMNJK‚‚”Щ]ИHЪ^љ[™И[ЩHЩ€Ъ]\ИќZ[\€Ь™X]\ОИH\ЭШ[Ъ[њЛ[™ЫЩHЩ—ШќZ[\—ШЬ™X]H\Иќ[€H[ЩH\Иљ^Y€•SЬ[ЫњИ\™BќHY][ЛС—ФТV’S‘ЧУPS•PS€С—СђSСKЪ]H\њ›Ь€[›Ь‚Щ—ШќZ[\—ШЬ™X]K›Ь€H•SќZ[\‹Ь[ЫњИЫИЫX[ИЫHШ\[€[љЫ›ЭЫ€[ЩKСSRHЪ]HШ\Щ€
+С—СWФУPЦJKЬ€H[ЩHЭ\€[‚“PS•PS[€HќZ[Ъ]љ^Y[Z]И
+С—СWРРTP’SUJK€H\љ]™YЫЫ™љYЭ\][Ы€ЩY\И]ИЬљYЪ[[	ЬИ[ЩK‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NИH[ЩH[™ќHШ\\™H\И^HЩ\™HЪ[€HЬ[ЫњИ\™H™Yќ\ЩY‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ШЫЫ™љYЧЬЪ^љ[™КЫЫњЭЩ—ШЫЫ™љYК€ЛЩ—ЬЪ^љ[™ЧЫЬ[ЫњК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЫ™љYЧЬЪ^љ[™Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУMM
+K‚‚‘љ[ИШ
+]ИЪ^™X\И™XYљ\њЭ[™Щ\
+HЪ]H[ЩH[™Ш\\ВЫЫ™љYЭ\][Ы€Ш\ИќZ[Ъ]€С—СђSСH›Ь€H•S\™Э[Y[ќЬ€Ь[ЫњВќЫИЫX[ИЫHШ\‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИШ\И›ЭЬљ][€Ъ[€]™]\›њИС—СђSСK‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЫ™љYК€Щ—ШќZ[\—ШЬ™X]JЩ—ШќZ[\Љ€‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—ШЬ™X]X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУNL
+K‚‚‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€\ИXYH\\ќ[™X›\ЪY]H[™€BќZ[\€\ИЫЫњЭ[YYЪ]\€\ИЭXШЩYYИЬ€Z[Л[™HZ[\™H\И[€\њИ›Вљ[‹[XYHЫЫ™љYЭ\][Ы€^\ЭЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЫ™љYК€ЩљWШќZ[\—ШЬ™X]WЬ™YXЭY
+Щ—ШќZ[\Љ€‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩљWШќZ[\—ШЬ™X]WЬ™YXЭY
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЊЌLЉK‚‚ђќZ[ИЫ›H›Ь€Щ[‰ЬИ™YXЭY™\Ьќ
+LЊM
+K›ЭИќ[€H›ЩЬ[K‚’ЩY\И™Z™XЭYШ[™Y]\И[™Z\ЬЪ[™И™\]Z\™YYљ[љ][ЫњИ›Ь€™\Ьќ[™ОВќ[њ™XYX›HЫЭ\Щ\ИЭ[Z[€ЫЫњЭ[Y\ИHќZ[\€\ИЩ—ШќZ[\—ШЬ™X]K‚‚€ИИИ™XY[™В‚•\ЩHИ›ЭZ[€]™\ћ][™И]Ш[€ЫИЬ›Ы™ИШ\И]XЭYЪ[BќHЫЫ™љYЭ\][Ы€Ш\И™Z[™ИќZ[[™™\ЬќYЫЩK\™K‚‚ђH™XYЩ€HЬ›Ы™И\H™]\›њИH[XЪИ]\€[€ЫЩ\Ъ[™О‚ќЪ]HYљ[љ][Ы€™\Щ[ќ]\ИH›ЩЬ[[Z[™И\њ›Ь‹[™ЫЩ\Ъ[™ВќЫЭ[YH]€Щ—ЭћWК€\Э[™ЭZ\Ъ\ИXњЩ[ќњ›ЫHЬ›Ы™Л]\H›Ь‚Ш[\њИЪИШ[ќИЫ›ЭЛ[™Щ—Э\WЫЩ€[њЭЩ\њИ\™XЭK‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ЩЩ]Ш›ЫЫ
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЩ—Ш›ЫЫ[XЪКNВђС—РTHЩ—ЪMЌЩ—ЩЩ]Ъ[ќ
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЩ—ЪMЌ[XЪКNВђС—РTHЫЫњЭЪ\Љ€Щ—ЩЩ]Э^
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\Љ€[XЪКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩЩ]Ш›ЫЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋMЊКKШЩ—ЩЩ]Ъ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋMЋ
+KШЩ—ЩЩ]Э^
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋMМКK‚‚‘ЭX\[ќYN€›Э›ЭЛ€H[XЪИ›Ь€[€XњЩ[ќЩ^HЬ€[›Э\€\K‚•™XY€ШY™K‚”ЪYЫ[€ШY™K‚ђ[ШО€›Ы™K‚‚ВђС—РTHЭX›HЩ—ЩЩ]Ь™X[
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЭX›H[XЪКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩЩ]Ь™X[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋNMJK‚‚‘ЭX\[ќYN€›Э›ЭЛ€H[XЪИ›Ь€[€XњЩ[ќЩ^HЬ€[›Э\€\K‚•™XY€ШY™K‚”ЪYЫ[€ШY™K‚ђ[ШО€›Ы™K‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—ЩЩ]Э^ЫЉЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЪ^™WЭ
+€[‹ЫЫњЭЪ\Љ€[XЪКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩЩ]Э^Ы
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋMО
+K‚‚”Ъ[ќ\€[™[™Э›Ь€^]X^HЫЫќZ[€[ћ][™Л€HЭЬ™Yќ[YH\И•S]\›Z[]Y\ИЩ[ЫИЩ—ЩЩ]Э^Э^\Ињ™YK‚‘ЭX\[ќYN€›Э›ЭЛ€H[XЪИ›Ь€[€XњЩ[ќЩ^HЬ€[›Э\€\K‚•™XY€ШY™K‚”ЪYЫ[€ШY™K‚ђ[ШО€›Ы™K‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЩHЩ—ЭћWШ›ЫЫ
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЩ—Ш›ЫЫ
+€Э]
+NВђС—У“СTРРT‘С—РTHЩ—ШЫЩHЩ—ЭћWЪ[ќ
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЩ—ЪMЌ
+€Э]
+NВђС—У“СTРРT‘С—РTHЩ—ШЫЩHЩ—ЭћWЭ^
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\ЉЉ€Э]Ъ^™WЭ
+€[ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭћWШ›ЫЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМMJKШЩ—ЭћWЪ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМЌ
+KШЩ—ЭћWЭ^
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУММКK‚‚ђС—УТЛС—СWТСVHЪ[€XњЩ[ќС—СWРУУ•‘T•Ы€H\HZ\ЫX]Ъ‚‘ЭX\[ќYN€Э›Ы™Л€H™XYИHЫЫ™љYЭ\][Ы€\И[ќЭXЪY[™Э]\И[њЬXЪYљYYќ[›\ЬИH™\Э[\ИС—УТЛ‚•™XY€ШY™K‚”ЪYЫ[€ШY™K‚ђ[ШО€›Ы™K‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЩHЩ—ЭћWЬ™X[
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЭX›J€Э]
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭћWЬ™X[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМJK‚‚‘ЭX\[ќYN€Э›Ы™Л€H™XYИHЫЫ™љYЭ\][Ы€\И[ќЭXЪY[™Э]\И[њЬXЪYљYYќ[›\ЬИH™\Э[\ИС—УТЛ‚•™XY€ШY™K‚”ЪYЫ[€ШY™K‚ђ[ШО€›Ы™K‚‚ВђС—РTHЩ—Э\HЩ—Э\WЫЩЉЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Э\WЫЩ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМNJK‚‚ђС—ХTWУ•SЪ[€HЩ^H\ИXњЩ[ќ‚‘ЭX\[ќYN€›Э›ЭЛ€С—ХTWУ•S›Ь€[€XњЩ[ќЩ^K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ъ\КЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ъ\Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМЌ
+K‚‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЭXЪЬЧЬ™XYКЫЫњЭЩ—ШЫЫ™љYК€КNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЭШ\ЧЬ™XY
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭXЪЬЧЬ™XYШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМLЉKШЩ—ЭШ\ЧЬ™XY
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМLЉK‚‚”™XYЫЭ™\YЩH
+Щ—ШќZ[\—ЭXЪЧЬ™XYКK€С—СђSСH[™›Ь€BЫЫ™љYЭ\][Ы€]Щ\И›ЭXЪЛ€Щ—Ь™XYШЫЭ[ќЫЭ[ќИЩ^\Л›Эњ™XYОИ™Z]\€Щ€\ЩH\И]Щ[€H™XY‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л‚‚ВђС—РTHЪ^™WЭЩ—Ь™XYШЫЭ[ќ
+ЫЫњЭЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ь™XYШЫЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМLMКK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—СVT’SQS•S
+‹JHЩ—Ш›ЫЫЩ—ЭXЪЬЧЫZ\Ь™XYКЫЫњЭЩ—ШЫЫ™љYК€КNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЭXЪЬЧЫZ\Ь™XYШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМЋ
+K‚‚“Z\Ь™XYИ
+Щ—ШќZ[\—ЭXЪЧЫZ\Ь™XYКK€Щ—ЫZ\Ь™XYИ\ИHќ[X™\€Щ‚™\Э[Э
+Щ^KЪ[™Ш[ќY
+H™XЫЬ™Y›Ь€HЫЫ™љYЭ\][Ы€]Щ\В››ЭXЪИЬ€•S€Щ—ЫZ\Ь™XYШ]Ъ]™\ИHK][€HЬ™\€љ\њЭњ™XЫЬ™Y€С—СђSСH\ЭH[™Ь€Ъ[€›ЭXЪЪ[™ОИ[ћHЭ]Ъ[ќ\‚›X^H™H•SИ
+љЩ^X\ИЭЫ™YћHHЫЫ™љYЭ\][Ы€[™[Y[ќ[]љ\Ињ™YY
+Э]]С—ТСVWУPVHHћ]\КK€›Э[™\ИС—ХTWУ•S›Ь€[‚ќ[™Yљ[™YЩ^K€™Z]\€\И]Щ[€H™XY‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л‚‚ВђС—СVT’SQS•S
+‹JHЪ^™WЭЩ—ЫZ\Ь™XYКЫЫњЭЩ—ШЫЫ™љYК€КNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЫZ\Ь™XYШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУММЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л‚‚ВђС—СVT’SQS•S
+‹JHЩ—Ш›ЫЫЩ—ЫZ\Ь™XYШ]
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЪ^™WЭKЫЫњЭЪ\ЉЉ€Щ^KЩ—ЫZ\Ь™XYЪЪ[™
+€Ъ[™Щ—Э\J€Ш[ќYЩ—Э\J€›Э[™
+NВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЫZ\Ь™XYШ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМНЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л‚‚€ИИИXYЫ›ЬЭXЬВ‚“›ИЩ]\›И›YЛ›ИќZ[Ь[Ы‹€H›Э™[[ЩHЪZ[€\ИЪ]™Щ]
+
+H™XYЛЫИљ[ќ[™И]ЫЬЭИ›Э[™И]Ш\И›Э[™XYHZY‚‚ђHЩ^HYљ[™YС—ФСS”ТUU‘H\И]ИЪZ[€ЪЭЫ€[€ќ[[™]И[Y\ВњЪЭЫ€\И‰›ЬЩ[њЪ]]™K€ћ]\П€Ћ€ЪXЪЫЭ\ЩHЫЫ€[™Ъ\™H]Ш\ВњЩ]\ИH]Y\Э[Ы‹[™]\И›ЭHЩXЬ™]‚‚ВђС—РTHЪ^™WЭЩ—Щ^Z[ЉЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ^Z[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМLНJK‚‚‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€\И[ќЭXЪYИHЪ^™H™YYY\И™]\›™Y[™ќY\ИHШ[\‰ЬЛ‚‚ВђС—РTHЪ^™WЭЩ—Щ^Z[—ЪњЫЫЉЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€Щ^KЩ—Ь™\ЬќЫ[ЩH[ЩKЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ^Z[—ЪњЫЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМNNJK‚‚•HШ[YHЪZ[€\И”УУ‹›Ь€[€YZ[љ\Э][Ы€[™Ъ[ќЬ€HЫЫ‚Щ—Ь™\ЬќЪЩ^WЭЬљ]HШ^\ИЪ]]ЫЛ€С—Ф‘TФ•Р“S‘\ИЪ][‚™[™Ъ[ќШ[ќИH™\Щ[ЩKЬљYЪ[‹[™Э[™YЩ\Э›Ь€HЩ[њЪ]]™BљЩ^K™]™\€]И[YK‚‘ЭX\[ќYN€Э›Ы™Л€\ИЩ—Щ^Z[‹‚‚ВђС—РTHЪ^™WЭЩ—Ъ[њЬXЭ
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ъ[њЬXЭ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМMЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€\ИЩ—Щ^Z[‹‚‚ВђС—РTHЪ^™WЭЩ—ЩY™ЉЫЫњЭЩ—ШЫЫ™љYК€™Y›Ь™KЫЫњЭЩ—ШЫЫ™љYК€Yќ\‹Щ—ЩY™—Щ›€›‹›ЪY
+€Э
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY™
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩY™‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩY™‹ИУНJK‚‚•Hќ[X™\€Щ€Ъ[™ЩYЩ^\ОИ›X^H™H•SИЫ›HЫЭ[ќ[K‚‘ЭX\[ќYN€›Э›ЭЛ€™Z]\€ЫЫ™љYЭ\][Ы€\ИЭXЪYИ›X^HЭЬ]‚‚ВђС—РTHЪ^™WЭЩ—ЩY™—Э^
+ЫЫњЭЩ—ШЫЫ™љYК€™Y›Ь™KЫЫњЭЩ—ШЫЫ™љYК€Yќ\‹Ъ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY™—Э^
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩY™‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩY™‹ИУЋJK‚‚“Ы™H[™H\€Ъ[™ЩKЪ]Ъ\™HXXЪ™]И[YHШ[YHњ›ЫK[™Bќ[Y\ИЩ€С—ФСS”ТUU‘HЩ^\И™YXЭY\И^Z[Љ
+H™YXЭИ[N‚‚€Щ\ќ™\‹њЬќ€O€MИ
+љ[H\љ[љNЊЋЋ
+B€ЩЛ›]™[€YY™XќYИ€
+ЫJB€ШXЪKњЪ^™N€Ќ›ЭИњ›ЫHљ[H\љ[љNЌОЊMШ\Ињ›ЫHY][€‹њ\ЬЭЫЬ™€Ъ[™ЩY	›ЬЩ[њЪ]]™O€
+[ќЉB‚“YX\Э\™K[Ь‹]Ьљ]KZЩH]™\ћH™[™\™\€\™K‚‘ЭX\[ќYN€Э›Ы™Л€™Z]\€ЫЫ™љYЭ\][Ы€\ИЭXЪYИHЪ^™H™YYY\И™]\›™Y[™ќY\ИHШ[\‰ЬЛ‚‚ВђС—РTHЪ^™WЭЩ—ЩY™—ЪњЫЫЉЫЫњЭЩ—ШЫЫ™љYК€™Y›Ь™KЫЫњЭЩ—ШЫЫ™љYК€Yќ\‹Ъ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY™—ЪњЫЫ
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩY™‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩY™‹ИУЌЋJK‚‚•HШ[YHЪ[™Щ\И\И”УУ€[™\ЛЫ™HШљ™XЭH[™K›Ь€HЩИ\[[™N‚‚€ИљЩ^HЋ€њЩ\ќ™\‹њЬќ‹Ъ[™ЩHЋ€ќ[YH‹™Y›Ь™HЋ€€Yќ\€Ћ€MЛ™њ›ЫHЋ€ИњЫЭ\ЩHЋ€™љ[H‹]Ћ€\љ[љNЊЋЋџ_B‚€Ъ[™ЩH€\ИYY™[[Э™Y[YHЬ€ЬљYЪ[ЋИ™њ›ЫH€\ИЪ\™HB›™]И[YH\ЛќШ\ЧЩњ›ЫH€Ъ\™HHЫЫ™HШ\ИЪ[€]Y™™\њЛ€BђС—ФСS”ТUU‘HЩ^H\ИњЩ[њЪ]]™HЋ€ќYH[™›И[Y\Л€YX\Э\™K[Ь‹]Ьљ]K‚‘ЭX\[ќYN€Э›Ы™Л€™Z]\€ЫЫ™љYЭ\][Ы€\ИЭXЪYИHЪ^™H™YYY\И™]\›™Y[™ќY\ИHШ[\‰ЬЛ‚‚ВђС—РTHЩ—ЭMЌЩ—ЩYЩ\Э
+ЫЫњЭЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYЩ\Э
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМMМ
+K‚‚“Ь™\‹Z[™\[™[ќЭ™\€H™\ЫЫ™YЫЫ™љYЭ\][Ы‹Y[ќXШ[Ы‚™]™\ћH]›Ь›H[™[€›ЭЬќXљ[]H[Щ\Л‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЩ—ЭMЌЩ—Щљ[™Щ\њљ[ќ
+ЫЫњЭЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[™Щ\њљ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМMН
+K‚‚•Ъ]Y[ќYљY\И\ИЫЫ™љYЭ\][Ы€Ъ\™HЬ\]ЬњИЫЪИHHЩИ[™KHXЩKH™\Ьќ	ЬИ™љ[™Щ\њљ[ќЋ€\ИЩ—ЩYЩ\Э^Щ\]HЩXЬ™]ЫЭ[ќИћHHYЩ\ЭH[YKX›[™™\ЬќЪЭЬИ›Ь€]™]™\€ћH]Вќ[YKЫИHљ[™Щ\њљ[ќШ[€™HX›\ЪYЪ\™]™\€H›[™™\ЬќЫЭ[€ЫИЫЫ™љYЭ\][ЫњИЪ]HШ[YH[Y\И[™ЩXЬ™]И]™HBњШ[YHЫ™KЫ€]™\ћH]›Ь›K€›ЭЬћ\ЩЬ\XО€][ИЪ[™Щ\В\\ќ[™›Э™\И›Э[™Л€
+KЊJB‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЪ^™WЭЩ—Щљ[™Щ\њљ[ќЩ›Ь›X]
+Щ—ЭMЌњЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[™Щ\њљ[ќЩ›Ь›X]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМMОJK‚‚њ\И™\ЬќИ[™ЩЬИЬљ]H]™›ќЊXN€€[™Ъ^Y[€^YЪ]Лљ[€ќY\И\€\ИШ\[ЭЬОИH[™Э]™YYЛЊ‹€
+KЊJB‘ЭX\[ќYN€›Э›ЭЛ€ќY\ИHШ[\‰ЬОИH[™Э™YYY\И™]\›™Y‚‚ВђС—РTHЪ^™WЭЩ—Ь™\Ьќ
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЩ—Ь™\ЬќЪ[™›К€[™›ЛЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ь™\Ьќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМЊLJK‚‚•H›Э™[[ЩH™\Ьќ€HЪЫHЩ^HЬXЩHЪ]]™\ћHШ[™Y]KњЩ\љX[\ЩY€ШЭЬ€ЫЫ\\™\ИЫИЩ€[NИHXњ\ћHШ[€™XYЫ™BXЪИЪ]Щ—ШќZ[\—Ь™\^K€YX\Э\™K[Ь‹]Ьљ]K€[™›ШЭ\ќИњ›ЫBђС—Ф‘TФ•ТS‘“ЧТS’UЬ€\И•S›Ь€H›[™™\Ьќ][Y\В››Э[™ОИЫ™H]Y›ЭЭ\ќ\™H\И™Yќ\ЩY\ИЩ—Ь™\ЬќЭЬљ]BњШ^\Л[™›Э[™И\ИЬљ][‹‚‚ђHќ[™\ЬќЫЫќZ[њИ]™\ћH[YH[™\И\™Y›Ь™HBЬ™Y[ќX[X™X\љ[™И\ќYXЭ€H›[™›Ь›HЩY\И™\Щ[ЩKЬљYЪ[‹›[™Э[™HYЩ\ЭЪXЪ\И]™\ћ][™И[€]Y]™YYИ[™›Э[™ВHXZИЫЭ[Ш[ќ‚‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€\И[ќЭXЪYИ[€[™›Ш]Y›ЭЭ\ќњ›ЫBђС—Ф‘TФ•ТS‘“ЧТS’UЬљ]\И›Э[™ОИHЪ^™H™YYY\И™]\›™Y[™ќY\ИBШ[\‰ЬЛ‚‚ВђС—СVT’SQS•S
+‹JH›ЪYЩ—ЬЩ\ќ™WЫЬ[ЫњЧЪ[љ]
+Щ—ЬЩ\ќ™WЫЬ[ЫњК€КNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЩ\ќ™WЫЬ[ЫњЧЪ[љ]
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЬЩ\ќ™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЬЩ\ќ™KИУЊМЉK‚‚•HY][ИX›Э™K€H•SЪ[ќ\€\ИXШЩ\Y[™Yќ[Ы™K‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—СVT’SQS•S
+‹JHЩ—Ш›ЫЫЩ—ЬЩ\ќ™WЬ™\Ьќ
+ЫЫњЭЩ—ШЫЫ™љYК€Л[ќ™ЫЫњЭЩ—ЬЩ\ќ™WЫЬ[ЫњК€ЬЩ—Щ\њ›ЬЉ€\њЉNВ‚‘^\љ[Y[ќ[Ъ[ЩH‹ЊN€Э]ЪYHHKћ›ЫZ\ЩH[ќ[H™^Z[›Ь€™[X\ЩHXZЩ\И]›ЫZ\ЩYЬ€™[[Э™\И]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЩ\ќ™WЬ™\Ьќ
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЬЩ\ќ™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЬЩ\ќ™KИУЌJK‚‚ђHќ[›љ[™И›ЩЬ[H[њЭЩ\њИЫ™H™\]Y\Э›Ь€]И™\Ьќ
+LLЊКK€™\ИBЫЫ›™XЭYЭ™X[HЫШЪЩ]
+Q—ХS’VЬ€Q—ТS‘U
+HH›ЩЬ[IЬИЭЫ€ЫЬXШЩ\YИ]\ИXYH›Ы‹X›ШЪЪ[™И›Ь€HШ[™\ЭЬ™Y™Y›Ь™H™]\›€[™›™]™\€ЫЬЩY[™HXњ\ћHXШЩ\Л\Э[њЛљ[™И[™ЩY\И›Э[™О‚››И™XY›ИЭ]K€Ы€Ъ[™ЭЬИL[™]\€H[ќЫИHУРТСU
+Bњ›ЩЬ[H\ЬЩ\И
+[ќ
+\И[™\ИШ[YФРTЭ\ќ\
+K[™HЫШЪЩ]	ЬИ[ЩH\В›Yќ\И]\О€XXЪШZ]\И›Э[™Y[HШ[YKЫ€HЫШЪЩ]Ъ]B›Э™\›\Y]љXќ]H
+ЫШЪЩ]
+
+KXШЩ\
+
+KЬ€ФРTЫШЪЩ]Ъ]•ФРWС“QЧУХ‘T“TQИ›Э›Э[™YЫ€Ы™HЪ]Э]]
+NИYќ\€H[Y[Э]ќ\™HH›ЩЬ[HЫЬЩ\ИHЫШЪЩ]ЪЬЩHЭ]HЪ[њЫШЪИШ[Вљ[™]\›Z[]K‚“Ы™HМKЊ™\]Y\Э\Вњ™XY
+HXY\њЛ][ЬЭM€ћ]\ЛXXЪШZ]][ЬЭ[Y[Э]Ы\Ш
+H[™›Ы™H[њЭЩ\€Ьљ][Ћ‚СUЬ™\Ьќ\ИЊЪ]H[YKX›[™™\Ьќ
+[Ш^\И›[™€[‚ЬOљ[™›Ш\ЪЪ[™И›Ь€С—Ф‘TФ•С•S\И™Yќ\ЩYЪ]С—СWФУPЦJK[›Э\‚ќ\™Щ][›Э\€Y]ЩKHX[›Ь›YY™\]Y\ЭHќZ[Ъ]Э]ђС—ХТUФ‘TФ•LK€[ћHЩ€\ЩH\И[€[њЭЩ\€[™С—Х•QK€С—СђSСHЪ]\њ
+С—СWФУХTђСJHЪ[€›Э[™ИЫЭ[™H[њЭЩ\™Y€H[Y[Э]HY\‚ЫЬЪ[™Иљ\њЭ[€KУИ\њ›Ь‹H\ШЬљ\Ь€]\И›ЭHЫШЪЩ]€Ь]™Y›ЭЭ\ќњ›ЫHС—ФСT•‘WУФSУ”ЧТS’U€С—СђSСKС—СWРРTP’SUK€HќZ[ќЪ]Э]\ШЬљ\Ь€KУИ
+H›Ы™H]›Ь›KШ\ЪJN€С—СђSСKС—СWРРTP’SUK‚‘ЭX\[ќYN€\ЪXЛ€HЫЫ™љYЭ\][Ы€\И[ќЭXЪYИH\ШЬљ\Ь€Э^\ИЬ[‚[™H›ЩЬ[IЬЛ[™HZ[YШ[X^H]™HЬљ][€\ќЩ€[€[њЭЩ\‹‚•™XY€ШY™K‚”ЪYЫ[€[њШY™K‚ђ[ШО€X^K‚‚ВђС—РTHЪ^™WЭЩ—ЬШЪ[XJЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€]KЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬШЪ[XX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМMMЉK‚‚•HЫЫ™љYЭ\][Ы‰ЬИЫЫќXЭ\ИH”УУ€ШЪ[XKЫЬЩYЪ[€]™Z™XЭВќ[љЫ›ЭЫ€Щ^\И
+С—ХS’У“ХУ—Ф‘R‘PХ
+K€ЩYHЩ—ЬШЪ[XWЭЬљ]K‚‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€\И[ќЭXЪYИHЪ^™H™YYY\И™]\›™Y[™ќY\ИHШ[\‰ЬЛ‚‚ВђС—РTHЪ^™WЭЩ—Э\ШYЩJЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€›ЩЬ[KЫЫњЭЪ\Љ€[ќ—Ь™Yљ^Ъ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Э\ШYЩX
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЭ\ШYЩKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЭ\ШYЩKИУMН
+K‚‚•HKZ[^Щ€H›ЩЬ[Kњ›ЫH]ИЫЫќXЭ€›Ь€XXЪYљ[љ][Ы‚љ]И›YЬИ
+]И[X\Щ\Л[€KZЩ^JK[YK\ШЬљ\[Ы‹[™Ы™H[™B›Щ€Ъ]HЫЫќXЭЫ›ЭЬИH™\]Z\™YY][[™ЩK[™Эњ™\X]X›K[ќљ\›Ы›Y[ќ[YK\™XШ]YЩ[њЪ]]™K€HЩ[њЪ]]™BљЩ^IЬИY][\И›ЭЪЭЫ‹€[ќ—Ь™Yљ^\ИHЫ™HЪ]™[€ВЩ—ШќZ[\—Щ[ќ€
+“VPTИ€›Ь€Щ—Ш\
+NИ•SX]™\ИH[ќљ\›Ы›Y[ќ›[YHЭ]€›ЩЬ[X•S\Ињ›ЩЬ[H‹€YX\Э\™K[Ь‹]Ьљ]N€H[™Э›Щ€HЪЫH^Ъ]Э]H•SИ•SќYЫ›HYX\Э\™\Л[™BњЪЬќЫ™HЩ]ИH™Yљ^]љ]Л€]Щ\И›Э[ќ\Щ\KZ[‚H›ЩЬ[HXЫ\™\ИH›ЫЫ[™Ш[И\Л€
+KЋ
+B‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€\И[ќЭXЪYИHЪ^™H™YYY\И™]\›™Y[™ќY\ИHШ[\‰ЬЛ‚‚ВђС—РTHЩ—Ш›ЫЫЩ—ШќZ[\—Ь™\^JЩ—ШќZ[\Љ€‹ЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЪ\Љ€][њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШќZ[\—Ь™\^X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУLMJK‚‚“ШYHќ[™\Ьќ\ИHЫЭ\ЩK€™\›ЩXЩ\И^XЭHHЫЫ™љYЭ\][Ы‚H›ШЩ\ЬИШ\Иќ[›љ[™Л]\€[€H™XЫЫњЭќXЭ[Ы€њ›ЫHљ[\И]›X^H]™HЪ[™ЩYЪ[ЩK€›YЬШ\ИHЫЭ\ЩIЬО€С—УФSУђSЬ€‚‘ЭX\[ќYN€\ЪXЛ€HќZ[\€Э^\И[Y[™ЫИ]Иљ\њЭZ[\™NВЩ—ШќZ[\—ШЬ™X]H™\ЬќИ]
+›ЭЪ\™HИЫ]›Ь€H•SќZ[\ЉK‚‚ВђС—РTHЪ^™WЭЩ—ШЫЭ[ќ
+ЫЫњЭЩ—ШЫЫ™љYК€КNВђС—РTHЫЫњЭЩ—Ш\WЬ™\Ьќ
+€Щ—Ш\WЬЭ]КЫЫњЭЩ—ШЫЫ™љYК€КNВђС—РTHЫЫњЭЩ—ЪЩ^\ЬXЩJ€Щ—ЪЩ^\КЫЫњЭЩ—ШЫЫ™љYК€КNВђС—РTHЫЫњЭЩ—ЬЫЭ\ЩWЭљY]К€Щ—ЬЫЭ\Щ\КЫЫњЭЩ—ШЫЫ™љYК€КNВђС—РTHЫЫњЭЩ—ЩYњЩ]
+€Щ—ЩYњКЫЫњЭЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМNКKШЩ—Ш\WЬЭ]Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМNКKШЩ—ЪЩ^\Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМЌЉKШЩ—ЬЫЭ\Щ\Ш
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМNLJKШЩ—ЩYњШ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУМNMJK‚‚’ЭИX[ћHЩ^\ИHЫЫ™љYЭ\][Ы€Ы›ЭЬЛ€HЩ^H\ИЫ›ЭЫ€ЫЩH[ћ][™ВњЭ\YY]ЫИЫ™H]\И›И[YH\ИЫЭ[ќYЫО€]™\ћHШ[™Y]B™›Ь€]Ш\И™Yќ\ЩYЬ€]\И[€[[Y[ќ™^[Ы™H[™Щ€]И\њ^K‚Щ—Ъ\ИШ^\ИЪXЪЩ^\И]™HЫ™K‚‘ЭX\[ќYN€›Э›ЭЛ‚‚€ИИИЭЫ™\њЪ\[™™XYВ‚•HЫЫќXЭXЪ\Ъ[Ы€LM‚‚€™XYИ\™HШY™HЫЫЭ\њ™[ќK€ќZ[[™И[™™[X\Ъ[™И\™HB€Ш[\‰ЬИИЮ[Ъ›Ыљ\ЩK‚‚ђЫЫЭ\њ™[ќ™XYИ\™HH[ќ\™HЪ[ќЩ€[€[[]]X›HЫ\ЪЭВ›ШЪЪ[™ИH™XY]ЫЭ[ЫЫќYXЭH\™›Ь›X[ЩH[Щ[[™ќ^B››Э[™Л™XШ]\ЩH\™H\И›Э[™ИИ›ЭXЭ€[€[њЭ]Y™XY[™ВЫЫќXЭ\И\ЬЭ[YYИ™Hќ[[ќ\›[ШЪЪ[™ИћH\Щ\њИ[™›Э[™В][ћH[\[Y[ќ\њЛЪXЪ\ИЪH\И\ИЬљ][€ЭЫ€]\€[‚›YќИ™H[™™\њ™Y‚‚ђHЫ\ЪЭ\И™Y™\™[ЩHЫЭ[ќYЫИH™XY\€Ш[€ЩY\\Ъ[™ИЫ™HЪ[B[›Э\€\ИќZ[€HЫЭ[ќ\И]ЫZXОИ]™\ћ][™И]›ЭXЭИ\Вљ[[]]X›K‚‚€ИИИЪ[™Ъ[™ИH[YB‚ђHЫ\ЪЭ\И[[]]X›KЫИЩ][™ИЫ™HYX[њИ\љ]љ[™И[›Э\‹€B›ЬљYЪ[[Э^\И[Y[™[Ъ[™ЩYЪXЪ\ИHЪ[ќ€H™XY\‚љЫ[™И]ЩY\ИЩYZ[™ИHЫЫ™љYЭ\][Ы€]Щ\И›Э[Э™H[™\›™X]љ][™H™XY™XY[™ИЪ[H[›Э\€Щ]И™YYИ›ИШЪИ™XШ]\ЩB››Э[™И\И™Z[™ИЬљ][‹‚‚•H\љ]™YЫЫ™љYЭ\][Ы€\И[™\[™[ќH]ЫЬY\ИЪ]]™YYИBњЫИ™Z]\€\ИИЭ]]™HHЭ\‹€]ЫЬЭИH\ЬИЭ™\€HЩ^BњЬXЩKЪXЪ\ИZXЬ›ЬЩXЫЫ™И›Ь€HЫЫ™љYЭ\][Ы€[™ќ^\ИHШ[\‚›Ы™H\ЬИY™][YHИ™X\ЫЫ€X›Э]‚‚”›Э™[[ЩHЭ\ќљ]™\Л€H™]И[YH\њљ]™\Ињ›ЫHHЫЭ\ЩHЩ€]ИЭЫ‹X›Э™HHЫЫ[X[™[™H™XШ]\ЩHH\Щ\€ќ\ЭY][X™\][K[™ќH[YH]\ЬXЩY\ИЭ[[€HЪZ[‹€^Z[Љ
+HYќ\ќШ\™ВњШ^\ИњЩ]]ќ[€[YK[™™Y›Ь™H]]Ш[YHњ›ЫHHљ[H‹ЪXЪљ\ИH]Y\Э[Ы€[ЬHXЭX[H\ЪИYќ\€Ъ[™Ъ[™ИHЩ][™Л‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЫ™љYК€Щ—Щ\љ]™JЫЫњЭЩ—ШЫЫ™љYК€\ЩKЫЫњЭЪ\Љ€ЫЭ\ЩWЫ[YKЫЫњЭЩ—ЬZ\Љ€Z\њЛЪ^™WЭЫЭ[ќЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\љ]™X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЌЌJK‚‚‘ЭX\[ќYN€Э›Ы™Л€H\љ]™YЫЫ™љYЭ\][Ы€\ИXYH\\ќИЫ€Z[\™H\ЩX\И\Вљ]Ш\И[™›Э[™И\ИYќ™Z[™‚‚ВђС—У“СTРРT‘С—РTHЩ—ШЫЫ™љYК€Щ—Щ\љ]™WЪ[ЉЫЫњЭЩ—ШЫЫ™љYК€\ЩKЩ—Ш\™[J€\™[KЫЫњЭЪ\Љ€ЫЭ\ЩWЫ[YKЫЫњЭЩ—ЬZ\Љ€Z\њЛЪ^™WЭЫЭ[ќЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\љ]™WЪ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЌКK‚‚•HШ[YK[њЪYH[€\™[HHШ[\€ЭЫњЛ€HЫЫ™љYЭ\][Ы€ќZ[Ъ]Щ—ШќZ[Ъ[€\И›И[ШШ]Ь€И›Ьњ›ЭЛЫИ]]\Э\ЩH\ИЫ™K‚‘ЭX\[ќYN€Э›Ы™Л€\ИЩ—Щ\љ]™NИHШ[\‰ЬИ\™[H\И\ЩYЫ›H›Ь€Ъ]H\љ]™YЫЫ™љYЭ\][Ы€ЫЛ‚‚€ИИИЩY\[™ИHЪ[™ЩB‚‘\љ]љ[™ИЪ[™Щ\ИHЫ\ЪЭИ›Э[™ИЭ]]™\ИH›ШЩ\ЬЛ€ИЩY\BЪ[™ЩKЬљ]H]ИHЫЭ\ЩHHЪXЪ\ЪЬИ™YH]Y\Э[ЫњИљ\њЭ[™[ћH››И€™Yќ\Щ\И]™\ћH][H™Y›Ь™HЫ™H\ИЬљ][Ћ‚‚€Ш\Xљ[]HШ[€]ЫЭ\ЩH™HЬљ][€][ИЫ›HHЭЬ™HШ[‚€
+\ЪYЫ‹›YЩXЭ[Ы€ОJK‚€\›Z\ЬЪ[Ы€YH›ЩЬ[HЬ[ќ]
+Щ—ШќZ[\—ЭЬљ]X›JOВ€]]Ьљ^][Ы€ЫЭ[HЫЫќXЭXШЩ\XXЪ[YHњ›ЫH]€ЫЭ\ЩOИH™XYЪYIЬИЭЫ€ќ[\ИXЪYHH\K€[™ЩK[ЭЩYЬ[[™ЬЛ[љЫ›ЭЫ€Щ^\Л[™HЩ^IЬВ€ЫXЮH
+LМКN€HЩ^H]X^HЫ›H™HЩ]њ›ЫHB€[ќљ\›Ы›Y[ќ\И›ЭЬљ][€ИHЭЬ™K™XШ]\ЩB€Ьљ][™И\Э[€Ь\]Ь‰ЬИШЪИЫЭ[Yќ]€B€ЫЫ[X[™
+С—ХђS”ТQS•
+H\И™]™\€Ьљ][‹‚‚Y]XHЪЛЪ[‹ЪHHЫЩ\ИЪ]XXЪ[YK[™\ИЪ]^Z[Љ
+BњЪЭЬИ\ИЪ\™H]Ш\ИЩ]ЫЩHHЭЬ™H\И™XYYШZ[‹€BЫЫ™љYЭ\][Ы€Щ\И›ЭЪ[™ЩN€]\ИHЫ\ЪЭ€™XќZ[Ь€\љ]™KќИЩYHHЬљ]K‚‚‘XЫ\™YTS‘\ЭИ\ЩHљ[[[™XЩ\И\™K€Щ][™И[€^\Э[™В™[[Y[ќЭЫ™YћHH\™Щ][њЫ]\ИИ]ИЫЭ\ЩK[ШШ[[™^ВH\™Щ]Ъ]Э]H\ЭЫЭ[ќX^HЩ]Ь€™[[Э™Hљ[[Z[™^]Ъ\Л‚ђЪ[™Ъ[™ИHЫЭ[ќ[][™ИHЫЫќљXќ][™И[[Y[ќЬ€Y™\ЬЪ[™В[›Э\€ЫЫќљXќ]Ь‰ЬИ[[Y[ќ\ИС—СWРРTP’SUH™Y›Ь™H[ћHЬљ]K‚”ЭXЪЭќXЭ\[Y]И™YYHЫЫ\]HЫЭ\ЩK[ШШ[\Э\]K›Э[€[XљYЭ[Э\ИЪ[™ЩHИHYЩЬ™YШ]HЫЭ[ќ€‘TPСH\ЭИЩY\Z\‚›Ь™[\ћH[™^Щ^\Л€HЫЭ\ЩIЬИЬљ]HШ[XЪИЩY\ИШШ[Щ^\Л‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЭЬљ]JЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€\™Щ]ЫЫњЭЩ—ЭЬљ]WЪ][J€][\ЛЪ^™WЭЫЭ[ќЫЫњЭЪ\Љ€Y]KЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭЬљ]X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЌНMJK‚‚‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€
+H™XYЫ\ЪЭ
+H™]™\€Ъ[™Щ\ОИ]™\ћH][H\ВЪXЪЩY™Y›Ь™HЫ™H\ИЬљ][‹[™HЭЬ™HЬљ]\И[H[€Ы™H[њШXЭ[Ы€]\Вњ›ЫYXЪИЫ€Z[\™K‚‚€ИИИЪ[™ЩH›ЭYљXШ][Ы‚‚”ЫX›K™]™\€HШ[XЪО€HXњ\ћH]ЭЫњИH™XY[™Ш[Вћ[ЭHXЪИ\ИXYHH™XY[™ИXЪ\Ъ[Ы€]™[Ы™ЬИИ[ЭK‚‚€Y€
+Щ—ШЪ[™ЩY
+Щ™КJHВ€Щ—ШЫЫ™љYК€™^H™XќZ[
+
+NВ€Щ—ШЫЫ™љYЧЩњ™YJЩ™КNВ€Щ™ИH™^В€B‚•HЫЫ\ЪЭЭ^\И[YЪ[H[ћ][™ИЫИ]ЫИ™[ШY[™ВЪ[™Щ\И›ИЫЫќXЭ€Щ—ЩЩ]Э^	ЬИЪ[ќ\€\И[Y[ќ[
+ќ]
+‚ЫЫ™љYЭ\][Ы€\И™[X\ЩYШ]ЪYЬ€›Э‚‚•Ъ]\ИЫЫ\\™Y\И[ЩYљXШ][Ы€[YH[™Ъ^™K€]\ИЪX\њЬќX›H[™ЫX›K[™]Z\ЬЩ\ИHљ[H™]Ьљ][€[њЪYHЫ™BЫШЪИXЪИ]HШ[YH[™Э€™X]HќYH\ИЫЬќXЭ[™ИЫ‹›Э\ИHЭX\[ќYNИH^XЭ[њЭЩ\€\ИИ™XќZ[[™ЫЫ\\™HYЩ\ЭЛќЪXЪЫЬЭИH™K\™XY[ЭHЩ\™HX›Э]ИИ[ћ]Ш^K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ШЪ[™ЩY
+ЫЫњЭЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЪ[™ЩY
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋМЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л‚‚ВђС—РTHЪ^™WЭЩ—ЭШ]ЪШЫЭ[ќ
+ЫЫњЭЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]ЪШЫЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋЊJK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—ЭШ]ЪЬ]
+ЫЫњЭЩ—ШЫЫ™љYК€ЛЪ^™WЭJNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]ЪЬ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋЌJK‚‚‘ЭX\[ќYN€›Э›ЭЛ€•S›Ь€[€[™^\ЭH[™‚‚€ИИИH[™H[€]™[ќЫЬШ[€ШZ]Ы‚‚‘›Ь€H›ЩЬ[H][™XYH\ИHЫЬ[™ЫЭ[]\€ШZ][‚њЫ€Э[›ЭHШ[XЪИ[™Э[›И™XY€HXњ\ћH[™В›Э™\€ЫЫY][™ИИШZ]Ы‹[™HШZ][™И\ИHШ[\‰ЬЛ‚‚€Щ—ЭШ]Ъ\Љ€ИHЩ—ЭШ]Ъ\—ЫЬ[ЉЩ™Л•S	™\њЉNВ‚€YЩ—ЭШ]Ъ\—Щ™
+КH
+ФТV
+HЬ€Щ—ЭШ]Ъ\—Ъ[™JКH
+Ъ[™ЭЬКB€ИHЫЬ[™Ъ[€]\И™XYN‚‚€Щ—ЭШ]Ъ\—ЩZ[ЉКNВ€Y€
+Щ—ШЪ[™ЩY
+Щ™КJHВ€™XќZ[[™ЭШ\[€ЫЬЩHИ[™Ь[€Ы™HЫ€H™]В€ЫЫ™љYЭ\][Ы‹ЪЬЩHљ[\ИX^H›Э™HHШ[YHЫ™\В€B‚•Ъ]›ИЫЬ][Щ—ЭШ]Ъ\—ЭШZ]
+Л[Y[Э]Ы\КHШZ]И[™Z[њВљ[€Ы™HШ[Ы€ЪXЪ]™\€™XYHШ[\€Ъ]™\И]‚‚ђHШZЩK]\YX[њИ\ЪИ›ЭИ‹™]™\€љ]Ъ[™ЩY‹€Ъ]\ИШ]ЪY\В™XXЪљ[IЬИ\™XЭЬћHHY]ЬњИШ]™HћH™[[Z[™ИH™]Иљ[HЭ™\€B›ЫЫ™HHЫИH™ZYЪ›Э\€Ш[€ШZЩH][™Щ—ШЪ[™ЩY\ИH[њЭЩ\‹‚‘Z[€™Y›Ь™H\ЪЪ[™О€HЭ\€Ь™\€Ш[€ЫЫњЭ[YHHШZЩK]\›Ь€BЪ[™ЩH]\њљ]™YYќ\€H]Y\Э[Ы‹‚‚•HШ]Ъ\€ЫЬY\ИЪ]]™YYЛЫИHЫЫ™љYЭ\][Ы€]Ш\ИЬ[™Y›Ы€X^H™H™[X\ЩYљ\њЭ€]\ИHШ[\‰ЬИИ\ЩHњ›ЫHЫ™H™XY]H[YNИHЫЫ™љYЭ\][Ы‰ЬИЭЫ€™XY[™ИЫЫќXЭ\И[Ъ[™ЩY‚‚“[ќ^
+[›ЭYћJKXXУФИ[™H”СИ
+Ь]Y]YJK[™Ъ[™ЭЬЛ€[Щ]Ъ\™BЩ—ЭШ]Ъ\—ЫЬ[€Z[ИЪ]С—СWРРTP’SUH[™Ш^\ИЫЛ[™Щ—ШЪ[™ЩYЫЬљЬИ\И™Y›Ь™K‚‚ВђС—У“СTРРT‘С—РTHЩ—ЭШ]Ъ\Љ€Щ—ЭШ]Ъ\—ЫЬ[ЉЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЩ—Ш[ШШ]ЬЉ€KЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]Ъ\—ЫЬ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋMJK‚‚X•SYX[њИHY][[ШШ]Ь‹€Z[ИЪ[€HЫЫ™љYЭ\][Ы‚њ™XY›Иљ[KЪ[ЩH\™HЫЭ[™H›Э[™ИИШZЩH]‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™И^\ЭИИЪ[™ЩNИ•SЪ]\њЩ]Ъ[€›ИШ]Ъ\‚Ш[€™HXYK‚‚ВђС—РTH[ќЩ—ЭШ]Ъ\—Щ™
+ЫЫњЭЩ—ЭШ]Ъ\Љ€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]Ъ\—Щ™
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋН
+K‚‚‹LHЪ\™H]\И›ЭH\ШЬљ\Ь‹‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪY
+€Щ—ЭШ]Ъ\—Ъ[™JЫЫњЭЩ—ЭШ]Ъ\Љ€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]Ъ\—Ъ[™X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋО
+K‚‚“•SЪ\™H]\И›ЭHS‘K‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЭШ]Ъ\—ЩZ[ЉЩ—ЭШ]Ъ\Љ€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]Ъ\—ЩZ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€HZ[YZ[€X]™\ИHШ]Ъ\€[YИ™H\ЪЩYYШZ[‹‚‚ВђС—РTH[ќЩ—ЭШ]Ъ\—ЭШZ]
+Щ—ЭШ]Ъ\Љ€ЛЫ™И[Y[Э]Ы\КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]Ъ\—ЭШZ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋЉK‚‚ЊHЫЪЩ[€
+[™Z[™Y
+K[YYЭ]LHZ[Y€™YШ]]™N€›И[Z]‚‘ЭX\[ќYN€\ЪXЛ€HZ[\™H
+LJHX]™\ИHШ]Ъ\€[Yќ]ШZЩK]\ИX^H]™H™Y[‚ЫЫњЭ[YY‚‚ВђС—РTH›ЪYЩ—ЭШ]Ъ\—ШЫЬЩJЩ—ЭШ]Ъ\Љ€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЭШ]Ъ\—ШЫЬЩX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋL
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ€H•SШ]Ъ\€\ИXШЩ\Y‚‚ВђС—РTH›ЪYЩ—ШЫЫ™љYЧЬ™YЉЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЫ™љYЧЬ™Y
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋM
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—ШЫЫ™љYЧЩњ™YJЩ—ШЫЫ™љYК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЫ™љYЧЩњ™YX
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KШЫЫ™љYЛИУЋL
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ€H•SЫЫ™љYЭ\][Ы€\ИXШЩ\Y‚‚€ИИЩ—Ш[ШЛљ‚Щ—Ш[ШЛљH[ШШ][Ы€[ќ\™XЩH[™\™[K‚‚‘]™\ћH[ШШ][Ы€[€HXњ\ћH\ЬЩ\И›ЭYЪHЩ—Ш[ШШ]Ь‹ЫИBШ[\€Ш[€Э\HZ\€ЭЫ‹[™ЫИHљ^YXШ\XЪ]H›Щљ[HШ[‚њ™Yќ\ЩHИ[ШШ]H][]\€[€Ь›ЭЪ[™ИЪ[[ќK‚‚”Ы\ЪЭИ\™H[[]]X›H[™\™Hњ™YYЪЫKЪXЪ\И^XЭHЪ][€\™[H\И›ЬЋ€[ШШ][Ы€\ИHЪ[ќ\€ќ[\[™™[X\ЩH\ИЫ™BШ[Ъ]›И\‹[Шљ™XЭ›ЫЪЪЩY\[™И[ћ]Ъ\™K‚‚ВђС—РTHЫЫњЭЩ—Ш[ШШ]ЬЉ€Щ—ЩY][Ш[ШШ]ЬЉ›ЪY
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY][Ш[ШШ]Ь
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУМКK‚‚›X[ШИ[™њ™YK€•SЫ€\™Щ]ИќZ[Ъ]С—У“ЧФХP‹‚‘ЭX\[ќYN€›Э›ЭЛ€•SЫ€H\™Щ]ќZ[Ъ]С—У“ЧФХP‹‚‚€ИИИ\™[B‚•ЫИ›]›Э\њЛ€HЬ›ЭЪ[™И\™[HZЩ\И›ШЪЬИњ›ЫH[€[ШШ]ЬЋИB™љ^Y\™[HЫЬљЬИ[њЪYHHќY™™\€HШ[\€Э\Y\И[™Z[ВЫX[›HЪ[€]\И^]\ЭYЪXЪ\ИHњ™Y\Э[™[™И›Щљ[K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш\™[J€Щ—Ш\™[WЫ™]КЫЫњЭЩ—Ш[ШШ]ЬЉ€KЪ^™WЭ›ШЪЧЬЪ^™JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЫ™]Ш
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУL
+K‚‚›ШЪЧЬЪ^™X\ИH[ќ€[ћ][™И™[ЭИHЪP€\И™\XЩYћHHЩ[њЪX›B™Y][™XШ]\ЩH[€\™[H]ZЩ\ИЪ^KY›Э\€ћ]\И]H[YH\ИB›X[ШИЬ\\€Ъ]^HЭ\Л€ШZYЭ]ЭY™XШ]\ЩHHЪ[[ќBљYЫ›Ь™Y\[Y]\€\ИЭИH\Э[™И\YX\Э\љ[™ИHY][™YBќ[Y\И[™™\Ьќ[™И]\И™YH™\Э[Л‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™И^\ЭИИЪ[™ЩNИ•SЪ[€H[ШШ]Ь€Z[Л‚‚ВђС—РTHЩ—Ш\™[J€Щ—Ш\™[WЩљ^Y
+›ЪY
+€ќY™™\‹Ъ^™WЭЪ^™JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЩљ^Y
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУLМЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™И^\ЭИИЪ[™ЩNИ•SЪ[€HќY™™\€\И•SЬ€ЫВњЫX[‚‚ВђС—РTH›ЪYЩ—Ш\™[WЩњ™YJЩ—Ш\™[J€\ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЩњ™YX
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУЊЊКK‚‚”™[X\ЩHH\™[K™\›Ъ[™И]™\ћHћ]H][™YЭ]љ\њЭ€BЫЫ™љYЭ\][Ы‰ЬИ\™[HЫИ]И[Y\ИH\ЬЭЫЬ™И[™ЪЩ[њИ[[Ы™Вќ[HH[™H^Щ€]™\ћHљ[H]™XY[™Y[[ЬћH[™YXЪИВ[€[ШШ]Ь€\ИY[[ЬћHH™^[ШШ][Ы‹HЫЬ™H[\Ь€HЭШ\™љ[HШ[€ЪЭИИЫЫY[Ы™H[ЩK€Hљ^Y\™[H\И™\›ЩY[™›Эњ™[X\ЩY€HќY™™\€\ИHШ[\‰ЬЛ‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—Ш\™[WЭЪ\JЩ—Ш\™[J€\ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЭЪ\X
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУЊLЉK‚‚–™\›И]™\ћHћ]HH\™[H\И[™YЭ]Ъ]Э]™[X\Ъ[™И]€›Ь€BШ[\€ЪИЭЫњИH\™[HHЩ—ШќZ[Ъ[€H[™\ИЫ™HЪ]Ъ]]™Yљ[€]€›Э[™И[ШШ]Yњ›ЫH]X^H™H\ЩYYќ\ќШ\™Л‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЫЫњЭЩ—Ш[ШШ]ЬЉ€Щ—Ш\™[WШ[ШШ]ЬЉЫЫњЭЩ—Ш\™[J€\ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WШ[ШШ]Ь
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУNLЉK‚‚•H[ШШ]Ь€\И\™[HZЩ\И›ШЪЬИњ›ЫKЬ€•S›Ь€Hљ^YЫ™K‚“™YYYЫИ]\љ]љ[™ИHЫЫ™љYЭ\][Ы€ЩY\И\Ъ[™ИH[ШШ]Ь€BШ[\€Э\YY]\€[€]ZY]H[[™ИXЪИИX[ШЛ‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪY
+€Щ—Ш\™[WШ[ШКЩ—Ш\™[J€\‹Ъ^™WЭЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WШ[ШШ
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУЌЉK‚‚‘ЭX\[ќYN€Э›Ы™Л€•SЪ[€Hљ^Y\™[H\И^]\ЭYЬ€H[ШШ]Ь€™Yќ\Щ\ОИB\™[H\И\И]Ш\Л‚‚ВђС—РTH›ЪY
+€Щ—Ш\™[WШШ[ШКЩ—Ш\™[J€\‹Ъ^™WЭЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WШШ[ШШ
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУЋMКK‚‚‘ЭX\[ќYN€Э›Ы™Л€\ИЩ—Ш\™[WШ[ШОИHћ]\И\™H™\›ЩYЫ›HЫЩHH™\]Y\Э\ВњЩ\ќ™Y‚‚ВђС—У“СTРРT‘С—РTHЪ\Љ€Щ—Ш\™[WЩ\
+Щ—Ш\™[J€\‹ЫЫњЭЪ\Љ€ЛЪ^™WЭ[ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЩ\
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУМJK‚‚ђЫЬH[€ћ]\И[™\›Z[]K€ЭЬ™Y^\И•S]\›Z[]Y[‚Y][Ы€ИШ\њћZ[™ИH[™ЭЫИHЫЫќ™[љY[ЩHXШЩ\ЬЫЬњИ\™B™њ™YH[™[€[X™YY•S\И]XЭX›HћHHШ[\‹‚‘ЭX\[ќYN€Э›Ы™Л€\ИЩ—Ш\™[WШ[ШОИ•S[ЫИ›Ь€H•SШ‚‚ВђС—РTHЪ^™WЭЩ—Ш\™[WЭ\ЩY
+ЫЫњЭЩ—Ш\™[J€\ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЭ\ЩY
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУМЊЉK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЪ^™WЭЩ—Ш\™[WШШ\XЪ]JЫЫњЭЩ—Ш\™[J€\ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WШШ\XЪ]X
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУМЌЉK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ш\™[WЪ\ЧЩљ^Y
+ЫЫњЭЩ—Ш\™[J€\ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ш\™[WЪ\ЧЩљ^Y
+X‹Ш\ЩKЬЬЛШ[ШЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛШ[ШЛИУММ
+K‚‚‘ЭX\[ќYN€Э›Ы™Л€H]Y\ћNИ]Ъ[™Щ\И›Э[™Л[™H•S\™[H\И›Эљ^Y‚‚€ИИЩ—ЩYљ[™Kљ‚Щ—ЩYљ[™KљHYљ[љ][ЫњЛH\YЫЫќXЭ‚‚ђHYљ[љ][Ы€\ИЪ]\›њИЫЫ™љYЭ\][Ы€њ›ЫHHYИЩ€Эљ[™ЬИ[ќВHЫЫќXЭ€Ъ]Ы™H™\Щ[ќHYљ[љ][Ы€XЪY\ИH\H[™›Вљ[™™\™[ЩH\[њИ][ИЪ]Э]Ы™KY\€[™™\™[ЩH\Y\И[™љ\И[X™\][H[ZY‚‚‘Yљ[љ][ЫњИ\™H[ЫИЪ]XZЩHH\ЩYќ[XYЫ›ЬЭXЬИЬЬЪX›N€\В™]XЭ[Ы€™YYИHЩ]Щ€YШ[Щ^\Л™\]Z\™Y\\[Y]\€ЪXЪЪ[™В›™YYИИЫ›ЭИЪ]\И™\]Z\™Y[™™YXЭ[Ы€™YYИИЫ›ЭИЪ]\ВњЩ[њЪ]]™K€›Ы™HЩ€]Ш[€™H™XЫЭ™\™Yњ›ЫHH[Y\И[Ы™K‚‚ВђС—РTH›ЪYЩ—ЩY—Ъ[љ]ЬЪ^™Y
+Щ—ЩYЉ€Ъ^™WЭЪ^™KЩ—Э\H\KЫЫњЭЪ\Љ€Щ^JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY—Ъ[љ]ЬЪ^™Y
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУНЉK‚‚’[љ]X[\ЩHH\ШЬљ\ЬЋ€]™\ћHљY[™\›ЛЪ^™XHШ[\‰ЬВњЪ^™[ЩЉЩ—ЩYЉKЫИHXњ\ћHњ›ЫHH]\€KћЬљ]\И›Иќ\ќ\€[‚ќHШ[\‰ЬИЭќXЭ™XXЪ\И
+MLJK€Ш[]\ИЩ—ЩY—Ъ[љ]ЪXЪњ\ЬЩ\И]Ъ^™NИЩ—ЩY—Ъ[љ]ЬЪ^™Y\И›Ь€Hљ[™[™И]^\ИЭ]Щ—ЩY€]Щ[‹‚‘ЭX\[ќYN€›Э›ЭЛ€H•S\ИYЫ›Ь™YИHЪ^™X™[ЭИKЊ	ЬИЬљ]\ИЫ›BOњЪ^™XЪXЪЩ—ШќZ[\—ЩYљ[™H[€™Yќ\Щ\ИћH[YK‚‚€ИИИYљ[љ][Ы€Щ]‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЩ]Ъ[љ]
+Щ—ЩYњЩ]
+€ЛЩ—Ш\™[J€\™[KЪ^™WЭ[ќ
+NВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Ъ[љ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУL
+K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYљ[™JЩ—ЩYњЩ]
+€ЛЫЫњЭЩ—ЩYЉ€Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYљ[™X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУН
+K‚‚ђЫЬY\ИH\ШЬљ\Ь‹€™Z™XЭИHYљ[љ][Ы€]ЫЫќYXЭИ]Щ[Ћ‚HY][Э]ЪYH]ИЭЫ€[™ЩK[€[\H[ќ[KH[™ЩHЫ€H\Bќ]\И›Ы™K€ЬЩH\™H›ЩЬ[[Z[™И\њ›ЬњИ[™\™HЫЬќ™Yќ\Ъ[™В]HЪ[ќ^H\™HЬљ][‹‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY—Ш›ЫЫ
+Щ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЩ—Ш›ЫЫ›[њЪYЫ™Y›YЬЛЩ—Щ\њ›ЬЉ€\њЉNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY—Ъ[ќ
+Щ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЩ—ЪMЌ›Щ—ЪMЌZ[‹Щ—ЪMЌX^[њЪYЫ™Y›YЬЛЩ—Щ\њ›ЬЉ€\њЉNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY—Э^
+Щ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\Љ€›[њЪYЫ™Y›YЬЛЩ—Щ\њ›ЬЉ€\њЉNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY—Ь™X[
+Щ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЭX›H›ЭX›HZ[‹ЭX›HX^[њЪYЫ™Y›YЬЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY—Ш›ЫЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУЊJKШЩ—ЩY—Ъ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУЊMКKШЩ—ЩY—Э^
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУЊН
+KШЩ—ЩY—Ь™X[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУЌКK‚‚ВђС—РTH›ЪYЩ—ЩYњЩ]ЬЩX[
+Щ—ЩYњЩ]
+€КNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]ЬЩX[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУНЋ
+K‚‚”ЫЬќИ›Ь€љ[\ћHЫЪЭ\ИШ[[™ИЪXЩH\И\›[\ЬЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЩ]ЫЬ[ЉЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€™Yљ^Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]ЫЬ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУЋM
+K‚‚‘^[\H™Yљ^њ›ЫH[љЫ›ЭЫ‹ZЩ^H™Z™XЭ[Ы‹‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЩ]Э[љ]
+Щ—ЩYњЩ]
+€ЛЫЫњЭЭќXЭЩ—Э[љ]
+€[љ]
+NВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Э[љ]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЬШЪ[XKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЬШЪ[XKИУЉK‚‚”™YЪ\Э\€H[YY[љ]™Y›Ь™H™XY[™ИHШЪ[XK€H\ШЬљ\Ь€[™]И[YBњЭ^H[Y›Ь€HY™][YHЩ€Yљ[љ][ЫњИ]\ЩH]€\XШ]H[Y\Лљ[ЫY[™И\][Ы€[™Ъ^™K\™H™Yќ\ЩY‚‘ЭX\[ќYN€Э›Ы™Л€H™Yќ\Ш[X]™\ИH™YЪ\Э][ЫњИ[Ъ[™ЩY‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЩ]ЬШЪ[XJЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€^Ъ^™WЭ‹ЫЫњЭЪ\Љ€[YKЩ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]ЬШЪ[XX
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЬШЪ[XKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЬШЪ[XKИУОLКK‚‚‘Yљ[љ][ЫњИњ›ЫHH”УУ€ШЪ[XH
+YќЊЊLL€Ь€ЊNKLJKH™]™\њЩB›Щ€Щ—ЬШЪ[XWЭЬљ]N€[€Шљ™XЭ	ЬИ›Ь\ќY\И\™HЩ^\ЛHXY‰ЬИ\Kњ[™ЩK[™Э[ќ[KY][][љ]\™XШ]Y[™Ьљ]SЫ›H
+Щ[њЪ]]™JH]В™Yљ[љ][Ы‹њ™\]Z\™Y€С—Ф‘TURT‘Q[€\њ^HЩ€ШШ[\њИH\Э[™Y][Ы[›Ь\ќY\ИќYH[€Ь[€™Yљ^€HЩ^]ЫЬ™\ИXњ\ћHЩ\В››Э™XYH	™Y‹[Щ‹]\›€[™H™\ЭH\И™Yќ\ЩYћH[YH[™њXЩH]\€[€›ЬY€HЫЫњЭZ[ќH›ЩЬ[H™[Y]™\И[€[™ќHXњ\ћHЩ\И›Э[™›ЬЩH\ИЫЬњЩH[€[€\њ›Ь‹€™XYћHH”УУ‚њ™XY\‹ЫИС—СWРРTP’SUH[€HќZ[Ъ]Э]С—ХТUТ”УУ‹€[YXљ\ИЪ]\њ›ЬњИШ[H^€
+KЊЉB‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЩ]ЬШЪ[XWЩљ[JЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]ЬШЪ[XWЩљ[X
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЬШЪ[XKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЬШЪ[XKИУЉK‚‚•HШ[YKњ›ЫHHљ[K€
+KЊЉB‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЩ]Ъ\ЧЫЬ[ЉЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[ЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Ъ\ЧЫЬ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУМNJK‚‚’\И\ИЩ^H[™\€[€^[\™Yљ^ИX]Ъ\И]HЩYЫY[ќ›Э[™\ћB›Ы›KЫИЬ[љ[™ИњYЪ[њИ€Щ\И›ЭЬ[€њYЪ[њЫЫY][™И‹‚‚ВђС—РTHЫЫњЭЩ—ЩYЉ€Щ—ЩYњЩ]Щљ[™
+ЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[ЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Щљ[™
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУJK‚‚ђ]]Ь™Y\ШЬљ\ЬњИ\™H™]\›™Y›Ь€^XЭЩ^\Л€HXЫ\™Y\Э	ЬВЫЭ[ќ[™Ш[›ЫљXШ[XЪ[X[[™XЩ\И™]\›€[[]]X›HШШ[\‚њ›Ъ™XЭ[ЫњОИ[€][H›Ъ™XЭ[Ы‰ЬИЩ^H\ИH\Э›ЫЭ€[ќ[Y\][Ы‚њЭ[™]\›њИЫ›H]]Ь™Y\ШЬљ\ЬњЛ‚‚ВђС—РTHЫЫњЭЩ—ЩYЉ€Щ—ЩYњЩ]Ы\Э
+ЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[ЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Ы\Э
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУLM
+K‚‚•HXЫ\™Y\ЭЫЫќZ[љ[™ИHЩ^K[ЫY[™И]И›ЫЭ€[›ZЩHљ[™ќ\И[ЫИљ[™ИH\ЭЪЬЩHШ[\€Э\YY[€[ќ[YY[X™\€[YKњЫИH\H\ЬИШ[€™Yќ\ЩH]Y[X™\€[њЭXYЩ€™X][™И]\В[€[њ™[]Y[™Yљ[™YЩ][™Л‚‚ВђС—РTHЩ—ЭMЌЩ—ЩYњЩ]Щљ[™Щ\њљ[ќ
+ЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬКNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Щљ[™Щ\њљ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУLLMJK‚‚•Hљ[™Щ\њљ[ќЩ€ЬШ[™\€\ЩHYљ[љ][ЫњИ
+Щ—Щљ[™Щ\њљ[ќ
+N€\ВЩ—ЪЬЧЩYЩ\Э^Щ\]HЩ^HYљ[™YС—ФСS”ТUU‘H[ќ\њИћH]ВЩ—ЪЬЧЭ[YWЩYЩ\Э^\ИH[YKX›[™™\ЬќЪЭЬИ]]\‚ќ[€ћH]И[YK€ШX^H™H•S€›Э[™И\ИЩ[њЪ]]™K‚‚ВђС—РTHЩ—ЭMЌЩ—Щљ[™Щ\њљ[ќЬЩYY
+›ЪY
+NВђС—РTHЩ—ЭMЌЩ—Щљ[™Щ\њљ[ќЬЭ\
+Щ—ЭMЌЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[‹ЫЫњЭЪ\Љ€\KЫЫњЭЪ\Љ€^Ъ^™WЭЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[™Щ\њљ[ќЬЩYY
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУLNJKШЩ—Щљ[™Щ\њљ[ќЬЭ\
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУLLJK‚‚•Hљ[™Щ\њљ[ќHЭ\]H[YK›Ь€H™XY\€]ЫИЩ^\И\И^B‘ШЭЬ‹™XЫЫ\][™ИH™\Ьќ	ЬИH[™›Э\ИHЩ^HЬXЩN€Э\ќњ›ЫHBњЩYY[€Ъ]™HXXЪЩ[XЭY[ќћH[€Щ^HЬ™\€]ИЩ^KH\H[YBЉЩ—Э\WЫ[YJH[™H[YIЬИ^Ь€›Ь€HЩXЬ™]H^Щ€]ВЩ—ЪЬЧЭ[YWЩYЩ\Э€Щ—ЩYњЩ]Щљ[™Щ\њљ[ќ\И\ЩHЭ\ИЭ™\€HЩ^BњЬXЩKЫИHЫИШ[››Э\ШYЬ™YK‚‘ЭX\[ќYN€›Э›ЭЛ€H\ЪЩ€Ъ]\ИЪ]™[ЋИH•SЩ^K\HЬ€^\И[\K‚‚ВђС—РTHЪ^™WЭЩ—ЩYњЩ]ШЫЭ[ќ
+ЫЫњЭЩ—ЩYњЩ]
+€КNВђС—РTHЫЫњЭЩ—ЩYЉ€Щ—ЩYњЩ]Ш]
+ЫЫњЭЩ—ЩYњЩ]
+€ЛЪ^™WЭJNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]ШЫЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУLNJKШЩ—ЩYњЩ]Ш]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУLЊКK‚‚ВђС—РTHЫЫњЭЩ—ЩYЉ€Щ—ЩYњЩ]Ы™X\™\Э
+ЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[‹Ъ^™WЭ
+€\Э[ЩJNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЩ]Ы™X\™\Э
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩYљ[™KИУL
+K‚‚“™X\™\ЭYљ[™YЩ^HћHY]\Э[ЩKЬ€•SЪ[€›Э[™И\ИЫЬЩK‚•\И\ИЪ]\›њИќ[љЫ›ЭЫ€Щ^HЩ\ќ™\‹њЭ€[ќИ™Y[ЭHYX[‚њЩ\ќ™\‹њЬќ‹[™]\И]Z[X›HЫ›H™XШ]\ЩHHYљ[љ][Ы€Щ]\ВHЫЫќXЭ]\€[€ШЭ[Y[ќ][Ы‹‚‚ВђС—РTHЩ—Ь™Yќ\Ш[Щ—ЩY—Ь™Yќ\Ш[
+ЫЫњЭЩ—ЩYЉ€ЫЫњЭЩ—Э[YJ€ЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY—Ь™Yќ\Ш[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЭ[Y]KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЭ[Y]KИУLЊJK‚‚•Ъ]\€H[YHЩ€HYљ[љ][Ы‰ЬИЭЫ€\K\ИЫ™HHYљ[љ][Ы‚њ\›Z]О€С—Ф‘Q•TРSУ“У‘HЪ[€]\Л[ЩHHЪ[™
+[™ЩK[ЭЩYњЬ[[™Л[™Э
+K€H[YHЩ€[›Э\€\H\ИС—Ф‘Q•TРSУ“У‘K€B›Xњ\ћIЬИЭЫ€\ЭЪ]›ИY\ЬШYЩH[™›И›Э[™
+LLMJK‚‚€ИИИ\Z[™ИHЫЫќXЭ‚”ќ[€Yќ\€Щ—ЪЬЧЬ™\ЫЫ™K€ЫЫќ™\ќИ]™\ћH^X[Ш[™Y]HИBќ\H]ИYљ[љ][Ы€[Y\Л[Y]\И][™X\љЬИZ[\™\И\Вњ™Z™XЭYЪ]H™X\ЫЫ€]\€[€\ШШ\™[™И[K€™K\Щ[XЭВYќ\ќШ\™ЛЫИH™Z™XЭYЪ[›™\€[™ИЭ™\€ИH™^Ш[™Y]B™ЭЫ€HЪZ[€Ы›HЪ[€]\ИЪ]HYљ[љ][Ы€\ЪЩY›Ь‹‚‚ВђС—РTH›ЪYЩ—ЬЫXЮWЭ^
+ЫЫњЭЪ\Љ€ЫЫњЭ
+€ЫXЮKЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫXЮWЭ^
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЭ[Y]KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЭ[Y]KИУNJK‚‚”™[™\њИHЫXЮH\Э\ИHЬXЪYљXШ][Ы€Ьљ]\И]€™[ќ€€ШШ[‹‚”Ъ\™Y™XШ]\ЩH›ЭH™Z™XЭ[Ы€Y\ЬШYЩH[™HЫЪ\™[ЩHЪXЪВ™[ЭИШ[ќHШ[YHЬ[[™Л[™ЫИ™[™\љ[™ЬИЩ€Ы™H[™ИљYќ‚‘ЭX\[ќYN€›Э›ЭЛ€YX\Э\™K[Ь‹]Ьљ]H\ИЩ—Щ›]€H^\ИЭ]Ъ\™HШ\[™ЛH•SќYЭЬ™\И›Э[™Л[™H•SЬ€[\HЫXЮHЪ]™\И€‹‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩYњЧШ\JЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЩ—Ь[љЧЫ[Y\К€[Y\ЛЩ—Э[љЫ›ЭЫ—ЬЫXЮH[љЫ›ЭЫ‹Щ—Ш\WЬ™\Ьќ
+€™\ЬќЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩYњЧШ\X
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЭ[Y]KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЭ[Y]KИУMJK‚‚ђ\Y\ИHYљ[љ][ЫњИИHЩ^HЬXЩN€\\ЛY][ЛЫXЮK\ЭЛ\њ^\Л‚‘ЭX\[ќYN€\ЪXЛ€ЬШЭ^\И[Yќ]X^H™H\YY\ИHЩ^H]Z[YЉHШ[\€›ЬИ]\ИHќZ[\€Щ\КNИШ\И[ќЭXЪY™\Ьќ\И™\›ЩY™љ\њЭ[™H•SЬШЬ€ШZ[ИЪ]\њЩ]™Y›Ь™H[ћ][™И\ИЭXЪY‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЬЫЭ\ЩWЩY][КЭќXЭЩ—ЬЫЭ\ЩJ€ЛЫЫњЭЪ\Љ€[YK[ќ[љЛЫЫњЭЩ—ЩYњЩ]
+€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWЩY][Ш
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩY][ЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩY][ЛИУM
+K‚‚‘Yљ[љ][Ы€Y][Л\И[€Ь™[\ћHЫЭ\ЩK€XЫ\™Y\™H™XШ]\ЩBљ]\ИHЫ™HЫЭ\ЩH]™XYИHYљ[љ][Ы€Щ]И]\И[\[Y[ќYќЪ]HЭ\њЛ‚‚ђHY][\ИH[YHњ›ЫHHЭЩ\Э\™XЩY[ЩHЫЭ\ЩH]\€[€BњЩ\\]HYXЪ[љ\ЫKЪXЪ\ИЪH^Z[Љ
+HЪЭЬИЫ™HЬЪ[™ИИB™љ[HЪ]›ИЬXЪX[Ш\ЩH[ћ]Ъ\™HH[™ЪH]\ИH[YHИљ[ќњ]\€[€H]Y\Э[Ы€X\љЛ‚‘ЭX\[ќYN€Э›Ы™Л€H•SШZ[И™Y›Ь™H[ћ][™И\ИЭXЪYИЭ\ќЪ\ЩHШ\ВњЩ]ЪЫK€HYљ[љ][ЫњИ\™HЫ›H™Y™\њ™YЛ‚‚ВђС—РTH›ЪYЩ—ЬЫЭ\ЩWЩ[ќ—ЩYњКЭќXЭЩ—ЬЫЭ\ЩJ€ЛЫЫњЭЩ—ЩYњЩ]
+€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWЩ[ќ—ЩYњШ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќ‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќ‹ИУLЉK‚‚‘Ъ]™HH[ќљ\›Ы›Y[ќЫЭ\ЩHHЩ^H\ЭЫИ]XШЩ\ИH]\[њЪ[™ЫK][™\њШЫЬ™HЬ[[™И\ИЩ[\ИH\ШШ\YЫ™K€Ъ]Э]BЫЫќXЭЫ›HH\ШШ\YЬ[[™ИШ[€™H[ќ[Y\]Y[[XљYЭ[Э\ЫNВќЪ]Ы™K›ЭЫЬљИ[™›Ш›ЩH\ИИ\HH\ШШ\K‚‘ЭX\[ќYN€›Э›ЭЛ€ЭЬ™\ИHЪ[ќ\ЋИH•SШ\ИYЫ›Ь™Y‚‚ВђС—РTH›ЪYЩ—ЬЫЭ\ЩWЩЭ[ќ—ЩYњКЭќXЭЩ—ЬЫЭ\ЩJ€ЛЫЫњЭЩ—ЩYњЩ]
+€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWЩЭ[ќ—ЩYњШ
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩЭ[ќ‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩЭ[ќ‹ИУMМКK‚‚‘Ъ]™HH™[ќ€љ[HHШ[YH]\[[Y\И[™\ЭЩ\\]ЬњЛ‚‘ЭX\[ќYN€›Э›ЭЛ€\ИЩ—ЬЫЭ\ЩWЩ[ќ—ЩYњЛ‚‚ВђС—РTH›ЪYЩ—ЬЫЭ\ЩWЩљ[WЩYњКЭќXЭЩ—ЬЫЭ\ЩJ€ЛЫЫњЭЩ—ЩYњЩ]
+€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWЩљ[WЩYњШ
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩљ[KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩљ[KИУЌЌЉK‚‚‘Ъ]™HHљ[KЬ€H\™XЭЬћHЩ€[KH\ЭЩ\\]ЬњЛ›Ь€H›Ь›X]ќ]Ш\њљY\И›И\\И
+Щ—Щ›][—Ы\ЭКN€HXЫ\™Y\ЭЬ]И[‚’S’H[YH\И]Ь]ИH[ќљ\›Ы›Y[ќ	ЬЛ€
+KЊЉB‘ЭX\[ќYN€›Э›ЭЛ€\ИЩ—ЬЫЭ\ЩWЩ[ќ—ЩYњЛ‚‚ВђС—РTH›ЪYЩ—ЬЫЭ\ЩWШЫWЩYњКЭќXЭЩ—ЬЫЭ\ЩJ€ЛЫЫњЭЩ—ЩYњЩ]
+€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWШЫWЩYњШ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛШЫKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛШЫKИУLLКK‚‚‘Ъ]™HHЫЫ[X[™[[™HЫЭ\ЩHHЩ^H\ЭЪXЪ\ИЪ][›ШЪЬВ‹KZЩ^H[YKK[›ЛZЩ^H[™[X\Щ\Л€Ъ]Э]]Ы›HHH›Ь›HШ\њљY\ВH[YK™XШ]\ЩH›Э[™И[ЩHШ[€™H\њЩYЫЬњ™XЭK‚‘ЭX\[ќYN€›Э›ЭЛ€\ИЩ—ЬЫЭ\ЩWЩ[ќ—ЩYњЛ‚‚€ИИЩ—ЩШЭЬ‹љ‚Щ—ЩШЭЬ‹љHЫЫ™љYС›Ь™ЩHШЭЬ‰ЬИќ[\Л\ИHXњ\ћK‚‚•HШЭЬ›ЩЬ[H\И\ИXњ\ћHЪ]HЫЫ[X[™[™H\›Э[™]‚ђH›ЩЬ[HШ[€ќ[€HШ[YHќ[\ИЫ€]Щ[€H]Э\ќ\™Y›Ь™H]њЩ\ќ™\ЛHЩ\ќљXЩHШ[€™Yќ\ЩHH›ЩXЭ[Ы€ЫЫ™љYЭ\][Ы€ЪЬЩBњ\ЬЭЫЬ™Ш[YHњ›ЫHHЫЫ[X[™[™HH[™H\ЭШ[€\ЬЩ\ќ]BЫЫ™љYЭ\][Ы€\И›Иљ[™[™ЬЛЪ]Э]Э\ќ[™ИH›ШЩ\ЬИЬ€Ьљ][™ВH™\ЬќИ\ЪЛ‚‚€Щ—ЩШЭЬЉ€HЩ—ЩШЭЬ—Ы™]К
+NВ€Щ—ЩШЭЬ—Ы[ќ
+Щ™Лњ›ЩXЭ[Ы€‹	™\њЉNВ€›Ь€
+HHИH	›ИЩ—ЩШЭЬ—ШЫЭ[ќ
+
+NИ
+КЪJHВ€ЫЫњЭЩ—Щљ[™[™К€€HЩ—ЩШЭЬ—Щљ[™[™КJNВ€њљ[ќЉЭ\њ‹‰\И	\И	\О€	\Ч€‹‹Oњќ[K‹O›]™[‹OљЩ^K‹O›Y\ЬШYЩJNВ€B€Щ—ЩШЭЬ—Щњ™YJ
+NВ‚‘ШЭЬ€™XYИ›Э™[[ЩH™\ЬќИ[™™]™\€™\ЫЫ™\ИЫЫ™љYЭ\][Ы‚љ]Щ[€
+ШЭЬ‹›Y
+N€[ќ[™ИHЩ—ШЫЫ™љYИЬљ]\И]И™\Ьќ[€Y[[ЬћB[™™XYИ]ЫИHќ[\ИЩYH^XЭHЪ]ШЭЬ€[ќЩY\Л‚‘љ[™[™ЬИXШЭ[][]HXЬ›ЬЬИШ[ИЫ€Ы™HЫЫќ^[ќ[]\Ињ™YYВHЫЫќ^\И\ЩYћHЫ™H™XY]H[YK‚‚ђHЩ\\]HXњ\ћKXЫЫ™љYЩ›Ь™ЩWЩШЭЬ‹Э]XЛ[™›Э\ќЩ‚ќHЫЫ™љYЭ\][Ы€Xњ\ћN€H]љXЩH]™XYИЫЫ™љYЭ\][Ы€Щ\И›ЭШ\њћHHќ[\И]]Y]]‚‚ВђС—СРХФ—РTHЩ—ЩШЭЬЉ€Щ—ЩШЭЬ—Ы™]К›ЪY
+NВђС—СРХФ—РTH›ЪYЩ—ЩШЭЬ—Щњ™YJЩ—ЩШЭЬЉ€
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—Ы™]Ш
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌNJKШЩ—ЩШЭЬ—Щњ™YX
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌNLJK‚‚ђHЫЫќ^Ь€•SЪ[€\™H\И›ИY[[ЬћH›Ь€Ы™K‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ШXШЩ\
+Щ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€ќ[KЫЫњЭЪ\Љ€Щ^JNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ш\Щ[[™JЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ШXШЩ\
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЌКKШЩ—ЩШЭЬ—Ш\Щ[[™X
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЌNJK‚‚ђHљ[™[™И[™XYHXШЩ\YHђС‘H‹њЩ\ќ™\‹њЬќ€HЫИ]\ВЫЭ[ќY[™›Э™\ЬќY€Щ—ЩШЭЬ—Ш\Щ[[™H™XYИ[Hњ›ЫHHљ[K›Ы™H\€[™K\ИШЭЬ€KX\Щ[[™XЩ\ОИHZ\ЬЪ[™Иљ[H\И[€[\B\Щ[[™K‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЬЩ]™\љ]JЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€ќ[KЫЫњЭЪ\Љ€]™[ЫЫњЭЪ\Љ€›Щљ[KЩ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЬЩ]™\љ]WЩљ[JЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ЬЩ]™\љ]X
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЌЌКKШЩ—ЩШЭЬ—ЬЩ]™\љ]WЩљ[X
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЋL
+K‚‚•Ъ\™HH›Ъ™XЭ\ШYЬ™Y\ИЪ]Hќ[IЬИY][€]™[\И™\њ›Ь€‹€ќШ\›љ[™И‹љ[™›И€Ь€›Щ™€‹›Ь€]™\ћH›Щљ[HЬ€Ы›H›Щљ[X‚Щ—ЩШЭЬ—ЬЩ]™\љ]WЩљ[H™XYИHШЭЬ€K\Щ]™\љ]Xљ[K€™Z]\‚ќZЩ\ИY™™XЭ›Ь€љ[™[™ЬИ[™XYH™XЫЬ™Y‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ы[ќ
+Щ—ЩШЭЬЉ€ЫЫњЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€›Щљ[KЩ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ы[ќЬ™\Ьќ
+Щ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€њЫЫ‹Ъ^™WЭ‹ЫЫњЭЪ\Љ€[YKЩ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ы[ќЩљ[JЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—Ы[ќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌНЋ
+KШЩ—ЩШЭЬ—Ы[ќЬ™\Ьќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌМНКKШЩ—ЩШЭЬ—Ы[ќЩљ[X
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌНLКK‚‚“[ќЫ™HЫЫ™љYЭ\][Ы‹€HЩ—ШЫЫ™љYИ\И™\ЬќY[€Y[[ЬћKЪ]]™\ћBќ[YKЫИH\H[™[™ЩHќ[\ИШ[€ќ[ЋИ›Щљ[X\ИHЫ™HBњ™\ЬќЭ]\ЛЪXЪЫЫYHЩ]™\љ]Y\И\[™Ы‹[™X^H™H•S€Bњ™\ЬќH^Ь€Hљ[HH\И[ќY\ИШЭЬ€[ќ[ќИ]Ъ]ќH›Щљ[H]Ш\њљY\Л€[ЩHЪ]\њЩ]Ъ[€H[њ]Ш[››Э™Bњ™XYИќYHЭ\ќЪ\ЩKЪ]]™\€Ш\И›Э[™‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЫЫ›WШЪ[™ЩYЩљ[JЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЪ^™WЭЩ—ЩШЭЬ—Э[Ъ[™ЩYШЫЭ[ќ
+ЫЫњЭЩ—ЩШЭЬЉ€
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ЫЫ›WШЪ[™ЩYЩљ[X
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЊJKШЩ—ЩШЭЬ—Э[Ъ[™ЩYШЫЭ[ќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЊМJK‚‚ШЭЬ€[ќKX\ЩH€K[Ы›KXЪ[™ЩY€њ›ЫH›ЭИЫ€H[ќ™\ЬќИЫ›BќЪ]HЪ[™ЩHЭXЪYHHЩ^\ИЪЬЩHШ[™Y]\ИY™™\€њ›ЫHBњ™\Ьќ[€]Ь€]Ы›HЫ™HЩ€HЫИ\Л[™HЫЭ\Щ\ВќЬЩHШ[YHњ›ЫHHЫИH\™ЩHЫЫ™љYЭ\][Ы€Ш[€YЬШЭЬ€Ы™HЪ[™ЩB]H[YK€H™\Э\™HЫЭ[ќY
+Щ—ЩШЭЬ—Э[Ъ[™ЩYШЫЭ[ќ
+K›Эњ™XЫЬ™Y€H]\€Ш[™\XЩ\ИH\ЩK€
+KЊЉB‚ВђС—СРХФ—РTH›ЪYЩ—ЩШЭЬ—Ь™YXЭШ[
+Щ—ЩШЭЬЉ€Щ—Ш›ЫЫЫЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—Ь™YXЭШ[
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЊНJK‚‚‘њ›ЫH›ЭИЫ‹›Э[™И\ИЫЫќ^™\ЬќИЪЭЬИH[YHЩ€[ћBљЩ^K\ИY€XXЪЩ\™HЩ[њЪ]]™N€Hљ[™[™ИШ^\И]H[YBЪ[™ЩYШ\И™Yќ\ЩYЬ€Ш[YHњ›ЫHЫЫY]Ъ\™K›ЭЪ]]\Л‚ђЫЫ\\љ\ЫЫњИЭ[\ЩHH[Y\ИHќ[™\ЬќШ\њљY\Л€›Ь‚›Э]]]ЫЩ\ИЪ\™HHЫЫ™љYЭ\][Ы€ЪЭ[›ЭЭXЪ\ИBњ[\™\]Y\ЭЫЫ[Y[ќ‚‚ВђС—СРХФ—РTH›ЪYЩ—ЩШЭЬ—ЩљYќШћWЬЫЭ\ЩJЩ—ЩШЭЬЉ€Щ—Ш›ЫЫЫЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ЩљYќШћWЬЫЭ\ЩX
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌЌJK‚‚ђЫЫ\\™H[™ЪЭИHЪ[™Щ€ЫЭ\ЩHЩ€XXЪ[YH[€љYќљ[™[™ЬЛ‚‘ЭX\[ќYN€›Э›ЭЛ€Hќ[ЫЫќ^\И[ЭЩY‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЩY™ЉЩ—ЩШЭЬЉ€ЫЫњЭЩ—ШЫЫ™љYК€KЫЫњЭЩ—ШЫЫ™љYК€‹Щ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЩY™—Ь™\Ьќ
+Щ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€KЪ^™WЭ[‹ЫЫњЭЪ\Љ€[[YKЫЫњЭЪ\Љ€‹Ъ^™WЭ›‹ЫЫњЭЪ\Љ€›[YKЩ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЩY™—Щљ[\КЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€KЫЫњЭЪ\Љ€‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ЩY™
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋЊЉKШЩ—ЩШЭЬ—ЩY™—Ь™\Ьќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЌО
+KШЩ—ЩШЭЬ—ЩY™—Щљ[\Ш
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋ
+K‚‚ђЫЫ\\™HЫО€Ъ]Ы™H\И[™HЭ\€XЪЬЛ[Y\Ињ›ЫHЫЭ\Щ\В›Щ€Y™™\™[ќЪ[™ЛЭ™\њљY\И[€Ы™H[™›ЭHЭ\‹[™]™\ћBќ[YH]Y™™\њИHШЭЬ€Y™‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ъ\ЭЬћWЩљ[\КЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€ЫЫњЭ
+€]ЛЪ^™WЭ‹ЫЫњЭЪ\Љ€Щ^KЩ—Щ\њ›ЬЉ€\њЉNВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ш›[YWЩљ[\КЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€ЫЫњЭ
+€]ЛЪ^™WЭ‹ЫЫњЭЪ\Љ€Щ^KЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—Ъ\ЭЬћWЩљ[\Ш
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋMЉKШЩ—ЩШЭЬ—Ш›[YWЩљ[\Ш
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋLMЉK‚‚ђHЩ\]Y[ЩHЩ€™\ЬќЛЫ\Эљ\њЭHЫ™HЩ\ќљXЩIЬИ™\Ьќњ›ЫHXXЪ™\Ю[Y[ќH[€HЬ™\€Ъ]™[ЋИH™\Ьќ	ЬИЭЫ€]H\И›Эќ\ЭYќИЬ™\€]€Щ—ЩШЭЬ—Ъ\ЭЬћWЩљ[\ИYИ[€[™›Иљ[™[™Лќ[B€’TХФ–H‹›Ь€XXЪЪ[™ЩHњ›ЫHЫ™H™\ЬќИH™^€HЩ^HYY›Ь€™[[Э™Y›ЭИЩ]Ь€›ИЫ™Щ\€Щ]H[YH]Ъ[™ЩYH[YBќ]Ш[YHњ›ЫH[›Э\€ЫЭ\ЩK[™HЭ\]Ш[››Э™HЩ]Y™XШ]\ЩHЫ™H™\Ьќ\ИЫ›HHYЩ\ЭHЭ\€Ш[››ЭX]Ъ€Щ^X›[Z]И]ИЫ™HЩ^K•S›Ь€]™\ћHЩ^K€Щ—ЩШЭЬ—Ш›[YWЩљ[\ИYВ›Ы™Kќ[Hђ“SQHЋ€H™\ЬќЪ[ЩHЪXЪЩ^X\И™Y[€\ИH\Эњ™\Ьќ\И][™Ъ]Ъ[™ЩY\™KXЩYЪ\™H]™\ЬќШ^\ВќH[YHШ\ИЩ]€™Z]\€]ИH[YH[€HY\ЬШYЩK‚‘[ЩHЪ]\њЩ][™›Э[™И›Э[™Ъ[€H™\ЬќШ[››Э™Bњ™XYЩ^X\И[€›Ы™HЩ€[KЬ€\™H\И›ИY[[ЬћHИ™XЫЬ™Bњ™\Э[‚‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЩљYќЩљ[\КЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€ЫЫњЭ
+€]ЛЪ^™WЭ‹ЫЫњЭЪ\Љ€Щ^KЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ЩљYќЩљ[\Ш
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУММЉK‚‚ђHЩ]Щ€™\ЬќЛ[€›ИЬ™\€HЫ™HЬЭ	ЬИ™\ЬќXXЪ
+KЋKЊ
+K€›Ь‚™XXЪЩ^HЫ€ЪXЪ^HИ›Э[YЬ™YKЩ—ЩШЭЬ—ЩљYќЩљ[\ИYИBќШ\›љ[™Иљ[™[™Лќ[H‘’Q•‹ЪЬЩHY\ЬШYЩHЬ›Э\ИH™\ЬќИћBќЪ]^HЫ€H[Y\ЛЬ€Ы›Hќ[YHH‹ќ[YH€€›Ь€HЩXЬ™]›Ь€[™\€Щ—ЩШЭЬ—Ь™YXЭШ[[™XњЩ[ќњ›ЫH€H™\ЬќИ]XЪВќHЩ^K€HЩ]ЪЬЩH™\ЬќИШ[››Э[™HЫЫ\\™Y›Ь€HЩ^KHYЩ\Э›Ы€Ы™HЪYH[™›Ы™HЩ€]ИЪ[™Ы€HЭ\‹Щ]И[€[™›Иљ[™[™Лњќ[HђС‘Њ‹›Ь€]Щ^H[њЭXY€HЫЭ\ЩHЩ€H[YH\И›ЭЫЫ\\™Y€Щ^X[Z]И]ИЫ™HЩ^K•S›Ь€]™\ћHЩ^K€[ЩHЪ]\њЩ][™›Э[™И›Э[™Ъ[€H™\ЬќШ[››Э™H™XY\™H\™B™™]Щ\€[€ЫИ™\ЬќИЬ€[Ь™H[€LЌЩ^X\И[€›Ы™HЩ€[KЬ‚ќ\™H\И›ИY[[ЬћHИ™XЫЬ™H™\Э[‚‚ВђС—СРХФ—РTHЪ^™WЭЩ—ЩШЭЬ—ШЫЭ[ќ
+ЫЫњЭЩ—ЩШЭЬЉ€
+NВђС—СРХФ—РTHЫЫњЭЩ—Щљ[™[™К€Щ—ЩШЭЬ—Щљ[™[™КЩ—ЩШЭЬЉ€Ъ^™WЭJNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ШЫЭ[ќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋM
+KШЩ—ЩШЭЬ—Щљ[™[™Ш
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋM
+K‚‚•Hљ[™[™ЬИЫИ\‹[€HЬ™\€^HЩ\™H›Э[™‚‚ВђС—СРХФ—РTHЪ^™WЭЩ—ЩШЭЬ—ШЫЭ[ќШ]
+ЫЫњЭЩ—ЩШЭЬЉ€ЫЫњЭЪ\Љ€]™[
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ШЫЭ[ќШ]
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋMNJK‚‚’ЭИX[ћH]H]™[H™\њ›Ь€‹ќШ\›љ[™И‹љ[™›И€HЬ€XШЩ\Y‹›Ь‚ќHЫ™\ИH\Щ[[™HXШЩ\Y‚‚ВђС—СРХФ—РTHЪ^™WЭЩ—ЩШЭЬ—ЬЭ[WШЫЭ[ќ
+ЫЫњЭЩ—ЩШЭЬЉ€
+NВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—ЬЭ[JЫЫњЭЩ—ЩШЭЬЉ€Ъ^™WЭKЫЫњЭЪ\ЉЉ€ќ[KЫЫњЭЪ\ЉЉ€Щ^JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—ЬЭ[WШЫЭ[ќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋMО
+KШЩ—ЩШЭЬ—ЬЭ[X
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУЋNLЉK‚‚ђ\Щ[[™H[ќљY\И]X]ЪY›Э[™О€Hљ^ЫЬќ›ЭXЪ[™ЛЬ€Bњќ[H]]ZY]HЭЬYЫЬљЪ[™Л‚‚€ИИИШЭЬ€\ИHШ]HH™[ШY\ЬЩ\И›ЭYЪ‚•H™Y›YЪHЩ\ќљXЩHќ[њИ]Э\ќ\ќ[€YШZ[€Ы€]™\ћHЫ\ЪЭЩ—Ы]™H\ИX›Э]И[™Э]ЫИ[€Y][€Э\€]\€\И™Yќ\ЩY\ВќHШ[YHZ\ЭZЩHЫЭ[]™H™Y[€]Э\ќ\H™Y›Ь™HH™XY\€ЩY\Вљ]Ъ]Hќ[›љ[™ИЫЫ™љYЭ\][Ы€YќЩ\ќљ[™О‚‚€Э]XИЩ—ЩШЭЬ—ЩШ]HШ]HHС—СРХФ—СРUWТS’UВ€Щ—Ы]™WЫЬ[ЫњИИHС—УU‘WУФSУ”ЧТS’UВ€Ш]Kњ›Щљ[HHњ›ЩXЭ[Ы€ЋВ€Л›[ЩHHС—УU‘WРUUОВ€ЛќZ[HќZ[ИЛќZ[Э\Щ\€H	\В€ЛЪXЪИHЩ—ЩШЭЬ—Ы]™WШЪXЪОВ€ЛЪXЪЧЭ\Щ\€H	™Ш]NВ€Щ—Ы]™J€]™HHЩ—Ы]™WЫЬ[—ЭЪ]
+	›Л	™\њЉNВ‚ВђС—СРХФ—РTHЩ—Ш›ЫЫЩ—ЩШЭЬ—Ы]™WШЪXЪК›ЪY
+€\Щ\‹ЫЫњЭЩ—ШЫЫ™љYК€ќ[›љ[™ЛЫЫњЭЩ—ШЫЫ™љYК€™^Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—Ы]™WШЪXЪШ
+ЫЫЛЩШЭЬ‹ЩШ]KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹ЩШ]KИУНJK‚‚ђHЩ—Ы]™WШЪXЪЧЩ›Ћ€\Щ\\ИHЩ—ЩШЭЬ—ЩШ]KЬ€•S›Ь€B™Y][Л€™Yќ\Щ\И™^Ъ[€Hљ[™[™И™XXЪ\ИZ[ЫЫHљ\њЭњЭXЪљ[™[™И[€\њHђС‘И\њ›Ь€‹њ\ЬЭЫЬ™€‹‹€€Ъ]Ъ\™H]ќШ\ИЩ]\ИH\њ›Ь‰ЬИЫЭ\ЩK€HШ]H]Y›ЭЭ\ќњ›ЫBђС—СРХФ—СРUWТS’UH]ИЪ^™H\И™[ЭИKЊ	ЬИH™Yќ\Щ\И]™\ћBњЫ\ЪЭШ^Z[™ИЫЛ‚‚ВђС—СРХФ—РTHЪ^™WЭЩ—ЩШЭЬ—Ьќ[WШЫЭ[ќ
+›ЪY
+NВђС—СРХФ—РTHЫЫњЭЪ\Љ€Щ—ЩШЭЬ—Ьќ[WЪY
+Ъ^™WЭJNВђС—СРХФ—РTHЫЫњЭЪ\Љ€Щ—ЩШЭЬ—Ьќ[WЭ^
+ЫЫњЭЪ\Љ€Y
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЭЬ—Ьќ[WШЫЭ[ќ
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУМLКKШЩ—ЩШЭЬ—Ьќ[WЪY
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУМMКKШЩ—ЩШЭЬ—Ьќ[WЭ^
+ЫЫЛЩШЭЬ‹Щ[™Ъ[™KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЭЫЫЛЩШЭЬ‹Щ[™Ъ[™KИУМЊJK‚‚•Hќ[HШ][ЩЭYH
+ШЭЬ‹›Y
+N€XXЪќ[IЬИY[™Ъ]]љ[™Л‚‚€ИИЩ—ЩY]љ‚Щ—ЩY]љHЬ™X][™ЛЪ[™Ъ[™И[™[][™ИЩ][™ЬЛ\ИЫ™HЪ[™ЩK‚‚”™XY[™И\ИHЫ\ЪЭ	ЬИ
+Щ—ЩЩ]К‹^Z[ЉK€Ьљ][™ИЫЩ\ИИBњЫЭ\ЩH]Ш[€™HЬљ][€HHЭЬ™H
+Щ—ШќZ[\—ЬЭЬ™JHH›ЩЬ[B™Ь[ќYЪ]Щ—ШќZ[\—ЭЬљ]X›HH[™[€Y]Ш]\њИHЪ[™ЩHИ]™Y›Ь™H[ћ][™И\ИЬљ][Ћ‚‚€Щ—ЩY]
+€HHЩ—ЩY]Ш™YЪ[ЉЩ™ЛњЭЬ™H‹	™\њЉNВ€Щ—ЩY]ЬЩ]Ъ[ќ
+KњЫЫњЪ^™H‹МЉNВ€Щ—ЩY]ЬЩ]Э^
+K›ЩЛ›]™[‹™XќYИЉNВ€Щ—ЩY]Э[њЩ]
+K™™X]\™K™]HЉNИKHH™^ЫЭ\ЩHЭЫ€Э\Y\И]€Y€
+XЩ—ЩY]ШЫЫ[Z]
+KYZ[‹ЊЌ‹LLLМ€[ЪY[ќ€‹	™\њЉJHИ‹‹€B‚ђЫЫ[Z]ЫИHЪЫHЪ[™ЩHИHЫЫќXЭHH\\Л[™Щ\И[™њЬ[[™ЬЛ[™XXЪЩ^IЬИЫXЮH
+LМКHH[™Ьљ]\И][€Ы™Bќ[њШXЭ[Ы‹]И›ЭH™\ЪYH]™\ћH[YKЬ€Ьљ]\И›Э[™И[™Ш^\ВќЪK€HЫ\ЪЭЩ\И›ЭЪ[™ЩN€™XќZ[Ь€[™\€Щ—Ы]™HШ[Щ—Ы]™WШЫЫ[Z]ЪXЪЫЫ[Z]И[™™[ШYИ[€Ы™HЭ\‚‚ђ[€Y]\И\ЩYћHЫ™H™XY€]ИЭљ[™ЬИ\™HЫЬYYЫИHШ[\‰ЬВ›X^HЫИ\ИЫЫЫ€\ИXXЪШ[™]\›њЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—ЩY]
+€Щ—ЩY]Ш™YЪ[ЉЭќXЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€\™Щ]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY]Ш™YЪ[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУМЉK‚‚ђHЪ[™ЩHИ\™Щ]HЫЭ\ЩHЩ€ШћH[YK€HY]ЩY\И]ИЭЫ‚њ™Y™\™[ЩHИШ€•SЪ]\њШ^Z[™ИЪKЪ[€ШЬ€\™Щ]љ\И•SЬ€\™H\И›ИY[[ЬћHH[€Y][ШШ]\Ињ›ЫHH[ШШ]Ь€BЫЫ™љYЭ\][Ы€Ш\ИќZ[Ъ][™њ›ЫHHY][Ы™H›Ь€BЫЫ™љYЭ\][Ы€ќZ[[€Hљ^YќY™™\‹ЪXЪ\И›Ы™K€Ъ]\€BњЫЭ\ЩH^\ЭЛШ[€™HЬљ][€[™X^H™K\И\ЪЩY]ЫЫ[Z]Ъ]Bњ™\ЭЫИ]™\ћH™Yќ\Ш[ЫЫY\Ињ›ЫHЫ™HXЩK‚‘ЭX\[ќYN€Э›Ы™Л€HЪXЪЬИЫЫYH™Y›Ь™H[ћ][™И\ИXYN€Ы€•SШ\Вќ[ќЭXЪY[™›ИY]^\ЭОИЫ€ЭXШЩ\ЬИШШZ[њИЫ™H™Y™\™[ЩKЪXЪЫЫ[Z]Ь€X›ЬќЪ]™\ИXЪЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY]ЬЩ]Э^
+Щ—ЩY]
+€KЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\Љ€[YJNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY]ЬЩ]Ъ[ќ
+Щ—ЩY]
+€KЫЫњЭЪ\Љ€Щ^KЩ—ЪMЌ[YJNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY]ЬЩ]Ш›ЫЫ
+Щ—ЩY]
+€KЫЫњЭЪ\Љ€Щ^KЩ—Ш›ЫЫ[YJNВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY]ЬЩ]Ь™X[
+Щ—ЩY]
+€KЫЫњЭЪ\Љ€Щ^KЭX›H[YJNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY]ЬЩ]Э^
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУLMЉKШЩ—ЩY]ЬЩ]Ъ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУLНЉKШЩ—ЩY]ЬЩ]Ш›ЫЫ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУMЉKШЩ—ЩY]ЬЩ]Ь™X[
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУMMКK‚‚”Щ]HЩ^N€\И^ЪXЪHЫЫќXЭ\\И\И]\\ИHљ[IЬЛЬ‚[™XYH\Y€HЩ^HЩ]ЪXЩHЩY\ИHЩXЫЫ™€[ЩH›Ь€›ИY[[ЬћB›Ь€HЩ^H]\И›ЭЫ™KЪXЪЫЫ[Z][€™\ЬќЛ‚‘ЭX\[ќYN€\ЪXЛ€HY]Э^\И[Y€Hљ\њЭ™Yќ\Ш[\И[›Ь€ЫЫ[Z]BљЩ^\ИЩ]™Y›Ь™H]Э^HЩ][™Щ—ЩY]ШX›Ьќ›ЬИ]€H\™Щ]\И›Э™XY›Ь€Ьљ][€[ќ[ЫЫ[Z]‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY]Э[њЩ]
+Щ—ЩY]
+€KЫЫњЭЪ\Љ€Щ^JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY]Э[њЩ]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУMЋ
+K‚‚‘[]HHЩ^Hњ›ЫHH\™Щ]ЫИ]H™^ЫЭ\ЩHЭЫ€HHљ[KќHY][ИHЭ\Y\И]YШZ[‹‚‘ЭX\[ќYN€\ЪXЛ€\ИЩ—ЩY]ЬЩ]Э^‚‚ВђС—РTHЪ^™WЭЩ—ЩY]ШЫЭ[ќ
+ЫЫњЭЩ—ЩY]
+€JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY]ШЫЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУMО
+K‚‚’ЭИX[ћHЩ^\ИHY]Ъ[™Щ\Л‚‘ЭX\[ќYN€›Э›ЭЛ€›Ь€H•SY]‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩY]ШЫЫ[Z]
+Щ—ЩY]
+€KЫЫњЭЪ\Љ€›ЭKЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY]ШЫЫ[Z]
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУNL
+K‚‚ђЪXЪИ[™Ьљ]HHЪЫHЪ[™ЩK›ЭX
+ЪЛЪ[‹ЪJH™\ЪYHXXЪќ[YK€ЫЫњЭ[Y\ИHY]Z]\€Ш^K‚‘ЭX\[ќYN€Э›Ы™Л€›Э[™И\ИЬљ][€[ќ[HЪЫHШЭ[Y[ќ\ИXYNИB™Z[\™HX]™\ИH\™Щ]\И]Ш\И[™H\њ›Ь€\ИHљ\њЭ™Yќ\Ш[Ь‚ќHЪXЪЙЬЛ€H•SY]Z[ИЪ]\њЩ]‚‚ВђС—РTH›ЪYЩ—ЩY]ШX›Ьќ
+Щ—ЩY]
+€JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЩY]ШX›Ьќ
+X‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШЫЬ™KЩY]ИУNЉK‚‚‘›ЬHY]И›Э[™И\ИЬљ][‹‚‘ЭX\[ќYN€›Э›ЭЛ€H•SY]\ИXШЩ\YИHY]\ИЫЫњЭ[YY‚‚€ИИЩ—Щ[Z]љ‚Щ—Щ[Z]љHЬљ][™ИHЫЫ™љYЭ\][Ы€Э]‚‚”™\ЭљXЭYЫ€\њЬЩKИHљ[HЫЫ™љYС›Ь™ЩHЭЫњИ[™™]Ьљ]\И[‚™ќ[€Y][™ИH[™]Ьљ][€љ[H[€XЩHYX[њИ™\Щ\ќљ[™И]ВЫЫ[Y[ќЛ]ИЬ™\љ[™И[™]ИЪ]\ЬXЩN€H\њЩ\€ЫЭ[]™HВљЩY\HЫЫЬ™]HЮ[ќ^™YH]]™\ћHЫЩXИ[€XZ[ќZ[њЛ[™™Щ][™И]ЫYЪHЬ›Ы™ИЪ[[ќH\Э›Ю\ИЫЫY][™ИH\њЫЫ€Ь›ЭK‚‚•Ъ]њШ]™HЩ][™ЬИ€XЭX[H™YYИ\И[€Э™\њљY\Иљ[KЪXЪ\ВќЪ]Ъ]ЫЫ™љYЛЮ\Э[Y›ЬZ[њИ[™ЭYЩ\њЛ™[\™K‚‚ВђС—РTHЪ^™WЭЩ—Щ[Z]
+ЫЫњЭЭќXЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€›Ь›X]Щ—Щ[Z]ЭЪ]Ъ][ќ[љЛЪ\Љ€ќY‹Ъ^™WЭШ\Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[Z]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ[Z]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ[Z]ИУЊМЉK‚‚“YX\Э\™K[Ь‹]Ьљ]KZЩH]™\ћ][™И[ЩH]™[™\њО€Ъ]H•SќY™™\€›Э[™И\ИЭЬ™Y[™H[™ЭЭ[XШЭ[][]\Л‚[љШ\И™XYЫ›H›Ь€С—СSRUС”“УWФђS’Л‚”™Yќ\Щ\И]\€[€ќ[Ш]\О€H›Ь›X]Ъ]›И\њ^HЮ[ќ^YY][™В[€\њ^H]ЫЭ[]™HИЬљ]H\И[€\њ›Ь€™Y›Ь™H[ћ][™И\ВќЬљ][‹›ЭHЭ\њљ\ЩH[ќШ^H›ЭYЪHљ[K€[€\њ^H]Ъ]›X]™\ИЭ]\И›ЭЫ™H]ЫЭ[]™HИЬљ]K‚ђHЫЫ™љYЭ\][Ы€™\ЭYY\\€[€С—УPVСT
+Щ—ШќZ[ЫЬ[ЫњЛљ
+Bљ\И™Yќ\ЩY\ИС—СWТСVH[€]™\ћH›Ь›X]€]\И\ИY\\ИH™XY\‚ќZЩ\Л[™Hљ[H\Э]ЫЭ[›Э™H™XYXЪЛ‚ђHЩ[XЭYЩ^H]\И›ЭH[YH[™HЫЫќZ[™\€\И[ЫИС—СWТСVK‚“]\[	И[€H^[YH\ИЬљ][€\И		ИЫИЫЫњЭќXЭ[Ы€њ›ЫBќH[Z]Yљ[H™\Щ\ќ™\И]]\€[€^[™[™И]YШZ[‹‚•HЭЩ\‹[]™[Щ—ЩШЧЩ[Z]Щ\И›Э[ќ\њ™]Ь€\ШШ\H™Y™\™[Щ\Л‚•Ъ]]™\€H™X\ЫЫ‹H™Yќ\Ш[™]\›њИЪ]\њЩ][™HќY™™\‚ќ]Ш\ИЪ]™[€ЫИ[€[\HЭљ[™ИH›ЭHњ›ЫќЩ€HШЭ[Y[ќќ]HШ[ИYЬљ][€™Y›Ь™H]Ш[YHИH™X\ЫЫ‹‚‘ЭX\[ќYN€Э›Ы™Л€HЫЫ™љYЭ\][Ы€\И[ќЭXЪYИH™Yќ\Ш[™]\›њИЪ]\њЩ][™[€[\HќY[™HЪ^™H™YYY\И™]\›™YЭ\ќЪ\ЩK‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щ[Z]Щљ[JЫЫњЭЭќXЭЩ—ШЫЫ™љYК€ЛЫЫњЭЪ\Љ€]ЫЫњЭЪ\Љ€›Ь›X]Щ—Щ[Z]ЭЪ]Ъ][ќ[љЛЫЫњЭЩ—Щљ[WЫЬ[ЫњК€ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[Z]Щљ[X
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ[Z]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ[Z]ИУН
+K‚‚Щ—Щ[Z][€Щ—Щљ[WЬ™\XЩN€]ЫИHЪЫHШЭ[Y[ќЬ€ЩY\И]В›Ыћ]\Л€›Ь›X]•S€Щ—Щ›Ь›X]ЫЩ—Ь]
+]
+K[™H[YH]Ш[››Э[љ\ИС—СWРРTP’SUK€Ш•S€HY][ИЩ€Щ—Щљ[WЬ™\XЩH
+С—ФЦSђЧРУУSRU›Ы™HЮ[ИHШ]™JK€H™Yќ\Ш[Щ€Щ—Щ[Z]ЩY\И]ИЭЫ€Y\ЬШYЩH[™Ьљ]\В››Э[™ОИHZ[YЬљ]H\ИЩ—Щљ[WЬ™\XЩIЬИШ[››ЭЬљ]H	Й\ЙО€	›Ь™X\ЫЫЏ‚”™]\›њИС—Х•QHЪ[€Hљ[HЫИHШЭ[Y[ќ‚‘ЭX\[ќYN€Э›Ы™Л€HZ[\™HX]™\И]\И]Ш\И[™Ш[ќЭXЪYИ]њ™]\›њИС—СђSСHЪ]\њЩ]‚‚€ИИЩ—Щ[ЫЩ[™Лљ‚Щ—Щ[ЫЩ[™ЛљH[›Э\€[ЫЩ[™Л™XYЫ›HћH[YH
+LL
+K‚‚‘]™\ћH^[њЪYHHXњ\ћH\ИU‹N€Hљ[H[€[›Э\€[ЫЩ[™И\Вњ™XYЪ[€H›ЩЬ[H[Y\ИH[ЫЩ[™О€HС—СSђУСS‘ЧК€[YH[€B™›YЬИЩ€]ИЫЭ\ЩKЬ€]И[YH[€HЫЫИ[™Hљ[™[™ЬЛ€Bћ]\И\™H™XЫЩYИU‹N\И^H\™H™XY€Hћ]K[Ь™\€X\љИ\ИB™XЫ\][Ы‹›ЭHЭY\ЬО€U‹LM‰ЬЛ[€Z]\€Ь™\‹XZЩ\ИHљ[B•U‹LM‹‚‚”X›XЛЫИ]HЩ\љX[^][Ы€Xњ\ћIЬИЭЫ€›ЩЬ[H™XXЪ\И]\ВќHЫЫ™љYЭ\][Ы€Xњ\ћHЩ\Л‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щ[ЫЩ[™ЧШћWЫ[YJЫЫњЭЪ\Љ€[YK[њЪYЫ™Y
+€›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[ЫЩ[™ЧШћWЫ[YX
+X‹Э^ЬЬЛЩ[ЫЩ[™ЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Э^ЬЬЛЩ[ЫЩ[™ЛИУLM
+K‚‚ђС—Х•QH[™
+™›YЬИH[ЫЩ[™ЙЬИ[YH›Ь€Ы™HЩЋ€ќ]‹N‹€љ\ЫЛNNKLH€Ь€›][ЊH‹ќЪ[™ЭЬЛLLЌL€€Ь€ЬLЌL€‹€ќЪ[™ЭЬЛLLЌM€Ь€ЬLЌM‹љ\ЫЛNNKNH€Ь€›][ЌH‹€ќ]‹LM›H‹ќ]‹LM™HЋИTРТRHШ\ЩHYЫ›Ь™Y€С—СђSСHЭ\ќЪ\ЩK‚‘ЭX\[ќYN€Э›Ы™Л€›YЬШ\ИЬљ][€Ы›HЪ[€H[YH\ИЫ›ЭЫ‹‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—Щ[ЫЩ[™ЧЫ[YJ[њЪYЫ™Y›YЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[ЫЩ[™ЧЫ[YX
+X‹Э^ЬЬЛЩ[ЫЩ[™ЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Э^ЬЬЛЩ[ЫЩ[™ЛИУLЋJK‚‚•HШ[›ЫљXШ[[YH
+ќЪ[™ЭЬЛLLЌMЉHЩ€H[ЫЩ[™И[€›YЬШ›Ь€•S›Ь€H[YHX›Э™HС—СSђУСS‘ЧУTХ‚‘ЭX\[ќYN€›Э›ЭЛ€•S›Ь€H[YHX›Э™HС—СSђУСS‘ЧУTХ‚‚ВђС—РTHЪ^™WЭЩ—Щ[ЫЩ[™ЧЬ™XЫЩJ[њЪYЫ™Yњ›ЫKЫЫњЭЪ\Љ€[‹Ъ^™WЭ‹Ъ\Љ€Э]Ъ^™WЭШ\Ъ^™WЭ
+€Y
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[ЫЩ[™ЧЬ™XЫЩX
+X‹Э^ЬЬЛЩ[ЫЩ[™ЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Э^ЬЬЛЩ[ЫЩ[™ЛИУЊЊЉK‚‚”™XЫЩ\И€ћ]\ИЩ€њ›ЫX
+[ћH[YHќ]С—СSђУСS‘ЧХUЋ
+H[ќВ•U‹N]Э]ЪXЪЫИШ\ћ]\Л€™]\›њИHћ]\ИЬљ][‹Ь‚ЉЪ^™WЭ
+KLHЪ]
+YHЩ™њЩ]Щ€Hљ\њЭћ]HЩ€Ъ]\И›ВЪ\XЭ\Ћ€Ъ[™ЭЬЛLLЌL‰ЬИK‹LQВ•Ъ[™ЭЬЛLLЌM	ЬИЬЩH[™KQNИ[€[њZ\™YU‹LM‚њЭ\њ›ЩШ]NИH\Э[€ЫЩH[љ]€[›ЭYЪ›ЫЫN€И
+€€›Ь€BњЪ[™ЫKXћ]H[ЫЩ[™ЬИ
+ИQ€Щ€HЪ[™ЭЬИYЩ\И\™B›[ЬЭHJМЊ™YHћ]\КKИ
+€
+€ИЉH›Ь€U‹LM‹€Ъ]\ЬВњ›ЫЫH]™]\›њИ
+Ъ^™WЭ
+KLHЪ]
+YOH‹[€Щ™њЩ]›Ић]H\Лљ]љ[™ИЬљ][€›Э[™И\ЭШ\‚‘ЭX\[ќYN€Э›Ы™Л€Ы›HЭ][™
+Y\™HЬљ][ЋИЭ]\И[њЬXЪYљYYYќ\€B™Z[\™K[™›Э[™И\ИЬљ][€\ЭШ\‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щ[ЫЩ[™ЧШЪXЪКЫЫњЭЪ\Љ€ЬљYЪ[‹ЫЫњЭЪ\Љ€Ъ^™WЭ‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[ЫЩ[™ЧШЪXЪШ
+X‹Э^ЬЬЛЩ[ЫЩ[™ЛКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Э^ЬЬЛЩ[ЫЩ[™ЛИУЋLКK‚‚ђС—Х•QHЪ[€H€ћ]\И]\™HU‹N€Э\ќЪ\ЩHС—СђSСK[™™\њ€Щ]
+С—СWФУХTђСJHВ€‰›ЫЬљYЪ[ЏЋ‰›Ы[™OЋ‰›ШЫЫ[[ЏЋ€ћ]H	›Ц€\И›Э[YU‹N	›Ъ[ќ€‹ќHXЩHЩ€Hљ\њЭћ]H]\И›ЭЫЭ[ќY\И]™\ћH™XY\‚ЫЭ[ќИ
+[™\ИћH‹ЫЫ[[њИ[€ћ]\Ињ›ЫHJK€H[ќЪ[€Hћ]\Вќ]\™H›Э\ќЩ€H[YЩ\]Y[ЩHЫЪИZЩH[›Э\€[ЫЩ[™И[™ќH[њ]\И›И][KXћ]HU‹NЩ€]ИЭЫ‹Ш^\ИЪXЪ[™ЭИВњ™XY]ЫО€ЋИ]X^H™HЪ[™ЭЬЛLLЌM
+\љЪ\Ъ
+N€™XY]Ъ]ђС—СSђУСS‘ЧХТS‘ХФЧМLЌMЬ€H[ЫЩ[™ИЪ[™ЭЬЛLLЌM[€HЫЫИ‹‚’]™]™\€Ъ[™Щ\ИH[YK€H•SЬљYЪ[€\Иљ[њ]‹€
+LL
+B‘ЭX\[ќYN€Э›Ы™Л€H[њ]\И™]™\€Ъ[™ЩYИЫ€H™Yќ\Ш[Ы›H\њ\ИЬљ][‹‚‚€ИИЩ—Щ[ќћKљ‚Щ—Щ[ќћKљH›][ќћH›ЩXЩ\њЛ[™ЭИHЫЭ\ЩHЬ[ИHЩ^K‚‚”ЫЭ\Щ\И]љYHћHЪ]^H]™HИИЪ]Hћ]\Л‚‚€›][ќ‹ЫЫ[X[™[™K™[ќ€љ[\ЛH™YЪ\ЭћB€[™XYHЩ^KX[™][YNИHЫЬљИ\И^[™И[™[Z[™В€Y\\ЪXШ[”УУ‹УSSS’B€HШЭ[Y[ќИHЫЬљИ\И\њЪ[™Л[™H›][™\‚€\›њИH]™[ќИ[ќИЩ^\В€\™XЭY[[ЬћHZ\њЛY][ЛH™\^YY™\Ьќ€›Ић]\ИИ™XY][‚•HZYHЬ›Э\[™XYHYHЩX[N€H\њЩ\€\И[€]™[ќ›ЩXЩ\‚[™™]™\€ЭXЪ\ИHЩ^HЬXЩK€Hљ\њЭЬ›Э\Y›Э[™XXЪЩ‚љ]ИЫЭ\Щ\И™XXЪY[ќИHЩ^HЬXЩH]Щ[‹€]XYH]™\ћH^\‚›™YY[€\™[H[™HЩ^HЬXЩHИ™H\ЭY][[™]]B™XЪ\Ъ[Ы€ќЪ]Щ\ИHШ[™Y]HЫЪИZЩH€[€™YHљ[\Л‚‚ђH^\€›ЭИ›ЩXЩ\И[ќљY\И[ќИHЪ[љЛ€™XЫЬ™[™И[H[ќИHЩ^BњЬXЩH\ИЫ™H[\[Y[ќ][Ы€Щ€]Ъ[љОИH\Э	ЬИ[\[Y[ќ][Ы€\В[€\њ^K‚‚€ИИИЩ^HX\[™В‚‘XXЪ›]ЫЭ\ЩHЬ[ИHЩ^H]ИЭЫ€Ш^K[™HЬ[[™И\ИBњЩ\\]HЫЫЩ\›€њ›ЫHH^[™Л€ЩY\[™И[H\\ќ\ИЪ]XZЩ\ВќH\™XЭ[Ы€]X]\њИЬЬЪX›N€Ъ]™[€HYљ[љ][Ы‹HЫЭ\ЩBШ[€™H\ЪЩYЪ]
+љ]
+€ЫЭ[Ш[]Щ^KЪXЪ\ИЭИB™[ќљ\›Ы›Y[ќШZ[њИ]И]\[Ъ[™ЫK][™\њШЫЬ™HЬ[[™ИЫЩHBЫЫќXЭ^\ЭЛ‚‚ВђС—РTH›ЪYЩ—ЪЩ^[X\Ъ[љ]
+Щ—ЪЩ^[X\
+€KЩ—ЪЩ^[X\ЪЪ[™Ъ[™ЫЫњЭЪ\Љ€™Yљ^
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЩ^[X\Ъ[љ]
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУNКK‚‚‘ЭX\[ќYN€›Э›ЭЛ€H•SX\\ИYЫ›Ь™Y‚‚ВђС—РTHЪ^™WЭЩ—ЪЩ^[X\ЭЧЪЩ^JЫЫњЭЩ—ЪЩ^[X\
+€KЫЫњЭЪ\Љ€]ЛЪ^™WЭ‹Ъ\Љ€Э]Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЩ^[X\ЭЧЪЩ^X
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУNLJK‚‚”ЫЭ\ЩHЬ[[™ИИШ[›ЫљXШ[€™]\›њИH[™ЭЬљ][‹Ь€Ъ[‚ќH[YHЩ\И›Э™[Ы™ИИ\ИЫЭ\ЩHЬ€Щ\И›Э\љ]™HH[YљЩ^K€ЪЪ\Y]\€[€™\Z\™Y€U[™УQH[™\™K‚‘ЭX\[ќYN€›Э›ЭЛ€›Ь€H•S\™Э[Y[ќH[YH]Щ\И›Э™[Ы™ИЬ€\љ]™\В››И[YЩ^KЬ€HШ\ЫИЫX[ИЭ]\ИHШ[\‰ЬЛ‚‚ВђС—РTHЪ^™WЭЩ—ЪЩ^[X\Щњ›ЫWЪЩ^JЫЫњЭЩ—ЪЩ^[X\
+€KЫЫњЭЪ\Љ€Щ^KЪ^™WЭ‹Щ—Ш›ЫЫ\ШШ\YЪ\Љ€Э]Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЩ^[X\Щњ›ЫWЪЩ^X
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУЊМЉK‚‚ђШ[›ЫљXШ[ИЫЭ\ЩHЬ[[™Л€\ШШ\YЩ[XЭИ™]ЩY[€H›Ь›HB›X\[™ИШ[€™XYXЪИ[ZYY[™H]\[Ы™HH\њЫЫ€Ьљ]\О‚‚€Щ\ќ™\‹ќЧЫZ[—Э™\њЪ[Ы‚€\ШШ\YO€VPTФСT•‘T—ЧХЧУRS—Х‘T”ТSУ€[ќ[Y\X›B€]\[O€VPTФСT•‘T—ХЧУRS—Х‘T”ТSУ€[XљYЭ[Э\И[Ы™K€[[XљYЭ[Э\ИЪ]B€Yљ[љ][Ы€ИX]Ъђ›Э\™HXШЩ\YЪ[€HЫЫќXЭ^\ЭЛЪXЪ\ИHЪЫHШZ[Ћ‚ќH\ШШ\H\ИЪ][ќ[Y\][Ы€™YYЛ[™›Ш›ЩH\ИИ\H]‚‘ЭX\[ќYN€›Э›ЭЛ€›Ь€H•S\™Э[Y[ќЬ€HШ\ЫИЫX[ИЭ]\ИBШ[\‰ЬЛ‚‚€ИИИ[ќћHЪ[љВ‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЪЩ^\Ъ[љЧЪ[љ]
+Щ—ЪЩ^\Ъ[љК€ЛЩ—ЪЩ^\ЬXЩJ€ЬЛ[ќ[љКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЩ^\Ъ[љЧЪ[љ]
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУМ
+K‚‚‘ЭX\[ќYN€Э›Ы™Л€H•SЪ[љИЬ€Щ^HЬXЩHZ[ИЪ]HЩ^HЬXЩH\И]Ш\Л‚‚ВђС—РTHЫЫњЭЩ—Щ[ќћWЬЪ[љК€Щ—ЪЩ^\Ъ[љЧЫЩЉЩ—ЪЩ^\Ъ[љК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЩ^\Ъ[љЧЫЩ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУМN
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ€•S›Ь€H•SЪ[љЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ы\ЭЪ[љЧЪ[љ]
+Щ—Ы\ЭЪ[љК€Э]Щ—ЪЩ^\ЬXЩJ€ЬЛ[ќ[љЛЫЫњЭЭќXЭЩ—ЩYњЩ]
+€YњЛЩ—Ш›ЫЫ™\X]Y
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы\ЭЪ[љЧЪ[љ]
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУM
+K‚‚‘ЭX\[ќYN€Э›Ы™Л€H•SЭ]Ь€Щ^HЬXЩHZ[ИЪ]HЩ^HЬXЩH\И]Ш\ОВЭ]\И[€[\K‚‚ВђС—РTHЫЫњЭЩ—Щ[ќћWЬЪ[љК€Щ—Ы\ЭЪ[љЧЫЩЉЩ—Ы\ЭЪ[љК€Э]
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы\ЭЪ[љЧЫЩ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУMЊJK‚‚‘ЭX\[ќYN€›Э›ЭЛ€•S›Ь€H•SЪ[љЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ы\ЭЪ[љЧЩљ[љ\Ъ
+Щ—Ы\ЭЪ[љК€Э]
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы\ЭЪ[љЧЩљ[љ\Ъ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУMЌJK‚‚‘ЭX\[ќYN€\ЪXЛ€HЪ[љИ[™HЩ^HЬXЩHЭ^H[YИHЫЭ[ќИЩ€ЫЫYH\ЭВ›X^H™H™XЫЬ™YЫИHШ[\€›ЬИ[K€[ЩH›Ь€H•SЪ[љИЬ€Ы™H][™XYHZ[Y‚‚€ИИИ^\њВ‚“›И\™[K›ИЩ^HЬXЩK›ИЫЭ\ЩHШљ™XЭ€]™\ћ][™И\ЩH™YY\В[€\™Э[Y[ќЪXЪ\ИЪ]XZЩ\И[H\ЭX›HYШZ[њЭ[€\њ^K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ы^Щ[ќЉЪ\Љ€ЫЫњЭ
+€[ќљ\›Ы›Y[ќЫЫњЭЩ—ЪЩ^[X\
+€X\ЫЫњЭЩ—Щ[ќћWЬЪ[љК€Э]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы^Щ[ќ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУМЌЉK‚‚‘[ќљY\И]И›Э™[Ы™ИИ\И™Yљ^Ь€И›Э\љ]™HH[YљЩ^K\™HЪЪ\Y€[€[ќљ\›Ы›Y[ќ\ИЪ\™YЪ]]™\ћHЭ\€›ЩЬ[B›Ы€HXXЪ[™KЫИ™Yќ\Ъ[™И]ЫЭ[™H™Yќ\Ъ[™ИHXXЪ[™K‚‘ЭX\[ќYN€\ЪXЛ€\њ\ИЩ][™HЪ[љИЭ^\И[YИH[ќљY\И™XY™Y›Ь™BќHZ[\™HЭ^H™XЫЬ™Y[€]ЫИHШ[\€›ЬИЪ]]™XЫЬ™И[ќЛ‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—Щ[ќ—Э[YJЪ\Љ€ЫЫњЭ
+€[ќљ\›Ы›Y[ќЫЫњЭЪ\Љ€[YKЪ^™WЭ
+€ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ[ќ—Э[YX
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќ‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќ‹ИУLJK‚‚“Ы™H\љXX›IЬИ[YK›Ьњ›ЭЩYњ›ЫHH[ќљ\›Ы›Y[ќ[™]И[™Э[‚
+ЪXЪX^H™H•S
+NИ•SЪ[€]\И›ЭЩ]H[€[\H[YH\В€€€[™Щ]€Hљ\њЭЩ€ЫИЪ]Ы™H[YK\ИЩ][ќ€ZЩ\И]‚‘ЭX\[ќYN€›Э›ЭЛ€•S›Ь€H•S[ќљ\›Ы›Y[ќЬ€[YK[™›Ь€H\љXX›H]\В››ЭЩ]‚‚€ИИИЫЫ[X[™[™B‚‹KZЩ^O][YH]™\ћ]Ъ\™B€KZЩ^HќYKЪ[€HЩ^H\ИH›YИЬ€[™XЫ\™Y€KZЩ^H[YHЪ[€HXЫ\][Ы€Ш^\ИHЩ^HZЩ\ИЫ™B€K[›ЛZЩ^H[ЩKЪ[€HЩ^H\ИHXЫ\™Y›YВ€ZИ[YHЪ[€HXЫ\][Ы€[Y\ИH[X\В€KHЭЬ‚•H›Ь›\И™[ЭИHљ\њЭЫИ™YYИЫ›ЭИЪ]\€[€Ь[Ы€ZЩ\ИBќ[YKЪXЪ\ИHЫ™H[™ИHЫЫ[X[™[™HШ[››Э™H\њЩYЫЬњ™XЭHЪ]Э]€H\њЩ\€]ЭY\ЬЩ\ИX]ИЬЪ][Ы[\™Э[Y[ќЛ[™Щ]ЬZЩ\ИHЬXИ›Ь€^XЭH\И™X\ЫЫ‹‚‚”ЫИH^\€\ЪЬЛ€Y\€\ЬЩ\И›ИЬXИ[™Щ]ИHЫИ›Ь›\И]›™YY›ИЫ›ЭЫYЩNИY\€H\ЬЩ\ИЫ™HќZ[њ›ЫHHYљ[љ][ЫњИ[™™Щ]ИH™\Э€Ш[YHЪ\H\ИH[ќљ\›Ы›Y[ќ	ЬИЫИЬ[[™ЬО€BЫЫќXЭќ^\ИШ\Xљ[]K[™]ИXњЩ[ЩHќ^\И™YXЭXљ[]H]\‚ќ[€ЭY\ЬЭЫЬљЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ы^ШЫJ[ќ\™ШЛЪ\Љ€ЫЫњЭ
+€\™Э‹ЫЫњЭЩ—ЪЩ^[X\
+€X\ЫЫњЭЩ—ШЫWЬЬXК€ЬXЛЫЫњЭЩ—Щ[ќћWЬЪ[љК€Э]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы^ШЫX
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУ
+K‚‚ЬXШX^H™H•SЪXЪ\ИY\€‚‚ђHX[›Ь›YYЬ[Ы€\И™Z™XЭY]\€[€ЪЪ\Y€HЫЫ[X[™[™B™[Ы™ЬИИ\И›ЩЬ[H[Ы™KЫИ[€[њ\њШX›HЬ[Ы€\ИH\Щ\‰ЬВќ\Л[™YЫ›Ьљ[™И]\ИЭИHZ\ЬЬ[Y›YИ™XЫЫY\И[€Э\€Щ‚ЫЫ™ќ\Ъ[Ы‹‚‚‘ЭX\[ќYN€\ЪXЛ€\њ\ИЩ][™HЪ[љИЭ^\И[YИH[ќљY\И™XY™Y›Ь™BќHZ[\™HЭ^H™XЫЬ™Y[€]ЫИHШ[\€›ЬИЪ]]™XЫЬ™И[ќЛ‚‚€ИИИ™\ЬЫњЩHљ[\В‚›^X\\™ЬЛќK\ЬќN‚“Ы™H\™Э[Y[ќ\€[™KШЫЫ[Y[ќЛ›[љИ[™\ИЪЪ\Y€XШЩ\Y™XШ]\ЩHHЪ[™ЭЬИЫЫ[X[™[[™H[™Э[Z]\И™X[[™\И\ИBќ[љ]™\њШ[Ш^H\›Э[™]‚‚“›Э[™Иќ[њИ\ИЫ€]ИЭЫЋ€Щ—Ш\[™Щ—Ш\ШќZ[\€X]™H[‚\™Э[Y[ќ]Э\ќИЪ][Ы™K[™H›ЩЬ[H\›њИ^[њЪ[Ы€Ы‚ќЪ]Щ—ШќZ[\—Ь™\ЬЫњЩWЩљ[\И
+MОJK‚‚‘^[њЪ[Ы€\ИHЩ\\]H\ЬИ]\€[€ЫЫY][™ИH^\€Щ\ЛЫВќH^\€ЩY\И™YY[™И›Э[™Иќ]]И\™Э[Y[ќЛ€™\Э[™И\Вњ™Yќ\ЩY€H™\ЬЫњЩHљ[H][ЫY\И[›Э\€\ИHЫЫ[X[™[™B››Ш›ЩHШ[€›ЫЭИњ›ЫHHЫ™H^H\Y[™Ы™H][ЫY\Вљ]Щ[€\ИHЫЬ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ШЫWЩ^[™
+[ќ\™ШЛЪ\Љ€ЫЫњЭ
+€\™Э‹Щ—Ш\™[J€\™[K[ќ
+€Э]Ш\™ШЛЪ\ЉЉЉ€Э]Ш\™Э‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫWЩ^[™
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУMЌ
+K‚‚‘ЭX\[ќYN€\ЪXЛ€H\™[HЭ^\И[Y[™ЩY\ИHЫЬY\ИXYHЫИ\€[ќ[]љ\И™[X\ЩYИ
+›Э]Ш\™ШШ[™
+›Э]Ш\™Э\™H[€[њЬXЪYљYY[™\њ\ИЩ]‚‚€ИИИHЫЫ[X[™[™H[€U‹N‚•H™X[ЬќXљ[]H›Ш›[HЪ]HЫЫ[X[™[™H\И›ЭЮ[ќ^€Ы‚•Ъ[™ЭЬИXZ[	ЬИ\™Э€\њљ]™\И[€HXЭ]™HS”ТHЫЩHYЩKЫИBќ[YHЫЫќZ[љ[™И[ћH›Ы‹PTРТRHЪ\XЭ\€\ИЬ›Ы™И™Y›Ь™H[ћH\њЩ\‚њЩY\И]H[™Ъ]HЫЩHYЩH›ЬYШ[››Э™HЫЫќ™\ќYXЪЛќЪXЪ\ИЪHHЪ[™ЭЬИ]™XYИЩ]ЫЫ[X[™[™UИ]\€[‚ЫЫќ™\ќ[™И\™Э‹‚‚’Y[ќ]H]™\ћ]Ъ\™H[ЩKЫИHШ[\€Ьљ]\ИHШ[YHЫИ[™\ИЫ‚™]™\ћH]›Ь›H[™Ы›HЫ™HЩ€[H™YYY[K‚‚ВђС—РTHЪ\Љ€ЫЫњЭ
+€Щ—ШЫWШ\™ЬК[ќ\™ШЛЪ\Љ€ЫЫњЭ
+€\™Э‹Щ—Ш\™[J€\™[K[ќ
+€Э]Ш\™ШКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫWШ\™ЬШ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛШЫЫ\]КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛШЫЫ\]ИУЋ
+K‚‚‘ЭX\[ќYN€\ЪXЛ€H\™[HX^HЩY\H\™Э[Y[ќИЫЫќ™\ќYЫИ\€[ќ[]\Вњ™[X\ЩYИЪ[€HЫЫ[X[™[™HШ[››Э™HЫЫќ™\ќYH™\Э[\И\™Э[™
+›Э]Ш\™ШШ\И\™ШШ€Э]Ш\™ШШ]\Э›Э™H•S‚‚€ИИИH™[ќ€љ[B‚€ИЫЫ[Y[ќ€СVO][YB€^ЬќСVO][YHHЪ[ЫЫќ™[ќ[Ы‹XШЩ\Y[™YЫ›Ь™Y€СVOHњ][ЭY[YH‚‚•HШ[YHЪ\H\ИH[ќљ\›Ы›Y[ќЪXЪ\ИHЪ[ќ€H™[ќ€љ[H\В[€[ќљ\›Ы›Y[ќЬљ][€ЭЫ‹€]ZЩ\ИHШ[YHЩ^HX\[™ЛЫИB™\ШШ\H[™H]\[Ь[[™И™Z]™HY[ќXШ[H[€›Э‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ы^ЩЭ[ќЉЫЫњЭЪ\Љ€^Ъ^™WЭ‹ЫЫњЭЪ\Љ€ЬљYЪ[‹ЫЫњЭЩ—ЪЩ^[X\
+€X\ЫЫњЭЩ—Щ[ќћWЬЪ[љК€Э]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ы^ЩЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЬЫЭ\Щ\ЛЩ[ќћKИУЌЌЉK‚‚‘ЭX\[ќYN€\ЪXЛ€\њ\ИЩ][™HЪ[љИЭ^\И[YИH[ќљY\И™XY™Y›Ь™BќHZ[\™HЭ^H™XЫЬ™Y[€]ЫИHШ[\€›ЬИЪ]]™XЫЬ™И[ќЛ‚‚€ИИЩ—Щ\њ›Ь‹љ‚Щ—Щ\њ›Ь‹љHH\њ›Ь€[Щ[‚‚‘\њ›ЬњИ\™HЫЫЩ[ќ]Y]ЫЫњЭќXЭ[Ы€]\€[€Ь™XYXЬ›ЬЬВ™]™\ћH™XY€ЫЩHHЫЫ™љYЭ\][Ы€^\ЭЛ™XY[™И\И[™[X›H›Ь‚[ћHЩ^HЪ]HY][Ь€HYљ[љ][Ы‹ЫИ[[ЬЭ]™\ћ][™И\™H\ВHЫЫњЭќXЭ[Ы‹][YHЫЫ™][Ы‹‚‚•H\њ›Ь€\ИHШ[\‹\Э\YYЭќXЭ€›ЭH™XY[ШШ[›\ЭY\њ›Ь‹™XШ]\ЩHЫШ[\њ›Ь€Э]HЫЫќYXЭИHЭ]Yњљ[Ъ\NИ›Э[€[ШШ][Ы‹™XШ]\ЩHHZ[\™H]\ИИЫЬљВљ[€Hљ^YXШ\XЪ]H›Щљ[KЪXЪ\И^XЭHЪ\™H[ШШ][Ы‚™Z[Л‚‚€ИИИЩ^\В‚ђШ[›ЫљXШ[›Ь›H\ИЭYЭЩ\Ш\ЩHTРТRK[™][ЬЭС—ТСVWУPVHBћ]\ЛЫИ]HЩ^H[™]И\›Z[]Ь€љ]HќY™™\њИЪ^™YћHB›[Z]€ЫЫ\\љ\ЫЫ€\Ић]K]Ъ\ЩH[™Ш\ЩK\Щ[њЪ]]™N€Ш\ЩKZ[њЩ[њЪ]]™BљЩ^\И\™Hљ\\‰ЬИ[ЬЭ\™\ЬќYY™XЭ™XШ]\ЩH^HЪ[[ќHЫЫ\ЩBќЫИ\Э[Э\[Y]\њЛ€\љ]][Ы€ИVPTФСT•‘T—ФФ•[™‹K\Щ\ќ™\‹\Ьќ™[Ы™ЬИИHЫЭ\ЩH]™YYИ]›Э\™K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЪЩ^WЭ[Y
+ЫЫњЭЪ\Љ€Щ^KЪ^™WЭ[ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЩ^WЭ[Y
+X‹Ш\ЩKЬЬЛЪЩ^KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЪЩ^KИУLJK‚‚‘ЭX\[ќYN€Э›Ы™Л€H\™HЪXЪОИС—СђSСHШ^\ИHЩ^H\И›ЭШ[›ЫљXШ[‚•™XY€ШY™K‚”ЪYЫ[€ШY™K‚ђ[ШО€›Ы™K‚‚ВђС—РTH›ЪYЩ—Щ\њ›Ь—ШЫX\ЉЩ—Щ\њ›ЬЉ€JNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\њ›Ь—ШЫX\
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУЌM
+K‚‚‘[\Y\ИX€ЫЩHС—УТЛЩ^KЫЭ\ЩKY\ЬШYЩKXЩH[™™X\ЫЫ€[\K[™™њ™Y\ИHЫ™И^]ЭЫ™Y€Ъ^™X\ИЩ\ЫИHЫX\™Y\њ›Ь€Ш[€™Bњ™]\ЩY€•S\ИYЫ›Ь™Y‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—Щ\њ›Ь—ШЫЬJЩ—Щ\њ›ЬЉ€ЭЫЫњЭЩ—Щ\њ›ЬЉ€ЬКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\њ›Ь—ШЫЬX
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУЌЌJK‚‚•Ъ]ЬШШ^\ЛЫЬYY[ќИЭ€KЊ	ЬИљY[И[Ш^\ЛH]\€љY[ќЪ\™HЭOњЪ^™HЫЭ™\њИ]€H^И\™HЫЬYY[ќИЭ	ЬИЭЫ€ЭЬ™BЉHЫ™ИЫ™H[ќИH›ШЪИЭЭЫњКK™]™\€Ъ[ќY][€ЬШ€Y‚њЬЛOњЪ^™HЩ\И›ЭЫЭ™\€H]\€љY[]љY[\ИЫX\™Y€ЭOњЪ^™Bљ\ИЩ\€ШY™HЪ]•SЫ€Z]\€ЪYK‚‘ЭX\[ќYN€›Э›ЭЛ€H^]™YYИH›ШЪИ[™Щ]И›Ы™H\ИЭ]ИB›Ы\њ^IЬИЪ^™NИH•SЪYH\ИYЫ›Ь™Y‚‚ВђС—РTHЩ—Ш›ЫЫЩ—Щ\њ›Ь—ЬЩ]
+Щ—Щ\њ›ЬЉ€KЩ—ШЫЩHЫЩKЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\Љ€ЫЭ\ЩKЫЫњЭЪ\Љ€›]‹‹ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\њ›Ь—ЬЩ]
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУЋЉK‚‚”Щ]ЫЩKЩ^KЫЭ\ЩH[™H›Ь›X]YY\ЬШYЩKЫX\љ[™ИXЩH[™™X\ЫЫ‹‚”ШY™HЪ]H•S™\њ›Ь‹ЫИ]™\ћHШ[Ъ]HШ[€™\Ьќ[ЫЫ™][Ы[H[њЭXYЩ‚™ЭX\™[™Л€™]\›њИС—СђSСHЫИHШ[\€Ш[€Ьљ]B™]\›€Щ—Щ\њ›Ь—ЬЩ]
+\њ‹‹‹ЉNШ•HЩ^H\ИЭ]]С—ТСVWУPVHHћ]\ЛHЫЭ\ЩH]С—ФУХTђСWУPVHB[™HY\ЬШYЩH]С—УQTФРQСWУPVHKЪ]]™\€HЪ^љ[™И[ЩN€Ъ]Щ—Щ\њ›Ь—ЬЩ]Ьљ]\И\ИЪ]][Ш^\ИЬ›ЭK€Щ—Щ\њ›Ь—ЬЩ]ЫЫ™И\ИBШ[]ЩY\И[Ь™K‚‘ЭX\[ќYN€›Э›ЭЛ€H^И\™HЭ]Иљ]ИH•SX\ИYЫ›Ь™Y‚‚ВђС—РTHЩ—Ш›ЫЫЩ—Щ\њ›Ь—ЬЩ]ЫЫ™КЩ—Щ\њ›ЬЉ€KЩ—ШЫЩHЫЩKЫЫњЭЪ\Љ€Щ^KЫЫњЭЪ\Љ€ЫЭ\ЩKЪ^™WЭШ\ЫЫњЭЪ\Љ€›]‹‹ЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\њ›Ь—ЬЩ]ЫЫ™Ш
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУМMJK‚‚ђ\ИЩ—Щ\њ›Ь—ЬЩ]Ъ]XXЪЩ€H™YH^И[ЭЩYШ\ћ]\ОИYX[њВ››ИШ\
+HЪ^љ[™И[ЩIЬИШ\њ›ЫHЩ—ШЫЫ™љYЧЬЪ^љ[™ЛЪ[€HШ[\€Ы›ЭЬВ›Ы™JK€H^\ЭHЫ\њ^IЬИЪ^™HЫЩ\ИИH›ШЪИH\њ›Ь€ЭЫњЛ€BќZ[Ъ]С—С’VQУSRUИ™]™\€[ШШ]\Л[™Ъ[€[€[ШШ][Ы€Z[ИBќ^\ИЭ]\ИЩ—Щ\њ›Ь—ЬЩ]Э]И]€™]\›њИС—СђSСK‚‘ЭX\[ќYN€›Э›ЭЛ€H^И\™HЭ]ИШ\[™ИЪ]Ш[€™B[ШШ]YИH•SX\ИYЫ›Ь™Y‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—ШЫЩWЫ[YJЩ—ШЫЩHКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЩWЫ[YX
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУЊ
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ€ЏИ€›Ь€[€[љЫ›ЭЫ€ЫЩK‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—ШЫЩWЩ\ШЬљ\[ЫЉЩ—ШЫЩHКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—ШЫЩWЩ\ШЬљ\[Ы
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУМЉK‚‚‘ЭX\[ќYN€›Э›ЭЛ€ќ[љЫ›ЭЫ€€›Ь€[€[љЫ›ЭЫ€ЫЩK‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—Ь™X\ЫЫ—Ы[YJ[ќ™X\ЫЫЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ь™X\ЫЫ—Ы[YX
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУ
+K‚‚•H[YH
+›ќ[X™\‹\[™ЩHЉH[™\ШЬљ\[Ы€Щ€H™X\ЫЫ‹€™]\›њИЏИ€[™€ќ[љЫ›ЭЫ€‹™\ЬXЭ]™[K›Ь€[€[љЫ›ЭЫ€[YK‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—Ь™X\ЫЫ—Щ\ШЬљ\[ЫЉ[ќ™X\ЫЫЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ь™X\ЫЫ—Щ\ШЬљ\[Ы
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУL
+K‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—Ь™X\ЫЫ—ЬЩ]™\љ]J[ќ™X\ЫЫЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ь™X\ЫЫ—ЬЩ]™\љ]X
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУНЉK‚‚•Ъ]\€H™Yќ\Ш[\И™\њ›Ь€€
+H[њ]\ИX[›Ь›YYћH]И›Ь›X]	ЬИЭЫ‚њќ[\КKќШ\›љ[™И€
+Щ[›Ь›YY™Yќ\ЩY›Ь€H[Z]Ь€HЫXЮJHЬ€››Ы™HЋВ[™HХСH]Y™[™ЛЭXЪ\ИђХСKMЌН‹Ь€€€›Ь€›Ы™K€ЏИ€[™€€›Ь‚[€[љЫ›ЭЫ€[YK€›Ы[ЭY[€‹Њ‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTHЫЫњЭЪ\Љ€Щ—Ь™X\ЫЫ—ЭЩXZЫ™\ЬК[ќ™X\ЫЫЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ь™X\ЫЫ—ЭЩXZЫ™\ЬШ
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУКK‚‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—Щ\њ›Ь—ЬXЩJЩ—Щ\њ›ЬЉ€K[ќ™X\ЫЫ‹[њЪYЫ™Y[ќ[™K[њЪYЫ™Y[ќЫЫ
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\њ›Ь—ЬXЩX
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУLMJK‚‚”Щ]ИЪ\™H
+љ[H•S[™KЫЫ
+H[™™X\ЫЫ€Ы€[€\њ›Ь€ЪЬЩHY\ЬШYЩBљ\И[™XYHЩ]Ъ\™HKOњЪ^™H™XXЪ\И[K€•S\ИYЫ›Ь™Y‚‘ЭX\[ќYN€›Э›ЭЛ‚‚ВђС—РTH›ЪYЩ—Щ\њ›Ь—ЬXЩWШ]
+Щ—Щ\њ›ЬЉ€K[ќ™X\ЫЫ‹[њЪYЫ™Y[ќ[™K[њЪYЫ™Y[ќЫЫЪ^™WЭЩ™њЩ]
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щ\њ›Ь—ЬXЩWШ]
+X‹Ш\ЩKЬЬЛЩ\њ›Ь‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ш\ЩKЬЬЛЩ\њ›Ь‹ИУLЉK‚‚ђ\ИЩ—Щ\њ›Ь—ЬXЩK[™Hћ]HЩ™њЩ]Щ€HШ]\ЩH[€H[њ]
+Bљ[™^Щ€Hћ]Kњ›ЫH
+HЪ\™HKOњЪ^™H™XXЪ\И]И
+Ъ^™WЭ
+KLHШ^\ИBњ™XY\€\И›Ы™K€Щ—Щ\њ›Ь—ЬXЩHX]™\И]
+Ъ^™WЭ
+KLK€›ЫZ\ЩYЪ[ЩH‹ЊBЉ^\љ[Y[ќ[[€‹ЊNJK‚‘ЭX\[ќYN€›Э›ЭЛ‚‚€ИИЩ—Щ^Z[‹љ‚Щ—Щ^Z[‹љHH™X]\™HHXњ\ћH^\ЭИ›Ь‹‚‚™^Z[Љ
+H\И›ЭHXќYЩЪ[™И^H›ЫYЫќИH™\ЫЫ™\‹€]\ИBњ›Э™[[ЩHЪZ[€љ[ќY[™HЪZ[€\ИЪ]Щ]
+
+H™XYЛ€]›Ь™\љ[™И\ИH™X\ЫЫ€\ИЫЬљЬИ][€H™\ЫЫ™\€]Щ[XЭYBќЪ[›™\€[™\ШШ\™YH™\ЭЫЭ[›Э^Z[€]Щ[€Yќ\ќШ\™Л[™™]›Щљ][™ИHЪZ[€ЫЭ[YX[€™]Ьљ][™ИH™\ЫЫ™\‹‚‚ВђС—РTHЪ^™WЭЩ—ЪЬЧЩ^Z[ЉЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЬЫЭ\ЩWЭљY]К€Э‹ЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[‹Ъ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЬЧЩ^Z[
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹ИУN
+K‚‚•HЭЛ[]™[™[™\™\њЛ€HX›XИTH[€ЫЫ™љYЩ›Ь™ЩKљЬ\Вќ\ЩNИ\ЩHZЩHHЩ^HЬXЩH[™HЫЭ\ЩH\Э\™XЭKЪXЪ\ВќЪ]H\ЭИ[™HШЭЬ€ЫЫ™YY‚‚ВђС—РTHЪ^™WЭЩ—ЪЬЧЪ[њЬXЭ
+ЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЬЫЭ\ЩWЭљY]К€Э‹Ъ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЬЧЪ[њЬXЭ
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹ИУNJK‚‚”™[™\€]™\ћHЩ^K€ЫЭ\Щ\И]™]™\€Ъ[€\X\€[€HZ[[™ВњЭ[[X\ћKЪXЪ\ИЪ]XZЩ\ИHXYЫЭ\ЩHљ\ЪX›K‚‚ВђС—РTHЪ^™WЭЩ—ЪЬЧЩ^Z[—Ь™YXЭY
+ЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЬЫЭ\ЩWЭљY]К€Э‹ЫЫњЭЩ—ЩYњЩ]
+€ЛЫЫњЭЪ\Љ€Щ^KЪ^™WЭЩ^[[‹Ъ\Љ€ќY‹Ъ^™WЭШ\
+NВђС—РTHЪ^™WЭЩ—ЪЬЧЪ[њЬXЭЬ™YXЭY
+ЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЬЫЭ\ЩWЭљY]К€Э‹ЫЫњЭЩ—ЩYњЩ]
+€ЛЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЪЬЧЩ^Z[—Ь™YXЭY
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹ИУNM
+KШЩ—ЪЬЧЪ[њЬXЭЬ™YXЭY
+X‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛЩXYЛЩ^Z[‹ИУЊMКK‚‚•HШ[YHЫЛЪ]]™\ћH[YHЩ€HЩ^H]ШX\љЬИС—ФСS”ТUU‘BњЪЭЫ€\И‰›ЬЩ[њЪ]]™O€‹[™\И‰›ЬЩ[њЪ]]™K€ћ]\П€€Ъ[€]\И^‚ќЪ]H›[™™\ЬќЪ]™\Л[™›Э[™И[Ь™K€HЪZ[€HЪXЪЫЭ\ЩBќЫЫ‹ЪXЪЬЭ[™Ъ\™HXXЪШ\ИЩ]H\ИЪЭЫ€[€ќ[™XШ]\ЩBќ]\ИH]Y\Э[Ы€[™]\И›ЭHЩXЬ™]‚‚Щ—Щ^Z[€[™Щ—Ъ[њЬXЭ\ЬИHЫЫ™љYЭ\][Ы‰ЬИЭЫ€Yљ[љ][ЫњЛ€B™XYЫ›ЬЭXИ\ИЪ\™HHЩXЬ™]\И[ЬЭЩќ[€\ЭY€[ќИHXЪЩ]BЪ]HЩИЫЫYX›ЩH[ЩH™XYЛ€HЫИX›Э™H\™HH]И™[™\™\њВ™›Ь€HЩ^HЬXЩHЪ]›ИYљ[љ][ЫњЛ‚‚€ИИЩ—Щљ[Kљ‚Щ—Щљ[KљHHљ[H^Y\Ћ€Hљ[H™\XЩYЪЫHЬ€›Э][[™BќЬљ]\€›Ь€H›ЩЬ[H]Ьљ]\ИЫЫќ[ќ[Э\ЫH
+LЊЌLLЌКK‚‚’]Ы›ЭЬИ›Э[™ИЩ€ЫЫ™љYЭ\][Ы€[™[ћH›ЩЬ[HШ[€\ЩH][Ы™N‚HЬљ]H]ЫЩ\И›ЭYЪ\™H\И™]™\€[€Hљ[H]H™^њЭ\ќ™XYЛ€™YH^Y\њЛXXЪ\ШX›HЪ]Э]HЫ™HX›Э™N‚‚€Щ—Щљ[WЫЬ[ЫњИЭИHљ[H\ИЬљ][Ћ€ќY™™\љ[™Л\Xљ[]K[™B€ШZ]Щ€H™[[YHЫ€Ъ[™ЭЬЛ€]™\ћHЩ][™И\ИB€Y][[™H•SЬ[ЫњШ[ћ]Ъ\™H™[ЭИ\ИЬЩB€Y][Л‚€Щ—Щљ[WЭЬљ]\€Э™X[Z[™Л[€XЩK›И[\Ь\ћN€™XЫЬ™ЛЩЬЛ‚€Щ—Щљ[WЬ™\XЩHHљ[HXYHИЫ^XЭHHћ]\ИЪ]™[‹ћHB€[\Ь\ћH[€HШ[YH\™XЭЬћKЮ[ЩYЫЩH[™]€[€XЩHћHЫ™H™[[YK‚‚ЉH\™Щ—Щ[Z]Щљ[KЬљ]\ИHЫЫ™љYЭ\][Ы€[™\ИЩ—Щ[Z]љ	ЬЛЉB‚ђќY™™\љ[™И\ИЙЬИЩ]ќY‹[™\Xљ[]H\ИH]›Ь›IЬИЭЫ€Ю[ВЉњЮ[Л›\Ъљ[PќY™™\њКK€]И\™HU‹N]™\ћ]Ъ\™H
+LMJK€HќZ[™›Ь€H›Ы™X]›Ь›H\И›Иљ[\ИИЬљ]N€]™\ћHШ[ќ]Щ—Щљ[WЫЬ[ЫњЧЪ[љ]Z[ИЪ]С—СWРРTP’SUK\ИќZ[\И›В™љ[\ИИЬљ]X[™H›ЩЬ[HќZ[›Ь€]Э[[љЬЛ‚‚ВђС—РTH›ЪYЩ—Щљ[WЫЬ[ЫњЧЪ[љ]
+Щ—Щљ[WЫЬ[ЫњК€КNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЫЬ[ЫњЧЪ[љ]
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУМ
+K‚‚”Щ]И]™\ћHY[X™\€И]ИY][[™Ъ^™X€H•SШЩ\И›Э[™Л[™H•SЬ[ЫњШ[€[ћHШ[™[ЭИ\И\ЩHY][Л€HЪ^™X™[ЭИB›Y[X™\њИX›Э™H\ИС—СWФУХTђСKљ[HЬ[ЫњИЩ€[€[љЫ›ЭЫ€Ъ^™X‚Ю[ЧЫ\Ш™YYИHЫШЪО€H]›Ь›HЪ]›Ы™H™Yќ\Щ\ИHЬљ]\€]\ЪЬВ™›Ь€С—ФЦSђЧСU‘T–HЪ]Ю[ЧЫ\ИOH
+С—СWРРTP’SUK\И]›Ь›H\В››ИЫШЪИ›Ь€Ю[ЧЫ\Ш
+K€HЬљ]\‹[™]ИќY™™\—ЬЪ^™XX›Э™H\™HZЩ[‚™њ›ЫH[ШШ]Ь
+Y][€Щ—ЩY][Ш[ШШ]ЬЉ
+JH[™™[X\ЩY]BЫЬЩNИHќZ[Ъ]›И[ШШ]Ь€™Yќ\Щ\И]
+С—СWРРTP’SUJK‚‘ЭX\[ќYN€›Э›ЭЛ‚‚€ИИИHЬљ]\Ћ€Э™X[Z[™Л[€XЩB‚Щ—Щљ[WЭЬљ]\—ЫЬ[€Ь[њИ]›Ь€Ьљ][™И
+ќ[Ш]YЬ€\[™YќИЪ]Ь[ЫњЛO\[™
+HH›И[\Ь\ћN€HЬ\ЪX]™\ИЪ]Ш\ВќЬљ][‹€HZ[\™HЩ€[ћHШ[\ИС—СWФУХTђСKШ[››ЭЬљ]H	Й\ЙО‚‰›Ь™X\ЫЫЏЫЭ\ЩHH]€Ы™HЬљ]\‹Ы™H™XY
+LLЋ
+K‚‚ВђС—У“СTРРT‘С—РTHЩ—Щљ[WЭЬљ]\Љ€Щ—Щљ[WЭЬљ]\—ЫЬ[ЉЫЫњЭЪ\Љ€]ЫЫњЭЩ—Щљ[WЫЬ[ЫњК€ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЭЬљ]\—ЫЬ[
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУЊЊ
+K‚‚‘ЭX\[ќYN€\ЪXЛ€Ы€Z[\™H›ИЬљ]\€^\ЭИ[™›Э[™ИXZЬОИHљ[HX^Bљ]™H™Y[€Ь™X]YЬ€ќ[Ш]Y‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щљ[WЭЬљ]\—ЭЬљ]JЩ—Щљ[WЭЬљ]\Љ€ЛЫЫњЭ›ЪY
+€]KЪ^™WЭЪ^™KЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЭЬљ]\—ЭЬљ]X
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУЊЋ
+K‚‚‘ЭX\[ќYN€\ЪXЛ€HЬљ]\€Э^\И[YИЫЫYHЩ€Hћ]\ИX^H™HЫ€\ЪЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щљ[WЭЬљ]\—Щ›\Ъ
+Щ—Щљ[WЭЬљ]\Љ€ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЭЬљ]\—Щ›\Ъ
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУЊНКK‚‚•ИHЮ\Э[K›Э›ЬЩYИH]љXЩK‚‘ЭX\[ќYN€\ЪXЛ€HЬљ]\€Э^\И[YИћ]\ИX^H™HЫ€\ЪЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щљ[WЭЬљ]\—ЬЮ[КЩ—Щљ[WЭЬљ]\Љ€ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЭЬљ]\—ЬЮ[Ш
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУЌКK‚‚‘›\Ъ[€›ЬЩYИH]љXЩK‚‘ЭX\[ќYN€\ЪXЛ€HЬљ]\€Э^\И[YИћ]\ИX^H™HЫ€\ЪЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щљ[WЭЬљ]\—ШЫЬЩJЩ—Щљ[WЭЬљ]\Љ€ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЭЬљ]\—ШЫЬЩX
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУЌJK‚‚•H\Э›\ЪHЮ[ИHЫXЮH\ЪЬИ›Ь‹HЫЬЩK€[Ш^\Ињ™Y\ВШЪ]\€]™]\›њИќYHЬ€›ЭИ•S\Иљ[™K‚‘ЭX\[ќYN€\ЪXЛ€Ш\И™[X\ЩYЪ]\€]Z[ИЬ€›ЭИћ]\ИX^H™HЫ€\ЪЛ‚‚€ИИИH™\XЩN€Hљ[HЪЫHЬ€›Э][‚•ќYHЪ[€]ЫИ^XЭHЪ^™Xћ]\ИЩ€]XИ[ЩHЪ]\њњЩ]
+С—СWФУХTђСKЫЭ\ЩHH]
+H[™HЫљ[KЬ€]ИXњЩ[ЩK\И]ќШ\Л[™›И[\Ь\ћHYќ€H[\Ь\ћH\И‰›Ы[YO‹Щ‹]\I›ЪП[€BњШ[YH\™XЭЬћKЬљ][‹Ю[ЩY
+ћHY][€ЩYHС—ФЦSђЧСQђUS
+H[™]љ[€XЩHћHЫ™H™[[YK€Ы€Ъ[™ЭЬИH™[[YHZ[ИЪ[H[›Э\€[™BљЫИH\™Щ]Ъ]Э][]HЪ\љ[™Л[™\И™]љYY›Ь€™]ћWЫ\Ш‚‚ђHЮ[X›ЫXИ[љИ\И™Yќ\ЩY
+[YHHљ[H]Ъ[ќИКK\И\ИH]ќ]\И›ЭH™YЭ[\€љ[H[™Ы€Ъ[™ЭЬЛH™XY[Ы›HЫ™K€H[ЩHЩ‚ќHљ[H™\XЩY\ИЩ\Ы€ФТVИЫ€Ъ[™ЭЬИ›И]љXќ]HЬ€PУ\ВЫЬYY[™H™]Иљ[HZЩ\ИH\™XЭЬћIЬЛ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щљ[WЬ™\XЩJЫЫњЭЪ\Љ€]ЫЫњЭ›ЪY
+€]KЪ^™WЭЪ^™KЫЫњЭЩ—Щљ[WЫЬ[ЫњК€ЛЩ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Щљ[WЬ™\XЩX
+X‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹Ь]›Ь›KЬЬЛЩљ[WЫ^Y\‹ИУMLКK‚‚‘ЭX\[ќYN€Э›Ы™Л€Ы€Z[\™HH\™Щ]\И\И]Ш\И[™›И[\Ь\ћH\ИYќ‚‚€ИИЩ—Щ›][‹љ‚Щ—Щ›][‹љHШЭ[Y[ќ]™[ќИИ[™њ›ЫHH›]Щ^HЬXЩK‚‚’S•T“ђS
+MLJN€^ЬќY›Ь€ЫЫ™љYС›Ь™ЩHШЭЬ€[™H\ЭЛ[™›Э]ЪYHHKћ›ЫZ\ЩHHHZ[›Ь€™[X\ЩHX^HЪ[™ЩH]€]Иќ[Э[ЫњВ\™HXЫ\™YЫ›H[™\€С—ТS•T“ђSРTH
+MLKN
+K€H›ЩЬ[H\Щ\ВќHЫЫ™љYЩ›Ь™ЩKљќ[Э[ЫњИ[њЭXY‚‚•HњљYЩH™]ЩY[€HЩ\љX[^][Ы€^Y\€[™HЫЫ™љYЭ\][Ы‚›[Щ[€]]™\ИЫ€\ИЪYHЩ€H›Э[™\ћHЫ€\њЬЩN€BњЩ\љX[^][Ы€^Y\€X^H\ЩHHXY€\\И[™X^H›ЭЭXЪHЩ^BњЬXЩKЪXЪ\ИЪ]ЩY\И^XЭ[™И]]\€H\™XЭЬћH[Э™K‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щ›][—Ъ[љ]
+Щ—Щ›][Љ€‹Щ—ЪЩ^\ЬXЩJ€ЬЛ[ќ[љКNВђС—РTHЫЫњЭЩ—ЩШЧЬЪ[љК€Щ—Щ›][—ЬЪ[љКЩ—Щ›][Љ€ЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Щ›][—Ъ[љ]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУЊJKШЩ—Щ›][—ЬЪ[љШ
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУ
+K‚‚ВђС—РTH›ЪYЩ—Щ›][—Ы\ЭКЩ—Щ›][Љ€‹ЫЫњЭЭќXЭЩ—ЩYњЩ]
+€КNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Щ›][—Ы\ЭШ
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУ
+K‚‚‘›Ь€H›Ь›X]]Ш\њљY\И›И\\ИHS’Kњ›Ь\ќY\ИHЪЬЩH[Y\ВќHYљ[љ][ЫњИXЪYN€HXЫ\™Y\ЭЪ]HЩ\\]Ь€Ь]И]Вќ^[YKЬќИHШH[[Y[ќИ[™Л€
+KЊЉB‚ВђС—РTHЪ^™WЭЩ—ЩXЫЩWШќYЩ]
+Ъ^™WЭЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩXЫЩWШќYЩ]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУM
+K‚‚ђС—СPУСWСђPХФ€[Y\И‹[™С—СPУСWС“УФ€[Ь™KШ]\]Y]”ТV‘WУPV]\€[€Ь\Y‚‚ВђС—РTH›ЪYЩ—Щ›][—ШќYЩ]
+Щ—Щ›][Љ€‹Ъ^™WЭћ]\КNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Щ›][—ШќYЩ]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУЊJK‚‚ђ›Э[™Ъ]H›][™\€YИњ›ЫH›ЭИЫ€Ић]\ШЫЭ[ќY\В‘N€ЫЭ[ќИ[NИ\И›И›Э[™‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Щ›][—ЩXЫЩJЩ—Щ›][Љ€‹ЫЫњЭЩ—ШЫЩXК€ЫЩXЛЫЫњЭЩ—Ш›ШЉ€›Ш‹ЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—Щ›][—ЩXЫЩX
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУНN
+K‚‚›Ш›ЭYЪЫЩXШ[ќИH›][™\‰ЬИЩ^HЬXЩK›Э[™YћBЩ—ЩXЫЩWШќYЩ]
+›Ш‹O›ЉH[›\ЬИHќYЩ]\ИЩ][™XYK€[ЩBќЪ]\њЩ]€HЫЩXЙЬИ™X\ЫЫ‹Ь‹Ъ[€HќYЩ]™Yќ\ЩYBљЩ^KHќYЩ]	ЬЛ[Z[™И]HЪ]]™\€HЫЩXИШZYЪ[ЩBH™Yќ\Ш[њ›ЫHHЪ[љИ™XYИИ]\ИHЩ^H]ЫЭ[›ЭY‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЬЫЭ\ЩWЬ™XYШ›ШЉЫЫњЭЭќXЭЩ—ЬЫЭ\ЩJ€ЛЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ШЫЩXК€ЫЩXЛЫЫњЭЩ—Ш›ШЉ€›Ш‹ЫЫњЭЪ\Љ€]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWЬ™XYШ›Ш
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩљ[KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩљ[KИУ
+K‚‚ђHШЭ[Y[ќ	ЬИћ]\И›ЭYЪHЫЩXИ[ќИHЩ^HЬXЩK]HЫЭ\ЩIЬВњ[љЛHЫЭ\ЩIЬИYљ[љ][ЫњИXЪY[™И\ЭИ›Ь€H›Ь›X]Ъ]Э]ќ\\О€Ъ]Hљ[H[™\™XЭЬћHЫЭ\Щ\ИИЪ]XXЪљ[K›Ь€BњЫЭ\ЩHЩ€Ы™IЬИЭЫ€]\Ић]\ИИ™XY€[ЩHЪ]\њЩ]‚‚ВђС—РTHЫЫњЭЩ—ШЫЩXК€Щ—ЬЫЭ\ЩWШћWШЫЫќ[ќ
+ЫЫњЭЩ—ШЫЩXК€ЫЫњЭ
+€ЭЫ‹Ъ^™WЭ‹ЫЫњЭЩ—Ш›ШЉ€›Ш‹ЫЫњЭЪ\Љ€]Щ—Ш\™[J€ШЬ]ЪЩ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЬЫЭ\ЩWШћWШЫЫќ[ќ
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩљ[KКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩљ[KИУЊJK‚‚•HЫЩXИHЫЫќ[ќЩ€›ШШ^\И
+MМОИЩ—ШЫЩXЧЩ]XЭ
+KЭЫЉ€Щ€[JHH›ЩЬ[IЬИЫЩXЬИЫЪЩY]љ\њЭИ•SЪ]\њЩ]›[Z[™И]Ъ[€Hћ]\И\™H[\K™XYћH›И›Ь›X]Ь€™XY™Y™™\™[ќHћHЫИЫЬЩHЫ™\Л€ШЬ]Ъ\ИHљX[™XY\њЙИЫЬљВњЬXЩH
+Щ—Ш›Ш—Ш\™[JK€Ъ]Hљ[H[™\™XЭЬћHЫЭ\Щ\ИИ›Ь€B™љ[HЪЬЩH[YHЪ]™\И›И›Ь›X]‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩШЧЩ[Z]
+ЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЩШЧЬЪ[љК€Э]Щ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЧЩ[Z]
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУLЊКK‚‚•Ш[ИH™\ЫЫ™YЩ^HЬXЩK[Z][™ИHШЭ[Y[ќ]\ШЬљX™\Л‚”ЭќXЭ\™H\И™XЫЫњЭќXЭYњ›ЫHHЫЬќYЩ^\ИЪ]›Э[™ИќZ[‚ќHЩ^\И[™\€Ы™H™Yљ^\™HHЫЫќYЭ[Э\Иќ[‹ЫИHЫЬќ\В[™XYHH™YK‚‚ђHЬ›Э\Щ€Щ^\И\И[€\њ^HЪ[€]\И^XЭHHЫ™HH™XY\‚њ™XЫЬ™О€H[™^\ИИ€HH\ИH™XY\€Ьљ]\И[K›Ы™HZ\ЬЪ[™Л[™HЫЭ[ќЩ€‹[™›Э[™И[ЩK€[ћHЭ\€Ь›Э\\ИHX›KЪ]љ]И[™^\И[™ЫЭ[ќ\ИY[X™\њЛЫИ]Ъ]\ИЬљ][€™XYИXЪВ\ИHШ[YHЩ^\ОИHX›HЪ]HY[X™\€Ш[YЫЭ[ќ\ИHX›K€B›Y[X™\њИЩ€[€\њ^HЫЫYHЭ][€[™^Ь™\‹Ъ]]™\€^H\™K[™Ш\њћH›И[YNИ[€HX›HHШШ[\њИЫЫYHљ\њЭ[€H\њ^\Лќ[€HX›\Л™XШ]\ЩHH›Ь›X]]\ИЬљ][€HЭX‹]X›IЬВљXY\€Ш[››ЭЫИXЪИИ]И\™[ќ€HЩ[XЭYЩ^H]\И›ЭBњШШ[\€[™HЫЫќZ[™\€™Yљ^\И™Yќ\ЩY\ИС—СWТСVK[Z[™ИHЩ^Kњ]\€[€Ьљ][€\ИЫИY[X™\њИЪ]HШ[YH[YK‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—ЩШЧЩ[Z]ЭЪ\™JЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЩШЧЬЪ[љК€Э]Щ—Щ[Z]Ь™Y™YЫЫњЭ›ЪY
+€ЭЩ—Щ\њ›ЬЉ€\њЉNВ‚’[ќ\›[
+С—ТS•T“ђSРTX
+N€^ЬќY›Ь€HXњ\ћIЬИЭЫ€^Y\њЛШЭЬ€[™H\ЭЛЭ]ЪYHHKћ›ЫZ\ЩNИH›ЩЬ[HЩ\И›ЭЩYH]‚‚’[\[Y[ќ][ЫЋ€ШЩ—ЩШЧЩ[Z]ЭЪ\™X
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹КWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЩ›][‹ИУLЊLJK‚‚€ИИЩ—Ъ[XYЩKљ‚Щ—Ъ[XYЩKљHHљ[\ћHЫ\ЪЭ[XYЩK‚‚•HЫ™H[™ИHљ[\ћH›Ь›HЩ\И]›И^›Ь›X]Ш[Ћ€ШYќЪ]Э]\њЪ[™И[™Ъ]Э][ШШ][™Л€]\ИЪ]H\™Щ]Ъ]››Иљ[\Ю\Э[K›ИX\[™H›ЫЭ][YHќYЩ]™YYЛ[™]\ИB\ќYXЭHњ™Y\Э[™[™И›Щљ[HШ\ИZ\ЬЪ[™ИHќZ[][YBЫЫ™љYЭ\][Ы€Ш\И\ШЬљX™Y\ИHЫЭ\ЩH[™Y›Э[™ИИ™K‚‚“›ЭHЫЩXЛ€HЩ^HЬXЩH\И[™XYHHЫЬќY\њ^H\ИHЭљ[™В\™[KЫИH[XYЩH\ИHXЭ\™HЩ€]]\€[€HШЭ[Y[ќ[™њ›Э][™И]›ЭYЪHШЭ[Y[ќ]™[ќ[Щ[ЫЭ[YX[€[ќ™[ќ[™ИBњЪ\H]\[њИИX]ЪH^[Э]€ЩYHXЪ\Ъ[Ы€LЋ‚‚€XYЪXИђС‘Р€‹XZ›Ь‹Z[›Ь‚€^[Э]XY\€Щ^H[™^[Y\ИЭљ[™ЬВ€Ь™\€]H[™X[‹[Ш^\В€[ќYЬљ]HH]\›Z[љ\ЫHYЩ\ЭЪXЪЩYЫ€ШY‚“Ь[Ы[HHЪЫHШ[™Y]HЪZ[€]™[ИЪ]]ЫИH]љXЩBќЪ]›Иљ[\Ю\Э[HШ[€Э[[њЭЩ\€ЪHH[YH\ИЪ]]\Л‚‚ВђС—РTHЪ^™WЭЩ—Ъ[XYЩWЭЬљ]JЫЫњЭЩ—ЪЩ^\ЬXЩJ€ЬЛЫЫњЭЩ—ЬЫЭ\ЩWЭљY]К€Э‹[њЪYЫ™Y›YЬЛЪ\Љ€ќY‹Ъ^™WЭШ\
+NВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ъ[XYЩWЭЬљ]X
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[XYЩKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[XYЩKИУNMЉK‚‚•Ьљ]HH[XYЩK€YX\Э\™K[Ь‹]Ьљ]KZЩH]™\ћ][™И[ЩH]™[™\њО‚ќЪ]H•SќY™™\€›Э[™И\ИЭЬ™Y[™H[™ЭЭ[XШЭ[][]\Л‚‘ЭX\[ќYN€Э›Ы™Л€HЩ^HЬXЩH\ИЫ›H™XYИHЪ^™H™YYY\И™]\›™YЉ›Ь€H•SЫ™JH[™ќY\ИHШ[\‰ЬЛ‚‚€ИИИ™XY[™В‚•H[XYЩH\И\ЩY[€XЩK€›Э[™И\ИЫЬYY›Э[™И\И[ШШ]Y[™HќY™™\€]\ЭЭ]]™HHљY]ИHЪXЪ\И^XЭHHЪ[ќЫ‚H\™Щ]Ъ\™HHќY™™\€\ИHЫЫњЭЪ\–ЧX[€›\Ъ‚‚ВђС—У“СTРРT‘С—РTHЩ—Ш›ЫЫЩ—Ъ[XYЩWЫЬ[ЉЩ—Ъ[XYЩJ€[YЛЫЫњЭЪ\Љ€ќY‹Ъ^™WЭ‹Щ—Щ\њ›ЬЉ€\њЉNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ъ[XYЩWЫЬ[
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[XYЩKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫXZ[‹ЫX‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[XYЩKИУО
+K‚‚•[Y]\ИHXY\‹H›Э[™И[™HYЩ\Э€™Yќ\Щ\И]\€[‚™ЭY\ЬЩ\О€Hќ[Ш]Y[XYЩH[™HЫЬњќ\Ы™HЫЪИHШ[YHњ›ЫBљ[њЪYK[™™Z]\€ЪЭ[›ЩXЩHHЫЫ™љYЭ\][Ы‹‚‘ЭX\[ќYN€\ЪXЛ€[YШ\И[Ш^\И[Y€H™Yќ\Ш[X]™\И]™\›ЩY[€[\Bљ[XYЩKЫИHШ[\€]YЫ›Ь™\ИH™\Э[]\]\И›Э[™ОИ\њШ^\ИЪK‚‚ВђС—РTHЪ^™WЭЩ—Ъ[XYЩWШЫЭ[ќ
+ЫЫњЭЩ—Ъ[XYЩJ€[YКNВ‚’[\[Y[ќ][ЫЋ€ШЩ—Ъ[XYЩWШЫЭ[ќ
+X‹ШЫЫ™љYЛЬЬЛШњљYЩKЪ[XYЩKКWJО‹ЛЩЪ]X‹ЫЫKЩ]™[ЫЬ\ЊNNMШЫЫ™љYЩ›Ь™ЩKШ›Ш‹ЫX{пЋmўG§ІЪоќЖ­yЦц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц·5ц—5ч6ч'FVF†Ж–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж24Г“s’’а ҐfW&–f–W2F†Rч&FW&–жr–зf&–зBF†RFW6–vвFWVжG2цва ¦0¤4eф’6eчScB6eц·5цF–vW7B†6цз7B6eц¶W—76Rў·2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц·5цF–vW7F†Ж–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж24Г#3’а ¤ч&FW"Ц–жFWVжFVзBF–vW7BчfW"F†R&W6цЗfVB76RвGvт'Vз2F†@§&цGV6RF†R6ЦR6цжf–wW&F–цв&цGV6RF†R6ЦRF–vW7BВцвWfW'ђ§ЖFfч&ТжB–в&чF‚ч'F&–Ж—G’ЦцFW2вF†—2—2F†RFWFW&Ц–ж—6Р§&WV—&VЦVзBЦFR6†V6¶&ЖRа ¦0¤4eф’6eчScB6eц·5чfЗVUцF–vW7B†6цз7B6eчfЗVRўb“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц·5чfЗVUцF–vW7F†Ж–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж24Г“’а ¤dеbУчfW"цжRfЗVRw26жцж–6ВFW‡Cўv†BfЗVRЦ&Ж–жB&Wч'@§6—2цb6V7&WBВ6тF†B&F–B—B6†жvR"†2вз7vW"жB'v†B—0¦—B"†2жцжRвжчB7'—Fцw&†–2ВжBжчB&W6VзFVB2цжRа ¦0¤4eф’6—¦UчB6eц·5цF–vW7EчFW‡B†6eчScB‚В6†"ў'VbВ6—¦UчB6“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц·5цF–vW7EчFW‡F†Ж–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж24Г’а ¤F–vW7B2&Wч'Bw&—FW2—BВ&fзcў"жB6—‡FVVв†W‚F–v—G2В–а¦'Vf2f"26ЖЖчw3ІF†RЖVжwF‚—BжVVG2В#"а ¦0¤4eф’6eчScB6eч6—†6ѓ#B†6цз7BVз6–vжVB6†"ў¶W’В6цз7Bfц–BўВ6—¦UчBв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eч6—†6ѓ#F†Ж–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж24Гc’а Ґ6—†6‚У"УBцbж'—FW2VжFW"F†RbЦ'—FR¶W–„BУѓR’в”еDU$дГ ¦W‡ч'FVBfч"F†RFW7G2rfV7Fч'2а ¦0¤4eф’6—¦UчB6eц·5ч6V7&WEцF–vW7EчFW‡B†6цз7B6eчfЗVRўbВ6цз7BVз6–vжVB6†"ў¶W’В6†"ў'VbВ6—¦UчB6“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц·5ч6V7&WEцF–vW7EчFW‡F†Ж–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц¶W—76Rж24Г#‚’а ҐF†RF–vW7B&Wч'BжBF†Rf–жvW'&–зB7FжBfч"6V7&WBw2fЗVS ¦6eц·5цF–vW7EчFW‡B†6eц·5чfЗVUцF–vW7B‡b’’v†Vв¶W–—2еTДВВVЗ6Pў'6—#CўfЗC¶–CгўfЗCіb†W‚F–v—G3в"„BУѓR’в–зFт'Vf2f"26 ¦ЖЖчw3ІF†RЖVжwF‚—BжVVG2ВBЦч7B3а ў226eцЖ—fRжЂ ¦6eцЖ—fRж‚Т6цжf–wW&F–цвF†B&VЖцG2ВVжFW"ЦцFRF†R&цw&Р¦6†цч6W2а ¦6eц6†жvVBжB6eчvF6†W"6’f–ЖRЦчfVBцгІv†BFтFтF†Vв—2§&V'V–ЖBВ6†V6ІжB7vF†B&VFW'2цвчF†W"F‡&VG2ЧW7Bжч@§6VR†ЖbFцжRв6eцЖ—fR—2F†BВцж6RВ6тWfW'’&цw&ТFцW2жчBw&—FP¦—Bv–г  ў7FF–26eц'V–ЖFW"ў'V–ЖB‡fц–BўW6W"’°ў6eц'V–ЖFW"ў"Т6eцц'V–ЖFW"‚&Ч–"ВВеTДВ“°ў6eц'V–ЖFW%ц–зB†"В'6W'fW"зч'B"ВѓѓВВcSS3RВ4eх$U5D%B“°ў6eц'V–ЖFW%чFW‡B†"В&ЖцrжЖWfVВ"В&–жfт"В“°ў&WGW&в#°ўР ў6eцЖ—fRўЖ—fRТ6eцЖ—fUцчVв„4eфД•dUфUDтВ'V–ЖBВеTДВВеTДВВеTДВВfW'"“° ўцвз’F‡&VBВfч"V6‚&WVW7C ў6eц6цжf–rў6frТ6eцЖ—fUцvWB†Ж—fR“°ўввв&VB6frвваў6eц6цжf–uцg&VR†6fr“° ўцвцжRF‡&VBВ–вF†RWfVзBЖцчч"F–ЦW# ў6eцЖ—fUчцЖВ†Ж—fRВfW'"“° ҐF‡&VRЦцFW3  ў4eфД•dUфФеTВжчF†–жr&VЖцG2VзF–В6eцЖ—fUч&VЖцB—26ЖЖVBРўвFЦ–в6цЦЦжBВ4”t…Uаў4eфД•dUф$хdR6†жvR—2жчF–6VBжB'V–ЗBВF†Vвv—G3 ў6eцЖ—fUчVжF–жr6†чw2—BВ6eцЖ—fUц&чfR7v2—@ў–вВ6eцЖ—fUч&V¦V7BG&ч2—BввчW&Fч"Вч"ўFц7Fч"&VfЖ–v‡B–в6†V6¶ВFV6–FW2аў4eфД•dUфUDт6†жvR—2жчF–6VBВ'V–ЗBВ6†V6¶VBжB7vVBа Ґ7F–ЖВжтF‡&VBжBжт6ЖЖ&6Іg&цТF‡&VBцbF†RЖ–'&'’w3ўF†P¦6ЖЖW"w2Жцч6ЖЗ26eцЖ—fUчцЖВВч"6eцЖ—fUчv—Bv†W&R—B†2жцжRа¤'V–ЖBч"6†V6ІF†Bf–З2ЖVfW2F†R'Vжж–жr6ж6†чB–вЖ6RА¦жBF†RW'&ч"6—2v‡’Т&VЖцBжWfW"Ц¶W2&цw&Тvч'6Rа ¤¶W’FVf–жVB4eх$U5D%B6жжчB6†жvRv†–ЖRF†R&цw&Т'Vз3ўF†P§ч'B—BЖ—7FVз2цвВF†R6—¦RцbццВ—BЖЖц6FVBв—G2жWrfЗVP¦FцW2жчB&V6‚&VFW'3ІF†R'Vжж–жrцжR—2¶WB2F†RFч6чW&6RА¦жЦVB''Vжж–жr"В6тW‡Ж–в‚’6†чw2&чF‚ТF†Rf–ЖRw2жWrfЗVP§6†FчvVBВF†R'Vжж–жrцжR6VЖV7FVBТжB6eцЖ—fUч&W7F'G2Ж—7G2F†P¦¶W—2v—F–жrfч"&W7F'Bа¤FV6Ж&VB66Ж"Ж—7B—2†VЖB2v†цЖRВ–ж6ЗVF–жr—G26чVзBВv†Vа¦з’ЦVЦ&W"6†жvW2в—G2&W6цЗfVBfЗVW2&RжчBVжFVBч"W‡жFV@¦v–ввF†R†VЖBЦVЦ&W'2&VЦ–в–жжVB–вFW&—fVBf–Ww2цbF†@§6ж6†чCІg&W6‚'V–ЖBgFW"&W7F'B&VG2F†RжWrЖ—7Bжч&ЦЖЗ’а Ґ&ц&F–цгў7v&цw&Т6жжчBfчV6‚fч"VзF–В—B†2'Vвцв—BР¦ццВF†B6цжжV7G2В&чWFRF†Bз7vW'2вv—F‚&ц&F–цж6WB–а¦6eцЖ—fUцчF–цз2ВF†R6ж6†чB7v&WЖ6VB—2¶WBВжBfч"F†@¦Цз’цЖЗ2F†RжWrцжR—2цв&ц&F–цгў6eцЖ—fUч&цЖЖ&6І&WGW&з0§&VFW'2FтF†R¶WBцжRВ†VЗF†gVж7F–цв6¶VBBV6‚цbF†ч6P§цЖЗ2FцW2—B'’з7vW&–жr4eфdЕ4RВжB6eцЖ—fUц6цжf—&ТВч"F†RЖ7@¦цbF†RцЖЗ2В&VЖV6W2—BвF†RЖ–'&'’†2жт6Жц6ІТ3ѓ’†2жцжP§vч'F‚F†RжЦRТ6тF†R&цw&Тw2чvвцЖВ–зFW'fВ—2F†RVж—CўFVа§цЖЗ26V6цжB'B—2FVв6V6цжG2в7vGW&–жr&ц&F–цв¶VW2F†P§6ж6†чBF†Bv2Ж7B6цжf—&ЦVBВжчBF†RцжRVжFW"7W7–6–цвВж@§7F'G2F†R6чVзBv–ввF†Rf–ЖW2F†BvW&R&цЖЖVB&6Іg&цТ7F–ЖВ6ђ§v†BF†W’6–BВ6тF†RfЗVW2F†W’'V–ЖBFт&RжчB7vVB–вv–г ¦цЖВ&V'V–ЖG2F†VТВf–жG2F†R&V¦V7FVBfЗVW2жB7F—2v†W&R—B—2А§VзF–Вf–ЖR6—26цЦWF†–жrVЗ6Rв6eцЖ—fUч&VЖцB—26¶VBfч"В6т—B—0¦&WG'’жBЦ’7vF†VТ–вv–ва ¦6eцЖ—fUцvWBЦ’&R6ЖЖVBg&цТз’F‡&VBВBз’F–ЦRТ–в'V–Ж@§v—F‚F‡&VG3ў4eх4”дtДUхD…$TDTB'V–ЖB†6eц†5цfVGW&R&Wч'G0ў'6–жvЖRЧF‡&VFVB"’†2цжRвF†RчF†W'2&VЖцжrFтцжRF‡&VBB§F–ЦRВF†RцжRF†BG&—fW2F†R&VЖцG2в6V6цжBцжRBF†R6ЦP¦ЦцЦVзB—2&VgW6VBv—F‚4eфД•dUфd”ДTBжB4eфUхфД”5’ВжB6†жvW0¦жчF†–жrа ¦0¤4eф’fц–B6eцЖ—fUцчF–цз5ц–ж—B†6eцЖ—fUцчF–цз2ўт“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUцчF–цз5ц–ж—F†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гsѓ"’а ҐF†R6ЦRВ26ЖВ&–жF–жr6вЦ¶Sў6—¦VВжBWfW'’ЦVЦ&W"@¦—G2FVfVЗBТv†BF†RЦ7&т6WG2веTДВцFцW2жчF†–жrа¤wV&зFVSўжчF‡&чrа ¦0¤4eфдфD•44$B4eф’6eцЖ—fRў6eцЖ—fUцчVечv—F‚†6цз7B6eцЖ—fUцчF–цз2ўтВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUцчVечv—F††Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гs"’а ¤'V–ЖG2жB6†V6·2F†Rf—'7B6ж6†чBВжBf–З22F†BFцW2в6—¦P¦&VЖчrгw2—2&VgW6VCІеTДВчF–цз2&R&VgW6VBFцтВ6–ж6R'V–ЖF—0§&WV—&VB†Fц72ф&6†—FV7GW&RжЦBВ$чF–цз2v—F‚FVfVЗG2"’а¤wV&зFVSў7G&цжrвF†RчF–цз2&R6†V6¶VB&Vfч&Rз—F†–жr—2ЦFSІ&VgW6А¦ч"f–ЖVBf—'7B'V–ЖBЖVfW2жчF†–жr&V†–жB'WBW'&а ¦0¤4eфдфD•44$B4eф’6eцЖ—fRў6eцЖ—fUцчVв†6eцЖ—fUцЦцFRЦцFRВ6eцЖ—fUц'V–ЖEцfв'V–ЖBВ6eцЖ—fUц6†V6µцfв6†V6ІВfц–BўW6W"В6цз7B6eцЖЖц6Fч"ўВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUцчVж†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гcc’’а ҐF†R6†ч'F†жCўцжRW6W&fч"&чF‚gVж7F–цз2в6†V6¶Ц’&RеTДГІ ¤еTДВ—2F†RFVfVЗBЖЖц6Fч"а¤wV&зFVSў7G&цжrв26eцЖ—fUцчVечv—F‚а ¦0¤4eф’fц–B6eцЖ—fUц6Жч6R†6eцЖ—fRўВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUц6Жч6V†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гs“’а Ґ7Fч2F†R&VЖцG2жBg&VW2F†VТv—F‚F†R6ж6†чG2F†W’†цЖCІ&VFW"w2чvа§&VfW&Vж6RFт6ж6†чBчWFЖ—fW2—Bа¤wV&зFVSўжчF‡&чrвеTДВЖ—266WFVCІЖ—26цз7VЦVBа ¦0¤4eф’7G'V7B6eц6цжf–rў6eцЖ—fUцvWB†6eцЖ—fRўВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUцvWF†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гѓb’а ҐF†R7W'&VзB6ж6†чBВv—F‚&VfW&Vж6RF†R6ЖЖW"&VЖV6W2v—FЂ¦6eц6цжf–uцg&VRвз’F‡&VBв&VFW"¶VW2F†R6ж6†чB—BvчBfч"0¦Жцжr2—B†цЖG2—BВ6тцжR&WVW7B6VW2цжR6цжf–wW&F–цва¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВЖІF†R&VfW&Vж6R—2F†R6ЖЖW"w2а ¦0¤4eф’6eцЖ—fUч&W7VЗB6eцЖ—fUчцЖВ†6eцЖ—fRўВВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUчцЖЖ†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г“ѓb’а ҐVжFW"$хdRжBUDуў–bf–ЖRцbF†R'Vжж–жr6ж6†чB†ч"цbF†P¦цжRVжF–жr’†26†жvVBВ&V'V–ЖBвФеTГў4eфД•dUхTд4„дtTBа¤wV&зFVSў7G&цжrвf–ЖVB&V'V–ЖB¶VW26W'f–жrF†R6ж6†чB&VFW'2†C ¤4eфД•dUфd”ДTBВW'&6WBВF†Rf–ЗW&R6чVзFVB–вF†R7FGW2а ¦0¤4eф’6eцЖ—fUч&W7VЗB6eцЖ—fUч&VЖцB†6eцЖ—fRўВВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUч&VЖцF†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г““’а Ґ&V'V–ЖBжчrВ–вз’ЦцFRВ2–bf–ЖR†B6†жvVCў5tTBВTдD”дp§VжFW"$хdRВч"Tд4„дtTBv†VвF†R&V'V–ЖBfчVжBF†R6ЦRfЗVW0ў‡F†Rf–ЖR7FЧ2&R&Vg&W6†VBВжBжтжWrvVжW&F–цв6чVзFVB’а¤wV&зFVSў7G&цжrв26eцЖ—fUчцЖГўf–ЖVB&VЖцB¶VW26W'f–жrF†R6ж6†чB—@¦†Bа ¦0¤4eф’6eцЖ—fUч&W7VЗB6eцЖ—fUчv—B†6eцЖ—fRўВВЖцжrF–ЦVчWEцЧ2В6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUчv—F†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г““B’а ¦6eцЖ—fUчцЖВgFW"v—F–жrWFтF–ЦVчWEцЧ6fч"f–ЖRFт6†жvRА¦цвvF6†W"6eцЖ—fR¶VW2чVвцвF†R'Vжж–жr6ж6†чBw2f–ЖW2вfч ¦&цw&Тv—F‚жтЖцчцb—G2чvвВцвF‡&VB—Bv—fW2FтF†—2аҐv†W&RF†RЖFfч&Т†2жтvF6†W"Вч"F†R6ж6†чB&VBжтf–ЖRВ—@§цЖЗ2Bцж6Sў3ѓ’†2жтч'F&ЖRv’Fт6ЖVWвVжFW"ФеTВF†W&P¦—2жчF†–жrFтv—Bfч"жB—B&WGW&з2Tд4„дtTBBцж6RВ6тF‡&V@¦Жцч–жrцв—B7–з3ўW6R6eцЖ—fUч&VЖцBF†W&Rа¤wV&зFVSў7G&цжrв26eцЖ—fUчцЖВа ¦0¤4eфдфD•44$B4eф’6eцЖ—fUч&W7VЗB6eцЖ—fUц6цЦЦ—B†6eцЖ—fRўВВ7G'V7B6eцVF—BўRВ6цз7B6†"ўжчFRВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUц6цЦЦ—F†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г#’а ¤6цЦЦ—BV†6eцVF—Bж‚’жB&VЖцBВ–вцжR7FWўF†R6†жvRа¦FЦ–ж—7G&Fч"ЦFR&V6†W2&VFW'2F†Rv’вVF—BFтf–ЖRFцW2А§F‡&чVv‚F†R'V–ЖBВF†R6†V6ІжBF†RЦцFRТVжFW"$хdR—Bv—G2Fр¦&R&чfVBв4eфД•dUфd”ДTBВv—F‚W'&6––жrv‡’Вv†VвF†R6цЦЦ—@§v2&VgW6VBВжBжчF†–жrv2w&—GFVгўF†RЖцr†2в&VF—BЧ&VgW6VB ¦WfVзBВжBF†R7FGW2—2жчBFчV6†VBВ6–ж6RжчF†–жrv2&VЖцFVBва¦VF—BF†B6цЦЦ—G2жBF†Vвf–З2F†R'V–ЖBч"F†R6†V6І—2f–ЖV@§&VЖцBЖ–¶Rз’чF†W"в6цз7VЦW2F†RVF—Bа¤wV&зFVSў7G&цжrв&VgW6VB6цЦЦ—Bw&—FW2жчF†–жrжBFчV6†W2жт6ж6†чCІцжP§F†B6цЦЦ—G2жBF†Vвf–З2F†R'V–ЖBч"F†R6†V6І¶VW26W'f–жrF†R6ж6†ч@§&VFW'2†BВ26eцЖ—fUч&VЖцBа ¦0¤4eф’6цз7B7G'V7B6eц6цжf–rў6eцЖ—fUчVжF–жr†6цз7B6eцЖ—fRўВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUчVжF–жv†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гѓc2’а ҐF†R6ж6†чBv—F–жrfч"&чfВВч"еTДГІ—B7F—2F†R6eцЖ—fRw2а¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВЖа ¦0¤4eф’6eцЖ—fUч&W7VЗB6eцЖ—fUц&чfR†6eцЖ—fRўВВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUц&чfV†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г““‚’а ¤Ц¶W2F†RVжF–жr6ж6†чBF†RцжR&VFW'2vWCІ4eфД•dUхTд4„дtTBv†VвжцжRv—G2а¤wV&зFVSў7G&цжrвжчF†–жrv—F–жrВч"еTДВЖ„d”ДTBВW'&6WB’В6†жvW0¦жчF†–жsІчF†W'v—6RF†R7v—2v†цЖRа ¦0¤4eф’fц–B6eцЖ—fUч&V¦V7B†6eцЖ—fRўВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUч&V¦V7F†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г"’а ¤G&ч2F†RVжF–жr6ж6†чCІF†R'Vжж–жrцжR—2VзFчV6†VBаҐ&VgW6VBv†–ЖRжчF†W"6ЖВG&—fW3ўFцW2жчF†–жrа¤wV&зFVSўжчF‡&чrвеTДВЖ—266WFVBа ¦0¤4eф’6eцЖ—fUч&W7VЗB6eцЖ—fUч&цЖЖ&6І†6eцЖ—fRўВВ6цз7B6†"ў&V6цвВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUч&цЖЖ&6¶†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гb’а Ґ&VFW'2vWBF†R6ж6†чBF†R&ц&F–цж'’7v&WЖ6VBВжBF†P§&ц&F–цвVжG3ў4eфД•dUх$фДДTEф$4ІВF†RvVжW&F–цвцжRЦч&RВў'&VЖцBЧ&цЖЖVBЦ&6І"WfVзBv—F‚&V6цжв4eфД•dUфd”ДTBВv—F‚W'& §6––жr6тжBжчF†–жrVЗ6RFчV6†VBВv†Vвжт7v—2цв&ц&F–цва¦&V6цжЦ’&RеTДВвѓгђ¤wV&зFVSў7G&цжrвv—F‚жт7vцв&ц&F–цвжчF†–жr—2FчV6†VCІчF†W'v—6RF†P¦цЖB6ж6†чB—2&6Іv†цЖRа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eцЖ—fUц6цжf—&Т†6eцЖ—fRўВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUц6цжf—&Ц†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г’а ¤VжG2F†R&ц&F–цгўF†R6ж6†чB&VFW'2†fR—2F†RцжRFт¶VWВж@§F†RцжR&Vfч&R—B—2&VЖV6VBвfЗ6Rv†VвжцжRv2цв&ц&F–цввў'&VЖцBЦ6цжf—&ЦVB"WfVзBвѓг’&VgW6VBv†–ЖRжчF†W"6ЖВG&—fW3 ¦FцW2жчF†–жrжB&WGW&з24eфdЕ4Rа¤wV&зFVSў7G&цжrвfЗ6R6†жvW2жчF†–жrа ¦0¤4eф’6eчScB6eцЖ—fUцvVжW&F–цв†6eцЖ—fRўВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUцvVжW&F–цж†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24ГcR’а ¤†чrЦз’6ж6†чG2&VFW'2†fR&VVвv—fVгўgFW"чVвВцжRЦч&R§7vв&VFW"6вFVЖВF†Bv†B—B†цЖG2—2жтЖцжvW"7W'&VзBаҐ&VG2вFцЦ–2жBF¶W2жтЖц6іІ6цЧ&R—Bfч"WVЖ—G“ў—B6чVзG0§7v2ЦцGVЖт%г3"а¤wV&зFVSўжчF‡&чrвfч"еTДВЖа ¦0¤4eф’6—¦UчB6eцЖ—fUч&W7F'G2†6цз7B6eцЖ—fRўВВ6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUч&W7F'G6†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Гs"’а ҐF†R4eх$U5D%B¶W—2v†ч6RжWrfЗVRv—G2fч"&W7F'BВцжRЖ–жRА¦–в'Vf2f"26ЖЖчw3ІF†RЖVжwF‚—BжVVG2Вfч"жцжRа¤wV&зFVSўжчF‡&чrвЦV7W&RЦч"Чw&—FSўF†RFW‡B—27WBv†W&R6VжG2жB—0§FW&Ц–жFVCІеTДВ'Vf7Fч&W2жчF†–жrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eцЖ—fUч7FGW5цvWB†6eцЖ—fRўВВ6eцЖ—fUч7FGW2ўчWB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUч7FGW5цvWF†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24Г3"’а ¤6ч–W2F†R7FGW2–зFтчWFВv†ч6R6—¦VF†R6ЖЖW"6WG2В2f"0¦—B&V6†W2„BУS“ў6ЖЖW"'V–ЗBv–з7BЖFW"ВЖ&vW"7G'V7BvWG0§v†BF†—2Ж–'&'’†2ВцжR'V–ЗBv–з7BвV&Ж–W"vWG2v†B—@¦6¶VBfч"вfЗ6Rfч"еTДВВч"6—¦R6ЦЖЖW"F†вгw2а¤wV&зFVSў7G&цжrвfЗ6Rw&—FW2жчF†–жrFтчWFІF†RЖ—fR—2цжЗ’&VBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eцЖ—fUцЖ7EцW'&ч"†6eцЖ—fRўВВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖ—fUцЖ7EцW'&ч&†Ж–"ц6цжf–rч7&2ц6ч&RцЖ—fRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RцЖ—fRж24ГCr’а ҐF†RЖ7Bf–ЗW&Rw2W'&ч"В6ч–VB–зFтW'&†6eцW'&ч%ц6ч’“ІfЗ6RА¦жBW'&6ЖV&VBВv†Vвжт&VЖцB†2f–ЖVBвз’F‡&VBа¤wV&зFVSў7G&цжrвF†RЖ—fR—2цжЗ’&VCІF†R6ч’—2F†R6ЖЖW"w2а ў226eцЖц6ІжЂ ¦6eцЖц6Іж‚ТЖц6ІF†BЗVw2–в„BУ##rВBУ##’а ¤w&—FRЦ’W†6ЗVFRжчF†W"w&—FW"ВжBv†BFцW2—B—2F†R&цw&Тw0¦6†ц–6Sў6eцЖц6µцжцжR‚–F¶W2жчF†–жr‡F†RFVfVЗB’В6eцЖц6µч6–FV6"‚– §F¶W2¶W&жVВЖц6Іцвf–ЖR¶WB&W6–FRF†RцжRw&—GFVвВжB&цw&Р¦Ц’f–ЖВ6eцЖц6¶W&цb—G2чvв†6W'f–6R—B6·2ВFF&6RЖц6ІВа¦VЦ&VFFVBЧWFW‚’В2—Bf–ЖЗ26eч6¶W&вF†RЖц6¶W"¶жчw2жчF†–жrц`¦6цжf–wW&F–цгІ—B—2v—fVвF‚жBv—Bа ¦0¤4eф’6цз7B6eцЖц6¶W"ў6eцЖц6µцжцжR‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖц6µцжцжV†Ж–"чЖFfч&Тч7&2цЖц6Іж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цЖц6Іж24ГCr’а ҐF†R'V–ЗBЦ–вЖц6¶W'2В2gVж7F–цз2†жтFF—2W‡ч'FVBg&цТF†P¦Ж–'&'’“ўF†RFVfVЗBВv†–6‚F¶W2жчF†–жrжBЗv—27V66VVG2ВжBF†P¦¶W&жVВЖц6ІцвF†Rf–ЖRfЗC¶F—#втвfЗC¶&6Sвж6bЦЖц6¶&W6–FRF†Вv†–6‚—0¦¶WBжBжWfW"&VЦчfVBв6eцЖц6µч6–FV6"‚–цвF†RжцжVЖFfч&Р§&WGW&з2Жц6¶W"v†ч6RF¶Vf–З24eфUф4$”Д•E’ВF†—2'V–ЖB†2жр¦f–ЖW2FтЖц6¶а¤wV&зFVSўжчF‡&чrв6цз7FзCІжчF†–жr—2F¶Vва ¦0¤4eф’6цз7B6eцЖц6¶W"ў6eцЖц6µч6–FV6"‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖц6µч6–FV6&†Ж–"чЖFfч&Тч7&2цЖц6Іж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цЖц6Іж24ГS2’а ¤wV&зFVSўжчF‡&чrв6цз7FзCІжчF†–жr—2F¶VвVзF–ВF†RЖц6¶W"—2W6VBа ў226eцЖцrжЂ ¦6eцЖцrж‚Тv†BF†RЖ–'&'’†2Fт6’F†B—2жчBвW'&ч"а ¤вW'&ч"7Fч26цжf–wW&F–цвжB6цЦW2&6І–в6eцW'&ч"в6цЦP§F†–жw2FW6W'fRЖ–жR–вF†R&цw&Тw2Жцrv—F†чWB7Fч–жrз—F†–жs ¦¶W’жц&цG’FVf–жVBВVжFW"4eхTдґдхtехt$гІFW&V6FVB¶W’7F–ЖВ–а§W6SІfЗVRF†R6цзG&7B&VgW6VBжBfVЖВ&6Іg&цУІV6‚&VЖцBВж@§F†R¶W—2v—F–жrfч"&W7F'BвV6‚—2вWfVзBv—F‚ЖWfVВВ§7F&ЖRжЦRЖцr—VЖ–жR6вЦF6‚цвВжBF†R¶W’жB6чW&6R—B—0¦&чWBВ†жFVBFтgVж7F–цвF†R&цw&Тv—fW3  ў7FF–2fц–BFхч7—6Жцr‡fц–BўW6W"В6цз7B6eцЖцuцWfVзBўR’°ў7—6Жцr†RУжЖWfVВгТ4eфДфuхt$втДфuхt$д”дrўДфuф”дdтАў&6цжf–vfч&vRW2W3ўW2"ВRУжWfVзBВRУж¶W’тRУж¶W’ў"Т"АўRУжЦW76vR“°ўРў6eц'V–ЖFW%цЖцr†"ВFхч7—6ЖцrВеTДВВ4eфДфuф”дdт“° ҐF†RЖ–'&'’жWfW"w&—FW2Fт7FFW'"ч"з—v†W&RVЗ6R'’—G6VЖbва¦WfVзBw27G&–жw2&VЖцжrFтF†RЖ–'&'’жB&RfЖ–BGW&–жrF†R6ЖВаҐF†RgVж7F–цв—26ЖЖVBцвF†RF‡&VBF†B7&VFW2F†R6цжf–wW&F–цвА¦ч"F†BG&—fW26eцЖ—fRw2&VЖцG2а ¦0¤4eф’6цз7B6†"ў6eцЖцuцЖWfVЕцжЦR†6eцЖцuцЖWfVВЖWfVВ“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖцuцЖWfVЕцжЦV†Ж–"ц6цжf–rч7&2ц6ч&Rц6цжf–rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц6цжf–rж24Г3#Cb’а ҐF†RжЦRцbЖWfVГў&FV'Vr"В&–жfт"В'v&в"В&W'&ч""а¤wV&зFVSўжчF‡&чrв7FF–2жЦSІ#т"fч"ЖWfVВчWBцb&жvRа ў226eцзVЦW&–2жЂ ¦6eцзVЦW&–2ж‚ТЖц6ЖRЦ–жFWVжFVзBзVЦW&–26цзfW'6–цвВжBVж—G2а ¤”еDU$дВ„BУS’В'WBfч"F†RVж—G2BF†RVжCўF†R6цзfW'6–цз2&P¦W‡ч'FVBfч"6цжf–tfч&vRFц7Fч"жBF†RFW7G2ВжBчWG6–FRF†RзЂ§&цЦ—6RТЦ–жч"&VЖV6RЦ’6†жvRF†VТвF†V—"gVж7F–цз2&RFV6Ж&V@¦цжЗ’VжFW"4eф”еDU$дЕф’„BУSВBУѓ‚’в&цw&ТW6W2F†P¦6цжf–vfч&vRж‚gVж7F–цз2–з7FVBвF†RVж—G2‚#32"В#S$Ц”"#ІBУ2А¤BУ##"’&RV&Ж–2В–вF†V—"f—'7BЦ–жч"&VЖV6R„BУѓ’’а §7G'FцBВFц’жB&–зFb‚"Vb"’ЖВfцЖЖчrF†R7F—fRЖц6ЖRw2FV6–ЦА§6W&Fч"В6т6цжf–wW&F–цвf–ЖRw&—GFVвцвцжRЦ6†–жRvчVЖBжч@§'6R–FVзF–6ЖЗ’цвжчF†W"вF†W6R6цзfW'6–цз2&RF†W&Vfч&RЗv—0§F†RЖ–'&'’w2чvвВBWfW'’7FжF&BЖWfVВжBцвWfW'’FццЖ6†–ва ¤fЖцF–жrц–зBW6W2W†7B–зFVvW"F–v—BvVжW&F–цв…7FVVЖRbv†—FRр¤'W&vW"bG–'f–r’Вv†–6‚&цGV6W2F†R6†ч'FW7BFV6–ЦВ7G&–жrF†@§&чVжBЧG&—2В–FVзF–6ЖЗ’цвWfW'’ЖFfч&ТвFV6—6–цвBУ#Rа ў222–зFVvW'0 ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡EчFхц“cB†6цз7B6†"ў2В6—¦UчBЖVвВ6eц“cBўчWBВ6—¦UчBўVжB“°¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡EчFхчScB†6цз7B6†"ў2В6—¦UчBЖVвВ6eчScBўчWBВ6—¦UчBўVжB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчFхц“cF†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24ГSR’В¶6eчFW‡EчFхчScF†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г#‚’а Ґ'6RвчF–цжЖЗ’6–vжVBFV6–ЦВ–зFVvW"в&WGW&з24eхE%TRца§7V66W72в&V¦V7G2чfW&fЖчrВVЧG’–зWBВжB7W'&чVжF–жr76S°¦6ЖЖW'2G&–ТFVЖ–&W&FVЗ’вv†VвVжB—2еTДВF†Rv†цЖR–зWBЧW7B&P¦6цз7VЦVCІчF†W'v—6R¦VжB&V6V—fW2F†RзVЦ&W"цb'—FW26цз7VЦVBа ў222fЖцF–жrц–з@ ¤F—6&ЖRv—F‚4eхt•D…х$TГУцвF&vWG2v†W&R4eх$TВ—2жчBжVVFVBаҐF†RW†7BF–v—BvVжW&Fч"W6W2&чWBґ"цb7F6ІВv†–6‚—2F†P¦цжЗ’'BцbF†RЖ–'&'’F†BfW'’6ЦЖВF&vWBЦ–v‡B&VgW6Rа ¦0¤4eф’6—¦UчB6eцccEчFхчFW‡B†FчV&ЖRbВ6†"ў'VbВ6—¦UчB6“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eцccEчFхчFW‡F†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24ГSS’а Ґw&—FRF†R6†ч'FW7BFV6–ЦВ7G&–жrF†B&VG2&6І2W†7FЗ’bа¤чWGWB—2–FVзF–6ВцвWfW'’ЖFfч&Тв&WGW&з2F†RЖVжwF‚w&—GFVвА¦ч"v†Vв6—2Fцт6ЦЖВч"b—2жчBf–ж—FRа ¤жвжB–жf–ж—G’&RFVЖ–&W&FVЗ’жчB&W&W6VзF&ЖSў6цжf–wW&F–ца§fЗVR6жжчB&RV—F†W"ВжB&V¦V7F–жrF†VТ†W&R¶VW2WfW'’6цFV0¦g&цТ†f–жrFт–зfVзB7VЖЖ–жrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡EчFхцccB†6цз7B6†"ў2В6—¦UчBЖVвВFчV&ЖRўчWBВ6—¦UчBўVжB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчFхцccF†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24ГsSb’а Ґ'6R2ЦЖц6ЖRfЖцF–жrц–зBзVЦ&W"вF†RFV6–ЦВ6W&Fч"—0¦Зv—2rвrВжWfW"F†RЖц6ЖRw2в66WG2F†Rfч&Ч2&цGV6VB'ђ¦6eцccEчFхчFW‡BжBF†RW7VВ†жBЧw&—GFVвцжW2а Ґ&жvSўзVЦ&W"g&цТг3’WВч"цжRF†BvчVЖB&чVжBFт–жf–ж—G’А¦—2&VgW6VBв&VЖчrF†R6ЦЖЖW7B7V&жч&ЦВF†R&W7VЗB—2¦W&твBЦч7@Ј#“6–vж–f–6зBF–v—G2FV6–FRF†RfЗVSІЖFW"F–v—G2ЦчfRцжЗ’F†P¦W‡цжVзBжBF†R&чVжF–жrВ6тЖ—FW&Вцb‡VжG&VG2цbF–v—G2—2&V@¦2v†B—B—2ВжBцжRЗ––жrW†7FЗ’цв†Жgv’ц–зBЦ’&RцжP§Vж—B–вF†RЖ7BЖ6Rцfbа ¦0¤4eф’6eчScB6eцccEц&—G2†FчV&ЖRB“°¤4eф’FчV&ЖR6eцccEцg&цХц&—G2†6eчScB&—G2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eцccEц&—G6†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г“#"’В¶6eцccEцg&цХц&—G6†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г“#‚’а ¤FчV&ЖR2—G2”TTRsSB&—BGFW&вВжB&6ІВ'’ЦVЦ7’вѓгRђ ¦0¤4eф’FчV&ЖR6eцccEцg&цХцceц&—G2†6eчS3"&—G2“°¤4eф’FчV&ЖR6eцccEцg&цХцc3%ц&—G2†6eчS3"&—G2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eцccEцg&цХцceц&—G6†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г“3r’В¶6eцccEцg&цХцc3%ц&—G6†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г“SB’а ¤†ЖbТжB6–жvЖRЧ&V6—6–цвGFW&в†–вF†RЖчrbжB3"&—G2’0¦FчV&ЖRВW†7FЗ’ВF†RжцвЦf–ж—FRцжW2–ж6ЗVFVBвѓгRђ ў222F–W"G—R–жfW&Vж6P ҐW6VBцжЗ’v†VвжтFVf–ж—F–цвW†—7G2вFVЖ–&W&FVЗ’F–Ц–Cў6VRF†PҐG—R–жfW&Vж6R6V7F–цвцbF†R7V6–f–6F–цвжBFV6—6–цвBУ#Bа ¦0¤4eф’6eч66Ж%ц¶–жB6eц–жfW%ч66Ж"†6цз7B6†"ў2В6—¦UчBЖVв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц–жfW%ч66Ж&†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24ГCr’а ў222Vж—G3ўGW&F–цз2жB6—¦W2„BУ2ВBУ##"ђ ¦#ѓ3Т&жB#S$Ц”"&&VB2F†Rv†цЖRзVЦ&W"цbF†RVж—Bw2&6PўѓSCЧ2ВS3cѓs“""’вVж—B—2вчVвfЗVSўF†RGvт'V–ЗBЦ–а¦цжW2&R&V6†VBF‡&чVv‚6eчVж—EцGW&F–цецvWBжB6eчVж—Eч6—¦UцvW@ў†gVж7F–цз2ВжчBFFВ6тF†B6†&VBЖ–'&'’цвWfW'’ЖFfч&Р¦W‡ч'G2F†VТ’ВжB&цw&Тw&—FW26eчVж—Bцb—G2чvвv—F‚—G2чvа§'6W"вF†R'6W'2¶жчrжт6цжf–wW&F–цгў6eцFVbзVж—B†6eцFVf–жRж‚ђ¦—2v†B&–жG2¶W’FтцжRвWfW'’&'&Wf–F–цвF†RGvт&VB—2&чp¦цbF†RF&ЖR–вFц72фwV–FRжЦBВ$GW&F–цз2жB6—¦W2"а ¤жчFF–цгў66RЧ6Vз6—F—fRВжтv†—FW76RВжтЖц6ЖRвg&7F–цв‚#гV‚"ђ¦—2&VBv†VвF†R&W7VЗB—2v†цЖRзVЦ&W"цb&6RVж—G2ВжB&VgW6V@¦чF†W'v—6RВжWfW"&чVжFVBв&&RзVЦ&W"—2F†R&6RVж—Bв7Vff—†V@¦fч&Т†2жт6–vввWfW'’&цGV7BжB7VТ—26†V6¶VBv–з7BF†P¦Ж&vW7B6eц“cB&Vfч&R—B—2ЦFSІвчfW&fЖчr—2&VgW6Ва ¦0¤4eфU…U$”ФTеDВѓ"В’fц–B6eчVж—EцчF–цз5ц–ж—B†6eчVж—EцчF–цз2ўт“°¦  ¤W‡W&–ЦVзFВ6–ж6R"гўчWG6–FRF†Rз‚&цЦ—6RVзF–ВF†RжW‡BЦ–жч"&VЖV6RЦ¶W2—B&цЦ—6VBч"&VЦчfW2—Bа ¤–ЧЖVЦVзFF–цгў¶6eчVж—EцчF–цз5ц–ж—F†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г3“B’а ҐF†RFVfVЗG2&чfRвеTДВц–зFW"—266WFVBжBЖVgBЖцжRа¤wV&зFVSўжчF‡&чrа ¦0¤4eфU…U$”ФTеDВѓ"В’6цз7B6eчVж—Bў6eчVж—EцGW&F–цецvWB‡fц–B“°¤4eфU…U$”ФTеDВѓ"В’6цз7B6eчVж—Bў6eчVж—Eч6—¦UцvWB‡fц–B“°¦  ¤W‡W&–ЦVзFВ6–ж6R"гўчWG6–FRF†Rз‚&цЦ—6RVзF–ВF†RжW‡BЦ–жч"&VЖV6RЦ¶W2—B&цЦ—6VBч"&VЦчfW2—Bа ¤–ЧЖVЦVзFF–цгў¶6eчVж—EцGW&F–цецvWF†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Гs“r’В¶6eчVж—Eч6—¦UцvWF†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Гѓ’а ҐF†RGvт'V–ЗBЦ–вVж—G2ВfЖ–Bfч"F†RЖ–fRцbF†R&цw&Та¤wV&зFVSўжчF‡&чrа ¦0¤4eфдфD•44$B4eфU…U$”ФTеDВѓ"В’6eц&ццВ6eчVж—Eч'6R†6цз7B6eчVж—BўRВ6цз7B6†"ў2В6—¦UчBвВ6eц“cBўчWBВ6цз7B6†"ўў&V6цв“°¦  ¤W‡W&–ЦVзFВ6–ж6R"гўчWG6–FRF†Rз‚&цЦ—6RVзF–ВF†RжW‡BЦ–жч"&VЖV6RЦ¶W2—B&цЦ—6VBч"&VЦчfW2—Bа ¤–ЧЖVЦVзFF–цгў¶6eчVж—Eч'6V†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24ГCR’а ¦RУз'6VВW6&ЖRЖцжSўеTДВ&wVЦVзG2†жтVж—BВжтFW‡BВжтЖ6Rfч"F†P¦зVЦ&W"’&R&VgW6VBв&V6цжЦ’&RеTДВВжB—2еTДВцв&VgW6ВF†B†0¦жт6VзFVж6Rцb—G2чvв‡F†RFW‡B—2жчB–вF†RVж—Bw2жчFF–цв’а¤wV&зFVSў7G&цжrа ¦0¤4eфU…U$”ФTеDВѓ"В’6—¦UчB6eчVж—Eцfч&ЦB†6цз7B6eчVж—BўRВ6eц“cBbВ6†"ў'VbВ6—¦UчB6“°¦  ¤W‡W&–ЦVзFВ6–ж6R"гўчWG6–FRF†Rз‚&цЦ—6RVзF–ВF†RжW‡BЦ–жч"&VЖV6RЦ¶W2—B&цЦ—6VBч"&VЦчfW2—Bа ¤–ЧЖVЦVзFF–цгў¶6eчVж—Eцfч&ЦF†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24ГCb’а ¦RУжfч&ЦFўGW&F–цв2#ѓ3Т"В6—¦R2#S$Ц”""‡F†RЖ&vW7BW†7@§7Vff—‚’ВжVvF—fRзVЦ&W"2F†R&&RзVЦ&W"в&WGW&з2F†RЖVжwF‚w&—GFVаў‡F†RFW‡B—2FW&Ц–жFVB’Вч"v—F‚вVЧG’7G&–жrv†Vв6—2Fцт6ЦЖА¦ч"F†RVж—B†2жтfч&ЦGFW"а¤wV&зFVSўжчF‡&чrа ¦0¤4eфдфD•44$B4eфU…U$”ФTеDВѓ"В’6eц&ццВ6eчVж—EчF&ЖUч'6R†6цз7B6eчVж—EчF&ЖRўBВ6цз7B6†"ў2В6—¦UчBвВ6eц“cBўчWBВ6цз7B6†"ўў&V6цв“°¦  ¤W‡W&–ЦVзFВ6–ж6R"гўчWG6–FRF†Rз‚&цЦ—6RVзF–ВF†RжW‡BЦ–жч"&VЖV6RЦ¶W2—B&цЦ—6VBч"&VЦчfW2—Bа ¤–ЧЖVЦVзFF–цгў¶6eчVж—EчF&ЖUч'6V†Ж–"цзVЦW&–2ч7&2цзVЦW&–2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"цзVЦW&–2ч7&2цзVЦW&–2ж24Г33"’а ¤цжRFW&ТВч"7VТцbFW&Ч2ВзVЦ&W&жBв&'&Wf–F–цвВ&VBW†7FЗ’†жр¦fЖцF–жrц–зB“ўF†RжчFF–цв&чfRВчfW"F†—2F&ЖRв&&RзVЦ&W ў†чF–цжЖЗ’6–vжVB’—2F†R&6RVж—Bv†VвЖЖчuц&&Vа¤wV&зFVSў7G&цжrа ў226eчЖFfч&ТжЂ ¦6eчЖFfч&Тж‚Тv†BF†RЖFfч&Т&чf–FW2В&V†–жBцжRFцч"а ¤”еDU$дВ„BУS“ўW‡ч'FVBfч"6цжf–tfч&vRFц7Fч"жBF†RFW7G2Вж@¦чWG6–FRF†Rз‚&цЦ—6RТЦ–жч"&VЖV6RЦ’6†жvR—Bв—G2gVж7F–цз0¦&RFV6Ж&VBцжЗ’VжFW"4eф”еDU$дЕф’„BУSВBУѓ‚’В'W@¦6eчЖFfч&ХцжЦRжBF†R6eчЖFfч&Хц†5тVW&–W2Вv†–6‚&R&цЦ—6VC ¦&цw&ТЦ’6Іv†BF†R'V–ЖB6вFтв&цw&ТW6W2F†P¦6цжf–vfч&vRж‚gVж7F–цз2–з7FVBа ҐF‡&VRF†–жw26цжf–wW&F–цвЖ–'&'’жVVG2F†B3ѓ’†2жтз7vW ¦fч#ўF†R&ц6W72Vзf—&цжЦVзBВF†R6цЦЦжBЖ–жR2UDbУ‚ВжB¦F—&V7Fч'’Ж—7F–жrвV6‚†2х4•‚6†RВv–жFчw26†RВжB§F&vWBv—F‚жV—F†W"а ҐF†R'VЖR—2F†R6ЦRцжRF†Rч'F&–Ж—G’Ж–W"fцЖЖчw2fч"6цЧ–ЖW'3 ўў§F†R'V–ЖB–6·2F†Rf–ЖRВF†R6ЖВ6—FRжWfW"6·2ўўвЖFfч&Р¦–ЧЖVЦVзFF–цвЖ—fW2–в7&2чЖFfч&ТтfЗC¶жЦSвтжB—2F†RцжЗ’Ж6P¦ЖЖчvVBFтжЦRЖFfч&ТЦ7&тВv†–6‚vFRз6VЦw&WVжfч&6W2а ¤V6‚–ЧЖVЦVзFF–цвwV&G2—G2v†цЖR&цG’v—F‚—G2чvа¤4eхДDdх$ХтўЦ7&твF†BwV&B—2жчB66GFW&VB6–fFVcў—BW†—7G0§6тF†RЦЖvЦF–цвВv†–6‚—2цжRG&з6ЖF–цвVж—BжB6жжчB†fP§F†R'V–ЖB6†цч6Rfч"—BВ6в6''’WfW'’ЖFfч&ТжBЖWBF†P§&W&ц6W76ч"6VЖV7Bа ў222v†–6‚ЖFfч&Р ¤FV6–FVB–в6eчЖFfч&Хцf–ЖRж‚В–ж6ЗVFVB&чfRВжBжчv†W&RVЗ6S ¤4eхДDdх$Ххt”г3"В4eхДDdх$Ххх4•‚жB4eхДDdх$ХфдфдRвдфдR6в&P§6WB'’†жBfч"F&vWBF†B†2жцжRцbF†—2ВжBF†VвWfW'ђ¦6&–Ж—G’&VЖчr&Wч'G2F†B—B—2'6VзB&F†W"F†в&WFVжF–жrа ¦0¤4eф’6цз7B6†"ў6eчЖFfч&ХцжЦR‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцжЦV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГB’В¶6eчЖFfч&ХцжЦV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г“2’В¶6eчЖFfч&ХцжЦV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г3’’а ҐF†RжЦRF†—2'V–ЖBv26цЧ–ЖVBfч"Вfч"W‡Ж–в‚’жBF†R&Wч'Bа¤wV&зFVSўжчF‡&чrа ў2226&–Ж—F–W0 ҐVW&–VB&F†W"F†в77VЦVBВ6т6ЖЖW"6в6’'F†—2'V–ЖB6жжч@¦Ж—7BF—&V7Fч'’"–з7FVBцb†жF–жr&6ІвVЧG’цжRТv†–6‚Жцц·0¦W†7FЗ’Ж–¶RвVЧG’6цжf–wW&F–цвжB—2F†RЦч&RFжvW&чW2цbF†P§Gvтз7vW'2а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5цVзf—&цв‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5цVзf—&цж†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г‚’В¶6eчЖFfч&Хц†5цVзf—&цж†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г“r’В¶6eчЖFfч&Хц†5цVзf—&цж†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГC2’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5цF—%цЖ—7B‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5цF—%цЖ—7F†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г#"’В¶6eчЖFfч&Хц†5цF—%цЖ—7F†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г’В¶6eчЖFfч&Хц†5цF—%цЖ—7F†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГCr’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5чv–FUц&w2‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5чv–FUц&w6†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г#b’В¶6eчЖFfч&Хц†5чv–FUц&w6†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24ГR’В¶6eчЖFfч&Хц†5чv–FUц&w6†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГS’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ў222F†RVзf—&цжЦVз@ ¦0¤4eф’6†"ў6цз7Bў6eчЖFfч&ХцVзf—&цв‡fц–B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцVзf—&цж†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г3’В¶6eчЖFfч&ХцVзf—&цж†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г’В¶6eчЖFfч&ХцVзf—&цж†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГSR’а ¤еTДВv†W&RжцжR—2&V6†&ЖRВv†–6‚—2жчBвW'&ч#ў&цw&Тv—FЂ¦жтVзf—&цжЦVзB—2жч&ЦВF†–жrцв6ЦЖВF&vWBа ў222FW67&—Fч  Ґv†B6eч6W'fUч&Wч'BжVVG2цb6цжжV7FVB7G&VТ6ц6¶WB„BУ#2“ў¦6&–Ж—G’VW'’В6ц6¶WBFW7BВF†RжцвЦ&Жц6¶–жrfЖrВжB&VBж@¦w&—FRV6‚&чVжFVB'’F–ЦRвх4•‚ВжBv–жFчw2жBЖFW"Вv†W&P§F†R–зB†цЖG2F†R4ф4ґUBВF†RЦцFR—2ЖVgBЖцжR†—B6жжчB&R&V@¦&6І’жBV6‚6VжB—2&чVжFVB'’4хх4дED”ФTтВ&VB&6ІжB&W7Fч&V@ў„2У2ЦТ“ІF†RжцжRЖFfч&Т6—2жтвF†R6†жжVВ—2'B&V†–жBв–зFW&f6Pў„BУ##’’а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5цfEц–т‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5цfEц–ц†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г3B’В¶6eчЖFfч&Хц†5цfEц–ц†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г’’В¶6eчЖFfч&Хц†5цfEц–ц†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г“cR’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&ХцfEц—5ч6ц6¶WB†–зBfB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцfEц—5ч6ц6¶WF†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г3‚’В¶6eчЖFfч&ХцfEц—5ч6ц6¶WF†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#2’В¶6eчЖFfч&ХцfEц—5ч6ц6¶WF†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г“c’’а ¤wV&зFVSў7G&цжrвVW'’цвF†RFW67&—Fч#І—B6†жvW2жчF†–жrа ¦0¤4eф’–зB6eчЖFfч&ХцfEцжцж&Жц6І†–зBfBВ–зBцв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцfEцжцж&Жц6¶†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГC2’В¶6eчЖFfч&ХцfEцжцж&Жц6¶†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#’’В¶6eчЖFfч&ХцfEцжцж&Жц6¶†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г“ѓ2’а Ґ6WB†цжG'VR’ч"6ЖV"хфдфд$Дф4іІ&WGW&з2F†RfЖr2—Bv2Вч"Вч ўУцвf–ЗW&Rа¤wV&зFVSў&6–2вF†RfЖrЦ’&RЖVgB2—Bv2fчVжBv†VвУ—2&WGW&жVBа ¦0¤4eф’Жцжr6eчЖFfч&ХцfEч&VB†–зBfBВfц–Bў'VbВ6—¦UчB6ВЖцжrF–ЦVчWEцЧ2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцfEч&VF†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГC’’В¶6eчЖFfч&ХцfEч&VF†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гs’В¶6eчЖFfч&ХцfEч&VF†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г““’а ¤'—FW2&VB†BЦч7B6’ВBVжBцb7G&VТВУцвf–ЗW&RВУ"v†Vа¦F–ЦVчWEцЧ676VBv—F‚жчF†–жrFт&VCІжVvF—fSўжтЖ–Ц—Bа¤wV&зFVSў&6–2вжчF†–жr'WB'Vf—2w&—GFVгІF†RFW67&—Fч"w2ч6—F–цв—0§F†R7G&VТw2а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&ХцfEчw&—FR†–зBfBВ6цз7Bfц–Bў'VbВ6—¦UчBвВЖцжrF–ЦVчWEцЧ2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцfEчw&—FV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГSr’В¶6eчЖFfч&ХцfEчw&—FV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г“’В¶6eчЖFfч&ХцfEчw&—FV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г3’а ¤WfW'’'—FRцb'VfВч"fЗ6SўV6‚v—B—2BЦч7BF–ЦVчWEцЧ6†жVvF—fS ¦жтЖ–Ц—B’вVW"F†BvVзBv’—2fЗ6R&WGW&вжBжWfW"6–vжВа¤wV&зFVSў&6–2в6цЦRцbF†R'—FW2Ц’†fR&VVвw&—GFVвv†VвfЗ6R—2&WGW&жVBа ў222F†R6цЦЦжBЖ–жR–вUDbУЂ ¤цвv–жFчw2Ц–жw2&wb'&—fW2–вF†R7F—fRе4’6цFRvRВ6т§fЗVR6цзF–ж–жrз’жцвФ44”’6†&7FW"—2w&цжr&Vfч&Rз’'6W §6VW2—BТжBv†BF†R6цFRvRG&чVB6жжчB&R6цзfW'FVB&6ІА§v†–6‚—2v‡’F†Rv–жFчw2–ЧЖVЦVзFF–цв&VG2F†Rv–FR6цЦЦжBЖ–жP§&F†W"F†в6цзfW'F–жr&wbв–FVзF—G’WfW'—v†W&RVЗ6RВ6т6ЖЖW §w&—FW2F†R6ЦRGvтЖ–жW2цвWfW'’ЖFfч&Та ¦0¤4eф’6†"ў6цз7Bў6eчЖFfч&Хц&w2†–зB&v2В6†"ў6цз7Bў&wbВ6eц&Vжў&VжВ–зBўчWEц&v2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц&w6†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГcR’В¶6eчЖFfч&Хц&w6†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#SB’В¶6eчЖFfч&Хц&w6†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГS’’а ў222F—&V7Fч'’Ж—7F–жp ¦0¤4eф’–зB6eчЖFfч&ХцF—%цЖ—7B†6цз7B6†"ўF‚В6†"‚¦жЦW2•ґ4eхДDdх$ХфдФUфФ…ТВ–зBЦ‚В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцF—%цЖ—7F†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г“’’В¶6eчЖFfч&ХцF—%цЖ—7F†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г"’В¶6eчЖFfч&ХцF—%цЖ—7F†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г33b’а ¤жЦW2цжЗ’ВжтF‚Вжтч&FW"ВFчFf–ЖW2З&VG’6¶—VBв&WGW&з2F†P¦6чVзBВч"Уv—F‚W'&6WBвF†R6ЖЖW"6ч'G2В&V6W6RF†Rч&FW ¦FV6–FW2v†–6‚f–ЖRv–з2жBF†B—2F†R6ЖЖW"w2'VЖRВжчBF†P§ЖFfч&Тw2а ¤цжЗ’f–ЖW2&RЖ—7FVBВжBЖ–ж·2&RfцЖЖчvVBFт6VRv†BF†Wђ¦жЦRВ&V6W6R·V&W&жWFW2ЦчVзB—2Ж–ж·2Fтf–ЖW2в7V&F—&V7Fч'ђ¦—26¶—VBвз—F†–жrVЗ6RТd”dтВ6ц6¶WBВFWf–6RВЖ–жІFр¦жчF†–жrТ—2У"v—F‚W'&жЦ–жr—CўчVжVB2f–ЖRВd”dтv—G0¦fч"w&—FW"fч"WfW"вУ"—2З6тЦч&RF†вЦ†f–ЖW2Вч"жЦP§FцтЖцжrfч"6ЖчBвУ—2F—&V7Fч'’F†B6жжчB&R&VBBЖВА§v†–6‚вчF–цжВ6чW&6RЦ’66WCІУ"—2цжRF†Bv2&VBж@¦6жжчB&R†жFVBчfW"v†цЖRВv†–6‚жчF†–жr6†чVЖBВ&V6W6RF†Rf–ЖP¦ЖVgBчWB6чVЖB&RF†RцжRF†BFV6–FW2fЗVRа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5чG'W7FVEцF—"‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5чG'W7FVEцF—&†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г’’В¶6eчЖFfч&Хц†5чG'W7FVEцF—&†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гr’В¶6eчЖFfч&Хц†5чG'W7FVEцF—&†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г3ѓ’’а Ґv†WF†W"F†—2ЖFfч&Т6в6’v†тЦ’w&—FRFтF—&V7Fч'’жB—G0¦f–ЖW2…х4•ѓў–W3Іv–жFчw2жB'V–ЖBv—F‚жтчW&F–жr7—7FVУ ¦жтТв66W726цзG&цВЖ—7B—2жчBЦцFRВжBвз7vW"F†@¦wVW76VBvчVЖB&Rw&цжr&чF‚v—2’а¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eф’–зB6eчЖFfч&ХцF—%цЖ—7EчG'W7FVB†6цз7B6†"ўF‚В6†"‚¦жЦW2•ґ4eхДDdх$ХфдФUфФ…ТВ–зBЦ‚В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцF—%цЖ—7EчG'W7FVF†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г2’В¶6eчЖFfч&ХцF—%цЖ—7EчG'W7FVF†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#R’В¶6eчЖFfч&ХцF—%цЖ—7EчG'W7FVF†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г3“2’а ¦6eчЖFfч&ХцF—%цЖ—7BВжB–вF†R6ЦR72F†R6†V6ІцbBУѓ3ўF†P¦F—&V7Fч'’ВWfW'’VзG'’жBWfW'’f–ЖRвVзG'’жЦW2ЧW7B&RцжW0¦жц&цG’'WBF†V—"чvжW"жB&цчB6в6†жvRВжB7F–6·ђ¦F—&V7Fч'’w2VзG&–W2ЧW7B&VЖцжrFт&цчBВFтF†RF—&V7Fч'’w2чvжW ¦ч"FтF†R&цw&Тw2W6W"вУ"v—FЂ¦W'&жЦ–жrF†Rf—'7BF†B—2жчBВ2fч"з’VзG'’F†B6жжчB&P¦†жFVBчfW"„4eфхD”фдВFцW2жчBW†7W6R—B’вv†W&P¦6eчЖFfч&Хц†5чG'W7FVEцF—"—2fЗ6R—B—26eчЖFfч&ХцF—%цЖ—7Bа ў222F†Rv–жFчw2&Vv—7G'ђ ¤WfW'’fЗVRVжFW"цжR¶W’В–вUDbУ‚ВV6‚v—F‚F†RF‚цbF†P§7V&¶W’†цЖF–жr—Bвv–жFчw2цжЗ“ІWfW'—v†W&RVЗ6RF†RvЖІf–З2ж@§6—26тВ&V6W6R&Vv—7G'’6чW&6RF†B&VBжчF†–жrцвЖ–зW‚vчVЖ@¦ЖццІW†7FЗ’Ж–¶RвVЧG’цжRа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5ч&Vv—7G'’‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5ч&Vv—7G'–†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г3R’В¶6eчЖFfч&Хц†5ч&Vv—7G'–†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г3"’В¶6eчЖFfч&Хц†5ч&Vv—7G'–†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гsb’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eф’–зB6eчЖFfч&Хч&Vv—7G'•чvЖІ†6цз7B6†"ў&цчBВ6eц&Vжў&VжВ6eчЖFfч&Хч&VuцfвfвВfц–Bў7G‚В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хч&Vv—7G'•чvЖ¶†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г3’’В¶6eчЖFfч&Хч&Vv—7G'•чvЖ¶†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г3b’В¶6eчЖFfч&Хч&Vv—7G'•чvЖ¶†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гѓ“’а ¤WfW'’fЗVRVжFW"&цчFТ$„ґ5UЕЕ6цgGv&UЕДЧ”"В„ґ5RВ„ґДТВ„ґ5"А¤„µRч"„ґ42f—'7BТжBWfW'’7V&¶W’w2ВFт4eфФ…фDUD‚в'VffW'26цЦP¦g&цТ&Vжвv†VвvЖ¶VBВv†Vв&цчFFцW2жчBW†—7BВУv—FЂ¦W'&6WBа ў222Ц4х2w2W6W"FVfVЗG0 ¤цжRFцЦ–вw2fЗVW22Fц7VЦVзBТF–7F–цж&–W2В'&—2жBfЗVW0¦–вч&FW"Тv—F‚V6‚fЗVRw2F‚fч"W‡Ж–в‚’вЦ4х2цжЗ’ВVжFW ¤4eхt•D…х$TdU$Tд4U3ІWfW'—v†W&RVЗ6RF†RvЖІf–З2жB6—26тА¦&V6W6R6чW&6RF†B&VBжчF†–жrvчVЖBЖццІW†7FЗ’Ж–¶RвVЧGђ¦FцЦ–ва ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5ч&VfW&Vж6W2‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5ч&VfW&Vж6W6†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГS"’В¶6eчЖFfч&Хц†5ч&VfW&Vж6W6†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г33R’В¶6eчЖFfч&Хц†5ч&VfW&Vж6W6†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГѓB’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eф’–зB6eчЖFfч&Хч&VfW&Vж6W5чvЖІ†6цз7B6†"ўFцЦ–вВ6eц&Vжў&VжВ6eчЖFfч&Хч&VeцfвfвВfц–Bў7G‚В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хч&VfW&Vж6W5чvЖ¶†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24ГSb’В¶6eчЖFfч&Хч&VfW&Vж6W5чvЖ¶†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24ГS3r’В¶6eчЖFfч&Хч&VfW&Vж6W5чvЖ¶†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гѓ‚’а ¤WfW'’fЗVRцbFцЦ–ж‚&6цТжW†ЧЖRж"’–вF†R66чRs2Фc&"w0¦з7vW"жЦW2в'VffW'26цЦRg&цТ&Vжвv†VвvЖ¶VBВv†VвF†P¦FцЦ–в†2жтfЗVW2ВУv—F‚W'&6WBа ў222f–ЖR7FЧ0 ¤ЦцF–f–6F–цвF–ЦRжB6—¦RВv†–6‚—2v†B6†жvR6†V6І6цЧ&W2а¤6†VВч'F&ЖRжBцЖЖ&ЖRТжB—BЦ—76W2f–ЖR&Ww&—GFVв–з6–FP¦цжR6Жц6ІF–6Іv—F‚F†R6ЦRЖVжwF‚Вv†–6‚—26–BчWBЖчVB†W&P§&F†W"F†вF—66чfW&VBЖFW"вF†RW†7Bз7vW"—2Fт&V'V–ЖBж@¦6цЧ&RF–vW7G2а ¤F—&V7Fч'’—27FЧVB'’v†B—B†цЖG3ўF†RЖFW7BЦцF–f–6F–цвF–ЦP¦Ццжr—BжB—G2VзG&–W2ВжBF†V—"FчFВ6—¦RЗW2F†V—"6чVзBВv—FЂ¦FчFf–ЖW26¶—VB2F†RЖ—7F–жr6¶—2F†VТвF—&V7Fч'’w2чvвF–ЦP¦ЦчfW2v†VввVзG'’—2FFVBч"&VЦчfVBжBжчBv†VвцжR—2VF—FVB–а§Ж6RВ6т7FЧ–жrцжЗ’F†RF—&V7Fч'’Ц—76VBF†R6цЦЦцжW7B6†жvRFр¦G&чЦ–вF—&V7Fч'’F†W&R—2а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хч7FЧ†6цз7B6†"ўF‚В6eч7FЧўчWB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хч7FЧ†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Гѓ’’В¶6eчЖFfч&Хч7FЧ†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#ѓ‚’В¶6eчЖFfч&Хч7FЧ†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г#3’’а ¤fЗ6Rv†VвF†RF‚6жжчB&R7FЧVBВv†–6‚—2жчBвW'&ч#ўf–ЖP§F†B—2жчBF†W&R–WB†27FЧ6––жr6тВжB—G2'&—fВ—2¦6†жvRЖ–¶Rз’чF†W"а ¦0¤4eфдфD•44$B4eф’–зB6eчЖFfч&ХцЖц6µчF¶R†6eцЖц6Іў†VЖBВ6цз7B6†"ўF‚ВVз6–vжVBЖцжrv—EцЧ2В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцЖц6µчF¶V†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Гs"’В¶6eчЖFfч&ХцЖц6µчF¶V†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гs3b’В¶6eчЖFfч&ХцЖц6µчF¶V†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гs’а ҐF†R6–FV6"Жц6ІцвF†ж6bЦЖц6іўv—F‚—B†VЖCІv—F‚W'"6WCў4eфUф%U5ђў"rW2r—2'W7“ўжчF†W"w&—FW"†цЖG2—G2Жц6іІG'’v–в"gFW"v—EцЧ6А¤4eфUх4хU$4R&6жжчBЖц6ІrW2sўW2"v†VвF†RЖц6Іf–ЖR6жжчB&RчVжVBа¦†VЖBУж†жFЖV—2f–ЖRFW67&—Fч"цвх4•‚В†Жцжr’„”еEхE"’цbF†R„дDДP¦цвv–жFчw2ВУv†VвжчB†VЖBв„BУ##rђ ¦0¤4eф’fц–B6eчЖFfч&ХцЖц6µцv—fR†6eцЖц6Іў†VЖB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцЖц6µцv—fV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Гѓ2’В¶6eчЖFfч&ХцЖц6µцv—fV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гs“"’В¶6eчЖFfч&ХцЖц6µцv—fV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г#3"’а Ґ&VЖV6W2жB6Жч6W3ІFцW2жчF†–жrfч"Жц6ІжчB†VЖBвF†RЖц6Іf–ЖR—2¶WBа ў222v†т6в&VBf–ЖP Јv†VвWfW'’W6W"цbF†RЦ6†–жR6в&VB—BВv†VвжчBВУv†Vа§F†—2ЖFfч&Т6жжчB6’вv–жFчw26—2Уўv†WF†W"&WfW'–цжR"Ц’&V@¦f–ЖR—2vЖІчfW"в66W726цзG&цВЖ—7Bv—F‚–ж†W&—Fж6Rж@¦w&чWЦVЦ&W'6†—–в—BВжBвз7vW"F†BwVW76VBvчVЖB&Rw&цжr–а¦&чF‚F—&V7F–цз2Тv†–6‚Вfч"F†RцжRVW7F–цвF†—2W†—7G2Fтз7vW"Аў&—2F†—26V7&WBW‡ч6VB"В—2vч'6RF†вжтз7vW"а ¦0¤4eф’–зB6eчЖFfч&Хчvч&ЖEч&VF&ЖR†6цз7B6†"ўF‚“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчvч&ЖEч&VF&ЖV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г‚’В¶6eчЖFfч&Хчvч&ЖEч&VF&ЖV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гc’В¶6eчЖFfч&Хчvч&ЖEч&VF&ЖV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г#cB’а ў2227&VF–жrf–ЖRцжЗ’—G2чvжW"6в&V@ ¤fч"f–ЖRF†BЦ’†цЖB6V7&WBжBFцW2жчBW†—7B–WBВ7V6‚2¦жWr7Fч&Rв6eчЖFfч&Хц†5ч&—fFUц7&VFR6—2v†WF†W"F†—2ЖFfч&Р¦6вFт—CІ6ЖЖW"F†BvWG2fЗ6R7&VFW2F†Rf–ЖR—G2чvвvђ§&F†W"F†вf–Ж–жrВ&V6W6RF†RFVfVЗBЦцFR—2v†B—B†B&Vfч&Rа ¦6eчЖFfч&Хц7&VFUч&—fFR&WGW&з2v†Vв—B7&VFVBвVЧG’f–ЖP§F†BцжЗ’—G2чvжW"6в&VBжBw&—FRВv†VвF†RF‚З&VGђ¦W†—7G2†—B—2ЖVgBW†7FЗ’2—Bv2ВЦцFRжB6цзFVзG3І&W†—7G2"—0¦вз7vW"ВжчBвW'&ч"’ВжBУv—F‚W'&6WBВжЦ–жrF†RF‚ж@§F†R&V6цвВv†Vв—B6жжчB&R7&VFVBТF—&V7Fч'’F†B—2жч@§F†W&RВжтW&Ц—76–цвв—BжWfW"&WЖ6W2ч"G'Vж6FW2з—F†–жrа Ґх4•‚7&VFW2—Bv—F‚ЦцFRc–вF†R6ЦR6ЖВF†B7&VFW2—@ў„хф5$TBВхфU„4В’ВжчB'’6†жv–жrF†RЦцFRgFW'v&G2В6тF†W&R—0¦жтЦцЦVзBBv†–6‚жчF†W"W6W"6чVЖBчVв—CІF†RVЦ6І6вцжЗђ§&VЦчfR&—G2g&цТcВжWfW"FBF†VТвv–жFчw27&VFW2—@ў„5$TDUфдUr’v—F‚&чFV7FVB66W726цзG&цВЖ—7BF†Bw&зG2gVЖА¦66W72FтF†Rf–ЖRw2чvжW"ЖцжRжB–ж†W&—G2жчF†–жrg&цТF†P¦F—&V7Fч'’вv†BF†BFцW2жчBFуўвFЦ–ж—7G&Fч"6в7F–ЖВF¶P¦чvжW'6†—ВжB&6·W6цgGv&R7F–ЖВ&VG2—Bв'V–ЖBv—F‚жр¦чW&F–жr7—7FVТ†2жтз7vW"жB&Wч'G2—Bа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5ч&—fFUц7&VFR‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5ч&—fFUц7&VFV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г#2’В¶6eчЖFfч&Хц†5ч&—fFUц7&VFV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гѓ2’В¶6eчЖFfч&Хц†5ч&—fFUц7&VFV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г#c’’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eф’–зB6eчЖFfч&Хц7&VFUч&—fFR†6цз7B6†"ўF‚В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц7&VFUч&—fFV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г#r’В¶6eчЖFfч&Хц7&VFUч&—fFV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Гѓr’В¶6eчЖFfч&Хц7&VFUч&—fFV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Г#s2’а ў222†жFЖRFтv—Bцв„BУ3RВчF–цв2ђ Ґ6цЦWF†–жrвWfVзBЖцч6вv—Bцв&W6–FR—G2чvвFW67&—Fч'3ўа¦–жчF–g’FW67&—Fч"цвЖ–зW‚В·VWVRFW67&—Fч"цвЦ4х2жBF†P¤%4G2ВвWfVзB„дDДRцвv–жFчw2в—B—2жчB6ЖЖ&6ІжB—Bчvз2жр§F‡&VBТF†R6ЖЖW"v—G2ВцвF‡&VBцb—G26†цч6–жrВv†Vв—@¦6†цч6W2а Ґv†B—2vF6†VB—2F†RF—&V7Fч'’V6‚F‚Ж—fW2–вВч"F†RFЂ¦—G6VЖbv†VвF†B—2F—&V7Fч'’вVF—Fч'26fR'’w&—F–жrжWrf–ЖP¦жB&VжЦ–жr—BчfW"F†RцЖBцжRВжBvF6‚цвF†RцЖBf–ЖRfцЖЖчw0¦—B–зFтF†R&–вв6тv¶RЧWЦVз2&6Іжчr"ВжWfW"&—B6†жvVB#ў¦жV–v†&чW&–жrf–ЖRv¶W2—BFцтВжB6eц6†жvVB7F—2F†RWF†ч&—G’а ¤F—&V7Fч'’F†BFцW2жчBW†—7B–WB—2vF6†VBF‡&чVv‚—G2жV&W7@¦ж6W7Fч"F†BFцW2ВжBG&–в‚’ЦчfW2F†RvF6‚Fчvв2F†RЦ—76–жp¦ЖWfVЗ2V"Т6твчF–цжВf–ЖR–вF—&V7Fч'’жц&цG’†27&VFV@§7F–ЖВv¶W2F†R6ЖЖW"v†Vв—B'&—fW2а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5чv¶R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5чv¶V†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Гs2’В¶6eчЖFfч&Хц†5чv¶V†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24ГS’В¶6eчЖFfч&Хц†5чv¶V†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГSc‚’а ¤wV&зFVSў7G&цжrв6&–Ж—G’VW'“І—B6†жvW2жчF†–жrа ¦0¤4eфдфD•44$B4eф’6eчЖFfч&Хчv¶Rў6eчЖFfч&Хчv¶UцчVв†6цз7B6†"ў6цз7BўF‡2В6—¦UчBвВ6цз7B6eцЖЖц6Fч"ўВ6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчv¶UцчVж†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Гsr’В¶6eчЖFfч&Хчv¶UцчVж†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24ГSB’В¶6eчЖFfч&Хчv¶UцчVж†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24ГSs"’а ¤еTДВv—F‚W'&6WBВжЦ–жrF†RF‚жBF†R&V6цввF†RF‡2&P¦6ч–VCІжчF†–жr76VB†W&RжVVBчWFЖ—fRF†R6ЖВа ¦0¤4eф’–зB6eчЖFfч&Хчv¶UцfB†6цз7B6eчЖFfч&Хчv¶Rўr“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчv¶UцfF†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Гѓr’В¶6eчЖFfч&Хчv¶UцfF†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#2’В¶6eчЖFfч&Хчv¶UцfF†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гc#’а ¤FW67&—Fч"F†B&V6цЦW2&VF&ЖRВч"Уv†W&RF†R†жFЖR—2жчB¦FW67&—Fч"а ¦0¤4eф’fц–Bў6eчЖFfч&Хчv¶Uц†жFЖR†6цз7B6eчЖFfч&Хчv¶Rўr“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчv¶Uц†жFЖV†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г“"’В¶6eчЖFfч&Хчv¶Uц†жFЖV†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#r’В¶6eчЖFfч&Хчv¶Uц†жFЖV†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гc#b’а ¤„дDДRF†B&V6цЦW26–vжЖЖVBВч"еTДВv†W&RF†R†жFЖR—2жчBцжRа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хчv¶UцG&–в†6eчЖFfч&Хчv¶Rўr“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчv¶UцG&–ж†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г“r’В¶6eчЖFfч&Хчv¶UцG&–ж†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#r’В¶6eчЖFfч&Хчv¶UцG&–ж†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гc3’а ¤6цз7VЦRv†Bvц¶RF†R†жFЖRжB&RЦ&Тз—F†–жrF†BжVVG2—BвfЗ6P§v†Vв6цЦRF‚6вжтЖцжvW"v¶R—CІцЖЖ–жr6eц6†жvVB7F–ЖВvч&·2а ¦0¤4eф’–зB6eчЖFfч&Хчv¶Uчv—B†6eчЖFfч&Хчv¶RўrВЖцжrF–ЦVчWEцЧ2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчv¶Uчv—F†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г#"’В¶6eчЖFfч&Хчv¶Uчv—F†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#cR’В¶6eчЖFfч&Хчv¶Uчv—F†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гcc"’а Ґv—BWFтF–ЦVчWEцЧ6†жVvF—fSўv—F†чWBЖ–Ц—B’вv†Vвvц¶VвВж@§F†VвЗ&VG’G&–жVCІцвF–ЦVчWCІУv†Vвv—F–жrf–ЖVBа ¦0¤4eф’fц–B6eчЖFfч&Хчv¶Uц6Жч6R†6eчЖFfч&Хчv¶Rўr“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчv¶Uц6Жч6V†Ж–"чЖFfч&Тч7&2цжцжRцжцжRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцжцжRж24Г#‚’В¶6eчЖFfч&Хчv¶Uц6Жч6V†Ж–"чЖFfч&Тч7&2чч6—‚чч6—‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚чч6—‚ж24Г#“’В¶6eчЖFfч&Хчv¶Uц6Жч6V†Ж–"чЖFfч&Тч7&2чv–г3"чv–г3"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"чv–г3"ж24Гcѓ"’а ў226eчЖFfч&Хцf–ЖRжЂ ¦6eчЖFfч&Хцf–ЖRж‚Тv†–6‚ЖFfч&ТF†—2—2ВжBчVж–жrf–ЖR'’ҐUDbУ‚FѓўF†RцжRF†–жrцbF†RЖFfч&ТЖ–W"F†BF†R6W&–Ж—¦F–ца¦Ж–'&'’W6W2а ¤”еDU$дВ„BУS“ўW‡ч'FVBfч"6цжf–tfч&vRFц7Fч"жBF†RFW7G2Вж@¦чWG6–FRF†Rз‚&цЦ—6Rв—G2gVж7F–цв—2FV6Ж&VBцжЗ’VжFW ¤4eф”еDU$дЕф’„BУSВBУѓ‚’в6eчЖFfч&Тж‚–ж6ЗVFW2F†—2†VFW"В6р¦WfW'—F†–жrF†B6rF†RFV6Ж&F–цвF†W&R7F–ЖВFцW2а ¤—B—2†VFW"цb—G2чvв6тF†BF†R6W&–Ж—¦F–цвЖ–'&'’6вчVв¦f–ЖRv—F†чWB6''––жrF†RVзf—&цжЦVзBВF†RF—&V7Fч'’Ж—7F–жrВF†PҐ&Vv—7G'’ч"F†R6†жvR†жFЖR&V†–жB6eчЖFfч&Тж‚вfч"F†R6ЦP§&V6цв—B†цЖG2F†R6†ц–6RцbЖFfч&УўF†RF‡&VRf–ЖW2F†@¦–ЧЖVЦVзBF†RчVжW"wV&BF†VЧ6VЗfW2'’—B‡7&2чЖFfч&ТтfЗC¶жЦSвцf–ЖRж2’А¦жBЦ’–ж6ЗVFRжчF†–жrцbF†RЖFfч&ТЖ–W"'WBF†—2а ў222v†–6‚ЖFfч&Р ¤FV6–FVB†W&RжBжчv†W&RVЗ6Rв4eхДDdх$ХфдфдR6в&R6WB'’†ж@¦fч"F&vWBF†B†2жцжRцbF†—2ВжBF†VвWfW'’6&–Ж—G’&VЖчp§&Wч'G2F†B—B—2'6VзB&F†W"F†в&WFVжF–жrа ў222чVж–жrf–ЖR'’UDbУ‚FЂ ¦fчVвВv—F‚F†RF‚–вUDbУ‚WfW'—v†W&R„BУR’вцвv–жFчw2fчVа§F¶W2F†R7F—fR6цFRvRВv†–6‚6жжчB7VЖВЦч7BцbF†Rvч&ЖBw0¦жЦW2Т†цЦRF—&V7Fч'’VжFW"GW&¶—6‚ч"w&VVІW6W"жЦR6жжч@¦&RчVжVBF‡&чVv‚—BцвvW7FW&в6цFRvRТ6тF†Rv–жFчw0¦–ЧЖVЦVзFF–цв6цзfW'G2FтUDbУbжB6ЖЗ2чvfчVвв–FVзF—Gђ¦VЗ6Wv†W&Rа Ґ&WGW&з2d”ДRў2fц–BўВ6тF†BF†—2†VFW"FцW2жчB–ж6ЗVFPўfЗC·7FF–тжѓвfч"WfW'–цжRv†т–ж6ЗVFW2F†RЖ–'&'“ўvFRж–зFW&f6P¦†цЖG2F†RV&Ж–2†VFW'2FтF†R7—7FVТ†VFW'2F†W’жVVBвеTДВv†Vа§F†Rf–ЖR6жжчB&RчVжVBВч"цв'V–ЖBv—F‚жт7FF–та ¦0¤4eф’fц–Bў6eчЖFfч&ХцfчVв†6цз7B6†"ўF‚В6цз7B6†"ўЦцFR“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцfчVж†Ж–"чЖFfч&Тч7&2цжцжRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцf–ЖRж24Г#B’В¶6eчЖFfч&ХцfчVж†Ж–"чЖFfч&Тч7&2чч6—‚цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚цf–ЖRж24ГCB’В¶6eчЖFfч&ХцfчVж†Ж–"чЖFfч&Тч7&2чv–г3"цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"цf–ЖRж24ГCR’а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хц†5цf–ЖW2‡fц–B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хц†5цf–ЖW6†Ж–"чЖFfч&Тч7&2цжцжRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцf–ЖRж24Г3b’В¶6eчЖFfч&Хц†5цf–ЖW6†Ж–"чЖFfч&Тч7&2чч6—‚цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚цf–ЖRж24Гѓb’В¶6eчЖFfч&Хц†5цf–ЖW6†Ж–"чЖFfч&Тч7&2чv–г3"цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"цf–ЖRж24Гc’а Ґv†WF†W"F†—2'V–ЖB†2f–ЖW2FтчVгў4eхE%TRцвч6—‚жBv–г3"ВжBца¦жцжRVжЖW724eфдхх5DD”т—2FVf–жVBв&VFW"6·2&Vfч&R—BчVз2В6тF†@¦'V–ЖBv—F‚жтf–ЖW2з7vW'24eфUф4$”Д•E’жBжчBЖ–в&6жжч@¦чVв"„ІУ"ВBУ##’а ¦0¤4eф’–зB6eчЖFfч&Хчw&—FUцf–ЖUчv—F‚†6цз7B6†"ўF‚В6цз7Bfц–BўFFВ6—¦UчB6—¦RВ6цз7B6eцf–ЖUцчF–цз2ўтВVз6–vжVBf–ЕцBВfц–B‚¦цеч&WG'’’‡fц–BўW6W"’Вfц–BўW6W"В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчw&—FUцf–ЖUчv—F††Ж–"чЖFfч&Тч7&2цжцжRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцf–ЖRж24ГCr’В¶6eчЖFfч&Хчw&—FUцf–ЖUчv—F††Ж–"чЖFfч&Тч7&2чч6—‚цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚цf–ЖRж24Г3S‚’В¶6eчЖFfч&Хчw&—FUцf–ЖUчv—F††Ж–"чЖFfч&Тч7&2чv–г3"цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"цf–ЖRж24Г3C"’а ўТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТ ҐF†R6ч&Rцb6eцf–ЖUч&WЖ6R†6eцf–ЖRжѓІBУ##BВBУ#rђ Јч"Вf–Ж–жrB7FWf–ЕцFѓFт6eчЖFfч&Хчw&—FUч7FW2‚’’2–`§F†B7—7FVТ6ЖВ†Bf–ЖVBѓўжтf–ЗW&R’ВжB6ЖЖ–жrцеч&WG'’‡W6W"– ¦&Vfч&RV6‚6ЖVWцbF†Rv–жFчw2&VжЦR&WG'’v†VвжчBеTДВ†fч"F†P§FW7BВv†–6‚6Жч6W2F†R†цЖFW"F†W&R’вжтvЖц&В7FFR„BУ’а¦6eцf–ЖUч&WЖ6R—2F†—2v—F‚f–ЕцBжBжт†ццІаўТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТТР ў222F†R&WЖ6R&VgW6VBv†VвF†Rf–ЖR6†жvVB„BУѓbђ ¦0¤4eф’–зB6eчЖFfч&Хчw&—FUцf–ЖUц–b†6цз7B6†"ўF‚В6цз7Bfц–BўFFВ6—¦UчB6—¦RВ6цз7Bfц–BўW‡V7BВ6—¦UчBW‡V7Eч6—¦RВ6цз7B6eцf–ЖUцчF–цз2ўтВ6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчw&—FUцf–ЖUц–f†Ж–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж24Г#‚’а Јv†VвF††цЖG2W†7FЗ’6—¦V'—FW2цbFFвУv†VвF†Rf–ЖRжр¦ЖцжvW"†цЖG2W‡V7F†W‡V7Eч6—¦V'—FW3ІеTДВжBўF†Rf–ЖRЧW7Bжч@¦W†—7B’Вv—F‚W'&6WB„4eфUх4хU$4RВ"rW2r6†жvVBv†–ЖR—Bv2w&—GFVв"ђ¦жBF†Rf–ЖR2F†RчF†W"w&—FW"ЖVgB—Bвv—F‚W'&6WBfч"з’чF†W ¦f–ЗW&RВ26eцf–ЖUч&WЖ6Rа ¦0¤4eф’–зB6eчЖFfч&Хчw&—FUцf–ЖUц–eц†ццІ†6цз7B6†"ўF‚В6цз7Bfц–BўFFВ6—¦UчB6—¦RВ6цз7Bfц–BўW‡V7BВ6—¦UчBW‡V7Eч6—¦RВ6цз7B6eцf–ЖUцчF–цз2ўтВfц–B‚¦&WGvVVв’‡fц–BўW6W"’Вfц–BўW6W"В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчw&—FUцf–ЖUц–eц†цц¶†Ж–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж24Г“’’а ҐF†R6ЦRВ6ЖЖ–жr&WGvVVв‡W6W"–цж6RВgFW"F†RFVЧч&'’—26цЧЖWFP¦жB&Vfч&RF†R6цЧ&—6цгўfч"F†RFW7BВv†–6‚6†жvW2F†Rf–ЖRF†W&Rвжр¦vЖц&В7FFR„BУ’веTДГўжт6ЖВа ¦0¤4eф’–зB6eчЖFfч&Хчw&—FUцf–ЖUц–eчv—F‚†6цз7B6†"ўF‚В6цз7Bfц–BўFFВ6—¦UчB6—¦RВ6цз7Bfц–BўW‡V7BВ6—¦UчBW‡V7Eч6—¦RВ6цз7B6eцf–ЖUцчF–цз2ўтВVз6–vжVBf–ЕцBВfц–B‚¦&WGvVVв’‡fц–BўW6W"’Вfц–BўW6W"В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчw&—FUцf–ЖUц–eчv—F††Ж–"чЖFfч&Тч7&2цжцжRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцf–ЖRж24Гc2’В¶6eчЖFfч&Хчw&—FUцf–ЖUц–eчv—F††Ж–"чЖFfч&Тч7&2чч6—‚цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚цf–ЖRж24Г3c’’В¶6eчЖFfч&Хчw&—FUцf–ЖUц–eчv—F††Ж–"чЖFfч&Тч7&2чv–г3"цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"цf–ЖRж24Г3C’’а ҐF†R6ч&Rцb&чF‚Вf–Ж–жrB7FWf–ЕцF26eчЖFfч&Хчw&—FUцf–ЖUчv—FЂ¦FцW2‡F†RFW7Bw2ЖцччfW"F†R7FW2’а ¦0¤4eф’Vз6–vжVB6eчЖFfч&Хчw&—FUч7FW2‡fц–B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчw&—FUч7FW6†Ж–"чЖFfч&Тч7&2цжцжRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцf–ЖRж24ГsR’В¶6eчЖFfч&Хчw&—FUч7FW6†Ж–"чЖFfч&Тч7&2чч6—‚цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚цf–ЖRж24Г’В¶6eчЖFfч&Хчw&—FUч7FW6†Ж–"чЖFfч&Тч7&2чv–г3"цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"цf–ЖRж24Гѓ’а ¤†чrЦз’7FW26вf–Гўх4•‚bВv–жFчw2RВжцжRа ¦0¤4eф’Vз6–vжVBЖцжr6eчЖFfч&ХцжчuцЧ2‡fц–B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&ХцжчuцЧ6†Ж–"чЖFfч&Тч7&2цжцжRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цжцжRцf–ЖRж24Гs’’В¶6eчЖFfч&ХцжчuцЧ6†Ж–"чЖFfч&Тч7&2чч6—‚цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чч6—‚цf–ЖRж24Г“’В¶6eчЖFfч&ХцжчuцЧ6†Ж–"чЖFfч&Тч7&2чv–г3"цf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2чv–г3"цf–ЖRж24ГcR’а ¤ЦцжчFцж–2Ц–ЖЖ—6V6цжB6чVзFW"g&цТв&&—G&'’7F'BВfч ¤4eх5”д5фUdU%’w27–ж5цЧ3ў6Жц6µцvWGF–ЦR„4Дф4µфФфдхDфд”2’v†W&RF†B—0¦FVf–жVBВvWEF–6ґ6чVзCcBцвv–жFчw3І‡Vз6–vжVBЖцжr’Уv†W&RF†W&R—2жр¦6Жц6Іа ¦0¤4eф’Vз6–vжVBЖцжr6eчЖFfч&Хчw&—FW%ч7–ж72†6цз7B6eцf–ЖUчw&—FW"ўr“°¤4eфдфD•44$B4eф’6eц&ццВ6eчЖFfч&Хчw&—FW%ц6Жч6Uц6чVзFVB†6eцf–ЖUчw&—FW"ўrВVз6–vжVBЖцжrў7–ж72В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчЖFfч&Хчw&—FW%ч7–ж76†Ж–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж24Г#SR’В¶6eчЖFfч&Хчw&—FW%ц6Жч6Uц6чVзFVF†Ж–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чЖFfч&Тч7&2цf–ЖUцЖ–W"ж24Г#c’а ¤fч"F†RFW7Cў†чrЦз’7–ж72F†—2w&—FW"†2—77VVBВжBF†R6Жч6RF†@§6—26т†6eцf–ЖUчw&—FW%ц6Жч6RВv†–6‚З6т&Wч'G2—B–в§7–ж72v†VвF†@¦—2жчBеTДВ’в6чVзBцbF†Rw&—FW"w2чvвВжWfW"vЖц&Ва ў226eчч'BжЂ ¦6eчч'Bж‚Т6цжf–tfч&vRч'F&–Ж—G’Ж–W"а ҐF†—2—2F†RфдЕ’†VFW"–вF†R&ц¦V7BW&Ц—GFVBFтFW7Bхх5DD5хdU%4”фехтАҐфХ45хdU"ВхфtеT5хтч"з’6цЧ&&ЖRЦ7&твVжfч&6VB'’4’а ¤&6VЖ–жR—23ѓ’вv†W&RF†RFццЖ6†–вцffW'2Цч&RВ—B—2W6VBТ'WBцжЗ’fч ¦6&–Ж—G’жBW&fч&Цж6RВжWfW"fч"з—F†–жrv†ч6RчWGWB—2'Bцb¦6цзG&7Bв6VRF†Rч'F&–Ж—G’Ж–W"6V7F–цвцbF†R7V6–f–6F–цва ¤FVf–жR4eфdх$4Uхх%D$ДRFтF—6&ЖRWfW'’чч'GVж—7F–2Ww&FRв4’'V–ЖG0§F†Rv†цЖR7V—FR&чF‚v—2жB6цЧ&W2F†RчWGWB'—FRfч"'—FRа ў2227FжF&BЖWfVВFWFV7F–ца ў222'V–ЖBfVGW&W0 ¤–в†VFW"цbF†V—"чvвВ&V6W6RF†W&R&RGvтfW'6–цз2цb—CўF†P§6чW&6RG&VRw2†цЖG2FVfVЗG2ВжBF†RцжRvVжW&FVBB6цжf–wW&RF–ЦP¦†цЖG2F†RfЗVW26цЧ–ЖVBЖ–'&'’7GVЖЗ’W6VBвв–з7FЖЖV@¦Ж–'&'’6†—2F†RvVжW&FVBцжRВ6т6цз7VЦW"6жжчBF—6w&VRv—FЂ¦—B'’66–FVзBТжBF—6w&VV–жr—2жчB6ЦЖВF†–жrВ&V6W6P¤4eхt•D…х$TВFV6–FW2v†WF†W"6eчfЗVRw2Vж–цв†2FчV&ЖR–в—Bа ¤–ж6ЗVFVB†W&R&F†W"F†вv†W&RV6‚чF–цв—2W6VBВ6тF†BWfW'ђ§G&з6ЖF–цвVж—Bw&VW2v†WF†W"ч"жчB—B–ж6ЗVFW2F†B†VFW"в¦fVGW&RЦ7&тf—6–&ЖR–вцжRf–ЖRжB'6VзB–вжчF†W"—2†чrGvр¦ц&¦V7G2VжBWv—F‚F–ffW&VзB7G'V7BЖ–чWG2а ў222cBЦ&—B–зFVvW  Ґ&WV—&VBв'V–ЖBv—F†чWBцжRf–З2†W&R&F†W"F†в6–ЖVзFЗђ¦ж'&чv–жr4eф”еBВ&V6W6RfЗVRЦцFVВF†Bf&–W2W"ЖFfч&Р¦Ц¶W27&ч72ЧЖFfч&ТFWFW&Ц–ж—6Т–Чч76–&ЖRа ў222&ццЖVа ¤FVЖ–&W&FVЗ’жчBф&ццВWfVвv†W&Rf–Ж&ЖSўв$’G—RЧW7Bжч@¦6†жvR6—¦Rv—F‚F†R6цз7VЦW"w2ЖжwVvR7FжF&Bа ў222t42w2W‡FVз6–цз0 ¤4eфtеT2—2t42w2fW'6–цвv†W&Rt42w2W‡FVз6–цз2&R&VЖЗ’F†W&RВж@Јv†W&RF†W’&RжчBвхфtеT5хтЖцжR6жжчB6“ўF†Rч'F&ЖR0¤6цЧ–ЖW"FVf–жW2—B2BFтvWB7B7—7FVТ†VFW'2F†BFW7Bfч"—BА¦жB†2жV—F†W"F†RFцЦ–2'V–ЗF–з2жч"ЖВцbF†RGG&–'WFW2В6т§FW7BцbхфtеT5хт6†ч6Rхч7–ж5цFEцжEцfWF6‚жB627FчVBBF†P¦f—'7Bf–ЖRвWfW'—F†–жr&VЖчr6·24eфtеT2а ў222–жЖ–жP ў222v†BЖFW"7FжF&B6в6’„BУS2ђ ҐF†RЖ–'&'’—23ѓ’6тF†B—B'V–ЖG2WfW'—v†W&SІ&цw&Т6цЧ–ЖV@¦2ЖFW"7FжF&BvWG2v†BF†B7FжF&BFG2FтF†R6ЦP¦FV6Ж&F–цз2В2F†R2ІІ†VFW"FцW2fч"2ІІа ¤4eфдфD•44$BЦ&·26ЖВv†ч6R&W7VЗB—2F†RцжЗ’v’Fт¶жчr—@¦f–ЖVBТ7&VFRВG'’ВвчVвВw&—FRв3#2w2жB2Ііrw0Ґµ¶жцF—66&EХТВv†–6‚‡fц–B’67B6–ЖVж6W2v†W&R–vжч&–жr—2ЦVзBа¤жчBt42w2v&ечVзW6VEч&W7VЗBВv†–6‚67BFцW2жчB6–ЖVж6RВ6т6цFP§F†B–vжч&W2&W7VЗBцвW'ч6RvчVЖB†fRжтv’Fт6’6та ў222W‡ч'B6цзG&цА ¤4eф’Ц&·2WfW'’gVж7F–цв&цw&ТЦ’6ЖВв–в7FF–2'V–ЖB—@¦—2жчF†–жrв–в6†&VBцжR—B—2v†BЦ¶W2F†RЖ–'&'’W6&ЖR@¦ЖВцвv–жFчw2ТDДВW‡ч'G2цжЗ’v†B—2Ц&¶VBВ6тv—F†чWB—BF†P¤DДВW‡ч'FVBжчF†–жrТжBцвTДbжBЦ6‚Фт—B—'2v—FЂўЦgf—6–&–Ж—G“Ц†–FFVвВ6тF†RЖ–'&'’w2–зFW&жЗ27F’–зFW&жВжBF†P¦G–жЦ–27–Ц&цВF&ЖR†цЖG2F†R–зFW&f6RжBжчF†–жrVЗ6Rа ¤4eх4„$TB6цЦW2g&цТ6eц'V–ЖEцчF–цз2ж‚Вv†–6‚7FFW2F†R'V–ЖBw0¦f7G3ў6цз7VЦW"цbв–з7FЖЖVBDДВvWG2FЖЖ–Чч'Bv—F†чWB&V–жp§FцЖBв4eф%T”ДD”дuфД”%$%’—2FVf–жVBцжЗ’v†–ЖRF†RЖ–'&'’w2чvа§6чW&6W26цЧ–ЖRа ў2226цЧ–ЖRЧF–ЦR76W'F–ца ҐF†R3ѓ’fЖЖ&6І—2F†RжVvF—fRЦ'&’Ч6—¦R–F–цТвF†RG—VFVbжЦP¦6'&–W2F†RЖ–жRзVЦ&W"6тGvт76W'F–цз26в6†&R66чRа ў222gVж7F–цвGG&–'WFW0 ў222FцЦ–2&VfW&Vж6R6чVзF–жp Ґ6ж6†чB7V—&Rч&VЖV6RжVVG2цжRFцЦ–2–ж7&VЦVзBвFццЖ6†–з2v—FЂ¦жтFцЦ–27Wч'BvWB6–жvЖRЧF‡&VFVB'V–ЖBВ&VgW6VBB6цЧ–ЖP§F–ЦR–bF‡&VG2vW&R&WVW7FVBв7FFVB–вF†R7Wч'BЦG&—‚&F†W §F†в†–FFVва ¦0¤4eф’fц–B6eч&Veц–ж—B†6eч&Vf6чVзBў&2В6eц“3"в“°¤4eф’6eц“3"6eч&Veц–ж2†6eч&Vf6чVзBў&2“°¤4eф’6eц“3"6eч&VeцFV2†6eч&Vf6чVзBў&2“°¤4eф’6eц“3"6eч&VeцvWB†6цз7B6eч&Vf6чVзBў&2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eч&Veц–ж—F†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г#2’В¶6eч&Veц–ж6†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г#r’В¶6eч&VeцFV6†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24ГC2’В¶6eч&VeцvWF†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Гc’а Ґ6WG2F†R–ж—F–В6чVзBвжчBЖ–в76–vжЦVзBBF†R6ЖВ6—FS §F†RЦVЦ&W"—2fцЖF–ЖRцв6цЦR'V–ЖG2жB—G27VЖЖ–жr—2F†—0¦Ж–W"w2'W6–жW72ВжчBF†R6ЖЖW"w2а ў22244”’ЦцжЗ’6†&7FW"†жFЖ–жp ¤дUdU"W6RfЗC¶7G—RжѓввFцЖчvW"чFчWW"ц—776Rц—6F–v—B&P¦Жц6ЖRЦFWVжFVзCў–вGW&¶—6‚Жц6ЖRFчWW"‚v’r’—2t’rv—F‚Fч@¦жBFцЖчvW"‚t’r’Жч6W2—BВ6т¶W’жч&ЦЖ—6F–цвF‡&чVv‚F†R2Ж–'&'ђ§&W6цЗfW2F–ffW&VзB¶W—2цвGW&¶—6‚7—7FVТF†вцввVжvЖ—6‚цжRа ¦0¤4eф’–зB6eц6Чц'—FW2†6цз7B6†"ўВ6—¦UчBЖVвВ6цз7B6†"ў"В6—¦UчB&ЖVв“°¤4eф’–зB6eц6Чц66–•ц6’†6цз7B6†"ўВ6—¦UчBЖVвВ6цз7B6†"ў"В6—¦UчB&ЖVв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц6Чц'—FW6†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24ГѓR’В¶6eц6Чц66–•ц6–†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г"’а ¤'—FRЧv—6R6цЧ&—6цввжWfW"7G&6цЖГўч&FW&–жrЧW7B&R&W&цGV6–&ЖRа ў222–зFVvW'0 ¦0¤4eф’6—¦UчB6eц“cEчFхчFW‡B†6eц“cBbВ6†"ў'VbВ6—¦UчB6“°¤4eф’6—¦UчB6eчScEчFхчFW‡B†6eчScBbВ6†"ў'VbВ6—¦UчB6“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eц“cEчFхчFW‡F†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24ГCr’В¶6eчScEчFхчFW‡F†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г#2’а Ґw&—FRF†RFV6–ЦВfч&Тцbbв&WGW&з2F†RЖVжwF‚w&—GFVвВч"v†Vа¦6—2Fцт6ЦЖВвЗv—2FW&Ц–жFW2v†Vв6ва ў222&чVжFVBfч&ЦGF–жp §6з&–зFb—23“’вF†R3ѓ’fЖЖ&6І—2жчB'W6R7&–зFb"ТвVж&чVжFV@¦fч&ЦGFW"—2FVfV7BBз’7FжF&BЖWfVВТ6т6ЦЖВ&чVжFV@¦fч&ЦGFW"—2–ЧЖVЦVзFVB–з7FVBВжBW6VBVж6цжF—F–цжЖЗ’6тF†@¦чWGWB—2–FVзF–6В–в&чF‚ч'F&–Ж—G’ЦцFW2а Ґ7Wч'FVB6цзfW'6–цз3ўW2V2VBV’WRW§RW‚RRжBF†R6цжf–tfч&vP¦W‡FVз6–цз2T’†6eц“cB’ВUR†6eчScB’жBU2†6цз7B6†"ўfцЖЖчvV@¦'’6—¦UчBВfч"6Ж–6RF†B—2жчBеTВЧFW&Ц–жFVB’вv–GF‚А§&V6—6–цвжBfЖw2&RFVЖ–&W&FVЗ’жчB7Wч'FVCІ6ЖЖW'2F†@¦жVVBЖ–vжЦVзB'V–ЖB—BF†VЧ6VЗfW2а Ґ&WGW&з2F†RзVЦ&W"цb6†&7FW'2F†BvчVЖB†fR&VVвw&—GFVвА¦W†6ЗVF–жrF†RFW&Ц–жFч"В26з&–зFbFцW2вЗv—2еTВЧFW&Ц–жFW0§v†Vв6ва ¦0¤4eф’6—¦UчB6eцfЧB†6†"ў'VbВ6—¦UчB6В6цз7B6†"ўfЧBВввв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfЧF†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г3"’а ¤wV&зFVSўжчF‡&чrвF†RFW‡B—27WBFт6ВеTВЧFW&Ц–жFVCІF†R&WGW&в—2F†RgVЖА¦ЖVжwF‚а ¦0¤4eф’6—¦UчB6eцfЧEцVжB†6†"ў'VbВ6—¦UчB6В6—¦UчBBВ6цз7B6†"ўfЧBВввв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfЧEцVжF†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г3#r’а ¤wV&зFVSўжчF‡&чrв26eцfЧCІвF7BF†RVжBцb'Vfw&—FW2жчF†–жrа ¦0¤4eф’6—¦UчB6eчffЧB†6†"ў'VbВ6—¦UчB6В6цз7B6†"ўfЧBВfцЖ—7B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчffЧF†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г32’а ¤wV&зFVSўжчF‡&чrв26eцfЧBа ў222'V–ЖBFW67&—F–цвВ&Wч'FVB–вW‡Ж–в‚’жB–вF†R&чfVжж6P §&Wч'B6тF†B&W7G&–7FVB'V–ЖB—2F—7F–жwV—6†&ЖRg&цТgVЖВцжRа ¦0¤4eф’6цз7B6†"ў6eчч'EцFW67&—F–цв‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчч'EцFW67&—F–цж†Ж–"чч'Bч7&2чч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чч'Bч7&2чч'Bж24Г3SR’а ¤wV&зFVSўжчF‡&чrа ў226eч&Wч'BжЂ ¦6eч&Wч'Bж‚ТF†R&чfVжж6R&Wч'Bа ҐF†R'F–f7BBУb7V6–f–W2в—B—2F†R–зFW&f6R&WGvVVвF†RЖ–'&'ђ¦жBFц7Fч"В&WGvVVв6цжf–tfч&vRжBз’fч&V–vвЦV6ч7—7FVТFFW"А¦жBТF‡&чVv‚&Wч'B&WЖ’Т6чW&6Rfч&ЦBF†RЖ–'&'’—G6VЖb†0§Fт&VBв6†жv–жr—BЖFW"'&V·2ЖВF‡&VRВv†–6‚—2v‡’F†R66†VЦ¦—2fW'6–цжVBg&цТcжBv‡’F†R&Ж–жBжBgVЖВfч&Ч2&P¦F—7F–жwV—6†&ЖRBF†RFч&F†W"F†в'’–з7V7F–цва ¦0¤4eф’6—¦UчB6eч&Wч'Eчw&—FR†6цз7B6eц¶W—76Rў·2В6цз7B6eцFVg6WBўG2В6цз7B6eч6чW&6Uчf–Wrў7bВ6цз7B6eч&Wч'Eц–жfтў–жfтВ6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч&Wч'Eчw&—FV†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24ГC#b’а Ґ&VжFW"F†R&Wч'BвЦV7W&RЦч"Чw&—FSўv—F‚еTДВ'VffW"жчF†–жr—0§7Fч&VBжBF†RЖVжwF‚7F–ЖВ67VЧVЖFW2в–жfцЦ’&RеTДВВfч"¦&Ж–жB&Wч'BF†BжЦW2жчF†–жrвВжBвVЧG’'VfВv†VвF†W&R—0¦жт¶W’76Rч"–жfцF–BжчB7F'Bg&цТ4eх$Uх%Eф”дdхф”д•BТ—G0§6—¦R—2&VЖчrгw2Тч"—G2ЦцFR—2жV—F†W"4eх$Uх%Eф$Д”дBжч ¤4eх$Uх%EфeTДВв6ЖВv—F‚жтW'&ч"Fтv—fR&VgW6W2'’w&—F–жp¦жчF†–жrа¤wV&зFVSў7G&цжrв¶W’76RВFVf–ж—F–цз2жB6чW&6W2&R&VBВжWfW §w&—GFVгІ'Vf—2F†R6ЖЖW"w2жB†цЖG2вVЧG’7G&–жrцв&VgW6Ва ў222Ц—7&VG2„BУ#’В–зFW&жВВжчBW‡ч'FV@ ¦0¤4eф’6—¦UчB6eч&Wч'Eц¶W•чw&—FR†6цз7B6eц¶W—76Rў·2В6цз7B6eцFVg6WBўG2В6цз7B6eч6чW&6Uчf–Wrў7bВ6цз7B6†"ў¶W’В6—¦UчB¶W–ЖVвВ6eч&Wч'EцЦцFRЦцFRВ6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч&Wч'Eц¶W•чw&—FV†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24Г3c2’а ¤цжR¶W’2F†R&Wч'Bw&—FW2—BВЖцжRТW‡Ж–в‚’fч"Ц6†–жS  ўІ&6цжf–vfч&vUц¶W’#ўВ&¶W’#ў'6W'fW"зч'B"Аў'fЗVR#ўІ&FVf–ж—F–цв#ўвввВ&6жF–FFW2#ўІввеТВ'6VЖV7FVB#ўвввТР ҐF†Rц&¦V7BVжFW"'fЗVR"—2W†7FЗ’v†BF†R&Wч'B†цЖG2VжFW ў&¶W—2вfЗC¶¶W“в"В6тv†FWfW"&VG2цжR&VG2F†RчF†W"в¶W’жц&цGђ§7WЖ–VB†2жт6жF–FFW2жBзVЖВ6VЖV7F–цввЦцFV&VF7G20§F†R&Wч'BFцW2вVз7Wч'FVBЦцFW2&WGW&вжBвVЧG’'VffW"а¤ЦV7W&RЦч"Чw&—FSІv—F†чWB4eхt•D…х$Uх%Bа¤wV&зFVSў7G&цжrв26eч&Wч'Eчw&—FRа ¦0¤4eф’6—¦UчB6eч66†VЦчw&—FR†6цз7B6eцFVg6WBўG2В6цз7B6†"ўF—FЖRВ6eц&ццВ6Жч6VBВ6†"ў'VbВ6—¦UчB6В6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч66†VЦчw&—FV†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24Гѓѓ’’а ҐF†RFVf–ж—F–цз22Ґ4фв66†VЦ†G&gB##У"’Вfч"VF—Fч'3ўf–ЖP§F†BжЦW2—BvWG26цЧЖWF–цвВFц7VЦVзFF–цвжBfЖ–FF–цв2—B—0§G—VBВg&цТF†R6цзG&7BF†R&цw&ТFV6Ж&VBвFW6–vвжЦBВ6V7F–цвCа ¦6Жч6VFWG2&FF—F–цжЕ&чW'F–W2#ўfЗ6RцвWfW'’ц&¦V7BВжBG'VP¦цв&Vf—‚чVжVBv—F‚6eцFVg6WEцчVвВ6твVF—Fч"fЖw2Ц—77VЗ@¦¶W’F†Rv’4eхTдґдхtех$T¤T5BFцW2жB6eцFVg6WEч66†VЦ&VG2F†P§66†VЦ&6І2F†R6ЦRFVf–ж—F–цз2в'&WV—&VB"—2жWfW §w&—GFVвТ&WV—&VB¶W’Ц’6цЦRg&цТF†RVзf—&цжЦVзBВ6тf–ЖP§v—F†чWB—B—2жчBw&цжrТжBжV—F†W"—26Vз6—F—fR¶W’w2FVfVЗBа¤ЦV7W&RЦч"Чw&—FSІv—F‚W'&6WBv†VвF†R¶W—2жW7BFVWW"F†а¤4eфФ…фDUD‚Вч"–в'V–ЖBv—F†чWB4eхt•D…х$Uх%Bа¤wV&зFVSў7G&цжrвF†RFVf–ж—F–цз2&R&VBВжWfW"w&—GFVгІ&VgW6В6WG2W'& ¦жBЖVfW2вVЧG’'Vfа ¦0¤4eф’6—¦UчB6eч66†VЦчw&—FUц†чfW"†6цз7B6eцFVg6WBўG2В6цз7B6†"ўF—FЖRВ6eц&ццВ6Жч6VBВ6цз7B6†"ў6цз7BўЦBВ6†"ў'VbВ6—¦UчB6В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eч66†VЦчw&—FUц†чfW&†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24Гѓ“B’а ¤”еDU$дВ„BУSВBУ#’“ў6eч66†VЦчw&—FRv—F‚&Ц&¶FчvдFW67&—F–цв ¦&W6–FRV6‚FVf–ж—F–цвw2FW67&—F–цвВfч"6цжf–vfч&vRvVв†чfW&а¦ЦE¶•Т—2F†RFW‡Bfч"6eцFVg6WEцB†G2В’’Вч"еTДВfч"жцжSІЦF ¤еTДВw&—FW2v†B6eч66†VЦчw&—FRw&—FW2вв—FVТцbЖ—7BvWG2жцжS §F†RЖ—7B6'&–W2—BвF†RFW‡G2&R6ч–VBчWBВжWfW"¶WBа¤wV&зFVSў7G&цжrВ26eч66†VЦчw&—FRа ў222&Wч'B&WЖђ ¤gVЖВ&Wч'BЖцFVB26чW&6R&W&цGV6W2ВцвFWfVЖчW"w0¦Ц6†–жRВW†7FЗ’F†R6цжf–wW&F–цв&цGV7F–цв&ц6W72v2'Vжж–жrа¤жчBв&ч†–ЦF–цвВжBжчB&V6цз7G'V7F–цвg&цТf–ЖW2F†BЦђ¦†fR6†жvVB6–ж6Rа ¤&Ж–жB&Wч'B6жжчB&R&WЖ–VBВ&V6W6R—B†2жтfЗVW2вF†B—0§&VgW6VB&F†W"F†в†ЖbЦЖ–VBа ¦0¤4eф’6—¦UчB6eч6чW&6Uч&WЖ•ч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч&WЖ•ч7FFUч6—¦V†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24Г#’’а ¤wV&зFVSўжчF‡&чrв6—¦Rа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uч&WЖ’†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚ВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч&WЖ–†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24Г32’а ¤wV&зFVSў7G&цжrвF†R&wVЦVзG2&R6†V6¶VB&Vfч&R6ч"7FFV—2FчV6†VC°¤4eфdЕ4RЖVfW2&чF‚2F†W’vW&RвF†Rf–ЖR—2&VBBЖцBВжчB†W&Rа ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6Uч&WЖ•цW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч&WЖ•цW'&ч&†Ж–"ц6цжf–rч7&2цF–rч&Wч'Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2цF–rч&Wч'Bж24ГS2’а ¤wV&зFVSўжчF‡&чrвF†RЖцBw2W'&ч"Вч"еTДВv†Vв—BF–BжчBf–В†ч"6—2жч@¦&WЖ’6чW&6R’а ў226eч6W&–Ж—¦RжЂ ¦6eч6W&–Ж—¦Rж‚ТF†R6W&–Ж—¦F–цвЖ–W"а Ґ&VF–жr6цжf–wW&F–цвf–ЖRжBw&—F–жr&чfVжж6R&Wч'B&RF†P§6ЦR&ц&ЖVТ6VVвg&цТGvт6–FW3ў'—FW2Fт¶W’76RВжB¶Wђ§76RFт'—FW2вF†W’&R6цЗfVBцж6RВ†W&RВ–вЖ–W"F†B¶жчw0¦жчF†–жr&чWB6цжf–wW&F–цв6VЦзF–72а ў'—FW2fЗCІУв&Жц"т6–жІ'—FR6чW&6RжB6–ж°ў6цFV2fч&ЦBw&ЦЦ"В&чF‚F—&V7F–цз0ўFц7VЦVзBWfVзG2&Vv–ечF&ЖRВ&Vv–ец'&’В66Ж ўfЖGFVжW"WfVзG2fЗCІУвfЖB¶W’76P ҐF†RfЖGFVжW"—2FVЖ–&W&FVЗ’жчB–вF†—2f–ЖRвF†—2Ж–W"Ц’W6P§F†RЖVbG—W2ТfЗVW2ВW'&ч'2В&Vж2ТжBЦ’жчBFчV6‚F†R¶Wђ§76RВF†RFVf–ж—F–цз2ч"F†R6чW&6W2вF†B&чVжF'’—26†V6¶VB–а¤4’6тF†BW‡G&7F–жrF†—2Ж–W"ЖFW"7F—2F—&V7Fч'’ЦчfRа ў222'—FW2–а ¤v†цЖRFц7VЦVзB–вЦVЦч'’&F†W"F†в7G&VЦ–жr&VFW"а¤6цжf–wW&F–цвf–ЖW2&R¶–Жц'—FW3І7G&VЦ–жr'6W"vчVЖB&RGv–6P§F†R6цFRВvчVЖBжVVB—G2чvвW6†&6І'VffW"ВжBvчVЖBv—fRW&чFЂ§¦W&тЦ6ч’7G&–жr6Ж–6W2жBG&—f–ЖЗ’W†7BЖц6F–цз2вF†RцжRF†–жp§7G&VЦ–жr'W—2Т&чVжFVBЦVЦч'’чfW"‡VvRFц7VЦVзBТ—2жчB§&чW'G’з’6цжf–wW&F–цвf–ЖRжVVG2а ¦0¤4eф’fц–B6eц&Жц%цЦVТ†6eц&Жц"ў"В6цз7B6†"ўВ6—¦UчBвВ6цз7B6†"ўжЦR“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц&Жц%цЦVЦ†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г#’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’6—¦UчB6eц&Жц%ч6¶—ц&цТ†6цз7B6eц&Жц"ў"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц&Жц%ч6¶—ц&цЦ†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г3’а ¤†чrЦз’'—FW2&VFW"6¶—2BF†R7F'BцbFц7VЦVзCў2v†Vв—@¦&Vv–з2v—F‚UDbУ‚'—FRч&FW"Ц&І„Tb$"$b’ВVЗ6RвЦ&І—2жч@§'BцbF†RFW‡BВжBцжЗ’F†Rf—'7B'—FW2&RцжRа¤wV&зFVSўжчF‡&чrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡Eц—5чWFc‚†6цз7B6†"ўВ6—¦UчBв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eц—5чWFc††Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г3‚’а Ґv†WF†W"в'—FW2&RUDbУ‚2$d23c#’†2—CўжтчfW&Жцжrfч&ТВжр§7W'&цvFR…RґCѓFтRґDddb’ВжчF†–жr7BRіdddbВжт6WVVж6R7W@§6†ч'BвеTВ—26†&7FW"Ж–¶Rз’чF†W"вѓгRђ¤wV&зFVSў7G&цжrвW&R6†V6іІ—B6†жvW2жчF†–жrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eц&Жц%цf–ЖR†6eц&Жц"ў"В6eц&Vжў"В6цз7B6†"ўF‚В6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц&Жц%цf–ЖV†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24ГS’’а Ґ&VG2v†цЖRf–ЖR–зFтF†R&Vжв4eфUх4хU$4Rv†Vв—B6жжчB&P¦чVжVBч"&VCІF†R6ЖЖW"FV6–FW2v†WF†W"F†B—2fFВа¤wV&зFVSў&6–2в&—2VзFчV6†VCІF†R&Vж¶VW2F†R'—FW2—BFццІжB7F—0§fЖ–CІжчF†–жrЖV·2а ¦0¤4eф’6eц&Vжў6eц&Жц%ц&Vж†6eц&Vжў"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц&Жц%ц&Vж†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24ГC"’а Ґv†W&Rf–ЖRw2'—FW2vтfч"цжR&VF–жr„BУc“ўв&VжцbF†V—"чvвА¦g&цТ&w2ЖЖц6Fч"В6тF†BF†W’&RvцжRцж6RF†R&VFW"—2FцжRР§F†R¶W’76R¶VW26ч–W2цbF†RfЗVW2Тч"&—G6VЖbv†Vв—B—0¦f—†VBжB†2жцжRFтЖVжBвеTДВv†VвF†W&R—2жт&ццТfч"цжRа¦6eц&Жц%ц&VжцFцжRg&VW2—BВ¦W&цVBВv†Vв—Bv2—G2чvва¤wV&зFVSў7G&цжrвеTДВv†VвF†W&R—2жт&ццУІ&—22—Bv2а ¦0¤4eф’fц–B6eц&Жц%ц&VжцFцжR†6eц&Vжў'—FW2В6eц&Vжў"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц&Жц%ц&VжцFцжV†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24ГS’а ¤wV&зFVSўжчF‡&чrа ў222'—FW2чW@ ¤ЦV7W&RЦч"Чw&—FRВW†7FЗ’Ж–¶R6eцfЧCўv—F‚еTДВ'VffW"жчF†–жr—0§7Fч&VBжBF†RЖVжwF‚7F–ЖВ67VЧVЖFW2В6т6ЖЖW"6—¦W2'VffW ¦'’&VжFW&–жrцж6R–зFтжчF†–жrа ¦0¤4eф’fц–B6eч6–жµц–ж—B†6eч6–жІў2В6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµц–ж—F†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24ГS‚’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’fц–B6eч6–жµчw&—FR†6eч6–жІў2В6цз7B6†"ўВ6—¦UчBв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµчw&—FV†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24ГcB’а ¤wV&зFVSў&6–2вF†R6–жІ7F—2fЖ–CІ7B—G2&ццТF†RFW‡B—27WBжBF†RЖVжwFЂ§7F–ЖВ6чVзG2а ¦0¤4eф’fц–B6eч6–жµчWF2†6eч6–жІў2В6†"2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµчWF6†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Гsb’а ¤wV&зFVSў&6–2в26eч6–жµчw&—FRа ¦0¤4eф’fц–B6eч6–жµчWG2†6eч6–жІў2В6цз7B6†"ўў“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµчWG6†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Гѓ2’а ¤wV&зFVSў&6–2в26eч6–жµчw&—FSІеTДВ¦w&—FW2жчF†–жrа ¦0¤4eф’fц–B6eч6–жµцfЧB†6eч6–жІў2В6цз7B6†"ўfЧBВввв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµцfЧF†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Гѓ’’а ¤wV&зFVSў&6–2в26eч6–жµчw&—FRа ¦0¤4eф’fц–B6eч6–жµчFW&Ц–жFR†6eч6–жІў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµчFW&Ц–жFV†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г#’’а ¤wV&зFVSў&6–2в26eч6–жµчw&—FSІF†RFW‡B—27WBBF†R&ццТжBVжG2v—F‚еTВа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6–жµцчfW&fЖчvVB†6цз7B6eч6–жІў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµцчfW&fЖчvVF†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г#R’а ¤wV&зFVSў7G&цжrвVW'“І—B6†жvW2жчF†–жrа ¦0¤4eф’fц–B6eч6–жµц§6цеч7G&–жr†6eч6–жІўчWBВ6цз7B6†"ўВ6—¦UчBв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµц§6цеч7G&–жv†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г#3’а ¤Ґ4фвВw&—GFVв'’†жBv†W&RFц7VЦVзB—2жчBF†R¶W’76Rw2†§&Wч'BВF–fb“ўFW‡B2Ґ4фв7G&–жrВW66VCІfЗVR2Ґ4фва¤wV&зFVSў&6–2в26eч6–жµчw&—FRа ¦0¤4eф’fц–B6eч6–жµц§6цечfЗVR†6eч6–жІўчWBВ6цз7B6eчfЗVRўb“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6–жµц§6цечfЗVV†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г#C‚’а ¤wV&зFVSў&6–2в26eч6–жµчw&—FRа ў222Жц6F–цз0 ¦0¤4eф’6—¦UчB6eцЖц5чFW‡B†6цз7B6eцЖц2ўBВ6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцЖц5чFW‡F†Ж–"ч6W&–Ж—¦Rч7&2ц&Жц"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц&Жц"ж24Г#sB’а ў&зFцЦГЈCЈ2"Вч"§W7BF†Rf–ЖRv†VвF†W&R—2жтч6—F–цва¤wV&зFVSўжчF‡&чrв7WBFт6ІF†R&WGW&в—2F†RgVЖВЖVжwF‚а ў222Fц7VЦVзBWfVзG0 ¤'6W"—2вWfVзB&цGV6W"ВжWfW"6чW&6Rв—BVЦ—G2F†W6Rж@¦¶жчw2жчF†–жr&чWB¶W—3ІцжR6†&VBfЖGFVжW"чvз2¶Wђ¦6цз7G'V7F–цвВ'&’6чVзF–жrжBЖц6F–цвfч&ЦGF–жrа Ґv—F†чWBF†B7Ж—BF†R¶W’'VЖW2vчVЖBЖ—fR–вWfW'’'6W"ж@§vчVЖBG&–gB'BВv†–6‚—2F†R&WWF—F–цвF†—2&ц¦V7BW†—7G2Fр§&VЦчfRТЖ–VBFт—G2чvв–зFW&жЗ2а ¦жЦV—2F†RЦVЦ&W"жЦR–з6–FRF&ЖRжBеTДВ–з6–FRв'&’А§v†W&Rч6—F–цв—2F†RжЦRа ¦0¤4eф’6—¦UчB6eч6–жµц¶W•цЖ–Ц—B†6цз7B6eцFц5ч6–жІўчWB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eч6–жµц¶W•цЖ–Ц—F†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24ГC#B’а Ґv†B&VFW"Ц’'V–ЖB¶W’цcўF†R6–жІw2¶W•цЖ–Ц—Bv†Vв—B&V6†W0§F†BЦVЦ&W"жBЖVжG2vч&·76RВчF†W'v—6R4eфґU•фФ‚Та ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6–жµцw&чr†6цз7B6eцFц5ч6–жІўчWBВ6†"ўў'VbВ6—¦UчBў6В6—¦UчB¶VWВ6—¦UчBжVVB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eч6–жµцw&чv†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24ГC32’а Ґ&ццТfч"жVVF'—FW2–в¦'VbВv†–6‚†цЖG26жBv†ч6Rf—'7B¶VW ў'—FW27F“ўv†Vв—B—26†ч'BВ&Жц6ІцbGv–6RF†R6—¦R†ч"жVVFВ–`ўЦч&R’g&цТ&W6W'fUчvч&ІВF†R¶WB'—FW26ч–VBв4eфdЕ4RВv—F‚¦'Vbж@¦62F†W’vW&RВv†VвF†R6–жІЖVжG2жтvч&·76Rч"—2чWBцb—Bа ў2226цFV70 ¦0¤4eф’6цз7B6eц6цFV2ў6eц6цFV5ц'•цжЦR†6цз7B6†"ўжЦR“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ц'•цжЦV†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24ГCr’а ¤6цЧ–ЖVBЦ–в6цFV72цжЗ’веTДВv†VвF†Rfч&ЦBW†—7G2'WBF†—2'V–Ж@¦ЖVgB—BчWBВv†–6‚F†R6ЖЖW"ЧW7B&Wч'B&F†W"F†в–vжч&Sў¦6цжf–wW&F–цв7—7FVТv†ч6RW'ч6R—2W‡Ж–ж–жrv†W&RfЗVW26цЦP¦g&цТЧW7BжчB†fR'V–ЖBчF–цвF†BЦ¶W2f–ЖR–зf—6–&ЖRа¤wV&зFVSўжчF‡&чrвеTДВfч"жЦRv—F‚жт6цЧ–ЖVBЦ–в6цFV2а ¦0¤4eф’6цз7B6eц6цFV2ў6eц6цFV5ц'•чF‚†6цз7B6†"ўF‚“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ц'•чF††Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г#r’а ¤wV&зFVSўжчF‡&чrвеTДВfч"F‚жт6цЧ–ЖVBЦ–в6цFV26Ж–Ч2а ¦0¤4eф’6цз7B6eц6цFV2ў6eц6цFV5цЦцжr†6цз7B6eц6цFV2ў6цз7BўЖ—7BВ6—¦UчBвВ6цз7B6†"ўжЦRВ6цз7B6†"ўF‚“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5цЦцжv†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г##"’а ¤Ццжr6ЖЖW"w26цFV72†6eц'V–ЖFW%ц6цFV2“ўF†RцжR6ЖЖVBжЦV §v†Vв—B—2жчBеTДВВVЗ6RF†RцжRv†ч6RW‡FVз6–цз2ЦF6‚F†°¤еTДВfч"жцжRвF†R'V–ЗBЦ–в6цFV72&RжчBЖцц¶VBBа¤wV&зFVSўжчF‡&чrвеTДВfч"жцжRа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eц6цFV5цFV6цFR†6цз7B6eц6цFV2ў2В6цз7B6eц&Жц"ў–вВ6цз7B6eцFц5ч6–жІўчWBВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5цFV6цFV†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г#s’’а Ґ&VG2–жF‡&чVv‚6ў—G2FV6цFUч6VЖbv†Vв—G26—¦R&V6†W2F†@¦ЦVЦ&W"жB—B—26WBВVЗ6R—G2FV6цFRвfЗ6Rv—F‚W'&6WBv†Vв—@§&VgW6W2F†R'—FW2Вч"†2жV—F†W"вFW‡B6цFV2F†BFцW2жчBFV6Ж&P¦—G2чvвVж6цF–жr„4eф4фDT5х4TДeфTд4фDTB’&VG2цжЗ’'—FW2F†B&PҐUDbУѓў6eцVж6цF–жuц6†V6ІЖцц·2f—'7BВжB&VgW6W2F†R&W7Bv—F‚F†V— §Ж6RвѓгSІF†R6†V6Іг‚ВBУ‚ђ¤wV&зFVSў&6–2в–ж—2жчB6†жvVCІчWFЦ’†fR&VVвv—fVвF†RWfVзG2&Vfч&P§F†R&VgW6Ва ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eц6цFV5ц6еч&VB†6цз7B6eц6цFV2ў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ц6еч&VF†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г#Sr’а Ґv†WF†W"6&VG3ў4eф4фDT5х$TBжBFV6цFW"цbV—F†W"¶–жBвѓгRђ¤wV&зFVSў7G&цжrвW&R6†V6іІ—B6†жvW2жчF†–жrа ¦0¤4eф’6цз7B6†"ў6eцfч&ЦEццeчF‚†6цз7B6†"ўF‚“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfч&ЦEццeчF††Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г33’’а ¤жЦW2fч&ЦBF†—2Ж–'&'’¶жчw2&чWBv†WF†W"ч"жчB—Bv0¦6цЧ–ЖVB–вВ6тF†RW'&ч"6в6’v†–6‚чF–цвFтGW&вцва¤wV&зFVSўжчF‡&чrа ¦0¤4eф’6цз7B6†"ў6eцfч&ЦEцчF–цв†6цз7B6†"ўfч&ЦB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfч&ЦEцчF–цж†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г3“r’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eфU…U$”ФTеDВѓ"В’6цз7B6†"ў6eцfч&ЦEцB‡6—¦UчB’“°¦  ¤W‡W&–ЦVзFВ6–ж6R"гўчWG6–FRF†Rз‚&цЦ—6RVзF–ВF†RжW‡BЦ–жч"&VЖV6RЦ¶W2—B&цЦ—6VBч"&VЦчfW2—Bа ¤–ЧЖVЦVзFF–цгў¶6eцfч&ЦEцF†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г3SB’а ҐF†RжЦRцbF†R’ЧF‚fч&ЦBцbF†RF&ЖRВ–вF&ЖRч&FW"Вч"еTДВ7@§F†RVжCўWfW'’fч&ЦBF†—2Ж–'&'’¶жчw2&чWBВv†WF†W"ч"жчBF†—0¦'V–ЖB6цЧ–ЖVB—G26цFV2†6eц6цFV5цBЖ—7G2F†R'V–ЗBцжW2’вF†RцжP¦Ж—7BF†RFццЗ2F†B&–зBч"FW7BWfW'’fч&ЦB'VвF‡&чVv‚вѓ"гђ¤wV&зFVSўжчF‡&чrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eцfч&ЦEц†цЖG2†6цз7B6†"ўfч&ЦBВVз6–vжVBў†цЖG2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfч&ЦEц†цЖG6†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г3c2’а ¤4eхE%TRжB¦†цЖG2F†R&—G2цbF†Rfч&ЦB6ЖЖVBfч&ЦFВv†WF†W ¦ч"жчBF†—2'V–ЖB†2—G26цFV3І4eфdЕ4RВ¦†цЖG2VзFчV6†VBВfч"¦fч&ЦBF†—2Ж–'&'’†2жтw&—FW"fч"‡†ЦВВ&чW'F–W2’жBfч"¦жЦR—BFцW2жчB¶жчrвѓг‚ђ¤wV&зFVSў7G&цжrв†цЖG6—2w&—GFVвцжЗ’цв7V66W72а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eцfч&ЦEцЖ–Ц—G2†6цз7B6†"ўfч&ЦBВ6—¦UчBўЦ…чF‚В6—¦UчBўЦ…цFWF‚“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfч&ЦEцЖ–Ц—G6†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г3ѓ’а ¤4eхE%TRжBF†RЖ–Ц—G2цbF†R&VFW"цbF†Rfч&ЦB6ЖЖVBfч&ЦF ¦Ц…чF‚F†RЖцжvW7B¦ц–жVBF‚цbжЦW2†FчG26чVзFVB’FтF&ЖRАў'&’ч"fЗVRF†BF†Rfч&ЦB&чF‚w&—FW2жB&VG2&6ІВЖVжwFЂўF†R&VFW"жBF†Rw&—FW"&чF‚F¶RжBжчBF†Rf—'7BцжR&VgW6V@ў…DфФВw2&VFW"§VFvW2†VFW"жBFчGFVB¶W’цbЖ–жR2F†RцжPў¦ц–жVBF‚“І‡6—¦UчB’Уv†VвF†W&R—2жцжSІж@¦Ц…цFWF‚F†RЦч7BF&ЖW2жB'&—2цжR–з6–FRжчF†W"&VЖчrF†PўFц7VЦVзB—B66WG2‚‡6—¦UчB’Уfч"жцжSІfч"fч&ЦBv—F‚жрўжW7F–жr’вfч&ЦBжWfW"w&—FW2v†B—G2чvв&VFW"&VgW6W2В6тF†Pў6цзfW'FW"ЖVfW2чWBF&ЖR7BF†W6Rв4eфdЕ4RВ&чF‚VзFчV6†VBВfч ўжЦRF†—2Ж–'&'’FцW2жчB¶жчrвѓг‚ђўwV&зFVSў7G&цжrв&чF‚чWGWG2&Rw&—GFVвцжЗ’цв7V66W72а ¦0¤4eф’6—¦UчB6eц6цFV5ц6чVзB‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ц6чVзF†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Гcb’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’6цз7B6eц6цFV2ў6eц6цFV5цB‡6—¦UчB’“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5цF†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24ГsB’а ¤wV&зFVSўжчF‡&чrвеTДВ7BF†RЖ7B6цFV2а ¦0¤4eф’6—¦UчB6eц6цFV5ч6VЖV7B‡Vз6–vжVBЖЕццbВVз6–vжVBжцжUццbВ6цз7B6eц6цFV2ўўчWBВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ч6VЖV7F†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Гs‚’а ҐF†R'V–ЗBЦ–в6цFV72v†ч6R62†цЖBWfW'’&—BцbЖЕццfжBжцжRц`¦жцжUццfВ–в&Vv—7G'’ч&FW#ўBЦч7B6цbF†VТ&Rw&—GFVвFр¦чWF„еTДВv†Vв6—2’ВжBF†RзVЦ&W"F†BЦF6‚–вЖВ—0§&WGW&жVBВ2F†R6—¦R6eч&Wч'BжVVG2—2вѓгRђ¤wV&зFVSўжчF‡&чrвBЦч7B6&Rw&—GFVгІF†R&WGW&в—2F†RзVЦ&W"F†BЦF6‚а ¦0¤4eф’6—¦UчB6eц6цFV5ц¶–жB†6цз7B6eц6цFV2ў2В6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ц¶–жF†Ж–"ч6W&–Ж—¦Rч7&2ц6цFV2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цFV2ж24Г‚’а Ґv†B¶–жBцbfч&ЦB6—2В2FW‡Bfч"W'6цвВ6цЦЦЧ6W&FVB–а§F†—2ч&FW#ў'FW‡B"ч"&&–ж'’#І'6VЖbЦFW67&–&–жr"ч"'66†VЦЦ&чVжB#°ў'G—VB"ч"'VзG—VB#І&'&—2"В&'&—2цbfЗVW2"ч"&жт'&—2#°ў'&VBжBw&—GFVв"В'&VB"ч"'w&—GFVв"‚&жV—F†W"&VBжч"w&—GFVв ¦fч"6цFV2F†BFцW2жV—F†W"’в&WGW&з2F†RЖVжwF‚жVVFVBВ0§6з&–зFbFцW3ІеTДВ6цFV2v—fW2жBвVЧG’7G&–жrвѓгRђ¤wV&зFVSўжчF‡&чrв7WBFт6ІF†R&WGW&в—2F†RЖVжwF‚жVVFVBа ў222FrВЖVжwF‚ВfЗVRВ'’Ж–чWBF†R&цw&Тv—fW2„BУ“2ђ ҐDЕb†2жтцжR7FжF&BВ6т—B—26цFV2F†R&цw&ТЦ¶W3ўF†P¦Ж–чWB6—2†чrv–FRFrжBЖVжwF‚&RжB–вv†–6‚'—FP¦ч&FW"В†чrF†RFц7VЦVзBVжG2ВжBv†BV6‚Fr—2Т—G2¶W’В—G0§G—RВжBfч"жW7FVBцжRF†RFw2–з6–FR—BвV6‚fЗVR—2Ж6V@¦–вW‡Ж–в‚’2"fЗC¶f–ЖSвВ'—FRfЗC¶гв"ВвF†Rцfg6WBцb—G2FrвFp§F†RЖ–чWBFцW2жчBжЦR—2&VgW6VBVжЖW72F†RЖ–чWB6—2Fт6¶— ¦ч"¶VW—Bв&VBцжЗ“ўw&—F–жr&6І¶VW2v†BЖ–чWB6¶—2Вж@¦—2vfRbw2а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFЗeц6цFV5ч6—¦VB†6eц6цFV2ўчWBВ6—¦UчBчWEч6—¦RВ6цз7B6eчFЗeцЖ–чWBўЖ–чWBВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчFЗeц6цFV5ч6—¦VF†Ж–"ч6W&–Ж—¦Rч7&2чFЗbж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2чFЗbж24Г“B’а ¤6цFV2F†B&VG2Ж–чWFВЦFR–вчWFўF†R&цw&Тчvз2чWFА§F†RЖ–чWBВжBWfW'’F&ЖRжB¶W’—Bц–зG2FтВжBV6‚ЧW7@¦чWFЖ—fRWfW'’6цжf–wW&F–цвF†B&VG2v—F‚F†R6цFV2Т2з’6цFV0¦v—fVвFт6eц'V–ЖFW%ц6цFV2ЧW7CІ7FF–6цжR—2F†RW7VВv’аҐF†RЖ–чWB—26†V6¶VBv†цЖR†W&RВжBfЗ6Rv—F‚W'&6W@ў„4eфUфDTd”д•D”фвВF†RЖ–чWBw2жЦR26чW&6R’жЦW2F†Rf—'7@¦Ц—7F¶SІчWFF†Vв&VG2жчF†–жrвF†R6цFV2—2жЦVBF†RЖ–чWBw0¦жЦRВF¶W2—G2W‡FVз6–цз2В&VG2цжЗ’ВжB—2жWfW"6†ч6Vвg&цР¦6цзFVзB„4eф4фDT5фдФTEффдЕ’’вцfb–в'V–ЖBv—F†чWB4eхt•D…хDЕbА¦жB6—26твѓгRђ¤wV&зFVSў7G&цжrвчWF—2F†R6ЖЖW"w2чWGWBжB&VG2жчF†–жrgFW"&VgW6Г°¦жчF†–жrVЗ6R—2FчV6†VBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eц6цFV5ц6цЧч6Uч6—¦VB†6eц6цFV2ўчWBВ6—¦UчBчWEч6—¦RВ6цз7B6eц6цЧч6Rў7V2В6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5ц6цЧч6Uч6—¦VF†Ж–"ч6W&–Ж—¦Rч7&2ц6цЧч6Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2ц6цЧч6Rж24Г#3’’а ¤Ц¶RжЦVBВ&VBЦцжЗ’6цFV2–вF†R&цw&Тw27Fч&vRв¶VWчWBВ7V2А§F†R&6RВF†RжЦRжB&чF‚6цзFW‡G2Ж—fRv†–ЖRз’6цжf–wW&F–цвW6W0§F†R6цFV2в&W—"ЖVжG2—G2'—FW2VзF–ВFV6цF–жr&WGW&з2вf–ЗFW ¦f–ЖЗ2F†RfчW"Fц7VЦVзB6ЖЖ&6·2цbWжBfч'v&G2WfVзG2FтFчvва¤'V–ЖBv—F†чWB4eхt•D…ф4фХх4R&VgW6W2v—F‚4eфUф4$”Д•E’а¤wV&зFVSў7G&цжrвчWF—2F†R6ЖЖW"w2чWGWBжB&VG2жчF†–жrgFW"&VgW6Г°¦жчF†–жrVЗ6R—2FчV6†VBа ў222F†Rfч&ЦBg&цТF†RжЦRВF†VвF†R6цзFVзB„BУs2ђ Ґ6WfW&В6–ЧЖR7G&FVv–W2–вGW&вВF†Rf—'7BF†Bз7vW'2FV6–F–жrВж@¦V6‚6—2v‡’—BF–CўF†Rfч&ЦB&цw&ТжЦW3ІF†RжЦRw2W‡FVз6–цг°¦жBВv†VвF†RжЦRv—fW2жцжRВF†R6цзFVзBвF†R6цзFVзB—2жWfW"F¶Vа¦цвwVW72BfWr'—FW3ўЖццІBF†Rf—'7B'—FW2цжЗ’ч&FW'2F†P¦6жF–FFW2ВжBF†RFV6—6–цв—2'’&VF–жrТV6‚6цFV2&VG2F†R'—FW0¦–зFт6–жІF†B¶VW2†6‚цbF†RWfVзG2ВжBцжRF†B66WG2F†VР¦жB––VЖG2BЖV7BцжR¶W–VBfЗVR—26жF–FFRв7G&–7Bfч&Ц@ў‡F†R'V–ЖFW"w2чvвВ4$х"ВҐ4фвВҐ4фгRВDфФВВ„ФВ’—2F¶VвBцж6SІЖцч6P¦цжR…”ФВВ”д’’цжЗ’v†VвжтчF†W"Жцч6Rfч&ЦB&VG2F†R'—FW2–зFр¦F–ffW&VзBWfVзG2ВVЗ6RF†R'—FW2&R&VgW6VB2Ц&–wVчW2в&чW'F–W2А§v†ч6Rw&ЦЦ"66WG2жV&З’з’FW‡BВ—2жWfW"6†ч6Vвg&цТ6цзFVзBа ¦0¤4eф’6цз7B6eц6цFV2ў6eц6цFV5цFWFV7B†6цз7B6eц6цFV2ў6цз7BўчvвВ6—¦UчBвВ6цз7B6eц&Жц"ў–вВ6цз7B6†"ўжЦRВ6eц&Vжў"В6eцFWFV7BўчWB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц6цFV5цFWFV7F†Ж–"ч6W&–Ж—¦Rч7&2цFWFV7Bж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2цFWFV7Bж24Г#C"’а ҐF†R6цFV2fч"–жВч"еTДВвчvж†вцbF†VТ’&R'V–ЖFW"w2чvа¦6цFV72ВЖцц¶VBBf—'7BВ2fч"W‡FVз6–цз3ІжЦVВv†VвжчBеTДВВ—2¦f–ЖRжЦRFтF¶RF†RW‡FVз6–цвw2fч&ЦBg&цТТF†Bfч&ЦB—2&WGW&жV@¦2—B7FжG2Вv—F†чWB&VF–жrВ6тжтFц7VЦVзB&VB&Vfч&R—2&V@¦F–ffW&VзFЗ“Іv—F‚жтжЦRВч"жцжRv†ч6RW‡FVз6–цв6цFV26Ж–Ч2ВF†P¦6цзFVзBFV6–FW2в&—2F†RG&–В&VFW'2rvч&І76RВжB—2жч@§&W6WCў72цжRF†B6в&RF‡&чvвv’†6eц&Жц%ц&Vж’Вч"еTДВfч"цжP¦ЦFRжB&VЖV6VB–з6–FRF†R6ЖВвчWFВv†VвжчBеTДВВ6—2†чrF†P¦з7vW"v2&V6†VBа¤wV&зFVSў&6–2в&Вv†VвЖVзBВ¶VW2v†BF†RG&–В&VFW'2FццІжB7F—2fЖ–C°¦жчF†–жrЖV·2а ў226eч6W&–Ж—¦UчfW'6–цвжЂ ¦6eч6W&–Ж—¦UчfW'6–цвж‚ТF†R6W&–Ж—¦F–цвЖ–'&'’w2fW'6–цв„BУ“’а ¦6цжf–vfч&vUч6W&–Ж—¦R—2ЦFRцbF†R†VFW'26eчч'Bж‚В6eцW'&ч"ж‚А¦6eцзVЦW&–2ж‚В6eчfЗVRж‚В6eцЖЖц2ж‚В6eчЖFfч&Хцf–ЖRж‚В6eч6W&–Ж—¦RжЂ¦жBF†—2цжRв—BFцW2жчB–ж6ЗVFR6eчfW'6–цвж‚Вv†–6‚FV6Ж&W2v†BF†—0¦Ж–'&'’FцW2жчBFVf–жRа ¦0¤4eф’6цз7B6†"ў6eч6W&–Ж—¦UчfW'6–цв‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6W&–Ж—¦UчfW'6–цж†Ж–"ч6W&–Ж—¦Rч7&2чfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2чfW'6–цвж24ГR’а ҐF†RfW'6–цвF†R6W&–Ж—¦F–цвЖ–'&'’v26цЧ–ЖVB3ў#гrг"ВжBF†P§6ЦR2цжRзVЦ&W"вѓгrђ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’–зB6eч6W&–Ж—¦UчfW'6–цецзVЦ&W"‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6W&–Ж—¦UчfW'6–цецзVЦ&W&†Ж–"ч6W&–Ж—¦Rч7&2чfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ч6W&–Ж—¦Rч7&2чfW'6–цвж24Г#’а ¤wV&зFVSўжчF‡&чrа ў226eч6чW&6RжЂ ¦6eч6чW&6Rж‚Т6чW&6W2а ¤6чW&6R&цGV6W26жF–FFW2в—BFцW2жчB&W6цЗfRз—F†–жrжB—@¦FцW2жчB¶жчrv†BчF†W"6чW&6W2W†—7CІ&V6VFVж6R—2&жІ—B—0¦v—fVвВжBF†R¶W’76RFцW2F†R&W7BвF†B—2v†BЖWG26чW&6P¦&RFW7FVB–в—6цЖF–цвВжB—B—2v‡’F†R&W6цЗfW"†2жтW"Ч6чW&6P§7V6–В66W2–в—Bа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцЖцB†6цз7B6eч6чW&6Rў2В6eц¶W—76Rў·2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцЖцF†Ж–"ц6цжf–rч7&2ч6чW&6W2цЦVЦч'’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цЦVЦч'’ж24Гѓ’’а ¤wV&зFVSў&6–2вF†R¶W’76R7F—2fЖ–BжBЦ’†цЖB6цЦRцbF†R6чW&6Rw2¶W—3°§F†R6ЖЖW"G&ч2—BвF†R&V6цв—2F†R6чW&6Rw2чvв†6eч6чW&6Uцf–ЖUцW'&ч"жB—G0¦¶–в’ч"F†R¶W’76Rw2&VgW6ВвеTДВч"Vжf–ЖЖVB6чW&6RВч"еTДВ¶W’76RА¦f–З2жBFG2жчF†–жrа ¦0¤4eф’fц–B6eч6чW&6UцFW7G&ч’†6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцFW7G&ч–†Ж–"ц6цжf–rч7&2ч6чW&6W2цЦVЦч'’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цЦVЦч'’ж24Г“b’а ¤wV&зFVSўжчF‡&чrвеTДВч"Vжf–ЖЖVB6чW&6R—266WFVCІжт6чW&6Rчvз2ЦVЦч'’А¦—G27FFR—2F†R6ЖЖW"w2а ў222f–WrчfW"F†R6чW&6W0 ¤FVf–жVB†W&R&F†W"F†вv—F‚F†RF–vжч7F–72F†B6цз7VЦR—Cў—B—0¦f–WrчfW"6чW&6W2ВжB†f–жr—B–в6eцW‡Ж–вж‚ЦVзBF†R6ч&P¦6чVЖBжчBжЦR6чW&6Rv—F†чWB–ж6ЗVF–жrF†RFчЖ–W"вF†RЗђ§72жVVG2W†7FЗ’F†BFт&W6цЗfRW"Ч&ЦWFW"цЖ–7’Вv†–6‚—0§v†BЦFRF†RЦ—7Ж6VЦVзBf—6–&ЖRа ў222ЦVЦч'’6чW&6P ¤W‡Ж–6—B—'2вЗ6т6W'fW22F†RFVfVЗG26чW&6SўFVfVЗB—2§fЗVRg&цТF†RЖчvW7BЧ&V6VFVж6R6чW&6RВжчB6W&FRЦV6†ж—6Та ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцЦVЦч'’†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6eч—"ў—'2В6—¦UчB6чVзB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцЦVЦч'–†Ж–"ц6цжf–rч7&2ч6чW&6W2цЦVЦч'’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цЦVЦч'’ж24Гs’а ¤wV&зFVSў7G&цжrвеTДВ6ч"—'6f–З2v—F‚62—Bv3ІF†R—'2&P¦&ч'&чvVBа ў222Vзf—&цжЦVзB6чW&6P ҐF†RVзf—&цжЦVзB—276VB–в&F†W"F†вF¶Vвg&цТvЖц&ВА¦&V6W6R3ѓ’†2жтч'F&ЖRVзf—&цвжB&V6W6R6чW&6RF†B6в&P¦†жFVBf¶RVзf—&цжЦVзB6в&RFW7FVB&чW&З’а ¤¶W’FW&—fF–цвВv—F‚жтFVf–ж—F–цз2&W6VзC  ўХ”х4U%dU%ххх%BУв6W'fW"зч'@ўХ”хDЕ5фФ”ехdU%4”фвУвFЗ5цЦ–ечfW'6–ца ¤FчV&ЖRVжFW'66ч&R—2F†R6W&Fч#І6–жvЖRVжFW'66ч&R—2¦Ж—FW&ВVжFW'66ч&R–вF†R¶W’вF†Rц'f–чW2ЗFW&жF—fRВЦ–жr§6–жvЖRVжFW'66ч&RFтFчBВ6жжчB&R&WfW'6VCўХ”фф%ф26чVЖB&P¦ж"ж2Вж%ц2Вц"ж2ч"ц%ц2ВжB–6¶–жrцжR6–ЖVзFЗ’—2W†7FЗђ§F†R¶–жBцbwVW72F†—2Ж–'&'’W†—7G2Fтfц–BвддUB&V6†VBF†P§6ЦR6цж6ЗW6–цвжBW6W2F†R6ЦRW66Rа Ґf&–&ЖW2F†BFтжчB6''’F†R&Vf—‚Вч"F†BFW&—fRв–зfЖ–@¦¶W’В&R6¶—VB&F†W"F†вwVW76VBBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцVзb†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ў&Vf—‚В6†"ў6цз7BўVзf—&цжЦVзB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцVзf†Ж–"ц6цжf–rч7&2ч6чW&6W2цVзbж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цVзbж24Гsr’а ¤wV&зFVSў7G&цжrвеTДВ6f–З2v—F‚62—Bv3ІF†R&Vf—‚жBF†P¦Vзf—&цжЦVзB&R&ч'&чvVBа ¦0¤4eф’6†"ў6цз7Bў6eцVзf—&цв‡fц–B“Ітў6eчЖFfч&ХцVзf—&цвВ¶WBfч"6ЖЖW'2ўр¦  ¤–ЧЖVЦVзFF–цгў¶6eцVзf—&цж†Ж–"ц6цжf–rч7&2ч6чW&6W2ц6цЧBж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2ц6цЧBж24Г#B’а ҐF†RЖFfч&ТVзf—&цжЦVзBВч"еTДВv†W&RжцжR—2&V6†&ЖRа¤wV&зFVSўжчF‡&чrвеTДВv†W&RжтVзf—&цжЦVзB—2&V6†&ЖRа ¦0¤4eф’6—¦UчB6eцVзeц¶W’†6цз7B6†"ў&Vf—‚В6цз7B6†"ўf"В6—¦UчBf&ЖVвВ6†"ўчWBВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцVзeц¶W–†Ж–"ц6цжf–rч7&2ч6чW&6W2цVзbж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цVзbж24Г“’’а ¤W‡ч6VBfч"FW7F–жsўFW&—fR6жцж–6В¶W’g&цТf&–&ЖRжЦRаҐ&WGW&з2F†RЖVжwF‚w&—GFVвВч"v†VвF†RжЦRFцW2жчB&VЖцжrFр§F†—2&Vf—‚ч"FцW2жчBFW&—fRfЖ–B¶W’а¤wV&зFVSўжчF‡&чrвfч"жЦRF†BFцW2жчB&VЖцжrFтF†R&Vf—‚ВFW&—fW2жр§fЖ–B¶W’ч"FцW2жчBf—B6ІчWF—2F†R6ЖЖW"w2а ў2226цЦЦжBЖ–жR6чW&6P ¤66WFVBfч&Ч3  ўТЧ6W'fW"зч'CУѓѓfЗVPўТЧFЗ2жVж&ЖVB&ццВG'VPўТТ7Fч'6–жp ҐF†R6W&FRfч&Т"ТЦ¶W’fЗVR"—2FVЖ–&W&FVЗ’'6VзBBF–W"ў—@¦6жжчB&R'6VB6ч'&V7FЗ’v—F†чWB¶жчv–жrv†–6‚чF–цз2F¶P§fЗVW2ВжB'6W"F†BwVW76W2VG2ч6—F–цжВ&wVЦVзG2в—@¦&V6цЦW2f–Ж&ЖRBF–W"Вv†W&RFVf–ж—F–цз26’а ¤¶W—2&Rw&—GFVвv—F‚FчG2ВжчBF6†W2в6цЦЦжBЖ–жR6в6''’¦FчBВ6тF†W&R—2жт&V6цвFт–зG&цGV6RвЦ&–wVчW2W66RF†Rvђ§F†RVзf—&цжЦVзBжVVG2цжRа ¤&wVЦVзG2F†B&RжчBчF–цз2&R–vжч&VCўF†W’&RF†R&цw&Тw0§ч6—F–цжВ&wVЦVзG2ВжчB6цжf–wW&F–цва ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uц6Ж’†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ–зB&v2В6†"ў6цз7Bў&wb“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uц6Ж–†Ж–"ц6цжf–rч7&2ч6чW&6W2ц6Ж’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2ц6Ж’ж24Г“‚’а ¤wV&зFVSў7G&цжrвеTДВ6f–З2v—F‚62—Bv3І&wb—2&ч'&чvVBа ў222f–ЖR6чW&6P Ґ&VG2'—FW2В–6·2F†R6цFV2ТF†Rfч&ЦBжЦVBВVЗ6RF†RW‡FVз6–цвw2А¦VЗ6RF†R6цзFVзBw2„BУs2’ТжB†жG2F†RWfVзG2FтF†RfЖGFVжW"в—@§'6W2жчF†–жr—G6VЖbа ¤fч&ЦBF†B—2жчB6цЧ–ЖVB–вf–З2ЖчVFЗ’жBжЦW2F†RчF–ца§FтGW&вцвв6–ЖVзFЗ’6¶—–жrF†Rf–ЖRvчVЖB&RF†RцжRF†–жr¦Ж–'&'’&чWB&чfVжж6RЧW7BжWfW"Fта ¦0¤4eф’6—¦UчB6f•цчЖ6W2†6eц&Vжў"В6eцчЖFfч&ТЖFfч&ТВ6†"ў6цз7BўVзf—&цжЦVзBВ6цз7B6†"ўжЦRВ6цз7B6†"ўfч&ЦBВ6цз7B6†"ў&цf–ЖRВ6eцчЖ6RўчWBВ6—¦UчB6“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6f•цчЖ6W6†Ж–"ц6цжf–rч7&2ч6чW&6W2цf–ЖW2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цf–ЖW2ж24Г#ѓb’а Ґw&—FW2BЦч7B6ѓгТ4eфхД4U5фФ‚’Ж6W2–зFтчWFВ–вF†Rч&FW §F†W’&RFFVBВF†V—"7G&–жw2–в&І&WGW&з2†чrЦз’Вч"‡6—¦UчB’Уfч ¦жт&ццТВ6ЦЖЖW"6ч"F‚7B4eхD…фФ‚в&цf–ЖV„еTДВfч ¦жцжR’FG2F†R&цf–ЖRf–ЖW2в&VG2жчF†–жr'WBVзf—&цжЦVзFа¤wV&зFVSў&6–2в&VgW6ВЖVfW2чWFVз7V6–f–VBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6f•ц'V–ЖFW%ццf–ЖW2‡7G'V7B6eц'V–ЖFW"ў"В6цз7B6†"ўжЦRВ6цз7B6†"ўfч&ЦBВ6eцчЖFfч&ТЖFfч&ТВ6†"ў6цз7BўVзf—&цжЦVзB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6f•ц'V–ЖFW%ццf–ЖW6†Ж–"ц6цжf–rч7&2ц6ч&Rц6цжf–rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&Rц6цжf–rж24ГC’’а ¦6eц'V–ЖFW%ццf–ЖW2цвжЦVBЖFfч&ТжBVзf—&цжЦVзBа¤wV&зFVSў&6–2в26eц'V–ЖFW%ццf–ЖW2а ¦0¤4eф’–зB6f•цч&цf–ЖR†–зB&v2В6†"ў6цз7Bў&wbВ6†"ў6цз7BўVзf—&цжЦVзBВ6цз7B6†"ў&Vf—‚В6†"ўчWBВ6—¦UчB6“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6f•цч&цf–ЖV†Ж–"ц6цжf–rч7&2ч6чW&6W2цf–ЖW2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2цf–ЖW2ж24Г3“’а ҐF†R&цf–ЖR&цw&Тv27F'FVBv—F‚„BУ#“ўТЧ&цf–ЖSФдФVч ¦ТЧ&цf–ЖRдФV–в&weівеТWFтТЦ‡F†RЖ7Bv–з2ВвVЧG’дФR—0ў&жт&цf–ЖR"жBVжG2F†R6V&6‚’ВVЗ6RfЗC·&Vf—ѓе$фd”ДVцbVзf—&цжЦVзFа¤жЦR—2Fт3"'—FW2цbЖWGFW'2ВF–v—G2ВцжBЦв&WGW&з2v—F‚F†P¦жЦR–вчWFВfч"жцжRВУfч"FW‡BF†B—2жтжЦR†7WBFтf—B–а¦чWF’в6—2F†R&ццТцbчWFІf–жG2жчF†–жrа¤wV&зFVSў&6–2в&VG2цжЗ’—G2&wVЦVзG3ІчWF—2w&—GFVвцжЗ’v†Vв6 ¦—2&чfRа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eцf–ЖUч&VEч7F&ЖR†6eц&Жц"ў"В6eц&Vжў"В6цз7B6†"ўF‚ВVз6–vжVBGFVЧG2Вfц–B‚¦&WGvVVв’‡fц–BўW6W"’Вfц–BўW6W"В6eцW'&ч"ўW'"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eцf–ЖUч&VEч7F&ЖV†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24ГS’’а ¦6eц&Жц%цf–ЖRВ'WBF†Rf–ЖR—27FЧVB&Vfч&RжBgFW"F†R&VBжB&V@¦v–вv†VвF†R7FЧЦчfVB†ЧF–ЦRВ6—¦Rч"&W6Vж6R’ВWFтGFVЧG6 §&VG2–вЖВѓ&VG222ВF†RFVfVЗB“І4eфUх4хU$4R"rW2r6†жvVBv†–ЖP¦—Bv2&VB"v†VвЖВцbF†VТ6r—BЦчfRв&WGvVVв‡W6W"–Вv†VвжчBеTДВА¦—26ЖЖVBgFW"V6‚7FЧжB&Vfч&RF†R&VCўfч"F†RFW7BВv†–6Ђ¦6†жvW2F†Rf–ЖRF†W&Rвf–ЖRF†B6жжчB&RчVжVBf–З20¦6eц&Жц%цf–ЖRw2FцW2Вv—F‚жт&WG'’†в'6VзBf–ЖR—2жчBf–ЖR&V–жp§w&—GFVв’а ¦0¤4eф’6—¦UчB6eч6чW&6Uцf–ЖUч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖUч7FFUч6—¦V†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24Гcѓb’а ¤wV&зFVSўжчF‡&чrв6цз7FзBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uцf–ЖR†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚В6цз7B6†"ўfч&ЦBВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖV†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24ГSsB’а ¤wV&зFVSў7G&цжrвеTДВ6ВF†ч"7FFVВ7FFV6ЦЖЖW"F†вF†R7FFP§6—¦RВч"вVж6цF–жrF†R'V–ЖBFцW2жчB¶жчrf–З2v—F‚6жB7FFV2F†Wђ§vW&Rа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uцf–ЖUц6цFV2†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚В6цз7B7G'V7B6eц6цFV2ў6цFV2ВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖUц6цFV6†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24ГS“‚’а ҐF†R6ЦRВv—F‚F†R6цFV2†жFVBчfW"&F†W"F†вЖцц¶VBWўfч&Ц@§F†—2Ж–'&'’FцW2жчB†fRВw&—GFVвv–з7B6eцFц5ч6–жІТчfW ¦Ж–'–ЦВw2WfVзG2ВW‡Bw26ЖЖ&6·2Вз—F†–жrF†B7G&VЧ2вF†R6цFV0¦—2&ч'&чvVBжBЧW7BчWFЖ—fRF†R6цжf–wW&F–цва ¤W‡Ж–6—B&F†W"F†в&Vv—7FW&VBв&Vv—7G'’6цFR6чVЖBFBFтB'Vа§F–ЦRvчVЖB&RvЖц&ВЧWF&ЖR7FFRВv†–6‚F†—2Ж–'&'’†2жцжRцbА¦жBGvт'G2цbцжR&цw&Т&Vv—7FW&–жrF–ffW&VзB6цFV72VжFW"цжP¦жЦRvчVЖB&R6цжfЖ–7Bжц&цG’6чVЖB6VRа¤wV&зFVSў7G&цжrв26eч6чW&6Uцf–ЖSІ6цFV2F†B6жжчB&VBf–З2F†R6ЦRv’а ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6Uцf–ЖUцW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖUцW'&ч&†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24Гc“’а ҐF†R&V6цвf–ЖR6чW&6Rf–ЖVBВч"еTДВv†Vв—BF–BжчBв6чW&6W0§&WGW&вЖ–в&ццЖVв&V6W6RЦч7B6жжчBf–В–в–зFW&W7F–жrv—3°¦f–ЖR6вf–В–вFч¦VвВжBF†R6ЖЖW"жVVG2F†RFWF–Ва¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RВfч"6чW&6RцbжчF†W"¶–жBжBfч ¦цжRv†ч6RЖ7BЖцBF–BжчBf–Ва ¦0¤4eф’fц–B6eч6чW&6Uцf–ЖUц6цFV72†6eч6чW&6Rў2В6цз7B7G'V7B6eц6цFV2ў6цз7Bў6цFV72В6—¦UчBв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖUц6цFV76†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24ГcCB’а ¤&цw&Тw2чvв6цFV72fч"f–ЖRч"Fц7VЦVзBВЖцц¶VBB&Vfч&RF†P¦'V–ЗBЦ–вцжW2Вfч"F†RW‡FVз6–цвжBfч"F†R6цзFVзB„BУs2’вF†RЖ—7@¦—2&ч'&чvVBжBЧW7BчWFЖ—fRF†R6чW&6Rа¤wV&зFVSўжчF‡&чrвеTДВ6чW&6RВч"цжRцbжчF†W"¶–жBВ—2–vжч&VBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцFц7VЦVзB†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ў'—FW2В6—¦UчBвВ6цз7B6†"ўfч&ЦBВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцFц7VЦVзF†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24Гc’а ¤Fц7VЦVзBF†R&цw&Т†цЖG2–вЦVЦч'’В26чW&6SўF†R6ЦR&VF–жp¦2f–ЖRw2Вg&цТ'—FW6†вцbF†VТ’–з7FVBцbF‚вжЦV—2v†@¦Жц6F–цз2жBW‡Ж–в‚’6†чsІfч&ЦF—2жЦVBВч"еTДВfч"F†RжЦRw0¦W‡FVз6–цвжBF†VвF†R6цзFVзB„BУs2’вF†R'—FW2&R&ч'&чvVB†W&Rж@¦ЧW7BчWFЖ—fRF†R6чW&6SІ6eц'V–ЖFW%цFц7VЦVзB6ч–W2F†VТа¤wV&зFVSў7G&цжrв26eч6чW&6Uцf–ЖSІеTДВжЦVВч"еTДВ'—FW6v—F‚ж&чfPЈВf–З2F†R6ЦRv’а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцVзeцFц7VЦVзB†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўf&–&ЖRВ6цз7B6†"ўfч&ЦBВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцVзeцFц7VЦVзF†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24Гc#r’а ¤v†цЖRFц7VЦVзB–вцжRVзf—&цжЦVзBf&–&ЖRВ26чW&6R„BУs2’А¦чBЦ–вW"f&–&ЖSў—G2fЗVR—2&VB2Fц7VЦVзBВfч&ЦFжЦVBА¦ч"еTДВfч"F†R6цзFVзBFтFV6–FRВ2fч"6eч6чW&6UцFц7VЦVзBвЖцц¶VBW ¦–вF†RЖFfч&Тw2Vзf—&цжЦVзBBWfW'’ЖцBВ6т&VЖцB6VW2v†BF†P§f&–&ЖR†цЖG2F†VввжЦV—2F†R6чW&6Rw2„еTДГўF†Rf&–&ЖR“Іv†@¦W‡Ж–в‚’жBЖц6F–цз26†чr—2F†Rf&–&ЖRвF†Rf&–&ЖR—2&ч'&чvV@¦жBЧW7BчWFЖ—fRF†R6чW&6SІ6eц'V–ЖFW%цVзeцFц7VЦVзB6ч–W2—Bв§f&–&ЖRF†B—2жчB6WB—2вW'&ч"Вч"жчF†–жrv—F‚4eфхD”фдВа¤wV&зFVSў7G&цжrв26eч6чW&6UцFц7VЦVзCІеTДВч"VЧG’f&–&ЖRжЦRВч"цжP¦†цЖF–жrsТrВf–З2F†R6ЦRv’а ¦0¤4eф’6цз7B6†"ў6eч6чW&6Uцf–ЖUцfч&ЦB†6цз7B6eч6чW&6Rў2В6eцFWFV7Eц†чrў†чr“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖUцfч&ЦF†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24ГcSB’а ҐF†Rfч&ЦBf–ЖRч"Fц7VЦVзB6чW&6R&VBv—F‚B—G2Ж7BЖцBВ'ђ§F†R6цFV2w2жЦRВжB†чr—Bv26†ч6Vв„4eфDUDT5EфдФTBВфU…DTе4”фвч Ґф4феDTеCІ†чvЦ’&RеTДВ’веTДВ&Vfч&RЖцBВfч"6чW&6RF†B—0¦жV—F†W"ВжBv†Vвжтfч&ЦBv26†ч6VввЖцBF†Bf–ЖVB–вF†P¦6†ч6Vвfч&ЦB7F–ЖВжЦW2—Bа¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6Rч"цжRцbжчF†W"¶–жBВv—F‚¦†чvF†Vа¤4eфDUDT5EфдфдRа ¦0¤4eф’6цз7B6†"ў6eч6чW&6Uцf–ЖUцVж6цF–жr†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uцf–ЖUцVж6цF–жv†Ж–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцf–ЖRж24Гc“b’а ҐF†RVж6цF–жrF†RЖ7BЖцBцbf–ЖRВFц7VЦVзBч"Vзf—&цжЦVзBЦFц7VЦVз@§6чW&6R&VBВ'’—G26жцж–6ВжЦSў'WFbУ‚"В'WFbУfЖR"ч"'WFbУf&R ў†'—FRЦч&FW"Ц&І6–B6т’Вч"F†RцжRжЦVB–вF†RfЖw2В7V6‚0ў'v–жFчw2У#SB"веTДВ&Vfч&RЖцBжBfч"з’чF†W"¶–жBцb6чW&6Rаўѓг‚ВBУ‚ђ¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6Rч"цжRцbжчF†W"¶–жBа ¦0¤4eф’6—¦UчB6eч6чW&6UцFчFVзeч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцFчFVзeч7FFUч6—¦V†Ж–"ц6цжf–rч7&2ц'&–FvRцFчFVзbж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцFчFVзbж24Г3b’а ¤wV&зFVSўжчF‡&чrв6цз7FзBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцFчFVзb†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚В6цз7B6†"ў&Vf—‚ВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцFчFVзf†Ж–"ц6цжf–rч7&2ц'&–FvRцFчFVзbж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцFчFVзbж24ГC’а ¤wV&зFVSў7G&цжrвеTДВ6ВF†ч"7FFVВ7FFV6ЦЖЖW"F†вF†R7FFP§6—¦RВч"вVж6цF–жrF†R'V–ЖBFцW2жчB¶жчrf–З2v—F‚6жB7FFV2F†Wђ§vW&Rа ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6UцFчFVзeцW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцFчFVзeцW'&ч&†Ж–"ц6цжf–rч7&2ц'&–FvRцFчFVзbж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцFчFVзbж24Гc2’а ¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RВfч"6чW&6RцbжчF†W"¶–жBжBfч ¦цжRv†ч6RЖ7BЖцBF–BжчBf–Ва ў222G&чЦ–вF—&V7Fч'ђ ¦6цжbжB—2†чr7—7FVЦBВ7VFтВBжBFч¦VвчF†W'2ЖWB6¶vRF@¦6цжf–wW&F–цвv—F†чWBVF—F–жrf–ЖR—BFцW2жчBчvввf–ЖW2&R&V@¦–в'—FRч&FW"ВжBWfW'’цжR6†&W2F†R6чW&6Rw2&жІВ6тЦ&6P¦Жч6–жrFт“Ч6—FR—2&V6VFVж6R&F†W"F†вЦW&vR'VЖRж@¦W‡Ж–в‚’жЦW2F†Rf–ЖRF†Bvцва ¤FчFf–ЖW2&R6¶—VCўвVF—Fч"w2з7wжB6¶vRЦжvW"w0ўжG¶rЦжWr&чF‚ЖжB–в7V6‚F—&V7Fч'’жBжV—F†W"—0¦6цжf–wW&F–цва ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uч6ж6†чB†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ6цз7B6eц¶W—76Rў·2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч6ж6†чF†Ж–"ц6цжf–rч7&2ч6чW&6W2ч6ж6†чBж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2ч6ж6†чBж24ГC’а ¤вW†—7F–жr¶W’76RВ&WЖ–VBвWfW'’6жF–FFRBF†R&жІ—@¦ч&–v–жЖЗ’†BВжчBцжЗ’F†Rv–жжW'3ўЖ–'&'’v†ч6R&VЦ—6R—0¦W‡Ж–ж–жr—G6VЖbЧW7BжчBЖч6R&чfVжж6RBF†RЦцЦVзBfЗVP¦6†жvW2Вv†–6‚—2W†7FЗ’v†Vв6цЦV&цG’6·2а¤wV&зFVSў7G&цжrвеTДВ6ч"·6f–З2v—F‚62—Bv3І·6—2&ч'&чvV@¦жBЧW7BчWFЖ—fRF†R6чW&6Rа ¦0¤4eф’6цз7B6†"ў6eч6чW&6UчF‚†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UчF††Ж–"ц6цжf–rч7&2ч6чW&6W2ц6цЧBж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ч6чW&6W2ц6цЧBж24Гr’а ҐF†Rf–ЖR6чW&6R&VG2Вч"еTДВа¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RжBfч"цжRv—F‚жтF‚а ¦0¤4eф’6—¦UчB6eч6чW&6UцF—%ч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцF—%ч7FFUч6—¦V†Ж–"ц6цжf–rч7&2ц'&–FvRцF—"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцF—"ж24Г32’а ¤wV&зFVSўжчF‡&чrв6цз7FзBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6UцF—"†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚В6цз7B6†"ўfч&ЦBВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцF—&†Ж–"ц6цжf–rч7&2ц'&–FvRцF—"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцF—"ж24Г3r’а ¤wV&зFVSў7G&цжrвеTДВ6ВF†ч"7FFVВ7FFV6ЦЖЖW"F†вF†R7FFP§6—¦RВч"вVж6цF–жrF†R'V–ЖBFцW2жчB¶жчrf–З2v—F‚6жB7FFV2F†Wђ§vW&Rа ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6UцF—%цW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцF—%цW'&ч&†Ж–"ц6цжf–rч7&2ц'&–FvRцF—"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцF—"ж24Г33’а ¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RВfч"6чW&6RцbжчF†W"¶–жBжBfч ¦цжRv†ч6RЖ7BЖцBF–BжчBf–Ва ¦0¤4eф’fц–B6eч6чW&6UцF—%ц6цFV72†6eч6чW&6Rў2В6цз7B7G'V7B6eц6цFV2ў6цз7Bў6цFV72В6—¦UчBв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6UцF—%ц6цFV76†Ж–"ц6цжf–rч7&2ц'&–FvRцF—"ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRцF—"ж24Г3C’а ¤&цw&Тw2чvв6цFV72fч"F†RF—&V7Fч'’w2f–ЖW2ВЖцц¶VBB&Vfч&RF†P¦'V–ЗBЦ–вцжW2†6eц'V–ЖFW%ц6цFV2ВBУc‚’вF†RЖ—7B—2&ч'&чvVBжBЧW7@¦чWFЖ—fRF†R6чW&6Rа¤wV&зFVSўжчF‡&чrвеTДВ6чW&6RВч"цжRцbжчF†W"¶–жBВ—2–vжч&VBа ў222F—&V7Fч'’цb6V7&WG2„4eхt•D…фD•"ђ ¤цжRf–ЖR¶W’В2Fц6¶W"жB·V&W&жWFW2ЦчVзB6V7&WG2жB7—7FVЦ@¦†жG2чfW"7&VFVзF–З3ўF†Rf–ЖRжЦVBF"з77vч&B—2F"з77vч&C°¦цжRжЦVB2вVзf—&цжЦVзBf&–&ЖRvчVЖB&RТХ”фD%хх55tх$BА§v—F‚&Vf—†$Х”т"Т—2ЦVB2F†RVзf—&цжЦVзBw2—3ІжЦP§F†B—2жV—F†W"—2вW'&ч"вF†RfЗVR—2F†Rf–ЖRw26цзFVзBv—F†чW@¦—G2цжRG&–Ж–жrжWvЖ–жRВ2FW‡Bfч"F†R6цзG&7BFтG—RжBВfч ¦6V7&WBВFтЦ&І4eх4Tе4•D•dRвFчFf–ЖW2&R6¶—VBВv†–6‚—2З6р§v†B·V&W&жWFW2rчvввжFFVзG&–W2&Rа ¦0¤4eф’6—¦UчB6eч6чW&6Uч6V7&WG5ч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч6V7&WG5ч7FFUч6—¦V†Ж–"ц6цжf–rч7&2ц'&–FvRч6V7&WG2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч6V7&WG2ж24Г#Sb’а ¤wV&зFVSўжчF‡&чrв6цз7FзBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uч6V7&WG2†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚В6цз7B6†"ў&Vf—‚ВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч6V7&WG6†Ж–"ц6цжf–rч7&2ц'&–FvRч6V7&WG2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч6V7&WG2ж24Г#ѓB’а ¤wV&зFVSў7G&цжrвеTДВ6ВF†ч"7FFVВч"7FFV6ЦЖЖW"F†вF†P§7FFR6—¦RВf–З2v—F‚6жB7FFV2F†W’vW&Rа ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6Uч6V7&WG5цW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч6V7&WG5цW'&ч&†Ж–"ц6цжf–rч7&2ц'&–FvRч6V7&WG2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч6V7&WG2ж24Г3"’а ¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RВfч"6чW&6RцbжчF†W"¶–жBжBfч ¦цжRv†ч6RЖ7BЖцBF–BжчBf–Ва ў222¶W’цbF†Rv–жFчw2&Vv—7G'ђ ¤WfW'’fЗVRVжFW"&цчFТ„ґ5UЕ6цgGv&UДЧ”ТжBVжFW"—G0§7V&¶W—2Вv†–6‚&R6V7F–цз3ў6W'fW%Еч'B—26W'fW"зч'BвжЦW2&P¦ЖчvW&VBв$TuфEtх$BжB$Tuхtх$B&R–зFVvW'2В$Tuх5ў—2FW‡BF†P¦6цзG&7BG—W2В$TuфU…дEх5ў—2жчBW‡жFVBВ$TuфХTЕD•х5ў—2Ж—7@ў†¶W’гВ¶W’гВ¶W’ж6чVзB“Із’чF†W"G—RВжB6WBVжжЦVBfЗVRА¦—2вW'&ч"жЦ–жr—BвW‡Ж–в‚’6†чw2V6‚fЗVRw2gVЖВF‚а¤4eфхD”фдВЦ¶W2Ц—76–жr¶W’66WF&ЖRвv–жFчw2цжЗ“ўцвзђ¦чF†W"ЖFfч&ТF†R6чW&6Rf–З2ВчF–цжВч"жчBВжB6—2v‡’а ¦0¤4eф’6—¦UчB6eч6чW&6Uч&Vv—7G'•ч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч&Vv—7G'•ч7FFUч6—¦V†Ж–"ц6цжf–rч7&2ц'&–FvRч&Vv—7G'’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч&Vv—7G'’ж24Г#"’а ¤wV&зFVSўжчF‡&чrв6цз7FзBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uч&Vv—7G'’†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ў&цчBВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч&Vv—7G'–†Ж–"ц6цжf–rч7&2ц'&–FvRч&Vv—7G'’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч&Vv—7G'’ж24Г#b’а ¤wV&зFVSў7G&цжrвеTДВ6В&цчFч"7FFVВч"7FFV6ЦЖЖW"F†вF†P§7FFR6—¦RВf–З2v—F‚6жB7FFV2F†W’vW&Rа ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6Uч&Vv—7G'•цW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч&Vv—7G'•цW'&ч&†Ж–"ц6цжf–rч7&2ц'&–FvRч&Vv—7G'’ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч&Vv—7G'’ж24Г#3r’а ¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RВfч"6чW&6RцbжчF†W"¶–жBжBfч ¦цжRv†ч6RЖ7BЖцBF–BжчBf–Ва ў2225Ж—FR7Fч&R„4eхt•D…х5Д•DRђ ҐF†RfЖB¶W’76R–вцжRF&ЖRТ6цжf–vfч&vR†¶W’ВG—RВfЗVRА¦ЦWF’Т&VB–в¶W’ч&FW"ВV6‚fЗVRG—VB'’—G2&чrВжBЖц6FV@¦2"fЗC·FѓгўfЗC¶ЦWFв"В6тv†FWfW"F†Rw&—FW"6–B&чWB6†жvR—0§v†BW‡Ж–в‚’6—2&чWB—BgFW"&W7F'BвF†R7Fч&R—2чVжV@§&VBцжЗ’жBжWfW"7&VFVB'’&VF–жsІ4eфхD”фдВЦ¶W2¦Ц—76–жrцжR66WF&ЖRвv—F†чWB4eхt•D…х5Д•DRF†R6чW&6Rf–З2Вж@§6—2v†–6‚чF–цв—BжVVG2а ¦0¤4eф’6—¦UчB6eч6чW&6Uч7Fч&Uч7FFUч6—¦R‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч7Fч&Uч7FFUч6—¦V†Ж–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж24Г3CR’а ¤wV&зFVSўжчF‡&чrв6цз7FзBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч6чW&6Uч7Fч&R†6eч6чW&6Rў2В6цз7B6†"ўжЦRВ–зB&жІВ6цз7B6†"ўF‚ВVз6–vжVBfЖw2Вfц–Bў7FFRВ6—¦UчB7FFUч6—¦R“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч7Fч&V†Ж–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж24Г3C’’а ¤wV&зFVSў7G&цжrвеTДВ6ВF†ч"7FFVВч"7FFV6ЦЖЖW"F†вF†P§7FFR6—¦RВf–З2v—F‚6жB7FFV2F†W’vW&Rа ¦0¤4eф’6цз7B6eцW'&ч"ў6eч6чW&6Uч7Fч&UцW'&ч"†6цз7B6eч6чW&6Rў2“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч6чW&6Uч7Fч&UцW'&ч&†Ж–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж24Г3c’’а ¤wV&зFVSўжчF‡&чrвеTДВfч"еTДВ6чW&6RВfч"6чW&6RцbжчF†W"¶–жBжBfч ¦цжRv†ч6RЖ7BЖцBF–BжчBf–Ва ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eч7Fч&Uч6WB†6цз7B6†"ўF‚В6цз7B6eчw&—FUц—FVТў—FVЧ2В6—¦UчB6чVзBВ6цз7B6†"ўЦWFВ6eцW'&ч"ўW'"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eч7Fч&Uч6WF†Ж–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц'&–FvRч7Fч&Rж24Г“‚’а Ґw&—FR—FVЧ6FтF†R7Fч&RBF†В7&VF–жr—BжB—G2F&ЖR–`¦жVVB&RВ–вцжRG&з67F–цгўWfW'’—FVТч"жцжRВжB¶W’F†B—0¦жчBfЖ–B&VgW6W2F†RЖчB&Vfч&Rз—F†–жr—2w&—GFVввЦWFТv†тА§v†VвВv‡’Т—27Fч&VBv—F‚V6‚жB—2v†BW‡Ж–в‚’6†чw22v†W&P§F†RfЗVRv26WCІеTДВ7Fч&W2жцжRв†жBЧw&—GFVвFц7VЦVзG2&RжWfW §w&—GFVгў7Fч&R—2v†W&R'Vжж–жr&цw&Тw26†жvW2vт„FW6–vвжЦBА§6V7F–цв3’’а ҐF†—2w&—FW2v†B—B—2v—fVвжB6·2жчF†–жsІ—B—2F†RFццВfч §&чf—6–цж–жr7Fч&Rв'Vжж–жr&цw&Тw&—FW2F‡&чVv‚6eчw&—FRА§v†–6‚6·2v†WF†W"—BЦ’а¤wV&зFVSў&6–2вF†R7Fч&R†цЖG2жцжRцb—FVЧ6†цжRG&з67F–цвВ&цЖЖVB&6І’А¦'WB7Fч&RF†BF–BжчBW†—7BЦ’&RЖVgB&V†–жBВVЧG“ІW'&—26WBа ў226eчFW‡BжЂ ¦6eчFW‡Bж‚ТF†RFW‡B†VЗW'2WfW'’&VFW"6†&W3ўUDbУ‚FV6цFVBА§fЖ–FFVBжBVж6цFVBВ†W†FV6–ЦВF–v—B&VBВжBF†R†6‚цb§&VFW"w2жЦRF&ЖR„BУ"’а ¤”еDU$дВ„BУS“ўW‡ч'FVBfч"F†RFW7G2ВжBчWG6–FRF†Rз‚&цЦ—6RТ¦Ц–жч"&VЖV6RЦ’6†жvR—Bв—G2gVж7F–цз2&RFV6Ж&VBцжЗ’VжFW ¤4eф”еDU$дЕф’„BУSВBУѓ‚’в&цw&ТW6W26eчFW‡Eц—5чWFc‚g&цР¦6eч6W&–Ж—¦Rж‚–з7FVBа ¦0¤4eф’6—¦UчB6eчFW‡EчWFc…цFV6цFR†6цз7B6†"ўВ6цз7B6†"ўVжBВ6eчS3"ў7“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчWFc…цFV6цFV†Ж–"чFW‡Bч7&2чWFc‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чWFc‚ж24ГR’а ҐF†R6цFRц–зBBВжB—G2ЖVжwF‚Вч"v†VвFцW2жчB7F'B§v†цЖRВfЖ–B6WVVж6R&Vfч&RVжBВжBv†VвУТVжBв¦7—2w&—GFVа¦цжЗ’v†VвF†RЖVжwF‚—2жчBвfЖ–B—2$d23c#’w3ўжтчfW&Жцжrfч&ТА¦жт7W'&цvFRВжчF†–жr&чfRRіdddbа ¦0¤4eф’6—¦UчB6eчFW‡EчWFc…чfЖ–B†6цз7B6†"ўВ6—¦UчBв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчWFc…чfЖ–F†Ж–"чFW‡Bч7&2чWFc‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чWFc‚ж24ГS‚’а ҐF†RЖVжwF‚цbF†RЖцжvW7BfЖ–B&Vf—‚цbівжв’ВF‡&чVv‚ЖжW5ч66Ж"‚’а ¦0¤4eф’6—¦UчB6eчFW‡EчWFc…цVж6цFR†6eчS3"7В6†"чWEіEТ“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчWFc…цVж6цFV†Ж–"чFW‡Bч7&2чWFc‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чWFc‚ж24Гc"’а Ґw&—FW27–зFтчWEівг5ТжB&WGW&з2FтCІF†R6ЖЖW"†2&VgW6V@§7W'&цvFW2жBfЗVW2&чfRѓdddbа ¦0¤4eф’–зB6eчFW‡Eц†W…чfЗVR†–зB2“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eц†W…чfЗVV†Ж–"чFW‡Bч7&2ц†W‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ц†W‚ж24Гr’а ЈУRfч"†W‚F–v—BцbV—F†W"66RВУчF†W'v—6Rа ¦0¤4eф’fц–B6eчFW‡EцW65цFV6цFR†6цз7B6eчFW‡EцW65цfЦ–З’ўbВ6цз7B6†"ўВ6цз7B6†"ўVжBВ6eчFW‡EцW62ў"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EцW65цFV6цFV†Ж–"чFW‡Bч7&2цW66Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2цW66Rж24Г#’’а ¤FV6цFW2F†RW66Rv†ч6RЖWGFW"—2B‡F†R'—FRgFW"F†P¦&6·6Ж6‚’В&VF–жrжчF†–жrBч"7BVжBвЦчfW2жчF†–жrа ¦0¤4eф’6—¦UчB6eчFW‡EцW66R†6цз7B6eчFW‡EцW66W"ўRВ6eчS3"7В6†"чWEі…Т“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EцW66V†Ж–"чFW‡Bч7&2цW66Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2цW66Rж24Г3’а ҐF†RW66Rfч"7–зFтчWB†BЦч7Bb'—FW2&Rw&—GFVгІчWB†цЖG0Ј‚’жB—G2ЖVжwF‚Вч"v†Vв7—2w&—GFVв2—B—2а ¦0¤4eф’6—¦UчB6eчFW‡Eч&Veц6чVзB†6цз7B6†"ўВ6—¦UчBв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eч&Veц6чVзF†Ж–"чFW‡Bч7&2ч&Vg2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч&Vg2ж24ГB’а ҐF†R"GІ"цb&VfW&Vж6Rв†чrЦз’цbF†VТв'—FW2†цЖBа ¦0¤4eф’6—¦UчB6eчFW‡Eч&VeцжW‡B†6цз7B6†"ўВ6—¦UчBвВ6—¦UчBg&цТ“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eч&VeцжW‡F†Ж–"чFW‡Bч7&2ч&Vg2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч&Vg2ж24Г#R’а ҐF†R–жFW‚цbF†RrBrцbF†Rf—'7B"GІ"Bч"gFW"g&цЦВч"ва ¦0¤4eф’6—¦UчB6eчFW‡Eч&VeчVжW66R†6цз7B6†"ўВ6—¦UчBвВ6†"ўчWB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eч&VeчVжW66V†Ж–"чFW‡Bч7&2ч&Vg2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч&Vg2ж24Г3b’а ў"BGІ"&VB2"GІ"В–зFтчWBВv†–6‚†цЖG2в'—FW3ІF†RЖVжwF‚а ¦0¤4eф’fц–B6eчFW‡Eч&Veчv–FVв†6†"ў'VbВ6—¦UчBg&цТВ6—¦UчBVжBВ6—¦UчBЖ–Ц—B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eч&Veчv–FVж†Ж–"чFW‡Bч7&2ч&Vg2ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч&Vg2ж24ГC‚’а ¦'Ve¶g&цТвжVжB’v–FVжVB–вЖ6RВV6‚"GІ"w&—GFVв"BGІ#ўg&цТF†P¦&6ІВv—F‚W‡G&Т6eчFW‡Eч&Veц6чVзB†'VbІg&цТВVжBТg&цТ“І¦'—FR—27Fч&VBцжЗ’v†W&R—G2жWrЖ6R—2&VЖчrЖ–Ц—Fа ¦0¤4eф’6—¦UчB6eчFW‡Eц'&VІ‡Vз6–vжVB'VЖRВ6цз7B6†"ўВ6цз7B6†"ўVжB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eц'&V¶†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24Г’а ҐF†RЖVжwF‚цbF†R'&VІBВч"а ¦0¤4eф’6цз7B6†"ў6eчFW‡EцVцВ‡Vз6–vжVB'VЖRВ6цз7B6†"ўВ6цз7B6†"ўVжB“°¤4eф’6цз7B6†"ў6eчFW‡Eц&Жж·2‡Vз6–vжVB6WBВ6цз7B6†"ўВ6цз7B6†"ўVжB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EцVцЖ†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24Г3’В¶6eчFW‡Eц&Жж·6†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24Г3‚’а ҐF†Rf—'7B'&VІBч"gFW"Вч"VжBа ¦0¤4eф’6—¦UчB6eчFW‡EчG&–Т†6цз7B6†"ўВ6—¦UчBвВ6цз7B6†"ўўчWB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчG&–Ц†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24ГC‚’а ҐG&–Т76RВD"жB5"B&чF‚VжG22”д’жBFчFVзbFта ¦0¤4eф’fц–B6eчFW‡EчG&6µц–ж—B†6eчFW‡EчG&6ІўBВ6цз7B6†"ў7F'B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчG&6µц–ж—F†Ж–"чFW‡Bч7&2чG&6Іж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чG&6Іж24Гr’а ¦0¤4eф’fц–B6eчFW‡EчG&6µцЖ–жR†6eчFW‡EчG&6ІўBВ6цз7B6†"ўgFW"“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчG&6µцЖ–жV†Ж–"чFW‡Bч7&2чG&6Іж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чG&6Іж24Г"’а ¤Ж–жRVжG2вF†RжW‡B7F'G2BgFW"а ¦0¤4eф’Vз6–vжVB–зB6eчFW‡EчG&6µц6цВ†6цз7B6eчFW‡EчG&6ІўBВ6цз7B6†"ўB“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчG&6µц6цЖ†Ж–"чFW‡Bч7&2чG&6Іж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чG&6Іж24Гr’а ҐF†RЦ&6VB6цЗVЦв–в'—FW2а ¦0¤4eф’–зB6eчFW‡Eч6¶—†6цз7B6eчFW‡Eч7–зF‚ў7’В6eчFW‡EчG&6ІўBВ6цз7B6†"ўўВ6цз7B6†"ўVжBВ6цз7B6†"ўў&B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eч6¶—†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24Г#2’а Ґ7B&Жж·2В6цЦЦVзG2жBЖ–жR'&V·2В6чVзF–жrV6‚'&VІ–вBа¤цв&VgW6ВВ&BжBц–зBBF†R&VgW6VB'—FRч"F†RVжBцbа§Vж6Жч6VB6цЦЦVзBвцв7V66W72В&B—2VзFчV6†VBа ¦0¤4eф’–зB6eчFW‡Eц6цЦЦVзB†6цз7B6eчFW‡Eч7–зF‚ў7’В6цз7B6†"ўўВ6цз7B6†"ўVжBВ6цз7B6†"ўў&B“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eц6цЦЦVзF†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24Гcr’а ¤цжRr2r6цЦЦVзBBВFт—G2Ж–жRw2VжBвF†RDфФВ'VЖR6цз7VЦW2¤5"&Vfч&RДbжB6†V6·2F†R6цЦЦVзB&цG’а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡Eцf–В†6eцW'&ч"ўW'"В6eц6цFR6цFRВ6цз7B6†"ўf–ЖRВVз6–vжVB–зBЖ–жRВVз6–vжVB–зB6цВВ–зB&V6цвВ6цз7B6†"ўfЧBВввв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eцf–Ж†Ж–"чFW‡Bч7&2цf–Вж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2цf–Вж24Г3B’а Ґ6WG2W'"v—F‚жт¶W’Вf–ЖR26чW&6RВжB&f–ЖS¦Ж–жS¦6цГў&цG’"аҐv—F‚6цВF†RЦW76vR—2&f–ЖS¦Ж–жSў&цG’"вЖ–жR—2BЖV7Bа¦fЧBW6W26eцfЧBw26цзfW'6–цз2В–ж6ЗVF–жrU2в&WGW&з24eфdЕ4Rа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡Eцf–ЕцB†6eцW'&ч"ўW'"В6eц6цFR6цFRВ6цз7B6†"ўf–ЖRВVз6–vжVB–зBЖ–жRВVз6–vжVB–зB6цВВ6—¦UчBцfg6WBВ–зB&V6цвВ6цз7B6†"ўfЧBВввв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eцf–ЕцF†Ж–"чFW‡Bч7&2цf–Вж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2цf–Вж24Г2’а ¤26eчFW‡Eцf–ВВжBF†R'—FRцfg6WBцbF†R6W6R–вF†R–зWBВg&цТ ў‚‡6—¦UчB’Уv†VвF†R6ЖЖW"†2жцжR“ўv†B6eцW'&ч%чЖ6UцB7Fч&W2а ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчFW‡Eц—5цV6Цч76R†6eчS3"7“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eц—5цV6Цч76V†Ж–"чFW‡Bч7&2ч76Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ч76Rж24ГS’’а ҐF†RT4Ф67&—BRгv†—FW76RжBЖ–жRFW&Ц–жFч'2&W–цжBF†R&6–0¤44”’76W2жB5"фДbВ–ж6ЗVF–жreBВdbВRі##‚жBRі##’а ¦0¤4eф’6—¦UчB6eчFW‡Eч6VVB†6цз7Bfц–Bўv†W&R“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eч6VVF†Ж–"чFW‡Bч7&2ц†6‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ц†6‚ж24Г#2’а ҐF†R6VVBF†R&VFW'2rжЦRF&ЖW2W6SўЦFRцbGvтFG&W76W2Вv†W&V ¦жBЖц6Вw2ВжBжWfW"а ¦0¤4eф’6—¦UчB6eчFW‡Eц†6‚‡6—¦UчB6VVBВ6цз7B6†"ў2В6—¦UчBв“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡Eц†6††Ж–"чFW‡Bч7&2ц†6‚ж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2ц†6‚ж24Г3B’а ¤dеbУцbв'—FW2g&цТ6VVBВ–в6—¦UчBвF†R6ЦR–в3"&—G2w&VW0§v—F‚—G2Жчr3"&—G2В6т'V6¶WB6†ч6Vв'’F†RЖчr&—G2—2F†R6ЦRа ¦0¤4eф’fц–B6eчFW‡EчЖ6R†6цз7B6†"ўВ6—¦UчBBВVз6–vжVBVж—BВ6eчS3"ўЖ–жRВ6eчS3"ў6цВ“°¦  ¤–зFW&жВ†4eф”еDU$дЕф–“ўW‡ч'FVBfч"F†RЖ–'&'’w2чvвЖ–W'2ВFц7Fч"жBF†RFW7G2ВчWG6–FRF†Rз‚&цЦ—6SІ&цw&ТFцW2жчB6VR—Bа ¤–ЧЖVЦVзFF–цгў¶6eчFW‡EчЖ6V†Ж–"чFW‡Bч7&2чЖ6Rж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"чFW‡Bч7&2чЖ6Rж24Гb’а ҐF†RЖ–жRжB6цЗVЦвВ&чF‚g&цТВцbF†R'—FRBцfg6WBFцbВ–вF†P¦ч&–v–жВw2Vж—G2„BУ‚“ў'—FW2fч"Vж—FВGvтЦ'—FR6цFRVж—G2fч ¤4eфTд4фD”дuхUDcdДRч"4eфTд4фD”дuхUDcd$RВЖ–жRVжF–жrBV6‚Д`§Vж—Bвfч"&VgW6Вцb'—FW2F†B&RжчBUDbУ‚„УR’жBцb'—FRv—FЂ¦жт6†&7FW"–вF†RVж6цF–жrжЦVB„УB’а ў226eчfЗVRжЂ ¦6eчfЗVRж‚ТF†RfЗVRЦцFVВа ¤f—fRG—W2в7G'V7GW&R—2жЦ–жr6цзfVзF–цвцвF†R¶W’ВжWfW"§6†R–вF†RFFў6VRF†RfЗVRЦцFVВ6V7F–цвцbF†RFW6–vввF†@¦FV6—6–цв—2v†B¶VW22–ЧЖVЦVзFF–цв&V6цж&ЖRВ&V6W6RF†W&P¦—2жт&V7W'6—fRfЗVRжBF†W&Vfч&RжтчvжW'6†—w&‚а ¦0¤4eф’6цз7B6†"ў6eчG—UцжЦR†6eчG—RB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчG—UцжЦV†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Г"’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’6цз7B6†"ў6eчG—Uц§6цецжЦR†6eчG—RB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчG—Uц§6цецжЦV†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Г3’а ¤Ґ4фв66†VЦ7VЖЗ2F†R6ЦRG—W2F–ffW&VзFЗ“ІF†R&Wч'BжBF†P§66†VЦvVжW&Fч"&чF‚жVVBF†B7VЖЖ–жrвGvтжЦW2ВцжRЖ—7Bа¤wV&зFVSўжчF‡&чrа ¦0¤4eф’fц–B6eчfЗVUцзVЖВ†6eчfЗVRўb“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUцзVЖЖ†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24ГC‚’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’fц–B6eчfЗVUц&ццВ†6eчfЗVRўbВ6eц&ццВ"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUц&ццЖ†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24ГS2’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’fц–B6eчfЗVUц–зB†6eчfЗVRўbВ6eц“cB’“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUц–зF†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24ГS‚’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’fц–B6eчfЗVUч&VВ†6eчfЗVRўbВFчV&ЖR"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUч&VЖ†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24ГcB’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eф’fц–B6eчfЗVUчFW‡B†6eчfЗVRўbВ6цз7B6†"ўВ6—¦UчBв“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUчFW‡F†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Гs’а ¤wV&зFVSўжчF‡&чrвF†RFW‡B—2&VfW&Vж6VBВжчB6ч–VBа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчfЗVUцg&цХчFW‡B†6eчG—RBВ6цз7B6†"ў2В6—¦UчBвВ6eчfЗVRўчWB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUцg&цХчFW‡F†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Гsb’а ¤6цзfW'BFW‡BFтF†R&WVW7FVBG—Rв&WGW&з24eфdЕ4Rv†VвF†RFW‡@¦FцW2жчBFVжчFRfЗVRцbF†BG—SІF†R6ЖЖW"F†Vв&Wч'G2¦6цзfW'6–цвf–ЗW&RжЦ–жrF†R&ЦWFW"жBF†R6чW&6RВv†–6‚—0§F†RцжЗ’Ж6R6цзfW'6–цвW'&ч'2&RЖЖчvVBFтV"а¤wV&зFVSў7G&цжrвчWF—2w&—GFVвцжЗ’v†VвF†RFW‡BFVжчFW2F†RG—Rа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчfЗVUц–жfW"†6цз7B6†"ў2В6—¦UчBвВ6eчfЗVRўчWB“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUц–жfW&†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Г3’а ¤–жfW"G—Rg&цТFW‡BвW6VBцжЗ’v†W&RжтFVf–ж—F–цвW†—7G2Вж@¦FVЖ–&W&FVЗ’F–Ц–Cў6VRFV6—6–цвBУ#Bа¤wV&зFVSў7G&цжrвчWF—2w&—GFVвцжЗ’цв7V66W72а ¦0¤4eф’6—¦UчB6eчfЗVUчFхчFW‡B†6цз7B6eчfЗVRўbВ6†"ў'VbВ6—¦UчB6“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUчFхчFW‡F†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24ГS’а ¤6жцж–6ВFW‡Bfч&Тв–FVзF–6ВцвWfW'’ЖFfч&ТВv†–6‚—2v†@¦Ц¶W2F†RFWFW&Ц–ж—6Т†6‚жBF†RvцЖFVвf—‡GW&W2ЦVж–жvgVВаҐ&WGW&з2F†RЖVжwF‚w&—GFVвВч"v†Vв6—2Fцт6ЦЖВа¤wV&зFVSўжчF‡&чrвv†Vв6—2Fцт6ЦЖВВ'Vf—2ЖVgBвVЧG’7G&–жrжBF†P¦ЖVжwF‚—2а ¦0¤4eф’–зB6eчfЗVUц6Ч†6цз7B6eчfЗVRўВ6цз7B6eчfЗVRў"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUц6Ч†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Г#‚’а ¤wV&зFVSўжчF‡&чrа ¦0¤4eфдфD•44$B4eф’6eц&ццВ6eчfЗVUцWVВ†6цз7B6eчfЗVRўВ6цз7B6eчfЗVRў"“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfЗVUцWVЖ†Ж–"ц&6Rч7&2чfЗVRж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц&6Rч7&2чfЗVRж24Г#C’а ¤wV&зFVSў7G&цжrвW&R6цЧ&—6цгІ—B6†жvW2жчF†–жrа ў226eчfW'6–цвжЂ ¦6eчfW'6–цвж‚ТцжRЖ6RF†RfW'6–цвW†—7G2а ¤fW'6–цвF†BЖ—fW2–вGvтЖ6W2—2fW'6–цвF†BF—6w&VW2v—FЂ¦—G6VЖbвF†W6RF‡&VRЦ7&ч2&RF†RцжЗ’Ж6R—B—2w&—GFVв'’†жC ¤4Ц¶R&VG2F†VТ&Vfч&R&ц¦V7B‚’ВF†R6цжв&V6—R&VG2F†VТВж@§F†RцжR6ч’F†B6жжчB&VBз—F†–жrТF†Rf7¶rЦж–fW7BТ—0§&Ww&—GFVвv—F‚F†—2f–ЖR'’6Ц¶RФEDуЧ‚з’зўХ67&—G2ч&VЖV6RчfW'6–цвж6Ц¶V ¦жB6†V6¶VBv–з7B—B'’vFRзfW'6–цвВ2—2F†R4„дtTДфrw2жWvW7@§6V7F–цвв&VЖV6R—2F†RFre‚е’еўцв6цЦЦ—Bv†W&RF†W6R6ђҐ‚е’еЈІF†R&VЖV6Rvч&¶fЖчr&VgW6W2з’чF†W"а ¤6цЧF–&–Ж—G’В&W7FFVBg&цТF†RFW6–vг  ўз‚жчF†–жr—2&цЦ—6VCІF†R2–зFW&f6R—2жчBg&ч¦VаўгF†R2–зFW&f6Rg&VW¦W2жB6VЦзF–2fW'6–цж–жr&Vv–з0 ¤gFW"гF†R2–зFW&f6R—2FF—F—fRцжЗ“ўжт6–vжGW&R6†жvW2Вжр§7G'V7BЖ–чWB6†жvW2вFW67&—Fч"7G'V7G26''’6—¦Rf–VЖB6тF†@¦f–VЖG26в&RFFVBv—F†чWBV—F†W"а ¦0¤4eф’6цз7B6†"ў6eчfW'6–цв‡fц–B“°¤4eф’–зB6eчfW'6–цецзVЦ&W"‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eчfW'6–цж†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Г2’В¶6eчfW'6–цецзVЦ&W&†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Гr’а ҐF†RfW'6–цвF†RЖ–'&'’v2¦6цЧ–ЖVBў2Вv†–6‚—2жчBжV6W76&–Зђ§F†R†VFW"F†R6ЖЖW"6цЧ–ЖVBv–з7Bв&цw&ТF†BЖ–ж·26†&V@¦'V–ЖB6в6цЧ&RF†RGvтжB6’6тВv†–6‚—2F†RцжЗ’v’F†@¦Ц—6ЦF6‚—2WfW"жчF–6VB&Vfч&R—BЦ—6&V†fW2а¤wV&зFVSўжчF‡&чrв7FF–2FW‡BжBзVЦ&W#ІжчF†–жr—2ЖЖц6FVBа ¦0¤4eфдфD•44$B4eф’6цз7B6†"ў6eц'V–ЖEц–B‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц'V–ЖEц–F†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Г3’а ҐF†R6цЦЦ—BF†RЖ–'&'’v2'V–ЗBg&цТВ2v—B&'&Wf–FW2—BРў##CcF""Тv—F‚"ЦF—'G’"v†VвF†RG&VR†BVж6цЦЦ—GFVB6†жvW2Вч"" §v†VвF†R'V–ЖB6чVЖBжчB¶жчr†жтv—BВч"6ч’F†B—2жV—F†W"¦6†V6¶чWBжч"v—B&6†—fR’в'V–ЖBЦWFFFВжчB'BцbF†RfW'6–цг §Gvт'V–ЖG2цbг"г6цЧ&RWVВ'’6eчfW'6–цецзVЦ&W"‚’жB6в7F–ЖА¦&RFцЖB'B'’F†—2вжWfW"еTДВв6WBB'V–ЖBF–ЦRВжчB6цжf–wW&P§F–ЦRВ6т—BfцЖЖчw26†V6¶чWBv—F†чWB&V6цжf–wW&–жsІ'V–ЖBv—F†чW@¤4Ц¶R6в72ФD4eф%T”ДEф”CТ%В"ввеВ""а¤wV&зFVSў7G&цжrвW&RVW'’цb6цз7FзB†жчF‡&чrgVж7F–цв6жжчB&P¤4eфдфD•44$BВ6тF†Rvч&B—27G&цжr“ІжчF†–жr6†жvW2а ¦0¤4eфдфD•44$B4eф’6цз7B6†"ў6eц'V–ЖEч&цf–ЖR‡fц–B“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц'V–ЖEч&цf–ЖV†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Г3R’а ҐF†R'V–ЖB&цf–ЖRF†—2Ж–'&'’v2'V–ЗBv—F‚„BУR“ў&FVfVЗB"Аў&Ц–ж–ЦВ"В&f–ЖS¦6ЦR"Вч"'Vз7V6–f–VB"fч"'V–ЖBцbF†R6чW&6W0§F†BжЦVBжцжRвжWfW"еTДВа¤wV&зFVSў7G&цжrв26eц'V–ЖEц–Bа ¦0¤4eф’6—¦UчB6eцfVGW&Uц6чVзB‡fц–B“°¤4eф’6цз7B6†"ў6eцfVGW&UцB‡6—¦UчB’“°¤4eф’6eц&ццВ6eц†5цfVGW&R†6цз7B6†"ўжЦR“°¦  ¤–ЧЖVЦVзFF–цгў¶6eцfVGW&Uц6чVзF†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Гb’В¶6eцfVGW&UцF†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Г#’В¶6eц†5цfVGW&V†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24ГCr’а Ґv†BF†—2'V–ЖB6вFтВ2еTВЧFW&Ц–жFVBЖ—7Cў&–ж’"В&§6цв"Аў'&VВ"ВжB6тцвв&V6ч&FVB–вF†R&чfVжж6R&Wч'B2vVЖВВ6т§&Wч'Bg&цТ&W7G&–7FVB'V–ЖB—2F—7F–жwV—6†&ЖRg&цТgVЖВцжRаў&Ж—7G2"ЦVз2F†R6—¦VBFVf–ж—F–цв7Wч'G266Ж"Ж—7G2ВF†V— ¦fЖBЧ6чW&6Rfч&Ч2жBVжBЦW&v–жsІ—B—2&W6VзB–вWfW'’'V–Ж@§F†B–ЧЖVЦVзG2F†VТВ–ж6ЗVF–жrЦ–ж–ЦВ'V–ЖBа¤wV&зFVSўжчF‡&чrв&VG26цз7FзBF&ЖSІ6eцfVGW&UцBv—fW2еTДВ7BF†P¦VжBжB6eц†5цfVGW&RfЗ6Rfч"еTДВжЦRа ¦0¤4eф’6—¦UчB6eц'V–ЖEцЖ–Ц—B†6цз7B6†"ўжЦR“°¦  ¤–ЧЖVЦVзFF–цгў¶6eц'V–ЖEцЖ–Ц—F†Ж–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж2•Т†‡GG3ўтцv—F‡V"ж6цТцFWfVЖцчW#““Bц6цжf–vfч&vRц&Жц"цЦ–вцЖ–"ц6цжf–rч7&2ц6ч&RчfW'6–цвж24Г#‚’а ¤'V–ЖBЖ–Ц—BВ'’жЦSў&¶W’"„4eфґU•фФ‚’В'6чW&6R"„4eх4хU$4UфФ‚’Аў&ЦW76vR"„4eфФU54tUфФ‚’В'F‚"„4eхD…фФ‚’жB&FWF‚ ў„4eфФ…фDUD‚“Іfч"жЦR—BFцW2жчB¶жчrвF†Rf—'7BF‡&VR6—¦P¦6eцW'&ч"w2'VffW'2В6тF†W’&R'Bцb'V–ЖBw2$’„BУCR“ў§&цw&ТВч"&–жF–жrF†BЦ—'&ч'26eцW'&ч"В6цЧ–ЖVBv–з7BчF†W ¦Ж–Ц—G2ЧW7BжчBG'W7BF†RЖ–чWBВжBF†—2—2†чr—B6вFVЖВа¤wV&зFVSўжчF‡&чrвfч"еTДВч"Vж¶жчvвжЦRа 
