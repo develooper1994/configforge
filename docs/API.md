@@ -4784,7 +4784,7 @@ CF_API int cf_platform_write_file_with(const char* path, const void* data, size_
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L358), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L342).
+Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L358), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L341).
 
 ------------------------------------------------------------------ *
 The core of cf_file_replace (cf_file.h; D-224, D-127)
@@ -4830,7 +4830,7 @@ CF_API int cf_platform_write_file_if_with(const char* path, const void* data, si
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L369), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L349).
+Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L369), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L348).
 
 The core of both, failing at step `fail_at` as cf_platform_write_file_with
 does (the test's loop over the steps).
@@ -4841,7 +4841,7 @@ CF_API unsigned cf_platform_write_steps(void);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_steps` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L75), [`cf_platform_write_steps` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L110), [`cf_platform_write_steps` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L80).
+Implementation: [`cf_platform_write_steps` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L75), [`cf_platform_write_steps` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L110), [`cf_platform_write_steps` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L79).
 
 How many steps can fail: POSIX 6, Windows 5, none 0.
 
@@ -5283,7 +5283,7 @@ by rendering once into nothing.
 CF_API void cf_sink_init(cf_sink* s, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L158).
+Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L162).
 
 Guarantee: nothrow.
 
@@ -5291,7 +5291,7 @@ Guarantee: nothrow.
 CF_API void cf_sink_write(cf_sink* s, const char* p, size_t n);
 ```
 
-Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L164).
+Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L168).
 
 Guarantee: basic. The sink stays valid; past its room the text is cut and the length
 still counts.
@@ -5300,7 +5300,7 @@ still counts.
 CF_API void cf_sink_putc(cf_sink* s, char c);
 ```
 
-Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L176).
+Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L180).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -5308,7 +5308,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_puts(cf_sink* s, const char* z);
 ```
 
-Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L183).
+Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L187).
 
 Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
 
@@ -5316,7 +5316,7 @@ Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
 CF_API void cf_sink_fmt(cf_sink* s, const char* fmt, ...);
 ```
 
-Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L189).
+Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L193).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -5324,7 +5324,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_terminate(cf_sink* s);
 ```
 
-Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L209).
+Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L213).
 
 Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a NUL.
 
@@ -5332,7 +5332,7 @@ Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a 
 CF_NODISCARD CF_API cf_bool cf_sink_overflowed(const cf_sink* s);
 ```
 
-Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L215).
+Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L219).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -5340,7 +5340,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_API void cf_sink_json_string(cf_sink* out, const char* p, size_t n);
 ```
 
-Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L231).
+Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L235).
 
 JSON, written by hand where a document is not the key space's (a
 report, a diff): text as a JSON string, escaped; a value as JSON.
@@ -5350,7 +5350,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_json_value(cf_sink* out, const cf_value* v);
 ```
 
-Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L248).
+Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L252).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -5360,7 +5360,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L274).
+Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L278).
 
 "app.toml:14:3", or just the file when there is no position.
 Guarantee: nothrow. Cut to `cap`; the return is the full length.

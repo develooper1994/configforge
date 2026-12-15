@@ -1465,18 +1465,18 @@
 - cf_platform_fopen 45-59
 - cf_platform_has_files 61-63
 - cf_platform_now_ms 65-67
-- cfi_file_sync 69-73
-- cfi_file_why 75-78
-- cf_platform_write_steps 80-82
-- struct replace_state 85-95
-- file_injected 98-101
-- file_failed 104-107
-- file_failed_stdio 110-113
-- file_unchanged 116-131
-- file_steps 136-260
-- file_core 264-340
-- cf_platform_write_file_with 342-347
-- cf_platform_write_file_if_with 349-361
+- cfi_file_sync 69-72
+- cfi_file_why 74-77
+- cf_platform_write_steps 79-81
+- struct replace_state 84-94
+- file_injected 97-100
+- file_failed 103-106
+- file_failed_stdio 109-112
+- file_unchanged 115-130
+- file_steps 135-259
+- file_core 263-339
+- cf_platform_write_file_with 341-346
+- cf_platform_write_file_if_with 348-360
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -1705,18 +1705,18 @@
 - cf_text_is_utf8 38-40
 - cf_blob_arena 42-47
 - cf_blob_arena_done 51-55
-- cf_blob_file 59-141
-- cf_blob_file 145-150
-- cf_sink_init 158-162
-- cf_sink_write 164-174
-- cf_sink_putc 176-181
-- cf_sink_puts 183-187
-- cf_sink_fmt 189-207
-- cf_sink_terminate 209-213
-- cf_sink_overflowed 215-217
-- cf_sink_json_string 231-246
-- cf_sink_json_value 248-268
-- cf_loc_text 274-285
+- cf_blob_file 59-145
+- cf_blob_file 149-154
+- cf_sink_init 162-166
+- cf_sink_write 168-178
+- cf_sink_putc 180-185
+- cf_sink_puts 187-191
+- cf_sink_fmt 193-211
+- cf_sink_terminate 213-217
+- cf_sink_overflowed 219-221
+- cf_sink_json_string 235-250
+- cf_sink_json_value 252-272
+- cf_loc_text 278-289
 `lib/serialize/src/cbor.c`
 - struct cbor_scan 39-48
 - struct cbor_head 53-60

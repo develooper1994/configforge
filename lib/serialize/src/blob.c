@@ -90,8 +90,12 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
             (void)fclose(f);
             return cf_error_set(err, CF_E_SOURCE, NULL, path, "cannot read '%s'", path);
         }
-        if (n > 0 && (unsigned long)n < (size_t)-1 / 2) {
-            cap = (size_t)n + 2;
+        if (n > 0) {
+            unsigned long reported = (unsigned long)n;
+            size_t        guess    = (size_t)reported;
+            if (((unsigned long)guess == reported) && (guess < ((size_t)-1 / 2u))) {
+                cap = guess + 2u;
+            }
         }
     }
     clearerr(f);

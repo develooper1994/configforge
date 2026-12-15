@@ -67,9 +67,8 @@ unsigned long cf_platform_now_ms(void) {
 }
 
 cf_bool cfi_file_sync(void* stream) {
-    return FlushFileBuffers((HANDLE)_get_osfhandle(_fileno((FILE*)stream))) != 0
-               ? CF_TRUE
-               : CF_FALSE;
+    intptr_t os_handle = _get_osfhandle(_fileno((FILE*)stream));
+    return FlushFileBuffers((HANDLE)os_handle) != 0 ? CF_TRUE : CF_FALSE;
 }
 
 const char* cfi_file_why(char* buf, size_t cap) {
