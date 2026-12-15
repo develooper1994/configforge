@@ -23,9 +23,8 @@ ctest --test-dir "$work/build" --output-on-failure
 cmake --install "$work/build" --prefix "$root"
 
 mkdir -p "$root/bin" "$root/share/doc/configforge/third-party"
-for tool in configforge configforge-doctor; do
-  install -s -m 755 "$work/build/tools/bin/$tool" "$root/bin/$tool"
-done
+cmake -DSTAGE="$root" -DWORK="$work" -DRELEASE_CONFIG=Release -DSTRIP_FROM="$work/build/tools/bin" \
+  -P "$src/scripts/release/verify_stage.cmake"
 install -m 644 "$notice" "$root/share/doc/configforge/third-party/musl-COPYRIGHT"
 
 tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 \

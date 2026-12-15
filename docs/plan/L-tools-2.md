@@ -277,7 +277,7 @@ section at its end).
 * **needs**: nothing
 * **size**: small
 * **version**: 2.1.0
-* **status**: open
+* **status**: done (523afa9553ca04c6d07d262255616fc306fb0590)
 * **decided**:
   * **Where** (read cold 2026-11-26: the reader is not in `posix.c`, and `lib/platform` has no `tests/` directory): `cf_platform_fopen` in `lib/platform/src/posix/file.c:44-75`, the one open of a file for every reader (`blob.c:69`). After `fopen` succeeds and `mode[0] == 'r'`: `fd = fileno(f)`, `fstat(fd, &st)`, and when `S_ISREG(st.st_mode)` and `st.st_size >= CF_ADVISE_MIN` and `#if defined(POSIX_FADV_SEQUENTIAL)`, `(void)posix_fadvise(fd, 0, 0, POSIX_FADV_SEQUENTIAL)`; the result is ignored (it is advice). `file.c` gets the feature-macro guard `posix.c:18-21` has (`_POSIX_C_SOURCE 200112L` on Linux when not defined) before its first include, `<fcntl.h>` and `<sys/stat.h>`. `CF_ADVISE_MIN` is 1 MiB (decided: below it the kernel's default read-ahead already covers a file, and a configuration file is rarely over it; the number is a `#define` beside the function with this reason as its comment). No public name, header or signature changes.
   * **Windows** is not changed: `_wfopen`'s `S` mode letter is the same advice but needs no size and is a different card if the Linux measurement pays.
@@ -299,6 +299,7 @@ section at its end).
   * **Canonical trial: not measured.** The rule above asks for WSL and `hyperfine`; neither was there, so by the card the change is left out and recorded as "not measured here".
   * **Supplementary:** on a 4-core cloud Linux VM (ext4, GCC 13 Release), the same rule by a script instead of `hyperfine`: median 2.948 -> 3.020 s (+2.4%), slowest 3.510 -> 4.163 s; the cold read is 0.10-0.14 s of the three seconds. It agrees with leaving the advice out and does not stand in for the canonical trial (`docs/Maintaining.md`, "Measured").
   * The Roadmap's "sequential read advice" is struck, as the docs bullet asks whether kept or not: the investigation is closed with the advice left out. The explanation beside it stays, naming the canonical trial as not measured.
+* **Acceptance (2026-12-15):** tested product commit `d2a170969f1f30b2ea803a276461e9e53509076d`. The 3 MiB file case passed in unit.test_file on Linux and Windows. No sequential-read advice is shipped; the canonical WSL and hyperfine trial remains not measured. [Full CI (57 jobs)](https://github.com/develooper1994/configforge/actions/runs/49522902937), [Linux staged acceptance](https://github.com/develooper1994/configforge/actions/runs/49523139300), and [Windows default-preset acceptance](https://github.com/develooper1994/configforge/actions/runs/49523142318) passed. The Windows suite skipped three optional recipe integrations.
 
 <a id="l-16c"></a>
 ## L-16c - Branch hints on the readers' hot paths, kept only where they pay

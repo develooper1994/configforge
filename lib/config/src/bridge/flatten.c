@@ -619,30 +619,6 @@ static void* order_work(void* ctx, size_t n) {
 
 #endif
 
-static cf_bool has_array_headers(const cf_blob* blob) {
-    const char* p = (const char*)blob->p;
-    size_t      n = blob->n;
-
-    while (n > 1u) {
-        size_t      span = n - 1u;
-        const char* hit;
-        size_t      skip;
-
-        /* Keep the pointer distance representable on small targets. */
-        if (span > 4096u) {
-            span = 4096u;
-        }
-        hit  = (const char*)memchr(p, '[', span);
-        skip = (hit == NULL) ? span : (size_t)(hit - p) + 1u;
-        if ((hit != NULL) && (p[skip] == '[')) {
-            return CF_TRUE;
-        }
-        p += skip;
-        n -= skip;
-    }
-    return CF_FALSE;
-}
-
 static cf_bool order_decode_toml(cfi_toml_observer* o, const cf_blob* blob,
                                  const cf_doc_sink* sink, cf_error* err,
                                  cfi_toml_position_fn position) {
@@ -724,7 +700,7 @@ static fl_toml_route flatten_toml_route(const cf_codec* codec, const cf_blob* bl
 
     if (codec != NULL) {
         if (codec == toml) {
-            if (has_array_headers(blob) == CF_TRUE) {
+            if (cfi_toml_has_tables(blob->p, blob->n) == CF_TRUE) {
                 route = FL_TOML_ORDERED;
             } else if (scratch != NULL) {
                 route = FL_TOML_INCLUDE;
