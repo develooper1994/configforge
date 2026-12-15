@@ -5,9 +5,14 @@ if(NOT IS_DIRECTORY "${TOOLS_DIR}" OR NOT IS_DIRECTORY "${WORK}")
 endif()
 set(stage "${WORK}/stage")
 file(MAKE_DIRECTORY "${stage}/bin")
-if(CMAKE_HOST_UNIX)
+set(from "")
+if(CMAKE_HOST_UNIX AND RELEASE_CONFIG STREQUAL "Release")
   set(from "-DSTRIP_FROM=${TOOLS_DIR}")
-elseif(CMAKE_HOST_WIN32)
+elseif(CMAKE_HOST_UNIX OR CMAKE_HOST_WIN32)
+  set(suffix "")
+  if(CMAKE_HOST_WIN32)
+    set(suffix ".exe")
+  endif()
   foreach(
     tool
     configforge
@@ -15,13 +20,15 @@ elseif(CMAKE_HOST_WIN32)
     configforge-gen
     configforge-codec
     configforge-diff)
-    file(COPY "${TOOLS_DIR}/${tool}.exe" DESTINATION "${stage}/bin")
+    file(COPY "${TOOLS_DIR}/${tool}${suffix}" DESTINATION "${stage}/bin")
   endforeach()
 else()
   message(FATAL_ERROR "Unsupported release smoke host")
 endif()
-execute_process(COMMAND "${CMAKE_COMMAND}" "-DSTAGE=${stage}" "-DWORK=${WORK}"
-                        ${from} -P "${CHECK_SCRIPT}" RESULT_VARIABLE rc)
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" "-DSTAGE=${stage}" "-DWORK=${WORK}"
+          "-DRELEASE_CONFIG=${RELEASE_CONFIG}" ${from} -P "${CHECK_SCRIPT}"
+  RESULT_VARIABLE rc)
 if(NOT rc STREQUAL "0")
   message(FATAL_ERROR "Release-stage smoke test failed: ${rc}")
 endif()

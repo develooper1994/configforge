@@ -23,7 +23,7 @@ ctest --test-dir "$work/build" --output-on-failure
 cmake --install "$work/build" --prefix "$root"
 
 mkdir -p "$root/bin" "$root/share/doc/configforge/third-party"
-cmake -DSTAGE="$root" -DWORK="$work" -DSTRIP_FROM="$work/build/tools/bin" \
+cmake -DSTAGE="$root" -DWORK="$work" -DRELEASE_CONFIG=Release -DSTRIP_FROM="$work/build/tools/bin" \
   -P "$src/scripts/release/verify_stage.cmake"
 install -m 644 "$notice" "$root/share/doc/configforge/third-party/musl-COPYRIGHT"
 

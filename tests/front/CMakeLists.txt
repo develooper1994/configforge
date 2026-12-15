@@ -73,6 +73,7 @@ if(NOT CMAKE_CROSSCOMPILING
     COMMAND
       ${CMAKE_COMMAND} "-DTOOLS_DIR=$<TARGET_FILE_DIR:configforge_front>"
       "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/release-stage"
+      "-DRELEASE_CONFIG=$<CONFIG>"
       "-DCHECK_SCRIPT=${CF_REPO_ROOT}/scripts/release/verify_stage.cmake" -P
       ${CMAKE_CURRENT_SOURCE_DIR}/release_stage.cmake)
 endif()

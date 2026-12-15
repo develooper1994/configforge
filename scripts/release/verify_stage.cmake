@@ -1,5 +1,5 @@
 # Verify the release tools after native stripping and before archiving.
-# STRIP_FROM is optional and only supported for a native Unix build.
+# STRIP_FROM is optional and only supported for a native Unix Release build.
 # This operates on the staged command-line tools, never the SDK artifacts.
 cmake_minimum_required(VERSION 3.16)
 if(NOT DEFINED STAGE
@@ -18,6 +18,9 @@ set(tools
     configforge-codec
     configforge-diff)
 if(DEFINED STRIP_FROM)
+  if(NOT RELEASE_CONFIG STREQUAL "Release")
+    message(FATAL_ERROR "Stripping is only permitted for staged Release tools")
+  endif()
   if(NOT CMAKE_HOST_UNIX OR NOT IS_DIRECTORY "${STRIP_FROM}")
     message(
       FATAL_ERROR "STRIP_FROM requires the native Unix build tools directory")
