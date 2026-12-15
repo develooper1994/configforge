@@ -403,8 +403,8 @@ drop-in directory a build cannot read never looks like an empty one
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
 | `CF_WITH_YAML` | the YAML codec | 26.2 KB | 17.7 KB |
+| `CF_WITH_TOML` | the TOML codec | 21.5 KB | 14.3 KB |
 | `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.6 KB | 11.7 KB |
-| `CF_WITH_TOML` | the TOML codec | 16.1 KB | 10.9 KB |
 | `CF_WITH_EMIT` | cf_emit and every encoder | 13.2 KB | 8.3 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB | 8.6 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.0 KB | 7.6 KB |
