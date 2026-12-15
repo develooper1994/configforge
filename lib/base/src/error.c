@@ -157,7 +157,7 @@ static void text_release(char* block) {
 static size_t text_len(const char* s, size_t cap) {
     size_t n = (s != NULL) ? strlen(s) : 0u;
 
-    return (cap != 0u && n > cap) ? cap : n;
+    return ((cap != 0u) && (n > cap)) ? cap : n;
 }
 
 /* Replace the owned block last: the incoming text can point into it. */
@@ -191,11 +191,11 @@ static void text_put_label(cf_error* e, int slot, const char* text, size_t cap) 
         at   = &e->source;
         room = sizeof e->cfi_source;
     }
-    if (text == NULL || *text == '\0') {
+    if ((text == NULL) || (*text == '\0')) {
         *at = "";
     } else {
         size_t n = text_len(text, cap);
-        if (n >= room && owner != CF_FALSE) {
+        if ((n >= room) && (owner != CF_FALSE)) {
             block = text_block(n + 1u);
         }
         if (block != NULL) {
@@ -203,7 +203,7 @@ static void text_put_label(cf_error* e, int slot, const char* text, size_t cap) 
             block[n] = '\0';
             *at      = block;
         } else {
-            size_t count = n < room ? n : room - 1u;
+            size_t count = (n < room) ? n : (room - 1u);
             (void)memmove(dst, text, count);
             dst[count] = '\0';
             *at        = dst;
@@ -228,7 +228,7 @@ static void text_put_message(cf_error* e, const char* text, size_t n, char* bloc
     } else if (n == 0u) {
         e->message = "";
     } else {
-        if (n >= room && owner != CF_FALSE) {
+        if ((n >= room) && (owner != CF_FALSE)) {
             block = text_block(n + 1u);
         }
         if (block != NULL) {
@@ -240,7 +240,7 @@ static void text_put_message(cf_error* e, const char* text, size_t n, char* bloc
         }
     }
     if (inline_text != NULL) {
-        size_t count = n < room ? n : room - 1u;
+        size_t count = (n < room) ? n : (room - 1u);
         (void)memmove(e->cfi_message, inline_text, count);
         e->cfi_message[count] = '\0';
         e->message            = e->cfi_message;
