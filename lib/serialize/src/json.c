@@ -407,8 +407,9 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
     while (s->p < s->end && cf_text_hex_value((unsigned char)*s->p) >= 0) {
         if (mag > (CF_U64_MAX >> 4)) {
             over = CF_TRUE;
+        } else {
+            mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
         }
-        mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
         ++s->p;
     }
     if (s->p == digits) {

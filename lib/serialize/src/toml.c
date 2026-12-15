@@ -1172,10 +1172,13 @@ static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v, int 
         if ((d >= 0) && (d < base)) {
             any = CF_TRUE;
             ++s->p;
+            /* Keep reading syntax after overflow, but do not shift away
+               bits: the range check follows the complete token check. */
             if (acc > (CF_U64_MAX >> shift)) {
                 overflow = CF_TRUE;
+            } else {
+                acc = (acc << shift) | (cf_u64)d;
             }
-            acc = (acc << shift) | (cf_u64)d;
             continue;
         }
         if ((any == CF_TRUE) && (s->p < s->end) && (&s->p[1] < s->end) &&
