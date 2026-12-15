@@ -202,6 +202,7 @@ jobs:
           # Keep the native MSVC Release executables; do not run GNU strip on PE.
           cmake "-DSTAGE=$PWD/stage/configforge-$v" "-DWORK=$env:RUNNER_TEMP" `
             -P scripts/release/verify_stage.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "stage/configforge-$v" -DestinationPath "dist/configforge-$v-windows-x64.zip"
           # The library's build, the one the archive's headers and library came from.
