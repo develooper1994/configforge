@@ -88,7 +88,7 @@ do not add a DOM or a second grammar engine.
 
 This is a source/methodology comparison, not locally measured rival
 throughput. Use the pins already listed in
-[`bench/compare/libraries.cmake`](../../bench/compare/libraries.cmake)
+[`bench/compare/libraries.cmake`](https://github.com/develooper1994/configforge/blob/33b4cd4ebbd8e2ecc3f7935125a5beaca7fa040b/bench/compare/libraries.cmake)
 rather than comparing whatever upstream master does today.
 
 | Rival and reference | What actually saves work | What to compare, or not copy |
@@ -113,7 +113,7 @@ rather than comparing whatever upstream master does today.
   and result materialization are separate counters and also measured as
   one full run. Thread count and framing must match.
 - ConfigForge's current `Touch` parse digest in
-  [`bench/compare/touch.h`](../../bench/compare/touch.h) is a
+  [`bench/compare/touch.h`](https://github.com/develooper1994/configforge/blob/33b4cd4ebbd8e2ecc3f7935125a5beaca7fa040b/bench/compare/touch.h) is a
   cheap timed workload witness. It gives the same string contribution
   to different same-length strings and only counts booleans in some
   adapters. A stronger **untimed** equivalence pass must compare complete

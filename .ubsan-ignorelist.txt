@@ -45,8 +45,6 @@ fun:fnv64
 [unsigned-shift-base]
 # A multi-limb shift: the bits shifted out of a limb go to the carry.
 fun:big_shl
-# A 0x literal accumulates in 64 bits; the bits lost are flagged (`over`).
-fun:js5_hex
 # Sign extension: all ones shifted left by the integer's width in bits.
 fun:tlv_integer
 # SipHash rotations are built from shifts of the whole word.

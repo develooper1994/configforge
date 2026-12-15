@@ -407,8 +407,9 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
     while (s->p < s->end && cf_text_hex_value((unsigned char)*s->p) >= 0) {
         if (mag > (CF_U64_MAX >> 4)) {
             over = CF_TRUE;
+        } else {
+            mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
         }
-        mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
         ++s->p;
     }
     if (s->p == digits) {
@@ -674,7 +675,8 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
 static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
     const char* start = s->p;
     char        local[256];
-    char*       text = local;
+    char*       text     = local;
+    char*       reserved = NULL;
     cf_value    v;
     size_t      n = js_string(s, NULL, (size_t)-1);
 
@@ -689,18 +691,32 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
                                    (size_t)(start - s->begin), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
         }
-        text = s->out->reserve_text(s->out->ctx, n + 1);
-        if (text == NULL) {
+        reserved = s->out->reserve_text(s->out->ctx, n + 1);
+        if (reserved == NULL) {
             return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
                                 "no room to decode a JSON string");
         }
+        text = reserved;
     }
-    /* Measuring counted the lines a continuation holds: count again. */
-    s->p             = start;
-    s->tr.line       = at->line;
-    s->tr.line_start = start - (at->col - 1u);
-    if (js_string(s, text, n + 1) == (size_t)-1) {
-        return CF_FALSE;
+    /* Every strict JSON escape shrinks, so equal lengths prove the
+       validated payload is already decoded. Keep the sink's NUL/storage
+       contract; JSON5 can have continuations and uses its original path. */
+    if ((s->json5 == CF_FALSE) && (&start[n] == &s->p[-2])) {
+        if (n < sizeof local) {
+            (void)memmove(local, &start[1], n);
+            local[n] = '\0';
+        } else {
+            (void)memmove(reserved, &start[1], n);
+            reserved[n] = '\0';
+        }
+    } else {
+        /* Measuring counted the lines a continuation holds: count again. */
+        s->p             = start;
+        s->tr.line       = at->line;
+        s->tr.line_start = start - (at->col - 1u);
+        if (js_string(s, text, n + 1) == (size_t)-1) {
+            return CF_FALSE;
+        }
     }
     cf_value_text(&v, text, n);
     /* Typed: JSON said this is a string, so a definition that declared
