@@ -1,0 +1,4 @@
+static XML on: full C89 consumer PASS; legacy without resolver archive FAIL as expected; serialization-only moved prefix CMake PASS; pkg-config static PASS
+shared XML OFF and REAL OFF: serializer-only build/relocated install/C89 PASS; NEEDED libconfigforge_serialize.so.2 only for project library
+full install after enabling opt-in: identical except SPDX timestamp
+absolute Expat path persists in static CMake export; cross-host relocation NOT proven
