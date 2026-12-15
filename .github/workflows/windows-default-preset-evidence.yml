@@ -15,14 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: f74779ccee4aada01e7b74e91ede6dcbad031cb5
+          ref: d2a170969f1f30b2ea803a276461e9e53509076d
           persist-credentials: false
       - name: Verify pinned candidate and locate Visual Studio x64 tools
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          if ((git rev-parse HEAD) -ne 'f74779ccee4aada01e7b74e91ede6dcbad031cb5') { throw 'Wrong candidate commit' }
-          if ((git rev-parse 'HEAD^{tree}') -ne '3b3151ed7df2b0fd3586b40c976d34516e95158c') { throw 'Wrong candidate tree' }
+          if ((git rev-parse HEAD) -ne 'd2a170969f1f30b2ea803a276461e9e53509076d') { throw 'Wrong candidate commit' }
+          if ((git rev-parse 'HEAD^{tree}') -ne 'bbaa44006945e1bf73fd4ef16b0dccac917d7628') { throw 'Wrong candidate tree' }
           if (git status --porcelain) { throw 'Checkout is not clean' }
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
           $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
