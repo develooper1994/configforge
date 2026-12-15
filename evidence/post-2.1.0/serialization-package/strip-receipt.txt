@@ -1,0 +1,9 @@
+GNU strip (GNU Binutils for Debian) 2.44
+binary variant bytes text data bss load_filesz
+bench-none original 163488 126684 6552 8 0x002fb8,0x014179,0x008118,0x0019b0,
+bench-none debug 162432 126684 6552 8 0x002fb8,0x014179,0x008118,0x0019b0,
+bench-none unneeded 142520 126684 6552 8 0x002fb8,0x014179,0x008118,0x0019b0,
+bench-lto original 114224 90648 2960 8 0x001498,0x00f9a1,0x005750,0x000bb0,
+bench-lto debug 114056 90648 2960 8 0x001498,0x00f9a1,0x005750,0x000bb0,
+bench-lto unneeded 101432 90648 2960 8 0x001498,0x00f9a1,0x005750,0x000bb0,
+witness_equals=24/24

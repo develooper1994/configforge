@@ -15,3 +15,16 @@ Text yaklaşık %28,4 küçük; LTO arşivi yaklaşık 4,1 kat büyük. Son uygu
 Karar: dağıtılan statik SDK taşınabilir varsayılan olarak kalır. LTO, aynı doğrulanmış araç zinciriyle üretilen son çalıştırılabilir dosya için ölçülen ayrı profil olsun. Windows/macOS/ARM64, daha büyük format ve link uyumluluğu kanıtı olmadan bunu zorunlu yapma.
 
 [Tüketici](bench-lto.c) · [Ham CPU örnekleri](lto-raw.jsonl). Girdiler Python `random.Random(seed)` ile, her 3. alana 32 karakter `Abcdef0123456` kümesinden, diğer alanlara `randrange(999999)`, sırasıyla `k0`… anahtarları ve kompakt JSON. Arşivler için [statik prototip](README.md) komutlarının LTO koluna `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON` ekle. Tek çekirdeğe sabitle; kısa belgede 3.000, büyükte 25 tekrar.
+
+## `strip`: disk boyutu, kod boyutundan ayrı
+
+Aynı Linux x86-64 MinSizeRel çalıştırılabilir dosyalarının kopyalarında GNU strip 2.44 kullanıldı. Arşivlere ve özgün dosyalara dokunulmadı.
+
+| Son program | İşlem yok | `--strip-debug` | `--strip-unneeded` |
+|---|---:|---:|---:|
+| LTO kapalı | 163.488 B | 162.432 B | 142.520 B |
+| LTO açık | 114.224 B | 114.056 B | 101.432 B |
+
+`--strip-unneeded` aynı ikilinin disk boyutunu sırasıyla %12,8 ve %11,2 azalttı. `size` text/data/bss ve `readelf -Wl` ile dört LOAD bölümünün dosya baytları değişmedi. Dört JSON girdisinde altı varyantın sayısal tanıkları 24/24 eşleşti; hız ölçülmedi. Önceki %28,4, bu tabloya değil LTO’nun text etkisine aittir.
+
+Tekrar: her iki ikilinin kopyalarını al, `strip --strip-debug` ve `strip --strip-unneeded` seçeneklerini ayrı kopyalara uygula; `stat -c %s`, `size`, `readelf -Wl` ve aynı JSON tüketici tanığını karşılaştır. Dağıtım tercihinde, ayrı debug dosyası varsa yayımlanan ELF ile eşleştirilip korunur. [GNU binutils debug ayırma kılavuzu](https://www.sourceware.org/binutils/docs/binutils/objcopy.html).
