@@ -2,6 +2,8 @@
 
 **Karar:** Aynı depo, aynı C kaynakları, ayrı kurulabilir SDK. 2.1.0 kapsamına girmez. Mevcut tam ConfigForge paketi ve sonrası için tek CLI / tek süreç / tek çalıştırılabilir dosya hedefi korunur. Ayrı depo, bağımsız sürüm numarası, registry yayını ve yeni biçim bu planın parçası değil.
 
+**Paketleme varsayılanı: statik.** Paylaşımlı SDK yalnız `--shared` (CMake karşılığı `BUILD_SHARED_LIBS=ON`) ile seçilir. Statik, serializer kütüphanesinin uygulamaya arşivden bağlanması demek; sistem kütüphaneleri dahil tamamen statik bir çalıştırılabilir dosya garantisi değil. Tam ConfigForge paketinin varsayılanları bu prototiple değişmez.
+
 ## Plan
 
 | Aşama | İş | Bitiş koşulu |
@@ -34,3 +36,18 @@ cat /path/to/component.cmake >> cmake/ConfigForgeInstall.cmake
 cmake -S . -B build -DCF_EXPERIMENT_SERIALIZE_COMPONENT=ON
 bash /path/to/smoke.sh
 ```
+
+## Statik varsayılan / shared isteğe bağlı
+
+Her iki yolu da Linux’ta [aynı kurulum sürücüsüyle](build-component.sh) doğruladım:
+
+```sh
+bash build-component.sh /path/to/configforge /tmp/cf-static
+bash build-component.sh --shared /path/to/configforge /tmp/cf-shared
+```
+
+Betik exact tabanı geçici kaynak kopyasına alır, yalnız serialization hedefini derler; SDK’yı kurar, taşır ve C89 dış tüketicisini çalıştırır. `--xml` ayrı opt-in; üretici-makine bağımlılığına ilişkin yukarıdaki sınırlama geçerli.
+
+- Varsayılan: SDK’da `libconfigforge_serialize.a`; tüketicide serialization `.so` bağımlılığı yok. `libc` dinamik kaldı.
+- `--shared`: SDK’da `.so`; tüketicinin dinamik bağımlılığı `libconfigforge_serialize.so.2`. Aynı JSON testi geçti.
+- Her iki SDK’da da ConfigForge resolver kütüphanesi yok. Bu, ConfigForge’un tek CLI planını veya 2.1.0 paketlerini değiştirmez.

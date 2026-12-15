@@ -2,3 +2,8 @@ static XML on: full C89 consumer PASS; legacy without resolver archive FAIL as e
 shared XML OFF and REAL OFF: serializer-only build/relocated install/C89 PASS; NEEDED libconfigforge_serialize.so.2 only for project library
 full install after enabling opt-in: identical except SPDX timestamp
 absolute Expat path persists in static CMake export; cross-host relocation NOT proven
+
+Linux GCC 14.2 MinSizeRel default vs opt-in wrapper, exact 47b69a50, XML off both:
+no flags: .a only, JSON PASS from moved SDK, consumer NEEDED libc.so.6, no serializer .so
+--shared: .so only, JSON PASS from moved SDK, consumer NEEDED libconfigforge_serialize.so.2 and libc.so.6
+No resolver archive/header in either SDK. These are not fully static application builds.
