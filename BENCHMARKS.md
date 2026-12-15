@@ -54,3 +54,5 @@ Aday listeye girmek hız puanı almak değildir. Yalnızca **aynı girdiyi doğr
 - **JSONL**, her satır bir ölçüm kaydıdır. Makine için ham dosyadır; insan için yukarıdaki kısa tabloyu ve raporların özetini okuyun.
 
 This is the public research-branch index. Method reports and raw data remain in place when claims or candidate status change.
+
+- [XML: metin kopyası ve okuyucu tahsisleri](evidence/2.1.0/large-json-rivals/xml-sink-copy-profile/README.md): iki tohumda ayrı ölçüm, üretim değişikliği yok.
