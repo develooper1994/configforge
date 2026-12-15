@@ -22,3 +22,9 @@ g++ -std=c++17 -O3 -Iout-xml/staged/include -Iout-xml/generated evidence/2.1.0/l
 python3 evidence/2.1.0/large-json-rivals/xml-sink-copy-profile/run.py out-xml out-xml/xml-copy-diagnose
 ```
 On the exact dev checkout, copy the two harness files from this directory's research commit first; they are not included in dev.
+
+## Parser passes, including callbacks
+
+A second diagnostic wraps `XML_Parse` with CPU clocks. It times the complete first and second Expat call **including ConfigForge callbacks**, not Expat alone. On these fixtures the medians of sample shares of total CPU were: tiny 37.7/42.1%, plain 39.7/50.7%, entity-heavy 42.3/52.3%, long 32.2/66.4%. Medians are computed independently and need not sum exactly to the total. The long-leaf workload gives the strongest reason to target the second pass; the first pass is still substantial. No CPU or memory improvement is claimed.
+
+[Instrumented driver](phases.cpp) uses the same build as above plus `-Wl,--wrap=XML_Parse`. Recreate fixtures with `run.py`, then run `xml-phases <fixture> 28 0` three times per seed/case, pinned to one CPU. [Raw phase rows](phase.txt) are seed, case, total CPU ns per parse, the same witness/allocation columns as raw.jsonl, then first and second parse-call CPU ns. For this phase follow-up, calls were executed serially in fixture order (not shuffled across cases); do not use them as comparable speed rankings.

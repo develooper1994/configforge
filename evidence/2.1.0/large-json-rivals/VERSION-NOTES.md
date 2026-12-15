@@ -41,3 +41,7 @@ sabitlendi; kullanılan çekirdek, tekrar ve ısınma koşulları her raporda.
 MemTotal **testte kullanılan tepe bellek değildir**. RSS ölçülmediyse o
 sütun boş kalır. ARM/QEMU doğruluğu yerel ARM performansı olarak
 yazılmaz. Farklı araç zinciri ve hedef sürümlerin sonuçları ayrı tutulur.
+
+### 15 Aralık: XML kopyalama ve iki okuma geçişi
+
+[Ölçüm ve ham veriler](xml-sink-copy-profile/README.md). Bu bir sürüm değişikliği değil. İki tohumda hedefe ek kopya koymanın maliyeti ayrı ölçüldü; bu fark rakip açığını tek başına açıklamıyor. Uzun metinli örnekte ikinci geçiş, geri çağrılar dahil toplam CPU'nun yaklaşık %66'sı. Sonraki aday bu geçişteki metin işine odaklanacak. AMD EPYC 9V74, Debian 13, GCC 14.2 Release ve Expat 2.9.0.
