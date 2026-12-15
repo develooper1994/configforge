@@ -51,3 +51,5 @@ Betik exact tabanı geçici kaynak kopyasına alır, yalnız serialization hedef
 - Varsayılan: SDK’da `libconfigforge_serialize.a`; tüketicide serialization `.so` bağımlılığı yok. `libc` dinamik kaldı.
 - `--shared`: SDK’da `.so`; tüketicinin dinamik bağımlılığı `libconfigforge_serialize.so.2`. Aynı JSON testi geçti.
 - Her iki SDK’da da ConfigForge resolver kütüphanesi yok. Bu, ConfigForge’un tek CLI planını veya 2.1.0 paketlerini değiştirmez.
+
+- [Statik LTO açık/kapalı ilk ölçüm](lto-profile.md). Genel hız veya tüm SDK’larda zorunlu LTO kararı değil.
