@@ -157,7 +157,6 @@ typedef struct toml_scan {
     cf_u32      body;
     cf_u32      seed;  /* what every hash of a name starts from */
     const char* begin; /* the input's first byte, for an offset */
-    const char* first; /* the first byte after a byte-order mark */
 
     /* The plan (toml_plan), on the first of two readings: the sections,
        a header and the lines after it, in the document's order, and the
@@ -1676,7 +1675,7 @@ static cf_bool toml_plan_init(toml_scan* s, const cf_text_track* tr) {
     if (s->sections == NULL || s->items == NULL) {
         return toml_no_room(s);
     }
-    s->sections[0].at = s->first;
+    s->sections[0].at = tr->line_start;
     s->sections[0].tr = *tr;
     toml_plan_append(s, 0, 0, 0u);
     s->nsections = 1;
@@ -1949,7 +1948,7 @@ static cf_bool toml_lines(toml_scan* s, cf_bool read_headers) {
 /* One reading of the document, from its first byte: in its own order, or
    the plan's (s->order). */
 static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
-    s->p             = s->first;
+    s->p             = tr->line_start;
     s->tr            = *tr;
     s->depth         = 0;
     s->nopen         = 0;
@@ -1957,8 +1956,8 @@ static cf_bool toml_read(toml_scan* s, const cf_text_track* tr) {
     s->closed[0]     = '\0';
     s->closed_set    = CF_FALSE;
     s->body          = 0;
-    s->section_close = s->first;
-    if (!toml_emit_begin(s, NULL, 0u, CF_FALSE, s->first)) {
+    s->section_close = tr->line_start;
+    if (!toml_emit_begin(s, NULL, 0u, CF_FALSE, tr->line_start)) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->file, "sink refused");
         cf_error_place(s->err, CF_REASON_STORAGE, 0, 0);
         return CF_FALSE;
@@ -2060,13 +2059,13 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
                                 cfi_toml_observer* position_ctx) {
     cf_text_track tr;
     cf_bool       ok;
-    size_t        bom = cf_blob_skip_bom(in);
+    size_t        bom   = cf_blob_skip_bom(in);
+    const char*   first = in->p + bom;
 
-    s->first = in->p + bom;
     s->begin = in->p;
     s->end   = in->p + in->n;
     s->file  = (in->name != NULL) ? in->name : "<toml>";
-    cf_text_track_init(&tr, s->first);
+    cf_text_track_init(&tr, first);
     s->out          = out;
     s->err          = err;
     s->position     = position;
@@ -2087,7 +2086,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->body      = 0;
     ok           = toml_track_init(s);
     if ((ok == CF_TRUE) && (s->track == CF_TRUE) &&
-        toml_has_tables(s->first, in->n - bom)) {
+        toml_has_tables(first, in->n - bom)) {
         ok = toml_plan(s, &tr);
     }
     if ((ok == CF_TRUE) && (s->order != NULL) && (position != NULL)) {
