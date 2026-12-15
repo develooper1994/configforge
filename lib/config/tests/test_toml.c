@@ -159,6 +159,25 @@ static void test_refuses(void) {
     refused("x = 1_\n", "malformed", "a trailing underscore");
     refused("x = +0x1\n", "no sign", "a sign on a hexadecimal integer");
     refused("x = 1x\n", "malformed", "a letter after the digits");
+    /* Capacity diagnostics distinguish truncation from a malformed token. */
+    refused("x = 100000000000000000000000000000000000000000000000\n", "too many digits",
+            "decimal integer exceeds the numeric text buffer");
+    refused("x = 0x111111111111111111111111111111111111111111111111\n",
+            "too many digits", "hexadecimal integer exceeds the numeric text buffer");
+    refused("x = 1.0000000000000000000000000000000000000000000000\n", "too many digits",
+            "fraction exceeds the numeric text buffer");
+    refused("x = 1e0000000000000000000000000000000000000000000000\n", "too many digits",
+            "exponent digits exceed the numeric text buffer");
+    refused("x = 1e+\n", "no digit in the exponent", "missing exponent digit");
+    refused("x = 1.\n", "no digit after the point", "missing fractional digit");
+#if CF_WITH_REAL
+    refused("x = 1.000000000000000000000000000000000000e-5\n", "too many digits",
+            "exponent sign exceeds the numeric text buffer");
+    refused("x = 100000000000000000000000000000000000000.1\n", "too many digits",
+            "point exceeds the numeric text buffer");
+    refused("x = 100000000000000000000000000000000000000e1\n", "too many digits",
+            "exponent marker exceeds the numeric text buffer");
+#endif
     /* What TOML 1.0 says a document is made of. */
     refused("x = 1 # a\x01"
             "b\n",
