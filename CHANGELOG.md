@@ -100,6 +100,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- TOML binary, octal and hexadecimal integers no longer use the decimal digit buffer; values still must fit in signed 64 bits.
+
 - The TOML reader reports its numeric text limit separately from missing fractional or exponent digits (#204).
 
 - The built-in YAML reader names the cause when a tag's `%` is not followed by two hexadecimal digits at the tag's end (`!!x%4`, `!!x%=`; the bytes were kept as text and the tag refused as unknown) and when a tag's handle between two `!` holds other than letters, digits and `-` (`!%00aw!`; called an undeclared handle). Such documents were refused before and still are. Found by `fuzz_yamldiff`.
