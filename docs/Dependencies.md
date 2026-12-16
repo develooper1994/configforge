@@ -115,6 +115,11 @@ system, no generated header, no options.
 | JSONTestSuite, toml-test, yaml-test-suite, json5-tests, cbor-test-vectors (test data, fetched and never vendored) | MIT, MIT, MIT, MIT, none stated | `EXTRA=conformance` (tier 2): each reader against its standard's own suite (`docs/Conformance.md`); the documents are read, never run |
 | json5 0.17.3 (PyPI, pinned by `setup.sh` in its Python environment, `/opt/cf-tools`) | Apache-2.0 | `EXTRA=conformance`: the reference reader JSON5's values are compared with; without it that column is skipped |
 
+The serialization SDK provides a second first-party CMake package,
+`ConfigForgeSerialize`. Its installed-consumer test uses `find_package`
+against a staged copy built from this repository. The full ConfigForge
+build neither downloads nor links that package.
+
 Every tool in 2b is optional except CMake and a compiler: a gate whose
 tool is missing is not registered, and the build says which.
 
