@@ -1,6 +1,12 @@
 /* Optional, non-installed C89 comparison using the native codec contracts.
  * The entire input remains validated in every mode. */
 #include "configforge/cf_serialize.h"
+#if defined(CF_CBOR_PROJECTION_PILOT) && CF_WITH_CBOR
+#include "cbor-projection-pilot.h"
+#define HAS_CBOR_PROJECTION 1
+#else
+#define HAS_CBOR_PROJECTION 0
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +45,7 @@ typedef struct reader {
     event*      events;
     const char* field;
     size_t      field_n;
+    size_t      scratch_limit;
     char*       text;
     cf_arena *  work, *owned;
     size_t      open[CF_MAX_DEPTH + 2];
@@ -250,7 +257,7 @@ static char* reserve_text(void* ctx, size_t n) {
     reader* r = (reader*)ctx;
     if (n > r->text_cap) {
         char* p;
-        if (n > STORE_MAX)
+        if (n > r->scratch_limit)
             return NULL;
         p = (char*)realloc(r->text, n);
         if (p == NULL)
@@ -376,6 +383,13 @@ static int mode_of(const char* name) {
     return -1;
 }
 
+#if HAS_CBOR_PROJECTION
+static cf_bool ignore_chunked(void* ctx, const char* name, size_t len) {
+    const reader* r = (const reader*)ctx;
+    return name == NULL || len != r->field_n || memcmp(name, r->field, len) != 0;
+}
+#endif
+
 int main(int argc, char** argv) {
     cf_doc_sink     callbacks;
     cf_error        err = CF_ERROR_INIT;
@@ -389,7 +403,8 @@ int main(int argc, char** argv) {
     size_t          n;
     reader          r;
     tlv_slot        slot;
-    int             rc = 1;
+    int             rc           = 1;
+    cf_bool         cbor_project = CF_FALSE, ok;
 #ifdef _WIN32
     if (_setmode(_fileno(stdout), _O_BINARY) < 0)
         return 2;
@@ -397,7 +412,21 @@ int main(int argc, char** argv) {
     if (argc != 5)
         return 2;
     memset(&r, 0, sizeof(r));
-    r.mode    = mode_of(argv[2]);
+    r.scratch_limit = STORE_MAX;
+#if HAS_CBOR_PROJECTION
+    if (strcmp(argv[2], "cbor-chunks") == 0 ||
+        strcmp(argv[2], "cbor-chunks-256") == 0) {
+        if (strcmp(argv[1], "cbor") != 0)
+            return 2;
+        cbor_project = CF_TRUE;
+    }
+    if (strcmp(argv[2], "cbor-chunks-256") == 0 || strcmp(argv[2], "select-256") == 0)
+        r.scratch_limit = 256u;
+    if (cbor_project || strcmp(argv[2], "select-256") == 0)
+        r.mode = SELECT;
+    else
+#endif
+        r.mode = mode_of(argv[2]);
     r.field   = argv[4];
     r.field_n = strlen(r.field);
     codec     = choose_codec(argv[1], &local, &err);
@@ -442,7 +471,16 @@ int main(int argc, char** argv) {
     callbacks.reserve_text = reserve_text;
     callbacks.reserve_work = reserve_work;
     cf_blob_mem(&blob, (const char*)input, n, "sample");
-    if (!cf_codec_decode(codec, &blob, &callbacks, &err)) {
+#if HAS_CBOR_PROJECTION
+    if (cbor_project)
+        ok = cfi_cbor_projection_pilot(&blob, &callbacks, &err, ignore_chunked,
+                                       r.scratch_limit);
+    else
+#else
+    (void)cbor_project;
+#endif
+        ok = cf_codec_decode(codec, &blob, &callbacks, &err);
+    if (!ok) {
         fprintf(stderr, "%d:%d:%lu:%u:%u:%s\n", err.code, err.reason,
                 (unsigned long)err.offset, err.where.line, err.where.col, err.message);
         goto done;

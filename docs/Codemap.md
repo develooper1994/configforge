@@ -1726,48 +1726,52 @@
 - cf_sink_json_string 231-246
 - cf_sink_json_value 248-268
 - cf_loc_text 274-285
+`lib/serialize/src/cbor-projection-pilot.h`
+- typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 39-48
-- struct cbor_head 53-60
-- cbor_left 66-68
-- cbor_at 70-72
-- cbor_has_text 76-81
-- cbor_has_work 83-88
-- cbor_fail 91-96
-- cbor_kind 99-119
-- cbor_head_read 123-180
-- cbor_place 183-199
-- cbor_refused 202-210
-- cbor_emit 212-221
-- cbor_definite 225-241
-- cbor_chunks 247-276
-- cbor_string 281-329
-- cbor_text_value 331-344
-- cbor_float 350-375
-- cbor_enter 383-392
-- cbor_close 394-403
-- cbor_key 407-427
-- cbor_map 429-485
-- cbor_array 487-525
-- cbor_value 528-586
-- cbor_item 592-655
-- cbor_decode 657-707
-- struct cbor_enc 722-726
-- typedef cbor_enc_fits 729
-- cbor_put 732-741
-- cbor_put_head 745-759
-- cbor_put_text 762-778
-- cbor_put_int 780-786
-- typedef cbor_float_is_32 791
-- cbor_half 796-823
-- cbor_put_real 827-857
-- cbor_put_byte 861-863
-- cbor_enc_open 868-878
-- cbor_enc_table 880-882
-- cbor_enc_array 884-886
-- cbor_enc_scalar 888-922
-- cbor_enc_end 924-933
-- cbor_encoder 935-952
+- struct cbor_scan 43-56
+- struct cbor_head 61-68
+- cbor_left 74-76
+- cbor_at 78-80
+- cbor_has_text 84-89
+- cbor_has_work 91-96
+- cbor_fail 99-104
+- cbor_kind 107-127
+- cbor_head_read 131-188
+- cbor_place 191-207
+- cbor_refused 210-218
+- cbor_emit 220-229
+- cbor_definite 233-249
+- cbor_chunks 255-284
+- cbor_string 289-337
+- cbor_text_value 339-368
+- cbor_float 374-399
+- cbor_enter 407-416
+- cbor_close 418-427
+- cbor_key 431-451
+- cbor_map 453-509
+- cbor_array 511-549
+- cbor_value 552-610
+- cbor_item 616-679
+- cbor_decode_core 682-741
+- cbor_decode 744-746
+- cfi_cbor_projection_pilot 748-752
+- struct cbor_enc 768-772
+- typedef cbor_enc_fits 775
+- cbor_put 778-787
+- cbor_put_head 791-805
+- cbor_put_text 808-824
+- cbor_put_int 826-832
+- typedef cbor_float_is_32 837
+- cbor_half 842-869
+- cbor_put_real 873-903
+- cbor_put_byte 907-909
+- cbor_enc_open 914-924
+- cbor_enc_table 926-928
+- cbor_enc_array 930-932
+- cbor_enc_scalar 934-968
+- cbor_enc_end 970-979
+- cbor_encoder 981-998
 `lib/serialize/src/codec.c`
 - cf_codec_count 66-72
 - cf_codec_at 74-76

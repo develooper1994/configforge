@@ -9,12 +9,27 @@ set_target_properties(
              C_STANDARD_REQUIRED ON
              C_EXTENSIONS OFF)
 target_link_libraries(cf_format_modes PRIVATE ConfigForge::configforge_serialize)
+option(CF_FORMAT_CBOR_PROJECTION_PILOT "Build the private CBOR comparison" OFF)
+if(CF_FORMAT_CBOR_PROJECTION_PILOT)
+  if(BUILD_SHARED_LIBS OR NOT CF_WITH_CBOR)
+    message(FATAL_ERROR "The CBOR comparison requires a static library with CBOR")
+  endif()
+  target_compile_definitions(configforge_serialize PRIVATE CF_CBOR_PROJECTION_PILOT=1)
+  target_compile_definitions(cf_format_modes PRIVATE CF_CBOR_PROJECTION_PILOT=1)
+  target_include_directories(cf_format_modes PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/serialize/src")
+endif()
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
   add_test(
     NAME bench.format_modes.contract
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/contract.py"
             $<TARGET_FILE:cf_format_modes>)
+  if(CF_FORMAT_CBOR_PROJECTION_PILOT)
+    add_test(
+      NAME bench.format_modes.cbor_chunks
+      COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cbor_chunks.py"
+              $<TARGET_FILE:cf_format_modes>)
+  endif()
   add_test(
     NAME bench.format_modes.tlv_slots
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tlv_slots.py"

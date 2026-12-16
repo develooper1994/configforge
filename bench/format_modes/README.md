@@ -162,7 +162,55 @@ and large text blocks are not a consistent speed case. The duplicate lane
 does not save result storage. Keep this benchmark-only and explicitly
 selected. No change to library ABI, packages, normal modes or defaults.
 
-Next candidate: avoid joining an unused CBOR indefinite text value only if
-its native validation and budget accounting remain equivalent. Do not
-bypass YAML aliases/anchors, XML sibling/encoding checks or TOML ordered
-table rules to try to achieve the same effect.
+## CBOR specialization: validate unused indefinite text without joining it
+
+In the static standalone pilot, `cbor-chunks` holds back only unselected
+indefinite-length **values**. It runs the same native chunk pass (length,
+shape, independent UTF-8 in each chunk, and break), then omits the second
+walk, temporary concatenation and unused event. Map keys and selected
+values still materialize normally. Tags, the full-document end check,
+and the 8 MiB input cap remain in place. If the value needs storage beyond
+the agreed sink budget, the ordinary path emits its diagnostic. Allocation
+failure for a scratch buffer that is no longer needed is not equivalent
+to the baseline failing an allocation; this hook stays private to the pilot.
+
+```sh
+cmake -S bench/format_modes -B build/cbor-modes -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCF_WITH_XML=ON -DCF_FORMAT_CBOR_PROJECTION_PILOT=ON
+cmake --build build/cbor-modes
+ctest --test-dir build/cbor-modes --output-on-failure
+python3 bench/format_modes/cbor_chunks.py build/cbor-modes/cf_format_modes --csv cbor.csv
+```
+
+837 exact candidate/reference pairs include selected and unselected values,
+indefinite keys, repeated fields, tags, per-chunk UTF-8 (including partial
+sequences across chunks), bad lengths, trailing bytes, and enforced scratch
+budget parity at 255/256/257 bytes. Output includes source positions; failures
+include exact error code, reason, offsets and diagnostic text. The other
+867 codec executions and 552 TLV pairs are exercised separately.
+
+CPU medians in ms on Linux x86-64, AMD EPYC 9V74, GCC 14.2 Release.
+Each seed uses 23 randomized triples, fresh processes and warm filesystem.
+Both select columns run identical code; the candidate returns identical
+results. [552 raw observations](cbor-chunks-linux-x86-64.csv) record CPU,
+wall, RSS and the separately counted text scratch capacity.
+
+| Cohort | Seed 832561 select | A/A | candidate | Seed 57417 select | A/A | candidate |
+|---|---:|---:|---:|---:|---:|---:|
+| Unselected chunked value | 5.800 | 5.602 | 3.446 | 5.699 | 5.756 | 3.335 |
+| Selected chunked value | 6.028 | 6.262 | 6.040 | 6.090 | 5.923 | 6.126 |
+| Unselected definite text | 3.201 | 3.294 | 3.414 | 3.341 | 3.164 | 3.378 |
+| Tiny chunked value | 0.965 | 0.917 | 0.928 | 0.904 | 0.950 | 0.982 |
+
+For the roughly 570 KiB unselected chunked input, CPU fell about 41%
+and this value used no text scratch instead of roughly 570 KiB. This does
+not imply that the source was not read or that whole-process RAM fell by
+that amount. Selected, definite and tiny inputs have no repeatable win;
+remain benchmark-only. Normal compilation omits the hook, and neither
+the library API nor its defaults are changed. The x86-64 pilot's ELF
+text is 760 bytes larger with this compile option enabled; data and BSS
+are unchanged. ASan/UBSan passed all three suites with the same
+instrumentation-only stack allowance and LeakSanitizer limitation as above.
+
+Future mode ideas must not bypass YAML aliases/anchors, XML
+sibling/encoding checks or TOML ordered-table rules.
