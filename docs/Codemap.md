@@ -2849,26 +2849,26 @@
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
 `docs/Architecture.md`
-- The one decision everything else follows from 9-21
-- Layers 22-83
-- Data flow 84-112
-- Construction is two-phase 113-125
-- Source kinds 126-142
-- Extension points, with recipes 143-334
-- Adding a format 145-182
-- Adding a platform capability 183-211
-- Features by platform 212-231
-- Writing a configuration out 232-258
-- Adding a flat source 259-275
-- Adding a definition attribute 276-283
-- Adding an error code, a value type, or an outcome 284-291
-- Options with defaults 292-326
-- Adding a Doctor rule 327-334
-- Where things live 335-364
-- The gates 365-392
-- Run time 393-419
-- Compile time 420-444
-- What is deliberately not here 445-462
+- The one decision everything else follows from 12-24
+- Layers 25-86
+- Data flow 87-115
+- Construction is two-phase 116-128
+- Source kinds 129-145
+- Extension points, with recipes 146-337
+- Adding a format 148-185
+- Adding a platform capability 186-214
+- Features by platform 215-234
+- Writing a configuration out 235-261
+- Adding a flat source 262-278
+- Adding a definition attribute 279-286
+- Adding an error code, a value type, or an outcome 287-294
+- Options with defaults 295-329
+- Adding a Doctor rule 330-337
+- Where things live 338-367
+- The gates 368-395
+- Run time 396-422
+- Compile time 423-447
+- What is deliberately not here 448-465
 `scripts/verify.cmake`
 - sizes 498-510
 - profiles 511-543
