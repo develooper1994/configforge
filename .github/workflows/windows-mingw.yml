@@ -25,42 +25,13 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-python
-      - name: Compare the same translation unit
+      - name: Measure paired INI round trips and stack high-water writes
         run: |
           set -euo pipefail
           gcc --version
-          cmake -S . -B build-diagnosis -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          printf '%s\n' "${PROCESSOR_IDENTIFIER:-unknown}"
+          cmake -S . -B build-perf -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
             -DBUILD_SHARED_LIBS=OFF -DCMAKE_EXE_LINKER_FLAGS=-static \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          python - <<'PY'
-          import json, pathlib, subprocess
-          root = pathlib.Path.cwd()
-          p = root / "lib/config/tests/test_serialize.c"
-          original = p.read_bytes()
-          cc = next(x for x in json.loads((root / "build-diagnosis/compile_commands.json").read_text()) if pathlib.Path(x["file"]).name == "test_serialize.c")
-          cwd = pathlib.Path(cc["directory"])
-          entry = cc["command"]
-          marker = b"    char                     buf[512];"
-          assert original.count(marker) == 1
-          fixed = original.replace(marker, b"    static char              buf[512];")
-          for name, source, option in [
-              ("baseline", original, ""),
-              ("no-inline", original, "-fno-inline"),
-              ("decode-noinline", original.replace(b"static cf_bool decode(", b"static __attribute__((noinline)) cf_bool decode("), ""),
-              ("no-ucrt-stdio-inline", original, "-D__USE_MINGW_ANSI_STDIO=0"),
-              ("one-static-fixture", fixed, ""),
-          ]:
-              print("VARIANT", name, flush=True)
-              p.write_bytes(source)
-              subprocess.run(entry + " -Wno-error=stack-usage= -fstack-usage -fdump-ipa-inline-optimized " + option, cwd=cwd, check=True)
-              for path in cwd.rglob("test_serialize*.su"):
-                  for line in path.read_text().splitlines():
-                      if any(x in line for x in ("test_ini_roundtrip", "decode", "encode", "printf")):
-                          print(line)
-              for path in cwd.rglob("test_serialize*.inline"):
-                  lines = path.read_text(errors="replace").splitlines()
-                  for line in [x for x in lines if "inlin" in x.lower() and ("test_ini_roundtrip" in x or "printf" in x)][:35]:
-                      print(line)
-          p.write_bytes(original)
-          PY
+            '-DCMAKE_C_FLAGS=-Wno-error=stack-usage= -fstack-usage -fdump-ipa-inline-optimized'
+          python .github/mingw-verify.py
