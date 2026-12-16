@@ -1,0 +1,8 @@
+format,case,pairs,middle_vs_old_cpu_pct,git_vs_middle_cpu_pct
+json,many_keys,12,2.39,-1.12
+json,small,12,4.4,-1.76
+toml,flat,12,-0.02,-0.88
+toml,planned,12,-1.0,0.7
+yaml,ordinary,12,-0.19,1.17
+yaml,redefined,12,3.82,-0.4
+yaml,repeated,12,1.45,-4.72
