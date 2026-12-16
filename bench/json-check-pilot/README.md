@@ -9,6 +9,34 @@ a decoded buffer or second scan; allocation failures for storage now not
 needed do not occur. Normal decode, conversion, JSON5 and other formats keep
 their paths, and the optional hook is not present in the OFF binary.
 
+## Updated against the shared JSON projection hook
+
+The CLI remains a separate opt-in consumer for the planned experiment.
+On dev `d67e2669016c18531a6ee0eff9565bdebe501352`, it now reuses the
+single private projection hook from #291 instead of adding a second
+decoder branch for ignored strings. It requests no integer-position
+observations. The JSON benchmark option is not required to enable the
+CLI experiment. Both options default OFF; shared builds must reject the
+CLI experiment when explicitly enabled.
+
+```sh
+cmake -S . -B build-discard -DCMAKE_BUILD_TYPE=Release \
+  -DCF_CODEC_VALIDATION_ONLY_EXPERIMENT=ON
+cmake --build build-discard --target configforge_codec codec_pairs
+ctest --test-dir build-discard -R '^codec\.' --output-on-failure
+python3 bench/json-check-pilot/check-shared-hook.py \
+  "$PWD/build-plain/tools/bin/configforge-codec" \
+  "$PWD/build-discard/tools/bin/configforge-codec"
+```
+
+The paired test checks status and both output streams for normal JSON,
+late syntax/encoding errors, explicit stdin, JSON5, TOML, and a dump
+control. The tests compare the same paths and exact output; they do not
+model allocation failure in buffers that are deliberately no longer
+allocated. The performance data below are historical, not measurements of
+this integration. Recheck runtime, allocation and native platform gates
+before any future production promotion.
+
 ## Reproduction and acceptance
 
 Use `f74779ccee4a4ada01e7b74e91ede6dcbad031cb5` as the unmodified product

@@ -25,12 +25,9 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
-#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+#ifdef CF_PROJECTION_PILOT
 #include "configforge/cf_encoding.h"
-/* The statically linked codec check tool is the only caller.
- * It passes its discard-only sink, which still provides key scratch. */
-cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
-                                    cf_error* err);
+#include "projection-pilot.h"
 #endif
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
@@ -59,8 +56,8 @@ typedef struct js_scan {
     size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
     int                depth;
     cf_bool            json5;
-#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-    cf_bool discard_text;
+#ifdef CF_PROJECTION_PILOT
+    const cf_projection_probe* probe;
 #endif
 } js_scan;
 
@@ -417,8 +414,9 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
     while (s->p < s->end && cf_text_hex_value((unsigned char)*s->p) >= 0) {
         if (mag > (CF_U64_MAX >> 4)) {
             over = CF_TRUE;
+        } else {
+            mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
         }
-        mag = (mag << 4) | (cf_u64)cf_text_hex_value((unsigned char)*s->p);
         ++s->p;
     }
     if (s->p == digits) {
@@ -684,17 +682,16 @@ static cf_bool js_array(js_scan* s, const char* name, size_t nlen) {
 static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
     const char* start = s->p;
     char        local[256];
-    char*       text = local;
+    char*       text     = local;
+    char*       reserved = NULL;
     cf_value    v;
     size_t      n = js_string(s, NULL, (size_t)-1);
 
     if (n == (size_t)-1) {
         return CF_FALSE;
     }
-#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-    if (s->discard_text) {
-        /* Grammar/escape/range checks have already run. The CLI sink
-           discards text values; keys still take the ordinary path. */
+#ifdef CF_PROJECTION_PILOT
+    if (s->probe != NULL && s->probe->ignore_text(s->out->ctx, name, nlen)) {
         return CF_TRUE;
     }
 #endif
@@ -706,18 +703,32 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
                                    (size_t)(start - s->begin), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
         }
-        text = s->out->reserve_text(s->out->ctx, n + 1);
-        if (text == NULL) {
+        reserved = s->out->reserve_text(s->out->ctx, n + 1);
+        if (reserved == NULL) {
             return cf_error_set(s->err, CF_E_MEMORY, NULL, s->file,
                                 "no room to decode a JSON string");
         }
+        text = reserved;
     }
-    /* Measuring counted the lines a continuation holds: count again. */
-    s->p             = start;
-    s->tr.line       = at->line;
-    s->tr.line_start = start - (at->col - 1u);
-    if (js_string(s, text, n + 1) == (size_t)-1) {
-        return CF_FALSE;
+    /* Every strict JSON escape shrinks, so equal lengths prove the
+       validated payload is already decoded. Keep the sink's NUL/storage
+       contract; JSON5 can have continuations and uses its original path. */
+    if ((s->json5 == CF_FALSE) && (&start[n] == &s->p[-2])) {
+        if (n < sizeof local) {
+            (void)memmove(local, &start[1], n);
+            local[n] = '\0';
+        } else {
+            (void)memmove(reserved, &start[1], n);
+            reserved[n] = '\0';
+        }
+    } else {
+        /* Measuring counted the lines a continuation holds: count again. */
+        s->p             = start;
+        s->tr.line       = at->line;
+        s->tr.line_start = start - (at->col - 1u);
+        if (js_string(s, text, n + 1) == (size_t)-1) {
+            return CF_FALSE;
+        }
     }
     cf_value_text(&v, text, n);
     /* Typed: JSON said this is a string, so a definition that declared
@@ -785,17 +796,27 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         }
         break;
     }
+#ifdef CF_PROJECTION_PILOT
+    if (s->probe != NULL && s->probe->note_int != NULL && v.type == CF_TYPE_INT) {
+        s->probe->note_int(s->out->ctx, name, nlen, (size_t)(start - s->begin),
+                           (size_t)(s->p - start));
+    }
+#endif
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
                : js_fail(s, start, CF_REASON_KEY, "key is not valid");
 }
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
-                         cf_bool json5, cf_bool discard_text) {
+                         cf_bool json5
+#ifdef CF_PROJECTION_PILOT
+                         ,
+                         const cf_projection_probe* probe
+#endif
+) {
     js_scan s;
-
-#ifndef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-    (void)discard_text;
+#ifdef CF_PROJECTION_PILOT
+    s.probe = probe;
 #endif
 
     s.p     = in->p + cf_blob_skip_bom(in);
@@ -803,13 +824,10 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     s.end   = in->p + in->n;
     s.file  = (in->name != NULL) ? in->name : json5 ? "<json5>" : "<json>";
     cf_text_track_init(&s.tr, s.p);
-    s.out   = out;
-    s.err   = err;
-    s.depth = 0;
-    s.json5 = json5;
-#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-    s.discard_text = discard_text;
-#endif
+    s.out    = out;
+    s.err    = err;
+    s.depth  = 0;
+    s.json5  = json5;
     s.kbuf   = s.scratch;
     s.kcap   = sizeof s.scratch;
     s.klimit = cf_sink_key_limit(out);
@@ -837,22 +855,31 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
 }
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_FALSE, CF_FALSE);
+    return js_decode(in, out, err, CF_FALSE
+#ifdef CF_PROJECTION_PILOT
+                     ,
+                     NULL
+#endif
+    );
 }
 
-#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
-                                    cf_error* err) {
-    /* Match cf_codec_decode's whole-document UTF-8 error precedence. */
+#ifdef CF_PROJECTION_PILOT
+cf_bool cfi_json_projection_probe(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err, const cf_projection_probe* probe) {
     if (!cf_encoding_check(in->name, in->p, in->n, err)) {
         return CF_FALSE;
     }
-    return js_decode(in, out, err, CF_FALSE, CF_TRUE);
+    return js_decode(in, out, err, CF_FALSE, probe);
 }
 #endif
 
 static cf_bool json5_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_TRUE, CF_FALSE);
+    return js_decode(in, out, err, CF_TRUE
+#ifdef CF_PROJECTION_PILOT
+                     ,
+                     NULL
+#endif
+    );
 }
 
 #if CF_WITH_EMIT

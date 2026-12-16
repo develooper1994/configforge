@@ -278,11 +278,55 @@ void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
     cfi_ks_expect(ks, keys);
 }
 
+/* These byte strings share the candidate lifetime and do not need separate
+   arena alignment. The caller has validated the key and text span. */
+static CF_NOINLINE const char* ks_pack_strings(cf_arena* arena, const char* key,
+                                               size_t keylen, const cf_value* value,
+                                               const char* at, const char** text_copy,
+                                               const char** at_copy) {
+    const size_t key_size  = keylen + 1u;
+    const size_t text_size = value->type == CF_TYPE_TEXT ? value->u.t.n + 1u : 0u;
+    const size_t at_size   = at != NULL ? strlen(at) + 1u : 0u;
+    size_t       total     = key_size;
+    char*        block;
+    char*        tail;
+
+    if (text_size > (size_t)-1 - total || at_size > (size_t)-1 - total - text_size) {
+        /* Retain the arena's sticky refusal for an unrepresentable request. */
+        (void)cf_arena_alloc(arena, (size_t)-1);
+        return NULL;
+    }
+    total += text_size + at_size;
+    block = (char*)cf_arena_alloc(arena, total);
+    if (block == NULL) {
+        return NULL;
+    }
+    memcpy(block, key, keylen);
+    block[keylen] = '\0';
+    tail          = block + key_size;
+    if (text_size != 0u) {
+        if (text_size > 1u) {
+            memcpy(tail, value->u.t.p, text_size - 1u);
+        }
+        tail[text_size - 1u] = '\0';
+        *text_copy           = tail;
+        tail += text_size;
+    }
+    if (at_size != 0u) {
+        memcpy(tail, at, at_size);
+        *at_copy = tail;
+    }
+    return block;
+}
+
 static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int source,
                           const cf_value* value, const char* at, cf_outcome outcome,
                           const char* reason, unsigned flags) {
     cf_cand_rec* r;
     const char*  k;
+    const char*  packed_text = NULL;
+    const char*  packed_at   = NULL;
+    cf_bool      packed;
 
     /* cands is NULL when init could not allocate, which happens in a
        fixed arena that is simply too small. A caller that ignored the
@@ -296,7 +340,15 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     if (ks->ncand == ks->ccand && !cf_ks_grow(ks)) {
         return CF_FALSE;
     }
-    k = cf_arena_dup(ks->arena, key, keylen);
+    /* Custom/dynamic allocators keep the original individual request
+       sizes and order. Invalid text also retains the original path. */
+    packed = (at != NULL || value->type == CF_TYPE_TEXT) &&
+             cf_arena_is_fixed(ks->arena) &&
+             (value->type != CF_TYPE_TEXT ||
+              (value->u.t.p != NULL && value->u.t.n != (size_t)-1));
+    k      = packed ? ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text,
+                                      &packed_at)
+                    : cf_arena_dup(ks->arena, key, keylen);
     if (k == NULL) {
         return CF_FALSE;
     }
@@ -321,18 +373,25 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->cand.written = NULL;
     r->cand.next    = NULL;
 
-    /* Text is copied so the caller's buffer need not outlive the call. */
-    if (value->type == CF_TYPE_TEXT) {
-        const char* p = cf_arena_dup(ks->arena, value->u.t.p, value->u.t.n);
-        if (p == NULL) {
-            return CF_FALSE;
+    if (packed) {
+        if (packed_text != NULL) {
+            r->cand.value.u.t.p = packed_text;
         }
-        r->cand.value.u.t.p = p;
-    }
-    if (at != NULL) {
-        r->cand.at = cf_arena_dup(ks->arena, at, strlen(at));
-        if (r->cand.at == NULL) {
-            return CF_FALSE;
+        r->cand.at = packed_at;
+    } else {
+        /* Text is copied so the caller's buffer need not outlive the call. */
+        if (value->type == CF_TYPE_TEXT) {
+            const char* p = cf_arena_dup(ks->arena, value->u.t.p, value->u.t.n);
+            if (p == NULL) {
+                return CF_FALSE;
+            }
+            r->cand.value.u.t.p = p;
+        }
+        if (at != NULL) {
+            r->cand.at = cf_arena_dup(ks->arena, at, strlen(at));
+            if (r->cand.at == NULL) {
+                return CF_FALSE;
+            }
         }
     }
     ++ks->ncand;
@@ -751,7 +810,7 @@ static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t m
 }
 
 static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
-                               cf_bool by_position) {
+                               cf_bool by_position, cf_cand_rec*** unused) {
     cf_cand_rec** a;
     cf_cand_rec** b;
     size_t        width, i;
@@ -774,6 +833,9 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
         tmp = a;
         a   = b;
         b   = tmp;
+    }
+    if (unused != NULL) {
+        *unused = b;
     }
     return a;
 }
@@ -798,7 +860,8 @@ cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool c
     if (commit == CF_TRUE) {
         for (i = first + 1u; i < end; ++i) {
             if (ks->cands[i - 1u].seq > ks->cands[i].seq) {
-                sorted = cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE);
+                sorted =
+                    cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE, NULL);
                 if (sorted == NULL) {
                     ok = CF_FALSE;
                 }
@@ -837,6 +900,7 @@ size_t cf_ks_candidate_count(const cf_keyspace* ks) {
 
 cf_bool cf_ks_resolve(cf_keyspace* ks) {
     cf_cand_rec** sorted;
+    cf_cand_rec** groups;
     size_t        i, distinct;
 
     if (ks == NULL || ks->resolved) {
@@ -849,7 +913,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_TRUE;
     }
 
-    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE);
+    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE, &groups);
     if (sorted == NULL) {
         /* Reported rather than swallowed. This used to set the count to
            zero and return void, so a caller out of arena got a
@@ -861,11 +925,15 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_FALSE;
     }
 
-    distinct = 1;
+    /* The inactive merge-sort buffer is already allocated. Remember the
+       first candidate of each group so resolution need not read its key
+       bytes a second time. The sorted pointers are all distinct. */
+    distinct  = 1;
+    groups[0] = sorted[0];
     for (i = 1; i < ks->ncand; ++i) {
         if (cf_cmp_bytes(sorted[i - 1]->key, sorted[i - 1]->keylen, sorted[i]->key,
                          sorted[i]->keylen) != 0) {
-            ++distinct;
+            groups[distinct++] = sorted[i];
         }
     }
 
@@ -887,9 +955,12 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
             cf_candidate* tail   = NULL;
             cf_candidate* chosen = NULL;
 
-            while (j < ks->ncand &&
-                   cf_cmp_bytes(sorted[i]->key, sorted[i]->keylen, sorted[j]->key,
-                                sorted[j]->keylen) == 0) {
+            /* Use the one-past pointer for the final group. It is only
+               compared, never dereferenced, and no candidate equals it. */
+            const cf_cand_rec* stop =
+                e + 1u < distinct ? groups[e + 1u] : ks->cands + ks->ncand;
+            /* Every group has at least its starting candidate. */
+            do {
                 cf_candidate* c = &sorted[j]->cand;
                 c->next         = NULL;
                 if (head == NULL) {
@@ -908,7 +979,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
                     }
                 }
                 ++j;
-            }
+            } while (j < ks->ncand && sorted[j] != stop);
             ks->entries[e].key      = sorted[i]->key;
             ks->entries[e].keylen   = sorted[i]->keylen;
             ks->entries[e].chain    = head;

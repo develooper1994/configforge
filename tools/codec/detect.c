@@ -12,8 +12,14 @@
 #include <string.h>
 
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out,
-                                    cf_error* err);
+#include "projection-pilot.h"
+
+static cf_bool ignore_value_text(void* ctx, const char* key, size_t len) {
+    (void)ctx;
+    (void)key;
+    (void)len;
+    return CF_TRUE;
+}
 #endif
 
 #ifdef _WIN32
@@ -243,7 +249,8 @@ int codec_check(int argc, char** argv) {
             sink.reserve_work = lend_work;
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
             if (strcmp(c->name, "json") == 0) {
-                ok = cfi_json_check_discard_text(&blob, &sink, &err);
+                const cf_projection_probe discard = {ignore_value_text, NULL};
+                ok = cfi_json_projection_probe(&blob, &sink, &err, &discard);
             } else
 #endif
             {

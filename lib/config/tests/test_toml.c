@@ -132,6 +132,56 @@ static void refused(const char* text, const char* needle, const char* what) {
     cf_config_free(c);
 }
 
+static void test_radix_width(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("b = 0b1111111111111111111111111111111111111111\n"
+                          "o = 0o777777777777777777777\n"
+                          "h = 0x7fff_ffff_ffff_ffff\n",
+                          &err);
+    char       text[384];
+    size_t     n;
+
+    check(c != NULL, "radix literals fitting i64 are not limited by text storage");
+    if (c != NULL) {
+        check(cf_get_int(c, "b", -1) == (cf_i64)(((cf_u64)1u << 40u) - 1u),
+              "forty binary digits keep the exact integer");
+        check(cf_get_int(c, "o", -1) == CF_I64_MAX, "maximum signed i64 in octal");
+        check(cf_get_int(c, "h", -1) == CF_I64_MAX, "maximum signed i64 in hex");
+    }
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    memcpy(text, "x = 0b", 6u);
+    for (n = 6u; n < 262u; n += 2u) {
+        text[n]      = '0';
+        text[n + 1u] = '_';
+    }
+    memset(text + n, '1', 63u);
+    n += 63u;
+    text[n++] = '\n';
+    text[n]   = '\0';
+    c         = load(text, &err);
+    check(c != NULL && cf_get_int(c, "x", -1) == CF_I64_MAX,
+          "256 leading zero bytes with separators do not consume integer width");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    memcpy(text, "x = 0b", 6u);
+    memset(text + 6u, '1', 64u);
+    text[70] = '\n';
+    text[71] = '\0';
+    refused(text, "must fit in 63 bits", "binary above signed i64 is rejected");
+    text[70] = '1';
+    text[71] = '\n';
+    text[72] = '\0';
+    refused(text, "does not fit in 64 bits", "binary above unsigned i64 is rejected");
+    text[71] = 'q';
+    text[72] = '\n';
+    text[73] = '\0';
+    refused(text, "malformed number",
+            "malformed suffix takes precedence over overflow");
+}
+
 static void test_refuses(void) {
     refused("x = '''", "not closed", "a literal multi-line opening at end of input");
     refused("x = \"\"\"", "not closed", "a basic multi-line opening at end of input");
@@ -159,6 +209,25 @@ static void test_refuses(void) {
     refused("x = 1_\n", "malformed", "a trailing underscore");
     refused("x = +0x1\n", "no sign", "a sign on a hexadecimal integer");
     refused("x = 1x\n", "malformed", "a letter after the digits");
+    /* Capacity diagnostics distinguish truncation from a malformed token. */
+    refused("x = 100000000000000000000000000000000000000000000000\n", "too many digits",
+            "decimal integer exceeds the numeric text buffer");
+    refused("x = 0x111111111111111111111111111111111111111111111111\n",
+            "does not fit in 64 bits", "hexadecimal integer exceeds the value range");
+    refused("x = 1.0000000000000000000000000000000000000000000000\n", "too many digits",
+            "fraction exceeds the numeric text buffer");
+    refused("x = 1e0000000000000000000000000000000000000000000000\n", "too many digits",
+            "exponent digits exceed the numeric text buffer");
+    refused("x = 1e+\n", "no digit in the exponent", "missing exponent digit");
+    refused("x = 1.\n", "no digit after the point", "missing fractional digit");
+#if CF_WITH_REAL
+    refused("x = 1.000000000000000000000000000000000000e-5\n", "too many digits",
+            "exponent sign exceeds the numeric text buffer");
+    refused("x = 100000000000000000000000000000000000000.1\n", "too many digits",
+            "point exceeds the numeric text buffer");
+    refused("x = 100000000000000000000000000000000000000e1\n", "too many digits",
+            "exponent marker exceeds the numeric text buffer");
+#endif
     /* What TOML 1.0 says a document is made of. */
     refused("x = 1 # a\x01"
             "b\n",
@@ -431,6 +500,39 @@ static void test_reopened(void) {
             "cf_toml.toml:6:", "a key twice in a reopened element, at its own line");
 }
 
+/* Many interleaved sections cross several planner allocation boundaries.
+   The two ID domains (a section and an array node) must not be confused. */
+static void test_reopened_growth(void) {
+    static const char even[] = "[[a]]\nx=10\n[a.meta]\nm=20\n[[b]]\ny=30\n";
+    static const char odd[]  = "[[a]]\nx=11\n[a.meta]\nm=21\n[[b]]\ny=31\n";
+    static char       doc[130u * (sizeof even - 1u) + 1u];
+    cf_error          err = CF_ERROR_INIT;
+    cf_config*        c;
+    unsigned          i;
+    char              ex[512];
+
+    for (i = 0; i < 130u; ++i) {
+        memcpy(doc + i * (sizeof even - 1u), (i % 2u == 0u) ? even : odd,
+               sizeof even - 1u);
+    }
+    doc[sizeof doc - 1u] = '\0';
+    c                    = load(doc, &err);
+    check(c != NULL, "interleaved TOML sections survive planner growth");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(cf_array_count(c, "a") == 130 && cf_array_count(c, "b") == 130,
+          "the two grown lists keep their full counts");
+    check(cf_get_int(c, "a.0.x", 0) == 10 && cf_get_int(c, "a.128.x", 0) == 10 &&
+              cf_get_int(c, "a.129.meta.m", 0) == 21 &&
+              cf_get_int(c, "b.129.y", 0) == 31,
+          "replaying the grown lists preserves node and section order");
+    cf_explain(c, "a.129.meta.m", ex, sizeof ex);
+    has(ex, "cf_toml.toml:778:", "a section still has its original line after growth");
+    cf_config_free(c);
+}
+
 static void test_reopened_source_order(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c;
@@ -618,6 +720,37 @@ static void test_round_trip(void) {
 }
 #endif
 
+/* A pair can begin on either side of a prefilter block, including
+   a boundary with a lone opening bracket earlier in a comment. */
+static void test_table_scan_boundaries(void) {
+    static const size_t starts[] = {2u, 63u, 64u, 65u, 127u, 128u, 129u, 1024u};
+    static const char   suffix[] = "[[q]]\nx=1\n[z]\na=3\n[[q]]\nx=2\n";
+    char                doc[1100];
+    size_t              i;
+
+    for (i = 0u; i < sizeof starts / sizeof starts[0]; ++i) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* conf;
+        size_t     at = starts[i];
+
+        (void)memset(doc, 'x', at);
+        doc[0] = '#';
+        if (at > 2u) {
+            doc[1] = '[';
+        }
+        doc[at - 1u] = '\n';
+        (void)memcpy(&doc[at], suffix, sizeof suffix);
+        conf = load(doc, &err);
+        check(conf != NULL, "TOML table pair works across scan boundaries");
+        if (conf != NULL) {
+            check(cf_get_int(conf, "q.0.x", 0) == 1, "first element survives");
+            check(cf_get_int(conf, "q.1.x", 0) == 2, "reopened element survives");
+            cf_config_free(conf);
+        }
+        cf_error_clear(&err);
+    }
+}
+
 #endif /* CF_WITH_TOML */
 
 int main(void) {
@@ -625,6 +758,7 @@ int main(void) {
     test_reads();
     test_floats();
     test_refuses();
+    test_radix_width();
     test_values();
     test_toml_1_1();
 #if CF_WITH_REAL
@@ -633,7 +767,9 @@ int main(void) {
     test_line_endings();
     test_defined_once();
     test_reopened();
+    test_reopened_growth();
     test_reopened_source_order();
+    test_table_scan_boundaries();
     test_many_keys();
     test_seeded();
 #if CF_WITH_EMIT

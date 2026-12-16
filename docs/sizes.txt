@@ -1,9 +1,10 @@
-# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
+# Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
 tool|x86_64|GNU 15.2.0|MinSizeRel|93cd5b6|2026-12-13
 base|default|316771
 off|CF_WITH_INI|5781
 off|CF_WITH_JSON|16588
-off|CF_WITH_TOML|16092
+# TOML only: hosted 49a3542, 2026-12-15; see size-history/2.1.0-toml.md.
+off|CF_WITH_TOML|21517
 off|CF_WITH_PROPERTIES|1862
 off|CF_WITH_CBOR|8617
 off|CF_WITH_TLV|12276

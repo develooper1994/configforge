@@ -375,16 +375,17 @@ What each profile sets:
 
 <!-- matrix:begin options -->
 Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
-`CF_BUILD_TESTING` `CF_BUILD_TOOLS` `CF_C89_ONLY` `CF_CLANG_TIDY`
-`CF_COVERAGE` `CF_COVERAGE_MCDC` `CF_CPPCHECK` `CF_ENABLE_GATES`
-`CF_FIXED_LIMITS` `CF_FORCE_PORTABLE` `CF_FUZZ` `CF_FUZZ_SANITIZE`
-`CF_GC_SECTIONS` `CF_HARDEN` `CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO`
-`CF_NO_STDLIB` `CF_PLATFORM` `CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST`
-`CF_SANITIZE` `CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT`
-`CF_SANITIZE_THREAD` `CF_SINGLE_THREADED` `CF_WAKE_KQUEUE` `CF_WERROR`
-`CF_WITH_CBOR` `CF_WITH_COMPOSE` `CF_WITH_CXX` `CF_WITH_DIR`
-`CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_IMAGE` `CF_WITH_INI`
-`CF_WITH_JSON` `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_REAL`
+`CF_BUILD_JSON_MODE_PILOT` `CF_BUILD_TESTING` `CF_BUILD_TOOLS`
+`CF_C89_ONLY` `CF_CLANG_TIDY` `CF_COVERAGE` `CF_COVERAGE_MCDC`
+`CF_CPPCHECK` `CF_ENABLE_GATES` `CF_FIXED_LIMITS` `CF_FORCE_PORTABLE`
+`CF_FUZZ` `CF_FUZZ_SANITIZE` `CF_GC_SECTIONS` `CF_HARDEN`
+`CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB` `CF_PLATFORM`
+`CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
+`CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD`
+`CF_SINGLE_THREADED` `CF_WAKE_KQUEUE` `CF_WERROR` `CF_WITH_CBOR`
+`CF_WITH_COMPOSE` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOTENV`
+`CF_WITH_EMIT` `CF_WITH_IMAGE` `CF_WITH_INI` `CF_WITH_JSON`
+`CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_REAL`
 `CF_WITH_REPORT` `CF_WITH_SQLITE` `CF_WITH_TLV` `CF_WITH_TOML`
 `CF_WITH_XML` `CF_WITH_YAML` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
 `CF_YAML_LIBRARY`.
@@ -403,8 +404,8 @@ drop-in directory a build cannot read never looks like an empty one
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
 | `CF_WITH_YAML` | the YAML codec | 26.2 KB | 17.7 KB |
+| `CF_WITH_TOML` | the TOML codec | 21.5 KB | 14.3 KB |
 | `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.6 KB | 11.7 KB |
-| `CF_WITH_TOML` | the TOML codec | 16.1 KB | 10.9 KB |
 | `CF_WITH_EMIT` | cf_emit and every encoder | 13.2 KB | 8.3 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB | 8.6 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.0 KB | 7.6 KB |
@@ -665,6 +666,7 @@ is an optional presentation of the same files.
 
 * [`docs/Decisions.md`](docs/Decisions.md) — every decision, the options weighed, and what
   settled it. One is still open (D-12), and it says why
+* [Component map](docs/Components.md) — ownership, public targets, tests and links to component-specific documents
 * [`docs/Architecture.md`](docs/Architecture.md) — the layers, the rules that keep them, and recipes for adding a format, a source, a definition attribute or a Doctor rule
 * [`docs/Conventions.md`](docs/Conventions.md) — naming, memory, errors, project idioms, the forbidden list, and what a good test looks like here
 * [`docs/Guide.md`](docs/Guide.md) — **start here**: from the first line of code to a device with no heap, every program it quotes run by the suite; its first table lists every example in `examples/` by the situation it shows

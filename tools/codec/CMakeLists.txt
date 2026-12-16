@@ -21,9 +21,12 @@ if(CF_CODEC_VALIDATION_ONLY_EXPERIMENT)
   if(BUILD_SHARED_LIBS OR NOT CF_WITH_JSON)
     message(FATAL_ERROR "JSON validation-only pilot needs static libraries and JSON")
   endif()
+  # Only the explicit experiment may use the uninstalled projection hook.
+  target_include_directories(configforge_codec PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../lib/serialize/src")
   target_compile_definitions(configforge_codec PRIVATE CF_CODEC_VALIDATION_ONLY_EXPERIMENT=1)
-  target_compile_definitions(configforge_serialize PRIVATE CF_CODEC_VALIDATION_ONLY_EXPERIMENT=1)
+  target_compile_definitions(configforge_serialize PRIVATE CF_PROJECTION_PILOT=1)
 endif()
+
 set_target_properties(
   configforge_codec
   PROPERTIES C_STANDARD 90
