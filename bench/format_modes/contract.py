@@ -97,13 +97,15 @@ def events(raw):
         yield (kind, name, vt, textual, value), raw[start:pos]
 
 
-def main(exe):
+def main(exe, expected_skips=None):
     executions = 0
     checked = set()
     skipped = set()
+    seen = set()
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "data"
         for fmt, data, valid, writable_case in fixture_data():
+            seen.add(fmt)
             f.write_bytes(data)
             out = {m: invoke(exe, fmt, m, f, "target") for m in FULL + FIELD}
             executions += len(out)
@@ -138,7 +140,7 @@ def main(exe):
                 if fmt in READ_ONLY:
                     assert a.returncode == 3 and not a.stdout, (fmt, a)
                 elif a.returncode == 3:  # configured with CF_WITH_EMIT=OFF
-                    assert not a.stdout
+                    assert expected_skips is None and not a.stdout, (fmt, a)
                 else:
                     assert a.returncode == 0 and a.stdout, (fmt, a)
                     f.write_bytes(a.stdout)
@@ -152,8 +154,10 @@ def main(exe):
                         x[:3] + x[4:] for x, _ in events(expected)
                     ], (fmt, back, expected)
     assert checked, "No codecs exercised"
+    if expected_skips is not None:
+        assert (skipped, checked) == (expected_skips, seen - expected_skips), (skipped, checked)
     print(f"{executions} executions; covered {', '.join(sorted(checked))}; disabled {', '.join(sorted(skipped)) or 'none'}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], set(sys.argv[2].split(",")) - {""} if len(sys.argv) > 2 else None)

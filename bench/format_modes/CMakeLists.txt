@@ -18,12 +18,25 @@ if(CF_FORMAT_CBOR_PROJECTION_PILOT)
   target_compile_definitions(cf_format_modes PRIVATE CF_CBOR_PROJECTION_PILOT=1)
   target_include_directories(cf_format_modes PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/serialize/src")
 endif()
-find_package(Python3 COMPONENTS Interpreter QUIET)
+option(CF_FORMAT_MODES_REQUIRE_COVERAGE "Require all pilot codecs, except optional XML" OFF)
+if(CF_FORMAT_MODES_REQUIRE_COVERAGE)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+else()
+  find_package(Python3 COMPONENTS Interpreter QUIET)
+endif()
+set(_coverage_args "")
+if(CF_FORMAT_MODES_REQUIRE_COVERAGE)
+  if(CF_WITH_XML)
+    set(_coverage_args ",")
+  else()
+    set(_coverage_args "xml")
+  endif()
+endif()
 if(Python3_Interpreter_FOUND)
   add_test(
     NAME bench.format_modes.contract
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/contract.py"
-            $<TARGET_FILE:cf_format_modes>)
+            $<TARGET_FILE:cf_format_modes> ${_coverage_args})
   if(CF_FORMAT_CBOR_PROJECTION_PILOT)
     add_test(
       NAME bench.format_modes.cbor_chunks

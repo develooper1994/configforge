@@ -18,8 +18,12 @@ python3 bench/format_modes/measure.py build/format-modes/cf_format_modes rows.cs
 
 CMake 3.12+, C compiler, optional Python 3 for CTest; Expat development files
 are required for XML. The measurement script uses Linux `wait4` and Python
-3.9+. Windows and ARM were not run for this pilot. Use a disposable file; the
-tool is not installed and its transcript is not a supported data format.
+3.9+. The local timing results below are Linux-only. The draft CI runs the
+standalone correctness tests (not timings) in Release on Linux x86-64,
+Linux ARM64, macOS and Windows. XML is enabled on both Linux targets only;
+all four jobs use the builtin YAML backend and exercise the optional CBOR
+comparison. Use a disposable file; the tool is not installed and its
+transcript is not a supported data format.
 
 | Request | Mode | Contract |
 |---|---|---|

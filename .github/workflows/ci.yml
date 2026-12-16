@@ -159,6 +159,17 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: ${{ runner.os == 'Windows' && '2' || '' }}
       - run: sh scripts/check/ctest_annotations.sh build -C Debug --output-on-failure
         shell: bash
+      - name: Install Expat for the format modes pilot
+        if: runner.os == 'Linux'
+        run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev
+      - name: Verify standalone format modes
+        run: >-
+          cmake -S bench/format_modes -B format-modes -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_SHARED_LIBS=OFF -DCF_FORMAT_CBOR_PROJECTION_PILOT=ON
+          -DCF_WITH_XML=${{ runner.os == 'Linux' && 'ON' || 'OFF' }}
+          -DCF_YAML_BACKEND=builtin -DCF_FORMAT_MODES_REQUIRE_COVERAGE=ON
+      - run: cmake --build format-modes --config Release --target cf_format_modes --parallel 2
+      - run: ctest --test-dir format-modes -C Release --no-tests=error -V -R "^bench[.]format_modes[.]"
       # Linux exercises the staged contributor path, including gen.version.id,
       # without adding a build. Keep the working-tree path on macOS and Windows.
       - name: Verify the contributor quick build
@@ -331,6 +342,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: cmake --preset default && cmake --build --preset default
       - run: ctest --preset default
+      - name: Install Expat for the format modes pilot
+        run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev
+      - name: Verify standalone format modes
+        run: >-
+          cmake -S bench/format_modes -B format-modes -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_SHARED_LIBS=OFF -DCF_FORMAT_CBOR_PROJECTION_PILOT=ON
+          -DCF_WITH_XML=ON
+          -DCF_YAML_BACKEND=builtin -DCF_FORMAT_MODES_REQUIRE_COVERAGE=ON
+      - run: cmake --build format-modes --config Release --target cf_format_modes --parallel 2
+      - run: ctest --test-dir format-modes -C Release --no-tests=error -V -R "^bench[.]format_modes[.]"
       - run: cmake --preset sanitize && cmake --build --preset sanitize
       - run: ctest --preset sanitize
 
