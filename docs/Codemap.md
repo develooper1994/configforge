@@ -1856,42 +1856,45 @@
 - ini_enc_end 704-714
 - ini_encoder 716-732
 `lib/serialize/src/json.c`
-- struct js_scan 41-55
-- js_loc 62-66
-- js_fail 68-73
-- js_space 76-84
-- js_hex 87-100
-- js_too_long 107-109
-- js_put 111-121
-- js_put_cp 123-128
-- js_escape 148-192
-- js_string 197-251
-- js5_is_id 256-265
-- js5_name 268-309
-- js_number_value 316-342
-- js_number 344-398
-- js5_hex 402-442
-- js5_number 448-511
-- js_between 518-554
-- js_member_name 560-590
-- js_object 592-643
-- js_array 645-672
-- js_text 675-729
-- js_value 731-790
-- js_decode 792-829
-- json_decode 831-833
-- json5_decode 835-837
-- struct js_enc 845-854
-- typedef js_enc_fits 857
-- js_indent 863-872
-- js_sep 874-882
-- js_name 884-889
-- js_enc_open 891-911
-- js_enc_table 913-923
-- js_enc_array 925-927
-- js_enc_scalar 929-957
-- js_enc_end 959-978
-- json_encoder 980-997
+- struct js_scan 45-62
+- js_loc 69-73
+- js_fail 75-80
+- js_space 83-91
+- js_hex 94-107
+- js_too_long 114-116
+- js_put 118-128
+- js_put_cp 130-135
+- js_escape 155-199
+- js_string 204-258
+- js5_is_id 263-272
+- js5_name 275-316
+- js_number_value 323-349
+- js_number 351-405
+- js5_hex 409-449
+- js5_number 455-518
+- js_between 525-561
+- js_member_name 567-597
+- js_object 599-650
+- js_array 652-679
+- js_text 682-741
+- js_value 743-808
+- js_decode 810-855
+- json_decode 857-864
+- cfi_json_projection_probe 867-873
+- json5_decode 876-883
+- struct js_enc 891-900
+- typedef js_enc_fits 903
+- js_indent 909-918
+- js_sep 920-928
+- js_name 930-935
+- js_enc_open 937-957
+- js_enc_table 959-969
+- js_enc_array 971-973
+- js_enc_scalar 975-1003
+- js_enc_end 1005-1024
+- json_encoder 1026-1043
+`lib/serialize/src/projection-pilot.h`
+- struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
