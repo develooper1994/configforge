@@ -370,7 +370,8 @@ static void test_dotted_list_ownership(cf_arena* ar) {
           "ordinary deep definition passes");
     cf_def_init(&list, CF_TYPE_TEXT, "north.region.other.items");
     list.list_mode = CF_LIST_REPLACE;
-    check(!cf_define(&ds, &list, &err), "new list cannot displace an existing descendant");
+    check(!cf_define(&ds, &list, &err),
+          "new list cannot displace an existing descendant");
     has(err.message, "a list owns", "old descendant diagnostic is unchanged");
 }
 

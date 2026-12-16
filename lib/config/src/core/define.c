@@ -509,8 +509,8 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
                 continue;
             }
             /* Resume at the previous separator, which belongs to this prefix. */
-            prefix_hash = index_hash_extend(prefix_hash, d->key + prefix_start,
-                                            i - prefix_start);
+            prefix_hash =
+                index_hash_extend(prefix_hash, d->key + prefix_start, i - prefix_start);
             prefix_start = i;
             above = index_find_hashed(ds, d->key, i, index_hash_fold(prefix_hash));
             if (above != NULL && above->list_mode != CF_LIST_NONE) {
