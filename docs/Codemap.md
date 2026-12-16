@@ -2335,16 +2335,16 @@
 - dp_open 112-134
 - dp_table 136-138
 - dp_array 140-142
-- dp_quoted 145-172
-- dp_scalar 174-210
-- dp_end 212-221
-- dp_text 224-226
-- dp_work 228-230
-- dp_args 233-253
-- dp_run 258-279
-- codec_dump 281-319
-- dp_raw 323-330
-- codec_textconv 332-387
+- dp_quoted 145-195
+- dp_scalar 197-233
+- dp_end 235-244
+- dp_text 247-249
+- dp_work 251-253
+- dp_args 256-276
+- dp_run 281-302
+- codec_dump 304-342
+- dp_raw 346-353
+- codec_textconv 355-410
 `tools/codec/formats.c`
 - ext_list 16-28
 - codec_formats 30-68
