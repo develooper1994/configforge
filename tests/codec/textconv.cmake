@@ -83,6 +83,20 @@ if(NOT tc_err STREQUAL "")
   message(FATAL_ERROR "a.json: stderr is not empty\n${tc_err}")
 endif()
 
+# Leading, adjacent and trailing escapes must not truncate ordinary runs.
+file(WRITE ${WORK}/runs.json
+     [[{"x":"\nABC\tDEF\u0001XYZ\u007f\\\"\r","e":"","tail":"\tlast"}]])
+tc_case(0 - - runs.json)
+string(
+  CONCAT want
+         ".\ttable\n"
+         "x\ttext\t" [["\nABC\tDEF\x01XYZ\x7f\\\"\r"]] "\n"
+         "e\ttext\t\"\"\n"
+         "tail\ttext\t" [["\tlast"]] "\n")
+if(NOT tc_out STREQUAL want)
+  message(FATAL_ERROR "runs.json: stdout differs\n${tc_out}\nwanted\n${want}")
+endif()
+
 # b. The format named, and told by content.
 tc_case(
   0
