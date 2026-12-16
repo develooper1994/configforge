@@ -45,3 +45,47 @@ Use check-try for the candidate. Copy run.py.txt to run.py and run in
 the directory containing both executables. For confirm.csv use seed
 66192945 instead of 981126, and first/second cohort repetitions
 520/400 instead of 300/300. See raw timing.csv and confirm.csv.
+
+## Follow-up: avoid byte-at-a-time separator search
+
+The earlier table describes the original PR algorithm, not the bounded
+separator-search revision. On the formatted original draft (3f3f4e4),
+a held-out run added wider two-part keys. Its shallow confirmation
+(seed 610931117, 30 A/B and 16 A/A per cohort) showed +1.63%
+[+0.54,+2.05] with 32 keys and +3.61% [+1.96,+6.52] with 512 keys.
+Those results are why the original draft was not merged.
+
+The revised loop uses a bounded `memchr` between separators while
+retaining incremental FNV and exact index probes. Key validation has
+already rejected leading, trailing and doubled dots. Search starts
+after the delimiter on subsequent iterations; hashing still starts at
+that delimiter, so each byte contributes exactly once to the prefix.
+
+Same host/compiler and dev baseline, wider held-out keys, two fresh seeds:
+
+| Parts / definitions | Bounded search I | Bounded search II |
+| --- | ---: | ---: |
+| 1 / 32 | +0.25% | +0.18% |
+| 1 / 512 | -0.52% | -1.51% |
+| 2 / 32 | -6.65% | -6.03% |
+| 2 / 512 | -0.73% | -2.40% |
+| 8 / 512 | -22.54% | -23.09% |
+| 16 / 512 | -45.74% | -48.01% |
+
+Positive is slower. The 1-part and 2-part/512 confidence intervals cross
+zero in both series. The 2-part/32 and deep improvements repeat. Probe
+text: baseline 485138 B, original 485554 B, revised 485426 B (+288 B vs
+dev); data/BSS unchanged. No general parsing speed or native embedded
+performance claim. Raw files: holdout.csv, shallow-confirm.csv, memchr.csv
+and memchr-confirm.csv. The holdout script expects check-base and check-try.
+For bounded search, use the revised executable as check-try and seeds
+629178367 and 29284533 (26 and 31 pairs per cohort). For the original
+shallow confirmation, use seed 610931117, 46 pairs, and cohorts
+(2,32,5200,28) and (2,512,900,24) in the script's tuple order.
+
+Focused definition/list tests passed, and the C parity probe matched all
+7,330 transcript lines (results, error codes/messages, index capacity,
+definition count and arena use) across normal and fixed arenas, including
+11 successful no-index fallback operations. Transcript SHA-256:
+e2a342feb62516c11717d0043cb1273db94768b68cc83cc60a3d3106a7c8b46f.
+Build parity.c.txt the same way as the timing probe with -DCF_INTERNAL_API=1.

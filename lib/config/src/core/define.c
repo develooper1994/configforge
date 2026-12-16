@@ -504,10 +504,13 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s' is defined twice", d->key);
         }
-        for (i = 0; i < klen; ++i) {
-            if (d->key[i] != '.') {
-                continue;
+        while (prefix_start < klen) {
+            const size_t from = prefix_start + (prefix_start != 0 ? 1U : 0U);
+            const char*  dot  = (const char*)memchr(d->key + from, '.', klen - from);
+            if (dot == NULL) {
+                break;
             }
+            i = (size_t)(dot - d->key);
             /* Resume at the previous separator, which belongs to this prefix. */
             prefix_hash =
                 index_hash_extend(prefix_hash, d->key + prefix_start, i - prefix_start);
