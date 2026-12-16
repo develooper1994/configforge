@@ -107,3 +107,18 @@ set(LIB_libconfig_TAG "v1.8.3")
 set(LIB_libconfig_COMMIT "a211339ea575bb1253e3e24eee47089249f6bda1")
 set(LIB_libconfig_DATE "2026-10-21")
 set(LIB_libconfig_LICENSE "LGPL-2.1-or-later")
+
+# The libraries only the diffs job of ci.yml reads (K-4d), not in the
+# benchmark's comparison: fetched when scripts/bench/fetch.cmake is given
+# -DFUZZ=ON, built into fuzz_xmldiff by tests/fuzz/CMakeLists.txt, linked into
+# nothing else. Chosen on 2026-12-12 by the same rule: the newest release tag
+# at least 30 days old (v2.15.4 is the newest, 2026-09-01; `git ls-remote
+# --tags` shows its peeled ^{} line, the commit below).
+set(CFB_FUZZ_LIB_NAMES libxml2)
+
+# libxml2's SAX2 parser answers well-formed or not, for xmldiff.c.
+set(LIB_libxml2_URL "https://gitlab.gnome.org/GNOME/libxml2.git")
+set(LIB_libxml2_TAG "v2.15.4")
+set(LIB_libxml2_COMMIT "96498992efa48d52b0e8b83058bd88dbdaf153c1")
+set(LIB_libxml2_DATE "2026-09-01")
+set(LIB_libxml2_LICENSE "MIT")

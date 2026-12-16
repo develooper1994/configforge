@@ -58,7 +58,8 @@ A pointer may be NULL when `n` is 0. No function reads at or past `p + n`.
 
 Two are built: `scalar`, and the word-at-a-time backend (`swar32` or
 `swar64`, by the width of `unsigned long`: C89, words read with `memcpy`,
-no pointer cast, no dependence on byte order). An operation of the word
+no pointer cast). The `digits8` word routine needs little-endian byte order
+and a 64-bit `unsigned long`; other targets use the scalar entry. An operation of the word
 backend whose word body did not beat its loop in `cf_bench lanes` has the
 scalar function as its table entry. The vector backends (`sse2`, `sse42`,
 `avx2`, `avx512`, `neon`, `sve`) come later, each added as a table and

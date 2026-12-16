@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "hoverapp",
+  "type": "object",
+  "properties": {
+    "db": {
+      "type": "object",
+      "properties": {
+        "password": { "type": "string", "description": "The database password. Sensitive: its value is never shown. In this report it is set by site.toml.", "markdownDescription": "The database password.\n\nSensitive: its value is never shown.\n\nIn this report it is set by `site.toml`.", "writeOnly": true }
+      },
+      "additionalProperties": false
+    },
+    "log": {
+      "type": "object",
+      "properties": {
+        "level": { "type": "string", "description": "Default: info. One of debug, info, warn. In this report it is the default: no source sets it.", "markdownDescription": "Default: `info`. One of `debug`, `info`, `warn`.\n\nIn this report it is the default: no source sets it.", "default": "info", "enum": ["debug", "info", "warn"] }
+      },
+      "additionalProperties": false
+    },
+    "old": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "integer", "description": "Deprecated. This key is not set by any source in this report.", "markdownDescription": "Deprecated.\n\nThis key is not set by any source in this report.", "deprecated": true }
+      },
+      "additionalProperties": false
+    },
+    "server": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer", "description": "The port the server listens on. Default: 8080. From 1 to 65535. In this report it is set by site.toml at site.toml:2, over the default 8080.", "markdownDescription": "The port the server listens on.\n\nDefault: `8080`. From `1` to `65535`.\n\nIn this report it is set by `site.toml` at `site.toml:2`, over the default `8080`.", "default": 8080, "minimum": 1, "maximum": 65535 },
+        "tags": { "type": "array", "description": "The labels the server reports. In this report it is set by site.toml.", "markdownDescription": "The labels the server reports.\n\nIn this report it is set by `site.toml`.", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -852,10 +852,13 @@ static void test_tag(void) {
     if (got != NULL) {
         check_text(got, "", "%6E is n");
     }
-    /* A '%' with fewer than two bytes after it passes as it is. */
+    /* A '%' with fewer than two bytes after it escapes nothing, and is
+       refused: ns-uri-char (YAML 1.2.2 5.6) has no bare '%'. Until
+       2026-12-12 it passed as it is, a difference from libyaml that
+       fuzz_yamldiff found. */
     got = read_doc("yaml", "t.yaml", "a: !<tag:yaml.org,2002:int%4> 12\n");
     if (got != NULL) {
-        check(strstr(got, "an escape in a tag") == NULL, "a short '%' is no escape");
+        has(got, "an escape in a tag is two hexadecimal digits", "a short '%'");
     }
 #endif
 }

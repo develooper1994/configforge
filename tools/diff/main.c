@@ -640,7 +640,8 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
                            const size_t* gsize, const cf_bool* gabsent, size_t groups,
                            size_t n, const cf_bool* refused, cf_bool secret) {
     size_t   g, k, done = 0;
-    cf_bool* shown = (cf_bool*)calloc(groups, sizeof *shown);
+    cf_bool  first_refused = CF_TRUE;
+    cf_bool* shown         = (cf_bool*)calloc(groups, sizeof *shown);
     if (shown == NULL || !write_head("drift", e)) {
         free(shown);
         return CF_FALSE;
@@ -677,13 +678,13 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
     }
     free(shown);
     for (k = 0; k < n; ++k) {
-        if (refused[k] &&
-            (fputs(done == groups ? "\tout-of-range=" : ",", stdout) == EOF ||
+        if (refused != NULL && refused[k] &&
+            (fputs(first_refused ? "\tout-of-range=" : ",", stdout) == EOF ||
              fprintf(stdout, "%lu", (unsigned long)(k + 1)) < 0)) {
             return CF_FALSE;
         }
-        if (refused[k]) {
-            done = 0; /* the next position joins with a comma */
+        if (refused != NULL && refused[k]) {
+            first_refused = CF_FALSE;
         }
     }
     if (secret && fputs("\tsecret", stdout) == EOF) {
@@ -702,11 +703,12 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
     size_t*       gsize   = (size_t*)calloc(n, sizeof *gsize);
     const entry** grep    = (const entry**)calloc(n, sizeof *grep);
     cf_bool*      gabsent = (cf_bool*)calloc(n, sizeof *gabsent);
-    cf_bool*      refused = (cf_bool*)calloc(n, sizeof *refused);
+    cf_bool*      refused = ds != NULL ? (cf_bool*)calloc(n, sizeof *refused) : NULL;
     size_t        k;
     int           rc = 2;
     if (sides == NULL || cur == NULL || gid == NULL || gfirst == NULL ||
-        gsize == NULL || grep == NULL || gabsent == NULL || refused == NULL) {
+        gsize == NULL || grep == NULL || gabsent == NULL ||
+        (ds != NULL && refused == NULL)) {
         (void)fputs("diff: out of memory\n", stderr);
         goto done;
     }
@@ -736,15 +738,16 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
             if (e != NULL && key_order(e, least) != 0) {
                 e = NULL;
             }
-            refused[k] = CF_FALSE;
-            if (e == NULL) {
-                g = absent == n ? groups : absent;
-            } else {
-                unsigned flags = entry_flags(ds, e, CF_TRUE);
+            if (refused != NULL) {
+                unsigned flags = e != NULL ? entry_flags(ds, e, CF_TRUE) : 0;
                 refused[k]     = (flags & FLAG_RANGE) != 0 ? CF_TRUE : CF_FALSE;
                 if ((flags & FLAG_SECRET) != 0) {
                     secret = CF_TRUE;
                 }
+            }
+            if (e == NULL) {
+                g = absent == n ? groups : absent;
+            } else {
                 for (g = 0; g < n && g < groups; ++g) {
                     if (grep[g] != NULL && entry_equal(ds, grep[g], e)) {
                         break;

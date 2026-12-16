@@ -1,18 +1,19 @@
-# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
-tool|arm|GNU 14.2.1|MinSizeRel|16e1d35|2026-12-11
-base|default|201292
+# Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
+tool|arm|GNU 14.2.1|MinSizeRel|93cd5b6|2026-12-13
+base|default|202562
 off|CF_WITH_INI|3526
-off|CF_WITH_JSON|11657
-off|CF_WITH_TOML|10911
+off|CF_WITH_JSON|11688
+# TOML only: hosted 49a3542, 2026-12-15; see size-history/2.1.0-toml.md.
+off|CF_WITH_TOML|14308
 off|CF_WITH_PROPERTIES|1236
-off|CF_WITH_CBOR|6000
+off|CF_WITH_CBOR|6055
 off|CF_WITH_TLV|8608
-off|CF_WITH_YAML|16612
+off|CF_WITH_YAML|17668
 off|CF_WITH_DIR|2207
 off|CF_WITH_DOTENV|898
-off|CF_WITH_EMIT|8282
+off|CF_WITH_EMIT|8309
 off|CF_WITH_IMAGE|3176
 off|CF_WITH_REPORT|7628
-off|CF_WITH_REAL|5783
-all|parts|161127
-profile|minimal|168553
+off|CF_WITH_REAL|5818
+all|parts|162335
+profile|minimal|169761

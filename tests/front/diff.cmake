@@ -717,6 +717,14 @@ check(1 "drift\t$[\"port\"]\t3\t-5\t1,2,4\n" "" --all ${s})
 # Every file agrees, all out of range: not drift (gen check's question).
 sfiles("${p70000}" "${p70000}" "${p70000}" "${p70000}" "${p70000}")
 check(0 "" "" ${contract} ${s})
+# The schema limits every list member; a type refusal is not a range result.
+sfiles([=["hosts":[1,22]]=] [=["hosts":[1,2]]=] [=["hosts":[1,2]]=]
+       [=["hosts":[1,23]]=] "")
+check(1 "drift\t$[\"hosts\"]\t1\t4\t-5\t2,3\tout-of-range=1,4\n"
+      "" ${contract} ${s})
+sfiles([=["pin":"SENTINEL"]=] [=["pin":1111]=] [=["pin":1111]=]
+       [=["pin":1111]=] [=["pin":1111]=])
+check(1 "drift\t$[\"pin\"]\t1\t2,3,4,5\tsecret\n" "" ${contract} ${s})
 unset(forbid)
 check(2 "" "${usage}" --all --schema units.schema.json --schema units.schema.json
       s1.json s2.json)
