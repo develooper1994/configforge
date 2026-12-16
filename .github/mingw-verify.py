@@ -3,6 +3,8 @@ root = pathlib.Path.cwd()
 build = root / "build-perf"
 target = root / "lib/config/tests/test_serialize.c"
 base = target.read_text()
+assert base.count('static char              buf[512];') == 1
+base = base.replace('static char              buf[512];', 'char                     buf[512];')
 assert base.count("static cf_bool decode(") == 1
 assert base.count("int main(void) {") == 1
 assert base.count("    test_sink();") == 1

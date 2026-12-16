@@ -966,7 +966,8 @@ static void test_ini_roundtrip(cf_arena* ar) {
     cf_keyspace              ks;
     cf_u64                   expected_digest;
     cf_error                 err = CF_ERROR_INIT;
-    char                     buf[512];
+    /* Fixture output, like the encoder state above: this test runs serially. */
+    static char              buf[512];
 
     cf_ks_init(&ks, ar, 16);
     check(decode("ini", doc, &ks, ar, 10, &err), "ini decode");
