@@ -175,6 +175,8 @@ index (the index of `docs/Decisions.md`).
 * **stop if**: no function the example needs is in the Guide's section 2 or `explain_demo.c`; the example's output varies between runs; three failures on the same thing.
 * **docs**: D-160 (text above); CHANGELOG "## 2.3.0 — unreleased" "### Added"; Roadmap `"Start here", one page a language.` (🟨).
 
+* **Draft validation:** all fences must be tied to source or expected output. The example compares complete stdout after newline normalization and requires empty stderr. No release status is implied by this draft.
+
 <a id="g-4"></a>
 ## G-4 - "Start here" in C++
 
