@@ -1,0 +1,115 @@
+# Non-JSON format modes (opt-in C89 pilot)
+
+This is a standalone comparison against ConfigForge's actual
+`cf_codec_decode` and existing native encoders. It does not change the library
+ABI, configuration resolver, package, format capabilities or any default.
+The input remains a whole blob; SAX here means events, not incremental file I/O.
+
+## Run it
+
+```sh
+cmake -S bench/format_modes -B build/format-modes -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCF_WITH_XML=ON -DCF_YAML_BACKEND=builtin
+cmake --build build/format-modes
+ctest --test-dir build/format-modes -V
+build/format-modes/cf_format_modes toml select example.toml target
+python3 bench/format_modes/measure.py build/format-modes/cf_format_modes rows.csv --pairs 11
+```
+
+CMake 3.12+, C compiler, optional Python 3 for CTest; Expat development files
+are required for XML. The measurement script uses Linux `wait4` and Python
+3.9+. Windows and ARM were not run for this pilot. Use a disposable file; the
+tool is not installed and its transcript is not a supported data format.
+
+| Request | Mode | Contract |
+|---|---|---|
+| Consume all events | `sax` / `auto-events` | Forwards native events with no result tree; a failed input can already have emitted a prefix. |
+| Own the whole tree | `dom` / `auto-tree` | Owns values, names, locations and subtree boundaries; replays in input event order after success. |
+| Read named values once | `select` / `auto-field` | Retains only matching scalar events, commits result after full validation. |
+| Use an owned occurrence index | `index` / `auto-occurrences` | Builds a position index over the owned tree; duplicate occurrences keep input order. Not an index into source bytes. |
+| Compare lookup costs | `sax-find` / `dom-find` | Same selected output, via immediate notification or a full-tree scan. |
+| Encode with a native writer | `encode` / `dom-encode` | Document events feed the native writer directly or through the owned tree. The completed bytes are returned only on success. |
+
+The key argument is an exact scalar **event name** across all levels, not
+JSONPath, embedding of a source path, or configuration resolution. CLI
+`auto-*` chooses one implementation up front from the requested result. It
+does not inspect the document or silently weaken validation. The lab leaves
+reader workspace enabled in all modes. A parser may convert ignored values
+anyway. The work, strings, result arena and event buffer have explicit
+separate lab caps; the counters below do not measure the library's native
+allocation footprint as a whole.
+
+### Format-specific contracts
+
+- **TOML:** Default native codec, retaining definition checks and table-array
+  ordering. Replay does not move an array-table around a later table. Config
+  include/reload semantics are outside this codec comparison.
+- **YAML:** Anchors can be located outside the selected subset; selection follows
+  the native decoder after alias resolution. The CMake run used the builtin
+  backend. The native writer can quote a string on re-encoding; we compare its
+  direct and tree output byte-for-byte, not its preservation of lexical style.
+- **XML:** Native encoding detection remains in charge (UTF-16 included), and
+  the native sibling classification still runs. XML output is unsupported;
+  raw byte slicing would bypass encoding and tree semantics.
+- **INI:** Keeps global array-run validation, exact text and section semantics.
+  A late invalid array run cannot be hidden by an earlier selected field.
+- **Properties:** Uses native logical-line, continuation and escape handling.
+  Literal names stay literal. Its existing codec is read-only.
+- **JSON5:** Uses its actual relaxed grammar and normal encoder capability;
+  the strict JSON pilot is a separate comparison.
+- **CBOR:** Native length, chunk, UTF-8 and trailing checks remain. The test
+  includes indefinite strings and a valid field followed by invalid data in
+  an unselected field. Do not index a chunked string as one contiguous span.
+- **TLV:** Runs two fixed layouts with identical tags and both endiannesses,
+  plus a big-endian override within the little-endian layout. Layout and type
+  checks stay active even when the value is not returned. Native write is
+  unavailable. BER and other layouts are not covered by this first pilot.
+
+These are the non-JSON built-in codecs plus a caller-defined TLV layout. CSV,
+MessagePack and BSON do not have native codec entries in this revision.
+SQLite, dotenv and the ConfigForge image have different APIs and are not
+codec-mode results.
+
+## Local results
+
+Base: ConfigForge `225ba1720370e3afa277bb785e75938ae7d2c62e`. Linux x86-64,
+AMD EPYC 9V74, GCC 14.2, CMake Release, standalone static serializer, builtin
+YAML, Expat 2.9.0. Full matrix: 867 runs (including exact mode outputs and
+native error code/reason/offset/line/column), then the same 867 under ASan /
+UBSan with LeakSanitizer unavailable in this environment. Reduced feature
+build: 811 runs (no XML, emit, or real). Writers were compared on representative
+supported inputs; types and values, not lexical flags/locations, were checked
+on re-decoding native output.
+
+[Raw results](results-linux-x86-64.csv): eight cohorts, about 512 KiB each, a
+single target field, generated independently each round; one warmup, eleven
+shuffled trials per cohort and mode, including a second identical selected mode
+(A/A). These are fresh process timings, not warm in-process parsing times.
+Median CPU in milliseconds; result storage is event slots + owned arena +
+index offsets in KiB, excluding the same native workspace and input.
+
+| Codec | DOM+find | SAX+find | Select | Index | Select A/A | DOM result | Select result | Index result |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| cbor | 1.64 | 1.50 | 1.43 | 1.77 | 1.43 | 522.8 | 6.8 | 522.8 |
+| ini | 1.87 | 1.58 | 1.56 | 1.93 | 1.57 | 1068.0 | 6.8 | 1068.0 |
+| json5 | 2.85 | 2.49 | 2.67 | 2.88 | 2.60 | 1068.0 | 6.8 | 1068.0 |
+| properties | 2.52 | 1.98 | 1.99 | 2.39 | 1.94 | 764.0 | 6.8 | 764.0 |
+| tlv-be | 1.64 | 1.19 | 1.14 | 1.52 | 1.16 | 1068.0 | 6.8 | 1068.0 |
+| toml | 3.96 | 3.35 | 3.48 | 3.85 | 3.36 | 1068.0 | 6.8 | 1068.0 |
+| xml | 3.56 | 3.41 | 3.26 | 3.75 | 3.21 | 1068.0 | 6.8 | 1068.0 |
+| yaml | 3.19 | 2.86 | 2.64 | 2.98 | 2.67 | 1068.0 | 6.8 | 1068.0 |
+
+**Decision:** For one field, avoid the full materialization, but do not claim
+a universal speed win over filtered SAX; the timing differences are often near
+A/A noise. The recorded peak RSS is dominated by the launch environment at
+this size and does not support a process-memory claim. The directly counted
+extra result storage shows the benefit of not retaining irrelevant nodes.
+Indexing is not justified for one lookup; repeated indexed queries require
+their own steady-state benchmark including build cost. No default changes.
+
+Next format-specific candidates: avoid joining an unused **CBOR** indefinite
+text value only after its native validation and budget accounting are shown to
+be equivalent; for **TLV** compare a fixed typed-slot table from a known
+layout with full validation and fallback on repeated tags. These are not in
+this pilot. Do not bypass YAML alias/anchor processing, XML sibling/encoding
+checks or TOML ordered-table rules to try to achieve the same effect.
