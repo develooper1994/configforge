@@ -1,0 +1,26 @@
+--- a/lib/serialize/src/json.c
++++ b/lib/serialize/src/json.c
+@@ -41,17 +41,17 @@
+ typedef struct js_scan {
+     const char*        p;
+     const char*        end;
+-    const char*        begin; /* the input's first byte, for an offset */
+-    const char*        file;
+     cf_text_track      tr;
+     const cf_doc_sink* out;
+-    cf_error*          err;
+-    char               scratch[CF_KEY_MAX];
++    int                depth;
++    cf_bool            json5;
+     char*              kbuf; /* the member name: scratch, or a block the sink lent */
+     size_t             kcap;
+     size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
+-    int                depth;
+-    cf_bool            json5;
++    const char*        begin; /* the input's first byte, for an offset */
++    const char*        file;
++    cf_error*          err;
++    char               scratch[CF_KEY_MAX];
+ } js_scan;
+
+ #define JS_MAX_DEPTH CF_MAX_DEPTH

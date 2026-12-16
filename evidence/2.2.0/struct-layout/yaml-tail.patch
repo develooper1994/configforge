@@ -1,0 +1,29 @@
+--- a/lib/serialize/src/yaml.c
++++ b/lib/serialize/src/yaml.c
+@@ -135,12 +135,10 @@
+     const char*        file;
+     const cf_doc_sink* out;
+     cf_error*          err;
+-    yaml_level         level[CF_MAX_DEPTH];
+     int                depth; /* -1 before the top-level mapping */
+     char*              key;   /* key_inl, or a block the sink lent (D-176) */
+     size_t             kcap;
+     size_t             klimit; /* the longest a key may be (cf_sink_key_limit) */
+-    char               key_inl[CF_KEY_MAX];
+     size_t             klen;
+     int                documents;
+     int                rooted; /* the sink has the top-level mapping */
+@@ -158,10 +156,12 @@
+     cf_u32*       buckets;
+     size_t        nbuckets;
+     cf_u32        seed; /* what every hash of an anchor name starts from */
+-    int           open[CF_MAX_DEPTH + 1]; /* anchors whose node is open */
+     int           nopen;
+     unsigned long read, replayed;
+     size_t        bytes, max_bytes; /* scalar text replayed, and its bound */
++    yaml_level         level[CF_MAX_DEPTH];
++    char               key_inl[CF_KEY_MAX];
++    int           open[CF_MAX_DEPTH + 1]; /* anchors whose node is open */
+ } yaml_scan;
+
+ static cf_bool yaml_fail_off(yaml_scan* s, unsigned line, unsigned col, size_t off,
