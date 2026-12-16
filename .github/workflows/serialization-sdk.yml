@@ -44,6 +44,12 @@ jobs:
             cmake -S lib/serialize/tests/consumer -B "$client" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/$sdk"
             cmake --build "$client" --config Release --parallel
             ctest --test-dir "$client" -C Release --output-on-failure --no-tests=error
+            if cmake -S lib/serialize/tests/consumer -B "collision-serialize-$shared" -DCMAKE_PREFIX_PATH="$PWD/$sdk" -DCF_SERIALIZE_TEST_FOREIGN_PROVIDER=ON > "collision-$shared.log" 2>&1; then
+              cat "collision-$shared.log"
+              echo "A second serialization provider was accepted" >&2
+              exit 1
+            fi
+            grep -F "already exposes serialization" "collision-$shared.log"
           done
       - name: Consume the serializer as an isolated source subdirectory
         shell: bash

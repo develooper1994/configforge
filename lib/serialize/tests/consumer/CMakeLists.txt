@@ -2,13 +2,44 @@ cmake_minimum_required(VERSION 3.10)
 project(ConfigForgeSerializeConsumer LANGUAGES C)
 enable_testing()
 
+if(CF_SERIALIZE_TEST_FOREIGN_PROVIDER)
+  add_library(other_serializer INTERFACE)
+  add_library(ConfigForge::configforge_serialize ALIAS other_serializer)
+endif()
 if(DEFINED CF_SERIALIZE_SOURCE_DIR)
   add_subdirectory("${CF_SERIALIZE_SOURCE_DIR}" serialize-sdk)
 else()
   find_package(ConfigForgeSerialize 2 CONFIG REQUIRED)
+  find_package(ConfigForgeSerialize 2 CONFIG REQUIRED)
 endif()
-if(TARGET ConfigForge::configforge)
-  message(FATAL_ERROR "The standalone serializer brought in full ConfigForge")
+foreach(
+  private_target
+  ConfigForge::configforge
+  cf_serialize
+  cf_port
+  cf_base
+  cf_numeric
+  cf_text
+  cf_platform
+  cf_lanes
+  test_holds)
+  if(TARGET ${private_target})
+    message(FATAL_ERROR "The SDK exposed an internal target: ${private_target}")
+  endif()
+endforeach()
+get_target_property(cf_defs ConfigForge::configforge_serialize
+                    INTERFACE_COMPILE_DEFINITIONS)
+foreach(def IN LISTS cf_defs)
+  if(NOT def STREQUAL "CF_PLATFORM_NONE=1" AND NOT def STREQUAL
+                                               "cf_defs-NOTFOUND")
+    message(
+      FATAL_ERROR "The SDK exported an internal compile definition: ${def}")
+  endif()
+endforeach()
+get_target_property(cf_includes ConfigForge::configforge_serialize
+                    INTERFACE_INCLUDE_DIRECTORIES)
+if(cf_includes MATCHES "/lanes/include")
+  message(FATAL_ERROR "The SDK exported the private Lanes headers")
 endif()
 
 # This existing client uses only the public serialization API. Compile it

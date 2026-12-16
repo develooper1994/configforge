@@ -30,6 +30,13 @@ include(ConfigForgeSerialize)
 
 # Called once, after this directory has declared its configured sources.
 macro(cf_serialize_target)
+  if(TARGET ConfigForge::configforge OR TARGET
+                                        ConfigForge::configforge_serialize)
+    message(
+      FATAL_ERROR
+        "Another ConfigForge target already exposes serialization. Choose one provider."
+    )
+  endif()
   option(BUILD_SHARED_LIBS "Build shared libraries instead of static ones" OFF)
   if(WIN32
      AND BUILD_SHARED_LIBS
@@ -38,8 +45,10 @@ macro(cf_serialize_target)
   endif()
   add_library(configforge_serialize ${cf_serialize_sources})
   add_library(ConfigForge::configforge_serialize ALIAS configforge_serialize)
-  # Keep the previous standalone build-tree link target as an alias.
-  add_library(cf_serialize ALIAS configforge_serialize)
+  set_property(
+    TARGET configforge_serialize
+    PROPERTY CF_SERIALIZE_PROVIDER
+    source)
   target_include_directories(
     configforge_serialize
     PUBLIC $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
@@ -56,16 +65,17 @@ macro(cf_serialize_target)
   configforge_apply_warnings(configforge_serialize)
   configforge_apply_hardening(configforge_serialize)
   configforge_generate_options(configforge_serialize)
-  configforge_apply_options(configforge_serialize)
+  # The generated public header describes the ABI. Do not impose the
+  # implementation's feature -D flags on unrelated application targets.
+  configforge_apply_options(configforge_serialize PRIVATE)
   configforge_apply_analysis(configforge_serialize)
 
   # Use the same component-level serialization leaf lists as the full build.
   # These directories own the files; standalone does not add the config layer.
   include("${CF_REPO_ROOT}/lib/lanes/lanes_sources.cmake")
   target_sources(configforge_serialize PRIVATE ${LANES_SOURCES})
-  target_include_directories(
-    configforge_serialize
-    PUBLIC $<BUILD_INTERFACE:${CF_REPO_ROOT}/lib/lanes/include>)
+  target_include_directories(configforge_serialize
+                             PRIVATE "${CF_REPO_ROOT}/lib/lanes/include")
   target_compile_definitions(
     configforge_serialize PRIVATE LANES_PREFIX_CF=1 LANES_BUILDING_LIBRARY=1
                                   ${LANES_DEFINITIONS})

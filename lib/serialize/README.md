@@ -45,5 +45,9 @@ target_link_libraries(my_app PRIVATE ConfigForge::configforge_serialize)
 
 Include `<configforge/cf_serialize.h>` in C code. Link one provider only:
 if you already link the full ConfigForge library, it already contains the
-serialization implementation. This entry point does not change the
-official full-package release.
+serialization implementation. CMake rejects an already loaded, different
+provider instead of silently reusing it. The SDK exports one public target,
+not parser helpers, tests or build-only compile definitions. The generated
+header supplies the public ABI settings; optional static backend packages
+remain link dependencies. This entry point does not change the official
+full-package release.

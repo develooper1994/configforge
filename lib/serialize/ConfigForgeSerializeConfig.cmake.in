@@ -1,5 +1,28 @@
 @PACKAGE_INIT@
 
+# Reject a different provider before CMake's export file can silently
+# reuse the already-defined target. Loading this same SDK twice is fine.
+if(TARGET ConfigForge::configforge)
+  set(ConfigForgeSerialize_FOUND FALSE)
+  set(ConfigForgeSerialize_NOT_FOUND_MESSAGE
+      "Full ConfigForge already exposes serialization. Choose one provider.")
+  return()
+endif()
+if(TARGET ConfigForge::configforge_serialize)
+  get_target_property(_cf_sdk_provider ConfigForge::configforge_serialize
+                      CF_SERIALIZE_PROVIDER)
+  if(NOT _cf_sdk_provider STREQUAL CMAKE_CURRENT_LIST_DIR)
+    set(ConfigForgeSerialize_FOUND FALSE)
+    set(ConfigForgeSerialize_NOT_FOUND_MESSAGE
+        "Another ConfigForge target already exposes serialization. Choose one provider."
+    )
+    return()
+  endif()
+  unset(_cf_sdk_provider)
+  check_required_components(ConfigForgeSerialize)
+  return()
+endif()
+
 # Resolve optional static link dependencies where the consumer builds.
 # Do not export absolute paths from the SDK builder's system.
 if(@CF_SERIALIZE_STATIC@)
@@ -28,4 +51,6 @@ if(@CF_SERIALIZE_STATIC@)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/ConfigForgeSerializeTargets.cmake")
+set_property(TARGET ConfigForge::configforge_serialize
+             PROPERTY CF_SERIALIZE_PROVIDER "${CMAKE_CURRENT_LIST_DIR}")
 check_required_components(ConfigForgeSerialize)

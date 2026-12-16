@@ -47,13 +47,18 @@ if(CF_PLATFORM STREQUAL "none")
   endforeach()
 endif()
 
-# A target with no C library says so to every part that would call it.
+# These switches affect the implementation. The platform selection
+# above also affects the public header, and stays PUBLIC.
+set(cf_runtime_scope PUBLIC)
+if(CF_SERIALIZE_PROJECT)
+  set(cf_runtime_scope PRIVATE)
+endif()
 foreach(t ${CF_TARGETS})
   if(CF_NO_STDIO)
-    target_compile_definitions(${t} PUBLIC CF_NO_STDIO=1)
+    target_compile_definitions(${t} ${cf_runtime_scope} CF_NO_STDIO=1)
   endif()
   if(CF_NO_STDLIB)
-    target_compile_definitions(${t} PUBLIC CF_NO_STDLIB=1)
+    target_compile_definitions(${t} ${cf_runtime_scope} CF_NO_STDLIB=1)
   endif()
 endforeach()
 
