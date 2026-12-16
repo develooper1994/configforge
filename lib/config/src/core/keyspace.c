@@ -751,7 +751,7 @@ static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t m
 }
 
 static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
-                               cf_bool by_position) {
+                               cf_bool by_position, cf_cand_rec*** unused) {
     cf_cand_rec** a;
     cf_cand_rec** b;
     size_t        width, i;
@@ -774,6 +774,9 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
         tmp = a;
         a   = b;
         b   = tmp;
+    }
+    if (unused != NULL) {
+        *unused = b;
     }
     return a;
 }
@@ -798,7 +801,8 @@ cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool c
     if (commit == CF_TRUE) {
         for (i = first + 1u; i < end; ++i) {
             if (ks->cands[i - 1u].seq > ks->cands[i].seq) {
-                sorted = cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE);
+                sorted =
+                    cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE, NULL);
                 if (sorted == NULL) {
                     ok = CF_FALSE;
                 }
@@ -837,6 +841,7 @@ size_t cf_ks_candidate_count(const cf_keyspace* ks) {
 
 cf_bool cf_ks_resolve(cf_keyspace* ks) {
     cf_cand_rec** sorted;
+    cf_cand_rec** groups;
     size_t        i, distinct;
 
     if (ks == NULL || ks->resolved) {
@@ -849,7 +854,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_TRUE;
     }
 
-    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE);
+    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE, &groups);
     if (sorted == NULL) {
         /* Reported rather than swallowed. This used to set the count to
            zero and return void, so a caller out of arena got a
@@ -861,11 +866,15 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_FALSE;
     }
 
-    distinct = 1;
+    /* The inactive merge-sort buffer is already allocated. Remember the
+       first candidate of each group so resolution need not read its key
+       bytes a second time. The sorted pointers are all distinct. */
+    distinct  = 1;
+    groups[0] = sorted[0];
     for (i = 1; i < ks->ncand; ++i) {
         if (cf_cmp_bytes(sorted[i - 1]->key, sorted[i - 1]->keylen, sorted[i]->key,
                          sorted[i]->keylen) != 0) {
-            ++distinct;
+            groups[distinct++] = sorted[i];
         }
     }
 
@@ -887,9 +896,8 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
             cf_candidate* tail   = NULL;
             cf_candidate* chosen = NULL;
 
-            while (j < ks->ncand &&
-                   cf_cmp_bytes(sorted[i]->key, sorted[i]->keylen, sorted[j]->key,
-                                sorted[j]->keylen) == 0) {
+            const cf_cand_rec* stop = e + 1u < distinct ? groups[e + 1u] : NULL;
+            while (j < ks->ncand && sorted[j] != stop) {
                 cf_candidate* c = &sorted[j]->cand;
                 c->next         = NULL;
                 if (head == NULL) {
