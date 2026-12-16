@@ -1,11 +1,11 @@
 name: Isolated MinGW stack diagnosis
 on:
-  push:
-    branches: [work/mingw-stack-diagnosis]
+  pull_request:
 permissions:
   contents: read
 jobs:
   stack:
+    if: github.head_ref == 'work/mingw-stack-diagnosis'
     runs-on: windows-latest
     timeout-minutes: 12
     defaults:
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
         with:
           msystem: UCRT64
@@ -37,7 +38,7 @@ jobs:
           root = pathlib.Path.cwd()
           p = root / "lib/config/tests/test_serialize.c"
           original = p.read_bytes()
-          cc = next(x for x in json.loads((root / "build-diagnosis/compile_commands.json").read_text()) if x["file"].endswith("/test_serialize.c"))
+          cc = next(x for x in json.loads((root / "build-diagnosis/compile_commands.json").read_text()) if pathlib.Path(x["file"]).name == "test_serialize.c")
           cwd = pathlib.Path(cc["directory"])
           entry = cc["command"]
           marker = b"    char                     buf[512];"
@@ -46,6 +47,7 @@ jobs:
           for name, source, option in [
               ("baseline", original, ""),
               ("no-inline", original, "-fno-inline"),
+              ("decode-noinline", original.replace(b"static cf_bool decode(", b"static __attribute__((noinline)) cf_bool decode("), ""),
               ("no-ucrt-stdio-inline", original, "-D__USE_MINGW_ANSI_STDIO=0"),
               ("one-static-fixture", fixed, ""),
           ]:
@@ -58,7 +60,7 @@ jobs:
                           print(line)
               for path in cwd.rglob("test_serialize*.inline"):
                   lines = path.read_text(errors="replace").splitlines()
-                  for line in [x for x in lines if "Inlining" in x and ("test_ini_roundtrip" in x or "printf" in x)][:35]:
+                  for line in [x for x in lines if "inlin" in x.lower() and ("test_ini_roundtrip" in x or "printf" in x)][:35]:
                       print(line)
           p.write_bytes(original)
           PY
