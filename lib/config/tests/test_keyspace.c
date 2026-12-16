@@ -1,6 +1,7 @@
 /* test_keyspace.c - flat key space, provenance chain, determinism. */
 #include "configforge/cf_keyspace.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "cf_test.h"
@@ -390,6 +391,119 @@ static void test_group_resolution_exhaustion(void) {
     }
 }
 
+/* One alignment charge; the caller's mutable source strings stay unrelated
+   to the copies. Embedded zero bytes do not shorten the value. */
+static void test_fixed_candidate_strings(void) {
+    static unsigned char buffer[8192];
+    cf_arena*            ar = cf_arena_fixed(buffer, sizeof buffer);
+    cf_keyspace          ks;
+    cf_value             v;
+    char                 key[]      = "aa";
+    char                 value[]    = {'b', '\0', 'c'};
+    char                 location[] = "where:1";
+    size_t               before, delta, alignment, remaining;
+    const cf_entry*      e;
+    const cf_candidate*  selected;
+
+    if (ar == NULL || !cf_ks_init(&ks, ar, 4u)) {
+        check(CF_FALSE, "packed fixture initializes");
+        return;
+    }
+    cf_value_text(&v, value, sizeof value);
+    before = cf_arena_used(ar);
+    check(cf_ks_add(&ks, key, strlen(key), SRC_USER, &v, location),
+          "packed strings fit");
+    delta  = cf_arena_used(ar) - before;
+    before = cf_arena_used(ar);
+    check(cf_arena_alloc(ar, sizeof key + sizeof value + 1u + sizeof location) != NULL,
+          "reference single reservation fits");
+    check(delta == cf_arena_used(ar) - before,
+          "candidate strings charge alignment once");
+
+    key[0]      = 'z';
+    value[2]    = 'z';
+    location[0] = 'z';
+    check(cf_ks_resolve(&ks), "packed keys resolve");
+    e        = cf_ks_find(&ks, "aa", 2u);
+    selected = e != NULL ? e->selected : NULL;
+    if (selected == NULL) {
+        check(CF_FALSE, "packed key survives caller mutation");
+        return;
+    }
+    check(selected->value.type == CF_TYPE_TEXT && selected->value.u.t.n == 3u &&
+              memcmp(selected->value.u.t.p, "b\0c", 4u) == 0,
+          "packed text preserves length, embedded zero and terminator");
+    check(selected->at != NULL && strcmp(selected->at, "where:1") == 0,
+          "packed provenance survives caller mutation");
+    cf_arena_free(ar);
+
+    ar = cf_arena_fixed(buffer, sizeof buffer);
+    if (ar == NULL || !cf_ks_init(&ks, ar, 4u)) {
+        check(CF_FALSE, "initialize the fixed refusal fixture");
+        return;
+    }
+    before = cf_arena_used(ar);
+    if (cf_arena_alloc(ar, 1u) == NULL) {
+        check(CF_FALSE, "calibrate fixed allocation alignment");
+        return;
+    }
+    alignment = cf_arena_used(ar) - before;
+    remaining = cf_arena_capacity(ar) - cf_arena_used(ar);
+    remaining -= remaining % alignment;
+    if (remaining != 0u && cf_arena_alloc(ar, remaining) == NULL) {
+        check(CF_FALSE, "fill the fixed arena without prior refusal");
+        return;
+    }
+    check(!cf_ks_add(&ks, "aa", 2u, SRC_USER, &v, location) && ks.ncand == 0u,
+          "refused fixed candidate is never published");
+    check(cfi_arena_refused(ar), "fixed capacity refusal remains sticky");
+    check(cf_ks_resolve(&ks) && cf_ks_count(&ks) == 0u,
+          "nothing resolves from the refused candidate");
+    cf_arena_free(ar);
+}
+
+static void* capped_take(void* context, size_t bytes) {
+    const size_t* cap = (const size_t*)context;
+
+    return bytes <= *cap ? malloc(bytes) : NULL;
+}
+
+static void capped_release(void* context, void* p) {
+    (void)context;
+    free(p);
+}
+
+/* Separate dynamic reservations fit this allocator. Joining them would
+   reject the same input, despite the allocator having enough total memory. */
+static void test_candidate_custom_allocation_limit(void) {
+    static char  text[8100];
+    static char  at[300];
+    size_t       cap = 8200u;
+    cf_allocator allocator;
+    cf_arena*    ar;
+    cf_keyspace  ks;
+    cf_value     v;
+
+    allocator.alloc   = capped_take;
+    allocator.release = capped_release;
+    allocator.ctx     = &cap;
+    ar                = cf_arena_new(&allocator, 1024u);
+    if (ar == NULL || !cf_ks_init(&ks, ar, 1u)) {
+        check(CF_FALSE, "capped dynamic keyspace initializes");
+        cf_arena_free(ar);
+        return;
+    }
+    memset(text, 'v', sizeof text);
+    memset(at, 'a', sizeof at - 1u);
+    at[sizeof at - 1u] = '\0';
+    cf_value_text(&v, text, sizeof text);
+    check(cf_ks_add(&ks, "single", 6u, SRC_USER, &v, at),
+          "dynamic candidate fits separate bounded allocations");
+    check(cf_ks_resolve(&ks) && cf_ks_count(&ks) == 1u,
+          "bounded allocator resolves the entire candidate");
+    cf_arena_free(ar);
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -400,6 +514,8 @@ int main(void) {
     test_sorted_and_search(ar);
     test_determinism(ar);
     test_exhaustion();
+    test_fixed_candidate_strings();
+    test_candidate_custom_allocation_limit();
     test_group_boundaries(ar);
     test_group_resolution_exhaustion();
 
