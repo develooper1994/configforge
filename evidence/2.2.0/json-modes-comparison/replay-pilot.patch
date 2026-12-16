@@ -1,0 +1,52 @@
+diff --git a/bench/json_modes/runner.c b/bench/json_modes/runner.c
+index 02e94d5..7e7fd24 100644
+--- a/bench/json_modes/runner.c
++++ b/bench/json_modes/runner.c
+@@ -153,3 +153,3 @@ static int decode(const cf_blob* b, state* x, cf_error* e) {
+     cf_doc_sink               out;
+-    const cf_projection_probe cb = {ignore_text, note_int};
++    const cf_projection_probe cb = {ignore_text, note_int, NULL};
+     memset(&out, 0, sizeof out);
+diff --git a/lib/serialize/src/json.c b/lib/serialize/src/json.c
+index 2ad3264..d901fdd 100644
+--- a/lib/serialize/src/json.c
++++ b/lib/serialize/src/json.c
+@@ -693,2 +693,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc*
+ #ifdef CF_PROJECTION_PILOT
++    if (s->probe != NULL && s->probe->text_span != NULL &&
++        s->probe->text_span(s->out->ctx, name, nlen, (size_t)(start - s->begin),
++                            (size_t)(s->p - start), n)) {
++        return CF_TRUE;
++    }
+     if (s->probe != NULL && s->probe->ignore_text(s->out->ctx, name, nlen)) {
+@@ -866,2 +871,20 @@ static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error*
+ #ifdef CF_PROJECTION_PILOT
++/* Experimental internal replay: only spans produced by the strict reader
++   over the same immutable capture. This is not a public token/offset API. */
++cf_bool cfi_json_pilot_replay(const char* bytes, size_t width, char* out,
++                             size_t cap, size_t decoded) {
++    js_scan s;
++    cf_error e = CF_ERROR_INIT;
++    size_t n;
++    if (bytes == NULL || width < 2u || out == NULL || decoded >= cap) {
++        return CF_FALSE;
++    }
++    memset(&s, 0, sizeof s);
++    s.p = bytes; s.begin = bytes; s.end = bytes + width; s.file = "<pilot-span>";
++    s.err = &e;
++    cf_text_track_init(&s.tr, s.p);
++    n = js_string(&s, out, cap);
++    cf_error_clear(&e);
++    return n == decoded && s.p == s.end ? CF_TRUE : CF_FALSE;
++}
+ cf_bool cfi_json_projection_probe(const cf_blob* in, const cf_doc_sink* out,
+diff --git a/lib/serialize/src/projection-pilot.h b/lib/serialize/src/projection-pilot.h
+index 39d5344..e5e7ab3 100644
+--- a/lib/serialize/src/projection-pilot.h
++++ b/lib/serialize/src/projection-pilot.h
+@@ -6,3 +6,5 @@ typedef struct cf_projection_probe {
+     void (*note_int)(void*, const char*, size_t, size_t, size_t);
++    cf_bool (*text_span)(void*, const char*, size_t, size_t, size_t, size_t);
+ } cf_projection_probe;
++cf_bool cfi_json_pilot_replay(const char*, size_t, char*, size_t, size_t);
+ cf_bool cfi_json_projection_probe(const cf_blob*, const cf_doc_sink*, cf_error*,
