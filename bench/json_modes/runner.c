@@ -193,8 +193,8 @@ int main(int argc, char** argv) {
     char*         bytes = NULL;
     clock_t       t0, t1, t2, t3;
     int           i, rc = 2;
-    int auto_mode = 0;
-    enum want request = AUTO_EVENTS;
+    int           auto_mode = 0;
+    enum want     request   = AUTO_EVENTS;
 
     memset(&x, 0, sizeof x);
     if (argc != 3)
@@ -241,15 +241,29 @@ int main(int argc, char** argv) {
         const unsigned caps = HAVE_EVENTS | HAVE_TREE | HAVE_SELECT | HAVE_INDEX;
         /* bytes is our private capture. This retained-byte cap is for the
            experiment, not a ConfigForge product default. */
-        const route_choice c = choose_route(request, caps, 1, (size_t)size, 256u * 1024u);
+        const route_choice c =
+            choose_route(request, caps, 1, (size_t)size, 256u * 1024u);
         switch (c.mode) {
-        case ROUTE_DOM: x.mode = DOM; fputs("auto dom\n", stderr); break;
-        case ROUTE_SAX: x.mode = SAX; fputs("auto sax\n", stderr); break;
-        case ROUTE_SELECT: x.mode = SELECTIVE; fputs("auto select\n", stderr); break;
-        case ROUTE_INDEX: x.mode = INDEXED; fputs("auto index\n", stderr); break;
+        case ROUTE_DOM:
+            x.mode = DOM;
+            fputs("auto dom\n", stderr);
+            break;
+        case ROUTE_SAX:
+            x.mode = SAX;
+            fputs("auto sax\n", stderr);
+            break;
+        case ROUTE_SELECT:
+            x.mode = SELECTIVE;
+            fputs("auto select\n", stderr);
+            break;
+        case ROUTE_INDEX:
+            x.mode = INDEXED;
+            fputs("auto index\n", stderr);
+            break;
         case ROUTE_NO:
             fprintf(stderr, "auto unavailable %d\n", (int)c.reason);
-            rc = 3; goto done;
+            rc = 3;
+            goto done;
         }
     }
 
