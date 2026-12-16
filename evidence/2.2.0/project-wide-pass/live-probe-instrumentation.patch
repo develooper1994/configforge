@@ -1,0 +1,71 @@
+--- a/lib/config/tests/test_live.c
++++ b/lib/config/tests/test_live.c
+@@ -897,6 +897,13 @@
+
+ /* After a rollback the file still holds what was rolled back from: a
+    poll must not build it and swap it in again. */
++static size_t digest_calls;
++extern cf_u64 __real_cf_digest(const cf_config* c);
++cf_u64 __wrap_cf_digest(const cf_config* c) {
++    ++digest_calls;
++    return __real_cf_digest(c);
++}
++
+ static void test_probation_file(void) {
+     cf_error err = CF_ERROR_INIT;
+     cf_live* l;
+@@ -927,9 +934,11 @@
+               cf_live_generation(l) == 3,
+           "nor do the same values written again");
+     check(spill("cf_probation.ini", "[log]\nlevel = warn\n"), "a real change");
++    digest_calls = 0u;
+     check(cf_live_poll(l, &err) == CF_LIVE_SWAPPED &&
+               strcmp(level(l, buf, sizeof buf), "warn") == 0,
+           "is swapped in, on probation again");
++    fprintf(stderr, "digest_calls=%lu\n", (unsigned long)digest_calls);
+     cf_live_close(l);
+     g_file = NULL;
+     remove("cf_probation.ini");
+@@ -1185,41 +1194,6 @@
+ #endif
+
+ int main(void) {
+-    test_swapped();
+-    if (can_stamp()) {
+-        test_settle();
+-    } else {
+-        puts("skipped: no file stamps");
+-    }
+-    test_probation();
+-    if (can_stamp()) {
+-        test_probation_file();
+-    } else {
+-        puts("skipped: no file stamps");
+-    }
+-    test_options();
+-    test_options_init();
+-    test_auto_and_manual();
+-    test_literal_pin();
+-    test_approve();
+-    if (can_stamp()) {
+-        test_poll();
+-    } else {
+-        puts("skipped: no file stamps");
+-    }
+-#if defined(CF_TEST_SYMLINKS)
+-    if (can_stamp()) {
+-        test_configmap();
+-    } else {
+-        puts("skipped: no file stamps");
+-    }
+-#endif
+-    test_nothing();
+-    test_second_driver();
+-#if defined(CF_TEST_PTHREADS) && !defined(CF_SINGLE_THREADED)
+-    test_second_driver_thread();
+-    test_threads();
+-    test_generation_lockfree();
+-#endif
++    test_probation_file();
+     return cf_test_done();
+ }
