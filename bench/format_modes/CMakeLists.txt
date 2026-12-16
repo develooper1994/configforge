@@ -15,4 +15,8 @@ if(Python3_Interpreter_FOUND)
     NAME bench.format_modes.contract
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/contract.py"
             $<TARGET_FILE:cf_format_modes>)
+  add_test(
+    NAME bench.format_modes.tlv_slots
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tlv_slots.py"
+            $<TARGET_FILE:cf_format_modes>)
 endif()

@@ -14,7 +14,7 @@
 #define STORE_MAX (32UL * 1024UL * 1024UL)
 
 enum { TABLE, ARRAY, SCALAR, END };
-enum { SAX, DOM, SAX_FIND, DOM_FIND, SELECT, INDEX, ENCODE, DOM_ENCODE };
+enum { SAX, DOM, SAX_FIND, DOM_FIND, SELECT, INDEX, ENCODE, DOM_ENCODE, TLV_SLOT };
 
 typedef struct event {
     int         kind;
@@ -24,6 +24,14 @@ typedef struct event {
     cf_bool     textual, located;
     cf_loc      where;
 } event;
+
+typedef struct tlv_slot {
+    cf_value value;
+    size_t   depth;
+    cf_loc   where;
+    cf_bool  textual, located, filled;
+    char     file[40];
+} tlv_slot;
 
 typedef struct reader {
     int         mode;
@@ -35,6 +43,7 @@ typedef struct reader {
     cf_arena *  work, *owned;
     size_t      open[CF_MAX_DEPTH + 2];
     cf_doc_sink encoder;
+    tlv_slot*   slot;
 } reader;
 
 static cf_bool matches(const reader* r, const event* e) {
@@ -123,6 +132,51 @@ static cf_bool record_event(reader* r, event e) {
     return CF_TRUE;
 }
 
+static event slot_event(const reader* r) {
+    event e;
+    memset(&e, 0, sizeof(e));
+    e.kind    = SCALAR;
+    e.name    = r->field;
+    e.n       = r->field_n;
+    e.depth   = r->slot->depth;
+    e.value   = r->slot->value;
+    e.textual = r->slot->textual;
+    e.located = r->slot->located;
+    e.where   = r->slot->where;
+    return e;
+}
+
+static cf_bool record_slot(reader* r, const event* e) {
+    tlv_slot* slot = r->slot;
+    if (r->owned == NULL && !slot->filled && e->value.type != CF_TYPE_TEXT) {
+        size_t len = e->where.file == NULL ? 0 : strlen(e->where.file);
+        if (len < sizeof(slot->file)) {
+            slot->value   = e->value;
+            slot->depth   = e->depth;
+            slot->where   = e->where;
+            slot->textual = e->textual;
+            slot->located = e->located;
+            if (e->where.file != NULL) {
+                memcpy(slot->file, e->where.file, len + 1u);
+                slot->where.file = slot->file;
+            }
+            slot->filled = CF_TRUE;
+            return CF_TRUE;
+        }
+    }
+    if (r->owned == NULL) {
+        r->owned = cf_arena_new(NULL, 4096);
+        if (r->owned == NULL)
+            return CF_FALSE;
+    }
+    if (slot->filled) {
+        if (!record_event(r, slot_event(r)))
+            return CF_FALSE;
+        slot->filled = CF_FALSE;
+    }
+    return record_event(r, *e);
+}
+
 static cf_bool visit(reader* r, event e) {
     if (e.kind == END) {
         if (r->depth == 0)
@@ -142,6 +196,8 @@ static cf_bool visit(reader* r, event e) {
         return !matches(r, &e) || print_event(&e);
     case SELECT:
         return !matches(r, &e) || record_event(r, e);
+    case TLV_SLOT:
+        return e.kind != SCALAR || record_slot(r, &e);
     case ENCODE:
         return encode_event(&r->encoder, &e);
     default:
@@ -172,7 +228,11 @@ static cf_bool end(void* ctx) {
 
 static cf_bool scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                       cf_bool textual, const cf_loc* at) {
-    event e;
+    reader* r = (reader*)ctx;
+    event   e;
+    if (r->mode == TLV_SLOT &&
+        (name == NULL || n != r->field_n || memcmp(name, r->field, n) != 0))
+        return CF_TRUE;
     memset(&e, 0, sizeof(e));
     e.kind    = SCALAR;
     e.name    = name;
@@ -183,7 +243,7 @@ static cf_bool scalar(void* ctx, const char* name, size_t n, const cf_value* v,
         e.located = CF_TRUE;
         e.where   = *at;
     }
-    return visit((reader*)ctx, e);
+    return visit(r, e);
 }
 
 static char* reserve_text(void* ctx, size_t n) {
@@ -215,6 +275,10 @@ static cf_bool replay(reader* r) {
     size_t  i, n = 0;
     size_t* offsets = NULL;
     cf_bool ok      = CF_TRUE;
+    if (r->mode == TLV_SLOT && r->slot->filled) {
+        event e = slot_event(r);
+        return print_event(&e);
+    }
     if (r->mode == INDEX && r->count != 0) {
         for (i = 0; i < r->count; ++i)
             if (matches(r, &r->events[i]))
@@ -300,10 +364,12 @@ static int mode_of(const char* name) {
     static const char* const names[] = {"sax",       "dom",        "sax-find",
                                         "dom-find",  "select",     "index",
                                         "encode",    "dom-encode", "auto-events",
-                                        "auto-tree", "auto-field", "auto-occurrences"};
-    static const int mode[] = {SAX,    DOM,        SAX_FIND, DOM_FIND, SELECT, INDEX,
-                               ENCODE, DOM_ENCODE, SAX,      DOM,      SELECT, INDEX};
-    size_t           i;
+                                        "auto-tree", "auto-field", "auto-occurrences",
+                                        "tlv-slot"};
+    static const int         mode[]  = {SAX,    DOM,    SAX_FIND,   DOM_FIND, SELECT,
+                                        INDEX,  ENCODE, DOM_ENCODE, SAX,      DOM,
+                                        SELECT, INDEX,  TLV_SLOT};
+    size_t                   i;
     for (i = 0; i < sizeof(mode) / sizeof(mode[0]); ++i)
         if (strcmp(name, names[i]) == 0)
             return mode[i];
@@ -322,6 +388,7 @@ int main(int argc, char** argv) {
     cf_sink         byte_sink;
     size_t          n;
     reader          r;
+    tlv_slot        slot;
     int             rc = 1;
 #ifdef _WIN32
     if (_setmode(_fileno(stdout), _O_BINARY) < 0)
@@ -337,6 +404,12 @@ int main(int argc, char** argv) {
     cf_error_clear(&err);
     if (codec == NULL || r.mode < 0)
         return 2;
+    if (r.mode == TLV_SLOT) {
+        if (codec != &local)
+            return 2;
+        memset(&slot, 0, sizeof(slot));
+        r.slot = &slot;
+    }
     if ((r.mode == ENCODE || r.mode == DOM_ENCODE) &&
         ((codec->caps & CF_CODEC_WRITE) == 0 || codec->encoder == NULL)) {
         fputs("no native encoder\n", stderr);
@@ -345,9 +418,10 @@ int main(int argc, char** argv) {
     input = load_input(argv[3], &n);
     if (input == NULL)
         return 2;
-    r.work  = cf_arena_new(NULL, 4096);
-    r.owned = cf_arena_new(NULL, 4096);
-    if (r.work == NULL || r.owned == NULL)
+    r.work = cf_arena_new(NULL, 4096);
+    if (r.mode != TLV_SLOT)
+        r.owned = cf_arena_new(NULL, 4096);
+    if (r.work == NULL || (r.mode != TLV_SLOT && r.owned == NULL))
         goto done;
     if (r.mode == ENCODE || r.mode == DOM_ENCODE) {
         state   = malloc(codec->encoder_state_size);
@@ -383,7 +457,8 @@ int main(int argc, char** argv) {
             fprintf(stderr, "%lu %lu %lu %lu %lu\n",
                     (unsigned long)cf_arena_capacity(r.work), (unsigned long)r.text_cap,
                     (unsigned long)cf_arena_capacity(r.owned),
-                    (unsigned long)(r.cap * sizeof(event)),
+                    (unsigned long)(r.cap * sizeof(event) +
+                                    (r.slot != NULL ? sizeof(slot) : 0)),
                     (unsigned long)r.index_bytes);
         rc = 0;
     }

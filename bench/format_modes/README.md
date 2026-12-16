@@ -107,9 +107,62 @@ extra result storage shows the benefit of not retaining irrelevant nodes.
 Indexing is not justified for one lookup; repeated indexed queries require
 their own steady-state benchmark including build cost. No default changes.
 
-Next format-specific candidates: avoid joining an unused **CBOR** indefinite
-text value only after its native validation and budget accounting are shown to
-be equivalent; for **TLV** compare a fixed typed-slot table from a known
-layout with full validation and fallback on repeated tags. These are not in
-this pilot. Do not bypass YAML alias/anchor processing, XML sibling/encoding
-checks or TOML ordered-table rules to try to achieve the same effect.
+## TLV specialization: one inline result, with ordered fallback
+
+The opt-in `tlv-slot` consumer keeps the first matching non-text event in a
+typed inline slot. The selection name is the caller's stable string; the
+event's transient location text is copied, not borrowed. A matching text
+value, oversized location or second occurrence uses the existing owned
+event vector and replays in the original order. Results are not released
+until the unchanged decoder has validated the full capture. Text scratch,
+native schema and length validation, endian conversions, and error locations
+are unchanged; this is not a skip-decode or zero-copy file path.
+
+```sh
+build/format-modes/cf_format_modes tlv-be tlv-slot example.tlv target
+python3 bench/format_modes/tlv_slots.py build/format-modes/cf_format_modes \
+  --seed 706124 --pairs 23 --csv tlv-706124.csv
+```
+
+The CTest contract covers 552 paired inputs, including both byte orders,
+zero/max integers, per-tag byte order, repeated matches, text fallback,
+missing fields and late bool, length, unknown-tag and embedded-NUL errors.
+Successful transcripts match byte-for-byte including type, position and
+order; invalid input emits no selected prefix and diagnostics match.
+Release also passed the existing 867 runs with Expat enabled. A separate
+ASan/UBSan run uses a 4 KiB stack-frame allowance only for instrumentation
+(2 KiB default unchanged), with LeakSanitizer disabled.
+
+Two independent seeds on Linux x86-64, AMD EPYC 9V74, GCC 14.2, Release;
+23 randomized triples per row and seed. Medians are CPU ms (lower is
+better). The two select lanes are identical A/A. All lanes run the same
+executable, whole-input validation, and exact output. Each timed launch is
+a fresh process with warm filesystem cache. Inputs vary by repetition.
+Raw [1,104 observations](tlv-slot-linux-x86-64.csv) also include wall,
+peak RSS and separately counted storage. A same-library, same-flags relink
+of the previous runner puts ELF text at 239,214 → 240,302 bytes; data
+and BSS are unchanged. This is the benchmark executable only.
+
+| Endian | Cohort | 706124 select | A/A | slot | 737785 select | A/A | slot |
+|---|---|---:|---:|---:|---:|---:|---:|
+| little | tiny | 0.686 | 0.663 | 0.671 | 0.685 | 0.657 | 0.674 |
+| little | many | 2.798 | 2.489 | 2.193 | 2.494 | 2.323 | 2.111 |
+| little | large-text | 1.351 | 1.373 | 1.438 | 1.258 | 1.286 | 1.236 |
+| little | dupes | 2.406 | 2.334 | 2.006 | 2.476 | 2.442 | 2.166 |
+| big | tiny | 0.678 | 0.686 | 0.669 | 0.721 | 0.714 | 0.751 |
+| big | many | 2.274 | 2.327 | 2.168 | 2.394 | 2.420 | 2.187 |
+| big | large-text | 1.224 | 1.176 | 1.148 | 1.142 | 1.192 | 1.160 |
+| big | dupes | 2.426 | 2.320 | 2.152 | 2.388 | 2.392 | 2.225 |
+
+With one result, the measured result arena plus event storage is
+6,912 → 104 bytes; this does not count process RSS or parser working memory.
+With 16 occurrences, fallback increases result storage to 7,016 bytes.
+Many small irrelevant records are faster in these samples; tiny documents
+and large text blocks are not a consistent speed case. The duplicate lane
+does not save result storage. Keep this benchmark-only and explicitly
+selected. No change to library ABI, packages, normal modes or defaults.
+
+Next candidate: avoid joining an unused CBOR indefinite text value only if
+its native validation and budget accounting remain equivalent. Do not
+bypass YAML aliases/anchors, XML sibling/encoding checks or TOML ordered
+table rules to try to achieve the same effect.
