@@ -1,0 +1,18 @@
+--- a/lib/serialize/src/yaml.c
++++ b/lib/serialize/src/yaml.c
+@@ -86,13 +86,13 @@
+ enum { YAML_EV_MAP, YAML_EV_SEQ, YAML_EV_SCALAR, YAML_EV_END };
+
+ typedef struct yaml_ev {
+-    int         kind;
+     const char* text; /* a scalar's value */
+     size_t      n;
+     const char* tag; /* resolved: NULL, "!" or a full tag */
++    size_t      off;       /* the byte offset, (size_t)-1 when the backend has none */
++    int         kind;
+     cf_bool     plain;
+     unsigned    line, col; /* 1-based */
+-    size_t      off;       /* the byte offset, (size_t)-1 when the backend has none */
+ } yaml_ev;
+
+ /* A recorded event: what an alias replays. */
