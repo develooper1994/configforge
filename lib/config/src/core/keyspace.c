@@ -897,7 +897,9 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
             cf_candidate* chosen = NULL;
 
             const cf_cand_rec* stop = e + 1u < distinct ? groups[e + 1u] : NULL;
-            while (j < ks->ncand && sorted[j] != stop) {
+            /* Each group has its starting candidate, including the last:
+               the optional stop pointer is only for later candidates. */
+            do {
                 cf_candidate* c = &sorted[j]->cand;
                 c->next         = NULL;
                 if (head == NULL) {
@@ -916,7 +918,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
                     }
                 }
                 ++j;
-            }
+            } while (j < ks->ncand && sorted[j] != stop);
             ks->entries[e].key      = sorted[i]->key;
             ks->entries[e].keylen   = sorted[i]->keylen;
             ks->entries[e].chain    = head;
