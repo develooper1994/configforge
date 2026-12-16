@@ -1,0 +1,13 @@
+Test project (candidate build)
+    Start 114: unit.test_yaml
+1/4 Test #114: unit.test_yaml ...................   Passed    0.02 sec
+    Start 290: codec.check
+2/4 Test #290: codec.check ......................   Passed    0.02 sec
+    Start 291: codec.dump
+3/4 Test #291: codec.dump .......................   Passed    0.02 sec
+    Start 294: codec.convert
+4/4 Test #294: codec.convert ....................   Passed    0.08 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   0.15 sec
