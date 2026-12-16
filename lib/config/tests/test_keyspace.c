@@ -280,6 +280,116 @@ static void test_exhaustion(void) {
           "count is exact or resolution refused, never wrong");
 }
 
+/* Exercise both merge-buffer parities and an odd tail, including a
+   single element, keys with shared prefixes and ties within one rank. */
+static void test_group_boundaries(cf_arena* ar) {
+    static const unsigned    counts[] = {1u, 3u, 5u, 9u, 17u, 33u};
+    static const char* const keys[]   = {"app.a", "app.ab", "app.b"};
+    size_t                   k;
+
+    for (k = 0; k < sizeof counts / sizeof counts[0]; ++k) {
+        cf_keyspace ks;
+        unsigned    last[3]          = {0u, 0u, 0u};
+        unsigned    counts_by_key[3] = {0u, 0u, 0u};
+        unsigned    i;
+        unsigned    n = counts[k];
+
+        if (!cf_ks_init(&ks, ar, n)) {
+            check(CF_FALSE, "group fixture initializes");
+            return;
+        }
+        for (i = 0; i < n; ++i) {
+            unsigned key = (2u * i + 1u) % 3u;
+            if (key == 2u) {
+                cf_value v;
+                cf_value_int(&v, (cf_i64)i);
+                check(cf_ks_reject(&ks, keys[key], strlen(keys[key]), SRC_USER, &v,
+                                   "same rank", "refused"),
+                      "rejected-only final group keeps its candidates");
+            } else {
+                add_int(&ks, keys[key], SRC_USER, (cf_i64)i, "same rank");
+            }
+            last[key] = i;
+            ++counts_by_key[key];
+        }
+        if (!cf_ks_resolve(&ks)) {
+            check(CF_FALSE, "group fixture resolves");
+            return;
+        }
+        check(cf_ks_count(&ks) == (n == 1u ? 1u : 3u), "every distinct key survives");
+        for (i = 0; i < 3u; ++i) {
+            const cf_entry*     e = cf_ks_find(&ks, keys[i], strlen(keys[i]));
+            const cf_candidate* c;
+            unsigned            len = 0u;
+            if (counts_by_key[i] == 0u) {
+                check(e == NULL, "an absent group stays absent");
+                continue;
+            }
+            check(e != NULL &&
+                      (i == 2u ? e->selected == NULL
+                               : e->selected == e->chain && e->selected != NULL),
+                  "only a group with an eligible candidate selects its chain head");
+            if (e == NULL || e->chain == NULL) {
+                continue;
+            }
+            for (c = e->chain; c != NULL && len < n; c = c->next) {
+                check(c->value.type == CF_TYPE_INT &&
+                          c->value.u.i == (cf_i64)last[i] - (cf_i64)(3u * len),
+                      "every tied occurrence keeps newest-first order");
+                check(c->outcome ==
+                          (i == 2u ? CF_OUT_REJECTED
+                                   : (len == 0u ? CF_OUT_SELECTED : CF_OUT_SHADOWED)),
+                      "candidate outcomes are unchanged across group boundaries");
+                ++len;
+            }
+            check(c == NULL && len == counts_by_key[i],
+                  "a group ends here, even when the next key shares its prefix");
+        }
+    }
+}
+
+static void add_three_groups(cf_keyspace* ks) {
+    add_int(ks, "app.a", SRC_USER, 1, NULL);
+    add_int(ks, "app.ab", SRC_USER, 2, NULL);
+    add_int(ks, "app.a", SRC_USER, 3, NULL);
+}
+
+/* Calibrate three fixed limits without assuming pointer size, alignment,
+   or arena header width: no sort buffer, one buffer, two buffers only. */
+static void test_group_resolution_exhaustion(void) {
+    static char buf[4096];
+    cf_arena*   ar = cf_arena_fixed(buf, sizeof buf);
+    cf_keyspace ks;
+    size_t      limits[3], overhead, i;
+
+    if (ar == NULL || !cf_ks_init(&ks, ar, 3u)) {
+        check(CF_FALSE, "group allocation fixture initializes");
+        return;
+    }
+    add_three_groups(&ks);
+    overhead  = sizeof buf - cf_arena_capacity(ar);
+    limits[0] = overhead + cf_arena_used(ar);
+    for (i = 1u; i < 3u; ++i) {
+        if (cf_arena_alloc(ar, 3u * sizeof(cf_cand_rec*)) == NULL) {
+            check(CF_FALSE, "calibrate the sort buffer footprint");
+            return;
+        }
+        limits[i] = overhead + cf_arena_used(ar);
+    }
+    cf_arena_free(ar);
+    for (i = 0u; i < 3u; ++i) {
+        ar = cf_arena_fixed(buf, limits[i]);
+        if (ar == NULL || !cf_ks_init(&ks, ar, 3u)) {
+            check(CF_FALSE, "group fixture fits before resolution");
+            return;
+        }
+        add_three_groups(&ks);
+        check(!cf_ks_resolve(&ks) && cf_ks_count(&ks) == 0u,
+              "fixed arena refusal never exposes a partial key group");
+        cf_arena_free(ar);
+    }
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -290,6 +400,8 @@ int main(void) {
     test_sorted_and_search(ar);
     test_determinism(ar);
     test_exhaustion();
+    test_group_boundaries(ar);
+    test_group_resolution_exhaustion();
 
     cf_arena_free(ar);
     return cf_test_done();

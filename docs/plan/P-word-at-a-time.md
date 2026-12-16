@@ -153,6 +153,233 @@ The rules every card here keeps:
     * docs/plan/P-word-at-a-time.md:120 (step 4b, 'make the run one byte longer (m + 1)'): Candidate 7 (`i += ascii_run(...)`) and candidate 8 (one find_byte, no run length m) have no `m`. Candidates 4 and 5 skip a run rather than copy one. The card does not say which deliberate fault proves those four tests can fail.
     * docs/plan/P-word-at-a-time.md:99 ('const char* next_<kind>', 'p > next_<kind>') vs lib/lanes/include/lanes/lanes.h:109-112 and :82-98: The lanes operations take `const unsigned char*` and return an index, or n when nothing is found, not a pointer. The card does not state the conversion (next = p + op((const unsigned char*)p, bound - p, c)). It also does not state that 'not found' becomes the bound, which is why the `p > next_<kind>` re-search rule works for inner kinds bounded by the outermost result. Small, but it is the exact place an off-by-one would make test_runs fail.
 
+
+### EPYC evidence and integration order (14 December 2026)
+
+This is an update to the existing P-3 plan, not a new card, release
+prerequisite, or change to its 2.4.0 dependency. The
+[measured scratch build and replay](https://github.com/develooper1994/configforge/tree/582e62c12bc0d4bcf8ca6305f14e6acfd870dc8d/evidence/2.1.0/epyc-codec)
+used GCC 14.2 on EPYC 9V74. On two real JSON inputs the 256-bit
+prefix scan plus the SWAR ASCII prefix reduced median user CPU by 41%
+and 23% (elapsed time by 36% and 20%) versus the same native scalar
+baseline. A full-block-only scan regressed the real presets and
+escape-heavy inputs, the 512-bit trial did not win, and the small
+archive gave no clear gain. These are warm, repeated codec operations
+on one host, not cold CLI startup, ARM, or a release build.
+
+1. **Pin the behavior and baseline.** Use the unchanged scalar reader as
+   the oracle. Compare stdout, values, and the first refusal, including
+   code and location. Cover JSON5 fallback, short and long strings,
+   escapes, mixed UTF-8, size/capacity limits, and buffer tails.
+2. **Take the least expensive improvement first.** Compare bulk scalar
+   span handling with portable SWAR; measure string scanning and UTF-8
+   validation separately before combining them. Keep bounds and exact
+   diagnostics, avoid re-scanning the same span, and profile whitespace
+   separately once strings improve.
+3. **Add optional vectors only through the existing architecture.**
+   Resolve D-101 caller selection and D-102 text-layer ownership before
+   connecting backends. Start with the portable reference retained and
+   the 256-bit x86 candidate only where supported; compare native AArch64
+   NEON separately. The experiment's `-march=native` build is not a
+   portable AVX2 binary. Do not change default SIMD settings, C89/MISRA
+   scalar behavior, the SDK ABI, or embedded support.
+4. **Accept each change on measured results, not vector width.** Run
+   pinned baseline and candidate with GCC and Clang, supported native
+   targets, real hold-out inputs, the existing gated cells, and both
+   warm parsing and cold CLI runs. Record CPU, elapsed time, peak RAM,
+   text/stripped size, and stack impact on constrained targets. Keep
+   only repeatable end-to-end gains without a correctness regression
+   or an unexplained resource regression. Do not change existing
+   thresholds to rescue an experiment. Keep 2.1.0 independent.
+
+
+Follow-up on the same EPYC: the [one-copy JSON trial](https://github.com/develooper1994/configforge/tree/447420a468b863944275d00ece51306b6ad190c9/evidence/2.1.0/epyc-profile-followup) removed the redundant replay after measuring an already validated unescaped strict string, retaining the same NUL-terminated sink storage. Presets took 18–24% less CPU over the previous optimized baseline in two rounds. Promote this to a portable candidate for the P-3 matrix before spending another SIMD tier; leave the whitespace vector scratch variant out unless representative real files justify it. No speed gain is assumed for other formats. Preserve exact escapes, long string capacity and refusal semantics.
+
+
+#### 2.4.0 performance delivery
+
+Use the existing P-3 2.4.0 target to deliver the improvements that pass
+the full matrix, not merely publish the experiments. First candidate:
+strict JSON's measured one-copy path, with portable correctness and
+error parity. Then qualify existing SWAR and the measured 256-bit
+JSON prefix independently; ship an ISA backend only after native and
+fallback acceptance. Keep the existing one-process argv batch as the
+baseline for tiny documents; the bounded native manifest is a candidate,
+not a claim that existing batch behavior is new. Report what ships and
+on which targets. Do not include the rejected full-block/always-vector
+whitespace variants, unsupported platform measurements, or PGO by
+association. Keep the 2.1.0 candidate and release gates unchanged;
+its existing TOML preparation improvement is already separate.
+The [algorithm research and proposed span pipeline](P-processing-research.md)
+is a later experimental track, not a 2.4.0 commitment.
+
+#### Build and runtime controls (proposed acceptance contract)
+
+Build-time inclusion, CPU probing, and a caller's choice are independent.
+These names describe the proposed interface; they do not claim the
+current 2.1.0 build implements it.
+
+| Control | Proposed behavior |
+| --- | --- |
+| `CF_LANES_BACKENDS=scalar\|c89\|all` | Retain the existing build umbrella: scalar only; scalar and portable SWAR; or all eligible, enabled backends. Restrict SIMD further via the planned `CF_WITH_SIMD` and an explicit backend allowlist. An explicitly requested backend unsupported by the target/compiler is a configure error; auto-discovery may omit it and must report why. |
+| `CF_LANES_RUNTIME_DISPATCH=ON\|OFF` | Independent build switch. ON makes caller-opted runtime selection available. OFF omits feature probes, automatic selection and runtime switching from the build; there is no startup scan, environment override, or per-document detection. Preserve any existing public ABI with explicit unavailable responses where necessary, not by silently accepting a request. |
+| Fixed mode (dispatch OFF) | Use a build-selected scalar or word-width SWAR baseline for portable artifacts. A fixed SIMD artifact is an explicit, separately labeled target with a declared minimum ISA and OS register-state requirement; never the general-purpose package. Reject incompatible build combinations. |
+| Runtime mode (dispatch ON) | Allow a caller to keep the scalar default, request `auto`, or request a named backend when constructing the context. Check both compiled and usable features, including OS support on x86. Explicit unavailable selections fail with a clear error; only `auto` falls back to a safe built backend. Keep one immutable selection per context and no mutable global setting. |
+
+Resolve a backend outside the hot loop. Build SIMD code in separate,
+ISA-scoped translation units; prove the generic paths stay runnable on
+baseline CPUs and that LTO does not leak wider instructions into them.
+Do not equate the widest available vector with the fastest method:
+measure the adopted per-operation policy, keeping existing API behavior
+until a compatible change is made. CI must distinguish compiled,
+available on the executing CPU, and actually exercised. Cover the
+scalar-only, SWAR-only, SIMD-with-dispatch, and fixed-target builds;
+verify dispatch-OFF binaries contain no active probe path and test
+explicit unsupported selection, automatic fallback, and parallel
+contexts with different choices. Run native x86-64 and AArch64 tests
+for the vectors actually exercised; do not count cross-builds or skipped
+backend tests as execution. Keep scalar semantics, C89/MISRA builds,
+and existing release acceptance intact.
+
+
+#### More than JSON, and a separate path for tiny documents
+
+The shared primitives belong below the codecs, but qualification is per
+format and per workload. Start with TOML basic/literal strings and
+whitespace, built-in YAML quoted/plain scans, INI and Java Properties line
+and delimiter scans, JSON5-specific stops, and CBOR text validation and
+byte spans. Keep TOML multiline handling, YAML alternate parsers, and
+JSON5 on their reference paths until each has its own evidence. XML and
+CSV can join where the active build actually has a reader and a measured
+scan; document unsupported operations rather than extrapolating.
+Preserve output values, encoding and error locations; test comments,
+escapes, CRLF and UTF-8 where relevant, and preserve typed CBOR and field
+bounds. No change is accepted merely because another format sped up.
+
+Treat many tiny documents as a distinct benchmark: per-file I/O,
+allocations, dispatch and process startup can dominate. The
+[700-document pilot](https://github.com/develooper1994/configforge/tree/f0c0ebe3c3a59818844f82d792b66517ce6fc342/evidence/2.1.0/small-document-batches)
+covered seven formats and verified that the existing one-command batch
+beats one process per file (3.63 ms versus 989.57 ms, warm local test).
+A Linux regular-file size-hint prototype did not improve the single
+batch; do not carry it forward on these numbers. For inventories that
+would exceed argv limits, prototype a bounded NUL-delimited manifest mode
+inside the existing executable (no helper subprocess in the product).
+Keep input order and per-file diagnostics, explicit limits and partial
+completion semantics; do not retain document content across records.
+Use scalar/portable SWAR for short spans unless target-specific
+end-to-end evidence favors SIMD. Measure warm and cold storage, mixed
+small files and large single files separately, recording CPU, elapsed,
+peak memory and code size. This remains outside 2.1.0.
+
+
+#### Evidence and performance history
+
+A backend name in a timed row does not prove that a word or vector loop
+ran. Require a separate correctness and execution audit for the exact
+operation and case, then measure without audit instrumentation.
+A backend that was only built, unavailable on the runner, or reached a
+scalar fallback must not be plotted as executed SIMD. The
+[SWAR ASCII receipt pilot](https://github.com/develooper1994/configforge/tree/a287e5d742577c7c5e9be623cfd547f8cac223c6/evidence/2.1.0/lanes-history-preview)
+checks the executed word-loop line and includes a scalar-only negative
+control; it does not prove production codec dispatch.
+
+Keep raw paired repeats, distribution, input identity, exact product and
+benchmark revisions, compiler and flags, machine/runner cohort, and
+requested, available and observed backend status. Compare only like
+cohorts and separate cold I/O, warm parsing, and operation-level series.
+Store validated records alongside the existing `bench-history`, not in
+a second permanent store. The first-party CI writer must verify run and
+artifact provenance and append data by run/attempt, never implicitly
+replace a baseline. Start with an informational dashboard and validate
+runner variance before making a release gate. Treat differing answers
+as failure, not an informational speed row (see #257).
+
+
+#### Multi-stage correctness, performance and resource matrix
+
+None of these stages widens 2.1.0 or changes its existing gates.
+A claim about a backend, parser or target requires the matching row;
+success on a microbenchmark does not make an untested CLI or platform
+green. The current preview proves one SWAR micro-operation, not this
+whole matrix.
+
+| Stage | Test or benchmark | Record |
+| --- | --- | --- |
+| 0. Reproducibility | Pin implementation and harness SHAs, data hashes, build options, toolchain, CPU/OS/runner and target ISA. Separate cold start, cold storage, warm filesystem and warmed in-process loops. | Input bytes, document and item counts, runner class, clock, corpus mix, cache/concurrency settings and protocol version. |
+| 1. Correctness and real dispatch | Compare with the scalar oracle and approved format suites. Check decoded values, normalized output where applicable, status, diagnostic code and first error location. Exercise short/tail/unaligned input, split UTF-8, escapes, malformed or truncated input, empty files, large valid documents, memory limits and equivalent forced/default modes. Run positive and unavailable/disabled/fallback controls and concurrent contexts where supported. Audit executed paths in a separate build; do not time instrumentation. | Requested, compiled, runnable, selected and observed path per operation; assertions executed and skip reasons. Built-only is not native execution; an unproved timing is not a backend result. |
+| 2. Kernel microbenchmarks | Test scan/copy/UTF-8/numeric kernels at zero, short, near word and vector boundaries, and long lengths. Vary alignment, match position, delimiters, escapes, ASCII versus multilingual text and branch density. Compare scalar bulk processing, SWAR, and permitted SIMD widths. | Time per call/byte, bytes per second, cycles, instructions, branch misses and cache misses if available. Validate outputs outside timed loops; record raw pairs. |
+| 3. End-to-end workloads | Measure one tiny and one large document, many tiny mixed documents, realistic batches, and read/check/convert operations. Compare one process, startup-inclusive invocations, native batch/manifest and in-process parsing. Sweep useful sizes and concurrency, hold file ordering and result semantics fixed. Use real hold-outs and multi-format corpora separate from tuning. | Wall and user/system CPU time, documents/s and MiB/s; median and tail latency with sample count, I/O bytes/read calls, process count/syscalls where available. Separate warm and cold results; never infer cold behavior from warm caches. |
+| 4. Memory and footprint | Measure allocator counters outside timing, clean single-process lifetime and batch peak, and whether memory remains after each batch; test constrained profiles and stack usage. Inspect code, executable and package sizes with unchanged stripping/link mode. | Allocation count and total bytes, peak live heap/arena, retained bytes, process peak RSS or platform equivalent, peak process-tree memory for subprocess comparisons, stack high-water or compiler frame budget (label which), binary text/data/BSS, stripped and archive bytes. Do not sum per-process peaks or treat RSS and heap as interchangeable. |
+| 5. Cross-target, repeat and archive | Run baseline and candidate on the same supported runner with interleaved randomized pairs, fixed warm-up and bounded exemplars. Cover native x86-64 and AArch64 with GCC/Clang and relevant stable compiler profiles, plus supported Windows/embedded fallback where applicable. Reproduce gains on a second independent run and on held-out files. | Keep raw samples and medians/spread; label OS-specific counter protocols, and report unsupported/blocked measurements as unavailable, never zero. Store verified cohorts in existing `bench-history`; do not silently replace baselines. |
+
+**Performance decisions.** Choose metrics, tolerances and resource budgets
+before seeing candidate data for each target. Use at least 21 paired runs
+for a speed decision with tight noise limits, and more or mark
+inconclusive when spread is too high. Report p95 only with enough
+observations to support a tail claim (at least 100 in the planned tail
+suite), not from the quick check. Restart the process for peak-RSS
+measurements; do not use RSS sampled after exit or a Python child's
+inherited high-water mark as a codec result. Separate microbenchmarks,
+allocator-instrumented runs, and realistic CLI jobs. A resource loss
+needs an explicit rationale and target budget; exact correctness and
+path verification are mandatory before accepting gains. Preserve
+existing benchmark limits and never compensate for a regression by
+quietly widening a threshold.
+
+**CI tiers after integration.** PR: bounded correctness, forced backend
+and fallback controls, a small multi-format workload and recording
+smoke; no flaky wall-clock release block. Nightly: the full paired
+kernel/CLI workload, larger files, RAM/peak/size, native x86-64 and
+AArch64, history and trend reports. Release candidate: cold and warm
+packages on supported targets, full parity and resource acceptance on
+one exact product SHA, including portable/no-dispatch and relevant
+embedded profiles. Stop heavy runs on budget exhaustion, keep partial
+records separately, and attach failures for investigation rather than
+treating a skipped benchmark as success. Report trends first; make a new
+metric blocking only after repeatability is proved and the project
+accepts the gate explicitly.
+
+
+#### Operation inventory and actual backend status
+
+As of the pre-2.1.0 product candidate, `lanes_built()` returns scalar
+and the native-width SWAR table if compiled; CPU feature detection is
+not a built SIMD implementation. `lanes_by_isa()` selects only scalar or
+the compiled word table. SWAR's retained word implementations are
+`find_byte`, `find_lt`, `ascii_run` and `count_byte`; distinguish
+table operations that delegate to scalar, including the present
+`find_any` and `utf8_valid`. The production text reader uses the
+scalar UTF-8 table today. The native EPYC SIMD prototypes and the
+hosted SWAR ASCII execution receipt do not establish product vector
+dispatch or a native NEON result. The separate build switch for
+runtime selection is still proposed.
+
+Use a stable operation ID, its input distribution, semantic oracle,
+and an explicit implementation/measurement state. Track a native result,
+a cross-build, an unavailable mode, and a scalar fallback separately.
+Extend the existing history instead of inventing another permanent
+store. Not every row is implemented or scheduled in CI today.
+
+| Tier | Separate operations to track |
+| --- | --- |
+| Primitive | Byte/set/class search, line break and whitespace runs, escaped/quote delimiters, ASCII prefix, UTF-8 prefix validation, byte counting and digits-to-value (including digits8). Test hit at start/middle/end/miss, every tail and alignment, and sparse/dense matches. |
+| Token | Key and plain/escaped/multilingual string scan, unescape and copy, integer and real extraction, comments, BOM and newline tracking. Retain error offsets and numeric behavior. |
+| Codec | Format detection, read/transcode, strict check, event decode, value materialization, emit and conversion. Keep format/read/write capabilities separately; test same-format and cross-format only where supported, and count lossy or refused conversions separately. |
+| CLI | Cold one-file startup, warm file, ordered tiny batches, manifest candidate, large input, valid/mixed-error batches; separate filesystem/open/read overhead from decoder work. |
+| Resolver | Snapshot build and merge, source/key precedence, typed lookup success/miss, bulk lookups, provenance/why, generated reports/schema, and rollback on failure. Separate build cost from query latency and memory retained by a snapshot. |
+| Refresh and packaging | Unchanged source check, reload one/all sources, readers during reload, load/unload and cleanup, fixed budget exhaustion, binary text/data/stripped/pkg size, heap/peak RSS/stack. Compare hosted and constrained profiles separately. |
+
+Acceptance toward 2.4.0: retain a smaller improvement when repeatable,
+semantically equivalent and within each target's resource budget. The
+20% competitor goal is a research target, not a merge threshold or a
+reason to skip smaller wins. Check dispatch-off code removal, one
+immutable backend selection per context, and native x86-64/AArch64
+before enabling a vector in shipped builds. If a vector or optimized
+operation cannot meet its semantic and resource conditions, keep scalar
+as the verified fallback. Draft #258 is a JSON check optimization,
+not proof of SIMD infrastructure. 2.1.0 remains independent.
+
 ---
 
 ## After P-3: what else is weighed, by the same rule

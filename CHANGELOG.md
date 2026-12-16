@@ -3,7 +3,7 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.1.0 — unreleased
+## 2.1.0 — 2026-12-15
 
 ### Added
 
@@ -99,6 +99,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
   `cmake/configforge.symbols` (D-89).
 
 ### Fixed
+
+- TOML binary, octal and hexadecimal integers no longer use the decimal digit buffer; values still must fit in signed 64 bits.
 
 - The TOML reader reports its numeric text limit separately from missing fractional or exponent digits (#204).
 

@@ -53,12 +53,14 @@
 - cf_error_place 115-117
 - text_block 132-144
 - text_release 146-154
-- text_put 160-258
-- text_len 261-265
-- cf_error_clear 267-276
-- cf_error_copy 278-297
-- cf_error_set 299-327
-- cf_error_set_long 329-370
+- text_len 157-161
+- text_save 164-174
+- text_put_label 178-213
+- text_put_message 217-252
+- cf_error_clear 254-263
+- cf_error_copy 265-284
+- cf_error_set 286-313
+- cf_error_set_long 315-356
 `lib/base/src/key.c`
 - cf_key_valid 11-15
 - cfi_key_valid_n 17-46
@@ -383,32 +385,31 @@
 - order_end 588-608
 - order_text 610-613
 - order_work 615-618
-- has_array_headers 622-644
-- order_decode_toml 646-657
-- order_decode_leaf 662-666
-- flatten_ordered 671-711
-- enum fl_toml_route 713-718
-- flatten_toml_route 720-745
-- cfi_flatten_read 748-780
-- cf_flatten_decode 782-810
-- all_digits 848-859
-- seg_len 862-869
-- count_value 876-890
-- index_value 896-911
-- group_is_array 940-994
-- struct emit_ctx 996-999
-- included 1001-1009
-- any_included 1014-1023
-- run_end 1027-1042
-- fl_key_fail 1053-1061
-- too_deep 1063-1066
-- emit_group 1080-1107
-- emit_table 1109-1171
-- emit_array 1176-1229
-- cf_doc_emit 1231-1233
-- cf_doc_emit_where 1235-1254
-- cf_doc_emit 1258-1260
-- cf_doc_emit_where 1262-1270
+- order_decode_toml 622-633
+- order_decode_leaf 638-642
+- flatten_ordered 647-687
+- enum fl_toml_route 689-694
+- flatten_toml_route 696-721
+- cfi_flatten_read 724-756
+- cf_flatten_decode 758-786
+- all_digits 824-835
+- seg_len 838-845
+- count_value 852-866
+- index_value 872-887
+- group_is_array 916-970
+- struct emit_ctx 972-975
+- included 977-985
+- any_included 990-999
+- run_end 1003-1018
+- fl_key_fail 1029-1037
+- too_deep 1039-1042
+- emit_group 1056-1083
+- emit_table 1085-1147
+- emit_array 1152-1205
+- cf_doc_emit 1207-1209
+- cf_doc_emit_where 1211-1230
+- cf_doc_emit 1234-1236
+- cf_doc_emit_where 1238-1246
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -824,31 +825,31 @@
 - cf_ks_reject 677-680
 - cand_cmp 698-725
 - cand_merge 727-751
-- cand_sort 753-779
-- cfi_ks_mark_order 782-788
-- cfi_ks_finish_order 793-827
-- cf_ks_candidate_count 834-836
-- cf_ks_resolve 838-921
-- cf_ks_infer_untyped 925-944
-- cf_ks_at_mut 946-951
-- cf_ks_reselect 953-977
-- cf_ks_is_sorted 979-992
-- cf_ks_lower_bound 994-1012
-- cf_ks_find 1014-1035
-- cf_ks_get 1037-1043
-- cf_ks_count 1045-1047
-- cf_ks_at 1049-1054
-- fnv1a 1065-1077
-- ks_value_bytes 1081-1088
-- cf_ks_value_digest 1090-1096
-- cf_ks_digest_text 1100-1115
-- struct sip_state 1124-1126
-- sip_round 1128-1143
-- sip_word 1147-1158
-- cf_siphash24 1160-1194
-- ks_hex_digits 1198-1206
-- cf_ks_secret_digest_text 1208-1229
-- cf_ks_digest 1231-1264
+- cand_sort 753-782
+- cfi_ks_mark_order 785-791
+- cfi_ks_finish_order 796-831
+- cf_ks_candidate_count 838-840
+- cf_ks_resolve 842-933
+- cf_ks_infer_untyped 937-956
+- cf_ks_at_mut 958-963
+- cf_ks_reselect 965-989
+- cf_ks_is_sorted 991-1004
+- cf_ks_lower_bound 1006-1024
+- cf_ks_find 1026-1047
+- cf_ks_get 1049-1055
+- cf_ks_count 1057-1059
+- cf_ks_at 1061-1066
+- fnv1a 1077-1089
+- ks_value_bytes 1093-1100
+- cf_ks_value_digest 1102-1108
+- cf_ks_digest_text 1112-1127
+- struct sip_state 1136-1138
+- sip_round 1140-1155
+- sip_word 1159-1170
+- cf_siphash24 1172-1206
+- ks_hex_digits 1210-1218
+- cf_ks_secret_digest_text 1220-1241
+- cf_ks_digest 1243-1276
 `lib/config/src/core/live.c`
 - struct cf_live 22-82
 - live_lock 92-96
@@ -1153,25 +1154,27 @@
 - typedef swar_word 46
 - typedef swar_word 52
 - lanes_swar 60-62
-- swar_load 113-118
-- swar_fallback_find_byte 125-128
-- swar_fallback_find_any 132-135
-- swar_fallback_find_lt 139-141
-- swar_fallback_ascii_run 145-147
-- swar_fallback_utf8_valid 151-153
-- swar_fallback_count_byte 157-160
-- swar_fallback_digits8 163-165
-- swar_find_byte 171-189
-- swar_find_lt 191-212
-- swar_ascii_run 214-227
-- swar_count_byte 229-251
-- struct swar_any_shape 255-259
-- swar_any_shape_of 262-288
-- swar_any_words 294-323
-- swar_find_any 325-339
-- swar_utf8_valid 341-365
-- swar_touch 404-423
-- lanes_swar 431-436
+- swar_load 127-132
+- swar_fallback_find_byte 139-142
+- swar_fallback_find_any 146-149
+- swar_fallback_find_lt 153-155
+- swar_fallback_ascii_run 159-161
+- swar_fallback_utf8_valid 165-167
+- swar_fallback_count_byte 171-174
+- swar_fallback_digits8 178-180
+- swar_find_byte 187-205
+- swar_find_lt 207-228
+- swar_ascii_run 230-243
+- swar_count_byte 245-267
+- struct swar_any_shape 271-275
+- swar_any_shape_of 278-304
+- swar_any_words 310-339
+- swar_find_any 341-355
+- swar_utf8_valid 357-381
+- swar_little 389-395
+- swar_digits8 407-424
+- swar_touch 465-487
+- lanes_swar 495-500
 `lib/numeric/include/configforge/cf_numeric.h`
 - #define CONFIGFORGE_CF_NUMERIC_H 22
 - #define CF_F64_DIGITS 57
@@ -1201,55 +1204,56 @@
 - big_mul_u32 273-295
 - big_shl 298-339
 - big_mul10 342-344
-- big_mul_pow2 347-349
-- big_div_digit 352-362
-- struct cf_digits 372-376
-- cf_gen_digits 378-512
-- put 524-529
-- cf_f64_to_text 531-620
-- cf_slow_path 662-726
-- cf_text_to_f64 740-901
-- cf_f64_bits 906-910
-- cf_f64_from_bits 912-916
-- cf_f64_from_f16_bits 921-936
-- cf_f64_from_f32_bits 938-953
-- cf_looks_real 966-1014
-- cf_has_leading_zero 1016-1029
-- cf_infer_scalar 1031-1053
-- struct ubig 1070-1072
-- ubig_zero 1074-1080
-- ubig_muladd 1083-1094
-- ubig_add 1096-1107
-- ubig_mul64 1110-1124
-- ubig_divmod 1127-1138
-- ubig_to_i64 1140-1155
-- struct unit_num 1171-1176
-- unit_digit 1178-1180
-- unit_push 1182-1194
-- unit_number 1197-1240
-- unit_add 1244-1263
-- unit_finish 1266-1271
-- unit_refuse 1273-1278
-- unit_failed 1280-1285
-- unit_is_bare 1288-1301
-- unit_find 1303-1314
-- cf_unit_table_parse 1316-1372
-- cf_unit_options_init 1378-1387
-- cf_unit_parse 1389-1398
-- cf_unit_format 1400-1408
-- unit_put_num 1414-1429
-- unit_put_str 1431-1436
-- unit_hand_over 1438-1445
-- unit_put_negative 1448-1452
-- duration_base 1486-1503
-- iso_designator 1507-1550
-- duration_iso 1555-1606
-- duration_parse 1608-1632
-- duration_format 1648-1681
-- size_parse 1713-1731
-- size_format 1741-1761
-- cf_unit_duration_get 1781-1783
-- cf_unit_size_get 1785-1787
+- big_mul_pow10 350-364
+- big_mul_pow2 367-369
+- big_div_digit 372-382
+- struct cf_digits 392-396
+- cf_gen_digits 398-532
+- put 544-549
+- cf_f64_to_text 551-640
+- cf_slow_path 682-742
+- cf_text_to_f64 756-917
+- cf_f64_bits 922-926
+- cf_f64_from_bits 928-932
+- cf_f64_from_f16_bits 937-952
+- cf_f64_from_f32_bits 954-969
+- cf_looks_real 982-1030
+- cf_has_leading_zero 1032-1045
+- cf_infer_scalar 1047-1069
+- struct ubig 1086-1088
+- ubig_zero 1090-1096
+- ubig_muladd 1099-1110
+- ubig_add 1112-1123
+- ubig_mul64 1126-1140
+- ubig_divmod 1143-1154
+- ubig_to_i64 1156-1171
+- struct unit_num 1187-1192
+- unit_digit 1194-1196
+- unit_push 1198-1210
+- unit_number 1213-1256
+- unit_add 1260-1279
+- unit_finish 1282-1287
+- unit_refuse 1289-1294
+- unit_failed 1296-1301
+- unit_is_bare 1304-1317
+- unit_find 1319-1330
+- cf_unit_table_parse 1332-1388
+- cf_unit_options_init 1394-1403
+- cf_unit_parse 1405-1414
+- cf_unit_format 1416-1424
+- unit_put_num 1430-1445
+- unit_put_str 1447-1452
+- unit_hand_over 1454-1461
+- unit_put_negative 1464-1468
+- duration_base 1502-1519
+- iso_designator 1523-1566
+- duration_iso 1571-1622
+- duration_parse 1624-1648
+- duration_format 1664-1697
+- size_parse 1729-1747
+- size_format 1757-1777
+- cf_unit_duration_get 1797-1799
+- cf_unit_size_get 1801-1803
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
@@ -1468,15 +1472,18 @@
 - cfi_file_sync 69-72
 - cfi_file_why 74-77
 - cf_platform_write_steps 79-81
-- struct replace_state 84-94
-- file_injected 97-100
-- file_failed 103-106
-- file_failed_stdio 109-112
-- file_unchanged 115-130
-- file_steps 135-259
-- file_core 263-339
-- cf_platform_write_file_with 341-346
-- cf_platform_write_file_if_with 348-360
+- struct replace_state 84-93
+- file_injected 96-99
+- file_failed 102-105
+- file_failed_stdio 108-111
+- file_unchanged 114-129
+- file_open_temp 133-177
+- file_commit 181-233
+- file_steps 238-290
+- file_check_target 293-323
+- file_core 327-379
+- cf_platform_write_file_with 381-386
+- cf_platform_write_file_if_with 388-400
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -1487,51 +1494,51 @@
 - win32_wide 106-113
 - win32_pattern 116-127
 - win32_join 132-135
-- win32_stamp_dir 139-164
-- cf_platform_lock_take 171-230
-- cf_platform_lock_give 232-237
-- cf_platform_stamp 239-262
-- cf_platform_world_readable 264-267
-- cf_platform_has_private_create 269-271
-- cf_platform_create_private 273-314
-- win32_name_error 319-334
-- cf_platform_dir_list 336-384
-- cf_platform_has_trusted_dir 389-391
-- cf_platform_dir_list_trusted 393-396
-- struct win32_target 417-424
-- struct cf_platform_wake 426-431
-- win32_is_sep 433-435
-- win32_up 441-467
-- win32_dir_of 470-489
-- win32_open_dir 491-502
-- win32_disarm 511-526
-- win32_issue 528-535
-- win32_arm 538-566
-- cf_platform_has_wake 568-570
-- cf_platform_wake_open 572-619
-- cf_platform_wake_fd 621-624
-- cf_platform_wake_handle 626-628
-- cf_platform_wake_drain 630-660
-- cf_platform_wake_wait 662-680
-- cf_platform_wake_close 682-695
-- cf_platform_has_registry 706-708
-- struct win32_reg 710-718
-- win32_reg_hive 721-742
-- win32_reg_utf8 747-762
-- win32_reg_fail 764-768
-- win32_reg_value 771-818
-- win32_reg_key 820-888
-- cf_platform_registry_walk 890-937
-- win32_socket 944-946
-- win32_poll_ms 950-955
-- win32_wait_ms 958-963
-- cf_platform_has_fd_io 965-967
-- cf_platform_fd_is_socket 969-978
-- cf_platform_fd_nonblock 983-987
-- cf_platform_fd_read 991-1017
-- cf_platform_fd_write 1030-1080
-- cf_platform_has_preferences 1084-1086
-- cf_platform_preferences_walk 1088-1103
+- win32_stamp_dir 139-169
+- cf_platform_lock_take 176-235
+- cf_platform_lock_give 237-242
+- cf_platform_stamp 244-267
+- cf_platform_world_readable 269-272
+- cf_platform_has_private_create 274-276
+- cf_platform_create_private 278-319
+- win32_name_error 324-339
+- cf_platform_dir_list 341-389
+- cf_platform_has_trusted_dir 394-396
+- cf_platform_dir_list_trusted 398-401
+- struct win32_target 422-429
+- struct cf_platform_wake 431-436
+- win32_is_sep 438-440
+- win32_up 446-472
+- win32_dir_of 475-494
+- win32_open_dir 496-507
+- win32_disarm 516-531
+- win32_issue 533-540
+- win32_arm 543-571
+- cf_platform_has_wake 573-575
+- cf_platform_wake_open 577-624
+- cf_platform_wake_fd 626-629
+- cf_platform_wake_handle 631-633
+- cf_platform_wake_drain 635-665
+- cf_platform_wake_wait 667-685
+- cf_platform_wake_close 687-700
+- cf_platform_has_registry 711-713
+- struct win32_reg 715-723
+- win32_reg_hive 726-747
+- win32_reg_utf8 752-767
+- win32_reg_fail 769-773
+- win32_reg_value 776-823
+- win32_reg_key 825-893
+- cf_platform_registry_walk 895-942
+- win32_socket 949-951
+- win32_poll_ms 955-960
+- win32_wait_ms 963-968
+- cf_platform_has_fd_io 970-972
+- cf_platform_fd_is_socket 974-983
+- cf_platform_fd_nonblock 988-992
+- cf_platform_fd_read 996-1022
+- cf_platform_fd_write 1035-1085
+- cf_platform_has_preferences 1089-1091
+- cf_platform_preferences_walk 1093-1108
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30
@@ -1674,19 +1681,19 @@
 - struct cf_doc_sink 146-179
 - typedef cfi_toml_observer 186
 - typedef cfi_toml_position_fn 187
-- struct cf_codec 284-308
-- #define CF_ENCODER_STATE_MAX 314
-- struct cf_encoder_head 322-324
-- typedef cfi_compose_leaf_fn 367
-- struct cf_tlv_tag 477-493
-- struct cf_tlv_layout 498-511
-- #define CF_TLV_LAYOUT_INIT 513
-- #define cf_tlv_codec 532
-- struct cf_compose 536-545
-- #define CF_COMPOSE_INIT 547
-- #define cf_codec_compose 559
-- enum cf_detect_how 578-584
-- struct cf_detect 589-593
+- struct cf_codec 286-310
+- #define CF_ENCODER_STATE_MAX 316
+- struct cf_encoder_head 324-326
+- typedef cfi_compose_leaf_fn 369
+- struct cf_tlv_tag 479-495
+- struct cf_tlv_layout 500-513
+- #define CF_TLV_LAYOUT_INIT 515
+- #define cf_tlv_codec 534
+- struct cf_compose 538-547
+- #define CF_COMPOSE_INIT 549
+- #define cf_codec_compose 561
+- enum cf_detect_how 580-586
+- struct cf_detect 591-595
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1861,28 +1868,28 @@
 - js5_name 268-309
 - js_number_value 316-342
 - js_number 344-398
-- js5_hex 402-441
-- js5_number 447-510
-- js_between 517-553
-- js_member_name 559-589
-- js_object 591-642
-- js_array 644-671
-- js_text 674-713
-- js_value 715-774
-- js_decode 776-813
-- json_decode 815-817
-- json5_decode 819-821
-- struct js_enc 829-838
-- typedef js_enc_fits 841
-- js_indent 847-856
-- js_sep 858-866
-- js_name 868-873
-- js_enc_open 875-895
-- js_enc_table 897-907
-- js_enc_array 909-911
-- js_enc_scalar 913-941
-- js_enc_end 943-962
-- json_encoder 964-981
+- js5_hex 402-442
+- js5_number 448-511
+- js_between 518-554
+- js_member_name 560-590
+- js_object 592-643
+- js_array 645-672
+- js_text 675-729
+- js_value 731-790
+- js_decode 792-829
+- json_decode 831-833
+- json5_decode 835-837
+- struct js_enc 845-854
+- typedef js_enc_fits 857
+- js_indent 863-872
+- js_sep 874-882
+- js_name 884-889
+- js_enc_open 891-911
+- js_enc_table 913-923
+- js_enc_array 925-927
+- js_enc_scalar 929-957
+- js_enc_end 959-978
+- json_encoder 980-997
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -1944,79 +1951,81 @@
 - enum toml_kind 83-93
 - enum toml_def 101-109
 - struct toml_node 111-121
-- struct toml_scan 123-174
-- struct toml_section 178-181
-- struct toml_item 185-189
-- struct toml_dkey 197-204
-- toml_source_offset 211-215
-- toml_position 217-237
-- toml_emit_begin 239-250
-- toml_emit_scalar 252-260
-- toml_emit_end 262-268
-- toml_loc 270-274
-- toml_fail 276-281
-- toml_blank 283-285
-- toml_comment_result 287-296
-- toml_comment 298-303
-- toml_space_lines 305-310
-- toml_end_of_line 313-322
-- toml_put 326-336
-- toml_newline 340-348
-- toml_string 355-513
-- toml_bare 515-517
-- toml_key_segment 520-539
-- toml_key_measure 545-559
-- toml_key_grow 564-581
-- toml_key 584-627
-- toml_fail_named 639-662
-- toml_no_room 664-669
-- toml_hash 673-690
-- toml_find 694-708
-- toml_room 713-762
-- toml_add 767-796
-- toml_track_init 801-829
-- toml_define_key 834-878
-- toml_define_header 886-980
-- toml_digits 989-1012
-- toml_fixed 1023-1035
-- toml_time 1039-1067
-- toml_datetime 1075-1124
-- toml_number 1126-1268
-- toml_keyval 1274-1313
-- toml_array 1318-1371
-- toml_inline_table 1376-1432
-- toml_value 1434-1514
-- toml_has_tables 1539-1558
-- toml_plan_room 1561-1595
-- toml_plan_append 1599-1613
-- toml_plan_add 1621-1662
-- toml_plan_init 1665-1684
-- toml_plan_order 1688-1733
-- toml_track_reset 1736-1743
-- toml_close_to 1755-1789
-- toml_push 1791-1831
-- toml_header 1833-1925
-- toml_lines 1928-1947
-- toml_read 1951-1994
-- toml_dry_open 1997-2002
-- toml_dry_scalar 2004-2013
-- toml_dry_end 2015-2018
-- toml_plan 2026-2056
-- toml_decode_scan 2058-2104
-- cfi_toml_decode_ordered 2106-2112
-- cfi_toml_decode_include 2117-2129
-- toml_decode 2131-2133
-- struct toml_enc 2153-2165
-- typedef toml_enc_fits 2168
-- toml_quote 2181-2196
-- toml_compact 2198-2200
-- toml_enc_lead 2205-2232
-- toml_enc_open_inline 2234-2247
-- toml_enc_table 2249-2277
-- toml_enc_array 2279-2281
-- toml_enc_scalar 2283-2324
-- toml_enc_end 2326-2347
-- toml_encoder 2349-2364
+- struct toml_scan 123-173
+- struct toml_section 177-180
+- struct toml_item 189-192
+- struct toml_dkey 200-207
+- toml_source_offset 214-218
+- toml_position 220-240
+- toml_emit_begin 242-253
+- toml_emit_scalar 255-263
+- toml_emit_end 265-271
+- toml_loc 273-277
+- toml_fail 279-284
+- toml_blank 286-288
+- toml_comment_result 290-299
+- toml_comment 301-306
+- toml_space_lines 308-313
+- toml_end_of_line 316-325
+- toml_put 329-339
+- toml_newline 343-351
+- toml_string 358-516
+- toml_bare 518-520
+- toml_key_segment 523-542
+- toml_key_measure 548-562
+- toml_key_grow 567-584
+- toml_key 587-630
+- toml_fail_named 642-665
+- toml_no_room 667-672
+- toml_hash 676-693
+- toml_find 697-711
+- toml_room 716-765
+- toml_add 770-799
+- toml_track_init 804-832
+- toml_define_key 837-881
+- toml_define_header 889-983
+- toml_digits 992-1015
+- toml_fixed 1026-1038
+- toml_time 1042-1070
+- toml_datetime 1078-1127
+- toml_number_part 1131-1157
+- toml_radix_int 1161-1216
+- toml_number 1218-1324
+- toml_keyval 1330-1369
+- toml_array 1374-1427
+- toml_inline_table 1432-1488
+- toml_value 1490-1570
+- cfi_toml_has_tables 1595-1620
+- toml_plan_room 1623-1657
+- toml_plan_append 1661-1674
+- toml_plan_add 1682-1723
+- toml_plan_init 1726-1745
+- toml_plan_order 1749-1794
+- toml_track_reset 1797-1804
+- toml_close_to 1816-1850
+- toml_push 1852-1892
+- toml_header 1894-1986
+- toml_lines 1989-2008
+- toml_read 2012-2055
+- toml_dry_open 2058-2063
+- toml_dry_scalar 2065-2074
+- toml_dry_end 2076-2079
+- toml_plan 2087-2117
+- toml_decode_scan 2119-2165
+- cfi_toml_decode_ordered 2167-2173
+- cfi_toml_decode_include 2178-2190
+- toml_decode 2192-2194
+- struct toml_enc 2214-2226
+- typedef toml_enc_fits 2229
+- toml_quote 2242-2257
+- toml_compact 2259-2261
+- toml_enc_lead 2266-2293
+- toml_enc_open_inline 2295-2308
+- toml_enc_table 2310-2338
+- toml_enc_array 2340-2342
+- toml_enc_scalar 2344-2385
+- toml_enc_end 2387-2408
+- toml_encoder 2410-2425
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2053,65 +2062,65 @@
 - struct yaml_level 78-81
 - struct yaml_ev 88-96
 - struct yaml_rec 99-105
-- struct yaml_anchor 108-114
-- struct yaml_scan 134-165
-- yaml_fail_off 167-171
-- yaml_fail_at 173-176
-- yaml_no_room 178-181
-- yaml_grow 185-203
-- yaml_keep 205-220
-- yaml_record 223-249
-- yaml_find 253-267
-- yaml_anchor_open 270-347
-- yaml_anchor_close 350-360
-- yaml_name 364-382
-- yaml_known_tag 389-408
-- yaml_open 410-448
-- yaml_is_null 451-457
-- yaml_tagged 461-525
-- yaml_scalar 527-599
-- yaml_handle 603-628
-- yaml_alias 633-709
-- yaml_node 712-718
-- yaml_document 720-726
-- yaml_stream_end 730-738
-- yaml_scan_init 740-761
-- yaml_ev_init 764-774
-- yaml_header_hash 781-792
-- yaml_header_candidate 794-814
-- yaml_header_error 817-830
-- yaml_fy_text 842-849
-- yaml_fy_tag 853-865
-- yaml_fy_event 867-926
-- yaml_fy_fail 929-946
-- yaml_fy_version_ok 960-987
-- yaml_fy_headers 992-1042
-- yaml_decode 1044-1109
-- yaml_line 1117-1119
-- yaml_col 1120-1122
-- yaml_header_check 1124-1163
-- yaml_event 1168-1218
-- yaml_decode 1220-1259
-- yaml_b_document 1268-1270
-- yaml_b_stream_end 1272-1274
-- yaml_b_alias 1276-1279
-- yaml_b_node 1281-1297
-- yaml_b_work 1301-1304
-- yaml_decode 1306-1318
-- struct yaml_enc 1339-1345
-- typedef yaml_enc_fits 1348
-- yaml_quote 1368-1393
-- yaml_reserved 1397-1408
-- yaml_key 1410-1427
-- yaml_compact 1429-1431
-- yaml_lead_flow 1437-1448
-- yaml_lead 1453-1473
-- yaml_enc_open 1475-1489
-- yaml_enc_table 1491-1493
-- yaml_enc_array 1495-1497
-- yaml_enc_scalar 1499-1533
-- yaml_enc_end 1535-1555
-- yaml_encoder 1557-1572
+- struct yaml_anchor 109-118
+- struct yaml_scan 138-169
+- yaml_fail_off 171-175
+- yaml_fail_at 177-180
+- yaml_no_room 182-185
+- yaml_grow 189-207
+- yaml_keep 209-224
+- yaml_record 227-253
+- yaml_find 257-271
+- yaml_anchor_open 274-351
+- yaml_anchor_close 354-364
+- yaml_name 368-386
+- yaml_known_tag 393-412
+- yaml_open 414-452
+- yaml_is_null 455-461
+- yaml_tagged 465-529
+- yaml_scalar 531-603
+- yaml_handle 607-632
+- yaml_alias 637-723
+- yaml_node 726-732
+- yaml_document 734-740
+- yaml_stream_end 744-752
+- yaml_scan_init 754-775
+- yaml_ev_init 778-788
+- yaml_header_hash 795-806
+- yaml_header_candidate 808-828
+- yaml_header_error 831-844
+- yaml_fy_text 856-863
+- yaml_fy_tag 867-879
+- yaml_fy_event 881-940
+- yaml_fy_fail 943-960
+- yaml_fy_version_ok 974-1001
+- yaml_fy_headers 1006-1056
+- yaml_decode 1058-1123
+- yaml_line 1131-1133
+- yaml_col 1134-1136
+- yaml_header_check 1138-1177
+- yaml_event 1182-1232
+- yaml_decode 1234-1273
+- yaml_b_document 1282-1284
+- yaml_b_stream_end 1286-1288
+- yaml_b_alias 1290-1293
+- yaml_b_node 1295-1311
+- yaml_b_work 1315-1318
+- yaml_decode 1320-1332
+- struct yaml_enc 1353-1359
+- typedef yaml_enc_fits 1362
+- yaml_quote 1382-1407
+- yaml_reserved 1411-1422
+- yaml_key 1424-1441
+- yaml_compact 1443-1445
+- yaml_lead_flow 1451-1462
+- yaml_lead 1467-1487
+- yaml_enc_open 1489-1503
+- yaml_enc_table 1505-1507
+- yaml_enc_array 1509-1511
+- yaml_enc_scalar 1513-1547
+- yaml_enc_end 1549-1569
+- yaml_encoder 1571-1586
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61
