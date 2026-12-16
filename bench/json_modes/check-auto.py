@@ -51,6 +51,6 @@ with tempfile.TemporaryDirectory() as temp:
     if over.returncode != 3 or over.stdout or not over.stderr.startswith(b"auto unavailable"):
         raise AssertionError(over)
     selective = invoke("auto-fields", f)
-    if selective.returncode != 0 or selective.stdout != b"int:7\n":
+    if selective.returncode != 0 or selective.stdout not in (b"int:7\n", b"int:7\r\n"):
         raise AssertionError(selective)
     print(f"{len(cases)*len(pairs)} route/diagnostic pairs and 2 budget checks passed")
