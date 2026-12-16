@@ -896,9 +896,11 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
             cf_candidate* tail   = NULL;
             cf_candidate* chosen = NULL;
 
-            const cf_cand_rec* stop = e + 1u < distinct ? groups[e + 1u] : NULL;
-            /* Each group has its starting candidate, including the last:
-               the optional stop pointer is only for later candidates. */
+            /* Use the one-past pointer for the final group. It is only
+               compared, never dereferenced, and no candidate equals it. */
+            const cf_cand_rec* stop =
+                e + 1u < distinct ? groups[e + 1u] : ks->cands + ks->ncand;
+            /* Every group has at least its starting candidate. */
             do {
                 cf_candidate* c = &sorted[j]->cand;
                 c->next         = NULL;
