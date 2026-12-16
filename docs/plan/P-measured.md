@@ -511,6 +511,8 @@ Left out on purpose, with the reason:
 * **stop if**: the word body differs from scalar in a way the three constants cannot explain after three tries (the scalar form stays, and the card closes with the row `digits8: scalar kept`); a target where the body cannot be built (`SWAR_DIGITS8_BUILT` is 0, as LLP64 Windows, where `unsigned long` has 32 bits) is not a failure: the scalar function stays there, and the test and the bench still run.
 * **docs**: `CHANGELOG.md`, "## 2.4.0 — unreleased", "### Added": "lanes' word backend reads eight digits at a time on 64-bit words (kept: <the ratio>; or: measured and not kept) (P-16)." A row in `docs/Performance.md`. `docs/Roadmap.md`: "A SWAR and SIMD backend, in C89/C99, possibly a library of its own" stays 🟨.
 
+* **evidence**: #277 carried the word implementation and differential tests into dev. The seeded record in `evidence/2.2.0/p16-digits8/` keeps raw samples and the original #239 measurements remain historical. `cf_bench lanes digits8` measures the active backend with per-group parity checked before timing; no parser is wired to the word backend here.
+
 <a id="p-17"></a>
 ## P-17 - SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it
 
