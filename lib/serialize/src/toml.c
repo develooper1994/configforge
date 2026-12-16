@@ -181,10 +181,14 @@ typedef struct toml_section {
 
 /* One entry of a list in the plan: a section, or an array of tables,
    whose own list holds what is read inside it. */
+/* Both ID domains already fit in 31 bits: toml_room bounds node
+   capacity below 2^30; toml_plan_room bounds section capacity below 2^31.
+   The tag is private, unsigned, and never written to the input/output. */
+#define TOML_ITEM_NODE ((cf_u32)1u << 31)
+
 typedef struct toml_item {
     cf_u32 next;
-    cf_u32 id;   /* the section's number, or the array's node */
-    cf_u8  node; /* whether id is a node */
+    cf_u32 id; /* section number, or tagged array-node number */
 } toml_item;
 
 /* A dotted key, its segments in one buffer for the same reason. A key
@@ -1660,8 +1664,7 @@ static void toml_plan_append(toml_scan* s, cf_u32 list, cf_u32 id, cf_u8 node) {
 
     ++s->nitems;
     s->items[i].next = 0;
-    s->items[i].id   = id;
-    s->items[i].node = node;
+    s->items[i].id   = (node != 0u) ? (id | TOML_ITEM_NODE) : id;
     if (l->tail == 0u) {
         l->head = i;
     } else {
@@ -1762,13 +1765,13 @@ static cf_bool toml_plan_order(toml_scan* s) {
             }
             --depth;
             cur = stack[depth];
-        } else if (s->items[cur].node != 0u) {
+        } else if ((s->items[cur].id & TOML_ITEM_NODE) != 0u) {
             if (depth > TOML_MAX_DEPTH) {
                 return toml_no_room(s);
             }
             stack[depth] = s->items[cur].next;
             ++depth;
-            cur = s->nodes[s->items[cur].id].head;
+            cur = s->nodes[s->items[cur].id ^ TOML_ITEM_NODE].head;
         } else {
             if (k >= s->nsections) {
                 return toml_no_room(s);
