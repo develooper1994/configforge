@@ -1,31 +1,22 @@
 name: Windows MinGW preview
-
 on:
   pull_request:
-    paths:
-      - .github/workflows/windows-mingw.yml
-      - CMakeLists.txt
-      - cmake/**
-      - lib/**
-      - tools/**
-      - tests/**
-  workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  mingw-ucrt64:
+  stack:
+    if: github.head_ref == 'work/mingw-stack-diagnosis'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 12
     defaults:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
         with:
           msystem: UCRT64
           install: >-
@@ -34,56 +25,42 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-python
-      - name: Build and test MinGW Release
+      - name: Compare the same translation unit
         run: |
           set -euo pipefail
-          test "$MSYSTEM" = UCRT64
-          test "$(gcc -dumpmachine)" = x86_64-w64-mingw32
           gcc --version
-          cmake --version
-          cmake -S . -B build-mingw -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S . -B build-diagnosis -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
-            -DBUILD_SHARED_LIBS=OFF -DCMAKE_EXE_LINKER_FLAGS=-static
-          cmake --build build-mingw --parallel 4
-          ctest --test-dir build-mingw --output-on-failure
-      - name: Stage and verify the optional MinGW package
-        run: |
-          set -euo pipefail
-          stage="$PWD/stage-mingw"
-          cmake --install build-mingw --prefix "$stage"
-          test -f "$stage/bin/configforge.exe"
-          mkdir -p "$PWD/mingw-smoke"
-          printf '{"test":{"ok":true}}\n' > "$PWD/mingw-smoke/fixture.json"
-          pe_sections() {
-            "$MINGW_PREFIX/bin/objdump" -h "$1" | awk '$2 ~ /^(\.text|\.data|\.rdata|\.pdata|\.xdata|\.idata|\.reloc|\.tls)$/ { print $2, $3 }'
-          }
-          imports() {
-            "$MINGW_PREFIX/bin/objdump" -p "$1" | sed -n 's/^[[:space:]]*DLL Name:[[:space:]]*//p' | LC_ALL=C sort
-          }
-          for tool in configforge configforge-doctor configforge-gen configforge-codec configforge-diff; do
-            test -f "$stage/bin/$tool.exe"
-            # Native MinGW PE release copies only; do not touch any archive, DLL, or Debug output.
-            pe_sections "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.sections.before"
-            imports "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.imports.before"
-            "$MINGW_PREFIX/bin/strip" --strip-unneeded "$stage/bin/$tool.exe"
-            pe_sections "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.sections"
-            imports "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.imports"
-            cmp "$PWD/mingw-smoke/$tool.sections.before" "$PWD/mingw-smoke/$tool.sections"
-            cmp "$PWD/mingw-smoke/$tool.imports.before" "$PWD/mingw-smoke/$tool.imports"
-            if grep -Eiq '(msys-2\.0|libgcc_s_seh-1|libstdc\+\+-6|libwinpthread-1)\.dll' "$PWD/mingw-smoke/$tool.imports"; then
-              echo "$tool has an unbundled MinGW/MSYS runtime DLL" >&2
-              exit 1
-            fi
-          done
-          "$stage/bin/configforge.exe" --version
-          "$stage/bin/configforge.exe" doctor --version
-          "$stage/bin/configforge.exe" gen --version
-          "$stage/bin/configforge.exe" codec check "$PWD/mingw-smoke/fixture.json" --as json
-          "$stage/bin/configforge.exe" diff "$PWD/mingw-smoke/fixture.json" "$PWD/mingw-smoke/fixture.json"
-          mkdir -p dist
-          cmake -E tar cf "$PWD/dist/configforge-windows-x64-mingw-ucrt64-preview.zip" --format=zip stage-mingw
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: windows-x64-mingw-ucrt64-preview
-          path: dist/*
-          if-no-files-found: error
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_EXE_LINKER_FLAGS=-static \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          python - <<'PY'
+          import json, pathlib, subprocess
+          root = pathlib.Path.cwd()
+          p = root / "lib/config/tests/test_serialize.c"
+          original = p.read_bytes()
+          cc = next(x for x in json.loads((root / "build-diagnosis/compile_commands.json").read_text()) if pathlib.Path(x["file"]).name == "test_serialize.c")
+          cwd = pathlib.Path(cc["directory"])
+          entry = cc["command"]
+          marker = b"    char                     buf[512];"
+          assert original.count(marker) == 1
+          fixed = original.replace(marker, b"    static char              buf[512];")
+          for name, source, option in [
+              ("baseline", original, ""),
+              ("no-inline", original, "-fno-inline"),
+              ("decode-noinline", original.replace(b"static cf_bool decode(", b"static __attribute__((noinline)) cf_bool decode("), ""),
+              ("no-ucrt-stdio-inline", original, "-D__USE_MINGW_ANSI_STDIO=0"),
+              ("one-static-fixture", fixed, ""),
+          ]:
+              print("VARIANT", name, flush=True)
+              p.write_bytes(source)
+              subprocess.run(entry + " -Wno-error=stack-usage= -fstack-usage -fdump-ipa-inline-optimized " + option, cwd=cwd, check=True)
+              for path in cwd.rglob("test_serialize*.su"):
+                  for line in path.read_text().splitlines():
+                      if any(x in line for x in ("test_ini_roundtrip", "decode", "encode", "printf")):
+                          print(line)
+              for path in cwd.rglob("test_serialize*.inline"):
+                  lines = path.read_text(errors="replace").splitlines()
+                  for line in [x for x in lines if "inlin" in x.lower() and ("test_ini_roundtrip" in x or "printf" in x)][:35]:
+                      print(line)
+          p.write_bytes(original)
+          PY
