@@ -29,6 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           gcc --version
+          gcc -dumpmachine
           printf '%s\n' "${PROCESSOR_IDENTIFIER:-unknown}"
           cmake -S . -B build-perf -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
