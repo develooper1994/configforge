@@ -500,6 +500,39 @@ static void test_reopened(void) {
             "cf_toml.toml:6:", "a key twice in a reopened element, at its own line");
 }
 
+/* Many interleaved sections cross several planner allocation boundaries.
+   The two ID domains (a section and an array node) must not be confused. */
+static void test_reopened_growth(void) {
+    static const char even[] = "[[a]]\nx=10\n[a.meta]\nm=20\n[[b]]\ny=30\n";
+    static const char odd[]  = "[[a]]\nx=11\n[a.meta]\nm=21\n[[b]]\ny=31\n";
+    static char       doc[130u * (sizeof even - 1u) + 1u];
+    cf_error          err = CF_ERROR_INIT;
+    cf_config*        c;
+    unsigned          i;
+    char              ex[512];
+
+    for (i = 0; i < 130u; ++i) {
+        memcpy(doc + i * (sizeof even - 1u), (i % 2u == 0u) ? even : odd,
+               sizeof even - 1u);
+    }
+    doc[sizeof doc - 1u] = '\0';
+    c                    = load(doc, &err);
+    check(c != NULL, "interleaved TOML sections survive planner growth");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(cf_array_count(c, "a") == 130 && cf_array_count(c, "b") == 130,
+          "the two grown lists keep their full counts");
+    check(cf_get_int(c, "a.0.x", 0) == 10 && cf_get_int(c, "a.128.x", 0) == 10 &&
+              cf_get_int(c, "a.129.meta.m", 0) == 21 &&
+              cf_get_int(c, "b.129.y", 0) == 31,
+          "replaying the grown lists preserves node and section order");
+    cf_explain(c, "a.129.meta.m", ex, sizeof ex);
+    has(ex, "cf_toml.toml:778:", "a section still has its original line after growth");
+    cf_config_free(c);
+}
+
 static void test_reopened_source_order(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c;
@@ -734,6 +767,7 @@ int main(void) {
     test_line_endings();
     test_defined_once();
     test_reopened();
+    test_reopened_growth();
     test_reopened_source_order();
     test_table_scan_boundaries();
     test_many_keys();
