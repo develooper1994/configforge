@@ -91,14 +91,25 @@ static cf_bool defset_grow(cf_defset* ds) {
  * it a set still works, by the linear search it used to do.
  * ------------------------------------------------------------------ */
 
-static size_t index_hash(const char* key, size_t n) {
-    cf_u64 h = ((cf_u64)3421674724U << 32) | (cf_u64)2216829733U;
+static cf_u64 index_hash_start(void) {
+    return ((cf_u64)3421674724U << 32) | (cf_u64)2216829733U;
+}
+
+static cf_u64 index_hash_extend(cf_u64 h, const char* key, size_t n) {
     size_t i;
     for (i = 0; i < n; ++i) {
         h ^= (cf_u64)(unsigned char)key[i];
         h *= ((cf_u64)256U << 32) | (cf_u64)435U;
     }
+    return h;
+}
+
+static size_t index_hash_fold(cf_u64 h) {
     return (size_t)(h ^ (h >> 32));
+}
+
+static size_t index_hash(const char* key, size_t n) {
+    return index_hash_fold(index_hash_extend(index_hash_start(), key, n));
 }
 
 static void index_put(size_t* slots, size_t cap, const cf_def* defs, size_t pos) {
@@ -137,9 +148,10 @@ static cf_bool index_reserve(cf_defset* ds, size_t need) {
     return CF_TRUE;
 }
 
-static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
+static cf_def* index_find_hashed(const cf_defset* ds, const char* key, size_t n,
+                                 size_t hash) {
     size_t mask = ds->index_cap - 1;
-    size_t at   = index_hash(key, n) & mask;
+    size_t at   = hash & mask;
     while (ds->index[at] != 0) {
         cf_def* d = &ds->defs[ds->index[at] - 1];
         if (cf_key_cmp(d->key, strlen(d->key), key, n) == 0) {
@@ -148,6 +160,10 @@ static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
         at = (at + 1) & mask;
     }
     return NULL;
+}
+
+static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
+    return index_find_hashed(ds, key, n, index_hash(key, n));
 }
 
 /* ------------------------------------------------------------------ *
@@ -482,6 +498,8 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
            the key itself, a list above it - one look-up a segment - and,
            only for a new list, a key already under it. */
         const cf_def* above;
+        cf_u64        prefix_hash  = index_hash_start();
+        size_t        prefix_start = 0;
         if (index_find(ds, d->key, klen) != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s' is defined twice", d->key);
@@ -490,7 +508,11 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
             if (d->key[i] != '.') {
                 continue;
             }
-            above = index_find(ds, d->key, i);
+            /* Resume at the previous separator, which belongs to this prefix. */
+            prefix_hash = index_hash_extend(prefix_hash, d->key + prefix_start,
+                                            i - prefix_start);
+            prefix_start = i;
+            above = index_find_hashed(ds, d->key, i, index_hash_fold(prefix_hash));
             if (above != NULL && above->list_mode != CF_LIST_NONE) {
                 return cf_error_set(
                     err, CF_E_DEFINITION, d->key, NULL,
