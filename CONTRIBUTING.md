@@ -18,6 +18,9 @@ If a change makes a value harder to explain, it is the wrong change.
 
 ## Where things are
 
+Start with the [component map](docs/Components.md) for public CMake targets,
+standalone tests, and where to place component-specific documents.
+
 | Path | What | Read |
 | ---- | ---- | ---- |
 | `lib/<component>/` | one directory a component (D-100), each with `include/configforge/` (its public headers), `src/` and a build file; `configforge.h` is the facade | the header comments are the API reference; `docs/API.md` collects them; `docs/Architecture.md` says what each holds |
