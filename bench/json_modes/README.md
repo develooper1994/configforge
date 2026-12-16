@@ -31,3 +31,22 @@ Publish a single comparison after the hybrid candidates are ready. Use identical
 requested values, validation guarantees and ownership. Report setup, positive
 and negative queries, refresh, peak/retained memory, and CPU separately. Do not
 privilege the mode that pays setup outside the timed phase.
+
+## Opt-in automatic choice
+
+This is a one-time dispatch based on the requested result, not a hybrid.
+Use **auto-events** for the existing event stream, **auto-tree** for DOM,
+**auto-fields** for strict projection, and **auto-ranges** when validated
+ranges are explicitly needed. All successful paths perform complete
+validation. The range experiment requires an owned snapshot within its
+256 KiB experimental backing allowance; it refuses rather than returning
+a different result when that allowance is exceeded. There is no heuristic
+based on document length or repeat count, and no change to the encoder.
+
+The native runner retains the four explicit choices. The auto contract
+tests compare outputs and diagnostics with those explicit choices.
+A tested decision table covers the equivalent fallback to an event sink
+if projection is unavailable and refuses non-equivalent fallbacks.
+The selector is benchmark-only and OFF by default.
+
+[Combined mode comparison and raw trials](https://github.com/develooper1994/configforge/blob/946fbd50ee71cfcec4ab449a02723a9ce64e49b9/evidence/2.2.0/json-modes-comparison/README.md)

@@ -11,4 +11,11 @@ if(CF_BUILD_TESTING)
     NAME bench.json_modes.contract
     COMMAND "${PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check_modes.py"
             $<TARGET_FILE:cf_json_modes> "${CF_MAX_DEPTH}")
+  add_executable(cf_json_auto_policy test-route.c)
+  configforge_apply_warnings(cf_json_auto_policy)
+  add_test(NAME bench.json_modes.auto_policy COMMAND cf_json_auto_policy)
+  add_test(
+    NAME bench.json_modes.auto_contract
+    COMMAND "${PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/check-auto.py"
+            $<TARGET_FILE:cf_json_modes>)
 endif()

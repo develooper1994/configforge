@@ -1,3 +1,4 @@
+#include "route.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -192,6 +193,8 @@ int main(int argc, char** argv) {
     char*         bytes = NULL;
     clock_t       t0, t1, t2, t3;
     int           i, rc = 2;
+    int auto_mode = 0;
+    enum want request = AUTO_EVENTS;
 
     memset(&x, 0, sizeof x);
     if (argc != 3)
@@ -204,8 +207,19 @@ int main(int argc, char** argv) {
         x.mode = SELECTIVE;
     else if (strcmp(argv[1], "index") == 0)
         x.mode = INDEXED;
-    else
-        return 2;
+    else {
+        auto_mode = 1;
+        if (strcmp(argv[1], "auto-events") == 0)
+            request = AUTO_EVENTS;
+        else if (strcmp(argv[1], "auto-tree") == 0)
+            request = AUTO_TREE;
+        else if (strcmp(argv[1], "auto-fields") == 0)
+            request = AUTO_FIELDS;
+        else if (strcmp(argv[1], "auto-ranges") == 0)
+            request = AUTO_RANGES;
+        else
+            return 2;
+    }
     f = fopen(argv[2], "rb");
     if (!f)
         goto done;
@@ -223,6 +237,22 @@ int main(int argc, char** argv) {
         goto done;
     t1          = clock();
     bytes[size] = '\0';
+    if (auto_mode) {
+        const unsigned caps = HAVE_EVENTS | HAVE_TREE | HAVE_SELECT | HAVE_INDEX;
+        /* bytes is our private capture. This retained-byte cap is for the
+           experiment, not a ConfigForge product default. */
+        const route_choice c = choose_route(request, caps, 1, (size_t)size, 256u * 1024u);
+        switch (c.mode) {
+        case ROUTE_DOM: x.mode = DOM; fputs("auto dom\n", stderr); break;
+        case ROUTE_SAX: x.mode = SAX; fputs("auto sax\n", stderr); break;
+        case ROUTE_SELECT: x.mode = SELECTIVE; fputs("auto select\n", stderr); break;
+        case ROUTE_INDEX: x.mode = INDEXED; fputs("auto index\n", stderr); break;
+        case ROUTE_NO:
+            fprintf(stderr, "auto unavailable %d\n", (int)c.reason);
+            rc = 3; goto done;
+        }
+    }
+
     cf_blob_mem(&b, bytes, size, "fixture");
     x.ar = cf_arena_new(NULL, 0);
     if (!x.ar)
