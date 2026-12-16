@@ -460,31 +460,6 @@ static void test_json(cf_arena* ar) {
     v = cf_ks_get(&ks, "server.port", 11);
     check(v != NULL && v->type == CF_TYPE_INT && v->u.i == 8080,
           "a whole number is an int");
-#if CF_WITH_REAL
-    {
-        /* A fraction in its own document, because a build without
-           floating point must refuse one rather than lose it, and that
-           refusal is tested separately below. */
-        cf_keyspace kr;
-        cf_error    er = CF_ERROR_INIT;
-        cf_ks_init(&kr, ar, 4);
-        check(decode("json", "{\"ratio\":0.5}", &kr, ar, 10, &er),
-              "a fraction decodes");
-        cf_ks_resolve(&kr);
-        v = cf_ks_get(&kr, "ratio", 5);
-        check(v != NULL && v->type == CF_TYPE_REAL, "a fraction is a real");
-    }
-#else
-    /* Losing a value silently would be worse than refusing the file. */
-    {
-        cf_keyspace kr;
-        cf_error    er = CF_ERROR_INIT;
-        cf_ks_init(&kr, ar, 4);
-        check(!decode("json", "{\"ratio\":0.5}", &kr, ar, 10, &er),
-              "a build without floating point refuses a fraction");
-        has_msg(&er, "floating point", "and says why");
-    }
-#endif
     v = cf_ks_get(&ks, "server.tls.enabled", 18);
     check(v != NULL && v->type == CF_TYPE_BOOL, "nested object");
     v = cf_ks_get(&ks, "nothing", 7);
@@ -505,6 +480,22 @@ static void test_json(cf_arena* ar) {
     check(e != NULL && (e->chain->flags & CF_CAND_TEXTUAL) == 0,
           "json values arrive typed");
     check(e != NULL && e->chain->at != NULL, "location recorded");
+
+    /* Reuse the keyspace after the main document assertions. A fraction
+       is isolated because a build without reals must refuse it. */
+    cf_ks_init(&ks, ar, 4);
+    cf_error_clear(&err);
+#if CF_WITH_REAL
+    check(decode("json", "{\"ratio\":0.5}", &ks, ar, 10, &err),
+          "a fraction decodes");
+    cf_ks_resolve(&ks);
+    v = cf_ks_get(&ks, "ratio", 5);
+    check(v != NULL && v->type == CF_TYPE_REAL, "a fraction is a real");
+#else
+    check(!decode("json", "{\"ratio\":0.5}", &ks, ar, 10, &err),
+          "a build without floating point refuses a fraction");
+    has_msg(&err, "floating point", "and says why");
+#endif
 }
 
 static void test_json_strings(cf_arena* ar) {
@@ -972,7 +963,8 @@ static void test_ini_roundtrip(cf_arena* ar) {
                                    "tags[] = 'say \"hi\"'\n"
                                    "[server]\nhost = 0.0.0.0\nport = 8080\n"
                                    "ports[] = 80\nports[] = 443\n";
-    cf_keyspace              ks, ks2;
+    cf_keyspace              ks;
+    cf_u64                   expected_digest;
     cf_error                 err = CF_ERROR_INIT;
     char                     buf[512];
 
@@ -983,15 +975,16 @@ static void test_ini_roundtrip(cf_arena* ar) {
 
     check(encode("ini", &ks, buf, sizeof buf, &err) > 0, "ini encode");
 
-    cf_ks_init(&ks2, ar, 16);
-    check(decode("ini", buf, &ks2, ar, 10, &err), "ini re-decode");
+    expected_digest = cf_ks_digest(&ks);
+    cf_ks_init(&ks, ar, 16);
+    check(decode("ini", buf, &ks, ar, 10, &err), "ini re-decode");
     if (err.message[0] != '\0') {
         printf("  %s\n  ---\n%s---\n", err.message, buf);
     }
-    cf_ks_resolve(&ks2);
-    cf_ks_infer_untyped(&ks2);
-    check(cf_ks_digest(&ks) == cf_ks_digest(&ks2), "ini round trip");
-    if (cf_ks_digest(&ks) != cf_ks_digest(&ks2)) {
+    cf_ks_resolve(&ks);
+    cf_ks_infer_untyped(&ks);
+    check(expected_digest == cf_ks_digest(&ks), "ini round trip");
+    if (expected_digest != cf_ks_digest(&ks)) {
         printf("  written:\n%s", buf);
     }
     check(strstr(buf, "tags[] = \"b c\"\n") != NULL &&
