@@ -108,8 +108,7 @@ static void test_literal_runs(void) {
 
         memset(input, 'q', n);
         if (n > 1) {
-            input[n - 2] = (char)0xc3;
-            input[n - 1] = (char)0xa9;
+            memcpy(input + n - 2, "\303\251", 2);
         }
         memcpy(expected, input, n);
         memcpy(input + n, tail, sizeof tail - 1);
