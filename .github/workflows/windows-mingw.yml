@@ -38,6 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$MSYSTEM" = UCRT64
+          # MSYS2's strict PATH omits the runner Git used by Python/CTest.
+          export PATH="$PATH:$(cygpath -u "${PROGRAMFILES:-${ProgramFiles:-C:/Program Files}}")/Git/cmd"
+          git --version
           test "$(gcc -dumpmachine)" = x86_64-w64-mingw32
           gcc --version
           cmake --version
