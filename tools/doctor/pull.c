@@ -305,6 +305,17 @@ static int pull_number(const char* text, unsigned long max, unsigned long* numbe
     return *end == '\0' && errno == 0 && *number <= max;
 }
 
+/* Keep one byte for a terminator; unsigned long and size_t may have
+   different widths (in either direction), including on Windows. */
+static int pull_limit(unsigned long number, size_t* limit) {
+    const size_t value = (size_t)number;
+    if ((unsigned long)value != number || value == (size_t)-1) {
+        return 0;
+    }
+    *limit = value;
+    return 1;
+}
+
 static int pull_parse_options(int argc, char** argv, struct pull_options* options) {
     int i;
     int have_limit   = 0;
@@ -320,10 +331,8 @@ static int pull_parse_options(int argc, char** argv, struct pull_options* option
             have_timeout     = 1;
         } else if (!have_limit && strcmp(argv[i], "--max-size") == 0 &&
                    pull_number(argv[i + 1], ULONG_MAX, &number) &&
-                   (size_t)number < (size_t)-1 &&
-                   (unsigned long)(size_t)number == number) {
-            options->limit = (size_t)number;
-            have_limit     = 1;
+                   pull_limit(number, &options->limit)) {
+            have_limit = 1;
         } else {
             return -1;
         }
