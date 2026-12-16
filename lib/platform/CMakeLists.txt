@@ -85,7 +85,9 @@ endif()
 # Winsock, for cf_serve_report's descriptor functions in win32.c (C-10c-m).
 # A property rather than target_link_libraries, as for kqueue above; in the
 # interface too, so that a static library's consumer links it.
-if(WIN32 AND NOT CF_PLATFORM STREQUAL "none")
+if(WIN32
+   AND NOT CF_PLATFORM STREQUAL "none"
+   AND NOT CF_SERIALIZE_PROJECT)
   set_property(
     TARGET ${CF_FULL_TARGET}
     APPEND

@@ -233,15 +233,19 @@ function(configforge_generate_options tgt)
            "\n#ifndef CF_FORCE_PORTABLE\n#define CF_FORCE_PORTABLE 1\n#endif")
   endif()
 
-  set(gen "${CMAKE_BINARY_DIR}/generated/configforge")
+  set(gen_root "${CMAKE_BINARY_DIR}/generated")
+  if(DEFINED CF_GENERATED_DIR)
+    set(gen_root "${CF_GENERATED_DIR}")
+  endif()
+  set(gen "${gen_root}/configforge")
   configure_file("${CF_REPO_ROOT}/cmake/templates/cf_build_options.h.in"
                  "${gen}/cf_build_options.h" @ONLY)
 
   # Ahead of the source include directory, so the generated file wins
   # inside this build; consumers get the installed copy, which is this
   # one.
-  target_include_directories(
-    ${tgt} BEFORE PUBLIC $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/generated>)
+  target_include_directories(${tgt} BEFORE
+                             PUBLIC $<BUILD_INTERFACE:${gen_root}>)
 endfunction()
 
 # Turn the CF_WITH_* options into compile definitions on a target.
