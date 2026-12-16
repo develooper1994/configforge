@@ -1,0 +1,126 @@
+diff --git a/lib/serialize/src/json.c b/lib/serialize/src/json.c
+index d5377ca..751e8e4 100644
+--- a/lib/serialize/src/json.c
++++ b/lib/serialize/src/json.c
+@@ -25,6 +25,10 @@
+ #include "configforge/cf_text.h"
+ #include "configforge/cf_build_options.h"
+ #include "configforge/cf_error.h"
++#ifdef CF_CHECK_PILOT
++#include "configforge/cf_encoding.h"
++cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out, cf_error* err);
++#endif
+ #include "configforge/cf_numeric.h"
+ #include "configforge/cf_port.h"
+ #include "configforge/cf_value.h"
+@@ -52,6 +56,9 @@ typedef struct js_scan {
+     size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
+     int                depth;
+     cf_bool            json5;
++#ifdef CF_CHECK_PILOT
++    cf_bool            discard_text;
++#endif
+ } js_scan;
+ 
+ #define JS_MAX_DEPTH CF_MAX_DEPTH
+@@ -683,6 +690,11 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc*
+     if (n == (size_t)-1) {
+         return CF_FALSE;
+     }
++#ifdef CF_CHECK_PILOT
++    if (s->discard_text) {
++        return CF_TRUE;
++    }
++#endif
+     if (n >= sizeof local) {
+         if (s->out->size <
+                 offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
+@@ -790,9 +802,13 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
+ }
+ 
+ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
+-                         cf_bool json5) {
++                         cf_bool json5, cf_bool discard_text) {
+     js_scan s;
+ 
++#ifndef CF_CHECK_PILOT
++    (void)discard_text;
++#endif
++
+     s.p     = in->p + cf_blob_skip_bom(in);
+     s.begin = in->p;
+     s.end   = in->p + in->n;
+@@ -802,6 +818,9 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
+     s.err    = err;
+     s.depth  = 0;
+     s.json5  = json5;
++#ifdef CF_CHECK_PILOT
++    s.discard_text = discard_text;
++#endif
+     s.kbuf   = s.scratch;
+     s.kcap   = sizeof s.scratch;
+     s.klimit = cf_sink_key_limit(out);
+@@ -829,11 +848,20 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
+ }
+ 
+ static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+-    return js_decode(in, out, err, CF_FALSE);
++    return js_decode(in, out, err, CF_FALSE, CF_FALSE);
++}
++
++#ifdef CF_CHECK_PILOT
++cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
++    if (!cf_encoding_check(in->name, in->p, in->n, err)) {
++        return CF_FALSE;
++    }
++    return js_decode(in, out, err, CF_FALSE, CF_TRUE);
+ }
++#endif
+ 
+ static cf_bool json5_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+-    return js_decode(in, out, err, CF_TRUE);
++    return js_decode(in, out, err, CF_TRUE, CF_FALSE);
+ }
+ 
+ #if CF_WITH_EMIT
+diff --git a/tools/codec/detect.c b/tools/codec/detect.c
+index db1cc42..f7f7dee 100644
+--- a/tools/codec/detect.c
++++ b/tools/codec/detect.c
+@@ -11,6 +11,10 @@
+ #include <stdio.h>
+ #include <string.h>
+ 
++#ifdef CF_CHECK_PILOT
++cf_bool cfi_json_check_discard_text(const cf_blob* in, const cf_doc_sink* out, cf_error* err);
++#endif
++
+ #ifdef _WIN32
+ #include <fcntl.h>
+ #include <io.h>
+@@ -225,6 +229,8 @@ int codec_check(int argc, char** argv) {
+         }
+         rc = codec_read(argv[a], as, ar, &blob, &c, &how);
+         if (rc == 0) {
++            cf_bool ok;
++
+             memset(&sink, 0, sizeof sink);
+             sink.size         = sizeof sink;
+             sink.begin_table  = keep_table;
+@@ -234,7 +240,15 @@ int codec_check(int argc, char** argv) {
+             sink.ctx          = ar;
+             sink.reserve_text = lend_text;
+             sink.reserve_work = lend_work;
+-            if (cf_codec_decode(c, &blob, &sink, &err)) {
++#ifdef CF_CHECK_PILOT
++            if (strcmp(c->name, "json") == 0) {
++                ok = cfi_json_check_discard_text(&blob, &sink, &err);
++            } else
++#endif
++            {
++                ok = cf_codec_decode(c, &blob, &sink, &err);
++            }
++            if (ok) {
+                 printf("%s: ok\n", argv[a]);
+             } else {
+                 printf("%s: %s\n", argv[a], err.message);
