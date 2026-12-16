@@ -48,6 +48,22 @@ The signed-integer pilot is evidence for that workload, not a general win.
    existing API reads or validates. Add format-specific adapters only when
    their validation semantics and workloads support the same benefit.
 
+## Exact reload finding
+
+At dev `225ba1720370e3afa277bb785e75938ae7d2c62e`,
+[`live_rebuild_once` and `live_swap`](https://github.com/develooper1994/configforge/blob/225ba1720370e3afa277bb785e75938ae7d2c62e/lib/config/src/core/live.c)
+can install a new snapshot with `quiet=CF_TRUE` when values/restarts
+are unchanged. The published generation and normal swap notification do
+not advance on that path. Equal configuration values do not imply identical
+source bytes or metadata. A generation-only/file-digest-only cache key,
+or attachment via just the normal swap callback, does not establish ownership.
+Attach to the retained immutable snapshot instance and its input identity;
+`cf_live_get` already takes an object reference while locked. Treat pending,
+approved, rolled back and failed reloads as distinct states. Add a same-generation
+quiet-swap test with changed source bytes and retained old readers before
+adapting the prototype. Do not use pointer equality after releasing the
+owned reference.
+
 ## Benchmark and stop rules
 
 - Separate cold load/validation/index creation, initial read bytes,
