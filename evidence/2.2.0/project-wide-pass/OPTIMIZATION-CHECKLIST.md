@@ -97,3 +97,9 @@ measured. Missing evidence is not a pass.
   actual machine-code walks, but no reliable report speedup showed up.
   Use this control before choosing a data-type-specific path or attributing
   a timing difference to cache behavior.
+- **Co-allocation:** strings with a shared lifetime can stop paying separate
+  alignment, but total bytes are not the whole allocator contract. Test a
+  maximum single-request cap as well as peak and remaining bytes. In the
+  [arena trial](arena-strings/README.md), an unconditional combined request
+  failed where the old smaller requests succeeded. Fixed-arena specialization
+  preserved that caller behavior and kept the measured memory savings.
