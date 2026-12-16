@@ -88,6 +88,47 @@ static void test_chain_and_escape(void) {
     cf_config_free(c);
 }
 
+/* Move the first '$' across the scalar / literal-run boundary. Keep bare
+   dollars, escaped openers, references and high bytes in the same value. */
+static void test_literal_runs(void) {
+    size_t n;
+
+    for (n = 0; n <= 80; ++n) {
+        static const char tail[]   = "$x$-"
+                                     "${server.host}-$${literal}";
+        static const char result[] = "$x$-localhost-${literal}";
+        char              input[128];
+        char              expected[128];
+        cf_pair           file;
+        cf_error          err = CF_ERROR_INIT;
+        cf_config*        c;
+        const char*       got;
+        size_t            len  = 0;
+        size_t            rest = 80 - n;
+
+        memset(input, 'q', n);
+        if (n > 1) {
+            input[n - 2] = (char)0xc3;
+            input[n - 1] = (char)0xa9;
+        }
+        memcpy(expected, input, n);
+        memcpy(input + n, tail, sizeof tail - 1);
+        memcpy(expected + n, result, sizeof result - 1);
+        memset(input + n + sizeof tail - 1, 'z', rest);
+        memset(expected + n + sizeof result - 1, 'z', rest);
+        input[n + sizeof tail - 1 + rest]      = '\0';
+        expected[n + sizeof result - 1 + rest] = '\0';
+        file.key                               = "server.url";
+        file.value                             = input;
+        c                                      = build(&file, 1, NULL, 0, &err);
+        got = (c != NULL) ? cf_get_text_n(c, "server.url", &len, NULL) : NULL;
+        check(got != NULL && len == n + sizeof result - 1 + rest &&
+                  memcmp(got, expected, len + 1) == 0,
+              "literal runs preserve dollars, escapes, high bytes and output length");
+        cf_config_free(c);
+    }
+}
+
 static void test_refusals(void) {
     static const cf_pair cycle[] = {{"a.one", "${a.two}"}, {"a.two", "<${a.one}>"}};
     static const cf_pair none[]  = {{"server.url", "http://${server.hots}"}};
@@ -433,6 +474,7 @@ int main(void) {
     test_basic();
     test_precedence_first();
     test_chain_and_escape();
+    test_literal_runs();
     test_refusals();
     test_fallback();
     test_tier0();

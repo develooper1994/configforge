@@ -931,29 +931,29 @@
 - ref_text 420-429
 - expand_fits 435-437
 - expand_expr 452-528
-- expand_build 535-623
-- struct expand_ctx 625-633
-- expand_no_value 638-646
-- expand_next 649-659
-- expand_entry 665-791
-- expand_all 793-814
-- source_name 837-842
-- policy_index 845-857
-- cf_policy_text 859-872
-- apply_policy 877-936
-- array_member 971-986
-- index_reaches 992-1001
-- cut_reason 1008-1032
-- cut_array 1036-1086
-- cut_arrays 1092-1115
-- struct validate_list_plan 1117-1124
-- validate_policies 1126-1136
-- validate_part_later 1138-1145
-- validate_append_lists 1147-1265
-- validate_list_shape 1267-1306
-- defs_apply 1308-1483
-- cf_defs_apply 1485-1489
-- cfi_defs_apply_predicted 1491-1495
+- expand_build 535-628
+- struct expand_ctx 630-638
+- expand_no_value 643-651
+- expand_next 654-664
+- expand_entry 670-796
+- expand_all 798-819
+- source_name 842-847
+- policy_index 850-862
+- cf_policy_text 864-877
+- apply_policy 882-941
+- array_member 976-991
+- index_reaches 997-1006
+- cut_reason 1013-1037
+- cut_array 1041-1091
+- cut_arrays 1097-1120
+- struct validate_list_plan 1122-1129
+- validate_policies 1131-1141
+- validate_part_later 1143-1150
+- validate_append_lists 1152-1270
+- validate_list_shape 1272-1311
+- defs_apply 1313-1488
+- cf_defs_apply 1490-1494
+- cfi_defs_apply_predicted 1496-1500
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19

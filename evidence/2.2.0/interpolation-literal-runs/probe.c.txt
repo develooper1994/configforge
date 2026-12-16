@@ -1,0 +1,45 @@
+#include <configforge/configforge.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+static char input[262144], expected[262144];
+static unsigned rng;
+static unsigned step(void) { rng=rng*1664525u+1013904223u; return rng; }
+int main(int argc,char **argv) {
+    unsigned i,j,n,run,reps;
+    char *a=input,*b=expected;
+    cf_pair pairs[]={{"target.value","z\303\251"},{ "test.value",input}};
+    unsigned long h=0;
+    clock_t begin;
+    if(argc!=5) return 2;
+    run=(unsigned)atoi(argv[1]); n=(unsigned)atoi(argv[2]);
+    reps=(unsigned)atoi(argv[3]); rng=(unsigned)atoi(argv[4]);
+    for(i=0;i<n;i++) {
+        for(j=0;j<run;j++){ char c=(char)('a'+((step()>>24)%26)); *a++=c; *b++=c; }
+        if((step()>>28)<4) { memcpy(a,"$x$\303\251",5); a+=5; memcpy(b,"$x$\303\251",5); b+=5; }
+        if((step()>>28)<4) { memcpy(a,"$${literal}",11); a+=11; memcpy(b,"${literal}",10); b+=10; }
+        memcpy(a,"${target.value}",15); a+=15; memcpy(b,"z\303\251",3); b+=3;
+    }
+    *a=*b=0;
+    begin=clock();
+    for(i=0;i<reps;i++) {
+        size_t len=0;
+        const char *got;
+        cf_error err=CF_ERROR_INIT;
+        cf_builder *s=cf_build(NULL);
+        cf_config *c;
+        if(s==NULL) return 3;
+        cf_builder_memory(s,"file",CF_RANK_USER_FILE,pairs,2);
+        cf_builder_text(s,"target.value",NULL,0);
+        cf_builder_text(s,"test.value",NULL,0);
+        c=cf_builder_create(s,&err);
+        if(c==NULL){ fprintf(stderr,"%s\n",err.message); return 4; }
+        got=cf_get_text_n(c,"test.value",&len,NULL);
+        if(got==NULL || len!=(size_t)(b-expected) || memcmp(expected,got,len+1)!=0) return 5;
+        h=h*33+(unsigned char)got[(step()>>8)%len];
+        cf_config_free(c);
+    }
+    printf("%lu %lu %.9f\n",h,(unsigned long)(b-expected),(double)(clock()-begin)/CLOCKS_PER_SEC);
+    return 0;
+}

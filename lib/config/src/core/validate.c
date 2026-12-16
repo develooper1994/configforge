@@ -597,14 +597,19 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
                 j += sn;
                 i = (size_t)(close - p) + 1;
             } else {
-                if (!expand_fits(j, 1, cap)) {
+                /* The current byte did not start template syntax.
+                   Keep it and every following byte up to the next '$'. */
+                const char* next = (const char*)memchr(p + i + 1, '$', n - i - 1);
+                size_t      run  = (next != NULL) ? (size_t)(next - (p + i)) : n - i;
+
+                if (!expand_fits(j, run, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
                 }
                 if (out != NULL) {
-                    out[j] = p[i];
+                    memcpy(out + j, p + i, run);
                 }
-                ++j;
-                ++i;
+                j += run;
+                i += run;
             }
         }
         if (pass == 0) {
