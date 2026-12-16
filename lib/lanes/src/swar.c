@@ -76,7 +76,7 @@ const lanes_ops* lanes_swar(void) {
    is built only where unsigned long has 64 bits, whatever word the rest of
    the file uses: its 64-bit constants are not valid anywhere else (LLP64
    Windows keeps the scalar entry). */
-#if !defined(LANES_SWAR_WORD32) && CHAR_BIT == 8 && ('0' == 0x30) && \
+#if !defined(LANES_SWAR_WORD32) && CHAR_BIT == 8 && ('0' == 0x30) &&                   \
     ((ULONG_MAX >> 31) >> 1) == 0xFFFFFFFFUL
 #define SWAR_DIGITS8_BUILT 1
 #else
