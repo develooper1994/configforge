@@ -91,3 +91,9 @@ measured. Missing evidence is not a pass.
 - **JSON scanner layout:** code shrank, final stripped file didn't, and
   early speed gains didn't reproduce. Keep a negative experiment; don't
   promote it or assume reduced size proves a speed or cache gain.
+- **Calibrate against the same executable:** run interleaved A/A beside A/B
+  on the exact path. Small INI reload's first slowdown did not reproduce
+  with this control. Removing a duplicate source lookup in diff reduced
+  actual machine-code walks, but no reliable report speedup showed up.
+  Use this control before choosing a data-type-specific path or attributing
+  a timing difference to cache behavior.
