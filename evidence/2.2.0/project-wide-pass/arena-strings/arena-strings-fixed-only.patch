@@ -1,0 +1,120 @@
+--- a/lib/config/src/core/keyspace.c
++++ b/lib/config/src/core/keyspace.c
+@@ -278,7 +278,15 @@
+     cfi_ks_expect(ks, keys);
+ }
+ 
+-static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int source,
++/* Copy into a byte-only slice; a private string needs no struct alignment. */
++static void ks_copy_string(char* dst, const char* src, size_t n) {
++    if (n > 0) {
++        memcpy(dst, src, n);
++    }
++    dst[n] = '\0';
++}
++
++static cf_bool ks_push_separate(cf_keyspace* ks, const char* key, size_t keylen, int source,
+                           const cf_value* value, const char* at, cf_outcome outcome,
+                           const char* reason, unsigned flags) {
+     cf_cand_rec* r;
+@@ -339,6 +347,100 @@
+     return CF_TRUE;
+ }
+ 
++static cf_bool ks_push_packed(cf_keyspace* ks, const char* key, size_t keylen, int source,
++                          const cf_value* value, const char* at, cf_outcome outcome,
++                          const char* reason, unsigned flags) {
++    cf_cand_rec* r;
++    char*        strings;
++    size_t       total, text_n = 0, at_n = 0;
++    cf_bool      has_text;
++
++    /* cands is NULL when init could not allocate, which happens in a
++       fixed arena that is simply too small. A caller that ignored the
++       init result must not be rewarded with a crash. */
++    if (ks == NULL || value == NULL || ks->resolved || ks->cands == NULL) {
++        return CF_FALSE;
++    }
++    if (!cfi_key_valid_n(key, keylen, cfi_ks_key_limit(ks))) {
++        return CF_FALSE;
++    }
++    if (ks->ncand == ks->ccand && !cf_ks_grow(ks)) {
++        return CF_FALSE;
++    }
++    /* These copies all have the lifetime of this candidate. Charge the
++       arena alignment once and publish no candidate until they all fit. */
++    total    = keylen + 1u; /* bounded by key validation above */
++    has_text = value->type == CF_TYPE_TEXT ? CF_TRUE : CF_FALSE;
++    if (has_text) {
++        if (value->u.t.p == NULL || value->u.t.n == (size_t)-1) {
++            return CF_FALSE;
++        }
++        text_n = value->u.t.n + 1u;
++        if (text_n > (size_t)-1 - total) {
++            (void)cf_arena_alloc(ks->arena, (size_t)-1);
++            return CF_FALSE;
++        }
++        total += text_n;
++    }
++    if (at != NULL) {
++        at_n = strlen(at) + 1u;
++        if (at_n > (size_t)-1 - total) {
++            (void)cf_arena_alloc(ks->arena, (size_t)-1);
++            return CF_FALSE;
++        }
++        total += at_n;
++    }
++    strings = (char*)cf_arena_alloc(ks->arena, total);
++    if (strings == NULL) {
++        return CF_FALSE;
++    }
++    ks_copy_string(strings, key, keylen);
++
++    r         = &ks->cands[ks->ncand];
++    r->key    = strings;
++    r->keylen = keylen;
++    r->seq    = ks->ncand;
++
++    r->cand.source       = source;
++    r->cand.flags        = flags;
++    r->cand.expr_max_ops = 0;
++    r->cand.origin       = ks->loading;
++    if (ks->expr_on && (flags & CF_CAND_AUTHORED) != 0) {
++        r->cand.flags |= CF_CAND_EXPR;
++        r->cand.expr_max_ops = ks->expr_max_ops;
++    }
++    r->cand.value   = *value;
++    r->cand.at      = NULL;
++    r->cand.outcome = outcome;
++    r->cand.reason  = reason;
++    r->cand.written = NULL;
++    r->cand.next    = NULL;
++
++    strings += keylen + 1u;
++    if (has_text) {
++        ks_copy_string(strings, value->u.t.p, text_n - 1u);
++        r->cand.value.u.t.p = strings;
++        strings += text_n;
++    }
++    if (at != NULL) {
++        memcpy(strings, at, at_n);
++        r->cand.at = strings;
++    }
++    ++ks->ncand;
++    return CF_TRUE;
++}
++
++static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int source,
++                          const cf_value* value, const char* at, cf_outcome outcome,
++                          const char* reason, unsigned flags) {
++    if (ks != NULL && cf_arena_is_fixed(ks->arena)) {
++        return ks_push_packed(ks, key, keylen, source, value, at, outcome, reason,
++                              flags);
++    }
++    return ks_push_separate(ks, key, keylen, source, value, at, outcome, reason,
++                            flags);
++}
++
+ cf_bool cf_ks_add(cf_keyspace* ks, const char* key, size_t keylen, int source,
+                   const cf_value* value, const char* at) {
+     return cf_ks_push(ks, key, keylen, source, value, at, CF_OUT_PENDING, NULL, 0u);
