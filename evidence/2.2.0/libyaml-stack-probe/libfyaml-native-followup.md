@@ -1,0 +1,7 @@
+# #293 alternate libfyaml confirmation
+
+Tested head is `6bfe5acf64c561a822938a1d16a6be89159cf0c3`. Hosted standard [49976155926](https://github.com/develooper1994/configforge/actions/runs/49976155926) had 13 successful jobs; libyaml and libfyaml optional Linux jobs were skipped.
+
+Linux GCC 14.2 Release with native static [libfyaml 0.9.6](https://github.com/pantoniou/libfyaml/tree/v0.9.6), exact 1ed9bae3b1e5fc57e31a14a2ea12810fdf423473. The ordinary configuration fails in vendor header libfyaml-align.h:144: `posix_memalign` is not declared in strict C11. The same compile failure was independently reproduced using pre-PR dev d67e2669 yaml.c, with the same headers and flags. A source-local POSIX feature macro (`_POSIX_C_SOURCE=200809L`) allows YAML compilation; then the static vendor library references `trunc` but its generated pkg-config Libs line does not include libm. With diagnostic-only `-DCMAKE_C_STANDARD_LIBRARIES=-lm`, the exact #293 YAML regression passed (113 checks), text escape passed (101), and both API/Codemap gates passed. The configured Release 2048-byte frame budget was not weakened. No native libfyaml speed claim.
+
+This verifies the aliases on this backend when the build prerequisites are supplied, not the unmodified SDK/toolchain. No source/test/CI-option changes to #293; the scratch feature and link overrides were discarded. Fix or test the upstream integration separately and use a refreshed exact dev base before any merge.
