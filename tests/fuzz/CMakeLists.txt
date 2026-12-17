@@ -320,9 +320,9 @@ if(CF_WITH_XML)
     set(LIBXML2_INSTALL OFF)
     add_subdirectory("${CF_DIFF_LIBS}/libxml2"
                      "${CMAKE_CURRENT_BINARY_DIR}/libxml2" EXCLUDE_FROM_ALL)
-    # instrumented as the harness is, so coverage guides the fuzzer through it
+    # Match the other comparison libraries. The analysis helper applies
+    # libFuzzer instrumentation only in the default-engine build.
     configforge_apply_analysis(LibXml2)
-    target_compile_options(LibXml2 PRIVATE -fsanitize=fuzzer-no-link)
     file(
       WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff"
       "<config port=\"8080\"><server><host>a.example</host></server><peer>x</peer><peer>y</peer></config>"
@@ -339,8 +339,7 @@ if(CF_WITH_XML)
       PRIVATE "XD_KNOWN=\"${CMAKE_CURRENT_SOURCE_DIR}/xmldiff.known\"")
     target_link_libraries(fuzz_xmldiff PRIVATE configforge_serialize LibXml2)
     configforge_apply_analysis(fuzz_xmldiff)
-    target_compile_options(fuzz_xmldiff PRIVATE -fsanitize=fuzzer)
-    target_link_options(fuzz_xmldiff PRIVATE -fsanitize=fuzzer)
+    cf_fuzz_engine(fuzz_xmldiff)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_xmldiff")
     add_test(
       NAME fuzz.xmldiff.seed
