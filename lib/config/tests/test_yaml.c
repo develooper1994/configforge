@@ -278,6 +278,125 @@ static void test_refuses(void) {
 
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* Three differences fuzz_yamldiff found on 2026-12-12 (CI of #199, #200
+   and #206), each judged by YAML 1.2.2, fixed, and its libyaml side
+   documented in tests/fuzz/yamldiff.known. */
+static void test_fuzz_finds(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c;
+
+    /* A '%' in a tag escapes two hexadecimal digits (ns-uri-char, 5.6);
+       one at the tag's end, or one digit before it, was kept as text. */
+    refused("a: !!x%=\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' and one byte at a tag's end");
+    refused("a: !!x%4\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' and one digit at a tag's end");
+    refused("a: !!x%\n", "an escape in a tag is two hexadecimal digits",
+            "a '%' at a tag's end");
+    /* A handle between two '!' is letters, digits and '-' (6.8.2.2), and a
+       suffix holds no '!' (ns-tag-char): `!%00aw!` is neither. */
+    refused("a: !%00aw!\n", "a tag's handle between two '!' holds only letters",
+            "a handle of other characters");
+    refused("%TAG !e! tag:e.com,2000:\n---\na: !e!x 1\n", "tag:e.com,2000:x is not one",
+            "a declared handle still resolves (refused only as an unknown tag)");
+    /* A byte order mark (D-248, YAML 1.2.2): kept inside a quoted scalar,
+       as JSON may hold one (5.2, nb-json), and equal to the escape; refused
+       in a plain or block scalar, a key's plain start and a comment
+       (nb-char); before a document, after "..." or straight before "---",
+       a document starts (9.2 [211]). */
+    c = load("a: '\xef\xbb\xbf"
+             "x'\nb: \"\xef\xbb\xbf"
+             "x\"\ne: \"\\uFEFFx\"\n",
+             &err);
+    check(c != NULL, "a BOM inside quoted scalars is read");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), cf_get_text(c, "e", "?"),
+                   "a single-quoted BOM equals the escape");
+        check_text(cf_get_text(c, "b", ""), cf_get_text(c, "e", "?"),
+                   "a double-quoted BOM equals the escape");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    /* A quoted value's line that starts with a BOM and then "---" is the
+       value's text, not a document's start: c-forbidden is "---" itself at
+       the line's start (the Codex review on #220; libyaml reads it). */
+    c = load("{a: \"first\n\xef\xbb\xbf--- second\",\n"
+             " b: 'first\n\xef\xbb\xbf--- second',\n"
+             " e: \"first \\uFEFF--- second\"}\n",
+             &err);
+    check(c != NULL, "a BOM then --- inside a quoted value is the value's text");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""), cf_get_text(c, "e", "?"),
+                   "double-quoted: folded, the BOM kept, as its escape");
+        check_text(cf_get_text(c, "b", ""), cf_get_text(c, "e", "?"),
+                   "single-quoted: the same");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+    refused("{a: \"first\n--- second\"}\n", "a document marker inside a quoted value",
+            "--- itself at a quoted value's line start is still refused");
+    refused("a: 1\n\xef\xbb\xbf"
+            "b: 2\n",
+            "a byte order mark may stand only before", "a BOM at a key's start");
+    refused("a: x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
+            "a BOM inside a plain value");
+    refused("a: |\n  x\xef\xbb\xbfy\n", "a byte order mark may stand only before",
+            "a BOM inside a block scalar");
+    refused("a: [x\xef\xbb\xbf]\n", "a byte order mark may stand only before",
+            "a BOM inside a flow plain value");
+    refused("a: 1 # c\xef\xbb\xbf\n", "a byte order mark may stand only before",
+            "a BOM inside a comment");
+    refused("a: &n\xef\xbb\xbf"
+            "x 1\n",
+            "a byte order mark may stand only before", "a BOM inside an anchor's name");
+    refused("a: &\xef\xbb\xbf"
+            "n 1\n",
+            "a byte order mark may stand only before",
+            "a BOM as an anchor's first byte");
+    refused("a: &n 1\nb: *n\xef\xbb\xbf\n", "a byte order mark may stand only before",
+            "a BOM inside an alias's name");
+    refused("a: &n 1\nb: [*n\xef\xbb\xbf]\n", "a byte order mark may stand only before",
+            "a BOM inside a flow alias's name");
+    refused("a: 1\n\xef\xbb\xbf\nb: 2\n", "expected a key",
+            "a BOM alone on a line, with no document after it");
+    /* The loader takes one document, so "a second document" is the proof
+       that the BOM began one. */
+    refused("a: 1\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM straight before the next \"---\"");
+    refused("a: 1\n\xef\xbb\xbf# c\n\n---\nb: 2\n", "second document",
+            "a BOM, comment lines, then \"---\"");
+    refused("a: |\n  x\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM ends a block scalar's document");
+    refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
+            "a BOM after \"...\"");
+    /* 9.2 [211]: a mark and comment lines may close the stream with no
+       "---" after them (found by yamldiff, libyaml reads it the same way). */
+    c = load("a: 1\n\xef\xbb\xbf \n", &err);
+    check(c != NULL, "a BOM and a blank to the stream's end are read");
+    cf_config_free(c);
+    c = load("a: 1\n\xef\xbb\xbf# c\n\n", &err);
+    check(c != NULL, "a BOM and comment lines to the stream's end are read");
+    cf_config_free(c);
+    c = load("a: |\n  x\n\xef\xbb\xbf", &err);
+    check(c != NULL, "a BOM at the stream's end ends a block scalar's document");
+    cf_config_free(c);
+    c = load("\xef\xbb\xbf"
+             "a: \"\\uFEFFx\"\n",
+             &err);
+    check(c != NULL, "a BOM at the start, and an escaped U+FEFF in a value, read");
+    if (c != NULL) {
+        check_text(cf_get_text(c, "a", ""),
+                   "\xef\xbb\xbf"
+                   "x",
+                   "the escape gives U+FEFF");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+}
+
 /* Refusals the built-in parser makes where libyaml reads YAML 1.1 (K-8,
    tests/fuzz/yamldiff.known), each with a message that says why. */
 static void test_k8_messages(void) {
@@ -407,12 +526,14 @@ static void test_reanchor(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("a: &x one\n"
                           "b: *x\n"
+                          "b2: *x\n"
                           "c: &x two\n"
                           "d: *x\n"
                           "e: &x [&x in, *x]\n"
                           "f: *x\n"
-                          "g: &x three\n"
-                          "h: *x\n",
+                          "g: &x three longer words\n"
+                          "h: *x\n"
+                          "h2: *x\n",
                           &err);
 
     check(c != NULL, "a name anchored again reads");
@@ -421,11 +542,15 @@ static void test_reanchor(void) {
         return;
     }
     check_text(cf_get_text(c, "b", ""), "one", "an alias of the first definition");
+    check_text(cf_get_text(c, "b2", ""), "one", "a repeated alias of the first anchor");
     check_text(cf_get_text(c, "d", ""), "two", "and of the second, after it");
     check_text(cf_get_text(c, "e.1", ""), "in",
                "inside an anchored node, the inner one");
     check_text(cf_get_text(c, "f", ""), "in", "which stays the latest after the node");
-    check_text(cf_get_text(c, "h", ""), "three", "and a third definition replaces it");
+    check_text(cf_get_text(c, "h", ""), "three longer words",
+               "a third, differently sized definition replaces it");
+    check_text(cf_get_text(c, "h2", ""), "three longer words",
+               "the new definition also survives repeated replay");
     cf_config_free(c);
 }
 
@@ -463,6 +588,51 @@ static void* ws_work(void* ctx, size_t n) {
     p = g_ws + g_ws_used;
     g_ws_used += n;
     return p;
+}
+
+static char* ws_text(void* ctx, size_t n) {
+    return (char*)ws_work(ctx, n);
+}
+
+/* Isolate the reader's byte limit from the flattener's. The first anchor
+   was used twice before its name was redefined with longer text. */
+static void test_reanchor_byte_budget(void) {
+    static const char start[] = "a: &x small\nb: *x\nc: *x\nd: &x \"";
+    static const char mid[]   = "\"\nuse:\n";
+    static const char row[]   = "  - *x\n";
+    static char       doc[sizeof start + 20000u + sizeof mid + 125u * sizeof row];
+    size_t            n = sizeof start - 1u;
+    unsigned          i;
+    cf_doc_sink       out;
+    cf_blob           in;
+    cf_error          err  = CF_ERROR_INIT;
+    const cf_codec*   yaml = cf_codec_by_name("yaml");
+
+    memcpy(doc, start, n);
+    memset(doc + n, 'v', 20000u);
+    n += 20000u;
+    memcpy(doc + n, mid, sizeof mid - 1u);
+    n += sizeof mid - 1u;
+    for (i = 0u; i < 125u; ++i) {
+        memcpy(doc + n, row, sizeof row - 1u);
+        n += sizeof row - 1u;
+    }
+
+    memset(&out, 0, sizeof out);
+    out.size         = sizeof out;
+    out.begin_table  = ws_open;
+    out.begin_array  = ws_open;
+    out.scalar       = ws_scalar;
+    out.end          = ws_end;
+    out.reserve_work = ws_work;
+    out.reserve_text = ws_text;
+    cf_blob_mem(&in, doc, n, "reanchor.yaml");
+    g_ws_used = 0u;
+    check(yaml != NULL && !cf_codec_decode(yaml, &in, &out, &err),
+          "a cached byte count is not reused for a redefined anchor");
+    check(err.reason == CF_REASON_BUDGET && err.where.line == 125u,
+          "the byte limit stops replay at the same alias");
+    cf_error_clear(&err);
 }
 
 /* The workspace a document's anchors take: 1000 definitions of one name,
@@ -610,6 +780,37 @@ static void test_round_trip(void) {
         cf_inspect(b, ib, sizeof ib);
         printf("--- written:\n%s\n--- original:\n%s\n--- read back:\n%s\n", out, ia,
                ib);
+    }
+    cf_config_free(a);
+    cf_config_free(b);
+}
+#endif
+
+#if CF_WITH_EMIT && (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+/* U+FEFF in a value is written as the escape \uFEFF, which the reader takes
+   back; written as it is, the reader would refuse it (test_fuzz_finds). */
+static void test_bom_written(void) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_config*  a   = load("a: \"x\\uFEFFy\"\nb: [\"\\uFEFF\"]\n", &err);
+    cf_config*  b;
+    static char out[512];
+    size_t      n;
+
+    check(a != NULL, "values that hold U+FEFF are read");
+    if (a == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    n = cf_emit(a, "yaml", CF_EMIT_ALL, 0, out, sizeof out, &err);
+    check(n > 0 && n < sizeof out, "and written as YAML");
+    has(out, "\"x\\uFEFFy\"", "U+FEFF in a value is written escaped");
+    lacks(out, "\xef\xbb\xbf", "and never as its bytes");
+    b = load(out, &err);
+    check(b != NULL && cf_digest(a) == cf_digest(b),
+          "what was written reads back the same");
+    if (b == NULL) {
+        printf("  %s\n--- written:\n%s\n", err.message, out);
     }
     cf_config_free(a);
     cf_config_free(b);
@@ -799,6 +1000,7 @@ int main(void) {
 #if (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                                 \
     (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
     test_k8_messages();
+    test_fuzz_finds();
 #endif
     test_cr_comment();
     test_flow_quote_in_plain();
@@ -806,12 +1008,17 @@ int main(void) {
     test_alias_bytes();
     test_reanchor();
     test_reanchor_entries();
+    test_reanchor_byte_budget();
     test_hostile_directive();
     test_empty();
     test_seeded();
 #if CF_WITH_EMIT
     test_empty_written();
     test_round_trip();
+#endif
+#if CF_WITH_EMIT && (!defined(CF_YAML_LIBYAML) || !CF_YAML_LIBYAML) &&                 \
+    (!defined(CF_YAML_LIBFYAML) || !CF_YAML_LIBFYAML)
+    test_bom_written();
 #endif
 #else
     test_disabled();

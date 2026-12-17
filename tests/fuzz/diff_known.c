@@ -146,7 +146,8 @@ void dk_load(dk_known* k, const char* prog, const char* path, const char* const*
             sprintf(what,
                     "a key is 3 bytes (%.40s) or 8 bytes (a refusal) at least, "
                     "escapes valid",
-                    sides[input_side]);
+                    (input_side >= 0 && input_side < nsides) ? sides[input_side]
+                                                             : "the input");
             dk_die(k, what, no);
         }
         ++k->nrules;
