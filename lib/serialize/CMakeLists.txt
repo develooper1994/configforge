@@ -31,6 +31,7 @@ set(cf_serialize_sources
 foreach(
   f
   INI:ini
+  INI:ini_writer
   JSON:json
   TOML:toml
   PROPERTIES:properties

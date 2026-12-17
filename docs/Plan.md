@@ -376,8 +376,8 @@ of a card's CI.
 | 81 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | open |
 | 82 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | waits: [K-10a](plan/K-correctness.md#k-10a) |
 | 83 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10a](plan/K-correctness.md#k-10a) |
-| 84 | [K-2a](plan/K-correctness.md#k-2a) The other libraries' known weaknesses, searched and counted, as a table | 2.2.0 | medium | nothing | open |
-| 85 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | waits: [K-2a](plan/K-correctness.md#k-2a) |
+| 84 | [K-2a](plan/K-correctness.md#k-2a) The other libraries' known weaknesses, searched and counted, as a table | 2.2.0 | medium | nothing | done (a7c9f436) |
+| 85 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | open |
 | 86 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
 | 87 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
 | 88 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | waits: [K-2c](plan/K-correctness.md#k-2c) |
