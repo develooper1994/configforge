@@ -335,13 +335,14 @@ cf_bool cf_codec_decode_stream(const cf_codec* c, cf_feed* in, const cf_doc_sink
                             "this sink has no room for a whole input; give it "
                             "reserve_work");
     }
-    /* The whole input, gathered: room for a piece more each time, and one
-       byte past the end for the terminator a reader may want. */
+    /* Use the existing free tail before gathering another piece. Keep one
+       byte past the input for the terminator a reader may want. */
     for (;;) {
         size_t got;
 
-        if (len > (size_t)-1 - FEED_PIECE - 1u ||
-            !cf_sink_grow(out, &buf, &cap, len, len + FEED_PIECE + 1u)) {
+        if ((cap == 0u || len == cap - 1u) &&
+            (len > (size_t)-1 - FEED_PIECE - 1u ||
+             !cf_sink_grow(out, &buf, &cap, len, len + FEED_PIECE + 1u))) {
             return cf_error_set(err, CF_E_MEMORY, NULL, name,
                                 "no room to gather '%s' whole (%zu bytes so far)", name,
                                 len);

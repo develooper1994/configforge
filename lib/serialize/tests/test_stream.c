@@ -189,6 +189,11 @@ static void* work_room(void* ctx, size_t n) {
     return p;
 }
 
+/* A fixed-budget caller may only have room for the first gather block. */
+static void* one_work_block(void* ctx, size_t n) {
+    return (g_work_used == 0u) ? work_room(ctx, n) : NULL;
+}
+
 static void sink_open(cf_doc_sink* s, log_sink* l, cf_bool work) {
     memset(s, 0, sizeof *s);
     memset(l, 0, sizeof *l);
@@ -373,6 +378,16 @@ static void test_refusals(void) {
           "a sink without reserve_work is refused");
     check(err.code == CF_E_CAPABILITY, "as a capability it lacks");
     has(err.message, "give it reserve_work", "and says what to give it");
+    cf_error_clear(&err);
+
+    /* Short reads and EOF use the first block's free tail. */
+    sink_open(&sink, &g_piece_log, CF_TRUE);
+    sink.reserve_work = one_work_block;
+    feed              = step_open(&f, "{}", 2u, 1u, "fixed");
+    check(cf_codec_decode_stream(json, feed, &sink, &err),
+          "short reads fit in one gather block");
+    check(f.calls == 3u && g_piece_log.n != 0u,
+          "two bytes and EOF reached the decoder");
     cf_error_clear(&err);
 
     /* a feed without its size */
