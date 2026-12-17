@@ -126,6 +126,21 @@ static int yp_printable(int c) {
     return c == '\t' || (c >= 0x20 && c != 0x7F);
 }
 
+/* A byte order mark (U+FEFF, EF BB BF) at q. YAML 1.2.2 allows one before
+   a document (5.2; c-byte-order-mark in l-document-prefix and before an
+   explicit document, 9.2 [211]) and, for JSON's sake, inside a quoted
+   scalar (5.2: nb-json holds it), which keeps it. nb-char leaves it out, so
+   a plain or block scalar, a comment and an anchor's or alias's name
+   hold none (D-248). The writer
+   escapes it (\uFEFF), as 5.2 recommends. */
+static int yp_bom_at(const yp* y, const char* q) {
+    return ((y->end - q) >= 3) && ((unsigned char)q[0] == 0xEFu) &&
+           ((unsigned char)q[1] == 0xBBu) && ((unsigned char)q[2] == 0xBFu);
+}
+
+static const char yp_bom_inside[] =
+    "a byte order mark may stand only before a document or inside a quoted scalar";
+
 /* Whether a word of bytes may hold one a comment refuses: a byte whose low
    seven bits are below 0x20 (a tab and the line breaks too) or 0x7F. A byte
    from 0x80 up (UTF-8) counts by its low bits, so it may be flagged and is
@@ -143,8 +158,27 @@ static unsigned long yp_word_odd(unsigned long w) {
    word at a time while the text holds nothing odd and by bytes where it does
    (a tab, UTF-8, the line break), because a comment is most of the bytes of
    a commented file and the library's per-byte line search costs far more. */
+static cf_bool yp_comment_end(yp* y, const char* from, const char* q) {
+    /* A comment is nb-char (YAML 1.2.2 6.6 [75]), which holds no byte order
+       mark. The word loop does not stop at its first byte, so the comment's
+       bytes are searched once more, as a block, after its end is found. */
+    const char* e = (const char*)memchr(from, 0xEF, (size_t)(q - from));
+
+    while (e != NULL) {
+        if (yp_bom_at(y, e) != 0) {
+            y->p = e;
+            return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
+        }
+        ++e;
+        e = (const char*)memchr(e, 0xEF, (size_t)(q - e));
+    }
+    y->p = q;
+    return CF_TRUE;
+}
+
 static cf_bool yp_comment(yp* y) {
-    const char*   q = y->p;
+    const char*   from = y->p;
+    const char*   q    = y->p;
     unsigned long w;
     size_t        k;
 
@@ -158,8 +192,7 @@ static cf_bool yp_comment(yp* y) {
         }
         for (k = 0; k < sizeof w && q < y->end; ++k, ++q) {
             if (*q == '\n' || *q == '\r') {
-                y->p = q;
-                return CF_TRUE;
+                return yp_comment_end(y, from, q);
             }
             if (!yp_printable((unsigned char)*q)) {
                 y->p = q;
@@ -168,8 +201,7 @@ static cf_bool yp_comment(yp* y) {
             }
         }
         if (q >= y->end) {
-            y->p = q;
-            return CF_TRUE;
+            return yp_comment_end(y, from, q);
         }
     }
 }
@@ -239,12 +271,64 @@ static int yp_fresh(const yp* y) {
     return 1;
 }
 
-/* "---" or "..." at a line's start, then white space or the end. */
-static int yp_marker(const yp* y) {
+/* "---" at q, then white space or the end. */
+static int yp_dashes_at(const yp* y, const char* q) {
+    return ((y->end - q) >= 3) && (q[0] == '-') && (q[1] == '-') && (q[2] == '-') &&
+           (((y->end - q) == 3) || (yp_blankz((unsigned char)q[3]) != 0));
+}
+
+/* Whether a byte order mark at q, a line's start, begins the next
+   document: YAML 1.2.2 9.2 [211] lets one, then comment lines, stand before
+   an explicit document ("---") with no "..." before them. The lines after
+   it are looked at as far as the first that is neither blank nor a
+   comment, which is a "---" when it begins a document, or the stream's
+   end, where the explicit document is optional. */
+static int yp_bom_document(const yp* y, const char* mark) {
+    const char* q = mark + 3;
+    for (;;) {
+        if (yp_dashes_at(y, q) != 0) {
+            return 1;
+        }
+        while ((q < y->end) && (yp_blank(*q) != 0)) {
+            ++q;
+        }
+        if ((q < y->end) && (*q == '#')) {
+            while ((q < y->end) && (yp_brk(*q) == 0)) {
+                ++q;
+            }
+        }
+        if ((q >= y->end) || (yp_brk(*q) == 0)) {
+            /* content: no document begins. The stream's end: [211] lets the
+               explicit document after the mark and its comments be left out,
+               so the mark ends this document and nothing follows. */
+            return (q >= y->end) ? 1 : 0;
+        }
+        q += ((*q == '\r') && ((y->end - q) > 1) && (q[1] == '\n')) ? 2 : 1;
+    }
+}
+
+/* "---" or "..." at a line's start, then white space or the end: the
+   c-forbidden of 9.1.4, the only marker a quoted value cannot hold. */
+static int yp_dashes(const yp* y) {
     return y->p == y->tr.line_start && y->end - y->p >= 3 &&
            ((y->p[0] == '-' && y->p[1] == '-' && y->p[2] == '-') ||
             (y->p[0] == '.' && y->p[1] == '.' && y->p[2] == '.')) &&
            yp_blankz(yp_c(y, 3));
+}
+
+/* yp_dashes, or a byte order mark at a line's start that begins the next
+   document (yp_bom_document), which ends this one as a marker does: the
+   document loop skips the mark. Inside a quoted value the mark is text
+   (D-248), so yp_quoted_fold asks yp_dashes alone. */
+static int yp_marker(const yp* y) {
+    if (y->p != y->tr.line_start) {
+        return 0;
+    }
+    if ((y->p < y->end) && ((unsigned char)*y->p == 0xEFu) &&
+        (yp_bom_at(y, y->p) != 0)) {
+        return yp_bom_document(y, y->p);
+    }
+    return yp_dashes(y);
 }
 
 /* ------------------------------------------------------------------ *
@@ -298,7 +382,8 @@ static int yp_anchor_char(int c) {
 /* An anchor's or an alias's name, after its '&' or '*'. */
 static size_t yp_name(yp* y) {
     const char* q = y->p;
-    while (y->p < y->end && yp_anchor_char((unsigned char)*y->p)) {
+    while ((y->p < y->end) && (yp_anchor_char((unsigned char)*y->p) != 0) &&
+           (yp_bom_at(y, y->p) == 0)) {
         ++y->p;
     }
     return (size_t)(y->p - q);
@@ -309,9 +394,17 @@ static cf_bool yp_tag_put(yp* y, size_t* n, const char* p, size_t k) {
     for (i = 0; i < k; ++i) {
         int c = (unsigned char)p[i];
         /* %XX in a tag stands for the byte it names. */
-        if (c == '%' && i + 2 < k) {
-            int hi = cf_text_hex_value((unsigned char)p[i + 1]);
-            int lo = cf_text_hex_value((unsigned char)p[i + 2]);
+        if (c == '%') {
+            int hi;
+            int lo;
+            /* a '%' at the tag's end, or one byte before it, escapes nothing
+               (ns-uri-char, YAML 1.2.2 5.6): refused, not kept as text */
+            if ((k - i) < 3u) {
+                return yp_fail(y, CF_REASON_ESCAPE,
+                               "an escape in a tag is two hexadecimal digits");
+            }
+            hi = cf_text_hex_value((unsigned char)p[i + 1]);
+            lo = cf_text_hex_value((unsigned char)p[i + 2]);
             if (hi < 0 || lo < 0) {
                 return yp_fail(y, CF_REASON_ESCAPE,
                                "an escape in a tag is two hexadecimal digits");
@@ -374,6 +467,18 @@ static cf_bool yp_tag(yp* y) {
     if (bang2 != NULL) {
         h  = tok;
         hn = (size_t)(bang2 - tok) + 1;
+        /* a named handle is '!', letters, digits and '-', and '!'
+           (c-named-tag-handle, ns-word-char, YAML 1.2.2 6.8.2.2); the
+           suffix holds no '!' (ns-tag-char), so `!a%b!` is no tag */
+        for (i = 1; (size_t)i < (hn - 1u); ++i) {
+            int w = (unsigned char)tok[i];
+            if (!((w >= 'a' && w <= 'z') || (w >= 'A' && w <= 'Z') ||
+                  (w >= '0' && w <= '9') || w == '-')) {
+                return yp_fail_at(y, start, CF_REASON_SYNTAX,
+                                  "a tag's handle between two '!' holds only "
+                                  "letters, digits and '-'");
+            }
+        }
     } else {
         h  = "!";
         hn = 1;
@@ -412,8 +517,10 @@ static cf_bool yp_props_read(yp* y, yp_props* pr) {
             ++y->p;
             pr->anchor = y->p;
             pr->alen   = yp_name(y);
-            if (pr->alen == 0) {
-                return yp_fail(y, CF_REASON_SYNTAX, "an anchor has a name");
+            if ((pr->alen == 0u) || (yp_bom_at(y, y->p) != 0)) {
+                return yp_fail(y, CF_REASON_SYNTAX,
+                               (yp_bom_at(y, y->p) != 0) ? yp_bom_inside
+                                                         : "an anchor has a name");
             }
         } else if (c == '!') {
             if (pr->has_tag) {
@@ -538,6 +645,9 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
             return yp_fail(y, CF_REASON_CONTROL,
                            "a value holds a character YAML does not print");
         }
+        if ((c == 0xEF) && (yp_bom_at(y, y->p) != 0)) {
+            return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
+        }
         if (!yp_put(y, n, c)) {
             return CF_FALSE;
         }
@@ -640,7 +750,7 @@ static cf_bool yp_quoted_fold(yp* y, size_t* k, int n, cf_bool escaped) {
     {
         const char* q = y->p;
         y->p          = y->tr.line_start;
-        if (yp_marker(y)) {
+        if (yp_dashes(y) != 0) {
             return yp_fail(y, CF_REASON_SYNTAX,
                            "a document marker inside a quoted value");
         }
@@ -913,6 +1023,9 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
                 return yp_fail(y, CF_REASON_CONTROL,
                                "a value holds a character YAML does not print");
             }
+            if (yp_bom_at(y, y->p) != 0) {
+                return yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside);
+            }
             if (!yp_put(y, &k, *y->p++)) {
                 return CF_FALSE;
             }
@@ -980,7 +1093,8 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     c = (unsigned char)*q;
     if (c == '*') {
         ++q;
-        while (q < e && yp_anchor_char((unsigned char)*q)) {
+        while ((q < e) && (yp_anchor_char((unsigned char)*q) != 0) &&
+               (yp_bom_at(y, q) == 0)) {
             ++q;
         }
         return q;
@@ -1123,8 +1237,11 @@ static cf_bool yp_alias(yp* y, const yp_props* pr) {
     ++y->p;
     name = y->p;
     nlen = yp_name(y);
-    if (nlen == 0) {
-        return yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
+    if ((nlen == 0u) || (yp_bom_at(y, y->p) != 0)) {
+        /* A mark ends no name (ns-anchor-char, 6.9.2): refused at the mark. */
+        return (yp_bom_at(y, y->p) != 0)
+                   ? yp_fail(y, CF_REASON_SYNTAX, yp_bom_inside)
+                   : yp_fail_at(y, at, CF_REASON_SYNTAX, "an alias has a name");
     }
     return y->ev->alias(y->ev->ctx, name, nlen, y->tr.line, yp_col(y, at));
 }
@@ -1657,6 +1774,16 @@ cf_bool cf_yaml_parse(const cf_blob* in, const char* file, const cf_yp_events* e
         y.ntags = 0;
         if (!yp_skip(&y)) {
             return CF_FALSE;
+        }
+        /* a document may start with a byte order mark, after "..." or
+           before its "---" (yp_bom_document); the stream's own is skipped
+           above, and the line starts after the mark, as that one does */
+        if ((y.p == y.tr.line_start) && (yp_bom_at(&y, y.p) != 0)) {
+            y.p += 3;
+            y.tr.line_start = y.p;
+            if (!yp_skip(&y)) {
+                return CF_FALSE;
+            }
         }
         while (y.p < y.end && y.p == y.tr.line_start && *y.p == '%') {
             directives = 1;
