@@ -64,6 +64,7 @@ system, no generated header, no options.
 | Tool | Licence | Needed for |
 | ---- | ------- | ---------- |
 | CMake (`find_package` of `PkgConfig`, `Threads`, `Python3`, and `ConfigForge` in the install gate) | BSD-3-Clause | the build, the gates, `scripts/verify.cmake` |
+| CMake `PythonInterp` module (Python 3.8+) | BSD-3-Clause (CMake), PSF-2.0 (Python) | four-mode JSON contract test only, when both `CF_BUILD_JSON_MODE_PILOT` and `CF_BUILD_TESTING` are enabled; not a runtime dependency |
 | Valgrind (`valgrind`) | GPL-2.0-or-later | `verify -DEXTRA=valgrind` (tier 2) and the CI job `valgrind`: every unit test under memcheck; also CI's `bench-gate`, which counts the instructions of one read under callgrind (D-111); not linked |
 | CBMC (`cbmc`) | BSD-4-Clause | the bounded proofs (`docs/Safety.md`); not linked |
 | Frama-C 33.0 (`frama-c`; opam) | LGPL-2.1-only | `EXTRA=eva` (tier 2) and the workflow `eva`: EVA over `port`, `numeric` and `base` (`tests/eva`, `.eva-accepted.txt`); not linked |
@@ -115,6 +116,11 @@ system, no generated header, no options.
 | JSONTestSuite, toml-test, yaml-test-suite, json5-tests, cbor-test-vectors (test data, fetched and never vendored) | MIT, MIT, MIT, MIT, none stated | `EXTRA=conformance` (tier 2): each reader against its standard's own suite (`docs/Conformance.md`); the documents are read, never run |
 | json5 0.17.3 (PyPI, pinned by `setup.sh` in its Python environment, `/opt/cf-tools`) | Apache-2.0 | `EXTRA=conformance`: the reference reader JSON5's values are compared with; without it that column is skipped |
 
+The serialization SDK provides a second first-party CMake package,
+`ConfigForgeSerialize`. Its installed-consumer test uses `find_package`
+against a staged copy built from this repository. The full ConfigForge
+build neither downloads nor links that package.
+
 Every tool in 2b is optional except CMake and a compiler: a gate whose
 tool is missing is not registered, and the build says which.
 
@@ -144,6 +150,7 @@ build or test on a machine that already has the tools.
 | `actions/upload-artifact`, `actions/download-artifact` | MIT | the release workflow: carrying each platform's archive to the job that publishes them; `bench-gate` and `.github/workflows/bench.yml`: carrying the quick and the full results of the benchmark (D-111) |
 | `actions/cache` | MIT | the libfuzzer corpus, and the fetched sources of the benchmark's comparison (`bench-smoke`, `compare`), keyed on the hash of `bench/compare/libraries.cmake` |
 | yyjson | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
+| libxml2 | MIT | `fuzz_xmldiff` only (K-4d): the second XML parser, its SAX2 interface, for well-formedness; fetched by `scripts/bench/fetch.cmake -DFUZZ=ON` at a pinned commit (v2.15.4), built from its own sources into that one target by the `diffs` CI job and by hand, optional and off by default, never linked into a library, a tool or a default build, never shipped |
 | simdjson | Apache-2.0 OR MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | RapidJSON | MIT, but for `bin/jsonchecker/` (the JSON licence), which is not built | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |
 | cJSON | MIT | the benchmark's comparison, `bench/compare/`, fetched by `scripts/bench/fetch.cmake` at a pinned commit, built by CI only, never shipped |

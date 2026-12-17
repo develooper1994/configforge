@@ -336,3 +336,12 @@ add_test(
     ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_check_work -P
     ${CMAKE_SOURCE_DIR}/tests/gen_check/check.cmake)
+
+# The schema with a report's origins in its hover text (`gen hover`,
+# D-219); the files are tests/gen_hover's.
+add_test(
+  NAME gen_hover.schema
+  COMMAND
+    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_hover_work -P
+    ${CMAKE_SOURCE_DIR}/tests/gen_hover/hover.cmake)
