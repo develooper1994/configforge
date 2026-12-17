@@ -94,3 +94,14 @@ cards.
 `index.py` (0.1) reads a `cost` line from each card after it lands
 (model, effort, turns, share of the 5-hour window); the versions above are
 re-cut by those numbers after module 1.
+
+## Edit commands: after the existing work in each target version
+
+This is the additive [Edit design](../research/codec-edit-commands.md).
+An unfinished optional Edit card does not delay a planned release.
+
+- 2.2.0 foundations: C-40.
+- 2.3.0 first outer-only slice: C-41, C-42.
+- 2.4.0 performance evidence: C-43.
+- 2.5.0 follow-ons: C-44, C-45, C-46, C-47.
+- 2.6.0 or later, if needed: C-48.

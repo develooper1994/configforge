@@ -530,6 +530,15 @@ of a card's CI.
 | 235 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
 | 236 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
 | 237 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
+| 238 | [C-40](plan/C-edit.md#c-40) Shared outer-document paths and Edit plans | 2.2.0 | medium | nothing | open |
+| 239 | [C-41](plan/C-edit.md#c-41) Combine typed documents with explicit conflict policy | 2.3.0 | medium | [C-40](plan/C-edit.md#c-40) | waits: [C-40](plan/C-edit.md#c-40) |
+| 240 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.3.0 | medium | [C-41](plan/C-edit.md#c-41) | waits: [C-41](plan/C-edit.md#c-41) |
+| 241 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | waits: [C-42](plan/C-edit.md#c-42) |
+| 242 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | waits: [C-42](plan/C-edit.md#c-42) |
+| 243 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | waits: [C-42](plan/C-edit.md#c-42) |
+| 244 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.5.0 | small | [C-42](plan/C-edit.md#c-42) | parked: promote only with a distinct user workflow |
+| 245 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.5.0 | small | [C-44](plan/C-edit.md#c-44) | parked: promote only with a distinct user workflow |
+| 246 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | parked: needs a confirmed embedded-document workflow |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
