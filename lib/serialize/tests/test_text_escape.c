@@ -412,6 +412,53 @@ static int two_same(const two* t) {
     return t->sa.len == t->sb.len && memcmp(t->a, t->b, sizeof t->a) == 0;
 }
 
+/* Exercise the public writer across complete and clipped plain/escape runs. */
+static void test_json_sink_caps(void) {
+    static char input[256], expected[768], actual[770];
+    cf_sink     reference, got;
+    size_t      i, cap;
+    unsigned    bad = 0;
+
+    for (i = 0; i < sizeof input; ++i) {
+        input[i] = (char)(unsigned char)i;
+    }
+    cf_sink_init(&reference, expected, sizeof expected);
+    cf_sink_puts(&reference, "prefix/");
+    old_json(&reference, input, sizeof input);
+    check(!cf_sink_overflowed(&reference), "JSON reference fits the fixture");
+
+    for (cap = 0; cap <= reference.len + 2u; ++cap) {
+        size_t n = (cap == 0u) ? 0u : cap - 1u;
+        if (n > reference.len) {
+            n = reference.len;
+        }
+        memset(actual, '#', sizeof actual);
+        cf_sink_init(&got, actual + 1, cap);
+        cf_sink_puts(&got, "prefix/");
+        cf_sink_json_string(&got, input, sizeof input);
+        if (got.len != reference.len ||
+            cf_sink_overflowed(&got) != ((got.len >= cap) ? CF_TRUE : CF_FALSE) ||
+            memcmp(actual + 1, expected, n) != 0 || actual[0] != '#') {
+            ++bad;
+        }
+        for (i = n + 1u; i < sizeof actual; ++i) {
+            if (actual[i] != '#') {
+                ++bad;
+                break;
+            }
+        }
+    }
+    check(bad == 0, "JSON writer preserves the prefix and count at every capacity");
+    cf_sink_init(&got, NULL, 0);
+    cf_sink_puts(&got, "prefix/");
+    cf_sink_json_string(&got, input, sizeof input);
+    check(got.len == reference.len, "JSON size-only sink counts the same output");
+    cf_sink_init(&got, actual, sizeof actual);
+    cf_sink_json_string(&got, NULL, 0);
+    check(got.len == 2 && memcmp(actual, "\"\"", 2) == 0,
+          "JSON writes an empty string without reading the input");
+}
+
 static void test_writers(void) {
     unsigned c;
     cf_u32   cp;
@@ -887,6 +934,7 @@ int main(void) {
     test_files();
     test_decoder();
     test_writers();
+    test_json_sink_caps();
     test_refs();
     test_places();
     test_tag();
