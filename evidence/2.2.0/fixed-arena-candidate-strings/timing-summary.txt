@@ -1,0 +1,8 @@
+fixed-short 32 AA cpu -0.154 cpu_ci -2.64 2.954 cpu_abs 3.53 wall 0.453
+fixed-short 32 AB cpu -3.116 cpu_ci -4.005 3.018 cpu_abs 4.005 wall -1.11
+fixed-short 2048 AA cpu 1.112 cpu_ci -0.369 7.863 cpu_abs 4.324 wall 2.063
+fixed-short 2048 AB cpu -2.242 cpu_ci -6.249 -0.084 cpu_abs 4.082 wall -3.346
+mem-short 32 AA cpu 0.441 cpu_ci -5.098 4.456 cpu_abs 5.098 wall -2.604
+mem-short 32 AB cpu 0.789 cpu_ci -1.993 3.915 cpu_abs 3.807 wall 0.726
+mem-short 2048 AA cpu 0.61 cpu_ci -2.509 3.716 cpu_abs 3.868 wall -0.017
+mem-short 2048 AB cpu -0.28 cpu_ci -3.44 1.499 cpu_abs 2.155 wall 0.041

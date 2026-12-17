@@ -1,0 +1,4 @@
+arch,case,minimum_base,minimum_tagged,tested_budget,baseline_status,candidate_status,reference_sha256
+native,small,4072,3816,3944,4,0,9ab587593a39fce12b9ca68811624d0e00c84de7de48c0db8bacc8029c588cf5
+native,no_plan,42328,42328,42328,0,0,5f0f9eb69faf6372d0ce33f24a4807ee5222e941b2c250df9ee42fc8f03425f1
+native,reordered,6478656,6216768,6347712,4,0,eadd35f8d62fd2194f3a95bfa68135c5e9e504a0f7cb8d6c47b7e2c2e6f13951

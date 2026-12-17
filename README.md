@@ -323,13 +323,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 324.0 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 315.0 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 268.3 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 268.0 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 205.5 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 197.6 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 320.9 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 325.8 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 316.8 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 270.0 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 269.7 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 205.8 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 197.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 322.7 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -375,19 +375,20 @@ What each profile sets:
 
 <!-- matrix:begin options -->
 Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
-`CF_BUILD_TESTING` `CF_BUILD_TOOLS` `CF_C89_ONLY` `CF_CLANG_TIDY`
-`CF_COVERAGE` `CF_COVERAGE_MCDC` `CF_CPPCHECK` `CF_ENABLE_GATES`
-`CF_FIXED_LIMITS` `CF_FORCE_PORTABLE` `CF_FUZZ` `CF_FUZZ_ENGINE`
-`CF_FUZZ_SANITIZE` `CF_GC_SECTIONS` `CF_HARDEN` `CF_LANES_BACKENDS`
-`CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB` `CF_PLATFORM` `CF_PROFILE`
-`CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE` `CF_SANITIZE_MEMORY`
-`CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD` `CF_SINGLE_THREADED`
-`CF_WAKE_KQUEUE` `CF_WERROR` `CF_WITH_CBOR` `CF_WITH_COMPOSE`
-`CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOTENV` `CF_WITH_EMIT`
-`CF_WITH_IMAGE` `CF_WITH_INI` `CF_WITH_JSON` `CF_WITH_PREFERENCES`
-`CF_WITH_PROPERTIES` `CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE`
-`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_XML` `CF_WITH_YAML`
-`CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
+`CF_BUILD_JSON_MODE_PILOT` `CF_BUILD_TESTING` `CF_BUILD_TOOLS`
+`CF_C89_ONLY` `CF_CLANG_TIDY` `CF_COVERAGE` `CF_COVERAGE_MCDC`
+`CF_CPPCHECK` `CF_ENABLE_GATES` `CF_FIXED_LIMITS` `CF_FORCE_PORTABLE`
+`CF_FUZZ` `CF_FUZZ_ENGINE` `CF_FUZZ_SANITIZE` `CF_GC_SECTIONS`
+`CF_HARDEN` `CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB`
+`CF_PLATFORM` `CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
+`CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD`
+`CF_SINGLE_THREADED` `CF_WAKE_KQUEUE` `CF_WERROR` `CF_WITH_CBOR`
+`CF_WITH_COMPOSE` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOTENV`
+`CF_WITH_EMIT` `CF_WITH_IMAGE` `CF_WITH_INI` `CF_WITH_JSON`
+`CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_REAL`
+`CF_WITH_REPORT` `CF_WITH_SQLITE` `CF_WITH_TLV` `CF_WITH_TOML`
+`CF_WITH_XML` `CF_WITH_YAML` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
+`CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 
@@ -402,21 +403,21 @@ drop-in directory a build cannot read never looks like an empty one
 <!-- matrix:begin parts -->
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
-| `CF_WITH_YAML` | the YAML codec | 24.7 KB | 16.6 KB |
+| `CF_WITH_YAML` | the YAML codec | 26.2 KB | 17.7 KB |
+| `CF_WITH_TOML` | the TOML codec | 21.5 KB | 14.3 KB |
 | `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 16.6 KB | 11.7 KB |
-| `CF_WITH_TOML` | the TOML codec | 16.1 KB | 10.9 KB |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 13.1 KB | 8.3 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 13.2 KB | 8.3 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 12.3 KB | 8.6 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.0 KB | 7.6 KB |
 | `CF_WITH_REAL` | floating point and its exact formatter | 8.7 KB | 5.8 KB |
-| `CF_WITH_CBOR` | the CBOR codec | 8.6 KB | 6.0 KB |
+| `CF_WITH_CBOR` | the CBOR codec | 8.6 KB | 6.1 KB |
 | `CF_WITH_INI` | the INI codec | 5.8 KB | 3.5 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 3.6 KB | 2.2 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 315 KB to 254 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 317 KB to 255 KB.
 <!-- matrix:end parts -->
 
 A static link with `--gc-sections` already drops functions a program never
@@ -665,6 +666,7 @@ is an optional presentation of the same files.
 
 * [`docs/Decisions.md`](docs/Decisions.md) — every decision, the options weighed, and what
   settled it. One is still open (D-12), and it says why
+* [Component map](docs/Components.md) — ownership, public targets, tests and links to component-specific documents
 * [`docs/Architecture.md`](docs/Architecture.md) — the layers, the rules that keep them, and recipes for adding a format, a source, a definition attribute or a Doctor rule
 * [`docs/Conventions.md`](docs/Conventions.md) — naming, memory, errors, project idioms, the forbidden list, and what a good test looks like here
 * [`docs/Guide.md`](docs/Guide.md) — **start here**: from the first line of code to a device with no heap, every program it quotes run by the suite; its first table lists every example in `examples/` by the situation it shows

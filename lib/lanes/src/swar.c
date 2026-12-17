@@ -70,6 +70,18 @@ const lanes_ops* lanes_swar(void) {
 #define LANES_SWAR_KEEP_ASCII_RUN 1
 #define LANES_SWAR_KEEP_UTF8_VALID 0
 #define LANES_SWAR_KEEP_COUNT_BYTE 1
+#define LANES_SWAR_KEEP_DIGITS8 1
+
+/* digits8's word body reads eight bytes as one 64-bit unsigned long, so it
+   is built only where unsigned long has 64 bits, whatever word the rest of
+   the file uses: its 64-bit constants are not valid anywhere else (LLP64
+   Windows keeps the scalar entry). */
+#if !defined(LANES_SWAR_WORD32) && CHAR_BIT == 8 && ('0' == 0x30) &&                   \
+    ((ULONG_MAX >> 31) >> 1) == 0xFFFFFFFFUL
+#define SWAR_DIGITS8_BUILT 1
+#else
+#define SWAR_DIGITS8_BUILT 0
+#endif
 
 /* The tests build every word body into the table (LANES_SWAR_KEEP_ALL), so
    that a body the benchmark reverted is still tested. */
@@ -80,12 +92,14 @@ const lanes_ops* lanes_swar(void) {
 #undef LANES_SWAR_KEEP_ASCII_RUN
 #undef LANES_SWAR_KEEP_UTF8_VALID
 #undef LANES_SWAR_KEEP_COUNT_BYTE
+#undef LANES_SWAR_KEEP_DIGITS8
 #define LANES_SWAR_KEEP_FIND_BYTE 1
 #define LANES_SWAR_KEEP_FIND_ANY 1
 #define LANES_SWAR_KEEP_FIND_LT 1
 #define LANES_SWAR_KEEP_ASCII_RUN 1
 #define LANES_SWAR_KEEP_UTF8_VALID 1
 #define LANES_SWAR_KEEP_COUNT_BYTE 1
+#define LANES_SWAR_KEEP_DIGITS8 1
 #endif
 
 /* A set is taken apart (one pass over its 32 bytes) only for a span at
@@ -160,9 +174,11 @@ static size_t swar_fallback_count_byte(const unsigned char* p, size_t n,
 }
 #endif
 
+#if !(LANES_SWAR_KEEP_DIGITS8 && SWAR_DIGITS8_BUILT)
 static int swar_fallback_digits8(const unsigned char* p, unsigned long* value) {
     return lanes_scalar()->digits8(p, value);
 }
+#endif
 
 /* ---------------------------------------------------------------- *
  * The word bodies
@@ -368,6 +384,46 @@ static size_t swar_utf8_valid(const unsigned char* p, size_t n) {
  * The table
  * ---------------------------------------------------------------- */
 
+#if SWAR_DIGITS8_BUILT
+/* 1 on a machine that stores the low byte of a word first. */
+static int swar_little(void) {
+    unsigned long one = 1UL;
+    unsigned char first;
+
+    memcpy(&first, &one, 1);
+    return first == 1u;
+}
+
+/* Eight ASCII digits as one word (P-16; simdjson's
+   parse_eight_digits_unrolled is the same arithmetic). The first digit is
+   the word's low byte, so a big-endian machine takes the scalar loop: no
+   byte swap is written. t holds the digits' values, 0 to 9 a byte, when
+   no byte is below '0' (it borrows into its high bit) or above '9'
+   (adding 0x76 carries into the high bit from 10 up); a borrow that
+   reaches a higher byte comes from a byte already refused. The value
+   then joins pairs, fours and eights: 2561 is 10 * 256 + 1, 6553601 is
+   100 * 65536 + 1 and 42949672960001 is 10000 * 2^32 + 1, each product
+   leaving the joined number in the upper half of its unit. */
+static int swar_digits8(const unsigned char* p, unsigned long* value) {
+    unsigned long w;
+    unsigned long t;
+
+    if (sizeof(w) != 8 || !swar_little()) {
+        return lanes_scalar()->digits8(p, value);
+    }
+    memcpy(&w, p, sizeof w);
+    t = w - 0x3030303030303030UL;
+    if ((((t + 0x7676767676767676UL) | t) & 0x8080808080808080UL) != 0UL) {
+        return 0;
+    }
+    t      = ((t & 0x0F0F0F0F0F0F0F0FUL) * 2561UL) >> 8;
+    t      = ((t & 0x00FF00FF00FF00FFUL) * 6553601UL) >> 16;
+    t      = ((t & 0x0000FFFF0000FFFFUL) * 42949672960001UL) >> 32;
+    *value = t;
+    return 1;
+}
+#endif
+
 #if LANES_SWAR_KEEP_FIND_BYTE
 #define SWAR_ENTRY_FIND_BYTE swar_find_byte
 #else
@@ -398,6 +454,11 @@ static size_t swar_utf8_valid(const unsigned char* p, size_t n) {
 #else
 #define SWAR_ENTRY_COUNT_BYTE swar_fallback_count_byte
 #endif
+#if LANES_SWAR_KEEP_DIGITS8 && SWAR_DIGITS8_BUILT
+#define SWAR_ENTRY_DIGITS8 swar_digits8
+#else
+#define SWAR_ENTRY_DIGITS8 swar_fallback_digits8
+#endif
 
 /* A reverted body is compiled but not in the table; naming it here is what
    keeps a compiler from calling it unused. */
@@ -420,13 +481,16 @@ static void swar_touch(void) {
 #if !LANES_SWAR_KEEP_COUNT_BYTE
     (void)swar_count_byte;
 #endif
+#if !LANES_SWAR_KEEP_DIGITS8 && SWAR_DIGITS8_BUILT
+    (void)swar_digits8;
+#endif
 }
 
 static const lanes_ops swar_ops = {sizeof(lanes_ops),     LANES_SWAR_NAME,
                                    LANES_SWAR_ISA,        SWAR_ENTRY_FIND_BYTE,
                                    SWAR_ENTRY_FIND_ANY,   SWAR_ENTRY_FIND_LT,
                                    SWAR_ENTRY_ASCII_RUN,  SWAR_ENTRY_UTF8_VALID,
-                                   SWAR_ENTRY_COUNT_BYTE, swar_fallback_digits8};
+                                   SWAR_ENTRY_COUNT_BYTE, SWAR_ENTRY_DIGITS8};
 
 const lanes_ops* lanes_swar(void) {
     if (swar_ops.size == 0) {

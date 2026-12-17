@@ -5,8 +5,8 @@
 # way (CF_FUZZ: libFuzzer, with the address and undefined-behaviour
 # sanitisers) with ClusterFuzzLite's compiler and flags, and copied to
 # $OUT with the deterministic fuzzer's corpora as their seeds.
-# Both builders run this as `bash <file>`, which reads no options from the
-# #! line above, so a failed step would not stop the build: set them here.
+# Both builder entry points invoke this file with bash, so the shebang
+# options do not apply. Stop before packaging when a build step fails.
 set -eu
 # CF_FUZZ_SANITIZE empty: $CFLAGS carries the one sanitiser of this build.
 # CF_FUZZ_ENGINE: the builder's $LIB_FUZZING_ENGINE, so OSS-Fuzz's AFL++,
