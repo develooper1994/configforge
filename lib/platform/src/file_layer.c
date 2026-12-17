@@ -68,9 +68,6 @@ cf_bool cfi_file_options(const cf_file_options* o, cf_file_options* out,
     if (o->size >= offsetof(cf_file_options, allocator) + sizeof(const cf_allocator*)) {
         out->allocator = o->allocator;
     }
-    if (o->size >= offsetof(cf_file_options, defer_directory_sync) + sizeof(cf_bool)) {
-        out->defer_directory_sync = o->defer_directory_sync;
-    }
     return CF_TRUE;
 }
 
@@ -176,6 +173,15 @@ cf_bool cf_file_replace(const char* path, const void* data, size_t size,
     return cf_platform_write_file_with(path, data, size, o, 0u, NULL, NULL, err) == 1
                ? CF_TRUE
                : CF_FALSE;
+}
+
+cf_bool cf_file_replace_deferred(const char* path, const void* data, size_t size,
+                                 const cf_file_options* o, cf_error* err) {
+#if CF_PLATFORM_POSIX
+    return cfi_file_replace_deferred(path, data, size, o, err);
+#else
+    return cf_file_replace(path, data, size, o, err);
+#endif
 }
 
 cf_bool cfi_file_holds(const char* path, const void* expect, size_t size) {

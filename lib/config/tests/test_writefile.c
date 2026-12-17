@@ -405,17 +405,17 @@ static void test_batch(void) {
     char            buf[16];
 
     cf_file_options_init(&o);
-    check(o.defer_directory_sync == CF_FALSE,
-          "the directory's sync is not deferred by default");
-    o.defer_directory_sync = CF_TRUE;
-    check(cf_file_replace("cf_wb1.txt", "one\n", 4, &o, &err), "a replace that defers");
-    check(cf_file_replace("cf_wb2.txt", "two\n", 4, &o, &err), "and another");
+    check(cf_file_replace_deferred("cf_wb1.txt", "one\n", 4, &o, &err),
+          "a replace that defers");
+    check(cf_file_replace_deferred("cf_wb2.txt", "two\n", 4, &o, &err), "and another");
     check(slurp("cf_wb1.txt", buf, sizeof buf) == 4 && memcmp(buf, "one\n", 4) == 0,
           "the first is in place");
     check(slurp("cf_wb2.txt", buf, sizeof buf) == 4 && memcmp(buf, "two\n", 4) == 0,
           "the second is in place");
     check(cf_file_sync_directory(".", &err), "the directory synced once");
     check(err.code == CF_OK, "no error");
+    check(!cf_file_sync_directory("cf_wb1.txt", &err) && err.code == CF_E_SOURCE,
+          "a regular file is not a directory");
     check(!cf_file_sync_directory("cf_no_such_dir", &err), "a directory not there");
     check(err.code == CF_E_SOURCE, "CF_E_SOURCE");
     check(strstr(err.message, "cf_no_such_dir") != NULL, "naming it");
@@ -504,6 +504,9 @@ int main(void) {
         printf("skipped: no files to write\n");
         check(!cf_file_replace("cf_wf.txt", "x", 1, NULL, &err), "none: replace fails");
         check(err.code == CF_E_CAPABILITY, "none: CF_E_CAPABILITY");
+        check(!cf_file_replace_deferred("cf_wf.txt", "x", 1, NULL, &err),
+              "none: deferred replace fails");
+        check(err.code == CF_E_CAPABILITY, "none: deferred replace CF_E_CAPABILITY");
         check(!cf_file_sync_directory(".", &err), "none: a directory's sync fails");
         check(err.code == CF_E_CAPABILITY, "none: that too CF_E_CAPABILITY");
         return cf_test_done();

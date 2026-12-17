@@ -1263,8 +1263,8 @@
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
 - enum cf_sync_mode 63-69
-- struct cf_file_options 71-94
-- typedef cf_file_writer 127
+- struct cf_file_options 71-87
+- typedef cf_file_writer 120
 `lib/platform/include/configforge/cf_lock.h`
 - #define CONFIGFORGE_CF_LOCK_H 12
 - struct cf_lock 24-27
@@ -1294,36 +1294,37 @@
 - cfi_errno_text 80-93
 `lib/platform/src/file_layer.c`
 - cf_file_options_init 30-41
-- cfi_file_options 43-75
-- cf_file_sync_directory 77-93
-- cfi_file_fail 95-98
-- file_dot_name 108-145
-- cfi_file_temp_name 147-160
-- cfi_file_lock_name 162-164
-- file_available 167-172
-- cf_file_replace 174-179
-- cfi_file_holds 181-218
-- cf_platform_write_file_if_hook 220-227
-- cf_platform_write_file_if 229-234
-- cf_file_writer_open 241-247
-- cf_file_writer_write 249-256
-- cf_file_writer_flush 258-262
-- cf_file_writer_sync 264-268
-- cf_file_writer_close 270-274
-- cf_platform_writer_syncs 276-279
-- cf_platform_writer_close_counted 281-289
-- cfi_file_why_stdio 293-295
-- struct cf_file_writer 297-308
-- writer_arg 310-315
-- writer_sync 318-331
-- writer_count 334-340
-- cf_file_writer_open 342-429
-- cf_file_writer_write 431-457
-- cf_file_writer_flush 459-470
-- cf_file_writer_sync 472-478
-- cf_platform_writer_syncs 480-482
-- cf_platform_writer_close_counted 484-513
-- cf_file_writer_close 515-517
+- cfi_file_options 43-72
+- cf_file_sync_directory 74-90
+- cfi_file_fail 92-95
+- file_dot_name 105-142
+- cfi_file_temp_name 144-157
+- cfi_file_lock_name 159-161
+- file_available 164-169
+- cf_file_replace 171-176
+- cf_file_replace_deferred 178-185
+- cfi_file_holds 187-224
+- cf_platform_write_file_if_hook 226-233
+- cf_platform_write_file_if 235-240
+- cf_file_writer_open 247-253
+- cf_file_writer_write 255-262
+- cf_file_writer_flush 264-268
+- cf_file_writer_sync 270-274
+- cf_file_writer_close 276-280
+- cf_platform_writer_syncs 282-285
+- cf_platform_writer_close_counted 287-295
+- cfi_file_why_stdio 299-301
+- struct cf_file_writer 303-314
+- writer_arg 316-321
+- writer_sync 324-337
+- writer_count 340-346
+- cf_file_writer_open 348-435
+- cf_file_writer_write 437-463
+- cf_file_writer_flush 465-476
+- cf_file_writer_sync 478-484
+- cf_platform_writer_syncs 486-488
+- cf_platform_writer_close_counted 490-519
+- cf_file_writer_close 521-523
 `lib/platform/src/file_prim.h`
 - struct cfi_file_guard 62-67
 `lib/platform/src/lock.c`
@@ -1380,19 +1381,20 @@
 - cf_platform_has_files 86-88
 - cf_platform_now_ms 90-100
 - cfi_file_sync 102-104
-- cfi_file_sync_dir 106-120
-- cfi_file_why 122-124
-- cf_platform_write_steps 126-128
-- struct replace_state 131-140
-- file_injected 143-146
-- file_failed 149-152
-- file_unchanged 155-165
-- file_steps 170-267
-- file_sync_directory 274-294
-- file_policy 300-311
-- file_core 315-387
-- cf_platform_write_file_with 389-398
-- cf_platform_write_file_if_with 400-412
+- cfi_file_sync_dir 106-136
+- cfi_file_why 138-140
+- cf_platform_write_steps 142-144
+- struct replace_state 147-156
+- file_injected 159-162
+- file_failed 165-168
+- file_unchanged 171-181
+- file_steps 186-283
+- file_sync_directory 290-310
+- file_policy 315-325
+- file_core 329-400
+- cf_platform_write_file_with 402-411
+- cfi_file_replace_deferred 413-417
+- cf_platform_write_file_if_with 419-431
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99

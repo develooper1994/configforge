@@ -150,7 +150,6 @@ static int run_write(const char* dir, unsigned long count, cf_bool batch) {
     cf_file_options o;
 
     cf_file_options_init(&o);
-    o.defer_directory_sync = batch;
     for (i = 0; i < count; ++i) {
         cf_error    err  = CF_ERROR_INIT;
         size_t      n    = text_of(i, &s);
@@ -159,7 +158,8 @@ static int run_write(const char* dir, unsigned long count, cf_bool batch) {
         if (path == NULL) {
             return 2;
         }
-        if (!cf_file_replace(path, g_text, n, &o, &err)) {
+        if (!(batch ? cf_file_replace_deferred(path, g_text, n, &o, &err)
+                    : cf_file_replace(path, g_text, n, &o, &err))) {
             fprintf(stderr, "cf_many_files: %s\n", err.message);
             cf_error_clear(&err);
             return 1;

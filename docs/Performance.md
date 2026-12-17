@@ -712,7 +712,7 @@ Linux 6.x, GCC 13, Release, 2026-12-12.
 | read (`cf_blob_file`) | 0.003 to 0.009 s | system calls |
 | load (one configuration a file) | 0.031 s | parsing about 90%: the read above is the rest |
 | write, a replace each | median 0.357 s (7 runs) | the file's fsync 52 to 69%, the directory's fsync 31 to 41% (median 35%, five runs) |
-| write, the directory synced once (`defer_directory_sync`, then `cf_file_sync_directory`) | median 0.283 s (7 runs), -21% | 1001 fsyncs in place of 2000 |
+| write, the directory synced once (`cf_file_replace_deferred`, then `cf_file_sync_directory`) | median 0.283 s (7 runs), -21% | 1001 fsyncs in place of 2000 |
 
 The card's rule kept one change: the directory's syncs were above a third
 of the write's time, so a replace can defer its directory's sync and the

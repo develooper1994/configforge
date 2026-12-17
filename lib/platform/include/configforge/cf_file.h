@@ -84,13 +84,6 @@ typedef struct cf_file_options {
     /* (2.0) cf_file_writer only: where the writer and its buffer come from.
        NULL: cf_default_allocator(). Read only where `size` reaches it. */
     const cf_allocator* allocator;
-    /* (2.7) cf_file_replace only: leave out the sync of the directory after
-       the rename, for a program that replaces many files in one directory
-       and then syncs it once with cf_file_sync_directory (F-7): a thousand
-       replaces pay one directory sync, not a thousand. Until that call the
-       new names may not survive a crash; each file's bytes are synced as
-       before. Default CF_FALSE. Read only where `size` reaches it. */
-    cf_bool defer_directory_sync;
 } cf_file_options;
 
 /* Sets every member to its default and `size`. A NULL `o` does nothing, and
@@ -106,7 +99,7 @@ CF_API void cf_file_options_init(cf_file_options* o);
 
 /* The directory `dir` made durable: its entries, a rename into it among
    them. What cf_file_replace does after its rename, for a batch of
-   replaces made with defer_directory_sync (F-7). POSIX: fsync of the
+   replaces made with cf_file_replace_deferred (F-7). POSIX: fsync of the
    directory. Windows: nothing to do, since a replace's rename is written
    through (MOVEFILE_WRITE_THROUGH), and true for a directory that exists.
    A directory that cannot be opened or synced is CF_E_SOURCE, `cannot sync
@@ -165,6 +158,18 @@ CF_NODISCARD CF_API cf_bool cf_file_writer_close(cf_file_writer* w, cf_error* er
 CF_NODISCARD CF_API cf_bool cf_file_replace(const char* path, const void* data,
                                             size_t size, const cf_file_options* o,
                                             cf_error* err);
+
+/* The ABI scanner requires the annotated name on one line. */
+/* clang-format off */
+/* Like cf_file_replace, except that POSIX defers the final directory sync.
+   Use cf_file_sync_directory on the same directory after the batch. Names
+   may not survive a crash until that call; the file-data policy is unchanged.
+   Windows keeps the normal write-through rename; no-files builds refuse it.
+   Guarantee: strong. On failure the target is as it was and no temporary is left. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_replace_deferred(
+    const char* path, const void* data, size_t size, const cf_file_options* o,
+    cf_error* err);
+/* clang-format on */
 
 #ifdef __cplusplus
 }
