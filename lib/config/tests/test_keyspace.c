@@ -454,9 +454,10 @@ static void test_fixed_candidate_strings(void) {
         check(CF_FALSE, "fill the fixed arena without prior refusal");
         return;
     }
+    before = cf_arena_used(ar);
     check(!cf_ks_add(&ks, "aa", 2u, SRC_USER, &v, location) && ks.ncand == 0u,
           "refused fixed candidate is never published");
-    check(cfi_arena_refused(ar), "fixed capacity refusal remains sticky");
+    check(cf_arena_used(ar) == before, "refused candidate consumes no arena space");
     check(cf_ks_resolve(&ks) && cf_ks_count(&ks) == 0u,
           "nothing resolves from the refused candidate");
     cf_arena_free(ar);
