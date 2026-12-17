@@ -1,0 +1,29 @@
+import csv, os, random, statistics, subprocess, tempfile
+a,b='/tmp/cf-yb-baseline','/tmp/cf-yb-candidate'
+cpu=min(os.sched_getaffinity(0)); os.sched_setaffinity(0,{cpu})
+out=[]
+with tempfile.TemporaryDirectory() as d:
+  f=d+'/data.yaml'
+  for seed in [931,1949]:
+    rng=random.Random(seed)
+    for cohort,n in [('short',8),('maps',24000),('blocks',12000),('aliases',16000)]:
+      for trial in range(9):
+        val=rng.randrange(1,10000)
+        def row(i):
+          if cohort=='blocks': return f'k{i}: |\n  example {rng.getrandbits(40):010x}\n'
+          if cohort=='aliases': return f'k{i}: *source\n'
+          return f'k{i}: "example {rng.getrandbits(64):016x}"\n'
+        open(f,'w').write(f'base: &source hello\ntarget: {val}\n'+''.join(row(i) for i in range(n)))
+        args=['yaml','select',f,'target']
+        results=[subprocess.run([exe,*args],capture_output=True,check=True) for exe in (a,b)]
+        assert (results[0].stdout,results[0].stderr)==(results[1].stdout,results[1].stderr)
+        order=[('base',a),('aa',a),('candidate',b)]; rng.shuffle(order)
+        for role,exe in order:
+          pid=os.posix_spawn(exe,[exe,*args],os.environ,file_actions=[(os.POSIX_SPAWN_OPEN,1,'/dev/null',os.O_WRONLY,0),(os.POSIX_SPAWN_OPEN,2,'/dev/null',os.O_WRONLY,0)])
+          _,status,r=os.wait4(pid,0); assert status==0
+          out.append((seed,cohort,trial,role,1000*(r.ru_utime+r.ru_stime)))
+with open('/tmp/cf-yb-raw.csv','w',newline='') as f:
+  c=csv.writer(f);c.writerow(['seed','cohort','trial','role','cpu_ms']);c.writerows(out)
+for seed in [931,1949]:
+ for c in ['short','maps','blocks','aliases']:
+  print(seed,c, *(round(statistics.median(x[-1] for x in out if x[0]==seed and x[1]==c and x[3]==role),4) for role in ['base','aa','candidate']))
