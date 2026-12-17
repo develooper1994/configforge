@@ -48,7 +48,13 @@ jobs:
             -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
             -DBUILD_SHARED_LIBS=OFF -DCMAKE_EXE_LINKER_FLAGS=-static
           cmake --build build-mingw --parallel 4
-          ctest --test-dir build-mingw --output-on-failure
+          status=0
+          ctest --test-dir build-mingw --output-on-failure || status=$?
+          if [ "$status" -ne 0 ]; then
+            sed -nE 's/^[[:space:]]*[0-9]+:([^[:space:]]+).*/::error::MinGW CTest failed: \1/p' \
+              build-mingw/Testing/Temporary/LastTestsFailed.log 2>/dev/null || true
+            exit "$status"
+          fi
       - name: Stage and verify the optional MinGW package
         run: |
           set -euo pipefail
