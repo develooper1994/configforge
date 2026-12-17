@@ -1832,22 +1832,22 @@
 - cf_codec_detect 242-332
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
-- struct ini_scan 46-51
-- ini_lf_end 54-59
-- ini_emit_path 64-101
-- ini_bracket 105-131
-- struct ini_run 134-140
-- ini_run_close 142-148
-- ini_earlier_run 154-181
-- struct ini_name 191-196
-- struct ini_names 198-207
-- ini_names_init 209-226
-- ini_names_slot 231-242
-- ini_names_line 245-253
-- ini_names_grow 257-279
-- ini_names_add 281-299
-- ini_names_seen 305-313
-- cfi_ini_decode 315-551
+- struct ini_scan 47-52
+- ini_lf_end 55-60
+- ini_emit_path 65-102
+- ini_bracket 106-132
+- struct ini_run 135-141
+- ini_run_close 143-149
+- ini_earlier_run 155-182
+- struct ini_name 192-197
+- struct ini_names 199-208
+- ini_names_init 210-227
+- ini_names_slot 232-243
+- ini_names_line 246-254
+- ini_names_grow 258-280
+- ini_names_add 282-300
+- ini_names_seen 306-314
+- cfi_ini_decode 316-552
 `lib/serialize/src/ini_internal.h`
 `lib/serialize/src/ini_writer.c`
 - struct ini_enc 23-35
@@ -1859,10 +1859,10 @@
 - ini_enc_array 86-102
 - ini_text_form 112-129
 - ini_text_form_long 132-158
-- ini_name_eq 162-182
-- ini_enc_scalar 184-230
-- ini_enc_end 232-242
-- ini_encoder 244-260
+- ini_name_eq 162-190
+- ini_enc_scalar 192-238
+- ini_enc_end 240-250
+- ini_encoder 252-268
 `lib/serialize/src/json.c`
 - struct js_scan 45-62
 - js_loc 69-73
