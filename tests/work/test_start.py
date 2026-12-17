@@ -131,10 +131,18 @@ def main():
         page="# X\n\nNo code.\n",
     )
     # A valid tied block must not mask an unrelated unmarked code block.
-    expect(script, build_dir, "fenced block without a source marker",
-           page=PAGE + "\n```c\nint untracked;\n```\n")
-    expect(script, build_dir, "fenced block without a source marker",
-           page="   ~~~c\n   int untracked;\n   ~~~\n\n" + PAGE)
+    expect(
+        script,
+        build_dir,
+        "fenced block without a source marker",
+        page=PAGE + "\n```c\nint untracked;\n```\n",
+    )
+    expect(
+        script,
+        build_dir,
+        "fenced block without a source marker",
+        page="   ~~~c\n   int untracked;\n   ~~~\n\n" + PAGE,
+    )
     # The output block differs from the expected output.
     expect(
         script,
