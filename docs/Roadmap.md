@@ -364,9 +364,13 @@ names its cause. Each is a trade-off, measured before it is kept.
 6. 🟨 **D-76, sizes and work predicted, then checked** (the file buffer done): a file's buffer
    from the size the system reports; the key space and the definitions'
    index from the bytes (keys a line, about) or, on a reload, from the
-   generation before; an emitter's output (dump mode) sized from the key
-   space it walks, so one pass writes it; branch hints on the readers'
-   hot paths; sequential read advice to the system for a large file.
+   generation before; ~~an emitter's output sized from the key space~~
+   ([L-16a](plan/L-tools-2.md#l-16a): measured, no sizing pass to remove);
+   branch hints on the readers' hot paths; ~~sequential read advice~~ to
+   the system for a large file
+   ([L-16b](plan/L-tools-2.md#l-16b): left out; the card's canonical
+   trial, WSL with `hyperfine`, is not measured; a supplementary run on a
+   cloud Linux VM gave +2.4% on a cold 256 MiB file).
    Each kept only where `bench/` shows it pays, and the numbers - the
    ones that did not pay too - go in Maintaining.md's "Measured".
 7. Then the ideas in the table above, in its order.
@@ -787,9 +791,14 @@ first user meets. In the order proposed:
   OpenTelemetry resource attribute and the reload events as its log
   records; a report as input to OPA (Rego) or CUE for rules about
   values per profile.
-* Later, and large: a language server driven by the contract - a key's
-  description, default and range on hover, and, from a report, what
-  overrides it in production.
+* 🟨 **"Start here", one page a language.** [C draft](start/c.md) ([G-3](plan/G-guides.md#g-3)); C++, Rust and Python remain. Design.md, Decisions.md and
+  API.md are 11,000 lines between them; a newcomer needs one page that
+  goes from the build to `explain()` in C, C++, Rust and Python, and
+  links on from there.
+* 🟩 **The contract on hover, with the report's origins.** (D-219,
+  [Y-40-m](plan/Y-asked.md#y-40-m)) Hover through the schema, no server of
+  ours: `configforge gen hover` writes the schema with each key's
+  description, default and range and, from a report, what set it.
 
 ### Critical-system standards, and large files (asked 2026-11-16; not yet cards)
 
@@ -1084,7 +1093,7 @@ first user meets. In the order proposed:
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; TOML, XML and CBOR remain). The same input
+* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card [K-4d](plan/K-correctness.md#k-4d): XML (well-formedness) against libxml2's SAX2 parser; TOML, CBOR and the rest remain). The same input
   goes to ConfigForge and to another library's reader for the format
   (yyjson or RapidJSON for JSON, libyaml for YAML, toml++ for TOML,
   expat for XML, tinycbor for CBOR). Where one accepts and the other
@@ -1139,8 +1148,10 @@ from parts that exist:
   3 (pull requests) and 5 (embedded configuration checked at build time)
   look open; structural diff and Kubernetes policy are crowded, so the
   project adds the contract and provenance to dyff, conftest and gitleaks
-  rather than competing with them. Left ([G-10](plan/G-guides.md#g-10)): confdiff's real features and
-  licence, and the rows marked unconfirmed. The question, as asked:
+  rather than competing with them. Done on 2026-12-12 ([G-10](plan/G-guides.md#g-10)): every row
+  read on the tool's own repository or vendor page, and confdiff's licence
+  and features read in its repository; the two studies read in their
+  papers; 3 marks remain unconfirmed, each with its reason. The question, as asked:
   who already sells what to these people, and where nobody does: configuration languages (Cue,
   KCL, Pkl), policy (OPA and conftest), diff tools (dyff, graphtage,
   difftastic), stores (Consul, AppConfig), and GitOps (Argo, Flux).

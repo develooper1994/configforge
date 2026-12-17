@@ -28,6 +28,9 @@ watch:
   - SECURITY.md
   - CODE_OF_CONDUCT.md
   - LICENSE
+  - lib/config/README.md
+  - lib/config/docs/ImageFormat.md
+  - lib/serialize/README.md
 
 markdown_extensions:
   - admonition
@@ -59,9 +62,10 @@ nav:
   - Tools: docs/Tools.md
   - Migrating to 2.0: docs/Migrating-2.0.md
   - Design:
+      - Component map: docs/Components.md
       - Architecture: docs/Architecture.md
       - Specification: docs/Design.md
-      - Image format: docs/ImageFormat.md
+      - Image format: lib/config/docs/ImageFormat.md
       - Decisions: docs/Decisions.md
       - Safety: docs/Safety.md
       - Limits: docs/Limits.md

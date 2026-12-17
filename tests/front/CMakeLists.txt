@@ -57,3 +57,23 @@ if(TARGET configforge_front AND CF_WITH_JSON)
       -DHAVE_YAML=${CF_WITH_YAML} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/diff -P
       ${CMAKE_CURRENT_SOURCE_DIR}/diff.cmake)
 endif()
+
+# Release validation on native static builds: run the copies that will ship,
+# after strip on Unix. Cross builds and shared SDK tests keep their own lanes.
+if(NOT CMAKE_CROSSCOMPILING
+   AND NOT BUILD_SHARED_LIBS
+   AND (CMAKE_HOST_UNIX OR CMAKE_HOST_WIN32)
+   AND TARGET doctor
+   AND TARGET configforge_gen
+   AND TARGET configforge_codec
+   AND TARGET configforge_diff)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/release-stage")
+  add_test(
+    NAME front.release_stage
+    COMMAND
+      ${CMAKE_COMMAND} "-DTOOLS_DIR=$<TARGET_FILE_DIR:configforge_front>"
+      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/release-stage"
+      "-DRELEASE_CONFIG=$<CONFIG>"
+      "-DCHECK_SCRIPT=${CF_REPO_ROOT}/scripts/release/verify_stage.cmake" -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/release_stage.cmake)
+endif()

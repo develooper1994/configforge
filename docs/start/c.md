@@ -5,12 +5,9 @@ Everything here runs: the code is `examples/c/start.c`.
 
 ## 1. Get it
 
-Inside your CMake tree (or fetched with `FetchContent`):
-
-```cmake
-add_subdirectory(third_party/configforge)
-target_link_libraries(app PRIVATE ConfigForge::configforge)
-```
+Inside your CMake tree (or fetched with `FetchContent`), add ConfigForge
+with `add_subdirectory(third_party/configforge)` and link your target with
+`target_link_libraries(app PRIVATE ConfigForge::configforge)`.
 
 Then `#include <configforge/configforge.h>`. Other ways in:
 [Guide, section 1](../Guide.md#1-getting-it-into-a-build).
@@ -24,14 +21,17 @@ otherwise.
 <!-- from examples/c/start.c start:2 -->
 ```c
 cf_builder* b = cf_build(NULL);
-cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
-cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv);
+if (b == NULL || !cf_builder_int(b, "server.port", 8080, 1, 65535, 0) ||
+    !cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv)) {
+    cf_builder_abort(b);
+    return 1;
+}
 ```
 
 ## 3. Read a value
 
-`cf_builder_create` is the one place anything can fail: a value out of
-range, a key the contract does not have. After it, a read cannot fail.
+`cf_builder_create` checks the input against the contract. An out-of-range
+value or an unknown key fails the build; read the value only after creation succeeds.
 
 <!-- from examples/c/start.c start:3 -->
 ```c
@@ -47,11 +47,7 @@ Run with no arguments, it prints `server.port = 8080`.
 
 ## 4. Override it
 
-```sh
-./start --server.port=7000
-```
-
-The command line wins over the default; `--server.port=99999` is refused
+Run `./start --server.port=7000`. The command line wins over the default; `--server.port=99999` is refused
 at `cf_builder_create`, with the range in the message.
 
 ## 5. Ask why

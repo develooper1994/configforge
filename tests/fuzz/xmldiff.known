@@ -1,0 +1,28 @@
+# Documented differences between ConfigForge's XML reader and libxml2,
+# read by fuzz_xmldiff (card K-4d). One rule a line, three fields separated
+# by tabs: the side (lib-refuses or cf-refuses), a key, and the reason: which
+# reading is right, and why. A reason that starts with "to fix" is a
+# difference that is a bug in ConfigForge, not a decision; one that starts
+# with "to decide" is one the standard does not settle.
+#
+# Only well-formedness is compared (accept or refuse), never values: the key
+# of a rule is a part, 8 bytes at least, of the message of the side that
+# refuses (lib-refuses: libxml2 refuses and ConfigForge reads; cf-refuses:
+# ConfigForge refuses and libxml2 reads), so one rule is one reason for
+# refusing. Escapes: \n \t \\ and \xHH.
+#
+# ConfigForge reads a subset of XML, and refuses what falls outside it by
+# name (lib/serialize/src/xml.c:1-40, D-23). Those refusals are every
+# cf-refuses rule below that is not a limit: a document libxml2 reads as
+# well-formed is not one this reader maps onto keys.
+cf-refuses	a DOCTYPE is not read	ConfigForge is right to refuse what its design refuses (D-23): "entities and external references are how XML configuration gets attacked, and configuration needs neither"; a DOCTYPE is well-formed XML (XML 1.0 2.8) and libxml2 reads it without loading anything (XML_PARSE_NONET, no DTD loading, no entity substitution)
+cf-refuses	namespaces are not in the XML this library reads	ConfigForge is right to refuse what its design refuses (D-23): "a key has no room for a prefix"; a prefixed name is well-formed under Namespaces in XML and libxml2 reads it
+cf-refuses	text beside child elements	ConfigForge is right to refuse what its design refuses (D-23): mixed content, "an element holds a value or settings, not both", has no key; it is well-formed XML (XML 1.0 3.2.2) and libxml2 reads it
+cf-refuses	text in an element with attributes	ConfigForge is right to refuse what its design refuses (D-23): "an element holds a value or settings, not both"; an element with attributes and text is well-formed XML and libxml2 reads it
+cf-refuses	an attribute and a child element have the same name	ConfigForge is right to refuse what its design refuses (D-23): attributes and children are one namespace of keys ("one key cannot be both"); well-formed XML keeps them apart and libxml2 reads it
+cf-refuses	elements of one name are a list	ConfigForge is right to refuse what its design refuses (D-23): repeated siblings are a list and "a list's elements must be next to each other"; siblings of one name apart are well-formed XML and libxml2 reads them
+cf-refuses	the root element holds settings	ConfigForge is right to refuse what its design refuses (D-23): a configuration is a table, so the root holds settings and not a value; a root holding only text is well-formed XML and libxml2 reads it
+cf-refuses	nesting is too deep	ConfigForge is right to refuse what its types cannot hold (D-82): the reader stops at CF_MAX_DEPTH (32 by default), a key's path having to fit CF_PATH_MAX; XML sets no limit and libxml2 reads up to its own (256)
+cf-refuses	the key is too long	ConfigForge is right to refuse what its types cannot hold (D-82): an element name is a key, which holds CF_KEY_MAX - 1 bytes at most; XML sets no limit on a name and libxml2 reads it
+cf-refuses	unknown encoding	Both readings conform: XML 1.0 4.3.3 requires UTF-8 and UTF-16 and lets a processor support others. This reader sits on expat (UTF-8, UTF-16, ISO-8859-1, US-ASCII); libxml2 without iconv also reads windows-1252 and more. Found by hand, 2026-12-12. D-108 marks XML self-encoded, so the set is expat's: not a defect
+lib-refuses	colons are forbidden from PI names	The readers differ by a choice (D-23): libxml2 applies Namespaces in XML, where a processing instruction target is an NCName and holds no colon; XML 1.0 itself allows it, and this reader, which refuses a namespace prefix on an element or attribute by name, never reads a processing instruction (no key comes from it). Found by the fuzzer, 2026-12-12, with `<?:ml ...?>`. Harmless to what a configuration means, and the document is well-formed XML 1.0

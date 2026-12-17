@@ -5,12 +5,8 @@ Everything here runs: the code is `examples/cpp/start.cpp`.
 
 ## 1. Get it
 
-The same library and the same CMake target as C:
-
-```cmake
-add_subdirectory(third_party/configforge)
-target_link_libraries(app PRIVATE ConfigForge::configforge)
-```
+Use `add_subdirectory(third_party/configforge)` and link your target with
+`target_link_libraries(app PRIVATE ConfigForge::configforge)`.
 
 Then `#include <configforge/configforge.hpp>`, one header from C++98 on.
 Other ways in: [Guide, section 1](../Guide.md#1-getting-it-into-a-build).
@@ -47,9 +43,7 @@ Run with no arguments, it prints `server.port = 8080`.
 
 ## 4. Override it
 
-```sh
-./start_cpp --server.port=7000
-```
+Run `./start_cpp --server.port=7000`.
 
 The command line wins over the environment and the default;
 `START_SERVER__PORT=9090` does the same from the environment, and

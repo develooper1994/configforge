@@ -5,14 +5,10 @@ Everything here runs: the code is `examples/rust/start.rs`.
 
 ## 1. Get it
 
-The crate is `bindings/rust` in the repository, not yet published, so
-depend on it by its path; `cargo build` compiles the library's C sources
-itself and needs a C compiler, no CMake:
-
-```toml
-[dependencies]
-configforge = { path = "third_party/configforge/bindings/rust" }
-```
+In the `[dependencies]` section of your manifest, add
+`configforge = { path = "third_party/configforge/bindings/rust" }`.
+`cargo build` compiles the library's C sources and needs a C compiler,
+not CMake.
 
 Other ways in: [Guide, the Rust section](../Guide.md#rust).
 
@@ -51,9 +47,7 @@ Run with no arguments, it prints `server.port = 8080`.
 
 ## 4. Override it
 
-```sh
-cargo run --example start -- --server.port=7000
-```
+Run `cargo run --example start -- --server.port=7000`.
 
 The command line wins over the environment and the default;
 `START_SERVER__PORT=9090` does the same from the environment, and

@@ -21,7 +21,7 @@ import textwrap
 from pathlib import Path
 
 MARKER = re.compile(r"^<!-- (from (\S+) start:(\d+)|output (\S+)) -->\s*$")
-FENCE = re.compile(r"^(```+|~~~+)")
+FENCE = re.compile(r"^ {0,3}(```+|~~~+)")
 
 
 def comment(kind, n):
@@ -66,6 +66,8 @@ def check(root, page):
     while i < len(lines):
         m = MARKER.match(lines[i])
         if not m:
+            if FENCE.match(lines[i]):
+                return f"{name}:{i + 1}: fenced block without a source marker"
             i += 1
             continue
         tied += 1

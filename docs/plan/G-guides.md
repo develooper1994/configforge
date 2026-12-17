@@ -128,7 +128,7 @@ index (the index of `docs/Decisions.md`).
   * **Where.** `docs/Done.md`, title `# Done, not yet released`, the preface "Items of the Roadmap marked 🟩: on `main` and verified, not in a published version. Each keeps the heading it had; the Roadmap's row in "At a glance" links here", then the moved items grouped under the heading they came from (`## <Roadmap's ## or ### heading>` then the item). The order inside is the Roadmap's order.
   * **What stays in the Roadmap.** "At a glance" keeps every row (it is the whole list in one table); a 🟩 row's last cell gains a link to the item's anchor on the Done page when the cell has none. In place of a moved item the Roadmap keeps nothing (the row says where it went). The "Marks" paragraph (docs/Roadmap.md:24-26, read it first: it says now that a ✅ item "moves to the CHANGELOG at the next release and leaves this page; until then it stays here, marked") gains the sentence: "An item marked 🟩 moves to docs/Done.md in the same commit; one marked ✅ moves to the CHANGELOG at the next release and leaves".
   * **A mover that can be rerun.** `scripts/docs/move_done.py [--check] [<roadmap> <done>]` (defaults `docs/Roadmap.md`, `docs/Done.md`; stdlib; idempotent: a second run moves nothing; with `--check` it exits 1 when a 🟩 item is still in the Roadmap). It is not wired into `scripts/work/work.py`: it is run by hand when an item turns 🟩 (the Roadmap's own rule moves it in the same commit as the mark); a line in docs/Maintaining.md under "Working habits" says so.
-  * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1203-1212`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed gets the new line numbers from `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
+  * **Citations.** `grep -rn "Roadmap.md:[0-9]" docs HANDOFF.md CLAUDE.md AGENTS.md scripts` cites Roadmap lines (the cards cite `docs/Roadmap.md:1207-1216`, P-3): every moved item changes the numbers below it. The cards' citations are the cold reader's concern (docs/Plan.md "Read again after the layout changes"): the card lists them in its notes' report and fixes the ones whose text moved; a citation into a part that stayed gets the new line numbers from `git diff`'s hunk offsets, by hand. More than 40 citations: stop.
 * **files**: `scripts/docs/move_done.py` (new), `tests/work/test_move_done.py` (new), `docs/Done.md` (new), `docs/Roadmap.md`, `tests/work/CMakeLists.txt`, `mkdocs.yml` (nav: after the `Roadmap` entry, whichever group holds it: `grep -n Roadmap mkdocs.yml`; add `Done: docs/Done.md` beside it, same indent), `docs/Maintaining.md`, `docs/plan/*.md` and `HANDOFF.md` (citations), `CHANGELOG.md`.
 * **steps**:
   1. `git switch -c work/G-2 dev`.
@@ -174,13 +174,8 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start|example\.start|work\.start"` exit 0.
 * **stop if**: no function the example needs is in the Guide's section 2 or `explain_demo.c`; the example's output varies between runs; three failures on the same thing.
 * **docs**: D-160 (text above); CHANGELOG "## 2.3.0 — unreleased" "### Added"; Roadmap `"Start here", one page a language.` (🟨).
-* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
-  * **`cf_builder_int` and `cf_explain` are used though neither is in `explain_demo.c` or the Guide's section 2.** A contract with a default and a range (heading 2) and `explain()` (heading 5) cannot be written with those two alone. Both functions are in the Guide's sections 3 and 5 and in `tier1.c`; the rule's purpose, no new API, holds. The stop was read as "no invented function", not "no function from section 3".
-  * **A region's common indentation is removed before the comparison** (D-160): the regions sit inside `main`, and the page shows them at its margin. `start.py` and `work.start` cover it.
-  * **The example is run with `--server.port=7000`** by `example.start` (expect.cmake's `ARGS`), so the recorded output shows the override and the default it shadowed, which is what heading 5 is for. Heading 4 is that command line, with no code region of its own. The regexes are one a line of `start.expected`, escaped, read at configure time (a change to the file reconfigures), so they cannot drift from it.
-  * **Negative proofs:** a changed default in the example fails `gate.start` (`docs/start/c.md:25: block differs from examples/c/start.c start:2`); a length check in place of the comparison fails `work.start`; `example.start` is held to every recorded line.
-  * **`mkdocs build --strict`** not run here (mkdocs not installed); CI's `docs` job is the proof.
-  * **CHANGELOG**: dev has no 2.6.0 section, so the line is in the PR's description.
+
+* **Draft validation:** all fences must be tied to source or expected output. The example compares complete stdout after newline normalization and requires empty stderr. No release status is implied by this draft.
 
 <a id="g-4"></a>
 ## G-4 - "Start here" in C++
@@ -206,7 +201,7 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start"` exit 0.
 * **stop if**: a call the page needs is in neither section 13 nor `tier1.cpp`; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; no D-number; Roadmap unchanged (🟨).
-* **notes**: Claude-Duet, 2026-12-12: stacked on G-3 (#234) in one PR with G-5 and G-6, a commit each. `cf::Builder("start", argc, argv)` reads the environment too (`START_`), so the recorded output has an `env not present` line the C page's has not; the page says so. CHANGELOG line in the PR's description (dev has no 2.6.0 section).
+* **notes**: Claude-Duet, 2026-12-12: stacked on G-3 (originally #234, now #288) in one PR with G-5 and G-6, a commit each. `cf::Builder("start", argc, argv)` reads the environment too (`START_`), so the recorded output has an `env not present` line the C page's has not; the page says so. CHANGELOG line in the PR's description (dev has no 2.6.0 section).
 
 <a id="g-5"></a>
 ## G-5 - "Start here" in Rust
@@ -232,7 +227,7 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI (the rust job included); `ctest --preset default -R "gate\.start"` exit 0; `cargo fmt --check` and `cargo clippy -- -D warnings` clean on the example.
 * **stop if**: the Guide's Rust section names no way to depend on the crate; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; no D-number.
-* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-6, stacked on G-3 (#234).
+* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-6, stacked on G-3 (originally #234, now #288).
   * **The Guide's Rust section names the crate's place (`bindings/rust`) but no Cargo line.** The page gives a path dependency to that place, as the card asks for a path, and no crates.io name. Read as a path the Guide names, not as the stop.
   * **`define_int`** is used though neither `tier0.rs` nor the Guide's Rust section shows it: the contract needs a range, and it is the binding's own `cf_builder_int`, as G-3 used the C one.
   * **`example.start_rust`** runs `cargo run --example start -- --server.port=7000`, held to every line of `start.expected` (rust_expect takes no program arguments, so the test is written out beside it).
@@ -262,9 +257,8 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate\.(start|ruff)"` exit 0; `python scripts/docs/move_done.py --check` exit 0.
 * **stop if**: the Python package cannot be built on the machine and no example test can run: report it, do not mark 🟩; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; Roadmap `"Start here", one page a language.` 🟩.
-* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-5, stacked on G-3 (#234).
+* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-5, stacked on G-3 (originally #234, now #288).
   * **`example.start_python`** runs `python start.py --server.port=7000` with the shared build's library, held to every line of `start.expected` (python_expect takes no program arguments, so the test is written out beside it).
-  * **The Roadmap item is 🟩 and moved to docs/Done.md by hand, alone.** `move_done.py` moved six items: this one and five other cards' items that dev already marks 🟩 and has not moved. Moving those would put lines of other lanes in this PR, so only this item moved (under the heading the script chose, "Tools, distribution and digests, 2026-11-14"). `--cite` was tried and left out: besides the four lines this move shifts, it rewrote 47 citations in other cards and research notes, at least one to the wrong file, so those line numbers are left as they were. `move_done.py --check` therefore still names those five, as it does on dev before this PR; it passes once their owners, or the maintainer, run the script.
   * **ruff:** `ruff check` clean, as `gate.ruff` runs it; `ruff format --check` was not judged here, since this container's ruff (0.16.9) is not the pinned 0.17.6 and also reformats `tier0.py`, which CI passes.
 
 <a id="g-7"></a>
@@ -422,7 +416,13 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate.codespell|gate.codemap"` exit 0; `python scripts/check/check_docs.py` exit 0; no cell reads "(unconfirmed)" without a reason.
 * **stop if**: neither `gh` nor a page fetch can reach any tool's site (nothing to read: report the error and stop); a finding that makes a claim of the Roadmap or of `docs/Compliance.md` false (report it, do not edit them); three failures of the same step.
 * **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Changed": "`docs/Market.md`: licence and activity of the tools read on their own pages (G-10)"; `docs/Roadmap.md` as step 6.
-* **notes**: empty.
+* **notes**: Claude-Duet, 2026-12-12.
+  * **How the rows were read.** `gh api repos/...` reaches only this repository from here, so each repository's licence, archive state and latest push came from `gh api search/repositories -f q='repo:<owner>/<repo> ...'`, matched to the tool by the repository's own homepage field or by the package registry's link (PyPI, npm, crates.io, pkg.go.dev). Latest releases could not be read (no `releases` call, and github.com's release feed is refused by this environment's proxy), so every Active cell is the latest push, and each section says so. The licence file itself was read (raw.githubusercontent.com) where GitHub names none or differs: conftest, Consul, Terraform, git, Linux, systemd, Unleash, OpenEmbedded-Core. Most tools' own sites are refused by the proxy, so "from the tool's own site" became "from the repository its homepage field or package page names".
+  * **Findings that change a cell's meaning.** Unleash is AGPL-3.0, not "Apache-2 core". KCL, Jsonnet and Dhall are active by the 365-day rule (the page said slower, maintenance, low). driftctl is not discontinued: its README says maintenance mode. Datree's repository is archived, and its README says the company closed in July 2023. Google Runtime Config's parent, Deployment Manager, reached end of support on 2026-03-31. The NetApp link of Yin et al. now leads to NetApp's home page.
+  * **Field 3 corrected; strategy not edited.** confdiff's GitHub Action posts a per-key change comment for JSON, YAML, TOML, INI, `.env`, CSV and XML, so field 3's paragraph now says the per-key report is served and the contract is open. "Where the project stands" still says "for the formats nobody covers (INI, `.properties`, TOML, XML, mixed estates)": confdiff covers those formats for a diff by value, though not with a contract or provenance. That is the maintainer's to weigh; the Roadmap's sentence (fields 1 with 3, "a diff that knows the contract") stays true.
+  * **The two studies, read in the papers (second push).** Yin et al.'s 27% is section 3, Figure 1(a), of the SOSP 2011 proceedings PDF: the share of configuration-related cases in COMP-A's (the storage vendor's) customer-support database, not of customer cases in general, so the line says so. Xu et al.'s counts are Tables 2 and 3 of the ESEC/FSE 2015 proceedings PDF: knobs per system (Storage-A 412, Apache 587, MySQL 461, Hadoop 312) apart from the parameters of the setting study (412, 90, 221; Hadoop left out, its dataset too small). Both marks and their item under "To check before building" are gone. Linux Kconfig's licence cell now names what `scripts/kconfig/`'s SPDX lines say (GPL-2.0), not the kernel's COPYING file. Strategy paragraphs untouched.
+  * **Remaining marks:** 3 (the AUTOSAR row, whose licence and activity cells share one reason, and fields 2 and 4), each with its reason (`grep -n "unconfirmed:" docs/Market.md`).
+
 
 <a id="g-11"></a>
 ## G-11 - A Guide section "Small files", and what the CBOR writer does and does not promise

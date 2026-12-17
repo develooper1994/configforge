@@ -15,8 +15,11 @@ int main(int argc, char** argv) {
     static char why[1024];
     /* start:2 */
     cf_builder* b = cf_build(NULL);
-    cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
-    cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv);
+    if (b == NULL || !cf_builder_int(b, "server.port", 8080, 1, 65535, 0) ||
+        !cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv)) {
+        cf_builder_abort(b);
+        return 1;
+    }
     /* end:2 */
     /* start:3 */
     cfg = cf_builder_create(b, &err);

@@ -5,11 +5,7 @@ Everything here runs: the code is `examples/python/start.py`.
 
 ## 1. Get it
 
-From the repository's root:
-
-```sh
-python -m pip install .
-```
+From the repository's root, run `python -m pip install .`.
 
 It builds a wheel with the library inside, so it needs CMake and a C
 compiler. Other ways in: [Guide, the Python section](../Guide.md#python).
@@ -45,9 +41,7 @@ Run with no arguments, it prints `server.port = 8080`.
 
 ## 4. Override it
 
-```sh
-python start.py --server.port=7000
-```
+Run `python start.py --server.port=7000`.
 
 The command line wins over the environment and the default;
 `START_SERVER__PORT=9090` does the same from the environment, and
