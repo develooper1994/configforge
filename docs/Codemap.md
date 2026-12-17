@@ -1287,6 +1287,8 @@
 - #define CF_PLATFORM_MACOS 54
 - #define CF_PLATFORM_POSIX 57
 - #define CF_PLATFORM_NONE 60
+- #define CF_LIBC_MEMCHR_AVAILABLE 65
+- #define CF_LIBC_MEMCHR_AVAILABLE 67
 `lib/platform/src/errno_text.c`
 - struct cfi_errno_row 21-24
 - cfi_errno_text 80-93
@@ -1847,18 +1849,19 @@
 - cfi_ini_decode 307-543
 `lib/serialize/src/ini_internal.h`
 `lib/serialize/src/ini_writer.c`
-- struct ini_enc 22-34
-- typedef ini_enc_fits 37
-- ini_enc_push 39-56
-- ini_compact 58-60
-- ini_enc_header 62-69
-- ini_enc_table 74-80
-- ini_enc_array 85-101
-- ini_text_form 111-128
-- ini_name_eq 130-150
-- ini_enc_scalar 152-193
-- ini_enc_end 195-205
-- ini_encoder 207-223
+- struct ini_enc 23-35
+- typedef ini_enc_fits 38
+- ini_enc_push 40-57
+- ini_compact 59-61
+- ini_enc_header 63-70
+- ini_enc_table 75-81
+- ini_enc_array 86-102
+- ini_text_form 112-129
+- ini_text_form_long 132-158
+- ini_name_eq 162-182
+- ini_enc_scalar 184-230
+- ini_enc_end 232-242
+- ini_encoder 244-260
 `lib/serialize/src/json.c`
 - struct js_scan 45-62
 - js_loc 69-73
