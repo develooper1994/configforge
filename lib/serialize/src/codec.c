@@ -6,6 +6,7 @@
  * point of the compile-time options.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
@@ -412,17 +413,8 @@ const char* cf_format_option(const char* format) {
  * Workspace for a long key (D-176)
  * ------------------------------------------------------------------ */
 
-static cf_bool sink_has_work(const cf_doc_sink* out) {
-    return (out != NULL &&
-            out->size >=
-                offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work &&
-            out->reserve_work != NULL)
-               ? CF_TRUE
-               : CF_FALSE;
-}
-
 size_t cf_sink_key_limit(const cf_doc_sink* out) {
-    if (sink_has_work(out) &&
+    if (out != NULL && cfi_doc_sink_has_work(out) &&
         out->size >= offsetof(cf_doc_sink, key_limit) + sizeof out->key_limit &&
         out->key_limit > (size_t)CF_KEY_MAX - 1u) {
         return out->key_limit;
@@ -438,7 +430,7 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
     if (need <= *cap) {
         return CF_TRUE;
     }
-    if (!sink_has_work(out)) {
+    if (out == NULL || !cfi_doc_sink_has_work(out)) {
         return CF_FALSE;
     }
     more = (*cap > (size_t)-1 / 2) ? need : *cap * 2u;

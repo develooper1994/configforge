@@ -61,7 +61,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/ini_internal.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/ini_internal.h", "serialize/src/doc_sink_internal.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -100,7 +100,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "confi
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|ini_internal)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|ini_internal|doc_sink_internal)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

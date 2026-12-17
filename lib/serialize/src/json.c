@@ -21,6 +21,7 @@
  * `.jsonc` chooses it too. Writing is JSON's, which is valid JSON5.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
@@ -696,9 +697,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     }
 #endif
     if (n >= sizeof local) {
-        if (s->out->size <
-                offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
-            s->out->reserve_text == NULL) {
+        if (!cfi_doc_sink_has_text(s->out)) {
             return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
                                    (size_t)(start - s->begin), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
