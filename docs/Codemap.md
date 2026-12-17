@@ -1723,9 +1723,10 @@
 - cf_sink_fmt 189-207
 - cf_sink_terminate 209-213
 - cf_sink_overflowed 215-217
-- cf_sink_json_string 231-246
-- cf_sink_json_value 248-268
-- cf_loc_text 274-285
+- json_escape_byte 222-255
+- cf_sink_json_string 257-282
+- cf_sink_json_value 284-304
+- cf_loc_text 310-321
 `lib/serialize/src/cbor.c`
 - struct cbor_scan 39-48
 - struct cbor_head 53-60
