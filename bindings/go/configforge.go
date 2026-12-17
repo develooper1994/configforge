@@ -15,6 +15,7 @@ package configforge
 
 // #include <stdlib.h>
 // #include <configforge/configforge.h>
+// cf_builder* cfgo_app_utf8(const char*, int, char**, char**);
 //
 // /* cgo cannot index a C array of pointers; these two write one. */
 // static char** cfgo_argv(size_t n) { return (char**)calloc(n + 1, sizeof(char*)); }
@@ -33,6 +34,7 @@ import "C"
 
 import (
 	"fmt"
+	"os"
 	"runtime"
 	"strconv"
 	"sync"
@@ -160,12 +162,12 @@ func New() *Builder {
 	return &Builder{b: C.cf_build(nil)}
 }
 
-// App is a builder with the program's command line and environment, as
-// cf_app_builder makes it: argv[0] is the program's name.
+// App is a builder with the supplied command line and a process-environment
+// snapshot. argv[0] is the program's name.
 func App(name string, argv []string) *Builder {
 	b := &Builder{}
 	n := b.keep.text(name)
-	b.b = C.cf_app_builder(n, C.int(len(argv)), b.keep.argv(argv))
+	b.b = C.cfgo_app_utf8(n, C.int(len(argv)), b.keep.argv(argv), b.keep.argv(os.Environ()))
 	return b
 }
 
@@ -184,10 +186,10 @@ func (b *Builder) Cli(name string, rank int, argv []string) *Builder {
 	return b
 }
 
-// Env is the process's variables that start with prefix.
+// Env captures the process environment; variables that start with prefix are configuration keys.
 func (b *Builder) Env(name string, rank int, prefix string) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_env(h, b.keep.text(name), C.int(rank), b.keep.text(prefix), nil)
+		C.cf_builder_env(h, b.keep.text(name), C.int(rank), b.keep.text(prefix), b.keep.argv(os.Environ()))
 	}
 	return b
 }
@@ -317,25 +319,41 @@ func (b *Builder) Unknown(policy UnknownPolicy) *Builder {
 	return b
 }
 
-// Create resolves the sources against the definitions: a *Config, or the
-// first refusal as an *Error. A Builder is created once.
-func (b *Builder) Create() (*Config, error) {
-	if b.used {
-		return nil, &Error{Code: -1, Name: "argument", Message: "this builder was already created"}
+// Close discards a Builder without resolving it. Calling it more than once
+// or after Create is harmless. Do not copy a Builder or share it between threads.
+func (b *Builder) Close() {
+	if b == nil || b.used {
+		return
 	}
 	b.used = true
-	if b.b == nil {
+	if b.b != nil {
+		C.cf_builder_abort(b.b)
+		b.b = nil
+	}
+	b.keep.free()
+}
+
+// Create resolves the sources against the definitions: a *Config, or the
+// first refusal as an *Error. It consumes the Builder, even on failure.
+func (b *Builder) Create() (*Config, error) {
+	if b.used {
+		return nil, &Error{Code: -1, Name: "argument", Message: "this builder was already consumed"}
+	}
+	b.used = true
+	h := b.b
+	b.b = nil
+	if h == nil {
 		b.keep.free()
 		return nil, &Error{Code: int(C.CF_E_MEMORY), Name: "memory", Message: "no room for a builder"}
 	}
 	if b.err != nil {
-		C.cf_builder_abort(b.b)
+		C.cf_builder_abort(h)
 		b.keep.free()
 		return nil, b.err
 	}
 	e := C.cfgo_error()
 	defer C.free(unsafe.Pointer(e))
-	c := C.cf_builder_create(b.b, e)
+	c := C.cf_builder_create(h, e)
 	if c == nil {
 		b.keep.free()
 		return nil, fromCError(e)

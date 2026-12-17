@@ -51,3 +51,6 @@ C compiler; on Windows that is MinGW-w64's gcc, not MSVC's cl.
 In a CMake build, `-DCF_GO=ON` adds `go.test`, which writes the
 amalgamation, checks `gofmt` and `go vet`, and runs `go test` (with
 `-race` on Linux and macOS).
+
+`App` uses the supplied UTF-8 arguments on every platform and snapshots the Go
+process environment. `Env` snapshots it again when called. Use `defer b.Close()` if a builder may be abandoned before `Create`; closing a consumed builder is safe.

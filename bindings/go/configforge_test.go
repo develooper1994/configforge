@@ -196,15 +196,54 @@ func TestBuilderOnce(t *testing.T) {
 	}
 }
 
+func TestEnvironmentSnapshot(t *testing.T) {
+	t.Setenv("CFGO_TEST_ENV_SERVER__PORT", "9090")
+	t.Setenv("CFGO_TEST_ENV_SERVER__TITLE", "çağrı=é")
+	b := port().DefineText("server.title", "default").Env("goenv", RankEnv, "CFGO_TEST_ENV_")
+	defer b.Close()
+	t.Setenv("CFGO_TEST_ENV_SERVER__PORT", "9091")
+	cfg, err := b.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if v, err := cfg.Int("server.port"); err != nil || v != 9090 {
+		t.Fatalf("server.port = %d, %v", v, err)
+	}
+	if v, err := cfg.Text("server.title"); err != nil || v != "çağrı=é" {
+		t.Fatalf("server.title = %q, %v", v, err)
+	}
+}
+
+func TestBuilderClose(t *testing.T) {
+	b := port().Cli("cli", RankCli, []string{"test", "--server.port=8081"})
+	b.Close()
+	b.Close()
+	if b.b != nil || len(b.keep) != 0 {
+		t.Fatal("closed builder retains C-owned resources")
+	}
+	if _, err := b.Create(); err == nil {
+		t.Fatal("a closed builder was accepted")
+	}
+}
+
 func TestApp(t *testing.T) {
-	cfg, err := App("goapp", []string{"goapp", "--server.port=7070"}).
-		DefineInt("server.port", 8080, 1, 65535).Create()
+	t.Setenv("GOAPP_SERVER__NAME", "from env")
+	cfg, err := App("goapp", []string{"goapp", "--server.port=7070", "--server.title=çağrı"}).
+		DefineInt("server.port", 8080, 1, 65535).DefineText("server.title", "default").
+		DefineText("server.name", "default").Create()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer cfg.Close()
 	if v, err := cfg.Int("server.port"); err != nil || v != 7070 {
 		t.Fatalf("server.port = %d, %v", v, err)
+	}
+	if v, err := cfg.Text("server.title"); err != nil || v != "çağrı" {
+		t.Fatalf("server.title = %q, %v", v, err)
+	}
+	if v, err := cfg.Text("server.name"); err != nil || v != "from env" {
+		t.Fatalf("server.name = %q, %v", v, err)
 	}
 }
 
