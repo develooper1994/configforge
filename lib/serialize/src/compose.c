@@ -94,9 +94,51 @@ static cf_bool compose_refused(cf_error* err, const char* name, const char* code
     return CF_FALSE;
 }
 
+static cf_bool compose_decode(const cf_codec* self, const cf_blob* in,
+                              const cf_doc_sink* down, cf_error* err);
+
+static const cf_compose* compose_spec(const cf_codec* codec) {
+    if (codec != NULL && codec->size >= offsetof(cf_codec, data) + sizeof codec->data &&
+        codec->decode_self == compose_decode) {
+        return (const cf_compose*)codec->data;
+    }
+    return NULL;
+}
+
+const cf_codec* cfi_compose_leaf_codec(const cf_codec* codec) {
+    const cf_codec*   fast = codec;
+    const cf_compose* spec = compose_spec(codec);
+
+    while (spec != NULL) {
+        const cf_compose* hop = compose_spec(fast);
+
+        fast  = (hop != NULL) ? hop->base : NULL;
+        hop   = compose_spec(fast);
+        fast  = (hop != NULL) ? hop->base : NULL;
+        codec = spec->base;
+        if (codec != NULL && codec == fast) {
+            return NULL;
+        }
+        spec = compose_spec(codec);
+    }
+    return codec;
+}
+
+static cf_bool compose_dispatch(const cf_codec* codec, const cf_blob* in,
+                                const cf_doc_sink* sink, cf_error* err,
+                                cfi_compose_leaf_fn leaf, void* ctx) {
+    if (leaf == NULL) {
+        return cfi_codec_decode_raw(codec, in, sink, err);
+    }
+    if (compose_spec(codec) != NULL) {
+        return cfi_compose_decode_leaf(codec, in, sink, err, leaf, ctx);
+    }
+    return leaf(ctx, codec, in, sink, err);
+}
+
 static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
                                 const cf_doc_sink* down, const char* name,
-                                cf_error* err) {
+                                cf_error* err, cfi_compose_leaf_fn leaf, void* ctx) {
     compose_frame frame;
     cf_doc_sink   top;
 
@@ -127,11 +169,12 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
     top.key_limit = (cf_sink_key_limit(down) > (size_t)CF_KEY_MAX - 1u)
                         ? cf_sink_key_limit(down)
                         : 0u;
-    return cfi_codec_decode_raw(spec->base, cur, &top, err);
+    return compose_dispatch(spec->base, cur, &top, err, leaf, ctx);
 }
 
-static cf_bool compose_decode(const cf_codec* self, const cf_blob* in,
-                              const cf_doc_sink* down, cf_error* err) {
+cf_bool cfi_compose_decode_leaf(const cf_codec* self, const cf_blob* in,
+                                const cf_doc_sink* down, cf_error* err,
+                                cfi_compose_leaf_fn leaf, void* ctx) {
     const cf_compose* spec = (const cf_compose*)self->data;
     const char*       name = in->name != NULL ? in->name : "<memory>";
     char              label[CF_SOURCE_MAX];
@@ -166,9 +209,14 @@ static cf_bool compose_decode(const cf_codec* self, const cf_blob* in,
     }
     cur.name = label;
     if (spec->filter != NULL) {
-        return compose_filtered(spec, &cur, down, name, err);
+        return compose_filtered(spec, &cur, down, name, err, leaf, ctx);
     }
-    return cfi_codec_decode_raw(spec->base, &cur, down, err);
+    return compose_dispatch(spec->base, &cur, down, err, leaf, ctx);
+}
+
+static cf_bool compose_decode(const cf_codec* self, const cf_blob* in,
+                              const cf_doc_sink* down, cf_error* err) {
+    return cfi_compose_decode_leaf(self, in, down, err, NULL, NULL);
 }
 
 static cf_bool compose_name_valid(const char* name) {

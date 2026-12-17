@@ -1,0 +1,47 @@
+#include <configforge/cf_define.h>
+#include <configforge/cf_source.h>
+#include <stdio.h>
+#include <string.h>
+#include <stddef.h>
+static union {max_align_t align; unsigned char bytes[16384];} backing;
+static unsigned seed=218244987u;
+static unsigned next(void){seed=1664525u*seed+1013904223u;return seed;}
+static void checkdef(cf_defset *ds, const char *key, int list) {
+ cf_def d;
+ cf_error err=CF_ERROR_INIT;
+ cf_bool success;
+ cf_def_init(&d, CF_TYPE_TEXT, key);
+ if(list) d.list_mode=CF_LIST_REPLACE;
+ success=cf_define(ds,&d,&err);
+ printf("%d|%d|%zu|%zu|%zu|%s\n",(int)success,(int)err.code,ds->index_cap,
+        ds->count,cf_arena_used(ds->arena),err.message);
+}
+int main(void){
+ unsigned i,j;
+ for(i=0;i<800;i++){
+  cf_defset ds;
+  cf_arena *a= i%2 ? cf_arena_new(NULL,0) : cf_arena_fixed(backing.bytes,256+next()%8192);
+  char key[160],desc[200],similar[200],sibling[200],*q=key;
+  unsigned depth=2+next()%12;
+  int base_first=(int)(next()>>31);
+  if(!a || !cf_defset_init(&ds,a,1)){printf("init-refused\n");if(a)cf_arena_free(a);continue;}
+  for(j=0;j<depth;j++){
+   if(j) *q++='.';
+   *q++=(char)('a'+next()%26);
+   *q++=(char)('a'+(next()>>16)%26);
+  }
+  *q='\0';
+  snprintf(desc,sizeof desc,"%s.more.leaf",key);
+  snprintf(similar,sizeof similar,"%s-different.leaf",key);
+  for(j=0;j<i%13;j++){
+   snprintf(sibling,sizeof sibling,"filler.section.k%u.leaf",next()%8192);
+   checkdef(&ds,sibling,0);
+  }
+  if(base_first){checkdef(&ds,key,1);checkdef(&ds,desc,0);}
+  else{checkdef(&ds,desc,0);checkdef(&ds,key,1);}
+  checkdef(&ds,similar,0);
+  checkdef(&ds,similar,0);
+  cf_arena_free(a);
+ }
+ return 0;
+}
