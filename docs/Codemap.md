@@ -1844,18 +1844,21 @@
 - ini_names_grow 249-271
 - ini_names_add 273-291
 - ini_names_seen 297-305
-- ini_decode 307-543
-- struct ini_enc 555-567
-- typedef ini_enc_fits 570
-- ini_enc_push 572-589
-- ini_compact 591-593
-- ini_enc_header 595-602
-- ini_enc_table 607-613
-- ini_enc_array 618-634
-- ini_text_form 644-661
-- ini_enc_scalar 663-702
-- ini_enc_end 704-714
-- ini_encoder 716-732
+- cfi_ini_decode 307-543
+`lib/serialize/src/ini_internal.h`
+`lib/serialize/src/ini_writer.c`
+- struct ini_enc 22-34
+- typedef ini_enc_fits 37
+- ini_enc_push 39-56
+- ini_compact 58-60
+- ini_enc_header 62-69
+- ini_enc_table 74-80
+- ini_enc_array 85-101
+- ini_text_form 111-128
+- ini_name_eq 130-147
+- ini_enc_scalar 149-190
+- ini_enc_end 192-202
+- ini_encoder 204-220
 `lib/serialize/src/json.c`
 - struct js_scan 45-62
 - js_loc 69-73
