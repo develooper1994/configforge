@@ -1119,6 +1119,16 @@ first user meets. In the order proposed:
   Built by the release workflow from what the gates already produce
   (`docs/Compliance.md`).
 
+### Edit commands (proposed release sequence, 2026-12-17)
+
+The [Edit command design](research/codec-edit-commands.md) keeps conversion
+compatible and groups flat file-operation commands in help. It proposes
+2.2.0 foundations, an outer-only combine/split slice for 2.3.0 if ready,
+a performance-only checkpoint in 2.4.0, and patch/aliases after that.
+Embedded documents remain opaque by default; explicit recursive decoding
+is a conditional 2.6.0-or-later follow-up. These target slots do not add
+release blockers or replace the commitments in [Maintaining](Maintaining.md#versions).
+
 ### For the people who change configuration (side discussion, 2026-11-19; not yet cards)
 
 Most of the people a configuration library touches do not write code:
