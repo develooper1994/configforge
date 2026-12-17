@@ -1,0 +1,21 @@
+48 clipped/count-only exact transcripts
+1 read 32 0 orig=2.166 aa=2.102 fused=2.179 dev=2.005 inline=2.211 release=2.062
+1 write 32 0 orig=0.958 aa=0.917 fused=0.634 dev=0.868 inline=0.655 release=0.836
+1 check 32 0 orig=1211.000 aa=1146.000 fused=1170.000 dev=1187.000 inline=1265.000 release=1199.000
+1 convert 32 0 orig=1106.000 aa=1121.000 fused=1087.000 dev=1194.000 inline=1122.000 release=1168.000
+1 read 4096 0 orig=471.966 aa=467.728 fused=476.621 dev=470.649 inline=488.170 release=466.797
+1 write 4096 0 orig=135.190 aa=137.756 fused=102.424 dev=136.528 inline=105.281 release=132.238
+1 check 4096 0 orig=1370.000 aa=1354.000 fused=1327.000 dev=1293.000 inline=1459.000 release=1469.000
+1 convert 4096 0 orig=2908.000 aa=2640.000 fused=2777.000 dev=2700.000 inline=2940.000 release=2852.000
+1 read 16000 1 orig=3779.355 aa=3278.323 fused=3395.063 dev=3555.423 inline=3821.566 release=3572.875
+1 write 16000 1 orig=1190.254 aa=1271.800 fused=460.386 dev=1232.156 inline=478.313 release=1270.942
+1 check 16000 1 orig=4144.000 aa=3551.000 fused=4177.000 dev=4233.000 inline=4083.000 release=3748.000
+1 convert 16000 1 orig=11019.000 aa=11478.000 fused=10430.000 dev=12125.000 inline=10079.000 release=11252.000
+2 read 4096 0 orig=511.659 aa=511.711 fused=515.673 dev=463.341 inline=485.270 release=520.442
+2 write 4096 0 orig=124.537 aa=124.224 fused=98.880 dev=126.248 inline=91.746 release=131.061
+2 check 4096 0 orig=1394.000 aa=1330.000 fused=1264.000 dev=1313.000 inline=1320.000 release=1261.000
+2 convert 4096 0 orig=2676.000 aa=2495.000 fused=2599.000 dev=2609.000 inline=2606.000 release=2446.000
+2 read 16000 1 orig=3982.552 aa=3782.199 fused=3690.024 dev=3831.717 inline=3861.903 release=3662.317
+2 write 16000 1 orig=1329.210 aa=1244.109 fused=473.464 dev=1214.362 inline=506.781 release=1249.576
+2 check 16000 1 orig=3390.000 aa=3430.000 fused=3325.000 dev=3605.000 inline=3752.000 release=4062.000
+2 convert 16000 1 orig=11887.000 aa=12429.000 fused=11320.000 dev=11941.000 inline=11164.000 release=11641.000
