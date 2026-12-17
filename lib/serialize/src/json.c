@@ -716,9 +716,8 @@ static cf_bool js_text_insitu(js_scan* s, const char* name, size_t nlen,
 static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* at) {
     const char* start = s->p;
     char        local[256];
-    char*       text = local;
+    char*       text     = local;
     char*       reserved = NULL;
-    cf_value    v;
     size_t      n;
 
 #if CF_WITH_INSITU

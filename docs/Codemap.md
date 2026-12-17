@@ -1890,24 +1890,24 @@
 - js_array 653-680
 - js_text_scalar 682-695
 - js_text_insitu 702-712
-- js_text 716-775
-- js_value 777-842
-- js_decode 844-890
-- json_decode 892-899
-- cfi_json_projection_probe 902-908
-- json5_decode 911-918
-- cfi_json_decode_insitu 921-932
-- struct js_enc 941-950
-- typedef js_enc_fits 953
-- js_indent 959-968
-- js_sep 970-978
-- js_name 980-985
-- js_enc_open 987-1007
-- js_enc_table 1009-1019
-- js_enc_array 1021-1023
-- js_enc_scalar 1025-1053
-- js_enc_end 1055-1074
-- json_encoder 1076-1093
+- js_text 716-774
+- js_value 776-841
+- js_decode 843-889
+- json_decode 891-898
+- cfi_json_projection_probe 901-907
+- json5_decode 910-917
+- cfi_json_decode_insitu 920-931
+- struct js_enc 940-949
+- typedef js_enc_fits 952
+- js_indent 958-967
+- js_sep 969-977
+- js_name 979-984
+- js_enc_open 986-1006
+- js_enc_table 1008-1018
+- js_enc_array 1020-1022
+- js_enc_scalar 1024-1052
+- js_enc_end 1054-1073
+- json_encoder 1075-1092
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`
