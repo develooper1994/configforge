@@ -131,9 +131,22 @@ typedef struct xml_scan {
     cf_loc        at;
 } xml_scan;
 
+/* Expat 2.9 replaced the location API; retain the old path for earlier headers. */
+#if ((XML_MAJOR_VERSION > 2) || ((XML_MAJOR_VERSION == 2) && (XML_MINOR_VERSION >= 9)))
+#define CF_EXPAT_BYTE_INDEX XML_GetCurrentByteIndex64
+#define CF_EXPAT_LINE XML_GetCurrentLineNumber64
+#define CF_EXPAT_COLUMN XML_GetCurrentColumnNumber64
+typedef int64_t xml_byte_index;
+#else
+#define CF_EXPAT_BYTE_INDEX XML_GetCurrentByteIndex
+#define CF_EXPAT_LINE XML_GetCurrentLineNumber
+#define CF_EXPAT_COLUMN XML_GetCurrentColumnNumber
+typedef XML_Index xml_byte_index;
+#endif
+
 /* Where expat is, in bytes from the input's start, or (size_t)-1. */
 static size_t xml_offset(XML_Parser parser) {
-    XML_Index at = XML_GetCurrentByteIndex(parser);
+    xml_byte_index at = CF_EXPAT_BYTE_INDEX(parser);
 
     return (at < 0) ? (size_t)-1 : (size_t)at;
 }
@@ -149,8 +162,8 @@ static void xml_fail(xml_scan* s, int reason, const char* message, const char* n
     cf_fmt(what, sizeof what, "%s%s%s%s", message, (name != NULL) ? " (" : "",
            (name != NULL) ? name : "", (name != NULL) ? ")" : "");
     cf_text_fail_at(s->err, CF_E_SOURCE, s->file,
-                    (unsigned int)XML_GetCurrentLineNumber(s->parser),
-                    (unsigned int)XML_GetCurrentColumnNumber(s->parser) + 1u,
+                    (unsigned int)CF_EXPAT_LINE(s->parser),
+                    (unsigned int)CF_EXPAT_COLUMN(s->parser) + 1u,
                     xml_offset(s->parser), reason, "%s", what);
     XML_StopParser(s->parser, XML_FALSE);
 }
@@ -450,14 +463,42 @@ static void XMLCALL xml_doctype(void* ctx, const XML_Char* name, const XML_Char*
              name);
 }
 
+/* XML 1.0 2.8: VersionNum ::= '1.' [0-9]+. Enforce it on Expat versions that
+   still deliver invalid version strings to this callback (#205). A text
+   declaration, which has no version, is left alone. */
+static void XMLCALL xml_decl(void* ctx, const XML_Char* version,
+                             const XML_Char* encoding, int standalone) {
+    xml_scan* s = (xml_scan*)ctx;
+    size_t    i;
+    cf_bool   ok = CF_FALSE;
+
+    (void)encoding;
+    (void)standalone;
+    if (version == NULL) {
+        return;
+    }
+    if (version[0] == '1' && version[1] == '.' && version[2] != '\0') {
+        ok = CF_TRUE;
+        for (i = 2; version[i] != '\0'; ++i) {
+            if (version[i] < '0' || version[i] > '9') {
+                ok = CF_FALSE;
+            }
+        }
+    }
+    if (!ok) {
+        xml_fail(s, CF_REASON_SYNTAX, "the XML declaration's version is not 1.<digits>",
+                 NULL);
+    }
+}
+
 /* ================================================================== *
  * The second pass: the events
  * ================================================================== */
 
 static void xml_here(xml_scan* s) {
     s->at.file = s->file;
-    s->at.line = (unsigned int)XML_GetCurrentLineNumber(s->parser);
-    s->at.col  = (unsigned int)XML_GetCurrentColumnNumber(s->parser) + 1u;
+    s->at.line = (unsigned int)CF_EXPAT_LINE(s->parser);
+    s->at.col  = (unsigned int)CF_EXPAT_COLUMN(s->parser) + 1u;
 }
 
 static void xml_sink_failed(xml_scan* s, const char* name) {
@@ -627,8 +668,8 @@ static cf_bool xml_run(xml_scan* s, const cf_blob* in) {
         }
         s->failed = CF_TRUE;
         cf_text_fail_at(s->err, CF_E_SOURCE, s->file,
-                        (unsigned int)XML_GetCurrentLineNumber(s->parser),
-                        (unsigned int)XML_GetCurrentColumnNumber(s->parser) + 1u,
+                        (unsigned int)CF_EXPAT_LINE(s->parser),
+                        (unsigned int)CF_EXPAT_COLUMN(s->parser) + 1u,
                         xml_offset(s->parser), reason, "%s", XML_ErrorString(code));
     }
     return s->failed ? CF_FALSE : CF_TRUE;
@@ -664,6 +705,7 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     XML_SetElementHandler(first, xml_scan_start, xml_scan_end);
     XML_SetCharacterDataHandler(first, xml_scan_text);
     XML_SetStartDoctypeDeclHandler(first, xml_doctype);
+    XML_SetXmlDeclHandler(first, xml_decl);
     ok = xml_run(&s, in);
 
     if (ok && s.nflags == 0) {

@@ -31,6 +31,9 @@ def on_files(files: Files, config: MkDocsConfig) -> Files:
         "SECURITY.md",
         "CODE_OF_CONDUCT.md",
         "LICENSE",
+        "lib/config/README.md",
+        "lib/config/docs/ImageFormat.md",
+        "lib/serialize/README.md",
     ):
         result.append(File(name, root, config.site_dir, config.use_directory_urls))
     return result

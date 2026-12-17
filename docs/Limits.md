@@ -143,6 +143,13 @@ sink of a program's own that has no `reserve_text` (the member of
 255 bytes, and a longer string is refused (a long string needs sink text storage), not cut. It is
 not `CF_MESSAGE_MAX`, which bounds an error's message.
 
+The TOML reader reports `malformed number: too many digits` when its
+decimal numeric text buffer fills. It budgets 39 characters with
+`CF_WITH_REAL` or 28 without it. Signs, decimal points and exponent markers
+count; digit separators do not. Binary, octal and hexadecimal integers
+do not use this buffer; their values must fit in signed 64 bits. Syntax errors
+and values outside the supported numeric range have separate diagnostics.
+
 Every text reader reports a position as a line and a column of
 `unsigned int` (`cf_loc`, in `cf_error.h`), so on a document of more
 than 4,294,967,295 lines, or a line of that many bytes, a reported

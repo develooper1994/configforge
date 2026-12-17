@@ -1,0 +1,48 @@
+#include <configforge/configforge.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+static char keys[512][CF_KEY_MAX];
+static unsigned rng;
+static unsigned step(void) { rng = rng * 1664525u + 1013904223u; return rng; }
+int main(int argc, char **argv) {
+  unsigned depth, n, reps, width, i, j, k, rep, mask;
+  cf_builder *b;
+  cf_config *c;
+  cf_error err=CF_ERROR_INIT;
+  clock_t start, stop;
+  unsigned long digest = 0;
+  if(argc!=6) return 2;
+  depth=(unsigned)atoi(argv[1]); n=(unsigned)atoi(argv[2]); reps=(unsigned)atoi(argv[3]);
+  rng=(unsigned)strtoul(argv[4],NULL,10); width=(unsigned)atoi(argv[5]); mask=step()&0xfffffu;
+  if(!depth || !n || n>512 || (depth-1)*(width+1)+8>=CF_KEY_MAX) return 2;
+  for(i=0;i<n;++i) {
+    char *p=keys[i];
+    for(j=1;j<depth;++j) {
+      for(k=0;k<width;++k) *p++=(char)('a'+((step()>>24)%26));
+      *p++='.';
+    }
+    sprintf(p,"x%06x",i^mask);
+  }
+  start=clock();
+  for(rep=0;rep<reps;++rep) {
+    b=cf_build(NULL);
+    if(!b) return 3;
+    for(i=0;i<n;++i) if(!cf_builder_int(b,keys[i],(cf_i64)i,0,511,0)) return 4;
+    cf_builder_abort(b);
+  }
+  stop=clock();
+  b=cf_build(NULL);
+  for(i=0;i<n;++i) if(!cf_builder_int(b,keys[i],(cf_i64)i,0,511,0)) return 5;
+  c=cf_builder_create(b,&err);
+  if(!c) {fprintf(stderr,"%s\n",err.message);return 6;}
+  for(i=0;i<n;++i){
+    cf_i64 v=cf_get_int(c,keys[i],-1);
+    if(v!=(cf_i64)i) return 7;
+    digest=digest*33+(unsigned long)v;
+  }
+  cf_config_free(c);
+  printf("%lu %.9f\n",digest,(double)(stop-start)/CLOCKS_PER_SEC);
+  return 0;
+}

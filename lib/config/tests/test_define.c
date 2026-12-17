@@ -349,10 +349,37 @@ static void test_null_text_is_empty(void) {
     check(a == b, "a NULL type steps as an empty one");
 }
 
+static void test_dotted_list_ownership(cf_arena* ar) {
+    cf_defset ds;
+    cf_error  err = CF_ERROR_INIT;
+    cf_def    list;
+
+    cf_defset_init(&ds, ar, 8);
+    cf_def_init(&list, CF_TYPE_TEXT, "north.region.team.items");
+    list.list_mode = CF_LIST_REPLACE;
+    check(cf_define(&ds, &list, &err), "deep list definition");
+    check(ds.index_cap != 0, "definition index available");
+    check(!cf_def_int(&ds, "north.region.team.items.more.leaf", 0, 0, 10, 0, &err),
+          "deep list rejects a descendant");
+    has(err.message, "a list owns", "the deeper prefix is located");
+    check(!cf_define(&ds, &list, &err), "the exact deep key is rejected first");
+    has(err.message, "twice", "duplicate diagnostic is unchanged");
+    check(cf_def_int(&ds, "north.region.team.items-other.leaf", 0, 0, 10, 0, &err),
+          "similar spelling is not a descendant");
+    check(cf_def_int(&ds, "north.region.other.items.name", 0, 0, 10, 0, &err),
+          "ordinary deep definition passes");
+    cf_def_init(&list, CF_TYPE_TEXT, "north.region.other.items");
+    list.list_mode = CF_LIST_REPLACE;
+    check(!cf_define(&ds, &list, &err),
+          "new list cannot displace an existing descendant");
+    has(err.message, "a list owns", "old descendant diagnostic is unchanged");
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
     test_self_consistency(ar);
+    test_dotted_list_ownership(ar);
     test_lookup_and_nearest(ar);
     test_definition_decides_the_type(ar);
     test_range_rejection_is_strict(ar);

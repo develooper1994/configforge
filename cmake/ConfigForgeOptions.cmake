@@ -240,28 +240,36 @@ function(configforge_generate_options tgt)
            "\n#ifndef CF_FORCE_PORTABLE\n#define CF_FORCE_PORTABLE 1\n#endif")
   endif()
 
-  set(gen "${CMAKE_BINARY_DIR}/generated/configforge")
+  set(gen_root "${CMAKE_BINARY_DIR}/generated")
+  if(DEFINED CF_GENERATED_DIR)
+    set(gen_root "${CF_GENERATED_DIR}")
+  endif()
+  set(gen "${gen_root}/configforge")
   configure_file("${CF_REPO_ROOT}/cmake/templates/cf_build_options.h.in"
                  "${gen}/cf_build_options.h" @ONLY)
 
   # Ahead of the source include directory, so the generated file wins
   # inside this build; consumers get the installed copy, which is this
   # one.
-  target_include_directories(
-    ${tgt} BEFORE PUBLIC $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/generated>)
+  target_include_directories(${tgt} BEFORE
+                             PUBLIC $<BUILD_INTERFACE:${gen_root}>)
 endfunction()
 
 # Turn the CF_WITH_* options into compile definitions on a target.
 #
 # ~~~
-# configforge_apply_options(<target>)
+# configforge_apply_options(<target> [PUBLIC|PRIVATE])
 # ~~~
 function(configforge_apply_options tgt)
+  set(scope PUBLIC)
+  if(ARGC GREATER 1)
+    set(scope "${ARGV1}")
+  endif()
   foreach(f ${CF_FEATURES})
     if(CF_WITH_${f})
-      target_compile_definitions(${tgt} PUBLIC CF_WITH_${f}=1)
+      target_compile_definitions(${tgt} ${scope} CF_WITH_${f}=1)
     else()
-      target_compile_definitions(${tgt} PUBLIC CF_WITH_${f}=0)
+      target_compile_definitions(${tgt} ${scope} CF_WITH_${f}=0)
     endif()
   endforeach()
   foreach(
@@ -271,16 +279,16 @@ function(configforge_apply_options tgt)
     CF_PATH_MAX
     CF_MAX_DEPTH
     CF_STREAM_WINDOW)
-    target_compile_definitions(${tgt} PUBLIC ${lim}=${${lim}})
+    target_compile_definitions(${tgt} ${scope} ${lim}=${${lim}})
   endforeach()
 
   if(CF_SINGLE_THREADED)
-    target_compile_definitions(${tgt} PUBLIC CF_SINGLE_THREADED=1)
+    target_compile_definitions(${tgt} ${scope} CF_SINGLE_THREADED=1)
   endif()
   if(CF_FORCE_PORTABLE)
-    target_compile_definitions(${tgt} PUBLIC CF_FORCE_PORTABLE=1)
+    target_compile_definitions(${tgt} ${scope} CF_FORCE_PORTABLE=1)
   endif()
   if(CF_FIXED_LIMITS)
-    target_compile_definitions(${tgt} PUBLIC CF_FIXED_LIMITS=1)
+    target_compile_definitions(${tgt} ${scope} CF_FIXED_LIMITS=1)
   endif()
 endfunction()

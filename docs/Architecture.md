@@ -3,6 +3,9 @@
 The shape of the thing, the rules that keep it that shape, and how to
 add to it without breaking either.
 
+For a quick ownership, CMake target and test index, see the
+[component map](Components.md).
+
 Read `docs/Conventions.md` next: this document is the structure, that one
 is the house style.
 
@@ -69,11 +72,11 @@ depends on (`cf_component(<name> DEPENDS ...)` in its `CMakeLists.txt`,
 `cmake/ConfigForgeComponent.cmake`) and holds the serialization library to
 a list of what it may include (`cmake/ConfigForgeSerialize.cmake`).
 
-Each component is also a project of its own: `cmake -S lib/<c> -B <dir>`
-builds it as a static library `cf_<c>`, with the components its
-declaration names, and runs its tests, which is how a component is taken
-out by a copy. `verify.cmake -DEXTRA=components` and CI's `components` job
-do that for every component. A unit test is in the lowest component, in
+Each component has a standalone build entry point:
+`cmake -S lib/<c> -B <dir>`. Most produce a static library `cf_<c>`
+with their declared dependencies. See each component's README for its
+targets, options and tests. `verify.cmake -DEXTRA=components` and CI's
+`components` job exercise those entry points. A unit test is in the lowest component, in
 the order port, numeric, base, text, platform, serialize, config, cxx, that holds
 every `configforge/` header it includes; a C++ test is cxx's.
 

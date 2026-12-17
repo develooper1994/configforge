@@ -47,13 +47,18 @@ if(CF_PLATFORM STREQUAL "none")
   endforeach()
 endif()
 
-# A target with no C library says so to every part that would call it.
+# These switches affect the implementation. The platform selection
+# above also affects the public header, and stays PUBLIC.
+set(cf_runtime_scope PUBLIC)
+if(CF_SERIALIZE_PROJECT)
+  set(cf_runtime_scope PRIVATE)
+endif()
 foreach(t ${CF_TARGETS})
   if(CF_NO_STDIO)
-    target_compile_definitions(${t} PUBLIC CF_NO_STDIO=1)
+    target_compile_definitions(${t} ${cf_runtime_scope} CF_NO_STDIO=1)
   endif()
   if(CF_NO_STDLIB)
-    target_compile_definitions(${t} PUBLIC CF_NO_STDLIB=1)
+    target_compile_definitions(${t} ${cf_runtime_scope} CF_NO_STDLIB=1)
   endif()
 endforeach()
 
@@ -85,7 +90,9 @@ endif()
 # Winsock, for cf_serve_report's descriptor functions in win32.c (C-10c-m).
 # A property rather than target_link_libraries, as for kqueue above; in the
 # interface too, so that a static library's consumer links it.
-if(WIN32 AND NOT CF_PLATFORM STREQUAL "none")
+if(WIN32
+   AND NOT CF_PLATFORM STREQUAL "none"
+   AND NOT CF_SERIALIZE_PROJECT)
   set_property(
     TARGET ${CF_FULL_TARGET}
     APPEND

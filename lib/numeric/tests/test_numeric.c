@@ -126,6 +126,73 @@ static void test_f64_parse(void) {
     check(!cf_text_to_f64("1,5", 3, &d, NULL), "reject comma separator");
 }
 
+/* Exact binary64 results (P-7): the twelve
+   real tokens of the benchmark's numbers-edge document (bench/bench.c,
+   edge_tok), then mantissas of 17 digits at exponents from -330 to 307
+   and values a half unit from a neighbour, so that a change to how the
+   exact path builds its powers of ten cannot change a result unseen. The
+   words are Python's float() of the same text, the high 32 bits first.
+   As in the numeric implementation, binary64 and cf_u64 use the same
+   byte order on supported targets. */
+static void test_f64_exact_bits(void) {
+    static const struct {
+        const char*   text;
+        unsigned long hi, lo;
+    } cases[] = {
+        {"1.2345678901234567", 0x3FF3C0CAUL, 0x428C59FBUL},
+        {"3.1415926535897931", 0x400921FBUL, 0x54442D18UL},
+        {"2.7182818284590451", 0x4005BF0AUL, 0x8B145769UL},
+        {"1.7976931348623157e308", 0x7FEFFFFFUL, 0xFFFFFFFFUL},
+        {"-1.7976931348623157e308", 0xFFEFFFFFUL, 0xFFFFFFFFUL},
+        {"2.2250738585072014e-308", 0x00100000UL, 0x00000000UL},
+        {"4.9406564584124654e-324", 0x00000000UL, 0x00000001UL},
+        {"1e-320", 0x00000000UL, 0x000007E8UL},
+        {"5e-324", 0x00000000UL, 0x00000001UL},
+        {"1e22", 0x4480F0CFUL, 0x064DD592UL},
+        {"1.0e-5", 0x3EE4F8B5UL, 0x88E368F1UL},
+        {"0.1", 0x3FB99999UL, 0x9999999AUL},
+        {"66900062392749367e-330", 0x00000003UL, 0x27170AAFUL},
+        {"16958807592969296e-310", 0x02F15467UL, 0x44DB1063UL},
+        {"23565570606665771e-300", 0x050C08AFUL, 0x1556F6A6UL},
+        {"93988602439977464e-200", 0x19EFF30BUL, 0x0BB505F6UL},
+        {"40941268702351093e-123", 0x29D809BFUL, 0x7EC64A5EUL},
+        {"22386299295650008e-45", 0x39FC60C4UL, 0xFBEECA06UL},
+        {"70264960030369626e-23", 0x3EA793B6UL, 0xCFC33130UL},
+        {"44683192655088527e23", 0x482A432DUL, 0xF99362B7UL},
+        {"89414276405131225e45", 0x4CCBD242UL, 0x0DDD0831UL},
+        {"18518721562561062e123", 0x5CD8E19CUL, 0x93B6E8A1UL},
+        {"91490466757711023e200", 0x6CFA8A35UL, 0x8C28A08CUL},
+        {"94018706989938357e290", 0x7FAAC704UL, 0xC61AEF04UL},
+        {"18915260960214441e280", 0x7D7282ABUL, 0xC2DE944FUL},
+        {"94385411081503951e291", 0x7FE0CD18UL, 0xE0E53E52UL},
+        {"2.4703282292062328e-324", 0x00000000UL, 0x00000001UL},
+        {"7.4109846876186982e-324", 0x00000000UL, 0x00000002UL},
+        {"1.0000000000000002e308", 0x7FE1CCF3UL, 0x85EBC8A1UL},
+        {"9.9999999999999981e-303", 0x013B6E3DUL, 0x22865633UL},
+        {"123456789012345678901234567890e-350", 0x00000000UL, 0x000000FAUL},
+    };
+    size_t i;
+
+    if (sizeof(double) != sizeof(cf_u64)) {
+        check(0, "binary64 bit comparison requires matching widths");
+        return;
+    }
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        double d    = 0.0;
+        cf_u64 bits = 0, want;
+
+        want = ((cf_u64)cases[i].hi << 32) | (cf_u64)cases[i].lo;
+        check(cf_text_to_f64(cases[i].text, strlen(cases[i].text), &d, NULL),
+              cases[i].text);
+        (void)memcpy(&bits, &d, sizeof bits);
+        if (bits != want) {
+            printf("  %s: got %08lx%08lx\n", cases[i].text, (unsigned long)(bits >> 32),
+                   (unsigned long)(bits & 0xFFFFFFFFUL));
+        }
+        check(bits == want, cases[i].text);
+    }
+}
+
 /* The rounding carry has to travel past the last digit, not just be
    handled at the first. The original code only fixed index zero, which
    is correct for a one-digit result and silently wrong for "1:" - found
@@ -560,6 +627,7 @@ int main(int argc, char** argv) {
 #if CF_WITH_REAL
     test_f64_format();
     test_f64_parse();
+    test_f64_exact_bits();
     test_f64_carry();
     test_f64_roundtrip();
     test_f64_rejects_nonfinite();

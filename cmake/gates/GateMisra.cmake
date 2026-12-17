@@ -205,13 +205,38 @@ if(NOT version STREQUAL ""
 endif()
 
 if(NOT DEFINED OUTPUT)
+  find_program(MISRA_PYTHON NAMES python3 python)
+  if(NOT MISRA_PYTHON)
+    message(
+      FATAL_ERROR "gate.misra: Python is required to prepare the MISRA addon")
+  endif()
+  execute_process(
+    COMMAND "${MISRA_PYTHON}" "${SRC}/scripts/check/misra_ctu.py"
+            "${CPPCHECK_EXE}" "${BIN}/misra-addon"
+    OUTPUT_VARIABLE misra_addon
+    ERROR_VARIABLE addon_error
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE addon_rc)
+  if(NOT addon_rc EQUAL 0 OR NOT EXISTS "${misra_addon}")
+    message(
+      FATAL_ERROR
+        "gate.misra: cannot prepare the Rule 5.9 addon: ${addon_error}")
+  endif()
+
+  execute_process(
+    COMMAND "${MISRA_PYTHON}" "${SRC}/tests/misra/ctu.py" "${CPPCHECK_EXE}"
+            "${misra_addon}" "${BIN}/misra-ctu-controls" RESULT_VARIABLE ctu_rc)
+  if(NOT ctu_rc EQUAL 0)
+    message(FATAL_ERROR "gate.misra: Rule 5.9 translation-unit controls failed")
+  endif()
+
   # The addon must have run: a file that violates 15.1 must be reported.
   set(canary_dir "${BIN}/misra-canary")
   file(MAKE_DIRECTORY "${canary_dir}")
   file(WRITE "${canary_dir}/canary.c"
        "int main(void)\n{\n  goto x;\nx:\n  return 0;\n}\n")
   execute_process(
-    COMMAND "${CPPCHECK_EXE}" --enable=style --addon=misra --quiet
+    COMMAND "${CPPCHECK_EXE}" --enable=style "--addon=${misra_addon}" --quiet
             "--template={file}:{line}:{column}: {id}" canary.c
     WORKING_DIRECTORY "${canary_dir}"
     OUTPUT_VARIABLE canary_out
@@ -243,7 +268,7 @@ if(NOT DEFINED OUTPUT)
     COMMAND
       "${CPPCHECK_EXE}" "--project=${BIN}/compile_commands.json"
       "--file-filter=*/lib/*/src/*" --std=c89 ${defines} --enable=style
-      --addon=misra "--cppcheck-build-dir=${cache}" -j ${cores}
+      "--addon=${misra_addon}" "--cppcheck-build-dir=${cache}" -j ${cores}
       "--template={file}:{line}:{column}: {id}" --suppress=missingIncludeSystem
       --suppress=unusedFunction --quiet ${MISRA_CPPCHECK_EXTRA}
     WORKING_DIRECTORY "${SRC}"

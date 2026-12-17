@@ -186,6 +186,19 @@ if(CF_BUILD_BENCH AND TARGET configforge_doctor)
   add_subdirectory(bench)
 endif()
 
+# A private comparison runner, deliberately absent from production packages.
+option(CF_BUILD_JSON_MODE_PILOT "Build the four strict-JSON bench modes" OFF)
+if(CF_BUILD_JSON_MODE_PILOT)
+  if(BUILD_SHARED_LIBS OR NOT CF_WITH_JSON)
+    message(
+      FATAL_ERROR
+        "The JSON mode pilot requires static libraries and CF_WITH_JSON")
+  endif()
+  target_compile_definitions(configforge_serialize
+                             PRIVATE CF_PROJECTION_PILOT=1)
+  add_subdirectory(bench/json_modes)
+endif()
+
 cf_cversion_write()
 configforge_add_gates(configforge)
 configforge_add_consumer_gates()
