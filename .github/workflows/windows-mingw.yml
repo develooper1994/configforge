@@ -67,6 +67,7 @@ jobs:
       - name: Stage and verify the optional MinGW package
         run: |
           set -euo pipefail
+          trap 'printf "::error::MinGW packaging failed at line %s (exit %s): %s\n" "$LINENO" "$?" "$BASH_COMMAND"' ERR
           stage="$PWD/stage-mingw"
           cmake --install build-mingw --prefix "$stage"
           test -f "$stage/bin/configforge.exe"
@@ -86,8 +87,8 @@ jobs:
             "$MINGW_PREFIX/bin/strip" --strip-unneeded "$stage/bin/$tool.exe"
             pe_sections "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.sections"
             imports "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.imports"
-            cmp "$PWD/mingw-smoke/$tool.sections.before" "$PWD/mingw-smoke/$tool.sections"
-            cmp "$PWD/mingw-smoke/$tool.imports.before" "$PWD/mingw-smoke/$tool.imports"
+            cmake -E compare_files "$PWD/mingw-smoke/$tool.sections.before" "$PWD/mingw-smoke/$tool.sections"
+            cmake -E compare_files "$PWD/mingw-smoke/$tool.imports.before" "$PWD/mingw-smoke/$tool.imports"
             if grep -Eiq '(msys-2\.0|libgcc_s_seh-1|libstdc\+\+-6|libwinpthread-1)\.dll' "$PWD/mingw-smoke/$tool.imports"; then
               echo "$tool has an unbundled MinGW/MSYS runtime DLL" >&2
               exit 1
