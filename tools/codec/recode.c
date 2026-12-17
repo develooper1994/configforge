@@ -13,10 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
+#include "codec_output.h"
 
 static int rc_usage(void) {
     fputs("codec: recode <file> --from <encoding> [--out <file>]\n"
@@ -118,38 +115,6 @@ static int rc_utf32(const char* path) {
     return 1;
 }
 
-/* `data` to `path`, or to standard output (binary) when `path` is NULL. */
-static int rc_write(const char* path, const char* data, size_t n) {
-    FILE*   f = stdout;
-    cf_bool ok;
-
-    if (path != NULL) {
-        f = fopen(path, "wb");
-        if (f == NULL) {
-            fprintf(stderr, "codec: cannot write %s\n", path);
-            return 2;
-        }
-    } else {
-#ifdef _WIN32
-        (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    }
-    ok = (n == 0 || fwrite(data, 1, n, f) == n) ? CF_TRUE : CF_FALSE;
-    if (path != NULL) {
-        if (fclose(f) != 0) {
-            ok = CF_FALSE;
-        }
-    } else if (fflush(f) != 0) {
-        ok = CF_FALSE;
-    }
-    if (!ok) {
-        fprintf(stderr, "codec: cannot write %s\n",
-                (path != NULL) ? path : "standard output");
-        return 2;
-    }
-    return 0;
-}
-
 /* `--check`: exit 0 on standard output when UTF-8, else 1 on standard
    error. */
 static int rc_check(const char* path, const cf_blob* blob) {
@@ -200,7 +165,7 @@ static int rc_recode(const char* path, const cf_blob* blob, size_t skip, unsigne
         rc_refuse(path, enc, blob->p + skip, n, bad);
         rc = 1;
     } else {
-        rc = rc_write(out, buf, wrote);
+        rc = codec_write_bytes(out, buf, wrote, CODEC_KEEP_PARTIAL);
     }
     free(buf);
     return rc;
