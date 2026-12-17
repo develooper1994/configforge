@@ -1,24 +1,25 @@
-# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
-tool|x86_64|GNU 15.2.0|MinSizeRel|16e1d35|2026-12-11
-base|default|314979
+# Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
+tool|x86_64|GNU 15.2.0|MinSizeRel|93cd5b6|2026-12-13
+base|default|316771
 off|CF_WITH_INI|5781
-off|CF_WITH_JSON|16557
-off|CF_WITH_TOML|16092
+off|CF_WITH_JSON|16588
+# TOML only: hosted 49a3542, 2026-12-15; see size-history/2.1.0-toml.md.
+off|CF_WITH_TOML|21517
 off|CF_WITH_PROPERTIES|1862
-off|CF_WITH_CBOR|8576
+off|CF_WITH_CBOR|8617
 off|CF_WITH_TLV|12276
-off|CF_WITH_YAML|24729
+off|CF_WITH_YAML|26228
 off|CF_WITH_DIR|3594
 off|CF_WITH_DOTENV|1533
-off|CF_WITH_EMIT|13144
+off|CF_WITH_EMIT|13178
 off|CF_WITH_IMAGE|5005
 off|CF_WITH_REPORT|10986
-off|CF_WITH_REAL|8718
-all|parts|253538
-profile|full|324018
-profile|default|314979
-profile|minimal|268299
-profile|misra|267958
-profile|embedded-json|205546
-profile|embedded-cbor|197574
-profile|server|320884
+off|CF_WITH_REAL|8747
+all|parts|255267
+profile|full|325810
+profile|default|316771
+profile|minimal|270020
+profile|misra|269679
+profile|embedded-json|205767
+profile|embedded-cbor|197838
+profile|server|322676

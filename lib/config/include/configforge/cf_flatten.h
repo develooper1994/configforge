@@ -134,6 +134,10 @@ CF_API size_t cf_decode_budget(size_t n);
    D-82 counts them; 0 is no bound. */
 CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
 
+/* The internal ConfigForge reader adjusts TOML replay precedence. */
+cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
+                         const cf_doc_sink* sink, cf_error* err, cf_arena* scratch);
+
 /* `blob` through `codec` into the flattener's key space, bounded by
    cf_decode_budget(blob->n) unless a budget is set already. False
    with `err` set: the codec's reason, or, when the budget refused a

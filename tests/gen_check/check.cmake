@@ -251,4 +251,36 @@ if(EXISTS "${structural_report}")
   message(FATAL_ERROR "a structural failure wrote an incomplete report")
 endif()
 
+# Two files set one key: the later file wins, and the report names that
+# file as the source of its candidate, not the first file it was given.
+# Each argument has a rank of its own, as cf_builder_app_files does it
+# (docs/plan/C-change-2.md: two sources at one rank are named alike).
+file(WRITE "${WORK}/first.toml" "[server]\nport = 8081\n")
+file(WRITE "${WORK}/second.toml" "[server]\nport = 8082\n")
+gen_run(origin 0 --schema "${SCHEMA}" --report - "${WORK}/first.toml" "${WORK}/second.toml")
+expect_ref(origin_value "${gen_out}" server.port "\"value\": 8082")
+expect_ref(origin_selected "${gen_out}" server.port
+           "\"selected\": [{] \"source\": \"[^\"]*second.toml\"")
+expect_ref(origin_at "${gen_out}" server.port "\"source\": \"[^\"]*second.toml\"[^\n]*second.toml:2")
+expect_ref(origin_overridden "${gen_out}" server.port
+           "\"source\": \"[^\"]*first.toml\"[^\n]*first.toml:2")
+gen_run(origin_swapped 0 --schema "${SCHEMA}" --report - "${WORK}/second.toml" "${WORK}/first.toml")
+expect_ref(origin_swapped_value "${gen_out}" server.port "\"value\": 8081")
+expect_ref(origin_swapped_selected "${gen_out}" server.port
+           "\"selected\": [{] \"source\": \"[^\"]*first.toml\"")
+# Sixteen files, the most the builder takes: the last still wins and is
+# named; a seventeenth is refused as before.
+set(many "")
+foreach(k RANGE 1 17)
+  file(WRITE "${WORK}/many${k}.toml" "[server]\nport = 80${k}\n")
+  if(k LESS 17)
+    list(APPEND many "${WORK}/many${k}.toml")
+  endif()
+endforeach()
+gen_run(origin_sixteen 0 --schema "${SCHEMA}" --report - ${many})
+expect_ref(origin_sixteen_value "${gen_out}" server.port "\"value\": 8016")
+expect_ref(origin_sixteen_selected "${gen_out}" server.port
+           "\"selected\": [{] \"source\": \"[^\"]*many16.toml\"")
+gen_run(origin_seventeen 1 --schema "${SCHEMA}" ${many} "${WORK}/many17.toml")
+
 file(REMOVE_RECURSE "${WORK}")
