@@ -1100,3 +1100,44 @@ JSON or TOML; a dictionary benchmark on configuration files; a current
 (2025 or 2026) size table for Ion 1.1 or Packed CBOR; Fastly's or
 Akamai's position on dictionary transport; ion-c's licence and Ion 1.1
 support from the pages I read.
+
+### 8.6 Measured on this repository's own files (Y-48)
+
+Source and corpus: `d9dbfdff061b3e23166e75f48db4b498fd13ee72`, 119 tracked
+files, 204,744 bytes. Corpus SHA-256:
+`d24528514e4868d4c3df61e2414e692b23eade5712fe6a5f14168438c5de36f6`.
+Linux x86-64, AMD EPYC 9V74, GCC 14.2.0 Release, zstd 1.5.7,
+zlib 1.4, 2026-12-15. The codec was built with CBOR and XML enabled.
+The table is a byte count, not a timing result:
+
+```sh
+python3 scripts/bench/compress_sizes.py --codec build/tools/bin/configforge-codec
+```
+
+| Class | Files | text | gzip -9 | zstd 3 | zstd 19 | zstd 19 + dict | CBOR | CBOR + zstd 3 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| under 128 | 50 | 1,811 (100.0%) | 2,630 (145.2%) | 2,383 (131.6%) | 2,316 (127.9%) | 2,322 (128.2%) | 748 (59.2%), 32 of 50 files | 1,164 (92.2%), 32 of 50 files |
+| (CBOR: the same 32 files) | 32 | 1,263 (100.0%) | 1,771 (140.2%) | 1,630 (129.1%) | 1,570 (124.3%) | 1,531 (121.2%) |  |  |
+| 128 to 1,023 | 35 | 18,066 (100.0%) | 8,663 (48.0%) | 8,849 (49.0%) | 8,617 (47.7%) | 6,720 (37.2%) | 10,996 (68.4%), 30 of 35 files | 6,821 (42.4%), 30 of 35 files |
+| (CBOR: the same 30 files) | 30 | 16,072 (100.0%) | 8,002 (49.8%) | 8,183 (50.9%) | 7,970 (49.6%) | 6,164 (38.4%) |  |  |
+| 1,024 to 8,191 | 29 | 74,681 (100.0%) | 26,317 (35.2%) | 27,790 (37.2%) | 26,428 (35.4%) | 22,221 (29.8%) | 45,781 (64.8%), 26 of 29 files | 20,305 (28.7%), 26 of 29 files |
+| (CBOR: the same 26 files) | 26 | 70,634 (100.0%) | 24,556 (34.8%) | 25,899 (36.7%) | 24,645 (34.9%) | 20,593 (29.2%) |  |  |
+| 8,192 and more | 5 | 110,186 (100.0%) | 29,559 (26.8%) | 31,699 (28.8%) | 28,500 (25.9%) | 27,521 (25.0%) | 76,069 (69.0%), 5 of 5 files | 24,308 (22.1%), 5 of 5 files |
+| all | 119 | 204,744 (100.0%) | 67,169 (32.8%) | 70,721 (34.5%) | 65,861 (32.2%) | 58,784 (28.7%) | 133,594 (67.4%), 93 of 119 files | 52,598 (26.5%), 93 of 119 files |
+| (CBOR: the same 93 files) | 93 | 198,155 (100.0%) | 63,888 (32.2%) | 67,411 (34.0%) | 62,685 (31.6%) | 55,809 (28.2%) |  |  |
+
+All five dictionary-training folds succeeded. Identical bytes under a
+different pathname are excluded from the training side of each fold. The
+table counts each compressed file, **not** the dictionaries required to
+decode it. A 4 KiB dictionary held or shipped with a small collection can
+outweigh the per-file savings.
+
+Gzip and zstd grew the under-128-byte group and shrank all three larger
+groups. At level 19, a dictionary reduced the total from 65,861 to 58,784
+bytes before dictionary overhead, but did not shrink the smallest group
+as a whole. Strict CBOR conversion succeeded for 93 of 119 files. On
+those same 93 files, CBOR with zstd 3 was 52,598 bytes versus 67,411
+bytes for zstd 3 on the original texts. That comparison measures the
+size of an alternate representation, not byte-for-byte recoverability
+of the source: CBOR does not preserve comments or presentation. Neither
+the rejected files nor the dictionary overhead count as zero bytes.

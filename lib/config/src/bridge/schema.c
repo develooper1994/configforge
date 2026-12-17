@@ -316,9 +316,13 @@ static cf_bool sn_among(const snode* s, const char* const* names) {
 /* Every keyword of a schema is one this reader knows, or the schema is
    refused: by name, at its place. */
 static cf_bool sw_known(const swalk* w, const snode* s, const char* const* known) {
-    const snode*             c;
-    static const char* const ann[] = {"description", "title",    "$comment", "examples",
-                                      "format",      "readOnly", NULL};
+    const snode* c;
+    /* "markdownDescription" is what `gen hover` writes (D-219): its file
+       read back is the contract it came from. */
+    static const char* const ann[] = {"description", "markdownDescription",
+                                      "title",       "$comment",
+                                      "examples",    "format",
+                                      "readOnly",    NULL};
     for (c = s->first; c != NULL; c = c->next) {
         if (!sn_among(c, known) && !sn_among(c, ann)) {
             return sw_fail(
