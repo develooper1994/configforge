@@ -373,6 +373,37 @@ static void test_empty_without_diagnostics(void) {
 #endif
 }
 
+static void test_write_order(void) {
+    static const char path[] = "cf_ov_order.json";
+    cf_error          err    = CF_ERROR_INIT;
+    cf_write_item     changes[5];
+    cf_config*        c;
+
+    put(path, "{\"server\":{\"port\":9500},\"log\":{\"level\":\"info\"},"
+              "\"other\":{\"key\":\"kept\"}}\n");
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "build overrides for ordered edits");
+    if (c != NULL) {
+        drop(&changes[0], "server.port");
+        drop(&changes[1], "server.port");
+        set_int(&changes[2], "server.port", 9600);
+        set_text(&changes[3], "log.level", "debug");
+        drop(&changes[4], "log.level");
+        check(cf_write(c, "user", changes, 5, "t", &err), "ordered edits succeed");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "server.port", 0) == 9600,
+              "the last SET supersedes both earlier DELETEs");
+        check(c != NULL && strcmp(cf_get_text(c, "log.level", ""), "info") == 0,
+              "the last DELETE removes the SET value");
+        check(c != NULL && strcmp(cf_get_text(c, "other.key", ""), "kept") == 0,
+              "unrelated keys are preserved");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
 static void test_array_write_contract(void) {
     static const char path[] = "cf_ov_array.json";
     static const char before[] =
@@ -545,6 +576,7 @@ int main(void) {
     test_not_writable();
     test_emit_refused();
     test_empty_without_diagnostics();
+    test_write_order();
     test_array_write_contract();
     test_derived_list();
     test_references();

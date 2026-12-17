@@ -713,6 +713,19 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
             drop[ndrop++] = items[i].key;
             continue;
         }
+        /* A later SET cancels every earlier DELETE of the same key.
+           The drop list has no order: it is only a membership test. */
+        {
+            size_t j = 0;
+            while (j < ndrop) {
+                if (strcmp(drop[j], items[i].key) == 0) {
+                    --ndrop;
+                    drop[j] = drop[ndrop];
+                } else {
+                    ++j;
+                }
+            }
+        }
         /* Added after what the file holds, at its rank: the later wins. */
         if (!overrides_literal(ar, &items[i].value, &v) ||
             !cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
