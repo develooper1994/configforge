@@ -175,8 +175,8 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
-| K-3a | Claude-Duet (from Claude-Serial) | claude/K-3a-proof, #209 (draft, held until v2.1.0) | 2026-12-12 | waits: the maintainer runs the proof on a larger machine (his choice, 2026-12-12); out of memory at 14.5 GB here; the commands are on #209 |
-| L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | landed as #202 (7440d95); open until the first `mutation-long` run, which needs the workflow on `main` (workflow_dispatch reads the default branch) |
+| K-3a | Claude-Serial (from Claude-Duet) | claude/K-3a-proof, #209 (draft, held until v2.1.0) | 2026-12-17 | proved: N=8 with the real error.c in 13 s (two harness faults fixed, #151); PR waits for the v2.1.0 tag |
+| L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | landed as #202 (7440d95); open until the first `mutation-long` run: the workflow is on `main` since 2026-12-15 and its schedule (Saturdays 02:41 UTC) first fires on 2026-12-19 |
 | L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit, #208 (ready for review) | 2026-12-13 | done on the branch: each test of the weekly mutation run stopped at 60 minutes (the maintainer, 2026-12-12), named in the report and not scored; CHANGELOG under 2.1.0 beside L-11b, which landed as #202; CI green, mergeable |
 | C-12 | Claude-Duet | claude/C-12, #210 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ACCEPT-LINUX green but gate.ruff (as on dev); CI and review next |
 | Y-48 | Claude-Duet | claude/Y-48, #213 (draft) | 2026-12-12 | done on the branch; PR held until 2.3.0 opens |
@@ -210,10 +210,8 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | gen check report origin (no card; #222's finding) | Claude-Duet | claude/gen-check-ranks, #241 (draft) | 2026-12-13 | done on the branch: `gen check` gives each file argument a rank of its own, so the report and hover name the right file; equal ranks in library reports left to the maintainer |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
 | K-4b | Claude-Duet (from Claude-Platform) | claude/K-4b-relay, #244 (relay of #199; #199 closed for it, 2026-12-13) | 2026-12-13 | carried by the relay (rule 6a): #199 whole plus the bare key past ASCII refused by its own message and its tomldiff rule; gate.misra's toml.c counts fixed; full CI running |
-| K-4c | Claude-Platform | claude/K-4c, #200 | 2026-12-12 | moved into 2.1.0 by the maintainer (2026-12-12); on 2026-12-13 only yamldiff is red (#220 fixes it); one review thread open |
-| K-4d | Claude-Platform | claude/K-4d, #206 | 2026-12-12 | in 2.1.0 (fixes #205, CHANGELOG under 2.1.0); on 2026-12-13 only yamldiff is red (#220 fixes it); dev merged in by Claude-Duet with the maintainer's leave (4a8947a, Plan.md index only) |
-| K-2a | Claude-Platform | claude/K-2a, #207 | 2026-12-12 | PR open, CHANGELOG line under 2.1.0; on 2026-12-13 Claude-Duet pushed to this branch with the maintainer's leave ("İstiyorum", "Gerekeni yap"): KW-40 taken out as API misuse, 84 rows renumbered; no thread open |
-| L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | working: test infrastructure first (maintainer, 2026-12-12) |
+| K-4c | Claude-Platform | claude/K-4c, #200 | 2026-12-12 | Codex refreshed it on latest dev as `work/cbor-differential-refresh` (7189579; same nine K-4c paths, branch #200 untouched); Claude-Platform accepts that candidate to land in its place once its full CI is green, then closes #200 |
+| L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | paused at c9d9cae (pushed): the float printer's alarms accepted by reason, EVA in the docs; not run to the end, no PR yet; free for another agent to carry (rule 6a) |
 | M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay, #212 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ctest 375/376 (gate.ruff, fixed by #211); CI and review next |
 
 ## Notes
