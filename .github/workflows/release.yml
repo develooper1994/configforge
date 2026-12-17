@@ -31,6 +31,7 @@ on:
       - CMakeLists.txt
       - cmake/**
       - scripts/release/linux_musl.sh
+      - scripts/release/verify_stage.cmake
       - scripts/release/evidence.py
       - tools/**
       - tests/doctor/**
@@ -198,6 +199,10 @@ jobs:
           ctest --test-dir build-doctor -C Release -R "^(doctor|front)\." --output-on-failure
           New-Item -ItemType Directory -Force "stage/configforge-$v/bin" | Out-Null
           Copy-Item build-doctor/tools/bin/Release/*.exe "stage/configforge-$v/bin/"
+          # Keep the native MSVC Release executables; do not run GNU strip on PE.
+          cmake "-DSTAGE=$PWD/stage/configforge-$v" "-DWORK=$env:RUNNER_TEMP" `
+            -P scripts/release/verify_stage.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "stage/configforge-$v" -DestinationPath "dist/configforge-$v-windows-x64.zip"
           # The library's build, the one the archive's headers and library came from.
@@ -222,9 +227,8 @@ jobs:
           ctest --test-dir build --output-on-failure
           cmake --install build
           mkdir -p "stage/configforge-$v/bin"
-          for p in configforge configforge-doctor; do
-            install -s -m 755 "build/tools/bin/$p" "stage/configforge-$v/bin/$p"
-          done
+          cmake -DSTAGE="$PWD/stage/configforge-$v" -DWORK="$RUNNER_TEMP" \
+            -DRELEASE_CONFIG=Release -DSTRIP_FROM="$PWD/build/tools/bin" -P scripts/release/verify_stage.cmake
           mkdir -p dist
           tar -C stage -czf "dist/configforge-$v-macos-arm64.tar.gz" "configforge-$v"
           cmake -DBUILD=build -DNAME=macos -DOUT="$PWD/dist/buildinfo-macos.md"             -P scripts/release/buildinfo.cmake

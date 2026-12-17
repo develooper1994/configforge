@@ -59,7 +59,7 @@ the program's exit code.
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
 | `configforge-query` | One read-only SQL statement over documents and SQLite tables; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
-| `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file. | [below](#configforge-gen) |
+| `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
 
@@ -440,6 +440,8 @@ configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reje
                                files against the contract
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
+configforge gen hover --schema <schema> --report <report> [--out <file>]
+                               the schema with a report's origins in its hover text
 configforge gen --version
 ```
 
@@ -663,6 +665,29 @@ deployment without a word (D-96). Every key is optional and every description
 empty, and the schema is closed, so `configforge gen check` against it refuses
 a misspelt key. It is a draft: review it, fill in the descriptions and add the
 ranges before it is the contract.
+
+`configforge gen hover --schema app.schema.json --report report.json --out
+app.hover.json` writes the contract's schema again for an editor's hover: each
+key's description, default, range or allowed spellings, and whether it is
+sensitive or deprecated, then, from the report, the source and place that set
+it and what it was set over (D-219):
+
+```text
+The port the server listens on.
+
+Default: `8080`. From `1` to `65535`.
+
+In this report it is set by `site.toml` at `site.toml:2`, over the default `8080`.
+```
+
+The text is the property's `markdownDescription`, which yaml-language-server
+shows, and its `description` as plain text, which Taplo shows. Nothing of a
+value in the report is written whatever its mode: a refused value is named by
+its kind (`range`), and a sensitive key shows only the source that set it. A
+key the report does not hold says `not set by any source in this report`. The
+file is still the contract: `gen check --schema app.hover.json` holds files to
+it as to `app.schema.json`. Without `--out` the schema goes to standard
+output; exit 2 is a schema or a report that cannot be read.
 
 The pre-commit hook `configforge-check` (`actions/doctor/check.sh`) runs
 `configforge gen check` on each staged file. It uses the `configforge-gen`
