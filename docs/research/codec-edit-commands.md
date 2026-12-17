@@ -40,12 +40,13 @@ The hard problem is knowing whether a string is intended as a document, not how 
 
 Option names below are illustrative until the CLI contract is set:
 
-- No embedded rules: no embedded decoding. Depth counts crossed document boundaries, not regular tree depth inside each document.
+- Default: decode and validate the outer document once using its selected codec. Ordinary nested objects and arrays are part of that same document. Do not sniff, scan, or validate scalar content as a possible embedded document; select this non-recursive path once before parsing, without per-value embedded-mode checks in the default hot loop. Depth counts additional document boundaries beyond that outer document, not ordinary tree depth.
+- Recursive decoding requires an explicit option. State in help that it can cost extra CPU and memory; when enabled, emit one short notice on stderr before starting (never on stdout, never in default mode). Keep the notice non-interactive for scripts; repeated per-value warnings are unnecessary. Report a real failure with its location rather than folding it into the notice.
 - `--embedded-depth N`: process at most N nested embedded document layers. Beyond that limit leave unopened layers opaque; if the requested path requires crossing the limit, fail clearly instead of producing a misleading output.
 - `--embedded-depth auto`: follow explicitly marked boundaries until the chain ends, without an additional user-specified depth limit. This is not unlimited work. Use an iterative worklist, with hard cumulative limits for decoded bytes, work/materialized data and embedded document count. Apply limits during processing; if a budget is reached, report the outer and inner path and fail before publishing output. Stop normally when no explicit boundary remains. Require forward progress if a wrapper or transform can otherwise yield the same fragment repeatedly.
 - Keep parsing local and bounded. An embedded format never grants permission to fetch files, resolve external XML entities, or access the network. Preserve the envelope on write-back unless the user explicitly requests promotion to a native nested value.
 
-Test an explicit five-format chain, depth 0/1/N and auto, plain strings that happen to resemble supported formats, invalid inner data, unsupported readers, budget exhaustion and unchanged destinations for failures.
+Test an explicit five-format chain, depth 0/1/N and auto, plain strings that happen to resemble supported formats, invalid inner data, unsupported readers, budget exhaustion and unchanged destinations for failures. Assert zero probes of embedded content in default mode and benchmark default small/large/wide input against the existing outer-only implementation. Assert that recursive mode emits one stderr notice and leaves machine-readable stdout unchanged.
 
 ## Common implementation and acceptance
 
