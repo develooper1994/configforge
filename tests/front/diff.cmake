@@ -725,6 +725,17 @@ check(1 "drift\t$[\"hosts\"]\t1\t4\t-5\t2,3\tout-of-range=1,4\n"
 sfiles([=["pin":"SENTINEL"]=] [=["pin":1111]=] [=["pin":1111]=]
        [=["pin":1111]=] [=["pin":1111]=])
 check(1 "drift\t$[\"pin\"]\t1\t2,3,4,5\tsecret\n" "" ${contract} ${s})
+# One schema lookup per path must not treat a literal dot as nesting or
+# judge a missing scalar when a file has an object at that same path.
+sfiles([=["cache":{"limit":"1024B"},"cache.limit":"1024B","pin":12]=]
+       [=["cache":{"limit":"1KiB"},"cache.limit":"1KiB","pin":{"x":1}]=]
+       [=["cache":{"limit":"1KiB"},"cache.limit":"1KiB","pin":1234]=])
+check(
+  1
+  "drift\t$[\"cache.limit\"]\t1\t2,3\ndrift\t$[\"pin\"]\t1\t-2\t3\tout-of-range=1\tsecret\ndrift\t$[\"pin\"][\"x\"]\t2\t-1,3\n"
+  ""
+  ${contract}
+  s1.json s2.json s3.json)
 unset(forbid)
 check(2 "" "${usage}" --all --schema units.schema.json --schema units.schema.json
       s1.json s2.json)
