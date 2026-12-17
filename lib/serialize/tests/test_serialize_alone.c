@@ -580,6 +580,68 @@ static void test_toml_reopened(void) {
 
 #endif /* CF_WITH_JSON */
 
+#if CF_WITH_INI && CF_WITH_EMIT
+static void test_ini_key_output_overlap(void) {
+    const cf_codec* ini         = cf_codec_by_name("ini");
+    const size_t    positions[] = {6, 8, 10, 40};
+    union {
+        cf_value align;
+        char     bytes[CF_ENCODER_STATE_MAX];
+    } state;
+    char   actual[64], expected[64];
+    size_t pos, cap;
+    int    compact;
+
+    check(ini != NULL && ini->encoder != NULL, "INI encoder is available");
+    if (ini == NULL || ini->encoder == NULL) {
+        return;
+    }
+    check(ini->encoder_state_size <= sizeof state.bytes, "INI encoder state fits");
+    if (ini->encoder_state_size > sizeof state.bytes) {
+        return;
+    }
+    for (compact = 0; compact <= 1; ++compact) {
+        for (pos = 0; pos < sizeof positions / sizeof positions[0]; ++pos) {
+            for (cap = 0; cap <= 14; ++cap) {
+                cf_doc_sink enc;
+                cf_sink     out, old;
+                cf_value    value;
+                size_t      i;
+
+                for (i = 0; i < sizeof actual; ++i) {
+                    actual[i] = (char)('a' + (int)(i % 26));
+                }
+                memcpy(expected, actual, sizeof expected);
+                cf_sink_init(&old, expected + 8, cap);
+                cf_sink_write(&old, expected + positions[pos], 7);
+                cf_sink_puts(&old, compact ? "=" : " = ");
+                cf_sink_putc(&old, 'z');
+                cf_sink_putc(&old, '\n');
+                cf_sink_terminate(&old);
+
+                memset(&enc, 0, sizeof enc);
+                cf_sink_init(&out, actual + 8, cap);
+                check(ini->encoder(&out, state.bytes, &enc), "INI encoder starts");
+                if (compact) {
+                    ((cf_encoder_head*)(void*)state.bytes)->flags = CF_ENCODE_COMPACT;
+                }
+                cf_value_text(&value, "z", 1);
+                check(enc.begin_table(enc.ctx, NULL, 0) &&
+                          enc.scalar(enc.ctx, actual + positions[pos], 7, &value,
+                                     CF_FALSE, NULL) &&
+                          enc.end(enc.ctx),
+                      "INI emits the key/value into a bounded buffer");
+                cf_sink_terminate(&out);
+                check(out.len == old.len &&
+                          cf_sink_overflowed(&out) == cf_sink_overflowed(&old) &&
+                          memcmp(actual, expected, sizeof actual) == 0,
+                      "INI key write preserves forward copy, output bytes and bounds");
+            }
+        }
+    }
+}
+#endif /* CF_WITH_INI && CF_WITH_EMIT */
+
 static void test_version(void) {
     char want[32];
 
@@ -604,6 +666,9 @@ int main(void) {
     test_toml_reopened();
     test_toml_planning_keeps_text_storage();
 #endif
+#endif
+#if CF_WITH_INI && CF_WITH_EMIT
+    test_ini_key_output_overlap();
 #endif
     test_version();
     if (g_failed) {
