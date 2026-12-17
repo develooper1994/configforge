@@ -1,0 +1,21 @@
+16 clipped/count-only exact transcripts
+1 read 32 0 orig=1.995 aa=1.969 fused=1.918 oldpr=1.968 release=1.892
+1 write 32 0 orig=0.830 aa=0.804 fused=0.582 oldpr=0.590 release=0.804
+1 check 32 0 orig=979.000 aa=1019.000 fused=983.000 oldpr=972.000 release=970.000
+1 convert 32 0 orig=997.000 aa=971.000 fused=990.000 oldpr=962.000 release=1024.000
+1 read 4096 0 orig=426.844 aa=423.564 fused=428.224 oldpr=429.933 release=422.826
+1 write 4096 0 orig=107.618 aa=108.216 fused=74.893 oldpr=79.127 release=108.734
+1 check 4096 0 orig=1128.000 aa=1107.000 fused=1148.000 oldpr=1164.000 release=1135.000
+1 convert 4096 0 orig=2373.000 aa=2278.000 fused=2245.000 oldpr=2236.000 release=2266.000
+1 read 16000 1 orig=2884.006 aa=2903.528 fused=2882.509 oldpr=2910.352 release=2875.080
+1 write 16000 1 orig=1064.752 aa=1041.322 fused=565.734 oldpr=407.000 release=1038.874
+1 check 16000 1 orig=2586.000 aa=2570.000 fused=2592.000 oldpr=2579.000 release=2606.000
+1 convert 16000 1 orig=8613.000 aa=8506.000 fused=8163.000 oldpr=7966.000 release=8514.000
+2 read 4096 0 orig=420.478 aa=404.460 fused=414.673 oldpr=418.113 release=418.174
+2 write 4096 0 orig=104.984 aa=106.399 fused=74.211 oldpr=78.002 release=104.487
+2 check 4096 0 orig=1164.000 aa=1188.000 fused=1182.000 oldpr=1169.000 release=1213.000
+2 convert 4096 0 orig=2382.000 aa=2393.000 fused=2331.000 oldpr=2398.000 release=2306.000
+2 read 16000 1 orig=2913.400 aa=2928.108 fused=2882.355 oldpr=2940.095 release=2927.817
+2 write 16000 1 orig=1074.029 aa=1049.733 fused=547.629 oldpr=414.709 release=1073.016
+2 check 16000 1 orig=2672.000 aa=2719.000 fused=2639.000 oldpr=2698.000 release=2614.000
+2 convert 16000 1 orig=8687.000 aa=8750.000 fused=8002.000 oldpr=8091.000 release=8563.000
