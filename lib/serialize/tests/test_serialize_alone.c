@@ -706,6 +706,61 @@ static void test_ini_quote_suffix(void) {
 }
 #endif /* CF_WITH_INI && CF_WITH_EMIT */
 
+#if CF_WITH_INI
+static cf_bool ini_lf_test_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool ini_lf_test_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static cf_bool ini_lf_test_scalar(void* ctx, const char* name, size_t n,
+                                  const cf_value* v, cf_bool textual,
+                                  const cf_loc* at) {
+    unsigned int* seen  = (unsigned int*)ctx;
+    const char*   value = *seen == 0 ? "a\rb" : "end";
+
+    (void)name;
+    (void)n;
+    (void)textual;
+    check(*seen < 2 && at->line == *seen + 3u && v->type == CF_TYPE_TEXT &&
+              v->u.t.n == 3 && memcmp(v->u.t.p, value, 3) == 0,
+          "INI retains embedded CR and the scalar lines");
+    ++*seen;
+    return CF_TRUE;
+}
+
+static void test_ini_lf_lines(void) {
+    static const char okay[] =
+        "# comment\r\n[svc] # section tail\r\nkey = a\rb\r\nlast = end";
+    static const char bad[] = "\r\n[q] unexpected\r\n";
+    const cf_codec*   ini   = cf_codec_by_name("ini");
+    cf_doc_sink       sink;
+    cf_blob           in;
+    cf_error          err  = CF_ERROR_INIT;
+    unsigned int      seen = 0;
+
+    memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = ini_lf_test_table;
+    sink.scalar      = ini_lf_test_scalar;
+    sink.end         = ini_lf_test_end;
+    sink.ctx         = &seen;
+    cf_blob_mem(&in, okay, sizeof okay - 1, "line.ini");
+    check(cf_codec_decode(ini, &in, &sink, &err) && seen == 2,
+          "INI accepts CRLF and a final line at EOF");
+    cf_blob_mem(&in, bad, sizeof bad - 1, "bad-line.ini");
+    check(!cf_codec_decode(ini, &in, &sink, &err) && err.reason == CF_REASON_SYNTAX &&
+              err.where.line == 2 && err.offset == 6,
+          "INI points to trailing section text after CRLF");
+}
+#endif /* CF_WITH_INI */
+
 static void test_version(void) {
     char want[32];
 
@@ -734,6 +789,9 @@ int main(void) {
 #if CF_WITH_INI && CF_WITH_EMIT
     test_ini_key_output_overlap();
     test_ini_quote_suffix();
+#endif
+#if CF_WITH_INI
+    test_ini_lf_lines();
 #endif
     test_version();
     if (g_failed) {

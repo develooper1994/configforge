@@ -1833,20 +1833,21 @@
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
-- ini_emit_path 56-93
-- ini_bracket 97-123
-- struct ini_run 126-132
-- ini_run_close 134-140
-- ini_earlier_run 146-173
-- struct ini_name 183-188
-- struct ini_names 190-199
-- ini_names_init 201-218
-- ini_names_slot 223-234
-- ini_names_line 237-245
-- ini_names_grow 249-271
-- ini_names_add 273-291
-- ini_names_seen 297-305
-- cfi_ini_decode 307-543
+- ini_lf_end 54-59
+- ini_emit_path 64-101
+- ini_bracket 105-131
+- struct ini_run 134-140
+- ini_run_close 142-148
+- ini_earlier_run 154-181
+- struct ini_name 191-196
+- struct ini_names 198-207
+- ini_names_init 209-226
+- ini_names_slot 231-242
+- ini_names_line 245-253
+- ini_names_grow 257-279
+- ini_names_add 281-299
+- ini_names_seen 305-313
+- cfi_ini_decode 315-551
 `lib/serialize/src/ini_internal.h`
 `lib/serialize/src/ini_writer.c`
 - struct ini_enc 23-35

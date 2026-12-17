@@ -50,6 +50,14 @@ typedef struct ini_scan {
     cf_text_track tr;
 } ini_scan;
 
+/* INI treats only LF as a line break: retain CR for the existing trim. */
+static const char* ini_lf_end(const char* p, const char* end) {
+    while (p < end && *p != '\n') {
+        ++p;
+    }
+    return p;
+}
+
 /* A section header becomes a key prefix, so its segments must be legal
    keys. Rejecting here rather than at cf_ks_add means the error can
    point at the line. */
@@ -344,7 +352,7 @@ cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err)
             continue;
         }
         if (*s.p == '#' || *s.p == ';') {
-            s.p = cf_text_eol(CF_NL_LF, s.p, s.end);
+            s.p = ini_lf_end(s.p, s.end);
             continue;
         }
 
@@ -386,7 +394,7 @@ cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err)
                                        "trailing text after a section "
                                        "header");
             }
-            s.p           = cf_text_eol(CF_NL_LF, s.p, s.end);
+            s.p           = ini_lf_end(s.p, s.end);
             section_start = s.p;
             section_line  = s.tr.line;
             ++names.gen;
@@ -418,7 +426,7 @@ cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err)
 
             {
                 const char* vstart = s.p;
-                s.p                = cf_text_eol(CF_NL_LF, s.p, s.end);
+                s.p                = ini_lf_end(s.p, s.end);
                 vlen               = cf_text_trim(vstart, (size_t)(s.p - vstart), &val);
             }
             /* Quotes are stripped when they wrap the whole value.
