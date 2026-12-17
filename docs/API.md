@@ -1658,7 +1658,7 @@ the method allocated stays in `ar` until the arena goes.
 CF_NODISCARD CF_API cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o, const unsigned char* in, size_t n, cf_arena* ar, unsigned char** out, size_t* out_n, cf_error* err);
 ```
 
-Implementation: [`cf_pack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L157).
+Implementation: [`cf_pack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L161).
 
 `n` bytes at `in` packed by `p` into `ar`, its options resolved as
 cf_unpack resolves its own. CF_E_VALIDATE when the output is longer
@@ -1670,7 +1670,7 @@ Guarantee: strong. As cf_unpack.
 CF_API const cf_unpacker* cf_unpack_detect(const cf_unpacker* const* list, size_t count, const unsigned char* in, size_t n, const char* path);
 ```
 
-Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L225).
+Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L234).
 
 The method of `list` that `path` or the bytes name: first the last
 '.'-suffix of `path` against each method's extensions (';' between them,

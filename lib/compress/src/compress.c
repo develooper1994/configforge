@@ -132,14 +132,18 @@ cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_options* o,
     limit = limit_of(&r, n);
     if (!u->unpack(u, &r, in, n, limit, ar, &made, &made_n, &inner)) {
         if (inner.code == CF_E_MEMORY) {
-            return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to unpack '%s'",
-                                name_of(u->name));
+            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to unpack '%s'",
+                               name_of(u->name));
+            cf_error_clear(&inner);
+            return CF_FALSE;
         }
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' is damaged: %s",
                            name_of(u->name), inner.message);
+        cf_error_clear(&inner);
         cf_error_place(err, CF_REASON_UNPACK_CORRUPT, 0, 0);
         return CF_FALSE;
     }
+    cf_error_clear(&inner);
     /* A method is not trusted to count. */
     if (made_n > limit || (made == NULL && made_n != 0)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
@@ -173,12 +177,17 @@ cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o, const unsigned cha
     pack_resolve(p, o, &r);
     if (!p->pack(p, &r, in, n, ar, &made, &made_n, &inner)) {
         if (inner.code == CF_E_MEMORY) {
-            return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to pack '%s'",
-                                name_of(p->name));
+            (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to pack '%s'",
+                               name_of(p->name));
+            cf_error_clear(&inner);
+            return CF_FALSE;
         }
-        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' cannot pack this: %s",
-                            name_of(p->name), inner.message);
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' cannot pack this: %s",
+                           name_of(p->name), inner.message);
+        cf_error_clear(&inner);
+        return CF_FALSE;
     }
+    cf_error_clear(&inner);
     if (r.max_size != 0 && made_n > r.max_size) {
         return cf_error_set(err, CF_E_VALIDATE, NULL, NULL,
                             "'%s' would write more than %zu bytes (%zu)",

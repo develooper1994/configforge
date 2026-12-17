@@ -97,10 +97,10 @@
 - cf_pack_options_init 89-97
 - cf_unpack_limit 99-107
 - name_of 110-112
-- cf_unpack 114-155
-- cf_pack 157-190
-- ext_among 194-223
-- cf_unpack_detect 225-259
+- cf_unpack 114-159
+- cf_pack 161-199
+- ext_among 203-232
+- cf_unpack_detect 234-268
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -2289,6 +2289,40 @@
 - cf_text_utf8_decode 15-56
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCCompilerABI.c`
+- main 16-31
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCompilerABI.h`
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCompilerCUDAArch.h`
+- cmakeCompilerCUDAArch 5-29
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeTestGNU.c`
+`tools/cmake/data/share/cmake-4.5/Modules/CXX-DetectStdlib.h`
+`tools/cmake/data/share/cmake-4.5/Modules/CheckForPthreads.c`
+- start_routine 3-6
+- main 8-15
+`tools/cmake/data/share/cmake-4.5/Modules/CheckFunctionExists.c`
+- main 9-22
+`tools/cmake/data/share/cmake-4.5/Modules/CheckIPOSupported/foo.c`
+- foo 1-4
+`tools/cmake/data/share/cmake-4.5/Modules/CheckIPOSupported/main.c`
+- main 3-6
+`tools/cmake/data/share/cmake-4.5/Modules/CheckVariableExists.c`
+- main 6-18
+`tools/cmake/data/share/cmake-4.5/Modules/FindMPI/libver_mpi.c`
+- main 9-20
+`tools/cmake/data/share/cmake-4.5/Modules/FindMPI/test_mpi.c`
+- main 21-38
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/MYMODULE.c`
+- MYMODULE 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/MY_MODULE.c`
+- MY_MODULE 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/Verify/VerifyC.c`
+- VerifyC 2-5
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/Verify/main.c`
+- main 8-16
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/my_module_.c`
+- my_module_ 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/mymodule_.c`
+- mymodule_ 1-3
 `tools/codec/codec.c`
 - codec_report 29-37
 - usage 39-80

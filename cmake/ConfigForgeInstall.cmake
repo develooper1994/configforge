@@ -52,6 +52,7 @@ foreach(
   lib/base/include/
   lib/platform/include/
   lib/serialize/include/
+  lib/compress/include/
   lib/config/include/
   lib/cxx/include/
   tools/doctor/include/)
