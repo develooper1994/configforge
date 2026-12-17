@@ -5,6 +5,7 @@
  */
 
 #include "configforge/cf_text.h"
+#include "../src/encoding_mark.h"
 
 #include <string.h>
 
@@ -161,6 +162,35 @@ static void test_hash(void) {
           "hash: a high byte is the same every time");
 }
 
+static void test_encoding_mark(void) {
+    static const struct {
+        const char* p;
+        size_t      n;
+        cf_bool     ok;
+        unsigned    enc;
+        size_t      skip;
+    } cases[] = {{"", 0u, CF_TRUE, CF_ENCODING_UTF8, 0u},
+                 {"\xFF", 1u, CF_TRUE, CF_ENCODING_UTF8, 0u},
+                 {"\xEF\xBB\xBF", 3u, CF_TRUE, CF_ENCODING_UTF8, 0u},
+                 {"\xFF\xFE", 2u, CF_TRUE, CF_ENCODING_UTF16LE, 2u},
+                 {"\xFE\xFF", 2u, CF_TRUE, CF_ENCODING_UTF16BE, 2u},
+                 {"\xFF\xFE\x00", 3u, CF_TRUE, CF_ENCODING_UTF16LE, 2u},
+                 {"\x00\x00\xFE", 3u, CF_TRUE, CF_ENCODING_UTF8, 0u},
+                 {"\xFF\xFE\x00\x00", 4u, CF_FALSE, CF_ENCODING_UTF8, 0u},
+                 {"\x00\x00\xFE\xFF", 4u, CF_FALSE, CF_ENCODING_UTF8, 0u},
+                 {"\xFF\xFE\x00\x01", 4u, CF_TRUE, CF_ENCODING_UTF16LE, 2u},
+                 {"\xFE\xFF\x00\x00", 4u, CF_TRUE, CF_ENCODING_UTF16BE, 2u}};
+    size_t i;
+
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        unsigned enc  = CF_ENCODING_LAST;
+        size_t   skip = (size_t)-1;
+        cf_bool  ok   = cfi_encoding_mark(cases[i].p, cases[i].n, &enc, &skip);
+        check(ok == cases[i].ok && enc == cases[i].enc && skip == cases[i].skip,
+              "byte-order prefix decision, encoding and skip");
+    }
+}
+
 int main(void) {
     test_decode_valid();
     test_decode_refused();
@@ -168,5 +198,6 @@ int main(void) {
     test_encode();
     test_hex();
     test_hash();
+    test_encoding_mark();
     return cf_test_done();
 }

@@ -326,36 +326,35 @@
 - parse_sum 427-451
 - cfi_expr_eval 460-514
 `lib/config/src/bridge/file.c`
-- struct file_state 35-53
-- cf_file_read_stable 59-84
-- cf_source_read_blob 88-91
-- source_read_with 93-136
-- cfi_source_read 138-156
-- file_named 163-195
-- cf_source_by_content 201-226
-- file_declares 234-239
-- file_hex 242-250
-- file_refuse_at 254-285
-- file_mark 290-307
-- cfi_source_recode 309-366
-- cfi_source_text 368-416
-- file_hint 421-447
-- file_load 449-535
-- file_destroy 537-539
-- file_path 541-544
-- file_extra_paths 548-553
-- file_state_of 566-572
-- cf_source_file 574-596
-- cf_source_file_codec 598-609
-- cf_source_document 611-625
-- cf_source_env_document 627-640
-- cf_source_file_codecs 644-652
-- cf_source_file_format 654-661
-- cf_source_file_defs 666-670
-- cfi_source_file_include 672-684
-- cf_source_file_state_size 686-688
-- cf_source_file_error 690-694
-- cf_source_file_encoding 696-700
+- struct file_state 36-54
+- cf_file_read_stable 60-85
+- cf_source_read_blob 89-92
+- source_read_with 94-137
+- cfi_source_read 139-157
+- file_named 164-196
+- cf_source_by_content 202-227
+- file_declares 235-240
+- file_hex 243-251
+- file_refuse_at 255-286
+- cfi_source_recode 288-345
+- cfi_source_text 347-395
+- file_hint 400-426
+- file_load 428-514
+- file_destroy 516-518
+- file_path 520-523
+- file_extra_paths 527-532
+- file_state_of 545-551
+- cf_source_file 553-575
+- cf_source_file_codec 577-588
+- cf_source_document 590-604
+- cf_source_env_document 606-619
+- cf_source_file_codecs 623-631
+- cf_source_file_format 633-640
+- cf_source_file_defs 645-649
+- cfi_source_file_include 651-663
+- cf_source_file_state_size 665-667
+- cf_source_file_error 669-673
+- cf_source_file_encoding 675-679
 `lib/config/src/bridge/flatten.c`
 - fl_fit 36-66
 - fl_name_valid 70-80
@@ -2227,6 +2226,8 @@
 - cf_encoding_recode 222-243
 - enc_look 249-280
 - cf_encoding_check 293-322
+`lib/text/src/encoding_mark.h`
+- cfi_encoding_mark 10-27
 `lib/text/src/escape.c`
 - esc_in 20-22
 - esc_fail 24-27
@@ -2367,16 +2368,15 @@
 - pr_lost 88-102
 - codec_pairs 104-170
 `tools/codec/recode.c`
-- rc_usage 21-26
-- rc_is_utf16 28-33
-- rc_place 38-61
-- rc_refuse 65-90
-- rc_mark 94-111
-- rc_utf32 113-119
-- rc_write 122-151
-- rc_check 155-178
-- rc_recode 181-207
-- codec_recode 209-283
+- rc_usage 22-27
+- rc_is_utf16 29-34
+- rc_place 39-62
+- rc_refuse 66-91
+- rc_utf32 93-99
+- rc_write 102-131
+- rc_check 135-158
+- rc_recode 161-187
+- codec_recode 189-263
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 31-48

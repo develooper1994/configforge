@@ -1,7 +1,6 @@
 # configforge-codec: the serialization library's own program. It reads
 # documents and never a configuration, so it is linked to
-# configforge_serialize alone, includes configforge/cf_serialize.h and
-# nothing else of the library, and is compiled without the internal tier
+# configforge_serialize alone and is compiled without the internal API tier
 # (D-51, D-88; Doctor's and gen's directories define it, this one does
 # not): it is the proof that the serialization library is enough.
 add_executable(
@@ -15,6 +14,8 @@ add_executable(
   pairs.c
   recode.c)
 target_link_libraries(configforge_codec PRIVATE configforge_serialize)
+target_include_directories(
+  configforge_codec PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/text/src")
 set_target_properties(
   configforge_codec
   PROPERTIES C_STANDARD 90
