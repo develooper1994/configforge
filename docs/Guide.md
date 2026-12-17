@@ -1710,6 +1710,18 @@ installed, `taplo lint --config .taplo.toml app.toml` succeeds and the
 same command with `bad.toml` reports that `pool.max` is not an integer.
 `bad.yaml` gets the corresponding diagnostic in the YAML editor.
 
+To see, on hover, where a key's value came from in production as well as
+what the contract says of it, point the editor at a schema written from a
+report (D-219):
+
+```sh
+configforge gen hover --schema app.schema.json --report production.json --out app.hover.json
+```
+
+and name `app.hover.json` in the same comment or `.taplo.toml`. Each key's
+hover text then ends with the source and place that set it and what it was
+set over; no value from the report is shown.
+
 The schema checks individual types; a relation between two values can
 be a CI policy. Here `pool.max` must be at least `pool.min`:
 

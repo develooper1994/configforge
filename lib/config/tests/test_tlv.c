@@ -377,6 +377,64 @@ static cf_config* read_with(const cf_tlv_layout* l, const unsigned char* doc, si
     return cf_builder_create(b, err);
 }
 
+/* Apply the signed-width boundary contract to both binary byte orders.
+   Variable-width integer fields also accept a seven-byte payload. */
+static void test_integer_widths(void) {
+    static const unsigned widths[] = {1, 2, 4, 7, 8};
+    static const int      orders[] = {CF_TLV_BIG, CF_TLV_LITTLE};
+    cf_tlv_layout         layout   = net_layout(CF_TLV_UNKNOWN_REFUSE);
+    cf_tlv_tag            tag      = {1, "value", CF_TLV_INT, 0, 0, 0, NULL, 0, NULL};
+    size_t                o;
+    size_t                w;
+
+    layout.tags  = &tag;
+    layout.ntags = 1;
+    for (o = 0; o < sizeof orders / sizeof orders[0]; ++o) {
+        layout.order = orders[o];
+        for (w = 0; w < sizeof widths / sizeof widths[0]; ++w) {
+            unsigned      n     = widths[w];
+            unsigned      high  = (orders[o] == CF_TLV_BIG) ? 2u : n + 1u;
+            cf_u64        limit = (cf_u64)1u << (8u * n - 1u);
+            unsigned char doc[10];
+            cf_config*    cfg;
+
+            doc[0] = 1;
+            doc[1] = (unsigned char)n;
+            memset(doc + 2, 0xFF, n);
+            doc[high] = 0x7F;
+            cfg       = read_with(&layout, doc, n + 2u, fresh_error());
+            check(cfg != NULL && cf_get_int(cfg, "value", -1) == (cf_i64)(limit - 1u),
+                  "maximum signed TLV value at the declared byte width");
+            cf_config_free(cfg);
+
+            memset(doc + 2, 0, n);
+            doc[high] = 0x80;
+            cfg       = read_with(&layout, doc, n + 2u, fresh_error());
+            check(cfg != NULL && cf_get_int(cfg, "value", 0) ==
+                                     ((n == 8u) ? CF_I64_MIN : -(cf_i64)limit),
+                  "minimum signed TLV value at the declared byte width");
+            cf_config_free(cfg);
+        }
+        {
+            unsigned char doc[10];
+            cf_error*     err = fresh_error();
+            cf_config*    cfg;
+
+            tag.type = CF_TLV_UINT;
+            doc[0]   = 1;
+            doc[1]   = 8;
+            memset(doc + 2, 0xFF, 8);
+            cfg = read_with(&layout, doc, sizeof doc, err);
+            check(cfg == NULL, "unsigned TLV past the signed storage limit is refused");
+            if (cfg == NULL) {
+                has(err->message, "past the largest integer", "unsigned range reason");
+            }
+            cf_config_free(cfg);
+            tag.type = CF_TLV_INT;
+        }
+    }
+}
+
 static void test_nested(void) {
     cf_tlv_layout        l   = net_layout(CF_TLV_UNKNOWN_REFUSE);
     cf_error*            err = fresh_error();
@@ -864,6 +922,7 @@ int main(void) {
     test_file();
     test_read_refusals();
     test_layout_refusals();
+    test_integer_widths();
     test_nested();
     test_nested_refusals();
     test_ber();

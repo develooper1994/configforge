@@ -99,6 +99,15 @@ these "for the integrator to check", not "followed".
 
 ## Deviation records
 
+The gate uses the reviewed Cppcheck 2.19 MISRA addon with a narrow Rule 5.9
+correction. An internal declaration examined in more than one build target is
+counted once if the root translation unit, declaration location and name all
+match. A header declaration instantiated in distinct translation units still
+counts; the eight D-151 reports are retained. No other rule's input is changed.
+The gate prepares the corrected addon in the build directory, checks the
+installed source against its recorded digest and rejects an unreviewed addon.
+This is not a source deviation or a suppression.
+
 Each deviation is one record in `docs/compliance/deviations.txt`, in the
 form MISRA Compliance:2020 asks for. The file is plain text, one line a
 record, because the gate that reads it is CMake (D-112):
