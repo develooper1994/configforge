@@ -497,16 +497,16 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
         /* The same three refusals as the scan below, each without one:
            the key itself, a list above it - one look-up a segment - and,
            only for a new list, a key already under it. */
-        const cf_def* above;
-        cf_u64        prefix_hash  = index_hash_start();
-        size_t        prefix_start = 0;
+        cf_u64 prefix_hash  = index_hash_start();
+        size_t prefix_start = 0;
         if (index_find(ds, d->key, klen) != NULL) {
             return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                                 "'%s' is defined twice", d->key);
         }
         while (prefix_start < klen) {
-            const size_t from = prefix_start + (prefix_start != 0 ? 1U : 0U);
-            const char*  dot  = (const char*)memchr(d->key + from, '.', klen - from);
+            const size_t  from = prefix_start + (prefix_start != 0 ? 1U : 0U);
+            const char*   dot  = (const char*)memchr(d->key + from, '.', klen - from);
+            const cf_def* above;
             if (dot == NULL) {
                 break;
             }

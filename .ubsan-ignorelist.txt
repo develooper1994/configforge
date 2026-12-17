@@ -12,6 +12,7 @@
 [unsigned-integer-overflow]
 # FNV-1a: multiplying by the prime wraps modulo 2^64 by definition.
 fun:index_hash
+fun:index_hash_extend
 fun:fp_mix
 fun:fnv1a
 # SipHash: additions modulo 2^64 by definition.
