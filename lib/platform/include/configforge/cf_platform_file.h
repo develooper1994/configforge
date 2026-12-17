@@ -67,7 +67,6 @@ extern "C" {
 #define CF_LIBC_MEMCHR_AVAILABLE 0
 #endif
 
-
 /* ------------------------------------------------------------------ *
  * Opening a file by a UTF-8 path
  *
