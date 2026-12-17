@@ -523,12 +523,19 @@ static cf_bool toml_bare(int c) {
     return (cf_is_alnum(c) || c == '_' || c == '-') ? CF_TRUE : CF_FALSE;
 }
 
-/* One key segment: bare, "quoted" or 'quoted'. */
+/* One key segment: bare, "quoted" or 'quoted'. A quoted one that does not
+   fit is refused as a key, as a bare one is, not with the string scanner's
+   words: the fix is a shorter key (tomldiff.known, "the key is too long"). */
 static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
     size_t n = 0;
 
     if (s->p < s->end && (*s->p == '"' || *s->p == '\'')) {
-        return toml_string(s, dst, cap, CF_FALSE);
+        n = toml_string(s, dst, cap, CF_FALSE);
+        if ((n == (size_t)-1) && (s->err != NULL) &&
+            (s->err->reason == (int)CF_REASON_TOO_LONG)) {
+            (void)toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long");
+        }
+        return n;
     }
     while (s->p < s->end && toml_bare((unsigned char)*s->p)) {
         if (n + 1 >= cap) {

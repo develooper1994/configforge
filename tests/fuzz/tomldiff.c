@@ -234,36 +234,15 @@ static void td_line(dk_out* o, const td_path* path, const char* kind, const char
     dk_puts(o, "\n");
 }
 
-/* A string's line. The specification lets a parser normalise a newline of a
-   multi-line string (Multi-line basic strings: "TOML parsers should feel free
-   to normalize newline to whatever makes sense for their platform"):
-   ConfigForge reads CRLF as LF and tomlc17 keeps it, so both are written
-   with a run of CRs before an LF as one LF; a lone CR stays. A run, not one
-   CR: an escaped `\r` before a raw CRLF is CR LF from ConfigForge and
-   CR CR LF from tomlc17, and the two must still meet. */
+/* A string's line, its bytes as the reader decoded them. The specification
+   lets a parser normalise a newline of a multi-line string (Multi-line basic
+   strings: "TOML parsers should feel free to normalize newline to whatever
+   makes sense for their platform"): ConfigForge reads CRLF as LF and tomlc17
+   keeps it. That is settled on the source, not here (td_lf_copy): a CR that
+   an escape wrote is a value byte, and folding it here would hide a reader
+   that lost it (Codex on #244). */
 static void td_string(dk_out* o, const td_path* path, const char* t, size_t n) {
-    static char norm[TD_INPUT_MAX + 16];
-    size_t      i, k = 0;
-
-    if (n > sizeof norm) {
-        o->over = CF_TRUE;
-        return;
-    }
-    for (i = 0; i < n; ++i) {
-        if (t[i] == '\r') {
-            size_t j = i;
-
-            while (j < n && t[j] == '\r') {
-                ++j;
-            }
-            if (j < n && t[j] == '\n') {
-                i = j - 1u;
-                continue;
-            }
-        }
-        norm[k++] = t[i];
-    }
-    td_line(o, path, "text", norm, k, CF_TRUE);
+    td_line(o, path, "text", t, n, CF_TRUE);
 }
 
 static void td_real(dk_out* o, const td_path* path, double r) {
@@ -832,14 +811,32 @@ static void td_report(const char* side, const unsigned char* d, size_t n, cf_boo
     fprintf(stderr, "\n");
 }
 
+/* tomlc17's copy of the input, every CRLF written as LF. TOML reads the
+   two newlines alike, so the document is the same; a lone CR stays and both
+   readers still meet it. tomlc17 then has no CRLF left to keep in a
+   multi-line string, and an escaped CR reaches both sides as it was. */
+static size_t td_lf_copy(char* out, const unsigned char* in, size_t n) {
+    size_t i, k = 0;
+
+    for (i = 0; i < n; ++i) {
+        if (in[i] == '\r' && i + 1u < n && in[i + 1u] == '\n') {
+            continue;
+        }
+        out[k++] = (char)in[i];
+    }
+    return k;
+}
+
 int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     static dk_out        a;
     static dk_out        b;
     static unsigned char in[TD_INPUT_MAX];
+    static char          lf[TD_INPUT_MAX];
     static char          bm[CF_MESSAGE_MAX + 64];
     static td_rewrite    rewrite;
     cf_error             ae = CF_ERROR_INIT;
     cf_blob              blob;
+    cf_blob              lib;
     cf_bool              a_ok;
     cf_bool              b_ok;
     int                  side = -1;
@@ -857,7 +854,10 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     blob.p    = (const char*)in;
     blob.n    = size;
     blob.name = "fuzz.toml";
-    b_ok      = td_run_lib(&blob, &b, bm, sizeof bm);
+    lib.p     = lf;
+    lib.n     = td_lf_copy(lf, in, size);
+    lib.name  = blob.name;
+    b_ok      = td_run_lib(&lib, &b, bm, sizeof bm);
     td_rewrite_begin(&rewrite, &blob, b_ok ? "" : bm);
     a_ok = td_run_cf(&blob, &a, &ae, &rewrite);
     if (a.over || b.over || (a_ok && !td_sort(&a)) || (b_ok && !td_sort(&b))) {

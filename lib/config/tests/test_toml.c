@@ -182,6 +182,29 @@ static void test_radix_width(void) {
             "malformed suffix takes precedence over overflow");
 }
 
+/* A quoted key past CF_KEY_MAX - 1 bytes is refused as a key, the way a
+   bare one is (tomldiff.known, "the key is too long"); it used to carry
+   the string scanner's message. Codex's local tomldiff run, #244. */
+static void test_quoted_key_too_long(void) {
+    char   text[CF_KEY_MAX + 64];
+    size_t i, n = 0;
+
+    for (i = 0; i < 2u; ++i) {
+        size_t k;
+
+        n         = 0;
+        text[n++] = (i == 0u) ? '"' : '\'';
+        for (k = 0; k < (size_t)CF_KEY_MAX + 8u; ++k) {
+            text[n++] = 'a';
+        }
+        text[n++] = (i == 0u) ? '"' : '\'';
+        memcpy(text + n, " = 1\n", 6);
+        refused(text, "the key is too long",
+                (i == 0u) ? "a basic quoted key past the key budget"
+                          : "a literal quoted key past the key budget");
+    }
+}
+
 static void test_refuses(void) {
     refused("x = '''", "not closed", "a literal multi-line opening at end of input");
     refused("x = \"\"\"", "not closed", "a basic multi-line opening at end of input");
@@ -765,6 +788,7 @@ int main(void) {
     test_reads();
     test_floats();
     test_refuses();
+    test_quoted_key_too_long();
     test_radix_width();
     test_values();
     test_toml_1_1();
