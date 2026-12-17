@@ -1,0 +1,22 @@
+--- a/lib/serialize/src/blob.c
++++ b/lib/serialize/src/blob.c
+@@ -162,12 +162,14 @@
+ }
+ 
+ void cf_sink_write(cf_sink* s, const char* p, size_t n) {
+-    if (s->buf != NULL) {
++    if (s->buf != NULL && s->len < s->cap) {
++        size_t room = s->cap - s->len - 1u;
++        size_t count = room < n ? room : n;
++        char* dst = s->buf + s->len;
+         size_t i;
+-        for (i = 0; i < n; ++i) {
+-            if (s->len + i + 1 < s->cap) {
+-                s->buf[s->len + i] = p[i];
+-            }
++
++        for (i = 0; i < count; ++i) {
++            dst[i] = p[i];
+         }
+     }
+     s->len += n;
