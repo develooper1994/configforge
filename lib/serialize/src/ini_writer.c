@@ -127,6 +127,34 @@ static int ini_text_form(const char* p, size_t n) {
     return form;
 }
 
+static int ini_text_form_long(const char* p, size_t n) {
+    int    form = (n == 0) ? 1 : 0;
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        if (p[i] == '\n') {
+            return -1;
+        }
+        if (p[i] == ' ' || p[i] == '\t' || p[i] == '\r' || p[i] == '"' || p[i] == '#' ||
+            p[i] == ';') {
+            ++i;
+            if (n - i >= 64) {
+                return memchr(p + i, '\n', n - i) != NULL ? -1 : 1;
+            }
+            for (; i < n; ++i) {
+                if (p[i] == '\n') {
+                    return -1;
+                }
+            }
+            return 1;
+        }
+    }
+    if (n >= 2 && p[0] == '\'' && p[n - 1] == '\'') {
+        form = 1;
+    }
+    return form;
+}
+
 static void ini_name_eq(cf_sink* out, const char* name, size_t n, cf_bool compact) {
     const char* eq = compact ? "=" : " = ";
     size_t      m  = compact ? 1u : 3u;
@@ -157,7 +185,8 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     (void)textual;
     (void)at;
     if (v->type == CF_TYPE_TEXT) {
-        form = ini_text_form(v->u.t.p, v->u.t.n);
+        form = v->u.t.n >= 64 ? ini_text_form_long(v->u.t.p, v->u.t.n)
+                              : ini_text_form(v->u.t.p, v->u.t.n);
         if (form < 0) {
             return CF_FALSE;
         }

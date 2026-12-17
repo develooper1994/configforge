@@ -640,6 +640,70 @@ static void test_ini_key_output_overlap(void) {
         }
     }
 }
+
+static void test_ini_quote_suffix(void) {
+    const cf_codec* ini       = cf_codec_by_name("ini");
+    const size_t    lengths[] = {63, 64, 65, 66, 128};
+    static union {
+        cf_value align;
+        char     bytes[CF_ENCODER_STATE_MAX];
+    } state;
+    char   text[128], output[144], expected[144];
+    size_t i;
+    int    kind;
+
+    check(ini != NULL && ini->encoder != NULL, "INI encoder is available");
+    if (ini == NULL || ini->encoder == NULL ||
+        ini->encoder_state_size > sizeof state.bytes) {
+        return;
+    }
+    for (i = 0; i < sizeof lengths / sizeof lengths[0]; ++i) {
+        const size_t n = lengths[i];
+        for (kind = 0; kind < 5; ++kind) {
+            const cf_bool quoted  = kind == 1 || kind == 2 ? CF_TRUE : CF_FALSE;
+            const cf_bool refused = kind >= 3 ? CF_TRUE : CF_FALSE;
+            cf_doc_sink   enc;
+            cf_value      value;
+            cf_sink       out, gold;
+            cf_bool       okay;
+
+            memset(text, 'x', n);
+            if (kind == 1 || kind == 3) {
+                text[0] = ';';
+            }
+            if (kind == 2) {
+                text[n - 1] = ';';
+            }
+            if (refused) {
+                text[n - 1] = '\n';
+            }
+            cf_value_text(&value, text, n);
+            memset(&enc, 0, sizeof enc);
+            cf_sink_init(&out, output, sizeof output);
+            cf_sink_init(&gold, expected, sizeof expected);
+            check(ini->encoder(&out, state.bytes, &enc),
+                  "INI quote test encoder starts");
+            check(enc.begin_table(enc.ctx, NULL, 0), "INI quote test table starts");
+            okay = enc.scalar(enc.ctx, "key", 3, &value, CF_TRUE, NULL);
+            if (refused) {
+                check(!okay && out.len == 0, "INI refuses LF before any output");
+            } else {
+                check(okay && enc.end(enc.ctx), "INI accepts valid bounded text");
+                cf_sink_puts(&gold, "key = ");
+                if (quoted) {
+                    cf_sink_putc(&gold, '"');
+                }
+                cf_sink_write(&gold, text, n);
+                if (quoted) {
+                    cf_sink_putc(&gold, '"');
+                }
+                cf_sink_putc(&gold, '\n');
+                check(out.len == gold.len && memcmp(output, expected, gold.len) == 0,
+                      "INI preserves valid plain or quoted text");
+            }
+        }
+    }
+}
 #endif /* CF_WITH_INI && CF_WITH_EMIT */
 
 static void test_version(void) {
@@ -669,6 +733,7 @@ int main(void) {
 #endif
 #if CF_WITH_INI && CF_WITH_EMIT
     test_ini_key_output_overlap();
+    test_ini_quote_suffix();
 #endif
     test_version();
     if (g_failed) {
