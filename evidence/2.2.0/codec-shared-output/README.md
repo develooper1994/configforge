@@ -36,3 +36,22 @@ Run [the harness](compare.py) on Linux from the parent of equivalent
 Release builds named `bbase` and `binlined`:
 `python3 path/to/compare.py inlined`. The output and timing files
 are created in the working directory.
+
+## Refresh against dev, 2026-12-18
+
+Baseline: `08161c4b498bbd582dffb66a5bfc131476d82dfb`. The existing PR
+was integrated with that exact dev commit; its source and tests are
+unchanged. Separate Linux x86-64 builds (AMD EPYC 9V74, GCC 14.2.0,
+CMake 4.5.1, Ninja Release, XML enabled) passed 540 exact comparisons
+and 16/16 candidate tests, including the write-output regression, and
+the format, layering, API reference, and Codemap checks. GNU size
+reported identical text/data/bss totals across the two codec programs.
+
+The [raw repeat](refresh-dev-2026-12-18.csv) comprises 1,332 observations;
+variants 0 and 1 are baseline copies, 2 is candidate. Small convert
+included a +8.63% candidate median in one seed (A/A +3.01% for that
+seed), with negative candidate medians in the other two seeds. Large
+convert and recode were mixed. This repeats the correctness result;
+it does not establish either a reliable speedup or universal timing
+non-regression. Windows binary stdout and independent review still
+require validation for this revision.
