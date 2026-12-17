@@ -40,3 +40,19 @@ gcc -O3 -std=c11 -Iyy/src -c yy/src/yyjson.c -o yyjson.o
 g++ -O3 -std=gnu++20 $inc -Icb/generated -Iyy/src json5-native.cpp yyjson.o cb/libconfigforge_serialize.a -lm -o json5-native
 python3 json5-native.py
 ```
+
+## Strict JSON event encoder
+
+The default ConfigForge JSON event output is pretty JSON (two spaces + terminal LF); this experiment does not turn on compact output. Match its actual work with RapidJSON native PrettyWriter (two spaces + one terminal LF). This is the same strict JSON output writer used in the JSON5 codec, not a separate relaxed-JSON5 emitter. Identical, preloaded rows, same final bytes and both use preallocated buffers with the same sufficient worst-case capacity; no parse, tree construction, file I/O or buffer copy in the encoder timer. The RapidJSON sink uses direct Put into that preallocated buffer; it is not a generic bounded public writer. Digest witnessed outside timing. GCC/G++ 14.2 -O3, default LTO off, same ConfigForge and RapidJSON commits as above. 72 outputs matched the independent pretty JSON transcript byte-for-byte, 216 timing rows with identical-binary A/A. Small/medium/large and plain/escaped, first/warm measured separately.
+
+| Large warm | CF CPU ms | CF A/A CPU ms | RapidJSON CPU ms | CF peak KiB | RapidJSON peak KiB |
+|--|--:|--:|--:|--:|--:|
+| Plain strings | 5.961 | 6.122 | 0.720 | 5106 | 5074 |
+| Escaped strings | 6.456 | 6.259 | 0.796 | 5284 | 5268 |
+
+For the headline comparison see the [separate capacity-checked adapter](writer-bounded.md). Reproduce the initial diagnostic on the same exact source checkouts and ConfigForge build:
+```sh
+inc=$(find cf/lib -type d -name include -printf '-I%p ')
+g++ -O3 -std=gnu++20 $inc -Icb/generated -Irj/include writer.cpp cb/libconfigforge_serialize.a -lm -o writer
+python3 writer.py
+```
