@@ -345,6 +345,9 @@ if(CF_WITH_CBOR AND CF_WITH_REAL)
     message(
       STATUS
         "fuzz.cbordiff: no tinycbor in CF_DIFF_LIBS (scripts/bench/fetch.cmake), not built"
+    )
+  endif()
+endif()
 
 # K-4b: the same bytes to ConfigForge's TOML reader and to tomlc17, as
 # fuzz_jsondiff does for JSON; a difference that tomldiff.known does not
