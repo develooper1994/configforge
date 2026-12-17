@@ -154,6 +154,10 @@ static void direct(const cf_codec* c, const cf_blob* in, outcome* o) {
     cf_error_clear(&err);
 }
 
+static int can_write(const cf_codec* c) {
+    return (c->caps & CF_CODEC_WRITE) != 0u && c->encoder != NULL;
+}
+
 static void through_dom(const cf_codec* c, const cf_blob* in, outcome* o) {
     cf_error err = CF_ERROR_INIT;
     cf_dom*  dom;
@@ -167,6 +171,10 @@ static void through_dom(const cf_codec* c, const cf_blob* in, outcome* o) {
         return;
     }
     o->read = 1;
+    if (!can_write(c)) {
+        cf_dom_free(dom);
+        return;
+    }
     cf_sink_init(&s, NULL, 0);
     if (!cf_dom_write(dom, c, &s, &err)) {
         refused(o, &err);
@@ -255,7 +263,7 @@ static void same(const cf_codec* c, const char* text, size_t n, const char* name
         check(b.code == plain.code, what);
         check_text(b.message, plain.message, what);
         ++g_refusals;
-    } else if (b.read && (c->caps & CF_CODEC_WRITE) != 0u && c->encoder != NULL) {
+    } else if (b.read && can_write(c)) {
         direct(c, &in, &a);
         cf_fmt(what, sizeof what, "%s (%s): written from the tree as from the events",
                name, c->name);
@@ -377,6 +385,14 @@ static void test_fixtures(void) {
         }
     }
     free(manifest);
+    {
+        const cf_codec* c = cf_codec_by_name("cbor");
+        /* The embedded CBOR profile has no readers for the text fixtures. */
+        if (c != NULL && cf_codec_can_read(c)) {
+            same(c, "\xa1\x61\x61\x01", 4u, "one-member.cbor");
+            same(c, "", 0u, "empty.cbor");
+        }
+    }
     for (i = 0; i < sizeof data / sizeof data[0]; ++i) {
         const cf_codec* c = cf_codec_by_path(data[i]);
         char*           text;
@@ -392,7 +408,11 @@ static void test_fixtures(void) {
             free(text);
         }
     }
+#if CF_WITH_EMIT
     check(g_compared >= 10u, "at least ten documents written both ways");
+#else
+    check(g_compared == 0u, "no encoders in a read-only build");
+#endif
     check(g_refusals >= 1u, "at least one refusal compared");
 }
 
@@ -589,60 +609,86 @@ static void test_accessors(void) {
 }
 
 static void test_refusals(void) {
-    cf_error err = CF_ERROR_INIT;
-    cf_blob  in;
-    cf_dom*  dom;
-    cf_sink  s;
-    char     buf[16];
+    const cf_codec* json = cf_codec_by_name("json");
+    const cf_codec* prop = cf_codec_by_name("properties");
+    cf_error        err  = CF_ERROR_INIT;
+    cf_blob         in;
+    cf_dom*         dom;
+    cf_sink         s;
+    char            buf[16];
 
     cf_blob_mem(&in, "{}", 2u, "x.json");
     dom = cf_dom_read(NULL, &in, NULL, &err);
     check(dom == NULL && err.code == CF_E_CAPABILITY, "no codec: refused");
     cf_error_clear(&err);
-    if (cf_codec_by_name("json") == NULL || cf_codec_by_name("properties") == NULL) {
+    if (json == NULL) {
         return;
     }
-    dom = cf_dom_read(cf_codec_by_name("json"), &in, NULL, &err);
+    dom = cf_dom_read(json, &in, NULL, &err);
     check(dom != NULL, "{} reads");
+    if (dom == NULL) {
+        cf_error_clear(&err);
+        return;
+    }
     cf_sink_init(&s, buf, sizeof buf);
-    check(!cf_dom_write(dom, cf_codec_by_name("properties"), &s, &err) &&
-              err.code == CF_E_CAPABILITY,
-          "a codec that does not write is refused");
-    has(err.message, "can be read but not written", "and says so");
-    cf_error_clear(&err);
-    check(cf_dom_write(dom, cf_codec_by_name("json"), &s, &err), "JSON writes {}");
+    if (prop != NULL && !can_write(prop)) {
+        check(!cf_dom_write(dom, prop, &s, &err) && err.code == CF_E_CAPABILITY,
+              "a codec that does not write is refused");
+        has(err.message, "can be read but not written", "and says so");
+        cf_error_clear(&err);
+    }
+    if (can_write(json)) {
+        check(cf_dom_write(dom, json, &s, &err), "JSON writes {}");
+    } else {
+        check(!cf_dom_write(dom, json, &s, &err) && err.code == CF_E_CAPABILITY,
+              "JSON writing is refused without its encoder");
+        has(err.message, "can be read but not written", "and says so");
+    }
     cf_dom_free(dom);
     cf_error_clear(&err);
 }
 
 /* The allocation sweep: cf_dom_read through an allocator that refuses
-   the nth allocation (K-9b); the digest is the tree written as JSON. */
+   the nth allocation (K-9b). Check the tree directly, with or without emit. */
 typedef struct sweep_case {
     const char* text;
+    const char* payload;
 } sweep_case;
 
 static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
-    const sweep_case* sc = (const sweep_case*)ctx;
-    cf_blob           in;
-    cf_dom*           dom;
-    cf_sink           s;
-    char              out[512];
-    size_t            i;
+    const sweep_case*  sc = (const sweep_case*)ctx;
+    cf_blob            in;
+    cf_dom*            dom;
+    const cf_dom_node *root, *table, *array, *first, *second, *flag;
+    cf_value           value;
+    size_t             payload_len = strlen(sc->payload);
+    size_t             i;
 
     cf_blob_mem(&in, sc->text, strlen(sc->text), "sweep.json");
     dom = cf_dom_read(cf_codec_by_name("json"), &in, a, err);
     if (dom == NULL) {
         return CF_OOM_FAILED;
     }
-    cf_sink_init(&s, out, sizeof out);
-    if (!cf_dom_write(dom, cf_codec_by_name("json"), &s, err)) {
+    root   = cf_dom_root(dom);
+    table  = cf_dom_first(root);
+    flag   = cf_dom_next(table);
+    array  = cf_dom_first(table);
+    first  = cf_dom_first(array);
+    second = cf_dom_next(first);
+    if (cf_dom_kind(root) != CF_DOM_TABLE || cf_dom_kind(table) != CF_DOM_TABLE ||
+        !named(table, "a") || cf_dom_kind(array) != CF_DOM_ARRAY ||
+        !named(array, "b") || cf_dom_next(array) != NULL || int_of(first) != 1 ||
+        cf_dom_next(second) != NULL || !named(flag, "c") ||
+        !cf_dom_value(flag, &value) || value.type != CF_TYPE_BOOL || !value.u.b ||
+        cf_dom_next(flag) != NULL || !cf_dom_value(second, &value) ||
+        value.type != CF_TYPE_TEXT || value.u.t.n != payload_len ||
+        memcmp(value.u.t.p, sc->payload, payload_len) != 0) {
         cf_dom_free(dom);
         return CF_OOM_BAD;
     }
-    /* The sink keeps its last byte for the NUL of a text it cut. */
-    *digest = (cf_u64)s.len;
-    for (i = 0; i < s.len && i + 1u < sizeof out; ++i) {
-        *digest = (*digest * 131u + (unsigned char)out[i]) & 0xFFFFFFFFu;
+    *digest = (cf_u64)payload_len;
+    for (i = 0; i < payload_len; ++i) {
+        *digest = (*digest * 131u + (unsigned char)value.u.t.p[i]) & 0xFFFFFFFFu;
     }
     cf_dom_free(dom);
     return CF_OOM_DONE;
@@ -659,7 +705,8 @@ static void test_sweep(void) {
     memset(long_text, 'x', sizeof long_text - 1u);
     long_text[sizeof long_text - 1u] = '\0';
     cf_fmt(text, sizeof text, "{\"a\": {\"b\": [1, \"%s\"]}, \"c\": true}", long_text);
-    sc.text = text;
+    sc.text    = text;
+    sc.payload = long_text;
     (void)cf_oom_sweep("cf_dom_read", try_read, &sc);
 }
 
