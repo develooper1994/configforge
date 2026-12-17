@@ -454,7 +454,8 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                 return (size_t)-1;
             }
             if (n + k + 1 > cap) {
-                toml_fail(s, s->p, CF_REASON_TOO_LONG, "the string is too long");
+                toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                          multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
             }
             if (dst != NULL) {
@@ -492,7 +493,8 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             s->p += r.used;
             k = cf_text_utf8_encode(r.cp, enc);
             if (n + k + 1 > cap) {
-                toml_fail(s, s->p, CF_REASON_TOO_LONG, "the string is too long");
+                toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                          multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
             }
             if (dst != NULL) {
@@ -502,7 +504,8 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             continue;
         }
         if (n + 2 > cap) {
-            toml_fail(s, s->p, CF_REASON_TOO_LONG, "the string is too long");
+            toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                      multi ? "the string is too long" : "the key is too long");
             return (size_t)-1;
         }
         if (dst != NULL) {
@@ -530,12 +533,7 @@ static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
     size_t n = 0;
 
     if (s->p < s->end && (*s->p == '"' || *s->p == '\'')) {
-        n = toml_string(s, dst, cap, CF_FALSE);
-        if ((n == (size_t)-1) && (s->err != NULL) &&
-            (s->err->reason == (int)CF_REASON_TOO_LONG)) {
-            (void)toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long");
-        }
-        return n;
+        return toml_string(s, dst, cap, CF_FALSE);
     }
     while (s->p < s->end && toml_bare((unsigned char)*s->p)) {
         if (n + 1 >= cap) {
