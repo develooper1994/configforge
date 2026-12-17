@@ -2121,7 +2121,14 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
 
     for (i = 0; i < c->sv.count; ++i) {
-        if (!cf_source_load(&c->sources[i], &c->keys)) {
+        cf_bool loaded;
+
+        /* What each candidate records as its source: the rank may be
+           another source's too. */
+        c->keys.loading = (int)i + 1;
+        loaded          = cf_source_load(&c->sources[i], &c->keys);
+        c->keys.loading = 0;
+        if (!loaded) {
             /* A file source knows a dozen ways to fail and keeps the
                detail; everything else fails in one way. Reporting the
                generic message over the specific one would throw away

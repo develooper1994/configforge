@@ -6,6 +6,8 @@ The configuration library: the key space, definitions and validation (`core`), t
 * **Public headers**: `cf_define.h`, `cf_edit.h`, `cf_emit.h`, `cf_entry.h`, `cf_explain.h`, `cf_flatten.h`, `cf_image.h`, `cf_iterate.h`, `cf_keyspace.h`, `cf_live.h`, `cf_log.h`, `cf_outcome.def`, `cf_report.h`, `cf_source.h`, `cf_version.h`, `configforge.h`
 * **Version**: ConfigForge's: `CF_VERSION_*` in `cf_version.h` (`lib/config`).
 * **Tests**: `tests/`
+* **Component specification**: [binary image format](docs/ImageFormat.md).
+  For project boundaries, see the [component map](../../docs/Components.md).
 
 ## Build it alone
 

@@ -1,0 +1,28 @@
+{
+  "configforge_report": 1,
+  "mode": "blind",
+  "profile": null,
+  "predicted": true,
+  "application": { "name": "hoverapp", "version": null },
+  "library": { "version": "2.1.0", "build": "a3583d8-dirty", "build_profile": "default", "features": ["ini", "json", "json5", "toml", "yaml", "properties", "cbor"], "limits": { "key": 256, "message": 256, "path": 512, "depth": 32 } },
+  "generated": null,
+  "fingerprint": "fnv1a:0bcae288385e8bdf",
+  "sources": [{ "name": "base.toml", "kind": "file", "rank": 20, "format": "toml", "format_how": "extension" }, { "name": "default", "kind": "default", "rank": 40 }],
+  "keys": {
+    "log.level": {
+      "definition": { "type": "text", "required": false, "sensitive": false, "deprecated": false, "default": "info"},
+      "candidates": [
+        { "source": "default", "present": true, "declared_default": true, "value": "info"}
+      ],
+      "selected": { "source": "default", "reason": "highest precedence with a usable value" }
+    },
+    "server.port": {
+      "definition": { "type": "int", "required": false, "sensitive": false, "deprecated": false, "default": 8080, "min": 1, "max": 65535, "description": "The port the server listens on."},
+      "candidates": [
+        { "source": "base.toml", "present": true, "at": "base.toml:2:8", "outcome": "rejected", "reason": "out of range", "reason_kind": "range"},
+        { "source": "default", "present": true, "declared_default": true, "value": 8080}
+      ],
+      "selected": { "source": "default", "reason": "highest precedence with a usable value" }
+    }
+  }
+}

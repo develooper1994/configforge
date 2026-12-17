@@ -5,6 +5,9 @@
 # way (CF_FUZZ: libFuzzer, with the address and undefined-behaviour
 # sanitisers) with ClusterFuzzLite's compiler and flags, and copied to
 # $OUT with the deterministic fuzzer's corpora as their seeds.
+# Both builder entry points invoke this file with bash, so the shebang
+# options do not apply. Stop before packaging when a build step fails.
+set -eu
 # CF_FUZZ_SANITIZE empty: $CFLAGS carries the one sanitiser of this build.
 cmake -S "$SRC/configforge" -B build -DCMAKE_BUILD_TYPE=Debug -DCF_FUZZ=ON -DCF_FUZZ_SANITIZE= \
   -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
