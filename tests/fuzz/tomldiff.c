@@ -189,21 +189,33 @@ typedef struct td_path {
 } td_path;
 
 /* Appends `.` (below the root) and `name` to `path`; the old length, or
-   (size_t)-1 when it does not fit. */
+   (size_t)-1 when it does not fit. A `\`, a `.` and a NUL in `name` are
+   written `\\`, `\.` and `\0`, so the dot between parts is the only bare
+   one: `"a.b" = 1` and `a.b = 2`, or `["a\u0000b"]` and `[a.b]`, are two paths
+   (Codex's two findings on #244). */
 static size_t td_push(td_path* path, cf_bool below_root, const char* name, size_t n) {
     size_t saved = path->n;
-    size_t need  = path->n + (below_root ? 1u : 0u) + n;
+    size_t need  = path->n + (below_root ? 1u : 0u);
+    size_t i;
 
+    for (i = 0; i < n; ++i) {
+        need += (name[i] == '\\' || name[i] == '.' || name[i] == '\0') ? 2u : 1u;
+    }
     if (need >= sizeof path->p) {
         return (size_t)-1;
     }
     if (below_root) {
         path->p[path->n++] = '.';
     }
-    if (n > 0) {
-        memcpy(path->p + path->n, name, n);
+    for (i = 0; i < n; ++i) {
+        char c = name[i];
+
+        if (c == '\\' || c == '.' || c == '\0') {
+            path->p[path->n++] = '\\';
+            c                  = (c == '\0') ? '0' : c;
+        }
+        path->p[path->n++] = c;
     }
-    path->n = need;
     return saved;
 }
 
