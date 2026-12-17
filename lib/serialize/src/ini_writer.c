@@ -133,9 +133,12 @@ static void ini_name_eq(cf_sink* out, const char* name, size_t n, cf_bool compac
     if (out->buf != NULL && out->len < out->cap) {
         size_t left = out->cap - out->len;
         if (n < left && m < left - n) {
-            char* dst = out->buf + out->len;
-            if (n != 0) {
-                memcpy(dst, name, n);
+            char*  dst = out->buf + out->len;
+            size_t i;
+            /* Direct encoder callers can supply a key inside the output
+               buffer. Match cf_sink_write's forward order in that case. */
+            for (i = 0; i < n; ++i) {
+                dst[i] = name[i];
             }
             memcpy(dst + n, eq, m);
             out->len += n + m;

@@ -1855,10 +1855,10 @@
 - ini_enc_table 74-80
 - ini_enc_array 85-101
 - ini_text_form 111-128
-- ini_name_eq 130-147
-- ini_enc_scalar 149-190
-- ini_enc_end 192-202
-- ini_encoder 204-220
+- ini_name_eq 130-150
+- ini_enc_scalar 152-193
+- ini_enc_end 195-205
+- ini_encoder 207-223
 `lib/serialize/src/json.c`
 - struct js_scan 45-62
 - js_loc 69-73
