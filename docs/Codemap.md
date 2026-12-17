@@ -726,44 +726,48 @@
 - cf_def_init_sized 36-48
 - cf_defset_init 50-69
 - defset_grow 71-82
-- index_hash 94-102
-- index_put 104-111
-- index_reserve 114-138
-- index_find 140-151
-- def_check_default 161-181
-- def_check 183-347
-- defset_dup_list 351-375
-- defset_dup 377-387
-- defset_under 389-391
-- defset_project_list 393-432
-- cf_define 434-599
-- cf_def_bool 605-615
-- cf_def_int 617-632
-- cf_def_text 634-644
-- cf_def_real 647-662
-- defset_open_room 671-692
-- cf_defset_open 694-717
-- cf_defset_is_open 719-736
-- def_order 738-742
-- cfi_split_source 747-755
-- cfi_split_error 757-762
-- cf_defset_seal 768-779
-- defset_inherit_sensitive 790-832
-- defset_exact 834-868
-- defset_list_projection 871-883
-- cf_defset_find 885-912
-- cf_defset_list 914-917
-- cf_defset_count 919-921
-- cf_defset_at 923-928
-- edit_distance 946-990
-- nearest_cutoff 994-1003
-- cfi_defset_nearest_secret 1005-1031
-- cfi_entry_secret 1033-1046
-- cf_defset_nearest 1048-1073
-- fp_mix 1086-1097
-- cf_fingerprint_seed 1099-1101
-- cf_fingerprint_step 1105-1113
-- cf_defset_fingerprint 1115-1144
+- index_hash_start 94-96
+- index_hash_extend 98-105
+- index_hash_fold 107-109
+- index_hash 111-113
+- index_put 115-122
+- index_reserve 125-149
+- index_find_hashed 151-163
+- index_find 165-167
+- def_check_default 177-197
+- def_check 199-363
+- defset_dup_list 367-391
+- defset_dup 393-403
+- defset_under 405-407
+- defset_project_list 409-448
+- cf_define 450-624
+- cf_def_bool 630-640
+- cf_def_int 642-657
+- cf_def_text 659-669
+- cf_def_real 672-687
+- defset_open_room 696-717
+- cf_defset_open 719-742
+- cf_defset_is_open 744-761
+- def_order 763-767
+- cfi_split_source 772-780
+- cfi_split_error 782-787
+- cf_defset_seal 793-804
+- defset_inherit_sensitive 815-857
+- defset_exact 859-893
+- defset_list_projection 896-908
+- cf_defset_find 910-937
+- cf_defset_list 939-942
+- cf_defset_count 944-946
+- cf_defset_at 948-953
+- edit_distance 971-1015
+- nearest_cutoff 1019-1028
+- cfi_defset_nearest_secret 1030-1056
+- cfi_entry_secret 1058-1071
+- cf_defset_nearest 1073-1098
+- fp_mix 1111-1122
+- cf_fingerprint_seed 1124-1126
+- cf_fingerprint_step 1130-1138
+- cf_defset_fingerprint 1140-1169
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -1283,6 +1287,8 @@
 - #define CF_PLATFORM_MACOS 54
 - #define CF_PLATFORM_POSIX 57
 - #define CF_PLATFORM_NONE 60
+- #define CF_LIBC_MEMCHR_AVAILABLE 65
+- #define CF_LIBC_MEMCHR_AVAILABLE 67
 `lib/platform/src/errno_text.c`
 - struct cfi_errno_row 21-24
 - cfi_errno_text 80-93
@@ -1719,9 +1725,10 @@
 - cf_sink_fmt 189-207
 - cf_sink_terminate 209-213
 - cf_sink_overflowed 215-217
-- cf_sink_json_string 231-246
-- cf_sink_json_value 248-268
-- cf_loc_text 274-285
+- json_escape_byte 222-255
+- cf_sink_json_string 257-282
+- cf_sink_json_value 284-304
+- cf_loc_text 310-321
 `lib/serialize/src/cbor.c`
 - struct cbor_scan 39-48
 - struct cbor_head 53-60
@@ -1826,68 +1833,76 @@
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
-- ini_emit_path 56-93
-- ini_bracket 97-123
-- struct ini_run 126-132
-- ini_run_close 134-140
-- ini_earlier_run 146-173
-- struct ini_name 183-188
-- struct ini_names 190-199
-- ini_names_init 201-218
-- ini_names_slot 223-234
-- ini_names_line 237-245
-- ini_names_grow 249-271
-- ini_names_add 273-291
-- ini_names_seen 297-305
-- ini_decode 307-543
-- struct ini_enc 555-567
-- typedef ini_enc_fits 570
-- ini_enc_push 572-589
-- ini_compact 591-593
-- ini_enc_header 595-602
-- ini_enc_table 607-613
-- ini_enc_array 618-634
-- ini_text_form 644-661
-- ini_enc_scalar 663-702
-- ini_enc_end 704-714
-- ini_encoder 716-732
+- ini_lf_end 54-59
+- ini_emit_path 64-101
+- ini_bracket 105-131
+- struct ini_run 134-140
+- ini_run_close 142-148
+- ini_earlier_run 154-181
+- struct ini_name 191-196
+- struct ini_names 198-207
+- ini_names_init 209-226
+- ini_names_slot 231-242
+- ini_names_line 245-253
+- ini_names_grow 257-279
+- ini_names_add 281-299
+- ini_names_seen 305-313
+- cfi_ini_decode 315-551
+`lib/serialize/src/ini_internal.h`
+`lib/serialize/src/ini_writer.c`
+- struct ini_enc 23-35
+- typedef ini_enc_fits 38
+- ini_enc_push 40-57
+- ini_compact 59-61
+- ini_enc_header 63-70
+- ini_enc_table 75-81
+- ini_enc_array 86-102
+- ini_text_form 112-129
+- ini_text_form_long 132-158
+- ini_name_eq 162-182
+- ini_enc_scalar 184-230
+- ini_enc_end 232-242
+- ini_encoder 244-260
 `lib/serialize/src/json.c`
-- struct js_scan 41-55
-- js_loc 62-66
-- js_fail 68-73
-- js_space 76-84
-- js_hex 87-100
-- js_too_long 107-109
-- js_put 111-121
-- js_put_cp 123-128
-- js_escape 148-192
-- js_string 197-251
-- js5_is_id 256-265
-- js5_name 268-309
-- js_number_value 316-342
-- js_number 344-398
-- js5_hex 402-442
-- js5_number 448-511
-- js_between 518-554
-- js_member_name 560-590
-- js_object 592-643
-- js_array 645-672
-- js_text 675-729
-- js_value 731-790
-- js_decode 792-829
-- json_decode 831-833
-- json5_decode 835-837
-- struct js_enc 845-854
-- typedef js_enc_fits 857
-- js_indent 863-872
-- js_sep 874-882
-- js_name 884-889
-- js_enc_open 891-911
-- js_enc_table 913-923
-- js_enc_array 925-927
-- js_enc_scalar 929-957
-- js_enc_end 959-978
-- json_encoder 980-997
+- struct js_scan 45-62
+- js_loc 69-73
+- js_fail 75-80
+- js_space 83-91
+- js_hex 94-107
+- js_too_long 114-116
+- js_put 118-128
+- js_put_cp 130-135
+- js_escape 155-199
+- js_string 204-258
+- js5_is_id 263-272
+- js5_name 275-316
+- js_number_value 323-349
+- js_number 351-405
+- js5_hex 409-449
+- js5_number 455-518
+- js_between 525-561
+- js_member_name 567-597
+- js_object 599-650
+- js_array 652-679
+- js_text 682-741
+- js_value 743-808
+- js_decode 810-855
+- json_decode 857-864
+- cfi_json_projection_probe 867-873
+- json5_decode 876-883
+- struct js_enc 891-900
+- typedef js_enc_fits 903
+- js_indent 909-918
+- js_sep 920-928
+- js_name 930-935
+- js_enc_open 937-957
+- js_enc_table 959-969
+- js_enc_array 971-973
+- js_enc_scalar 975-1003
+- js_enc_end 1005-1024
+- json_encoder 1026-1043
+`lib/serialize/src/projection-pilot.h`
+- struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -2331,16 +2346,16 @@
 - dp_open 112-134
 - dp_table 136-138
 - dp_array 140-142
-- dp_quoted 145-172
-- dp_scalar 174-210
-- dp_end 212-221
-- dp_text 224-226
-- dp_work 228-230
-- dp_args 233-253
-- dp_run 258-279
-- codec_dump 281-319
-- dp_raw 323-330
-- codec_textconv 332-387
+- dp_quoted 145-195
+- dp_scalar 197-233
+- dp_end 235-244
+- dp_text 247-249
+- dp_work 251-253
+- dp_args 256-276
+- dp_run 281-302
+- codec_dump 304-342
+- dp_raw 346-353
+- codec_textconv 355-410
 `tools/codec/formats.c`
 - ext_list 16-28
 - codec_formats 30-68

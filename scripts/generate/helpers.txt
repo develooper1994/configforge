@@ -42,4 +42,4 @@ space | lib/serialize/src/properties.c | prop_eol | cf_text_eol | shared
 space | lib/serialize/src/properties.c | prop_next_line | cf_text_break | shared
 line | lib/serialize/src/toml.c | toml_newline | cf_text_break | shared | TOML's two-byte break
 line | lib/serialize/src/yamlparse.c | yp_eat_break | cf_text_break | shared
-line | lib/serialize/src/ini.c | ini_decode | cf_text_track_line | shared | inline
+line | lib/serialize/src/ini.c | cfi_ini_decode | cf_text_track_line | shared | inline

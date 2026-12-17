@@ -46,7 +46,7 @@ hand.
 | space | `properties.c` | `prop_next_line` | 4 | `cf_text_break` | shared |
 | line | `toml.c` | `toml_newline` | 9 | `cf_text_break` | shared (TOML's two-byte break) |
 | line | `yamlparse.c` | `yp_eat_break` | 4 | `cf_text_break` | shared |
-| line | `ini.c` | `ini_decode` | 237 | `cf_text_track_line` | shared (inline) |
+| line | `ini.c` | `cfi_ini_decode` | 237 | `cf_text_track_line` | shared (inline) |
 
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
