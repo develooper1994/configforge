@@ -343,6 +343,26 @@ static void big_mul10(cf_big* a) {
     big_mul_u32(a, 10);
 }
 
+/* a *= 10^k, nine digits a pass (P-7): 10^9 is the largest power of ten
+   in a limb, and the product is the one k passes of big_mul10 make, so
+   every result is the same. A subnormal's 10^340 was 340 passes over a
+   growing number, and is 38. */
+static void big_mul_pow10(cf_big* a, int k) {
+    cf_u32 p = 1;
+
+    while (k >= 9) {
+        big_mul_u32(a, (cf_u32)1000000000UL);
+        k -= 9;
+    }
+    while (k > 0) {
+        p *= 10u;
+        --k;
+    }
+    if (p > 1u) {
+        big_mul_u32(a, p);
+    }
+}
+
 /* a *= 2^k */
 static void big_mul_pow2(cf_big* a, int k) {
     big_shl(a, k);
@@ -669,13 +689,9 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg, int lost) {
     big_set_u64(&D, (cf_u64)1);
 
     if (exp10 > 0) {
-        for (i = 0; i < exp10; ++i) {
-            big_mul10(&N);
-        }
+        big_mul_pow10(&N, exp10);
     } else if (exp10 < 0) {
-        for (i = 0; i < -exp10; ++i) {
-            big_mul10(&D);
-        }
+        big_mul_pow10(&D, -exp10);
     }
 
     if (big_is_zero(&N)) {

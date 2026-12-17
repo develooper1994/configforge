@@ -219,28 +219,64 @@ cf_bool cf_sink_overflowed(const cf_sink* s) {
 /* What JSON escapes, as data (D-102): the quote and the backslash, the
    five letters, and every other control character as backslash, u and
    four digits. DEL and everything from 0x80 up goes as it is. */
-static const cf_text_escaper json_escaper = {"\"\""
-                                             "\\\\"
-                                             "\bb"
-                                             "\ff"
-                                             "\nn"
-                                             "\rr"
-                                             "\tt",
-                                             0x20u, 1u, 0u, 0u};
+static size_t json_escape_byte(unsigned char c, char esc[6]) {
+    static const char hex[] = "0123456789abcdef";
+
+    esc[0] = '\\';
+    switch (c) {
+    case '"':
+    case '\\':
+        esc[1] = (char)c;
+        break;
+    case '\b':
+        esc[1] = 'b';
+        break;
+    case '\f':
+        esc[1] = 'f';
+        break;
+    case '\n':
+        esc[1] = 'n';
+        break;
+    case '\r':
+        esc[1] = 'r';
+        break;
+    case '\t':
+        esc[1] = 't';
+        break;
+    default:
+        esc[1] = 'u';
+        esc[2] = '0';
+        esc[3] = '0';
+        esc[4] = hex[c >> 4];
+        esc[5] = hex[c & 0x0fu];
+        return 6u;
+    }
+    return 2u;
+}
 
 void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
     size_t i;
+    size_t first = 0;
 
     cf_sink_putc(out, '"');
     for (i = 0; i < n; ++i) {
-        char   esc[8];
-        size_t len = cf_text_escape(&json_escaper, (unsigned char)p[i], esc);
+        unsigned char c = (unsigned char)p[i];
 
-        if (len == 0) {
-            cf_sink_putc(out, p[i]);
-        } else {
+        if (c < 0x20u || c == '"' || c == '\\' || c == '\b' || c == '\f' || c == '\n' ||
+            c == '\r' || c == '\t') {
+            char   esc[6];
+            size_t len;
+
+            if (i > first) {
+                cf_sink_write(out, p + first, i - first);
+            }
+            len = json_escape_byte(c, esc);
             cf_sink_write(out, esc, len);
+            first = i + 1u;
         }
+    }
+    if (n > first) {
+        cf_sink_write(out, p + first, n - first);
     }
     cf_sink_putc(out, '"');
 }
