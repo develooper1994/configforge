@@ -472,6 +472,46 @@ static void test_bytes_are_transient(void) {
     remove("cf_transient.ini");
 }
 
+/* A file of 3 MiB, over the size at which the system may be told it is
+   read from the start to the end (L-16b): read whole and the same. The
+   first key and the last are on its first and last lines, and the blob
+   is exactly the bytes written. */
+static void test_large_file_read(void) {
+    static char text[3 * 1024 * 1024];
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b;
+    cf_config*  c;
+    cf_arena*   ar;
+    cf_blob     blob;
+    size_t      i, end;
+
+    memcpy(text, "first = 1\n", 10);
+    end = sizeof text - 12;
+    for (i = 10; i < end; ++i) {
+        size_t at = (i - 10) % 64;
+        text[i]   = (at == 0) ? ';' : (at == 63) ? '\n' : (char)('a' + (int)(i % 26u));
+    }
+    text[end - 1] = '\n';
+    memcpy(text + end, "last = 2\n", 9);
+    end += 9;
+    check(spill_n("cf_large.ini", text, end), "wrote a 3 MiB file");
+    b = cf_build(NULL);
+    cf_builder_file(b, "file", CF_RANK_USER_FILE, "cf_large.ini", NULL, 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && cf_get_int(c, "first", 0) == 1 && cf_get_int(c, "last", 0) == 2,
+          "a large file is read to its last line");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+    }
+    cf_config_free(c);
+    ar = cf_arena_new(NULL, 0);
+    check(ar != NULL && cf_blob_file(&blob, ar, "cf_large.ini", &err) &&
+              blob.n == end && memcmp(blob.p, text, end) == 0,
+          "and its bytes are the bytes written");
+    cf_arena_free(ar);
+    remove("cf_large.ini");
+}
+
 int main(void) {
     int has_ini  = CF_WITH_INI;
     int has_json = CF_WITH_JSON;
@@ -479,6 +519,7 @@ int main(void) {
     (void)argv0;
     if (has_ini) {
         test_bytes_are_transient();
+        test_large_file_read();
         test_ini_file();
     } else {
         printf("skipped: ini is not in this build\n");

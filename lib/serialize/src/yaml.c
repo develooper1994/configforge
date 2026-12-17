@@ -105,12 +105,16 @@ typedef struct yaml_rec {
 } yaml_rec;
 
 /* An anchor: its name in the pool, and the events its node recorded. */
+enum { YAML_ANCHOR_OPEN, YAML_ANCHOR_CLOSED, YAML_ANCHOR_COUNTED };
 typedef struct yaml_anchor {
     cf_u32 name, nlen;
     cf_u32 first, count;
     cf_u32 chain; /* the next anchor in the same bucket, + 1 */
-    int    depth; /* the depth its node opened at */
-    cf_u8  done;
+    union {
+        int    depth; /* while its node is open */
+        cf_u32 bytes; /* after the first replay budget check */
+    } phase;
+    cf_u8 state;
 } yaml_anchor;
 
 /* An alias expands to at most this many events per event read, with a
@@ -289,12 +293,12 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
        is not finished - and the new one goes in front of it; there are no
        more of those than levels of nesting. */
     i = yaml_find(s, name, n);
-    if (i != 0 && s->anchors[i - 1u].done) {
+    if (i != 0 && s->anchors[i - 1u].state != YAML_ANCHOR_OPEN) {
         a                 = &s->anchors[i - 1u];
         a->first          = (cf_u32)s->nrecs;
         a->count          = 0;
-        a->done           = 0;
-        a->depth          = s->depth + 1;
+        a->state          = YAML_ANCHOR_OPEN;
+        a->phase.depth    = s->depth + 1;
         s->open[s->nopen] = (int)(i - 1u);
         ++s->nopen;
         return CF_TRUE;
@@ -332,11 +336,11 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
     if (!yaml_keep(s, name, n, &a->name)) {
         return CF_FALSE;
     }
-    a->nlen       = (cf_u32)n;
-    a->first      = (cf_u32)s->nrecs;
-    a->count      = 0;
-    a->done       = 0;
-    a->depth      = s->depth + 1;
+    a->nlen        = (cf_u32)n;
+    a->first       = (cf_u32)s->nrecs;
+    a->count       = 0;
+    a->state       = YAML_ANCHOR_OPEN;
+    a->phase.depth = s->depth + 1;
     h             = (cf_u32)cf_text_hash(s->seed, name, n) & (cf_u32)(s->nbuckets - 1u);
     a->chain      = s->buckets[h];
     s->buckets[h] = (cf_u32)(s->nanchors + 1u);
@@ -350,11 +354,11 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
 static void yaml_anchor_close(yaml_scan* s) {
     while (s->nopen > 0) {
         yaml_anchor* a = &s->anchors[s->open[s->nopen - 1]];
-        if (s->depth >= a->depth) {
+        if (s->depth >= a->phase.depth) {
             return;
         }
         a->count = (cf_u32)(s->nrecs - a->first);
-        a->done  = 1;
+        a->state = YAML_ANCHOR_CLOSED;
         --s->nopen;
     }
 }
@@ -642,7 +646,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
                             "an alias of an anchor not defined before it");
     }
     a = s->anchors[i - 1u];
-    if (!a.done) {
+    if (a.state == YAML_ANCHOR_OPEN) {
         return yaml_fail_at(s, line, col, CF_REASON_STRUCTURE,
                             "an alias inside the node its anchor names");
     }
@@ -653,8 +657,18 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
     /* The text the replay copies, keys included, counted before any of it
        is: an anchor's recordings sit in a pool of at most 4 GiB, so the
        sum does not wrap, and the comparison is written not to. */
-    for (k = 0; k < a.count; ++k) {
-        bytes += s->recs[a.first + k].n;
+    if (a.state == YAML_ANCHOR_COUNTED) {
+        bytes = a.phase.bytes;
+    } else {
+        for (k = 0; k < a.count; ++k) {
+            bytes += s->recs[a.first + k].n;
+        }
+        /* A closed recording cannot change. Cache its total, not the
+           remaining budget, which must still be checked on every alias. */
+        if ((size_t)(cf_u32)bytes == bytes) {
+            s->anchors[i - 1u].phase.bytes = (cf_u32)bytes;
+            s->anchors[i - 1u].state       = YAML_ANCHOR_COUNTED;
+        }
     }
     if (bytes > s->max_bytes - s->bytes) {
         return yaml_fail_at(s, line, col, CF_REASON_BUDGET,
@@ -1362,8 +1376,9 @@ static const cf_text_escaper yaml_escaper = {"\"\""
    back as written: the C0 controls, DEL, and the C1 controls, which
    libyaml refuses outright - but for U+0085, which it takes for a line
    break and folds into a space - and U+FFFE and U+FFFF, which it refuses
-   as well. False for a string that is not UTF-8, with the scalar left
-   unfinished. */
+   as well; and U+FEFF, a byte order mark, which YAML allows only before a
+   document and the reader refuses inside one (YAML 1.2.2 5.2). False for a string that
+   is not UTF-8, with the scalar left unfinished. */
 static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
     size_t i = 0;
 
@@ -1378,7 +1393,9 @@ static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
             return CF_FALSE;
         }
         elen = cf_text_escape(&yaml_escaper, cp, esc);
-        if (elen == 0) {
+        if (cp == 0xFEFFu) {
+            cf_sink_write(out, "\\uFEFF", 6);
+        } else if (elen == 0) {
             cf_sink_write(out, p + i, len);
         } else {
             cf_sink_write(out, esc, elen);

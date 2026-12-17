@@ -1,0 +1,56 @@
+@PACKAGE_INIT@
+
+# Reject a different provider before CMake's export file can silently
+# reuse the already-defined target. Loading this same SDK twice is fine.
+if(TARGET ConfigForge::configforge)
+  set(ConfigForgeSerialize_FOUND FALSE)
+  set(ConfigForgeSerialize_NOT_FOUND_MESSAGE
+      "Full ConfigForge already exposes serialization. Choose one provider.")
+  return()
+endif()
+if(TARGET ConfigForge::configforge_serialize)
+  get_target_property(_cf_sdk_provider ConfigForge::configforge_serialize
+                      CF_SERIALIZE_PROVIDER)
+  if(NOT _cf_sdk_provider STREQUAL CMAKE_CURRENT_LIST_DIR)
+    set(ConfigForgeSerialize_FOUND FALSE)
+    set(ConfigForgeSerialize_NOT_FOUND_MESSAGE
+        "Another ConfigForge target already exposes serialization. Choose one provider."
+    )
+    return()
+  endif()
+  unset(_cf_sdk_provider)
+  check_required_components(ConfigForgeSerialize)
+  return()
+endif()
+
+# Resolve optional static link dependencies where the consumer builds.
+# Do not export absolute paths from the SDK builder's system.
+if(@CF_SERIALIZE_STATIC@)
+  include(CMakeFindDependencyMacro)
+  if(@CF_SERIALIZE_EXPAT@)
+    find_dependency(EXPAT)
+  endif()
+  if("@_CF_YAML_LIBFYAML@" STREQUAL "ON")
+    find_dependency(PkgConfig)
+    pkg_check_modules(ConfigForgeSerializeFYAML REQUIRED IMPORTED_TARGET
+                      "libfyaml>=@_CF_FYAML_MIN@")
+  elseif("@_CF_YAML_LIBYAML@" STREQUAL "ON")
+    if(NOT TARGET ConfigForgeSerialize::LibYAML)
+      find_library(ConfigForgeSerialize_YAML_LIBRARY NAMES yaml libyaml yaml-0)
+      if(NOT ConfigForgeSerialize_YAML_LIBRARY)
+        set(ConfigForgeSerialize_FOUND FALSE)
+        set(ConfigForgeSerialize_NOT_FOUND_MESSAGE "The SDK needs libyaml.")
+        return()
+      endif()
+      add_library(ConfigForgeSerialize::LibYAML UNKNOWN IMPORTED)
+      set_target_properties(
+        ConfigForgeSerialize::LibYAML
+        PROPERTIES IMPORTED_LOCATION "${ConfigForgeSerialize_YAML_LIBRARY}")
+    endif()
+  endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/ConfigForgeSerializeTargets.cmake")
+set_property(TARGET ConfigForge::configforge_serialize
+             PROPERTY CF_SERIALIZE_PROVIDER "${CMAKE_CURRENT_LIST_DIR}")
+check_required_components(ConfigForgeSerialize)
