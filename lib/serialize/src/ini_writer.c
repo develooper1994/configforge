@@ -1,5 +1,6 @@
 /* INI encoder and codec descriptor. Internal to the serialization component. */
 #include "ini_internal.h"
+#include "dotted_writer.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
@@ -43,14 +44,9 @@ static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
     }
     e->stack[e->depth++] = (cf_u16)e->plen;
     if (name != NULL) {
-        if (e->plen + n + 2 > sizeof e->path) {
+        if (!cfi_dotted_writer_append(e->path, sizeof e->path, &e->plen, name, n)) {
             return CF_FALSE;
         }
-        if (e->plen > 0) {
-            e->path[e->plen++] = '.';
-        }
-        memcpy(e->path + e->plen, name, n);
-        e->plen += n;
         e->header_pending = CF_TRUE;
     }
     return CF_TRUE;
@@ -62,9 +58,7 @@ static cf_bool ini_compact(const ini_enc* e) {
 
 static void ini_enc_header(ini_enc* e) {
     if (e->header_pending && e->plen > 0) {
-        cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
-        cf_sink_write(e->out, e->path, e->plen);
-        cf_sink_puts(e->out, "]\n");
+        cfi_dotted_writer_header(e->out, e->path, e->plen, ini_compact(e));
         e->header_pending = CF_FALSE;
     }
 }
@@ -159,28 +153,6 @@ static int ini_text_form_long(const char* p, size_t n) {
 
 #endif /* CF_LIBC_MEMCHR_AVAILABLE */
 
-static void ini_name_eq(cf_sink* out, const char* name, size_t n, cf_bool compact) {
-    const char* eq = compact ? "=" : " = ";
-    size_t      m  = compact ? 1u : 3u;
-    if (out->buf != NULL && out->len < out->cap) {
-        size_t left = out->cap - out->len;
-        if (n < left && m < left - n) {
-            char*  dst = out->buf + out->len;
-            size_t i;
-            /* Direct encoder callers can supply a key inside the output
-               buffer. Match cf_sink_write's forward order in that case. */
-            for (i = 0; i < n; ++i) {
-                dst[i] = name[i];
-            }
-            memcpy(dst + n, eq, m);
-            out->len += n + m;
-            return;
-        }
-    }
-    cf_sink_write(out, name, n);
-    cf_sink_puts(out, eq);
-}
-
 static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                               cf_bool textual, const cf_loc* at) {
     ini_enc* e    = (ini_enc*)ctx;
@@ -205,7 +177,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
         cf_sink_puts(e->out, "[]");
         cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
     } else if (name != NULL) {
-        ini_name_eq(e->out, name, n, ini_compact(e));
+        cfi_dotted_writer_name_eq(e->out, name, n, ini_compact(e), CF_TRUE);
     } else {
         cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
     }

@@ -39,6 +39,7 @@
  * in a TOML file exactly as it does in any other.
  */
 
+#include "dotted_writer.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_text.h"
@@ -2270,15 +2271,12 @@ static void toml_enc_lead(toml_enc* e, const char* name, size_t n) {
         }
         e->first[e->inl] = CF_FALSE;
         if (!e->is_array[e->inl] && name != NULL) {
-            cf_sink_write(e->out, name, n);
-            cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
+            cfi_dotted_writer_name_eq(e->out, name, n, toml_compact(e), CF_FALSE);
         }
         return;
     }
     if (e->header_pending) {
-        cf_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
-        cf_sink_write(e->out, e->path, e->hlen);
-        cf_sink_puts(e->out, "]\n");
+        cfi_dotted_writer_header(e->out, e->path, e->hlen, toml_compact(e));
         e->header_pending = CF_FALSE;
     }
     if (e->plen > e->hlen) {
@@ -2287,9 +2285,10 @@ static void toml_enc_lead(toml_enc* e, const char* name, size_t n) {
         cf_sink_putc(e->out, '.');
     }
     if (name != NULL) {
-        cf_sink_write(e->out, name, n);
+        cfi_dotted_writer_name_eq(e->out, name, n, toml_compact(e), CF_FALSE);
+    } else {
+        cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
     }
-    cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
 }
 
 static cf_bool toml_enc_open_inline(toml_enc* e, const char* name, size_t n,
@@ -2320,14 +2319,9 @@ static cf_bool toml_enc_table(void* ctx, const char* name, size_t n) {
     if (name == NULL) {
         return CF_TRUE; /* the document itself */
     }
-    if (e->plen + n + 2 > sizeof e->path) {
+    if (!cfi_dotted_writer_append(e->path, sizeof e->path, &e->plen, name, n)) {
         return CF_FALSE;
     }
-    if (e->plen > 0) {
-        e->path[e->plen++] = '.';
-    }
-    memcpy(e->path + e->plen, name, n);
-    e->plen += n;
     if (e->depth == 2) {
         /* A top-level table: its own header, written at its first leaf
            so that a table holding only tables gets none. */
