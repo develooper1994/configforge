@@ -5,6 +5,7 @@
  *     configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
  *     configforge gen check --schema <schema> <file>...
  *     configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
+ *     configforge gen hover --schema <schema> --report <report> [--out <file>]
  *     configforge gen --version
  *
  * The work is contract.c's; this file reads the first argument.
@@ -32,6 +33,12 @@ static int usage(void) {
           stderr);
     fputs("                                 a draft contract from a sample file\n",
           stderr);
+    fputs("  configforge gen hover --schema <schema> --report <report> "
+          "[--out <file>]\n",
+          stderr);
+    fputs("                                 the schema with a report's origins in "
+          "its hover text\n",
+          stderr);
     fputs("  configforge gen --version\n\n", stderr);
     fputs("Exit codes: 0 done, and for check every file holds to the contract;\n",
           stderr);
@@ -45,6 +52,9 @@ int main(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "schema") == 0) {
         return gen_schema(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "hover") == 0) {
+        return gen_hover(argc - 2, argv + 2);
     }
     /* The version, and the commit it was built from when the build knew
        it, as Doctor prints them. */

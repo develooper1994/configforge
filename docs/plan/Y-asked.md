@@ -397,7 +397,7 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: the library tells the driving thread a file moved (`cf_watcher`) and a program learns of a swap only by asking for the generation; a program with workers posts a closure to each (Envoy's way) from the one place that knows. The function runs on the program's own thread, as `check`, `health` and `log` do (D-35, D-48), so it adds no thread of the library's (`docs/research/threads-and-processes.md:452-468`, option B2, and 580-606).
 * **needs**: Y-9
 * **size**: small
-* **version**: 2.3.0
+* **version**: 2.1.0
 * **status**: done (bbf5bd1)
 * **decided**:
   * **Decided 2 (workers told of a swap): (b)**, `swapped` in `cf_live_options`, with 2.2.0's changed keys (a different card) not waited for. **Rejected**: (a) nothing, the generation read at a safe point (it stays possible); (c) a descriptor per reader that becomes readable on a swap (platform code per reader and a second watcher; a new card if asked).
@@ -503,7 +503,7 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/compression.md` section 5 ("A new interface ... Guide shows both") and section 6, first row: the recipe is what the library lacks a backend for, and it is also the answer before Y-15 to Y-18 exist.
 * **needs**: nothing
 * **size**: small
-* **version**: 2.3.0
+* **version**: 2.1.0
 * **status**: done (5362869)
 * **decided**:
   * **The recipe** is D-103's: a composed codec of a base codec and a repair (`CF_WITH_COMPOSE`, `cmake/ConfigForgeOptions.cmake:19`). The repair is a function the program supplies: it receives the compressed bytes and returns the text. The example inflates with the program's own `zlib` (`inflateInit2(&zs, 16 + MAX_WBITS)` for gzip), checking the output against a limit the program chooses (the example uses 1 MiB and says why: it is the program's bound, not the library's; Y-15's bound replaces it).
@@ -1601,8 +1601,8 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/analysis-tool.md` section 5, "Then, in this order" 7 (**F**, the language server, last) and section 6 (last row, 2.3.0, large); the Roadmap's "Later, and large" item (`docs/Done.md:184-185`). The research's reading of the field (yaml-language-server, Taplo, Even Better TOML) is that Y-36's recipes cover completion and hover from the schema already; the server adds what a schema cannot: the report's origins.
 * **needs**: Y-34, Y-36
 * **size**: medium
-* **version**: 2.3.0
-* **status**: open
+* **version**: 2.1.0
+* **status**: done (ec32606a800a42b8a58265e7530614c7488332ac)
 * **decided**:
   * **Decided (whether to build a server): no server of ours.** The existing servers (yaml-language-server, Taplo / Even Better TOML) already show a schema's `description` and `markdownDescription` on hover (Y-36's recipes); what they cannot know is the report's origins. So `configforge gen hover --schema S --report r.json [--out S.hover.json]` writes a copy of the contract's schema whose every key carries a `markdownDescription`: its description, default, range or enum, sensitivity, and, from the report, which source and place set it and what it overrides (value-blind: the report holds no values, and a sensitive key shows only its source). The editor is pointed at `S.hover.json` by Y-36's recipe. A subcommand of `gen`, no new program, no dependency, no public C interface. **Rejected:** a C program speaking LSP over stdio in `tools/lsp/` (a protocol server, its JSON-RPC and its editor plugins for one hover line the existing servers already render; `docs/research/analysis-tool.md` section 5 asks for the second option's cost to be measured first, and this card is that option); never (the report's origins stay out of the editor).
   * **Where.** `tools/gen/contract.c` beside `gen_schema` (`int gen_hover(int argc, char** argv)`, usage `hover_usage` in `gen_schema`'s style, line ~2713), declared in `tools/gen/gen.h`, dispatched in `gen.c`'s `main` after `schema`. The schema is loaded with `cf_defset_schema_file`; each definition's description is replaced in a copy by the composed text; the result written with `cf_schema_write` (as `sd_write` does) plus a `markdownDescription` member per property (the writer gains it if it has none: an added member, written only when the text is set, so `gen schema`'s output is byte for byte unchanged). The report is read as `doctor` reads one (`grep -n "report" tools/doctor/doctor.c | head`). A key the report does not hold says `not set by any source in this report`. Exit 0 written, 2 unusable input (D-223: the file and the reason).
@@ -1616,11 +1616,14 @@ answer under "Organiser's answers"). Both are copied into
   5. See that the test can fail: write the description without the report's origin behind a run-time-false condition; (b) fails; put it back.
   6. `docs/Tools.md`, the Guide's recipe, D-219, CHANGELOG, the Roadmap's "Later, and large" item (`docs/Done.md:184-185`) marked 🟩 with one line: hover through the schema, no server of ours. Format; codemap last. Commit `Y-40-m: gen hover, the report's origins in the schema's hover text (D-219)`.
   7. ACCEPT; push; ACCEPT-CI.
-* **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gen_hover|gen_schema"` exit 0.
+* **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default --no-tests=error -R "^(gen_hover[.]schema|gen[.]schema)$"` runs both named tests and exits 0.
 * **stop if**: `cf_schema_write` drops a keyword the input schema holds (Y-30-m's relations, `pattern`), so the hover copy would validate less than the contract (report: the writer needs them first); three failures of the same step.
-* **docs**: `CHANGELOG.md`, "## 2.3.0 — unreleased", "### Added": "`configforge gen hover`: a schema whose hover text carries the report's origins, for yaml-language-server and Taplo (Y-40-m, D-219)"; `docs/Decisions.md`: D-219.
+* **docs**: `CHANGELOG.md`, "## 2.1.0 — unreleased", "### Added": "`configforge gen hover`: a schema whose hover text carries the report's origins, for yaml-language-server and Taplo (Y-40-m, D-219)"; `docs/Decisions.md`: D-219.
 * **Organiser's answers**:
   * 2026-11-27, the organiser: opened from "parked". No language server of ours: the second option of the card (the existing servers through the schema), built as `gen hover`, since its cost is one subcommand and a writer member; size medium; version 2.3.0 kept (the maintainer's standing approval, 2026-11-27).
+  * 2026-12-12, Claude-Duet, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"): the writer's member is an internal-tier entry, `cf_schema_write_hover` (D-219, "The writer"); version 2.1.0, as docs/Maintaining.md's "Minor" moves a ready card to the version not yet tagged. Taplo reads `description`, not `markdownDescription`, so the description is the composed text too, plain.
+* **Acceptance (2026-12-15):** tested product commit `d2a170969f1f30b2ea803a276461e9e53509076d`. Both named schema tests passed on Linux and on the Windows default preset. Windows also reran the two named tests as part of its three-test check. [Full CI (57 jobs)](https://github.com/develooper1994/configforge/actions/runs/49522902937), [Linux staged acceptance](https://github.com/develooper1994/configforge/actions/runs/49523139300), and [Windows default-preset acceptance](https://github.com/develooper1994/configforge/actions/runs/49523142318) passed. The Windows suite skipped three optional recipe integrations.
+
 
 ## D-228 - Extensions keep the formats standard (the maintainer, 2026-11-26)
 

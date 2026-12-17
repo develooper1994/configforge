@@ -333,6 +333,20 @@ inputs (JSON strings, the CBOR text check), which is what decides a caller.
 struct and is the maintainer's to decide when P-3's numbers ask for it.
 MSVC and Clang are judged by CI and a later run: only GCC is in this table.
 
+### Eight-digit conversion (P-16)
+
+Run `cf_bench lanes digits8` to compare scalar and the configured word
+backend on identical buffers of eight-digit groups. The two rows cover
+all-valid input and a non-digit in the last byte of every group. Before
+timing, the command compares each group's success flag and numeric
+output; a mismatch is reported as `DIFFER` with a nonzero exit status.
+
+The separate [seeded P-16 pilot](https://github.com/develooper1994/configforge/blob/ee13d7401ac5a294f229d7aca3fd62add13aeaca/evidence/2.2.0/p16-digits8/README.md)
+records the machine, compiler, raw samples and additional input mixes.
+Its timings are for the conversion primitive, not for a complete parser,
+and do not establish speedups on other targets. A backend that falls
+back to scalar is comparing two scalar paths.
+
 ## Against the other libraries
 
 A reader that is faster than itself last month is not shown to be fast;

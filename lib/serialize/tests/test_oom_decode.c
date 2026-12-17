@@ -125,6 +125,7 @@ static int try_decode(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error
 
 static char g_json[2 * LONG_TEXT + 128];
 static char g_toml[2 * LONG_TEXT + 128];
+static char g_toml_reopen[2 * LONG_TEXT + 128];
 static char g_yaml[2 * LONG_TEXT + 128];
 static char g_ini[2 * LONG_TEXT + 128];
 
@@ -171,6 +172,10 @@ static void test_decode(void) {
          "\", \"more\": \"", "\"}");
     fill(g_toml, "[server]\nport = 8080\ntags = [\"a\", \"b\"]\nlong = \"",
          "\"\nmore = \"", "\"\n");
+    /* An array of tables reopened (K-4e): read in two readings, the
+       first of which may be the one that runs out. */
+    fill(g_toml_reopen, "[[a]]\nx = 1\n[b]\ny = 2\n[a.s]\nlong = \"",
+         "\"\n[[a]]\nmore = \"", "\"\n");
     fill(g_yaml, "server:\n  port: 8080\ntags:\n  - a\n  - b\nlong: \"", "\"\nmore: \"",
          "\"\n");
     fill(g_ini, "[server]\nport = 8080\nlong = ", "\nmore = ", "\n");
@@ -178,6 +183,7 @@ static void test_decode(void) {
     sweep_codec("json", "oom.json", g_json, strlen(g_json));
     sweep_codec("json5", "oom.json5", g_json, strlen(g_json));
     sweep_codec("toml", "oom.toml", g_toml, strlen(g_toml));
+    sweep_codec("toml", "oom.toml", g_toml_reopen, strlen(g_toml_reopen));
     sweep_codec("yaml", "oom.yaml", g_yaml, strlen(g_yaml));
     sweep_codec("ini", "oom.ini", g_ini, strlen(g_ini));
     sweep_codec("properties", "oom.properties", "server.port=8080\nlong=abc\n", 26);
