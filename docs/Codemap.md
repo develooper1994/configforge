@@ -2264,6 +2264,40 @@
 - cf_text_utf8_decode 15-56
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCCompilerABI.c`
+- main 16-31
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCompilerABI.h`
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCompilerCUDAArch.h`
+- cmakeCompilerCUDAArch 5-29
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeTestGNU.c`
+`tools/cmake/data/share/cmake-4.5/Modules/CXX-DetectStdlib.h`
+`tools/cmake/data/share/cmake-4.5/Modules/CheckForPthreads.c`
+- start_routine 3-6
+- main 8-15
+`tools/cmake/data/share/cmake-4.5/Modules/CheckFunctionExists.c`
+- main 9-22
+`tools/cmake/data/share/cmake-4.5/Modules/CheckIPOSupported/foo.c`
+- foo 1-4
+`tools/cmake/data/share/cmake-4.5/Modules/CheckIPOSupported/main.c`
+- main 3-6
+`tools/cmake/data/share/cmake-4.5/Modules/CheckVariableExists.c`
+- main 6-18
+`tools/cmake/data/share/cmake-4.5/Modules/FindMPI/libver_mpi.c`
+- main 9-20
+`tools/cmake/data/share/cmake-4.5/Modules/FindMPI/test_mpi.c`
+- main 21-38
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/MYMODULE.c`
+- MYMODULE 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/MY_MODULE.c`
+- MY_MODULE 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/Verify/VerifyC.c`
+- VerifyC 2-5
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/Verify/main.c`
+- main 8-16
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/my_module_.c`
+- my_module_ 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/mymodule_.c`
+- mymodule_ 1-3
 `tools/codec/codec.c`
 - codec_report 29-37
 - usage 39-80
@@ -2873,19 +2907,20 @@
 - struct q_result 86-93
 - result_free 95-110
 - dup_bytes 112-121
-- collect 124-205
-- shown 211-213
-- shown_len 215-217
-- pad 219-223
-- print_table 226-261
-- json_text 263-282
-- json_number 285-295
-- print_json 298-322
-- csv_field 326-346
-- print_csv 348-367
-- usage 373-386
-- statement_of 390-421
-- only_space 423-430
+- collect 124-209
+- shown 215-217
+- shown_len 219-224
+- print_blob 226-237
+- pad 239-243
+- print_table 246-285
+- json_text 287-306
+- json_number 309-319
+- print_json 322-348
+- csv_field 352-372
+- print_csv 374-395
+- usage 401-414
+- statement_of 418-449
+- no_second_statement 453-465
 `tools/query/node_view.c`
 - q_type_name 12-32
 - bare_key 38-53
@@ -2942,14 +2977,15 @@
 - recs_create 415-431
 - recs_insert 433-444
 - col_of 446-455
-- stage_records 457-570
-- struct copy_ctx 576-580
-- plain_type 584-594
-- copy_create 596-613
-- copy_insert 615-626
-- copy_select 628-631
-- stage_sqlite 633-702
-- q_stage 704-721
+- stage_records 457-584
+- struct copy_ctx 590-595
+- plain_type 599-609
+- copy_create 611-631
+- copy_insert 633-644
+- copy_select 646-649
+- copy_strict 653-677
+- stage_sqlite 679-764
+- q_stage 766-783
 `tools/query/source.h`
 - struct q_entry 17-24
 - struct q_entries 26-29

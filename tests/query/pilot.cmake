@@ -58,6 +58,52 @@ string(
          "WHERE r.name IS NULL OR r.port IS NULL OR r.port <> s.port "
          "ORDER BY s.name;")
 set(INV "inventory.registrations=sqlite:${DB}/registrations")
+
+# Output must remain typed even for SQLite cells with no native JSON type.
+set(BLOB_SQL "SELECT X'4142' AS data, X'' AS empty")
+q_run(blob_json 0 "${BLOB_SQL}" --source "${INV}" --format json)
+set(BLOB_JSON [=[[
+  {"data": {"$blob": "4142"}, "empty": {"$blob": ""}}
+]
+]=])
+if(NOT "${q_out}" STREQUAL "${BLOB_JSON}")
+  message(FATAL_ERROR "blob_json: unexpected representation:
+${q_out}")
+endif()
+q_run(blob_csv 0 "${BLOB_SQL}" --source "${INV}" --format csv)
+expect(blob_csv "${q_out}" "x'4142',x''")
+
+set(COMMENT_SQL "${WORK}/comment.sql")
+file(WRITE "${COMMENT_SQL}" "SELECT 42 AS answer; -- line comment
+/* trailing comment */
+")
+q_run(comment_tail 0 "${COMMENT_SQL}" --source "${INV}")
+expect(comment_tail "${q_out}" "42")
+
+execute_process(COMMAND "${MAKE_DB}" --sqlite-version
+                OUTPUT_VARIABLE SQLITE_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE)
+if(SQLITE_VERSION VERSION_GREATER_EQUAL "3.37")
+  set(STRICT_SQL "${WORK}/strict.sql")
+  set(STRICT_DB "${WORK}/strict.db")
+  file(WRITE "${STRICT_SQL}"
+       "CREATE TABLE sample(v ANY) STRICT; INSERT INTO sample VALUES ('000123');")
+  execute_process(COMMAND "${MAKE_DB}" "${STRICT_SQL}" "${STRICT_DB}"
+                  RESULT_VARIABLE made_strict)
+  if(NOT made_strict EQUAL 0)
+    message(FATAL_ERROR "the STRICT database was not made")
+  endif()
+  q_run(strict_any 0 "SELECT v FROM sample" --source "sample=sqlite:${STRICT_DB}/sample"
+        --format json)
+  expect(strict_any "${q_out}" [=["v": "000123"]=])
+endif()
+
+if(JSON_READER)
+  set(RECORDS "${WORK}/record_types.json")
+  file(WRITE "${RECORDS}" [=[{"records":[{"port":8080},{"port":{"primary":8081}}]}]=])
+  q_refused(record_types "where a scalar is required" "SELECT port FROM sample"
+            --source "sample=${RECORDS}#records")
+endif()
+
 string(
   CONCAT TABLE "name        configured_port  registered_port\n"
          "changed     443              444\n"

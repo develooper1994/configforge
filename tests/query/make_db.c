@@ -70,6 +70,10 @@ static int members(const char* count, const char* yaml) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && strcmp(argv[1], "--sqlite-version") == 0) {
+        puts(sqlite3_libversion());
+        return 0;
+    }
     if (argc == 4 && strcmp(argv[1], "--members") == 0) {
         return members(argv[2], argv[3]);
     }

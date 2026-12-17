@@ -493,8 +493,16 @@ static int stage_records(sqlite3* db, const q_entry* e, const q_view* v, q_budge
         for (j = i + 1u; j < v->count; ++j) {
             const q_node* k = &v->rows[j];
             long          at;
-            if (k->parent != (long)i || k->type == Q_TABLE || k->type == Q_ARRAY ||
-                k->key == NULL) {
+            if (k->parent != (long)i || k->key == NULL) {
+                continue;
+            }
+            if (memchr(k->key, '\0', k->keylen) != NULL) {
+                (void)cf_fmt(err, cap, "%s: '%s' cannot be a column: NUL in key",
+                             e->locator, k->path);
+                rc = 2;
+                break;
+            }
+            if (k->type == Q_TABLE || k->type == Q_ARRAY) {
                 continue;
             }
             at = col_of(&c, k->key);
@@ -550,6 +558,12 @@ static int stage_records(sqlite3* db, const q_entry* e, const q_view* v, q_budge
             }
             at = col_of(&c, k->key);
             if (at >= 0) {
+                if (k->type == Q_TABLE || k->type == Q_ARRAY) {
+                    (void)cf_fmt(err, cap, "%s: '%s' is %s where a scalar is required",
+                                 e->locator, k->path, q_type_name(k->type));
+                    rc = 2;
+                    break;
+                }
                 rc = charge(b, node_bytes(k), e, err, cap);
                 if (rc == 0 && bind_node_value(st, (int)at + 1, k) != SQLITE_OK) {
                     (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
@@ -577,6 +591,7 @@ typedef struct copy_ctx {
     const q_entry* e;
     sqlite3_stmt*  from;
     int            cols;
+    int            strict;
 } copy_ctx;
 
 /* A declared type written as it is only when it is words, digits and a
@@ -604,7 +619,10 @@ static void copy_create(cf_sink* out, const void* ctx) {
         const char* decl = sqlite3_column_decltype(c->from, i);
         cf_sink_puts(out, (i == 0) ? "" : ", ");
         quote_ident(out, sqlite3_column_name(c->from, i));
-        if (decl != NULL && plain_type(decl)) {
+        /* In a STRICT table ANY preserves the inserted storage class.
+           The equivalent staging column in a non-STRICT table has no type. */
+        if (decl != NULL && plain_type(decl) &&
+            !(c->strict && sqlite3_stricmp(decl, "ANY") == 0)) {
             cf_sink_putc(out, ' ');
             cf_sink_puts(out, decl);
         }
@@ -628,6 +646,34 @@ static void copy_insert(cf_sink* out, const void* ctx) {
 static void copy_select(cf_sink* out, const void* ctx) {
     cf_sink_puts(out, "SELECT * FROM ");
     quote_ident(out, ((const q_entry*)ctx)->table);
+}
+
+/* STRICT was introduced with PRAGMA table_list. An older SQLite cannot
+   read a STRICT table and does not need the metadata query. */
+static int copy_strict(sqlite3* src, const char* table, int* strict) {
+    sqlite3_stmt* st = NULL;
+    int           rc;
+    if (sqlite3_libversion_number() < 3037000) {
+        return SQLITE_OK;
+    }
+    rc = sqlite3_prepare_v2(src,
+                            "SELECT strict FROM pragma_table_list "
+                            "WHERE schema = 'main' AND name = ? COLLATE NOCASE",
+                            -1, &st, NULL);
+    if (rc == SQLITE_OK) {
+        rc = sqlite3_bind_text(st, 1, table, -1, SQLITE_STATIC);
+    }
+    if (rc == SQLITE_OK) {
+        rc = sqlite3_step(st);
+        if (rc == SQLITE_ROW) {
+            *strict = sqlite3_column_int(st, 0);
+            rc      = SQLITE_OK;
+        } else if (rc == SQLITE_DONE) {
+            rc = SQLITE_OK;
+        }
+    }
+    (void)sqlite3_finalize(st);
+    return rc;
 }
 
 static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
@@ -657,8 +703,24 @@ static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
     }
     free(sql);
     c.cols = sqlite3_column_count(c.from);
-    sql    = sql_of(copy_create, &c);
-    rc     = exec(db, sql, err, cap);
+    {
+        int i;
+        for (i = 0; i < c.cols; ++i) {
+            const char* decl = sqlite3_column_decltype(c.from, i);
+            if (decl != NULL && sqlite3_stricmp(decl, "ANY") == 0) {
+                if (copy_strict(src, e->table, &c.strict) != SQLITE_OK) {
+                    (void)cf_fmt(err, cap, "%s: cannot read table metadata: %s",
+                                 e->locator, sqlite3_errmsg(src));
+                    (void)sqlite3_finalize(c.from);
+                    (void)sqlite3_close(src);
+                    return 2;
+                }
+                break;
+            }
+        }
+    }
+    sql = sql_of(copy_create, &c);
+    rc  = exec(db, sql, err, cap);
     free(sql);
     if (rc == 0) {
         sql = sql_of(copy_insert, &c);

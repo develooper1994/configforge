@@ -22,8 +22,8 @@ set_target_properties(
              C_EXTENSIONS OFF)
 configforge_apply_warnings(query_path_test)
 
-add_test(NAME query.path
-         COMMAND query_path_test ${CMAKE_CURRENT_SOURCE_DIR}/data/paths.yaml)
+add_test(NAME query.path COMMAND query_path_test
+                                 ${CMAKE_CURRENT_SOURCE_DIR}/data/paths.yaml)
 
 add_test(
   NAME query.pilot
@@ -31,5 +31,5 @@ add_test(
     ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
     -DMAKE_DB=$<TARGET_FILE:query_make_db>
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/pilot_work -DYAML=${CF_WITH_YAML}
-    -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -P
-    ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
+    -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)

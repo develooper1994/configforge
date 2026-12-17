@@ -801,19 +801,24 @@ scalar in its own SQL type. A value YAML gives as plain text is typed as
 the library types it; an integer past 64 bits is exit 2 naming its path.
 `#services` selects the table or array at that path whose members are
 tables: one row a member, its columns every member's scalar keys in order
-of first appearance, NULL where a member lacks one.
+of first appearance, NULL where a member lacks one. A container in a
+scalar column or a record key containing NUL is refused, with its path.
+SQLite STRICT `ANY` columns keep their stored value types.
 
 The statement runs in an in-memory SQLite that may only read: `SELECT`,
 reading tables, and the functions `count`, `sum`, `min`, `max`, `avg`,
 `coalesce`, `length`, `lower`, `upper` and `abs`. Anything else
 (`ATTACH`, `PRAGMA`, a write, another function) is refused as `not
 allowed`, and a second statement after the first as `one statement only`.
+Trailing SQL comments and empty statements are accepted.
 The limits are finite: 16 MiB and 100,000 rows a source, 64 MiB staged in
 all and of SQLite's heap, 32 MiB of a reader's workspace, 10,000 rows and
 16 MiB of result, 10 seconds. The rows are printed once the statement has
 finished within them: `table` pads each column with a header line, `json`
 is an array of objects with each value in its JSON type, `csv` is RFC 4180
-(records end in CRLF). Exit 0 with rows or without; 2 for any error, which
+(records end in CRLF). A BLOB is written losslessly as `{"$blob":"<hex>"}`
+in JSON and as `x'<hex>'` in table and CSV output. Exit 0 with rows or
+without; 2 for any error, which
 prints nothing on standard output.
 
 ```text

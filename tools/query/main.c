@@ -160,20 +160,24 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
         }
         row = r->cells + (size_t)r->rows * (size_t)r->cols;
         for (j = 0; j < r->cols; ++j) {
-            const unsigned char* t;
-            int                  n;
+            const void* t;
+            int         n;
+            cf_bool     empty_blob;
 
             row[j].type = sqlite3_column_type(st, j);
-            t           = sqlite3_column_text(st, j);
-            n           = sqlite3_column_bytes(st, j);
+            t = (row[j].type == SQLITE_BLOB) ? sqlite3_column_blob(st, j)
+                                             : (const void*)sqlite3_column_text(st, j);
+            n = sqlite3_column_bytes(st, j);
+            empty_blob = (row[j].type == SQLITE_BLOB && n == 0 &&
+                          sqlite3_errcode(db) != SQLITE_NOMEM);
             /* No text for a value that is not NULL is SQLite out of memory;
                the length then describes nothing that can be copied. */
             if (t == NULL || n < 0) {
                 n = 0;
             }
-            row[j].text = (t == NULL && row[j].type != SQLITE_NULL)
+            row[j].text = (t == NULL && row[j].type != SQLITE_NULL && !empty_blob)
                               ? NULL
-                              : dup_bytes((t != NULL) ? (const void*)t : "", (size_t)n);
+                              : dup_bytes((t != NULL) ? t : "", (size_t)n);
             row[j].n    = (size_t)n;
             if (row[j].text == NULL) {
                 int k;
@@ -213,7 +217,23 @@ static const char* shown(const q_cell* c) {
 }
 
 static size_t shown_len(const q_cell* c) {
+    if (c->type == SQLITE_BLOB) {
+        return 3u + 2u * c->n; /* x'…' */
+    }
     return (c->type == SQLITE_NULL) ? 4u : c->n;
+}
+
+static void print_blob(const q_cell* c, cf_bool json) {
+    static const char hex[] = "0123456789abcdef";
+    size_t            i;
+
+    fputs(json ? "{\"$blob\": \"" : "x'", stdout);
+    for (i = 0; i < c->n; ++i) {
+        unsigned char byte = (unsigned char)c->text[i];
+        putchar(hex[byte >> 4]);
+        putchar(hex[byte & 15u]);
+    }
+    fputs(json ? "\"}" : "'", stdout);
 }
 
 static void pad(size_t n) {
@@ -250,7 +270,11 @@ static void print_table(const q_result* r) {
     for (i = 0; i < r->rows; ++i) {
         for (j = 0; j < r->cols; ++j) {
             const q_cell* c = &r->cells[(size_t)i * (size_t)r->cols + (size_t)j];
-            (void)fwrite(shown(c), 1, shown_len(c), stdout);
+            if (c->type == SQLITE_BLOB) {
+                print_blob(c, CF_FALSE);
+            } else {
+                (void)fwrite(shown(c), 1, shown_len(c), stdout);
+            }
             if (j + 1 < r->cols) {
                 pad(width[j] - shown_len(c) + 2u);
             }
@@ -312,6 +336,8 @@ static void print_json(const q_result* r) {
                 fputs(json_number(c->text) ? c->text : "null", stdout);
             } else if (c->type == SQLITE_NULL) {
                 fputs("null", stdout);
+            } else if (c->type == SQLITE_BLOB) {
+                print_blob(c, CF_TRUE);
             } else {
                 json_text(c->text, c->n);
             }
@@ -358,7 +384,9 @@ static void print_csv(const q_result* r) {
         for (j = 0; j < r->cols; ++j) {
             const q_cell* c = &r->cells[(size_t)i * (size_t)r->cols + (size_t)j];
             fputs((j == 0) ? "" : ",", stdout);
-            if (c->type != SQLITE_NULL) {
+            if (c->type == SQLITE_BLOB) {
+                print_blob(c, CF_FALSE);
+            } else if (c->type != SQLITE_NULL) {
                 csv_field(c->text, c->n);
             }
         }
@@ -420,13 +448,20 @@ static char* statement_of(const char* arg, char* err, size_t cap) {
     return text;
 }
 
-static cf_bool only_space(const char* p) {
-    for (; *p != '\0'; ++p) {
-        if (*p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && *p != ';') {
-            return CF_FALSE;
-        }
+/* SQLite's own parser skips comments and empty statements. A prepared
+   second statement is never stepped, and the same authorizer is active. */
+static cf_bool no_second_statement(sqlite3* db, const char* tail) {
+    sqlite3_stmt* next = NULL;
+    cf_bool       ok   = CF_TRUE;
+
+    if (tail != NULL && *tail != '\0') {
+        ok =
+            (sqlite3_prepare_v2(db, tail, -1, &next, NULL) == SQLITE_OK && next == NULL)
+                ? CF_TRUE
+                : CF_FALSE;
+        (void)sqlite3_finalize(next);
     }
-    return CF_TRUE;
+    return ok;
 }
 
 typedef enum q_format { Q_FORMAT_TABLE, Q_FORMAT_JSON, Q_FORMAT_CSV } q_format;
@@ -476,7 +511,7 @@ static int run(const char* sql, const q_entries* list, q_format format, char* er
                              ? "no statement"
                              : sqlite3_errmsg(db));
             rc = 2;
-        } else if (tail != NULL && !only_space(tail)) {
+        } else if (!no_second_statement(db, tail)) {
             (void)cf_fmt(err, cap, "one statement only: '%s' follows it", tail);
             rc = 2;
         } else if (!sqlite3_stmt_readonly(st)) {
