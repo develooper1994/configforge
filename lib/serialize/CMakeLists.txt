@@ -6,14 +6,18 @@
 # It is: configforge_serialize (D-90). Both libraries compile these files,
 # so libconfigforge carries every function of the serialization library.
 cmake_minimum_required(VERSION 3.10)
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  project(cf_serialize C)
-  include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/ConfigForgeOptions.cmake)
+if(NOT CF_WHOLE_PROJECT AND NOT CF_COMPONENT_DEPENDENCY)
+  include("${CMAKE_CURRENT_LIST_DIR}/version.cmake")
+  project(
+    ConfigForgeSerialize
+    VERSION
+      "${_cf_serialize_MAJOR}.${_cf_serialize_MINOR}.${_cf_serialize_PATCH}"
+    LANGUAGES C)
+  include("${CMAKE_CURRENT_LIST_DIR}/project.cmake")
+elseif(NOT CF_WHOLE_PROJECT)
+  include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/ConfigForgeCVersion.cmake")
 endif()
-if(NOT CF_WHOLE_PROJECT)
-  include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/ConfigForgeCVersion.cmake)
-endif()
-include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/ConfigForgeComponent.cmake)
+include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/ConfigForgeComponent.cmake")
 
 include(${CMAKE_CURRENT_LIST_DIR}/backends.cmake)
 
@@ -27,6 +31,7 @@ set(cf_serialize_sources
 foreach(
   f
   INI:ini
+  INI:ini_writer
   JSON:json
   TOML:toml
   PROPERTIES:properties
@@ -40,6 +45,9 @@ foreach(
   endif()
 endforeach()
 list(APPEND cf_serialize_sources ${cf_serialize_files})
+if(CF_SERIALIZE_PROJECT)
+  cf_serialize_target()
+endif()
 
 cf_component(
   serialize
@@ -73,7 +81,18 @@ endforeach()
 # of the target under the policies of CMake 3.10).
 if(NOT CF_WHOLE_PROJECT)
   if(CF_WITH_YAML)
-    target_link_libraries(cf_serialize PRIVATE ${CF_YAML_LIBRARY})
+    if(CF_SERIALIZE_PROJECT AND (_CF_YAML_LIBYAML OR _CF_YAML_LIBFYAML))
+      if(_CF_YAML_LIBFYAML)
+        set(_cf_installed_yaml PkgConfig::ConfigForgeSerializeFYAML)
+      else()
+        set(_cf_installed_yaml ConfigForgeSerialize::LibYAML)
+      endif()
+      target_link_libraries(
+        ${CF_FULL_TARGET} PRIVATE $<BUILD_INTERFACE:${CF_YAML_LIBRARY}>
+                                  $<INSTALL_INTERFACE:${_cf_installed_yaml}>)
+    else()
+      target_link_libraries(${CF_FULL_TARGET} PRIVATE ${CF_YAML_LIBRARY})
+    endif()
     if(_CF_YAML_LIBFYAML AND NOT MSVC)
       cf_source_needs_c(
         src/yaml.c 11 REASON
@@ -82,6 +101,21 @@ atomics does not compile)")
     endif()
   endif()
   if(CF_WITH_XML)
-    target_link_libraries(cf_serialize PRIVATE ${CF_EXPAT_LIBRARY})
+    if(CF_SERIALIZE_PROJECT)
+      target_link_libraries(
+        ${CF_FULL_TARGET} PRIVATE $<BUILD_INTERFACE:${CF_EXPAT_LIBRARY}>
+                                  $<INSTALL_INTERFACE:EXPAT::EXPAT>)
+    else()
+      target_link_libraries(${CF_FULL_TARGET} PRIVATE ${CF_EXPAT_LIBRARY})
+    endif()
+  endif()
+endif()
+
+if(CF_SERIALIZE_PROJECT)
+  include("${CMAKE_CURRENT_LIST_DIR}/install.cmake")
+  if(BUILD_TESTING
+     AND CF_BUILD_TESTING
+     AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    add_subdirectory(tests)
   endif()
 endif()

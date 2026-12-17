@@ -18,13 +18,15 @@ add_executable(
   configforge_gen
   gen.c
   contract.c
+  hover.c
   shells.c
   helpfiles.c
   ${gen_spawn})
 if(WIN32)
   target_link_libraries(configforge_gen PRIVATE shell32)
 endif()
-target_link_libraries(configforge_gen PRIVATE configforge)
+# `gen hover` reads a report as Doctor does (D-219): its engine, static.
+target_link_libraries(configforge_gen PRIVATE configforge_doctor)
 set_target_properties(
   configforge_gen
   PROPERTIES C_STANDARD 90

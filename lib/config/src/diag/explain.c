@@ -15,18 +15,49 @@
 #define CF_COL_SOURCE 12
 #define CF_COL_VALUE 22
 
-static const cf_source* find_source(const cf_source_view* sv, int rank) {
-    size_t i;
+static const cf_source* candidate_origin(const cf_source_view* sv,
+                                         const cf_candidate*   c) {
+    const cf_source* result = NULL;
 
-    if (sv == NULL) {
-        return NULL;
-    }
-    for (i = 0; i < sv->count; ++i) {
-        if (sv->items[i] != NULL && sv->items[i]->rank == rank) {
-            return sv->items[i];
+    if ((sv != NULL) && (c != NULL)) {
+        if ((c->origin > 0) && ((size_t)c->origin <= sv->count)) {
+            const cf_source* origin = sv->items[(size_t)c->origin - 1u];
+            if ((origin != NULL) && (origin->rank == c->source)) {
+                result = origin;
+            }
         }
     }
-    return NULL;
+    return result;
+}
+
+const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c) {
+    const cf_source* result = candidate_origin(sv, c);
+
+    if ((result == NULL) && (sv != NULL) && (c != NULL)) {
+        size_t i;
+        for (i = 0; i < sv->count; ++i) {
+            const cf_source* item = sv->items[i];
+            if ((item != NULL) && (item->rank == c->source)) {
+                result = item;
+                break;
+            }
+        }
+    }
+    return result;
+}
+
+/* Whether `s` may have given `c`: the source its origin names, or, with no
+   origin (an inherited value, a default), any source of its rank, so that
+   no source of that rank is called absent on a guess. */
+static cf_bool cand_from(const cf_source_view* sv, const cf_candidate* c,
+                         const cf_source* s) {
+    cf_bool result = CF_FALSE;
+
+    if (c->source == s->rank) {
+        const cf_source* origin = candidate_origin(sv, c);
+        result = ((origin == NULL) || (origin == s)) ? CF_TRUE : CF_FALSE;
+    }
+    return result;
 }
 
 /* To column `to`, and always by at least one space: a source name or a
@@ -88,7 +119,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
     }
 
     for (c = e->chain; c != NULL; c = c->next) {
-        const cf_source* s        = find_source(sv, c->source);
+        const cf_source* s        = cfi_cand_source(sv, c);
         const char*      original = cf_ks_original_key(ks, c);
 
         at   = cf_fmt_append(buf, cap, at, "  ");
@@ -133,7 +164,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
                 continue;
             }
             for (c = e->chain; c != NULL; c = c->next) {
-                if (c->source == s->rank) {
+                if (cand_from(sv, c, s) == CF_TRUE) {
                     present = 1;
                     break;
                 }
@@ -236,14 +267,18 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                 for (c = e->chain; c != NULL; c = c->next) {
                     for (j = 0; j < nsrc; ++j) {
                         if (sv->items[first + j] != NULL &&
-                            sv->items[first + j]->rank == c->source) {
+                            (cand_from(sv, c, sv->items[first + j]) == CF_TRUE)) {
                             if (supplied[j] < 0xFFFF) {
                                 ++supplied[j];
                             }
                             if (c->outcome == CF_OUT_SELECTED && wins[j] < 0xFFFF) {
                                 ++wins[j];
                             }
-                            break;
+                            /* With no origin, every source of the rank may
+                               have given it: none is called empty. */
+                            if (c->origin > 0) {
+                                break;
+                            }
                         }
                     }
                 }

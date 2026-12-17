@@ -210,7 +210,10 @@ static void test_points(void) {
 
 static void test_numbers(void) {
     cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = load("{neg: -0xFF, low: -0x8000000000000000, up: 0XaB}", &err);
+    cf_config* c   = load("{neg: -0xFF, low: -0x8000000000000000, up: 0XaB,"
+                          "high: 0x7fffffffffffffff,"
+                          "padded: 0x0000000000000000000000000000000080}",
+                          &err);
 
     check(c != NULL, "hexadecimal integers read");
     if (c == NULL) {
@@ -220,6 +223,8 @@ static void test_numbers(void) {
     check(cf_get_int(c, "neg", 0) == -255, "with a sign");
     check(cf_get_int(c, "low", 0) == CF_I64_MIN, "down to the smallest integer");
     check(cf_get_int(c, "up", 0) == 171, "in either case");
+    check(cf_get_int(c, "high", 0) == CF_I64_MAX, "up to the largest integer");
+    check(cf_get_int(c, "padded", 0) == 128, "leading zeroes do not consume width");
     cf_config_free(c);
 
     /* Past the integers: real, as a decimal one is - or, in a build
@@ -235,6 +240,13 @@ static void test_numbers(void) {
     }
 #endif
     cf_config_free(c);
+#if CF_WITH_REAL
+    cf_error_clear(&err);
+    c = load("{big: -0x10000000000000000}", &err);
+    check(c != NULL && cf_get_real(c, "big", 0.0) == -18446744073709551616.0,
+          "a negative hexadecimal integer past 64 bits is real");
+    cf_config_free(c);
+#endif
 }
 
 /* Infinity and NaN are their text, as TOML's inf and nan are: the
