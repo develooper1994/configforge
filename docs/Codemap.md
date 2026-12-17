@@ -2113,27 +2113,27 @@
 - yaml_col 1134-1136
 - yaml_header_check 1138-1177
 - yaml_event 1182-1232
-- yaml_decode 1234-1273
-- yaml_b_document 1282-1284
-- yaml_b_stream_end 1286-1288
-- yaml_b_alias 1290-1293
-- yaml_b_node 1295-1311
-- yaml_b_work 1315-1318
-- yaml_decode 1320-1332
-- struct yaml_enc 1353-1359
-- typedef yaml_enc_fits 1362
-- yaml_quote 1382-1407
-- yaml_reserved 1411-1422
-- yaml_key 1424-1441
-- yaml_compact 1443-1445
-- yaml_lead_flow 1451-1462
-- yaml_lead 1467-1487
-- yaml_enc_open 1489-1503
-- yaml_enc_table 1505-1507
-- yaml_enc_array 1509-1511
-- yaml_enc_scalar 1513-1547
-- yaml_enc_end 1549-1569
-- yaml_encoder 1571-1586
+- yaml_decode 1234-1281
+- yaml_b_document 1290-1292
+- yaml_b_stream_end 1294-1296
+- yaml_b_alias 1298-1301
+- yaml_b_node 1303-1319
+- yaml_b_work 1323-1326
+- yaml_decode 1328-1340
+- struct yaml_enc 1361-1367
+- typedef yaml_enc_fits 1370
+- yaml_quote 1390-1415
+- yaml_reserved 1419-1430
+- yaml_key 1432-1449
+- yaml_compact 1451-1453
+- yaml_lead_flow 1459-1470
+- yaml_lead 1475-1495
+- yaml_enc_open 1497-1511
+- yaml_enc_table 1513-1515
+- yaml_enc_array 1517-1519
+- yaml_enc_scalar 1521-1555
+- yaml_enc_end 1557-1577
+- yaml_encoder 1579-1594
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61
