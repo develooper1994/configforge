@@ -89,6 +89,9 @@ function(
   dir
   deps
   sources)
+  # A component depending on serialize still uses the lightweight cf_*
+  # libraries, not the standalone SDK's aggregate.
+  set(CF_COMPONENT_DEPENDENCY ON)
   foreach(d ${deps})
     if(NOT TARGET cf_${d})
       if(d STREQUAL "lanes")
@@ -215,6 +218,17 @@ function(cf_component name)
   if(CF_WHOLE_PROJECT)
     cf_component_whole("${dir}" "${sources}" "${serialize_sources}")
     set(repo_root "${CMAKE_SOURCE_DIR}")
+  elseif(CF_SERIALIZE_PROJECT)
+    set(repo_root "${CF_REPO_ROOT}")
+    if(serialize_sources)
+      if(NOT name STREQUAL "serialize")
+        target_sources(configforge_serialize PRIVATE ${serialize_sources})
+      endif()
+      target_include_directories(configforge_serialize
+                                 PUBLIC $<BUILD_INTERFACE:${dir}/include>)
+    endif()
+    set(CF_TARGETS configforge_serialize)
+    set(CF_FULL_TARGET configforge_serialize)
   else()
     get_filename_component(repo_root "${dir}/../.." REALPATH)
     set(CF_REPO_ROOT "${repo_root}")
@@ -235,6 +249,7 @@ function(cf_component name)
   get_filename_component(here "${CMAKE_SOURCE_DIR}" REALPATH)
   get_filename_component(mine "${dir}" REALPATH)
   if(NOT CF_WHOLE_PROJECT
+     AND NOT CF_SERIALIZE_PROJECT
      AND here STREQUAL mine
      AND BUILD_TESTING
      AND EXISTS "${dir}/tests/CMakeLists.txt")
@@ -263,6 +278,8 @@ function(cf_component_tests name)
     if(ARGV1)
       set(lib ${ARGV1})
     endif()
+  elseif(CF_SERIALIZE_PROJECT)
+    set(lib configforge_serialize)
   else()
     # The headers of every component in one directory (the staged copy),
     # for the tests that read a header by the compiler's own command line.
