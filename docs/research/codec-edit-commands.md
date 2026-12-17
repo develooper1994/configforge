@@ -2,6 +2,22 @@
 
 Status: proposed; these commands are not yet implemented. Keep the existing `configforge codec convert` syntax and behavior. Group file transformations under **Edit** in `configforge help`. Provide flat commands `configforge combine` and `configforge split` as the primary spelling. The help category is not a mandatory command prefix. Keep `configforge codec convert`; an optional flat `configforge convert` can dispatch to the same handler. If grouped spellings such as `configforge edit combine` are exposed, make them built-in aliases, not different implementations. Keep codec diagnostics and discovery (`check`, `detect`, `dump`, `formats`, `pairs`) where they are. Do not change the command layout or serialized output for existing users.
 
+## Scope and proposed release sequence
+
+This is a release plan, not a release date or an existing milestone change. The existing [version table](../Maintaining.md#versions) assigns file-write foundations to 2.2.0, Go/.NET and distribution work to 2.3.0, and measured performance to 2.4.0. Keep these commitments. If an optional Edit slice is not ready at a cutoff, move the slice rather than holding an established release.
+
+| Target | Includes | When to proceed |
+| --- | --- | --- |
+| **2.2.0** | Finish the existing whole-file write and codec foundations. Reuse typed values, value comparison and converter capability checks; implement/test shared path selection and non-mutating plan/dry-run internally only if they fit. No new public Edit command is a release blocker. | Now: validate the existing foundation and prepare separate changes; do not interrupt ongoing optimization. |
+| **2.3.0 candidate** | First public Edit slice: flat `combine` and `split`, help grouped under Edit, one shared `--dry-run`. Keep `codec convert` and optionally add flat `convert` using the same handler. Existing diagnostic commands stay put. Outer document only: effective embedded depth N=0, shown once on stderr by the new commands. No recursive flags, user aliases, auto mode or embedded detection. | Land combine first, then split; publish only after mixed-format, portability, no-partial-write and round-trip checks. If late, move the whole optional slice to the next feature release. |
+| **2.4.0** | Preserve the existing performance scope. Profile Edit if it has shipped: throughput, peak memory and staging I/O on small/many and large files. No extra semantics are needed to ship this release. | After the CLI behavior settles, measure real end-to-end paths and confirm the baseline conversion does not regress. |
+| **2.5.0 target** | `patch` first (set/remove/move), followed by non-shell user alias management. `select` can be a profile of split/projection and `redact` a profile of patch; add separate commands only if use warrants. | After stable path semantics and preview behavior; keep each change independently testable. |
+| **2.6.0 or later, conditional** | Explicit embedded decoding shared by convert/combine/split, if a real workflow shows a need. Show effective N with every new Edit invocation, warn once on recursive opt-in, report actual depth and resource limits. Optional auto-depth still follows only marked boundaries. | Start with one real example and one embedded boundary; validate preserved envelopes, explicit promotion, bounded traversal and no extra scanning in the outer-only path before considering deeper chains. Not a release blocker. |
+
+### Visible work, no hidden operations
+
+For the first public slice, show the effective policy once on stderr (`embedded depth: N=0 (outer document only)`). This is just a status line, not a probe. No per-value detection. `--dry-run` reports chosen paths, conflicts and winners, target formats, destinations and remaining fields, without writing files or printing raw values by default. Keep normal data output on stdout. In the library there is no implicit CLI logging. The existing `codec convert` interface remains unchanged. A path inside a text value, such as `/payload/port` when `payload` contains JSON text, fails explicitly in the first public slice.
+
 ## Combine
 
 ```sh
@@ -38,7 +54,7 @@ A structured value (a mapping or array inside another document) is distinct from
 
 The hard problem is knowing whether a string is intended as a document, not how many formats are nested. An ordinary string can coincidentally be valid INI, YAML or JSON. In the first embedded-decode iteration accept only explicit format rules, keyed by paths scoped to their containing document. A later version may recognize typed envelopes only when the user opts in. Never repeatedly guess formats from arbitrary strings. A JSON → XML → JSON → INI → YAML chain is possible only when each boundary is explicit and the required readers are available. No change to the default opaque interpretation.
 
-Option names below are illustrative until the CLI contract is set:
+These options are illustrative for the conditional follow-on only, and are not accepted in the first public Edit slice:
 
 - Default: decode and validate the outer document once using its selected codec. Ordinary nested objects and arrays are part of that same document. Do not sniff, scan, or validate scalar content as a possible embedded document; select this non-recursive path once before parsing, without per-value embedded-mode checks in the default hot loop. Depth counts additional document boundaries beyond that outer document, not ordinary tree depth.
 - The default embedded depth is **N=0**: the outer document is parsed, no extra document boundaries are crossed. A separate explicit recursive opt-in without a numeric depth uses **N=1**. An explicit positive depth or `auto` also opts in; setting N=0 always remains outer-only. Keep the option names provisional until the CLI is implemented.
@@ -49,10 +65,22 @@ Option names below are illustrative until the CLI contract is set:
 
 Test an explicit five-format chain, depth 0/1/N and auto, plain strings that happen to resemble supported formats, invalid inner data, unsupported readers, budget exhaustion and unchanged destinations for failures. Assert zero probes of embedded content in default mode and benchmark default small/large/wide input against the existing outer-only implementation. Assert that every new CLI invocation reports its effective N once before processing, recursive mode reports its observed maximum depth, and machine-readable stdout and legacy convert behavior remain unchanged.
 
+## Follow-on Edit operations
+
+- **Patch**: a typed list of ordered set/remove/move operations on explicit paths; evaluate all operations and output representability before replacing the destination. On an invalid operation, expose its index and path and leave the destination unchanged. No implicit execution or shell expansion. The preview shares path/conflict/format reporting with combine/split and avoids printing sensitive values by default. Do not promise byte-for-byte comment preservation; distinguish value editing from layout-preserving edits already planned in Wave 6.
+- **Select**: reuse the split path engine to keep chosen paths in one output. Do not introduce a query language or hidden recursive selection. Initially this need not be a distinct command.
+- **Redact**: reuse patch to omit or replace explicitly selected values in a new copy. Do not silently infer secret fields, overwrite the source, or print the removed values in preview and errors. Treat a requested redaction path that does not exist as an error, not as successful sanitization. Separate command only if workflows warrant it.
+
+### Future embedded operations share one policy
+
+- **Convert** changes the outer format by default. Opt-in may validate an embedded value, re-encode it as text, or promote it into an ordinary mapping/array; these are distinct choices.
+- **Combine** compares raw typed values by default, including embedded text. With explicit per-path decode, compare typed inner contents; whitespace-only differences are not conflicts if the format treats them as insignificant. Apply the same conflict policy to real differences. When output envelopes differ, request an explicit target representation instead of guessing.
+- **Split** moves an entire embedded text value without decoding it. To extract an inner path, require the explicit boundary and format. Preview says which envelope is opened, where the selected value goes, and what remains. Retain unopened text verbatim as a value, subject to the target format's representability.
+
 ## Common implementation and acceptance
 
 Reuse codec reader/writer dispatch and convert's format capability checks, not the CLI parser or runtime resolver precedence. Implement document operations behind separate callable functions and test them without a subprocess; add CLI integration tests for paths, flags and stdout/stderr. Validate all split destinations and output representations before publication. Stage writes in temporary files; explicitly document that replacing multiple files is not a filesystem-wide atomic transaction. Avoid overwriting existing files without an explicit option. Do not promise comment, whitespace or source-file round trips. These are operations on typed values, not on the bytes of an archive.
 
-1. Add flat dispatch and grouped help without breaking existing convert invocations.
+1. Add flat dispatch, grouped help and shared outer-only preview without breaking existing convert invocations.
 2. Implement combine and exercise same-key equality, all three conflict policies, nested tables, type mismatch, malformed input, unavailable writer, output conversion loss and unchanged destination on failure.
 3. Implement split and exercise per-output format, unselected/rest, same-format default, missing and overlapping paths, destination failures, and `split → combine` equality on a representable tree. Use current test suites and check peak memory on large inputs before release.
