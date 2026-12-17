@@ -1287,6 +1287,8 @@
 - #define CF_PLATFORM_MACOS 54
 - #define CF_PLATFORM_POSIX 57
 - #define CF_PLATFORM_NONE 60
+- #define CF_LIBC_MEMCHR_AVAILABLE 65
+- #define CF_LIBC_MEMCHR_AVAILABLE 67
 `lib/platform/src/errno_text.c`
 - struct cfi_errno_row 21-24
 - cfi_errno_text 80-93
@@ -1723,9 +1725,10 @@
 - cf_sink_fmt 189-207
 - cf_sink_terminate 209-213
 - cf_sink_overflowed 215-217
-- cf_sink_json_string 231-246
-- cf_sink_json_value 248-268
-- cf_loc_text 274-285
+- json_escape_byte 222-255
+- cf_sink_json_string 257-282
+- cf_sink_json_value 284-304
+- cf_loc_text 310-321
 `lib/serialize/src/cbor.c`
 - struct cbor_scan 39-48
 - struct cbor_head 53-60
@@ -1830,31 +1833,36 @@
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
-- ini_emit_path 56-93
-- ini_bracket 97-123
-- struct ini_run 126-132
-- ini_run_close 134-140
-- ini_earlier_run 146-173
-- struct ini_name 183-188
-- struct ini_names 190-199
-- ini_names_init 201-218
-- ini_names_slot 223-234
-- ini_names_line 237-245
-- ini_names_grow 249-271
-- ini_names_add 273-291
-- ini_names_seen 297-305
-- ini_decode 307-543
-- struct ini_enc 555-567
-- typedef ini_enc_fits 570
-- ini_enc_push 572-589
-- ini_compact 591-593
-- ini_enc_header 595-602
-- ini_enc_table 607-613
-- ini_enc_array 618-634
-- ini_text_form 644-661
-- ini_enc_scalar 663-702
-- ini_enc_end 704-714
-- ini_encoder 716-732
+- ini_lf_end 54-59
+- ini_emit_path 64-101
+- ini_bracket 105-131
+- struct ini_run 134-140
+- ini_run_close 142-148
+- ini_earlier_run 154-181
+- struct ini_name 191-196
+- struct ini_names 198-207
+- ini_names_init 209-226
+- ini_names_slot 231-242
+- ini_names_line 245-253
+- ini_names_grow 257-279
+- ini_names_add 281-299
+- ini_names_seen 305-313
+- cfi_ini_decode 315-551
+`lib/serialize/src/ini_internal.h`
+`lib/serialize/src/ini_writer.c`
+- struct ini_enc 23-35
+- typedef ini_enc_fits 38
+- ini_enc_push 40-57
+- ini_compact 59-61
+- ini_enc_header 63-70
+- ini_enc_table 75-81
+- ini_enc_array 86-102
+- ini_text_form 112-129
+- ini_text_form_long 132-158
+- ini_name_eq 162-182
+- ini_enc_scalar 184-230
+- ini_enc_end 232-242
+- ini_encoder 244-260
 `lib/serialize/src/json.c`
 - struct js_scan 45-62
 - js_loc 69-73

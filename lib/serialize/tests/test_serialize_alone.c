@@ -580,6 +580,187 @@ static void test_toml_reopened(void) {
 
 #endif /* CF_WITH_JSON */
 
+#if CF_WITH_INI && CF_WITH_EMIT
+static void test_ini_key_output_overlap(void) {
+    const cf_codec* ini         = cf_codec_by_name("ini");
+    const size_t    positions[] = {6, 8, 10, 40};
+    union {
+        cf_value align;
+        char     bytes[CF_ENCODER_STATE_MAX];
+    } state;
+    char   actual[64], expected[64];
+    size_t pos, cap;
+    int    compact;
+
+    check(ini != NULL && ini->encoder != NULL, "INI encoder is available");
+    if (ini == NULL || ini->encoder == NULL) {
+        return;
+    }
+    check(ini->encoder_state_size <= sizeof state.bytes, "INI encoder state fits");
+    if (ini->encoder_state_size > sizeof state.bytes) {
+        return;
+    }
+    for (compact = 0; compact <= 1; ++compact) {
+        for (pos = 0; pos < sizeof positions / sizeof positions[0]; ++pos) {
+            for (cap = 0; cap <= 14; ++cap) {
+                cf_doc_sink enc;
+                cf_sink     out, old;
+                cf_value    value;
+                size_t      i;
+
+                for (i = 0; i < sizeof actual; ++i) {
+                    actual[i] = (char)('a' + (int)(i % 26));
+                }
+                memcpy(expected, actual, sizeof expected);
+                cf_sink_init(&old, expected + 8, cap);
+                cf_sink_write(&old, expected + positions[pos], 7);
+                cf_sink_puts(&old, compact ? "=" : " = ");
+                cf_sink_putc(&old, 'z');
+                cf_sink_putc(&old, '\n');
+                cf_sink_terminate(&old);
+
+                memset(&enc, 0, sizeof enc);
+                cf_sink_init(&out, actual + 8, cap);
+                check(ini->encoder(&out, state.bytes, &enc), "INI encoder starts");
+                if (compact) {
+                    ((cf_encoder_head*)(void*)state.bytes)->flags = CF_ENCODE_COMPACT;
+                }
+                cf_value_text(&value, "z", 1);
+                check(enc.begin_table(enc.ctx, NULL, 0) &&
+                          enc.scalar(enc.ctx, actual + positions[pos], 7, &value,
+                                     CF_FALSE, NULL) &&
+                          enc.end(enc.ctx),
+                      "INI emits the key/value into a bounded buffer");
+                cf_sink_terminate(&out);
+                check(out.len == old.len &&
+                          cf_sink_overflowed(&out) == cf_sink_overflowed(&old) &&
+                          memcmp(actual, expected, sizeof actual) == 0,
+                      "INI key write preserves forward copy, output bytes and bounds");
+            }
+        }
+    }
+}
+
+static void test_ini_quote_suffix(void) {
+    const cf_codec* ini       = cf_codec_by_name("ini");
+    const size_t    lengths[] = {63, 64, 65, 66, 128};
+    static union {
+        cf_value align;
+        char     bytes[CF_ENCODER_STATE_MAX];
+    } state;
+    char   text[128], output[144], expected[144];
+    size_t i;
+    int    kind;
+
+    check(ini != NULL && ini->encoder != NULL, "INI encoder is available");
+    if (ini == NULL || ini->encoder == NULL ||
+        ini->encoder_state_size > sizeof state.bytes) {
+        return;
+    }
+    for (i = 0; i < sizeof lengths / sizeof lengths[0]; ++i) {
+        const size_t n = lengths[i];
+        for (kind = 0; kind < 5; ++kind) {
+            const cf_bool quoted  = kind == 1 || kind == 2 ? CF_TRUE : CF_FALSE;
+            const cf_bool refused = kind >= 3 ? CF_TRUE : CF_FALSE;
+            cf_doc_sink   enc;
+            cf_value      value;
+            cf_sink       out, gold;
+            cf_bool       okay;
+
+            memset(text, 'x', n);
+            if (kind == 1 || kind == 3) {
+                text[0] = ';';
+            }
+            if (kind == 2) {
+                text[n - 1] = ';';
+            }
+            if (refused) {
+                text[n - 1] = '\n';
+            }
+            cf_value_text(&value, text, n);
+            memset(&enc, 0, sizeof enc);
+            cf_sink_init(&out, output, sizeof output);
+            cf_sink_init(&gold, expected, sizeof expected);
+            check(ini->encoder(&out, state.bytes, &enc),
+                  "INI quote test encoder starts");
+            check(enc.begin_table(enc.ctx, NULL, 0), "INI quote test table starts");
+            okay = enc.scalar(enc.ctx, "key", 3, &value, CF_TRUE, NULL);
+            if (refused) {
+                check(!okay && out.len == 0, "INI refuses LF before any output");
+            } else {
+                check(okay && enc.end(enc.ctx), "INI accepts valid bounded text");
+                cf_sink_puts(&gold, "key = ");
+                if (quoted) {
+                    cf_sink_putc(&gold, '"');
+                }
+                cf_sink_write(&gold, text, n);
+                if (quoted) {
+                    cf_sink_putc(&gold, '"');
+                }
+                cf_sink_putc(&gold, '\n');
+                check(out.len == gold.len && memcmp(output, expected, gold.len) == 0,
+                      "INI preserves valid plain or quoted text");
+            }
+        }
+    }
+}
+#endif /* CF_WITH_INI && CF_WITH_EMIT */
+
+#if CF_WITH_INI
+static cf_bool ini_lf_test_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool ini_lf_test_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static cf_bool ini_lf_test_scalar(void* ctx, const char* name, size_t n,
+                                  const cf_value* v, cf_bool textual,
+                                  const cf_loc* at) {
+    unsigned int* seen  = (unsigned int*)ctx;
+    const char*   value = *seen == 0 ? "a\rb" : "end";
+
+    (void)name;
+    (void)n;
+    (void)textual;
+    check(*seen < 2 && at->line == *seen + 3u && v->type == CF_TYPE_TEXT &&
+              v->u.t.n == 3 && memcmp(v->u.t.p, value, 3) == 0,
+          "INI retains embedded CR and the scalar lines");
+    ++*seen;
+    return CF_TRUE;
+}
+
+static void test_ini_lf_lines(void) {
+    static const char okay[] =
+        "# comment\r\n[svc] # section tail\r\nkey = a\rb\r\nlast = end";
+    static const char bad[] = "\r\n[q] unexpected\r\n";
+    const cf_codec*   ini   = cf_codec_by_name("ini");
+    cf_doc_sink       sink;
+    cf_blob           in;
+    cf_error          err  = CF_ERROR_INIT;
+    unsigned int      seen = 0;
+
+    memset(&sink, 0, sizeof sink);
+    sink.size        = sizeof sink;
+    sink.begin_table = ini_lf_test_table;
+    sink.scalar      = ini_lf_test_scalar;
+    sink.end         = ini_lf_test_end;
+    sink.ctx         = &seen;
+    cf_blob_mem(&in, okay, sizeof okay - 1, "line.ini");
+    check(cf_codec_decode(ini, &in, &sink, &err) && seen == 2,
+          "INI accepts CRLF and a final line at EOF");
+    cf_blob_mem(&in, bad, sizeof bad - 1, "bad-line.ini");
+    check(!cf_codec_decode(ini, &in, &sink, &err) && err.reason == CF_REASON_SYNTAX &&
+              err.where.line == 2 && err.offset == 6,
+          "INI points to trailing section text after CRLF");
+}
+#endif /* CF_WITH_INI */
+
 static void test_version(void) {
     char want[32];
 
@@ -604,6 +785,13 @@ int main(void) {
     test_toml_reopened();
     test_toml_planning_keeps_text_storage();
 #endif
+#endif
+#if CF_WITH_INI && CF_WITH_EMIT
+    test_ini_key_output_overlap();
+    test_ini_quote_suffix();
+#endif
+#if CF_WITH_INI
+    test_ini_lf_lines();
 #endif
     test_version();
     if (g_failed) {
