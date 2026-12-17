@@ -92,7 +92,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: nothing
 * **size**: medium (research; the output is one document)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (a7c9f436)
 * **decided**:
   * **The libraries** (the Roadmap's list): libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml, RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2, tinyxml2, inih, toml++, tinycbor, libcbor. "And others" is not searched: the list is closed so that the count means something.
   * **Where**: the NVD's API, one request a library and a 7-second pause between requests (five requests in 30 seconds without a key): `curl -s "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=<library>&resultsPerPage=200"`, paging with `startIndex` past 200; each result read for its description, CWE and references. Then each project's tracker: `gh search issues --repo <owner/name> "<term>" --state all --limit 100` for each term in {overflow, crash, hang, timeout, stack, recursion, fuzz, OSS-Fuzz, CVE, segfault, "heap-buffer-overflow", "stack-overflow", quadratic}. The repository of each library is written in the document, from `bench/compare/libraries.cmake` where the library is there and otherwise from the NVD's reference. A tracker that cannot be reached is named in the document and not retried; a CVE the keyword search returns for another product (a name clash) is dropped.
