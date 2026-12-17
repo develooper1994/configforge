@@ -7,8 +7,9 @@
  * one of CF_E_SOURCE, CF_E_MEMORY, CF_E_CAPABILITY.
  *
  * The operating system is the harness's own functions (stdio, the file
- * layer of lib/platform, the arena): they stand only for what the system
- * may do, never for the library's own code (D-136). The arena gives a
+ * layer of lib/platform, the arena, the default allocator): they stand
+ * only for what the system may do, never for the library's own code
+ * (D-136). The arena gives a
  * fresh malloc object a call, so that CBMC bounds-checks each buffer by
  * itself.
  *
@@ -147,12 +148,30 @@ void* cf_arena_alloc(cf_arena* ar, size_t n) {
     return malloc(n);
 }
 
+/* The default allocator is malloc and free, as in a hosted build: a long
+   error text may take a block from it. */
+static void* sys_alloc(void* ctx, size_t n) {
+    (void)ctx;
+    return malloc(n);
+}
+
+static void sys_release(void* ctx, void* p) {
+    (void)ctx;
+    free(p);
+}
+
+static const cf_allocator sys_allocator = {sys_alloc, sys_release, NULL};
+
+const cf_allocator* cf_default_allocator(void) {
+    return &sys_allocator;
+}
+
 int main(void) {
     static const char path[] = "f";
     size_t            i;
     cf_arena*         ar = (cf_arena*)&handle; /* never dereferenced here */
     cf_blob           b;
-    cf_error          err;
+    cf_error          err = CF_ERROR_INIT;
 
     flen = nondet_size();
     __CPROVER_assume(flen <= N);
@@ -160,7 +179,6 @@ int main(void) {
         data[i] = nondet_char();
     }
 
-    cf_error_clear(&err);
     if (cf_blob_file(&b, ar, path, &err)) {
         assert(b.n <= N);
         assert(b.p[b.n] == '\0');
