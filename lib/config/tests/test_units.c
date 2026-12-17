@@ -340,6 +340,7 @@ static cf_bool tick_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     static const cf_unit_term terms[] = {{"tk", 1}, {"ktk", 1000}};
     cf_unit_table             t;
 
+    t.size       = sizeof t;
     t.terms      = terms;
     t.count      = 2;
     t.per_base   = 1;

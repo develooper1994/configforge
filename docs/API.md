@@ -232,10 +232,8 @@ cf_app itself never expands.
  command line.
 
 ```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format);
+CF_NODISCARD CF_API cf_bool cf_builder_app_files(cf_builder* b, const char* name, const char* format);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_app_files` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L491).
 
@@ -262,10 +260,8 @@ Guarantee: basic. A refused name or format fails the builder (CF_E_POLICY),
 which cf_builder_create reports; CF_FALSE for a NULL or failed builder.
 
 ```c
-CF_EXPERIMENTAL(2, 1) const char* cf_profile(const cf_config* c);
+CF_API const char* cf_profile(const cf_config* c);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_profile` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L339).
 
@@ -323,20 +319,16 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it (nowhere to hold it for a NULL builder).
 
 ```c
-CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o);
+CF_API void cf_file_source_options_init(cf_file_source_options* o);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L981).
 
 Guarantee: nothrow. A NULL `o` is ignored.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with( cf_builder* b, const char* name, int rank, const char* path, const cf_file_source_options* o);
+CF_NODISCARD CF_API cf_bool cf_builder_file_with( cf_builder* b, const char* name, int rank, const char* path, const cf_file_source_options* o);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_file_with` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L789).
 
@@ -353,10 +345,8 @@ that does not reach `flags` (a member is read only where `size` reaches it).
 Guarantee: basic. the failure is held by the builder; cf_builder_create reports it.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_extensions_parse(const char* text, unsigned*   bits, cf_error*   err);
+CF_NODISCARD CF_API cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L992).
 
@@ -719,10 +709,8 @@ still carries no value.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 1) void cf_builder_track_misreads(cf_builder* b);
+CF_API void cf_builder_track_misreads(cf_builder* b);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_track_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1439).
 
@@ -925,10 +913,8 @@ Implementation: [`cf_read_count` (lib/config/src/core/config.c)](https://github.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_tracks_misreads(const cf_config* c);
+CF_NODISCARD CF_API cf_bool cf_tracks_misreads(const cf_config* c);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_tracks_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3068).
 
@@ -942,20 +928,16 @@ undefined key. Neither is itself a read.
 Guarantee: strong. A query; it changes nothing.
 
 ```c
-CF_EXPERIMENTAL(2, 1) size_t cf_misreads(const cf_config* c);
+CF_API size_t cf_misreads(const cf_config* c);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_misreads` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3072).
 
 Guarantee: strong. A query; it changes nothing.
 
 ```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_misread_at(const cf_config* c, size_t i, const char** key, cf_misread_kind* kind, cf_type* wanted, cf_type* found);
+CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i, const char** key, cf_misread_kind* kind, cf_type* wanted, cf_type* found);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_misread_at` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L3076).
 
@@ -1100,10 +1082,8 @@ CF_REPORT_INFO_INIT writes nothing; the size needed is returned and `buf` is the
 caller's.
 
 ```c
-CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
+CF_API void cf_serve_options_init(cf_serve_options* o);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_serve_options_init` (lib/config/src/diag/serve.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/serve.c#L232).
 
@@ -1111,10 +1091,8 @@ The defaults above. A NULL pointer is accepted and left alone.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 1) cf_bool cf_serve_report(const cf_config* c, int fd, const cf_serve_options* opt, cf_error*               err);
+CF_NODISCARD CF_API cf_bool cf_serve_report(const cf_config* c, int fd, const cf_serve_options* opt, cf_error* err);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_serve_report` (lib/config/src/diag/serve.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/serve.c#L241).
 
@@ -4079,7 +4057,7 @@ CF_NODISCARD CF_API cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* ou
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_to_i64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L55), [`cf_text_to_u64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L28).
+Implementation: [`cf_text_to_i64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L56), [`cf_text_to_u64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L29).
 
 Parse an optionally signed decimal integer. Returns CF_TRUE on
 success. Rejects overflow, empty input, and surrounding space;
@@ -4098,7 +4076,7 @@ CF_API size_t cf_f64_to_text(double v, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L551).
+Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L552).
 
 Write the shortest decimal string that reads back as exactly v.
 Output is identical on every platform. Returns the length written,
@@ -4114,7 +4092,7 @@ CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* ou
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L756).
+Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L757).
 
 Parse a C-locale floating point number. The decimal separator is
 always '.', never the locale's. Accepts the forms produced by
@@ -4134,7 +4112,7 @@ CF_API double cf_f64_from_bits(cf_u64 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L922), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L928).
+Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L923), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L929).
 
 A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5)
 
@@ -4145,7 +4123,7 @@ CF_API double cf_f64_from_f32_bits(cf_u32 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L937), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L954).
+Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L938), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L955).
 
 A half- and a single-precision pattern (in the low 16 and 32 bits) as
 a double, exactly, the non-finite ones included. (1.5)
@@ -4161,7 +4139,7 @@ CF_API cf_scalar_kind cf_infer_scalar(const char* s, size_t len);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1047).
+Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1048).
 
 ### Units: durations and sizes (D-113, D-222)
 
@@ -4181,35 +4159,29 @@ form has no sign. Every product and sum is checked against the
 largest cf_i64 before it is made; an overflow is a refusal.
 
 ```c
-CF_EXPERIMENTAL(2, 1) void cf_unit_options_init(cf_unit_options* o);
+CF_API void cf_unit_options_init(cf_unit_options* o);
 ```
 
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1394).
+Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1400).
 
 The defaults above. A NULL pointer is accepted and left alone.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 1) const cf_unit* cf_unit_duration_get(void);
-CF_EXPERIMENTAL(2, 1) const cf_unit* cf_unit_size_get(void);
+CF_API const cf_unit* cf_unit_duration_get(void);
+CF_API const cf_unit* cf_unit_size_get(void);
 ```
 
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1797), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1801).
+Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1805), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1809).
 
 The two built-in units, valid for the life of the program.
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64*      out, const char** reason);
+CF_NODISCARD CF_API cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1405).
+Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1411).
 
 `u->parse`, usable alone: NULL arguments (no unit, no text, no place for the
 number) are refused. `reason` may be NULL, and is NULL on a refusal that has
@@ -4217,12 +4189,10 @@ no sentence of its own (the text is not in the unit's notation).
 Guarantee: strong.
 
 ```c
-CF_EXPERIMENTAL(2, 1) size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
+CF_API size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
 ```
 
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1416).
+Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1422).
 
 `u->format`: a duration as "1h30m", a size as "512MiB" (the largest exact
 suffix), a negative number as the bare number. Returns the length written
@@ -4231,16 +4201,15 @@ or the unit has no formatter.
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n, cf_i64*      out, const char** reason);
+CF_NODISCARD CF_API cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
-
-Implementation: [`cf_unit_table_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1332).
+Implementation: [`cf_unit_table_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1337).
 
 One term, or a sum of terms, `number` and an abbreviation, read exactly (no
 floating point): the notation above, over this table. A bare number
-(optionally signed) is the base unit when `allow_bare`.
+(optionally signed) is the base unit when `allow_bare`. A table whose
+`size` does not reach `refused` is refused, as any other wrong table is.
 Guarantee: strong.
 
 ## cf_platform.h
@@ -5478,10 +5447,8 @@ Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);
+CF_API const char* cf_format_at(size_t i);
 ```
-
-Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L354).
 

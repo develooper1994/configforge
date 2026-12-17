@@ -152,7 +152,7 @@ typedef struct cf_unit_options {
 
 /* The defaults above. A NULL pointer is accepted and left alone.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 1) void cf_unit_options_init(cf_unit_options* o);
+CF_API void cf_unit_options_init(cf_unit_options* o);
 
 typedef struct cf_unit {
     size_t      size; /* sizeof(cf_unit) */
@@ -171,25 +171,22 @@ typedef struct cf_unit {
 
 /* The two built-in units, valid for the life of the program.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 1) const cf_unit* cf_unit_duration_get(void);
-CF_EXPERIMENTAL(2, 1) const cf_unit* cf_unit_size_get(void);
+CF_API const cf_unit* cf_unit_duration_get(void);
+CF_API const cf_unit* cf_unit_size_get(void);
 
 /* `u->parse`, usable alone: NULL arguments (no unit, no text, no place for the
    number) are refused. `reason` may be NULL, and is NULL on a refusal that has
    no sentence of its own (the text is not in the unit's notation).
    Guarantee: strong. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_unit_parse(const cf_unit* u,
-                                                         const char* s, size_t n,
-                                                         cf_i64*      out,
-                                                         const char** reason);
+CF_NODISCARD CF_API cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n,
+                                          cf_i64* out, const char** reason);
 
 /* `u->format`: a duration as "1h30m", a size as "512MiB" (the largest exact
    suffix), a negative number as the bare number. Returns the length written
    (the text is terminated), or 0 with an empty string when `cap` is too small
    or the unit has no formatter.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 1) size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf,
-                                            size_t cap);
+CF_API size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
 
 /* The helper for a unit of a program's own: a table of abbreviations, so that the
    program writes only the table. A term is an abbreviation and its factor in
@@ -201,6 +198,8 @@ typedef struct cf_unit_term {
 } cf_unit_term;
 
 typedef struct cf_unit_table {
+    size_t size; /* sizeof(cf_unit_table): a member is read only where
+                    it reaches (D-252) */
     const cf_unit_term* terms;
     size_t              count;
     cf_i64              per_base; /* finest units in one base unit: 1..4294967295 */
@@ -214,12 +213,12 @@ typedef struct cf_unit_table {
 
 /* One term, or a sum of terms, `number` and an abbreviation, read exactly (no
    floating point): the notation above, over this table. A bare number
-   (optionally signed) is the base unit when `allow_bare`.
+   (optionally signed) is the base unit when `allow_bare`. A table whose
+   `size` does not reach `refused` is refused, as any other wrong table is.
    Guarantee: strong. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_unit_table_parse(const cf_unit_table* t,
-                                                               const char* s, size_t n,
-                                                               cf_i64*      out,
-                                                               const char** reason);
+CF_NODISCARD CF_API cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s,
+                                                size_t n, cf_i64* out,
+                                                const char** reason);
 
 #ifdef __cplusplus
 }

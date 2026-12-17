@@ -15,6 +15,7 @@
 #include "configforge/cf_port.h"
 
 #include <string.h>
+#include <stddef.h>
 
 #if CF_WITH_REAL
 #include <math.h> /* frexp, ldexp, fabs - none of them locale-sensitive */
@@ -1329,6 +1330,10 @@ static const cf_unit_term* unit_find(const cf_unit_table* t, const char* name,
     return NULL;
 }
 
+/* The members of 2.2's table, the first promised shape (D-252): a later
+   member is read only where the caller's `size` reaches it. */
+#define UNIT_TABLE_SIZE_2_2 (offsetof(cf_unit_table, refused) + sizeof(const char*))
+
 cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n,
                             cf_i64* out, const char** reason) {
     ubig   acc;
@@ -1340,8 +1345,9 @@ cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n,
     if (reason != NULL) {
         *reason = NULL;
     }
-    if (t == NULL || t->terms == NULL || s == NULL || out == NULL || n == 0 ||
-        t->per_base < 1 || (cf_u64)t->per_base > (cf_u64)0xFFFFFFFFu) {
+    if (t == NULL || t->size < UNIT_TABLE_SIZE_2_2 || t->terms == NULL || s == NULL ||
+        out == NULL || n == 0 || t->per_base < 1 ||
+        (cf_u64)t->per_base > (cf_u64)0xFFFFFFFFu) {
         return CF_FALSE;
     }
     if (unit_is_bare(s, n)) {
@@ -1637,6 +1643,7 @@ static cf_bool duration_parse(const cf_unit* u, const char* s, size_t n, cf_i64*
     if (s[0] == 'P') {
         return duration_iso(&u->options, per_base, whole, s, n, out, reason);
     }
+    t.size       = sizeof t;
     t.terms      = u->options.calendar ? duration_terms : duration_ambiguous;
     t.count      = sizeof duration_terms / sizeof duration_terms[0];
     t.per_base   = per_base;
@@ -1736,6 +1743,7 @@ static cf_bool size_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     if (u == NULL || s == NULL || out == NULL || n == 0) {
         return CF_FALSE;
     }
+    t.size       = sizeof t;
     t.terms      = u->options.bare_si ? size_terms_si : size_terms_iec;
     t.count      = sizeof size_terms_iec / sizeof size_terms_iec[0];
     t.per_base   = 1;

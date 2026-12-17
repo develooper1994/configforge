@@ -319,7 +319,8 @@ The built-in units have options a program changes on a copy
 `calendar` and `bare_si`. A unit of a program's own is a `cf_unit` with its
 `parse` and `format`; `cf_unit_table_parse` reads one term or a sum of terms
 over a table of `cf_unit_term` (an abbreviation and its factor), so the program
-writes only the table. The functions are experimental in 2.1 (D-89).
+writes only the table; the table's `size` is `sizeof(cf_unit_table)`. The
+functions came in 2.1 and are promised since 2.2 (D-252).
 
 ## 4. Sources and precedence
 
@@ -619,7 +620,7 @@ in C++.
 
 A read can also be one the contract does not have: `cf_get_int(cfg,
 "server.prot", 8080)` returns 8080 without a word, and so does reading a
-text key as an int. `cf_builder_track_misreads(b)` (experimental in 2.1)
+text key as an int. `cf_builder_track_misreads(b)` (promised since 2.2)
 records each typed read of a key the contract does not define, or whose
 value has another type, once per key and type asked for: sixteen at most,
 claimed without a lock, with no value kept. `cf_has`, `cf_type_of` and

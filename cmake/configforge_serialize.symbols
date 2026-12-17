@@ -51,6 +51,7 @@ cf_file_writer_sync
 cf_file_writer_write
 cf_fmt
 cf_fmt_append
+cf_format_at
 cf_format_holds
 cf_format_limits
 cf_format_of_path
@@ -77,6 +78,12 @@ cf_text_is_utf8
 cf_tlv_codec_sized
 cf_type_json_name
 cf_type_name
+cf_unit_duration_get
+cf_unit_format
+cf_unit_options_init
+cf_unit_parse
+cf_unit_size_get
+cf_unit_table_parse
 cf_value_bool
 cf_value_cmp
 cf_value_equal

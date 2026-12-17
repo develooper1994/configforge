@@ -223,39 +223,39 @@
 - #define CF_EXT_EXPR 217
 - struct cf_include_loader 226-231
 - struct cf_file_source_options 250-259
-- #define CF_BUILDER_CODECS 341
-- struct cf_limit_options 467-471
-- cf_define_b_ 525-527
-- cf_define_i_ 528-530
-- cf_define_t_ 531-533
-- cf_define_r_ 535-537
-- #define CF_DEFINE_REAL_ 538
-- #define CF_DEFINE_REAL_ 540
-- #define CF_DEFINE 542
-- cf_define_tl_ 565-575
-- #define CF_C11_KEY_ 584
-- #define CF_C11_RANGE_ 587
-- #define CF_C11_LEN_ 593
-- #define CF_C11_DEFAULTED_ 600
-- #define CF_C11_CHECKED_ 603
-- #define CF_DEFINE_INT 610
-- #define CF_DEFINE_TEXT 615
-- enum cf_sizing 687-691
-- struct cf_sizing_options 693-698
-- cf_get_int_ 807-817
-- cf_get_long_ 818-828
-- cf_get_llong_ 829-836
-- cf_get_bool_ 837-844
-- cf_get_text_ 845-848
-- #define CF_GET_REAL_ 850
-- #define CF_GET_REAL_ 852
-- #define cf_get 854
-- enum cf_misread_kind 881-884
-- enum cf_change 936-941
-- typedef cf_diff_fn 948
-- struct cf_serve_options 1023-1027
-- #define CF_SERVE_OPTIONS_INIT 1030
-- typedef cf_watcher 1272
+- #define CF_BUILDER_CODECS 340
+- struct cf_limit_options 466-470
+- cf_define_b_ 524-526
+- cf_define_i_ 527-529
+- cf_define_t_ 530-532
+- cf_define_r_ 534-536
+- #define CF_DEFINE_REAL_ 537
+- #define CF_DEFINE_REAL_ 539
+- #define CF_DEFINE 541
+- cf_define_tl_ 564-574
+- #define CF_C11_KEY_ 583
+- #define CF_C11_RANGE_ 586
+- #define CF_C11_LEN_ 592
+- #define CF_C11_DEFAULTED_ 599
+- #define CF_C11_CHECKED_ 602
+- #define CF_DEFINE_INT 609
+- #define CF_DEFINE_TEXT 614
+- enum cf_sizing 686-690
+- struct cf_sizing_options 692-697
+- cf_get_int_ 806-816
+- cf_get_long_ 817-827
+- cf_get_llong_ 828-835
+- cf_get_bool_ 836-843
+- cf_get_text_ 844-847
+- #define CF_GET_REAL_ 849
+- #define CF_GET_REAL_ 851
+- #define cf_get 853
+- enum cf_misread_kind 880-883
+- enum cf_change 935-940
+- typedef cf_diff_fn 947
+- struct cf_serve_options 1022-1026
+- #define CF_SERVE_OPTIONS_INIT 1029
+- typedef cf_watcher 1270
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
@@ -1189,76 +1189,76 @@
 - #define CF_UNIT_BASE_US 141
 - struct cf_unit_options 143-151
 - struct cf_unit 157-170
-- struct cf_unit_term 198-201
-- struct cf_unit_table 203-213
+- struct cf_unit_term 195-198
+- struct cf_unit_table 200-212
 `lib/numeric/src/numeric.c`
-- cf_text_to_u64 28-53
-- cf_text_to_i64 55-96
-- struct cf_big 115-118
-- big_zero 120-122
-- big_clamp 130-136
-- big_count 139-144
-- big_set_u64 146-154
-- big_copy 156-164
-- big_is_zero 166-168
-- big_trim 170-175
-- big_bitlen 177-197
-- big_cmp 199-214
-- big_add 217-247
-- big_sub 250-270
-- big_mul_u32 273-295
-- big_shl 298-339
-- big_mul10 342-344
-- big_mul_pow10 350-364
-- big_mul_pow2 367-369
-- big_div_digit 372-382
-- struct cf_digits 392-396
-- cf_gen_digits 398-532
-- put 544-549
-- cf_f64_to_text 551-640
-- cf_slow_path 682-742
-- cf_text_to_f64 756-917
-- cf_f64_bits 922-926
-- cf_f64_from_bits 928-932
-- cf_f64_from_f16_bits 937-952
-- cf_f64_from_f32_bits 954-969
-- cf_looks_real 982-1030
-- cf_has_leading_zero 1032-1045
-- cf_infer_scalar 1047-1069
-- struct ubig 1086-1088
-- ubig_zero 1090-1096
-- ubig_muladd 1099-1110
-- ubig_add 1112-1123
-- ubig_mul64 1126-1140
-- ubig_divmod 1143-1154
-- ubig_to_i64 1156-1171
-- struct unit_num 1187-1192
-- unit_digit 1194-1196
-- unit_push 1198-1210
-- unit_number 1213-1256
-- unit_add 1260-1279
-- unit_finish 1282-1287
-- unit_refuse 1289-1294
-- unit_failed 1296-1301
-- unit_is_bare 1304-1317
-- unit_find 1319-1330
-- cf_unit_table_parse 1332-1388
-- cf_unit_options_init 1394-1403
-- cf_unit_parse 1405-1414
-- cf_unit_format 1416-1424
-- unit_put_num 1430-1445
-- unit_put_str 1447-1452
-- unit_hand_over 1454-1461
-- unit_put_negative 1464-1468
-- duration_base 1502-1519
-- iso_designator 1523-1566
-- duration_iso 1571-1622
-- duration_parse 1624-1648
-- duration_format 1664-1697
-- size_parse 1729-1747
-- size_format 1757-1777
-- cf_unit_duration_get 1797-1799
-- cf_unit_size_get 1801-1803
+- cf_text_to_u64 29-54
+- cf_text_to_i64 56-97
+- struct cf_big 116-119
+- big_zero 121-123
+- big_clamp 131-137
+- big_count 140-145
+- big_set_u64 147-155
+- big_copy 157-165
+- big_is_zero 167-169
+- big_trim 171-176
+- big_bitlen 178-198
+- big_cmp 200-215
+- big_add 218-248
+- big_sub 251-271
+- big_mul_u32 274-296
+- big_shl 299-340
+- big_mul10 343-345
+- big_mul_pow10 351-365
+- big_mul_pow2 368-370
+- big_div_digit 373-383
+- struct cf_digits 393-397
+- cf_gen_digits 399-533
+- put 545-550
+- cf_f64_to_text 552-641
+- cf_slow_path 683-743
+- cf_text_to_f64 757-918
+- cf_f64_bits 923-927
+- cf_f64_from_bits 929-933
+- cf_f64_from_f16_bits 938-953
+- cf_f64_from_f32_bits 955-970
+- cf_looks_real 983-1031
+- cf_has_leading_zero 1033-1046
+- cf_infer_scalar 1048-1070
+- struct ubig 1087-1089
+- ubig_zero 1091-1097
+- ubig_muladd 1100-1111
+- ubig_add 1113-1124
+- ubig_mul64 1127-1141
+- ubig_divmod 1144-1155
+- ubig_to_i64 1157-1172
+- struct unit_num 1188-1193
+- unit_digit 1195-1197
+- unit_push 1199-1211
+- unit_number 1214-1257
+- unit_add 1261-1280
+- unit_finish 1283-1288
+- unit_refuse 1290-1295
+- unit_failed 1297-1302
+- unit_is_bare 1305-1318
+- unit_find 1320-1331
+- cf_unit_table_parse 1337-1394
+- cf_unit_options_init 1400-1409
+- cf_unit_parse 1411-1420
+- cf_unit_format 1422-1430
+- unit_put_num 1436-1451
+- unit_put_str 1453-1458
+- unit_hand_over 1460-1467
+- unit_put_negative 1470-1474
+- duration_base 1508-1525
+- iso_designator 1529-1572
+- duration_iso 1577-1628
+- duration_parse 1630-1655
+- duration_format 1671-1704
+- size_parse 1736-1755
+- size_format 1765-1785
+- cf_unit_duration_get 1805-1807
+- cf_unit_size_get 1809-1811
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
