@@ -114,15 +114,15 @@ static cf_bool hv_default_shown(const cf_def* d) {
 
 /* A place as the report wrote it, less its column: `site.toml:2`. */
 static void hv_place(cf_sink* o, const char* at, cf_bool md) {
-    size_t   len;
-    long     line, column;
-    cf_value v;
+    size_t len;
+    long   line, column;
 
     if (doctor_place_of(at, &len, &line, &column) && column != 0 &&
         len < CF_PLATFORM_NAME_MAX) {
-        char   num[CF_VALUE_TEXT_MAX + 1];
-        char   buf[CF_PLATFORM_NAME_MAX + CF_VALUE_TEXT_MAX + 2];
-        size_t k;
+        size_t   k;
+        cf_value v;
+        char     num[CF_VALUE_TEXT_MAX + 1];
+        char     buf[CF_PLATFORM_NAME_MAX + CF_VALUE_TEXT_MAX + 2];
 
         cf_value_int(&v, (cf_i64)line);
         k = cf_value_to_text(&v, num, sizeof num);
@@ -334,19 +334,18 @@ static const char* hv_compose(cf_arena* ar, const cf_def* d, const rkey* k,
 /* The schema written, whole or not at all, to `path`, or to standard
    output when it is NULL. 0, or 2. */
 static int hv_write(const cf_defset* ds, const char* title, const char* const* md,
-                    const char* path, cf_arena* ar) {
-    cf_error err  = CF_ERROR_INIT;
-    size_t   need = cf_schema_write_hover(ds, title, CF_TRUE, md, NULL, 0, &err);
-    char*    buf;
+                    const char* path, cf_arena* ar, cf_error* err) {
+    size_t need = cf_schema_write_hover(ds, title, CF_TRUE, md, NULL, 0, err);
+    char*  buf;
 
     if (need == 0) {
-        fprintf(stderr, "gen: %s\n", err.message);
+        fprintf(stderr, "gen: %s\n", err->message);
         return 2;
     }
     buf = (char*)cf_arena_alloc(ar, need + 1u);
     if (buf == NULL ||
-        cf_schema_write_hover(ds, title, CF_TRUE, md, buf, need + 1u, &err) != need) {
-        fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err.message);
+        cf_schema_write_hover(ds, title, CF_TRUE, md, buf, need + 1u, err) != need) {
+        fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
     if (path == NULL) {
@@ -356,8 +355,8 @@ static int hv_write(const cf_defset* ds, const char* title, const char* const* m
         }
         return 0;
     }
-    if (!cf_file_replace(path, buf, need, NULL, &err)) {
-        fprintf(stderr, "gen: %s\n", err.message);
+    if (!cf_file_replace(path, buf, need, NULL, err)) {
+        fprintf(stderr, "gen: %s\n", err->message);
         return 2;
     }
     return 0;
@@ -370,9 +369,9 @@ int gen_hover(int argc, char** argv) {
     const char*  title  = NULL;
     const char** md;
     cf_arena*    ar;
-    cf_defset*   ds;
+    cf_defset    ds;
     cf_doctor*   D;
-    report*      r;
+    report       r;
     cf_blob      blob;
     cf_error     err = CF_ERROR_INIT;
     size_t       i, n;
@@ -393,47 +392,41 @@ int gen_hover(int argc, char** argv) {
         return hover_usage();
     }
     ar = cf_arena_new(NULL, 0);
-    ds = (ar != NULL) ? (cf_defset*)cf_arena_calloc(ar, sizeof *ds) : NULL;
-    if (ds == NULL || !cf_defset_init(ds, ar, 0)) {
+    if (ar == NULL || !cf_defset_init(&ds, ar, 0)) {
         fprintf(stderr, "gen: cannot start\n");
         cf_arena_free(ar);
         return 2;
     }
     /* The contract, and its title from the same bytes. */
     if (!cf_blob_file(&blob, ar, schema, &err) ||
-        !cf_defset_schema(ds, blob.p, blob.n, schema, &err) ||
+        !cf_defset_schema(&ds, blob.p, blob.n, schema, &err) ||
         !gen_schema_title(&blob, ar, &title, &err)) {
         fprintf(stderr, "gen: %s\n", err.message);
         cf_arena_free(ar);
         return 2;
     }
-    cf_defset_seal(ds);
+    cf_defset_seal(&ds);
     D = cf_doctor_new();
     if (D == NULL) {
         fprintf(stderr, "gen: cannot start\n");
         cf_arena_free(ar);
         return 2;
     }
-    /* No value of any key, so nothing below can show one. The report is
-       the arena's, not the stack's, as the contract is: the full and server
-       profiles hold a function to 2048 bytes of stack. */
+    /* No value of any key, so nothing below can show one. */
     cf_doctor_redact_all(D, CF_TRUE);
-    r = (report*)cf_arena_calloc(ar, sizeof *r);
-    if (r == NULL || !doctor_load(r, D, rpath, &err)) {
-        fprintf(stderr, "gen: %s\n", (r == NULL) ? "cannot start" : err.message);
-        if (r != NULL) {
-            doctor_release(r);
-        }
+    if (!doctor_load(&r, D, rpath, &err)) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        doctor_release(&r);
         cf_doctor_free(D);
         cf_arena_free(ar);
         return 2;
     }
-    n  = cf_defset_count(ds);
+    n  = cf_defset_count(&ds);
     md = (const char**)cf_arena_calloc(ar, (n + 1u) * sizeof *md);
     rc = (md == NULL) ? 2 : 0;
     for (i = 0; rc == 0 && i < n; ++i) {
-        cf_def*     d = &ds->defs[i];
-        const rkey* k = hv_key(r, d);
+        cf_def*     d = &ds.defs[i];
+        const rkey* k = hv_key(&r, d);
         const char* text;
 
         md[i] = hv_compose(ar, d, k, CF_TRUE);
@@ -447,9 +440,10 @@ int gen_hover(int argc, char** argv) {
     if (rc != 0) {
         fprintf(stderr, "gen: cannot start\n");
     } else {
-        rc = hv_write(ds, title, md, out, ar);
+        /* Reuse the operation's error storage even when hv_write is inlined. */
+        rc = hv_write(&ds, title, md, out, ar, &err);
     }
-    doctor_release(r);
+    doctor_release(&r);
     cf_doctor_free(D);
     cf_arena_free(ar);
     return rc;

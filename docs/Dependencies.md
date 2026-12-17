@@ -64,6 +64,7 @@ system, no generated header, no options.
 | Tool | Licence | Needed for |
 | ---- | ------- | ---------- |
 | CMake (`find_package` of `PkgConfig`, `Threads`, `Python3`, and `ConfigForge` in the install gate) | BSD-3-Clause | the build, the gates, `scripts/verify.cmake` |
+| CMake `PythonInterp` module (Python 3.8+) | BSD-3-Clause (CMake), PSF-2.0 (Python) | four-mode JSON contract test only, when both `CF_BUILD_JSON_MODE_PILOT` and `CF_BUILD_TESTING` are enabled; not a runtime dependency |
 | Valgrind (`valgrind`) | GPL-2.0-or-later | `verify -DEXTRA=valgrind` (tier 2) and the CI job `valgrind`: every unit test under memcheck; also CI's `bench-gate`, which counts the instructions of one read under callgrind (D-111); not linked |
 | CBMC (`cbmc`) | BSD-4-Clause | the bounded proofs (`docs/Safety.md`); not linked |
 | Frama-C 33.0 (`frama-c`; opam) | LGPL-2.1-only | `EXTRA=eva` (tier 2) and the workflow `eva`: EVA over `port`, `numeric` and `base` (`tests/eva`, `.eva-accepted.txt`); not linked |
@@ -114,6 +115,11 @@ system, no generated header, no options.
 | GNU binutils: `nm`, `objdump`, `size` | GPL-3.0-or-later | `gate.symbols`, `gate.abi`, library size measurements |
 | JSONTestSuite, toml-test, yaml-test-suite, json5-tests, cbor-test-vectors (test data, fetched and never vendored) | MIT, MIT, MIT, MIT, none stated | `EXTRA=conformance` (tier 2): each reader against its standard's own suite (`docs/Conformance.md`); the documents are read, never run |
 | json5 0.17.3 (PyPI, pinned by `setup.sh` in its Python environment, `/opt/cf-tools`) | Apache-2.0 | `EXTRA=conformance`: the reference reader JSON5's values are compared with; without it that column is skipped |
+
+The serialization SDK provides a second first-party CMake package,
+`ConfigForgeSerialize`. Its installed-consumer test uses `find_package`
+against a staged copy built from this repository. The full ConfigForge
+build neither downloads nor links that package.
 
 Every tool in 2b is optional except CMake and a compiler: a gate whose
 tool is missing is not registered, and the build says which.

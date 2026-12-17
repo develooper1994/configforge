@@ -536,12 +536,14 @@ static void test_reanchor(void) {
     cf_error   err = CF_ERROR_INIT;
     cf_config* c   = load("a: &x one\n"
                           "b: *x\n"
+                          "b2: *x\n"
                           "c: &x two\n"
                           "d: *x\n"
                           "e: &x [&x in, *x]\n"
                           "f: *x\n"
-                          "g: &x three\n"
-                          "h: *x\n",
+                          "g: &x three longer words\n"
+                          "h: *x\n"
+                          "h2: *x\n",
                           &err);
 
     check(c != NULL, "a name anchored again reads");
@@ -550,11 +552,15 @@ static void test_reanchor(void) {
         return;
     }
     check_text(cf_get_text(c, "b", ""), "one", "an alias of the first definition");
+    check_text(cf_get_text(c, "b2", ""), "one", "a repeated alias of the first anchor");
     check_text(cf_get_text(c, "d", ""), "two", "and of the second, after it");
     check_text(cf_get_text(c, "e.1", ""), "in",
                "inside an anchored node, the inner one");
     check_text(cf_get_text(c, "f", ""), "in", "which stays the latest after the node");
-    check_text(cf_get_text(c, "h", ""), "three", "and a third definition replaces it");
+    check_text(cf_get_text(c, "h", ""), "three longer words",
+               "a third, differently sized definition replaces it");
+    check_text(cf_get_text(c, "h2", ""), "three longer words",
+               "the new definition also survives repeated replay");
     cf_config_free(c);
 }
 
@@ -592,6 +598,51 @@ static void* ws_work(void* ctx, size_t n) {
     p = g_ws + g_ws_used;
     g_ws_used += n;
     return p;
+}
+
+static char* ws_text(void* ctx, size_t n) {
+    return (char*)ws_work(ctx, n);
+}
+
+/* Isolate the reader's byte limit from the flattener's. The first anchor
+   was used twice before its name was redefined with longer text. */
+static void test_reanchor_byte_budget(void) {
+    static const char start[] = "a: &x small\nb: *x\nc: *x\nd: &x \"";
+    static const char mid[]   = "\"\nuse:\n";
+    static const char row[]   = "  - *x\n";
+    static char       doc[sizeof start + 20000u + sizeof mid + 125u * sizeof row];
+    size_t            n = sizeof start - 1u;
+    unsigned          i;
+    cf_doc_sink       out;
+    cf_blob           in;
+    cf_error          err  = CF_ERROR_INIT;
+    const cf_codec*   yaml = cf_codec_by_name("yaml");
+
+    memcpy(doc, start, n);
+    memset(doc + n, 'v', 20000u);
+    n += 20000u;
+    memcpy(doc + n, mid, sizeof mid - 1u);
+    n += sizeof mid - 1u;
+    for (i = 0u; i < 125u; ++i) {
+        memcpy(doc + n, row, sizeof row - 1u);
+        n += sizeof row - 1u;
+    }
+
+    memset(&out, 0, sizeof out);
+    out.size         = sizeof out;
+    out.begin_table  = ws_open;
+    out.begin_array  = ws_open;
+    out.scalar       = ws_scalar;
+    out.end          = ws_end;
+    out.reserve_work = ws_work;
+    out.reserve_text = ws_text;
+    cf_blob_mem(&in, doc, n, "reanchor.yaml");
+    g_ws_used = 0u;
+    check(yaml != NULL && !cf_codec_decode(yaml, &in, &out, &err),
+          "a cached byte count is not reused for a redefined anchor");
+    check(err.reason == CF_REASON_BUDGET && err.where.line == 125u,
+          "the byte limit stops replay at the same alias");
+    cf_error_clear(&err);
 }
 
 /* The workspace a document's anchors take: 1000 definitions of one name,
@@ -967,6 +1018,7 @@ int main(void) {
     test_alias_bytes();
     test_reanchor();
     test_reanchor_entries();
+    test_reanchor_byte_budget();
     test_hostile_directive();
     test_empty();
     test_seeded();

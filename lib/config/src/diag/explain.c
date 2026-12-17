@@ -15,35 +15,35 @@
 #define CF_COL_SOURCE 12
 #define CF_COL_VALUE 22
 
-/* The source `c`'s origin names, when it is one of `sv`'s at `c`'s rank;
-   else NULL (no origin, or one this view does not hold). */
-static const cf_source* origin_source(const cf_source_view* sv, const cf_candidate* c) {
-    const cf_source* s = NULL;
+static const cf_source* candidate_origin(const cf_source_view* sv,
+                                         const cf_candidate*   c) {
+    const cf_source* result = NULL;
 
-    if ((c->origin > 0) && ((size_t)c->origin <= sv->count)) {
-        s = sv->items[c->origin - 1];
-        if ((s != NULL) && (s->rank != c->source)) {
-            s = NULL;
+    if ((sv != NULL) && (c != NULL)) {
+        if ((c->origin > 0) && ((size_t)c->origin <= sv->count)) {
+            const cf_source* origin = sv->items[(size_t)c->origin - 1u];
+            if ((origin != NULL) && (origin->rank == c->source)) {
+                result = origin;
+            }
         }
     }
-    return s;
+    return result;
 }
 
 const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c) {
-    const cf_source* s = NULL;
+    const cf_source* result = candidate_origin(sv, c);
 
-    if ((sv != NULL) && (c != NULL)) {
-        size_t i = 0;
-
-        s = origin_source(sv, c);
-        while ((s == NULL) && (i < sv->count)) {
-            if ((sv->items[i] != NULL) && (sv->items[i]->rank == c->source)) {
-                s = sv->items[i];
+    if ((result == NULL) && (sv != NULL) && (c != NULL)) {
+        size_t i;
+        for (i = 0; i < sv->count; ++i) {
+            const cf_source* item = sv->items[i];
+            if ((item != NULL) && (item->rank == c->source)) {
+                result = item;
+                break;
             }
-            ++i;
         }
     }
-    return s;
+    return result;
 }
 
 /* Whether `s` may have given `c`: the source its origin names, or, with no
@@ -51,17 +51,13 @@ const cf_source* cfi_cand_source(const cf_source_view* sv, const cf_candidate* c
    no source of that rank is called absent on a guess. */
 static cf_bool cand_from(const cf_source_view* sv, const cf_candidate* c,
                          const cf_source* s) {
-    cf_bool from = CF_FALSE;
+    cf_bool result = CF_FALSE;
 
     if (c->source == s->rank) {
-        const cf_source* o = origin_source(sv, c);
-
-        from = CF_TRUE;
-        if ((o != NULL) && (o != s)) {
-            from = CF_FALSE;
-        }
+        const cf_source* origin = candidate_origin(sv, c);
+        result = ((origin == NULL) || (origin == s)) ? CF_TRUE : CF_FALSE;
     }
-    return from;
+    return result;
 }
 
 /* To column `to`, and always by at least one space: a source name or a
@@ -168,7 +164,7 @@ static size_t explain_entry(const cf_keyspace* ks, const cf_entry* e,
                 continue;
             }
             for (c = e->chain; c != NULL; c = c->next) {
-                if (cand_from(sv, c, s) != CF_FALSE) {
+                if (cand_from(sv, c, s) == CF_TRUE) {
                     present = 1;
                     break;
                 }
@@ -271,7 +267,7 @@ size_t cf_ks_inspect_redacted(const cf_keyspace* ks, const cf_source_view* sv,
                 for (c = e->chain; c != NULL; c = c->next) {
                     for (j = 0; j < nsrc; ++j) {
                         if (sv->items[first + j] != NULL &&
-                            cand_from(sv, c, sv->items[first + j])) {
+                            (cand_from(sv, c, sv->items[first + j]) == CF_TRUE)) {
                             if (supplied[j] < 0xFFFF) {
                                 ++supplied[j];
                             }
