@@ -3,7 +3,7 @@
  *
  * FIPS 180-4's vectors for cf_sha256, then what cf_builder_fingerprint
  * does: cf_fingerprint_text writes "fnv1a:" and 16 hex digits or "sha256:"
- * and 64, both kinds hash the same byte stream, a derived configuration
+ * and 64, both kinds cover the same entries, a derived configuration
  * keeps the kind, and cf_fingerprint and the report stay FNV-1a unless
  * asked. Writes no file.
  */
@@ -83,6 +83,26 @@ static void vectors(void) {
     check(1, "a message cut at every offset hashes as whole");
 }
 
+/* Independent fixtures on both sides of the one-byte length limit. */
+static void field_lengths(void) {
+    static const size_t      sizes[]    = {0, 127, 128};
+    static const char* const expected[] = {
+        "sha256:8535a57e92a887abf86a74fc65493452c20c32b6628e931d6feadec1c63b2242",
+        "sha256:e318f16682387963849fa4c60eeb26c58bbd3dd8d067c5ecdc8304be9f7ccc20",
+        "sha256:c5a5986ff1530034b9f8eb2b4cf8f44850e850113ca5f11fdc2e320f3e4da37f"};
+    char   bytes[128], actual[72];
+    size_t i;
+
+    memset(bytes, 'a', sizeof bytes);
+    for (i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        cf_fp_state state;
+        cf_fp_begin(&state, CF_FP_SHA256);
+        cf_fp_entry(&state, "key", 3, "text", bytes, sizes[i]);
+        (void)cf_fp_text(&state, actual, sizeof actual);
+        check_text(actual, expected[i], "SHA-256 field length framing");
+    }
+}
+
 static cf_config* build(int sha, int port, cf_error* err) {
     char        v[16];
     cf_pair     pairs[4];
@@ -112,11 +132,10 @@ static void kinds(void) {
     cf_config *f1 = build(0, 8080, &err), *f2 = build(0, 8080, &err),
               *f3 = build(0, 9090, &err), *s1 = build(1, 8080, &err),
               *s2 = build(1, 8080, &err), *s3 = build(1, 9090, &err);
-    char          tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
-    cf_u64        fp;
-    unsigned char d[32];
-    char          want[128];
-    cf_config*    dv;
+    char       tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
+    char       want[128];
+    cf_u64     fp;
+    cf_config* dv;
 
     if (f1 == NULL || f2 == NULL || f3 == NULL || s1 == NULL || s2 == NULL ||
         s3 == NULL) {
@@ -169,16 +188,11 @@ static void kinds(void) {
     check(cf_fingerprint_text(NULL, small, sizeof small) == 22,
           "NULL is FNV-1a's length");
 
-    /* The same byte stream: the SHA-256 of one written by hand. */
-    {
-        static const char hand[] = "a.name\037text\037x\036a.port\037int\037"
-                                   "8080\036"
-                                   "b.on\037bool\037true\036";
-        cf_sha256(hand, sizeof hand - 1, d);
-        strcpy(want, "sha256:");
-        hex_of(d, want + 7);
-        check_text(ts1, want, "SHA-256 covers the bytes FNV-1a reads");
-    }
+    /* Reference outputs computed independently from the documented streams. */
+    check_text(tf1, "fnv1a:c0212cbdcc384ab6", "legacy FNV-1a output stays stable");
+    check_text(
+        ts1, "sha256:197ab318aa79663ad674d65942b566e5aa3dbeebe493c30269a669d1b7b5c512",
+        "SHA-256 uses framed key, type and value fields");
 
     /* A derived configuration keeps the kind. */
     {
@@ -223,6 +237,7 @@ static void kinds(void) {
 
 int main(void) {
     vectors();
+    field_lengths();
     kinds();
     return cf_test_done();
 }

@@ -338,9 +338,9 @@ CF_API const cf_def* cf_defset_list(const cf_defset* ds, const char* key,
    than by its value. `ds` may be NULL: nothing is sensitive. */
 CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
 
-/* A fingerprint of either kind in the making (D-184): the bytes
-   cf_fingerprint_step reads, fed to a FNV-1a or a SHA-256 state, so the
-   two kinds never disagree about what they cover. Begin with a kind
+/* A fingerprint of either kind in the making (D-184). Both cover the
+   same key/type/value entries; FNV-1a retains its legacy representation,
+   and SHA-256 frames each field with its length. Begin with a kind
    (a cf_fp_kind), give each selected entry as cf_fingerprint_step takes
    it, then cf_fp_text writes "fnv1a:" and 16 hex digits (22) or
    "sha256:" and 64 (71) into `buf` as far as `cap` allows and returns

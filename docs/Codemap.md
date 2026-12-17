@@ -726,58 +726,58 @@
 - cf_keys 3267-3269
 - cf_log_level_name 3271-3283
 `lib/config/src/core/define.c`
-- struct cf_list_projection 29-34
-- cf_def_init_sized 36-48
-- cf_defset_init 50-69
-- defset_grow 71-82
-- index_hash_start 94-96
-- index_hash_extend 98-105
-- index_hash_fold 107-109
-- index_hash 111-113
-- index_put 115-122
-- index_reserve 125-149
-- index_find_hashed 151-163
-- index_find 165-167
-- def_check_default 177-197
-- def_check 199-363
-- defset_dup_list 367-391
-- defset_dup 393-403
-- defset_under 405-407
-- defset_project_list 409-448
-- cf_define 450-624
-- cf_def_bool 630-640
-- cf_def_int 642-657
-- cf_def_text 659-669
-- cf_def_real 672-687
-- defset_open_room 696-717
-- cf_defset_open 719-742
-- cf_defset_is_open 744-761
-- def_order 763-767
-- cfi_split_source 772-780
-- cfi_split_error 782-787
-- cf_defset_seal 793-804
-- defset_inherit_sensitive 815-857
-- defset_exact 859-893
-- defset_list_projection 896-908
-- cf_defset_find 910-937
-- cf_defset_list 939-942
-- cf_defset_count 944-946
-- cf_defset_at 948-953
-- edit_distance 971-1015
-- nearest_cutoff 1019-1028
-- cfi_defset_nearest_secret 1030-1056
-- cfi_entry_secret 1058-1071
-- cf_defset_nearest 1073-1098
-- fp_mix 1111-1122
-- cf_fingerprint_seed 1124-1126
-- cf_fingerprint_step 1130-1138
-- fp_put 1141-1149
-- cf_fp_begin 1151-1158
-- cf_fp_entry 1161-1172
-- cf_fp_text 1177-1202
-- fp_walk 1205-1232
-- cf_defset_fingerprint 1234-1239
-- cf_defset_fingerprint_text 1241-1247
+- struct cf_list_projection 30-35
+- cf_def_init_sized 37-49
+- cf_defset_init 51-70
+- defset_grow 72-83
+- index_hash_start 95-97
+- index_hash_extend 99-106
+- index_hash_fold 108-110
+- index_hash 112-114
+- index_put 116-123
+- index_reserve 126-150
+- index_find_hashed 152-164
+- index_find 166-168
+- def_check_default 178-198
+- def_check 200-364
+- defset_dup_list 368-392
+- defset_dup 394-404
+- defset_under 406-408
+- defset_project_list 410-449
+- cf_define 451-625
+- cf_def_bool 631-641
+- cf_def_int 643-658
+- cf_def_text 660-670
+- cf_def_real 673-688
+- defset_open_room 697-718
+- cf_defset_open 720-743
+- cf_defset_is_open 745-762
+- def_order 764-768
+- cfi_split_source 773-781
+- cfi_split_error 783-788
+- cf_defset_seal 794-805
+- defset_inherit_sensitive 816-858
+- defset_exact 860-894
+- defset_list_projection 897-909
+- cf_defset_find 911-938
+- cf_defset_list 940-943
+- cf_defset_count 945-947
+- cf_defset_at 949-954
+- edit_distance 972-1016
+- nearest_cutoff 1020-1029
+- cfi_defset_nearest_secret 1031-1057
+- cfi_entry_secret 1059-1072
+- cf_defset_nearest 1074-1099
+- fp_mix 1112-1123
+- cf_fingerprint_seed 1125-1127
+- cf_fingerprint_step 1131-1139
+- fp_sha_field 1144-1158
+- cf_fp_begin 1160-1172
+- cf_fp_entry 1175-1187
+- cf_fp_text 1192-1217
+- fp_walk 1220-1247
+- cf_defset_fingerprint 1249-1254
+- cf_defset_fingerprint_text 1256-1262
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -2281,6 +2281,40 @@
 - cf_text_utf8_decode 15-56
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCCompilerABI.c`
+- main 16-31
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCompilerABI.h`
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeCompilerCUDAArch.h`
+- cmakeCompilerCUDAArch 5-29
+`tools/cmake/data/share/cmake-4.5/Modules/CMakeTestGNU.c`
+`tools/cmake/data/share/cmake-4.5/Modules/CXX-DetectStdlib.h`
+`tools/cmake/data/share/cmake-4.5/Modules/CheckForPthreads.c`
+- start_routine 3-6
+- main 8-15
+`tools/cmake/data/share/cmake-4.5/Modules/CheckFunctionExists.c`
+- main 9-22
+`tools/cmake/data/share/cmake-4.5/Modules/CheckIPOSupported/foo.c`
+- foo 1-4
+`tools/cmake/data/share/cmake-4.5/Modules/CheckIPOSupported/main.c`
+- main 3-6
+`tools/cmake/data/share/cmake-4.5/Modules/CheckVariableExists.c`
+- main 6-18
+`tools/cmake/data/share/cmake-4.5/Modules/FindMPI/libver_mpi.c`
+- main 9-20
+`tools/cmake/data/share/cmake-4.5/Modules/FindMPI/test_mpi.c`
+- main 21-38
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/MYMODULE.c`
+- MYMODULE 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/MY_MODULE.c`
+- MY_MODULE 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/Verify/VerifyC.c`
+- VerifyC 2-5
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/Verify/main.c`
+- main 8-16
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/my_module_.c`
+- my_module_ 1-3
+`tools/cmake/data/share/cmake-4.5/Modules/FortranCInterface/mymodule_.c`
+- mymodule_ 1-3
 `tools/codec/codec.c`
 - codec_report 29-37
 - usage 39-80

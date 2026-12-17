@@ -1,8 +1,8 @@
 /*
  * sha256.c - SHA-256 (FIPS 180-4). C89, no allocation.
  *
- * What a fingerprint that decides is made with (D-184): the same byte
- * stream FNV-1a reads, through cfi_sha256_update. 64-byte blocks, cf_u32
+ * What a fingerprint that decides is made with (D-184): its framed bytes
+ * go through cfi_sha256_update. 64-byte blocks, cf_u32
  * arithmetic masked to 32 bits so a wider unsigned type changes nothing.
  */
 

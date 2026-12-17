@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
@@ -1137,38 +1138,52 @@ cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char*
     return fp_mix(h, "\036", 1);
 }
 
-/* One byte run of the stream, into the state's kind. */
-static void fp_put(cf_fp_state* s, const char* p, size_t n) {
-    if (s->kind == CF_FP_SHA256) {
-        if (p != NULL && n != 0) {
-            cfi_sha256_update(&s->sha, p, n);
-        }
-    } else {
-        s->fnv = fp_mix(s->fnv, p, n);
+/* A field is a minimal base-128 length in least-significant group
+   order, followed by exactly that many bytes. No byte in a value is
+   interpreted as a field boundary. */
+static void fp_sha_field(cfi_sha256* sha, const char* p, size_t n) {
+    unsigned char length[(sizeof(size_t) * CHAR_BIT + 6u) / 7u];
+    size_t        k         = 0;
+    size_t        remaining = p != NULL ? n : 0;
+
+    do {
+        unsigned char octet = (unsigned char)(remaining & 127u);
+        remaining >>= 7;
+        length[k++] = (unsigned char)(octet | (remaining != 0 ? 128u : 0u));
+    } while (remaining != 0);
+    cfi_sha256_update(sha, length, k);
+    if (p != NULL && n != 0) {
+        cfi_sha256_update(sha, p, n);
     }
 }
 
 void cf_fp_begin(cf_fp_state* s, int kind) {
+    static const char domain[] = "ConfigForge/fingerprint/sha256/v1";
+
     if (s == NULL) {
         return;
     }
     s->kind = (kind == CF_FP_SHA256) ? CF_FP_SHA256 : CF_FP_FNV1A;
     s->fnv  = cf_fingerprint_seed();
-    cfi_sha256_init(&s->sha);
+    if (s->kind == CF_FP_SHA256) {
+        cfi_sha256_init(&s->sha);
+        cfi_sha256_update(&s->sha, domain, sizeof domain - 1u);
+    }
 }
 
-/* The same bytes as cf_fingerprint_step, in the same order. */
+/* Both modes cover the same entries; only SHA-256 uses framing. */
 void cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen, const char* type,
                  const char* text, size_t n) {
     if (s == NULL) {
         return;
     }
-    fp_put(s, key, keylen);
-    fp_put(s, "\037", 1);
-    fp_put(s, type, (type != NULL) ? strlen(type) : 0);
-    fp_put(s, "\037", 1);
-    fp_put(s, text, n);
-    fp_put(s, "\036", 1);
+    if (s->kind == CF_FP_SHA256) {
+        fp_sha_field(&s->sha, key, keylen);
+        fp_sha_field(&s->sha, type, type != NULL ? strlen(type) : 0);
+        fp_sha_field(&s->sha, text, n);
+    } else {
+        s->fnv = cf_fingerprint_step(s->fnv, key, keylen, type, text, n);
+    }
 }
 
 /* "sha256:" and the 64 hex digits, written straight into `buf` one
