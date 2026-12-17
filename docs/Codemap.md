@@ -225,37 +225,37 @@
 - struct cf_file_source_options 250-259
 - #define CF_BUILDER_CODECS 341
 - struct cf_limit_options 467-471
-- cf_define_b_ 536-538
-- cf_define_i_ 539-541
-- cf_define_t_ 542-544
-- cf_define_r_ 546-548
-- #define CF_DEFINE_REAL_ 549
-- #define CF_DEFINE_REAL_ 551
-- #define CF_DEFINE 553
-- cf_define_tl_ 576-586
-- #define CF_C11_KEY_ 595
-- #define CF_C11_RANGE_ 598
-- #define CF_C11_LEN_ 604
-- #define CF_C11_DEFAULTED_ 611
-- #define CF_C11_CHECKED_ 614
-- #define CF_DEFINE_INT 621
-- #define CF_DEFINE_TEXT 626
-- enum cf_sizing 698-702
-- struct cf_sizing_options 704-709
-- cf_get_int_ 818-828
-- cf_get_long_ 829-839
-- cf_get_llong_ 840-847
-- cf_get_bool_ 848-855
-- cf_get_text_ 856-859
-- #define CF_GET_REAL_ 861
-- #define CF_GET_REAL_ 863
-- #define cf_get 865
-- enum cf_misread_kind 892-895
-- enum cf_change 947-952
-- typedef cf_diff_fn 959
-- struct cf_serve_options 1034-1038
-- #define CF_SERVE_OPTIONS_INIT 1041
-- typedef cf_watcher 1283
+- cf_define_b_ 537-539
+- cf_define_i_ 540-542
+- cf_define_t_ 543-545
+- cf_define_r_ 547-549
+- #define CF_DEFINE_REAL_ 550
+- #define CF_DEFINE_REAL_ 552
+- #define CF_DEFINE 554
+- cf_define_tl_ 577-587
+- #define CF_C11_KEY_ 596
+- #define CF_C11_RANGE_ 599
+- #define CF_C11_LEN_ 605
+- #define CF_C11_DEFAULTED_ 612
+- #define CF_C11_CHECKED_ 615
+- #define CF_DEFINE_INT 622
+- #define CF_DEFINE_TEXT 627
+- enum cf_sizing 699-703
+- struct cf_sizing_options 705-710
+- cf_get_int_ 819-829
+- cf_get_long_ 830-840
+- cf_get_llong_ 841-848
+- cf_get_bool_ 849-856
+- cf_get_text_ 857-860
+- #define CF_GET_REAL_ 862
+- #define CF_GET_REAL_ 864
+- #define cf_get 866
+- enum cf_misread_kind 893-896
+- enum cf_change 948-953
+- typedef cf_diff_fn 960
+- struct cf_serve_options 1035-1039
+- #define CF_SERVE_OPTIONS_INIT 1042
+- typedef cf_watcher 1284
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58

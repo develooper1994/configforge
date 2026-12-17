@@ -629,7 +629,8 @@ Implementation: [`cf_builder_document_limits` (lib/config/src/core/config.c)](ht
 Tighten this builder's document limits without changing its build.
 max_depth counts the document as level 1; 0 uses CF_MAX_DEPTH.
 max_decode_bytes is a ceiling on the D-82 charge for keys and values
-in each document, not a total RAM limit; 0 uses the normal budget.
+in each flattened document, including its expanded includes. It does
+not measure total RAM; 0 uses the normal budget.
 Neither option raises the build or reader limits. Applies at create
 to document sources, including files. False for a NULL builder or a
 depth above CF_MAX_DEPTH. Separate builders may choose different limits.
