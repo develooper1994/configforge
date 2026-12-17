@@ -47,7 +47,10 @@ Run with no arguments, it prints `server.port = 8080`.
 
 ## 4. Override it
 
-Run `cargo run --example start -- --server.port=7000`.
+Run the bundled example from the root of your project:
+`cargo run --locked --manifest-path third_party/configforge/bindings/rust/Cargo.toml --example start -- --server.port=7000`.
+If your current directory is the ConfigForge checkout itself, the manifest path
+is `bindings/rust/Cargo.toml` instead.
 
 The command line wins over the environment and the default;
 `START_SERVER__PORT=9090` does the same from the environment, and
@@ -61,8 +64,7 @@ message.
 print!("{}", cfg.explain("server.port"));
 ```
 
-What `cargo run --example start -- --server.port=7000` prints, the value and every source
-that had one:
+The example prints the value and every source that had one:
 
 <!-- output examples/rust/start.rs -->
 ```text
