@@ -53,6 +53,15 @@ jobs:
           if [ "$status" -ne 0 ]; then
             sed -nE 's/^[[:space:]]*[0-9]+:([^[:space:]]+).*/::error::MinGW CTest failed: \1/p' \
               build-mingw/Testing/Temporary/LastTestsFailed.log 2>/dev/null || true
+            if grep -q ':gate.amalgamation$' build-mingw/Testing/Temporary/LastTestsFailed.log; then
+              diagnostic=$(ctest --test-dir build-mingw -R '^gate[.]amalgamation$' \
+                --output-on-failure 2>&1 || true)
+              diagnostic=${diagnostic:0:3500}
+              diagnostic=${diagnostic//%/%25}
+              diagnostic=${diagnostic//$'\r'/%0D}
+              diagnostic=${diagnostic//$'\n'/%0A}
+              printf '::error::%s\n' "$diagnostic"
+            fi
             exit "$status"
           fi
       - name: Stage and verify the optional MinGW package
