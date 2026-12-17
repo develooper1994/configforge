@@ -1,0 +1,19 @@
+216 exact outputs and 10 late-invalid rejections
+ini dom large plain warm cf 1.978 1.977 2590.0
+ini dom large plain warm cf2 1.968 1.967 2596.0
+ini dom large plain warm inih 4.323 4.323 2438.0
+ini index large plain warm cf 2.94 2.939 2938.0
+ini index large plain warm cf2 2.946 2.945 2936.0
+ini index large plain warm inih 5.093 5.091 2864.0
+ini sax large plain warm cf 1.231 1.23 1556.0
+ini sax large plain warm cf2 1.226 1.225 1558.0
+ini sax large plain warm inih 3.55 3.549 1478.0
+ini select large plain warm cf 0.76 0.758 1550.0
+ini select large plain warm cf2 0.745 0.743 1558.0
+ini select large plain warm inih 2.987 2.989 1480.0
+toml dom large escaped warm cf 5.273 5.271 4018.0
+toml dom large escaped warm cf2 5.286 5.285 4034.0
+toml dom large escaped warm tomlc17 149.051 149.381 3364.0
+toml dom large plain warm cf 4.343 4.345 3922.0
+toml dom large plain warm cf2 4.272 4.271 3918.0
+toml dom large plain warm tomlc17 149.11 149.345 2808.0
