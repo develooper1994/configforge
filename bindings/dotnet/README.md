@@ -26,6 +26,9 @@ Console.WriteLine(cfg.Explain("server.port"));
   `Column`, and the library's message. `Source` is the configuration source;
   it hides `Exception.Source`.
 
+The environment is captured when `Env` is called. In the example,
+`MYAPP_SERVER__PORT` supplies `server.port`; the double underscore becomes a dot.
+
 ## The native library
 
 The assembly loads `configforge` from `$CONFIGFORGE_NATIVE_DIR`, then from

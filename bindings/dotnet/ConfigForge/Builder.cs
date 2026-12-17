@@ -1,5 +1,6 @@
 // Sources and definitions, gathered; resolved once, by Create.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -124,13 +125,23 @@ public sealed class Builder : IDisposable
         return this;
     }
 
-    /// <summary>The process environment, the variables that start with
-    /// <paramref name="prefix"/>.</summary>
+    /// <summary>A snapshot of the process environment. Variables that start
+    /// with <paramref name="prefix"/> supply configuration keys.</summary>
     public Builder Env(string name, int rank, string prefix)
     {
         BuilderHandle h = Live();
+        var environment = new List<IntPtr>();
+        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        {
+            if (entry.Key is string key && entry.Value is string value)
+            {
+                environment.Add(h.Pins.Text($"{key}={value}"));
+            }
+        }
+        // The C builder borrows the full environment (also used by file
+        // extensions). Pins transfers it from the builder to the config.
         _ = Native.cf_builder_env(h.DangerousGetHandle(), h.Pins.Text(name), rank,
-                                  h.Pins.Text(prefix), IntPtr.Zero);
+                                  h.Pins.Text(prefix), h.Pins.Array(environment));
         return this;
     }
 

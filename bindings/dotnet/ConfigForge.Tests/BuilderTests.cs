@@ -37,6 +37,31 @@ public class BuilderTests
     }
 
     [Fact]
+    public void EnvironmentUsesUtf8Snapshot()
+    {
+        string prefix = $"CFTEST_{Guid.NewGuid():N}_";
+        string port = prefix + "SERVER__PORT";
+        string title = prefix + "SERVER__TITLE";
+        try
+        {
+            Environment.SetEnvironmentVariable(port, "9090");
+            Environment.SetEnvironmentVariable(title, "çağrı=é");
+            using Builder builder = Port().DefineText("server.title", "default")
+                .Env("env", Rank.Env, prefix);
+            Environment.SetEnvironmentVariable(port, "9091");
+            Environment.SetEnvironmentVariable(title, null);
+            using Config cfg = builder.Create();
+            Assert.Equal(9090, cfg.GetInt("server.port"));
+            Assert.Equal("çağrı=é", cfg.GetText("server.title"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(port, null);
+            Environment.SetEnvironmentVariable(title, null);
+        }
+    }
+
+    [Fact]
     public void RangeRefused()
     {
         Builder b = Port().Memory(
