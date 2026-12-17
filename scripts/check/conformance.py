@@ -568,9 +568,8 @@ def msgpack_values(conform, valid, vectors, wrong_out):
 
 
 def msgpack_reference(conform, wrong_out):
-    """One document written by the msgpack package and by the library's own
-    writer through conform, both read back to the same keys: (good, compared),
-    or None where the package is not installed."""
+    """Compare a document written by the msgpack package with the keys and
+    values read by conform: (good, compared), or None if msgpack is absent."""
     try:
         import msgpack
     except ImportError:
@@ -584,7 +583,8 @@ def msgpack_reference(conform, wrong_out):
             f.write(msgpack.packb(doc, use_bin_type=True))
         got = keys_of(conform, "msgpack", p)
     want = {}
-    flat(doc, None, want)
+    # conform_wrap puts every MessagePack document under the key "v".
+    flat({"v": doc}, None, want)
     if got is not None and set(want) == set(got) and all(same(want[k], got[k]) for k in want):
         return 1, 1
     wrong_out.append("msgpack.packb document")
