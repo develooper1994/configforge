@@ -92,7 +92,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: nothing
 * **size**: medium (research; the output is one document)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (a7c9f436)
 * **decided**:
   * **The libraries** (the Roadmap's list): libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml, RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2, tinyxml2, inih, toml++, tinycbor, libcbor. "And others" is not searched: the list is closed so that the count means something.
   * **Where**: the NVD's API, one request a library and a 7-second pause between requests (five requests in 30 seconds without a key): `curl -s "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=<library>&resultsPerPage=200"`, paging with `startIndex` past 200; each result read for its description, CWE and references. Then each project's tracker: `gh search issues --repo <owner/name> "<term>" --state all --limit 100` for each term in {overflow, crash, hang, timeout, stack, recursion, fuzz, OSS-Fuzz, CVE, segfault, "heap-buffer-overflow", "stack-overflow", quadratic}. The repository of each library is written in the document, from `bench/compare/libraries.cmake` where the library is there and otherwise from the NVD's reference. A tracker that cannot be reached is named in the document and not retried; a CVE the keyword search returns for another product (a name clash) is dropped.
@@ -324,13 +324,14 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-4a
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
-* **decided**: as K-4a, with: the other reader is tinycbor (`bench/compare/libs/tinycbor.cmake`), `cbor_parser_init` and `cbor_value_validate` in strict mode first (valid UTF-8 in text strings, no trailing bytes: `bench/compare/adapters/tinycbor.cpp:1-5`), then the walk of `adapters/tinycbor.cpp:14-60` writing lines. Kinds: integers within int64 `int`; text strings `text`; floats `real` (`%.17g`, a half float widened). Byte strings, tags and simple values other than true, false and null are refused by ConfigForge by name (the model has no such kind, D-91): tinycbor's walker stops with "unsupported" on them too, and a document that reaches one on either side is not compared. A map key that is not text is the same. A duplicate key is not checked by tinycbor: the rule `cf-refuses` on "duplicate" is expected, with the reason "ConfigForge is right: a map with a repeated key is ambiguous (RFC 8949 5.6 lets a decoder refuse it) and a configuration needs one value". Seeds: the Appendix A vectors under `tests/conformance/data` when present, else the bytes `a1 61 61 01` (`{"a": 1}`).
+* **status**: done (09a43c140276a1ebb29b5e16e0a840446ee4d175)
+* **decided**: as K-4a, with: the other reader is tinycbor (`bench/compare/libs/tinycbor.cmake`), `cbor_parser_init` and `cbor_value_validate` in strict mode first (valid UTF-8 in text strings, no trailing bytes: `bench/compare/adapters/tinycbor.cpp:1-5`), then the walk of `bench/compare/adapters/tinycbor.cpp:13-80` writing lines. Kinds: integers within int64 `int`; text strings `text`; floats `real` (`%.17g`, a half float widened). Byte strings, tags and simple values other than true, false and null are refused by ConfigForge by name (the model has no such kind, D-91): tinycbor's walker stops with "unsupported" on them too, and a document that reaches one on one side or both is not compared. A map key that is not text is the same. A duplicate key is not checked by tinycbor: the rule `cf-refuses` on "duplicate" is expected, with the reason "ConfigForge is right: a map with a repeated key is ambiguous (RFC 8949 5.6 lets a decoder refuse it) and a configuration needs one value". Seeds: the Appendix A vectors under `tests/conformance/data` when present, else the bytes `a1 61 61 01` (`{"a": 1}`).
 * **files**: `tests/fuzz/cbordiff.c`, `tests/fuzz/cbordiff.known` (new); `tests/fuzz/CMakeLists.txt`, `.github/workflows/ci.yml`; last: `docs/Safety.md`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**: as K-4b.
 * **accept**: as K-4a.
 * **stop if**: as K-4a.
-* **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Added": `fuzz_cbordiff`.
+* **docs**: `CHANGELOG.md` "## 2.2.0 — unreleased", "### Added": `fuzz_cbordiff`.
+* **notes**: carried 2026-12-12 on `claude/K-4c`: the card's walker needed `cborparser_dup_string.c` too (`cbor_value_dup_text_string`; `bench/compare/libs/tinycbor.cmake` leaves it out). ConfigForge's CBOR reader does not refuse a duplicate key (`bench/compare/probes.expected:7`: `duplicate-key=read`), so the rule the card expected (`cf-refuses` on "duplicate") is not needed: both sides read both members and agree. The first runs found three classes, all ConfigForge refusing what its types cannot hold: an integer past int64 (RFC 8949 has 64 bits of magnitude), nesting past CF_MAX_DEPTH, and (not a refusal) infinity and NaN, which the model holds as the text "inf", "-inf" and "nan" (D-62): tinycbor's are written as that text by `cd_lib_real`, the one function, not a rule. The cases are the `cbordiff` run of `test_reader_corpus.c`. A fuzz run of 331 seconds with the rules found nothing more. The 2.1.0 tag shipped before this card landed. The current plan lists it under 2.2.0.
 
 <a id="k-4d"></a>
 ## K-4d - XML against a second parser
