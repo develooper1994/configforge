@@ -18,6 +18,7 @@
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#include "configforge/cf_encoding.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
@@ -481,6 +482,292 @@ static const char fl_over_budget[] =
     "'%s' makes more than %U bytes of keys and values from %U bytes of its "
     "own: a document may make %u times its size and 1 MiB more";
 
+#if CF_WITH_TOML
+struct cfi_toml_observer {
+    cf_keyspace* ks;
+    size_t       first;
+    size_t       end;
+    cf_bool      marked;
+    cf_bool      contiguous;
+    size_t       offset;
+    size_t       begin;
+    cf_bool      active;
+    cf_bool      located;
+    cf_arena*    scratch;
+#if CF_WITH_COMPOSE
+    const cf_doc_sink* next;
+    size_t             depth;
+    size_t             count_depth;
+    size_t             count_offset;
+    cf_bool            count_armed;
+#endif
+};
+
+#if CF_WITH_COMPOSE
+static cf_bool order_table(void* ctx, const char* name, size_t n) {
+    cfi_toml_observer* o  = (cfi_toml_observer*)ctx;
+    cf_bool            ok = o->next->begin_table(o->next->ctx, name, n);
+
+    if (ok == CF_TRUE) {
+        ++o->depth;
+    }
+    return ok;
+}
+
+static cf_bool order_array(void* ctx, const char* name, size_t n) {
+    cfi_toml_observer* o  = (cfi_toml_observer*)ctx;
+    cf_bool            ok = o->next->begin_array(o->next->ctx, name, n);
+
+    if (ok == CF_TRUE) {
+        ++o->depth;
+    }
+    return ok;
+}
+
+static cf_bool order_position(cfi_toml_observer* o, size_t offset, cf_bool located,
+                              const size_t* count, cf_bool ok) {
+    if (located == CF_TRUE) {
+        o->active = CF_TRUE;
+        o->offset = offset;
+    }
+    o->located     = located;
+    o->count_armed = CF_FALSE;
+    if (count != NULL) {
+        o->count_armed  = CF_TRUE;
+        o->count_depth  = o->depth;
+        o->count_offset = *count;
+    }
+    return ok;
+}
+#endif
+
+static cf_bool order_record(cfi_toml_observer* o, size_t begin, size_t offset) {
+    cf_bool ok = CF_TRUE;
+
+    if ((o->active == CF_TRUE) && (begin != o->ks->ncand)) {
+        if (o->located == CF_TRUE) {
+            if (o->marked == CF_FALSE) {
+                o->first      = begin;
+                o->contiguous = CF_TRUE;
+                o->marked     = CF_TRUE;
+            } else if (o->end != begin) {
+                o->contiguous = CF_FALSE;
+            } else {
+                /* The preceding output ends where this event starts. */
+            }
+            cfi_ks_mark_order(o->ks, begin, offset);
+            o->end = o->ks->ncand;
+        } else {
+            ok = CF_FALSE;
+        }
+    }
+    return ok;
+}
+
+/* Without arbitrary filter output, one input event is one completed
+   candidate band. A closing count uses its last array-append location. */
+static cf_bool order_direct(cfi_toml_observer* o, size_t offset, cf_bool located,
+                            const size_t* count, cf_bool ok) {
+    cf_bool result = ok;
+
+    if (located == CF_TRUE) {
+        o->begin   = o->ks->ncand;
+        o->offset  = (count != NULL) ? *count : offset;
+        o->active  = CF_TRUE;
+        o->located = CF_TRUE;
+    } else if (o->located == CF_TRUE) {
+        if (ok == CF_TRUE) {
+            result = order_record(o, o->begin, o->offset);
+        }
+        o->located = CF_FALSE;
+    } else {
+        /* An event without a preceding location emitted no tracked band. */
+    }
+    return result;
+}
+
+#if CF_WITH_COMPOSE
+static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                            cf_bool textual, const cf_loc* at) {
+    cfi_toml_observer* o     = (cfi_toml_observer*)ctx;
+    size_t             begin = o->ks->ncand;
+    cf_bool            ok    = o->next->scalar(o->next->ctx, name, n, v, textual, at);
+    if (ok == CF_TRUE) {
+        ok = order_record(o, begin, o->offset);
+    }
+    return ok;
+}
+
+static cf_bool order_end(void* ctx) {
+    cfi_toml_observer* o      = (cfi_toml_observer*)ctx;
+    size_t             begin  = o->ks->ncand;
+    size_t             offset = o->offset;
+    cf_bool            ok     = o->next->end(o->next->ctx);
+
+    if (ok == CF_TRUE) {
+        /* The flatten sink itself adds only the array count on end.
+           Filter-generated scalars go through order_scalar instead.
+           A nested close emitted by the filter has a different depth. */
+        if ((o->count_armed == CF_TRUE) && (o->count_depth == o->depth)) {
+            offset         = o->count_offset;
+            o->count_armed = CF_FALSE;
+        }
+        if (o->depth != 0u) {
+            --o->depth;
+        }
+        ok = order_record(o, begin, offset);
+    }
+    return ok;
+}
+
+static char* order_text(void* ctx, size_t n) {
+    const cf_doc_sink* up = ((cfi_toml_observer*)ctx)->next;
+    return up->reserve_text(up->ctx, n);
+}
+
+static void* order_work(void* ctx, size_t n) {
+    const cf_doc_sink* up = ((cfi_toml_observer*)ctx)->next;
+    return up->reserve_work(up->ctx, n);
+}
+
+#endif
+
+static cf_bool order_decode_toml(cfi_toml_observer* o, const cf_blob* blob,
+                                 const cf_doc_sink* sink, cf_error* err,
+                                 cfi_toml_position_fn position) {
+    cf_bool ok;
+
+    if (o->scratch != NULL) {
+        ok = cfi_toml_decode_include(blob, sink, err, position, o, o->scratch);
+    } else {
+        ok = cfi_toml_decode_ordered(blob, sink, err, position, o);
+    }
+    return ok;
+}
+
+#if CF_WITH_COMPOSE
+/* A composition accepts many leaf decoders; only its dispatch needs
+   an erased context. The TOML position observer is typed end to end. */
+static cf_bool order_decode_leaf(void* ctx, const cf_codec* codec, const cf_blob* blob,
+                                 const cf_doc_sink* sink, cf_error* err) {
+    (void)codec;
+    return order_decode_toml((cfi_toml_observer*)ctx, blob, sink, err, order_position);
+}
+#endif
+
+/* Only potentially reordered documents need these two stack records. In particular,
+   ordinary includes may call the reader hundreds of times on one stack. */
+static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
+                               const cf_blob* blob, const cf_doc_sink* sink,
+                               cf_error* err, cf_arena* scratch) {
+    cfi_toml_observer o;
+    cf_bool           ok;
+
+    (void)memset(&o, 0, sizeof o);
+    o.ks      = ks;
+    o.scratch = scratch;
+#if CF_WITH_COMPOSE
+    if (codec != cf_codec_by_name("toml")) {
+        cf_doc_sink proxy = *sink;
+
+        o.next             = sink;
+        proxy.ctx          = &o;
+        proxy.begin_table  = order_table;
+        proxy.begin_array  = order_array;
+        proxy.scalar       = order_scalar;
+        proxy.end          = order_end;
+        proxy.reserve_text = order_text;
+        proxy.reserve_work = order_work;
+        ok = cfi_compose_decode_leaf(codec, blob, &proxy, err, order_decode_leaf, &o);
+    } else
+#else
+    (void)codec;
+#endif
+    {
+        ok = order_decode_toml(&o, blob, sink, err, order_direct);
+    }
+    if (o.marked == CF_TRUE) {
+        const cf_bool commit =
+            ((ok == CF_TRUE) && (o.contiguous == CF_TRUE)) ? CF_TRUE : CF_FALSE;
+        const cf_bool ordered = cfi_ks_finish_order(ks, o.first, o.end, commit);
+
+        if ((ok == CF_TRUE) && ((ordered == CF_FALSE) || (commit == CF_FALSE))) {
+            ok = cf_error_set(err, CF_E_MEMORY, NULL, blob->name,
+                              "no room to preserve document assignment order");
+        }
+    }
+    return ok;
+}
+
+typedef enum fl_toml_route {
+    FL_TOML_ORDINARY,
+    FL_TOML_INCLUDE,
+    FL_TOML_ORDERED,
+    FL_TOML_COMPOSED
+} fl_toml_route;
+
+static fl_toml_route flatten_toml_route(const cf_codec* codec, const cf_blob* blob,
+                                        const cf_arena* scratch) {
+    fl_toml_route   route = FL_TOML_ORDINARY;
+    const cf_codec* toml  = cf_codec_by_name("toml");
+
+    if (codec != NULL) {
+        if (codec == toml) {
+            if (cfi_toml_has_tables(blob->p, blob->n) == CF_TRUE) {
+                route = FL_TOML_ORDERED;
+            } else if (scratch != NULL) {
+                route = FL_TOML_INCLUDE;
+            } else {
+                /* An ordinary TOML read uses the public codec path. */
+            }
+        }
+#if CF_WITH_COMPOSE
+        else if (cfi_compose_leaf_codec(codec) == toml) {
+            /* A repair may introduce array headers that the original lacks. */
+            route = FL_TOML_COMPOSED;
+        } else {
+            /* Other codecs are unchanged. */
+        }
+#endif
+    }
+    return route;
+}
+#endif
+
+cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
+                         const cf_doc_sink* sink, cf_error* err, cf_arena* scratch) {
+#if CF_WITH_TOML
+    fl_toml_route route = flatten_toml_route(codec, blob, scratch);
+    cf_bool       ok    = CF_FALSE;
+
+    if (route == FL_TOML_ORDINARY) {
+        ok = cf_codec_decode(codec, blob, sink, err);
+    } else {
+        cf_bool check_text = CF_TRUE;
+
+        if (route == FL_TOML_COMPOSED) {
+            check_text =
+                ((codec->caps & (CF_CODEC_BINARY | CF_CODEC_SELF_ENCODED)) == 0u)
+                    ? CF_TRUE
+                    : CF_FALSE;
+        }
+        if ((check_text == CF_FALSE) ||
+            (cf_encoding_check(blob->name, blob->p, blob->n, err) == CF_TRUE)) {
+            if (route == FL_TOML_INCLUDE) {
+                ok = cfi_toml_decode_include(blob, sink, err, NULL, NULL, scratch);
+            } else {
+                ok = flatten_ordered(ks, codec, blob, sink, err, scratch);
+            }
+        }
+    }
+    return ok;
+#else
+    (void)ks;
+    (void)scratch;
+    return cf_codec_decode(codec, blob, sink, err);
+#endif
+}
+
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {
     cf_bool       ok;
@@ -491,7 +778,7 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
     if (f->budget == 0 || tighter) {
         cf_flatten_budget(f, tighter ? cap : budget);
     }
-    ok = cf_codec_decode(codec, blob, cf_flatten_sink(f), err);
+    ok = cfi_flatten_read(f->ks, codec, blob, cf_flatten_sink(f), err, NULL);
     if (f->over_depth) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': nesting exceeds the document depth limit of %U", path,

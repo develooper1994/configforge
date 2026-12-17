@@ -133,6 +133,14 @@ You carry out one card of docs/Plan.md, alone.
 
 ## Habits
 
+- Issues, Discussions, PRs and commits are public (maintainer,
+  2026-12-12: "you talk on an open channel; do not give my secrets").
+  Nothing private goes there: no token, key, password or secret value,
+  no personal detail of the maintainer (e-mail, machines, home or
+  office, schedule), no content of a private connector. Name a secret
+  by its purpose, never its value; what is already public in the
+  repository (SHAs, run ids, workflow and ruleset settings) may be cited.
+
 - Nothing unneeded (maintainer, 2026-12-06): no branch, file or code
   that is not needed. A card's `work/*` branch and worktree are deleted
   (local and remote) as soon as it lands; a test removes every file it

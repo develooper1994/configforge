@@ -71,6 +71,15 @@ The text of diagnostic messages remains outside that promise.
   `main` gathers under the one unreleased heading until then. A changed
   default, or an input refused that was accepted, goes in that minor's
   "### Changed" with its D-number.
+* **The scope is dynamic** (the maintainer, 2026-12-12: "fixes and new
+  tests go into the version before it ships, without waiting; versioning
+  is dynamic"). Until its tag is cut, a version takes every fix and every
+  new test that is ready: the card's `version` moves to it, its entry goes
+  under that version's CHANGELOG heading, and it lands by the usual PR,
+  `ci full` and review; one more `ci full` on dev then precedes promote.
+  A card is never held back for the next milestone only because its
+  planned number was later. Only a card that is not ready waits; no
+  release waits for one (rule 6b). The heading's date is the tag's day.
 * **Major**: made when the promise must break. What breaks it waits
   for the next major and is done there together, so a major is rare
   and holds every break at once. 2.0.0 is the first, and the numbering
@@ -158,6 +167,17 @@ goes on after it, so the table plans as far ahead as is useful and no
 further (the maintainer, 2026-11-19).
 
 ## Lessons made into checks
+
+**Every bug found is recorded before it is fixed** (the maintainer,
+2026-12-12). A fault found in code already on `dev` or released, by a
+fuzzer, a review, a test or by chance, gets a GitHub issue labelled
+`bug` first: the input that shows it, what happens, what should, and
+the cause when known. The fix's PR says `Fixes #N` and adds the test
+that fails without it. A fault found in a PR's own new code is fixed in
+that PR, its review thread being the record. A fault in a library the
+fuzzers compare against is reported upstream, once confirmed at the
+library's current head and not already reported, and the `.known`
+rule's reason links that report.
 
 Since 2026-10-30 the way the work is done is improved with the code,
 every round. After each verified commit:
@@ -264,8 +284,9 @@ default can be argued from a number.
 | the key space sized from the document: the lines that start like a key (not blank, not `# ; ! /`, not `[ ] { }`) counted, the array sized once (D-76) | `bench/` (`cf_bench files`), GCC 15 -O2, WSL, 2026-11-07, INI, median of 9 runs, three rounds, bytes asked of the allocator for one load | 1,000 keys (18 KB): 0.42 -> 0.36 ms (-14%), 331 -> 239 KB asked (-28%); 10,000 (200 KB): 4.6 -> 3.9 ms (-15%), 4.56 -> 2.37 MB (-48%); 100,000 (2.2 MB): 59 -> 54 ms (-9%), 39.5 -> 23.9 MB (-39%); 100,000 with 107-byte lines (10.7 MB): 81 -> 84 ms (+4%: the count of 10 MB costs what the growth saved), 56.2 -> 40.6 MB (-28%); 100 keys flat. Tried first and dropped: bytes / 32 (-14% memory on the 2.2 MB file, +12% on the 10.7 MB one) and every line counted (350 KB asked for a 200 KB file of one key, `test_bytes_are_transient`). A heap arena only, 2^20 candidates at most, a minified document gets the doubling as before. Kept, for the memory more than the time |
 | the key space sized, on a reload, from the generation before (D-76) | the same (`cf_bench reload`), INI and 1-line JSON | 1,000 keys: 0.50 -> 0.48 ms, 1-line 0.57 -> 0.48 (-16%); 10,000: 5.05 -> 4.35 (-14%), 1-line 5.10 -> 4.35 (-15%); 100,000: 60.3 -> 55.5 (-8%), 1-line 58.4 -> 53.2 (-9%). Alone it does as well as with the line count (the count is skipped work once the size is known, and still runs). Kept: the only guess that is exact |
 | the definitions' table and index sized once (D-76) | the same (`cf_bench define`), the table at 131,072 and the index at 524,288 from the start, an upper bound on what a hint could give | 1,000 definitions 1.3-1.5 -> 7.4-9.1 ms (a 4 MB zeroed index); 10,000: 18.4-19.8 -> 17.9-23.0 (flat); 100,000: 198-236 -> 180-212 (-9%, inside the run to run spread of 15%). The doubling and rehash are not where the time goes (copying a definition, checking it, the seal's `qsort` are). Not kept: nothing to hand the caller that pays |
-| the emitter's output sized from the key space, one pass (D-76) | the same (`cf_bench emit`), INI | measuring call / writing call: 100 keys 0.034 / 0.040 ms; 1,000: 0.59 / 0.58; 10,000: 9.2 / 9.4; 100,000: 94 / 96. `cf_emit` writes into the caller's buffer and allocates nothing, so there is no pass in the library to drop: the two are the caller's, measure then write, and each costs the same (the filter's definition look-up per entry and the encoder, not the sizing). A caller with the last size (a reload, a save) writes once into a buffer a fifth larger and the return value says when it was too small. Not kept: a predictor would walk the same entries with the same filter for little under a pass, and would be a new function on the C, C++ and Rust surfaces |
+| the emitter's output sized from the key space, one pass (D-76) | the same (`cf_bench emit`), INI | measuring call / writing call: 100 keys 0.034 / 0.040 ms; 1,000: 0.59 / 0.58; 10,000: 9.2 / 9.4; 100,000: 94 / 96. `cf_emit` writes into the caller's buffer and allocates nothing, so there is no internal output-sizing pass to drop: a caller that needs the exact size makes two separate calls, measure then write, and each costs about the same (the filter's definition look-up per entry and the encoder, not the sizing). A caller with the last size (a reload, a save) writes once into a buffer a fifth larger and the return value says when it was too small. Not kept: a predictor would walk the same entries with the same filter for little under a pass, and would be a new function on the C, C++ and Rust surfaces ([L-16a](plan/L-tools-2.md#l-16a): no sizing pass to remove) |
 | branch hints (`CF_LIKELY` / `CF_UNLIKELY`, already in `cf_port.h`, empty where the compiler has none) on the key space's push and `cf_key_valid`, and the flattener's scalar | the same (`cf_bench files`), hints on against off | 1,000 keys 0.345 -> 0.341 ms; 10,000: 3.92 -> 3.89; 100,000: 54.0 -> 53.3 (-0.3% to -1.3%, with 3% between runs of one binary). GCC already takes an early `return CF_FALSE` for the cold side. Not kept, and not added to the readers |
+| sequential read advice (`posix_fadvise(..., POSIX_FADV_SEQUENTIAL)`) for a regular file of 1 MiB or more opened by `cf_platform_fopen` (D-76, L-16b) | Supplementary, not the card's canonical trial (WSL with `hyperfine`, not measured): GCC 13 Release, ext4 on a 4-core cloud VM, 2026-12-12; `configforge codec check` of a 256 MiB generated JSON file, its pages dropped (`POSIX_FADV_DONTNEED`) before each of 10 runs, two rounds interleaved; no `hyperfine` here, the same rule by a script | median 2.948 -> 3.020 s (+2.4%), slowest 3.510 -> 4.163 s. A cold read of the file is 0.10-0.14 s of the three seconds, so the advice cannot move the median 5% while parsing is the cost. Not kept; a disk slow enough to make the read the cost would be a different measurement |
 | Native mixed 16 MiB typed lookup (D-155, L-15a) | [Performance](Performance.md#a-local-lookup-sample-l-15a) | All eleven supported rows matched 1,000/1,000 typed paths; no time recorded for the one TOML refusal. |
 | (numbers of this kind now go to `docs/Performance.md`, with the machine, the compiler and the commit; the comparison with other libraries and its history are there too, D-111) | `docs/Performance.md` | see that page |
 | `FUZZ_COST_EMPTY` (`test_fuzz.c`, H-4): the arena an empty or one-byte input costs a reader | `cf_arena_used` in `feed_codec`, GCC 15 Debug, WSL, 2026-11-13, every format `fuzz_from_nothing` feeds | JSON, JSON5, INI, XML 3,072 bytes; `.properties` 3,152; YAML 3,080; TOML 5,376 (the largest). Rounded up to 8,192 and doubled: 16,384. The costliest input of the whole deterministic run was 9,480 bytes (YAML, 324 bytes of input) |
@@ -455,6 +476,47 @@ A push to `main` whose subject is `ID-n: ...` or `Plan: ... done (...)`
 branch. A skipped job counts as passed, so the required checks stay
 reporting; the workflow's `paths:` is not used for this, because a
 required check that never starts waits for ever.
+
+### Mutation testing in three tiers (L-11, L-11b)
+
+Mull's mutants of `lib/*/src` are run where each can be afforded; none of
+the three is a gate on a merge or a release.
+
+* **A pull request's diff** (minutes): a change under `lib/*/src` runs
+  the `diff` job of `mutation`. `scripts/check/mutation.py diff` builds
+  with Mull's incremental mode (`gitDiffRef` the merge base with the
+  base branch) and prints, into the job's summary, the score of the
+  mutants on the changed lines and each survivor.
+* **The weekly shards** (hours): `mutation`, eight shards of every unit
+  test but seven, held to the floors in `.mutation-floors.txt`. Each test
+  has 60 minutes under Mull (the maintainer, 2026-12-12): one still
+  running then is stopped with its mutants, left out of the score and
+  named in the report ("Stopped at the 60-minute limit"). It is not a
+  failure; whoever reads the run moves a test named there week after
+  week into `SKIPPED` and `mutation-long.txt`.
+* **The long pieces** (as long as they take): the seven unit tests
+  `SKIPPED` in `mutation.py` are too long for a shard. `mutation-long`
+  (Saturdays) runs them in the 56 pieces of
+  `scripts/check/mutation-long.txt`, one test against the mutants of
+  one component (`<test> <component>`, or `<test> <component> <file>`),
+  at most eight at a time, each inside one job (358 minutes, the step
+  330). The report is by component and not held to a floor; the
+  summary lists the pieces that did not finish (no `finished` line in
+  their `piece.txt`, or no artifact). Nothing waits for the run.
+
+**A piece that did not finish** is replaced, by whoever reads the run,
+with one line per file of its component (`find lib/<component>/src
+-name '*.c' | sort`, the path below `src/`), in one commit with a line
+under card L-11b's notes; a one-file piece that still does not finish
+goes to the maintainer, not split further. `python3
+scripts/check/mutation.py pieces` prints the piece numbers.
+
+**What a finding means**: a survivor is a test that does not catch a
+wrong line, not a fault in the library; the card that raises the floors
+reads them. A test that fails unmutated, a crash of the library under a
+test or a sanitizer report is a fault: it gets a card under K at once
+and its fix lands as a patch release (an rc first only as under
+"Release candidates"), the run linked from the card.
 
 ## The machines
 

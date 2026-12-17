@@ -35,7 +35,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: `.properties` is held to its reader only by unit tests (`docs/Formats.md:17`), so a value that Java reads one way and this library another is found by a user. INI has had this comparison since 1.2 (`scripts/check/conformance.py:587-705`); this is the same for the second format that has a reference reader.
 * **needs**: nothing
 * **size**: medium
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: done (18acbfc)
 * **decided**:
   * **The reference is `java.util.Properties.load(Reader)`**, not `load(InputStream)`: the stream form reads ISO-8859-1, the library reads UTF-8 (`lib/serialize/src/properties.c:18-21`), and a `Reader` over UTF-8 bytes is the comparable one. The harness is `scripts/check/PropsDump.java`, one file, started as `java scripts/check/PropsDump.java <file>...` (JEP 330, JDK 11 or later; the development machine has OpenJDK 21). One JVM start for all cases, not one a case.
@@ -66,8 +66,8 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: a configuration file the JVM and this library read differently is two programs reading one file differently.
 * **needs**: K-1a
 * **size**: medium (one commit a finding)
-* **version**: 2.2.0
-* **status**: open
+* **version**: 2.1.0
+* **status**: done (5a92089)
 * **decided**:
   * **The rule**: Java's Javadoc of `Properties.load(Reader)` ("the line-oriented format") is right. A finding is fixed in `lib/serialize/src/properties.c` to read as Java does, unless Java's reading cannot be held by the key space (an empty key, a clashing table, a key with a character the library refuses) or is an invalid input Java repairs silently (a lone surrogate): those become by-design rows in `PROPERTIES_CASES` with the reason and need no code. Which a finding is, the rule answers; it is written as one line under "Organiser's answers", not asked.
   * **A fix** changes one function of `properties.c` (`prop_element`, lines 80-152, or `prop_decode`, 154-223) and comes with a case in `lib/config/tests/test_properties.c` (`g_doc` at 28-43 and `test_reads` show the form; never spell a backslash followed by `u` in C source, `properties.c:21-22`) that fails before the fix.
@@ -126,6 +126,7 @@ choices these cards left open were decided on 2026-11-27; D-138
   * **The test file** `lib/config/tests/test_weaknesses.c`, C89, added to `CF_UNIT_TESTS` (`lib/config/tests/CMakeLists.txt:10-`, after `test_properties`), has the includes and helpers of `test_properties.c:1-25` (`cf_test.h`, `spill`, `check`), one function a row `static void kw_<nn>_<slug>(void)` and a `main` calling each in order and returning nonzero on `g_failed`. This card writes the frame and one case as the form: the first row of rule R6 if there is one, else the first row. Its function reads the document the row describes through `cf_codec_by_name(...)->decode` with the capturing sink of `lib/serialize/tests/test_text_escape.c:717-760` copied, and checks the refusal or the value the row's rule says; the row becomes `held`.
   * A slug is the library name and a word, lowercase, `[a-z0-9_]`, at most 24 characters.
   * **gate.cwe** (`docs/Compliance.md:151`) is card L-29: a CWE row's `weakness KW-<nn>` cell is checked against this table's rows by `scripts/check/cwe.py`; nothing here depends on it.
+* **Organiser's answers** (2026-12-12, from #207's review): K-2a chose its rows from report titles, and five turned out not to be a reader's weakness once read whole. So step by step, before naming a row's test, read its source report whole; a row that is not a weakness of the parse of input bytes (a writer, a program's own values, a caller breaking the API) is taken out of the table with one line saying why, not given a test.
 * **files**: `cmake/gates/GateWeaknesses.cmake` (new), `cmake/ConfigForgeGates.cmake`, `lib/config/tests/test_weaknesses.c` (new), `lib/config/tests/CMakeLists.txt`, `docs/compliance/known-weaknesses.md`; last: `docs/Compliance.md`, `CHANGELOG.md`.
 * **steps**:
   1. `git switch -c work/K-2b` after K-2a.
@@ -331,16 +332,36 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: ConfigForge's XML reader sits on expat (`lib/serialize/src/xml.c:1`, and `bench/compare/libraries.cmake:14-16` says the comparison links the same expat), so expat on the other side compares a library with itself; what can differ is only this reader's own rules (the key mapping, D-23).
 * **needs**: K-4a
 * **size**: medium
-* **version**: 2.2.0
-* **status**: open
+* **version**: 2.1.0
+* **status**: done (354a25b87860bf2f08981aea6eb3b104772b29f5)
 * **decided**: as K-4a: the lines `<dotted key>\t<kind>\t<text>` are made from the second parser's events by D-23's mapping (written once in the target, from `lib/serialize/src/xml.c:3-24`), the sides `lib-refuses`, `cf-refuses`, `values`, and the `diffs` job gets `fuzz_xmldiff`; what is only well-formedness is compared as accept or refuse alone.
   * **The second parser** (decided 2026-11-27): (B), libxml2's SAX2 interface at its newest release at least 30 days old, pinned and fetched like the others (`bench/compare/libraries.cmake`: a commit, its date, a licence), used for accept or refuse of well-formedness only (its DOCTYPE and namespace handling differ from what this reader refuses by name, so values are not compared; values stay with D-23's tests). It is an optional dependency, OFF by default: fetched only by `scripts/bench/fetch.cmake` for the `diffs` job and linked only into `fuzz_xmldiff`, never into the library, the tools or a default build. Rejected: (A) closing XML by reason (expat and libxml2 have disagreed in places that were CVEs in both, and a well-formedness difference is the confusion the Roadmap names); (C) tinyxml2 or pugixml (C++: the target would be C++, for no reading the C parser lacks).
 * **files**: `tests/fuzz/xmldiff.c`, `tests/fuzz/xmldiff.known` (new); `scripts/bench/fetch.cmake` and `bench/compare/libraries.cmake` (a `libxml2` entry, used by the fuzz job only), `tests/fuzz/CMakeLists.txt`, `.github/workflows/ci.yml`; last: `docs/Dependencies.md`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**: as K-4a steps 3-6, plus `docs/Dependencies.md`: a row (grep its table for the form) naming libxml2 as a fuzz-job dependency only; Roadmap "Differential fuzzing against the other readers" to 🟩 with "JSON, TOML, XML (well-formedness), CBOR and YAML".
 * **accept**: as K-4a.
 * **stop if**: as K-4a; the library's licence, or its build, needs more than a C compiler and its own sources.
-* **docs**: `CHANGELOG.md` "## 1.9.0 — unreleased", "### Added".
+* **docs**: `CHANGELOG.md` "## 2.1.0 — unreleased", "### Added".
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number. The second parser: libxml2, optional and OFF by default, in the `diffs` job only (the maintainer's standing approval, 2026-11-27).
+* **notes**: Moved to 2.1.0 by the maintainer, 2026-12-12: fixes and new tests go into the version before it ships. Carried 2026-12-12 on `claude/K-4d`: libxml2 v2.15.4 (2026-09-01, `9649899`), built by `tests/fuzz/CMakeLists.txt` with `add_subdirectory` from its own CMake, iconv, zlib, lzma, ICU, HTTP, threads, modules and catalogs off; the XML codec needs `-DCF_WITH_XML=ON` (the `fuzz` preset has it off) and expat, so the `diffs` job installs `libexpat1-dev`. The classes are the reader's refusals by name (nine rules) and one real difference: expat refuses an `encoding` libxml2 reads itself (windows-1252). The `lib-refuses` side found nothing. `dk_load` no longer reads `sides[-1]` for a target with no input side. The Roadmap item stays 🟨: TOML and CBOR are on other branches; "XML (well-formedness)" is in its text.
+* **Acceptance (2026-12-15):** tested product commit `d2a170969f1f30b2ea803a276461e9e53509076d`. The full Linux diffs job passed the XML seed and comparison cases and ran the separate ten-minute XML well-formedness comparison against libxml2. This is not a mapped-value comparison. libxml2 remains test-only. [Full CI (57 jobs)](https://github.com/develooper1994/configforge/actions/runs/49522902937), [Linux staged acceptance](https://github.com/develooper1994/configforge/actions/runs/49523139300), and [Windows default-preset acceptance](https://github.com/develooper1994/configforge/actions/runs/49523142318) passed. The Windows suite skipped three optional recipe integrations.
+
+<a id="k-4e"></a>
+## K-4e - An array of tables reopened after another table, read
+
+* **id**: K-4e
+* **goal**: the TOML reader reads `[[a]]` again after another table, and `[a.s]` into the last element of `a` after one, as TOML 1.1 allows, and still refuses what TOML forbids (`[[a]]` over a table, a value or an inline array, `[a]` over the array).
+* **why**: `fuzz_tomldiff` (K-4b) found tomlc17 reading `[[a]]\n[b]\n[[a]]` and ConfigForge refusing it ("an array of tables reopened after another table", the `to fix` rule of `tests/fuzz/tomldiff.known`); TOML's "Array of Tables" section appends an element each time the header comes. The refusal was the event stream's: an array is one `begin_array` ... `end`, its elements numbered by the sink as they come (`lib/config/src/bridge/flatten.c`, `fl_enter_member`), so a second `begin_array` for `a` would number from 0 again. The same cause read `[[a]]\n[b]\n[a.s]` wrongly, as a table `a.s` beside the array.
+* **needs**: nothing
+* **size**: medium
+* **version**: 2.1.0
+* **status**: done (84192c1e1b9248d5fc9992fd4f203ab4b867336b)
+* **decided**: the document model is not changed; the reader reorders. With a sink that lends workspace and a `[[` in the document, the reader reads twice (`lib/serialize/src/toml.c`, "The plan"): the first reading emits nothing, checks the definitions in the document's order, and records each header's section and the arrays of tables its table is in, as lists in the definitions tree; the second reads the sections depth first over those lists, so each array is read where its first section is, with everything in it in the document's order. A section moved is safe: a header's lines define only inside its table, and which element a header means changes only at a `[[header]]` of that array, which moves with it. A document the first reading refuses gets its error with no event; short of workspace the plan is given up and the document read in its own order, where a reopened array is refused as out of memory. A sink without workspace refuses `[[a]]` reopened, as before. Non-ASCII bare keys (the fuzzer's other question) stay refused: TOML 1.1.0 says "Bare keys may only contain ASCII letters, ASCII digits, underscores, and dashes (A-Za-z0-9_-)", and its ABNF has `unquoted-key = 1*( ALPHA / DIGIT / %x2D / %x5F )`.
+* **files**: `lib/serialize/src/toml.c`; tests `lib/config/tests/test_toml.c` (`test_reopened`), `lib/serialize/tests/test_serialize_alone.c` (the events), `lib/serialize/tests/test_oom_decode.c` (the sweep over a reopened document), `tests/support/data/edges.toml`, `tests/support/data/reader_corpus.golden` (a refused document with `[[` now has no event before its refusal); `CHANGELOG.md`.
+* **steps**: done on `claude/toml-fixes`.
+* **accept**: `ctest` passes but for the two gates that fail locally (`gate.format.cmake`, `gate.cmake.lint`); toml-test 1.1.0 still 218/218 and 502/502, values 218/218; a differential of 3000 random header sequences against Python's `tomllib` agrees on every accept, refusal and value.
+* **stop if**: a document TOML allows is refused, or one it forbids accepted, after the change.
+* **docs**: `CHANGELOG.md` "## 2.1.0", "### Fixed".
+* **notes**: landed through [#247](https://github.com/develooper1994/configforge/pull/247); see the [exact-tree acceptance receipt](https://github.com/develooper1994/configforge/pull/247#issuecomment-7681053885). When K-4b lands, its `cf-refuses` rule "an array of tables reopened after another table" goes from `tests/fuzz/tomldiff.known`.
 
 <a id="k-5a"></a>
 ## K-5a - TOML's joined path judged as one number
@@ -350,7 +371,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: today a header path and a dotted key are each limited to `CF_KEY_MAX` separately (`lib/serialize/src/toml.c:136`, `166`, `488-522`, `1424`), so "no one number is exact" (`docs/decisions/D-109.md`); the pair test found a path the writer wrote and the reader refused.
 * **needs**: nothing
 * **size**: medium
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: done (9638708)
 * **decided**:
   * **The rule**: a key line `k = v` (and the member keys of an inline table, which join the same way) under a header whose path took `s->nused` bytes (`toml.c:126`: its segments plus one NUL each) joins to a path of `nused` plus the dotted key's own bytes, with a dot between the key's segments; the joined path may not exceed `CF_KEY_MAX - 2`, the number `cf_formats[]` records (`lib/serialize/src/codec.c:321-326`). One byte more: `toml_fail(s, s->p, CF_REASON_TOO_LONG, "the key is too long")`, at the key, the wording of `toml.c:420` and `446`.
@@ -378,7 +399,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: INI is the one reader with no depth limit (`lib/serialize/src/codec.c:321-322`: `NO_LIMIT`); a header of ten thousand segments reaches the sink and the key space, which refuse it with a message about a key and not about depth.
 * **needs**: K-5a (the same test function; no code dependency)
 * **size**: small
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: done (d42f19f)
 * **decided**: in `ini_emit_path` (`lib/serialize/src/ini.c:56-86`), after `++*depth` (line 82), inside the segment loop: `if (*depth > (int)(CF_MAX_DEPTH - 1)) return cf_text_fail(err, CF_E_SOURCE, file, line, 0, CF_REASON_DEPTH, "tables are nested too deeply");` (the wording of `toml.c:1350`; `CF_E_SOURCE` as the storage refusal of this function, lines 62-66). `cf_formats[]`'s INI entry becomes `{"ini", ..., (size_t)CF_KEY_MAX - 2u, DEPTH_MAX}` (`lib/serialize/src/codec.c:321-322`). The test: the INI branch of the limits test (`lib/serialize/tests/test_holds.c:318`: `strcmp(names[i], "ini") != 0` excludes it today) is included; `deep("ini", max_depth)` reads and `refused_with(c, CF_REASON_DEPTH)` holds for `deep("ini", max_depth + 1)` (`refused_with` is the helper K-5a adds; `deep`, line 225, has no INI branch: the card adds one, `[a` then `count - 1` times `.a` then `]\nk = 1\n`, as its TOML branch). The encoder side: INI's writer stops at its stack (`ini.c:554`, `cf_u16 stack[CF_MAX_DEPTH]`); the pair test (`verify`'s `conformance pairs` step) must stay green, which shows the writer never writes deeper than the reader reads.
 * **files**: `lib/serialize/tests/test_holds.c`, `lib/serialize/src/ini.c`, `lib/serialize/src/codec.c`; last: `docs/Decisions.md` (D-109), `docs/Limits.md` (generated: `cmake -P scripts/generate/limits.cmake`), `docs/Formats.md` (line 63), `CHANGELOG.md`, `docs/Roadmap.md`.
@@ -454,7 +475,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: the Roadmap's "`detect.c`, Doctor, `codec convert` and the pair test then read one table" is half true: the table has what a format holds and its limits (D-109) and the tools read those, but the pair test (`pairs.c`) and `detect.c` still list their formats by name. The two other lists are not copies of the table: `convert.c:68-81` lists the formats whose files can hold comments (a fact no column of the table records) and `lib/config/src/core/version.c:36-60` lists build features (`lists` and `tlv` are not in the table); both stay.
 * **needs**: nothing
 * **size**: medium
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: done (18acbfc)
 * **decided**: `detect.c`'s tables are an ordered preference, not a list of formats: they stay, with an assertion in `lib/config/tests/test_detect.c` that each name in them is in the table (a name left out fails the test). `pairs.c`'s formats are those with a nonzero `holds` (`cf_format_holds`, `lib/serialize/src/codec.c:354`), which today are exactly its six (`ini json json5 toml yaml cbor`): a loop over `cf_format_at` (below) and that call, in table order.
   * **The accessor** (decided 2026-11-27): `CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);`, the format name or `NULL` past the end, in table order, including formats a build left out (as `cf_format_option` knows them, `lib/serialize/src/codec.c:388`): one function, experimental as `cf_format_holds` and `cf_format_limits` are; the pair test and the detect test use it. Rejected: (B) a loop over `cf_codec_at(i)` (built formats only, `lib/serialize/include/configforge/cf_serialize.h:321`: the list would change with the build, which the pair test must not); (C) keeping the lists with a test against `cf_codec_at` (the copies stay, with the same build dependence).
@@ -533,7 +554,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **why**: yamldiff reports it as an undocumented difference on the side `lib-refuses`: the built-in parser accepts the document, the libyaml build refuses it with the message "a configuration is a mapping at the top, not a single value" at line 2, column 1 (`yaml_scalar` in `lib/serialize/src/yaml.c`). Each such difference is a place where nobody has said which reading is right (K-8's reason).
 * **needs**: nothing
 * **size**: small
-* **version**: 2.2.0
+* **version**: 2.1.0
 * **status**: done (9638708)
 * **decided**:
   * **The facts first**: run the input through both builds with `codec dump` (the default build, and one with `-DCF_YAML_BACKEND=libyaml`) and write under notes the events each gives: the anchor's name and the node after it.

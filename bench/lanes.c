@@ -4,7 +4,8 @@
  *
  *   cf_bench lanes            the table, in MB/s and as a ratio
  *   cf_bench lanes <op>...    only these operations (find_byte, find_any,
- *                             find_lt, ascii_run, count_byte, utf8_valid)
+ *                             find_lt, ascii_run, count_byte, utf8_valid,
+ *                             digits8)
  *
  * The rule that decides what the word backend keeps is P-2's: an operation
  * keeps its word body when it is at least 5% faster than the loop on the
@@ -42,7 +43,30 @@ typedef struct kase {
     lanes_set      set;
 } kase;
 
-enum { K_FIND_BYTE, K_FIND_ANY, K_FIND_LT, K_ASCII_RUN, K_COUNT_BYTE, K_UTF8_VALID };
+enum {
+    K_FIND_BYTE,
+    K_FIND_ANY,
+    K_FIND_LT,
+    K_ASCII_RUN,
+    K_COUNT_BYTE,
+    K_UTF8_VALID,
+    K_DIGITS8
+};
+
+/* Only complete groups of eight belong to this lane. The timed aggregate
+   is a compiler sink, not the proof of equality. */
+static size_t call_digits8(const lanes_ops* ops, const unsigned char* d, size_t n) {
+    size_t        i, sum = 0;
+    unsigned long v;
+
+    for (i = 0; i < n; i += 8) {
+        v = 0;
+        if (ops->digits8(d + i, &v)) {
+            sum += (size_t)v;
+        }
+    }
+    return sum;
+}
 
 static size_t call(const lanes_ops* ops, const kase* k, size_t n) {
     switch (k->kind) {
@@ -56,6 +80,8 @@ static size_t call(const lanes_ops* ops, const kase* k, size_t n) {
         return ops->ascii_run(k->data, n);
     case K_COUNT_BYTE:
         return ops->count_byte(k->data, n, k->c);
+    case K_DIGITS8:
+        return call_digits8(ops, k->data, n);
     default:
         return ops->utf8_valid(k->data, n);
     }
@@ -97,6 +123,20 @@ static double rate(const lanes_ops* ops, const kase* k, size_t n) {
 static int agree(const lanes_ops* a, const lanes_ops* b, const kase* k) {
     size_t s;
 
+    if (k->kind == K_DIGITS8) {
+        /* Every measured span is a prefix of this one. Check each flag and
+           value, including an unchanged output on failure. */
+        for (s = 0; s < g_spans[SPANS - 1]; s += 8) {
+            unsigned long av = 100000000UL, bv = av;
+            int           ar = a->digits8(k->data + s, &av);
+            int           br = b->digits8(k->data + s, &bv);
+
+            if (ar != br || av != bv) {
+                return 0;
+            }
+        }
+        return 1;
+    }
     for (s = 0; s < SPANS; ++s) {
         if (call(a, k, g_spans[s]) != call(b, k, g_spans[s])) {
             return 0;
@@ -105,12 +145,12 @@ static int agree(const lanes_ops* a, const lanes_ops* b, const kase* k) {
     return 1;
 }
 
-static void report(const lanes_ops* ref, const lanes_ops* swar, const kase* k) {
+static int report(const lanes_ops* ref, const lanes_ops* swar, const kase* k) {
     size_t s;
 
     if (!agree(ref, swar, k)) {
         printf("%-11s %-26s  DIFFER\n", k->op, k->what);
-        return;
+        return 0;
     }
     printf("%-11s %-26s", k->op, k->what);
     for (s = 0; s < SPANS; ++s) {
@@ -121,6 +161,7 @@ static void report(const lanes_ops* ref, const lanes_ops* swar, const kase* k) {
     }
     printf("   (scalar %.0f MB/s at %lu)\n", rate(ref, k, g_spans[SPANS - 1]) / 1e6,
            (unsigned long)g_spans[SPANS - 1]);
+    return 1;
 }
 
 /* Text that a JSON string or a blank scan runs through: letters and
@@ -164,25 +205,23 @@ int run_lanes(int argc, char** argv) {
     unsigned char*   u0   = (unsigned char*)malloc(big + 64);
     unsigned char*   u1   = (unsigned char*)malloc(big + 64);
     unsigned char*   u2   = (unsigned char*)malloc(big + 64);
+    unsigned char*   dig  = (unsigned char*)malloc(big);
+    unsigned char*   dgx  = (unsigned char*)malloc(big);
     unsigned char    json[3], blanks[4];
     kase             cases[16];
     size_t           nc = 0, i, s;
-    int              j, any = 0;
+    int              j, any = 0, all_agree = 1;
 
     if (text == NULL || cnt == NULL || ctl == NULL || u0 == NULL || u1 == NULL ||
-        u2 == NULL) {
+        u2 == NULL || dig == NULL || dgx == NULL) {
         printf("cf_bench lanes: out of memory\n");
-        return 1;
+        all_agree = 0;
+        goto cleanup;
     }
     if (swar == NULL) {
         printf("cf_bench lanes: this build has no word backend (CF_LANES_BACKENDS)\n");
-        free(text);
-        free(cnt);
-        free(ctl);
-        free(u0);
-        free(u1);
-        free(u2);
-        return 0;
+        any = 1;
+        goto cleanup;
     }
     fill_text(text, big);
     fill_text(cnt, big);
@@ -193,6 +232,10 @@ int run_lanes(int argc, char** argv) {
     fill_utf8(u0, big, 0);
     fill_utf8(u1, big, 12);
     fill_utf8(u2, big, 1);
+    for (i = 0; i < big; ++i) {
+        dig[i] = (unsigned char)('0' + (int)((i * 7u + i / 8u) % 10u));
+        dgx[i] = (i % 8u == 7u) ? (unsigned char)'x' : dig[i];
+    }
     json[0] = '"';
     json[1] = '\\';
     json[2] = 0x1F; /* the low run is made below, from 0 to 0x1F */
@@ -248,6 +291,16 @@ int run_lanes(int argc, char** argv) {
     cases[nc].kind = K_COUNT_BYTE;
     cases[nc].c    = ';';
     ++nc;
+    cases[nc].op   = "digits8";
+    cases[nc].what = "all digits";
+    cases[nc].data = dig;
+    cases[nc].kind = K_DIGITS8;
+    ++nc;
+    cases[nc].op   = "digits8";
+    cases[nc].what = "a non-digit last";
+    cases[nc].data = dgx;
+    cases[nc].kind = K_DIGITS8;
+    ++nc;
     cases[nc].op   = "utf8_valid";
     cases[nc].what = "ASCII";
     cases[nc].data = u0;
@@ -279,18 +332,23 @@ int run_lanes(int argc, char** argv) {
             }
         }
         if (want) {
-            report(ref, swar, &cases[i]);
+            if (!report(ref, swar, &cases[i])) {
+                all_agree = 0;
+            }
             any = 1;
         }
     }
     if (!any) {
         printf("cf_bench lanes: no such operation\n");
     }
+cleanup:
     free(text);
     free(cnt);
     free(ctl);
     free(u0);
     free(u1);
     free(u2);
-    return any ? 0 : 1;
+    free(dig);
+    free(dgx);
+    return any && all_agree ? 0 : 1;
 }

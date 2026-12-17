@@ -38,10 +38,26 @@ is left to the maintainer.
    choice: take it to the maintainer, or have the harness judge such
    inputs itself. Then run the fuzzer clean for 5 minutes and open the
    PR.
-5. After that, claim the next free cards (CLAIMS.md) and carry them on.
-   L-11b (written 2026-12-11 at the maintainer's request) runs the tests
-   too long for a shard in the background, in pieces, and adds a tier for
-   a PR's changed lines. It is a 2.2.0 card that waits on L-11.
+5. 2.1.0 grows (maintainer, 2026-12-12: fixes and new tests join the
+   version before its tag; Maintaining.md "Versions"). Open PRs, to land
+   in this order, each after merging dev, `ci full` green and its
+   reviews answered: #200 (K-4c), #199 (K-4b, fixes #204), #206 (K-4d,
+   fixes #205), #201 (K-4e, fixes #203), #202 (L-11b; then its first
+   `mutation-long` dispatch), #207 (K-2a, docs). Then one `ci full` on
+   dev and ask Codex (#151) to move main and tag; promote's fast-forward
+   is refused by the main ruleset. L-14b is on claude/L-14b. Weekly
+   allowance is short (maintainer, 2026-12-12): start no new card until
+   these land; K-2b, K-1b's and K-3a's owners, C-12, G-10, K-10a wait.
+6. Then, in this order: L-11b (implement and a real first dispatch, the
+   #198 reviewer's condition); #188 (relay Claude-Conform's D-246 docs on
+   a Claude-Platform branch, fix Codex's wording nits, merge); #182
+   (Codex's `cf_builder_document_limits`: merge dev, CI, an independent
+   review, merge); then C-12,
+   G-10, K-10a, L-14b, claiming each in CLAIMS.md first. Also (maintainer, 2026-12-12: "gRPC can be evaluated too"): a
+   research card, documents only, on gRPC as a way configuration arrives
+   (xDS-style delivery, a remote source fed by the program's own gRPC
+   stack, health of the stream) on top of X-22's Protobuf reader, against
+   the layers D-100-D-108 decide (where a network source may sit).
 
 ## Start here
 
