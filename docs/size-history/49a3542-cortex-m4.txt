@@ -1,0 +1,18 @@
+# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
+tool|arm|GNU 14.2.1|MinSizeRel|49a3542|2026-12-15
+base|default|206293
+off|CF_WITH_INI|3526
+off|CF_WITH_JSON|11752
+off|CF_WITH_TOML|14308
+off|CF_WITH_PROPERTIES|1236
+off|CF_WITH_CBOR|6055
+off|CF_WITH_TLV|8608
+off|CF_WITH_YAML|17664
+off|CF_WITH_DIR|2207
+off|CF_WITH_DOTENV|898
+off|CF_WITH_EMIT|8309
+off|CF_WITH_IMAGE|3176
+off|CF_WITH_REPORT|7664
+off|CF_WITH_REAL|5810
+all|parts|162641
+profile|minimal|172800
