@@ -1,0 +1,21 @@
+[35/42] Building C object tests/CMakeFiles/test_holds.dir/test_holds.c.o
+[36/42] Building C object tests/CMakeFiles/test_oom_decode.dir/test_oom_decode.c.o
+[37/42] Building C object tests/CMakeFiles/test_serialize_alone.dir/test_serialize_alone.c.o
+[38/42] Building C object tests/CMakeFiles/test_text_escape.dir/test_text_escape.c.o
+[39/42] Linking C executable tests/test_holds
+[40/42] Linking C executable tests/test_text_escape
+[41/42] Linking C executable tests/test_oom_decode
+[42/42] Linking C executable tests/test_serialize_alone
+Test project /tmp/cf-ini-cross.2Olp/b-base-ppc64
+    Start 1: unit.test_holds
+1/4 Test #1: unit.test_holds ..................   Passed    0.02 sec
+    Start 2: unit.test_text_escape
+2/4 Test #2: unit.test_text_escape ............   Passed    1.22 sec
+    Start 3: unit.test_oom_decode
+3/4 Test #3: unit.test_oom_decode .............   Passed    0.03 sec
+    Start 4: unit.serialize_alone
+4/4 Test #4: unit.serialize_alone .............   Passed    0.02 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   1.29 sec

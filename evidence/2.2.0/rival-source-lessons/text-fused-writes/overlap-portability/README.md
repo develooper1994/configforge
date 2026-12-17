@@ -1,0 +1,11 @@
+# INI overlap parity: ARM32 LE and PowerPC64 BE
+
+Exact ConfigForge draft #295 `252ec23d14b6c0a778e19a743838f025a321317d` and dev baseline `72997647786e7c564c66969ecfda284769f41b8c`. QEMU Debian trixie qemu-user 10.0.13, package SHA256 ca6ede739327a20ae5a3498230c8a3a9a072c586e131bc6bcc1201eb1725e336 from signed archive metadata; Zig 0.15.2 cross-compiles static musl test executables. Readelf confirmed ELF32 ARM little-endian and ELF64 PowerPC64 big-endian. These are **emulated correctness tests**, not hardware performance.
+
+- Normal CMake standalone SDK configured portable single-thread, YAML/XML disabled equally: **4/4 each**, for both commit and target. No tests skipped in those four-test suites. The PR's unit.serialize_alone includes the 120 same/overlapping-buffer capacity cases.
+- Generated C89 single-file amalgamation plus the exact PR SDK validation driver: `serialize_alone: ok` for both commits on both targets. Candidate SDK and amalgamation each exercised the alignment/forward-write behavior.
+- Additional direct SDK/codec harness validates incrementally filled sinks (prefix length 0–3), same and overlapping buffer arrangements, separate arrangement, compact and pretty encoding, capacities 0–21, and a true NULL-buffer size-only path. 704 serialized/checkpoint records plus eight size-only results per executable. Entire 48,576-byte transcript identical in all four combinations (baseline and PR × ARM32/PPC64); SHA256 89846abde5a1ed275f4f8ce73d72c0947c5b21af7e523e2c848c7b1fe27d5b86.
+- Independent source review on the exact head found no merge-blocking semantics, public ABI, or source-manifest issue. The private decoder is hidden in supported shared-library configurations; a new internal symbol exists in static objects. Review recommended the additional count-only/nonempty-prefix cases, which the harness here covers. This is not hosted window completion or a merge.
+
+Reproduce: put exact head in pr2 and exact dev in base, bootstrap user-mode QEMU from trusted signed packages and install CMake/Ninja/Zig in tools or equivalent. Run bash cross-amalgam.sh, bash cross-standalone.sh and bash cross-offset.sh. Raw logs and transcript checks included. Generated C89 files and package binaries are not committed.
+

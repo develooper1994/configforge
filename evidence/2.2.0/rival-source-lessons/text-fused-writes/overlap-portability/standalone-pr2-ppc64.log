@@ -1,0 +1,21 @@
+stack: largest frame 1872 bytes (cf_f64_to_text), within 2048
+[37/43] Building C object tests/CMakeFiles/test_oom_decode.dir/test_oom_decode.c.o
+[38/43] Building C object tests/CMakeFiles/test_serialize_alone.dir/test_serialize_alone.c.o
+[39/43] Building C object tests/CMakeFiles/test_text_escape.dir/test_text_escape.c.o
+[40/43] Linking C executable tests/test_holds
+[41/43] Linking C executable tests/test_text_escape
+[42/43] Linking C executable tests/test_oom_decode
+[43/43] Linking C executable tests/test_serialize_alone
+Test project /tmp/cf-ini-cross.2Olp/b-pr2-ppc64
+    Start 1: unit.test_holds
+1/4 Test #1: unit.test_holds ..................   Passed    0.02 sec
+    Start 2: unit.test_text_escape
+2/4 Test #2: unit.test_text_escape ............   Passed    1.28 sec
+    Start 3: unit.test_oom_decode
+3/4 Test #3: unit.test_oom_decode .............   Passed    0.03 sec
+    Start 4: unit.serialize_alone
+4/4 Test #4: unit.serialize_alone .............   Passed    0.02 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   1.35 sec
