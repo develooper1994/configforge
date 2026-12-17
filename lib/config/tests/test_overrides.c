@@ -347,6 +347,29 @@ static void test_emit_refused(void) {
 #endif
 }
 
+static void test_empty_without_diagnostics(void) {
+#if CF_WITH_INI
+    static const char path[] = "cf_ov_empty.ini";
+    cf_error          err    = CF_ERROR_INIT;
+    cf_write_item     one;
+    cf_config*        c;
+
+    put(path, "[server]\nport = 9500\n");
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "build the INI source for an empty result");
+    if (c != NULL) {
+        drop(&one, "server.port");
+        check(cf_write(c, "user", &one, 1, "t", NULL),
+              "empty INI can be saved without a diagnostic buffer");
+        check(exists(path), "the empty INI file exists");
+        check_text(slurp(path), "", "the empty INI file has no bytes");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+#endif
+}
+
 /* (n): a reference the file holds is written back as a reference, and a
    "${" in a value the program writes reads back as the text it is. */
 static void test_references(void) {
@@ -450,6 +473,7 @@ int main(void) {
     test_formats();
     test_not_writable();
     test_emit_refused();
+    test_empty_without_diagnostics();
     test_references();
     test_another_writer();
 #elif !CF_WITH_EMIT

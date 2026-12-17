@@ -728,22 +728,36 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
         return 0;
     }
-    cf_error_clear(err);
-    n = cfi_emit_keyspace(ks, codec, drop, ndrop, NULL, 0, err);
-    if (err != NULL && err->code != CF_OK) {
-        cf_arena_free(ar);
-        return 0;
-    }
-    buf = (char*)cf_arena_alloc(ar, n + 1u);
-    if (buf == NULL) {
-        cf_arena_free(ar);
-        cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
-        return 0;
-    }
-    if (cfi_emit_keyspace(ks, codec, drop, ndrop, buf, n + 1u, err) == n &&
-        (err == NULL || err->code == CF_OK)) {
-        r = cf_platform_write_file_if_hook(path, buf, n, expect, expect_n, NULL,
-                                           between, user, err);
+    /* A zero-length document is valid (for example, empty INI). Check
+       the encoder's status even when the caller does not want diagnostics. */
+    {
+        cf_error* emit_err = err;
+
+        if (emit_err == NULL) {
+            emit_err = (cf_error*)cf_arena_calloc(ar, sizeof *emit_err);
+            if (emit_err == NULL) {
+                cf_arena_free(ar);
+                return 0;
+            }
+            emit_err->size = sizeof *emit_err;
+        }
+        cf_error_clear(emit_err);
+        n = cfi_emit_keyspace(ks, codec, drop, ndrop, NULL, 0, emit_err);
+        if (emit_err->code == CF_OK) {
+            buf = n != (size_t)-1 ? (char*)cf_arena_alloc(ar, n + 1u) : NULL;
+            if (buf == NULL) {
+                cf_error_set(emit_err, CF_E_MEMORY, NULL, rd->name,
+                             "no room to write '%s'", path);
+            } else if (cfi_emit_keyspace(ks, codec, drop, ndrop, buf, n + 1u,
+                                         emit_err) == n &&
+                       emit_err->code == CF_OK) {
+                r = cf_platform_write_file_if_hook(path, buf, n, expect, expect_n, NULL,
+                                                   between, user, err);
+            }
+        }
+        if (err == NULL) {
+            cf_error_clear(emit_err);
+        }
     }
     cf_arena_free(ar);
     return r;
