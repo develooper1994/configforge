@@ -51,3 +51,13 @@ executables. In the parent directory of these builds:
 3. Run [prefix_base_compare.py](prefix_base_compare.py) to generate a
    parity-only C probe containing the original body. Compile it as C90
    with candidate include paths and `new/lib/text/src`, and run it.
+
+## Refresh against current dev (2026-12-18)
+
+Compared against `08161c4b498bbd582dffb66a5bfc131476d82dfb` using
+separate Linux x86-64 Release builds with XML enabled (GCC 14.2,
+CMake 4.5.1). Re-ran the three existing parity scripts: 37,449 prefix
+classifications, 847 recode invocations and 765 file-ingestion outcomes
+matched exactly. Eight CTest checks passed: text, serialization, file,
+C format, layering, API reference, codemap and C90 amalgamation.
+No new timing, Windows/macOS result, or full-suite claim is made.
