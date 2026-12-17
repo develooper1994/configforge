@@ -1242,7 +1242,7 @@
 - unit_failed 1297-1302
 - unit_is_bare 1305-1318
 - unit_find 1320-1331
-- cf_unit_table_parse 1337-1394
+- cf_unit_table_read 1337-1394
 - cf_unit_options_init 1400-1409
 - cf_unit_parse 1411-1420
 - cf_unit_format 1422-1430

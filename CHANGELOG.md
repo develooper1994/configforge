@@ -7,8 +7,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
-- The eighteen functions that were experimental in 2.1 are promised (`CF_API`): `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at` and the six `cf_unit_*` functions (D-252)
-- `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; `cf_unit_table_parse` refuses a table whose `size` does not reach its last member, so the table can grow in a later 2.x. A program that filled a table in 2.1 sets `t.size = sizeof t;` (D-252)
+- Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
+- The unit table reader is `cf_unit_table_read`, and `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; a table whose `size` does not reach its last member is refused, so the table can grow in a later 2.x. 2.1's experimental `cf_unit_table_parse` is removed: a program built against 2.1 that calls it fails to load, rather than having its table read at the new offsets. Its source renames the call and sets `t.size = sizeof t;` (D-252)
 - `cf_builder_app_files`, `cf_tracks_misreads`, `cf_misread_at` and `cf_serve_report` are `CF_NODISCARD`, as every promised function that answers `cf_bool` is (D-252)
 
 ## 2.1.0 — 2026-12-15

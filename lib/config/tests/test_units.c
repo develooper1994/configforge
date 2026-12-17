@@ -348,7 +348,7 @@ static cf_bool tick_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     t.allow_bare = u->options.allow_bare;
     t.not_whole  = "is not a whole number of ticks";
     t.refused    = NULL;
-    return cf_unit_table_parse(&t, s, n, out, reason);
+    return cf_unit_table_read(&t, s, n, out, reason);
 }
 
 static size_t tick_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap) {

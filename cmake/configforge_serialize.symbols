@@ -83,7 +83,7 @@ cf_unit_format
 cf_unit_options_init
 cf_unit_parse
 cf_unit_size_get
-cf_unit_table_parse
+cf_unit_table_read
 cf_value_bool
 cf_value_cmp
 cf_value_equal

@@ -190,4 +190,4 @@
 | D-246 | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | none: proposed, not yet built; Y-43 registers query.pilot, Y-44 query.replay and Y-45 query.remote, and each card then replaces this line with its tests. |
 | D-248 | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | `unit.test_yaml`, `unit.test_roundtrip`. |
 | D-249 | A candidate records the source that gave it, apart from its rank | `unit.test_report`. |
-| D-252 | 2.2.0 promises the eighteen functions that were experimental in 2.1, and `cf_unit_table` gains its `size` first | `gate.abi`, `gate.abi.serialize`, `gate.nodiscard`, `unit.test_numeric`, `unit.test_units`. |
+| D-252 | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | `gate.abi`, `gate.abi.serialize`, `gate.nodiscard`, `unit.test_numeric`, `unit.test_units`. |

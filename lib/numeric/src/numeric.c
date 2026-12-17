@@ -1334,8 +1334,8 @@ static const cf_unit_term* unit_find(const cf_unit_table* t, const char* name,
    member is read only where the caller's `size` reaches it. */
 #define UNIT_TABLE_SIZE_2_2 (offsetof(cf_unit_table, refused) + sizeof(const char*))
 
-cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n,
-                            cf_i64* out, const char** reason) {
+cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i64* out,
+                           const char** reason) {
     ubig   acc;
     size_t i     = 0;
     cf_u64 prev  = 0;
@@ -1651,7 +1651,7 @@ static cf_bool duration_parse(const cf_unit* u, const char* s, size_t n, cf_i64*
     t.allow_bare = u->options.allow_bare;
     t.not_whole  = whole;
     t.refused    = unit_why_ambiguous;
-    return cf_unit_table_parse(&t, s, n, out, reason);
+    return cf_unit_table_read(&t, s, n, out, reason);
 }
 
 /* The parts of a duration, largest first: how many base units make one, in
@@ -1751,7 +1751,7 @@ static cf_bool size_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     t.allow_bare = u->options.allow_bare;
     t.not_whole  = unit_why_whole_b;
     t.refused    = NULL;
-    return cf_unit_table_parse(&t, s, n, out, reason);
+    return cf_unit_table_read(&t, s, n, out, reason);
 }
 
 /* The largest suffix that divides the size exactly, IEC or SI. */

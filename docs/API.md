@@ -4201,15 +4201,19 @@ or the unit has no formatter.
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_API cf_bool cf_unit_table_parse(const cf_unit_table* t, const char* s, size_t n, cf_i64* out, const char** reason);
+CF_NODISCARD CF_API cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_table_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1337).
+Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1337).
 
 One term, or a sum of terms, `number` and an abbreviation, read exactly (no
 floating point): the notation above, over this table. A bare number
 (optionally signed) is the base unit when `allow_bare`. A table whose
 `size` does not reach `refused` is refused, as any other wrong table is.
+2.1's experimental `cf_unit_table_parse` read the table without `size`; it
+is gone rather than kept under its old name, so a program built against
+2.1 fails to load instead of having its table read at the wrong offsets
+(D-252).
 Guarantee: strong.
 
 ## cf_platform.h

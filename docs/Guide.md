@@ -317,10 +317,11 @@ The built-in units have options a program changes on a copy
 (`cf_unit mine = *cf_unit_duration_get();`): `base` (`CF_UNIT_BASE_S` or
 `CF_UNIT_BASE_US` for a duration), `allow_bare` (`CF_FALSE` refuses `"30"`),
 `calendar` and `bare_si`. A unit of a program's own is a `cf_unit` with its
-`parse` and `format`; `cf_unit_table_parse` reads one term or a sum of terms
+`parse` and `format`; `cf_unit_table_read` reads one term or a sum of terms
 over a table of `cf_unit_term` (an abbreviation and its factor), so the program
 writes only the table; the table's `size` is `sizeof(cf_unit_table)`. The
-functions came in 2.1 and are promised since 2.2 (D-252).
+functions came in 2.1 and are promised since 2.2, where the table reader took
+its 2.2 name (D-252).
 
 ## 4. Sources and precedence
 
