@@ -59,6 +59,14 @@ extern "C" {
 #ifndef CF_PLATFORM_NONE
 #define CF_PLATFORM_NONE 0
 #endif
+/* Use the C library's byte search only where a hosted library is
+   expected. A small no-OS port can supply just the primitives it uses. */
+#if !CF_PLATFORM_NONE && (!defined(__STDC_HOSTED__) || __STDC_HOSTED__)
+#define CF_LIBC_MEMCHR_AVAILABLE 1
+#else
+#define CF_LIBC_MEMCHR_AVAILABLE 0
+#endif
+
 
 /* ------------------------------------------------------------------ *
  * Opening a file by a UTF-8 path

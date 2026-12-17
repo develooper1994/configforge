@@ -1,6 +1,7 @@
 /* INI encoder and codec descriptor. Internal to the serialization component. */
 #include "ini_internal.h"
 #include "configforge/cf_build_options.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
@@ -127,15 +128,7 @@ static int ini_text_form(const char* p, size_t n) {
     return form;
 }
 
-/* Standalone INI writers on libc-light targets did not require memchr. */
-#if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE) &&                                \
-    (!defined(__STDC_HOSTED__) || __STDC_HOSTED__)
-#define CFI_INI_FAST_SUFFIX 1
-#else
-#define CFI_INI_FAST_SUFFIX 0
-#endif
-
-#if CFI_INI_FAST_SUFFIX
+#if CF_LIBC_MEMCHR_AVAILABLE
 static int ini_text_form_long(const char* p, size_t n) {
     int    form = (n == 0) ? 1 : 0;
     size_t i;
@@ -164,7 +157,7 @@ static int ini_text_form_long(const char* p, size_t n) {
     return form;
 }
 
-#endif /* CFI_INI_FAST_SUFFIX */
+#endif /* CF_LIBC_MEMCHR_AVAILABLE */
 
 static void ini_name_eq(cf_sink* out, const char* name, size_t n, cf_bool compact) {
     const char* eq = compact ? "=" : " = ";
@@ -196,7 +189,7 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
     (void)textual;
     (void)at;
     if (v->type == CF_TYPE_TEXT) {
-#if CFI_INI_FAST_SUFFIX
+#if CF_LIBC_MEMCHR_AVAILABLE
         form = v->u.t.n >= 64 ? ini_text_form_long(v->u.t.p, v->u.t.n)
                               : ini_text_form(v->u.t.p, v->u.t.n);
 #else
@@ -276,8 +269,6 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                sizeof(ini_enc),
                                NULL,
                                NULL};
-
-#undef CFI_INI_FAST_SUFFIX
 
 #else /* !CF_WITH_EMIT: read only */
 
