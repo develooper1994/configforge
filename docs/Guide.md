@@ -1275,6 +1275,10 @@ come. One writer is the case it is made for: another process writing the
 same file between the read and the replace makes the write start again, up
 to three times, and only then is it refused. And `meta` is not kept, since
 a file has no place for it; a store keeps it (D-128).
+
+A writable source cannot use include, import or expression extensions; a
+whole-document rewrite cannot preserve their origin. Removing only part of
+an array is refused rather than reported as a successful write.
 `examples/c/settings.c` is the whole cycle through such a file: read,
 explain, set, save, notice the file change.
 

@@ -623,12 +623,12 @@ cf_bool cfi_source_overrides_format(const cf_source* s, const char** format) {
 
 /* The format an overrides file is written in: the one it was given, or its
    name's. A derived configuration's stand-in for it has no file state; it
-   keeps the format, a copy, in `ext` (derive_ghost). */
+   keeps a copy of the format in its ghost state (derive_ghost). */
 static const cf_codec* overrides_codec(const cf_source* s, const char* path) {
     const char* format = NULL;
 
     if (!cfi_source_overrides_format(s, &format)) {
-        format = (const char*)s->ext;
+        format = ((const cfi_overrides_ghost*)s->ext)->format;
     }
     return (format != NULL) ? cf_codec_by_name(format) : cf_codec_by_path(path);
 }
@@ -788,7 +788,7 @@ static cf_bool overrides_apply(const cf_source* s, const cf_write_item* items,
        without types; a stand-in's `ref` is its path, not definitions. */
     rd = *s;
     if (!cfi_source_overrides_format(s, NULL)) {
-        rd.ref = NULL;
+        rd.ref = ((const cfi_overrides_ghost*)s->ext)->defs;
     }
     for (attempt = 0; attempt < 3; ++attempt) {
         int r = overrides_once(&rd, codec, path, items, count, between, user, err);

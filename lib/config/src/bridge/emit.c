@@ -320,7 +320,8 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     literal_sink.scalar      = literal_scalar;
     literal_sink.end         = literal_end;
     literal_sink.ctx         = &literals;
-    if (!cf_doc_emit_where(ks, &literal_sink, keep, f, err)) {
+    if (!(f->ndrop != 0 ? cfi_doc_emit_complete_arrays(ks, &literal_sink, keep, f, err)
+                        : cf_doc_emit_where(ks, &literal_sink, keep, f, err))) {
         /* The walk may have written part of the document before it failed,
            and half a file reads as a whole one to anything that looks no
            further than the buffer. */

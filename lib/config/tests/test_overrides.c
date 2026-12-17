@@ -322,6 +322,9 @@ static void test_not_writable(void) {
 #endif
     refused_at_create("cf_ov.zzz", CF_OPTIONAL, "no format is called by its name",
                       "(i) a name that is no format");
+    refused_at_create("cf_ov.cfx.json", CF_OPTIONAL,
+                      "cannot use include, import or expr",
+                      "a writable source cannot use implicit extensions");
     refused_at_create("cf_ov.json",
                       (unsigned)CF_OPTIONAL | (unsigned)CF_ENCODING_UTF16LE,
                       "an overrides file is UTF-8", "(j) UTF-16 is refused");
@@ -364,6 +367,74 @@ static void test_empty_without_diagnostics(void) {
         check(exists(path), "the empty INI file exists");
         check_text(slurp(path), "", "the empty INI file has no bytes");
         cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+#endif
+}
+
+static void test_array_write_contract(void) {
+    static const char path[] = "cf_ov_array.json";
+    static const char before[] =
+        "{\"servers\":[\"a\",\"b\"],\"server\":{\"port\":9500}}\n";
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item items[2];
+    cf_config*    c;
+
+    put(path, before);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "build the overrides source containing an array");
+    if (c != NULL) {
+        drop(&items[0], "servers.0");
+        set_int(&items[1], "server.port", 9600);
+        check(!cf_write(c, "user", items, 2, "t", &err) && err.code == CF_E_CAPABILITY,
+              "a partial array deletion refuses the whole batch");
+        check_text(slurp(path), before, "a refused batch leaves the original bytes");
+        check(cf_write(c, "user", &items[1], 1, "t", &err),
+              "a scalar change beside the unchanged array succeeds");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
+static void test_derived_list(void) {
+#if CF_WITH_INI
+    static const char path[] = "cf_ov_ports.ini";
+    cf_error          err    = CF_ERROR_INIT;
+    cf_def            def;
+    cf_builder*       b = cf_build(NULL);
+    cf_config*        c;
+    cf_config*        derived;
+    cf_config*        again;
+    cf_write_item     one;
+
+    put(path, "ports = 80,443\n");
+    cf_def_init(&def, CF_TYPE_INT, "ports");
+    def.list_mode      = CF_LIST_REPLACE;
+    def.list_separator = ',';
+    check(cf_builder_define(b, &def), "define the INI list");
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path), "use INI list");
+    check(cf_builder_writable(b, "user"), "grant writing the INI list");
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "build original INI list");
+    if (c != NULL) {
+        derived = cf_derive(c, "next", NULL, 0, &err);
+        cf_config_free(c);
+        check(derived != NULL, "derive the INI source");
+        if (derived != NULL) {
+            again = cf_derive(derived, "next-again", NULL, 0, &err);
+            cf_config_free(derived);
+            check(again != NULL, "derive from the stand-in");
+            if (again != NULL) {
+                set_int(&one, "ports.0", 8080);
+                check(cf_write(again, "user", &one, 1, "t", &err),
+                      "write the list after freeing both source configurations");
+                has(slurp(path), "8080", "updated list item survives");
+                has(slurp(path), "443", "unchanged list item survives");
+                cf_config_free(again);
+            }
+        }
     }
     cf_error_clear(&err);
     (void)remove(path);
@@ -474,6 +545,8 @@ int main(void) {
     test_not_writable();
     test_emit_refused();
     test_empty_without_diagnostics();
+    test_array_write_contract();
+    test_derived_list();
     test_references();
     test_another_writer();
 #elif !CF_WITH_EMIT

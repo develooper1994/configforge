@@ -463,6 +463,13 @@ CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source*     s,
 CF_NODISCARD CF_API cf_bool cfi_source_overrides_format(const cf_source* s,
                                                         const char**     format);
 
+/* Private state for a derived overrides source. Its ref still names
+   the file; its list definitions belong to the derived configuration. */
+typedef struct cfi_overrides_ghost {
+    const char*             format;
+    const struct cf_defset* defs;
+} cfi_overrides_ghost;
+
 /* Whether `s`, or a stand-in for it, writes as an overrides file does. */
 CF_NODISCARD CF_API cf_bool cfi_source_is_overrides_write(const cf_source* s);
 #endif /* CF_INTERNAL_API */
