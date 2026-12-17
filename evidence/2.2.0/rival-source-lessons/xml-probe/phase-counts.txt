@@ -1,0 +1,9 @@
+24 1 hash_calls=1248 first_ticks=261 second_ticks=306 rate=1000000
+24 2 hash_calls=1248 first_ticks=289 second_ticks=218 rate=1000000
+24 3 hash_calls=1248 first_ticks=229 second_ticks=287 rate=1000000
+2048 1 hash_calls=159068 first_ticks=24746 second_ticks=24518 rate=1000000
+2048 2 hash_calls=159068 first_ticks=23533 second_ticks=21856 rate=1000000
+2048 3 hash_calls=159068 first_ticks=22745 second_ticks=22928 rate=1000000
+16000 1 hash_calls=1257386 first_ticks=187798 second_ticks=171317 rate=1000000
+16000 2 hash_calls=1257386 first_ticks=179084 second_ticks=180825 rate=1000000
+16000 3 hash_calls=1257386 first_ticks=197157 second_ticks=182283 rate=1000000

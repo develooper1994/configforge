@@ -1,0 +1,41 @@
+diff --git a/lib/serialize/src/xml.c b/lib/serialize/src/xml.c
+index b067cd0..9c078d2 100644
+--- a/lib/serialize/src/xml.c
++++ b/lib/serialize/src/xml.c
+@@ -675,6 +675,18 @@ static cf_bool xml_run(xml_scan* s, const cf_blob* in) {
+     return s->failed ? CF_FALSE : CF_TRUE;
+ }
+ 
++#include <time.h>
++
++clock_t cf_xml_lab_scan_ticks;
++clock_t cf_xml_lab_emit_ticks;
++
++static cf_bool xml_lab_run(xml_scan* s, const cf_blob* in, clock_t* total) {
++    clock_t start = clock();
++    cf_bool ok = xml_run(s, in);
++    *total += clock() - start;
++    return ok;
++}
++
+ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+     xml_scan   s;
+     XML_Parser first;
+@@ -706,7 +718,7 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
+     XML_SetCharacterDataHandler(first, xml_scan_text);
+     XML_SetStartDoctypeDeclHandler(first, xml_doctype);
+     XML_SetXmlDeclHandler(first, xml_decl);
+-    ok = xml_run(&s, in);
++    ok = xml_lab_run(&s, in, &cf_xml_lab_scan_ticks);
+ 
+     if (ok && s.nflags == 0) {
+         /* expat refuses a document with no element, so this is not
+@@ -725,7 +737,7 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
+             XML_SetElementHandler(second, xml_emit_start, xml_emit_end);
+             XML_SetCharacterDataHandler(second, xml_emit_text);
+             XML_SetStartDoctypeDeclHandler(second, xml_doctype);
+-            ok = xml_run(&s, in);
++            ok = xml_lab_run(&s, in, &cf_xml_lab_emit_ticks);
+             if (s.text != NULL) {
+                 XML_MemFree(second, s.text);
+             }

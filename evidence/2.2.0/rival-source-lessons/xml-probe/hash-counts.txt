@@ -1,0 +1,6 @@
+24 base hash_calls=48
+24 probe hash_calls=24
+2048 base hash_calls=6118
+2048 probe hash_calls=4070
+16000 base hash_calls=48361
+16000 probe hash_calls=32361
