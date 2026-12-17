@@ -6,7 +6,8 @@
 # Done the way scripts/verify.cmake fetches the conformance suites (git init,
 # a shallow fetch of the commit, checkout), and not by FetchContent, which
 # would fetch at configure time, and not by submodules. A library whose HEAD
-# already is the commit is left alone. Optional: -DONLY=<name>[;<name>].
+# already is the commit is left alone. Optional: -DONLY=<name>[;<name>];
+# -DFUZZ=ON adds the libraries only the diffs job reads (CFB_FUZZ_LIB_NAMES).
 cmake_minimum_required(VERSION 3.16)
 
 if(NOT LIBS)
@@ -17,6 +18,9 @@ include("${here}/../../bench/compare/libraries.cmake")
 find_program(GIT_EXE git REQUIRED)
 
 set(names ${CFB_LIB_NAMES})
+if(FUZZ)
+  list(APPEND names ${CFB_FUZZ_LIB_NAMES})
+endif()
 if(ONLY)
   set(names ${ONLY})
 endif()

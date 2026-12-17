@@ -1,7 +1,7 @@
 /*
  * gen.h - configforge-gen's two commands, in contract.c.
  *
- * Both read a JSON Schema contract; neither reads a report.
+ * Each reads a JSON Schema contract; hover.c reads a report too.
  */
 
 #ifndef CONFIGFORGE_GEN_H
@@ -65,5 +65,16 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
    (contract.c, D-96). argv is what follows `schema`: --from, --as,
    --title, --out. */
 int gen_schema(int argc, char** argv);
+
+/* The contract's "title", read from its bytes; NULL in `*title` when it
+   has none. CF_FALSE with `err` set when the bytes are not JSON. */
+cf_bool gen_schema_title(const cf_blob* blob, cf_arena* arena, const char** title,
+                         cf_error* err);
+
+/* The contract's schema written again with each key's hover text: the
+   contract's facts and, from a report, where its value came from
+   (hover.c, D-219). argv is what follows `hover`: --schema, --report,
+   --out. */
+int gen_hover(int argc, char** argv);
 
 #endif /* CONFIGFORGE_GEN_H */

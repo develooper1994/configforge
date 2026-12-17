@@ -139,6 +139,18 @@ CF_API size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
 CF_API size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed,
                               char* buf, size_t cap, cf_error* err);
 
+#if CF_INTERNAL_API
+/* INTERNAL (D-51, D-219): cf_schema_write with a "markdownDescription"
+   beside each definition's description, for `configforge gen hover`.
+   md[i] is the text for cf_defset_at(ds, i), or NULL for none; `md`
+   NULL writes what cf_schema_write writes. An item of a list gets none:
+   the list carries it. The texts are copied out, never kept.
+   Guarantee: strong, as cf_schema_write. */
+CF_API size_t cf_schema_write_hover(const cf_defset* ds, const char* title,
+                                    cf_bool closed, const char* const* md, char* buf,
+                                    size_t cap, cf_error* err);
+#endif /* CF_INTERNAL_API */
+
 /* ------------------------------------------------------------------ *
  * Report Replay
  *

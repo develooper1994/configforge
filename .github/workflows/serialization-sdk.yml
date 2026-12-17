@@ -1,0 +1,60 @@
+name: serialization-sdk
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/serialization-sdk.yml'
+      - 'lib/serialize/**'
+      - 'lib/base/**'
+      - 'lib/lanes/**'
+      - 'lib/numeric/**'
+      - 'lib/platform/**'
+      - 'lib/port/**'
+      - 'lib/text/**'
+      - 'cmake/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  standalone:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build, install, relocate and consume both library types
+        shell: bash
+        run: |
+          set -euo pipefail
+          for shared in OFF ON; do
+            build="build-serialize-$shared"
+            original="install-serialize-$shared"
+            sdk="relocated-serialize-$shared"
+            client="build-serialize-client-$shared"
+            cmake -S lib/serialize -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS="$shared"
+            cmake --build "$build" --config Release --parallel
+            ctest --test-dir "$build" -C Release --output-on-failure --no-tests=error
+            cmake --install "$build" --config Release --prefix "$PWD/$original"
+            mv "$original" "$sdk"
+            test ! -e "$sdk/include/configforge/configforge.h"
+            cmake -S lib/serialize/tests/consumer -B "$client" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/$sdk"
+            cmake --build "$client" --config Release --parallel
+            ctest --test-dir "$client" -C Release --output-on-failure --no-tests=error
+            if cmake -S lib/serialize/tests/consumer -B "collision-serialize-$shared" -DCMAKE_PREFIX_PATH="$PWD/$sdk" -DCF_SERIALIZE_TEST_FOREIGN_PROVIDER=ON > "collision-$shared.log" 2>&1; then
+              cat "collision-$shared.log"
+              echo "A second serialization provider was accepted" >&2
+              exit 1
+            fi
+            grep -F "already exposes serialization" "collision-$shared.log"
+          done
+      - name: Consume the serializer as an isolated source subdirectory
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S lib/serialize/tests/consumer -B build-serialize-embedded -DCMAKE_BUILD_TYPE=Release -DCF_SERIALIZE_SOURCE_DIR="$PWD/lib/serialize"
+          cmake --build build-serialize-embedded --config Release --parallel
+          ctest --test-dir build-serialize-embedded -C Release --output-on-failure --no-tests=error

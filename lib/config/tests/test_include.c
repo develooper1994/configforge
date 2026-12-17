@@ -112,6 +112,78 @@ static void test_include_basic(void) {
     }
 }
 
+static void test_reopened_include_order(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+    const char*            key = "p.a.0.s.x";
+
+    options(&o, CF_EXT_INCLUDE);
+    check(spill(D "order_child.toml", "\"a.0.s.x\" = 1\n"), "wrote order child");
+    check(spill(D "order_before.toml",
+                "[[p.a]]\n[p]\n\"$include\" = \"order_child.toml\"\n[p.a.s]\nx = 2\n"),
+          "wrote include before reopened child");
+    c = load(D "order_before.toml", &o, &err);
+    check(c != NULL, "read include before reopened child");
+    if (c != NULL) {
+        check(cf_get_int(c, key, 0) == 2, "local value after include wins");
+        cf_config_free(c);
+    }
+    check(spill(D "order_after.toml",
+                "[[p.a]]\n[p.a.s]\nx = 2\n[p]\n\"$include\" = \"order_child.toml\"\n"),
+          "wrote include after child");
+    c = load(D "order_after.toml", &o, &err);
+    check(c != NULL, "read include after child");
+    if (c != NULL) {
+        check(cf_get_int(c, key, 0) == 1, "include after local value wins");
+        cf_config_free(c);
+    }
+
+    check(spill(D "order_outer.toml", "\"$include\" = \"order_before.toml\"\n"),
+          "wrote outer include");
+    c = load(D "order_outer.toml", &o, &err);
+    check(c != NULL, "nested include loads a reordered document");
+    if (c != NULL) {
+        check(cf_get_int(c, key, 0) == 2,
+              "the included document retains its own assignment order");
+        cf_config_free(c);
+    }
+    (void)remove(D "order_outer.toml");
+    (void)remove(D "order_after.toml");
+    (void)remove(D "order_before.toml");
+    (void)remove(D "order_child.toml");
+}
+
+/* A direct observer sees the import adapter's generated count at the
+   root of the selected array, not the skipped neighbouring table. */
+static void test_reopened_import_array(void) {
+    static cf_error        err = CF_ERROR_INIT;
+    cf_file_source_options o;
+    cf_config*             c;
+
+    options(&o, CF_EXT_IMPORT);
+    check(spill(D "ordered_import_src.toml",
+                "[[workers]]\nid = 4\n[unused]\nid = 98\n[[workers]]\nid = 6\n"
+                "[workers.flags]\nlevel = 3\n"),
+          "wrote a reordered source with an unselected table");
+    check(spill(D "ordered_import_dst.toml",
+                "[chosen]\n\"$import\" = \"ordered_import_src.toml#/workers\"\n"),
+          "wrote the array selection");
+    c = load(D "ordered_import_dst.toml", &o, &err);
+    check(c != NULL, "a reordered array can be imported directly");
+    if (c != NULL) {
+        check(cf_get_int(c, "chosen.count", -1) == 2,
+              "selected array's generated count");
+        check(cf_get_int(c, "chosen.0.id", -1) == 4, "first selected element");
+        check(cf_get_int(c, "chosen.1.id", -1) == 6, "second selected element");
+        check(cf_get_int(c, "chosen.1.flags.level", -1) == 3, "late nested table");
+        check(cf_get_int(c, "unused.id", -1) == -1, "unselected neighbour is absent");
+        cf_config_free(c);
+    }
+    (void)remove(D "ordered_import_src.toml");
+    (void)remove(D "ordered_import_dst.toml");
+}
+
 static void test_default_off(void) {
     static cf_error        err = CF_ERROR_INIT;
     cf_file_source_options o;
@@ -1412,6 +1484,12 @@ int main(void) {
         return 0;
     }
     test_include_basic();
+    puts("include: reopened TOML order");
+    (void)fflush(stdout);
+    test_reopened_include_order();
+    test_reopened_import_array();
+    puts("include: standard cases");
+    (void)fflush(stdout);
     test_default_off();
     test_double_extension();
 #if CF_WITH_JSON && CF_WITH_YAML
@@ -1428,8 +1506,14 @@ int main(void) {
 #ifndef _WIN32
     test_absolute();
 #endif
+    puts("include: requested depth limit");
+    (void)fflush(stdout);
     test_depth();
+    puts("include: hard depth limit");
+    (void)fflush(stdout);
     test_deep_hard();
+    puts("include: cycle and remaining cases");
+    (void)fflush(stdout);
     test_cycle();
     test_cycle_below_top();
     test_loader_edges();
