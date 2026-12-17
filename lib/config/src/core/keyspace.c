@@ -278,11 +278,55 @@ void cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n) {
     cfi_ks_expect(ks, keys);
 }
 
+/* These byte strings share the candidate lifetime and do not need separate
+   arena alignment. The caller has validated the key and text span. */
+static CF_NOINLINE const char* ks_pack_strings(cf_arena* arena, const char* key,
+                                               size_t keylen, const cf_value* value,
+                                               const char* at, const char** text_copy,
+                                               const char** at_copy) {
+    const size_t key_size  = keylen + 1u;
+    const size_t text_size = value->type == CF_TYPE_TEXT ? value->u.t.n + 1u : 0u;
+    const size_t at_size   = at != NULL ? strlen(at) + 1u : 0u;
+    size_t       total     = key_size;
+    char*        block;
+    char*        tail;
+
+    if (text_size > (size_t)-1 - total || at_size > (size_t)-1 - total - text_size) {
+        /* Retain the arena's sticky refusal for an unrepresentable request. */
+        (void)cf_arena_alloc(arena, (size_t)-1);
+        return NULL;
+    }
+    total += text_size + at_size;
+    block = (char*)cf_arena_alloc(arena, total);
+    if (block == NULL) {
+        return NULL;
+    }
+    memcpy(block, key, keylen);
+    block[keylen] = '\0';
+    tail          = block + key_size;
+    if (text_size != 0u) {
+        if (text_size > 1u) {
+            memcpy(tail, value->u.t.p, text_size - 1u);
+        }
+        tail[text_size - 1u] = '\0';
+        *text_copy           = tail;
+        tail += text_size;
+    }
+    if (at_size != 0u) {
+        memcpy(tail, at, at_size);
+        *at_copy = tail;
+    }
+    return block;
+}
+
 static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int source,
                           const cf_value* value, const char* at, cf_outcome outcome,
                           const char* reason, unsigned flags) {
     cf_cand_rec* r;
     const char*  k;
+    const char*  packed_text = NULL;
+    const char*  packed_at   = NULL;
+    cf_bool      packed;
 
     /* cands is NULL when init could not allocate, which happens in a
        fixed arena that is simply too small. A caller that ignored the
@@ -296,7 +340,15 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     if (ks->ncand == ks->ccand && !cf_ks_grow(ks)) {
         return CF_FALSE;
     }
-    k = cf_arena_dup(ks->arena, key, keylen);
+    /* Custom/dynamic allocators keep the original individual request
+       sizes and order. Invalid text also retains the original path. */
+    packed = (at != NULL || value->type == CF_TYPE_TEXT) &&
+             cf_arena_is_fixed(ks->arena) &&
+             (value->type != CF_TYPE_TEXT ||
+              (value->u.t.p != NULL && value->u.t.n != (size_t)-1));
+    k      = packed ? ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text,
+                                      &packed_at)
+                    : cf_arena_dup(ks->arena, key, keylen);
     if (k == NULL) {
         return CF_FALSE;
     }
@@ -321,18 +373,25 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->cand.written = NULL;
     r->cand.next    = NULL;
 
-    /* Text is copied so the caller's buffer need not outlive the call. */
-    if (value->type == CF_TYPE_TEXT) {
-        const char* p = cf_arena_dup(ks->arena, value->u.t.p, value->u.t.n);
-        if (p == NULL) {
-            return CF_FALSE;
+    if (packed) {
+        if (packed_text != NULL) {
+            r->cand.value.u.t.p = packed_text;
         }
-        r->cand.value.u.t.p = p;
-    }
-    if (at != NULL) {
-        r->cand.at = cf_arena_dup(ks->arena, at, strlen(at));
-        if (r->cand.at == NULL) {
-            return CF_FALSE;
+        r->cand.at = packed_at;
+    } else {
+        /* Text is copied so the caller's buffer need not outlive the call. */
+        if (value->type == CF_TYPE_TEXT) {
+            const char* p = cf_arena_dup(ks->arena, value->u.t.p, value->u.t.n);
+            if (p == NULL) {
+                return CF_FALSE;
+            }
+            r->cand.value.u.t.p = p;
+        }
+        if (at != NULL) {
+            r->cand.at = cf_arena_dup(ks->arena, at, strlen(at));
+            if (r->cand.at == NULL) {
+                return CF_FALSE;
+            }
         }
     }
     ++ks->ncand;

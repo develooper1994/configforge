@@ -486,8 +486,7 @@ static void test_json(cf_arena* ar) {
     cf_ks_init(&ks, ar, 4);
     cf_error_clear(&err);
 #if CF_WITH_REAL
-    check(decode("json", "{\"ratio\":0.5}", &ks, ar, 10, &err),
-          "a fraction decodes");
+    check(decode("json", "{\"ratio\":0.5}", &ks, ar, 10, &err), "a fraction decodes");
     cf_ks_resolve(&ks);
     v = cf_ks_get(&ks, "ratio", 5);
     check(v != NULL && v->type == CF_TYPE_REAL, "a fraction is a real");
@@ -967,7 +966,7 @@ static void test_ini_roundtrip(cf_arena* ar) {
     cf_u64                   expected_digest;
     cf_error                 err = CF_ERROR_INIT;
     /* Fixture output, like the encoder state above: this test runs serially. */
-    static char              buf[512];
+    static char buf[512];
 
     cf_ks_init(&ks, ar, 16);
     check(decode("ini", doc, &ks, ar, 10, &err), "ini decode");

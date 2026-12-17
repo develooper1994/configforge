@@ -1,0 +1,21 @@
+import csv, os, random, subprocess, sys
+os.sched_setaffinity(0,{min(os.sched_getaffinity(0))})
+rng=random.Random(981126)
+specs=[(1,512,300,3),(2,512,300,3),(4,512,240,3),(8,512,160,3),(16,512,110,3),(5,32,2000,12)]
+schedule=[(s,i) for s in specs for i in range(21)]
+rng.shuffle(schedule)
+with open('timing.csv','w') as f:
+ w=csv.writer(f,lineterminator='\n')
+ w.writerow(['depth','keys','width','pair','seed','control','base_cpu','other_cpu','delta'])
+ for (d,n,reps,width),i in schedule:
+  seed=rng.randrange(1,2**31)
+  order=[0,1];rng.shuffle(order)
+  aa=i%3==0
+  a=[None,None]
+  for j in order:
+   exe='./check-try' if j and not aa else './check-base'
+   a[j]=subprocess.check_output([exe,*map(str,(d,n,reps,seed,width))],text=True).split()
+  assert a[0][0]==a[1][0]
+  t,u=(float(x[1]) for x in a)
+  w.writerow([d,n,width,i,seed,'AA' if aa else 'AB',t,u,100*(u/t-1)])
+  f.flush()

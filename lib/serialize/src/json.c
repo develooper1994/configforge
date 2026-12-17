@@ -25,6 +25,10 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
+#ifdef CF_PROJECTION_PILOT
+#include "configforge/cf_encoding.h"
+#include "projection-pilot.h"
+#endif
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
@@ -52,6 +56,9 @@ typedef struct js_scan {
     size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
     int                depth;
     cf_bool            json5;
+#ifdef CF_PROJECTION_PILOT
+    const cf_projection_probe* probe;
+#endif
 } js_scan;
 
 #define JS_MAX_DEPTH CF_MAX_DEPTH
@@ -683,6 +690,11 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     if (n == (size_t)-1) {
         return CF_FALSE;
     }
+#ifdef CF_PROJECTION_PILOT
+    if (s->probe != NULL && s->probe->ignore_text(s->out->ctx, name, nlen)) {
+        return CF_TRUE;
+    }
+#endif
     if (n >= sizeof local) {
         if (s->out->size <
                 offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
@@ -784,14 +796,28 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         }
         break;
     }
+#ifdef CF_PROJECTION_PILOT
+    if (s->probe != NULL && v.type == CF_TYPE_INT) {
+        s->probe->note_int(s->out->ctx, name, nlen, (size_t)(start - s->begin),
+                           (size_t)(s->p - start));
+    }
+#endif
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
                : js_fail(s, start, CF_REASON_KEY, "key is not valid");
 }
 
 static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err,
-                         cf_bool json5) {
+                         cf_bool json5
+#ifdef CF_PROJECTION_PILOT
+                         ,
+                         const cf_projection_probe* probe
+#endif
+) {
     js_scan s;
+#ifdef CF_PROJECTION_PILOT
+    s.probe = probe;
+#endif
 
     s.p     = in->p + cf_blob_skip_bom(in);
     s.begin = in->p;
@@ -829,11 +855,31 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
 }
 
 static cf_bool json_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_FALSE);
+    return js_decode(in, out, err, CF_FALSE
+#ifdef CF_PROJECTION_PILOT
+                     ,
+                     NULL
+#endif
+    );
 }
 
+#ifdef CF_PROJECTION_PILOT
+cf_bool cfi_json_projection_probe(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err, const cf_projection_probe* probe) {
+    if (!cf_encoding_check(in->name, in->p, in->n, err)) {
+        return CF_FALSE;
+    }
+    return js_decode(in, out, err, CF_FALSE, probe);
+}
+#endif
+
 static cf_bool json5_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return js_decode(in, out, err, CF_TRUE);
+    return js_decode(in, out, err, CF_TRUE
+#ifdef CF_PROJECTION_PILOT
+                     ,
+                     NULL
+#endif
+    );
 }
 
 #if CF_WITH_EMIT
