@@ -745,3 +745,8 @@ check(2 "" "diff: schema refused: cannot open 'missing.json'\n" --all --schema
       missing.json s1.json s2.json)
 check(2 "" "diff: schema refused: cannot open 'missing.json'\n" --all --schema
       missing.json s1.json missing-input.json)
+
+# Remove the temporary inputs written only by the schema comparison cases.
+foreach(name IN LISTS s)
+  file(REMOVE "${WORK}/${name}")
+endforeach()
