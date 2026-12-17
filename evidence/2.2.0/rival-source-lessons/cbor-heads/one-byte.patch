@@ -1,0 +1,11 @@
+--- a/lib/serialize/src/cbor.c
++++ b/lib/serialize/src/cbor.c
+@@ -746,7 +746,7 @@
+     unsigned m = major << 5;
+ 
+     if (arg < 24u) {
+-        cbor_put(out, m | (unsigned)arg, 0, 0);
++        cf_sink_putc(out, (char)(m | (unsigned)arg));
+     } else if (arg <= 0xFFu) {
+         cbor_put(out, m | 24u, arg, 1);
+     } else if (arg <= 0xFFFFu) {
