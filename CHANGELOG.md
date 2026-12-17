@@ -3,11 +3,17 @@
 Versions follow semantic versioning from 1.0. Before that, `0.x` promises
 nothing: the C interface is not frozen, and a minor bump may change it.
 
-## 2.1.0 — unreleased
+## 2.2.0 — unreleased
 
 ### Added
 
-- `fuzz_cbordiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's CBOR reader and to tinycbor read strictly, which aborts on a difference that `tests/fuzz/cbordiff.known` does not document (K-4c, D-137).
+- `fuzz_cbordiff` compares the ConfigForge and tinycbor readers and reports differences missing from `tests/fuzz/cbordiff.known` (K-4c, D-137).
+
+## 2.1.0 — 2026-12-15
+
+### Added
+
+- `configforge gen hover --schema S --report r.json [--out S.hover.json]`: the contract's schema written again with each key's hover text holding its description, default, range or enum, sensitivity and, from the report, the source and place that set it and what it was set over, value-blind, for yaml-language-server (`markdownDescription`) and Taplo (`description`); no language server of ours (Y-40-m, D-219). The schema reader takes `markdownDescription` as an annotation, so the hover file is still the contract.
 - Mutation testing with Mull 0.39.1 over the libraries' sources: `verify -DEXTRA=mutation` and the weekly `mutation` workflow (eight shards, not a required check) run every unit test against `cxx_default`'s mutants and fail when a component's share of killed mutants falls below its floor in `.mutation-floors.txt` (88.6% of 8,457 killed on CI on 2026-12-11, the run the floors come from; the seven unit tests too long for a shard are left to L-11b). `scripts/buildenv/setup.sh` installs Mull's two packages, each checked by SHA-256 (L-11; docs/Compliance.md).
 - The seven unit tests the weekly mutation run leaves out run in the weekly `mutation-long` workflow: 56 pieces of one test and one component each (`scripts/check/mutation-long.txt`), reported and not held to a floor; a pull request that changes `lib/*/src` gets the score of the mutants on its changed lines from the `diff` job of `mutation` (L-11b; docs/Maintaining.md).
 - The weekly `mutation` run gives each unit test 60 minutes under Mull: a test still running then is stopped with every mutant it started, left out of the score and named in the report, so that a new slow test no longer holds a shard for three hours (L-11b; docs/Maintaining.md).
@@ -19,12 +25,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A Guide section and `examples/c/inflate.c` on reading a gzip file through a composed codec with the program's own zlib (Y-14).
 - The safety manual (docs/compliance/safety-manual.md), its citations held by gate.manual (D-235).
 - `${= ...}` simple expressions in strings, off by default (Y-41-m, D-228).
-- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m); `http://` and `tcp:` targets there over Winsock (C-10d-m).
+- `cf_serve_report` and `configforge doctor pull unix:<path>` on Windows 10 and later, over an `AF_UNIX` socket (C-10c-m).
 - The README's speed lines are written by `scripts/bench/lead.py` from the weekly benchmark's numbers, wins first and losses after (D-168, P-12).
 - `docs/Performance.md` surveys what yyjson, simdjson and RapidJSON do, row by row, with the source and the numbers (D-166, P-10).
-- The JSON encoder writes compact text on request (`CF_ENCODE_COMPACT`, D-242), and ConfigForge's print speed is in the comparison (P-11b).
+- The JSON encoder writes compact text on request (`CF_ENCODE_COMPACT`, D-242). The benchmark page compares JSON print speed for ConfigForge, yyjson, RapidJSON and cJSON using `cfb_compare --mode write` (D-167, P-11, P-11b).
 - TOML, YAML, INI and JSON5 write compact text on request too (`CF_ENCODE_COMPACT`), and `configforge codec convert`/`format` take `--compact` (D-243, P-11c).
-- `cfb_compare --mode write` and a print-speed table for JSON on the benchmark page: yyjson, RapidJSON and cJSON write the document they have read; ConfigForge's JSON encoder writes indented text, so its line waits for a compact one (D-167, P-11).
 - Every decision is traced to its tests (L-26b).
 - Each release carries its MISRA compliance report (`configforge-<version>-compliance.md`), made from the record and the matrix of the tagged commit (L-12c, D-153).
 - The MISRA matrix (`docs/compliance/Matrix.md`): every rule and directive with its status, generated from the record and held by `gate.misramatrix` (L-12b, D-152).
@@ -71,7 +76,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge doctor pull unix:<path>` (C-10b) asks a running program for its value-blind report over a socket and writes it to standard output. `examples/c/serve.c` answers it from a `poll` loop with `cf_serve_report`.
 - On POSIX and on Windows 10 and later, `configforge doctor pull` also accepts
   `http://` and `tcp:` targets on loopback or a private network, with `--timeout` and `--max-size` on all
-  three target forms (C-10d-m).
+  three target forms; Windows uses Winsock for the network targets (C-10d-m).
 - The CERT C matrix (docs/compliance/Cert.md): every rule with how it is checked, held by gate.cert (D-236).
 - The Guide's "At the same time": what is guarded for threads, for several programs and one file, and for a reader of a file being written (Y-1).
 - MC/DC measured with GCC's condition coverage and held by a floor (EXTRA=mcdc, D-233)
@@ -101,15 +106,20 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- TOML binary, octal and hexadecimal integers no longer use the decimal digit buffer; values still must fit in signed 64 bits.
+
+- The TOML reader reports its numeric text limit separately from missing fractional or exponent digits (#204).
+
 - The built-in YAML reader names the cause when a tag's `%` is not followed by two hexadecimal digits at the tag's end (`!!x%4`, `!!x%=`; the bytes were kept as text and the tag refused as unknown) and when a tag's handle between two `!` holds other than letters, digits and `-` (`!%00aw!`; called an undeclared handle). Such documents were refused before and still are. Found by `fuzz_yamldiff`.
 - A byte order mark in YAML, as YAML 1.2.2 reads it (D-248): the built-in reader keeps one inside a quoted scalar, refuses one in a plain or block scalar, a comment or an anchor's or alias's name (it was kept as content), reads one before a `---` as the start of the next document, and reads one followed only by blank or comment lines at the stream's end; the YAML writer writes U+FEFF as `\uFEFF`.
-- The XML reader refuses an XML declaration whose version is not `1.` and digits (XML 1.0 2.8: `0.0`, `1.A0`, `8` and `1.` were read; expat takes any text there), by name, as libxml2 does; found by `fuzz_xmldiff` (#205).
+- The XML reader refuses an XML declaration whose version is not `1.` followed by digits (XML 1.0 section 2.8, #205). ConfigForge checks this when Expat does not already reject it. XML-enabled builds use Expat's new location API starting with Expat 2.9 without dropping support for older Expat versions.
 - Wide floating-point builds use the exact decimal conversion path to avoid double rounding, including on x87 (K-12).
 - Staged verification carries the base commit ID into its index archive and checks the reported version (L-13).
 - The built-in YAML reader preserves an unterminated block scalar without appending a final line break.
   yaml-test-suite L24T/01 expects one there, so the conformance run lists it in `YAML_DESIGNED` with its reason (YAML 1.2.2 8.1.1.2) and the built-in parser's values floor is 109 of 109 (K-8.1 decided (A), 2026-11-27).
 - a system error's text no longer comes from `strerror`, whose buffer threads may share (K-9k, D-239)
 - the YAML reader reads a block scalar's header before looking for a second `: ` on the line, so `motd: |# a: b` is refused with the header's message (K-8b)
+- the TOML reader reads an array of tables reopened after another table, as TOML 1.0 and 1.1 allow: `[[a]]` again after `[b]`, and `[a.s]` into `a`'s last element after one (which was read as a table `a.s` beside the array). With a sink that lends workspace, a document with `[[` is read twice, the second time in an order that keeps each array together; each value keeps its own line. A sink without workspace still refuses the reopened `[[a]]`. Found by `fuzz_tomldiff` (K-4b, K-4e)
 - `configforge gen check --report` with several files names each candidate after its own file: every file used to share one rank, so the report named them all after the first (#241)
 - two sources at one rank (two files a program adds at `CF_RANK_USER_FILE`) are named apart: `explain()` and the report named every candidate of a rank after the first source of that rank, so the later file's winning value carried the earlier file's name and a source that supplied nothing was hidden; a candidate now records the source that gave it (`cf_candidate.origin`, D-249)
 

@@ -145,28 +145,51 @@ static cf_bool dp_array(void* ctx, const char* name, size_t n) {
 static void dp_quoted(const dp_ctx* c, const char* p, size_t n) {
     static const char hex[] = "0123456789abcdef";
     size_t            i;
+    size_t            start = 0;
 
     dp_out_c(c, '"');
     for (i = 0; i < n; ++i) {
         unsigned char ch = (unsigned char)p[i];
 
-        if (ch == '\\') {
-            dp_out_s(c, "\\\\");
-        } else if (ch == '"') {
-            dp_out_s(c, "\\\"");
-        } else if (ch == '\n') {
-            dp_out_s(c, "\\n");
-        } else if (ch == '\r') {
-            dp_out_s(c, "\\r");
-        } else if (ch == '\t') {
-            dp_out_s(c, "\\t");
-        } else if (ch < 0x20 || ch == 0x7f) {
-            dp_out_s(c, "\\x");
-            dp_out_c(c, (int)hex[ch >> 4]);
-            dp_out_c(c, (int)hex[ch & 15]);
-        } else {
-            dp_out_c(c, (int)ch);
+        const char* esc;
+        char        ctrl[4];
+        size_t      esc_n = 2;
+
+        switch (ch) {
+        case '\\':
+            esc = "\\\\";
+            break;
+        case '"':
+            esc = "\\\"";
+            break;
+        case '\n':
+            esc = "\\n";
+            break;
+        case '\r':
+            esc = "\\r";
+            break;
+        case '\t':
+            esc = "\\t";
+            break;
+        default:
+            if (ch >= 0x20 && ch != 0x7f) {
+                continue;
+            }
+            ctrl[0] = '\\';
+            ctrl[1] = 'x';
+            ctrl[2] = hex[ch >> 4];
+            ctrl[3] = hex[ch & 15];
+            esc     = ctrl;
+            esc_n   = sizeof ctrl;
         }
+        if (i > start) {
+            dp_out_n(c, p + start, i - start);
+        }
+        dp_out_n(c, esc, esc_n);
+        start = i + 1;
+    }
+    if (n > start) {
+        dp_out_n(c, p + start, n - start);
     }
     dp_out_c(c, '"');
 }

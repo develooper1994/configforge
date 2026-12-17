@@ -364,9 +364,10 @@ names its cause. Each is a trade-off, measured before it is kept.
 6. 🟨 **D-76, sizes and work predicted, then checked** (the file buffer done): a file's buffer
    from the size the system reports; the key space and the definitions'
    index from the bytes (keys a line, about) or, on a reload, from the
-   generation before; an emitter's output (dump mode) sized from the key
-   space it walks, so one pass writes it; branch hints on the readers'
-   hot paths; ~~sequential read advice~~ to the system for a large file
+   generation before; ~~an emitter's output sized from the key space~~
+   ([L-16a](plan/L-tools-2.md#l-16a): measured, no sizing pass to remove);
+   branch hints on the readers' hot paths; ~~sequential read advice~~ to
+   the system for a large file
    ([L-16b](plan/L-tools-2.md#l-16b): left out; the card's canonical
    trial, WSL with `hyperfine`, is not measured; a supplementary run on a
    cloud Linux VM gave +2.4% on a cold 256 MiB file).
@@ -794,9 +795,10 @@ first user meets. In the order proposed:
   API.md are 11,000 lines between them; a newcomer needs one page that
   goes from the build to `explain()` in C, C++, Rust and Python, and
   links on from there.
-* Later, and large: a language server driven by the contract - a key's
-  description, default and range on hover, and, from a report, what
-  overrides it in production.
+* 🟩 **The contract on hover, with the report's origins.** (D-219,
+  [Y-40-m](plan/Y-asked.md#y-40-m)) Hover through the schema, no server of
+  ours: `configforge gen hover` writes the schema with each key's
+  description, default and range and, from a report, what set it.
 
 ### Critical-system standards, and large files (asked 2026-11-16; not yet cards)
 

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "checkapp",
+  "type": "object",
+  "properties": {
+    "db": {
+      "type": "object",
+      "properties": {
+        "password": { "type": "string", "description": "" }
+      },
+      "additionalProperties": false
+    },
+    "log": {
+      "type": "object",
+      "properties": {
+        "level": { "type": "string", "description": "" }
+      },
+      "additionalProperties": false
+    },
+    "old": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "integer", "description": "" }
+      },
+      "additionalProperties": false
+    },
+    "server": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer", "description": "" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

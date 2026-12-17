@@ -363,3 +363,16 @@ a plain string where the others were f-strings: the page held the link
 `({GH}kako-jun/diffx)`, which only CI's `links` job found, since lychee is
 not installed here. Search the written page for the template's own
 markers (`grep -n "{" page.md`) before the commit.
+**Read what a consumer reads in its own source.** Y-40-m's card said both
+editors' servers show `markdownDescription`; Taplo's hover handler
+(`crates/taplo-lsp/src/handlers/hover.rs`) reads `x-taplo.docs.main` or
+`description`, never `markdownDescription`, so a TOML file would have shown
+none of the report's origins. When an output is for another program, find the
+line of that program that reads it, and name it in the decision (D-219).
+
+**Compare a text-mode file by its lines.** Y-40-m's test compared
+`gen schema`'s output byte for byte with a golden file; `gen schema` writes
+with `fopen(path, "w")`, so on Windows its lines end in CRLF and the test
+failed there while it passed on Linux. A file written in text mode is
+compared with `compare_files --ignore-eol`, as `examples/recipes` does; a
+file written whole in binary (`cf_file_replace`) is compared byte for byte.

@@ -337,6 +337,62 @@ static void test_read_refusals(void) {
     schema_refused("{\"properties\": ", "s.json", "JSON that does not close");
 }
 
+/* cf_schema_write_hover (D-219): with no texts it is cf_schema_write; a
+   text is a "markdownDescription" beside its own definition's description
+   and nowhere else, a list's item gets none, and the reader takes the
+   member back, so `gen hover`'s file is still the contract. */
+static void test_hover_writer(void) {
+    static char        plain[4096], bare[4096], with[4096];
+    static const char* text =
+        "{\"properties\": {\"a\": {\"type\": \"integer\", \"description\": \"A.\"}, "
+        "\"b\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, "
+        "\"c\": {\"type\": \"boolean\"}}}";
+    cf_arena*   ar  = cf_arena_new(NULL, 0);
+    cf_error    err = CF_ERROR_INIT;
+    cf_defset   ds, back;
+    const char* md[3];
+    const char* p;
+    size_t      i, n, count = 0;
+
+    if (ar == NULL || !cf_defset_init(&ds, ar, 8) ||
+        !cf_defset_schema(&ds, text, strlen(text), "s.json", &err)) {
+        check(0, "hover: the contract is read");
+        cf_arena_free(ar);
+        return;
+    }
+    cf_defset_seal(&ds);
+    check(cf_defset_count(&ds) == 3, "hover: three definitions");
+    for (i = 0; i < 3; ++i) {
+        const char* key = cf_defset_at(&ds, i)->key;
+        md[i]           = (strcmp(key, "a") == 0)   ? "**A** is set by `x.toml:2`"
+                          : (strcmp(key, "b") == 0) ? "B, a list"
+                                                    : NULL;
+    }
+    n = cf_schema_write(&ds, "t", CF_TRUE, plain, sizeof plain, &err);
+    check(n != 0 &&
+              cf_schema_write_hover(&ds, "t", CF_TRUE, NULL, bare, sizeof bare, &err) ==
+                  n &&
+              strcmp(plain, bare) == 0,
+          "hover: with no texts it writes what cf_schema_write writes");
+    n = cf_schema_write_hover(&ds, "t", CF_TRUE, md, with, sizeof with, &err);
+    check(n != 0 && n == strlen(with) &&
+              cf_schema_write_hover(&ds, "t", CF_TRUE, md, NULL, 0, &err) == n,
+          "hover: measured as written");
+    has(with,
+        "\"description\": \"A.\", \"markdownDescription\": \"**A** is set by "
+        "`x.toml:2`\"",
+        "hover: the text stands beside the description");
+    has(with, "\"items\": { \"type\": \"string\" }", "hover: a list's item has none");
+    for (p = with; (p = strstr(p, "markdownDescription")) != NULL; ++p) {
+        ++count;
+    }
+    check(count == 2, "hover: one text for each definition given one, and no more");
+    check(cf_defset_init(&back, ar, 8) &&
+              cf_defset_schema(&back, with, n, "hover.json", &err),
+          "hover: the reader takes the member back");
+    cf_arena_free(ar);
+}
+
 #endif /* CF_WITH_REPORT && CF_WITH_JSON */
 
 int main(void) {
@@ -346,6 +402,7 @@ int main(void) {
     test_read_round_trip();
     test_read_keywords();
     test_read_refusals();
+    test_hover_writer();
 #else
     static char out[64];
     cf_config*  none = NULL;

@@ -135,6 +135,11 @@ static cf_bool check_schema_title(const cf_blob* blob, cf_arena* arena,
     return ok;
 }
 
+cf_bool gen_schema_title(const cf_blob* blob, cf_arena* arena, const char** title,
+                         cf_error* err) {
+    return check_schema_title(blob, arena, title, err);
+}
+
 static cf_bool check_report_schema(cf_builder* b, const char* path, cf_arena* arena,
                                    const char** application, cf_error* err) {
     cf_blob blob;
