@@ -1,5 +1,9 @@
 # Shared document-sink capability checks
 
+The original candidate and its measurements are documented below.
+A follow-up comparison kept YAML out of the proposed refactor;
+see [the narrowed candidate and timing decision](follow-up.md).
+
 Move checks for the two optional storage callbacks into one private header.
 The helpers compare the reported structure size before reading each
 callback. The codecs still own when they request memory and their distinct

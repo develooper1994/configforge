@@ -45,7 +45,6 @@
  * which is a value here, as JSON's null is.
  */
 
-#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 
@@ -704,7 +703,9 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
                which may move as it grows: read it from a copy. */
             char* text = local;
             if (r.n >= sizeof local) {
-                text = cfi_doc_sink_has_text(s->out)
+                text = s->out->reserve_text != NULL &&
+                               s->out->size >= offsetof(cf_doc_sink, reserve_text) +
+                                                   sizeof s->out->reserve_text
                            ? s->out->reserve_text(s->out->ctx, r.n + 1u)
                            : NULL;
                 if (text == NULL) {
@@ -766,7 +767,11 @@ static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* o
         (in->n > ((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR)
             ? (size_t)-1
             : in->n * YAML_ALIAS_BYTES_FACTOR + YAML_ALIAS_BYTES_FLOOR;
-    s->work = cfi_doc_sink_has_work(out);
+    s->work =
+        (out->size >= offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work &&
+         out->reserve_work != NULL)
+            ? CF_TRUE
+            : CF_FALSE;
 }
 
 /* A node event's common fields: the tag as written, or none. */

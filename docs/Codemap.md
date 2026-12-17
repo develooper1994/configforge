@@ -2069,68 +2069,68 @@
 - xml_run 629-677
 - xml_decode 679-741
 `lib/serialize/src/yaml.c`
-- struct yaml_level 79-82
-- struct yaml_ev 89-97
-- struct yaml_rec 100-106
-- struct yaml_anchor 110-119
-- struct yaml_scan 139-170
-- yaml_fail_off 172-176
-- yaml_fail_at 178-181
-- yaml_no_room 183-186
-- yaml_grow 190-208
-- yaml_keep 210-225
-- yaml_record 228-254
-- yaml_find 258-272
-- yaml_anchor_open 275-352
-- yaml_anchor_close 355-365
-- yaml_name 369-387
-- yaml_known_tag 394-413
-- yaml_open 415-453
-- yaml_is_null 456-462
-- yaml_tagged 466-530
-- yaml_scalar 532-604
-- yaml_handle 608-633
-- yaml_alias 638-722
-- yaml_node 725-731
-- yaml_document 733-739
-- yaml_stream_end 743-751
-- yaml_scan_init 753-770
-- yaml_ev_init 773-783
-- yaml_header_hash 790-801
-- yaml_header_candidate 803-823
-- yaml_header_error 826-839
-- yaml_fy_text 851-858
-- yaml_fy_tag 862-874
-- yaml_fy_event 876-935
-- yaml_fy_fail 938-955
-- yaml_fy_version_ok 969-996
-- yaml_fy_headers 1001-1051
-- yaml_decode 1053-1118
-- yaml_line 1126-1128
-- yaml_col 1129-1131
-- yaml_header_check 1133-1172
-- yaml_event 1177-1227
-- yaml_decode 1229-1268
-- yaml_b_document 1277-1279
-- yaml_b_stream_end 1281-1283
-- yaml_b_alias 1285-1288
-- yaml_b_node 1290-1306
-- yaml_b_work 1310-1313
-- yaml_decode 1315-1327
-- struct yaml_enc 1348-1354
-- typedef yaml_enc_fits 1357
-- yaml_quote 1377-1402
-- yaml_reserved 1406-1417
-- yaml_key 1419-1436
-- yaml_compact 1438-1440
-- yaml_lead_flow 1446-1457
-- yaml_lead 1462-1482
-- yaml_enc_open 1484-1498
-- yaml_enc_table 1500-1502
-- yaml_enc_array 1504-1506
-- yaml_enc_scalar 1508-1542
-- yaml_enc_end 1544-1564
-- yaml_encoder 1566-1581
+- struct yaml_level 78-81
+- struct yaml_ev 88-96
+- struct yaml_rec 99-105
+- struct yaml_anchor 109-118
+- struct yaml_scan 138-169
+- yaml_fail_off 171-175
+- yaml_fail_at 177-180
+- yaml_no_room 182-185
+- yaml_grow 189-207
+- yaml_keep 209-224
+- yaml_record 227-253
+- yaml_find 257-271
+- yaml_anchor_open 274-351
+- yaml_anchor_close 354-364
+- yaml_name 368-386
+- yaml_known_tag 393-412
+- yaml_open 414-452
+- yaml_is_null 455-461
+- yaml_tagged 465-529
+- yaml_scalar 531-603
+- yaml_handle 607-632
+- yaml_alias 637-723
+- yaml_node 726-732
+- yaml_document 734-740
+- yaml_stream_end 744-752
+- yaml_scan_init 754-775
+- yaml_ev_init 778-788
+- yaml_header_hash 795-806
+- yaml_header_candidate 808-828
+- yaml_header_error 831-844
+- yaml_fy_text 856-863
+- yaml_fy_tag 867-879
+- yaml_fy_event 881-940
+- yaml_fy_fail 943-960
+- yaml_fy_version_ok 974-1001
+- yaml_fy_headers 1006-1056
+- yaml_decode 1058-1123
+- yaml_line 1131-1133
+- yaml_col 1134-1136
+- yaml_header_check 1138-1177
+- yaml_event 1182-1232
+- yaml_decode 1234-1273
+- yaml_b_document 1282-1284
+- yaml_b_stream_end 1286-1288
+- yaml_b_alias 1290-1293
+- yaml_b_node 1295-1311
+- yaml_b_work 1315-1318
+- yaml_decode 1320-1332
+- struct yaml_enc 1353-1359
+- typedef yaml_enc_fits 1362
+- yaml_quote 1382-1407
+- yaml_reserved 1411-1422
+- yaml_key 1424-1441
+- yaml_compact 1443-1445
+- yaml_lead_flow 1451-1462
+- yaml_lead 1467-1487
+- yaml_enc_open 1489-1503
+- yaml_enc_table 1505-1507
+- yaml_enc_array 1509-1511
+- yaml_enc_scalar 1513-1547
+- yaml_enc_end 1549-1569
+- yaml_encoder 1571-1586
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61
