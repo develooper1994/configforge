@@ -1,0 +1,9 @@
+ini parse 16000 1 base=3417.0 aa=3352.1 candidate=3663.6 release=3414.4 rival=22550.2
+ini cli-check 16000 1 base=4057.0 aa=3486.0 candidate=3742.0 release=3621.0
+ini cli-convert 16000 1 base=11913.0 aa=11796.0 candidate=11169.0 release=11810.0
+toml parse 16000 1 base=9837.1 aa=9166.4 candidate=9414.1 release=9437.8 rival=38572.1
+toml cli-check 16000 1 base=9513.0 aa=9380.0 candidate=9287.0 release=9328.0
+toml cli-convert 16000 1 base=19035.0 aa=19175.0 candidate=18344.0 release=18535.0
+json parse 16000 1 base=5203.7 aa=5454.0 candidate=5395.9 release=5338.8 rival=4034.1
+json cli-check 16000 1 base=5458.0 aa=5480.0 candidate=5558.0 release=5459.0
+json cli-convert 16000 1 base=18867.0 aa=18365.0 candidate=17745.0 release=33296.0
