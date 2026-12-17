@@ -1,0 +1,14 @@
+# Transfer lesson: coalesce known adjacent output fragments
+
+Measured finding: combining CBOR's literal key header and payload into one capacity check/direct-output operation improved the flat-map writer. The key payload is still copied once. A separate direct-callback diagnostic did not show a consistent large effect, and the integer-only diagnostic was much smaller. The measurements compare algorithmic alternatives, not separate cycle contributions for each removed check or call. See [benchmarks](README.md).
+
+The transferable technique is not CBOR encoding. If adjacent fragments are already available, check combined capacity without overflow, prove full fit including the sink's spare byte, copy the fragments into their final locations, and advance once. Use the original sink on count-only, clipped, and otherwise unsupported inputs. No preparatory allocation, extra copy or unconditional second scan. Preserve output bytes, overflow/counting behavior, ordering and diagnostics. Treat parser optimizations separately.
+
+## Candidate order (source reviewed at dev 72997647786e7c564c66969ecfda284769f41b8c; unmeasured)
+
+1. [INI scalar writer](https://github.com/develooper1994/configforge/blob/72997647786e7c564c66969ecfda284769f41b8c/lib/serialize/src/ini.c#L663-L694): simple non-array key followed by `=` or spaced ` = ` uses consecutive writes. Preserve pending headers, array suffixes, and checks before any output. Pilot this small lane first if profiling warrants.
+2. [TOML value lead](https://github.com/develooper1994/configforge/blob/72997647786e7c564c66969ecfda284769f41b8c/lib/serialize/src/toml.c#L2263-L2293): named scalar in an inline table or flat key uses consecutive key and separator fragments. Keep dotted paths, pending headers, arrays, ordering and compact/pretty distinctions identical; starting with existing simple paths avoids new work.
+3. [JSON named member](https://github.com/develooper1994/configforge/blob/72997647786e7c564c66969ecfda284769f41b8c/lib/serialize/src/json.c#L930-L935): separator follows JSON string escaping. Prototype only by reusing known ordinary spans from the existing escaper, or by adding a bounded trailing-fragment write where existing validation guarantees it. Never infer that a key is safe from its length, bypass escaping, or perform a separate pass merely to fuse writes. Prevent regression against #294.
+4. Other formats: first verify an actual production encoder and hot consecutive fragment writes. Layout/quoting and endian rules are format-specific. Do not infer benefit for readers or copy the CBOR benchmark result into another format.
+
+Keep format-specific output unchanged on valid and private error/control paths. Test exact bytes and all capacity splits, size-only, small/large inputs, native portability and code size. Compare A/A and held-out data; a common helper is worthwhile only once more than one actual format benefits without regressions.
