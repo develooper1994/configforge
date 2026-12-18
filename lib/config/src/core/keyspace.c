@@ -970,12 +970,10 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
             cf_candidate* tail   = NULL;
             cf_candidate* chosen = NULL;
 
-            /* The final group has no next start; NULL stands for it, and
-               no sorted pointer equals NULL. */
-            const cf_cand_rec* stop = NULL;
-            if ((e + 1u) < distinct) {
-                stop = groups[e + 1u];
-            }
+            /* The final group has no next start and runs to the end;
+               every other group stops at the next group's first
+               candidate. */
+            const cf_bool last = ((e + 1u) < distinct) ? CF_FALSE : CF_TRUE;
             /* Every group has at least its starting candidate. */
             do {
                 cf_candidate* c = &sorted[j]->cand;
@@ -996,7 +994,8 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
                     }
                 }
                 ++j;
-            } while ((j < ks->ncand) && (sorted[j] != stop));
+            } while ((j < ks->ncand) &&
+                     ((last == CF_TRUE) || (sorted[j] != groups[e + 1u])));
             ks->entries[e].key      = sorted[i]->key;
             ks->entries[e].keylen   = sorted[i]->keylen;
             ks->entries[e].chain    = head;

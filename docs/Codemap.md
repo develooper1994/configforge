@@ -837,27 +837,27 @@
 - cfi_ks_mark_order 846-852
 - cfi_ks_finish_order 857-896
 - cf_ks_candidate_count 903-905
-- cf_ks_resolve 907-1009
-- cf_ks_infer_untyped 1013-1032
-- cf_ks_at_mut 1034-1039
-- cf_ks_reselect 1041-1065
-- cf_ks_is_sorted 1067-1080
-- cf_ks_lower_bound 1082-1100
-- cf_ks_find 1102-1123
-- cf_ks_get 1125-1131
-- cf_ks_count 1133-1135
-- cf_ks_at 1137-1142
-- fnv1a 1153-1165
-- ks_value_bytes 1169-1176
-- cf_ks_value_digest 1178-1184
-- cf_ks_digest_text 1188-1203
-- struct sip_state 1212-1214
-- sip_round 1216-1231
-- sip_word 1235-1246
-- cf_siphash24 1248-1282
-- ks_hex_digits 1286-1294
-- cf_ks_secret_digest_text 1296-1317
-- cf_ks_digest 1319-1352
+- cf_ks_resolve 907-1008
+- cf_ks_infer_untyped 1012-1031
+- cf_ks_at_mut 1033-1038
+- cf_ks_reselect 1040-1064
+- cf_ks_is_sorted 1066-1079
+- cf_ks_lower_bound 1081-1099
+- cf_ks_find 1101-1122
+- cf_ks_get 1124-1130
+- cf_ks_count 1132-1134
+- cf_ks_at 1136-1141
+- fnv1a 1152-1164
+- ks_value_bytes 1168-1175
+- cf_ks_value_digest 1177-1183
+- cf_ks_digest_text 1187-1202
+- struct sip_state 1211-1213
+- sip_round 1215-1230
+- sip_word 1234-1245
+- cf_siphash24 1247-1281
+- ks_hex_digits 1285-1293
+- cf_ks_secret_digest_text 1295-1316
+- cf_ks_digest 1318-1351
 `lib/config/src/core/live.c`
 - struct cf_live 22-82
 - live_lock 92-96
