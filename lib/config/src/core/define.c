@@ -96,12 +96,13 @@ static cf_u64 index_hash_start(void) {
 }
 
 static cf_u64 index_hash_extend(cf_u64 h, const char* key, size_t n) {
+    cf_u64 v = h;
     size_t i;
     for (i = 0; i < n; ++i) {
-        h ^= (cf_u64)(unsigned char)key[i];
-        h *= ((cf_u64)256U << 32) | (cf_u64)435U;
+        v ^= (cf_u64)(unsigned char)key[i];
+        v *= ((cf_u64)256U << 32) | (cf_u64)435U;
     }
-    return h;
+    return v;
 }
 
 static size_t index_hash_fold(cf_u64 h) {
@@ -504,16 +505,18 @@ cf_bool cf_define(cf_defset* ds, const cf_def* d, cf_error* err) {
                                 "'%s' is defined twice", d->key);
         }
         while (prefix_start < klen) {
-            const size_t  from = prefix_start + (prefix_start != 0 ? 1U : 0U);
-            const char*   dot  = (const char*)memchr(d->key + from, '.', klen - from);
+            size_t        dot = prefix_start + ((prefix_start != 0U) ? 1U : 0U);
             const cf_def* above;
-            if (dot == NULL) {
+            while ((dot < klen) && (d->key[dot] != '.')) {
+                ++dot;
+            }
+            if (dot >= klen) {
                 break;
             }
-            i = (size_t)(dot - d->key);
+            i = dot;
             /* Resume at the previous separator, which belongs to this prefix. */
-            prefix_hash =
-                index_hash_extend(prefix_hash, d->key + prefix_start, i - prefix_start);
+            prefix_hash = index_hash_extend(prefix_hash, &d->key[prefix_start],
+                                            i - prefix_start);
             prefix_start = i;
             above = index_find_hashed(ds, d->key, i, index_hash_fold(prefix_hash));
             if (above != NULL && above->list_mode != CF_LIST_NONE) {

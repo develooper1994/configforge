@@ -285,36 +285,34 @@ static CF_NOINLINE const char* ks_pack_strings(cf_arena* arena, const char* key,
                                                const char* at, const char** text_copy,
                                                const char** at_copy) {
     const size_t key_size  = keylen + 1u;
-    const size_t text_size = value->type == CF_TYPE_TEXT ? value->u.t.n + 1u : 0u;
-    const size_t at_size   = at != NULL ? strlen(at) + 1u : 0u;
-    size_t       total     = key_size;
+    const size_t text_size = (value->type == CF_TYPE_TEXT) ? (value->u.t.n + 1u) : 0u;
+    const size_t at_size   = (at != NULL) ? (strlen(at) + 1u) : 0u;
+    const size_t room      = (size_t)-1 - key_size;
+    size_t       tail      = key_size;
     char*        block;
-    char*        tail;
 
-    if (text_size > (size_t)-1 - total || at_size > (size_t)-1 - total - text_size) {
+    if ((text_size > room) || (at_size > (room - text_size))) {
         /* Retain the arena's sticky refusal for an unrepresentable request. */
         (void)cf_arena_alloc(arena, (size_t)-1);
         return NULL;
     }
-    total += text_size + at_size;
-    block = (char*)cf_arena_alloc(arena, total);
+    block = cfi_arena_bytes(arena, key_size + text_size + at_size);
     if (block == NULL) {
         return NULL;
     }
-    memcpy(block, key, keylen);
+    (void)memcpy(block, key, keylen);
     block[keylen] = '\0';
-    tail          = block + key_size;
     if (text_size != 0u) {
         if (text_size > 1u) {
-            memcpy(tail, value->u.t.p, text_size - 1u);
+            (void)memcpy(&block[tail], value->u.t.p, text_size - 1u);
         }
-        tail[text_size - 1u] = '\0';
-        *text_copy           = tail;
+        block[(tail + text_size) - 1u] = '\0';
+        *text_copy                     = &block[tail];
         tail += text_size;
     }
     if (at_size != 0u) {
-        memcpy(tail, at, at_size);
-        *at_copy = tail;
+        (void)memcpy(&block[tail], at, at_size);
+        *at_copy = &block[tail];
     }
     return block;
 }
@@ -342,13 +340,18 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     }
     /* Custom/dynamic allocators keep the original individual request
        sizes and order. Invalid text also retains the original path. */
-    packed = (at != NULL || value->type == CF_TYPE_TEXT) &&
-             cf_arena_is_fixed(ks->arena) &&
-             (value->type != CF_TYPE_TEXT ||
-              (value->u.t.p != NULL && value->u.t.n != (size_t)-1));
-    k      = packed ? ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text,
-                                      &packed_at)
-                    : cf_arena_dup(ks->arena, key, keylen);
+    packed = CF_FALSE;
+    if (((at != NULL) || (value->type == CF_TYPE_TEXT)) &&
+        (cf_arena_is_fixed(ks->arena) == CF_TRUE) &&
+        ((value->type != CF_TYPE_TEXT) ||
+         ((value->u.t.p != NULL) && (value->u.t.n != (size_t)-1)))) {
+        packed = CF_TRUE;
+    }
+    if (packed == CF_TRUE) {
+        k = ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text, &packed_at);
+    } else {
+        k = cf_arena_dup(ks->arena, key, keylen);
+    }
     if (k == NULL) {
         return CF_FALSE;
     }
@@ -373,7 +376,7 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
     r->cand.written = NULL;
     r->cand.next    = NULL;
 
-    if (packed) {
+    if (packed == CF_TRUE) {
         if (packed_text != NULL) {
             r->cand.value.u.t.p = packed_text;
         }
@@ -809,17 +812,18 @@ static void cand_merge(cf_cand_rec** src, cf_cand_rec** dst, size_t lo, size_t m
     }
 }
 
-static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
-                               cf_bool by_position, cf_cand_rec*** unused) {
-    cf_cand_rec** a;
-    cf_cand_rec** b;
+static cf_cand_rec** cand_buffer(cf_arena* ar, size_t n) {
+    return (cf_cand_rec**)cf_arena_alloc(ar, n * sizeof(cf_cand_rec*));
+}
+
+/* Sorts through two caller buffers of n pointers each and returns the one
+   that holds the result; the other is left free for the caller. */
+static cf_cand_rec** cand_sort(cf_cand_rec** first, cf_cand_rec** second,
+                               cf_cand_rec* recs, size_t n, cf_bool by_position) {
+    cf_cand_rec** a = first;
+    cf_cand_rec** b = second;
     size_t        width, i;
 
-    a = (cf_cand_rec**)cf_arena_alloc(ar, n * sizeof(cf_cand_rec*));
-    b = (cf_cand_rec**)cf_arena_alloc(ar, n * sizeof(cf_cand_rec*));
-    if (a == NULL || b == NULL) {
-        return NULL;
-    }
     for (i = 0; i < n; ++i) {
         a[i] = &recs[i];
     }
@@ -833,9 +837,6 @@ static cf_cand_rec** cand_sort(cf_arena* ar, cf_cand_rec* recs, size_t n,
         tmp = a;
         a   = b;
         b   = tmp;
-    }
-    if (unused != NULL) {
-        *unused = b;
     }
     return a;
 }
@@ -860,8 +861,11 @@ cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool c
     if (commit == CF_TRUE) {
         for (i = first + 1u; i < end; ++i) {
             if (ks->cands[i - 1u].seq > ks->cands[i].seq) {
-                sorted =
-                    cand_sort(ks->arena, &ks->cands[first], end - first, CF_TRUE, NULL);
+                cf_cand_rec** one = cand_buffer(ks->arena, end - first);
+                cf_cand_rec** two = cand_buffer(ks->arena, end - first);
+                if ((one != NULL) && (two != NULL)) {
+                    sorted = cand_sort(one, two, &ks->cands[first], end - first, CF_TRUE);
+                }
                 if (sorted == NULL) {
                     ok = CF_FALSE;
                 }
@@ -899,8 +903,9 @@ size_t cf_ks_candidate_count(const cf_keyspace* ks) {
 }
 
 cf_bool cf_ks_resolve(cf_keyspace* ks) {
-    cf_cand_rec** sorted;
+    cf_cand_rec** sorted = NULL;
     cf_cand_rec** groups;
+    cf_cand_rec** spare;
     size_t        i, distinct;
 
     if (ks == NULL || ks->resolved) {
@@ -913,7 +918,14 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
         return CF_TRUE;
     }
 
-    sorted = cand_sort(ks->arena, ks->cands, ks->ncand, CF_FALSE, &groups);
+    groups = cand_buffer(ks->arena, ks->ncand);
+    spare  = cand_buffer(ks->arena, ks->ncand);
+    if ((groups != NULL) && (spare != NULL)) {
+        sorted = cand_sort(groups, spare, ks->cands, ks->ncand, CF_FALSE);
+        if (sorted == groups) {
+            groups = spare;
+        }
+    }
     if (sorted == NULL) {
         /* Reported rather than swallowed. This used to set the count to
            zero and return void, so a caller out of arena got a
@@ -933,7 +945,8 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
     for (i = 1; i < ks->ncand; ++i) {
         if (cf_cmp_bytes(sorted[i - 1]->key, sorted[i - 1]->keylen, sorted[i]->key,
                          sorted[i]->keylen) != 0) {
-            groups[distinct++] = sorted[i];
+            groups[distinct] = sorted[i];
+            ++distinct;
         }
     }
 
@@ -955,10 +968,12 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
             cf_candidate* tail   = NULL;
             cf_candidate* chosen = NULL;
 
-            /* Use the one-past pointer for the final group. It is only
-               compared, never dereferenced, and no candidate equals it. */
-            const cf_cand_rec* stop =
-                e + 1u < distinct ? groups[e + 1u] : ks->cands + ks->ncand;
+            /* The final group has no next start; NULL stands for it, and
+               no sorted pointer equals NULL. */
+            const cf_cand_rec* stop = NULL;
+            if ((e + 1u) < distinct) {
+                stop = groups[e + 1u];
+            }
             /* Every group has at least its starting candidate. */
             do {
                 cf_candidate* c = &sorted[j]->cand;
@@ -979,7 +994,7 @@ cf_bool cf_ks_resolve(cf_keyspace* ks) {
                     }
                 }
                 ++j;
-            } while (j < ks->ncand && sorted[j] != stop);
+            } while ((j < ks->ncand) && (sorted[j] != stop));
             ks->entries[e].key      = sorted[i]->key;
             ks->entries[e].keylen   = sorted[i]->keylen;
             ks->entries[e].chain    = head;
