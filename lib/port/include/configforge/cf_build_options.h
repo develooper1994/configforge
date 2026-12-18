@@ -80,6 +80,9 @@
 #ifndef CF_WITH_EMIT
 #define CF_WITH_EMIT 1
 #endif
+#ifndef CF_WITH_DOM
+#define CF_WITH_DOM 1
+#endif
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif

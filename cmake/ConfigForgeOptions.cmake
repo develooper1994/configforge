@@ -26,6 +26,7 @@ option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
 option(CF_WITH_DIR "the drop-in directory source" ON)
 option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
+option(CF_WITH_DOM "the read-only document tree, cf_dom" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
 option(
   CF_WITH_REPORT
@@ -144,6 +145,7 @@ set(CF_FEATURES
     DIR
     DOTENV
     EMIT
+    DOM
     IMAGE
     REPORT
     PREFERENCES)

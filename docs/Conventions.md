@@ -260,6 +260,13 @@ declarations, and assert the build before believing the result.
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
 
+**A test splits its own lines; it does not `sscanf` into a buffer.**
+`sscanf(line, "%15s", mode)` ends `mode`, but MSVC `/analyze` cannot see
+that and reports C6054 (the string might not be zero-terminated), which
+the analyze build treats as an error (M-14, `test_dom.c`). A small loop
+that copies a word, checks the room left by subtraction and writes the
+end itself keeps every write in view of the analyser.
+
 **A script's tests run on Windows too.** `check.mutation` runs in the
 Windows matrix even though Mull runs only on Linux. `os.killpg` and
 `signal.SIGKILL` are POSIX only: #208's first push called them

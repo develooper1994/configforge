@@ -96,6 +96,17 @@ cf_diff
 cf_diff_json
 cf_diff_text
 cf_digest
+cf_dom_at
+cf_dom_find
+cf_dom_first
+cf_dom_free
+cf_dom_kind
+cf_dom_name
+cf_dom_next
+cf_dom_read
+cf_dom_root
+cf_dom_value
+cf_dom_write
 cf_edit_abort
 cf_edit_begin
 cf_edit_commit
