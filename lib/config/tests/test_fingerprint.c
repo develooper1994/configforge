@@ -133,7 +133,6 @@ static void kinds(void) {
               *f3 = build(0, 9090, &err), *s1 = build(1, 8080, &err),
               *s2 = build(1, 8080, &err), *s3 = build(1, 9090, &err);
     char       tf1[80], tf2[80], tf3[80], ts1[80], ts2[80], ts3[80], small[80];
-    char       want[128];
     cf_u64     fp;
     cf_config* dv;
 
@@ -215,6 +214,7 @@ static void kinds(void) {
 #if CF_WITH_REPORT
     /* The report's "fingerprint" is the chosen kind's text. */
     {
+        char           want[128];
         static char    rep[16384];
         cf_report_info info = CF_REPORT_INFO_INIT;
 
