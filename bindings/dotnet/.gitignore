@@ -1,0 +1,3 @@
+# dotnet build and test outside CMake (whose test uses --artifacts-path)
+bin/
+obj/
