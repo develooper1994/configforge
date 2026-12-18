@@ -8,6 +8,9 @@
 #                                                 against its scalar loops (P-2)
 #   build-bench/bench/cf_bench --emit-docs <dir>  the documents as files, which
 #                                                 bench/compare/ reads (P-1b)
+#   build-bench/bench/cf_many_files make|read|load|write <dir> [n]
+#                                                 many small files, for
+#                                                 hyperfine and strace (F-7)
 #
 # Release, or the numbers are the debug build's. The comparison with other
 # libraries is bench/compare/, a CMake project of its own that this one never
@@ -25,6 +28,17 @@ set_target_properties(
              C_STANDARD_REQUIRED ON
              C_EXTENSIONS OFF)
 configforge_apply_warnings(cf_bench)
+
+# Many small files, the conf.d case (F-7): run under hyperfine and strace,
+# so it times nothing itself.
+add_executable(cf_many_files many_files.c)
+target_link_libraries(cf_many_files PRIVATE configforge)
+set_target_properties(
+  cf_many_files
+  PROPERTIES C_STANDARD 90
+             C_STANDARD_REQUIRED ON
+             C_EXTENSIONS OFF)
+configforge_apply_warnings(cf_many_files)
 
 # `cf_bench live-get` needs threads; a build without them prints a skip.
 find_package(Threads QUIET)

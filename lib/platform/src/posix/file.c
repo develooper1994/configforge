@@ -103,6 +103,38 @@ cf_bool cfi_file_sync(void* stream) {
     return fsync(fileno((FILE*)stream)) == 0 ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
+    int         fd;
+    int         ok;
+    struct stat st;
+    int         flags = O_RDONLY | O_NONBLOCK;
+
+#ifdef O_DIRECTORY
+    flags |= O_DIRECTORY;
+#endif
+    fd = open(dir, flags);
+    if (fd < 0) {
+        (void)cfi_file_why(why, cap);
+        return CF_FALSE;
+    }
+    if (fstat(fd, &st) != 0) {
+        (void)cfi_file_why(why, cap);
+        (void)close(fd);
+        return CF_FALSE;
+    }
+    if (!S_ISDIR(st.st_mode)) {
+        (void)cf_fmt(why, cap, "not a directory");
+        (void)close(fd);
+        return CF_FALSE;
+    }
+    ok = (fsync(fd) == 0);
+    if (!ok) {
+        (void)cfi_file_why(why, cap);
+    }
+    (void)close(fd);
+    return ok ? CF_TRUE : CF_FALSE;
+}
+
 const char* cfi_file_why(char* buf, size_t cap) {
     return cfi_file_why_stdio(buf, cap);
 }
@@ -277,28 +309,40 @@ static void file_sync_directory(const char* path, char* dir, size_t cap) {
     }
 }
 
+/* What a replace reads of its options, kept out of file_core's frame,
+   which the minimal build's stack budget holds to 1024 bytes: 1 to sync
+   before the rename, 0 not, -1 refused. */
+static CF_NOINLINE int file_policy(const cf_file_options* o, const char* path,
+                                   cf_error* err) {
+    cf_file_options r;
+
+    if (!cfi_file_options(o, &r, path, err)) {
+        return -1;
+    }
+    /* The layer's own is a sync before the rename; one write makes "every"
+       and "each" the same as it. */
+    return (r.sync != CF_SYNC_PLATFORM) ? 1 : 0;
+}
+
 /* The static core of cf_platform_write_file_with and ..._if_with: 1, 0, or -1
    when the guard found the file changed. */
 static int file_core(const char* path, const void* data, size_t size,
                      const cf_file_options* o, unsigned fail_at,
-                     const cfi_file_guard* guard, cf_error* err) {
-    cf_file_options r;
-    replace_state   x;
-    struct stat     st;
-    int             exists = 0;
-    int             use_sync;
+                     const cfi_file_guard* guard, cf_bool defer, cf_error* err) {
+    replace_state x;
+    struct stat   st;
+    int           exists = 0;
+    int           use_sync;
 
     cf_error_clear(err);
     if (path == NULL || path[0] == '\0' || (data == NULL && size > 0u)) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to write");
         return 0;
     }
-    if (!cfi_file_options(o, &r, path, err)) {
+    use_sync = file_policy(o, path, err);
+    if (use_sync < 0) {
         return 0;
     }
-    /* The layer's own is a sync before the rename; one write makes "every"
-       and "each" the same as it. */
-    use_sync = (r.sync != CF_SYNC_PLATFORM) ? 1 : 0;
 
     /* What is there: a link is the caller's to follow, a directory or a
        device is not ours to replace, and no file at all is fine. */
@@ -329,7 +373,7 @@ static int file_core(const char* path, const void* data, size_t size,
     x.tmp[0]  = '\0';
     x.why[0]  = '\0';
     if (file_steps(&x, path, data, size, use_sync, &st, exists, fail_at)) {
-        if (use_sync) {
+        if (use_sync && !defer) {
             file_sync_directory(path, x.tmp, sizeof x.tmp);
         }
         return 1;
@@ -363,7 +407,13 @@ int cf_platform_write_file_with(const char* path, const void* data, size_t size,
        succeeds here. */
     (void)on_retry;
     (void)user;
-    return file_core(path, data, size, o, fail_at, NULL, err);
+    return file_core(path, data, size, o, fail_at, NULL, CF_FALSE, err);
+}
+
+cf_bool cfi_file_replace_deferred(const char* path, const void* data, size_t size,
+                                  const cf_file_options* o, cf_error* err) {
+    return file_core(path, data, size, o, 0u, NULL, CF_TRUE, err) == 1 ? CF_TRUE
+                                                                       : CF_FALSE;
 }
 
 int cf_platform_write_file_if_with(const char* path, const void* data, size_t size,
@@ -377,7 +427,7 @@ int cf_platform_write_file_if_with(const char* path, const void* data, size_t si
     g.expect_size = expect_size;
     g.between     = between;
     g.user        = user;
-    return file_core(path, data, size, o, fail_at, &g, err);
+    return file_core(path, data, size, o, fail_at, &g, CF_FALSE, err);
 }
 
 #endif /* CF_PLATFORM_POSIX */

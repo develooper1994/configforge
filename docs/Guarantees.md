@@ -291,6 +291,7 @@ allocation words (the default where its header says none).
 | `cf_file_options_init` | `cf_file.h` | nothrow | distinct objects | unsafe | may |
 | `cf_file_replace` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_source_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_file_sync_directory` | `cf_file.h` | strong | distinct objects | unsafe | may |
 | `cf_file_writer_close` | `cf_file.h` | basic | distinct objects | unsafe | may |
 | `cf_file_writer_flush` | `cf_file.h` | basic | distinct objects | unsafe | may |
 | `cf_file_writer_open` | `cf_file.h` | basic | distinct objects | unsafe | may |
@@ -500,7 +501,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 155, strong 111, basic 71, not yet 0
+nothrow 155, strong 112, basic 71, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 
