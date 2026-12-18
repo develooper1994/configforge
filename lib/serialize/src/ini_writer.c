@@ -1,8 +1,10 @@
 /* INI encoder and codec descriptor. Internal to the serialization component. */
 #include "ini_internal.h"
 #include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
