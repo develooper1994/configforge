@@ -31,6 +31,10 @@ foreach(
   add_subdirectory(${CMAKE_SOURCE_DIR}/lib/${c}/tests
                    ${CMAKE_BINARY_DIR}/lib/${c}/tests)
 endforeach()
+if(CF_WITH_COMPRESS)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/lib/compress/tests
+                   ${CMAKE_BINARY_DIR}/lib/compress/tests)
+endif()
 add_subdirectory(profile)
 add_subdirectory(misra)
 add_subdirectory(matrix)

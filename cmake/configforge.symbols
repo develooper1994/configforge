@@ -205,6 +205,8 @@ cf_lock_sidecar
 cf_log_level_name
 cf_outcome_can_win
 cf_outcome_name
+cf_pack compress
+cf_pack_options_init compress
 cf_platform_has_dir_list
 cf_platform_has_environ
 cf_platform_has_fd_io
@@ -297,6 +299,10 @@ cf_try_text
 cf_type_json_name
 cf_type_name
 cf_type_of
+cf_unpack compress
+cf_unpack_detect compress
+cf_unpack_limit compress
+cf_unpack_options_init compress
 cf_usage
 cf_value_bool
 cf_value_cmp

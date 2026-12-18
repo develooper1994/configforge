@@ -352,6 +352,13 @@ thing that is true on its own. Stage it and run
 verifies exactly what the commit will contain, not the working tree
 around it.
 
+**A new enumerator goes last.** Y-15a's card placed its two refusal
+reasons after `CF_REASON_BUDGET`, which was last when the card was written;
+by the time it was built, eight reasons followed it, and an insertion there
+would have changed the value of each of them in every compiled program.
+A card that names a place in a list of values is read against the list as
+it is now: a reason, a code or a type is appended (D-196).
+
 **A size baseline carries its README table.** `docs/sizes.txt` feeds
 the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
 from a CI run without `cmake -P scripts/generate/matrix.cmake` after it
