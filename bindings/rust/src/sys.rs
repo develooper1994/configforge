@@ -17,6 +17,9 @@ pub const CF_MESSAGE_MAX: usize = 256;
 pub type cf_bool = c_int;
 pub type cf_i64 = i64;
 
+// cf_code.def: malformed filesystem input at the Rust boundary.
+pub const CF_E_SOURCE: c_int = 6;
+
 pub const CF_RANK_OVERRIDE: c_int = -10;
 pub const CF_RANK_CLI: c_int = 0;
 pub const CF_RANK_ENV: c_int = 10;

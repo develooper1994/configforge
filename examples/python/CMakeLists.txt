@@ -44,3 +44,9 @@ if(CF_WITH_TOML
     "log.level = \"warn\""
     "cache.size = 64")
 endif()
+
+if(CF_WITH_JSON AND CF_WITH_EMIT)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/file-export-run)
+  python_expect(file_export ${CMAKE_CURRENT_BINARY_DIR}/file-export-run
+                "file export checks passed")
+endif()

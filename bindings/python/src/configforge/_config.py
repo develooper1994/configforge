@@ -530,6 +530,10 @@ class Config(collections.abc.Mapping):
 
     def write_file(self, path: str, format: str | None = None) -> None:
         """Export configured values; omitted format uses the target extension."""
+        if "\0" in path:
+            raise ValueError("output path must not contain a NUL")
+        if format is not None and "\0" in format:
+            raise ValueError("output format must not contain a NUL")
         emit = getattr(n.lib, "cf_emit_file", None)
         if emit is None:
             raise RuntimeError("writing a file needs libconfigforge's cf_emit_file")

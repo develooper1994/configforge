@@ -5660,19 +5660,19 @@ Experimental since 2.2: outside the 1.x promise until the next minor release mak
 
 Implementation: [`cf_codec_check` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L369).
 
-Validate a document using an already-selected reader. No tree is built;      ;   the caller owns the scratch arena and its lifetime. Errors retain the               ;   reader's reason and position.
+Validate a document using an already-selected reader. No tree is built;
+the caller owns the scratch arena and its lifetime. Errors retain the
+reader's reason and position.
 
 ```c
-CF_EXPERIMENTAL(2, 2) const cf_codec* cf_inspect_file(const char* path, const char* format, cf_detect* how, cf_error* err);
+CF_EXPERIMENTAL(2, 2) const cf_codec* cf_inspect_file( const char* path, const char* format, cf_detect* how, cf_error* err);
 ```
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_inspect_file` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L459).
 
-Inspect a file, using explicit format, extension, then content. An explicit
-format or extension is not a syntax check. The returned codec is borrowed;
-how may be NULL. No tree is built and no file is written.
+clang-format off
 
 ```c
 CF_EXPERIMENTAL(2, 2) cf_bool cf_check_file(const char* path, const char* format, cf_detect* how, cf_error* err);

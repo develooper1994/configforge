@@ -609,8 +609,8 @@ CF_API const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t n,
                                        const cf_blob* in, const char* name,
                                        cf_arena* ar, cf_detect* out);
 
-/* Validate a document using an already-selected reader. No tree is built;      \
-   the caller owns the scratch arena and its lifetime. Errors retain the               \
+/* Validate a document using an already-selected reader. No tree is built;
+   the caller owns the scratch arena and its lifetime. Errors retain the
    reader's reason and position. */
 CF_EXPERIMENTAL(2, 2) cf_bool cf_codec_check(const cf_codec* codec, const cf_blob* in,
                                              cf_arena* scratch, cf_error* err);
@@ -618,8 +618,10 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_codec_check(const cf_codec* codec, const cf_blo
 /* Inspect a file, using explicit format, extension, then content. An explicit
    format or extension is not a syntax check. The returned codec is borrowed;
    how may be NULL. No tree is built and no file is written. */
-CF_EXPERIMENTAL(2, 2) const cf_codec*
-cf_inspect_file(const char* path, const char* format, cf_detect* how, cf_error* err);
+/* clang-format off */
+CF_EXPERIMENTAL(2, 2) const cf_codec* cf_inspect_file(
+    const char* path, const char* format, cf_detect* how, cf_error* err);
+/* clang-format on */
 
 /* Inspect and validate the same captured file contents, without a tree.
    How still describes format selection if validation then fails. */

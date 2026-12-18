@@ -895,8 +895,21 @@ impl Config {
     /// Export configured values. Without a format, use the target extension.
     /// This does not write back to a managed source.
     pub fn write_file(&self, path: &str, format: Option<&str>) -> Result<(), Error> {
-        let path = c(path);
-        let format = format.map(c);
+        fn checked(value: &str, name: &str) -> Result<CString, Error> {
+            CString::new(value).map_err(|_| Error {
+                code: sys::CF_E_SOURCE,
+                name: "source".into(),
+                key: String::new(),
+                source: String::new(),
+                message: format!("output {name} must not contain a NUL"),
+                reason: String::new(),
+                line: 0,
+                column: 0,
+            })
+        }
+
+        let path = checked(path, "path")?;
+        let format = format.map(|value| checked(value, "format")).transpose()?;
         let fmt = format.as_ref().map_or(ptr::null(), |value| value.as_ptr());
         let mut err = new_error();
         // CF_EMIT_CONFIGURED in cf_emit.h. No custom file options.
@@ -1115,6 +1128,14 @@ mod list_tests {
         assert_eq!(auto.int("port", 0), 9090);
         assert_eq!(explicit.int("port", 0), 9090);
         assert!(unknown.is_err());
+        let bad_path = auto.write_file("\0", None).unwrap_err();
+        assert_eq!(bad_path.code, super::sys::CF_E_SOURCE);
+        assert!(bad_path.message.contains("path"));
+        let bad_format = auto
+            .write_file(output.to_str().unwrap(), Some("\0"))
+            .unwrap_err();
+        assert!(bad_format.message.contains("format"));
+        assert!(!output.exists());
         auto.write_file(output.to_str().unwrap(), None).unwrap();
         assert!(auto.write_file(unknown_output.to_str().unwrap(), None).is_err());
         assert!(!unknown_output.exists());
