@@ -2266,8 +2266,8 @@
 - cf_text_utf8_encode 62-83
 `tools/codec/codec.c`
 - codec_report 29-37
-- usage 39-80
-- main 82-115
+- usage 39-82
+- main 84-118
 `tools/codec/codec.h`
 `tools/codec/convert.c`
 - struct cv_say 23-26
@@ -2358,7 +2358,12 @@
 - codec_textconv 355-410
 `tools/codec/formats.c`
 - ext_list 16-28
-- codec_formats 30-68
+- tag_bit 70-78
+- codec_tags 80-90
+- tags_match 92-96
+- print_row 98-117
+- formats_usage 119-124
+- codec_formats 126-214
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58
