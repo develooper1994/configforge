@@ -5,6 +5,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ## 2.2.0 — unreleased
 
+### Added
+
+- The blob's file reader proved up to a bound: `tests/proofs/proof_blob_file.c`, a CBMC harness that `verify -DEXTRA=proofs` runs, shows that for every file of up to 8 bytes, whatever size from -1 to 24 bytes the system reports for it and however it is read in pieces, `cf_blob_file` reads and writes nothing outside its buffers and returns a blob whose `p[n]` is a NUL. The first buffer's size is `CF_BLOB_FIRST_CAP` (4096 by default), so the harness can set it small (K-3a; docs/Safety.md).
+
 ### Changed
 
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
