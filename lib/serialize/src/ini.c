@@ -36,6 +36,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 
 #include <string.h>
@@ -52,10 +53,11 @@ typedef struct ini_scan {
 
 /* INI treats only LF as a line break: retain CR for the existing trim. */
 static const char* ini_lf_end(const char* p, const char* end) {
-    while (p < end && *p != '\n') {
-        ++p;
+    const char* q = p;
+    while ((q < end) && (*q != '\n')) {
+        ++q;
     }
-    return p;
+    return q;
 }
 
 /* A section header becomes a key prefix, so its segments must be legal

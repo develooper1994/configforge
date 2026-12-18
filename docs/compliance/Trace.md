@@ -191,3 +191,4 @@
 | D-247 | Drift over files can say which values break the contract | `front.diff`. |
 | D-248 | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | `unit.test_yaml`, `unit.test_roundtrip`. |
 | D-249 | A candidate records the source that gave it, apart from its rank | `unit.test_report`. |
+| D-252 | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | `gate.abi`, `gate.abi.serialize`, `gate.nodiscard`, `unit.test_numeric`, `unit.test_units`. |
