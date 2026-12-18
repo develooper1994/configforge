@@ -83,7 +83,7 @@ Document refusals also carry a reason and, where known, a line and column.
 | `CF_REASON_STORAGE` | `storage` | the consumer or its workspace refused |
 | `CF_REASON_EXPRESSION` | `expression` | an expression that cannot be evaluated |
 
-- [`configforge.h`](#configforgeh) - 103
+- [`configforge.h`](#configforgeh) - 104
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_define.h`](#cf_defineh) - 29
 - [`cf_doctor.h`](#cf_doctorh) - 28
@@ -328,9 +328,23 @@ CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o
 
 Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L981).
+Implementation: [`cf_file_source_options_init` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L982).
 
+The legacy function symbol initializes only the original 2.1 fields.
+The macro below passes the size known to the caller.
 Guarantee: nothrow. A NULL `o` is ignored.
+
+```c
+CF_EXPERIMENTAL(2, 3) void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size);
+```
+
+Experimental since 2.3: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_file_source_options_init_sized` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L988).
+
+Set the defaults within the supplied extent, bounded by the library's
+known size. NULL and extents smaller than the 2.1 layout are ignored.
+Guarantee: nothrow.
 
 ```c
 CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with( cf_builder* b, const char* name, int rank, const char* path, const cf_file_source_options* o);
@@ -375,7 +389,7 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_extensions_parse(const char* text,
 
 Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L992).
+Implementation: [`cf_extensions_parse` (lib/config/src/bridge/include.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/include.c#L1002).
 
 The extensions a text names, as the bits of cf_file_source_options.extensions:
 "include,import" is CF_EXT_REF plus those two (`ref` adds nothing, `all` is include

@@ -224,39 +224,40 @@
 - #define CF_EXT_EXPR 217
 - struct cf_include_loader 226-231
 - struct cf_file_source_options 258-268
-- #define CF_BUILDER_CODECS 363
-- struct cf_limit_options 489-493
-- cf_define_b_ 547-549
-- cf_define_i_ 550-552
-- cf_define_t_ 553-555
-- cf_define_r_ 557-559
-- #define CF_DEFINE_REAL_ 560
-- #define CF_DEFINE_REAL_ 562
-- #define CF_DEFINE 564
-- cf_define_tl_ 587-597
-- #define CF_C11_KEY_ 606
-- #define CF_C11_RANGE_ 609
-- #define CF_C11_LEN_ 615
-- #define CF_C11_DEFAULTED_ 622
-- #define CF_C11_CHECKED_ 625
-- #define CF_DEFINE_INT 632
-- #define CF_DEFINE_TEXT 637
-- enum cf_sizing 709-713
-- struct cf_sizing_options 715-720
-- cf_get_int_ 829-839
-- cf_get_long_ 840-850
-- cf_get_llong_ 851-858
-- cf_get_bool_ 859-866
-- cf_get_text_ 867-870
-- #define CF_GET_REAL_ 872
-- #define CF_GET_REAL_ 874
-- #define cf_get 876
-- enum cf_misread_kind 903-906
-- enum cf_change 958-963
-- typedef cf_diff_fn 970
-- struct cf_serve_options 1045-1049
-- #define CF_SERVE_OPTIONS_INIT 1052
-- typedef cf_watcher 1294
+- #define cf_file_source_options_init 280
+- #define CF_BUILDER_CODECS 373
+- struct cf_limit_options 499-503
+- cf_define_b_ 557-559
+- cf_define_i_ 560-562
+- cf_define_t_ 563-565
+- cf_define_r_ 567-569
+- #define CF_DEFINE_REAL_ 570
+- #define CF_DEFINE_REAL_ 572
+- #define CF_DEFINE 574
+- cf_define_tl_ 597-607
+- #define CF_C11_KEY_ 616
+- #define CF_C11_RANGE_ 619
+- #define CF_C11_LEN_ 625
+- #define CF_C11_DEFAULTED_ 632
+- #define CF_C11_CHECKED_ 635
+- #define CF_DEFINE_INT 642
+- #define CF_DEFINE_TEXT 647
+- enum cf_sizing 719-723
+- struct cf_sizing_options 725-730
+- cf_get_int_ 839-849
+- cf_get_long_ 850-860
+- cf_get_llong_ 861-868
+- cf_get_bool_ 869-876
+- cf_get_text_ 877-880
+- #define CF_GET_REAL_ 882
+- #define CF_GET_REAL_ 884
+- #define cf_get 886
+- enum cf_misread_kind 913-916
+- enum cf_change 968-973
+- typedef cf_diff_fn 980
+- struct cf_serve_options 1055-1059
+- #define CF_SERVE_OPTIONS_INIT 1062
+- typedef cf_watcher 1304
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
@@ -508,8 +509,9 @@
 - inc_member 887-920
 - cfi_include_open 926-966
 - cfi_include_done 968-975
-- cf_file_source_options_init 981-990
-- cf_extensions_parse 992-1034
+- cf_file_source_options_init 982-984
+- cf_file_source_options_init_sized 988-1000
+- cf_extensions_parse 1002-1044
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73

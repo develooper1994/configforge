@@ -836,7 +836,7 @@ static cf_bool builder_options(cf_builder* b, const char* path,
     if (in->size >= offsetof(cf_file_source_options, writable)) {
         use->expr_max_ops = in->expr_max_ops;
     }
-    if (in->size >= sizeof(cf_file_source_options)) {
+    if (in->size >= offsetof(cf_file_source_options, writable) + sizeof in->writable) {
         use->writable = in->writable;
     }
     if ((use->extensions & CF_EXT_REF) == 0) {

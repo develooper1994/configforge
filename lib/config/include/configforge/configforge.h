@@ -267,8 +267,18 @@ typedef struct cf_file_source_options {
     cf_bool                  writable;
 } cf_file_source_options;
 
-/* Guarantee: nothrow. A NULL `o` is ignored. */
+/* The legacy function symbol initializes only the original 2.1 fields.
+   The macro below passes the size known to the caller.
+   Guarantee: nothrow. A NULL `o` is ignored. */
 CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o);
+
+/* Set the defaults within the supplied extent, bounded by the library's
+   known size. NULL and extents smaller than the 2.1 layout are ignored.
+   Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 3) void cf_file_source_options_init_sized(cf_file_source_options* o,
+                                                             size_t size);
+#define cf_file_source_options_init(o)                                                 \
+    cf_file_source_options_init_sized((o), sizeof(cf_file_source_options))
 
 /* clang-format off */
 /* A file as a source, with options. `o` NULL is cf_builder_file(b, name, rank, path,
