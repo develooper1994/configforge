@@ -659,8 +659,7 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
                            const size_t* gsize, const cf_bool* gabsent, size_t groups,
                            size_t n, const cf_bool* refused, cf_bool secret) {
     size_t   g, k, done = 0;
-    cf_bool  first_refused = CF_TRUE;
-    cf_bool* shown         = (cf_bool*)calloc(groups, sizeof *shown);
+    cf_bool* shown = (cf_bool*)calloc(groups, sizeof *shown);
     if (shown == NULL || !write_head("drift", e)) {
         free(shown);
         return CF_FALSE;
@@ -697,6 +696,7 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
     }
     free(shown);
     if (refused != NULL) {
+        cf_bool first_refused = CF_TRUE;
         for (k = 0; k < n; ++k) {
             if (!refused[k]) {
                 continue;
