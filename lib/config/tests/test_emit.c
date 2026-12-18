@@ -710,10 +710,29 @@ static void test_emit_file(void) {
         return;
     }
     remove("cf_ef.json");
-    check(cf_emit_file(c, "cf_ef.json", NULL, CF_EMIT_CONFIGURED, 0, NULL, &err),
-          "a configuration is written to a file");
+    check(cf_write_file(c, "cf_ef.json", NULL, &err),
+          "the simple writer chooses the target extension");
     check(port_of("cf_ef.json") == 9000, "and reads back with the same server.port");
     remove("cf_ef.json");
+
+    remove("cf_ef.unknown");
+    check(cf_write_file(c, "cf_ef.unknown", "json", &err),
+          "the simple writer accepts an explicit format");
+    b = cf_build(NULL);
+    check(b != NULL, "simple reader builder");
+    if (b != NULL) {
+        cf_config* readback;
+        check(cf_builder_read(b, "cf_ef.unknown", "json"),
+              "the simple reader accepts a format");
+        readback = cf_builder_create(b, &err);
+        check(readback != NULL, "simple reader reads an explicitly formatted file");
+        if (readback != NULL) {
+            check(cf_get_int(readback, "server.port", 0) == 9000,
+                  "simple read preserves the port");
+            cf_config_free(readback);
+        }
+    }
+    remove("cf_ef.unknown");
 
     remove("cf_ef.toml");
     check(cf_emit_file(c, "cf_ef.toml", NULL, CF_EMIT_CONFIGURED, 0, NULL, &err),

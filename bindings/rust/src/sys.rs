@@ -285,6 +285,15 @@ extern "C" {
         format: *const c_char,
         flags: u32,
     ) -> cf_bool;
+    pub fn cf_emit_file(
+        cfg: *const cf_config,
+        path: *const c_char,
+        format: *const c_char,
+        what: c_int,
+        rank: c_int,
+        options: *const std::ffi::c_void,
+        err: *mut cf_error,
+    ) -> cf_bool;
     /// 2.1 (experimental): a file with options, and the extensions a text
     /// names (D-228).
     pub fn cf_builder_file_with(

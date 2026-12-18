@@ -562,6 +562,16 @@ impl Builder {
         self.file_with_format(name, rank, path, Some(format), flags, encoding)
     }
 
+    /// Add a required user file, detecting its format.
+    pub fn read(self, path: &str) -> Builder {
+        self.file(path, rank::USER_FILE, path, 0, None)
+    }
+
+    /// Add a required user file with an explicit format.
+    pub fn read_as(self, path: &str, format: &str) -> Builder {
+        self.file_as(path, rank::USER_FILE, path, format, 0, None)
+    }
+
     fn file_with_format(
         mut self,
         name: &str,
@@ -882,6 +892,23 @@ impl Config {
         }
     }
 
+    /// Export configured values. Without a format, use the target extension.
+    /// This does not write back to a managed source.
+    pub fn write_file(&self, path: &str, format: Option<&str>) -> Result<(), Error> {
+        let path = c(path);
+        let format = format.map(c);
+        let fmt = format.as_ref().map_or(ptr::null(), |value| value.as_ptr());
+        let mut err = new_error();
+        // CF_EMIT_CONFIGURED in cf_emit.h. No custom file options.
+        if unsafe { sys::cf_emit_file(self.c, path.as_ptr(), fmt, 1, 0, ptr::null(), &mut err) }
+            != 0
+        {
+            Ok(())
+        } else {
+            Err(Error::from_raw(&err))
+        }
+    }
+
     /// What identifies this configuration in a log or a trace; a secret
     /// counts only by the digest a value-blind report shows for it.
     pub fn fingerprint(&self) -> u64 {
@@ -1072,36 +1099,30 @@ mod list_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let unnamed = dir.join("unnamed");
         let misleading = dir.join("settings.ini");
+        let output = dir.join("export.json");
+        let unknown_output = dir.join("export.unknown");
         for p in [&unnamed, &misleading] {
             std::fs::write(p, br#"{"port":9090}"#).unwrap();
         }
-        let auto = Builder::new()
-            .file("config", rank::USER_FILE, unnamed.to_str().unwrap(), 0, None)
-            .create();
+        let auto = Builder::new().read(unnamed.to_str().unwrap()).create().unwrap();
         let explicit = Builder::new()
-            .file_as(
-                "config",
-                rank::USER_FILE,
-                misleading.to_str().unwrap(),
-                "json",
-                0,
-                None,
-            )
-            .create();
+            .read_as(misleading.to_str().unwrap(), "json")
+            .create()
+            .unwrap();
         let unknown = Builder::new()
-            .file_as(
-                "config",
-                rank::USER_FILE,
-                misleading.to_str().unwrap(),
-                "no-such-format",
-                0,
-                None,
-            )
+            .read_as(misleading.to_str().unwrap(), "no-such-format")
             .create();
-        std::fs::remove_dir_all(&dir).unwrap();
-        assert_eq!(auto.unwrap().int("port", 0), 9090);
-        assert_eq!(explicit.unwrap().int("port", 0), 9090);
+        assert_eq!(auto.int("port", 0), 9090);
+        assert_eq!(explicit.int("port", 0), 9090);
         assert!(unknown.is_err());
+        auto.write_file(output.to_str().unwrap(), None).unwrap();
+        assert!(auto.write_file(unknown_output.to_str().unwrap(), None).is_err());
+        assert!(!unknown_output.exists());
+        auto.write_file(unknown_output.to_str().unwrap(), Some("json")).unwrap();
+        let readback = Builder::new().read(output.to_str().unwrap()).create().unwrap();
+        assert_eq!(readback.int("port", 0), 9090);
+        assert_eq!(std::fs::read(&output).unwrap(), std::fs::read(&unknown_output).unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

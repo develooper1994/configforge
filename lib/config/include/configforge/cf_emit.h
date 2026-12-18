@@ -72,6 +72,13 @@ CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* 
                                          int rank, const cf_file_options* o,
                                          cf_error* err);
 
+/* Export configured values to a file, using the extension if format is NULL.
+   This is a snapshot export, not a write back to a managed source. */
+CF_INLINE cf_bool cf_write_file(const struct cf_config* c, const char* path,
+                                const char* format, cf_error* err) {
+    return cf_emit_file(c, path, format, CF_EMIT_CONFIGURED, 0, NULL, err);
+}
+
 #ifdef __cplusplus
 }
 #endif

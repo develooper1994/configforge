@@ -756,6 +756,22 @@ their existing file builder. Rust's `Builder::file` uses automatic
 selection; `Builder::file_as` supplies the explicit name to the same C
 builder. Directory and include-specific refusal rules still apply.
 
+For ordinary files, start with the short forms below. They add a required
+user-ranked source or export the configured values (not untouched defaults).
+Export does not modify a managed source through the write-back policy API.
+
+| Language | Read with a Builder | Export after creating the config |
+| --- | --- | --- |
+| C | `cf_builder_read(b, path, NULL)` | `cf_write_file(cfg, path, NULL, &err)` |
+| C++ | `builder.read(path)` | `cfg.writeFile(path)` |
+| Rust | `builder.read(path)` | `cfg.write_file(path, None)` |
+| Python | `builder.read(path)` | `cfg.write_file(path)` |
+
+To override the format, pass its name where the example uses NULL/None
+or as the optional second argument. In Rust use `builder.read_as(path, "json")`
+for explicit reading; for writing, pass `Some("json")`. Use the full
+file-source API to change the source rank, encoding or other options.
+
 A format of your own is a `cf_codec` (`tests/support/cf_kv_codec.h` is a
 complete one, reading and writing). Hand it to one file with
 `cf_builder_file_codec`, or register it on the builder (D-68):
