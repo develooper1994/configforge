@@ -2300,6 +2300,8 @@ Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://git
 As cf_write_file, but atomically refuses to replace any existing entry.
 When the filesystem cannot publish without replacement, fail rather
 than fall back to an overwriting save.
+Guarantee: basic. An existing entry is never replaced; a post-publication
+sync failure may leave the new file in place.
 
 ## cf_encoding.h
 
@@ -4820,8 +4822,8 @@ Implementation: [`cf_platform_write_file_if` (lib/platform/src/file_layer.c)](ht
 
 1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
 longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
-and the file as the other writer left it. 0 with `err` set for any other
+exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was
+written") and the file as the other writer left it. 0 with `err` set for any other
 failure, as cf_file_replace.
 
 ```c
@@ -5663,6 +5665,7 @@ Implementation: [`cf_codec_check` (lib/serialize/src/detect.c)](https://github.c
 Validate a document using an already-selected reader. No tree is built;
 the caller owns the scratch arena and its lifetime. Errors retain the
 reader's reason and position.
+Guarantee: basic. The scratch arena and error may be updated on failure.
 
 ```c
 CF_EXPERIMENTAL(2, 2) const cf_codec* cf_inspect_file( const char* path, const char* format, cf_detect* how, cf_error* err);
@@ -5672,7 +5675,10 @@ Experimental since 2.2: outside the 1.x promise until the next minor release mak
 
 Implementation: [`cf_inspect_file` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L459).
 
-clang-format off
+Inspect a file, using explicit format, extension, then content. An explicit
+format or extension is not a syntax check. The returned codec is borrowed;
+how may be NULL. No tree is built and no file is written.
+Guarantee: basic. The selection and error outputs remain valid.
 
 ```c
 CF_EXPERIMENTAL(2, 2) cf_bool cf_check_file(const char* path, const char* format, cf_detect* how, cf_error* err);
@@ -5684,6 +5690,7 @@ Implementation: [`cf_check_file` (lib/serialize/src/detect.c)](https://github.co
 
 Inspect and validate the same captured file contents, without a tree.
 How still describes format selection if validation then fails.
+Guarantee: basic. Selection and error outputs may change on failure.
 
 ## cf_serialize_version.h
 

@@ -81,7 +81,9 @@ CF_INLINE cf_bool cf_write_file(const struct cf_config* c, const char* path,
 
 /* As cf_write_file, but atomically refuses to replace any existing entry.
    When the filesystem cannot publish without replacement, fail rather
-   than fall back to an overwriting save. */
+   than fall back to an overwriting save.
+   Guarantee: basic. An existing entry is never replaced; a post-publication
+   sync failure may leave the new file in place. */
 CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c,
                                                 const char* path, const char* format,
                                                 cf_error* err);

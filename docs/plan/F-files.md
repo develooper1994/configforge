@@ -602,7 +602,10 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 ## F-8 - Export to a new file without overwriting
 
 * **id**: F-8
-* **target**: 2.2.0 candidate, experimental until the public API review
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **target**: Experimental until the public API review
 * **goal**: `cf_write_new_file` shares the regular exporter, but a target that
   exists at publication is never overwritten. Ordinary export is unchanged.
 * **design**: publish a completed temporary using no-replace primitives.

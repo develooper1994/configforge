@@ -88,6 +88,3 @@ cf_value_real real
 cf_value_text
 cf_value_to_text
 cf_vfmt
-cf_check_file
-cf_codec_check
-cf_inspect_file

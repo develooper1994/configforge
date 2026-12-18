@@ -696,7 +696,10 @@ section at its end).
 ## L-31 - Inspect and check documents directly from C
 
 * **id**: L-31
-* **target**: 2.2.0 candidate, experimental until the public API review
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **target**: Experimental until the public API review
 * **goal**: expose `cf_inspect_file` and `cf_check_file` without starting a
   process or constructing a configuration tree.
 * **design**: explicit format, extension, then content; report the selection
@@ -711,7 +714,10 @@ section at its end).
 ## L-32 - C library coverage for the tool commands
 
 * **id**: L-32
-* **depends**: L-31 and [F-8](F-files.md#f-8)
+* **size**: large
+* **version**: 2.2.0
+* **status**: open
+* **needs**: L-31 and [F-8](F-files.md#f-8)
 * **goal**: a C caller can use each library-relevant CLI operation without
   spawning an executable. Do not expose `argc`/`argv` plumbing as a C API.
 * **inventory and order**: catalogue/tag filtering, then codec dump/recode/
