@@ -56,6 +56,20 @@ void cf_blob_arena_done(cf_arena* bytes, cf_arena* ar) {
 
 #ifndef CF_NO_STDIO
 
+/* The first buffer when the system reports no usable size, and the
+   fallback when the predicted one does not fit. A build sets another
+   only to make the reader small enough to prove: the CBMC proof
+   (tests/proofs/proof_blob_file.c) is built with 16, so that a file of
+   up to 8 bytes takes every path of the reader, growth included, which
+   it cannot with 4096 bytes in CBMC's memory (K-3a). At least 2: the
+   loop reads cap - len - 1 bytes and keeps one for the NUL. */
+#ifndef CF_BLOB_FIRST_CAP
+#define CF_BLOB_FIRST_CAP 4096
+#endif
+#if CF_BLOB_FIRST_CAP < 2
+#error "CF_BLOB_FIRST_CAP must be at least 2"
+#endif
+
 cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) {
     FILE*  f;
     char*  buf;
@@ -83,7 +97,7 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
        loop below reads in chunks and grows whatever it said. Wrong, it
        costs what reading without it costs; right, one allocation and no
        copy instead of one a doubling. */
-    cap = 4096;
+    cap = CF_BLOB_FIRST_CAP;
     if (fseek(f, 0, SEEK_END) == 0) {
         long n = ftell(f);
         if (fseek(f, 0, SEEK_SET) != 0) {
@@ -96,8 +110,8 @@ cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err) 
     }
     clearerr(f);
     buf = (char*)cf_arena_alloc(ar, cap);
-    if (buf == NULL && cap != 4096) {
-        cap = 4096; /* the prediction did not fit; the loop still can */
+    if (buf == NULL && cap != CF_BLOB_FIRST_CAP) {
+        cap = CF_BLOB_FIRST_CAP; /* the prediction did not fit; the loop still can */
         buf = (char*)cf_arena_alloc(ar, cap);
     }
     if (buf == NULL) {
