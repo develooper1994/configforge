@@ -31,6 +31,8 @@ typedef struct q_entries {
 /* What the run has staged, against its budget. */
 typedef struct q_budget {
     size_t staged;
+    time_t start; /* the run's start, for its deadline */
+    int    late;  /* the deadline passed while a source was staged */
 } q_budget;
 
 /* One --source argument's entries appended: 0, or 2 with the reason. */

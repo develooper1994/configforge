@@ -14,6 +14,7 @@
 #include <configforge/configforge.h>
 
 #include <stdio.h>
+#include <time.h>
 
 /* The pilot's limits (D-246: finite from the first card). Constants, not
    options: Y-44 adds flags that can only lower them. */
@@ -61,8 +62,12 @@ typedef struct q_view {
 
 /* `file` read by its codec into `v`: 0, or 2 with the reason in `err`
    (the codec's own diagnostic and place, or the path of a value the view
-   cannot hold as it is). `v` is freed by q_view_free in either case. */
-int  q_view_read(q_view* v, const char* file, char* err, size_t cap);
+   cannot hold as it is). The view's rows, paths, keys and texts may take
+   `budget` bytes, and a view still being built when the run is
+   Q_DEADLINE_SECONDS past `start` is refused. `v` is freed by q_view_free
+   in either case. */
+int  q_view_read(q_view* v, const char* file, size_t budget, time_t start, char* err,
+                 size_t cap);
 void q_view_free(q_view* v);
 
 /* The row whose path is `path`, or -1. */

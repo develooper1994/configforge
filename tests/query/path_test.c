@@ -49,7 +49,7 @@ static void test_fixture(const char* file) {
     size_t i, j;
     int    unique = 1, all = 1;
 
-    if (q_view_read(&v, file, err, sizeof err) != 0) {
+    if (q_view_read(&v, file, Q_STAGING_BYTES, time(NULL), err, sizeof err) != 0) {
         printf("  %s\n", err);
         check(0, "the fixture is read");
         q_view_free(&v);

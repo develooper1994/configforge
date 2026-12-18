@@ -798,7 +798,10 @@ key joined by `.`, a position as `[n]`, a key that is not a plain word
 quoted, so `"a.b"` is one key and `a.b` two), `type` is `table`, `array`,
 `string`, `int`, `real`, `bool`, `null` or `binary`, and `value` is the
 scalar in its own SQL type. A value YAML gives as plain text is typed as
-the library types it; an integer past 64 bits is exit 2 naming its path.
+the library types it, so `0755` stays text; a run of digits without a
+leading zero that is past 64 bits is exit 2 naming its path. A view may hold
+the run's staging budget and is refused, naming the limit, when it would
+pass it or when staging passes the deadline.
 `#services` selects the table or array at that path whose members are
 tables: one row a member, its columns every member's scalar keys in order
 of first appearance, NULL where a member lacks one. A container in a

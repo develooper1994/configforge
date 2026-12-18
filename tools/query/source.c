@@ -8,6 +8,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 /* ------------------------------------------------------------------ *
  * Entries
@@ -493,6 +494,9 @@ static int stage_records(sqlite3* db, const q_entry* e, const q_view* v, q_budge
         for (j = i + 1u; j < v->count; ++j) {
             const q_node* k = &v->rows[j];
             long          at;
+            if (k->parent < (long)i) {
+                break; /* past the member's subtree */
+            }
             if (k->parent != (long)i || k->key == NULL) {
                 continue;
             }
@@ -553,6 +557,9 @@ static int stage_records(sqlite3* db, const q_entry* e, const q_view* v, q_budge
         for (j = i + 1u; j < v->count && rc == 0; ++j) {
             const q_node* k = &v->rows[j];
             long          at;
+            if (k->parent < (long)i) {
+                break; /* past the member's subtree */
+            }
             if (k->parent != (long)i || k->key == NULL) {
                 continue;
             }
@@ -676,6 +683,17 @@ static int copy_strict(sqlite3* src, const char* table, int* strict) {
     return rc;
 }
 
+/* The deadline, checked while the source database runs its SELECT: a view
+   that computes for long, rows or none, is stopped there. */
+static int source_progress(void* ctx) {
+    q_budget* b = (q_budget*)ctx;
+
+    if (!b->late && difftime(time(NULL), b->start) > (double)Q_DEADLINE_SECONDS) {
+        b->late = 1;
+    }
+    return b->late;
+}
+
 static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
                         size_t cap) {
     sqlite3*      src = NULL;
@@ -693,6 +711,7 @@ static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
         (void)sqlite3_close(src);
         return 2;
     }
+    sqlite3_progress_handler(src, 1000, source_progress, b);
     sql = sql_of(copy_select, e);
     if (sql == NULL || sqlite3_prepare_v2(src, sql, -1, &c.from, NULL) != SQLITE_OK) {
         (void)cf_fmt(err, cap, "%s: %s", e->locator,
@@ -754,7 +773,12 @@ static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
         }
     }
     if (rc == 0 && step != SQLITE_DONE) {
-        (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(src));
+        if (b->late) {
+            (void)cf_fmt(err, cap, "staging ran past %d seconds, the limit",
+                         (int)Q_DEADLINE_SECONDS);
+        } else {
+            (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(src));
+        }
         rc = 2;
     }
     (void)sqlite3_finalize(to);
@@ -773,7 +797,7 @@ int q_stage(sqlite3* db, const q_entry* e, q_budget* b, char* err, size_t cap) {
     if (e->is_sqlite) {
         return stage_sqlite(db, e, b, err, cap);
     }
-    rc = q_view_read(&v, e->locator, err, cap);
+    rc = q_view_read(&v, e->locator, Q_STAGING_BYTES - b->staged, b->start, err, cap);
     if (rc == 0) {
         rc = (e->selector != NULL) ? stage_records(db, e, &v, b, err, cap)
                                    : stage_nodes(db, e, &v, b, err, cap);

@@ -481,6 +481,7 @@ static int run(const char* sql, const q_entries* list, q_format format, char* er
     memset(&b, 0, sizeof b);
     memset(&r, 0, sizeof r);
     g.start = time(NULL);
+    b.start = g.start;
 #if SQLITE_VERSION_NUMBER >= 3031000
     (void)sqlite3_hard_heap_limit64((sqlite3_int64)Q_HEAP_LIMIT);
 #else

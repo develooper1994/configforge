@@ -2892,74 +2892,76 @@
 - statement_of 418-449
 - no_second_statement 453-465
 `tools/query/node_view.c`
-- q_type_name 12-32
-- bare_key 38-53
-- q_path_put 55-86
-- q_path_write 88-94
-- hex_digit 96-107
-- parse_quoted 111-152
-- q_path_parse 154-213
-- struct qv_ctx 221-232
-- qv_fail 234-242
-- qv_add 246-321
-- qv_open 323-337
-- qv_table 339-341
-- qv_array 343-345
-- qv_end 347-354
-- integer_text 357-372
-- qv_scalar 374-431
-- qv_text 434-449
-- qv_work 451-459
-- read_bytes 462-489
-- q_view_read 491-547
-- q_view_free 549-556
-- q_view_find 558-567
+- q_type_name 13-33
+- bare_key 39-54
+- q_path_put 56-87
+- q_path_write 89-95
+- hex_digit 97-108
+- parse_quoted 112-153
+- q_path_parse 155-214
+- struct qv_ctx 222-236
+- qv_fail 238-246
+- qv_charge 249-258
+- qv_add 262-347
+- qv_open 349-363
+- qv_table 365-367
+- qv_array 369-371
+- qv_end 373-380
+- integer_text 383-403
+- qv_scalar 405-467
+- qv_text 470-485
+- qv_work 487-495
+- read_bytes 498-525
+- q_view_read 527-586
+- q_view_free 588-595
+- q_view_find 597-606
 `tools/query/query.h`
-- enum q_type 30-39
-- struct q_node 44-52
-- struct q_view 55-60
-- struct q_seg 78-83
+- enum q_type 31-40
+- struct q_node 45-53
+- struct q_view 56-61
+- struct q_seg 83-88
 `tools/query/source.c`
-- ident 16-31
-- dup_n 33-40
-- stem_of 43-56
-- entry_parse 59-125
-- entry_free 127-133
-- q_entries_add 135-183
-- q_entries_free 185-192
-- schema_of 194-196
-- q_entries_check 198-213
-- quote_ident 220-229
-- typedef sql_writer 232
-- sql_of 234-248
-- exec 250-263
-- attach_sql 266-269
-- q_schema 271-289
-- table_name 292-296
-- charge 299-307
-- bind_node_value 309-332
-- node_bytes 334-336
-- sql_type 338-355
-- nodes_create 358-362
-- nodes_insert 364-368
-- stage_nodes 370-403
-- struct rec_cols 408-413
-- recs_create 415-431
-- recs_insert 433-444
-- col_of 446-455
-- stage_records 457-584
-- struct copy_ctx 590-595
-- plain_type 599-609
-- copy_create 611-631
-- copy_insert 633-644
-- copy_select 646-649
-- copy_strict 653-677
-- stage_sqlite 679-764
-- q_stage 766-783
+- ident 17-32
+- dup_n 34-41
+- stem_of 44-57
+- entry_parse 60-126
+- entry_free 128-134
+- q_entries_add 136-184
+- q_entries_free 186-193
+- schema_of 195-197
+- q_entries_check 199-214
+- quote_ident 221-230
+- typedef sql_writer 233
+- sql_of 235-249
+- exec 251-264
+- attach_sql 267-270
+- q_schema 272-290
+- table_name 293-297
+- charge 300-308
+- bind_node_value 310-333
+- node_bytes 335-337
+- sql_type 339-356
+- nodes_create 359-363
+- nodes_insert 365-369
+- stage_nodes 371-404
+- struct rec_cols 409-414
+- recs_create 416-432
+- recs_insert 434-445
+- col_of 447-456
+- stage_records 458-591
+- struct copy_ctx 597-602
+- plain_type 606-616
+- copy_create 618-638
+- copy_insert 640-651
+- copy_select 653-656
+- copy_strict 660-684
+- source_progress 688-695
+- stage_sqlite 697-788
+- q_stage 790-807
 `tools/query/source.h`
 - struct q_entry 17-24
 - struct q_entries 26-29
-- struct q_budget 32-34
+- struct q_budget 32-36
 `docs/Architecture.md`
 - The one decision everything else follows from 12-24
 - Layers 25-86

@@ -8,6 +8,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 const char* q_type_name(q_type t) {
     switch (t) {
@@ -227,6 +228,9 @@ typedef struct qv_ctx {
     char*       text; /* reserve_text's buffer, grown */
     size_t      text_cap;
     size_t      scratch; /* bytes lent to the reader, charged to its budget */
+    size_t      held;    /* the view's bytes: rows, paths, keys and texts */
+    size_t      budget;  /* what the view may hold, the run's staging budget left */
+    time_t      start;   /* the run's start, for its deadline */
     cf_bool     failed;
     char        why[512];
 } qv_ctx;
@@ -239,6 +243,18 @@ static cf_bool qv_fail(qv_ctx* c, const char* what, const char* path) {
     }
     c->failed = CF_TRUE;
     return CF_FALSE;
+}
+
+/* `n` bytes of the view charged to its budget. */
+static cf_bool qv_charge(qv_ctx* c, size_t n) {
+    if (n > c->budget - c->held) {
+        char what[96];
+        (void)cf_fmt(what, sizeof what, "the view over %zu bytes, the limit of the run",
+                     c->budget);
+        return qv_fail(c, what, NULL);
+    }
+    c->held += n;
+    return CF_TRUE;
 }
 
 /* A row appended under the open container, its path written from the
@@ -256,6 +272,13 @@ static cf_bool qv_add(qv_ctx* c, const char* name, size_t n, q_type type,
     *at = -1;
     if ((long)v->count >= Q_MAX_ROWS) {
         return qv_fail(c, "more than 100000 rows, the limit of a source", NULL);
+    }
+    if ((v->count % 1024u) == 0u &&
+        difftime(time(NULL), c->start) > (double)Q_DEADLINE_SECONDS) {
+        char what[64];
+        (void)cf_fmt(what, sizeof what, "staging ran past %d seconds, the limit",
+                     (int)Q_DEADLINE_SECONDS);
+        return qv_fail(c, what, NULL);
     }
     if (v->count == v->cap) {
         size_t  cap  = (v->cap == 0) ? 64u : v->cap * 2u;
@@ -282,6 +305,9 @@ static cf_bool qv_add(qv_ctx* c, const char* name, size_t n, q_type type,
     if (parent >= 0) {
         cf_sink_write(&s, v->rows[parent].path, plen);
         q_path_put(&s, plen, &seg);
+    }
+    if (!qv_charge(c, sizeof(q_node) + s.len + 1u + seg.keylen + 1u)) {
+        return CF_FALSE;
     }
     path = (char*)cf_arena_alloc(v->ar, s.len + 1u);
     if (path == NULL) {
@@ -363,6 +389,11 @@ static cf_bool integer_text(const char* p, size_t n) {
     if (i == n) {
         return CF_FALSE;
     }
+    /* 007 and 0755 stay text, as the library leaves them (D-24): only a
+       number without a leading zero is one that does not fit. */
+    if (p[i] == '0' && (n - i) > 1u) {
+        return CF_FALSE;
+    }
     for (; i < n; ++i) {
         if (p[i] < '0' || p[i] > '9') {
             return CF_FALSE;
@@ -413,7 +444,12 @@ static cf_bool qv_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         break;
     }
     if (type == Q_STRING) {
-        char* copy = (char*)cf_arena_alloc(c->v->ar, val.u.t.n + 1u);
+        char* copy;
+
+        if (!qv_charge(c, val.u.t.n + 1u)) {
+            return CF_FALSE;
+        }
+        copy = (char*)cf_arena_alloc(c->v->ar, val.u.t.n + 1u);
         if (copy == NULL) {
             return qv_fail(c, "no room for a value", NULL);
         }
@@ -488,7 +524,8 @@ static int read_bytes(const char* file, cf_arena* ar, cf_blob* blob, char* err,
     return 0;
 }
 
-int q_view_read(q_view* v, const char* file, char* err, size_t cap) {
+int q_view_read(q_view* v, const char* file, size_t budget, time_t start, char* err,
+                size_t cap) {
     const cf_codec* codec = cf_codec_by_path(file);
     cf_doc_sink     sink;
     cf_blob         blob;
@@ -515,8 +552,10 @@ int q_view_read(q_view* v, const char* file, char* err, size_t cap) {
         (void)cf_fmt(err, cap, "no room to read '%s'", file);
         return 2;
     }
-    c->v    = v;
-    c->file = file;
+    c->v      = v;
+    c->file   = file;
+    c->budget = budget;
+    c->start  = start;
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = qv_table;
