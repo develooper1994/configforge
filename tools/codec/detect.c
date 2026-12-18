@@ -199,6 +199,9 @@ int codec_check(int argc, char** argv) {
     int         worst = 0;
     int         files = 0;
     int         a;
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    const cf_codec* strict_json;
+#endif
 
     for (a = 0; a < argc; ++a) {
         if (strcmp(argv[a], "--as") == 0) {
@@ -216,6 +219,11 @@ int codec_check(int argc, char** argv) {
         return 2;
     }
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    /* codec_read returns a built-in descriptor for both named and
+       detected formats. Find strict JSON once per invocation. */
+    strict_json = cf_codec_by_name("json");
+#endif
     for (a = 0; a < argc; ++a) {
         cf_arena*       ar;
         cf_blob         blob;
@@ -248,7 +256,7 @@ int codec_check(int argc, char** argv) {
             sink.reserve_text = lend_text;
             sink.reserve_work = lend_work;
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
-            if (strcmp(c->name, "json") == 0) {
+            if (c == strict_json) {
                 const cf_projection_probe discard = {ignore_value_text, NULL};
                 ok = cfi_json_projection_probe(&blob, &sink, &err, &discard);
             } else
