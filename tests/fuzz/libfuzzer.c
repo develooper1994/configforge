@@ -55,6 +55,8 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     feed_tlv(fz_tlv(), &v);
 #elif CF_FUZZ_TARGET == 14
     feed_tlv(fz_ber(), &v);
+#elif CF_FUZZ_TARGET == 15
+    feed_codec("msgpack", &v);
 #else
 #error "CF_FUZZ_TARGET names no reader"
 #endif

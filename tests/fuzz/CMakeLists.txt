@@ -47,6 +47,9 @@ endif()
 if(CF_WITH_CBOR)
   list(APPEND readers cbor)
 endif()
+if(CF_WITH_MSGPACK)
+  list(APPEND readers msgpack)
+endif()
 if(CF_WITH_TLV)
   list(APPEND readers tlv ber)
 endif()
@@ -67,7 +70,8 @@ set(all_readers
     json5
     cbor
     tlv
-    ber)
+    ber
+    msgpack)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers

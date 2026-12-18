@@ -85,6 +85,7 @@ set(CF_UNIT_TESTS
     test_trusted
     test_credentials
     test_cbor
+    test_msgpack
     test_tlv
     test_compose
     test_kinds

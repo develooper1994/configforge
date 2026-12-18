@@ -43,6 +43,8 @@ static void test_listed(void) {
     check(cf_has_feature("lists"), "list contracts are available in every profile");
     check(cf_has_feature("cbor") == (CF_WITH_CBOR ? CF_TRUE : CF_FALSE),
           "cbor as built");
+    check(cf_has_feature("msgpack") == (CF_WITH_MSGPACK ? CF_TRUE : CF_FALSE),
+          "msgpack as built");
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");
