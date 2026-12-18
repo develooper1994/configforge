@@ -1,0 +1,3 @@
+# The amalgamation, written by go generate from the library's sources
+# (D-171); staged for a published module by the registry card.
+/native/
