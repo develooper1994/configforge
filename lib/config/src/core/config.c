@@ -1469,19 +1469,20 @@ cf_bool cf_builder_digest_key(cf_builder* b, const unsigned char* key, size_t n)
 }
 
 cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind) {
-    cf_error e = CF_ERROR_INIT;
+    cf_error e  = CF_ERROR_INIT;
+    cf_bool  ok = CF_FALSE;
 
-    if (b == NULL || b->failed) {
-        return CF_FALSE;
-    }
-    if (kind != CF_FP_FNV1A && kind != CF_FP_SHA256) {
-        cf_error_set(&e, CF_E_POLICY, NULL, NULL, "no fingerprint of kind %d",
-                     (int)kind);
+    if ((b == NULL) || b->failed) {
+        /* nothing to set */
+    } else if ((kind != CF_FP_FNV1A) && (kind != CF_FP_SHA256)) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL, "no fingerprint of kind %d",
+                           (int)kind);
         builder_fail(b, &e);
-        return CF_FALSE;
+    } else {
+        b->defs.fp_kind = (int)kind;
+        ok              = CF_TRUE;
     }
-    b->defs.fp_kind = (int)kind;
-    return CF_TRUE;
+    return ok;
 }
 
 /* What the sizing mode lets the key space take (D-176): MANUAL the build's
@@ -3199,10 +3200,8 @@ size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap) {
 }
 
 size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap) {
-    if (c == NULL) {
-        return cf_ks_digest_text(cf_fingerprint_seed(), buf, cap);
-    }
-    return cf_defset_fingerprint_text(&c->defs, &c->keys, buf, cap);
+    return (c == NULL) ? cf_ks_digest_text(cf_fingerprint_seed(), buf, cap)
+                       : cf_defset_fingerprint_text(&c->defs, &c->keys, buf, cap);
 }
 
 size_t cf_count(const cf_config* c) {
