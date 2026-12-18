@@ -175,6 +175,8 @@ index (the index of `docs/Decisions.md`).
 * **stop if**: no function the example needs is in the Guide's section 2 or `explain_demo.c`; the example's output varies between runs; three failures on the same thing.
 * **docs**: D-160 (text above); CHANGELOG "## 2.3.0 — unreleased" "### Added"; Roadmap `"Start here", one page a language.` (🟨).
 
+* **Draft validation:** all fences must be tied to source or expected output. The example compares complete stdout after newline normalization and requires empty stderr. No release status is implied by this draft.
+
 <a id="g-4"></a>
 ## G-4 - "Start here" in C++
 
@@ -199,6 +201,7 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI with `docs` green; `ctest --preset default -R "gate\.start"` exit 0.
 * **stop if**: a call the page needs is in neither section 13 nor `tier1.cpp`; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; no D-number; Roadmap unchanged (🟨).
+* **notes**: Claude-Duet, 2026-12-12: stacked on G-3 (originally #234, now #288) in one PR with G-5 and G-6, a commit each. `cf::Builder("start", argc, argv)` reads the environment too (`START_`), so the recorded output has an `env not present` line the C page's has not; the page says so. CHANGELOG line in the PR's description (dev has no 2.6.0 section).
 
 <a id="g-5"></a>
 ## G-5 - "Start here" in Rust
@@ -224,6 +227,11 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI (the rust job included); `ctest --preset default -R "gate\.start"` exit 0; `cargo fmt --check` and `cargo clippy -- -D warnings` clean on the example.
 * **stop if**: the Guide's Rust section names no way to depend on the crate; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; no D-number.
+* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-6, stacked on G-3 (originally #234, now #288).
+  * **The Guide's Rust section names the crate's place (`bindings/rust`) but no Cargo line.** The page gives a path dependency to that place, as the card asks for a path, and no crates.io name. Read as a path the Guide names, not as the stop.
+  * **`define_int`** is used though neither `tier0.rs` nor the Guide's Rust section shows it: the contract needs a range, and it is the binding's own `cf_builder_int`, as G-3 used the C one.
+  * **`example.start_rust`** runs `cargo run --example start -- --server.port=7000`, held to every line of `start.expected` (rust_expect takes no program arguments, so the test is written out beside it).
+  * **rustfmt** is clean on the example; **clippy** could not be judged here: this container's Rust 1.97 reports 17 errors in the library's own code on dev too, and CI pins 1.99.1.
 
 <a id="g-6"></a>
 ## G-6 - "Start here" in Python
@@ -249,6 +257,9 @@ index (the index of `docs/Decisions.md`).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "gate\.(start|ruff)"` exit 0; `python scripts/docs/move_done.py --check` exit 0.
 * **stop if**: the Python package cannot be built on the machine and no example test can run: report it, do not mark 🟩; three failures on the same thing.
 * **docs**: CHANGELOG "## 2.3.0 — unreleased" "### Added"; Roadmap `"Start here", one page a language.` 🟩.
+* **notes**: Claude-Duet, 2026-12-12: in one PR with G-4 and G-5, stacked on G-3 (originally #234, now #288).
+  * **`example.start_python`** runs `python start.py --server.port=7000` with the shared build's library, held to every line of `start.expected` (python_expect takes no program arguments, so the test is written out beside it).
+  * **ruff:** `ruff check` clean, as `gate.ruff` runs it; `ruff format --check` was not judged here, since this container's ruff (0.16.9) is not the pinned 0.17.6 and also reformats `tier0.py`, which CI passes.
 
 <a id="g-7"></a>
 ## G-7 - Recipes: reload events as log records, a report in OPA and CUE

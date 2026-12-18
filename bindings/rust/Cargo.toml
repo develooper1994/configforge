@@ -31,6 +31,10 @@ name = "tier0"
 path = "../../examples/rust/tier0.rs"
 
 [[example]]
+name = "start"
+path = "../../examples/rust/start.rs"
+
+[[example]]
 name = "layers"
 path = "../../examples/rust/layers.rs"
 
