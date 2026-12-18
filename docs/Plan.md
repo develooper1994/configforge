@@ -381,7 +381,7 @@ of a card's CI.
 | 86 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
 | 87 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
 | 88 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | waits: [K-2c](plan/K-correctness.md#k-2c) |
-| 89 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | open |
+| 89 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | parked: proved on claude/K-3a-proof (#209); lands after v2.1.0 ships |
 | 90 | [K-3b](plan/K-correctness.md#k-3b) The INI reader proved up to a bound | 2.2.0 | large | [K-3a](plan/K-correctness.md#k-3a) | waits: [K-3a](plan/K-correctness.md#k-3a) |
 | 91 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
 | 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
