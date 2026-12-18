@@ -8,6 +8,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Added
 
 - The blob's file reader proved up to a bound: `tests/proofs/proof_blob_file.c`, a CBMC harness that `verify -DEXTRA=proofs` runs, shows that for every file of up to 8 bytes, whatever size from -1 to 24 bytes the system reports for it and however it is read in pieces, `cf_blob_file` reads and writes nothing outside its buffers and returns a blob whose `p[n]` is a NUL. The first buffer's size is `CF_BLOB_FIRST_CAP` (4096 by default), so the harness can set it small (K-3a; docs/Safety.md).
+- `configforge query`: a read-only SQL query over documents and a SQLite table, built with `CF_WITH_SQLITE` (Y-43, D-246)
 
 ### Changed
 
