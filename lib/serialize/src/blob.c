@@ -262,13 +262,14 @@ void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
     for (i = 0; i < n; ++i) {
         unsigned char c = (unsigned char)p[i];
 
-        if (c < 0x20u || c == '"' || c == '\\' || c == '\b' || c == '\f' || c == '\n' ||
-            c == '\r' || c == '\t') {
+        /* A control byte (this takes in \b, \f, \n, \r and \t), a quote or
+           a backslash. */
+        if ((c < 0x20u) || (c == 0x22u) || (c == 0x5cu)) {
             char   esc[6];
             size_t len;
 
             if (i > first) {
-                cf_sink_write(out, p + first, i - first);
+                cf_sink_write(out, &p[first], i - first);
             }
             len = json_escape_byte(c, esc);
             cf_sink_write(out, esc, len);
@@ -276,7 +277,7 @@ void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
         }
     }
     if (n > first) {
-        cf_sink_write(out, p + first, n - first);
+        cf_sink_write(out, &p[first], n - first);
     }
     cf_sink_putc(out, '"');
 }

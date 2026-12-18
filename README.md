@@ -411,7 +411,7 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.0 KB | 7.6 KB |
 | `CF_WITH_REAL` | floating point and its exact formatter | 8.7 KB | 5.8 KB |
 | `CF_WITH_CBOR` | the CBOR codec | 8.6 KB | 6.1 KB |
-| `CF_WITH_INI` | the INI codec | 5.8 KB | 3.5 KB |
+| `CF_WITH_INI` | the INI codec | 6.2 KB | 3.7 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 3.6 KB | 2.2 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
