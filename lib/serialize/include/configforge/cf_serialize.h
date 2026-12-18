@@ -353,6 +353,26 @@ CF_API const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n,
 CF_NODISCARD CF_API cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in,
                                             const cf_doc_sink* out, cf_error* err);
 
+/* A JSON or CBOR document read in a buffer the caller gives up (M-16,
+   D-181): no copy and no sink storage for its strings. JSON strings are
+   unescaped over their own bytes (an escape only shrinks), each ended by a
+   NUL written where its closing quote was, and the sink's scalar is handed
+   a pointer into `buf`, valid while the caller keeps the buffer as it is;
+   reserve_text is never called. CBOR's text strings are pointers into
+   `buf` too, length-delimited and not ended by a NUL; a string of chunks
+   (indefinite length) is gathered over its own bytes. A member name is
+   read as cf_codec_decode reads it. Any other codec, JSON5 included, is
+   refused with CF_E_CAPABILITY, "in-situ reading is for JSON and CBOR";
+   so is every call in a build without CF_WITH_INSITU, naming the option.
+   After the call, read or refused, the bytes of `buf` are no longer the
+   document: copy it first to keep it.
+   Guarantee: basic. `buf` is changed; `out` may have been given the
+   events before the refusal. */
+CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf,
+                                                   size_t n, const char* name,
+                                                   const cf_doc_sink* out,
+                                                   cf_error*          err);
+
 /* Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)
    Guarantee: strong. A pure check; it changes nothing. */
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
@@ -363,6 +383,13 @@ CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
    library only. */
 cf_bool cfi_codec_decode_raw(const cf_codec* c, const cf_blob* in,
                              const cf_doc_sink* out, cf_error* err);
+
+/* Internal, for cf_codec_decode_insitu (M-16): the JSON and the CBOR
+   reader over a buffer they may write. */
+cf_bool cfi_json_decode_insitu(char* buf, size_t n, const char* name,
+                               const cf_doc_sink* out, cf_error* err);
+cf_bool cfi_cbor_decode_insitu(char* buf, size_t n, const char* name,
+                               const cf_doc_sink* out, cf_error* err);
 
 #if CF_INTERNAL_API && CF_WITH_COMPOSE
 /* Internal leaf dispatch after the composition's own repairs and filters. */

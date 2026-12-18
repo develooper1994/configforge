@@ -78,6 +78,7 @@ cf_codec_can_read
 cf_codec_compose_sized
 cf_codec_count
 cf_codec_decode
+cf_codec_decode_insitu
 cf_codec_detect
 cf_codec_kind
 cf_codec_select
