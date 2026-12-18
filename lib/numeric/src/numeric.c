@@ -1345,7 +1345,7 @@ cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i
     if (reason != NULL) {
         *reason = NULL;
     }
-    if (t == NULL || t->size < UNIT_TABLE_SIZE_2_2 || t->terms == NULL || s == NULL ||
+    if (t == NULL || (t->size < UNIT_TABLE_SIZE_2_2) || t->terms == NULL || s == NULL ||
         out == NULL || n == 0 || t->per_base < 1 ||
         (cf_u64)t->per_base > (cf_u64)0xFFFFFFFFu) {
         return CF_FALSE;
