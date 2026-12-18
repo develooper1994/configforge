@@ -158,8 +158,8 @@ CF_API cf_bool cf_builder_response_files(cf_builder* b);
  * between 28 and 36 shares that band. cf_app is unchanged.
  * Guarantee: basic. A refused name or format fails the builder (CF_E_POLICY),
  * which cf_builder_create reports; CF_FALSE for a NULL or failed builder. */
-CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* name,
-                                                   const char* format);
+CF_NODISCARD CF_API cf_bool cf_builder_app_files(cf_builder* b, const char* name,
+                                                 const char* format);
 
 /* The configuration profile the program ran under (D-120): the text key
  * `profile`, given as `--profile NAME`, `--profile=NAME` or `<PREFIX>PROFILE`
@@ -170,7 +170,7 @@ CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_app_files(cf_builder* b, const char* na
  * (CF_E_POLICY). The report's `profile` is this unless the caller's
  * cf_report_info names one. NULL for none or a NULL `c`; owned by `c`.
  * Guarantee: nothrow. A read; the pointer lives as long as `c`. */
-CF_EXPERIMENTAL(2, 1) const char* cf_profile(const cf_config* c);
+CF_API const char* cf_profile(const cf_config* c);
 
 /* Frees a builder that will not be created; a cf_build_in arena is the
    caller's and is left alone.
@@ -259,7 +259,7 @@ typedef struct cf_file_source_options {
 } cf_file_source_options;
 
 /* Guarantee: nothrow. A NULL `o` is ignored. */
-CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o);
+CF_API void cf_file_source_options_init(cf_file_source_options* o);
 
 /* clang-format off */
 /* A file as a source, with options. `o` NULL is cf_builder_file(b, name, rank, path,
@@ -273,7 +273,7 @@ CF_EXPERIMENTAL(2, 1) void cf_file_source_options_init(cf_file_source_options* o
    CF_EXT_REF is refused (CF_E_CAPABILITY), as is an options `size`
    that does not reach `flags` (a member is read only where `size` reaches it).
    Guarantee: basic. the failure is held by the builder; cf_builder_create reports it. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
+CF_NODISCARD CF_API cf_bool cf_builder_file_with(
     cf_builder* b, const char* name, int rank, const char* path,
     const cf_file_source_options* o);
 /* clang-format on */
@@ -285,9 +285,8 @@ CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_builder_file_with(
    one place the names are read, for `configforge gen build --extensions` and every
    binding.
    Guarantee: strong. `*bits` is written only on success. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 1) cf_bool cf_extensions_parse(const char* text,
-                                                               unsigned*   bits,
-                                                               cf_error*   err);
+CF_NODISCARD CF_API cf_bool cf_extensions_parse(const char* text, unsigned* bits,
+                                                cf_error* err);
 
 /* A document the program holds in memory - fetched from a server,
    embedded in the binary, read from a database - as a source (D-73).
@@ -663,7 +662,7 @@ CF_API void cf_builder_track_reads(cf_builder* b);
    is recorded. cf_misreads and cf_misread_at answer, and cf_report adds
    a "misreads" array.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 1) void cf_builder_track_misreads(cf_builder* b);
+CF_API void cf_builder_track_misreads(cf_builder* b);
 
 /* Digest every sensitive value under this key (D-85): SipHash-2-4,
    written "sip24:<id>:<16 hex digits>", in place of the unkeyed
@@ -891,13 +890,13 @@ typedef enum cf_misread_kind {
    is freed (cut at CF_KEY_MAX - 1 bytes). `found` is CF_TYPE_NULL for an
    undefined key. Neither is itself a read.
    Guarantee: strong. A query; it changes nothing. */
-CF_EXPERIMENTAL(2, 1) cf_bool cf_tracks_misreads(const cf_config* c);
+CF_NODISCARD CF_API cf_bool cf_tracks_misreads(const cf_config* c);
 /* Guarantee: strong. A query; it changes nothing. */
-CF_EXPERIMENTAL(2, 1) size_t cf_misreads(const cf_config* c);
+CF_API size_t cf_misreads(const cf_config* c);
 /* Guarantee: strong. A query; it changes nothing. */
-CF_EXPERIMENTAL(2, 1) cf_bool cf_misread_at(const cf_config* c, size_t i,
-                                            const char** key, cf_misread_kind* kind,
-                                            cf_type* wanted, cf_type* found);
+CF_NODISCARD CF_API cf_bool cf_misread_at(const cf_config* c, size_t i,
+                                          const char** key, cf_misread_kind* kind,
+                                          cf_type* wanted, cf_type* found);
 
 /* ------------------------------------------------------------------ *
  * Diagnostics
@@ -1050,7 +1049,7 @@ typedef struct cf_serve_options {
 
 /* The defaults above. A NULL pointer is accepted and left alone.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
+CF_API void cf_serve_options_init(cf_serve_options* o);
 
 /* A running program answers one request for its report (D-123). `fd` is a
    connected stream socket (AF_UNIX or AF_INET) the program's own loop
@@ -1079,9 +1078,8 @@ CF_EXPERIMENTAL(2, 1) void cf_serve_options_init(cf_serve_options* o);
    Thread: safe.
    Signal: unsafe.
    Alloc: may. */
-CF_EXPERIMENTAL(2, 1) cf_bool cf_serve_report(const cf_config* c, int fd,
-                                              const cf_serve_options* opt,
-                                              cf_error*               err);
+CF_NODISCARD CF_API cf_bool cf_serve_report(const cf_config* c, int fd,
+                                            const cf_serve_options* opt, cf_error* err);
 
 /* The configuration's contract as a JSON Schema, closed when it rejects
    unknown keys (CF_UNKNOWN_REJECT). See cf_schema_write.

@@ -91,6 +91,7 @@ ALLOCATORS = (
     "cf_arena_alloc",
     "cf_arena_calloc",
     "cf_arena_dup",
+    "cfi_arena_bytes",
 )
 INDIRECT = "__indirect_call"
 # What "Signal: safe" may not reach besides: stdio and locks (name patterns,

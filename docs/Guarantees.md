@@ -476,7 +476,7 @@ allocation words (the default where its header says none).
 | `cf_unit_options_init` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
 | `cf_unit_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_unit_size_get` | `cf_numeric.h` | nothrow | distinct objects | unsafe | may |
-| `cf_unit_table_parse` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
+| `cf_unit_table_read` | `cf_numeric.h` | strong | distinct objects | unsafe | may |
 | `cf_usage` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_value_bool` | `cf_value.h` | nothrow | distinct objects | unsafe | may |
 | `cf_value_cmp` | `cf_value.h` | nothrow | distinct objects | unsafe | may |
