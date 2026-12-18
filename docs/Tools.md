@@ -64,7 +64,7 @@ the program's exit code.
 
 ```text
 configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
-configforge diff --all [--as FORMAT] [--] FILE...
+configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] FILE...
 ```
 
 Compare two files containing nested mappings of scalars and arrays. Arrays

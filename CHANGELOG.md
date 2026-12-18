@@ -5,6 +5,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ## 2.2.0 — unreleased
 
+### Added
+
+- `configforge diff --all --schema`: a drift line says which files hold a value the contract refuses and whether the key is secret (C-12, D-247)
+
 ### Changed
 
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
