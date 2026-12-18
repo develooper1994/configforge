@@ -1,0 +1,73 @@
+--- a/lib/serialize/src/xml.c
++++ b/lib/serialize/src/xml.c
+@@ -271,11 +271,14 @@
+ }
+ 
+ /* A name at the open level, or -1. */
+-static long xml_find(const xml_scan* s, const char* name, size_t n) {
++static long xml_find(const xml_scan* s, const char* name, size_t n, xml_slot** vacancy) {
+     size_t i = s->level[s->depth].names;
+ 
+     if (!s->noindex && s->capindex != 0) {
+-        const xml_slot* x = xml_slot_of(s, name, n, s->level[s->depth].element + 1);
++        xml_slot* x = xml_slot_of(s, name, n, s->level[s->depth].element + 1);
++        if (x->owner != s->level[s->depth].element + 1) {
++            *vacancy = x;
++        }
+         return (x->owner == s->level[s->depth].element + 1) ? (long)x->entry : -1;
+     }
+     for (; i < s->ntable; ++i) {
+@@ -288,7 +291,7 @@
+ }
+ 
+ static cf_bool xml_remember(xml_scan* s, const char* name, size_t n, cf_bool is_attr,
+-                            unsigned long element) {
++                            unsigned long element, xml_slot* vacancy) {
+     xml_name* e;
+     void*     t = xml_grow(s, s->table, &s->captable, s->ntable, 1, sizeof(xml_name));
+     void*     c;
+@@ -310,7 +313,11 @@
+     e->is_attr = (unsigned char)(is_attr ? 1 : 0);
+     s->nnames += n;
+     if (!s->noindex) {
+-        if (xml_index_room(s)) {
++        if (vacancy != NULL && s->ntable <= s->capindex / 2) {
++            vacancy->entry = s->ntable - 1;
++            vacancy->owner = s->level[s->depth].element + 1;
++            vacancy->depth = s->depth;
++        } else if (xml_index_room(s)) {
+             xml_slot_put(s, s->ntable - 1, s->depth);
+         } else {
+             s->noindex = CF_TRUE;
+@@ -357,11 +364,12 @@
+     /* As a child of the open element: a list, a collision, or new. */
+     if (s->depth > 0) {
+         long       found;
++        xml_slot*  vacancy = NULL;
+         xml_level* parent = &s->level[s->depth];
+ 
+         s->flags[parent->element] =
+             (unsigned char)(s->flags[parent->element] | XML_F_KIDS);
+-        found = xml_find(s, name, n);
++        found = xml_find(s, name, n, &vacancy);
+         if (found >= 0 && s->table[found].is_attr) {
+             xml_fail(s, CF_REASON_STRUCTURE,
+                      "an attribute and a child element have the same name; one key "
+@@ -386,7 +394,7 @@
+             s->table[found].element = me;
+         } else {
+             xml_close_run(s, parent);
+-            if (!xml_remember(s, name, n, CF_FALSE, me)) {
++            if (!xml_remember(s, name, n, CF_FALSE, me, vacancy)) {
+                 return;
+             }
+             found = (long)s->ntable - 1;
+@@ -402,7 +410,7 @@
+     l->element = me;
+     for (i = 0; attrs[i] != NULL; i += 2) {
+         if (!xml_plain_name(s, attrs[i]) ||
+-            !xml_remember(s, attrs[i], strlen(attrs[i]), CF_TRUE, me)) {
++            !xml_remember(s, attrs[i], strlen(attrs[i]), CF_TRUE, me, NULL)) {
+             return;
+         }
+         s->flags[me] = (unsigned char)(s->flags[me] | XML_F_ATTRS);

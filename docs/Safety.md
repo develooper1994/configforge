@@ -144,6 +144,7 @@ out (`tests/proofs`, `verify -DEXTRA=proofs`, tier 2).
 | `cf_infer_scalar` - every untyped value of every file | input of up to 12 bytes | no access outside the input; one of the four kinds |
 | `cf_fmt` - every error message and `explain()` line | capacity, string of up to 6 bytes, slice of it, int64 | nothing written past `cap`; terminated; the length the whole text needs |
 | `cf_blob_skip_bom` - every text reader's first read | blob of up to 4 bytes, every byte any value | no access outside the blob; 0 or 3, 3 exactly for EF BB BF, never more than the length |
+| `cf_blob_file` - every file any reader opens | file of up to 8 bytes, a reported size from -1 to 24 bytes, any short read | no access outside the buffers; the blob is NUL-terminated; false only with a named code |
 
 A proof that cannot fail proves nothing: with an off-by-one put into
 `cf_text_to_u64`'s loop, CBMC names the line and the read past the
@@ -269,7 +270,7 @@ false, and the program closes the socket.
 ## Not yet proven
 
 The float-text parser beyond the EVA harness's 64-byte bound, the
-floating point printer, the blob's file reader, the codecs' tokenizers
+floating point printer, the codecs' tokenizers
 (the INI reader first), and `cf_live`'s ticket lock (that it excludes, and
 always admits). Each is
 covered by the sanitizers, fuzzing and its tests, and none is claimed as
