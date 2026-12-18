@@ -46,3 +46,31 @@ To reproduce, build the baseline in `bbase-xml` and this branch in
 `breader` (both CMake/Ninja Release with `-DCF_WITH_XML=ON`). In the
 parent directory of both builds, run the
 [Python harness](measure_reader.py) from its source path.
+
+## Refresh against dev, 2026-12-18
+
+Compared exact dev `08161c4b498bbd582dffb66a5bfc131476d82dfb` with the
+existing narrowed PR on that base. No production source or test case
+was changed in the refresh. Two equivalent native x86-64 Linux builds
+(AMD EPYC 9V74, GCC 14.2.0, CMake 4.5.1/Ninja Release, XML enabled,
+built-in YAML) matched 432 CLI results (exit status, stdout and stderr)
+and 12 batched results. The candidate passed 24/24 targeted tests,
+including optional sink coverage, ABI/symbols, layering, and amalgamation.
+The internal YAML object matched byte-for-byte and both executables had
+187,030 B of .text and a total file size of 289,424 B.
+
+- [CLI timings](dev-2026-12-18-cli.csv): 1,836 observations from
+  `measure_reader.py`, one pinned core with shuffled A/A and A/B.
+  The large YAML process measurements were +4.15% to +8.95% across
+  seeds, including A/A changes from -2.16% to +6.43%.
+- [Batched timings](dev-2026-12-18-batch.csv): 828 observations from
+  `batch_yaml.py`, on one pinned core. Batched plain YAML moved
+  +1.22%, -3.93%, and +2.40% (A/A +0.46%, -2.14%, +3.04%).
+  The one-process slowdown did not persist in the batched check.
+  This does not prove universal speed non-regression.
+
+Variant 0 is baseline, 1 is its A/A repeat, 2 is candidate. Both harnesses
+use the builds named above. Treat this as maintenance, not a speedup.
+The CBOR candidate in #292 calls the old private `cbor_has_text`
+predicate: revalidate that integration after either change lands.
+Hosted CI and review of the new revision are still required.
