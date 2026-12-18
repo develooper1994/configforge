@@ -748,6 +748,14 @@ cf_codec_kind(bin[0], kind, sizeof kind);
 /* "binary, self-describing, typed, arrays, read and written" */
 ```
 
+For a file source, an explicit format wins over the extension. With no
+explicit format, the builder uses a recognized extension, then tries the
+content if the name provides no format. An explicit unknown format is an
+error, not permission to guess. C, C++ and Python pass the format through
+their existing file builder. Rust's `Builder::file` uses automatic
+selection; `Builder::file_as` supplies the explicit name to the same C
+builder. Directory and include-specific refusal rules still apply.
+
 A format of your own is a `cf_codec` (`tests/support/cf_kv_codec.h` is a
 complete one, reading and writing). Hand it to one file with
 `cf_builder_file_codec`, or register it on the builder (D-68):
@@ -1261,7 +1269,10 @@ release may want to move - is `cf_emit(cfg, "json", CF_EMIT_CONFIGURED,
 "json", CF_EMIT_CONFIGURED, 0, NULL, &err)`: the file is replaced whole or
 not at all, with one sync a save by default, and a `cf_file_options` in place
 of the NULL changes how it is buffered and synced. `examples/c/settings.c` is
-the whole cycle: read, explain, set, save, notice the file change.
+the whole cycle: read, explain, set, save, notice the file change. If
+the format argument to `cf_emit_file` is NULL, the target file extension
+chooses the format; an unrecognized or missing extension needs an
+explicit format. Writing never guesses from an existing file's contents.
 
 What is written is the document the keys describe, and it reads back as
 the same keys. A group of keys is written as an array when it is exactly

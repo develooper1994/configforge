@@ -535,22 +535,46 @@ impl Builder {
         self.env(name, rank, prefix, &refs)
     }
 
-    /// A file, its format by extension. `encoding` names the encoding it
-    /// is written in when that is not UTF-8 ("windows-1254", "latin5",
-    /// "utf-16le"...; a UTF-16 file with its byte-order mark needs none);
-    /// a name the library does not know is the error `create` returns
-    /// (D-108).
+    /// A file, with format selected from its extension or content by the C
+    /// builder. A non-UTF-8 encoding can be supplied separately (D-108).
     pub fn file(
-        mut self,
+        self,
         name: &str,
         rank: i32,
         path: &str,
         flags: u32,
         encoding: Option<&str>,
     ) -> Builder {
+        self.file_with_format(name, rank, path, None, flags, encoding)
+    }
+
+    /// A file in an explicitly named format, without format guessing.
+    /// An unknown or unavailable format is reported by `create`.
+    pub fn file_as(
+        self,
+        name: &str,
+        rank: i32,
+        path: &str,
+        format: &str,
+        flags: u32,
+        encoding: Option<&str>,
+    ) -> Builder {
+        self.file_with_format(name, rank, path, Some(format), flags, encoding)
+    }
+
+    fn file_with_format(
+        mut self,
+        name: &str,
+        rank: i32,
+        path: &str,
+        format: Option<&str>,
+        flags: u32,
+        encoding: Option<&str>,
+    ) -> Builder {
         let flags = self.keep.encoding(flags, encoding);
         let (n, p) = (self.keep.s(name), self.keep.s(path));
-        unsafe { sys::cf_builder_file(self.b, n, rank, p, ptr::null(), flags) };
+        let fmt = format.map_or(ptr::null(), |value| self.keep.s(value));
+        unsafe { sys::cf_builder_file(self.b, n, rank, p, fmt, flags) };
         self
     }
 
@@ -1041,6 +1065,44 @@ pub fn version() -> String {
 #[cfg(test)]
 mod list_tests {
     use super::{rank, Builder, Def, ListMode};
+
+    #[test]
+    fn builder_file_format_can_be_automatic_or_explicit() {
+        let dir = std::env::temp_dir().join(format!("cf_rust_format_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let unnamed = dir.join("unnamed");
+        let misleading = dir.join("settings.ini");
+        for p in [&unnamed, &misleading] {
+            std::fs::write(p, br#"{"port":9090}"#).unwrap();
+        }
+        let auto = Builder::new()
+            .file("config", rank::USER_FILE, unnamed.to_str().unwrap(), 0, None)
+            .create();
+        let explicit = Builder::new()
+            .file_as(
+                "config",
+                rank::USER_FILE,
+                misleading.to_str().unwrap(),
+                "json",
+                0,
+                None,
+            )
+            .create();
+        let unknown = Builder::new()
+            .file_as(
+                "config",
+                rank::USER_FILE,
+                misleading.to_str().unwrap(),
+                "no-such-format",
+                0,
+                None,
+            )
+            .create();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(auto.unwrap().int("port", 0), 9090);
+        assert_eq!(explicit.unwrap().int("port", 0), 9090);
+        assert!(unknown.is_err());
+    }
 
     #[test]
     fn lists_append_and_keep_their_contract_when_derived() {

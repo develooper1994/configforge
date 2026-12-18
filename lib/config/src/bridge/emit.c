@@ -13,6 +13,8 @@
  * which is what git config, systemd drop-ins and sudoers.d all are.
  */
 
+#include "format_choice.h"
+
 #include "configforge/configforge.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
@@ -356,9 +358,7 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
     if (err != NULL) {
         cf_error_clear(err);
     }
-    if (format == NULL && path != NULL) {
-        format = cf_format_of_path(path);
-    }
+    format = cfi_bridge_format(format, path);
     if (format == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "cannot tell the format of '%s' from its name; name it",
