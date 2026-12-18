@@ -71,10 +71,9 @@ each side's tables and arrays and values are lines, a date, a time and a
 date-time are printed alike from their fields, a table has no order (the lines
 are sorted), and a difference that `tests/fuzz/tomldiff.known` does not document
 aborts. Run it from the build's `tests/fuzz` (`./fuzz_tomldiff corpus_tomldiff
--max_len=8192 -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff`
+-max_len=8192 -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff,seed_tomldiff_min,seed_tomldiff_leap,seed_tomldiff_compose`
 after `./fuzz_seeds`); it runs ten minutes in the `diffs` job after
-`fuzz_jsondiff`, and its seed is the ctest test `fuzz.tomldiff.seed`. K-4c adds
-its target to that job.
+`fuzz_cbordiff`, and its seed is the ctest test `fuzz.tomldiff.seed`.
 
 `fuzz_cbordiff` (K-4c) does the same for CBOR against tinycbor: the bytes are
 wrapped as the conformance suite wraps a vector (`A1 61 76` before them),

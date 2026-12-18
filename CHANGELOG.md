@@ -17,6 +17,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The unit table reader is `cf_unit_table_read`, and `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; a table whose `size` does not reach its last member is refused, so the table can grow in a later 2.x. 2.1's experimental `cf_unit_table_parse` is removed: a program built against 2.1 that calls it fails to load, rather than having its table read at the new offsets. Its source renames the call and sets `t.size = sizeof t;` (D-252)
 - `cf_builder_app_files`, `cf_tracks_misreads`, `cf_misread_at` and `cf_serve_report` are `CF_NODISCARD`, as every promised function that answers `cf_bool` is (D-252)
 
+### Fixed
+
+- The built-in YAML reader reads a double-quoted value whose `\L` or `\P` escapes make it longer than the document, which it refused: it now borrows up to about one and a half times the document as work room, so an arena sized for YAML at the document and one byte is too small (K-4b)
+- The libyaml reader reads a document that starts with a byte order mark, which it refused; line 1's columns no longer count the mark (K-4b)
+
 ## 2.1.0 — 2026-12-15
 
 ### Added
