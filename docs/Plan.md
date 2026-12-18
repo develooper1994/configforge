@@ -385,7 +385,7 @@ of a card's CI.
 | 90 | [K-3b](plan/K-correctness.md#k-3b) The INI reader proved up to a bound | 2.2.0 | large | [K-3a](plan/K-correctness.md#k-3a) | waits: [K-3a](plan/K-correctness.md#k-3a) |
 | 91 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
 | 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
-| 93 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 93 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | done (09a43c140276a1ebb29b5e16e0a840446ee4d175) |
 | 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.1.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | done (354a25b87860bf2f08981aea6eb3b104772b29f5) |
 | 95 | [K-4e](plan/K-correctness.md#k-4e) An array of tables reopened after another table, read | 2.1.0 | medium | nothing | done (84192c1e1b9248d5fc9992fd4f203ab4b867336b) |
 | 96 | [L-14a](plan/L-tools-2.md#l-14a) EVA over the float readers: `cf_text_to_f64` and the bit conversions | 2.1.0 | large | L-3b | done (351bf5b) |

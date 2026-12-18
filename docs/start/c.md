@@ -30,8 +30,10 @@ if (b == NULL || !cf_builder_int(b, "server.port", 8080, 1, 65535, 0) ||
 
 ## 3. Read a value
 
-`cf_builder_create` checks the input against the contract. An out-of-range
-value or an unknown key fails the build; read the value only after creation succeeds.
+`cf_builder_create` checks values selected by the sources against the contract.
+An out-of-range value fails creation. The CLI source in this example only
+consumes flags for declared keys, so `--server.unknown=7` is ignored.
+Read the value only after creation succeeds.
 
 <!-- from examples/c/start.c start:3 -->
 ```c
