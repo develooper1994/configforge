@@ -140,3 +140,12 @@ cfi_app_places
 cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
+cfi_window_failed
+cfi_window_mark
+cfi_window_open
+cfi_window_peek
+cfi_window_place
+cfi_window_rewind
+cfi_window_take
+cfi_window_too_long
+cfi_window_utf8

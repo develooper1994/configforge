@@ -32,12 +32,16 @@ extern "C" {
 /* ------------------------------------------------------------------ *
  * Bytes in
  *
- * A whole document in memory rather than a streaming reader.
- * Configuration files are kilobytes; a streaming parser would be twice
- * the code, would need its own pushback buffer, and would give up both
- * zero-copy string slices and trivially exact locations. The one thing
- * streaming buys - bounded memory over a huge document - is not a
- * property any configuration file needs.
+ * A whole document in memory, the blob, is how every reader reads, and
+ * the one way most callers need: configuration files are kilobytes, and
+ * a whole input gives zero-copy string slices and exact locations.
+ *
+ * A feed is the other way (2.4, D-173): the library pulls the bytes in
+ * pieces, for a device without room for the whole file at once, where
+ * the peak and not the steady footprint is what counts (D-61). A codec
+ * with a reader of its own for a feed reads through a window of
+ * CF_STREAM_WINDOW bytes; one without is given the whole input, gathered
+ * first, so cf_codec_decode_stream works with every codec.
  * ------------------------------------------------------------------ */
 
 typedef struct cf_blob {
@@ -48,6 +52,42 @@ typedef struct cf_blob {
 
 /* Guarantee: nothrow. */
 CF_API void cf_blob_mem(cf_blob* b, const char* p, size_t n, const char* name);
+
+/* Bytes in pieces, pulled by the library (2.4, D-173). `size` is
+   sizeof(cf_feed) where the feed was filled (D-51). `read` puts up to
+   `cap` bytes in `buf` and returns how many: 0 at the end of the input,
+   (size_t)-1 with `err` set when it fails, never more than `cap`. `name`
+   is shown in locations, as a blob's is. */
+typedef struct cf_feed {
+    size_t size;
+    size_t (*read)(void* ctx, char* buf, size_t cap, cf_error* err);
+    void*       ctx;
+    const char* name;
+} cf_feed;
+
+/* A feed over memory, with where it has got to: the caller's, so a feed
+   needs no allocation. */
+typedef struct cf_feed_memory {
+    cf_feed     feed;
+    const char* p; /* the bytes not yet read */
+    size_t      n;
+} cf_feed_memory;
+
+/* A feed over `n` bytes in memory, which must outlive it, for tests and
+   for input already in memory that a streaming reader is to read as it
+   would a file. It reads its bytes once. Returns &m->feed, or NULL for a
+   NULL `m`.
+   Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n,
+                                           const char* name);
+
+/* A feed over an open file: `file` is a FILE* opened for reading, passed
+   as void* so that this header needs no <stdio.h> (as cf_platform_fopen
+   returns one). The caller opens and closes it; the feed reads it from
+   where it stands. In a build with no stdio the first read fails with
+   CF_E_CAPABILITY.
+   Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 4) void cf_feed_file(cf_feed* f, void* file, const char* name);
 
 /* How many bytes a reader skips at the start of a document: 3 when it
    begins with a UTF-8 byte order mark (EF BB BF), else 0. A mark is not
@@ -307,6 +347,14 @@ typedef struct cf_codec {
     cf_bool (*decode_self)(const struct cf_codec* self, const cf_blob* in,
                            const cf_doc_sink* out, cf_error* err);
     const void* data;
+
+    /* (2.4, D-173) Reading a feed in pieces, through a window of
+       CF_STREAM_WINDOW bytes: taken by cf_codec_decode_stream when `size`
+       reaches it and it is not NULL. A codec without it is given the
+       whole input, gathered first. Every construction site sets it, NULL
+       when the codec has none. */
+    cf_bool (*decode_stream)(const struct cf_codec* self, cf_feed* in,
+                             const cf_doc_sink* out, cf_error* err);
 } cf_codec;
 
 /* The most encoder state cf_emit can hold, on its own frame. It follows
@@ -352,6 +400,70 @@ CF_API const cf_codec* cf_codec_among(const cf_codec* const* list, size_t n,
    the refusal. */
 CF_NODISCARD CF_API cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in,
                                             const cf_doc_sink* out, cf_error* err);
+
+/* Reads `in` through `c` in pieces (2.4, D-173): the codec's
+   decode_stream when its size reaches that member and it is set; else
+   the whole input is gathered in the sink's workspace (reserve_work) and
+   read by cf_codec_decode, with its refusals and its check for UTF-8. A
+   sink with no reserve_work is refused with CF_E_CAPABILITY, as is a feed
+   without its size or its read. A failing read's `err` is returned as it
+   set it.
+   Guarantee: basic. `out` may have been given the events before the
+   refusal; the feed has been read up to the failure. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream(
+    const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
+
+#if CF_INTERNAL_API
+/* The read window (2.4, D-173): a streaming reader's bounded view of a
+   feed, over a buffer of `cap` bytes the reader supplies (CF_STREAM_WINDOW
+   is the size a reader asks for). peek fills it from the feed; take moves
+   past bytes; a mark is a place to come back to while its bytes are still
+   held, which they are while what was taken since and what was looked at
+   ahead fit in the buffer together. Lines end at LF and columns count
+   bytes, as cf_text_place has them, so a place is the one the same input
+   read whole has. The members are the window's own. */
+typedef struct cfi_window {
+    cf_feed*  feed;
+    cf_error* err;
+    char*     buf;
+    size_t    cap;
+    size_t    pos;        /* the first byte not taken, in buf */
+    size_t    end;        /* the bytes in buf */
+    size_t    checked;    /* of those, the ones known to be UTF-8 */
+    size_t    base;       /* the feed's offset of buf[0] */
+    cf_u32    line;       /* the line of buf[pos] */
+    size_t    line_start; /* the feed's offset where it starts */
+    cf_u32    base_line;  /* the same two for buf[0] */
+    size_t    base_line_start;
+    cf_bool   utf8; /* checking every byte (cfi_window_utf8) */
+    cf_bool   eof;
+    cf_bool   failed;
+} cfi_window;
+
+CF_API void cfi_window_open(cfi_window* w, cf_feed* feed, char* buf, size_t cap,
+                            cf_error* err);
+/* From here on, a byte the feed gives that is not UTF-8 fails the window
+   with cf_encoding_check's message and place; a sequence cut between two
+   reads is held until the next completes it. Called before the first
+   peek. */
+CF_API void cfi_window_utf8(cfi_window* w);
+/* At least `want` bytes at *p when the feed has them and the buffer holds
+   them, else as many as it has: fewer means the end of the input, a
+   failure (cfi_window_failed), or more than the window holds. */
+CF_API size_t cfi_window_peek(cfi_window* w, const char** p, size_t want);
+/* Past n bytes of the last peek's. */
+CF_API void   cfi_window_take(cfi_window* w, size_t n);
+CF_API size_t cfi_window_mark(const cfi_window* w);
+/* Back to a mark; CF_FALSE, and nothing moved, when its bytes are gone. */
+CF_NODISCARD CF_API cf_bool cfi_window_rewind(cfi_window* w, size_t mark);
+/* Whether a read failed or a byte was refused; `err` says which. */
+CF_NODISCARD CF_API cf_bool cfi_window_failed(const cfi_window* w);
+/* The line and column, from 1, of the next byte. */
+CF_API void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col);
+/* The refusal of a value or a look-back longer than the window, at the
+   next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE. */
+CF_NODISCARD CF_API cf_bool cfi_window_too_long(cfi_window* w);
+#endif /* CF_INTERNAL_API */
 
 /* Whether `c` reads: CF_CODEC_READ and a decoder of either kind. (1.5)
    Guarantee: strong. A pure check; it changes nothing. */

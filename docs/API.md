@@ -106,7 +106,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 35
+- [`cf_serialize.h`](#cf_serializeh) - 47
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 39
 - [`cf_text.h`](#cf_texth) - 25
@@ -5204,12 +5204,16 @@ CI so that extracting this layer later stays a directory move.
 
 ### Bytes in
 
-A whole document in memory rather than a streaming reader.
-Configuration files are kilobytes; a streaming parser would be twice
-the code, would need its own pushback buffer, and would give up both
-zero-copy string slices and trivially exact locations. The one thing
-streaming buys - bounded memory over a huge document - is not a
-property any configuration file needs.
+A whole document in memory, the blob, is how every reader reads, and
+the one way most callers need: configuration files are kilobytes, and
+a whole input gives zero-copy string slices and exact locations.
+
+A feed is the other way (2.4, D-173): the library pulls the bytes in
+pieces, for a device without room for the whole file at once, where
+the peak and not the steady footprint is what counts (D-61). A codec
+with a reader of its own for a feed reads through a window of
+CF_STREAM_WINDOW bytes; one without is given the whole input, gathered
+first, so cf_codec_decode_stream works with every codec.
 
 ```c
 CF_API void cf_blob_mem(cf_blob* b, const char* p, size_t n, const char* name);
@@ -5220,10 +5224,39 @@ Implementation: [`cf_blob_mem` (lib/serialize/src/blob.c)](https://github.com/de
 Guarantee: nothrow.
 
 ```c
+CF_EXPERIMENTAL(2, 4) cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n, const char* name);
+```
+
+Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_feed_mem` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L47).
+
+A feed over `n` bytes in memory, which must outlive it, for tests and
+for input already in memory that a streaming reader is to read as it
+would a file. It reads its bytes once. Returns &m->feed, or NULL for a
+NULL `m`.
+Guarantee: nothrow.
+
+```c
+CF_EXPERIMENTAL(2, 4) void cf_feed_file(cf_feed* f, void* file, const char* name);
+```
+
+Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_feed_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L88).
+
+A feed over an open file: `file` is a FILE* opened for reading, passed
+as void* so that this header needs no &lt;stdio.h> (as cf_platform_fopen
+returns one). The caller opens and closes it; the feed reads it from
+where it stands. In a build with no stdio the first read fails with
+CF_E_CAPABILITY.
+Guarantee: nothrow.
+
+```c
 CF_API size_t cf_blob_skip_bom(const cf_blob* b);
 ```
 
-Implementation: [`cf_blob_skip_bom` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L30).
+Implementation: [`cf_blob_skip_bom` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L98).
 
 How many bytes a reader skips at the start of a document: 3 when it
 begins with a UTF-8 byte order mark (EF BB BF), else 0. A mark is not
@@ -5234,7 +5267,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_text_is_utf8(const char* p, size_t n);
 ```
 
-Implementation: [`cf_text_is_utf8` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L38).
+Implementation: [`cf_text_is_utf8` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L106).
 
 Whether n bytes are UTF-8 as RFC 3629 has it: no overlong form, no
 surrogate (U+D800 to U+DFFF), nothing past U+10FFFF, no sequence cut
@@ -5245,7 +5278,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_NODISCARD CF_API cf_bool cf_blob_file(cf_blob* b, cf_arena* ar, const char* path, cf_error* err);
 ```
 
-Implementation: [`cf_blob_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L59).
+Implementation: [`cf_blob_file` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L127).
 
 Reads a whole file into the arena. CF_E_SOURCE when it cannot be
 opened or read; the caller decides whether that is fatal.
@@ -5256,7 +5289,7 @@ valid; nothing leaks.
 CF_API cf_arena* cf_blob_arena(cf_arena* ar);
 ```
 
-Implementation: [`cf_blob_arena` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L42).
+Implementation: [`cf_blob_arena` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L110).
 
 Where a file's bytes go for one reading (D-61): an arena of their own,
 from `ar`'s allocator, so that they are gone once the reader is done -
@@ -5269,7 +5302,7 @@ Guarantee: strong. NULL when there is no room; `ar` is as it was.
 CF_API void cf_blob_arena_done(cf_arena* bytes, cf_arena* ar);
 ```
 
-Implementation: [`cf_blob_arena_done` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L51).
+Implementation: [`cf_blob_arena_done` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L119).
 
 Guarantee: nothrow.
 
@@ -5283,7 +5316,7 @@ by rendering once into nothing.
 CF_API void cf_sink_init(cf_sink* s, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L158).
+Implementation: [`cf_sink_init` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L226).
 
 Guarantee: nothrow.
 
@@ -5291,7 +5324,7 @@ Guarantee: nothrow.
 CF_API void cf_sink_write(cf_sink* s, const char* p, size_t n);
 ```
 
-Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L164).
+Implementation: [`cf_sink_write` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L232).
 
 Guarantee: basic. The sink stays valid; past its room the text is cut and the length
 still counts.
@@ -5300,7 +5333,7 @@ still counts.
 CF_API void cf_sink_putc(cf_sink* s, char c);
 ```
 
-Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L176).
+Implementation: [`cf_sink_putc` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L244).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -5308,7 +5341,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_puts(cf_sink* s, const char* z);
 ```
 
-Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L183).
+Implementation: [`cf_sink_puts` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L251).
 
 Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
 
@@ -5316,7 +5349,7 @@ Guarantee: basic. As cf_sink_write; a NULL `z` writes nothing.
 CF_API void cf_sink_fmt(cf_sink* s, const char* fmt, ...);
 ```
 
-Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L189).
+Implementation: [`cf_sink_fmt` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L257).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -5324,7 +5357,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_terminate(cf_sink* s);
 ```
 
-Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L209).
+Implementation: [`cf_sink_terminate` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L277).
 
 Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a NUL.
 
@@ -5332,7 +5365,7 @@ Guarantee: basic. As cf_sink_write; the text is cut at the room and ends with a 
 CF_NODISCARD CF_API cf_bool cf_sink_overflowed(const cf_sink* s);
 ```
 
-Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L215).
+Implementation: [`cf_sink_overflowed` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L283).
 
 Guarantee: strong. A query; it changes nothing.
 
@@ -5340,7 +5373,7 @@ Guarantee: strong. A query; it changes nothing.
 CF_API void cf_sink_json_string(cf_sink* out, const char* p, size_t n);
 ```
 
-Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L257).
+Implementation: [`cf_sink_json_string` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L325).
 
 JSON, written by hand where a document is not the key space's (a
 report, a diff): text as a JSON string, escaped; a value as JSON.
@@ -5350,7 +5383,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API void cf_sink_json_value(cf_sink* out, const cf_value* v);
 ```
 
-Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L284).
+Implementation: [`cf_sink_json_value` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L352).
 
 Guarantee: basic. As cf_sink_write.
 
@@ -5360,7 +5393,7 @@ Guarantee: basic. As cf_sink_write.
 CF_API size_t cf_loc_text(const cf_loc* at, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L310).
+Implementation: [`cf_loc_text` (lib/serialize/src/blob.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/blob.c#L378).
 
 "app.toml:14:3", or just the file when there is no position.
 Guarantee: nothrow. Cut to `cap`; the return is the full length.
@@ -5384,7 +5417,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L424).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L502).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -5395,7 +5428,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L433).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L511).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -5451,6 +5484,109 @@ Guarantee: basic. `in` is not changed; `out` may have been given the events befo
 the refusal.
 
 ```c
+CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_codec_decode_stream( const cf_codec* c, cf_feed* in, const cf_doc_sink* out, cf_error* err);
+```
+
+Experimental since 2.4: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_codec_decode_stream` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L310).
+
+Reads `in` through `c` in pieces (2.4, D-173): the codec's
+decode_stream when its size reaches that member and it is set; else
+the whole input is gathered in the sink's workspace (reserve_work) and
+read by cf_codec_decode, with its refusals and its check for UTF-8. A
+sink with no reserve_work is refused with CF_E_CAPABILITY, as is a feed
+without its size or its read. A failing read's `err` is returned as it
+set it.
+Guarantee: basic. `out` may have been given the events before the
+refusal; the feed has been read up to the failure.
+
+```c
+CF_API void cfi_window_open(cfi_window* w, cf_feed* feed, char* buf, size_t cap, cf_error* err);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_open` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L125).
+
+```c
+CF_API void cfi_window_utf8(cfi_window* w);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_utf8` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L143).
+
+From here on, a byte the feed gives that is not UTF-8 fails the window
+with cf_encoding_check's message and place; a sequence cut between two
+reads is held until the next completes it. Called before the first
+peek.
+
+```c
+CF_API size_t cfi_window_peek(cfi_window* w, const char** p, size_t want);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_peek` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L179).
+
+At least `want` bytes at *p when the feed has them and the buffer holds
+them, else as many as it has: fewer means the end of the input, a
+failure (cfi_window_failed), or more than the window holds.
+
+```c
+CF_API void cfi_window_take(cfi_window* w, size_t n);
+CF_API size_t cfi_window_mark(const cfi_window* w);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_take` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L214), [`cfi_window_mark` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L229).
+
+Past n bytes of the last peek's.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_window_rewind(cfi_window* w, size_t mark);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_rewind` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L233).
+
+Back to a mark; CF_FALSE, and nothing moved, when its bytes are gone.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_window_failed(const cfi_window* w);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_failed` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L249).
+
+Whether a read failed or a byte was refused; `err` says which.
+
+```c
+CF_API void cfi_window_place(const cfi_window* w, cf_u32* line, cf_u32* col);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_place` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L253).
+
+The line and column, from 1, of the next byte.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_window_too_long(cfi_window* w);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_window_too_long` (lib/serialize/src/window.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/window.c#L258).
+
+The refusal of a value or a look-back longer than the window, at the
+next byte (its first), with CF_REASON_BUDGET. Returns CF_FALSE.
+
+```c
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
 ```
 
@@ -5463,7 +5599,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L339).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L417).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -5473,7 +5609,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L397).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L475).
 
 Guarantee: nothrow.
 
@@ -5483,7 +5619,7 @@ CF_EXPERIMENTAL(2, 1) const char* cf_format_at(size_t i);
 
 Experimental since 2.1: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L354).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L432).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -5495,7 +5631,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L363).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L441).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
@@ -5507,7 +5643,7 @@ Guarantee: strong. `holds` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L381).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L459).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,

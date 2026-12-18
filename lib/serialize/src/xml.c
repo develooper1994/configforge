@@ -748,6 +748,7 @@ const cf_codec cf_codec_xml = {sizeof(cf_codec),
                                NULL,
                                0,
                                NULL,
+                               NULL,
                                NULL};
 
 #endif /* CF_WITH_XML */

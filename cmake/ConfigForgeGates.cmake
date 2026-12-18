@@ -47,7 +47,13 @@ function(configforge_add_gates tgt)
   foreach(f ${CF_FEATURES})
     list(APPEND options "-DO_${f}=$<BOOL:${CF_WITH_${f}}>")
   endforeach()
-  foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH)
+  foreach(
+    lim
+    CF_KEY_MAX
+    CF_MESSAGE_MAX
+    CF_PATH_MAX
+    CF_MAX_DEPTH
+    CF_STREAM_WINDOW)
     list(APPEND options "-DL_${lim}=${${lim}}")
   endforeach()
   if(CF_WITH_YAML)

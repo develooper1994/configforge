@@ -39,6 +39,7 @@
 #define CF_MESSAGE_MAX @CF_MESSAGE_MAX@
 #define CF_PATH_MAX    @CF_PATH_MAX@
 #define CF_MAX_DEPTH   @CF_MAX_DEPTH@
+#define CF_STREAM_WINDOW @CF_STREAM_WINDOW@
 #define CF_BUILD_PROFILE "@CF_OPT_PROFILE@"
 
 /* Whether this build refuses the dynamic sizing modes (D-175). */

@@ -1594,6 +1594,7 @@ const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 yaml_encoder,
                                 sizeof(yaml_enc),
                                 NULL,
+                                NULL,
                                 NULL};
 
 #else /* !CF_WITH_EMIT: read only */
@@ -1605,6 +1606,7 @@ const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 yaml_decode,
                                 NULL,
                                 0,
+                                NULL,
                                 NULL,
                                 NULL};
 

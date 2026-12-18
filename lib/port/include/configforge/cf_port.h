@@ -90,6 +90,9 @@ extern "C" {
 #if CF_MAX_DEPTH < 4 || CF_MAX_DEPTH > 1024
 #error "CF_MAX_DEPTH must be between 4 and 1024"
 #endif
+#if CF_STREAM_WINDOW < 256 || CF_STREAM_WINDOW > 1048576
+#error "CF_STREAM_WINDOW must be between 256 and 1048576"
+#endif
 
 /* ------------------------------------------------------------------ *
  * 64-bit integer

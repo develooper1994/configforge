@@ -27,6 +27,74 @@ void cf_blob_mem(cf_blob* b, const char* p, size_t n, const char* name) {
     b->name = (name != NULL) ? name : "<memory>";
 }
 
+/* ------------------------------------------------------------------ *
+ * Feeds (D-173)
+ * ------------------------------------------------------------------ */
+
+static size_t feed_mem_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    cf_feed_memory* m = (cf_feed_memory*)ctx;
+    size_t          k = (m->n < cap) ? m->n : cap;
+
+    (void)err;
+    if (k > 0) {
+        memcpy(buf, m->p, k);
+        m->p += k;
+        m->n -= k;
+    }
+    return k;
+}
+
+cf_feed* cf_feed_mem(cf_feed_memory* m, const char* p, size_t n, const char* name) {
+    if (m == NULL) {
+        return NULL;
+    }
+    m->feed.size = sizeof m->feed;
+    m->feed.read = feed_mem_read;
+    m->feed.ctx  = m;
+    m->feed.name = (name != NULL) ? name : "<memory>";
+    m->p         = (p != NULL) ? p : "";
+    m->n         = (p != NULL) ? n : 0;
+    return &m->feed;
+}
+
+#ifndef CF_NO_STDIO
+static size_t feed_file_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    FILE*  f = (FILE*)ctx;
+    size_t got;
+
+    if (f == NULL) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "the feed has no file");
+        return (size_t)-1;
+    }
+    got = fread(buf, 1, cap, f);
+    if (got == 0 && ferror(f)) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                           "error while reading the feed");
+        return (size_t)-1;
+    }
+    return got;
+}
+#else
+static size_t feed_file_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    (void)ctx;
+    (void)buf;
+    (void)cap;
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                       "this build has no files to read");
+    return (size_t)-1;
+}
+#endif
+
+void cf_feed_file(cf_feed* f, void* file, const char* name) {
+    if (f == NULL) {
+        return;
+    }
+    f->size = sizeof *f;
+    f->read = feed_file_read;
+    f->ctx  = file;
+    f->name = (name != NULL) ? name : "<file>";
+}
+
 size_t cf_blob_skip_bom(const cf_blob* b) {
     if (b != NULL && b->n >= 3 && (unsigned char)b->p[0] == 0xEFu &&
         (unsigned char)b->p[1] == 0xBBu && (unsigned char)b->p[2] == 0xBFu) {

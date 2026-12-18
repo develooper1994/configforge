@@ -1563,12 +1563,13 @@
 - #define CF_WITH_EMIT 81
 - #define CF_WITH_IMAGE 84
 - #define CF_WITH_REPORT 87
-- #define CF_KEY_MAX 112
-- #define CF_MESSAGE_MAX 115
-- #define CF_PATH_MAX 118
-- #define CF_MAX_DEPTH 121
-- #define CF_FIXED_LIMITS 124
-- #define CF_BUILD_PROFILE 127
+- #define CF_KEY_MAX 115
+- #define CF_MESSAGE_MAX 118
+- #define CF_PATH_MAX 121
+- #define CF_MAX_DEPTH 124
+- #define CF_STREAM_WINDOW 127
+- #define CF_FIXED_LIMITS 130
+- #define CF_BUILD_PROFILE 133
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -1582,84 +1583,84 @@
 - #define CF_HAVE_C11 47
 - #define CF_C11_WARN_OFF_ 55
 - #define CF_C11_WARN_OFF_ 57
-- typedef cf_i64 106
-- typedef cf_u64 107
-- typedef cf_i32 108
-- typedef cf_u32 109
-- typedef cf_u16 110
-- typedef cf_u8 111
-- typedef cf_i64 113
-- typedef cf_u64 114
-- typedef cf_i32 115
-- typedef cf_u32 116
-- typedef cf_u16 117
-- typedef cf_u8 118
-- typedef cf_i32 134
-- typedef cf_u32 135
-- typedef cf_u16 136
-- typedef cf_u8 137
-- #define CF_U64_MAX 145
-- #define CF_I64_MAX 146
-- #define CF_I64_MIN 147
-- typedef cf_bool 156
-- #define CF_TRUE 157
-- #define CF_FALSE 158
-- #define CF_GNUC 172
-- #define CF_GNUC_MINOR 173
+- typedef cf_i64 109
+- typedef cf_u64 110
+- typedef cf_i32 111
+- typedef cf_u32 112
+- typedef cf_u16 113
+- typedef cf_u8 114
+- typedef cf_i64 116
+- typedef cf_u64 117
+- typedef cf_i32 118
+- typedef cf_u32 119
+- typedef cf_u16 120
+- typedef cf_u8 121
+- typedef cf_i32 137
+- typedef cf_u32 138
+- typedef cf_u16 139
+- typedef cf_u8 140
+- #define CF_U64_MAX 148
+- #define CF_I64_MAX 149
+- #define CF_I64_MIN 150
+- typedef cf_bool 159
+- #define CF_TRUE 160
+- #define CF_FALSE 161
 - #define CF_GNUC 175
 - #define CF_GNUC_MINOR 176
-- #define CF_INLINE 184
-- #define CF_INLINE 186
-- #define CF_INLINE 188
-- #define CF_INLINE 190
-- #define CF_NODISCARD 209
-- #define CF_NODISCARD 211
-- #define CF_API 233
-- #define CF_API 235
+- #define CF_GNUC 178
+- #define CF_GNUC_MINOR 179
+- #define CF_INLINE 187
+- #define CF_INLINE 189
+- #define CF_INLINE 191
+- #define CF_INLINE 193
+- #define CF_NODISCARD 212
+- #define CF_NODISCARD 214
+- #define CF_API 236
 - #define CF_API 238
-- #define CF_API 240
+- #define CF_API 241
 - #define CF_API 243
-- #define CF_INTERNAL_API 253
-- #define CF_EXPERIMENTAL 260
-- #define CF_STATIC_ASSERT 270
-- #define CF_SA_CAT2 272
-- #define CF_SA_CAT 273
-- #define CF_STATIC_ASSERT 274
-- #define CF_PRINTFLIKE 283
-- #define CF_UNUSED_RESULT 284
-- #define CF_LIKELY 285
-- #define CF_UNLIKELY 286
-- #define CF_NOINLINE 289
-- #define CF_PRINTFLIKE 291
-- #define CF_UNUSED_RESULT 292
-- #define CF_LIKELY 293
-- #define CF_UNLIKELY 294
-- #define CF_NOINLINE 295
-- #define CF_ANALYZER_COUNTED 307
-- #define CF_ANALYZER_FILLED 308
+- #define CF_API 246
+- #define CF_INTERNAL_API 256
+- #define CF_EXPERIMENTAL 263
+- #define CF_STATIC_ASSERT 273
+- #define CF_SA_CAT2 275
+- #define CF_SA_CAT 276
+- #define CF_STATIC_ASSERT 277
+- #define CF_PRINTFLIKE 286
+- #define CF_UNUSED_RESULT 287
+- #define CF_LIKELY 288
+- #define CF_UNLIKELY 289
+- #define CF_NOINLINE 292
+- #define CF_PRINTFLIKE 294
+- #define CF_UNUSED_RESULT 295
+- #define CF_LIKELY 296
+- #define CF_UNLIKELY 297
+- #define CF_NOINLINE 298
 - #define CF_ANALYZER_COUNTED 310
 - #define CF_ANALYZER_FILLED 311
-- #define CF_ATOMIC_KIND 324
-- #define CF_ATOMIC_GCC_ATOMIC 327
-- #define CF_ATOMIC_KIND 328
-- #define CF_ATOMIC_GCC_SYNC 331
-- #define CF_ATOMIC_KIND 332
-- #define CF_ATOMIC_WIN32 334
+- #define CF_ANALYZER_COUNTED 313
+- #define CF_ANALYZER_FILLED 314
+- #define CF_ATOMIC_KIND 327
+- #define CF_ATOMIC_GCC_ATOMIC 330
+- #define CF_ATOMIC_KIND 331
+- #define CF_ATOMIC_GCC_SYNC 334
 - #define CF_ATOMIC_KIND 335
-- #define CF_ATOMIC_C11 339
-- #define CF_ATOMIC_KIND 340
-- #define CF_ATOMIC_NONE 342
+- #define CF_ATOMIC_WIN32 337
+- #define CF_ATOMIC_KIND 338
+- #define CF_ATOMIC_C11 342
 - #define CF_ATOMIC_KIND 343
-- struct cf_refcount 352-354
-- cf_is_digit 376-378
-- cf_is_upper 379-381
-- cf_is_lower 382-384
-- cf_is_alpha 385-387
-- cf_is_alnum 388-390
-- cf_is_space 391-394
-- cf_to_lower 395-397
-- cf_to_upper 398-400
-- #define CF_I64_DIGITS 413
+- #define CF_ATOMIC_NONE 345
+- #define CF_ATOMIC_KIND 346
+- struct cf_refcount 355-357
+- cf_is_digit 379-381
+- cf_is_upper 382-384
+- cf_is_lower 385-387
+- cf_is_alpha 388-390
+- cf_is_alnum 391-393
+- cf_is_space 394-397
+- cf_to_lower 398-400
+- cf_to_upper 401-403
+- #define CF_I64_DIGITS 416
 `lib/port/src/port.c`
 - cf_ref_init 23-25
 - cf_ref_inc 27-41
@@ -1680,24 +1681,27 @@
 - cf_port_description 355-365
 `lib/serialize/include/configforge/cf_serialize.h`
 - #define CONFIGFORGE_CF_SERIALIZE_H 21
-- struct cf_blob 43-47
-- struct cf_sink 89-93
-- struct cf_doc_sink 146-179
-- typedef cfi_toml_observer 186
-- typedef cfi_toml_position_fn 187
-- struct cf_codec 286-310
-- #define CF_ENCODER_STATE_MAX 316
-- struct cf_encoder_head 324-326
-- typedef cfi_compose_leaf_fn 369
-- struct cf_tlv_tag 479-495
-- struct cf_tlv_layout 500-513
-- #define CF_TLV_LAYOUT_INIT 515
-- #define cf_tlv_codec 534
-- struct cf_compose 538-547
-- #define CF_COMPOSE_INIT 549
-- #define cf_codec_compose 561
-- enum cf_detect_how 580-586
-- struct cf_detect 591-595
+- struct cf_blob 47-51
+- struct cf_feed 61-66
+- struct cf_feed_memory 70-74
+- struct cf_sink 129-133
+- struct cf_doc_sink 186-219
+- typedef cfi_toml_observer 226
+- typedef cfi_toml_position_fn 227
+- struct cf_codec 326-358
+- #define CF_ENCODER_STATE_MAX 364
+- struct cf_encoder_head 372-374
+- struct cfi_window 425-441
+- typedef cfi_compose_leaf_fn 481
+- struct cf_tlv_tag 591-607
+- struct cf_tlv_layout 612-625
+- #define CF_TLV_LAYOUT_INIT 627
+- #define cf_tlv_codec 646
+- struct cf_compose 650-659
+- #define CF_COMPOSE_INIT 661
+- #define cf_codec_compose 673
+- enum cf_detect_how 692-698
+- struct cf_detect 703-707
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1712,23 +1716,28 @@
 - struct cf_yp_events 47-57
 `lib/serialize/src/blob.c`
 - cf_blob_mem 21-28
-- cf_blob_skip_bom 30-36
-- cf_text_is_utf8 38-40
-- cf_blob_arena 42-47
-- cf_blob_arena_done 51-55
-- cf_blob_file 59-141
-- cf_blob_file 145-150
-- cf_sink_init 158-162
-- cf_sink_write 164-174
-- cf_sink_putc 176-181
-- cf_sink_puts 183-187
-- cf_sink_fmt 189-207
-- cf_sink_terminate 209-213
-- cf_sink_overflowed 215-217
-- json_escape_byte 222-255
-- cf_sink_json_string 257-282
-- cf_sink_json_value 284-304
-- cf_loc_text 310-321
+- feed_mem_read 34-45
+- cf_feed_mem 47-58
+- feed_file_read 61-76
+- feed_file_read 78-85
+- cf_feed_file 88-96
+- cf_blob_skip_bom 98-104
+- cf_text_is_utf8 106-108
+- cf_blob_arena 110-115
+- cf_blob_arena_done 119-123
+- cf_blob_file 127-209
+- cf_blob_file 213-218
+- cf_sink_init 226-230
+- cf_sink_write 232-242
+- cf_sink_putc 244-249
+- cf_sink_puts 251-255
+- cf_sink_fmt 257-275
+- cf_sink_terminate 277-281
+- cf_sink_overflowed 283-285
+- json_escape_byte 290-323
+- cf_sink_json_string 325-350
+- cf_sink_json_value 352-372
+- cf_loc_text 378-389
 `lib/serialize/src/cbor.c`
 - struct cbor_scan 39-48
 - struct cbor_head 53-60
@@ -1786,15 +1795,17 @@
 - cf_codec_can_read 257-262
 - cfi_codec_decode_raw 264-277
 - cf_codec_decode 279-290
-- struct cf_format_info 300-307
-- cf_format_of_path 339-352
-- cf_format_at 354-361
-- cf_format_holds 363-379
-- cf_format_limits 381-395
-- cf_format_option 397-409
-- sink_has_work 415-422
-- cf_sink_key_limit 424-431
-- cf_sink_grow 433-458
+- codec_has_stream 297-302
+- cf_codec_decode_stream 310-367
+- struct cf_format_info 377-384
+- cf_format_of_path 416-429
+- cf_format_at 431-438
+- cf_format_holds 440-456
+- cf_format_limits 458-472
+- cf_format_option 474-486
+- sink_has_work 492-499
+- cf_sink_key_limit 501-508
+- cf_sink_grow 510-535
 `lib/serialize/src/compose.c`
 - struct compose_frame 18-21
 - compose_table 25-29
@@ -2042,6 +2053,21 @@
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
+`lib/serialize/src/window.c`
+- utf8_len 31-45
+- utf8_could_finish 50-68
+- window_place_of 71-84
+- window_check 89-119
+- cfi_window_open 125-141
+- cfi_window_utf8 143-145
+- window_make_room 150-177
+- cfi_window_peek 179-212
+- cfi_window_take 214-227
+- cfi_window_mark 229-231
+- cfi_window_rewind 233-247
+- cfi_window_failed 249-251
+- cfi_window_place 253-256
+- cfi_window_too_long 258-268
 `lib/serialize/src/xml.c`
 - struct xml_name 69-74
 - struct xml_slot 84-88

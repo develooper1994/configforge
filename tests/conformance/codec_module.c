@@ -32,6 +32,7 @@ static const cf_codec json_codec = {sizeof(cf_codec),
                                     NULL,
                                     0,
                                     NULL,
+                                    NULL,
                                     NULL};
 
 CONFORM_EXPORT extern const cf_codec* const conform_json;

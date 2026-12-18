@@ -2433,6 +2433,7 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 toml_encoder,
                                 sizeof(toml_enc),
                                 NULL,
+                                NULL,
                                 NULL};
 
 #else /* !CF_WITH_EMIT: read only */
@@ -2444,6 +2445,7 @@ const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 toml_decode,
                                 NULL,
                                 0,
+                                NULL,
                                 NULL,
                                 NULL};
 

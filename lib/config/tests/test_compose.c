@@ -146,6 +146,7 @@ static const cf_codec braces = {sizeof(cf_codec),
                                 NULL,
                                 0,
                                 NULL,
+                                NULL,
                                 NULL};
 
 static cf_bool braces_repair(void* ctx, const cf_blob* in, cf_blob* out,
