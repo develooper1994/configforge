@@ -105,6 +105,28 @@ YAML's aliases are bounded on their own, in `yaml.c`, so that a document of alia
 
 <!-- limits:4:end -->
 
+### An application's document limits
+
+`cf_builder_document_limits(b, depth, bytes)` lets each builder set lower
+ceilings before it creates a configuration. For example, a service that
+only accepts shallow settings can choose 8 levels (including the root)
+and a 256 KiB key/value budget:
+
+```c
+if (!cf_builder_document_limits(b, 8, 256u * 1024u)) {
+    /* The builder is missing or this build's depth ceiling is below 8. */
+}
+```
+
+Either argument can be 0 to keep the corresponding default. The byte
+ceiling is applied per flattened document, never in place of a smaller
+D-82 budget; it is not a limit on total process memory or bytes read. The
+depth ceiling cannot exceed `CF_MAX_DEPTH` and does not enlarge any
+reader's limits or stack. These controls do not change the limit for
+keys or individual values: use [the sizing modes](#what-this-page-is)
+for those, and a caller-owned fixed arena for an actual allocation limit.
+Application limits can also tighten a fixed-limits build.
+
 ## The largest document
 
 <!-- limits:5:begin -->

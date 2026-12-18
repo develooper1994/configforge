@@ -38,6 +38,7 @@ cf_builder_define
 cf_builder_digest_key
 cf_builder_dir
 cf_builder_document
+cf_builder_document_limits
 cf_builder_dotenv
 cf_builder_env
 cf_builder_env_document
