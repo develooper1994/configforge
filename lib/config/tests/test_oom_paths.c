@@ -560,6 +560,51 @@ static void test_live_commit(void) {
     (void)cf_oom_sweep("a live commit", try_live_commit, NULL);
 }
 
+/* cf_live_reader_open (Y-11): the reader is the one allocation, from the
+   live's allocator; the live is made with the sweep paused. */
+static int try_live_reader(void* ctx, const cf_allocator* a, cf_u64* digest,
+                           cf_error* err) {
+    cf_live_options  o;
+    cf_live*         live;
+    cf_live_reader*  r;
+    const cf_config* c;
+    int              rc;
+
+    (void)ctx;
+    *digest = 0;
+    cf_oom_pause(a);
+    strcpy(g_target, "old");
+    cf_live_options_init(&o);
+    o.mode       = CF_LIVE_MANUAL;
+    o.build      = live_build;
+    g_live_alloc = *a;
+    o.build_user = &g_live_alloc;
+    o.allocator  = a;
+    live         = cf_live_open_with(&o, err);
+    cf_oom_resume(a);
+    if (live == NULL) {
+        check(0, "the live the reader reads opens");
+        return CF_OOM_BAD;
+    }
+    r = cf_live_reader_open(live, err);
+    if (r == NULL) {
+        rc = CF_OOM_FAILED;
+    } else {
+        c = cf_live_reader_get(r);
+        check(c != NULL && cf_live_reader_generation(r) == 1,
+              "a reader that opened serves");
+        *digest = c != NULL ? cf_digest(c) : 0;
+        cf_live_reader_close(r);
+        rc = CF_OOM_DONE;
+    }
+    cf_live_close(live);
+    return rc;
+}
+
+static void test_live_reader(void) {
+    (void)cf_oom_sweep("a live reader", try_live_reader, NULL);
+}
+
 /* ---------------------------------------------------------------- *
  * Write: every format the build has
  * ---------------------------------------------------------------- */
@@ -820,6 +865,7 @@ int main(void) {
 #endif
     test_live_open();
     test_live_commit();
+    test_live_reader();
 #if CF_WITH_EMIT
     test_emit();
 #endif

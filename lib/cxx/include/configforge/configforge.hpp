@@ -1561,6 +1561,8 @@ class Watcher {
  * and the check any callable with cf_live_check_fn's arguments.
  * ------------------------------------------------------------------ */
 
+class LiveReader;
+
 class Live {
   public:
     Live(cf_live_mode mode, cf_live_build_fn build, void* user = 0,
@@ -1655,6 +1657,11 @@ class Live {
         return cf_live_generation(l_);
     }
 
+#if CF_CPP11
+    /* A worker's reader (cf_live_reader, 2.7): see LiveReader. */
+    LiveReader reader();
+#endif
+
     /* What a health page says (cf_live_status); any thread. */
     cf_live_status status() const {
         cf_live_status s;
@@ -1689,6 +1696,7 @@ class Live {
     }
 
   private:
+    friend class LiveReader;
 #if !CF_CPP11
     Live(const Live&);
     Live& operator=(const Live&);
@@ -1731,6 +1739,65 @@ class Live {
     Fns* fn_;
 #endif
 };
+
+/* A worker's handle on a Live (cf_live_reader, 2.7, D-193): it caches
+   the snapshot it was last given, so that get() writes no shared memory
+   while nothing was swapped. One thread uses a reader at a time; give
+   each worker its own, and destroy it before the Live. get() returns
+   the snapshot borrowed: valid until the next get(), release() or the
+   reader's end, and not to be freed (there is no non-owning Config, so
+   it is the C pointer, read with the C functions or Config's own). */
+class LiveReader {
+  public:
+    explicit LiveReader(Live& live)
+        : err_(), r_(cf_live_reader_open(live.l_, err_.raw())) {
+    }
+#if CF_CPP11
+    LiveReader(LiveReader&& o) noexcept : err_(o.err_), r_(o.r_) {
+        o.r_ = nullptr;
+    }
+    LiveReader& operator=(LiveReader&&)      = delete;
+    LiveReader(const LiveReader&)            = delete;
+    LiveReader& operator=(const LiveReader&) = delete;
+#endif
+    ~LiveReader() {
+        cf_live_reader_close(r_);
+    }
+
+    bool valid() const {
+        return r_ != 0;
+    }
+    const Error& error() const {
+        return err_;
+    }
+
+    /* The current snapshot, borrowed (above); 0 for an invalid reader. */
+    const cf_config* get() {
+        return cf_live_reader_get(r_);
+    }
+    /* The generation of the snapshot held; 0 before a get. */
+    cf_u64 generation() const {
+        return cf_live_reader_generation(r_);
+    }
+    /* Drops the held snapshot, for a worker going idle. */
+    void release() {
+        cf_live_reader_release(r_);
+    }
+
+  private:
+#if !CF_CPP11
+    LiveReader(const LiveReader&);
+    LiveReader& operator=(const LiveReader&);
+#endif
+    Error           err_;
+    cf_live_reader* r_;
+};
+
+#if CF_CPP11
+inline LiveReader Live::reader() {
+    return LiveReader(*this);
+}
+#endif
 
 } /* namespace configforge */
 

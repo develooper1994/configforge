@@ -194,6 +194,7 @@ gets reopened every six months.
 | [D-190](decisions/D-190.md) | Every descriptor the library keeps is close-on-exec | — | **Decided** |
 | [D-191](decisions/D-191.md) | A second driver of a cf_live is refused | — | **Decided** |
 | [D-192](decisions/D-192.md) | The read path is measured; `cf_live_generation` takes no lock | — | **Decided** |
+| [D-193](decisions/D-193.md) | A worker may hold a reader handle that caches a snapshot | — | **Decided**; built in Y-11. |
 | [D-194](decisions/D-194.md) | Workers are told of a swap by a function on the driving thread | — | **Decided** |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |

@@ -709,6 +709,28 @@ Each is chosen to hurt a reader. A letter says the document exists in that forma
 
 Machine: Linux 6.18.44-fc-v1252 (a cloud container), 4 cores, GCC 13.3.0, Release. A knee is where the total at 2 threads is under 1.2 times that at 1, or the total falls from one count to the next. There is one: 2 threads give 0.07 times the total of 1, and the total falls at each count after (4 threads: 0.55 times that of 2; 8 threads, past the cores, 0.012 times that of 4, where a thread switched out holding its ticket stalls every waiter behind it). The lock costs next to nothing alone (20.7 ns against 17.0 ns for the bare count) and a great deal as soon as two threads meet it, so a knee at 2: Y-11, the reader handle, is the next card.
 
+The reader handle (Y-11, D-193): the same run's `reader/<n>` rows, where
+each thread calls `cf_live_reader_get` on its own reader (opened, and its
+first snapshot taken, before the clock starts) and nothing is swapped.
+Same machine, GCC 13.3.0, Release, 2026-12-12; the `live-get` rows of this
+run are beside them, as the run printed them:
+
+| Cell | Threads | Calls per second, all threads | ns per call per thread |
+| ---- | ------: | ----------------------------: | ---------------------: |
+| live-get/1 | 1 | 45,384,908 | 22.0 |
+| live-get/2 | 2 | 3,937,139 | 508.0 |
+| live-get/4 | 4 | 2,412,683 | 1,657.9 |
+| reader/1 | 1 | 622,596,389 | 1.6 |
+| reader/2 | 2 | 1,249,590,757 | 1.6 |
+| reader/4 | 4 | 2,176,909,844 | 1.8 |
+| reader/8 | 8 | 109,884,070 | 72.8 |
+
+No knee up to the cores: the total doubles from 1 to 2 threads and grows
+again at 4, because a call that finds the epoch unchanged is one shared
+load and no write. At 8 threads, past the 4 cores, a thread does 2,000
+calls and the cell is mostly thread switching, not the reader. A swap
+costs a reader one `cf_live_get` at its next call; this run swaps nothing.
+
 ### The history
 
 <!-- bench:history:begin -->

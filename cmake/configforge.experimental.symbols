@@ -8,6 +8,11 @@ cf_builder_track_misreads 2.1
 cf_extensions_parse 2.1
 cf_file_source_options_init 2.1
 cf_format_at 2.1
+cf_live_reader_close 2.7
+cf_live_reader_generation 2.7
+cf_live_reader_get 2.7
+cf_live_reader_open 2.7
+cf_live_reader_release 2.7
 cf_misread_at 2.1
 cf_misreads 2.1
 cf_profile 2.1

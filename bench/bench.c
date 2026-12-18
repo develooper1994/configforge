@@ -11,7 +11,8 @@
  *                               large documents (P-1, below): MiB/s per
  *                               format at 1 and 16 MiB, and 256 with --large
  *     ./cf_bench live-get [threads ...]
- *                               cf_live_get + cf_config_free under threads
+ *                               cf_live_get + cf_config_free under threads,
+ *                               then cf_live_reader_get (Y-11)
  *                               (Y-10): 1, 2, 4 .. twice the cores, wall-clock
  *     ./cf_bench allocation     builder loads of mixed and many-tiny documents
  *     ./cf_bench --emit-docs <dir> [--size 1|16|256] [--only <format>]
@@ -420,8 +421,10 @@ static int run_emit(size_t n) {
 /* ---- live-get: readers under threads (Y-10) ------------------------------
    Each thread does LG_PAIRS times `cfg = cf_live_get(l); cf_config_free(cfg);`
    after a start barrier; the control is the same count of cf_config_ref and
-   cf_config_free on one snapshot, which takes no lock. Wall-clock, not CPU
-   time: the point is what waiting costs. One small shim for threads. */
+   cf_config_free on one snapshot, which takes no lock. The reader rows (Y-11)
+   are the same count of cf_live_reader_get on each thread's own reader.
+   Wall-clock, not CPU time: the point is what waiting costs. One small shim
+   for threads. */
 #define LG_PAIRS 1000000L
 /* More threads than cores: the ticket lock can wait a time slice behind a
    thread that was switched out, and a cell then runs minutes at LG_PAIRS
@@ -486,21 +489,34 @@ static long bench_cores(void) {
 #if BENCH_THREADS
 static long lg_pairs = LG_PAIRS;
 
+enum { LG_GET, LG_REF, LG_READER };
+
 typedef struct {
     cf_live*    l;
     cf_config*  held; /* the control: ref and free this one */
+    int         mode; /* LG_GET, LG_REF or LG_READER */
     cf_refcount ready;
     cf_refcount go;
 } lg_shared;
 
 BENCH_THREAD_FN(lg_worker) {
-    lg_shared* s = (lg_shared*)arg;
-    long       i;
+    lg_shared*      s = (lg_shared*)arg;
+    cf_live_reader* r = NULL;
+    long            i;
 
+    if (s->mode == LG_READER) {
+        r = cf_live_reader_open(s->l, NULL);
+        (void)cf_live_reader_get(r); /* the first take, outside the clock */
+    }
     (void)cf_ref_inc(&s->ready);
     while (cf_ref_get(&s->go) == 0) {
     }
-    if (s->held != NULL) {
+    if (r != NULL) {
+        for (i = 0; i < lg_pairs; ++i) {
+            (void)cf_live_reader_get(r);
+        }
+        cf_live_reader_close(r);
+    } else if (s->held != NULL) {
         for (i = 0; i < lg_pairs; ++i) {
             cf_config_ref(s->held);
             cf_config_free(s->held);
@@ -515,14 +531,15 @@ BENCH_THREAD_FN(lg_worker) {
 }
 
 /* Wall seconds for `threads` threads to do LG_PAIRS pairs each; < 0 on failure. */
-static double lg_once(cf_live* l, int threads, int control) {
+static double lg_once(cf_live* l, int threads, int mode) {
     lg_shared    s;
     bench_thread t[64];
     int          i, started = 0;
     double       t0 = 0.0;
 
     s.l    = l;
-    s.held = control ? cf_live_get(l) : NULL;
+    s.mode = mode;
+    s.held = mode == LG_REF ? cf_live_get(l) : NULL;
     cf_ref_init(&s.ready, 0);
     cf_ref_init(&s.go, 0);
     for (i = 0; i < threads && i < 64; ++i) {
@@ -545,7 +562,7 @@ static double lg_once(cf_live* l, int threads, int control) {
     return (started != threads) ? -1.0 : bench_now() - t0;
 }
 
-static int lg_cell(cf_live* l, int threads, int control, const char* label) {
+static int lg_cell(cf_live* l, int threads, int mode, const char* label) {
     double v[LG_REPS], m;
     char   name[32];
     int    r;
@@ -553,7 +570,7 @@ static int lg_cell(cf_live* l, int threads, int control, const char* label) {
     lg_pairs = (long)threads > bench_cores() ? LG_PAIRS_OVER : LG_PAIRS;
 
     for (r = 0; r < LG_REPS; ++r) {
-        v[r] = lg_once(l, threads, control);
+        v[r] = lg_once(l, threads, mode);
         if (v[r] < 0.0) {
             fprintf(stderr, "bench: cannot start %d threads\n", threads);
             return 1;
@@ -596,9 +613,12 @@ static int run_live_get(int argc, char** argv) {
     printf("live-get: %ld cores online, %ld pairs per thread (%ld past the cores), "
            "median of %d\n",
            cores, LG_PAIRS, LG_PAIRS_OVER, LG_REPS);
-    bad = lg_cell(l, 1, 1, "ref");
+    bad = lg_cell(l, 1, LG_REF, "ref");
     for (j = 0; j < n && !bad; ++j) {
-        bad = lg_cell(l, counts[j], 0, "live-get");
+        bad = lg_cell(l, counts[j], LG_GET, "live-get");
+    }
+    for (j = 0; j < n && !bad; ++j) {
+        bad = lg_cell(l, counts[j], LG_READER, "reader");
     }
     cf_live_close(l);
     remove(path);

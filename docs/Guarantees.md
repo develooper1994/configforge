@@ -359,6 +359,11 @@ allocation words (the default where its header says none).
 | `cf_live_options_init` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
 | `cf_live_pending` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
 | `cf_live_poll` | `cf_live.h` | strong | distinct objects | unsafe | may |
+| `cf_live_reader_close` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
+| `cf_live_reader_generation` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
+| `cf_live_reader_get` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
+| `cf_live_reader_open` | `cf_live.h` | strong | distinct objects | unsafe | may |
+| `cf_live_reader_release` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
 | `cf_live_reject` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
 | `cf_live_reload` | `cf_live.h` | strong | distinct objects | unsafe | may |
 | `cf_live_restarts` | `cf_live.h` | nothrow | distinct objects | unsafe | may |
@@ -500,7 +505,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 155, strong 111, basic 71, not yet 0
+nothrow 159, strong 112, basic 71, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 
