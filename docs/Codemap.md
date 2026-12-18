@@ -1662,23 +1662,23 @@
 - cf_to_upper 398-400
 - #define CF_I64_DIGITS 413
 `lib/port/src/port.c`
-- cf_ref_init 23-25
-- cf_ref_inc 27-41
-- cf_ref_dec 43-57
-- cf_ref_get 61-79
-- cf_cmp_bytes 85-100
-- cf_cmp_ascii_ci 102-117
-- cf_u64_to_text 123-145
-- cf_i64_to_text 147-170
-- struct cf_fmt_out 179-183
-- cf_put 185-190
-- cf_puts_n 192-197
-- cf_put_hex 199-212
-- cf_vformat 214-301
-- cf_vfmt 303-310
-- cf_fmt 312-325
-- cf_fmt_append 327-349
-- cf_port_description 355-365
+- cf_ref_init 24-26
+- cf_ref_inc 28-42
+- cf_ref_dec 44-58
+- cf_ref_get 62-80
+- cf_cmp_bytes 86-101
+- cf_cmp_ascii_ci 103-118
+- cf_u64_to_text 124-146
+- cf_i64_to_text 148-171
+- struct cf_fmt_out 180-184
+- cf_put 186-191
+- cf_puts_n 193-198
+- cf_put_hex 200-214
+- cf_vformat 216-303
+- cf_vfmt 305-312
+- cf_fmt 314-327
+- cf_fmt_append 329-351
+- cf_port_description 357-367
 `lib/serialize/include/configforge/cf_serialize.h`
 - #define CONFIGFORGE_CF_SERIALIZE_H 21
 - struct cf_blob 43-47
