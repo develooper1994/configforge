@@ -11,7 +11,7 @@
 
 [unsigned-integer-overflow]
 # FNV-1a: multiplying by the prime wraps modulo 2^64 by definition.
-fun:index_hash
+fun:index_hash_extend
 fun:fp_mix
 fun:fnv1a
 # SipHash: additions modulo 2^64 by definition.
@@ -29,6 +29,9 @@ fun:swar_find_any
 fun:swar_any_words
 fun:swar_ascii_run
 fun:swar_count_byte
+# The eight-digit lane check discards the carry out of the top byte;
+# the pair/four/eight reductions also keep only the low word.
+fun:swar_digits8
 # The reverse loop `while (i-- > 0)` ends by wrapping the index past zero.
 fun:cut_arrays
 # The table's hash: FNV-style multiplication modulo 2^32 (or the word size).
