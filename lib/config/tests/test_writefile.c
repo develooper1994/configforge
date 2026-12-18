@@ -184,6 +184,37 @@ static void test_steps(void) {
     (void)remove("cf_wf.txt");
 }
 
+#if CF_PLATFORM_WIN32 && CF_PATH_MAX > 170
+static void test_long_windows_name(void) {
+    char     path[151], other[170], temporary[170];
+    cf_error err = CF_ERROR_INIT;
+
+    memset(path, 'w', sizeof path - 1u);
+    path[sizeof path - 1u] = '\0';
+    sprintf(other, ".%s.cf-tmp-0", path);
+    sprintf(temporary, ".%s.cf-tmp-1", path);
+    (void)remove(path);
+    (void)remove(other);
+    (void)remove(temporary);
+    check(spill(path, "old"), "long destination fixture");
+    check(spill(other, "other"), "long destination's first temporary is busy");
+
+    check(cf_platform_write_file_with(path, "new", 3, NULL, 5, NULL, NULL, &err) == 0,
+          "long destination: injected rename failure");
+    check(err.code == CF_E_SOURCE, "long destination: failure code is preserved");
+    has(err.message, "injected failure at step 5", "long destination: failure reason");
+    check(holds(path, "old") && holds(other, "other") && !exists(temporary),
+          "long destination: failure keeps both files and cleans only its temp");
+
+    check(cf_file_replace(path, "new", 3, NULL, &err), "long destination: replace");
+    check(holds(path, "new") && holds(other, "other") && !exists(temporary),
+          "long destination: success keeps the unrelated temp");
+    (void)remove(path);
+    (void)remove(other);
+    (void)remove(temporary);
+}
+#endif
+
 /* (h) the rename waits for a reader on Windows, and at once elsewhere */
 static void test_retry(void) {
     cf_error        err = CF_ERROR_INIT;
@@ -481,6 +512,9 @@ int main(void) {
     (void)remove(".cf_wi.txt.cf-tmp-0");
     test_replace();
     test_steps();
+#if CF_PLATFORM_WIN32 && CF_PATH_MAX > 170
+    test_long_windows_name();
+#endif
     test_retry();
     test_options();
     test_writer();

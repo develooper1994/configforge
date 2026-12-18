@@ -373,7 +373,7 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
       -DCC=${CMAKE_C_COMPILER} -DLIB=$<TARGET_FILE:${tgt}>
-      "-DSYSROOT=${CMAKE_SYSROOT}"
+      "-DSYSROOT=${CMAKE_SYSROOT}" "-DWINDOWS=${WIN32}"
       "-DEMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}"
       -DSANITIZE=${CF_INSTRUMENTED} ${options} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateAmalgamation.cmake)

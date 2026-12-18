@@ -1405,13 +1405,13 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
             }
             if (closed_unknown && !predicted) {
                 size_t        dist = 0;
-                const cf_def* near = cf_defset_nearest(ds, e->key, e->keylen, &dist);
+                const cf_def* hint = cf_defset_nearest(ds, e->key, e->keylen, &dist);
                 const char*   at =
                     (e->chain != NULL && e->chain->at != NULL) ? e->chain->at : "";
-                if (near != NULL) {
+                if (hint != NULL) {
                     return cf_error_set(err, CF_E_KEY, e->key, at,
                                         "unknown key '%s'; did you mean '%s'?", e->key,
-                                        near->key);
+                                        hint->key);
                 }
                 return cf_error_set(err, CF_E_KEY, e->key, at, "unknown key '%s'",
                                     e->key);

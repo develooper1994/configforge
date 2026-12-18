@@ -67,9 +67,8 @@ unsigned long cf_platform_now_ms(void) {
 }
 
 cf_bool cfi_file_sync(void* stream) {
-    return FlushFileBuffers((HANDLE)_get_osfhandle(_fileno((FILE*)stream))) != 0
-               ? CF_TRUE
-               : CF_FALSE;
+    intptr_t os_handle = _get_osfhandle(_fileno((FILE*)stream));
+    return FlushFileBuffers((HANDLE)os_handle) != 0 ? CF_TRUE : CF_FALSE;
 }
 
 const char* cfi_file_why(char* buf, size_t cap) {
@@ -88,7 +87,6 @@ typedef struct replace_state {
     int   raw;     /* `why` is the whole message, not the reason of a "cannot write" */
     int   changed; /* the guard found the file no longer as it was read */
     const cfi_file_guard* guard; /* NULL: no check */
-    char                  tmp[CF_PATH_MAX];
     wchar_t               wtmp[CF_PATH_MAX];
     char why[256]; /* a reason, or a message that names the path (cut to fit: the error
                       carries the path whole) */
@@ -130,36 +128,30 @@ static int file_unchanged(const cfi_file_guard* g, const char* path,
     return cfi_file_holds(path, g->expect, g->expect_size) ? 1 : 0;
 }
 
-/* The temporary made, written, synced and put in place: 1, or 0 with x->why
-   set and whatever it holds still to be undone. Steps 1 to 5 are numbered as
-   `fail_at` counts them. */
-static int file_steps(replace_state* x, const char* path, const wchar_t* wpath,
-                      const void* data, size_t size, int use_sync,
-                      unsigned long retry_ms, unsigned    fail_at,
-                      void (*on_retry)(void* user), void* user) {
-    unsigned      k;
-    HANDLE        h     = INVALID_HANDLE_VALUE;
-    DWORD         le    = 0;
-    unsigned long slept = 0UL;
-    unsigned long delay = 10UL;
-    unsigned long wait;
-    int           fd;
-    int           rc;
+/* The narrow name only lives while the temp handle is opened. It does
+   not share a frame with the destination path used for the rename. */
+static CF_NOINLINE HANDLE file_open_temp(replace_state* x, const char* path,
+                                         unsigned fail_at) {
+    char     tmp[CF_PATH_MAX];
+    unsigned k;
+    HANDLE   h  = INVALID_HANDLE_VALUE;
+    DWORD    le = 0;
 
     /* 1: the temporary, exclusively, so that nobody else's is ever touched,
        and not inheritable by a child process (D-190) */
     if (fail_at == 1u) {
-        return file_injected(x, 1u);
+        (void)file_injected(x, 1u);
+        return INVALID_HANDLE_VALUE;
     }
     for (k = 0u; k < 100u; ++k) {
-        if (!cfi_file_temp_name(path, k, x->tmp, sizeof x->tmp)) {
+        if (!cfi_file_temp_name(path, k, tmp, sizeof tmp)) {
             (void)cf_fmt(x->why, sizeof x->why, "'%s' is not a regular file", path);
             x->raw = 1;
-            return 0;
+            return INVALID_HANDLE_VALUE;
         }
-        if (!win32f_wide(x->tmp, x->wtmp, CF_PATH_MAX)) {
+        if (!win32f_wide(tmp, x->wtmp, CF_PATH_MAX)) {
             (void)cf_fmt(x->why, sizeof x->why, "the path is not valid UTF-8");
-            return 0;
+            return INVALID_HANDLE_VALUE;
         }
         h = CreateFileW(x->wtmp, GENERIC_WRITE, 0, NULL, CREATE_NEW,
                         FILE_ATTRIBUTE_NORMAL, NULL);
@@ -176,48 +168,29 @@ static int file_steps(replace_state* x, const char* path, const wchar_t* wpath,
             (void)cf_fmt(x->why, sizeof x->why,
                          "no temporary name is free next to '%s'", path);
             x->raw = 1;
-            return 0;
+            return INVALID_HANDLE_VALUE;
         }
-        return file_failed(x, le);
+        (void)file_failed(x, le);
+        return INVALID_HANDLE_VALUE;
     }
-    x->made = 1;
-    fd      = _open_osfhandle((intptr_t)h, _O_WRONLY | _O_BINARY | _O_NOINHERIT);
-    if (fd < 0) {
-        (void)CloseHandle(h);
-        return file_failed_stdio(x);
-    }
-    x->fp = _fdopen(fd, "wb");
-    if (x->fp == NULL) {
-        rc = errno;
-        (void)_close(fd);
-        errno = rc;
-        return file_failed_stdio(x);
-    }
+    return h;
+}
 
-    /* 2: every byte, and out of the stream's buffer */
-    if (fail_at == 2u) {
-        return file_injected(x, 2u);
-    }
-    if ((size > 0u && fwrite(data, 1u, size, x->fp) != size) || fflush(x->fp) != 0) {
-        return file_failed_stdio(x);
-    }
+/* Destination conversion is complete before either caller callback.
+   This is a distinct phase: the narrow temporary name is already dead. */
+static CF_NOINLINE int file_commit(replace_state* x, const char* path,
+                                   unsigned long retry_ms, unsigned    fail_at,
+                                   void (*on_retry)(void* user), void* user) {
+    wchar_t       wpath[CF_PATH_MAX];
+    DWORD         le;
+    unsigned long slept = 0UL;
+    unsigned long delay = 10UL;
+    unsigned long wait;
 
-    /* 3: the sync the options ask for (the step counts when they ask for none) */
-    if (fail_at == 3u) {
-        return file_injected(x, 3u);
-    }
-    if (use_sync && !cfi_file_sync(x->fp)) {
-        return file_failed(x, GetLastError());
-    }
-
-    /* 4: the close, whose result is checked */
-    rc    = fclose(x->fp);
-    x->fp = NULL;
-    if (fail_at == 4u) {
-        return file_injected(x, 4u);
-    }
-    if (rc != 0) {
-        return file_failed_stdio(x);
+    if (!win32f_wide(path, wpath, CF_PATH_MAX)) {
+        (void)cf_fmt(x->why, sizeof x->why,
+                     "the path is not valid UTF-8 or is too long");
+        return 0;
     }
 
     /* Not a step: the file is still what the caller read (D-186), checked now
@@ -259,6 +232,96 @@ static int file_steps(replace_state* x, const char* path, const wchar_t* wpath,
     return 1;
 }
 
+/* The temporary made, written, synced and put in place: 1, or 0 with x->why
+   set and whatever it holds still to be undone. Steps 1 to 5 are numbered as
+   `fail_at` counts them. */
+static int file_steps(replace_state* x, const char* path, const void* data, size_t size,
+                      int use_sync, unsigned long retry_ms, unsigned fail_at,
+                      void (*on_retry)(void* user), void* user) {
+    HANDLE h;
+    int    fd;
+    int    rc;
+
+    h = file_open_temp(x, path, fail_at);
+    if (h == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    x->made = 1;
+    fd      = _open_osfhandle((intptr_t)h, _O_WRONLY | _O_BINARY | _O_NOINHERIT);
+    if (fd < 0) {
+        (void)CloseHandle(h);
+        return file_failed_stdio(x);
+    }
+    x->fp = _fdopen(fd, "wb");
+    if (x->fp == NULL) {
+        rc = errno;
+        (void)_close(fd);
+        errno = rc;
+        return file_failed_stdio(x);
+    }
+
+    /* 2: every byte, and out of the stream's buffer */
+    if (fail_at == 2u) {
+        return file_injected(x, 2u);
+    }
+    if ((size > 0u && fwrite(data, 1u, size, x->fp) != size) || fflush(x->fp) != 0) {
+        return file_failed_stdio(x);
+    }
+
+    /* 3: the sync the options ask for (the step counts when they ask for none) */
+    if (fail_at == 3u) {
+        return file_injected(x, 3u);
+    }
+    if (use_sync && !cfi_file_sync(x->fp)) {
+        return file_failed(x, GetLastError());
+    }
+
+    /* 4: the close, whose result is checked */
+    rc    = fclose(x->fp);
+    x->fp = NULL;
+    if (fail_at == 4u) {
+        return file_injected(x, 4u);
+    }
+    if (rc != 0) {
+        return file_failed_stdio(x);
+    }
+
+    return file_commit(x, path, retry_ms, fail_at, on_retry, user);
+}
+
+/* Before any temporary exists, validate the target and its attributes. */
+static CF_NOINLINE int file_check_target(const char* path, char* why, size_t why_cap,
+                                         cf_error* err) {
+    wchar_t wpath[CF_PATH_MAX];
+    DWORD   attrs;
+    DWORD   le;
+
+    if (!win32f_wide(path, wpath, CF_PATH_MAX)) {
+        (void)cfi_file_fail(err, path, "the path is not valid UTF-8 or is too long");
+        return 0;
+    }
+
+    /* What is there: a directory is not ours to replace, nor is a read-only
+       file, and no file at all is fine. */
+    attrs = GetFileAttributesW(wpath);
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        le = GetLastError();
+        if (le != ERROR_FILE_NOT_FOUND && le != ERROR_PATH_NOT_FOUND) {
+            (void)cf_fmt(why, why_cap, "error %U", (cf_u64)le);
+            (void)cfi_file_fail(err, path, why);
+            return 0;
+        }
+    } else if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0u) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is not a regular file",
+                           path);
+        return 0;
+    } else if ((attrs & FILE_ATTRIBUTE_READONLY) != 0u) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is read-only", path);
+        return 0;
+    }
+    return 1;
+}
+
 /* The static core of cf_platform_write_file_with and ..._if_with: 1, 0, or -1
    when the guard found the file changed. */
 static int file_core(const char* path, const void* data, size_t size,
@@ -267,9 +330,6 @@ static int file_core(const char* path, const void* data, size_t size,
                      const cfi_file_guard* guard, cf_error* err) {
     cf_file_options r;
     replace_state   x;
-    wchar_t         wpath[CF_PATH_MAX];
-    DWORD           attrs;
-    DWORD           le;
     int             use_sync;
 
     cf_error_clear(err);
@@ -283,27 +343,7 @@ static int file_core(const char* path, const void* data, size_t size,
     /* The layer's own is a sync before the rename; one write makes "every"
        and "each" the same as it. */
     use_sync = (r.sync != CF_SYNC_PLATFORM) ? 1 : 0;
-    if (!win32f_wide(path, wpath, CF_PATH_MAX)) {
-        (void)cfi_file_fail(err, path, "the path is not valid UTF-8 or is too long");
-        return 0;
-    }
-
-    /* What is there: a directory is not ours to replace, nor is a read-only
-       file, and no file at all is fine. */
-    attrs = GetFileAttributesW(wpath);
-    if (attrs == INVALID_FILE_ATTRIBUTES) {
-        le = GetLastError();
-        if (le != ERROR_FILE_NOT_FOUND && le != ERROR_PATH_NOT_FOUND) {
-            (void)cf_fmt(x.why, sizeof x.why, "error %U", (cf_u64)le);
-            (void)cfi_file_fail(err, path, x.why);
-            return 0;
-        }
-    } else if ((attrs & FILE_ATTRIBUTE_DIRECTORY) != 0u) {
-        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is not a regular file",
-                           path);
-        return 0;
-    } else if ((attrs & FILE_ATTRIBUTE_READONLY) != 0u) {
-        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is read-only", path);
+    if (!file_check_target(path, x.why, sizeof x.why, err)) {
         return 0;
     }
 
@@ -312,9 +352,8 @@ static int file_core(const char* path, const void* data, size_t size,
     x.raw     = 0;
     x.changed = 0;
     x.guard   = guard;
-    x.tmp[0]  = '\0';
     x.why[0]  = '\0';
-    if (file_steps(&x, path, wpath, data, size, use_sync, r.retry_ms, fail_at, on_retry,
+    if (file_steps(&x, path, data, size, use_sync, r.retry_ms, fail_at, on_retry,
                    user)) {
         return 1;
     }
