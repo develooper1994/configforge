@@ -76,9 +76,14 @@ int main(void) {
           "both copies built the same backends");
     check(prefixed_swar() != lanes_swar() || lanes_swar() == NULL,
           "the prefixed word backend is another copy too");
-    check(prefixed_best() == (prefixed_swar() != NULL ? prefixed_swar() : a) &&
-              lanes_best() == (lanes_swar() != NULL ? lanes_swar() : b),
-          "each best is its own copy's best");
+    {
+        const lanes_ops* pa = prefixed_best();
+        const lanes_ops* ub = lanes_best();
+        check(pa != ub && pa->isa == ub->isa && strcmp(pa->name, ub->name) == 0,
+              "the best tables are distinct prefixed copies with the same ISA");
+        check(prefixed_by_isa(pa->isa) == pa && lanes_by_isa(ub->isa) == ub,
+              "manual selection finds each copy's own best");
+    }
     if (lanes_swar() != NULL) {
         check(prefixed_by_isa(prefixed_swar()->isa) == prefixed_swar() &&
                   lanes_by_isa(lanes_swar()->isa) == lanes_swar(),

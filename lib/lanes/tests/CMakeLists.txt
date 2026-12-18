@@ -39,18 +39,18 @@ target_link_libraries(test_lanes_prefix PRIVATE lanes)
 # The 32-bit word form on a machine whose unsigned long is wider (Windows has
 # the 32-bit one anyway): the same test, the sources compiled with the form
 # asked for, so that a Linux run covers both widths.
-if(NOT LANES_DEFINITIONS AND CMAKE_SIZEOF_VOID_P EQUAL 8) # a 64-bit build
+if(NOT CF_LANES_BACKENDS STREQUAL "scalar" AND CMAKE_SIZEOF_VOID_P EQUAL 8) # a 64-bit build
   lanes_test(test_lanes_swar32 test_lanes.c ${LANES_SOURCES})
   target_compile_definitions(test_lanes_swar32 PRIVATE LANES_SWAR_WORD32=1
-                                                       LANES_SWAR_KEEP_ALL=1)
+                                                       LANES_SWAR_KEEP_ALL=1 ${LANES_DEFINITIONS})
   target_include_directories(test_lanes_swar32
                              PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../include)
 endif()
 # Every word body in the table, whether or not the benchmark kept it: the
 # ones it reverted (swar.c, LANES_SWAR_KEEP_*) are tested all the same.
-if(NOT LANES_DEFINITIONS)
+if(NOT CF_LANES_BACKENDS STREQUAL "scalar")
   lanes_test(test_lanes_swar_all test_lanes.c ${LANES_SOURCES})
-  target_compile_definitions(test_lanes_swar_all PRIVATE LANES_SWAR_KEEP_ALL=1)
+  target_compile_definitions(test_lanes_swar_all PRIVATE LANES_SWAR_KEEP_ALL=1 ${LANES_DEFINITIONS})
   target_include_directories(test_lanes_swar_all
                              PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../include)
 endif()

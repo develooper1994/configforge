@@ -20,6 +20,15 @@
 
 #include "lanes/lanes.h"
 
+#ifdef LANES_AVX2_EXPERIMENT
+#ifdef LANES_PREFIX_CF
+#define lanes_avx2_table cf_lanes_avx2_table
+#endif
+const lanes_ops* lanes_avx2_table(void);
+#endif
+
+#ifndef LANES_NO_CPU_PROBE
+
 #if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) ||                     \
     defined(_M_AMD64) || defined(_M_IX86)
 #define LANES_X86 1
@@ -135,9 +144,12 @@ static unsigned lanes_cpu_x86(void) {
 }
 
 #endif /* x86 and a compiler this can be written for */
+#endif /* !LANES_NO_CPU_PROBE */
 
 unsigned lanes_cpu(void) {
     unsigned bits = LANES_ISA_SCALAR | LANES_ISA_SWAR32 | LANES_ISA_SWAR64;
+
+#ifndef LANES_NO_CPU_PROBE
 
 #if LANES_X86_MSVC || LANES_X86_GNU
     bits |= lanes_cpu_x86();
@@ -158,18 +170,28 @@ unsigned lanes_cpu(void) {
     }
 #endif
 #endif
+#endif /* !LANES_NO_CPU_PROBE */
     return bits;
 }
 
 unsigned lanes_built(void) {
     const lanes_ops* w = lanes_swar();
 
-    return LANES_ISA_SCALAR | (w != NULL ? w->isa : 0u);
+    unsigned built = LANES_ISA_SCALAR | (w != NULL ? w->isa : 0u);
+#ifdef LANES_AVX2_EXPERIMENT
+    built |= LANES_ISA_AVX2;
+#endif
+    return built;
 }
 
 const lanes_ops* lanes_by_isa(unsigned isa) {
     const lanes_ops* w = lanes_swar();
 
+#ifdef LANES_AVX2_EXPERIMENT
+    if (isa == LANES_ISA_AVX2 && (lanes_cpu() & LANES_ISA_AVX2) != 0u) {
+        return lanes_avx2_table();
+    }
+#endif
     if (isa == LANES_ISA_SCALAR) {
         return lanes_scalar();
     }
@@ -185,5 +207,11 @@ const lanes_ops* lanes_by_isa(unsigned isa) {
 const lanes_ops* lanes_best(void) {
     const lanes_ops* w = lanes_swar();
 
+#ifdef LANES_AVX2_EXPERIMENT
+    const lanes_ops* vector = lanes_by_isa(LANES_ISA_AVX2);
+
+    if (vector != NULL)
+        return vector;
+#endif
     return w != NULL ? w : lanes_scalar();
 }
