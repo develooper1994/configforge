@@ -47,8 +47,11 @@ endif()
 if(CF_WITH_CBOR)
   list(APPEND readers cbor)
 endif()
+if(CF_WITH_MSGPACK)
+  list(APPEND readers msgpack)
+endif()
 if(CF_WITH_TLV)
-  list(APPEND readers tlv ber)
+  list(APPEND readers tlv ber der simple)
 endif()
 # Each reader's number is its place in the whole list, not in the list
 # this build has: with YAML out and XML in, counting would have given
@@ -67,7 +70,10 @@ set(all_readers
     json5
     cbor
     tlv
-    ber)
+    ber
+    msgpack
+    der
+    simple)
 # The readers of text that is UTF-8 and nothing else (D-108): each has a
 # second seed, a document with a byte that is not, so the refusal is fuzzed.
 set(utf8_readers

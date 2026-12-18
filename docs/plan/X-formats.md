@@ -98,6 +98,16 @@ Common to the codec cards (so a card need not say it again):
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; and: `ctest --preset default -R "test_msgpack|fuzz.seeds"` exit 0; `python3 scripts/check/conformance.py <suites-dir> --floor tests/conformance/floor.txt` exit 0 with `msgpack` on its report; the `minimal` preset builds and `cf_has_feature("msgpack")` is false there; `gate.amalgam`'s amalgamation (`python3 scripts/generate/amalgamate.py`) compiles alone.
 * **stop if**: the vectors need a change to `cf_doc_sink` or a public header (a new public interface: stop, write it under notes); a refusal needs a `CF_REASON_*` that does not exist; three failures on the same thing; ~60 turns (stop at a pushed commit; the writer is then X-1b).
 * **docs**: `CHANGELOG.md` under `## 2.1.0 — unreleased`, `### Added`: "MessagePack: `CF_WITH_MSGPACK`, a reader and a writer for the JSON model, held to the msgpack-test-suite (D-141)"; `docs/Roadmap.md`, item "Binary formats that describe themselves" (line 168): append "MessagePack done (X-1)", the mark stays ⬜ until X-6; `docs/Decisions.md`: D-141 as written above and its row in the index after D-112; `docs/Formats.md`; `docs/Conformance.md` (row after 54, and 63).
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
+  * **D-141 is a file**, `docs/decisions/D-141.md`, with its row in the index after D-140, as every decision since the index was split; the card's text is in it, with N measured: 192 of 192 encodings read, 41 refused by name for the model, 7 of 7 malformed refused, 188 of 188 values.
+  * **The encoder's state** keeps a 32-bit offset and count per level (`mp_open`), not `size_t`: 16 bytes a level would not fit `CF_ENCODER_STATE_MAX` at `CF_MAX_DEPTH` 1024. A count stored past 4 GiB is refused.
+  * **A patch is written only where the sink stored the bytes**, by the sink's own rule (a byte at `at` is stored when `at + 1 < cap`), so the card's `at + 4 <= out->cap` is `at + 4 < out->cap`; a test fills a 4-byte sink and checks that nothing past it is written.
+  * **The ext kind.** The suite has an `ext` kind beside `binary`, `bignum` and `timestamp`; all four count as refused for the model where they are refused, by `MODEL`'s words. Two bignum exams (`9223372036854775807`, `-9223372036854775808`) are read, and are not compared, the suite giving their values as text.
+  * **A number written as a float** (for instance 4294967296 as float 32) is compared as a real.
+  * **The reference package** `msgpack` is not installed here, and adding it to `tools-requirements.txt` means pinning its wheels by SHA-256 (requirements-lock.py): left for the maintainer. `msgpack-reference` is skipped with a line where it is absent, and its floor (1) holds where it is present.
+  * **tests/fuzz/chain.c** (the six-format chain) is not in the card's files and keeps its writers: its seeds pick a writer by a digit modulo 6.
+  * **The pair count** in `tests/codec/pairs.c`'s summary was the literal 36; it is now the writers squared (49).
+  * **Changelog**: the lines wait for a 2.5.0 section; the PR body has them.
 
 
 <a id="x-2"></a>
@@ -367,6 +377,15 @@ Common to the codec cards (so a card need not say it again):
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_tlv|fuzz.seeds"` exit 0; `gate.abi` unchanged (no new symbol: if it moves, a function was added by mistake).
 * **stop if**: the KLV choice is wanted inside this card (it is X-12b); a standard's example does not read as the card says (the card is wrong: note the bytes); three failures on the same thing.
 * **docs**: `CHANGELOG.md` under `## 2.1.0 — unreleased`, `### Added`: "TLV layouts: `CF_TLV_DER` and `CF_TLV_SIMPLE` (D-147); EMV shown in the Guide"; `docs/Roadmap.md` the item "TLV as it is met": "standards done (X-12)", the mark stays until X-13; D-147 and its index row; `docs/Formats.md`; `docs/Guide.md`.
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
+  * **Stacked on X-1** (#231): the branch is `claude/X-12` from X-1's head, so the fuzz numbers follow msgpack (15). Rule 7: a 2.5.0 draft until its version opens.
+  * **Fuzz targets 16 and 17**, not the card's 26: a number is the reader's place in `all_readers`, and the readers the card counted before it (X-2 to X-11) are not in the tree. Two targets, not one: `der` (a DER layout of X.690's universal tags and `9F20`) as well as `simple`, because a DER seed under `fz_ber`'s non-DER layout would never reach DER's refusals. `test_fuzz` now checks that each new seed reads (`seed_reads`); that check found the first DER seed refused.
+  * **EMV is not DER.** EMV's `9F02` and `BF0C` are long-form tags for numbers below 31, which X.690 section 8.1.2.4 and DER's shortest form refuse; the card's DER rule is right and EMV layouts leave the flag off. The Guide says so.
+  * **DER's bool** is `00` false, `FF` true (X.690 section 11.1); without the flag a bool stays `00` or `01` as before.
+  * **CF_TLV_PADDING** is now refused only on a fixed layout ("CF_TLV_PADDING is BER-TLV's and SIMPLE-TLV's"), as the card's SIMPLE-TLV padding needs.
+  * **Negative proofs** (run-time-false conditions): DER's length check off, 6 failures; DER's tag check off, 2; DER's bool check off, 4; SIMPLE's 00/FF tag refusal off, 2; SIMPLE's table check widened, 4; SIMPLE's FF length form read as one byte, 1 (and a cascade). Each put back.
+  * **KLV** is X-12b, as decided; no field and no function were added, and `gate.abi` is unchanged.
+  * **CHANGELOG**: dev has no 2.5.0 section, so the line is in the PR's description.
 
 <a id="x-13"></a>
 ## X-13 - TLV as devices write it: field order, widths, an implied length, a packed head

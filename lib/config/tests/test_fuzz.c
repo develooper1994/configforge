@@ -230,6 +230,26 @@ static const cf_tlv_tag fz_record_tags[] = {
 static const cf_tlv_tag fz_ber_tags[] = {
     {0x70, "record", CF_TLV_NEST, 0, 0, 0, fz_record_tags, 4, NULL}};
 
+/* X-12: a DER layout of universal tags, as X.690 writes them (EMV's
+   9F02 and BF0C are not DER's shortest forms, so the record above would
+   only be refused), with a tag number past 30 for the long form; and a
+   SIMPLE-TLV layout with a nest. */
+static const cf_tlv_tag fz_der_inner[] = {
+    {0x01, "on", CF_TLV_BOOL, 1, 0, 0, NULL, 0, NULL},
+    {0x02, "n", CF_TLV_UINT, 0, 0, 0, NULL, 0, NULL},
+    {0x04, "raw", CF_TLV_HEX, 0, 0, 0, NULL, 0, NULL},
+    {0x0C, "name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x9F20, "ext", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL}};
+
+static const cf_tlv_tag fz_der_tags[] = {
+    {0x30, "seq", CF_TLV_NEST, 0, 0, 0, fz_der_inner, 5, NULL}};
+
+static const cf_tlv_tag fz_simple_tags[] = {
+    {0x01, "name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x02, "port", CF_TLV_UINT, 2, CF_TLV_BIG, 0, NULL, 0, NULL},
+    {0x03, "on", CF_TLV_BOOL, 1, 0, 0, NULL, 0, NULL},
+    {0x07, "inner", CF_TLV_NEST, 0, 0, 0, fz_simple_tags, 3, NULL}};
+
 static const cf_codec* fz_tlv(void) {
     static cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
     static cf_codec      c;
@@ -269,12 +289,55 @@ static const cf_codec* fz_ber(void) {
     }
     return (made == 1) ? &c : NULL;
 }
+
+static const cf_codec* fz_der(void) {
+    static cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
+    static cf_codec      c;
+    static int           made = 0;
+
+    if (!made) {
+        cf_error err = CF_ERROR_INIT;
+        l.name       = "fz-der";
+        l.kind       = CF_TLV_BER;
+        l.flags      = CF_TLV_DER;
+        l.tags       = fz_der_tags;
+        l.ntags      = 1;
+        made         = cf_tlv_codec(&c, &l, &err) ? 1 : -1;
+        check(made == 1, "the fuzzer's DER layout makes a codec");
+    }
+    return (made == 1) ? &c : NULL;
+}
+
+static const cf_codec* fz_simple(void) {
+    static cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
+    static cf_codec      c;
+    static int           made = 0;
+
+    if (!made) {
+        cf_error err = CF_ERROR_INIT;
+        l.name       = "fz-simple";
+        l.kind       = CF_TLV_SIMPLE;
+        l.tags       = fz_simple_tags;
+        l.ntags      = 4;
+        made         = cf_tlv_codec(&c, &l, &err) ? 1 : -1;
+        check(made == 1, "the fuzzer's SIMPLE-TLV layout makes a codec");
+    }
+    return (made == 1) ? &c : NULL;
+}
 #else
 static const cf_codec* fz_tlv(void) {
     return NULL;
 }
 
 static const cf_codec* fz_ber(void) {
+    return NULL;
+}
+
+static const cf_codec* fz_der(void) {
+    return NULL;
+}
+
+static const cf_codec* fz_simple(void) {
     return NULL;
 }
 #endif
@@ -582,6 +645,27 @@ static const unsigned char g_cbor[] = {
     0x61, 0x6B, 0xF9, 0x00, 0x01, 0xFF /* the map's end */
 };
 
+/* MessagePack: a map 16 holding a member of each kind the reader takes -
+   nested fixmap and fixarray, str 8, nil, the booleans, int 8, uint 32,
+   both floats, array 16, map 32 and a negative fixint (X-1). */
+static const unsigned char g_msgpack[] = {
+    0xDE, 0x00, 0x0B, /* a map 16 of 11 pairs */
+    /* "server": {"port": 8080, "hosts": ["a", "b"]} */
+    0xA6, 0x73, 0x65, 0x72, 0x76, 0x65, 0x72, 0x82, 0xA4, 0x70, 0x6F, 0x72, 0x74, 0xCD,
+    0x1F, 0x90, 0xA5, 0x68, 0x6F, 0x73, 0x74, 0x73, 0x92, 0xA1, 0x61, 0xA1, 0x62,
+    /* "s": "abc" as str 8 */
+    0xA1, 0x73, 0xD9, 0x03, 0x61, 0x62, 0x63,
+    /* "n": nil, "t": true, "f": false */
+    0xA1, 0x6E, 0xC0, 0xA1, 0x74, 0xC3, 0xA1, 0x66, 0xC2,
+    /* "i": -100 as int 8, "u": 65536 as uint 32 */
+    0xA1, 0x69, 0xD0, 0x9C, 0xA1, 0x75, 0xCE, 0x00, 0x01, 0x00, 0x00,
+    /* "r": 100000.0 as float 32, "d": 1.1 as float 64 */
+    0xA1, 0x72, 0xCA, 0x47, 0xC3, 0x50, 0x00, 0xA1, 0x64, 0xCB, 0x3F, 0xF1, 0x99, 0x99,
+    0x99, 0x99, 0x99, 0x9A,
+    /* "a": [1] as array 16, "m": {"k": -1} as map 32 */
+    0xA1, 0x61, 0xDC, 0x00, 0x01, 0x01, 0xA1, 0x6D, 0xDF, 0x00, 0x00, 0x00, 0x01, 0xA1,
+    0x6B, 0xFF};
+
 /* TLV under fz_tlv's layout: W4-T2's device document, then BCD, hex and
    a list of two nests, then the end tag. */
 static const unsigned char g_tlv[] = {
@@ -608,6 +692,22 @@ static const unsigned char g_ber[] = {
     0x9F, 0x02, 0x06, 0x00, 0x00, 0x00, 0x01, 0x23, 0x45,       /* amount          */
     0xBF, 0x0C, 0x06, 0x50, 0x04, 'T',  'E',  'S',  'T',        /* issuer          */
     0xFF};                                                      /* padding         */
+
+/* DER under fz_der's layout: every element in its shortest form, a
+   boolean of FF and a long-form tag. */
+static const unsigned char g_der[] = {0x30, 0x16,                       /* seq  */
+                                      0x01, 0x01, 0xFF,                 /* on   */
+                                      0x02, 0x02, 0x1F, 0x90,           /* n    */
+                                      0x04, 0x02, 0xCA, 0xFE,           /* raw  */
+                                      0x0C, 0x04, 'T',  'E',  'S', 'T', /* name */
+                                      0x9F, 0x20, 0x02, 'o',  'k'};     /* ext  */
+
+/* SIMPLE-TLV under fz_simple's layout: a length in the FF form, and a
+   nest. */
+static const unsigned char g_simple[] = {
+    0x01, 0xFF, 0x00, 0x04, 'T',  'E',  'S',  'T', /* name  */
+    0x02, 0x02, 0x1F, 0x90, 0x03, 0x01, 0x01,      /* port, on */
+    0x07, 0x04, 0x01, 0x02, 'o',  'k'};            /* inner */
 
 static const char* const g_env = "# comment\n"
                                  "export SERVER__PORT=8080\n"
@@ -654,6 +754,29 @@ static void fuzz_bytes(const cf_codec* codec, const unsigned char* corpus, size_
     }
 }
 
+/* Whether `corpus` reads through `codec`: a seed the reader refuses
+   would fuzz the refusal and little else. */
+static void seed_reads(const cf_codec* codec, const unsigned char* corpus, size_t n,
+                       const char* what) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b;
+    cf_config*  c;
+
+    if (codec == NULL) {
+        return;
+    }
+    b = cf_build(NULL);
+    cf_builder_codec(b, codec);
+    cf_builder_document(b, "seed.bin", CF_RANK_USER_FILE, (const char*)corpus, n,
+                        codec->name, 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, what);
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+    }
+    cf_config_free(c);
+}
+
 /* Bytes that were never a document. A mutation fuzzer starts from
    something valid and reaches this only by accident; a parser's first
    few branches are exactly where it is most likely to trust its
@@ -675,8 +798,11 @@ static void fuzz_from_nothing(void) {
         feed_codec("xml", &v);
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
+        feed_codec("msgpack", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
+        feed_tlv(fz_der(), &v);
+        feed_tlv(fz_simple(), &v);
     }
     for (i = 0; i < ROUNDS; ++i) {
         size_t j;
@@ -692,8 +818,11 @@ static void fuzz_from_nothing(void) {
         feed_codec("xml", &v);  /* and this */
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
+        feed_codec("msgpack", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
+        feed_tlv(fz_der(), &v);
+        feed_tlv(fz_simple(), &v);
         feed_dotenv(&v);
         feed_argv(&v);
         feed_image(&v);
@@ -816,8 +945,11 @@ int main(void) {
                sizeof g_space_properties - 1);
     write_seed("seed_dotenv_space", g_space_env, sizeof g_space_env - 1);
     write_seed("seed_cbor", (const char*)g_cbor, sizeof g_cbor);
+    write_seed("seed_msgpack", (const char*)g_msgpack, sizeof g_msgpack);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
+    write_seed("seed_der", (const char*)g_der, sizeof g_der);
+    write_seed("seed_simple", (const char*)g_simple, sizeof g_simple);
     write_seed("seed_dotenv", g_env, strlen(g_env));
     write_seed("seed_replay", g_report, strlen(g_report));
     write_seed("seed_argv", argv_seed, sizeof argv_seed - 1);
@@ -878,8 +1010,13 @@ int main(int argc, char** argv) {
     fuzz_text("properties", g_space_properties, 0);
     fuzz_text(NULL, g_space_env, -1);
     fuzz_bytes(cf_codec_by_name("cbor"), g_cbor, sizeof g_cbor);
+    fuzz_bytes(cf_codec_by_name("msgpack"), g_msgpack, sizeof g_msgpack);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
+    seed_reads(fz_der(), g_der, sizeof g_der, "the DER seed reads");
+    seed_reads(fz_simple(), g_simple, sizeof g_simple, "the SIMPLE-TLV seed reads");
+    fuzz_bytes(fz_der(), g_der, sizeof g_der);
+    fuzz_bytes(fz_simple(), g_simple, sizeof g_simple);
     fuzz_text(NULL, g_env, -1);
 #if CF_WITH_IMAGE
     fuzz_image();

@@ -351,6 +351,27 @@ static void test_no_arena(void) {
     (void)n;
 }
 
+/* No detector chooses MessagePack (D-141): its first bytes are UTF-8
+   continuation bytes, lead bytes text may begin with, and CBOR's. */
+static void test_msgpack_not_detected(void) {
+#if CF_WITH_MSGPACK
+    static const char doc[] = "\x81\xa1\x61\x01";
+    cf_blob           blob;
+    cf_detect         d;
+    const cf_codec*   c;
+
+    memset(&d, 0, sizeof d);
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "bytes");
+    c = cf_codec_detect(NULL, 0, &blob, NULL, NULL, &d);
+    check(c == NULL || strcmp(c->name, "msgpack") != 0,
+          "81 a1 61 01 is not detected as MessagePack");
+    cf_blob_mem(&blob, doc, sizeof doc - 1u, "settings.msgpack");
+    c = cf_codec_detect(NULL, 0, &blob, "settings.msgpack", NULL, &d);
+    check(c != NULL && strcmp(c->name, "msgpack") == 0,
+          "and is chosen by its extension");
+#endif
+}
+
 static void test_document(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b;
@@ -730,6 +751,7 @@ int main(void) {
     test_report();
 #endif
     test_each_format();
+    test_msgpack_not_detected();
 #ifdef DETECT_DOC
     test_source_says();
 #else

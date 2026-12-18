@@ -624,6 +624,245 @@ static void test_ber_refusals(void) {
                 "padding without the flag");
 }
 
+/* ------------------------------------------------------------------ *
+ * The standards on top of BER (X-12, D-147)
+ * ------------------------------------------------------------------ */
+
+/* EMV Book 3, annex B: the file control information of the payment
+   system directory, 1PAY.SYS.DDF01. BER-TLV with padding, and no code of
+   its own. */
+static const cf_tlv_tag fci_pt[] = {
+    {0x88, "sfi", CF_TLV_UINT, 1, 0, 0, NULL, 0, NULL},
+    {0x5F2D, "lang", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL}};
+
+static const cf_tlv_tag fci_inner[] = {
+    {0x84, "df_name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0xA5, "pt", CF_TLV_NEST, 0, 0, 0, fci_pt, 2, NULL}};
+
+static const cf_tlv_tag fci_tags[] = {
+    {0x6F, "fci", CF_TLV_NEST, 0, 0, 0, fci_inner, 2, NULL}};
+
+static void test_emv_fci(void) {
+    /* The 28 bytes of the specification's example, two 00 bytes of
+       padding before them and after. */
+    static const unsigned char doc[] = {0x00, 0x00, 0x6F, 0x1A, 0x84, 0x0E, '1',  'P',
+                                        'A',  'Y',  '.',  'S',  'Y',  'S',  '.',  'D',
+                                        'D',  'F',  '0',  '1',  0xA5, 0x08, 0x88, 0x01,
+                                        0x01, 0x5F, 0x2D, 0x02, 'e',  'n',  0x00, 0x00};
+    cf_tlv_layout              l     = CF_TLV_LAYOUT_INIT;
+    cf_error*                  err   = fresh_error();
+    cf_config*                 c;
+
+    l.name  = "emvfci";
+    l.kind  = CF_TLV_BER;
+    l.flags = CF_TLV_PADDING;
+    l.tags  = fci_tags;
+    l.ntags = 1;
+    c       = read_with(&l, doc, sizeof doc, err);
+    check(c != NULL, "EMV's FCI reads as BER-TLV with padding");
+    if (c == NULL) {
+        printf("  %s\n", err->message);
+        return;
+    }
+    check_text(cf_get_text(c, "fci.df_name", ""), "1PAY.SYS.DDF01", "the DF name");
+    check(cf_get_int(c, "fci.pt.sfi", 0) == 1, "the SFI inside the template");
+    check_text(cf_get_text(c, "fci.pt.lang", ""), "en", "a two-byte tag, 5F2D");
+    cf_config_free(c);
+}
+
+/* DER: the shortest forms only. A small layout: a sequence (30) holding
+   an integer (02) and a boolean (01). */
+static const cf_tlv_tag der_inner[] = {
+    {0x01, "on", CF_TLV_BOOL, 1, 0, 0, NULL, 0, NULL},
+    {0x02, "n", CF_TLV_UINT, 0, 0, 0, NULL, 0, NULL}};
+
+static const cf_tlv_tag der_tags[] = {
+    {0x30, "s", CF_TLV_NEST, 0, 0, 0, der_inner, 2, NULL}};
+
+static cf_tlv_layout der_layout(unsigned flags) {
+    cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
+
+    l.name  = "der";
+    l.kind  = CF_TLV_BER;
+    l.flags = flags;
+    l.tags  = der_tags;
+    l.ntags = 1;
+    return l;
+}
+
+/* `doc` read both ways: BER takes it, DER refuses it with `words`. */
+static void der_only(const unsigned char* doc, size_t n, const char* words,
+                     const char* what) {
+    cf_tlv_layout ber = der_layout(0);
+    cf_tlv_layout der = der_layout(CF_TLV_DER);
+    cf_error*     err = fresh_error();
+    cf_config*    c   = read_with(&ber, doc, n, err);
+    char          line[160];
+
+    sprintf(line, "%s: BER reads it", what);
+    check(c != NULL, line);
+    if (c == NULL) {
+        printf("  %s\n", err->message);
+    }
+    cf_config_free(c);
+    sprintf(line, "%s: DER refuses it", what);
+    net_refused(&der, doc, n, words, line);
+}
+
+static void test_der(void) {
+    static const unsigned char good[]      = {0x30, 0x06, 0x02, 0x01,
+                                              0x05, 0x01, 0x01, 0xFF};
+    static const unsigned char short_len[] = {0x30, 0x81, 0x03, 0x02, 0x01, 0x05};
+    static const unsigned char zero_byte[] = {0x30, 0x82, 0x00, 0x03, 0x02, 0x01, 0x05};
+    static const unsigned char inner_len[] = {0x30, 0x04, 0x02, 0x81, 0x01, 0x05};
+    static const unsigned char long_tag[]  = {0x30, 0x04, 0x1F, 0x02, 0x01, 0x05};
+    static const unsigned char padded_tag[] = {0x30, 0x05, 0x9F, 0x80,
+                                               0x05, 0x01, 0x05};
+    static const unsigned char bool_one[]   = {0x30, 0x03, 0x01, 0x01, 0x01};
+    static const unsigned char bool_two[]   = {0x30, 0x03, 0x01, 0x01, 0x02};
+    cf_tlv_layout              der          = der_layout(CF_TLV_DER);
+    cf_error*                  err          = fresh_error();
+    cf_config*                 c            = read_with(&der, good, sizeof good, err);
+
+    check(c != NULL, "a DER document reads with CF_TLV_DER");
+    if (c != NULL) {
+        check(cf_get_int(c, "s.n", 0) == 5, "its integer");
+        check(cf_get_bool(c, "s.on", CF_FALSE) == CF_TRUE, "and FF is true");
+    } else {
+        printf("  %s\n", err->message);
+    }
+    cf_config_free(c);
+
+    der_only(short_len, sizeof short_len,
+             "net.bin, byte 0: a length that is not the "
+             "shortest form",
+             "81 03, a long form the short one holds");
+    der_only(zero_byte, sizeof zero_byte, "a length that is not the shortest form",
+             "82 00 03, a leading zero byte");
+    der_only(inner_len, sizeof inner_len, "byte 2: a length that is not the shortest",
+             "the same inside a nest, at its own byte");
+    net_refused(&der, long_tag, sizeof long_tag, "a tag that is not the shortest form",
+                "1F 02, a long-form tag for a number below 31");
+    net_refused(&der, padded_tag, sizeof padded_tag,
+                "a tag that is not the shortest form",
+                "9F 80 05, a long-form tag with a leading 80");
+    net_refused(&der, bool_one, sizeof bool_one,
+                "a boolean that is not 00 and not FF, which DER does not allow",
+                "a DER boolean of 01");
+    {
+        cf_tlv_layout ber = der_layout(0);
+
+        c = read_with(&ber, bool_one, sizeof bool_one, err);
+        check(c != NULL && cf_get_bool(c, "s.on", CF_FALSE) == CF_TRUE,
+              "without DER, a bool of 01 reads as before");
+        cf_config_free(c);
+    }
+    net_refused(&der, bool_two, sizeof bool_two, "not 00 and not FF", "02 either");
+
+    der.kind         = CF_TLV_FIXED;
+    der.tag_width    = 1;
+    der.length_width = 1;
+    der.order        = CF_TLV_BIG;
+    bad_layout(&der, "CF_TLV_DER is BER-TLV's", "DER on a fixed layout");
+}
+
+/* SIMPLE-TLV, ISO/IEC 7816-4 section 5.4.2: a tag of one byte, 01 to FE,
+   and a length of one byte, or FF and two more. */
+static const cf_tlv_tag simple_tags[] = {
+    {0x01, "id", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x05, "name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0x07, "inner", CF_TLV_NEST, 0, 0, 0, simple_tags, 3, NULL}};
+
+static cf_tlv_layout simple_layout(unsigned flags) {
+    cf_tlv_layout l = CF_TLV_LAYOUT_INIT;
+
+    l.name  = "simple";
+    l.kind  = CF_TLV_SIMPLE;
+    l.flags = flags;
+    l.tags  = simple_tags;
+    l.ntags = 3;
+    return l;
+}
+
+static void test_simple(void) {
+    static const unsigned char basic[]   = {0x01, 0x02, 0x41, 0x42, 0x05, 0xFF,
+                                            0x00, 0x03, 0x61, 0x62, 0x63};
+    static const unsigned char nested[]  = {0x07, 0x04, 0x01, 0x02, 0x6F, 0x6B};
+    static const unsigned char zero[]    = {0x00, 0x01, 0x41};
+    static const unsigned char ff_tag[]  = {0xFF, 0x01, 0x41};
+    static const unsigned char padded[]  = {0x00, 0xFF, 0x01, 0x01, 0x41, 0x00};
+    static const unsigned char cut_len[] = {0x01, 0xFF, 0x00};
+    cf_tlv_layout              l         = simple_layout(0);
+    cf_error*                  err       = fresh_error();
+    cf_config*                 c         = read_with(&l, basic, sizeof basic, err);
+    static char                ex[512];
+
+    check(c != NULL, "SIMPLE-TLV reads");
+    if (c == NULL) {
+        printf("  %s\n", err->message);
+        return;
+    }
+    check_text(cf_get_text(c, "id", ""), "AB", "a one-byte tag and length");
+    check_text(cf_get_text(c, "name", ""), "abc", "a length in the FF form");
+    cf_explain(c, "name", ex, sizeof ex);
+    has(ex, "net.bin, byte 4", "placed at its tag's byte");
+    cf_config_free(c);
+
+    c = read_with(&l, nested, sizeof nested, err);
+    check(c != NULL && strcmp(cf_get_text(c, "inner.id", ""), "ok") == 0,
+          "a nest is the layout's: SIMPLE-TLV has no constructed bit");
+    cf_config_free(c);
+
+    net_refused(&l, zero, sizeof zero, "a SIMPLE-TLV tag of 00 or FF", "a tag of 00");
+    net_refused(&l, ff_tag, sizeof ff_tag, "a SIMPLE-TLV tag of 00 or FF",
+                "a tag of FF");
+    net_refused(&l, cut_len, sizeof cut_len, "a length cut short",
+                "an FF length with one byte after it");
+
+    l = simple_layout(CF_TLV_PADDING);
+    c = read_with(&l, padded, sizeof padded, err);
+    check(c != NULL && strcmp(cf_get_text(c, "id", ""), "A") == 0,
+          "with CF_TLV_PADDING, 00 and FF between elements are passed over");
+    cf_config_free(c);
+}
+
+static void test_simple_layouts(void) {
+    cf_tlv_layout l = simple_layout(0);
+    cf_tlv_tag    t;
+
+    l.tag_width = 2;
+    bad_layout(&l, "SIMPLE-TLV has no widths to set", "a tag width on SIMPLE-TLV");
+    l       = simple_layout(0);
+    l.order = CF_TLV_BIG;
+    bad_layout(&l, "SIMPLE-TLV has no widths to set", "a byte order on SIMPLE-TLV");
+    l = simple_layout(CF_TLV_DER);
+    bad_layout(&l, "CF_TLV_DER is BER-TLV's", "DER on SIMPLE-TLV");
+    t       = simple_tags[0];
+    t.tag   = 0x0100;
+    l       = simple_layout(0);
+    l.tags  = &t;
+    l.ntags = 1;
+    bad_layout(&l, "is not a SIMPLE-TLV tag", "a tag past one byte");
+    t.tag = 0xFF;
+    bad_layout(&l, "is not a SIMPLE-TLV tag", "the tag FF");
+    l.kind = 7;
+    bad_layout(&l, "CF_TLV_SIMPLE", "a kind no layout has names the three");
+}
+
+/* A layout from before X-12, its size ending at `ntags`: read as before,
+   and CF_TLV_DER in a layout of today's size is the strict reading. */
+static void test_layout_from_before(void) {
+    static const unsigned char doc[] = {0x30, 0x81, 0x03, 0x02, 0x01, 0x05};
+    cf_tlv_layout              l     = der_layout(0);
+    cf_error*                  err   = fresh_error();
+    cf_config*                 c;
+
+    l.size = offsetof(cf_tlv_layout, ntags) + sizeof(size_t);
+    c      = read_with(&l, doc, sizeof doc, err);
+    check(c != NULL, "a layout of the size before X-12 reads a long-form length");
+    cf_config_free(c);
+}
+
 /* A layout refuses the same keys as cf_key_valid. The long test keys
    live off the stack. */
 static void layout_key_rule(const char* key, const char* what) {
@@ -688,6 +927,11 @@ int main(void) {
     test_nested_refusals();
     test_ber();
     test_ber_refusals();
+    test_emv_fci();
+    test_der();
+    test_simple();
+    test_simple_layouts();
+    test_layout_from_before();
     test_layout_key_rule();
     return cf_test_done();
 }

@@ -256,6 +256,13 @@ row appeared to be untested when what was actually broken was the
 experiment. Disable a rule by returning early from it, after its
 declarations, and assert the build before believing the result.
 
+**Size a text buffer from what is written into it.** `test_msgpack`'s
+depth test wrote 9 characters a level (`"81 a1 61 "`) into a buffer sized
+6 a level; it passed in every build without the address sanitizer,
+because the overflow landed in the next static array, and CI's
+`sanitize` job found it (X-1). Count the characters of the pattern in the
+size expression and say so in a comment beside it.
+
 **Negative tests for gates.** A gate is proved by breaking the thing it
 protects and watching it fail, then restoring. Do this once per gate and
 say so.

@@ -35,7 +35,8 @@ foreach(
   JSON:json
   TOML:toml
   PROPERTIES:properties
-  CBOR:cbor)
+  CBOR:cbor
+  MSGPACK:msgpack)
   string(REPLACE ":" ";" parts "${f}")
   list(GET parts 0 option)
   list(GET parts 1 file)

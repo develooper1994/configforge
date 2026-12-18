@@ -26,7 +26,8 @@ static void check(int ok, const char* what) {
     }
 }
 
-static const char* const g_writers[] = {"ini", "json", "json5", "toml", "yaml", "cbor"};
+static const char* const g_writers[] = {"ini",  "json", "json5",  "toml",
+                                        "yaml", "cbor", "msgpack"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -258,6 +259,11 @@ static void deep(const char* format, size_t count) {
             put("\xa1\x61\x61");
         }
         put("\xa1\x61\x6b\x01");
+    } else if (strcmp(format, "msgpack") == 0) {
+        for (i = 0; i < count; ++i) {
+            put("\x81\xa1\x61");
+        }
+        put("\x81\xa1\x6b\x01");
     } else if (strcmp(format, "xml") == 0) {
         put("<r>");
         rep("<a>", count);
@@ -300,8 +306,8 @@ static void split_doc(size_t max_path, size_t split, size_t extra) {
 }
 
 static void test_limits(void) {
-    static const char* const names[] = {"ini",  "json", "json5", "toml",
-                                        "yaml", "cbor", "xml"};
+    static const char* const names[] = {"ini",  "json", "json5",   "toml",
+                                        "yaml", "cbor", "msgpack", "xml"};
     size_t                   i;
 
     for (i = 0; i < sizeof names / sizeof names[0]; ++i) {

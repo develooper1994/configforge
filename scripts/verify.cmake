@@ -1321,13 +1321,18 @@ foreach(x ${EXTRA})
     # Appendix F.1 are in scripts/check/conformance.py.
     set(url_cbor-test-vectors https://github.com/cbor/test-vectors)
     set(commit_cbor-test-vectors aba89b653e484bc8573c22f3ff35641d79dfd8c1)
+    # MessagePack's exams (dist/msgpack-test-suite.json, release 1.0.0); the
+    # malformed items are in scripts/check/conformance.py (D-141).
+    set(url_msgpack-test-suite https://github.com/kawanet/msgpack-test-suite)
+    set(commit_msgpack-test-suite e04f6edeaae589c768d6b70fcce80aa786b7800e)
     foreach(
       sname
       JSONTestSuite
       toml-test
       yaml-test-suite-data
       json5-tests
-      cbor-test-vectors)
+      cbor-test-vectors
+      msgpack-test-suite)
       set(surl "${url_${sname}}")
       set(scommit "${commit_${sname}}")
       set(dir "${SUITES}/${sname}")

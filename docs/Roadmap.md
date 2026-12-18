@@ -166,6 +166,7 @@ the plan, the library's own code first:
 * ⬜ **Binary formats that describe themselves**, each a reader, a
   writer, its standard's vectors and a fuzz target, as CBOR has:
   MessagePack first, then BSON, UBJSON, Smile, Amazon Ion, Bencode.
+  MessagePack done ([X-1](plan/X-formats.md#x-1), D-141).
 * ⬜ **Formats a configuration is really kept in**: Apple property
   lists (binary and XML), HCL, HOCON, KDL.
 * ⬜ **Formats bound to a schema**: Avro (a container file carries its
@@ -174,7 +175,7 @@ the plan, the library's own code first:
   binary schema and Cap'n Proto. Avro is [X-14](plan/X-formats.md#x-14); the interface the other
   four share and Protobuf are [X-22](plan/X-formats.md#x-22); Thrift [X-23](plan/X-formats.md#x-23), FlatBuffers [X-24](plan/X-formats.md#x-24) and
   Cap'n Proto [X-25](plan/X-formats.md#x-25).
-* ⬜ **TLV as it is met, not only as the standards have it.** The
+* 🟨 **TLV as it is met, not only as the standards have it.** Standards done ([X-12](plan/X-formats.md#x-12): DER, SIMPLE-TLV, EMV as BER; D-147); KLV is X-12b, the device freedoms [X-13](plan/X-formats.md#x-13). The
   standards as presets of the layout - BER and DER, ISO 7816's
   SIMPLE-TLV, EMV, SMPTE's KLV - and the layout itself free to say what
   embedded devices do to save a byte: the order of the three fields

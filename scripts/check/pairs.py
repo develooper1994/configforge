@@ -43,6 +43,8 @@ def manifest_lines(root, tmp):
         lines.append(("yaml", path, "-"))
     for path in conformance.cbor_suite(root, tmp)[0]:
         lines.append(("cbor", path, "wrap"))
+    for path in conformance.msgpack_suite(root, tmp)[0]:
+        lines.append(("msgpack", path, "wrap"))
     return lines
 
 
