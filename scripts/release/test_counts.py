@@ -32,7 +32,7 @@ FAKE = textwrap.dedent(
             {"tag_name": "v0", "assets": []},
         ]))
     elif path.startswith("repos/o/r/traffic/"):
-        if os.environ.get("FAKE_GH_TRAFFIC") != "yes":
+        if os.environ.get("FAKE_GH_TRAFFIC") not in ("yes", path.rsplit("/", 1)[-1]):
             sys.stderr.write("HTTP 403: Resource not accessible by integration\\n")
             sys.exit(1)
         key = "views" if path.endswith("views") else "clones"
@@ -45,9 +45,9 @@ FAKE = textwrap.dedent(
     elif path.startswith("search/issues"):
         query = " ".join(args)
         if "created:2026-12-01..2026-12-31" in query:
-            print(json.dumps({"total_count": 6}))
+            print(json.dumps({"total_count": 6, "incomplete_results": False}))
         elif "closed:2026-12-01..2026-12-31" in query:
-            print(json.dumps({"total_count": 2}))
+            print(json.dumps({"total_count": 2, "incomplete_results": os.environ.get("FAKE_GH_INCOMPLETE") == "yes"}))
         else:
             sys.stderr.write("unexpected search: " + query + "\\n")
             sys.exit(1)
@@ -70,10 +70,12 @@ class CountsTests(unittest.TestCase):
         self.log = self.dir / "calls.txt"
         self.env = {"CF_GH": str(fake), "FAKE_GH_LOG": str(self.log)}
 
-    def run_counts(self, *args, traffic_allowed=False):
+    def run_counts(self, *args, traffic_allowed=False, incomplete=False):
         env = dict(os.environ, **self.env)
         if traffic_allowed:
-            env["FAKE_GH_TRAFFIC"] = "yes"
+            env["FAKE_GH_TRAFFIC"] = "yes" if traffic_allowed is True else traffic_allowed
+        if incomplete:
+            env["FAKE_GH_INCOMPLETE"] = "yes"
         return subprocess.run(
             [sys.executable, str(Path(counts.__file__)), "--repo", "o/r", "--month", "2026-12", *args],
             capture_output=True,
@@ -97,7 +99,7 @@ class CountsTests(unittest.TestCase):
     def test_traffic_counts_only_the_days_of_the_month(self):
         done = self.run_counts("--traffic", traffic_allowed=True)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(done.stdout, "| 2026-12 | 17 | 12 | 12 | 6 | 2 |\n")
+        self.assertEqual(done.stdout, "| 2026-12 | 17 | 12 (2/31 days) | 12 (2/31 days) | 6 | 2 |\n")
 
     def test_traffic_refused_by_the_token_is_not_collected(self):
         done = self.run_counts("--traffic")
@@ -107,6 +109,29 @@ class CountsTests(unittest.TestCase):
             "| 2026-12 | 17 | not collected | not collected | 6 | 2 |\n",
         )
         self.assertIn("traffic: not collected", done.stderr)
+
+    def test_one_traffic_refusal_does_not_discard_the_other_metric(self):
+        done = self.run_counts("--traffic", traffic_allowed="views")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout, "| 2026-12 | 17 | 12 (2/31 days) | not collected | 6 | 2 |\n")
+
+    def test_old_traffic_month_is_not_a_zero(self):
+        from unittest.mock import patch
+
+        data = {"views": [{"timestamp": "2026-12-01T00:00:00Z", "count": 0}]}
+        with patch.object(counts, "gh_api", return_value=data):
+            self.assertEqual(counts.traffic("o/r", "views", "2025-01"), "not collected")
+            self.assertEqual(counts.traffic("o/r", "views", "2026-12"), "0 (1/31 days)")
+
+    def test_incomplete_issue_search_leaves_document_untouched(self):
+        doc = self.dir / "Maintaining.md"
+        before = "## Counts\n\n| month |\n| ----- |\n"
+        doc.write_text(before, encoding="utf-8")
+        done = self.run_counts("--append", str(doc), incomplete=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("incomplete issue search (closed, 2026-12)", done.stderr)
+        self.assertEqual(doc.read_text(encoding="utf-8"), before)
 
     def test_other_failures_stop_the_count(self):
         env = dict(self.env, CF_GH=str(self.dir / "missing.py"))

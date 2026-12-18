@@ -294,14 +294,15 @@ default can be argued from a number.
 ## Counts
 
 One row a month, added by the `counts` workflow's pull request on the
-2nd (M-31: `scripts/release/counts.py`). Downloads are GitHub's running
-total over every release asset, so a month's own downloads are its row
-less the row before. Views and clones need a token that may administer
+2nd (M-31: `scripts/release/counts.py`). Downloads are the running count over assets still present when the row
+is collected, not a calendar-month total. Deleted assets and collection
+time can affect differences between rows. Views and clones need a token that may administer
 the repository; the workflow's token may not, so they read "not
 collected" unless the script is run by hand with `--traffic` and such a
-token. GitHub keeps 14 days of traffic, so a by-hand count covers the
-days of the month still held. Issues are those created and those closed
-in the month, pull requests left out.
+token. GitHub keeps 14 days of traffic: a partial count labels how many
+dates were returned; no dates means "not collected" rather than zero.
+Issues are those created and those closed in the month, pull requests
+left out. An incomplete issue search prevents writing a row.
 
 | month | downloads to date | views | clones | issues opened | issues closed |
 | ----- | ----------------- | ----- | ------ | ------------- | ------------- |

@@ -15,15 +15,17 @@ other dependency. CF_GH names another program to run in place of `gh` (the
 tests' fake); a name ending in .py is run with this interpreter.
 
 - Downloads are the sum of `download_count` over every asset of every
-  release. GitHub keeps only the running total, so the month's own number
-  is this row's total less the row before it.
+  release at collection time. This is a snapshot, not calendar-month
+  downloads; deleted assets or irregular collection can distort deltas.
 - Views and clones need a token that may administer the repository, which
   a workflow's GITHUB_TOKEN may not. They are asked for only with
   --traffic, and a refusal is written as "not collected" rather than
   failing the count. GitHub keeps the last 14 days, so the cells add up
-  the days of the month that it still holds.
+  only returned dates and state their coverage. No records means
+  "not collected", not zero.
 - Issues are counted by search (pull requests left out): created in the
-  month, and closed in the month.
+  month, and closed in the month. Refuse an incomplete search instead of
+  appending a permanent row with an unverified total.
 
 The month defaults to the one before today's, in UTC, which is the month a
 run on the 2nd counts.
@@ -92,29 +94,45 @@ def downloads(repo):
 
 def traffic(repo, kind, month):
     data = gh_api(f"repos/{repo}/traffic/{kind}")
-    return sum(int(day["count"]) for day in data.get(kind, []) if day["timestamp"].startswith(month))
+    first, last = month_range(month)
+    per_day = {}
+    for row in data[kind]:
+        date = datetime.date.fromisoformat(row["timestamp"].split("T", 1)[0]).isoformat()
+        if first <= date <= last:
+            if date in per_day:
+                raise ValueError(f"duplicate {kind} date: {date}")
+            per_day[date] = int(row["count"])
+    if not per_day:
+        return NOT_COLLECTED
+    total = sum(per_day.values())
+    days = int(last[-2:])
+    if len(per_day) < days:
+        return f"{total} ({len(per_day)}/{days} days)"
+    return str(total)
 
 
 def issues(repo, which, month):
     first, last = month_range(month)
     found = gh_api("search/issues", f"q=repo:{repo} is:issue {which}:{first}..{last}")
+    if found["incomplete_results"] is not False:
+        raise Refused(f"incomplete issue search ({which}, {month})")
     return int(found["total_count"])
 
 
 def row(repo, month, with_traffic):
-    views = clones = NOT_COLLECTED
-    if with_traffic:
-        try:
-            views = str(traffic(repo, "views", month))
-            clones = str(traffic(repo, "clones", month))
-        except Refused as error:
-            views = clones = NOT_COLLECTED
-            print(f"counts: traffic: {NOT_COLLECTED} ({error})", file=sys.stderr)
+    counters = {}
+    for kind in ("views", "clones"):
+        counters[kind] = NOT_COLLECTED
+        if with_traffic:
+            try:
+                counters[kind] = traffic(repo, kind, month)
+            except Refused as error:
+                print(f"counts: traffic: {NOT_COLLECTED} ({kind}: {error})", file=sys.stderr)
     cells = [
         month,
         str(downloads(repo)),
-        views,
-        clones,
+        counters["views"],
+        counters["clones"],
         str(issues(repo, "created", month)),
         str(issues(repo, "closed", month)),
     ]
