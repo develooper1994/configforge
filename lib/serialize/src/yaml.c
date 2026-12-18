@@ -110,8 +110,11 @@ typedef struct yaml_anchor {
     cf_u32 name, nlen;
     cf_u32 first, count;
     cf_u32 chain; /* the next anchor in the same bucket, + 1 */
-    int    depth; /* while its node is open */
-    cf_u32 bytes; /* after the first replay budget check */
+    /* One field for two stages, so the anchor table keeps its size:
+       while the node is open, the depth it opened at (the scan's depth
+       plus one, never negative, as that depth is at least -1); once
+       counted, the bytes a replay copies. */
+    cf_u32 phase;
     cf_u8  state;
 } yaml_anchor;
 
@@ -268,6 +271,12 @@ static cf_u32 yaml_find(const yaml_scan* s, const char* p, size_t n) {
     return 0;
 }
 
+/* The depth an anchored node opens at, for yaml_anchor.phase. */
+static cf_u32 yaml_open_at(const yaml_scan* s) {
+    const int open_at = s->depth + 1;
+    return (open_at > 0) ? (cf_u32)open_at : 0u;
+}
+
 /* An anchor on the node about to open: from here its events are kept. */
 static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
                                 const char* name, size_t n) {
@@ -296,7 +305,7 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
         a->first          = (cf_u32)s->nrecs;
         a->count          = 0;
         a->state          = YAML_ANCHOR_OPEN;
-        a->depth          = s->depth + 1;
+        a->phase          = yaml_open_at(s);
         s->open[s->nopen] = (int)(i - 1u);
         ++s->nopen;
         return CF_TRUE;
@@ -338,7 +347,7 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
     a->first       = (cf_u32)s->nrecs;
     a->count       = 0;
     a->state       = YAML_ANCHOR_OPEN;
-    a->depth       = s->depth + 1;
+    a->phase       = yaml_open_at(s);
     h             = (cf_u32)cf_text_hash(s->seed, name, n) & (cf_u32)(s->nbuckets - 1u);
     a->chain      = s->buckets[h];
     s->buckets[h] = (cf_u32)(s->nanchors + 1u);
@@ -351,8 +360,9 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
 /* After an event: each anchored node that just ended has all its events. */
 static void yaml_anchor_close(yaml_scan* s) {
     while (s->nopen > 0) {
-        yaml_anchor* a = &s->anchors[s->open[s->nopen - 1]];
-        if (s->depth >= a->depth) {
+        yaml_anchor* a   = &s->anchors[s->open[s->nopen - 1]];
+        const int    now = s->depth + 1;
+        if ((now > 0) && ((cf_u32)now > a->phase)) {
             return;
         }
         a->count = (cf_u32)(s->nrecs - a->first);
@@ -656,7 +666,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
        is: an anchor's recordings sit in a pool of at most 4 GiB, so the
        sum does not wrap, and the comparison is written not to. */
     if (a.state == YAML_ANCHOR_COUNTED) {
-        bytes = a.bytes;
+        bytes = a.phase;
     } else {
         for (k = 0; k < a.count; ++k) {
             bytes += s->recs[a.first + k].n;
@@ -664,7 +674,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
         /* A closed recording cannot change. Cache its total, not the
            remaining budget, which must still be checked on every alias. */
         if ((size_t)(cf_u32)bytes == bytes) {
-            s->anchors[i - 1u].bytes = (cf_u32)bytes;
+            s->anchors[i - 1u].phase = (cf_u32)bytes;
             s->anchors[i - 1u].state       = YAML_ANCHOR_COUNTED;
         }
     }
