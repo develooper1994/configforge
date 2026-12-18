@@ -79,6 +79,13 @@ CF_INLINE cf_bool cf_write_file(const struct cf_config* c, const char* path,
     return cf_emit_file(c, path, format, CF_EMIT_CONFIGURED, 0, NULL, err);
 }
 
+/* As cf_write_file, but atomically refuses to replace any existing entry.
+   When the filesystem cannot publish without replacement, fail rather
+   than fall back to an overwriting save. */
+CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c,
+                                                const char* path, const char* format,
+                                                cf_error* err);
+
 #ifdef __cplusplus
 }
 #endif

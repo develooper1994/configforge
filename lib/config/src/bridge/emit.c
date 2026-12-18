@@ -347,9 +347,9 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
     return out.len;
 }
 
-cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
-                     cf_emit_what what, int rank, const cf_file_options* o,
-                     cf_error* err) {
+static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
+                              cf_emit_what what, int rank, const cf_file_options* o,
+                              cf_bool new_only, cf_error* err) {
     const cf_allocator* al;
     char*               buf;
     size_t              n;
@@ -385,9 +385,21 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
         al->release(al->ctx, buf);
         return CF_FALSE;
     }
-    ok = cf_file_replace(path, buf, n, o, err);
+    ok = new_only ? (cf_platform_write_file_if(path, buf, n, NULL, 0u, o, err) == 1)
+                  : cf_file_replace(path, buf, n, o, err);
     al->release(al->ctx, buf);
     return ok;
+}
+
+cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
+                     cf_emit_what what, int rank, const cf_file_options* o,
+                     cf_error* err) {
+    return emit_file_mode(c, path, format, what, rank, o, CF_FALSE, err);
+}
+
+cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,
+                          cf_error* err) {
+    return emit_file_mode(c, path, format, CF_EMIT_CONFIGURED, 0, NULL, CF_TRUE, err);
 }
 
 #else /* !CF_WITH_EMIT */
@@ -412,6 +424,11 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
     (void)path;
     (void)o;
     return cf_emit(c, format, what, rank, NULL, 0, err) != 0 ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,
+                          cf_error* err) {
+    return cf_write_file(c, path, format, err);
 }
 
 #endif /* CF_WITH_EMIT */

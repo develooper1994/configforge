@@ -88,7 +88,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_define.h`](#cf_defineh) - 29
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_edit.h`](#cf_edith) - 9
-- [`cf_emit.h`](#cf_emith) - 2
+- [`cf_emit.h`](#cf_emith) - 3
 - [`cf_encoding.h`](#cf_encodingh) - 4
 - [`cf_entry.h`](#cf_entryh) - 14
 - [`cf_error.h`](#cf_errorh) - 13
@@ -106,7 +106,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 35
+- [`cf_serialize.h`](#cf_serializeh) - 38
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 39
 - [`cf_text.h`](#cf_texth) - 25
@@ -2278,7 +2278,7 @@ Guarantee: strong. The configuration is untouched; a refusal returns 0 with
 CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L350).
+Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L394).
 
 cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
 old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
@@ -2288,6 +2288,18 @@ nothing; a failed write is cf_file_replace's `cannot write '%s': &lt;reason>`.
 Returns CF_TRUE when the file holds the document.
 Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
 returns CF_FALSE with `err` set.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c, const char* path, const char* format, cf_error* err);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L400).
+
+As cf_write_file, but atomically refuses to replace any existing entry.
+When the filesystem cannot publish without replacement, fail rather
+than fall back to an overwriting save.
 
 ## cf_encoding.h
 
@@ -4784,7 +4796,7 @@ CF_API int cf_platform_write_file_with(const char* path, const void* data, size_
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L358), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L342).
+Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L369), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L350).
 
 ------------------------------------------------------------------ *
 The core of cf_file_replace (cf_file.h; D-224, D-127)
@@ -4808,7 +4820,7 @@ Implementation: [`cf_platform_write_file_if` (lib/platform/src/file_layer.c)](ht
 
 1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
 longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-exist), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
+exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
 and the file as the other writer left it. 0 with `err` set for any other
 failure, as cf_file_replace.
 
@@ -4830,7 +4842,7 @@ CF_API int cf_platform_write_file_if_with(const char* path, const void* data, si
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L369), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L349).
+Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L380), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L357).
 
 The core of both, failing at step `fail_at` as cf_platform_write_file_with
 does (the test's loop over the steps).
@@ -5639,6 +5651,39 @@ made and released inside the call. `out`, when not NULL, says how the
 answer was reached.
 Guarantee: basic. `ar`, when lent, keeps what the trial readers took and stays valid;
 nothing leaks.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_codec_check(const cf_codec* codec, const cf_blob* in, cf_arena* scratch, cf_error* err);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_codec_check` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L369).
+
+Validate a document using an already-selected reader. No tree is built;      ;   the caller owns the scratch arena and its lifetime. Errors retain the               ;   reader's reason and position.
+
+```c
+CF_EXPERIMENTAL(2, 2) const cf_codec* cf_inspect_file(const char* path, const char* format, cf_detect* how, cf_error* err);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_inspect_file` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L459).
+
+Inspect a file, using explicit format, extension, then content. An explicit
+format or extension is not a syntax check. The returned codec is borrowed;
+how may be NULL. No tree is built and no file is written.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_check_file(const char* path, const char* format, cf_detect* how, cf_error* err);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_check_file` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L464).
+
+Inspect and validate the same captured file contents, without a tree.
+How still describes format selection if validation then fails.
 
 ## cf_serialize_version.h
 

@@ -243,7 +243,18 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     if (fail_at == 6u) {
         return file_injected(x, 6u);
     }
-    if (rename(x->tmp, path) != 0) {
+    if (x->guard != NULL && x->guard->expect == NULL) {
+        /* Publish the completed temporary only if no entry has that name.
+           The earlier guard check is not sufficient for this guarantee. */
+        if (link(x->tmp, path) != 0) {
+            if (errno == EEXIST) {
+                x->changed = 1;
+                return 0;
+            }
+            return file_failed(x);
+        }
+        (void)unlink(x->tmp);
+    } else if (rename(x->tmp, path) != 0) {
         return file_failed(x);
     }
     x->made = 0;

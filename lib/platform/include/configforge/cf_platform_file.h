@@ -113,7 +113,7 @@ CF_API int cf_platform_write_file_with(const char* path, const void* data, size_
 
 /* 1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
    longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-   exist), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
+   exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
    and the file as the other writer left it. 0 with `err` set for any other
    failure, as cf_file_replace. */
 CF_API int cf_platform_write_file_if(const char* path, const void* data, size_t size,

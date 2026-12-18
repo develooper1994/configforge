@@ -235,11 +235,19 @@ static int file_steps(replace_state* x, const char* path, const wchar_t* wpath,
         return file_injected(x, 5u);
     }
     for (;;) {
-        if (MoveFileExW(x->wtmp, wpath,
-                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        int   create_only = (x->guard != NULL && x->guard->expect == NULL);
+        DWORD flags       = MOVEFILE_WRITE_THROUGH;
+        if (!create_only) {
+            flags |= MOVEFILE_REPLACE_EXISTING;
+        }
+        if (MoveFileExW(x->wtmp, wpath, flags)) {
             break;
         }
         le = GetLastError();
+        if (create_only && (le == ERROR_ALREADY_EXISTS || le == ERROR_FILE_EXISTS)) {
+            x->changed = 1;
+            return 0;
+        }
         if ((le != ERROR_ACCESS_DENIED && le != ERROR_SHARING_VIOLATION) ||
             slept >= retry_ms) {
             return file_failed(x, le);

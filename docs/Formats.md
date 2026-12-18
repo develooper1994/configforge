@@ -45,6 +45,24 @@ A document that starts with a UTF-8 byte order mark has it skipped, by
 the JSON, JSON5, TOML, INI, YAML and `.properties` readers alike, at the
 start only and with every line and column as if it were not there.
 
+## Inspect and check from C
+
+`cf_inspect_file(path, NULL, &how, &err)` returns the borrowed codec and
+whether it was selected by name, extension or content. The selection is
+not proof that a named or extension-selected file is valid.
+`cf_check_file(path, NULL, &how, &err)` also validates the file and
+reports a reader error and its location, without constructing a tree.
+Pass a format string instead of NULL to disable guessing. An application
+with its own buffer and codec may call `cf_codec_check` with a scratch
+arena; the CLI uses that same validation operation.
+
+`cf_write_new_file(cfg, path, NULL, &err)` is the non-overwriting variant
+of `cf_write_file`: it finds the output format from the extension and
+publishes a complete file only when the target is absent. Set a format
+explicitly if the extension is missing. A filesystem that cannot publish
+without replacing a target returns an error. The usual export and
+managed-source writes are unchanged.
+
 ## What each format holds, and what a conversion loses
 
 A file converted from one format to another is trusted because the new

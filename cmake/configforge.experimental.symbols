@@ -20,3 +20,7 @@ cf_unit_options_init 2.1
 cf_unit_parse 2.1
 cf_unit_size_get 2.1
 cf_unit_table_parse 2.1
+cf_check_file 2.2
+cf_codec_check 2.2
+cf_inspect_file 2.2
+cf_write_new_file 2.2

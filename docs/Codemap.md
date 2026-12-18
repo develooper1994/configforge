@@ -301,9 +301,12 @@
 - escape_written 193-205
 - literal_scalar 207-232
 - cf_emit 234-348
-- cf_emit_file 350-391
-- cf_emit 395-407
-- cf_emit_file 409-415
+- emit_file_mode 350-392
+- cf_emit_file 394-398
+- cf_write_new_file 400-403
+- cf_emit 407-419
+- cf_emit_file 421-427
+- cf_write_new_file 429-432
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
 - struct expr_state 45-56
@@ -1389,11 +1392,11 @@
 - file_injected 127-130
 - file_failed 133-136
 - file_unchanged 139-149
-- file_steps 154-251
-- file_sync_directory 258-278
-- file_core 282-356
-- cf_platform_write_file_with 358-367
-- cf_platform_write_file_if_with 369-381
+- file_steps 154-262
+- file_sync_directory 269-289
+- file_core 293-367
+- cf_platform_write_file_with 369-378
+- cf_platform_write_file_if_with 380-392
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
@@ -1489,10 +1492,10 @@
 - file_failed 104-107
 - file_failed_stdio 110-113
 - file_unchanged 116-131
-- file_steps 136-260
-- file_core 264-340
-- cf_platform_write_file_with 342-347
-- cf_platform_write_file_if_with 349-361
+- file_steps 136-268
+- file_core 272-348
+- cf_platform_write_file_with 350-355
+- cf_platform_write_file_if_with 357-369
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -1835,6 +1838,16 @@
 - look_at 172-233
 - is_loose 237-240
 - cf_codec_detect 242-332
+- doc_check_keep_table 337-342
+- doc_check_keep_scalar 344-354
+- doc_check_keep_end 356-359
+- doc_check_lend_text 361-363
+- doc_check_lend_work 365-367
+- cf_codec_check 369-388
+- inspect_blob 390-427
+- run_file_inspection 429-457
+- cf_inspect_file 459-462
+- cf_check_file 464-468
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 46-51
@@ -2333,12 +2346,7 @@
 - codec_named 58-75
 - codec_read 77-125
 - codec_detect 127-150
-- keep_table 155-160
-- keep_scalar 162-171
-- keep_end 173-176
-- lend_text 178-180
-- lend_work 182-184
-- codec_check 186-252
+- codec_check 152-208
 `tools/codec/dump.c`
 - struct dp_frame 30-35
 - struct dp_ctx 37-46

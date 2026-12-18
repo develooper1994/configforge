@@ -734,6 +734,18 @@ static void test_emit_file(void) {
     }
     remove("cf_ef.unknown");
 
+    remove("cf_ef.new");
+    check(cf_write_new_file(c, "cf_ef.new", "json", &err),
+          "no-replace export creates an absent file");
+    has(slurp("cf_ef.new"), "9000", "no-replace publishes the complete document");
+    remove("cf_ef.new");
+    check(spill("cf_ef.new", "keep this"), "existing target for no-replace export");
+    check(!cf_write_new_file(c, "cf_ef.new", "json", &err),
+          "no-replace export refuses an existing file");
+    check_text(slurp("cf_ef.new"), "keep this",
+               "no-replace leaves existing bytes untouched");
+    remove("cf_ef.new");
+
     remove("cf_ef.toml");
     check(cf_emit_file(c, "cf_ef.toml", NULL, CF_EMIT_CONFIGURED, 0, NULL, &err),
           "a NULL format is taken from the name");
