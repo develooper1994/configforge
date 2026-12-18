@@ -34,6 +34,7 @@
  * nothing outside its arenas, and expat allocates for itself anyway.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 
@@ -687,8 +688,7 @@ static cf_bool xml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
     s.err  = err;
     /* Whether the sink is large enough to have reserve_work at all. */
     s.noindex = CF_TRUE;
-    if (out->size >= offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work &&
-        out->reserve_work != NULL) {
+    if (cfi_doc_sink_has_work(out)) {
         s.noindex = CF_FALSE;
     }
 

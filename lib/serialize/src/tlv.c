@@ -17,6 +17,7 @@
  * rule, copied.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
@@ -582,14 +583,6 @@ static cf_bool tlv_emit(tlv_scan* s, size_t start, const char* key, const cf_val
     return CF_TRUE;
 }
 
-/* Whether the sink is new enough to lend text storage, and does. */
-static cf_bool tlv_has_text(const cf_doc_sink* o) {
-    if (o->size < offsetof(cf_doc_sink, reserve_text) + sizeof o->reserve_text) {
-        return CF_FALSE;
-    }
-    return (o->reserve_text != NULL) ? CF_TRUE : CF_FALSE;
-}
-
 /* Packed decimal: two digits a byte, the high nibble first. */
 static cf_bool tlv_bcd(tlv_scan* s, const char* key, const char* hex, size_t start,
                        const unsigned char* p, size_t n) {
@@ -630,7 +623,7 @@ static cf_bool tlv_hexval(tlv_scan* s, const char* key, const char* hex, size_t 
     cf_value          v;
     size_t            i;
 
-    if (tlv_has_text(s->out)) {
+    if (cfi_doc_sink_has_text(s->out)) {
         t = s->out->reserve_text(s->out->ctx, 2u * n + 1u);
         if (t == NULL) {
             return cf_error_set(s->err, CF_E_MEMORY, NULL, s->name,

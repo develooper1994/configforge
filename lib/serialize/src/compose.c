@@ -3,6 +3,7 @@
  * events (D-103). The description and both callbacks belong to the program.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_encoding.h"
 #include "configforge/cf_build_options.h"
@@ -53,23 +54,11 @@ static cf_bool compose_end(void* ctx) {
     return f->up.end(f->up.ctx);
 }
 
-static cf_bool compose_has_text(const cf_doc_sink* sink) {
-    return sink->size >=
-               offsetof(cf_doc_sink, reserve_text) + sizeof(sink->reserve_text) &&
-           sink->reserve_text != NULL;
-}
-
-static cf_bool compose_has_work(const cf_doc_sink* sink) {
-    return sink->size >=
-               offsetof(cf_doc_sink, reserve_work) + sizeof(sink->reserve_work) &&
-           sink->reserve_work != NULL;
-}
-
 /* public signature: cf_doc_sink fixes it */
 /* cppcheck-suppress constParameterCallback */
 static char* compose_text(void* ctx, size_t n) {
     const compose_frame* f    = (const compose_frame*)ctx;
-    const cf_doc_sink*   sink = compose_has_text(&f->up) ? &f->up : f->down;
+    const cf_doc_sink*   sink = cfi_doc_sink_has_text(&f->up) ? &f->up : f->down;
 
     return sink->reserve_text(sink->ctx, n);
 }
@@ -78,7 +67,7 @@ static char* compose_text(void* ctx, size_t n) {
 /* cppcheck-suppress constParameterCallback */
 static void* compose_work(void* ctx, size_t n) {
     const compose_frame* f    = (const compose_frame*)ctx;
-    const cf_doc_sink*   sink = compose_has_work(&f->up) ? &f->up : f->down;
+    const cf_doc_sink*   sink = cfi_doc_sink_has_work(&f->up) ? &f->up : f->down;
 
     return sink->reserve_work(sink->ctx, n);
 }
@@ -155,16 +144,18 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
                             "%s: the filter of '%s' left a callback of its sink empty",
                             name, spec->name);
     }
-    top.size        = sizeof top;
-    top.ctx         = &frame;
-    top.begin_table = compose_table;
-    top.begin_array = compose_array;
-    top.scalar      = compose_scalar;
-    top.end         = compose_end;
-    top.reserve_text =
-        compose_has_text(&frame.up) || compose_has_text(down) ? compose_text : NULL;
-    top.reserve_work =
-        compose_has_work(&frame.up) || compose_has_work(down) ? compose_work : NULL;
+    top.size         = sizeof top;
+    top.ctx          = &frame;
+    top.begin_table  = compose_table;
+    top.begin_array  = compose_array;
+    top.scalar       = compose_scalar;
+    top.end          = compose_end;
+    top.reserve_text = cfi_doc_sink_has_text(&frame.up) || cfi_doc_sink_has_text(down)
+                           ? compose_text
+                           : NULL;
+    top.reserve_work = cfi_doc_sink_has_work(&frame.up) || cfi_doc_sink_has_work(down)
+                           ? compose_work
+                           : NULL;
     /* What the downstream sink allows a key, passed on: 0 is the build's. */
     top.key_limit = (cf_sink_key_limit(down) > (size_t)CF_KEY_MAX - 1u)
                         ? cf_sink_key_limit(down)

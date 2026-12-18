@@ -22,6 +22,7 @@
  * and a library would not say which byte a value came from.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
@@ -69,22 +70,6 @@ static size_t cbor_left(const cbor_scan* s) {
 
 static size_t cbor_at(const cbor_scan* s) {
     return (size_t)(s->p - s->base);
-}
-
-/* Whether the sink is at least as new as the member that gives text and
-   work storage, and has it. */
-static cf_bool cbor_has_text(const cf_doc_sink* o) {
-    return (o->size >= offsetof(cf_doc_sink, reserve_text) + sizeof o->reserve_text &&
-            o->reserve_text != NULL)
-               ? CF_TRUE
-               : CF_FALSE;
-}
-
-static cf_bool cbor_has_work(const cf_doc_sink* o) {
-    return (o->size >= offsetof(cf_doc_sink, reserve_work) + sizeof o->reserve_work &&
-            o->reserve_work != NULL)
-               ? CF_TRUE
-               : CF_FALSE;
 }
 
 /* "<name>, byte <n>: <what>" */
@@ -294,7 +279,7 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     if (which == CBOR_VALUE && total < cap) {
         buf = local;
     } else if (which == CBOR_VALUE) {
-        if (!cbor_has_text(s->out)) {
+        if (!cfi_doc_sink_has_text(s->out)) {
             return cbor_fail(s, h->off, CF_REASON_STORAGE,
                              "an indefinite-length text string needs sink "
                              "text storage");
@@ -307,7 +292,7 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     } else {
         /* A key must outlive the value's own parse, so it is kept where
            the decode keeps its work. */
-        if (!cbor_has_work(s->out)) {
+        if (!cfi_doc_sink_has_work(s->out)) {
             return cbor_fail(s, h->off, CF_REASON_STORAGE,
                              "an indefinite-length map key needs sink work "
                              "storage");

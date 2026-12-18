@@ -31,6 +31,7 @@
  * else than what was written is worse than an error that says which key.
  */
 
+#include "doc_sink_internal.h"
 #include "ini_internal.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
@@ -207,11 +208,6 @@ typedef struct ini_names {
 } ini_names;
 
 static void ini_names_init(ini_names* t, const cf_doc_sink* out, const char* base) {
-    /* How large a sink is that has reserve_work at all. */
-    size_t need = offsetof(cf_doc_sink, reserve_work);
-
-    need += sizeof out->reserve_work;
-
     t->out  = out;
     t->base = base;
     t->slot = NULL;
@@ -220,7 +216,7 @@ static void ini_names_init(ini_names* t, const cf_doc_sink* out, const char* bas
     t->gen  = 1;
     t->off  = CF_TRUE;
     t->seed = cf_text_seed(t);
-    if (out->size >= need && out->reserve_work != NULL) {
+    if (cfi_doc_sink_has_work(out)) {
         t->off = CF_FALSE;
     }
 }
