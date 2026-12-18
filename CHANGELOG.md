@@ -5,6 +5,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ## 2.2.0 — unreleased
 
+### Added
+
+- SHA-256 as an option of the fingerprint: `cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text` and the report's `"fingerprint"` `sha256:` and 64 hex digits over the same entries as FNV-1a, with explicit field lengths; `cf_fingerprint` stays FNV-1a, and Doctor names two reports of different kinds with CFD020 (M-32, D-184)
+
 ### Changed
 
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
