@@ -344,7 +344,8 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
    (a cf_fp_kind), give each selected entry as cf_fingerprint_step takes
    it, then cf_fp_text writes "fnv1a:" and 16 hex digits (22) or
    "sha256:" and 64 (71) into `buf` as far as `cap` allows and returns
-   the length it needs. Exported for Doctor, which recomputes a report's.
+   the length it needs. cf_fp_text ends a SHA-256 state: call it once,
+   last. Exported for Doctor, which recomputes a report's.
    Guarantee: nothrow. */
 typedef struct cf_fp_state {
     int        kind;

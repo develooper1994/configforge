@@ -1069,7 +1069,8 @@ Implementation: [`cf_builder_fingerprint` (lib/config/src/core/config.c)](https:
 
 The kind (cf_fp_kind, cf_define.h) of fingerprint that
 cf_fingerprint_text and the report's "fingerprint" give: both kinds
-hash the same bytes, and a secret still enters by its digest text,
+cover the same entries (SHA-256 frames each field with its length,
+D-184), and a secret still enters by its digest text,
 keyed when a digest key was given (D-85). A derived configuration
 keeps the kind; cf_fingerprint stays FNV-1a. False, and the builder
 holds the failure, for any other kind.

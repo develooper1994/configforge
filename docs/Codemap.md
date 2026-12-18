@@ -90,10 +90,10 @@
 - #define CF_EXPAND_MAX 214
 - #define CF_EXPAND_TOTAL_MAX 224
 - struct cf_defset 231-264
-- struct cf_fp_state 349-353
-- enum cf_fp_kind 366-442
-- struct cf_apply_report 444-450
-- struct cf_rank_names 467-470
+- struct cf_fp_state 350-354
+- enum cf_fp_kind 367-443
+- struct cf_apply_report 445-451
+- struct cf_rank_names 468-471
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -257,9 +257,9 @@
 - enum cf_misread_kind 880-883
 - enum cf_change 935-940
 - typedef cf_diff_fn 947
-- struct cf_serve_options 1040-1044
-- #define CF_SERVE_OPTIONS_INIT 1047
-- typedef cf_watcher 1288
+- struct cf_serve_options 1041-1045
+- #define CF_SERVE_OPTIONS_INIT 1048
+- typedef cf_watcher 1289
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
