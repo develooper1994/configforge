@@ -106,6 +106,7 @@ cf_sink_grow
 cf_sink_key_limit
 cf_siphash24
 cf_source_by_content
+cf_source_file_overrides
 cf_source_read_blob
 cf_text_blanks
 cf_text_break
@@ -140,3 +141,7 @@ cfi_app_places
 cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
+cfi_emit_keyspace
+cfi_overrides_write
+cfi_source_is_overrides_write
+cfi_source_overrides_format

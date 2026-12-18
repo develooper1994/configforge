@@ -61,6 +61,7 @@ set(CF_UNIT_TESTS
     test_secretsdir
     test_properties
     test_write
+    test_overrides
     test_registry
     test_preferences
     test_interpolate

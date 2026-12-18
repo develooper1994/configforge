@@ -205,6 +205,12 @@ typedef cf_bool (*cf_emit_pred)(const void* ctx, const cf_entry* e);
 CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks,
                                               const cf_doc_sink* out, cf_emit_pred pred,
                                               const void* ctx, cf_error* err);
+/* Internal override writer: reject a filter that would leave a partial
+   array rather than writing an unchanged array. */
+CF_NODISCARD cf_bool cfi_doc_emit_complete_arrays(const cf_keyspace* ks,
+                                                  const cf_doc_sink* out,
+                                                  cf_emit_pred pred, const void* ctx,
+                                                  cf_error* err);
 #endif /* CF_INTERNAL_API */
 
 #ifdef __cplusplus

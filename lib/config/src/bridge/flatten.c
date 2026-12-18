@@ -972,6 +972,7 @@ static cf_bool group_is_array(const cf_keyspace* ks, size_t lo, size_t hi,
 typedef struct emit_ctx {
     cf_emit_pred pred;
     const void*  ctx;
+    cf_bool      complete_arrays;
 } emit_ctx;
 
 static cf_bool included(const emit_ctx* f, const cf_entry* e) {
@@ -1136,6 +1137,17 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                                        value->key);
                 }
             }
+            if (is_array && f != NULL && f->complete_arrays) {
+                size_t k;
+                for (k = i; k < j; ++k) {
+                    const cf_entry* member = cf_ks_at(ks, k);
+                    if (member->selected != NULL && !included(f, member)) {
+                        return fl_key_fail(ks, err, CF_E_CAPABILITY, member->key,
+                                           "cannot remove part of an array: '%s'",
+                                           member->key);
+                    }
+                }
+            }
             if (!emit_group(ks, out, i, j, plen, n, is_array, CF_FALSE, depth, f,
                             err)) {
                 return CF_FALSE;
@@ -1208,12 +1220,14 @@ cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink* out, cf_error* err
     return cf_doc_emit_where(ks, out, NULL, NULL, err);
 }
 
-cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
-                          cf_emit_pred pred, const void* ctx, cf_error* err) {
+static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
+                              cf_emit_pred pred, const void* ctx,
+                              cf_bool complete_arrays, cf_error* err) {
     emit_ctx f;
 
-    f.pred = pred;
-    f.ctx  = ctx;
+    f.pred            = pred;
+    f.ctx             = ctx;
+    f.complete_arrays = complete_arrays;
 
     if (ks == NULL || out == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to emit");
@@ -1227,6 +1241,17 @@ cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
     return out->end(out->ctx)
                ? CF_TRUE
                : cf_error_set(err, CF_E_SOURCE, NULL, NULL, "sink refused the end");
+}
+
+cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
+                          cf_emit_pred pred, const void* ctx, cf_error* err) {
+    return doc_emit_where(ks, out, pred, ctx, CF_FALSE, err);
+}
+
+cf_bool cfi_doc_emit_complete_arrays(const cf_keyspace* ks, const cf_doc_sink* out,
+                                     cf_emit_pred pred, const void* ctx,
+                                     cf_error* err) {
+    return doc_emit_where(ks, out, pred, ctx, CF_TRUE, err);
 }
 
 #else /* !CF_WITH_EMIT */

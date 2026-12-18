@@ -16,8 +16,10 @@
 
 #include "configforge/configforge.h"
 #include "configforge/cf_define.h"
+#include "configforge/cf_emit.h"
 #include "configforge/cf_entry.h"
 #include "configforge/cf_platform.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -562,14 +564,304 @@ static const cf_source_vtable cf_document_vt = {
     sizeof(cf_source_vtable), "document", file_load, file_destroy, file_path, NULL,
     file_extra_paths};
 
+/* ------------------------------------------------------------------ *
+ * The overrides file (F-2a, D-128, D-225)
+ *
+ * A file source that cf_write commits to: the file is read again, the
+ * change applied to what it holds, and the whole document written back
+ * in its own format. Its comments and layout are lost on the first write;
+ * editing a person's file in place is wave 6's (F-3).
+ * ------------------------------------------------------------------ */
+
+#if CF_WITH_EMIT
+static cf_bool overrides_write(const cf_source* s, const cf_write_item* items,
+                               size_t count, const char* meta, cf_error* err);
+#endif
+
+/* The same reading as a file's; only `write` differs. A NULL `write` in a
+   build without CF_WITH_EMIT, where the builder refuses one anyway. */
+static const cf_source_vtable cf_overrides_vt = {
+    sizeof(cf_source_vtable), "file", file_load, file_destroy, file_path,
+#if CF_WITH_EMIT
+    overrides_write,
+#else
+    NULL,
+#endif
+    file_extra_paths};
+
 /* The state of a file or a document source, or NULL for any other. */
 static file_state* file_state_of(const cf_source* s) {
     if (s == NULL || s->ext == NULL ||
-        (s->vt != &cf_file_vt && s->vt != &cf_document_vt)) {
+        (s->vt != &cf_file_vt && s->vt != &cf_document_vt &&
+         s->vt != &cf_overrides_vt)) {
         return NULL;
     }
     return (file_state*)s->ext;
 }
+
+cf_bool cf_source_file_overrides(cf_source* s) {
+    if (s == NULL || s->vt != &cf_file_vt) {
+        return CF_FALSE;
+    }
+    s->vt = &cf_overrides_vt;
+    return CF_TRUE;
+}
+
+cf_bool cfi_source_overrides_format(const cf_source* s, const char** format) {
+    const file_state* st = file_state_of(s);
+
+    if (st == NULL || s->vt != &cf_overrides_vt) {
+        return CF_FALSE;
+    }
+    if (format != NULL) {
+        *format = st->format;
+    }
+    return CF_TRUE;
+}
+
+#if CF_WITH_EMIT
+
+/* The format an overrides file is written in: the one it was given, or its
+   name's. A derived configuration's stand-in for it has no file state; it
+   keeps a copy of the format in its ghost state (derive_ghost). */
+static const cf_codec* overrides_codec(const cf_source* s, const char* path) {
+    const char* format = NULL;
+
+    if (!cfi_source_overrides_format(s, &format)) {
+        format = ((const cfi_overrides_ghost*)s->ext)->format;
+    }
+    return (format != NULL) ? cf_codec_by_name(format) : cf_codec_by_path(path);
+}
+
+/* A value of the program's, as a document holds text: each "${" of it
+   written "$${", so that it reads back as the text it is. */
+static cf_bool overrides_literal(cf_arena* ar, const cf_value* in, cf_value* out) {
+    size_t extra;
+    char*  p;
+
+    *out = *in;
+    if (in->type != CF_TYPE_TEXT) {
+        return CF_TRUE;
+    }
+    extra = cf_text_ref_count(in->u.t.p, in->u.t.n);
+    if (extra == 0) {
+        return CF_TRUE;
+    }
+    if (in->u.t.n > (size_t)-1 - extra - 1u) {
+        return CF_FALSE;
+    }
+    p = (char*)cf_arena_alloc(ar, in->u.t.n + extra + 1u);
+    if (p == NULL) {
+        return CF_FALSE;
+    }
+    memcpy(p, in->u.t.p, in->u.t.n);
+    cf_text_ref_widen(p, 0, in->u.t.n, in->u.t.n + extra);
+    p[in->u.t.n + extra] = '\0';
+    out->u.t.p           = p;
+    out->u.t.n           = in->u.t.n + extra;
+    return CF_TRUE;
+}
+
+/* One attempt: the file read, the items applied, the document written if
+   the file still holds what was read. 1 written, -1 the file changed, 0
+   refused with `err` set. */
+static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
+                          const cf_write_item* items, size_t count,
+                          void (*between)(void* user), void* user, cf_error* err) {
+    const cf_allocator* al = cf_default_allocator();
+    cf_arena*           ar = cf_arena_new(al, 0);
+    cf_keyspace*        ks;
+    const char**        drop;
+    size_t              ndrop = 0;
+    size_t              i;
+    size_t              n;
+    cf_blob             blob;
+    cf_stamp            st;
+    const void*         expect   = NULL;
+    size_t              expect_n = 0;
+    char*               buf;
+    int                 r = 0;
+
+    ks   = (ar != NULL) ? (cf_keyspace*)cf_arena_calloc(ar, sizeof *ks) : NULL;
+    drop = (ar != NULL) ? (const char**)cf_arena_calloc(ar, (count + 1u) * sizeof *drop)
+                        : NULL;
+    if (ks == NULL || drop == NULL || !cf_ks_init(ks, ar, count + 1u)) {
+        cf_arena_free(ar);
+        cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
+        return 0;
+    }
+    /* The file as it is now; a missing one is an empty document. One the
+       reader refuses is never replaced: the library cannot tell what in it
+       a person meant to keep. */
+    if (cf_platform_stamp(path, &st)) {
+        if (!cf_blob_file(&blob, ar, path, err) ||
+            !cf_source_read_blob(rd, ks, codec, &blob, path, err)) {
+            cf_arena_free(ar);
+            if (err != NULL && err->code == CF_OK) {
+                cf_error_set(err, CF_E_SOURCE, NULL, rd->name, "cannot read '%s'",
+                             path);
+            }
+            return 0;
+        }
+        expect   = blob.p;
+        expect_n = blob.n;
+    }
+    for (i = 0; i < count; ++i) {
+        cf_value v;
+
+        if (items[i].op == CF_WRITE_DELETE) {
+            drop[ndrop++] = items[i].key;
+            continue;
+        }
+        /* A later SET cancels every earlier DELETE of the same key.
+           The drop list has no order: it is only a membership test. */
+        {
+            size_t j = 0;
+            while (j < ndrop) {
+                if (strcmp(drop[j], items[i].key) == 0) {
+                    --ndrop;
+                    drop[j] = drop[ndrop];
+                } else {
+                    ++j;
+                }
+            }
+        }
+        /* Added after what the file holds, at its rank: the later wins. */
+        if (!overrides_literal(ar, &items[i].value, &v) ||
+            !cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
+                       rd->name)) {
+            cf_arena_free(ar);
+            cf_error_set(err, CF_E_MEMORY, items[i].key, rd->name,
+                         "no room to write '%s'", path);
+            return 0;
+        }
+    }
+    if (!cf_ks_resolve(ks)) {
+        cf_arena_free(ar);
+        cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
+        return 0;
+    }
+    /* A zero-length document is valid (for example, empty INI). Check
+       the encoder's status even when the caller does not want diagnostics. */
+    {
+        cf_error* emit_err = err;
+
+        if (emit_err == NULL) {
+            emit_err = (cf_error*)cf_arena_calloc(ar, sizeof *emit_err);
+            if (emit_err == NULL) {
+                cf_arena_free(ar);
+                return 0;
+            }
+            emit_err->size = sizeof *emit_err;
+        }
+        cf_error_clear(emit_err);
+        n = cfi_emit_keyspace(ks, codec, drop, ndrop, NULL, 0, emit_err);
+        if (emit_err->code == CF_OK) {
+            buf = n != (size_t)-1 ? (char*)cf_arena_alloc(ar, n + 1u) : NULL;
+            if (buf == NULL) {
+                cf_error_set(emit_err, CF_E_MEMORY, NULL, rd->name,
+                             "no room to write '%s'", path);
+            } else if (cfi_emit_keyspace(ks, codec, drop, ndrop, buf, n + 1u,
+                                         emit_err) == n &&
+                       emit_err->code == CF_OK) {
+                r = cf_platform_write_file_if_hook(path, buf, n, expect, expect_n, NULL,
+                                                   between, user, err);
+            }
+        }
+        if (err == NULL) {
+            cf_error_clear(emit_err);
+        }
+    }
+    cf_arena_free(ar);
+    return r;
+}
+
+/* The whole write, up to three attempts while another writer changes the
+   file between the read and the replace (D-186): a change then wins key
+   by key, not file by file. */
+static cf_bool overrides_apply(const cf_source* s, const cf_write_item* items,
+                               size_t count, void (*between)(void* user), void* user,
+                               cf_error* err) {
+    const char*     path = cf_source_path(s);
+    const cf_codec* codec;
+    cf_source       rd;
+    int             attempt;
+
+    if (path == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, s->name,
+                            "'%s' has no file to write", s->name);
+    }
+    codec = overrides_codec(s, path);
+    if (codec == NULL || (codec->caps & CF_CODEC_WRITE) == 0 ||
+        (codec->caps & CF_CODEC_SCHEMA) != 0) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, s->name,
+                            "'%s' cannot be an overrides file", path);
+    }
+    /* Read as the source reads, its definitions deciding lists for a format
+       without types; a stand-in's `ref` is its path, not definitions. */
+    rd = *s;
+    if (!cfi_source_overrides_format(s, NULL)) {
+        rd.ref = ((const cfi_overrides_ghost*)s->ext)->defs;
+    }
+    for (attempt = 0; attempt < 3; ++attempt) {
+        int r = overrides_once(&rd, codec, path, items, count, between, user, err);
+        if (r == 1) {
+            return CF_TRUE;
+        }
+        if (r == 0) {
+            return CF_FALSE;
+        }
+    }
+    return cf_error_set(err, CF_E_SOURCE, NULL, s->name,
+                        "'%s' changed while it was written; try again", path);
+}
+
+/* `meta` is not kept: a file has no place for who, when and why, and a
+   store does (D-42). */
+static cf_bool overrides_write(const cf_source* s, const cf_write_item* items,
+                               size_t count, const char* meta, cf_error* err) {
+    (void)meta;
+    return overrides_apply(s, items, count, NULL, NULL, err);
+}
+
+cf_bool cfi_overrides_write(const cf_source* s, const cf_write_item* items,
+                            size_t count, const char* meta, void (*between)(void* user),
+                            void* user, cf_error* err) {
+    (void)meta;
+    if (s == NULL || s->vt == NULL || s->vt->write != overrides_write ||
+        (items == NULL && count > 0)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                            "not an overrides file, or nothing to write");
+    }
+    return overrides_apply(s, items, count, between, user, err);
+}
+
+cf_bool cfi_source_is_overrides_write(const cf_source* s) {
+    return (s != NULL && s->vt != NULL && s->vt->write == overrides_write) ? CF_TRUE
+                                                                           : CF_FALSE;
+}
+
+#else /* !CF_WITH_EMIT */
+
+cf_bool cfi_overrides_write(const cf_source* s, const cf_write_item* items,
+                            size_t count, const char* meta, void (*between)(void* user),
+                            void* user, cf_error* err) {
+    (void)s;
+    (void)items;
+    (void)count;
+    (void)meta;
+    (void)between;
+    (void)user;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "an overrides file needs CF_WITH_EMIT");
+}
+
+cf_bool cfi_source_is_overrides_write(const cf_source* s) {
+    (void)s;
+    return CF_FALSE;
+}
+
+#endif /* CF_WITH_EMIT */
 
 cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path,
                        const char* format, unsigned flags, void* state,
