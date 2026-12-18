@@ -153,6 +153,10 @@ cf_image_count
 cf_image_get
 cf_image_load
 cf_image_open
+cf_image_share_close
+cf_image_share_create
+cf_image_share_map
+cf_image_share_source
 cf_image_write
 cf_inspect
 cf_iter_children

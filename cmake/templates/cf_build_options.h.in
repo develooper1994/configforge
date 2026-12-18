@@ -31,6 +31,7 @@
 #define CF_WITH_PREFERENCES @CF_OPT_PREFERENCES@
 #define CF_WITH_EMIT   @CF_OPT_EMIT@
 #define CF_WITH_IMAGE  @CF_OPT_IMAGE@
+#define CF_WITH_IMAGE_SHARE @CF_OPT_IMAGE_SHARE@
 #define CF_WITH_REPORT @CF_OPT_REPORT@
 
 /* The limits this build was compiled with; see the source tree's copy

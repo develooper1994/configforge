@@ -319,6 +319,10 @@ allocation words (the default where its header says none).
 | `cf_image_get` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_load` | `cf_image.h` | basic | distinct objects | unsafe | may |
 | `cf_image_open` | `cf_image.h` | basic | distinct objects | unsafe | may |
+| `cf_image_share_close` | `cf_image_share.h` | nothrow | distinct objects | unsafe | may |
+| `cf_image_share_create` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
+| `cf_image_share_map` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
+| `cf_image_share_source` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
 | `cf_image_write` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_children` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
@@ -500,7 +504,7 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 
-nothrow 155, strong 111, basic 71, not yet 0
+nothrow 156, strong 114, basic 71, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 

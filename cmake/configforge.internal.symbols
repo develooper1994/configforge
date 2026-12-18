@@ -82,6 +82,10 @@ cf_platform_lock_take
 cf_platform_now_ms
 cf_platform_preferences_walk
 cf_platform_registry_walk
+cf_platform_share_close
+cf_platform_share_create
+cf_platform_share_map
+cf_platform_share_unmap
 cf_platform_stamp
 cf_platform_wake_close
 cf_platform_wake_drain

@@ -51,6 +51,7 @@ cf_component(
   src/bridge/include.c
   src/bridge/expr.c
   src/bridge/image.c
+  src/bridge/image_share.c
   src/bridge/file.c
   src/bridge/dotenv.c
   src/bridge/dir.c
