@@ -348,7 +348,8 @@ static cf_bool cf_ks_push(cf_keyspace* ks, const char* key, size_t keylen, int s
         packed = CF_TRUE;
     }
     if (packed == CF_TRUE) {
-        k = ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text, &packed_at);
+        k = ks_pack_strings(ks->arena, key, keylen, value, at, &packed_text,
+                            &packed_at);
     } else {
         k = cf_arena_dup(ks->arena, key, keylen);
     }
@@ -864,7 +865,8 @@ cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool c
                 cf_cand_rec** one = cand_buffer(ks->arena, end - first);
                 cf_cand_rec** two = cand_buffer(ks->arena, end - first);
                 if ((one != NULL) && (two != NULL)) {
-                    sorted = cand_sort(one, two, &ks->cands[first], end - first, CF_TRUE);
+                    sorted =
+                        cand_sort(one, two, &ks->cands[first], end - first, CF_TRUE);
                 }
                 if (sorted == NULL) {
                     ok = CF_FALSE;

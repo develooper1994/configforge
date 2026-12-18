@@ -343,11 +343,11 @@ static cf_bool yaml_anchor_open(yaml_scan* s, unsigned line, unsigned col,
     if (!yaml_keep(s, name, n, &a->name)) {
         return CF_FALSE;
     }
-    a->nlen        = (cf_u32)n;
-    a->first       = (cf_u32)s->nrecs;
-    a->count       = 0;
-    a->state       = YAML_ANCHOR_OPEN;
-    a->phase       = yaml_open_at(s);
+    a->nlen       = (cf_u32)n;
+    a->first      = (cf_u32)s->nrecs;
+    a->count      = 0;
+    a->state      = YAML_ANCHOR_OPEN;
+    a->phase      = yaml_open_at(s);
     h             = (cf_u32)cf_text_hash(s->seed, name, n) & (cf_u32)(s->nbuckets - 1u);
     a->chain      = s->buckets[h];
     s->buckets[h] = (cf_u32)(s->nanchors + 1u);
@@ -675,7 +675,7 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
            remaining budget, which must still be checked on every alias. */
         if ((size_t)(cf_u32)bytes == bytes) {
             s->anchors[i - 1u].phase = (cf_u32)bytes;
-            s->anchors[i - 1u].state       = YAML_ANCHOR_COUNTED;
+            s->anchors[i - 1u].state = YAML_ANCHOR_COUNTED;
         }
     }
     if (bytes > s->max_bytes - s->bytes) {
