@@ -212,7 +212,7 @@ gets reopened every six months.
 | [D-242](decisions/D-242.md) | An encoder writes compact text when its caller asks | — | Built: P-11b. |
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
 | [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
-| [D-246](decisions/D-246.md) | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | — | Proposed: Y-43 to Y-46. |
+| [D-246](decisions/D-246.md) | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | — | **Decided** (2026-12-12); the pilot built in Y-43; Y-44 to Y-46 remain. |
 | [D-247](decisions/D-247.md) | Drift over files can say which values break the contract | — | Built: C-12. |
 | [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
 | [D-249](decisions/D-249.md) | A candidate records the source that gave it, apart from its rank | — | Built: no card (#222's report finding). |

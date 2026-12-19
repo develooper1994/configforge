@@ -352,6 +352,15 @@ thing that is true on its own. Stage it and run
 verifies exactly what the commit will contain, not the working tree
 around it.
 
+**A length describes text only when the text is there.**
+`configforge query` copied `sqlite3_column_bytes` bytes from the text
+`sqlite3_column_text` returned, and from `""` when that text was NULL.
+SQLite returns NULL for a value that is not NULL only when it ran out of
+memory, and then the length still counts bytes nobody holds: the copy
+read past a one-byte string. clang-tidy's analyser found it. Take the
+length as zero without the text, and a missing text for a value that is
+not NULL as out of memory.
+
 **Format with the clang-format that CI pins.** CI installs
 `clang-format==22.1.8` from pip and fails `gate.format.c` on any
 difference. A distribution's clang-format 18 wraps some long lines

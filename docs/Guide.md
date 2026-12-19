@@ -1728,6 +1728,24 @@ examples. External checks use the YAML language server, Taplo, jq and
 [Conftest](https://www.conftest.dev/) when installed; absent tools are
 reported as skipped.
 
+### Query across sources
+
+A question about a document and a database together - which of the
+services a file configures are missing from the inventory, or registered
+on another port - is one statement with `configforge query`, built with
+`CF_WITH_SQLITE` (D-246). The same SQL runs over `services.yaml`,
+`services.toml` or `services.cbor`, each read by its own reader:
+
+```sh
+configforge query query.sql \
+  --source 'docs.services=services.yaml#services' \
+  --source 'inventory.registrations=sqlite:inventory.db/registrations'
+```
+
+`#services` makes each member of the `services` array a row with its
+keys as columns. The statement may only read, and every limit is finite;
+[Tools](Tools.md#configforge-query) has the rest.
+
 ## 12. Small targets
 
 Everything above works with no heap. Hand the builder a buffer:
