@@ -52,6 +52,7 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_codec
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_fingerprint
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_int
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_limits

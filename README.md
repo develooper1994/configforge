@@ -323,13 +323,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 325.8 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 316.8 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 270.0 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 269.7 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `full` | 337.0 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 327.8 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 279.4 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 278.7 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
 | `embedded-json` | 205.8 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
 | `embedded-cbor` | 197.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 322.7 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `server` | 333.9 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -417,7 +417,7 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 317 KB to 255 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 328 KB to 255 KB.
 <!-- matrix:end parts -->
 
 A static link with `--gc-sections` already drops functions a program never

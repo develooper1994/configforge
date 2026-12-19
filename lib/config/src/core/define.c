@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
@@ -1140,8 +1141,87 @@ cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char*
     return fp_mix(h, "\036", 1);
 }
 
-cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
-    cf_u64 h = cf_fingerprint_seed();
+/* A field is a minimal base-128 length in least-significant group
+   order, followed by exactly that many bytes. No byte in a value is
+   interpreted as a field boundary. */
+static void fp_sha_field(cfi_sha256* sha, const char* p, size_t n) {
+    unsigned char length[((sizeof(size_t) * (size_t)CHAR_BIT) + 6u) / 7u];
+    size_t        k         = 0u;
+    size_t        remaining = (p != NULL) ? n : 0u;
+
+    do {
+        unsigned char octet = (unsigned char)(remaining & 127u);
+        remaining >>= 7;
+        length[k] = (unsigned char)(octet | ((remaining != 0u) ? 128u : 0u));
+        ++k;
+    } while (remaining != 0u);
+    cfi_sha256_update(sha, length, k);
+    if ((p != NULL) && (n != 0u)) {
+        cfi_sha256_update(sha, p, n);
+    }
+}
+
+void cf_fp_begin(cf_fp_state* s, int kind) {
+    static const char domain[] = "ConfigForge/fingerprint/sha256/v1";
+
+    if (s != NULL) {
+        s->kind = (kind == (int)CF_FP_SHA256) ? CF_FP_SHA256 : CF_FP_FNV1A;
+        s->fnv  = cf_fingerprint_seed();
+        if (s->kind == (int)CF_FP_SHA256) {
+            cfi_sha256_init(&s->sha);
+            cfi_sha256_update(&s->sha, domain, (sizeof domain) - 1u);
+        }
+    }
+}
+
+/* Both modes cover the same entries; only SHA-256 uses framing. */
+void cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen, const char* type,
+                 const char* text, size_t n) {
+    if (s == NULL) {
+        /* nothing to add to */
+    } else if (s->kind == (int)CF_FP_SHA256) {
+        fp_sha_field(&s->sha, key, keylen);
+        fp_sha_field(&s->sha, type, (type != NULL) ? strlen(type) : 0u);
+        fp_sha_field(&s->sha, text, n);
+    } else {
+        s->fnv = cf_fingerprint_step(s->fnv, key, keylen, type, text, n);
+    }
+}
+
+/* "sha256:" and the 64 hex digits, written straight into `buf` one
+   character at a time: MSVC's /analyze took the earlier copy through a
+   72-byte buffer for a read past what had been written (C6385). */
+size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
+    static const char hx[]     = "0123456789abcdef";
+    static const char prefix[] = "sha256:";
+    size_t            n        = 71u;
+
+    if ((s == NULL) || (s->kind != (int)CF_FP_SHA256)) {
+        n = cf_ks_digest_text((s != NULL) ? s->fnv : cf_fingerprint_seed(), buf, cap);
+    } else {
+        unsigned char d[32];
+
+        cfi_sha256_final(&s->sha, d);
+        if ((buf != NULL) && (cap != 0u)) {
+            size_t k = (n < (cap - 1u)) ? n : (cap - 1u);
+            size_t i;
+
+            for (i = 0u; i < k; ++i) {
+                if (i < 7u) {
+                    buf[i] = prefix[i];
+                } else {
+                    size_t b = (size_t)d[(i - 7u) / 2u];
+                    buf[i]   = hx[(((i - 7u) % 2u) == 0u) ? (b >> 4) : (b & 15u)];
+                }
+            }
+            buf[k] = '\0';
+        }
+    }
+    return n;
+}
+
+/* The selected entries of `ks` in key order, a secret by its digest text. */
+static void fp_walk(const cf_defset* ds, const cf_keyspace* ks, cf_fp_state* st) {
     size_t i;
     char   buf[CF_VALUE_TEXT_MAX > 64 ? CF_VALUE_TEXT_MAX : 64];
 
@@ -1165,8 +1245,22 @@ cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
             n    = cf_value_to_text(&e->selected->value, buf, sizeof buf);
             text = buf;
         }
-        h = cf_fingerprint_step(h, e->key, e->keylen,
-                                cf_type_name(e->selected->value.type), text, n);
+        cf_fp_entry(st, e->key, e->keylen, cf_type_name(e->selected->value.type), text,
+                    n);
     }
-    return h;
+}
+
+cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
+    cf_fp_state st;
+    cf_fp_begin(&st, CF_FP_FNV1A);
+    fp_walk(ds, ks, &st);
+    return st.fnv;
+}
+
+size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf,
+                                  size_t cap) {
+    cf_fp_state st;
+    cf_fp_begin(&st, (ds != NULL) ? ds->fp_kind : (int)CF_FP_FNV1A);
+    fp_walk(ds, ks, &st);
+    return cf_fp_text(&st, buf, cap);
 }
