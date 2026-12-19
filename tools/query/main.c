@@ -237,7 +237,9 @@ static void print_blob(const q_cell* c, cf_bool json) {
 }
 
 static void pad(size_t n) {
-    while (n-- > 0) {
+    size_t k;
+
+    for (k = 0; k < n; ++k) {
         putchar(' ');
     }
 }

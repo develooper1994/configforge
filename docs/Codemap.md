@@ -2901,16 +2901,16 @@
 - shown 215-217
 - shown_len 219-224
 - print_blob 226-237
-- pad 239-243
-- print_table 246-285
-- json_text 287-306
-- json_number 309-319
-- print_json 322-348
-- csv_field 352-372
-- print_csv 374-395
-- usage 401-414
-- statement_of 418-449
-- no_second_statement 453-465
+- pad 239-245
+- print_table 248-287
+- json_text 289-308
+- json_number 311-321
+- print_json 324-350
+- csv_field 354-374
+- print_csv 376-397
+- usage 403-416
+- statement_of 420-451
+- no_second_statement 455-467
 `tools/query/node_view.c`
 - q_type_name 13-33
 - bare_key 39-54
