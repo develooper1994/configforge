@@ -11,6 +11,22 @@ set(CF_FUZZ_SECONDS
     10
     CACHE STRING "How long each libFuzzer test runs, in seconds")
 
+# How a harness gets its fuzzing engine. Empty, the default: libFuzzer,
+# with -fsanitize=fuzzer on the harness's compile and link, as the fuzz.*
+# tests build. OSS-Fuzz's builders pass their engine
+# here instead ($LIB_FUZZING_ENGINE: libFuzzer, AFL++'s driver, honggfuzz's
+# or the coverage build's), and their compiler flags already instrument
+# the code, so the harness is only linked with it.
+separate_arguments(cf_fuzz_engine_args UNIX_COMMAND "${CF_FUZZ_ENGINE}")
+function(cf_fuzz_engine target)
+  if(CF_FUZZ_ENGINE STREQUAL "")
+    target_compile_options(${target} PRIVATE -fsanitize=fuzzer)
+    target_link_options(${target} PRIVATE -fsanitize=fuzzer)
+  else()
+    target_link_options(${target} PRIVATE ${cf_fuzz_engine_args})
+  endif()
+endfunction()
+
 # test_fuzz.c, which both programs here are made from, is in lib/config/tests
 # and includes the helpers every test shares.
 include_directories(${CMAKE_SOURCE_DIR}/tests/support)
@@ -93,8 +109,7 @@ foreach(reader ${readers})
   target_compile_definitions(fuzz_${reader} PRIVATE CF_FUZZ_TARGET=${target})
   target_link_libraries(fuzz_${reader} PRIVATE configforge)
   configforge_apply_analysis(fuzz_${reader})
-  target_compile_options(fuzz_${reader} PRIVATE -fsanitize=fuzzer)
-  target_link_options(fuzz_${reader} PRIVATE -fsanitize=fuzzer)
+  cf_fuzz_engine(fuzz_${reader})
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_${reader}")
   add_test(
     NAME fuzz.${reader}
@@ -138,8 +153,7 @@ if(CF_WITH_EMIT
                                                 ${CMAKE_SOURCE_DIR}/tests/codec)
   target_link_libraries(fuzz_chain PRIVATE configforge_serialize)
   configforge_apply_analysis(fuzz_chain)
-  target_compile_options(fuzz_chain PRIVATE -fsanitize=fuzzer)
-  target_link_options(fuzz_chain PRIVATE -fsanitize=fuzzer)
+  cf_fuzz_engine(fuzz_chain)
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_chain")
   set(chain_seeds fuzz_chain_seed1 fuzz_chain_seed2 fuzz_chain_seed3
                   fuzz_chain_seed4)
@@ -176,8 +190,7 @@ if(CF_WITH_YAML)
     target_link_libraries(fuzz_yamldiff PRIVATE configforge_serialize
                                                 ${CF_LIBYAML_LIBRARY})
     configforge_apply_analysis(fuzz_yamldiff)
-    target_compile_options(fuzz_yamldiff PRIVATE -fsanitize=fuzzer)
-    target_link_options(fuzz_yamldiff PRIVATE -fsanitize=fuzzer)
+    cf_fuzz_engine(fuzz_yamldiff)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_yamldiff")
 
     # The scan sides (anchor-name, flow-question, last-spaces, unicode-break)
@@ -202,8 +215,7 @@ if(CF_WITH_YAML)
     target_link_libraries(fuzz_yamldiff_rules PRIVATE configforge_serialize
                                                       ${CF_LIBYAML_LIBRARY})
     configforge_apply_analysis(fuzz_yamldiff_rules)
-    target_compile_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
-    target_link_options(fuzz_yamldiff_rules PRIVATE -fsanitize=fuzzer)
+    cf_fuzz_engine(fuzz_yamldiff_rules)
     # name and whether the run aborts; the inputs are in yamldiff_rules/
     foreach(case IN ITEMS plain:0 other:1 ubreak:1 anchor:1 flowq:1 flowc:1 flowqcomm:1 ubreak.alone:0
                           anchor.alone:0 flowq.alone:0 flowqcomm.alone:0 flowc.alone:0 last.alone:0)
@@ -262,8 +274,7 @@ if(CF_WITH_JSON AND CF_WITH_REAL)
     target_link_libraries(fuzz_jsondiff PRIVATE configforge_serialize
                                                 cf_diff_yyjson)
     configforge_apply_analysis(fuzz_jsondiff)
-    target_compile_options(fuzz_jsondiff PRIVATE -fsanitize=fuzzer)
-    target_link_options(fuzz_jsondiff PRIVATE -fsanitize=fuzzer)
+    cf_fuzz_engine(fuzz_jsondiff)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_jsondiff")
     add_test(
       NAME fuzz.jsondiff.seed
@@ -432,9 +443,9 @@ if(CF_WITH_XML)
     set(LIBXML2_INSTALL OFF)
     add_subdirectory("${CF_DIFF_LIBS}/libxml2"
                      "${CMAKE_CURRENT_BINARY_DIR}/libxml2" EXCLUDE_FROM_ALL)
-    # instrumented as the harness is, so coverage guides the fuzzer through it
+    # Match the other comparison libraries. The analysis helper applies
+    # libFuzzer instrumentation only in the default-engine build.
     configforge_apply_analysis(LibXml2)
-    target_compile_options(LibXml2 PRIVATE -fsanitize=fuzzer-no-link)
     file(
       WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_xmldiff"
       "<config port=\"8080\"><server><host>a.example</host></server><peer>x</peer><peer>y</peer></config>"
@@ -451,8 +462,7 @@ if(CF_WITH_XML)
       PRIVATE "XD_KNOWN=\"${CMAKE_CURRENT_SOURCE_DIR}/xmldiff.known\"")
     target_link_libraries(fuzz_xmldiff PRIVATE configforge_serialize LibXml2)
     configforge_apply_analysis(fuzz_xmldiff)
-    target_compile_options(fuzz_xmldiff PRIVATE -fsanitize=fuzzer)
-    target_link_options(fuzz_xmldiff PRIVATE -fsanitize=fuzzer)
+    cf_fuzz_engine(fuzz_xmldiff)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_xmldiff")
     add_test(
       NAME fuzz.xmldiff.seed
