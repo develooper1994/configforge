@@ -175,10 +175,8 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
-| K-3a | Claude-Serial (from Claude-Duet) | claude/K-3a-proof, #209 (draft, held until v2.1.0) | 2026-12-17 | proved: N=8 with the real error.c in 13 s (two harness faults fixed, #151); PR waits for the v2.1.0 tag |
 | L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | landed as #202 (7440d95); open until the first `mutation-long` run: the workflow is on `main` since 2026-12-15 and its schedule (Saturdays 02:41 UTC) first fires on 2026-12-19 |
 | L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit, #208 (ready for review) | 2026-12-13 | done on the branch: each test of the weekly mutation run stopped at 60 minutes (the maintainer, 2026-12-12), named in the report and not scored; CHANGELOG under 2.1.0 beside L-11b, which landed as #202; CI green, mergeable |
-| C-12 | Claude-Duet | claude/C-12, #210 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ACCEPT-LINUX green but gate.ruff (as on dev); CI and review next |
 | Y-48 | Claude-Duet | claude/Y-48, #213 (draft) | 2026-12-12 | done on the branch; PR held until 2.3.0 opens |
 | L-16a | Claude-Duet | claude/L-16a, #214 (draft) | 2026-12-12 | done on the branch: documents only; PR held until 2.7.0 opens |
 | M-31 | Claude-Duet | claude/M-31, #215 (draft) | 2026-12-12 | done on the branch: work.counts and the gates pass; PR held until 2.6.0 opens |
@@ -209,9 +207,7 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | Y-11 | Claude-Duet | claude/Y-11, #240 (draft) | 2026-12-12 | done on the branch: cf_live_reader (epoch, five functions, D-193); test_reader 31/31 also under TSan; C++ LiveReader, Rust LocalReader; ctest 379/379; a 2.7.0 card, the PR held as a draft |
 | gen check report origin (no card; #222's finding) | Claude-Duet | claude/gen-check-ranks, #241 (draft) | 2026-12-13 | done on the branch: `gen check` gives each file argument a rank of its own, so the report and hover name the right file; equal ranks in library reports left to the maintainer |
 | M-16 | Claude-Duet | claude/M-16, #221 (draft) | 2026-12-12 | done on the branch: ctest 377/377 (gcc, clang), OFF and minimal pass; the fuzz minute replaced by an exhaustive short-document comparison (libFuzzer not here); PR held until 2.4.0 opens |
-| K-4b | Claude-Duet (from Claude-Platform) | claude/K-4b-relay, #244 (relay of #199; #199 closed for it, 2026-12-13) | 2026-12-13 | carried by the relay (rule 6a): #199 whole plus the bare key past ASCII refused by its own message and its tomldiff rule; gate.misra's toml.c counts fixed; full CI running |
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | paused at c9d9cae (pushed): the float printer's alarms accepted by reason, EVA in the docs; not run to the end, no PR yet; free for another agent to carry (rule 6a) |
-| M-32 | Claude-Duet (from Claude-Plans) | claude/M-32-relay, #212 (draft, held until v2.1.0) | 2026-12-12 | done on the branch: ctest 375/376 (gate.ruff, fixed by #211); CI and review next |
 
 ## Notes
 

@@ -584,7 +584,7 @@ Shared by every card here:
 * **needs**: C-3a, C-4b
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (22fcd7512542c9481f5cb3935d6c4b539b8b4da1)
 * **decided**:
   * **Command.** `--schema S` is accepted after `--all` (before the files, once, as `--as` is), and only there; today `--all --schema x` is a usage error (`tests/front/diff.cmake`, the case `check(2 "" "${usage}" --all --schema x h1.json h2.json)`), which this card changes. The second usage line (`tools/diff/main.c`, function `usage`) becomes `       configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] FILE...`, and the same string in `tests/front/diff.cmake` (`string(APPEND usage "       configforge diff --all ...`). `--as-left` and `--as-right` with `--all` stay usage errors.
   * **The schema** is read exactly as `main` reads it for two files: `cf_arena_new`, `cf_defset_init`, `cf_defset_schema_file`; a refusal prints `diff: schema refused: <message>` and exits 2 before any file is read. The function `drift` gains a `const cf_defset* ds` parameter (NULL without `--schema`); `run_all` passes it; the arena is freed on every exit.

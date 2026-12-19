@@ -345,11 +345,11 @@ of a card's CI.
 | 50 | [C-10d-m](plan/C-change-2.md#c-10d-m) `configforge doctor pull` reads `http://` and `tcp:` targets, with a timeout and a size as options | 2.1.0 | medium | [C-10b](plan/C-change-2.md#c-10b) | done (6587728) |
 | 51 | [F-4b](plan/F-files.md#f-4b) `configforge doctor graph`, built only for a want F-4a's filters do not meet | 2.1.0 | medium | [F-4a](plan/F-files.md#f-4a) | done (20d3703) |
 | 52 | [Y-41-m](plan/Y-asked.md#y-41-m) Simple expressions: `"${= 8000 + 80}"`, total, inside a string | 2.1.0 | medium | [Y-42](plan/Y-asked.md#y-42) | done (1928531) |
-| 53 | [C-12](plan/C-change-2.md#c-12) Drift against the contract: `configforge diff --all --schema` says which values are out of range and which keys are secret | 2.2.0 | small | [C-3a](plan/C-change.md#c-3a), [C-4b](plan/C-change.md#c-4b) | open |
+| 53 | [C-12](plan/C-change-2.md#c-12) Drift against the contract: `configforge diff --all --schema` says which values are out of range and which keys are secret | 2.2.0 | small | [C-3a](plan/C-change.md#c-3a), [C-4b](plan/C-change.md#c-4b) | done (22fcd7512542c9481f5cb3935d6c4b539b8b4da1) |
 | 54 | [G-10](plan/G-guides.md#g-10) The market research's remainder: the rows marked "(unconfirmed)" read on the tools' own pages | 2.2.0 | medium | nothing | open |
 | 55 | [Y-31](plan/Y-asked.md#y-31) Guide recipes: CUE, Pkl, Jsonnet, Dhall, Nickel and KCL as front ends | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
 | 56 | [Y-29](plan/Y-asked.md#y-29) The manifest: inputs and their digests, the contract's digest, version, profile, open keys, the output's digest | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24), [Y-25](plan/Y-asked.md#y-25), [M-34](plan/M-maintainer.md#m-34) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 57 | [M-32](plan/M-maintainer.md#m-32) One digest a purpose: SHA-256 as the fingerprint's option | 2.2.0 | large | nothing | open |
+| 57 | [M-32](plan/M-maintainer.md#m-32) One digest a purpose: SHA-256 as the fingerprint's option | 2.2.0 | large | nothing | done (a733f66fb81b0e1ca2fab10e7133e6e77276d096) |
 | 58 | [M-33](plan/M-maintainer.md#m-33) A digest function the program gives | 2.2.0 | medium | [M-32](plan/M-maintainer.md#m-32) | waits: [M-32](plan/M-maintainer.md#m-32) |
 | 59 | [M-34](plan/M-maintainer.md#m-34) A gate built on a SHA-256 fingerprint, in the Guide, with its test | 2.2.0 | small | [M-32](plan/M-maintainer.md#m-32), [M-33](plan/M-maintainer.md#m-33) | waits: [M-32](plan/M-maintainer.md#m-32) |
 | 60 | [Y-24](plan/Y-asked.md#y-24) `configforge gen build`: sources by rank, a contract, a target, deterministic output | 2.2.0 | medium | [Y-34](plan/Y-asked.md#y-34) | open |
@@ -381,10 +381,10 @@ of a card's CI.
 | 86 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
 | 87 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
 | 88 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | waits: [K-2c](plan/K-correctness.md#k-2c) |
-| 89 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | parked: proved on claude/K-3a-proof (#209); lands after v2.1.0 ships |
+| 89 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | done (9bc2e6a02cb48288350cb12c7473c0bbf3938c8a) |
 | 90 | [K-3b](plan/K-correctness.md#k-3b) The INI reader proved up to a bound | 2.2.0 | large | [K-3a](plan/K-correctness.md#k-3a) | waits: [K-3a](plan/K-correctness.md#k-3a) |
 | 91 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
-| 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | open |
+| 92 | [K-4b](plan/K-correctness.md#k-4b) TOML against tomlc17 | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | done (ac193be2d7aca6440df9b3666ad3769d879b6845) |
 | 93 | [K-4c](plan/K-correctness.md#k-4c) CBOR against tinycbor | 2.2.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | done (09a43c140276a1ebb29b5e16e0a840446ee4d175) |
 | 94 | [K-4d](plan/K-correctness.md#k-4d) XML against a second parser | 2.1.0 | medium | [K-4a](plan/K-correctness.md#k-4a) | done (354a25b87860bf2f08981aea6eb3b104772b29f5) |
 | 95 | [K-4e](plan/K-correctness.md#k-4e) An array of tables reopened after another table, read | 2.1.0 | medium | nothing | done (84192c1e1b9248d5fc9992fd4f203ab4b867336b) |

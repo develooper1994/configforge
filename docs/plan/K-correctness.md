@@ -213,7 +213,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: nothing
 * **size**: large (a harness with the stdio calls stubbed)
 * **version**: 2.2.0
-* **status**: parked: proved on claude/K-3a-proof (#209); lands after v2.1.0 ships
+* **status**: done (9bc2e6a02cb48288350cb12c7473c0bbf3938c8a)
 * **decided**:
   * **The harness** is `tests/proofs/proof_blob_file.c`, in the form of `proof_bom.c` (header comment, `cbmc-sources:` line, `N` default 8, `nondet_*` declarations). Its `cbmc-sources:` is `lib/serialize/src/blob.c lib/base/src/error.c lib/port/src/port.c`, extended only by what the link names missing; if it needs more than `lib/base` and `lib/port`, stop.
   * **The stdio calls are the harness's own functions**, so that a body written here beats CBMC's model: `void* cf_platform_fopen(const char*, const char*)` (the signature of `lib/platform/include/configforge/cf_platform_file.h:71`; `lib/platform` is not linked) returns the address of a static `int` when a nondeterministic bool is true, else `NULL`; `int fseek(FILE*, long, int)` returns a nondeterministic 0 or -1; `long ftell(FILE*)` returns a nondeterministic `n` with `__CPROVER_assume(n >= -1 && n <= 3 * N)` (the prediction is a lie, D-76); `void clearerr(FILE*)` does nothing; `size_t fread(void*, size_t, size_t, FILE*)` copies at most `min(want, remaining)` bytes from a static `char data[N]` of nondeterministic bytes (`want = size * count`; the library always passes size 1), advancing a static position, and returns a nondeterministic count from 0 to that maximum, 0 only when it chose to or `remaining == 0`; `int ferror(FILE*)` returns a nondeterministic value only after a read that returned fewer bytes than asked; `int fclose(FILE*)` returns 0. `cf_arena_alloc(cf_arena*, size_t)` is the harness's own allocator, one fresh `malloc(n)` object a call so that CBMC bounds-checks each buffer by itself (a bump allocator over one static pool would hide an overrun into the next buffer), returning `NULL` when a nondeterministic bool says so or `n > 8192` (`lib/base/include/configforge/cf_alloc.h:67` is the signature; the arena is passed as a dummy non-NULL address). The path is a static string.
@@ -307,7 +307,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-4a
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (ac193be2d7aca6440df9b3666ad3769d879b6845)
 * **decided**: as K-4a, with: the other reader is tomlc17 (C; the files `bench/compare/libs/tomlc17.cmake` names), compiled into the target; toml++ is C++ and is not used. The result of `toml_parse` is walked to lines `<dotted key>\t<kind>\t<text>`: strings `text`, int64 `int`, fp64 `real` (`%.17g`), booleans `bool`, dates, times and date-times as `text` of the ISO form each side prints (ConfigForge reads a date or time as text, `lib/serialize/src/toml.c`; the card reads how in its first run and writes each side's rendering as one function, never a rule that hides a value); arrays `name.<i>`, arrays of tables the same, an inline table as a table. The sides: `lib-refuses`, `cf-refuses`, `values`. Seeds: the build's `seed_toml` and `[s]\nk = 1\n`. The `diffs` job gets `fuzz_tomldiff` and ten minutes.
 * **files**: `tests/fuzz/tomldiff.c`, `tests/fuzz/tomldiff.known` (new); `tests/fuzz/CMakeLists.txt`, `.github/workflows/ci.yml`; last: `docs/Safety.md`, `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**: as K-4a steps 3-6 for TOML.
