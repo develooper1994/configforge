@@ -101,5 +101,12 @@ check_case(
 # A JSON string of 300 bytes: the sink lends the reader room for it.
 check_case(0 "^long.json: ok\n$" - long.json)
 
+# A discard-only check must still examine escape syntax at the end of a
+# long string and report its normal diagnostic. A separate accepted long
+# file in the same invocation pins output order and worst exit status.
+file(WRITE ${WORK}/bad-long.json "{\"a\": \"${long}\\z\"}")
+check_case(1 "^long.json: ok\nbad-long.json: .*unknown escape"
+           "reason: escape" long.json bad-long.json)
+
 # No file is the usage.
 check_case(2 - "codec: check <file>")

@@ -1922,7 +1922,7 @@
 - js_enc_end 1005-1024
 - json_encoder 1026-1043
 `lib/serialize/src/projection-pilot.h`
-- struct cf_projection_probe 4-7
+- struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -2345,16 +2345,17 @@
 - struct cv_finding 31-35
 - struct cv_result 37-42
 `tools/codec/detect.c`
-- read_stdin 24-56
-- codec_named 58-75
-- codec_read 77-125
-- codec_detect 127-150
-- keep_table 155-160
-- keep_scalar 162-171
-- keep_end 173-176
-- lend_text 178-180
-- lend_work 182-184
-- codec_check 186-252
+- ignore_value_text 17-22
+- read_stdin 35-67
+- codec_named 69-86
+- codec_read 88-136
+- codec_detect 138-161
+- keep_table 166-171
+- keep_scalar 173-182
+- keep_end 184-187
+- lend_text 189-191
+- lend_work 193-195
+- codec_check 197-282
 `tools/codec/dump.c`
 - struct dp_frame 30-35
 - struct dp_ctx 37-46

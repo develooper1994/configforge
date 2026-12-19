@@ -151,7 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Exercise the isolated reader modes without changing production defaults.
-      - run: cmake -S . -B build -DCF_BUILD_JSON_MODE_PILOT=ON
+      - run: cmake -S . -B build -DCF_BUILD_JSON_MODE_PILOT=ON -DCF_CODEC_VALIDATION_ONLY_EXPERIMENT=ON
       # The configuration is named because Visual Studio is a
       # multi-config generator: without -C, ctest on Windows finds every
       # test "not available" and runs none of them.
@@ -330,7 +330,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: cmake --preset default -DCF_BUILD_JSON_MODE_PILOT=ON && cmake --build --preset default
+      - run: cmake --preset default -DCF_BUILD_JSON_MODE_PILOT=ON -DCF_CODEC_VALIDATION_ONLY_EXPERIMENT=ON && cmake --build --preset default
       - run: ctest --preset default
       - run: cmake --preset sanitize && cmake --build --preset sanitize
       - run: ctest --preset sanitize

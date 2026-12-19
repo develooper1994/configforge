@@ -11,6 +11,17 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+#include "projection-pilot.h"
+
+static cf_bool ignore_value_text(void* ctx, const char* key, size_t len) {
+    (void)ctx;
+    (void)key;
+    (void)len;
+    return CF_TRUE;
+}
+#endif
+
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -188,6 +199,9 @@ int codec_check(int argc, char** argv) {
     int         worst = 0;
     int         files = 0;
     int         a;
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    const cf_codec* strict_json;
+#endif
 
     for (a = 0; a < argc; ++a) {
         if (strcmp(argv[a], "--as") == 0) {
@@ -205,6 +219,11 @@ int codec_check(int argc, char** argv) {
         return 2;
     }
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    /* codec_read returns a built-in descriptor for both named and
+       detected formats. Find strict JSON once per invocation. */
+    strict_json = cf_codec_by_name("json");
+#endif
     for (a = 0; a < argc; ++a) {
         cf_arena*       ar;
         cf_blob         blob;
@@ -225,6 +244,8 @@ int codec_check(int argc, char** argv) {
         }
         rc = codec_read(argv[a], as, ar, &blob, &c, &how);
         if (rc == 0) {
+            cf_bool ok;
+
             memset(&sink, 0, sizeof sink);
             sink.size         = sizeof sink;
             sink.begin_table  = keep_table;
@@ -234,7 +255,16 @@ int codec_check(int argc, char** argv) {
             sink.ctx          = ar;
             sink.reserve_text = lend_text;
             sink.reserve_work = lend_work;
-            if (cf_codec_decode(c, &blob, &sink, &err)) {
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+            if (c == strict_json) {
+                const cf_projection_probe discard = {ignore_value_text, NULL};
+                ok = cfi_json_projection_probe(&blob, &sink, &err, &discard);
+            } else
+#endif
+            {
+                ok = cf_codec_decode(c, &blob, &sink, &err);
+            }
+            if (ok) {
                 printf("%s: ok\n", argv[a]);
             } else {
                 printf("%s: %s\n", argv[a], err.message);

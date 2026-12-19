@@ -797,7 +797,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         break;
     }
 #ifdef CF_PROJECTION_PILOT
-    if (s->probe != NULL && v.type == CF_TYPE_INT) {
+    if (s->probe != NULL && s->probe->note_int != NULL && v.type == CF_TYPE_INT) {
         s->probe->note_int(s->out->ctx, name, nlen, (size_t)(start - s->begin),
                            (size_t)(s->p - start));
     }
