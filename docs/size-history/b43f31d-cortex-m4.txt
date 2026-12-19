@@ -16,5 +16,3 @@ off|CF_WITH_REPORT|7660
 off|CF_WITH_REAL|5832
 all|parts|165384
 profile|minimal|175659
-##[group]Run cmake -DCHECK=ON -DBASELINE=docs/sizes-cortexm.txt -DMEASURED="$RUNNER_TEMP/sizes-cortexm.txt" -P scripts/check/sizes.cmake
-[36;1mcmake -DCHECK=ON -DBASELINE=docs/sizes-cortexm.txt -DMEASURED="$RUNNER_TEMP/sizes-cortexm.txt" -P scripts/check/sizes.cmake[0m
