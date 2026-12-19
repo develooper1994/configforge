@@ -597,3 +597,22 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT's local runs; the benchmark builds in the default preset.
 * **stop if**: the measurement shows parsing above two thirds of the time: write the table, make no change, mark the card done with the numbers.
 * **docs**: `docs/Performance.md` "Many files"; `CHANGELOG.md` only if a change is made.
+
+<a id="f-8"></a>
+## F-8 - Export to a new file without overwriting
+
+* **id**: F-8
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **target**: Experimental until the public API review
+* **goal**: `cf_write_new_file` shares the regular exporter, but a target that
+  exists at publication is never overwritten. Ordinary export is unchanged.
+* **design**: publish a completed temporary using no-replace primitives.
+  POSIX uses a same-directory link; Windows uses a move without replace.
+  If the filesystem cannot provide this, refuse without an overwriting
+  fallback. Keep original errors and output bytes on successful writes.
+* **accept**: absent target produces a complete file, existing target stays
+  byte-identical, and same-path simultaneous creators do not replace the
+  winner. Verify native Windows and POSIX and the no-files profile before
+  shipping. This is not an authorization to change managed-source policy.

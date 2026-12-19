@@ -100,6 +100,7 @@
 `lib/config/include/configforge/cf_emit.h`
 - #define CONFIGFORGE_CF_EMIT_H 15
 - enum cf_emit_what 27-38
+- cf_write_file 77-80
 `lib/config/include/configforge/cf_entry.h`
 - #define CONFIGFORGE_CF_ENTRY_H 26
 - enum cf_keymap_kind 45-53
@@ -221,60 +222,61 @@
 - #define CONFIGFORGE_H 18
 - typedef cf_builder 54
 - typedef cf_config 55
-- #define CF_EXT_REF 214
-- #define CF_EXT_INCLUDE 215
-- #define CF_EXT_IMPORT 216
-- #define CF_EXT_EXPR 217
-- struct cf_include_loader 226-231
-- struct cf_file_source_options 250-259
-- #define CF_BUILDER_CODECS 340
-- struct cf_limit_options 466-470
-- cf_define_b_ 524-526
-- cf_define_i_ 527-529
-- cf_define_t_ 530-532
-- cf_define_r_ 534-536
-- #define CF_DEFINE_REAL_ 537
-- #define CF_DEFINE_REAL_ 539
-- #define CF_DEFINE 541
-- cf_define_tl_ 564-574
-- #define CF_C11_KEY_ 583
-- #define CF_C11_RANGE_ 586
-- #define CF_C11_LEN_ 592
-- #define CF_C11_DEFAULTED_ 599
-- #define CF_C11_CHECKED_ 602
-- #define CF_DEFINE_INT 609
-- #define CF_DEFINE_TEXT 614
-- enum cf_sizing 686-690
-- struct cf_sizing_options 692-697
-- cf_get_int_ 806-816
-- cf_get_long_ 817-827
-- cf_get_llong_ 828-835
-- cf_get_bool_ 836-843
-- cf_get_text_ 844-847
-- #define CF_GET_REAL_ 849
-- #define CF_GET_REAL_ 851
-- #define cf_get 853
-- enum cf_misread_kind 880-883
-- enum cf_change 935-940
-- typedef cf_diff_fn 947
-- struct cf_serve_options 1041-1045
-- #define CF_SERVE_OPTIONS_INIT 1048
-- typedef cf_watcher 1289
+- cf_builder_read 209-211
+- #define CF_EXT_REF 220
+- #define CF_EXT_INCLUDE 221
+- #define CF_EXT_IMPORT 222
+- #define CF_EXT_EXPR 223
+- struct cf_include_loader 232-237
+- struct cf_file_source_options 256-265
+- #define CF_BUILDER_CODECS 346
+- struct cf_limit_options 472-476
+- cf_define_b_ 530-532
+- cf_define_i_ 533-535
+- cf_define_t_ 536-538
+- cf_define_r_ 540-542
+- #define CF_DEFINE_REAL_ 543
+- #define CF_DEFINE_REAL_ 545
+- #define CF_DEFINE 547
+- cf_define_tl_ 570-580
+- #define CF_C11_KEY_ 589
+- #define CF_C11_RANGE_ 592
+- #define CF_C11_LEN_ 598
+- #define CF_C11_DEFAULTED_ 605
+- #define CF_C11_CHECKED_ 608
+- #define CF_DEFINE_INT 615
+- #define CF_DEFINE_TEXT 620
+- enum cf_sizing 692-696
+- struct cf_sizing_options 698-703
+- cf_get_int_ 812-822
+- cf_get_long_ 823-833
+- cf_get_llong_ 834-841
+- cf_get_bool_ 842-849
+- cf_get_text_ 850-853
+- #define CF_GET_REAL_ 855
+- #define CF_GET_REAL_ 857
+- #define cf_get 859
+- enum cf_misread_kind 886-889
+- enum cf_change 941-946
+- typedef cf_diff_fn 953
+- struct cf_serve_options 1047-1051
+- #define CF_SERVE_OPTIONS_INIT 1054
+- typedef cf_watcher 1295
 `lib/config/src/bridge/dir.c`
-- struct dir_state 34-45
-- typedef dir_name 58
-- dir_sort 60-76
-- dir_note 85-115
-- dir_read 119-240
-- dir_load 242-260
-- dir_load 269-278
-- dir_destroy 282-284
-- dir_path 286-289
-- dir_extra_paths 292-297
-- cf_source_dir_state_size 303-305
-- cf_source_dir 307-328
-- cf_source_dir_error 330-338
-- cf_source_dir_codecs 340-350
+- struct dir_state 36-47
+- typedef dir_name 60
+- dir_sort 62-78
+- dir_note 87-117
+- dir_read 121-238
+- dir_load 240-258
+- dir_load 267-276
+- dir_destroy 280-282
+- dir_path 284-287
+- dir_extra_paths 290-295
+- cf_source_dir_state_size 301-303
+- cf_source_dir 305-326
+- cf_source_dir_error 328-336
+- cf_source_dir_codecs 338-348
 `lib/config/src/bridge/dotenv.c`
 - struct dotenv_state 21-27
 - dotenv_read 32-87
@@ -287,25 +289,28 @@
 - cf_source_dotenv_error 163-171
 - cf_source_dotenv_defs 173-177
 `lib/config/src/bridge/emit.c`
-- struct emit_filter 32-36
-- keep 38-68
-- struct emit_probe 79-89
-- probe_open 91-105
-- probe_table 107-111
-- probe_array 113-117
-- probe_scalar 119-131
-- probe_end 133-146
-- find_array 149-162
-- struct emit_literals 164-170
-- literal_table 172-175
-- literal_array 177-180
-- literal_end 182-185
-- escape_written 191-203
-- literal_scalar 205-230
-- cf_emit 232-346
-- cf_emit_file 348-391
-- cf_emit 395-407
-- cf_emit_file 409-415
+- struct emit_filter 34-38
+- keep 40-70
+- struct emit_probe 81-91
+- probe_open 93-107
+- probe_table 109-113
+- probe_array 115-119
+- probe_scalar 121-133
+- probe_end 135-148
+- find_array 151-164
+- struct emit_literals 166-172
+- literal_table 174-177
+- literal_array 179-182
+- literal_end 184-187
+- escape_written 193-205
+- literal_scalar 207-232
+- cf_emit 234-348
+- emit_file_mode 350-392
+- cf_emit_file 394-398
+- cf_write_new_file 400-403
+- cf_emit 407-419
+- cf_emit_file 421-427
+- cf_write_new_file 429-432
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
 - struct expr_state 45-56
@@ -330,36 +335,36 @@
 - parse_sum 427-451
 - cfi_expr_eval 460-514
 `lib/config/src/bridge/file.c`
-- struct file_state 35-53
-- cf_file_read_stable 59-84
-- cf_source_read_blob 88-91
-- source_read_with 93-136
-- cfi_source_read 138-156
-- file_named 163-195
-- cf_source_by_content 201-226
-- file_declares 234-239
-- file_hex 242-250
-- file_refuse_at 254-285
-- file_mark 290-307
-- cfi_source_recode 309-366
-- cfi_source_text 368-416
-- file_hint 421-447
-- file_load 449-535
-- file_destroy 537-539
-- file_path 541-544
-- file_extra_paths 548-553
-- file_state_of 566-572
-- cf_source_file 574-596
-- cf_source_file_codec 598-609
-- cf_source_document 611-625
-- cf_source_env_document 627-640
-- cf_source_file_codecs 644-652
-- cf_source_file_format 654-661
-- cf_source_file_defs 666-670
-- cfi_source_file_include 672-684
-- cf_source_file_state_size 686-688
-- cf_source_file_error 690-694
-- cf_source_file_encoding 696-700
+- struct file_state 37-55
+- cf_file_read_stable 61-86
+- cf_source_read_blob 90-93
+- source_read_with 95-138
+- cfi_source_read 140-158
+- file_named 165-192
+- cf_source_by_content 198-223
+- file_declares 231-236
+- file_hex 239-247
+- file_refuse_at 251-282
+- file_mark 287-304
+- cfi_source_recode 306-363
+- cfi_source_text 365-413
+- file_hint 418-444
+- file_load 446-532
+- file_destroy 534-536
+- file_path 538-541
+- file_extra_paths 545-550
+- file_state_of 563-569
+- cf_source_file 571-593
+- cf_source_file_codec 595-606
+- cf_source_document 608-622
+- cf_source_env_document 624-637
+- cf_source_file_codecs 641-649
+- cf_source_file_format 651-658
+- cf_source_file_defs 663-667
+- cfi_source_file_include 669-681
+- cf_source_file_state_size 683-685
+- cf_source_file_error 687-691
+- cf_source_file_encoding 693-697
 `lib/config/src/bridge/flatten.c`
 - fl_fit 36-66
 - fl_name_valid 70-80
@@ -414,6 +419,9 @@
 - cf_doc_emit_where 1211-1230
 - cf_doc_emit 1234-1236
 - cf_doc_emit_where 1238-1246
+`lib/config/src/bridge/format_choice.h`
+- cfi_bridge_format 7-12
+- cfi_bridge_codec 16-23
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -456,47 +464,47 @@
 - cf_source_image_file 805-812
 - cf_source_image_error 814-822
 `lib/config/src/bridge/include.c`
-- struct inc_frame 40-43
-- struct inc_seg 45-48
-- struct cfi_include 50-66
-- inc_sep 72-78
-- inc_alpha 80-82
-- inc_scheme 86-99
-- inc_absolute 103-113
-- inc_prefix 116-125
-- inc_norm 130-192
-- inc_dir 195-209
-- inc_same 211-233
-- inc_under 238-253
-- cfi_path_is_cfx 255-279
-- inc_fail 286-301
-- inc_adopt 304-316
-- inc_chain 320-328
-- inc_outside 334-339
-- inc_file_load 341-402
-- struct inc_level 408-411
-- struct inc_adapter 417-437
-- inc_pointer 439-502
-- ad_step 506-517
-- ad_index 520-524
-- ad_open 526-573
-- ad_table 575-577
-- ad_array 579-581
-- ad_scalar 583-607
-- ad_end 609-640
-- ad_text 642-669
-- ad_work 671-675
-- inc_codec 682-707
-- inc_decode 710-766
-- inc_note 768-792
-- inc_check 795-810
-- inc_one 812-867
-- inc_depth_ok 869-884
-- inc_member 887-920
-- cfi_include_open 926-966
-- cfi_include_done 968-975
-- cf_file_source_options_init 981-990
-- cf_extensions_parse 992-1034
+- struct inc_frame 42-45
+- struct inc_seg 47-50
+- struct cfi_include 52-68
+- inc_sep 74-80
+- inc_alpha 82-84
+- inc_scheme 88-101
+- inc_absolute 105-115
+- inc_prefix 118-127
+- inc_norm 132-194
+- inc_dir 197-211
+- inc_same 213-235
+- inc_under 240-255
+- cfi_path_is_cfx 257-281
+- inc_fail 288-303
+- inc_adopt 306-318
+- inc_chain 322-330
+- inc_outside 336-341
+- inc_file_load 343-404
+- struct inc_level 410-413
+- struct inc_adapter 419-439
+- inc_pointer 441-504
+- ad_step 508-519
+- ad_index 522-526
+- ad_open 528-575
+- ad_table 577-579
+- ad_array 581-583
+- ad_scalar 585-609
+- ad_end 611-642
+- ad_text 644-671
+- ad_work 673-677
+- inc_codec 684-706
+- inc_decode 709-765
+- inc_note 767-791
+- inc_check 794-809
+- inc_one 811-866
+- inc_depth_ok 868-883
+- inc_member 886-919
+- cfi_include_open 925-965
+- cfi_include_done 967-974
+- cf_file_source_options_init 980-989
+- cf_extensions_parse 991-1033
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73
@@ -1404,11 +1412,11 @@
 - file_injected 127-130
 - file_failed 133-136
 - file_unchanged 139-149
-- file_steps 154-251
-- file_sync_directory 258-278
-- file_core 282-356
-- cf_platform_write_file_with 358-367
-- cf_platform_write_file_if_with 369-381
+- file_steps 154-262
+- file_sync_directory 269-289
+- file_core 293-367
+- cf_platform_write_file_with 369-378
+- cf_platform_write_file_if_with 380-392
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
@@ -1504,10 +1512,10 @@
 - file_failed 104-107
 - file_failed_stdio 110-113
 - file_unchanged 116-131
-- file_steps 136-260
-- file_core 264-340
-- cf_platform_write_file_with 342-347
-- cf_platform_write_file_if_with 349-361
+- file_steps 136-268
+- file_core 272-348
+- cf_platform_write_file_with 350-355
+- cf_platform_write_file_if_with 357-369
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -1850,6 +1858,16 @@
 - look_at 172-233
 - is_loose 237-240
 - cf_codec_detect 242-332
+- doc_check_keep_table 337-342
+- doc_check_keep_scalar 344-354
+- doc_check_keep_end 356-359
+- doc_check_lend_text 361-363
+- doc_check_lend_work 365-367
+- cf_codec_check 369-388
+- inspect_blob 390-427
+- run_file_inspection 429-457
+- cf_inspect_file 459-462
+- cf_check_file 464-468
 `lib/serialize/src/detect_orders.h`
 `lib/serialize/src/ini.c`
 - struct ini_scan 47-52
@@ -2349,12 +2367,7 @@
 - codec_named 58-75
 - codec_read 77-125
 - codec_detect 127-150
-- keep_table 155-160
-- keep_scalar 162-171
-- keep_end 173-176
-- lend_text 178-180
-- lend_work 182-184
-- codec_check 186-252
+- codec_check 152-208
 `tools/codec/dump.c`
 - struct dp_frame 30-35
 - struct dp_ctx 37-46

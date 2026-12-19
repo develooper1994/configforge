@@ -17,6 +17,8 @@
  * cycle is always refused.
  */
 
+#include "format_choice.h"
+
 #include "configforge/configforge.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
@@ -687,11 +689,8 @@ static cf_bool inc_codec(const cfi_include* inc, const cf_blob* raw,
     cf_bool                 by_content;
     const char*             fmt;
 
-    *codec = cf_codec_among(io->own, io->nown, NULL, raw->name);
-    if (*codec == NULL) {
-        *codec = cf_codec_by_path(raw->name);
-    }
-    fmt = (*codec == NULL) ? cf_format_of_path(raw->name) : NULL;
+    *codec = cfi_bridge_codec(io->own, io->nown, NULL, raw->name);
+    fmt    = (*codec == NULL) ? cfi_bridge_format(NULL, raw->name) : NULL;
     if (fmt != NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
                             "source '%s' requires %s support; this build was compiled "

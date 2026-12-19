@@ -14,6 +14,8 @@
  * way of choosing a format and one of reading it.
  */
 
+#include "format_choice.h"
+
 #include "configforge/configforge.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_entry.h"
@@ -165,30 +167,25 @@ static cf_bool file_named(file_state* st, const cf_codec** codec) {
     if (st->codec != NULL) {
         *codec  = st->codec;
         st->how = CF_DETECT_NAMED;
-    } else if (st->format != NULL) {
-        *codec = cf_codec_among(st->codecs, st->ncodecs, st->format, NULL);
-        if (*codec == NULL) {
-            *codec = cf_codec_by_name(st->format);
-        }
-        if (*codec == NULL) {
-            return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
-                                "format '%s' is not compiled into this build",
-                                st->format);
-        }
-        st->how = CF_DETECT_NAMED;
     } else {
-        *codec = cf_codec_among(st->codecs, st->ncodecs, NULL, st->path);
-        if (*codec == NULL) {
-            *codec = cf_codec_by_path(st->path);
-        }
-        if (*codec != NULL) {
+        *codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, st->path);
+        if (st->format != NULL) {
+            if (*codec == NULL) {
+                return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
+                                    "format '%s' is not compiled into this build",
+                                    st->format);
+            }
+            st->how = CF_DETECT_NAMED;
+        } else if (*codec != NULL) {
             st->how = CF_DETECT_EXTENSION;
-        } else if (cf_format_of_path(st->path) != NULL) {
-            const char* fmt = cf_format_of_path(st->path);
-            return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
-                                "source '%s' requires %s support; this "
-                                "build was compiled without %s",
-                                st->path, fmt, cf_format_option(fmt));
+        } else {
+            const char* fmt = cfi_bridge_format(NULL, st->path);
+            if (fmt != NULL) {
+                return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
+                                    "source '%s' requires %s support; this "
+                                    "build was compiled without %s",
+                                    st->path, fmt, cf_format_option(fmt));
+            }
         }
     }
     return CF_TRUE;

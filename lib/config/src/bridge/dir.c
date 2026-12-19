@@ -17,6 +17,8 @@
  * empty directory, which looks exactly like an empty configuration.
  */
 
+#include "format_choice.h"
+
 #include "configforge/cf_encoding.h"
 #include "configforge/configforge.h"
 #include "configforge/cf_platform.h"
@@ -170,16 +172,12 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
             return cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,
                                 "a path in '%s' is too long: '%s'", st->path, names[i]);
         }
-        codec = cf_codec_among(st->codecs, st->ncodecs, st->format, full);
-        if (codec == NULL) {
-            codec = (st->format != NULL) ? cf_codec_by_name(st->format)
-                                         : cf_codec_by_path(full);
-        }
+        codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, full);
         if (codec == NULL) {
             /* A file the build cannot read is named, not skipped: a
                directory that silently ignores half its contents is the
                worst possible place for a build option to hide. */
-            const char* fmt = cf_format_of_path(full);
+            const char* fmt = cfi_bridge_format(NULL, full);
             if (fmt != NULL) {
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, full,
                                     "'%s' requires %s support; this build "

@@ -330,3 +330,139 @@ const cf_codec* cf_codec_detect(const cf_codec* const* own, size_t nown,
     }
     return loose;
 }
+
+/* A sink that keeps nothing: every event is welcome, and the room a
+   reader asks for is lent from the file's arena, so that none refuses a
+   long string for want of it. */
+static cf_bool doc_check_keep_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool doc_check_keep_scalar(void* ctx, const char* name, size_t n,
+                                     const cf_value* v, cf_bool textual,
+                                     const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    (void)at;
+    return CF_TRUE;
+}
+
+static cf_bool doc_check_keep_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static char* doc_check_lend_text(void* ctx, size_t n) {
+    return (char*)cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+static void* doc_check_lend_work(void* ctx, size_t n) {
+    return cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+cf_bool cf_codec_check(const cf_codec* codec, const cf_blob* in, cf_arena* scratch,
+                       cf_error* err) {
+    cf_doc_sink sink;
+
+    if (scratch == NULL) {
+        cf_error_clear(err);
+        return cf_error_set(err, CF_E_MEMORY, NULL, NULL,
+                            "check needs scratch storage");
+    }
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = doc_check_keep_table;
+    sink.begin_array  = doc_check_keep_table;
+    sink.scalar       = doc_check_keep_scalar;
+    sink.end          = doc_check_keep_end;
+    sink.ctx          = scratch;
+    sink.reserve_text = doc_check_lend_text;
+    sink.reserve_work = doc_check_lend_work;
+    return cf_codec_decode(codec, in, &sink, err);
+}
+
+static const cf_codec* inspect_blob(const cf_blob* blob, const char* path,
+                                    const char* format, cf_arena* scratch,
+                                    cf_detect* how, cf_error* err) {
+    const cf_codec* codec;
+    if (format != NULL) {
+        codec = cf_codec_by_name(format);
+        if (codec != NULL) {
+            how->how = CF_DETECT_NAMED;
+        } else {
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                               "cannot read format '%s' in this build", format);
+        }
+    } else {
+        const char* hinted = cf_format_of_path(path);
+        if (hinted != NULL && cf_codec_by_path(path) == NULL) {
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                               "format '%s' is not compiled into this build", hinted);
+            return NULL;
+        }
+        codec = cf_codec_detect(NULL, 0, blob, path, scratch, how);
+        if (codec == NULL) {
+            if (how->first != NULL && how->second != NULL) {
+                (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                                   "ambiguous format: %s and %s; specify a format",
+                                   how->first->name, how->second->name);
+            } else {
+                (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                                   "cannot tell the format; specify a format");
+            }
+        }
+    }
+    if (codec != NULL && !cf_codec_can_read(codec)) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                           "format '%s' cannot be read", codec->name);
+        return NULL;
+    }
+    return codec;
+}
+
+static const cf_codec* run_file_inspection(const char* path, const char* format,
+                                           cf_detect* out, cf_error* err,
+                                           cf_bool validate) {
+    cf_detect       local;
+    cf_blob         blob;
+    cf_arena*       scratch;
+    const cf_codec* codec = NULL;
+    cf_detect*      how   = out != NULL ? out : &local;
+
+    memset(how, 0, sizeof *how);
+    cf_error_clear(err);
+    if (path == NULL || *path == '\0') {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "no file to read");
+        return NULL;
+    }
+    scratch = cf_arena_new(NULL, 0);
+    if (scratch == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to inspect the file");
+        return NULL;
+    }
+    if (cf_blob_file(&blob, scratch, path, err)) {
+        codec = inspect_blob(&blob, path, format, scratch, how, err);
+        if (codec != NULL && validate && !cf_codec_check(codec, &blob, scratch, err)) {
+            codec = NULL;
+        }
+    }
+    cf_arena_free(scratch);
+    return codec;
+}
+
+const cf_codec* cf_inspect_file(const char* path, const char* format, cf_detect* how,
+                                cf_error* err) {
+    return run_file_inspection(path, format, how, err, CF_FALSE);
+}
+
+cf_bool cf_check_file(const char* path, const char* format, cf_detect* how,
+                      cf_error* err) {
+    return run_file_inspection(path, format, how, err, CF_TRUE) != NULL ? CF_TRUE
+                                                                        : CF_FALSE;
+}

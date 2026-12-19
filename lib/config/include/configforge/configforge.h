@@ -204,6 +204,12 @@ CF_API cf_bool cf_builder_cli(cf_builder* b, const char* name, int rank, int arg
 CF_API cf_bool cf_builder_file(cf_builder* b, const char* name, int rank,
                                const char* path, const char* format, unsigned flags);
 
+/* Add a required user file under its path, with automatic format selection
+   when format is NULL. Use cf_builder_file to set a different rank or flags. */
+CF_INLINE cf_bool cf_builder_read(cf_builder* b, const char* path, const char* format) {
+    return cf_builder_file(b, path, CF_RANK_USER_FILE, path, format, 0u);
+}
+
 /* The extensions a file source can turn on (D-228), bits of
    cf_file_source_options.extensions. Each keeps the format standard: the
    syntax is a plain key of TOML, JSON or YAML, so every other tool still
