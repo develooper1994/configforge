@@ -776,10 +776,10 @@
 - fp_sha_field 1147-1162
 - cf_fp_begin 1164-1175
 - cf_fp_entry 1178-1189
-- cf_fp_text 1194-1220
-- fp_walk 1223-1250
-- cf_defset_fingerprint 1252-1257
-- cf_defset_fingerprint_text 1259-1265
+- cf_fp_text 1194-1221
+- fp_walk 1224-1251
+- cf_defset_fingerprint 1253-1258
+- cf_defset_fingerprint_text 1260-1266
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -933,12 +933,12 @@
 - cfi_misread_at 69-85
 - cfi_misread_record 87-119
 `lib/config/src/core/sha256.c`
-- sha_rotr 16-18
-- sha_block 20-89
-- cfi_sha256_init 91-102
-- cfi_sha256_update 104-127
-- cfi_sha256_final 129-150
-- cf_sha256 152-158
+- sha_rotr 18-22
+- sha_block 24-93
+- cfi_sha256_init 95-106
+- cfi_sha256_update 108-131
+- cfi_sha256_final 133-154
+- cf_sha256 156-162
 `lib/config/src/core/validate.c`
 - sealed 35-38
 - validate_value 40-116

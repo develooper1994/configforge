@@ -1294,7 +1294,6 @@ static size_t fingerprint_report(cf_report_mode mode, int sha, char* buf, size_t
 
 static void test_fingerprint(void) {
     static char    text[16384];
-    static char    other[16384];
     cf_report_mode modes[2];
     size_t         m;
 
@@ -1353,10 +1352,11 @@ static void test_fingerprint(void) {
     /* Two reports of different kinds: CFD020 names the kinds; of one
        kind, no CFD020 on the fingerprint. */
     {
-        cf_error   err = CF_ERROR_INIT;
-        cf_doctor* d   = cf_doctor_new();
-        size_t     na  = fingerprint_report(CF_REPORT_BLIND, 0, text, sizeof text);
-        size_t     nb  = fingerprint_report(CF_REPORT_BLIND, 1, other, sizeof other);
+        static char other[16384];
+        cf_error    err = CF_ERROR_INIT;
+        cf_doctor*  d   = cf_doctor_new();
+        size_t      na  = fingerprint_report(CF_REPORT_BLIND, 0, text, sizeof text);
+        size_t      nb  = fingerprint_report(CF_REPORT_BLIND, 1, other, sizeof other);
         const cf_finding* f;
 
         check(na > 0 && nb > 0 && d != NULL, "two reports are written");

@@ -1764,7 +1764,7 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1252).
+Implementation: [`cf_defset_fingerprint` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1253).
 
 The fingerprint of `ks` under these definitions (cf_fingerprint): as
 cf_ks_digest, except that a key defined CF_SENSITIVE enters by its
@@ -1787,7 +1787,7 @@ CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace*
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1259).
+Implementation: [`cf_defset_fingerprint_text` (lib/config/src/core/define.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/define.c#L1260).
 
 The fingerprint of `ks` as text, of the kind `ds` was given
 (cf_builder_fingerprint; FNV-1a when `ds` is NULL).
@@ -3723,7 +3723,7 @@ CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_sha256_init` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L91), [`cfi_sha256_update` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L104), [`cfi_sha256_final` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L129), [`cf_sha256` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L152).
+Implementation: [`cfi_sha256_init` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L95), [`cfi_sha256_update` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L108), [`cfi_sha256_final` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L133), [`cf_sha256` (lib/config/src/core/sha256.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/sha256.c#L156).
 
 ```c
 CF_API size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, char* buf, size_t cap);

@@ -1194,16 +1194,17 @@ void cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen, const char* typ
 size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
     static const char hx[]     = "0123456789abcdef";
     static const char prefix[] = "sha256:";
-    unsigned char     d[32];
-    size_t            i;
-    size_t            n = 71u;
+    size_t            n        = 71u;
 
     if ((s == NULL) || (s->kind != (int)CF_FP_SHA256)) {
         n = cf_ks_digest_text((s != NULL) ? s->fnv : cf_fingerprint_seed(), buf, cap);
     } else {
+        unsigned char d[32];
+
         cfi_sha256_final(&s->sha, d);
         if ((buf != NULL) && (cap != 0u)) {
             size_t k = (n < (cap - 1u)) ? n : (cap - 1u);
+            size_t i;
 
             for (i = 0u; i < k; ++i) {
                 if (i < 7u) {

@@ -17,6 +17,8 @@ fun:fp_mix
 fun:fnv1a
 # SipHash: additions modulo 2^64 by definition.
 fun:sip_round
+# SHA-256 (FIPS 180-4, D-184): additions modulo 2^32 by definition.
+fun:sha_block
 # A character below '0' wraps to a large digit that the next test refuses.
 fun:cf_defset_find
 # The lanes' word bodies (P-2): a zero byte is found by (x - 0x0101..)

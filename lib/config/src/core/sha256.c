@@ -13,8 +13,12 @@
 
 #define SHA_M ((cf_u32)0xFFFFFFFFUL)
 
+/* `x` turned right by `n`, 1 to 31: the low `n` bits are masked before
+   they move up, so no bit is shifted out (clang's unsigned-shift-base). */
 static cf_u32 sha_rotr(cf_u32 x, unsigned n) {
-    return ((x >> n) | (x << (32u - n))) & SHA_M;
+    cf_u32 low = x & ((((cf_u32)1u) << n) - 1u);
+
+    return ((x >> n) | (low << (32u - n))) & SHA_M;
 }
 
 static void sha_block(cf_u32 h[8], const unsigned char* p) {
