@@ -2002,63 +2002,63 @@
 - toml_end_of_line 316-325
 - toml_put 329-339
 - toml_newline 343-351
-- toml_string 358-516
-- toml_bare 518-520
-- toml_key_segment 523-542
-- toml_key_measure 548-562
-- toml_key_grow 567-584
-- toml_key 587-630
-- toml_fail_named 642-665
-- toml_no_room 667-672
-- toml_hash 676-693
-- toml_find 697-711
-- toml_room 716-765
-- toml_add 770-799
-- toml_track_init 804-832
-- toml_define_key 837-881
-- toml_define_header 889-983
-- toml_digits 992-1015
-- toml_fixed 1026-1038
-- toml_time 1042-1070
-- toml_datetime 1078-1127
-- toml_number_part 1131-1157
-- toml_radix_int 1161-1216
-- toml_number 1218-1324
-- toml_keyval 1330-1369
-- toml_array 1374-1427
-- toml_inline_table 1432-1488
-- toml_value 1490-1570
-- cfi_toml_has_tables 1595-1620
-- toml_plan_room 1623-1657
-- toml_plan_append 1661-1674
-- toml_plan_add 1682-1723
-- toml_plan_init 1726-1745
-- toml_plan_order 1749-1794
-- toml_track_reset 1797-1804
-- toml_close_to 1816-1850
-- toml_push 1852-1892
-- toml_header 1894-1986
-- toml_lines 1989-2008
-- toml_read 2012-2055
-- toml_dry_open 2058-2063
-- toml_dry_scalar 2065-2074
-- toml_dry_end 2076-2079
-- toml_plan 2087-2117
-- toml_decode_scan 2119-2165
-- cfi_toml_decode_ordered 2167-2173
-- cfi_toml_decode_include 2178-2190
-- toml_decode 2192-2194
-- struct toml_enc 2214-2226
-- typedef toml_enc_fits 2229
-- toml_quote 2242-2257
-- toml_compact 2259-2261
-- toml_enc_lead 2266-2293
-- toml_enc_open_inline 2295-2308
-- toml_enc_table 2310-2338
-- toml_enc_array 2340-2342
-- toml_enc_scalar 2344-2385
-- toml_enc_end 2387-2408
-- toml_encoder 2410-2425
+- toml_string 358-519
+- toml_bare 525-527
+- toml_key_segment 532-564
+- toml_key_measure 570-584
+- toml_key_grow 589-606
+- toml_key 609-652
+- toml_fail_named 664-687
+- toml_no_room 689-694
+- toml_hash 698-715
+- toml_find 719-733
+- toml_room 738-787
+- toml_add 792-821
+- toml_track_init 826-854
+- toml_define_key 859-903
+- toml_define_header 911-1005
+- toml_digits 1014-1037
+- toml_fixed 1048-1060
+- toml_time 1064-1092
+- toml_datetime 1100-1149
+- toml_number_part 1153-1179
+- toml_radix_int 1183-1238
+- toml_number 1240-1346
+- toml_keyval 1352-1391
+- toml_array 1396-1449
+- toml_inline_table 1454-1510
+- toml_value 1512-1592
+- cfi_toml_has_tables 1617-1642
+- toml_plan_room 1645-1679
+- toml_plan_append 1683-1696
+- toml_plan_add 1704-1745
+- toml_plan_init 1748-1767
+- toml_plan_order 1771-1816
+- toml_track_reset 1819-1826
+- toml_close_to 1838-1872
+- toml_push 1874-1914
+- toml_header 1916-2008
+- toml_lines 2011-2030
+- toml_read 2034-2077
+- toml_dry_open 2080-2085
+- toml_dry_scalar 2087-2096
+- toml_dry_end 2098-2101
+- toml_plan 2109-2139
+- toml_decode_scan 2141-2187
+- cfi_toml_decode_ordered 2189-2195
+- cfi_toml_decode_include 2200-2212
+- toml_decode 2214-2216
+- struct toml_enc 2236-2248
+- typedef toml_enc_fits 2251
+- toml_quote 2264-2279
+- toml_compact 2281-2283
+- toml_enc_lead 2288-2315
+- toml_enc_open_inline 2317-2330
+- toml_enc_table 2332-2360
+- toml_enc_array 2362-2364
+- toml_enc_scalar 2366-2407
+- toml_enc_end 2409-2430
+- toml_encoder 2432-2447
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2134,27 +2134,27 @@
 - yaml_col 1142-1144
 - yaml_header_check 1146-1185
 - yaml_event 1190-1240
-- yaml_decode 1242-1281
-- yaml_b_document 1290-1292
-- yaml_b_stream_end 1294-1296
-- yaml_b_alias 1298-1301
-- yaml_b_node 1303-1319
-- yaml_b_work 1323-1326
-- yaml_decode 1328-1340
-- struct yaml_enc 1361-1367
-- typedef yaml_enc_fits 1370
-- yaml_quote 1390-1415
-- yaml_reserved 1419-1430
-- yaml_key 1432-1449
-- yaml_compact 1451-1453
-- yaml_lead_flow 1459-1470
-- yaml_lead 1475-1495
-- yaml_enc_open 1497-1511
-- yaml_enc_table 1513-1515
-- yaml_enc_array 1517-1519
-- yaml_enc_scalar 1521-1555
-- yaml_enc_end 1557-1577
-- yaml_encoder 1579-1594
+- yaml_decode 1242-1289
+- yaml_b_document 1298-1300
+- yaml_b_stream_end 1302-1304
+- yaml_b_alias 1306-1309
+- yaml_b_node 1311-1327
+- yaml_b_work 1331-1334
+- yaml_decode 1336-1348
+- struct yaml_enc 1369-1375
+- typedef yaml_enc_fits 1378
+- yaml_quote 1398-1423
+- yaml_reserved 1427-1438
+- yaml_key 1440-1457
+- yaml_compact 1459-1461
+- yaml_lead_flow 1467-1478
+- yaml_lead 1483-1503
+- yaml_enc_open 1505-1519
+- yaml_enc_table 1521-1523
+- yaml_enc_array 1525-1527
+- yaml_enc_scalar 1529-1563
+- yaml_enc_end 1565-1585
+- yaml_encoder 1587-1602
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61
@@ -2221,8 +2221,8 @@
 - yp_tab_before 1566-1575
 - yp_block_node 1577-1675
 - yp_directive 1682-1746
-- cf_yaml_parse 1748-1846
-- typedef cf_yamlparse_empty 1851
+- cf_yaml_parse 1748-1849
+- typedef cf_yamlparse_empty 1854
 `lib/text/include/configforge/cf_encoding.h`
 - #define CONFIGFORGE_CF_ENCODING_H 16
 - #define CF_ENCODING_SHIFT 29

@@ -391,3 +391,10 @@ with `fopen(path, "w")`, so on Windows its lines end in CRLF and the test
 failed there while it passed on Linux. A file written in text mode is
 compared with `compare_files --ignore-eol`, as `examples/recipes` does; a
 file written whole in binary (`cf_file_replace`) is compared byte for byte.
+
+**Merge on the full tier, not the quick one.** #245 and #222 landed in
+dev after their pull requests' quick-tier CI only; the next full run
+found their MISRA sites uncounted and `gen_hover` over the full and
+server profiles' 2048-byte stack budget. A pull request that changes C
+gets a full-tier run (`workflow_dispatch`, `tier=full`) on its last
+head before it merges.

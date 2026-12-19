@@ -454,7 +454,8 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
                 return (size_t)-1;
             }
             if (n + k + 1 > cap) {
-                toml_fail(s, s->p, CF_REASON_TOO_LONG, "the string is too long");
+                toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                          multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
             }
             if (dst != NULL) {
@@ -492,7 +493,8 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             s->p += r.used;
             k = cf_text_utf8_encode(r.cp, enc);
             if (n + k + 1 > cap) {
-                toml_fail(s, s->p, CF_REASON_TOO_LONG, "the string is too long");
+                toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                          multi ? "the string is too long" : "the key is too long");
                 return (size_t)-1;
             }
             if (dst != NULL) {
@@ -502,7 +504,8 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
             continue;
         }
         if (n + 2 > cap) {
-            toml_fail(s, s->p, CF_REASON_TOO_LONG, "the string is too long");
+            toml_fail(s, s->p, CF_REASON_TOO_LONG,
+                      multi ? "the string is too long" : "the key is too long");
             return (size_t)-1;
         }
         if (dst != NULL) {
@@ -515,11 +518,17 @@ static size_t toml_string(toml_scan* s, char* dst, size_t cap, cf_bool multi) {
     return (size_t)-1;
 }
 
+/* The refusal of a byte past ASCII in a bare key. */
+#define TOML_BARE_ASCII                                                                \
+    "a bare key holds only ASCII letters, digits, '_' and '-'; quote it"
+
 static cf_bool toml_bare(int c) {
     return (cf_is_alnum(c) || c == '_' || c == '-') ? CF_TRUE : CF_FALSE;
 }
 
-/* One key segment: bare, "quoted" or 'quoted'. */
+/* One key segment: bare, "quoted" or 'quoted'. A quoted one that does not
+   fit is refused as a key, as a bare one is, not with the string scanner's
+   words: the fix is a shorter key (tomldiff.known, "the key is too long"). */
 static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
     size_t n = 0;
 
@@ -533,11 +542,24 @@ static size_t toml_key_segment(toml_scan* s, char* dst, size_t cap) {
         }
         dst[n++] = *s->p++;
     }
-    if (n == 0) {
-        toml_fail(s, s->p, CF_REASON_SYNTAX, "expected a key");
-        return (size_t)-1;
+    {
+        /* TOML 1.0 and 1.1, Keys: a bare key is A-Za-z0-9_- only, and a key
+           with any other letter is quoted. Said apart from "expected a key",
+           so the user learns the fix (K-4b: tomlc17 reads such a key). */
+        const char* why = NULL;
+
+        if ((s->p < s->end) && ((unsigned char)*s->p >= 0x80u)) {
+            why = TOML_BARE_ASCII;
+        } else if (n == 0u) {
+            why = "expected a key";
+        } else {
+            dst[n] = '\0';
+        }
+        if (why != NULL) {
+            toml_fail(s, s->p, CF_REASON_SYNTAX, why);
+            n = (size_t)-1;
+        }
     }
-    dst[n] = '\0';
     return n;
 }
 
