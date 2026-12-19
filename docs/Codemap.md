@@ -2290,19 +2290,21 @@
 - usage 39-80
 - main 82-115
 `tools/codec/codec.h`
+`tools/codec/codec_output.h`
+- enum codec_partial_output 15-18
+- codec_write_bytes 22-57
 `tools/codec/convert.c`
-- struct cv_say 23-26
-- struct cv_args 28-35
-- cv_parse 39-69
-- cv_has_comments 72-83
-- cv_compact_ok 86-92
-- cv_notes 96-110
-- cv_what 113-146
-- cv_print 149-159
-- cv_write 162-194
-- cv_target 197-207
-- cv_report 211-250
-- codec_convert 252-313
+- struct cv_say 20-23
+- struct cv_args 25-32
+- cv_parse 36-66
+- cv_has_comments 69-80
+- cv_compact_ok 83-89
+- cv_notes 93-107
+- cv_what 110-143
+- cv_print 146-156
+- cv_target 159-169
+- cv_report 173-212
+- codec_convert 214-275
 `tools/codec/convert_core.c`
 - enum cv_nkind 38-55
 - struct cv_tree 58-70
@@ -2388,16 +2390,15 @@
 - pr_lost 88-102
 - codec_pairs 104-170
 `tools/codec/recode.c`
-- rc_usage 21-26
-- rc_is_utf16 28-33
-- rc_place 38-61
-- rc_refuse 65-90
-- rc_mark 94-111
-- rc_utf32 113-119
-- rc_write 122-151
-- rc_check 155-178
-- rc_recode 181-207
-- codec_recode 209-283
+- rc_usage 18-23
+- rc_is_utf16 25-30
+- rc_place 35-58
+- rc_refuse 62-87
+- rc_mark 91-108
+- rc_utf32 110-116
+- rc_check 120-143
+- rc_recode 146-172
+- codec_recode 174-248
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 31-50
