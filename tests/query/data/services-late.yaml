@@ -1,0 +1,12 @@
+# Only the third member has an owner: a column found by a scan of every
+# member, never of the first only.
+services:
+  - name: same
+    port: 443
+  - name: changed
+    port: 443
+  - name: missing
+    port: 443
+    owner: ops
+  - name: unreported
+    port: 443

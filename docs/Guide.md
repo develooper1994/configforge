@@ -317,9 +317,11 @@ The built-in units have options a program changes on a copy
 (`cf_unit mine = *cf_unit_duration_get();`): `base` (`CF_UNIT_BASE_S` or
 `CF_UNIT_BASE_US` for a duration), `allow_bare` (`CF_FALSE` refuses `"30"`),
 `calendar` and `bare_si`. A unit of a program's own is a `cf_unit` with its
-`parse` and `format`; `cf_unit_table_parse` reads one term or a sum of terms
+`parse` and `format`; `cf_unit_table_read` reads one term or a sum of terms
 over a table of `cf_unit_term` (an abbreviation and its factor), so the program
-writes only the table. The functions are experimental in 2.1 (D-89).
+writes only the table; the table's `size` is `sizeof(cf_unit_table)`. The
+functions came in 2.1 and are promised since 2.2, where the table reader took
+its 2.2 name (D-252).
 
 ## 4. Sources and precedence
 
@@ -619,7 +621,7 @@ in C++.
 
 A read can also be one the contract does not have: `cf_get_int(cfg,
 "server.prot", 8080)` returns 8080 without a word, and so does reading a
-text key as an int. `cf_builder_track_misreads(b)` (experimental in 2.1)
+text key as an int. `cf_builder_track_misreads(b)` (promised since 2.2)
 records each typed read of a key the contract does not define, or whose
 value has another type, once per key and type asked for: sixteen at most,
 claimed without a lock, with no value kept. `cf_has`, `cf_type_of` and
@@ -1607,6 +1609,17 @@ a blind report. `cf_digest`, which quiet swaps use, hashes values
 themselves and is not for publishing. `fingerprint` in C++, Rust and
 Python; Python's log records carry `cf_previous` and `cf_fingerprint`.
 
+A fingerprint that decides something - a configuration approved, let
+through a gate - needs one whose collisions cannot be made on purpose.
+`cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text`
+and the report's `"fingerprint"` SHA-256 over the same selected entries
+with explicit field lengths, `sha256:` and 64 hex digits (D-184).
+`cf_fingerprint` retains the original FNV-1a representation.
+Doctor compares two reports' fingerprints only when they are of one
+kind. A secret still enters by its digest: without a digest key
+(`cf_builder_digest_key`, D-85) that digest is FNV-1a, so a SHA-256
+fingerprint is as guessable for that secret as before.
+
 A health page asks `cf_live_status_get`, from any thread: the
 generation serving, how many rebuilds were tried and failed, what the
 last one did, whether a change waits for approval, and why the last
@@ -1741,6 +1754,24 @@ Run `ctest --preset default -R recipes -V` to check the schema and the
 examples. External checks use the YAML language server, Taplo, jq and
 [Conftest](https://www.conftest.dev/) when installed; absent tools are
 reported as skipped.
+
+### Query across sources
+
+A question about a document and a database together - which of the
+services a file configures are missing from the inventory, or registered
+on another port - is one statement with `configforge query`, built with
+`CF_WITH_SQLITE` (D-246). The same SQL runs over `services.yaml`,
+`services.toml` or `services.cbor`, each read by its own reader:
+
+```sh
+configforge query query.sql \
+  --source 'docs.services=services.yaml#services' \
+  --source 'inventory.registrations=sqlite:inventory.db/registrations'
+```
+
+`#services` makes each member of the `services` array a row with its
+keys as columns. The statement may only read, and every limit is finite;
+[Tools](Tools.md#configforge-query) has the rest.
 
 ## 12. Small targets
 

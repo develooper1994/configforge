@@ -584,7 +584,7 @@ Shared by every card here:
 * **needs**: C-3a, C-4b
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (22fcd7512542c9481f5cb3935d6c4b539b8b4da1)
 * **decided**:
   * **Command.** `--schema S` is accepted after `--all` (before the files, once, as `--as` is), and only there; today `--all --schema x` is a usage error (`tests/front/diff.cmake`, the case `check(2 "" "${usage}" --all --schema x h1.json h2.json)`), which this card changes. The second usage line (`tools/diff/main.c`, function `usage`) becomes `       configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] FILE...`, and the same string in `tests/front/diff.cmake` (`string(APPEND usage "       configforge diff --all ...`). `--as-left` and `--as-right` with `--all` stay usage errors.
   * **The schema** is read exactly as `main` reads it for two files: `cf_arena_new`, `cf_defset_init`, `cf_defset_schema_file`; a refusal prints `diff: schema refused: <message>` and exits 2 before any file is read. The function `drift` gains a `const cf_defset* ds` parameter (NULL without `--schema`); `run_all` passes it; the arena is freed on every exit.
@@ -614,7 +614,7 @@ Shared by every card here:
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "front.diff|gate.decisions"` exit 0.
 * **stop if**: `entry_flags` cannot be called per file without a change to `entry` or `side` (report what is missing; do not copy the judgement); `--schema` after `--all` conflicts with a case of `tests/front/diff.cmake` other than the one named; the change passes ~150 lines of `tools/diff/main.c`.
 * **docs**: `docs/Tools.md`, `docs/decisions/D-247.md` and its row, `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "`configforge diff --all --schema`: a drift line says which files hold a value the contract refuses and whether the key is secret (C-12, D-247)"; `docs/Roadmap.md` as step 7.
-* **notes**: empty.
+* **notes**: carried 2026-12-12 by Claude-Duet on `claude/C-12` (CLAIMS.md rule 8: Claude's branches are `claude/*`). Steps as written; step 3 failed on the new usage line, step 6 failed with file 3 skipped by the judgement. The new decision needed its row in `docs/compliance/Trace.md` (`gate.trace`), which the card's files did not name. On the refreshed draft after the tag, defer the CHANGELOG entry to the next unreleased section; do not rewrite the 2.1.0 release notes. Local `verify` quick: 375/376, the one failure `gate.ruff` on `scripts/bench/run.py:76`, as on `dev`.
 
 <a id="c-9-m"></a>
 ## C-9-m - One key split into two: `migrate_from` on the new key's definition

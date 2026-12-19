@@ -38,6 +38,8 @@ static void help(FILE* to) {
           "                                     dump, convert, format\n",
           to);
     fputs("  configforge diff ...               compare two documents by value\n"
+          "  configforge query ...              one SQL statement over documents\n"
+          "                                     and SQLite tables (CF_WITH_SQLITE)\n"
           "  configforge help\n"
           "  configforge --version\n"
           "\n",

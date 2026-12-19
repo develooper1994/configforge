@@ -546,6 +546,7 @@ static cf_bool tick_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     static const cf_unit_term terms[] = {{"tk", 1}, {"ktk", 1000}};
     cf_unit_table             t;
 
+    t.size       = sizeof t;
     t.terms      = terms;
     t.count      = 2;
     t.per_base   = 1;
@@ -553,7 +554,7 @@ static cf_bool tick_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out
     t.allow_bare = u->options.allow_bare;
     t.not_whole  = "is not a whole number of ticks";
     t.refused    = NULL;
-    return cf_unit_table_parse(&t, s, n, out, reason);
+    return cf_unit_table_read(&t, s, n, out, reason);
 }
 
 static size_t tick_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap) {
@@ -595,6 +596,29 @@ static void test_unit_misc(void) {
               !o.calendar && !o.bare_si,
           "unit options start as the defaults");
     cf_unit_options_init(NULL);
+
+    /* A table carries its size, as every other struct the library reads
+       through a pointer (D-252): a member is read only where `size`
+       reaches, and a size that does not reach the 2.2 members is refused. */
+    {
+        static const cf_unit_term terms[] = {{"tk", 1}};
+        cf_unit_table             t;
+
+        memset(&t, 0, sizeof t);
+        t.size       = sizeof t;
+        t.terms      = terms;
+        t.count      = 1;
+        t.per_base   = 1;
+        t.allow_bare = CF_TRUE;
+        check(cf_unit_table_read(&t, "3tk", 3, &v, NULL) && v == 3,
+              "a table that gives its size reads");
+        t.size = 0;
+        check(!cf_unit_table_read(&t, "3tk", 3, &v, NULL),
+              "a table whose size reaches none of its members is refused");
+        t.size = sizeof t - 1u;
+        check(!cf_unit_table_read(&t, "3tk", 3, &v, NULL),
+              "a table cut short of its last member is refused");
+    }
 
     check(!cf_unit_parse(NULL, "1s", 2, &v, NULL), "no unit, no parse");
     check(!cf_unit_parse(cf_unit_duration_get(), NULL, 0, &v, NULL), "no text");

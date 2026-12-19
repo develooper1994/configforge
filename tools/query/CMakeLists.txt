@@ -1,0 +1,45 @@
+# configforge-query (Y-43, D-246): one read-only SQL statement over documents
+# read by ConfigForge's own readers and SQLite tables. Built only with
+# CF_WITH_SQLITE, with the sqlite3 the library's build found; the library and
+# its profiles gain nothing from it.
+add_executable(configforge_query main.c source.c node_view.c)
+target_link_libraries(configforge_query PRIVATE configforge
+                                                ${CF_SQLITE_LIBRARY})
+target_include_directories(configforge_query PRIVATE ${CF_SQLITE_INCLUDE_DIR})
+set_target_properties(
+  configforge_query
+  PROPERTIES C_STANDARD 90
+             C_STANDARD_REQUIRED ON
+             C_EXTENSIONS OFF
+             OUTPUT_NAME configforge-query
+             RUNTIME_OUTPUT_DIRECTORY ${CF_TOOLS_DIR})
+configforge_apply_warnings(configforge_query)
+configforge_apply_hardening(configforge_query)
+configforge_apply_analysis(configforge_query)
+
+# Everything clang-tidy checks, less cert-err33-c, as Doctor's.
+if(CMAKE_C_CLANG_TIDY)
+  set(query_tidy ${CMAKE_C_CLANG_TIDY} --checks=-cert-err33-c)
+  set_property(TARGET configforge_query PROPERTY C_CLANG_TIDY "${query_tidy}")
+endif()
+
+# In a Windows shared build the tests' programs stay in bin/ beside the
+# DLL; a tool that links the library gets it copied beside it.
+if(WIN32 AND BUILD_SHARED_LIBS)
+  add_custom_command(
+    TARGET configforge_query
+    POST_BUILD
+    COMMAND
+      ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:configforge_serialize>
+      $<TARGET_FILE:configforge> $<TARGET_FILE_DIR:configforge_query>
+    VERBATIM)
+endif()
+# An installed shared build finds the library by its run path.
+if(BUILD_SHARED_LIBS AND NOT WIN32)
+  if(APPLE)
+    set(query_rpath "@loader_path/../${CMAKE_INSTALL_LIBDIR}")
+  else()
+    set(query_rpath "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+  endif()
+  set_property(TARGET configforge_query PROPERTY INSTALL_RPATH "${query_rpath}")
+endif()

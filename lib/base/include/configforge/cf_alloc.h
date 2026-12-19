@@ -91,6 +91,9 @@ CF_NODISCARD CF_API char* cf_arena_dup(cf_arena* ar, const char* s, size_t len);
    memory when this is true, and the error says so (K-9b). */
 cf_bool cfi_arena_refused(const cf_arena* ar);
 
+/* Internal: cf_arena_alloc for a run of bytes, typed as char*. */
+char* cfi_arena_bytes(cf_arena* ar, size_t n);
+
 /* Guarantee: nothrow. */
 CF_API size_t cf_arena_used(const cf_arena* ar);
 /* Guarantee: nothrow. */
