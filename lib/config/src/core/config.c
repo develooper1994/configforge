@@ -2715,13 +2715,16 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     }
     cf_defset_seal(ds);
     ds->partial = CF_TRUE;
+    if (cfi_source_is_overrides_write(s)) {
+        cfi_ks_limits(ks, c->keys.key_limit, c->keys.text_limit);
+    }
 
     for (i = 0; ok && i < count; ++i) {
         const char*   key = items[i].key;
         size_t        n   = (key != NULL) ? strlen(key) : 0;
         const cf_def* d;
 
-        if (key == NULL || !cf_key_valid(key, n)) {
+        if (!cfi_key_valid_n(key, n, cfi_ks_key_limit(ks))) {
             ok = cf_error_set(err, CF_E_KEY, key, s->name, "'%s' is not a valid key",
                               (key != NULL) ? key : "");
             break;
@@ -2930,7 +2933,11 @@ cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* it
     }
     ok = write_local_keys(c, s, items, count, &storage, &local, err);
     if (ok) {
-        ok = s->vt->write(s, local, count, meta, err);
+        if (cfi_source_is_overrides_write(s)) {
+            ok = cfi_overrides_write(s, &c->keys, local, count, meta, NULL, NULL, err);
+        } else {
+            ok = s->vt->write(s, local, count, meta, err);
+        }
     }
     cf_arena_free(storage);
     return ok;

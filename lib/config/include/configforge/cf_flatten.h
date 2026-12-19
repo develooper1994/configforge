@@ -138,6 +138,12 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
                          const cf_doc_sink* sink, cf_error* err, cf_arena* scratch);
 
+#if CF_WITH_EMIT
+cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
+                                     const cf_blob* blob, const char* path,
+                                     cf_error* err);
+#endif
+
 /* `blob` through `codec` into the flattener's key space, bounded by
    cf_decode_budget(blob->n) unless a budget is set already. False
    with `err` set: the codec's reason, or, when the budget refused a

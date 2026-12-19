@@ -450,9 +450,11 @@ CF_NODISCARD CF_API cf_bool cf_source_file_overrides(cf_source* s);
 
 /* cf_write's write of an overrides file, with `between(user)` called after
    each attempt's document is complete and before the replace (the test's,
-   which changes the file there); up to three attempts while the file
+   which changes the file there); inherit key/text limits from `policy` when given.
+   Up to three attempts while the file
    changes under it. NULL `between`: what cf_write does. */
 CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source*     s,
+                                                const cf_keyspace*   policy,
                                                 const cf_write_item* items,
                                                 size_t count, const char*          meta,
                                                 void (*between)(void* user), void* user,

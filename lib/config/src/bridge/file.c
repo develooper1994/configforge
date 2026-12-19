@@ -94,7 +94,8 @@ cf_bool cf_source_read_blob(const cf_source* s, cf_keyspace* ks, const cf_codec*
 
 static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                                 const cf_codec* codec, const cf_blob* blob,
-                                const char* path, cfi_include_opts* io, cf_error* err) {
+                                const char* path, cfi_include_opts* io,
+                                cf_bool writeback, cf_error* err) {
     cf_flatten   fl;
     cfi_include* inc = NULL;
     cf_bool      ok;
@@ -118,7 +119,13 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
             }
         }
     }
+#if CF_WITH_EMIT
+    ok = writeback ? cfi_flatten_decode_overrides(&fl, codec, blob, path, err)
+                   : cf_flatten_decode(&fl, codec, blob, path, err);
+#else
+    (void)writeback;
     ok = cf_flatten_decode(&fl, codec, blob, path, err);
+#endif
     if (inc != NULL) {
         /* A budget or a key refused by the key space says so itself, naming
            this document; every other refusal is the include's own. */
@@ -152,7 +159,7 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
         ks->expr_max_ops = io->expr_max_ops;
         ks->expr_on      = CF_TRUE;
     }
-    ok          = source_read_with(s, ks, codec, blob, path, io, err);
+    ok          = source_read_with(s, ks, codec, blob, path, io, CF_FALSE, err);
     ks->expr_on = was;
     return ok;
 }
@@ -666,8 +673,9 @@ static cf_bool overrides_literal(cf_arena* ar, const cf_value* in, cf_value* out
    the file still holds what was read. 1 written, -1 the file changed, 0
    refused with `err` set. */
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
-                          const cf_write_item* items, size_t count,
-                          void (*between)(void* user), void* user, cf_error* err) {
+                          const cf_keyspace* policy, const cf_write_item* items,
+                          size_t count, void (*between)(void* user), void* user,
+                          cf_error* err) {
     const cf_allocator* al = cf_default_allocator();
     cf_arena*           ar = cf_arena_new(al, 0);
     cf_keyspace*        ks;
@@ -690,12 +698,15 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
         return 0;
     }
+    if (policy != NULL) {
+        cfi_ks_limits(ks, policy->key_limit, policy->text_limit);
+    }
     /* The file as it is now; a missing one is an empty document. One the
        reader refuses is never replaced: the library cannot tell what in it
        a person meant to keep. */
     if (cf_platform_stamp(path, &st)) {
         if (!cf_blob_file(&blob, ar, path, err) ||
-            !cf_source_read_blob(rd, ks, codec, &blob, path, err)) {
+            !source_read_with(rd, ks, codec, &blob, path, NULL, CF_TRUE, err)) {
             cf_arena_free(ar);
             if (err != NULL && err->code == CF_OK) {
                 cf_error_set(err, CF_E_SOURCE, NULL, rd->name, "cannot read '%s'",
@@ -727,8 +738,24 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
             }
         }
         /* Added after what the file holds, at its rank: the later wins. */
-        if (!overrides_literal(ar, &items[i].value, &v) ||
-            !cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
+        if (!overrides_literal(ar, &items[i].value, &v)) {
+            cf_arena_free(ar);
+            cf_error_set(err, CF_E_MEMORY, items[i].key, rd->name,
+                         "no room to write '%s'", path);
+            return 0;
+        }
+        /* Match the reader's budget, including the reference escapes
+           that become part of the stored text. */
+        if (!cfi_key_valid_n(items[i].key, strlen(items[i].key),
+                             cfi_ks_key_limit(ks)) ||
+            (v.type == CF_TYPE_TEXT && ks->text_limit != 0 &&
+             v.u.t.n > ks->text_limit)) {
+            cf_arena_free(ar);
+            cf_error_set(err, CF_E_VALIDATE, items[i].key, rd->name,
+                         "a key or value is longer than the sizing cap");
+            return 0;
+        }
+        if (!cf_ks_add(ks, items[i].key, strlen(items[i].key), rd->rank, &v,
                        rd->name)) {
             cf_arena_free(ar);
             cf_error_set(err, CF_E_MEMORY, items[i].key, rd->name,
@@ -779,9 +806,9 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
 /* The whole write, up to three attempts while another writer changes the
    file between the read and the replace (D-186): a change then wins key
    by key, not file by file. */
-static cf_bool overrides_apply(const cf_source* s, const cf_write_item* items,
-                               size_t count, void (*between)(void* user), void* user,
-                               cf_error* err) {
+static cf_bool overrides_apply(const cf_source* s, const cf_keyspace* policy,
+                               const cf_write_item* items, size_t count,
+                               void (*between)(void* user), void* user, cf_error* err) {
     const char*     path = cf_source_path(s);
     const cf_codec* codec;
     cf_source       rd;
@@ -804,7 +831,8 @@ static cf_bool overrides_apply(const cf_source* s, const cf_write_item* items,
         rd.ref = ((const cfi_overrides_ghost*)s->ext)->defs;
     }
     for (attempt = 0; attempt < 3; ++attempt) {
-        int r = overrides_once(&rd, codec, path, items, count, between, user, err);
+        int r =
+            overrides_once(&rd, codec, path, policy, items, count, between, user, err);
         if (r == 1) {
             return CF_TRUE;
         }
@@ -821,19 +849,19 @@ static cf_bool overrides_apply(const cf_source* s, const cf_write_item* items,
 static cf_bool overrides_write(const cf_source* s, const cf_write_item* items,
                                size_t count, const char* meta, cf_error* err) {
     (void)meta;
-    return overrides_apply(s, items, count, NULL, NULL, err);
+    return overrides_apply(s, NULL, items, count, NULL, NULL, err);
 }
 
-cf_bool cfi_overrides_write(const cf_source* s, const cf_write_item* items,
-                            size_t count, const char* meta, void (*between)(void* user),
-                            void* user, cf_error* err) {
+cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
+                            const cf_write_item* items, size_t count, const char* meta,
+                            void (*between)(void* user), void* user, cf_error* err) {
     (void)meta;
     if (s == NULL || s->vt == NULL || s->vt->write != overrides_write ||
         (items == NULL && count > 0)) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                             "not an overrides file, or nothing to write");
     }
-    return overrides_apply(s, items, count, between, user, err);
+    return overrides_apply(s, policy, items, count, between, user, err);
 }
 
 cf_bool cfi_source_is_overrides_write(const cf_source* s) {
@@ -843,10 +871,11 @@ cf_bool cfi_source_is_overrides_write(const cf_source* s) {
 
 #else /* !CF_WITH_EMIT */
 
-cf_bool cfi_overrides_write(const cf_source* s, const cf_write_item* items,
-                            size_t count, const char* meta, void (*between)(void* user),
-                            void* user, cf_error* err) {
+cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
+                            const cf_write_item* items, size_t count, const char* meta,
+                            void (*between)(void* user), void* user, cf_error* err) {
     (void)s;
+    (void)policy;
     (void)items;
     (void)count;
     (void)meta;

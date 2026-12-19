@@ -429,6 +429,115 @@ static void test_array_write_contract(void) {
     (void)remove(path);
 }
 
+static void test_empty_tables(void) {
+    static const char        path[] = "cf_ov_empty_tables.json";
+    static const char* const docs[] = {"{\"server\":{\"port\":9000},\"metadata\":{}}\n",
+                                       "{\"server\":{\"port\":9000},\"rows\":[{}]}\n"};
+    cf_error                 err    = CF_ERROR_INIT;
+    cf_write_item            edit;
+    size_t                   i;
+
+    set_int(&edit, "server.port", 9001);
+    for (i = 0; i < sizeof docs / sizeof docs[0]; ++i) {
+        cf_config* c;
+        put(path, docs[i]);
+        c = build(path, CF_TRUE, &err);
+        check(c != NULL, "reading a document with empty tables still works");
+        if (c != NULL) {
+            check(!cf_write(c, "user", &edit, 1, "t", &err) &&
+                      err.code == CF_E_CAPABILITY,
+                  "writing would lose an empty table");
+            check(!cf_write(c, "user", &edit, 1, "t", NULL),
+                  "a refusal still holds without diagnostics");
+            check_text(slurp(path), docs[i], "the refused write keeps the whole file");
+            cf_config_free(c);
+        }
+    }
+    put(path, "{\"rows\":[]}\n");
+    {
+        cf_config* c = build(path, CF_TRUE, &err);
+        check(c != NULL && cf_write(c, "user", &edit, 1, "t", &err),
+              "an empty array is representable and can be saved");
+        check(strstr(slurp(path), "[]") != NULL, "the empty array stays an array");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
+#if !CF_FIXED_LIMITS
+static cf_config* build_sized(const char* path, cf_sizing mode, size_t cap,
+                              cf_error* err) {
+    cf_sizing_options options;
+    cf_builder*       b = cf_build(NULL);
+
+    cf_sizing_options_init(&options);
+    options.mode = mode;
+    options.cap  = cap;
+    check(cf_builder_sizing(b, &options), "the builder accepts the sizing mode");
+    (void)cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
+    (void)cf_builder_text(b, "log.level", "info", 0);
+    (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path);
+    (void)cf_builder_writable(b, "user");
+    return cf_builder_create(b, err);
+}
+
+static void test_write_sizing(void) {
+    static const char path[]   = "cf_ov_sizing.json";
+    static const char before[] = "{\"log\":{\"level\":\"info\"}}\n";
+    cf_error          err      = CF_ERROR_INIT;
+    cf_write_item     edit;
+    cf_config*        c;
+    char              value[514];
+    char              key[CF_KEY_MAX + 16u];
+    char              doc[sizeof key + 64u];
+
+    memset(value, 'a', sizeof value - 1);
+    value[sizeof value - 1] = '\0';
+    put(path, before);
+    c = build_sized(path, CF_SIZING_SEMI, 512u, &err);
+    check(c != NULL, "open the file with a text cap");
+    if (c != NULL) {
+        set_text(&edit, "log.level", value);
+        check(!cf_write(c, "user", &edit, 1, "t", &err) && err.code == CF_E_VALIDATE,
+              "a value over the cap cannot be saved");
+        check_text(slurp(path), before, "an over-cap write preserves the file");
+        value[512] = '\0';
+        set_text(&edit, "log.level", value);
+        check(cf_write(c, "user", &edit, 1, "t", &err), "the exact cap can be saved");
+        cf_config_free(c);
+        c = build_sized(path, CF_SIZING_SEMI, 512u, &err);
+        check(c != NULL && strcmp(cf_get_text(c, "log.level", ""), value) == 0,
+              "the exact cap reloads with the same policy");
+        cf_config_free(c);
+    }
+
+    memset(key, 'b', sizeof key - 1);
+    key[sizeof key - 1] = '\0';
+    (void)cf_fmt(doc, sizeof doc, "{\"%s\":\"kept\"}\n", key);
+    put(path, doc);
+    c = build_sized(path, CF_SIZING_DYNAMIC, 0, &err);
+    check(c != NULL, "dynamic read accepts the long key");
+    if (c != NULL) {
+        cf_config* derived = cf_derive(c, "same", NULL, 0, &err);
+        cf_config_free(c);
+        check(derived != NULL, "derived config inherits dynamic sizing");
+        set_int(&edit, "server.port", 9100);
+        check(derived != NULL && cf_write(derived, "user", &edit, 1, "t", &err),
+              "a short edit beside a long key works from the derived config");
+        cf_config_free(derived);
+        c = build_sized(path, CF_SIZING_DYNAMIC, 0, &err);
+        check(c != NULL && cf_get_int(c, "server.port", 0) == 9100,
+              "the saved edit reloads");
+        check(strstr(slurp(path), key) != NULL && strstr(slurp(path), "kept") != NULL,
+              "the unrelated long key survives");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 static void test_derived_list(void) {
 #if CF_WITH_INI
     static const char path[] = "cf_ov_ports.ini";
@@ -543,7 +652,7 @@ static void test_another_writer(void) {
     }
     set_int(&one, "server.port", 9600);
     g_between = 0;
-    check(cfi_overrides_write(s, &one, 1, "t", rewrite_once, NULL, &err),
+    check(cfi_overrides_write(s, NULL, &one, 1, "t", rewrite_once, NULL, &err),
           "(l) a change between the read and the replace is applied again");
     check(g_between == 2, "(l) a second attempt");
     {
@@ -555,7 +664,7 @@ static void test_another_writer(void) {
     }
 
     g_between = 0;
-    check(!cfi_overrides_write(s, &one, 1, "t", rewrite_always, NULL, &err),
+    check(!cfi_overrides_write(s, NULL, &one, 1, "t", rewrite_always, NULL, &err),
           "(m) a file that changes every time is refused");
     check(err.code == CF_E_SOURCE, "(m) CF_E_SOURCE");
     has(err.message, "changed while it was written; try again", "(m) the words");
@@ -578,6 +687,10 @@ int main(void) {
     test_empty_without_diagnostics();
     test_write_order();
     test_array_write_contract();
+    test_empty_tables();
+#if !CF_FIXED_LIMITS
+    test_write_sizing();
+#endif
     test_derived_list();
     test_references();
     test_another_writer();

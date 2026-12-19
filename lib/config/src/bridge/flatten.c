@@ -787,6 +787,61 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
 
 #if CF_WITH_EMIT
 
+/* For writeback only: a table's index is otherwise unused. Mark a
+   parent when a child starts; an empty nested table cannot be represented
+   in the flat key space, whereas a root table or an empty array can. */
+static void fl_override_child(cf_flatten* f) {
+    if (f->depth >= 0 && !f->stack[f->depth].is_array) {
+        f->stack[f->depth].index = 1;
+    }
+}
+
+static cf_bool fl_override_table(void* ctx, const char* name, size_t n) {
+    fl_override_child((cf_flatten*)ctx);
+    return fl_begin_table(ctx, name, n);
+}
+
+static cf_bool fl_override_array(void* ctx, const char* name, size_t n) {
+    fl_override_child((cf_flatten*)ctx);
+    return fl_begin_array(ctx, name, n);
+}
+
+static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
+                                  const cf_value* v, cf_bool textual,
+                                  const cf_loc* at) {
+    fl_override_child((cf_flatten*)ctx);
+    return fl_scalar(ctx, name, n, v, textual, at);
+}
+
+static cf_bool fl_override_end(void* ctx) {
+    cf_flatten* f = (cf_flatten*)ctx;
+
+    if (f->depth > 0 && !f->stack[f->depth].is_array && f->stack[f->depth].index == 0) {
+        /* The decoder will report a sink refusal; retain its cause. */
+        f->stack[f->depth].index = 2;
+        return CF_FALSE;
+    }
+    return fl_end(ctx);
+}
+
+cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
+                                     const cf_blob* blob, const char* path,
+                                     cf_error* err) {
+    cf_bool ok;
+
+    f->sink.begin_table = fl_override_table;
+    f->sink.begin_array = fl_override_array;
+    f->sink.scalar      = fl_override_scalar;
+    f->sink.end         = fl_override_end;
+    ok                  = cf_flatten_decode(f, codec, blob, path, err);
+    if (!ok && f->depth > 0 && !f->stack[f->depth].is_array &&
+        f->stack[f->depth].index == 2) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s': cannot write back an empty nested table", path);
+    }
+    return ok;
+}
+
 /* ------------------------------------------------------------------ *
  * Encoding: the key space back into events
  *
