@@ -25,6 +25,14 @@ if(CF_WITH_JSON AND CF_WITH_REPORT)
   add_subdirectory(gen)
 endif()
 
+# One SQL statement over documents and SQLite tables (D-246): only where the
+# library's build found sqlite3.
+if(CF_WITH_SQLITE)
+  add_subdirectory(query)
+else()
+  message(STATUS "query needs CF_WITH_SQLITE; not built")
+endif()
+
 # The programs, for `cmake --install`: the front door and every tool
 # it runs, in one directory (D-99).
 foreach(
@@ -33,7 +41,8 @@ foreach(
   doctor
   configforge_gen
   configforge_codec
-  configforge_diff)
+  configforge_diff
+  configforge_query)
   if(TARGET ${t})
     install(TARGETS ${t} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
                                  COMPONENT tools)

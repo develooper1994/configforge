@@ -1737,7 +1737,7 @@ Approved in a side session ("I approve"). Copied into `docs/Decisions.md` by Y-4
 
 ## The query across sources (2026-12-11, `docs/research/query.md`)
 
-D-246 (proposed, awaiting Codex's review) decides the design of
+D-246 (decided 2026-12-12, confirmed by the maintainer 2026-12-19 when Y-43 landed) decides the design of
 `docs/research/query.md`: a read-only SQL query across native
 serialization and database sources, in the tools, with no new dependency
 of the core and no part in the 2.1.0 release gate. Its four prospective
@@ -1754,7 +1754,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (9d5db192e469d76e4360b6c593a29d37af22771a)
 * **decided**:
   * **The program**: `configforge-query`, a new tool in `tools/query/` (`main.c`, `source.c`, `node_view.c`, `query.h`, `CMakeLists.txt`) after the model of `tools/diff/CMakeLists.txt` (`add_executable`, `C_STANDARD 90`, `OUTPUT_NAME configforge-query`, `RUNTIME_OUTPUT_DIRECTORY ${CF_TOOLS_DIR}`, the three `configforge_apply_*` calls, the Windows DLL copy and the run path). The front door runs it by name (D-99); its help line goes into `tools/configforge/main.c` beside the `diff` line, and the program is added to the install list in `tools/CMakeLists.txt`.
   * **The optional build.** The tool is built only when `CF_WITH_SQLITE` is on, with the header and library that `lib/config/CMakeLists.txt` already finds as `CF_SQLITE_INCLUDE_DIR` and `CF_SQLITE_LIBRARY` (the `full` profile turns it on; every other profile leaves it off). `tools/CMakeLists.txt` adds the subdirectory under `if(CF_WITH_SQLITE)` and otherwise prints `query needs CF_WITH_SQLITE; not built`, as it does for doctor. The library, its profiles and `configforge_serialize` gain no source, no link and no option from this card.

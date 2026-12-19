@@ -63,7 +63,18 @@ const lanes_ops* lanes_swar(void) {
 
 #else
 
-/* Which operations keep their word body (P-2's rule: the benchmark's). */
+/* The tests build every word body into the table (LANES_SWAR_KEEP_ALL), so
+   that a body the benchmark reverted is still tested. Otherwise only the
+   operations that keep their word body (P-2's rule: the benchmark's). */
+#ifdef LANES_SWAR_KEEP_ALL
+#define LANES_SWAR_KEEP_FIND_BYTE 1
+#define LANES_SWAR_KEEP_FIND_ANY 1
+#define LANES_SWAR_KEEP_FIND_LT 1
+#define LANES_SWAR_KEEP_ASCII_RUN 1
+#define LANES_SWAR_KEEP_UTF8_VALID 1
+#define LANES_SWAR_KEEP_COUNT_BYTE 1
+#define LANES_SWAR_KEEP_DIGITS8 1
+#else
 #define LANES_SWAR_KEEP_FIND_BYTE 1
 #define LANES_SWAR_KEEP_FIND_ANY 0
 #define LANES_SWAR_KEEP_FIND_LT 1
@@ -71,6 +82,7 @@ const lanes_ops* lanes_swar(void) {
 #define LANES_SWAR_KEEP_UTF8_VALID 0
 #define LANES_SWAR_KEEP_COUNT_BYTE 1
 #define LANES_SWAR_KEEP_DIGITS8 1
+#endif
 
 /* digits8's word body reads eight bytes as one 64-bit unsigned long, so it
    is built only where unsigned long has 64 bits, whatever word the rest of
@@ -81,25 +93,6 @@ const lanes_ops* lanes_swar(void) {
 #define SWAR_DIGITS8_BUILT 1
 #else
 #define SWAR_DIGITS8_BUILT 0
-#endif
-
-/* The tests build every word body into the table (LANES_SWAR_KEEP_ALL), so
-   that a body the benchmark reverted is still tested. */
-#ifdef LANES_SWAR_KEEP_ALL
-#undef LANES_SWAR_KEEP_FIND_BYTE
-#undef LANES_SWAR_KEEP_FIND_ANY
-#undef LANES_SWAR_KEEP_FIND_LT
-#undef LANES_SWAR_KEEP_ASCII_RUN
-#undef LANES_SWAR_KEEP_UTF8_VALID
-#undef LANES_SWAR_KEEP_COUNT_BYTE
-#undef LANES_SWAR_KEEP_DIGITS8
-#define LANES_SWAR_KEEP_FIND_BYTE 1
-#define LANES_SWAR_KEEP_FIND_ANY 1
-#define LANES_SWAR_KEEP_FIND_LT 1
-#define LANES_SWAR_KEEP_ASCII_RUN 1
-#define LANES_SWAR_KEEP_UTF8_VALID 1
-#define LANES_SWAR_KEEP_COUNT_BYTE 1
-#define LANES_SWAR_KEEP_DIGITS8 1
 #endif
 
 /* A set is taken apart (one pass over its 32 bytes) only for a span at
