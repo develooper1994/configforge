@@ -12,6 +12,13 @@ add_test(
     -DJSON=${CF_WITH_JSON} -DCBOR=${CF_WITH_CBOR} -DINI=${CF_WITH_INI} -P
     ${CMAKE_CURRENT_SOURCE_DIR}/formats.cmake)
 
+add_test(
+  NAME codec.format_filters
+  COMMAND
+    ${CMAKE_COMMAND} -DCODEC=$<TARGET_FILE:configforge_codec>
+    -DCBOR=${CF_WITH_CBOR} -DJSON=${CF_WITH_JSON} -DEMIT=${CF_WITH_EMIT} -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/format_filters.cmake)
+
 # `configforge codec pairs`, and docs/Formats.md's generated tables held to
 # it. The table is the same in every build.
 add_test(

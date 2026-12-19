@@ -41,6 +41,31 @@ when the page and the codecs differ:
 | cbor | .cbor | binary, self-describing, typed, arrays, read and written |
 <!-- formats:end -->
 
+## Filter the format catalogue
+
+`configforge codec list` is an alias for `configforge codec formats`. With
+no filters it lists the built-in codecs available in the current build,
+in the same order and output format as before.
+
+- `configforge codec list --tag binary --tag length-prefixed --show-tags`
+  requires both tags. Add `--match any` to accept either tag.
+- `configforge codec list --support read --support write` requires both
+  capabilities in this build. Support filters are independent of tags.
+- `configforge codec list --support planned --tag schema-required --show-tags`
+  shows the tracked Protobuf reader (X-22) as planned, not available to
+  read or write. Do not combine `planned` with `read` or `write`.
+
+Use `--show-tags` to print hashtags, but enter tag names without the hash.
+The known names are `text`, `binary`, `self-describing`, `schema-required`,
+`delimiter`, `length-prefixed`, `item-count`, `fixed-width`, `varint` and
+`break-marker`. A framing tag means at least one construct uses that
+method; `self-describing` means an external schema is not required to
+decode the representation. An empty match is not an error; an unknown
+tag is. `--format markdown` works with the filters too.
+
+A caller-supplied TLV layout is not a built-in CLI codec and is not
+advertised as one. Tags are catalogue metadata, not detection rules.
+
 A document that starts with a UTF-8 byte order mark has it skipped, by
 the JSON, JSON5, TOML, INI, YAML and `.properties` readers alike, at the
 start only and with every line and column as if it were not there.
