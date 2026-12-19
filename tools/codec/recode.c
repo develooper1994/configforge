@@ -5,6 +5,7 @@
  * is not, what it may be. Only cf_encoding.h's public functions. C89.
  */
 
+#include "encoding_mark.h"
 #include "codec.h"
 
 #include "configforge/cf_encoding.h"
@@ -89,27 +90,6 @@ static void rc_refuse(const char* path, unsigned enc, const char* p, size_t n,
             line, col, unit);
 }
 
-/* The encoding the first bytes declare: UTF-16's byte-order mark, or none
-   (UTF-8), with the bytes it takes; CF_FALSE when they are UTF-32's. */
-static cf_bool rc_mark(const cf_blob* in, unsigned* enc, size_t* skip) {
-    const unsigned char* u = (const unsigned char*)in->p;
-
-    *enc  = CF_ENCODING_UTF8;
-    *skip = 0;
-    if (in->n >= 4 && ((u[0] == 0xFF && u[1] == 0xFE && u[2] == 0 && u[3] == 0) ||
-                       (u[0] == 0 && u[1] == 0 && u[2] == 0xFE && u[3] == 0xFF))) {
-        return CF_FALSE;
-    }
-    if (in->n >= 2 && u[0] == 0xFF && u[1] == 0xFE) {
-        *enc  = CF_ENCODING_UTF16LE;
-        *skip = 2;
-    } else if (in->n >= 2 && u[0] == 0xFE && u[1] == 0xFF) {
-        *enc  = CF_ENCODING_UTF16BE;
-        *skip = 2;
-    }
-    return CF_TRUE;
-}
-
 static int rc_utf32(const char* path) {
     fprintf(stderr,
             "codec: '%s' is UTF-32, which this library does not read; convert it to "
@@ -157,7 +137,7 @@ static int rc_check(const char* path, const cf_blob* blob) {
     size_t   skip;
     cf_error err = CF_ERROR_INIT;
 
-    if (!rc_mark(blob, &enc, &skip)) {
+    if (!cfi_encoding_mark(blob->p, blob->n, &enc, &skip)) {
         return rc_utf32(path);
     }
     if (skip != 0) {
@@ -265,7 +245,7 @@ int codec_recode(int argc, char** argv) {
     }
     if (check) {
         rc = rc_check(path, &blob);
-    } else if (!rc_mark(&blob, &mark_enc, &skip)) {
+    } else if (!cfi_encoding_mark(blob.p, blob.n, &mark_enc, &skip)) {
         rc = rc_utf32(path);
     } else if (skip != 0 && from != NULL && enc != mark_enc) {
         fprintf(stderr,
