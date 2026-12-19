@@ -1245,6 +1245,12 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     yaml_scan     s;
     cf_bool       ok   = CF_TRUE;
     cf_bool       done = CF_FALSE;
+    /* libyaml is told the encoding, so it does not skip a leading byte order
+       mark as it would when it detects one: it reads it as a character of
+       the first line, and the first key then stands a column right of the
+       next (`<BOM>a: ~` `b: 1` was refused). The mark is left out here,
+       as the built-in parser leaves it out (D-248). */
+    size_t bom = cf_blob_skip_bom(in);
 
     yaml_scan_init(&s, in, out, err);
     if (yaml_header_candidate(in)) {
@@ -1252,7 +1258,8 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
             return cf_error_set(err, CF_E_MEMORY, NULL, s.file,
                                 "no room for a YAML parser");
         }
-        yaml_parser_set_input_string(&parser, (const unsigned char*)in->p, in->n);
+        yaml_parser_set_input_string(&parser, (const unsigned char*)in->p + bom,
+                                     in->n - bom);
         yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING);
         ok = yaml_header_check(&s, in, &parser);
         yaml_parser_delete(&parser);
@@ -1264,7 +1271,8 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
         return cf_error_set(err, CF_E_MEMORY, NULL, s.file,
                             "no room for a YAML parser");
     }
-    yaml_parser_set_input_string(&parser, (const unsigned char*)in->p, in->n);
+    yaml_parser_set_input_string(&parser, (const unsigned char*)in->p + bom,
+                                 in->n - bom);
     yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING);
     while (ok && !done) {
         if (!yaml_parser_parse(&parser, &ev)) {

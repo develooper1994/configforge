@@ -65,7 +65,7 @@ the program's exit code.
 
 ```text
 configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
-configforge diff --all [--as FORMAT] [--] FILE...
+configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] FILE...
 ```
 
 Compare two files containing nested mappings of scalars and arrays. Arrays
@@ -149,7 +149,8 @@ failed and leaves stdout empty. Use `configforge diff --help` for usage.
 
 `configforge diff --all FILE...` takes 2 to 1024 files of any formats (`--all`
 is the first option; `--as FORMAT`, once, names one format for every file;
-`--as-left`, `--as-right` and `--schema` are usage errors with it). Values are
+`--schema SCHEMA`, once, a contract; `--as-left` and `--as-right` are usage
+errors with it). Values are
 compared as `diff` compares two. For each path the files do not all agree on,
 one line `drift`, a tab, the path as above, then one tab-separated field a
 group of agreeing files, smallest group first (ties by the group's first
@@ -160,6 +161,22 @@ prints nothing, and no value or file name is printed (D-117):
 ```text
 drift	$["log"]["level"]	3	1,2,4,5
 drift	$["feature"]["flag"]	-5	1,2,3,4
+```
+
+With `--schema` the contract is read first (a refusal prints `diff: schema
+refused: <message>` and exits 2 before any file is read), values agree as
+the definition compares them (`60s` and `1m` on a key with a unit), and a
+line may end with two more fields, in this order: `out-of-range=` and the
+positions of the files whose value fails the range, allowed-value or length
+check (a missing key is never listed), and `secret` when the key is
+sensitive. A group field starts with a digit or `-`, a flag field with a
+letter. An agreed key produces no drift, even if all its values are out of
+range. Use `gen check` for full validation, including types. Drift records
+on stdout contain no values, bounds or input filenames (D-247):
+
+```text
+drift	$["port"]	3	1,2,4,5	out-of-range=3
+drift	$["pin"]	1	2	3	4	5	out-of-range=2	secret
 ```
 
 Exit 0 means no path differs (empty output), 1 means one does, 2 means a
