@@ -192,6 +192,26 @@ static void test_anchor_names(void) {
 #endif
 }
 
+/* A byte order mark before the first key, under every YAML reader: the
+   libyaml one was told the encoding and so read the mark as a character of
+   the first line, which put `a` a column right of `b` ("did not find
+   expected <document start>"; found by fuzz_yamldiff, K-4b). */
+static void test_bom_start(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("\xef\xbb\xbf"
+                          "a: 1\nb: 2\n",
+                          &err);
+
+    check(c != NULL, "a document after a byte order mark reads");
+    if (c != NULL) {
+        check(cf_get_int(c, "a", 0) == 1 && cf_get_int(c, "b", 0) == 2,
+              "and both keys stand at its first column");
+        cf_config_free(c);
+    } else {
+        printf("  %s\n", err.message);
+    }
+}
+
 /* Anchors and aliases (D-63): the alias is the anchored node again, and
    each value it holds explains itself at the place it was written. */
 static void test_anchors(void) {
@@ -371,6 +391,16 @@ static void test_fuzz_finds(void) {
             "a BOM ends a block scalar's document");
     refused("a: 1\n...\n\xef\xbb\xbf---\nb: 2\n", "second document",
             "a BOM after \"...\"");
+    /* "\L" is two bytes for three: twenty of them make a value longer than
+       the document, which the reader used to refuse (found by yamldiff). */
+    c = load("a: \"\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\\L\"\n",
+             &err);
+    check(c != NULL, "a value of escapes longer than its document is read");
+    if (c != NULL) {
+        const char* v = cf_get_text(c, "a", "");
+        check(strlen(v) == 60u, "twenty U+2028, three bytes each");
+    }
+    cf_config_free(c);
     /* 9.2 [211]: a mark and comment lines may close the stream with no
        "---" after them (found by yamldiff, libyaml reads it the same way). */
     c = load("a: 1\n\xef\xbb\xbf \n", &err);
@@ -994,6 +1024,7 @@ int main(void) {
     test_types();
     test_anchors();
     test_anchor_names();
+    test_bom_start();
     test_tags();
     test_refuses();
     test_block_header_comment();

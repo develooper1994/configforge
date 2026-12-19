@@ -1554,6 +1554,23 @@ cf_bool cf_builder_digest_key(cf_builder* b, const unsigned char* key, size_t n)
     return CF_TRUE;
 }
 
+cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind) {
+    cf_error e  = CF_ERROR_INIT;
+    cf_bool  ok = CF_FALSE;
+
+    if ((b == NULL) || b->failed) {
+        /* nothing to set */
+    } else if ((kind != CF_FP_FNV1A) && (kind != CF_FP_SHA256)) {
+        (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL, "no fingerprint of kind %d",
+                           (int)kind);
+        builder_fail(b, &e);
+    } else {
+        b->defs.fp_kind = (int)kind;
+        ok              = CF_TRUE;
+    }
+    return ok;
+}
+
 /* What the sizing mode lets the key space take (D-176): MANUAL the build's
    limits, SEMI and DYNAMIC a key up to the cap, none for DYNAMIC without
    one, and a value up to the cap. A cap below the build's own key limit
@@ -2529,6 +2546,8 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     if (base->defs.digest_key != NULL) {
         cf_builder_digest_key(b, base->defs.digest_key, 16);
     }
+    /* And the fingerprint's kind (D-184). */
+    b->defs.fp_kind = base->defs.fp_kind;
     /* And its sizing mode (D-175). */
     b->defs.sizing_mode = base->defs.sizing_mode;
     b->defs.sizing_cap  = base->defs.sizing_cap;
@@ -3292,6 +3311,11 @@ cf_u64 cf_fingerprint(const cf_config* c) {
 
 size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap) {
     return cf_ks_digest_text(fp, buf, cap);
+}
+
+size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap) {
+    return (c == NULL) ? cf_ks_digest_text(cf_fingerprint_seed(), buf, cap)
+                       : cf_defset_fingerprint_text(&c->defs, &c->keys, buf, cap);
 }
 
 size_t cf_count(const cf_config* c) {

@@ -352,6 +352,30 @@ thing that is true on its own. Stage it and run
 verifies exactly what the commit will contain, not the working tree
 around it.
 
+**A length describes text only when the text is there.**
+`configforge query` copied `sqlite3_column_bytes` bytes from the text
+`sqlite3_column_text` returned, and from `""` when that text was NULL.
+SQLite returns NULL for a value that is not NULL only when it ran out of
+memory, and then the length still counts bytes nobody holds: the copy
+read past a one-byte string. clang-tidy's analyser found it. Take the
+length as zero without the text, and a missing text for a value that is
+not NULL as out of memory.
+
+**Format with the clang-format that CI pins.** CI installs
+`clang-format==22.1.8` from pip and fails `gate.format.c` on any
+difference. A distribution's clang-format 18 wraps some long lines
+differently, so a tree it formatted passed locally and failed in CI
+twice on the M-32 relay. Install the pinned version
+(`pip install clang-format==22.1.8`) and check `clang-format --version`
+before formatting.
+
+**Write text straight into the caller's buffer.** M-32's digest text
+was built in a 72-byte local and copied out with `memcpy`; MSVC's
+`/analyze` (the Windows `analyze build`) read that as a read past what
+had been written (C6385) and failed the build, which no Linux compiler
+warns about. A loop that writes each character into the caller's
+buffer, bounded by its room, says the same and passes both.
+
 **A document written back keeps its own texts.** F-2a's card wrote an
 overrides file through `cf_emit`'s walk, which doubles each `${` because
 it writes a resolved configuration's values. The overrides file's key
@@ -392,3 +416,10 @@ with `fopen(path, "w")`, so on Windows its lines end in CRLF and the test
 failed there while it passed on Linux. A file written in text mode is
 compared with `compare_files --ignore-eol`, as `examples/recipes` does; a
 file written whole in binary (`cf_file_replace`) is compared byte for byte.
+
+**Merge on the full tier, not the quick one.** #245 and #222 landed in
+dev after their pull requests' quick-tier CI only; the next full run
+found their MISRA sites uncounted and `gen_hover` over the full and
+server profiles' 2048-byte stack budget. A pull request that changes C
+gets a full-tier run (`workflow_dispatch`, `tier=full`) on its last
+head before it merges.

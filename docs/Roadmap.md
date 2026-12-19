@@ -1094,7 +1094,7 @@ first user meets. In the order proposed:
   (W5-V2) then read one table, and the pair table is generated from it
   rather than kept by hand (`docs/Limits.md` links it). To
   check first how much of this `cf_format_info` holds today.
-* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card [K-4c](plan/K-correctness.md#k-4c): CBOR against tinycbor; card [K-4d](plan/K-correctness.md#k-4d): XML (well-formedness) against libxml2's SAX2 parser; TOML and the rest remain). The same input
+* 🟨 **Differential fuzzing against the other readers** (card N-12, d8a0cfa: YAML against libyaml, a nightly exploratory target; card [K-4a](plan/K-correctness.md#k-4a): JSON against yyjson, the `diffs` job, with the rule file and line buffer the targets share in `tests/fuzz/diff_known.c`; card [K-4b](plan/K-correctness.md#k-4b): TOML against tomlc17; card [K-4c](plan/K-correctness.md#k-4c): CBOR against tinycbor; card [K-4d](plan/K-correctness.md#k-4d): XML (well-formedness) against libxml2's SAX2 parser; other formats remain). The same input
   goes to ConfigForge and to another library's reader for the format
   (yyjson or RapidJSON for JSON, libyaml for YAML, toml++ for TOML,
   expat for XML, tinycbor for CBOR). Where one accepts and the other
@@ -1142,8 +1142,9 @@ from parts that exist:
   source kinds and `--files-from` to read a list of reports.
   `configforge diff --all` ([C-4b](plan/C-change.md#c-4b)) does the same
   over N configuration files; ~~the Python binding~~
-  ([C-4c](plan/C-change.md#c-4c)) is done. What is left ([C-12](plan/C-change-2.md#c-12)): checking drift
-  against the contract.
+  ([C-4c](plan/C-change.md#c-4c)) is done, and with `--schema` it says
+  which files hold a value the contract refuses and whether the key is
+  secret ([C-12](plan/C-change-2.md#c-12), D-247).
 * 🟨 **Market research before the next step.** Done on 2026-11-19 in
   [Market.md](Market.md): fields 1 (a diff that knows the contract) with
   3 (pull requests) and 5 (embedded configuration checked at build time)

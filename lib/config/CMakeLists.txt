@@ -27,6 +27,7 @@ cf_component(
   SOURCES
   src/core/version.c
   src/core/keyspace.c
+  src/core/sha256.c
   src/core/define.c
   src/core/validate.c
   src/core/config.c
