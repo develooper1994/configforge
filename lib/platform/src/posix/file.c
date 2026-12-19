@@ -99,8 +99,36 @@ unsigned long cf_platform_now_ms(void) {
     return (unsigned long)-1;
 }
 
+/* The one sync of a file's bytes, for a replace's temporary and for
+   cf_file_writer_sync (F-6). On macOS fsync leaves the bytes in the
+   drive's cache, and F_FULLFSYNC is what reaches the medium; a file system
+   that does not implement it gets fsync. Other errors are returned to
+   the caller so a failed flush cannot be reported as a successful one.
+   Elsewhere fsync. The directory sync after rename is unchanged.
+
+   No fdatasync: the card kept it only at 10% faster than fsync, and it
+   measured within the noise (docs/Maintaining.md, "Measured"). A
+   replace's temporary is a new file whose size changes, and a size change
+   makes fdatasync commit the metadata as fsync does, so nothing was there
+   to save. */
 cf_bool cfi_file_sync(void* stream) {
-    return fsync(fileno((FILE*)stream)) == 0 ? CF_TRUE : CF_FALSE;
+    int fd = fileno((FILE*)stream);
+
+#if defined(__APPLE__) && defined(F_FULLFSYNC)
+    if (fcntl(fd, F_FULLFSYNC) == 0) {
+        return CF_TRUE;
+    }
+    /* Match XNU's unsupported-ioctl cases for sync commands. In
+       particular, do not let a second call hide EIO or ENOSPC. */
+    if (errno != ENOTTY && errno != ENOTSUP && errno != EINVAL
+#if EOPNOTSUPP != ENOTSUP
+        && errno != EOPNOTSUPP
+#endif
+    ) {
+        return CF_FALSE;
+    }
+#endif
+    return fsync(fd) == 0 ? CF_TRUE : CF_FALSE;
 }
 
 const char* cfi_file_why(char* buf, size_t cap) {

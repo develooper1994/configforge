@@ -1397,18 +1397,18 @@
 - cf_platform_fopen 44-84
 - cf_platform_has_files 86-88
 - cf_platform_now_ms 90-100
-- cfi_file_sync 102-104
-- cfi_file_why 106-108
-- cf_platform_write_steps 110-112
-- struct replace_state 115-124
-- file_injected 127-130
-- file_failed 133-136
-- file_unchanged 139-149
-- file_steps 154-251
-- file_sync_directory 258-278
-- file_core 282-356
-- cf_platform_write_file_with 358-367
-- cf_platform_write_file_if_with 369-381
+- cfi_file_sync 114-132
+- cfi_file_why 134-136
+- cf_platform_write_steps 138-140
+- struct replace_state 143-152
+- file_injected 155-158
+- file_failed 161-164
+- file_unchanged 167-177
+- file_steps 182-279
+- file_sync_directory 286-306
+- file_core 310-384
+- cf_platform_write_file_with 386-395
+- cf_platform_write_file_if_with 397-409
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99

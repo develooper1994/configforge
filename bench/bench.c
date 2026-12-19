@@ -2788,6 +2788,44 @@ static int run_allocation(void) {
 /* lanes.c: the word backend of lanes against its scalar loops (P-2). */
 int run_lanes(int argc, char** argv);
 
+/* `cf_bench replace <dir> [count]`: count cf_file_replace calls of one 4 KiB
+   file in dir (1000 by default), which the default options sync before the
+   rename (F-6). It times nothing itself: the sync is wall time, which
+   clock() does not see, so it is run under hyperfine. */
+static int run_replace(int argc, char** argv) {
+    static char   data[4096];
+    static char   path[4096];
+    unsigned long count = 1000ul, i;
+    size_t        n;
+    cf_error      err = CF_ERROR_INIT;
+
+    if (argc < 3) {
+        fprintf(stderr, "usage: cf_bench replace <dir> [count]\n");
+        return 2;
+    }
+    if (argc > 3) {
+        count = strtoul(argv[3], NULL, 10);
+    }
+    n = strlen(argv[2]);
+    if (n > sizeof path - sizeof "/replace.bin") {
+        fprintf(stderr, "cf_bench replace: directory name too long\n");
+        return 2;
+    }
+    (void)memcpy(path, argv[2], n);
+    (void)memcpy(path + n, "/replace.bin", sizeof "/replace.bin");
+    for (i = 0; i < count; ++i) {
+        (void)memset(data, (int)('a' + (int)(i % 26ul)), sizeof data);
+        if (!cf_file_replace(path, data, sizeof data, NULL, &err)) {
+            fprintf(stderr, "cf_bench replace: %s\n", err.message);
+            cf_error_clear(&err);
+            return 1;
+        }
+    }
+    cf_error_clear(&err);
+    printf("%lu replaces of %lu bytes: %s\n", count, (unsigned long)sizeof data, path);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     static const size_t dflt[] = {100, 1000, 10000, 20000};
     int                 i;
@@ -2800,6 +2838,9 @@ int main(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "lanes") == 0) {
         return run_lanes(argc, argv);
+    }
+    if (argc >= 2 && strcmp(argv[1], "replace") == 0) {
+        return run_replace(argc, argv);
     }
     if (argc >= 2 && strcmp(argv[1], "docs") == 0) {
         return run_docs(argc, argv);
