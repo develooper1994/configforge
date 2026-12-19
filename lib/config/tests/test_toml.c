@@ -182,6 +182,29 @@ static void test_radix_width(void) {
             "malformed suffix takes precedence over overflow");
 }
 
+/* A quoted key past CF_KEY_MAX - 1 bytes is refused as a key, the way a
+   bare one is (tomldiff.known, "the key is too long"); it used to carry
+   the string scanner's message. Codex's local tomldiff run, #244. */
+static void test_quoted_key_too_long(void) {
+    char   text[CF_KEY_MAX + 64];
+    size_t i, n = 0;
+
+    for (i = 0; i < 2u; ++i) {
+        size_t k;
+
+        n         = 0;
+        text[n++] = (i == 0u) ? '"' : '\'';
+        for (k = 0; k < (size_t)CF_KEY_MAX + 8u; ++k) {
+            text[n++] = 'a';
+        }
+        text[n++] = (i == 0u) ? '"' : '\'';
+        memcpy(text + n, " = 1\n", 6);
+        refused(text, "the key is too long",
+                (i == 0u) ? "a basic quoted key past the key budget"
+                          : "a literal quoted key past the key budget");
+    }
+}
+
 static void test_refuses(void) {
     refused("x = '''", "not closed", "a literal multi-line opening at end of input");
     refused("x = \"\"\"", "not closed", "a basic multi-line opening at end of input");
@@ -200,6 +223,13 @@ static void test_refuses(void) {
     refused("x = \"open\n", "not closed", "an unclosed string");
     refused("x = 1 2\n", "end of the line", "trailing text after a value");
     refused("x = \"\\q\"\n", "unknown escape", "an unknown escape");
+    /* TOML 1.1, Keys: a bare key is ASCII; tomlc17 reads more (K-4b). */
+    refused("caf\xc3\xa9 = 1\n", "bare key holds only ASCII",
+            "a bare key with a letter past ASCII");
+    refused("a.\xc3\xa9 = 1\n", "bare key holds only ASCII",
+            "a dotted key whose part starts past ASCII");
+    refused("[[u\xd8\x94p]]\n", "bare key holds only ASCII",
+            "a table header with a letter past ASCII (the fuzzer's find)");
     refused("x = 0x\n", "malformed integer", "a prefix with no digits");
     /* The number grammar of TOML 1.0, which toml-test found loose. */
     refused("x = 01\n", "leading zero", "a leading zero");
@@ -758,6 +788,7 @@ int main(void) {
     test_reads();
     test_floats();
     test_refuses();
+    test_quoted_key_too_long();
     test_radix_width();
     test_values();
     test_toml_1_1();

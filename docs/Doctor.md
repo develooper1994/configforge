@@ -118,9 +118,12 @@ configuration stands in for the defaults it was built from. A report
 without the mark is older; Doctor then takes a candidate from a source of
 the kind `default`, or one named `default`, as the default.
 
-`fingerprint` ("fnv1a:" and sixteen hex digits) is the configuration's
-`cf_fingerprint`: what a reload's log events and a trace carry, so a
-report can be matched to them with one field. A secret enters it only as
+`fingerprint` is the configuration's `cf_fingerprint_text`: "fnv1a:"
+and sixteen hex digits, the `cf_fingerprint` a reload's log events and
+a trace carry, so a report can be matched to them with one field; or,
+when the program chose SHA-256 (`cf_builder_fingerprint`, D-184),
+"sha256:" and 64 hex digits, which the log events, still FNV-1a, do not
+match. A secret enters it only as
 the digest a blind report shows, so it is the same in a full and a blind
 report of one configuration. Doctor shows it in `dump` and in Markdown,
 where a diff says whether it changed. An additive schema-1 field; a
@@ -567,8 +570,8 @@ Each rule has a stable identifier so it can be suppressed individually. Rules ma
 | CFD016 | **Policy violation.** A source outside the key's per-parameter policy supplied it. The library rejected the candidate (D-33); this is where that becomes loud. | error | yes |
 | CFD017 | **Default drift.** In a diff, a key takes its declared default on one side or both, and the two defaults differ, or one side has none. A program's new default reaches every deployment that never set the key, and no configuration file shows it: `configforge doctor diff deployed.json upgrade.json` names those keys before the upgrade does. Where both sides take their defaults, this is the finding and the value difference is not repeated. | warning | yes |
 | CFD018 | **Set but never read.** A source set the key and the program never read it: a setting that changes nothing, most often one the program has stopped reading. Only a report from a program that tracks its reads (`cf_builder_track_reads`) carries the evidence, and only for reads before the report was taken, so take it once the program has done its work. A key whose default won is not a setting and is not reported. Off on predicted reports. | info | yes |
-| CFD019 | **Fingerprint mismatch.** The `fingerprint` a report states is not the one its own keys give. Doctor recomputes it as `cf_fingerprint` does - each selected value in key order, with its type, a secret by the digest a value-blind report carries - using the library's own steps (`cf_fingerprint_step`), so a report edited by hand, cut short, or written by a build that got it wrong says one thing and shows another. A report without the field (written before 1.1) is not an error, and neither is one it cannot check, such as a secret whose type it does not give. | error | yes |
-| CFD020 | **Digests not comparable.** Two reports carry a secret's digest made under different keys, or one under none (D-85), so whether the secret changed cannot be said. Give both programs the same digest key, or compare reports from one. | info | yes |
+| CFD019 | **Fingerprint mismatch.** The `fingerprint` a report states is not the one its own keys give. Doctor recomputes it of the kind its prefix names - each selected value in key order, with its type, a secret by the digest a value-blind report carries - using the library's own steps (`cf_fp_entry`, D-184), so a report edited by hand, cut short, or written by a build that got it wrong says one thing and shows another. A report without the field (written before 1.1) is not an error, and neither is one it cannot check, such as a secret whose type it does not give. | error | yes |
+| CFD020 | **Digests not comparable.** Two reports carry a secret's digest made under different keys, or one under none (D-85), so whether the secret changed cannot be said; or their `fingerprint`s are of different kinds, `fnv1a:` and `sha256:` (D-184), so whether the configuration changed cannot be told from them. Give both programs the same digest key and fingerprint kind, or compare reports from one. | info | yes |
 | CFD023 | **Defined but never read, over a set of reports.** `drift` over reports that tracked reads (`cf_builder_track_reads`) names a key the first report defines and no report read. One run cannot prove a definition dead, so the rule needs at least 3 reports (`--min-reports <n>` changes the floor, 2 at least); with fewer, or with a report that did not track reads, it leaves one note on stderr and no finding. Give reports from every way the program runs. | info | yes |
 | CFD021 | **Read of a key the contract does not have.** A program that tracks its misreads (`cf_builder_track_misreads`) read a key it does not define, or read a key as another type than it has; the library returned the caller's default, and nobody was told. One finding a misread, from a report taken once the program has done its work (a misread is recorded when it happens). | warning | yes |
 | CFD022 | **Sensitive value in a checked file.** A predicted report records a file candidate for a sensitive key or a D-84 typo, even if it lost. The finding names the key and its source location, never its value. It does not inspect the repository or infer that the file was committed. | error | yes |

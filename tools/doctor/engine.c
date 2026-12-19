@@ -1914,14 +1914,16 @@ static void rule_unread(const report* r) {
    Left unchecked, with no finding, when the report cannot be: a key
    whose type or value it does not give. */
 static void rule_fingerprint(const report* r) {
-    cf_u64 h;
-    size_t i;
-    char   want[24];
+    cf_fp_state st;
+    size_t      i;
+    char        want[80];
 
     if (r->fingerprint == NULL || (r->nkeys > 1 && r->byname == NULL)) {
         return;
     }
-    h = cf_fingerprint_seed();
+    /* Of the kind the report states (D-184): the same steps either way. */
+    cf_fp_begin(&st, strncmp(r->fingerprint, "sha256:", 7) == 0 ? CF_FP_SHA256
+                                                                : CF_FP_FNV1A);
     for (i = 0; i < r->nkeys; ++i) {
         const rkey*     k = (r->byname != NULL) ? r->byname[i].k : &r->keys[i];
         const cand*     w = winner(k);
@@ -1967,9 +1969,9 @@ static void rule_fingerprint(const report* r) {
         if (type == NULL || text == NULL) {
             return;
         }
-        h = cf_fingerprint_step(h, k->key, k->keylen, type, text, n);
+        cf_fp_entry(&st, k->key, k->keylen, type, text, n);
     }
-    (void)cf_ks_digest_text(h, want, sizeof want);
+    (void)cf_fp_text(&st, want, sizeof want);
     if (strcmp(want, r->fingerprint) != 0) {
         finding(r->D, "CFD019", "error", "fingerprint",
                 "the report says %s and its keys give %s: edited, cut short, or "
@@ -2034,8 +2036,31 @@ const char* doctor_predicted_rule(size_t index) {
     return NULL;
 }
 
+/* CFD020 for the fingerprint (D-184): two reports whose fingerprints are
+   of different kinds cannot be compared by them; the kinds are named,
+   which are no secret. */
+static void rule_fingerprint_kinds(const report* a, const report* b) {
+    const char *x = a->fingerprint, *y = b->fingerprint;
+    const char *xe, *ye;
+
+    if (x == NULL || y == NULL) {
+        return;
+    }
+    xe = strchr(x, ':');
+    ye = strchr(y, ':');
+    if (xe == NULL || ye == NULL ||
+        ((size_t)(xe - x) == (size_t)(ye - y) && memcmp(x, y, (size_t)(xe - x)) == 0)) {
+        return;
+    }
+    finding(b->D, "CFD020", "info", "fingerprint",
+            "the fingerprints are of different kinds (%S here, %S there): whether "
+            "the configuration changed cannot be told from them",
+            x, (size_t)(xe - x), y, (size_t)(ye - y));
+}
+
 static const diff_rule g_diff_rules[] = {rule_origin_drift, rule_shadow_divergence,
-                                         rule_default_drift, rule_value_diff};
+                                         rule_default_drift, rule_value_diff,
+                                         rule_fingerprint_kinds};
 
 void doctor_lint_reports(const report* r) {
     size_t i;

@@ -275,6 +275,10 @@ function(configforge_add_gates tgt)
        AND CF_WITH_REPORT)
       list(APPEND trace_scopes doctor-report)
     endif()
+    # configforge-query and its tests exist only with sqlite3 (D-246).
+    if(CF_WITH_SQLITE AND CF_BUILD_TOOLS)
+      list(APPEND trace_scopes sqlite)
+    endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)
       list(APPEND trace_scopes unix-bash)

@@ -243,7 +243,9 @@ void cf_arena_free(cf_arena* ar) {
     }
 }
 
-void* cf_arena_alloc(cf_arena* ar, size_t n) {
+/* The bump itself, typed as the bytes it hands out so the byte callers
+   need no conversion from void*. */
+static char* arena_take(cf_arena* ar, size_t n) {
     cf_block* b;
     size_t    need;
 
@@ -294,6 +296,14 @@ void* cf_arena_alloc(cf_arena* ar, size_t n) {
     }
 }
 
+void* cf_arena_alloc(cf_arena* ar, size_t n) {
+    return arena_take(ar, n);
+}
+
+char* cfi_arena_bytes(cf_arena* ar, size_t n) {
+    return arena_take(ar, n);
+}
+
 void* cf_arena_calloc(cf_arena* ar, size_t n) {
     void* p = cf_arena_alloc(ar, n);
     if (p != NULL) {
@@ -308,7 +318,7 @@ char* cf_arena_dup(cf_arena* ar, const char* s, size_t len) {
     if (s == NULL || len == (size_t)-1) {
         return NULL;
     }
-    p = (char*)cf_arena_alloc(ar, len + 1);
+    p = arena_take(ar, len + 1);
     if (p == NULL) {
         return NULL;
     }
