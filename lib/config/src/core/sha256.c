@@ -7,6 +7,7 @@
  */
 
 #include "configforge/cf_keyspace.h"
+#include "configforge/cf_port.h"
 
 #include <string.h>
 
@@ -101,12 +102,13 @@ void cfi_sha256_init(cfi_sha256* s) {
 }
 
 void cfi_sha256_update(cfi_sha256* s, const void* data, size_t n) {
-    const unsigned char* p    = (const unsigned char*)data;
-    size_t               left = n;
-    size_t               at   = 0u;
+    const unsigned char* p = (const unsigned char*)data;
 
     /* an empty text value has no bytes to point at */
     if (p != NULL) {
+        size_t left = n;
+        size_t at   = 0u;
+
         s->len += (cf_u64)n;
         while (left > 0u) {
             size_t room = 64u - s->fill;

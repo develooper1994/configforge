@@ -145,3 +145,6 @@ cfi_app_places
 cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
+cfi_sha256_final
+cfi_sha256_init
+cfi_sha256_update

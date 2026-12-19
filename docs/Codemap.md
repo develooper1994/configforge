@@ -167,7 +167,7 @@
 - #define CF_KS_CONV_SKIP 353
 - #define CF_KS_CONV_FAIL 354
 - typedef cf_ks_convert_fn 355
-- struct cfi_sha256 514-519
+- struct cfi_sha256 515-520
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -933,12 +933,12 @@
 - cfi_misread_at 69-85
 - cfi_misread_record 87-119
 `lib/config/src/core/sha256.c`
-- sha_rotr 15-17
-- sha_block 19-88
-- cfi_sha256_init 90-101
-- cfi_sha256_update 103-125
-- cfi_sha256_final 127-148
-- cf_sha256 150-156
+- sha_rotr 16-18
+- sha_block 20-89
+- cfi_sha256_init 91-102
+- cfi_sha256_update 104-127
+- cfi_sha256_final 129-150
+- cf_sha256 152-158
 `lib/config/src/core/validate.c`
 - sealed 35-38
 - validate_value 40-116

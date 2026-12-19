@@ -506,10 +506,11 @@ CF_API cf_u64 cf_siphash24(const unsigned char* key, const void* p, size_t n);
 #endif /* CF_INTERNAL_API */
 
 /* SHA-256 (FIPS 180-4), what a fingerprint that decides is made with
-   (D-184). INTERNAL: cf_sha256 is exported for the tests' vectors, as
-   cf_siphash24 is; the context and its three steps are the fingerprint's
-   (cf_fp_state). In lib/config, not lib/base, because the serialization
-   library ships lib/base's headers and has no fingerprint. */
+   (D-184). INTERNAL: cf_sha256 and the context's three steps are exported
+   for the tests' vectors, as cf_siphash24 is, so a shared build's tests
+   link them; the steps are the fingerprint's (cf_fp_state). In lib/config,
+   not lib/base, because the serialization library ships lib/base's headers
+   and has no fingerprint. */
 #if CF_INTERNAL_API
 typedef struct cfi_sha256 {
     cf_u32        h[8];
@@ -518,9 +519,9 @@ typedef struct cfi_sha256 {
     unsigned char buf[64];
 } cfi_sha256;
 
-void        cfi_sha256_init(cfi_sha256* s);
-void        cfi_sha256_update(cfi_sha256* s, const void* data, size_t n);
-void        cfi_sha256_final(cfi_sha256* s, unsigned char out[32]);
+CF_API void cfi_sha256_init(cfi_sha256* s);
+CF_API void cfi_sha256_update(cfi_sha256* s, const void* data, size_t n);
+CF_API void cfi_sha256_final(cfi_sha256* s, unsigned char out[32]);
 CF_API void cf_sha256(const void* p, size_t n, unsigned char out[32]);
 #endif /* CF_INTERNAL_API */
 
