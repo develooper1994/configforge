@@ -1556,7 +1556,7 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     yaml_enc*     e = (yaml_enc*)ctx;
     char          tmp[CF_VALUE_TEXT_MAX];
     size_t        len;
-    const cf_bool writeback = (e->head.flags & CFI_ENCODE_YAML_WRITEBACK) != 0;
+    const cf_bool writeback = (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0;
 
     (void)at;
     yaml_lead(e, name, n);

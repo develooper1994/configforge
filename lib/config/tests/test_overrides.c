@@ -683,6 +683,58 @@ static void test_writeback_dotted_member_refusal(void) {
 #endif
 }
 
+#if CF_WITH_TOML
+static void test_writeback_toml_native(void) {
+    static const char path[]   = "cf_ov_native.toml";
+    static const char before[] = "p = 1\n"
+                                 "start = 2026-12-20T01:02:03Z\n"
+                                 "clock = 01:02:03.50\n"
+                                 "speed = inf\n"
+                                 "other = -nan\n"
+                                 "quoted = \"inf\"\n"
+                                 "times = [2026-12-20, +inf, \"inf\"]\n"
+                                 "[a]\n[b]\nx = 1\n[a.c]\nx = 2\n";
+    static const char empty[]  = "p = 1\n[a]\n[b]\nx = 1\n[a-side]\nx = 2\n";
+    cf_error          err      = CF_ERROR_INIT;
+    cf_write_item     edit;
+    cf_config*        c;
+
+    set_int(&edit, "p", 2);
+    put(path, before);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "TOML with a later child and native tokens reads");
+    if (c != NULL) {
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "a table with a later child is not logically empty");
+        has(slurp(path), "start = 2026-12-20T01:02:03Z", "date-time remains native");
+        has(slurp(path), "clock = 01:02:03.50", "time remains native");
+        has(slurp(path), "speed = inf", "positive infinity remains numeric");
+        has(slurp(path), "other = -nan", "signed NaN remains numeric");
+        has(slurp(path), "quoted = \"inf\"", "a real string stays quoted");
+        has(slurp(path), "times = [2026-12-20, +inf, \"inf\"]",
+            "native tokens in arrays remain distinct from strings");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 &&
+                  cf_get_int(c, "a.c.x", 0) == 2 && cf_get_int(c, "b.x", 0) == 1,
+              "both the reopened table and its unrelated neighbor reload");
+        cf_config_free(c);
+    }
+
+    put(path, empty);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "TOML with a truly empty table still reads");
+    if (c != NULL) {
+        check(!cf_write(c, "user", &edit, 1, "t", &err) && err.code == CF_E_CAPABILITY,
+              "a similar name is not evidence that the empty table has a child");
+        check_text(slurp(path), empty, "refusal leaves the empty table in place");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 static void test_empty_tables(void) {
     static const char        path[] = "cf_ov_empty_tables.json";
     static const char* const docs[] = {"{\"server\":{\"port\":9000},\"metadata\":{}}\n",
@@ -999,6 +1051,9 @@ int main(void) {
 #endif
     test_writeback_dotted_member_refusal();
     test_empty_tables();
+#if CF_WITH_TOML
+    test_writeback_toml_native();
+#endif
 #if !CF_FIXED_LIMITS
     test_write_sizing();
 #if CF_WITH_INI

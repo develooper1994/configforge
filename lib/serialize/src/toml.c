@@ -2370,7 +2370,6 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     size_t    len;
     size_t    k;
 
-    (void)textual;
     (void)at;
     if (v->type == CF_TYPE_NULL) {
         /* TOML has no null; an absent key is how it says nothing. */
@@ -2379,7 +2378,20 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     toml_enc_lead(e, name, n);
     switch (v->type) {
     case CF_TYPE_TEXT:
-        toml_quote(e->out, v->u.t.p, v->u.t.n);
+        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
+            /* Only raw date/time and non-finite numeric tokens come
+               from the TOML reader as textual. Keep their native
+               type; reject framing bytes before writing raw text. */
+            for (k = 0; k < v->u.t.n; ++k) {
+                unsigned char c = (unsigned char)v->u.t.p[k];
+                if (c == 0 || strchr("0123456789+-: .TtZzinfa", c) == NULL) {
+                    return CF_FALSE;
+                }
+            }
+            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
+        } else {
+            toml_quote(e->out, v->u.t.p, v->u.t.n);
+        }
         break;
     case CF_TYPE_BOOL:
         cf_sink_puts(e->out, v->u.b ? "true" : "false");

@@ -762,14 +762,15 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
 #endif
 }
 
-cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
-                          const char* path, cf_error* err) {
+static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
+                                 const cf_blob* blob, const cf_doc_sink* sink,
+                                 const char* path, cf_error* err) {
     cf_bool ok;
 
     if (f->budget == 0) {
         cf_flatten_budget(f, cf_decode_budget(blob->n));
     }
-    ok = cfi_flatten_read(f->ks, codec, blob, cf_flatten_sink(f), err, NULL);
+    ok = cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,
@@ -792,91 +793,155 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
     return ok;
 }
 
+cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
+                          const char* path, cf_error* err) {
+    return flatten_decode_to(f, codec, blob, cf_flatten_sink(f), path, err);
+}
+
 #if CF_WITH_EMIT
 
-/* A table frame never uses index to count array elements. Its bits
-   record writeback-only state; the mode and dotted failure stay on the
-   root table, even when a named child is several levels down. */
-enum {
-    FL_OVERRIDE_HAS_CHILD = 1u,
-    FL_OVERRIDE_EMPTY     = 2u,
-    FL_OVERRIDE_SEGMENTS  = 4u,
-    FL_OVERRIDE_DOTTED    = 8u
-};
+typedef struct fl_empty_table {
+    struct fl_empty_table* next;
+    char*                  prefix;
+    size_t                 n;
+} fl_empty_table;
 
-static cf_bool fl_override_child(cf_flatten* f, const char* name, size_t n) {
+typedef struct fl_override {
+    cf_flatten*     flat;
+    fl_empty_table* empty;
+    cf_bool         segments;
+    cf_bool         reopened_tables;
+    cf_bool         dotted;
+    cf_bool         empty_refused;
+} fl_override;
+
+static cf_bool fl_override_child(fl_override* o, const char* name, size_t n) {
+    cf_flatten* f = o->flat;
+
     if (f->depth >= 0) {
-        if ((f->stack[0].index & FL_OVERRIDE_SEGMENTS) != 0 && name != NULL &&
-            memchr(name, '.', n) != NULL) {
-            f->stack[0].index |= FL_OVERRIDE_DOTTED;
+        if (o->segments && name != NULL && memchr(name, '.', n) != NULL) {
+            o->dotted = CF_TRUE;
             return CF_FALSE;
         }
         if (!f->stack[f->depth].is_array) {
-            f->stack[f->depth].index |= FL_OVERRIDE_HAS_CHILD;
+            /* A table does not use index to count array elements. */
+            f->stack[f->depth].index = 1;
         }
     }
     return CF_TRUE;
 }
 
 static cf_bool fl_override_table(void* ctx, const char* name, size_t n) {
-    return fl_override_child((cf_flatten*)ctx, name, n) && fl_begin_table(ctx, name, n);
-}
-
-/* A hierarchical codec sends a true dotted path as separate events.
-   A dot within one event is literal and cannot survive the flat keys. */
-static cf_bool fl_override_segment_table(void* ctx, const char* name, size_t n) {
-    cf_flatten*   f    = (cf_flatten*)ctx;
-    const cf_bool root = f->depth < 0 ? CF_TRUE : CF_FALSE;
-
-    if (!fl_override_table(ctx, name, n)) {
-        return CF_FALSE;
-    }
-    if (root) {
-        f->stack[0].index |= FL_OVERRIDE_SEGMENTS;
-    }
-    return CF_TRUE;
+    fl_override* o = (fl_override*)ctx;
+    return fl_override_child(o, name, n) && fl_begin_table(o->flat, name, n);
 }
 
 static cf_bool fl_override_array(void* ctx, const char* name, size_t n) {
-    return fl_override_child((cf_flatten*)ctx, name, n) && fl_begin_array(ctx, name, n);
+    fl_override* o = (fl_override*)ctx;
+    return fl_override_child(o, name, n) && fl_begin_array(o->flat, name, n);
 }
 
 static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
                                   const cf_value* v, cf_bool textual,
                                   const cf_loc* at) {
-    return fl_override_child((cf_flatten*)ctx, name, n) &&
-           fl_scalar(ctx, name, n, v, textual, at);
+    fl_override* o = (fl_override*)ctx;
+    return fl_override_child(o, name, n) && fl_scalar(o->flat, name, n, v, textual, at);
+}
+
+static char* fl_override_text(void* ctx, size_t n) {
+    return fl_reserve_text(((fl_override*)ctx)->flat, n);
+}
+
+static void* fl_override_work(void* ctx, size_t n) {
+    return fl_reserve_work(((fl_override*)ctx)->flat, n);
 }
 
 static cf_bool fl_override_end(void* ctx) {
-    cf_flatten* f = (cf_flatten*)ctx;
+    fl_override* o = (fl_override*)ctx;
+    cf_flatten*  f = o->flat;
 
     if (f->depth > 0 && !f->stack[f->depth].is_array && f->stack[f->depth].index == 0) {
-        f->stack[f->depth].index = FL_OVERRIDE_EMPTY;
-        return CF_FALSE;
+        fl_empty_table* e;
+
+        if (!o->reopened_tables) {
+            o->empty_refused = CF_TRUE;
+            return CF_FALSE;
+        }
+        /* TOML can reopen this table and then emit its child. Remember
+           an apparently empty frame; decide once all frames are read. */
+        if (!fl_charge(f, f->plen + 1u, 0)) {
+            return CF_FALSE;
+        }
+        e = (fl_empty_table*)cf_arena_alloc(f->ks->arena, sizeof *e);
+        if (e == NULL) {
+            return CF_FALSE;
+        }
+        e->prefix = (char*)cf_arena_alloc(f->ks->arena, f->plen + 1u);
+        if (e->prefix == NULL) {
+            return CF_FALSE;
+        }
+        memcpy(e->prefix, f->path, f->plen);
+        e->prefix[f->plen] = '.';
+        e->n               = f->plen + 1u;
+        e->next            = o->empty;
+        o->empty           = e;
     }
-    return fl_close(ctx, CF_TRUE);
+    return fl_close(f, CF_TRUE);
+}
+
+static cf_bool override_check_tables(fl_override* o, const char* path, cf_error* err) {
+    const fl_empty_table* e;
+    /* Resolve a view only when needed. Resolution builds a separate
+       index; the original keyspace stays open for incoming edits.
+       Both views share candidates, whose selected/shadowed states can
+       still win when the final resolution runs with those edits. */
+    cf_keyspace view = *o->flat->ks;
+
+    if (!cf_ks_resolve(&view)) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, path,
+                            "'%s': no room to check table contents", path);
+    }
+    for (e = o->empty; e != NULL; e = e->next) {
+        size_t          i     = cf_ks_lower_bound(&view, e->prefix, e->n);
+        const cf_entry* child = cf_ks_at(&view, i);
+
+        if (child == NULL || child->keylen <= e->n ||
+            memcmp(child->key, e->prefix, e->n) != 0) {
+            o->empty_refused = CF_TRUE;
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
 }
 
 cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
                                      const cf_blob* blob, const char* path,
                                      cf_error* err) {
-    cf_bool ok;
+    fl_override o;
+    cf_doc_sink sink = *cf_flatten_sink(f);
+    cf_bool     ok;
 
-    f->sink.begin_table = codec != NULL && (codec->caps & CF_CODEC_ARRAYS) != 0
-                              ? fl_override_segment_table
-                              : fl_override_table;
-    f->sink.begin_array = fl_override_array;
-    f->sink.scalar      = fl_override_scalar;
-    f->sink.end         = fl_override_end;
-    ok                  = cf_flatten_decode(f, codec, blob, path, err);
-    if (!ok && (f->stack[0].index & FL_OVERRIDE_DOTTED) != 0) {
+    memset(&o, 0, sizeof o);
+    o.flat            = f;
+    o.segments        = codec != NULL && (codec->caps & CF_CODEC_ARRAYS) != 0;
+    o.reopened_tables = codec != NULL && codec == cf_codec_by_name("toml");
+    sink.ctx          = &o;
+    sink.begin_table  = fl_override_table;
+    sink.begin_array  = fl_override_array;
+    sink.scalar       = fl_override_scalar;
+    sink.end          = fl_override_end;
+    sink.reserve_text = fl_override_text;
+    sink.reserve_work = fl_override_work;
+    ok                = flatten_decode_to(f, codec, blob, &sink, path, err);
+    if (ok && o.empty != NULL) {
+        ok = override_check_tables(&o, path, err);
+    }
+    if (!ok && o.dotted) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "'%s': cannot write back a literal dot in a member name",
                             path);
     }
-    if (!ok && f->depth > 0 && !f->stack[f->depth].is_array &&
-        f->stack[f->depth].index == FL_OVERRIDE_EMPTY) {
+    if (!ok && o.empty_refused) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "'%s': cannot write back an empty nested table", path);
     }

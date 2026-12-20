@@ -305,13 +305,13 @@
 - literal_end 197-200
 - escape_written 206-218
 - literal_scalar 220-245
-- emit_run 250-338
-- cf_emit 340-374
-- cfi_emit_keyspace 376-395
-- cf_emit_file 397-440
-- cf_emit 444-456
-- cf_emit_file 458-464
-- cfi_emit_keyspace 466-480
+- emit_run 250-339
+- cf_emit 341-375
+- cfi_emit_keyspace 377-396
+- cf_emit_file 398-441
+- cf_emit 445-457
+- cf_emit_file 459-465
+- cfi_emit_keyspace 467-481
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
 - struct expr_state 45-56
@@ -415,37 +415,42 @@
 - enum fl_toml_route 696-701
 - flatten_toml_route 703-728
 - cfi_flatten_read 731-763
-- cf_flatten_decode 765-793
-- fl_override_child 807-819
-- fl_override_table 821-823
-- fl_override_segment_table 827-838
-- fl_override_array 840-842
+- flatten_decode_to 765-794
+- cf_flatten_decode 796-799
+- struct fl_empty_table 803-807
+- struct fl_override 809-816
+- fl_override_child 818-832
+- fl_override_table 834-837
+- fl_override_array 839-842
 - fl_override_scalar 844-849
-- fl_override_end 851-859
-- cfi_flatten_decode_overrides 861-884
-- all_digits 920-931
-- seg_len 934-941
-- count_value 948-962
-- index_value 968-983
-- group_is_array 1012-1066
-- struct emit_ctx 1068-1072
-- included 1074-1082
-- override_array 1087-1103
-- emit_is_array 1105-1109
-- emit_textual 1111-1114
-- any_included 1119-1128
-- run_end 1132-1147
-- fl_key_fail 1159-1167
-- too_deep 1169-1172
-- emit_group 1186-1223
-- emit_table 1225-1298
-- emit_array 1303-1358
-- cf_doc_emit 1360-1362
-- doc_emit_where 1364-1385
-- cf_doc_emit_where 1387-1390
-- cfi_doc_emit_overrides 1392-1395
-- cf_doc_emit 1399-1401
-- cf_doc_emit_where 1403-1411
+- fl_override_text 851-853
+- fl_override_work 855-857
+- fl_override_end 859-890
+- override_check_tables 892-915
+- cfi_flatten_decode_overrides 917-949
+- all_digits 985-996
+- seg_len 999-1006
+- count_value 1013-1027
+- index_value 1033-1048
+- group_is_array 1077-1131
+- struct emit_ctx 1133-1137
+- included 1139-1147
+- override_array 1152-1168
+- emit_is_array 1170-1174
+- emit_textual 1176-1179
+- any_included 1184-1193
+- run_end 1197-1212
+- fl_key_fail 1224-1232
+- too_deep 1234-1237
+- emit_group 1251-1288
+- emit_table 1290-1363
+- emit_array 1368-1423
+- cf_doc_emit 1425-1427
+- doc_emit_where 1429-1450
+- cf_doc_emit_where 1452-1455
+- cfi_doc_emit_overrides 1457-1460
+- cf_doc_emit 1464-1466
+- cf_doc_emit_where 1468-1476
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -1744,7 +1749,7 @@
 - struct cf_codec 286-310
 - #define CF_ENCODER_STATE_MAX 316
 - struct cf_encoder_head 324-326
-- #define CFI_ENCODE_YAML_WRITEBACK 329
+- #define CFI_ENCODE_TEXT_WRITEBACK 329
 - typedef cfi_compose_leaf_fn 372
 - struct cf_tlv_tag 482-498
 - struct cf_tlv_layout 503-516
@@ -2093,9 +2098,9 @@
 - toml_enc_open_inline 2317-2330
 - toml_enc_table 2332-2360
 - toml_enc_array 2362-2364
-- toml_enc_scalar 2366-2407
-- toml_enc_end 2409-2430
-- toml_encoder 2432-2447
+- toml_enc_scalar 2366-2419
+- toml_enc_end 2421-2442
+- toml_encoder 2444-2459
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
