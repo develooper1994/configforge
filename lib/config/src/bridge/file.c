@@ -316,6 +316,25 @@ static cf_bool file_mark(const cf_blob* in, unsigned* enc, size_t* skip) {
     return CF_TRUE;
 }
 
+/* D-128: ordinary sources may transcode; a writable text source
+   accepts only the encoding it can write back. Binary codecs own the
+   bytes and must not be subjected to text BOM detection. */
+static cf_bool overrides_utf8(const cf_codec* codec, const cf_blob* raw,
+                              cf_error* err) {
+    unsigned enc;
+    size_t   skip;
+
+    if (file_declares(codec) ||
+        (file_mark(raw, &enc, &skip) && enc == CF_ENCODING_UTF8)) {
+        return CF_TRUE;
+    }
+    cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
+                 "'%s': a writable text override requires UTF-8; convert the file",
+                 raw->name);
+    cf_error_place(err, CF_REASON_ENCODING, 0, 0);
+    return CF_FALSE;
+}
+
 cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* in,
                           cf_blob* out, unsigned* used, cf_arena* arena,
                           cf_error* err) {
@@ -456,7 +475,7 @@ static void file_hint(file_state* st, const cf_codec* tried, const cf_blob* blob
     cf_error_place_at(&st->err, reason, where.line, where.col, offset);
 }
 
-static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
+static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writable) {
     file_state*     st = (file_state*)s->ext;
     const cf_codec* codec;
     cf_blob         blob;
@@ -521,7 +540,8 @@ static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
         return CF_FALSE;
     }
     /* The bytes as UTF-8, and the format when the name gave none (D-108). */
-    if (!cfi_source_text(st->flags, st->codecs, st->ncodecs, &codec, &blob, &text, &enc,
+    if ((writable && !overrides_utf8(codec, &blob, &st->err)) ||
+        !cfi_source_text(st->flags, st->codecs, st->ncodecs, &codec, &blob, &text, &enc,
                          &by_content, bytes, &st->err)) {
         cf_blob_arena_done(bytes, ar);
         return CF_FALSE;
@@ -542,6 +562,14 @@ static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
     cf_blob_arena_done(bytes, ar);
     st->failed = ok ? CF_FALSE : CF_TRUE;
     return ok;
+}
+
+static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
+    return file_load_as(s, ks, CF_FALSE);
+}
+
+static cf_bool overrides_load(const cf_source* s, cf_keyspace* ks) {
+    return file_load_as(s, ks, CF_TRUE);
 }
 
 static void file_destroy(cf_source* s) {
@@ -586,10 +614,10 @@ static cf_bool overrides_write(const cf_source* s, const cf_write_item* items,
                                size_t count, const char* meta, cf_error* err);
 #endif
 
-/* The same reading as a file's; only `write` differs. A NULL `write` in a
-   build without CF_WITH_EMIT, where the builder refuses one anyway. */
+/* The same reader as a file's, with the override encoding requirement.
+   The builder refuses writable sources without CF_WITH_EMIT. */
 static const cf_source_vtable cf_overrides_vt = {
-    sizeof(cf_source_vtable), "file", file_load, file_destroy, file_path,
+    sizeof(cf_source_vtable), "file", overrides_load, file_destroy, file_path,
 #if CF_WITH_EMIT
     overrides_write,
 #else
@@ -779,7 +807,7 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
        reader refuses is never replaced: the library cannot tell what in it
        a person meant to keep. */
     if (cf_platform_stamp(path, &st)) {
-        if (!cf_blob_file(&blob, ar, path, err) ||
+        if (!cf_blob_file(&blob, ar, path, err) || !overrides_utf8(codec, &blob, err) ||
             !source_read_with(rd, ks, codec, &blob, path, NULL, CF_TRUE, err)) {
             cf_arena_free(ar);
             if (err != NULL && err->code == CF_OK) {

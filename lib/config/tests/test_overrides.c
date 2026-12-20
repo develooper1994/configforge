@@ -43,13 +43,17 @@ static cf_bool exists(const char* path) {
     return CF_TRUE;
 }
 
-static void put(const char* path, const char* text) {
+static void put_bytes(const char* path, const void* data, size_t n) {
     FILE* f = fopen(path, "wb");
 
     if (f != NULL) {
-        (void)fwrite(text, 1, strlen(text), f);
+        (void)fwrite(data, 1, n, f);
         (void)fclose(f);
     }
+}
+
+static void put(const char* path, const char* text) {
+    put_bytes(path, text, strlen(text));
 }
 
 /* The contract, then the overrides file `path` as "user"; granted
@@ -735,6 +739,60 @@ static void test_writeback_toml_native(void) {
 }
 #endif
 
+static void test_override_encoding(void) {
+    static const char          path[]  = "cf_ov_encoding.json";
+    static const char          doc[]   = "{\"server\":{\"port\":9876}}\n";
+    static const unsigned char utf32[] = {0x00, 0x00, 0xFE, 0xFF,
+                                          0x00, 0x00, 0x00, 0x7B};
+    unsigned char              utf16[2 + 2 * (sizeof doc - 1)];
+    cf_error                   err = CF_ERROR_INIT;
+    cf_write_item              edit;
+    cf_config*                 c;
+    size_t                     i;
+    size_t                     order;
+
+    for (order = 0; order < 2; ++order) {
+        utf16[order]      = 0xFF;
+        utf16[1u - order] = 0xFE;
+        for (i = 0; i + 1 < sizeof doc; ++i) {
+            utf16[2 + 2 * i + order]        = (unsigned char)doc[i];
+            utf16[2 + 2 * i + (1u - order)] = 0;
+        }
+        put_bytes(path, utf16, sizeof utf16);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "server.port", 0) == 9876,
+              "ordinary files accept BOM-detected UTF-16 in either byte order");
+        cf_config_free(c);
+        c = build(path, CF_TRUE, &err);
+        check(c == NULL, "writable overrides reject BOM-detected UTF-16 at load");
+        has(err.message, "requires UTF-8", "encoding error says what to convert to");
+        cf_config_free(c);
+        cf_error_clear(&err);
+    }
+    put_bytes(path, utf32, sizeof utf32);
+    c = build(path, CF_TRUE, &err);
+    check(c == NULL, "UTF-32 is rejected before a text override may be written");
+    has(err.message, "requires UTF-8", "UTF-32 names the same encoding requirement");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    put(path, doc);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "UTF-8 override opens for writing");
+    if (c != NULL) {
+        put_bytes(path, utf16, sizeof utf16);
+        set_int(&edit, "server.port", 9999);
+        check(!cf_write(c, "user", &edit, 1, "t", &err) && err.code == CF_E_CAPABILITY,
+              "BOM appearing after load is also refused before rewriting");
+        has(err.message, "requires UTF-8", "rewrite reports the same requirement");
+        check(memcmp(slurp(path), utf16, sizeof utf16) == 0,
+              "rewrite refusal preserves the raw file");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
 static void test_empty_tables(void) {
     static const char        path[] = "cf_ov_empty_tables.json";
     static const char* const docs[] = {"{\"server\":{\"port\":9000},\"metadata\":{}}\n",
@@ -1050,6 +1108,7 @@ int main(void) {
     test_writeback_yaml_plain_refusal();
 #endif
     test_writeback_dotted_member_refusal();
+    test_override_encoding();
     test_empty_tables();
 #if CF_WITH_TOML
     test_writeback_toml_native();
