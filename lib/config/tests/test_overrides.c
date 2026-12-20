@@ -10,6 +10,7 @@
 #include <configforge/configforge.h>
 #include <configforge/cf_source.h>
 #include <configforge/cf_numeric.h>
+#include <configforge/cf_platform.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1341,6 +1342,27 @@ static void test_another_writer(void) {
 
 int main(void) {
 #if CF_WITH_EMIT && CF_WITH_JSON
+    if (cf_platform_write_steps() == 0u) {
+        const char*   path     = "cf_ov_no_writer.json";
+        const char*   original = "{\"server\":{\"port\":8081}}";
+        cf_error      err      = CF_ERROR_INIT;
+        cf_config*    c;
+        cf_write_item item;
+
+        (void)remove(path);
+        put(path, original);
+        c = build(path, CF_TRUE, &err);
+        check(c != NULL && cf_get_int(c, "server.port", 0) == 8081,
+              "no writer: existing overrides still load");
+        set_int(&item, "server.port", 8082);
+        check(c != NULL && !cf_write(c, "user", &item, 1, "t", &err) &&
+                  err.code == CF_E_CAPABILITY,
+              "no writer: a granted write is refused");
+        check(strcmp(slurp(path), original) == 0, "no writer: original bytes remain");
+        cf_config_free(c);
+        (void)remove(path);
+        return cf_test_done();
+    }
     test_create_keep_delete();
     test_refusals();
     test_derived();

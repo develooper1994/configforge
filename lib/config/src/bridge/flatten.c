@@ -948,9 +948,13 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
                                      const cf_blob* blob, const char* path,
                                      cf_error* err) {
     fl_override o;
-    cf_doc_sink sink = *cf_flatten_sink(f);
+    cf_doc_sink sink;
     cf_bool     ok;
 
+    if (f == NULL) {
+        return CF_FALSE;
+    }
+    sink = f->sink;
     memset(&o, 0, sizeof o);
     o.flat            = f;
     o.segments        = codec != NULL && (codec->caps & CF_CODEC_ARRAYS) != 0;
