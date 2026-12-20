@@ -171,7 +171,8 @@ static cf_bool find_array(const cf_keyspace* ks, const emit_filter* f,
     probe.scalar      = probe_scalar;
     probe.end         = probe_end;
     probe.ctx         = found;
-    return cf_doc_emit_where(ks, &probe, keep, f, err);
+    return f->raw ? cfi_doc_emit_overrides(ks, &probe, keep, f, err)
+                  : cf_doc_emit_where(ks, &probe, keep, f, err);
 }
 
 typedef struct emit_literals {
@@ -308,7 +309,9 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     }
     literals.binary = ((codec->caps & CF_CODEC_BINARY) != 0) ? CF_TRUE : CF_FALSE;
     literals.raw    = f->raw;
-    if (literals.binary && !f->raw) {
+    if (f->raw && codec == cf_codec_by_name("yaml")) {
+        state.head.flags |= CFI_ENCODE_PLAIN_YAML;
+    } else if (literals.binary && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }
     literals.encoded = &sink;
@@ -320,8 +323,8 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     literal_sink.scalar      = literal_scalar;
     literal_sink.end         = literal_end;
     literal_sink.ctx         = &literals;
-    if (!(f->ndrop != 0 ? cfi_doc_emit_complete_arrays(ks, &literal_sink, keep, f, err)
-                        : cf_doc_emit_where(ks, &literal_sink, keep, f, err))) {
+    if (!(f->raw ? cfi_doc_emit_overrides(ks, &literal_sink, keep, f, err)
+                 : cf_doc_emit_where(ks, &literal_sink, keep, f, err))) {
         /* The walk may have written part of the document before it failed,
            and half a file reads as a whole one to anything that looks no
            further than the buffer. */

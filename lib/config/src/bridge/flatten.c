@@ -345,7 +345,7 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     return ok;
 }
 
-static cf_bool fl_end(void* ctx) {
+static cf_bool fl_close(void* ctx, cf_bool writeback) {
     cf_flatten*             f = (cf_flatten*)ctx;
     const cf_flatten_frame* fr;
 
@@ -371,7 +371,10 @@ static cf_bool fl_end(void* ctx) {
                 f->path[plen] = '\0';
                 return CF_FALSE;
             }
-            if (!cf_ks_add(f->ks, f->path, plen + 6, f->rank, &count, NULL)) {
+            if (!(writeback
+                      ? cfi_ks_add_array_count(f->ks, f->path, plen + 6, f->rank,
+                                               &count)
+                      : cf_ks_add(f->ks, f->path, plen + 6, f->rank, &count, NULL))) {
                 f->failed = CF_TRUE;
             }
             f->path[plen] = '\0';
@@ -384,6 +387,10 @@ static cf_bool fl_end(void* ctx) {
     f->plen = fr->saved_len;
     --f->depth;
     return CF_TRUE;
+}
+
+static cf_bool fl_end(void* ctx) {
+    return fl_close(ctx, CF_FALSE);
 }
 
 static char* fl_reserve_text(void* ctx, size_t n) {
@@ -821,7 +828,7 @@ static cf_bool fl_override_end(void* ctx) {
         f->stack[f->depth].index = 2;
         return CF_FALSE;
     }
-    return fl_end(ctx);
+    return fl_close(ctx, CF_TRUE);
 }
 
 cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
@@ -1027,7 +1034,7 @@ static cf_bool group_is_array(const cf_keyspace* ks, size_t lo, size_t hi,
 typedef struct emit_ctx {
     cf_emit_pred pred;
     const void*  ctx;
-    cf_bool      complete_arrays;
+    cf_bool      writeback;
 } emit_ctx;
 
 static cf_bool included(const emit_ctx* f, const cf_entry* e) {
@@ -1038,6 +1045,38 @@ static cf_bool included(const emit_ctx* f, const cf_entry* e) {
         return CF_TRUE;
     }
     return f->pred(f->ctx, e);
+}
+
+/* In a saved document only the reader, not a member named "count",
+   knows which containers were arrays. Keep the evidence even when a
+   later edit supplies a new count; only a complete array may be saved. */
+static cf_bool override_array(const cf_keyspace* ks, size_t lo, size_t hi,
+                              size_t glen) {
+    size_t i;
+    for (i = lo; i < hi; ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+        if (e->keylen == glen + 6 && memcmp(e->key + glen, ".count", 6) == 0) {
+            const cf_candidate* c;
+            for (c = e->chain; c != NULL; c = c->next) {
+                if ((c->flags & CFI_CAND_ARRAY_COUNT) != 0) {
+                    return CF_TRUE;
+                }
+            }
+            break;
+        }
+    }
+    return CF_FALSE;
+}
+
+static cf_bool emit_is_array(const cf_keyspace* ks, size_t lo, size_t hi, size_t glen,
+                             const emit_ctx* f) {
+    return (f != NULL && f->writeback) ? override_array(ks, lo, hi, glen)
+                                       : group_is_array(ks, lo, hi, glen);
+}
+
+static cf_bool emit_textual(const emit_ctx* f, const cf_candidate* c) {
+    return (f != NULL && f->writeback && (c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE
+                                                                            : CF_FALSE;
 }
 
 /* Does anything in this range survive the filter? Asked before a group
@@ -1077,7 +1116,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                           size_t hi, size_t plen, int depth, const emit_ctx* f,
                           cf_error* err);
 static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
-                          size_t hi, size_t plen, int depth, cf_error* err);
+                          size_t hi, size_t plen, int depth, const emit_ctx* f,
+                          cf_error* err);
 
 /* An error whose message holds a key, held to the sizing mode as
    cf_error_set holds it under MANUAL and cf_error_set_long under SEMI
@@ -1116,7 +1156,12 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     const cf_entry* e    = cf_ks_at(ks, i);
     const char*     name = in_array ? NULL : e->key + plen;
     size_t          nlen = in_array ? 0 : n;
+    emit_ctx        inner;
 
+    if (is_array && f != NULL && f->writeback && !group_is_array(ks, i, j, plen + n)) {
+        return fl_key_fail(ks, err, CF_E_CAPABILITY, e->key,
+                           "cannot change the shape of an array: '%s'", e->key);
+    }
     if (depth + 1 >= CF_EMIT_MAX_DEPTH) {
         return too_deep(err);
     }
@@ -1127,7 +1172,12 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     }
     /* An array was asked about as a whole, so what is in it is not
        filtered again. */
-    if (!(is_array ? emit_array(ks, out, i, j, plen + n + 1, depth + 1, err)
+    if (f != NULL) {
+        inner      = *f;
+        inner.pred = NULL;
+    }
+    if (!(is_array ? emit_array(ks, out, i, j, plen + n + 1, depth + 1,
+                                f != NULL ? &inner : NULL, err)
                    : emit_table(ks, out, i, j, plen + n + 1, depth + 1, f, err))) {
         return CF_FALSE;
     }
@@ -1157,8 +1207,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
         if (!leaf || !included(f, e)) {
             continue;
         }
-        if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value, CF_FALSE,
-                         NULL)) {
+        if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value,
+                         emit_textual(f, e->selected), NULL)) {
             return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
         }
     }
@@ -1179,7 +1229,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                 continue;
             }
             j        = run_end(ks, i, hi, plen, n);
-            is_array = group_is_array(ks, i, j, plen + n);
+            is_array = emit_is_array(ks, i, j, plen + n, f);
             if ((pass == 0) != (is_array != CF_FALSE) || !any_included(ks, f, i, j)) {
                 i = j;
                 continue;
@@ -1192,7 +1242,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                                        value->key);
                 }
             }
-            if (is_array && f != NULL && f->complete_arrays) {
+            if (is_array && f != NULL && f->writeback) {
                 size_t k;
                 for (k = i; k < j; ++k) {
                     const cf_entry* member = cf_ks_at(ks, k);
@@ -1217,7 +1267,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
    index keys are members; the length key lives at the same level and is
    an artifact of the flat model rather than part of the document. */
 static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
-                          size_t hi, size_t plen, int depth, cf_error* err) {
+                          size_t hi, size_t plen, int depth, const emit_ctx* f,
+                          cf_error* err) {
     size_t done = 0; /* indexes of this many digits are written */
 
     for (;;) {
@@ -1251,8 +1302,8 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             }
             if (leaf) {
                 if (e->selected != NULL &&
-                    !out->scalar(out->ctx, NULL, 0, &e->selected->value, CF_FALSE,
-                                 NULL)) {
+                    !out->scalar(out->ctx, NULL, 0, &e->selected->value,
+                                 emit_textual(f, e->selected), NULL)) {
                     return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                                         "sink refused '%s'", e->key);
                 }
@@ -1261,8 +1312,9 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             }
             j = run_end(ks, i, hi, plen, n);
             if (any_included(ks, NULL, i, j) &&
-                !emit_group(ks, out, i, j, plen, n, group_is_array(ks, i, j, plen + n),
-                            CF_TRUE, depth, NULL, err)) {
+                !emit_group(ks, out, i, j, plen, n,
+                            emit_is_array(ks, i, j, plen + n, f), CF_TRUE, depth, f,
+                            err)) {
                 return CF_FALSE;
             }
             i = j;
@@ -1276,13 +1328,13 @@ cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink* out, cf_error* err
 }
 
 static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
-                              cf_emit_pred pred, const void* ctx,
-                              cf_bool complete_arrays, cf_error* err) {
+                              cf_emit_pred pred, const void* ctx, cf_bool writeback,
+                              cf_error* err) {
     emit_ctx f;
 
-    f.pred            = pred;
-    f.ctx             = ctx;
-    f.complete_arrays = complete_arrays;
+    f.pred      = pred;
+    f.ctx       = ctx;
+    f.writeback = writeback;
 
     if (ks == NULL || out == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to emit");
@@ -1303,9 +1355,8 @@ cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
     return doc_emit_where(ks, out, pred, ctx, CF_FALSE, err);
 }
 
-cf_bool cfi_doc_emit_complete_arrays(const cf_keyspace* ks, const cf_doc_sink* out,
-                                     cf_emit_pred pred, const void* ctx,
-                                     cf_error* err) {
+cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks, const cf_doc_sink* out,
+                               cf_emit_pred pred, const void* ctx, cf_error* err) {
     return doc_emit_where(ks, out, pred, ctx, CF_TRUE, err);
 }
 

@@ -429,6 +429,103 @@ static void test_array_write_contract(void) {
     (void)remove(path);
 }
 
+static void test_writeback_types_and_shapes(void) {
+    static const char path[] = "cf_ov_shape.json";
+    static const char before[] =
+        "{\"server\":{\"port\":9000},\"pool\":{\"0\":\"first\",\"count\":1},"
+        "\"zero\":{\"count\":0},\"outer\":[{\"0\":7,\"count\":1},[1,2]]}\n";
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item item;
+    cf_config*    c;
+    cf_config*    saved;
+
+    put(path, before);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "build nested numeric-key objects and real arrays");
+    if (c != NULL) {
+        set_int(&item, "outer.count", 1);
+        check(!cf_write(c, "user", &item, 1, "t", &err),
+              "an array with a conflicting count is refused");
+        check_text(slurp(path), before, "invalid array edit leaves original bytes");
+        set_int(&item, "server.port", 9501);
+        check(cf_write(c, "user", &item, 1, "t", &err), "save the unrelated change");
+        has(slurp(path), "\"pool\": {", "numeric-key object stays an object");
+        has(slurp(path), "\"zero\": {", "a zero-count object stays an object");
+        has(slurp(path), "\"outer\": [", "a genuine outer array stays an array");
+        has(slurp(path), "\"0\": 7", "an object inside an array stays an object");
+        saved = reread(path, &err);
+        check(saved != NULL && cf_get_int(saved, "server.port", 0) == 9501 &&
+                  cf_get_int(saved, "outer.1.1", 0) == 2 &&
+                  strcmp(cf_get_text(saved, "pool.0", ""), "first") == 0,
+              "the saved structure rereads, including an inner array");
+        cf_config_free(saved);
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
+#if CF_WITH_YAML
+static void test_writeback_yaml_plain_refusal(void) {
+    static const char path[]   = "cf_ov_plain_refuse.yaml";
+    static const char before[] = "server:\n  port: 9000\nnote: one\ttwo\n";
+    cf_error          err      = CF_ERROR_INIT;
+    cf_write_item     it;
+    cf_config*        c;
+
+    put(path, before);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "the existing YAML plain token with a tab is readable");
+    if (c != NULL) {
+        set_int(&it, "server.port", 9502);
+        check(!cf_write(c, "user", &it, 1, "t", NULL),
+              "an unsupported plain token refuses the update without diagnostics");
+        check_text(slurp(path), before, "YAML write refusal preserves every byte");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
+static void test_writeback_yaml_plain(void) {
+    static const char path[]   = "cf_ov_plain.yaml";
+    static const char before[] = "server:\n  port: 9000\n"
+                                 "plain_number: 0042\n"
+                                 "quoted_number: \"0042\"\n"
+                                 "plain_bool: true\n"
+                                 "plain_null: null\n"
+                                 "items: [42, \"42\", false]\n"
+                                 "note: room for two\n";
+    cf_error          err      = CF_ERROR_INIT;
+    cf_write_item     it;
+    cf_config*        c;
+    cf_config*        saved;
+
+    put(path, before);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "build YAML with plain and quoted values");
+    if (c != NULL) {
+        set_int(&it, "server.port", 9502);
+        check(cf_write(c, "user", &it, 1, "t", &err), "save the YAML edit");
+        has(slurp(path), "plain_number: 0042", "keep exact plain number spelling");
+        has(slurp(path), "quoted_number: \"0042\"", "quoted number remains text");
+        has(slurp(path), "plain_bool: true", "plain boolean remains unquoted");
+        has(slurp(path), "plain_null: null", "null remains null");
+        has(slurp(path), "- 42\n", "plain sequence scalar stays unquoted");
+        has(slurp(path), "- \"42\"\n", "quoted sequence scalar remains text");
+        has(slurp(path), "note: room for two", "ordinary plain text stays plain");
+        saved = reread(path, &err);
+        check(saved != NULL && cf_get_int(saved, "server.port", 0) == 9502 &&
+                  cf_get_bool(saved, "plain_bool", CF_FALSE),
+              "the saved YAML still reads with the plain boolean inferred");
+        cf_config_free(saved);
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 static void test_empty_tables(void) {
     static const char        path[] = "cf_ov_empty_tables.json";
     static const char* const docs[] = {"{\"server\":{\"port\":9000},\"metadata\":{}}\n",
@@ -687,6 +784,11 @@ int main(void) {
     test_empty_without_diagnostics();
     test_write_order();
     test_array_write_contract();
+    test_writeback_types_and_shapes();
+#if CF_WITH_YAML
+    test_writeback_yaml_plain();
+    test_writeback_yaml_plain_refusal();
+#endif
     test_empty_tables();
 #if !CF_FIXED_LIMITS
     test_write_sizing();
