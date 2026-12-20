@@ -305,13 +305,13 @@
 - literal_end 197-200
 - escape_written 206-218
 - literal_scalar 220-245
-- emit_run 250-339
-- cf_emit 341-375
-- cfi_emit_keyspace 377-396
-- cf_emit_file 398-441
-- cf_emit 445-457
-- cf_emit_file 459-465
-- cfi_emit_keyspace 467-481
+- emit_run 250-340
+- cf_emit 342-376
+- cfi_emit_keyspace 378-397
+- cf_emit_file 399-442
+- cf_emit 446-458
+- cf_emit_file 460-466
+- cfi_emit_keyspace 468-482
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
 - struct expr_state 45-56
@@ -1965,9 +1965,10 @@
 - js_enc_open 937-957
 - js_enc_table 959-969
 - js_enc_array 971-973
-- js_enc_scalar 975-1003
-- js_enc_end 1005-1024
-- json_encoder 1026-1043
+- js5_native_number 976-985
+- js_enc_scalar 987-1019
+- js_enc_end 1021-1040
+- json_encoder 1042-1059
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`

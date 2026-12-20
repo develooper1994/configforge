@@ -30,6 +30,7 @@ static cf_config* load(int argc, char** argv, cf_error* err) {
 
     cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv);
     cf_builder_env(b, "env", CF_RANK_ENV, "SETTINGS_", cf_environ());
+#if CF_WITH_EMIT
     /* The file the library keeps the user's settings in (D-128): read
        like any file, and written back whole by cf_write once the program
        grants it. A program that keeps what its user changed has no file
@@ -38,6 +39,9 @@ static cf_config* load(int argc, char** argv, cf_error* err) {
        than as silence. */
     cf_builder_overrides(b, "settings", CF_RANK_USER_FILE, SETTINGS_FILE);
     cf_builder_writable(b, "settings");
+#else
+    cf_builder_file(b, "settings", CF_RANK_USER_FILE, SETTINGS_FILE, NULL, CF_OPTIONAL);
+#endif
 
     cf_builder_int(b, "server.port", 8080, 1, 65535, 0);
     cf_builder_text(b, "server.host", "0.0.0.0", 0);
@@ -89,6 +93,7 @@ int main(int argc, char** argv) {
        "9000" where the contract says integer would be refused. Text that
        is not of that type goes as text, and the contract refuses it. */
     if (cf_has(cfg, "set")) {
+#if CF_WITH_EMIT
         cf_write_item change;
         const char*   spec = cf_get_text(cfg, "set", "");
         const char*   eq   = strchr(spec, '=');
@@ -133,6 +138,11 @@ int main(int argc, char** argv) {
         print(cfg);
         cf_config_free(cfg);
         return 0;
+#else
+        fprintf(stderr, "settings: --set requires CF_WITH_EMIT\n");
+        cf_config_free(cfg);
+        return 1;
+#endif
     }
 
     if (cf_get_bool(cfg, "watch", CF_FALSE)) {

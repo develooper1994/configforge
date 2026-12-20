@@ -687,6 +687,41 @@ static void test_writeback_dotted_member_refusal(void) {
 #endif
 }
 
+static void test_writeback_json5_native(void) {
+    static const char path[] = "cf_ov_native.json5";
+    static const char doc[]  = "{p: 1, up: Infinity, down: -Infinity, "
+                               "values: [+Infinity, NaN, -NaN, +NaN, 'NaN'], "
+                               "quoted: '+Infinity'}";
+    cf_write_item     edit;
+    cf_error          err = CF_ERROR_INIT;
+    cf_config*        c;
+
+    put(path, doc);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "the override reader accepts JSON5 nonfinite numbers");
+    if (c != NULL) {
+        set_int(&edit, "p", 2);
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "an unrelated JSON5 write leaves number types in place");
+        has(slurp(path), "\"up\": Infinity", "positive infinity remains numeric");
+        has(slurp(path), "\"down\": -Infinity", "negative infinity remains numeric");
+        has(slurp(path), "\n    +Infinity,", "explicitly signed infinity survives");
+        has(slurp(path), "\n    NaN,", "NaN remains numeric");
+        has(slurp(path), "\n    -NaN,", "signed NaN remains numeric");
+        has(slurp(path), "\n    +NaN,", "explicitly positive NaN survives");
+        has(slurp(path), "\n    \"NaN\"", "a string in the same array remains quoted");
+        has(slurp(path), "\"quoted\": \"+Infinity\"", "a string remains quoted");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 &&
+                  cf_get_int(c, "values.count", 0) == 5,
+              "the updated JSON5 document reloads with its array");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
 #if CF_WITH_TOML
 static void test_writeback_toml_native(void) {
     static const char path[]   = "cf_ov_native.toml";
@@ -1167,6 +1202,7 @@ int main(void) {
     test_writeback_yaml_plain_refusal();
 #endif
     test_writeback_dotted_member_refusal();
+    test_writeback_json5_native();
     test_override_encoding();
 #if CF_WITH_CBOR
     test_writeback_cbor_tags();
