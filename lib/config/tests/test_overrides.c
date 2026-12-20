@@ -687,6 +687,104 @@ static void test_writeback_dotted_member_refusal(void) {
 #endif
 }
 
+static cf_config* build_duplicate_fallback(const char* path, cf_error* err) {
+    cf_builder* b = cf_build(NULL);
+
+    (void)cf_builder_int(b, "port", 9000, 1, 65535, 0);
+    (void)cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path);
+    (void)cf_builder_writable(b, "user");
+    return cf_builder_create(b, err);
+}
+
+static void test_writeback_duplicate_fallback(void) {
+    static const char path[]   = "cf_ov_duplicates.json";
+    static const char before[] = "{\"port\":8087,\"port\":\"bad\",\"name\":\"a\"}";
+    cf_error          err      = CF_ERROR_INIT;
+    cf_config*        c;
+    cf_write_item     edit;
+
+    put(path, before);
+    c = build_duplicate_fallback(path, &err);
+    check(c != NULL && cf_get_int(c, "port", 0) == 8087,
+          "a repeated key can supply the current fallback value");
+    if (c != NULL) {
+        set_text(&edit, "name", "b");
+        check(!cf_write(c, "user", &edit, 1, "t", &err) && err.code == CF_E_CAPABILITY,
+              "an unrelated write cannot collapse the previous candidates");
+        has(err.message, "repeated key", "the refusal identifies the cause");
+        check(!cf_write(c, "user", &edit, 1, "t", NULL),
+              "the duplicate is not collapsed without a diagnostic");
+        check_text(slurp(path), before, "both candidates stay in the file");
+        cf_error_clear(&err);
+
+        set_int(&edit, "port", 9090);
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "explicitly setting the repeated key may replace its candidates");
+        cf_config_free(c);
+        c = build_duplicate_fallback(path, &err);
+        check(c != NULL && cf_get_int(c, "port", 0) == 9090 &&
+                  strcmp(cf_get_text(c, "name", ""), "a") == 0,
+              "the intentional edit and its unrelated neighbor reload");
+        if (c != NULL) {
+            put(path, before);
+            edit.op = CF_WRITE_DELETE;
+            check(cf_write(c, "user", &edit, 1, "t", &err),
+                  "explicit deletion may remove all assignments to the key");
+            has(slurp(path), "\"name\": \"a\"", "deleting a repeat keeps other keys");
+            check(strstr(slurp(path), "\"port\"") == NULL,
+                  "there is no assignment to the deleted key");
+        }
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
+#if CF_WITH_YAML
+static cf_config* build_yaml_split(const char* path, cf_error* err) {
+    cf_builder* b = cf_build(NULL);
+    cf_def      def;
+
+    cf_def_init(&def, CF_TYPE_TEXT, "tags");
+    def.list_mode      = CF_LIST_REPLACE;
+    def.list_separator = ',';
+    (void)cf_builder_define(b, &def);
+    (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path);
+    (void)cf_builder_writable(b, "user");
+    return cf_builder_create(b, err);
+}
+
+static void test_writeback_yaml_split(void) {
+    static const char path[] = "cf_ov_split.yaml";
+    cf_error          err    = CF_ERROR_INIT;
+    cf_config*        c;
+    cf_write_item     edit;
+
+    put(path, "p: 1\ntags: first,null,true,42,#hash\n");
+    c = build_yaml_split(path, &err);
+    check(c != NULL && strcmp(cf_get_text(c, "tags.1", ""), "null") == 0,
+          "the split string contains ordinary text");
+    if (c != NULL) {
+        set_int(&edit, "p", 2);
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "saving an unrelated value preserves the list");
+        cf_config_free(c);
+        c = build_yaml_split(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 &&
+                  cf_get_int(c, "tags.count", 0) == 5 &&
+                  strcmp(cf_get_text(c, "tags.1", ""), "null") == 0 &&
+                  strcmp(cf_get_text(c, "tags.2", ""), "true") == 0 &&
+                  strcmp(cf_get_text(c, "tags.3", ""), "42") == 0 &&
+                  strcmp(cf_get_text(c, "tags.4", ""), "#hash") == 0,
+              "the list reloads with the same text values");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 static void test_writeback_json5_native(void) {
     static const char path[] = "cf_ov_native.json5";
     static const char doc[]  = "{p: 1, up: Infinity, down: -Infinity, "
@@ -1203,6 +1301,10 @@ int main(void) {
 #endif
     test_writeback_dotted_member_refusal();
     test_writeback_json5_native();
+    test_writeback_duplicate_fallback();
+#if CF_WITH_YAML
+    test_writeback_yaml_split();
+#endif
     test_override_encoding();
 #if CF_WITH_CBOR
     test_writeback_cbor_tags();

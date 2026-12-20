@@ -229,7 +229,7 @@ static cf_bool fl_charge(cf_flatten* f, size_t keylen, size_t textlen) {
    write for one, and what the environment's reader writes for the same
    text (entry.c). An empty value is an empty list, as it is there. */
 static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
-                        const char* at_text) {
+                        const char* at_text, cf_bool yaml_writeback) {
     size_t      base = f->plen, i, start = 0;
     cf_u64      count = 0;
     const char* p     = v->u.t.p;
@@ -237,7 +237,8 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     cf_value    total;
 
     for (i = 0; n != 0 && i <= n; ++i) {
-        size_t klen;
+        size_t  klen;
+        cf_bool added;
         if (i != n && p[i] != d->list_separator) {
             continue;
         }
@@ -252,8 +253,19 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
             f->plen = base;
             return CF_FALSE;
         }
-        if (!cf_ks_add_text(f->ks, f->path, base + klen, f->rank, p + start, i - start,
-                            at_text)) {
+        /* A text element cut out of a YAML scalar is not itself a YAML
+           plain token. In particular, "null" and "true" stay strings. */
+        if (yaml_writeback && d->type == CF_TYPE_TEXT) {
+            cf_value part;
+
+            cf_value_text(&part, p + start, i - start);
+            added = cf_ks_add_authored(f->ks, f->path, base + klen, f->rank, &part,
+                                       at_text);
+        } else {
+            added = cf_ks_add_text(f->ks, f->path, base + klen, f->rank, p + start,
+                                   i - start, at_text);
+        }
+        if (!added) {
             f->failed = CF_TRUE;
             f->plen   = base;
             return CF_FALSE;
@@ -273,7 +285,9 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
         f->plen       = base;
         return CF_FALSE;
     }
-    if (!cf_ks_add(f->ks, f->path, base + 6, f->rank, &total, NULL)) {
+    if (!(yaml_writeback
+              ? cfi_ks_add_array_count(f->ks, f->path, base + 6, f->rank, &total)
+              : cf_ks_add(f->ks, f->path, base + 6, f->rank, &total, NULL))) {
         f->failed = CF_TRUE;
     }
     f->path[base] = '\0';
@@ -281,9 +295,9 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     return f->failed ? CF_FALSE : CF_TRUE;
 }
 
-static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                         cf_bool textual, const cf_loc* at) {
-    cf_flatten* f = (cf_flatten*)ctx;
+static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
+                              const cf_value* v, cf_bool textual, const cf_loc* at,
+                              cf_bool yaml_writeback) {
     size_t      saved;
     char        where[CF_KEY_MAX];
     const char* at_text = NULL;
@@ -321,7 +335,7 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         const cf_def* d = cf_defset_find(f->lists, f->path, f->plen);
         if (d != NULL && d->list_mode != CF_LIST_NONE && d->list_separator != 0 &&
             cf_key_cmp(d->key, strlen(d->key), f->path, f->plen) == 0) {
-            ok      = fl_split(f, d, v, at_text);
+            ok      = fl_split(f, d, v, at_text, yaml_writeback);
             f->plen = saved;
             return ok;
         }
@@ -343,6 +357,11 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         f->failed = CF_TRUE;
     }
     return ok;
+}
+
+static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual, const cf_loc* at) {
+    return fl_scalar_with((cf_flatten*)ctx, name, n, v, textual, at, CF_FALSE);
 }
 
 static cf_bool fl_close(void* ctx, cf_bool writeback) {
@@ -820,6 +839,7 @@ typedef struct fl_override {
     fl_empty_table* empty;
     cf_bool         segments;
     cf_bool         reopened_tables;
+    cf_bool         yaml_writeback;
     cf_bool         dotted;
     cf_bool         empty_refused;
 } fl_override;
@@ -854,7 +874,8 @@ static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
                                   const cf_value* v, cf_bool textual,
                                   const cf_loc* at) {
     fl_override* o = (fl_override*)ctx;
-    return fl_override_child(o, name, n) && fl_scalar(o->flat, name, n, v, textual, at);
+    return fl_override_child(o, name, n) &&
+           fl_scalar_with(o->flat, name, n, v, textual, at, o->yaml_writeback);
 }
 
 static char* fl_override_text(void* ctx, size_t n) {
@@ -934,6 +955,7 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
     o.flat            = f;
     o.segments        = codec != NULL && (codec->caps & CF_CODEC_ARRAYS) != 0;
     o.reopened_tables = codec != NULL && codec == cf_codec_by_name("toml");
+    o.yaml_writeback  = codec != NULL && codec == cf_codec_by_name("yaml");
     sink.ctx          = &o;
     sink.begin_table  = fl_override_table;
     sink.begin_array  = fl_override_array;

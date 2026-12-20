@@ -1283,7 +1283,10 @@ whole-document rewrite cannot preserve their origin. Removing only part of
 an array is refused rather than reported as a successful write. CBOR
 semantic tags 0, 1 and 32 are readable as plain values but not written back:
 the save is refused without changing the file. The self-described CBOR
-marker (55799) is not a value type and may be dropped on rewrite.
+marker (55799) is not a value type and may be dropped on rewrite. A save
+does not collapse repeated assignments to an unrelated key: an earlier
+value may still be used as a fallback. Explicitly setting or deleting
+that key replaces or removes those assignments.
 `examples/c/settings.c` is the whole cycle through such a file: read,
 explain, set, save, notice the file change.
 

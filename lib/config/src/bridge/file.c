@@ -774,6 +774,34 @@ static cf_bool overrides_readback(const cf_source* rd, const cf_codec* codec,
     return source_read_with(rd, reread, codec, &blob, path, NULL, CF_TRUE, err);
 }
 
+/* A rewrite keeps only the selected candidate. If only the file supplied
+   a repeated key, collapsing it can discard a value picked by fallback.
+   Explicit edits to that key, including deletion, may collapse the chain. */
+static cf_bool overrides_keep_candidates(const cf_keyspace* ks, const char* const* drop,
+                                         size_t ndrop, const char* path,
+                                         cf_error* err) {
+    size_t i;
+
+    for (i = 0; i < ks->count; ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+        size_t          j = 0;
+
+        if (e->selected == NULL || e->selected->origin == 0 ||
+            e->selected->next == NULL) {
+            continue;
+        }
+        while (j < ndrop && strcmp(drop[j], e->key) != 0) {
+            ++j;
+        }
+        if (j == ndrop) {
+            return cf_error_set(err, CF_E_CAPABILITY, e->key, path,
+                                "'%s': cannot write back untouched repeated key '%s'",
+                                path, e->key);
+        }
+    }
+    return CF_TRUE;
+}
+
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
@@ -807,6 +835,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
        reader refuses is never replaced: the library cannot tell what in it
        a person meant to keep. */
     if (cf_platform_stamp(path, &st)) {
+        /* In this private key space 1 means the document, 0 a write item. */
+        ks->loading = 1;
         if (!cf_blob_file(&blob, ar, path, err) || !overrides_utf8(codec, &blob, err) ||
             !source_read_with(rd, ks, codec, &blob, path, NULL, CF_TRUE, err)) {
             cf_arena_free(ar);
@@ -816,8 +846,9 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
             }
             return 0;
         }
-        expect   = blob.p;
-        expect_n = blob.n;
+        ks->loading = 0;
+        expect      = blob.p;
+        expect_n    = blob.n;
     }
     for (i = 0; i < count; ++i) {
         cf_value v;
@@ -866,6 +897,10 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
     if (!cf_ks_resolve(ks)) {
         cf_arena_free(ar);
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
+        return 0;
+    }
+    if (!overrides_keep_candidates(ks, drop, ndrop, path, err)) {
+        cf_arena_free(ar);
         return 0;
     }
     /* A zero-length document is valid (for example, empty INI). Check
