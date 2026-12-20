@@ -326,7 +326,7 @@ typedef struct cf_encoder_head {
 } cf_encoder_head;
 enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
 #if CF_INTERNAL_API
-#define CFI_ENCODE_PLAIN_YAML (1u << 2)
+#define CFI_ENCODE_YAML_WRITEBACK (1u << 2)
 #endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build

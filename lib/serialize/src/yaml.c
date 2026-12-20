@@ -1553,9 +1553,10 @@ static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
 
 static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
-    yaml_enc* e = (yaml_enc*)ctx;
-    char      tmp[CF_VALUE_TEXT_MAX];
-    size_t    len;
+    yaml_enc*     e = (yaml_enc*)ctx;
+    char          tmp[CF_VALUE_TEXT_MAX];
+    size_t        len;
+    const cf_bool writeback = (e->head.flags & CFI_ENCODE_YAML_WRITEBACK) != 0;
 
     (void)at;
     yaml_lead(e, name, n);
@@ -1567,15 +1568,21 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
         cf_sink_puts(e->out, "null");
         break;
     case CF_TYPE_BOOL:
+        if (writeback) {
+            cf_sink_puts(e->out, "!!bool ");
+        }
         cf_sink_puts(e->out, v->u.b ? "true" : "false");
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
+        if (writeback) {
+            cf_sink_puts(e->out, v->type == CF_TYPE_INT ? "!!int " : "!!float ");
+        }
         len = cf_value_to_text(v, tmp, sizeof tmp);
         cf_sink_write(e->out, tmp, len);
         break;
     case CF_TYPE_TEXT:
-        if ((e->head.flags & CFI_ENCODE_PLAIN_YAML) != 0 && textual) {
+        if (writeback && textual) {
             if (yaml_compact(e) || !yaml_write_plain(e->out, v->u.t.p, v->u.t.n)) {
                 return CF_FALSE;
             }

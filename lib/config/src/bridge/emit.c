@@ -310,7 +310,7 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     literals.binary = ((codec->caps & CF_CODEC_BINARY) != 0) ? CF_TRUE : CF_FALSE;
     literals.raw    = f->raw;
     if (f->raw && codec == cf_codec_by_name("yaml")) {
-        state.head.flags |= CFI_ENCODE_PLAIN_YAML;
+        state.head.flags |= CFI_ENCODE_YAML_WRITEBACK;
     } else if (literals.binary && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }

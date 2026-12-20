@@ -672,6 +672,25 @@ static cf_bool overrides_literal(cf_arena* ar, const cf_value* in, cf_value* out
 /* One attempt: the file read, the items applied, the document written if
    the file still holds what was read. 1 written, -1 the file changed, 0
    refused with `err` set. */
+/* The output must satisfy the actual reader, not just the input value
+   checks: a typed value may become text on the wire, with a different
+   size, or the encoder may choose a form the reader refuses. */
+static cf_bool overrides_readback(const cf_source* rd, const cf_codec* codec,
+                                  const char* path, const cf_keyspace* written,
+                                  const char* bytes, size_t n, cf_error* err) {
+    cf_arena*    ar     = cf_ks_arena(written);
+    cf_keyspace* reread = (cf_keyspace*)cf_arena_calloc(ar, sizeof *reread);
+    cf_blob      blob;
+
+    if (reread == NULL || !cf_ks_init(reread, ar, 1)) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, path,
+                            "no room to check the written document");
+    }
+    cfi_ks_limits(reread, written->key_limit, written->text_limit);
+    cf_blob_mem(&blob, bytes, n, path);
+    return source_read_with(rd, reread, codec, &blob, path, NULL, CF_TRUE, err);
+}
+
 static int overrides_once(const cf_source* rd, const cf_codec* codec, const char* path,
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
@@ -790,7 +809,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
                              "no room to write '%s'", path);
             } else if (cfi_emit_keyspace(ks, codec, drop, ndrop, buf, n + 1u,
                                          emit_err) == n &&
-                       emit_err->code == CF_OK) {
+                       emit_err->code == CF_OK &&
+                       overrides_readback(rd, codec, path, ks, buf, n, emit_err)) {
                 r = cf_platform_write_file_if_hook(path, buf, n, expect, expect_n, NULL,
                                                    between, user, err);
             }

@@ -9,6 +9,7 @@
 
 #include <configforge/configforge.h>
 #include <configforge/cf_source.h>
+#include <configforge/cf_numeric.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -487,6 +488,58 @@ static void test_writeback_yaml_plain_refusal(void) {
     (void)remove(path);
 }
 
+static cf_config* build_yaml_units(const char* path, const cf_unit* unit,
+                                   cf_error* err) {
+    cf_builder* b = cf_build(NULL);
+    cf_def      d;
+
+    cf_def_init(&d, CF_TYPE_INT, "timeout");
+    d.unit = unit;
+    check(cf_builder_define(b, &d), "define a duration requiring explicit units");
+    check(cf_builder_int(b, "p", 1, 0, 100, 0), "define an unrelated setting");
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path),
+          "add the YAML overrides source");
+    check(cf_builder_writable(b, "user"), "grant writing");
+    return cf_builder_create(b, err);
+}
+
+static void test_writeback_yaml_units(void) {
+    static const char path[] = "cf_ov_units.yaml";
+    cf_unit           unit   = *cf_unit_duration_get();
+    cf_error          err    = CF_ERROR_INIT;
+    cf_write_item     edit;
+    cf_config*        c;
+
+    unit.options.allow_bare = CF_FALSE;
+    put(path, "timeout: !!int 12\np: 1\n");
+    c = build_yaml_units(path, &unit, &err);
+    check(c != NULL && cf_get_int(c, "timeout", 0) == 12,
+          "an authored int tag denotes base units");
+    if (c != NULL) {
+        set_int(&edit, "p", 2);
+        check(cf_write(c, "user", &edit, 1, "t", &err), "save unrelated key");
+        has(slurp(path), "timeout: !!int 12", "the original int tag survives");
+        cf_config_free(c);
+    }
+    put(path, "timeout: 12s\np: 1\n");
+    c = build_yaml_units(path, &unit, &err);
+    check(c != NULL && cf_get_int(c, "timeout", 0) == 12000,
+          "an untagged duration with a suffix remains valid");
+    if (c != NULL) {
+        set_int(&edit, "timeout", 9502);
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "a typed edit can directly write a value in base units");
+        has(slurp(path), "timeout: !!int 9502", "a typed edit writes an int tag");
+        cf_config_free(c);
+        c = build_yaml_units(path, &unit, &err);
+        check(c != NULL && cf_get_int(c, "timeout", 0) == 9502,
+              "the exact base-unit value reloads with the same contract");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+
 static void test_writeback_yaml_plain(void) {
     static const char path[]   = "cf_ov_plain.yaml";
     static const char before[] = "server:\n  port: 9000\n"
@@ -578,6 +631,53 @@ static cf_config* build_sized(const char* path, cf_sizing mode, size_t cap,
     (void)cf_builder_writable(b, "user");
     return cf_builder_create(b, err);
 }
+
+#if CF_WITH_INI
+static cf_config* build_tiny_ini(const char* path, cf_error* err) {
+    cf_builder*       b = cf_build(NULL);
+    cf_sizing_options o;
+
+    cf_sizing_options_init(&o);
+    o.mode = CF_SIZING_SEMI;
+    o.cap  = 3;
+    check(cf_builder_sizing(b, &o), "set a three-byte text cap");
+    check(cf_builder_int(b, "p", 80, 1, 65535, 0), "define a short key");
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path),
+          "add the INI overrides source");
+    check(cf_builder_writable(b, "user"), "grant writing");
+    return cf_builder_create(b, err);
+}
+
+static void test_writeback_encoded_cap(void) {
+    static const char path[]   = "cf_ov_wire_cap.ini";
+    static const char before[] = "p=80\n";
+    cf_error          err      = CF_ERROR_INIT;
+    cf_write_item     edit;
+    cf_config*        c;
+
+    put(path, before);
+    c = build_tiny_ini(path, &err);
+    check(c != NULL, "build with a short encoded integer");
+    if (c != NULL) {
+        set_int(&edit, "p", 1234);
+        check(!cf_write(c, "user", &edit, 1, "t", &err),
+              "a typed value too long on the wire cannot be saved");
+        has(err.message, "sizing cap", "the reader's sizing error is returned");
+        check(!cf_write(c, "user", &edit, 1, "t", NULL),
+              "the same write fails without diagnostics");
+        check_text(slurp(path), before, "no write replaces the original");
+        set_int(&edit, "p", 123);
+        check(cf_write(c, "user", &edit, 1, "t", &err), "save at the exact wire cap");
+        cf_config_free(c);
+        c = build_tiny_ini(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 123,
+              "the at-limit integer reloads");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
 
 static void test_write_sizing(void) {
     static const char path[]   = "cf_ov_sizing.json";
@@ -787,11 +887,15 @@ int main(void) {
     test_writeback_types_and_shapes();
 #if CF_WITH_YAML
     test_writeback_yaml_plain();
+    test_writeback_yaml_units();
     test_writeback_yaml_plain_refusal();
 #endif
     test_empty_tables();
 #if !CF_FIXED_LIMITS
     test_write_sizing();
+#if CF_WITH_INI
+    test_writeback_encoded_cap();
+#endif
 #endif
     test_derived_list();
     test_references();

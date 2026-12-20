@@ -359,24 +359,25 @@
 - cfi_source_overrides_format 617-627
 - overrides_codec 634-641
 - overrides_literal 645-670
-- overrides_once 675-804
-- overrides_apply 809-845
-- overrides_write 849-853
-- cfi_overrides_write 855-865
-- cfi_source_is_overrides_write 867-870
-- cfi_overrides_write 874-886
-- cfi_source_is_overrides_write 888-891
-- cf_source_file 895-917
-- cf_source_file_codec 919-930
-- cf_source_document 932-946
-- cf_source_env_document 948-961
-- cf_source_file_codecs 965-973
-- cf_source_file_format 975-982
-- cf_source_file_defs 987-991
-- cfi_source_file_include 993-1005
-- cf_source_file_state_size 1007-1009
-- cf_source_file_error 1011-1015
-- cf_source_file_encoding 1017-1021
+- overrides_readback 678-692
+- overrides_once 694-824
+- overrides_apply 829-865
+- overrides_write 869-873
+- cfi_overrides_write 875-885
+- cfi_source_is_overrides_write 887-890
+- cfi_overrides_write 894-906
+- cfi_source_is_overrides_write 908-911
+- cf_source_file 915-937
+- cf_source_file_codec 939-950
+- cf_source_document 952-966
+- cf_source_env_document 968-981
+- cf_source_file_codecs 985-993
+- cf_source_file_format 995-1002
+- cf_source_file_defs 1007-1011
+- cfi_source_file_include 1013-1025
+- cf_source_file_state_size 1027-1029
+- cf_source_file_error 1031-1035
+- cf_source_file_encoding 1037-1041
 `lib/config/src/bridge/flatten.c`
 - fl_fit 36-66
 - fl_name_valid 70-80
@@ -1741,7 +1742,7 @@
 - struct cf_codec 286-310
 - #define CF_ENCODER_STATE_MAX 316
 - struct cf_encoder_head 324-326
-- #define CFI_ENCODE_PLAIN_YAML 329
+- #define CFI_ENCODE_YAML_WRITEBACK 329
 - typedef cfi_compose_leaf_fn 372
 - struct cf_tlv_tag 482-498
 - struct cf_tlv_layout 503-516
@@ -2187,9 +2188,9 @@
 - yaml_enc_table 1521-1523
 - yaml_enc_array 1525-1527
 - yaml_write_plain 1532-1552
-- yaml_enc_scalar 1554-1591
-- yaml_enc_end 1593-1613
-- yaml_encoder 1615-1630
+- yaml_enc_scalar 1554-1598
+- yaml_enc_end 1600-1620
+- yaml_encoder 1622-1637
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61
