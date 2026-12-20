@@ -623,6 +623,66 @@ static void test_writeback_yaml_plain(void) {
 }
 #endif
 
+static void test_writeback_dotted_member_refusal(void) {
+    static const struct {
+        const char* path;
+        const char* doc;
+    } cases[] = {
+        {"cf_ov_dotted.json", "{\"keep.name\":\"a\",\"p\":1}\n"},
+        {"cf_ov_dotted.json", "{\"keep.u\\u002en\":{},\"p\":1}\n"},
+        {"cf_ov_dotted.json", "{\"keep\":[{\"name.part\":[1]}],\"p\":1}\n"},
+#if CF_WITH_YAML
+        {"cf_ov_dotted.yaml", "keep.name: one\np: 1\n"},
+#endif
+#if CF_WITH_TOML
+        {"cf_ov_dotted.toml", "'keep.name' = 'one'\np = 1\n"},
+#endif
+    };
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item edit;
+    size_t        i;
+
+    set_int(&edit, "p", 2);
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        cf_config* c;
+        put(cases[i].path, cases[i].doc);
+        c = build(cases[i].path, CF_TRUE, &err);
+        check(c != NULL, "ordinary read still accepts a literal dotted member");
+        if (c != NULL) {
+            check(!cf_write(c, "user", &edit, 1, "t", &err) &&
+                      err.code == CF_E_CAPABILITY,
+                  "unsupported literal dotted member refuses writeback");
+            has(err.message, "literal dot", "the refusal names the ambiguity");
+            check(!cf_write(c, "user", &edit, 1, "t", NULL),
+                  "literal dotted member refuses even without an error buffer");
+            check_text(slurp(cases[i].path), cases[i].doc,
+                       "writeback does not change the original bytes");
+            cf_config_free(c);
+        }
+        cf_error_clear(&err);
+        (void)remove(cases[i].path);
+    }
+#if CF_WITH_TOML
+    {
+        static const char path[] = "cf_ov_real_dotted.toml";
+        cf_config*        c;
+
+        put(path, "p = 1\nkeep.name = 'one'\n");
+        c = build(path, CF_TRUE, &err);
+        check(c != NULL && cf_write(c, "user", &edit, 1, "t", &err),
+              "a true TOML dotted path can still be saved");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 &&
+                  strcmp(cf_get_text(c, "keep.name", ""), "one") == 0,
+              "the true dotted path survives the writeback");
+        cf_config_free(c);
+        cf_error_clear(&err);
+        (void)remove(path);
+    }
+#endif
+}
+
 static void test_empty_tables(void) {
     static const char        path[] = "cf_ov_empty_tables.json";
     static const char* const docs[] = {"{\"server\":{\"port\":9000},\"metadata\":{}}\n",
@@ -937,6 +997,7 @@ int main(void) {
     test_writeback_yaml_units();
     test_writeback_yaml_plain_refusal();
 #endif
+    test_writeback_dotted_member_refusal();
     test_empty_tables();
 #if !CF_FIXED_LIMITS
     test_write_sizing();

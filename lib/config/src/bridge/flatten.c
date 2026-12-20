@@ -794,38 +794,65 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
 
 #if CF_WITH_EMIT
 
-/* For writeback only: a table's index is otherwise unused. Mark a
-   parent when a child starts; an empty nested table cannot be represented
-   in the flat key space, whereas a root table or an empty array can. */
-static void fl_override_child(cf_flatten* f) {
-    if (f->depth >= 0 && !f->stack[f->depth].is_array) {
-        f->stack[f->depth].index = 1;
+/* A table frame never uses index to count array elements. Its bits
+   record writeback-only state; the mode and dotted failure stay on the
+   root table, even when a named child is several levels down. */
+enum {
+    FL_OVERRIDE_HAS_CHILD = 1u,
+    FL_OVERRIDE_EMPTY     = 2u,
+    FL_OVERRIDE_SEGMENTS  = 4u,
+    FL_OVERRIDE_DOTTED    = 8u
+};
+
+static cf_bool fl_override_child(cf_flatten* f, const char* name, size_t n) {
+    if (f->depth >= 0) {
+        if ((f->stack[0].index & FL_OVERRIDE_SEGMENTS) != 0 && name != NULL &&
+            memchr(name, '.', n) != NULL) {
+            f->stack[0].index |= FL_OVERRIDE_DOTTED;
+            return CF_FALSE;
+        }
+        if (!f->stack[f->depth].is_array) {
+            f->stack[f->depth].index |= FL_OVERRIDE_HAS_CHILD;
+        }
     }
+    return CF_TRUE;
 }
 
 static cf_bool fl_override_table(void* ctx, const char* name, size_t n) {
-    fl_override_child((cf_flatten*)ctx);
-    return fl_begin_table(ctx, name, n);
+    return fl_override_child((cf_flatten*)ctx, name, n) && fl_begin_table(ctx, name, n);
+}
+
+/* A hierarchical codec sends a true dotted path as separate events.
+   A dot within one event is literal and cannot survive the flat keys. */
+static cf_bool fl_override_segment_table(void* ctx, const char* name, size_t n) {
+    cf_flatten*   f    = (cf_flatten*)ctx;
+    const cf_bool root = f->depth < 0 ? CF_TRUE : CF_FALSE;
+
+    if (!fl_override_table(ctx, name, n)) {
+        return CF_FALSE;
+    }
+    if (root) {
+        f->stack[0].index |= FL_OVERRIDE_SEGMENTS;
+    }
+    return CF_TRUE;
 }
 
 static cf_bool fl_override_array(void* ctx, const char* name, size_t n) {
-    fl_override_child((cf_flatten*)ctx);
-    return fl_begin_array(ctx, name, n);
+    return fl_override_child((cf_flatten*)ctx, name, n) && fl_begin_array(ctx, name, n);
 }
 
 static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
                                   const cf_value* v, cf_bool textual,
                                   const cf_loc* at) {
-    fl_override_child((cf_flatten*)ctx);
-    return fl_scalar(ctx, name, n, v, textual, at);
+    return fl_override_child((cf_flatten*)ctx, name, n) &&
+           fl_scalar(ctx, name, n, v, textual, at);
 }
 
 static cf_bool fl_override_end(void* ctx) {
     cf_flatten* f = (cf_flatten*)ctx;
 
     if (f->depth > 0 && !f->stack[f->depth].is_array && f->stack[f->depth].index == 0) {
-        /* The decoder will report a sink refusal; retain its cause. */
-        f->stack[f->depth].index = 2;
+        f->stack[f->depth].index = FL_OVERRIDE_EMPTY;
         return CF_FALSE;
     }
     return fl_close(ctx, CF_TRUE);
@@ -836,13 +863,20 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
                                      cf_error* err) {
     cf_bool ok;
 
-    f->sink.begin_table = fl_override_table;
+    f->sink.begin_table = codec != NULL && (codec->caps & CF_CODEC_ARRAYS) != 0
+                              ? fl_override_segment_table
+                              : fl_override_table;
     f->sink.begin_array = fl_override_array;
     f->sink.scalar      = fl_override_scalar;
     f->sink.end         = fl_override_end;
     ok                  = cf_flatten_decode(f, codec, blob, path, err);
+    if (!ok && (f->stack[0].index & FL_OVERRIDE_DOTTED) != 0) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s': cannot write back a literal dot in a member name",
+                            path);
+    }
     if (!ok && f->depth > 0 && !f->stack[f->depth].is_array &&
-        f->stack[f->depth].index == 2) {
+        f->stack[f->depth].index == FL_OVERRIDE_EMPTY) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "'%s': cannot write back an empty nested table", path);
     }

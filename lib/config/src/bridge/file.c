@@ -697,10 +697,11 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
                 if (len == 0 || len >= sizeof spelling ||
                     !cf_unit_parse(d->unit, spelling, len, &parsed, NULL) ||
                     parsed != in->u.i) {
-                    return cf_error_set(err, CF_E_CAPABILITY, item->key, rd->name,
-                                        "the file format cannot preserve the unit "
-                                        "value for '%s'",
-                                        item->key);
+                    cf_error_set(err, CF_E_CAPABILITY, item->key, rd->name,
+                                 "the file format cannot preserve the unit "
+                                 "value for '%s'",
+                                 item->key);
+                    return CF_FALSE;
                 }
                 cf_value_text(&formatted, spelling, len);
                 in = &formatted;
@@ -708,14 +709,16 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
         }
     }
     if (!overrides_literal(ar, in, out)) {
-        return cf_error_set(err, CF_E_MEMORY, item->key, rd->name,
-                            "no room to encode '%s'", item->key);
+        cf_error_set(err, CF_E_MEMORY, item->key, rd->name, "no room to encode '%s'",
+                     item->key);
+        return CF_FALSE;
     }
     if (in == &formatted && out->u.t.p == spelling) {
         out->u.t.p = cf_arena_dup(ar, spelling, out->u.t.n);
         if (out->u.t.p == NULL) {
-            return cf_error_set(err, CF_E_MEMORY, item->key, rd->name,
-                                "no room to encode '%s'", item->key);
+            cf_error_set(err, CF_E_MEMORY, item->key, rd->name,
+                         "no room to encode '%s'", item->key);
+            return CF_FALSE;
         }
     }
     return CF_TRUE;
