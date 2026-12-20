@@ -466,6 +466,65 @@ static void test_writeback_types_and_shapes(void) {
     (void)remove(path);
 }
 
+#if CF_WITH_INI || CF_WITH_YAML
+static cf_config* build_unit_overrides(const char* path, const cf_unit* unit,
+                                       cf_error* err) {
+    cf_builder* b = cf_build(NULL);
+    cf_def      d;
+
+    cf_def_init(&d, CF_TYPE_INT, "timeout");
+    d.unit = unit;
+    check(cf_builder_define(b, &d), "define a duration requiring explicit units");
+    check(cf_builder_int(b, "p", 1, 0, 100, 0), "define an unrelated setting");
+    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path),
+          "add the unit overrides source");
+    check(cf_builder_writable(b, "user"), "grant writing");
+    return cf_builder_create(b, err);
+}
+
+#endif
+
+#if CF_WITH_INI
+static void test_writeback_ini_units(void) {
+    static const char path[]   = "cf_ov_units.ini";
+    static const char before[] = "timeout=12s\np=1\n";
+    cf_unit           unit     = *cf_unit_duration_get();
+    cf_error          err      = CF_ERROR_INIT;
+    cf_write_item     edit;
+    cf_config*        c;
+
+    unit.options.allow_bare = CF_FALSE;
+    put(path, before);
+    c = build_unit_overrides(path, &unit, &err);
+    check(c != NULL && cf_get_int(c, "timeout", 0) == 12000,
+          "INI duration with suffix loads under a strict definition");
+    if (c != NULL) {
+        set_int(&edit, "timeout", 9502);
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "write the typed duration in unit notation");
+        cf_config_free(c);
+        c = build_unit_overrides(path, &unit, &err);
+        check(c != NULL && cf_get_int(c, "timeout", 0) == 9502,
+              "INI round-trips the typed duration without changing its unit");
+        cf_config_free(c);
+    }
+
+    unit.format = NULL;
+    put(path, before);
+    c = build_unit_overrides(path, &unit, &err);
+    check(c != NULL, "a strict unit without a formatter can still be read");
+    if (c != NULL) {
+        set_int(&edit, "timeout", 9502);
+        check(!cf_write(c, "user", &edit, 1, "t", &err) && err.code == CF_E_CAPABILITY,
+              "a unit value that cannot be rendered is refused");
+        check_text(slurp(path), before, "the original INI remains byte-identical");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 #if CF_WITH_YAML
 static void test_writeback_yaml_plain_refusal(void) {
     static const char path[]   = "cf_ov_plain_refuse.yaml";
@@ -488,21 +547,6 @@ static void test_writeback_yaml_plain_refusal(void) {
     (void)remove(path);
 }
 
-static cf_config* build_yaml_units(const char* path, const cf_unit* unit,
-                                   cf_error* err) {
-    cf_builder* b = cf_build(NULL);
-    cf_def      d;
-
-    cf_def_init(&d, CF_TYPE_INT, "timeout");
-    d.unit = unit;
-    check(cf_builder_define(b, &d), "define a duration requiring explicit units");
-    check(cf_builder_int(b, "p", 1, 0, 100, 0), "define an unrelated setting");
-    check(cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path),
-          "add the YAML overrides source");
-    check(cf_builder_writable(b, "user"), "grant writing");
-    return cf_builder_create(b, err);
-}
-
 static void test_writeback_yaml_units(void) {
     static const char path[] = "cf_ov_units.yaml";
     cf_unit           unit   = *cf_unit_duration_get();
@@ -512,7 +556,7 @@ static void test_writeback_yaml_units(void) {
 
     unit.options.allow_bare = CF_FALSE;
     put(path, "timeout: !!int 12\np: 1\n");
-    c = build_yaml_units(path, &unit, &err);
+    c = build_unit_overrides(path, &unit, &err);
     check(c != NULL && cf_get_int(c, "timeout", 0) == 12,
           "an authored int tag denotes base units");
     if (c != NULL) {
@@ -522,7 +566,7 @@ static void test_writeback_yaml_units(void) {
         cf_config_free(c);
     }
     put(path, "timeout: 12s\np: 1\n");
-    c = build_yaml_units(path, &unit, &err);
+    c = build_unit_overrides(path, &unit, &err);
     check(c != NULL && cf_get_int(c, "timeout", 0) == 12000,
           "an untagged duration with a suffix remains valid");
     if (c != NULL) {
@@ -531,7 +575,7 @@ static void test_writeback_yaml_units(void) {
               "a typed edit can directly write a value in base units");
         has(slurp(path), "timeout: !!int 9502", "a typed edit writes an int tag");
         cf_config_free(c);
-        c = build_yaml_units(path, &unit, &err);
+        c = build_unit_overrides(path, &unit, &err);
         check(c != NULL && cf_get_int(c, "timeout", 0) == 9502,
               "the exact base-unit value reloads with the same contract");
         cf_config_free(c);
@@ -885,6 +929,9 @@ int main(void) {
     test_write_order();
     test_array_write_contract();
     test_writeback_types_and_shapes();
+#if CF_WITH_INI
+    test_writeback_ini_units();
+#endif
 #if CF_WITH_YAML
     test_writeback_yaml_plain();
     test_writeback_yaml_units();

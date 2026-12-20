@@ -24,6 +24,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
 
@@ -669,6 +670,57 @@ static cf_bool overrides_literal(cf_arena* ar, const cf_value* in, cf_value* out
     return CF_TRUE;
 }
 
+/* A text-only codec cannot carry the base-unit integer's type. When the
+   definition would not read the bare numeral back as the same value,
+   use its formatter and check the result against the same unit parser. */
+static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_arena* ar,
+                               const cf_write_item* item, cf_value* out,
+                               cf_error* err) {
+    const cf_value* in = &item->value;
+    cf_value        formatted;
+    char            spelling[CF_VALUE_TEXT_MAX];
+
+    /* YAML's ordinary reader is text-first, but its writeback encoder
+       represents typed integers with an explicit tag. */
+    if ((codec->caps & CF_CODEC_TYPED) == 0 && codec != cf_codec_by_name("yaml") &&
+        rd->ref != NULL && in->type == CF_TYPE_INT) {
+        const cf_def* d =
+            cf_defset_find((const cf_defset*)rd->ref, item->key, strlen(item->key));
+        if (d != NULL && d->unit != NULL) {
+            cf_i64 parsed;
+            size_t len = cf_value_to_text(in, spelling, sizeof spelling);
+
+            if (len == 0 || len >= sizeof spelling ||
+                !cf_unit_parse(d->unit, spelling, len, &parsed, NULL) ||
+                parsed != in->u.i) {
+                len = cf_unit_format(d->unit, in->u.i, spelling, sizeof spelling);
+                if (len == 0 || len >= sizeof spelling ||
+                    !cf_unit_parse(d->unit, spelling, len, &parsed, NULL) ||
+                    parsed != in->u.i) {
+                    return cf_error_set(err, CF_E_CAPABILITY, item->key, rd->name,
+                                        "the file format cannot preserve the unit "
+                                        "value for '%s'",
+                                        item->key);
+                }
+                cf_value_text(&formatted, spelling, len);
+                in = &formatted;
+            }
+        }
+    }
+    if (!overrides_literal(ar, in, out)) {
+        return cf_error_set(err, CF_E_MEMORY, item->key, rd->name,
+                            "no room to encode '%s'", item->key);
+    }
+    if (in == &formatted && out->u.t.p == spelling) {
+        out->u.t.p = cf_arena_dup(ar, spelling, out->u.t.n);
+        if (out->u.t.p == NULL) {
+            return cf_error_set(err, CF_E_MEMORY, item->key, rd->name,
+                                "no room to encode '%s'", item->key);
+        }
+    }
+    return CF_TRUE;
+}
+
 /* One attempt: the file read, the items applied, the document written if
    the file still holds what was read. 1 written, -1 the file changed, 0
    refused with `err` set. */
@@ -757,10 +809,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
             }
         }
         /* Added after what the file holds, at its rank: the later wins. */
-        if (!overrides_literal(ar, &items[i].value, &v)) {
+        if (!overrides_value(rd, codec, ar, &items[i], &v, err)) {
             cf_arena_free(ar);
-            cf_error_set(err, CF_E_MEMORY, items[i].key, rd->name,
-                         "no room to write '%s'", path);
             return 0;
         }
         /* Match the reader's budget, including the reference escapes
