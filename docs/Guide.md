@@ -1281,7 +1281,7 @@ a file has no place for it; a store keeps it (D-128).
 A writable source cannot use include, import or expression extensions; a
 whole-document rewrite cannot preserve their origin. Removing only part of
 an array is refused rather than reported as a successful write. CBOR
-semantic tags 0, 1 and 32 are readable as plain values but not written back:
+semantic tags 0, 1 and 32 and non-finite numbers can be read but not written back:
 the save is refused without changing the file. The self-described CBOR
 marker (55799) is not a value type and may be dropped on rewrite. A save
 does not collapse repeated assignments to an unrelated key: an earlier

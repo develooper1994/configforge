@@ -873,6 +873,66 @@ static void test_writeback_toml_native(void) {
 #endif
 
 #if CF_WITH_CBOR
+#if CF_WITH_REAL
+static void test_writeback_cbor_nonfinite(void) {
+    static const char path[] = "cf_ov_nonfinite.cbor";
+    /* {"p": 1, "t": <value>}; use all three float widths. */
+    static const unsigned char half[] = {0xa2, 0x61, 'p', 1, 0x61, 't', 0xf9, 0x7c, 0};
+    static const unsigned char single[]  = {0xa2, 0x61, 'p',  1, 0x61, 't',
+                                            0xfa, 0xff, 0x80, 0, 0};
+    static const unsigned char wide[]    = {0xa2, 0x61, 'p', 1, 0x61, 't', 0x81, 0xfb,
+                                            0x7f, 0xf8, 0,   0, 0,    0,   0,    1};
+    static const unsigned char control[] = {
+        0xa3, 0x61, 'p', 1, 0x61, 't', 0x63, 'i', 'n', 'f', 0x61, 'v', 0xf9, 0x3e, 0};
+    static const struct {
+        const unsigned char* bytes;
+        size_t               n;
+    } cases[] = {{half, sizeof half}, {single, sizeof single}, {wide, sizeof wide}};
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item edit;
+    cf_config*    c;
+    size_t        i;
+
+    set_int(&edit, "p", 2);
+    put_bytes(path, control, sizeof control);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "CBOR with literal inf text and a finite number reads");
+    if (c != NULL) {
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "literal inf text and finite floats permit a save");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 &&
+                  strcmp(cf_get_text(c, "t", ""), "inf") == 0 &&
+                  cf_get_real(c, "v", 0) == 1.5,
+              "positive control reloads both expected types");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        const char* after;
+        put_bytes(path, cases[i].bytes, cases[i].n);
+        c = build(path, CF_TRUE, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 1, "CBOR non-finite floats read");
+        if (c != NULL) {
+            check(!cf_write(c, "user", &edit, 1, "t", &err) &&
+                      err.code == CF_E_CAPABILITY,
+                  "saving cannot turn a non-finite CBOR number into text");
+            has(err.message, "non-finite CBOR number", "the loss is named");
+            check(!cf_write(c, "user", &edit, 1, "t", NULL),
+                  "refuse a lossy save without diagnostics too");
+            after = slurp(path);
+            check(memcmp(after, cases[i].bytes, cases[i].n) == 0,
+                  "refusal preserves the numeric wire encoding");
+            cf_config_free(c);
+        }
+        cf_error_clear(&err);
+    }
+    (void)remove(path);
+}
+#endif
+
 static void test_writeback_cbor_tags(void) {
     static const char path[] = "cf_ov_tags.cbor";
     /* {"p": 1}, with the optional self-described CBOR marker. */
@@ -1308,6 +1368,9 @@ int main(void) {
     test_override_encoding();
 #if CF_WITH_CBOR
     test_writeback_cbor_tags();
+#if CF_WITH_REAL
+    test_writeback_cbor_nonfinite();
+#endif
 #endif
     test_empty_tables();
 #if CF_WITH_TOML

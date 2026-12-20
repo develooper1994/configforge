@@ -365,6 +365,13 @@ static cf_bool cbor_float(cbor_scan* s, const cbor_head* h, size_t start,
     if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
         const char* t = "nan";
 
+        if (s->writeback) {
+            cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
+                         "%s, byte %zu: cannot write back a non-finite CBOR number",
+                         s->name, h->off);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h->off);
+            return CF_FALSE;
+        }
         if ((bits & (((cf_u64)1 << 52) - 1u)) == 0) {
             t = ((bits >> 63) != 0) ? "-inf" : "inf";
         }
