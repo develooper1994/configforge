@@ -418,42 +418,42 @@
 - enum fl_toml_route 696-701
 - flatten_toml_route 703-728
 - cfi_flatten_read 731-763
-- flatten_decode_to 765-794
-- cf_flatten_decode 796-799
-- struct fl_empty_table 803-807
-- struct fl_override 809-816
-- fl_override_child 818-832
-- fl_override_table 834-837
-- fl_override_array 839-842
-- fl_override_scalar 844-849
-- fl_override_text 851-853
-- fl_override_work 855-857
-- fl_override_end 859-890
-- override_check_tables 892-915
-- cfi_flatten_decode_overrides 917-949
-- all_digits 985-996
-- seg_len 999-1006
-- count_value 1013-1027
-- index_value 1033-1048
-- group_is_array 1077-1131
-- struct emit_ctx 1133-1137
-- included 1139-1147
-- override_array 1152-1168
-- emit_is_array 1170-1174
-- emit_textual 1176-1179
-- any_included 1184-1193
-- run_end 1197-1212
-- fl_key_fail 1224-1232
-- too_deep 1234-1237
-- emit_group 1251-1288
-- emit_table 1290-1363
-- emit_array 1368-1423
-- cf_doc_emit 1425-1427
-- doc_emit_where 1429-1450
-- cf_doc_emit_where 1452-1455
-- cfi_doc_emit_overrides 1457-1460
-- cf_doc_emit 1464-1466
-- cf_doc_emit_where 1468-1476
+- flatten_decode_to 765-803
+- cf_flatten_decode 805-808
+- struct fl_empty_table 812-816
+- struct fl_override 818-825
+- fl_override_child 827-841
+- fl_override_table 843-846
+- fl_override_array 848-851
+- fl_override_scalar 853-858
+- fl_override_text 860-862
+- fl_override_work 864-866
+- fl_override_end 868-899
+- override_check_tables 901-924
+- cfi_flatten_decode_overrides 926-958
+- all_digits 994-1005
+- seg_len 1008-1015
+- count_value 1022-1036
+- index_value 1042-1057
+- group_is_array 1086-1140
+- struct emit_ctx 1142-1146
+- included 1148-1156
+- override_array 1161-1177
+- emit_is_array 1179-1183
+- emit_textual 1185-1188
+- any_included 1193-1202
+- run_end 1206-1221
+- fl_key_fail 1233-1241
+- too_deep 1243-1246
+- emit_group 1260-1297
+- emit_table 1299-1372
+- emit_array 1377-1432
+- cf_doc_emit 1434-1436
+- doc_emit_where 1438-1459
+- cf_doc_emit_where 1461-1464
+- cfi_doc_emit_overrides 1466-1469
+- cf_doc_emit 1473-1475
+- cf_doc_emit_where 1477-1485
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -1749,20 +1749,20 @@
 - struct cf_doc_sink 146-179
 - typedef cfi_toml_observer 186
 - typedef cfi_toml_position_fn 187
-- struct cf_codec 286-310
-- #define CF_ENCODER_STATE_MAX 316
-- struct cf_encoder_head 324-326
-- #define CFI_ENCODE_TEXT_WRITEBACK 329
-- typedef cfi_compose_leaf_fn 372
-- struct cf_tlv_tag 482-498
-- struct cf_tlv_layout 503-516
-- #define CF_TLV_LAYOUT_INIT 518
-- #define cf_tlv_codec 537
-- struct cf_compose 541-550
-- #define CF_COMPOSE_INIT 552
-- #define cf_codec_compose 564
-- enum cf_detect_how 583-589
-- struct cf_detect 594-598
+- struct cf_codec 292-316
+- #define CF_ENCODER_STATE_MAX 322
+- struct cf_encoder_head 330-332
+- #define CFI_ENCODE_TEXT_WRITEBACK 335
+- typedef cfi_compose_leaf_fn 378
+- struct cf_tlv_tag 488-504
+- struct cf_tlv_layout 509-522
+- #define CF_TLV_LAYOUT_INIT 524
+- #define cf_tlv_codec 543
+- struct cf_compose 547-556
+- #define CF_COMPOSE_INIT 558
+- #define cf_codec_compose 570
+- enum cf_detect_how 589-595
+- struct cf_detect 600-604
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1795,47 +1795,49 @@
 - cf_sink_json_value 299-319
 - cf_loc_text 325-336
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 39-48
-- struct cbor_head 53-60
-- cbor_left 66-68
-- cbor_at 70-72
-- cbor_has_text 76-81
-- cbor_has_work 83-88
-- cbor_fail 91-96
-- cbor_kind 99-119
-- cbor_head_read 123-180
-- cbor_place 183-199
-- cbor_refused 202-210
-- cbor_emit 212-221
-- cbor_definite 225-241
-- cbor_chunks 247-276
-- cbor_string 281-329
-- cbor_text_value 331-344
-- cbor_float 350-375
-- cbor_enter 383-392
-- cbor_close 394-403
-- cbor_key 407-427
-- cbor_map 429-485
-- cbor_array 487-525
-- cbor_value 528-586
-- cbor_item 592-655
-- cbor_decode 657-707
-- struct cbor_enc 722-726
-- typedef cbor_enc_fits 729
-- cbor_put 732-741
-- cbor_put_head 745-759
-- cbor_put_text 762-778
-- cbor_put_int 780-786
-- typedef cbor_float_is_32 791
-- cbor_half 796-823
-- cbor_put_real 827-857
-- cbor_put_byte 861-863
-- cbor_enc_open 868-878
-- cbor_enc_table 880-882
-- cbor_enc_array 884-886
-- cbor_enc_scalar 888-922
-- cbor_enc_end 924-933
-- cbor_encoder 935-952
+- struct cbor_scan 39-49
+- struct cbor_head 54-61
+- cbor_left 67-69
+- cbor_at 71-73
+- cbor_has_text 77-82
+- cbor_has_work 84-89
+- cbor_fail 92-97
+- cbor_kind 100-120
+- cbor_head_read 124-181
+- cbor_place 184-200
+- cbor_refused 203-211
+- cbor_emit 213-222
+- cbor_definite 226-242
+- cbor_chunks 248-277
+- cbor_string 282-330
+- cbor_text_value 332-345
+- cbor_float 351-376
+- cbor_enter 384-393
+- cbor_close 395-404
+- cbor_key 408-428
+- cbor_map 430-486
+- cbor_array 488-526
+- cbor_value 529-587
+- cbor_item 593-663
+- cbor_decode_with 665-717
+- cbor_decode 719-721
+- cfi_cbor_decode_writeback 725-728
+- struct cbor_enc 741-745
+- typedef cbor_enc_fits 748
+- cbor_put 751-760
+- cbor_put_head 764-778
+- cbor_put_text 781-797
+- cbor_put_int 799-805
+- typedef cbor_float_is_32 810
+- cbor_half 815-842
+- cbor_put_real 846-876
+- cbor_put_byte 880-882
+- cbor_enc_open 887-897
+- cbor_enc_table 899-901
+- cbor_enc_array 903-905
+- cbor_enc_scalar 907-941
+- cbor_enc_end 943-952
+- cbor_encoder 954-971
 `lib/serialize/src/codec.c`
 - cf_codec_count 66-72
 - cf_codec_at 74-76

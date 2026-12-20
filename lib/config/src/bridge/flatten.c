@@ -764,13 +764,22 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
 
 static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
                                  const cf_blob* blob, const cf_doc_sink* sink,
-                                 const char* path, cf_error* err) {
+                                 const char* path, cf_bool writeback, cf_error* err) {
     cf_bool ok;
 
     if (f->budget == 0) {
         cf_flatten_budget(f, cf_decode_budget(blob->n));
     }
-    ok = cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
+#if CF_WITH_CBOR && CF_WITH_EMIT
+    if (writeback && codec != NULL && codec == cf_codec_by_name("cbor")) {
+        ok = cfi_cbor_decode_writeback(blob, sink, err);
+    } else
+#else
+    (void)writeback;
+#endif
+    {
+        ok = cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
+    }
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,
@@ -795,7 +804,7 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
 
 cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
                           const char* path, cf_error* err) {
-    return flatten_decode_to(f, codec, blob, cf_flatten_sink(f), path, err);
+    return flatten_decode_to(f, codec, blob, cf_flatten_sink(f), path, CF_FALSE, err);
 }
 
 #if CF_WITH_EMIT
@@ -932,7 +941,7 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
     sink.end          = fl_override_end;
     sink.reserve_text = fl_override_text;
     sink.reserve_work = fl_override_work;
-    ok                = flatten_decode_to(f, codec, blob, &sink, path, err);
+    ok                = flatten_decode_to(f, codec, blob, &sink, path, CF_TRUE, err);
     if (ok && o.empty != NULL) {
         ok = override_check_tables(&o, path, err);
     }

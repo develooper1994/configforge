@@ -44,6 +44,7 @@ typedef struct cbor_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth;
+    cf_bool              writeback;
     char                 where[CF_PATH_MAX + 32];
 } cbor_scan;
 
@@ -623,6 +624,13 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
             cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
             return CF_FALSE;
         }
+        if (s->writeback) {
+            cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
+                         "%s, byte %zu: cannot write back CBOR semantic tag %U",
+                         s->name, h.off, h.arg);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
+            return CF_FALSE;
+        }
         tagged = CF_TRUE;
         tag    = h.arg;
     }
@@ -654,17 +662,19 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     return cbor_value(s, &h, start, name, nlen);
 }
 
-static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
+                                cf_bool writeback, cf_error* err) {
     cbor_scan s;
     cbor_head h;
 
-    s.base  = (const unsigned char*)in->p;
-    s.p     = s.base;
-    s.end   = s.base + ((in->p != NULL) ? in->n : 0);
-    s.name  = (in->name != NULL) ? in->name : "<cbor>";
-    s.out   = out;
-    s.err   = err;
-    s.depth = 0;
+    s.base      = (const unsigned char*)in->p;
+    s.p         = s.base;
+    s.end       = s.base + ((in->p != NULL) ? in->n : 0);
+    s.name      = (in->name != NULL) ? in->name : "<cbor>";
+    s.out       = out;
+    s.err       = err;
+    s.depth     = 0;
+    s.writeback = writeback;
 
     if (s.p == s.end) {
         cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: the document is empty",
@@ -706,7 +716,16 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     return CF_TRUE;
 }
 
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_with(in, out, CF_FALSE, err);
+}
+
 #if CF_WITH_EMIT
+
+cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err) {
+    return cbor_decode_with(in, out, CF_TRUE, err);
+}
 
 /* ================================================================== *
  * Writing

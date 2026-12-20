@@ -739,6 +739,65 @@ static void test_writeback_toml_native(void) {
 }
 #endif
 
+#if CF_WITH_CBOR
+static void test_writeback_cbor_tags(void) {
+    static const char path[] = "cf_ov_tags.cbor";
+    /* {"p": 1}, with the optional self-described CBOR marker. */
+    static const char plain[] = "\xd9\xd9\xf7\xa1\x61p\x01";
+    /* {"p": 1, "t": <tag>}; include a tag inside an array. */
+    static const char date[]  = "\xa2\x61p\x01\x61t\xc0\x74"
+                                "2026-12-20T08:00:00Z";
+    static const char epoch[] = "\xa2\x61p\x01\x61t\x81\xc1\x18\x7b";
+    static const char uri[]   = "\xa2\x61p\x01\x61t\xd8\x20\x69"
+                                "https://x";
+    static const struct {
+        const char* bytes;
+        size_t      n;
+    } fixtures[] = {
+        {date, sizeof date - 1}, {epoch, sizeof epoch - 1}, {uri, sizeof uri - 1}};
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item edit;
+    cf_config*    c;
+    size_t        i;
+
+    set_int(&edit, "p", 2);
+    put_bytes(path, plain, sizeof plain - 1);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "self-described untagged CBOR opens for writing");
+    if (c != NULL) {
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "the self-described marker does not stop a write");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2,
+              "untagged CBOR still saves its new value");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+
+    for (i = 0; i < sizeof fixtures / sizeof fixtures[0]; ++i) {
+        put_bytes(path, fixtures[i].bytes, fixtures[i].n);
+        c = build(path, CF_TRUE, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 1, "CBOR semantic tags still read");
+        if (c != NULL) {
+            check(!cf_write(c, "user", &edit, 1, "t", &err) &&
+                      err.code == CF_E_CAPABILITY,
+                  "saving cannot silently strip a CBOR tag");
+            has(err.message, "cannot write back CBOR semantic tag",
+                "the refusal identifies the unsupported tag");
+            check_text(slurp(path), fixtures[i].bytes, "tagged CBOR file is unchanged");
+            check(!cf_write(c, "user", &edit, 1, "t", NULL),
+                  "write is also refused without a diagnostic");
+            check_text(slurp(path), fixtures[i].bytes,
+                       "tagged CBOR file is still unchanged");
+            cf_config_free(c);
+        }
+        cf_error_clear(&err);
+    }
+    (void)remove(path);
+}
+#endif
+
 static void test_override_encoding(void) {
     static const char          path[]  = "cf_ov_encoding.json";
     static const char          doc[]   = "{\"server\":{\"port\":9876}}\n";
@@ -1109,6 +1168,9 @@ int main(void) {
 #endif
     test_writeback_dotted_member_refusal();
     test_override_encoding();
+#if CF_WITH_CBOR
+    test_writeback_cbor_tags();
+#endif
     test_empty_tables();
 #if CF_WITH_TOML
     test_writeback_toml_native();
