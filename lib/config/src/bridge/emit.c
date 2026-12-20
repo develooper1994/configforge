@@ -472,13 +472,13 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
     (void)codec;
     (void)drop;
     (void)ndrop;
-    if (buf != NULL && cap > 0) {
+    if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
-    cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                 "writing a document needs CF_WITH_EMIT, and this build was "
-                 "compiled without it");
-    return 0;
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                       "writing a document needs CF_WITH_EMIT, and this build was "
+                       "compiled without it");
+    return 0u;
 }
 
 #endif /* CF_WITH_EMIT */

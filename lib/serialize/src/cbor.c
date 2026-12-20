@@ -623,18 +623,20 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h.off);
             return CF_FALSE;
         }
-        if (h.arg != 0 && h.arg != 1u && h.arg != 32u) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag %U, which this reader does not read: "
-                         "it reads tags 0, 1, 32 and 55799",
-                         s->name, h.off, h.arg);
-            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
-            return CF_FALSE;
-        }
-        if (s->writeback) {
-            cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
-                         "%s, byte %zu: cannot write back CBOR semantic tag %U",
-                         s->name, h.off, h.arg);
+        if ((s->writeback != CF_FALSE) ||
+            ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u))) {
+            if ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u)) {
+                (void)cf_error_set(
+                    s->err, CF_E_SOURCE, NULL, s->name,
+                    "%s, byte %zu: tag %U, which this reader does not read: "
+                    "it reads tags 0, 1, 32 and 55799",
+                    s->name, h.off, h.arg);
+            } else {
+                (void)cf_error_set(
+                    s->err, CF_E_CAPABILITY, NULL, s->name,
+                    "%s, byte %zu: cannot write back CBOR semantic tag %U", s->name,
+                    h.off, h.arg);
+            }
             cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
             return CF_FALSE;
         }

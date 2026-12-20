@@ -255,14 +255,14 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
         }
         /* A text element cut out of a YAML scalar is not itself a YAML
            plain token. In particular, "null" and "true" stay strings. */
-        if (yaml_writeback && d->type == CF_TYPE_TEXT) {
+        if (yaml_writeback && (d->type == CF_TYPE_TEXT)) {
             cf_value part;
 
-            cf_value_text(&part, p + start, i - start);
+            cf_value_text(&part, &p[start], i - start);
             added = cf_ks_add_authored(f->ks, f->path, base + klen, f->rank, &part,
                                        at_text);
         } else {
-            added = cf_ks_add_text(f->ks, f->path, base + klen, f->rank, p + start,
+            added = cf_ks_add_text(f->ks, f->path, base + klen, f->rank, &p[start],
                                    i - start, at_text);
         }
         if (!added) {
@@ -286,8 +286,8 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
         return CF_FALSE;
     }
     if (!(yaml_writeback
-              ? cfi_ks_add_array_count(f->ks, f->path, base + 6, f->rank, &total)
-              : cf_ks_add(f->ks, f->path, base + 6, f->rank, &total, NULL))) {
+              ? cfi_ks_add_array_count(f->ks, f->path, base + 6u, f->rank, &total)
+              : cf_ks_add(f->ks, f->path, base + 6u, f->rank, &total, NULL))) {
         f->failed = CF_TRUE;
     }
     f->path[base] = '\0';
@@ -391,9 +391,9 @@ static cf_bool fl_close(void* ctx, cf_bool writeback) {
                 return CF_FALSE;
             }
             if (!(writeback
-                      ? cfi_ks_add_array_count(f->ks, f->path, plen + 6, f->rank,
+                      ? cfi_ks_add_array_count(f->ks, f->path, plen + 6u, f->rank,
                                                &count)
-                      : cf_ks_add(f->ks, f->path, plen + 6, f->rank, &count, NULL))) {
+                      : cf_ks_add(f->ks, f->path, plen + 6u, f->rank, &count, NULL))) {
                 f->failed = CF_TRUE;
             }
             f->path[plen] = '\0';

@@ -97,23 +97,23 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                                 const cf_codec* codec, const cf_blob* blob,
                                 const char* path, cfi_include_opts* io,
                                 cf_bool writeback, cf_error* err) {
-    cf_flatten   fl;
+    cf_flatten   flat;
     cfi_include* inc = NULL;
     cf_bool      ok;
 
     cfi_ks_expect_lines(ks, blob->p, blob->n); /* sizes the key space once; a guess */
-    if (!cf_flatten_init(&fl, ks, s->rank)) {
+    if (!cf_flatten_init(&flat, ks, s->rank)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "cannot start reading '%s'",
                             path);
     }
     if ((codec->caps & CF_CODEC_TYPED) == 0 && s->ref != NULL) {
-        cf_flatten_lists(&fl, (const cf_defset*)s->ref); /* the definitions decide */
+        cf_flatten_lists(&flat, (const cf_defset*)s->ref); /* the definitions decide */
     }
     if (io != NULL) {
         io->files  = NULL;
         io->nfiles = 0;
         if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
-            inc = cfi_include_open(cf_ks_arena(ks), &fl, path, io);
+            inc = cfi_include_open(cf_ks_arena(ks), &flat, path, io);
             if (inc == NULL) {
                 return cf_error_set(err, CF_E_MEMORY, NULL, path,
                                     "no room to read '%s'", path);
@@ -121,22 +121,26 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
         }
     }
 #if CF_WITH_EMIT
-    ok = writeback ? cfi_flatten_decode_overrides(&fl, codec, blob, path, err)
-                   : cf_flatten_decode(&fl, codec, blob, path, err);
+    if (writeback != CF_FALSE) {
+        ok = cfi_flatten_decode_overrides(&flat, codec, blob, path, err);
+    } else {
+        ok = cf_flatten_decode(&flat, codec, blob, path, err);
+    }
 #else
     (void)writeback;
-    ok = cf_flatten_decode(&fl, codec, blob, path, err);
+    ok = cf_flatten_decode(&flat, codec, blob, path, err);
 #endif
     if (inc != NULL) {
         /* A budget or a key refused by the key space says so itself, naming
            this document; every other refusal is the include's own. */
         cfi_include_done(inc, ok,
-                         (fl.over_budget || fl.over_key || fl.over_text) ? NULL : err);
+                         (flat.over_budget || flat.over_key || flat.over_text) ? NULL
+                                                                               : err);
     }
     if (!ok) {
         return CF_FALSE;
     }
-    if (fl.failed || fl.overflow) {
+    if (flat.failed || flat.overflow) {
         cf_error_set(err, CF_E_KEY, NULL, path,
                      "'%s' contains a key this build cannot hold", path);
         cf_error_place(err, CF_REASON_TOO_LONG, 0, 0);
@@ -323,16 +327,20 @@ static cf_bool overrides_utf8(const cf_codec* codec, const cf_blob* raw,
                               cf_error* err) {
     unsigned enc;
     size_t   skip;
+    cf_bool  ok = file_declares(codec);
 
-    if (file_declares(codec) ||
-        (file_mark(raw, &enc, &skip) && enc == CF_ENCODING_UTF8)) {
-        return CF_TRUE;
+    if (ok == CF_FALSE) {
+        ok = (file_mark(raw, &enc, &skip) && (enc == CF_ENCODING_UTF8)) ? CF_TRUE
+                                                                        : CF_FALSE;
     }
-    cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
-                 "'%s': a writable text override requires UTF-8; convert the file",
-                 raw->name);
-    cf_error_place(err, CF_REASON_ENCODING, 0, 0);
-    return CF_FALSE;
+    if (ok == CF_FALSE) {
+        (void)cf_error_set(
+            err, CF_E_CAPABILITY, NULL, raw->name,
+            "'%s': a writable text override requires UTF-8; convert the file",
+            raw->name);
+        cf_error_place(err, CF_REASON_ENCODING, 0, 0);
+    }
+    return ok;
 }
 
 cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* in,
@@ -627,32 +635,32 @@ static const cf_source_vtable cf_overrides_vt = {
 
 /* The state of a file or a document source, or NULL for any other. */
 static file_state* file_state_of(const cf_source* s) {
-    if (s == NULL || s->ext == NULL ||
-        (s->vt != &cf_file_vt && s->vt != &cf_document_vt &&
-         s->vt != &cf_overrides_vt)) {
+    if ((s == NULL) || (s->ext == NULL) ||
+        ((s->vt != &cf_file_vt) && (s->vt != &cf_document_vt) &&
+         (s->vt != &cf_overrides_vt))) {
         return NULL;
     }
     return (file_state*)s->ext;
 }
 
 cf_bool cf_source_file_overrides(cf_source* s) {
-    if (s == NULL || s->vt != &cf_file_vt) {
-        return CF_FALSE;
+    cf_bool ok = ((s != NULL) && (s->vt == &cf_file_vt)) ? CF_TRUE : CF_FALSE;
+
+    if (ok != CF_FALSE) {
+        s->vt = &cf_overrides_vt;
     }
-    s->vt = &cf_overrides_vt;
-    return CF_TRUE;
+    return ok;
 }
 
 cf_bool cfi_source_overrides_format(const cf_source* s, const char** format) {
     const file_state* st = file_state_of(s);
 
-    if (st == NULL || s->vt != &cf_overrides_vt) {
-        return CF_FALSE;
-    }
-    if (format != NULL) {
+    cf_bool ok = ((st != NULL) && (s->vt == &cf_overrides_vt)) ? CF_TRUE : CF_FALSE;
+
+    if ((ok != CF_FALSE) && (format != NULL)) {
         *format = st->format;
     }
-    return CF_TRUE;
+    return ok;
 }
 
 #if CF_WITH_EMIT
@@ -806,8 +814,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
                           const cf_keyspace* policy, const cf_write_item* items,
                           size_t count, void (*between)(void* user), void* user,
                           cf_error* err) {
-    const cf_allocator* al = cf_default_allocator();
-    cf_arena*           ar = cf_arena_new(al, 0);
+    const cf_allocator* alloc = cf_default_allocator();
+    cf_arena*           ar    = cf_arena_new(alloc, 0);
     cf_keyspace*        ks;
     const char**        drop;
     size_t              ndrop = 0;
@@ -1015,7 +1023,7 @@ cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
     (void)items;
     (void)count;
     (void)meta;
-    (void)between;
+    (void)sizeof between;
     (void)user;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                         "an overrides file needs CF_WITH_EMIT");
