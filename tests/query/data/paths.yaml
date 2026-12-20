@@ -1,0 +1,11 @@
+# Keys that look like structure, beside the structure they look like.
+a.b: 1
+a:
+  b: 2
+"items[0]": 3
+items:
+  - 4
+  - x: 5
+say "hi": 6
+empty: {}
+none: []

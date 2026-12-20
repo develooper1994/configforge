@@ -58,13 +58,14 @@ the program's exit code.
 | `configforge-diff` | Compares two documents by value. | [below](#configforge-diff) |
 | `configforge-doctor` | Reads provenance reports: `explain`, `dump`, `lint`, `diff`, `history`, `blame`, `import-*`. | [Doctor](Doctor.md) |
 | `configforge-codec` | The serialization library's own program: `formats`, `detect`, `check`, `dump`, `textconv`, `convert`, `format` and `recode`, on documents and never on a configuration. | [below](#configforge-codec) |
+| `configforge-query` | One read-only SQL statement over documents and SQLite tables; built only with `CF_WITH_SQLITE`. | [below](#configforge-query) |
 | `configforge-gen` | The contract's own program: `configforge gen --schema` writes a JSON Schema contract as C, `configforge gen check` holds files to it, `configforge gen schema --from` drafts one from a sample file, `configforge gen hover` writes it again with a report's origins in its hover text. | [below](#configforge-gen) |
 
 ## configforge diff
 
 ```text
 configforge diff [--as-left FORMAT] [--as-right FORMAT] [--schema SCHEMA] [--] LEFT RIGHT
-configforge diff --all [--as FORMAT] [--] FILE...
+configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] FILE...
 ```
 
 Compare two files containing nested mappings of scalars and arrays. Arrays
@@ -148,7 +149,8 @@ failed and leaves stdout empty. Use `configforge diff --help` for usage.
 
 `configforge diff --all FILE...` takes 2 to 1024 files of any formats (`--all`
 is the first option; `--as FORMAT`, once, names one format for every file;
-`--as-left`, `--as-right` and `--schema` are usage errors with it). Values are
+`--schema SCHEMA`, once, a contract; `--as-left` and `--as-right` are usage
+errors with it). Values are
 compared as `diff` compares two. For each path the files do not all agree on,
 one line `drift`, a tab, the path as above, then one tab-separated field a
 group of agreeing files, smallest group first (ties by the group's first
@@ -159,6 +161,22 @@ prints nothing, and no value or file name is printed (D-117):
 ```text
 drift	$["log"]["level"]	3	1,2,4,5
 drift	$["feature"]["flag"]	-5	1,2,3,4
+```
+
+With `--schema` the contract is read first (a refusal prints `diff: schema
+refused: <message>` and exits 2 before any file is read), values agree as
+the definition compares them (`60s` and `1m` on a key with a unit), and a
+line may end with two more fields, in this order: `out-of-range=` and the
+positions of the files whose value fails the range, allowed-value or length
+check (a missing key is never listed), and `secret` when the key is
+sensitive. A group field starts with a digit or `-`, a flag field with a
+letter. An agreed key produces no drift, even if all its values are out of
+range. Use `gen check` for full validation, including types. Drift records
+on stdout contain no values, bounds or input filenames (D-247):
+
+```text
+drift	$["port"]	3	1,2,4,5	out-of-range=3
+drift	$["pin"]	1	2	3	4	5	out-of-range=2	secret
 ```
 
 Exit 0 means no path differs (empty output), 1 means one does, 2 means a
@@ -770,3 +788,66 @@ the library's version are not in it.
 input, and `tests/gen/golden_contract.json` the JSON of the test contract
 (`gen.external` holds the program to it byte for byte). No example in another
 language is written here, because it would not be tested.
+
+## configforge query
+
+One read-only SQL statement over documents read by ConfigForge's own
+readers and SQLite tables, with no JSON in between (D-246). Built only
+with `CF_WITH_SQLITE` (the `full` profile turns it on), from the sqlite3
+the library's build found; the library gains nothing from it.
+
+```text
+configforge query <sql-or-file> --source <entry>[,<entry>...] [--source ...]
+                  [--format table|json|csv]
+```
+
+The first argument is a file of SQL when a file of that name exists, and
+the statement itself otherwise. An entry is
+`[name=|schema.name=]<file>[#<selector>]`, a document read by the reader
+its name picks, or `[name=|schema.name=]sqlite:<db>/<table>`, a table of a
+database opened read-only. A document's table is named by its file's stem
+unless the entry names it; a database's by its table. `\,` is a comma
+inside an entry; an empty entry, and two entries with one name, are exit 2.
+
+A document is the table of its nodes, `(path, type, value, present)`, one
+row a node in document order: `path` is reversible (the root is empty, a
+key joined by `.`, a position as `[n]`, a key that is not a plain word
+quoted, so `"a.b"` is one key and `a.b` two), `type` is `table`, `array`,
+`string`, `int`, `real`, `bool`, `null` or `binary`, and `value` is the
+scalar in its own SQL type. A value YAML gives as plain text is typed as
+the library types it, so `0755` stays text; a run of digits without a
+leading zero that is past 64 bits is exit 2 naming its path. A view may hold
+the run's staging budget and is refused, naming the limit, when it would
+pass it or when staging passes the deadline.
+`#services` selects the table or array at that path whose members are
+tables: one row a member, its columns every member's scalar keys in order
+of first appearance, NULL where a member lacks one. A container in a
+scalar column or a record key containing NUL is refused, with its path.
+SQLite STRICT `ANY` columns keep their stored value types.
+
+The statement runs in an in-memory SQLite that may only read: `SELECT`,
+reading tables, and the functions `count`, `sum`, `min`, `max`, `avg`,
+`coalesce`, `length`, `lower`, `upper` and `abs`. Anything else
+(`ATTACH`, `PRAGMA`, a write, another function) is refused as `not
+allowed`, and a second statement after the first as `one statement only`.
+Trailing SQL comments and empty statements are accepted.
+The limits are finite: 16 MiB and 100,000 rows a source, 64 MiB staged in
+all and of SQLite's heap, 32 MiB of a reader's workspace, 10,000 rows and
+16 MiB of result, 10 seconds. The rows are printed once the statement has
+finished within them: `table` pads each column with a header line, `json`
+is an array of objects with each value in its JSON type, `csv` is RFC 4180
+(records end in CRLF). A BLOB is written losslessly as `{"$blob":"<hex>"}`
+in JSON and as `x'<hex>'` in table and CSV output. Exit 0 with rows or
+without; 2 for any error, which
+prints nothing on standard output.
+
+```text
+$ configforge query 'SELECT s.name, s.port AS configured_port, r.port AS registered_port
+    FROM docs.services AS s LEFT JOIN inventory.registrations AS r ON r.name = s.name
+    WHERE r.name IS NULL OR r.port IS NULL OR r.port <> s.port ORDER BY s.name;' \
+    --source 'docs.services=services.yaml#services,inventory.registrations=sqlite:inventory.db/registrations'
+name        configured_port  registered_port
+changed     443              444
+missing     443              NULL
+unreported  443              NULL
+```

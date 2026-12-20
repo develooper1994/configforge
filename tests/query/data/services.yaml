@@ -1,0 +1,10 @@
+# The pilot's configured services (Y-43, D-246): each port is 443.
+services:
+  - name: same
+    port: 443
+  - name: changed
+    port: 443
+  - name: missing
+    port: 443
+  - name: unreported
+    port: 443

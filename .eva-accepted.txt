@@ -53,11 +53,11 @@ lib/base/src/alloc.c cf_arena_free pointer_alignment
 lib/base/src/alloc.c cf_arena_free ptr_comparison
 lib/base/src/alloc.c cf_arena_free mem_access
 lib/base/src/alloc.c cf_arena_free function_pointer
-lib/base/src/alloc.c cf_arena_alloc initialization
-lib/base/src/alloc.c cf_arena_alloc pointer_alignment
-lib/base/src/alloc.c cf_arena_alloc ptr_comparison
-lib/base/src/alloc.c cf_arena_alloc mem_access
-lib/base/src/alloc.c cf_arena_alloc function_pointer
+lib/base/src/alloc.c arena_take initialization
+lib/base/src/alloc.c arena_take pointer_alignment
+lib/base/src/alloc.c arena_take ptr_comparison
+lib/base/src/alloc.c arena_take mem_access
+lib/base/src/alloc.c arena_take function_pointer
 lib/base/src/alloc.c cf_arena_used initialization
 lib/base/src/alloc.c cf_arena_capacity initialization
 lib/base/src/alloc.c cf_arena_is_fixed initialization

@@ -1,7 +1,9 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
 tool|arm|GNU 14.2.1|MinSizeRel|93cd5b6|2026-12-13
-base|default|202562
-off|CF_WITH_INI|3526
+# SHA-256 fingerprint (M-32): hosted b43f31d, 2026-12-19; see size-history/2.2.0-sha256.md.
+base|default|209302
+# INI only: hosted 43f2b82, 2026-12-17; see size-history/2.2.0-ini.md.
+off|CF_WITH_INI|3666
 off|CF_WITH_JSON|11688
 # TOML only: hosted 49a3542, 2026-12-15; see size-history/2.1.0-toml.md.
 off|CF_WITH_TOML|14308
@@ -16,4 +18,5 @@ off|CF_WITH_IMAGE|3176
 off|CF_WITH_REPORT|7628
 off|CF_WITH_REAL|5818
 all|parts|162335
-profile|minimal|169761
+# SHA-256 fingerprint (M-32): hosted b43f31d, 2026-12-19; see size-history/2.2.0-sha256.md.
+profile|minimal|175659

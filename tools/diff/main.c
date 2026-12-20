@@ -321,6 +321,23 @@ static int key_order(const entry* a, const entry* b) {
     return (a->depth > b->depth) - (a->depth < b->depth);
 }
 
+/* Equality does not need lexical ordering or prefix comparisons. */
+static cf_bool key_equal(const entry* a, const entry* b) {
+    size_t i;
+    if (a->depth != b->depth) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < a->depth; ++i) {
+        const seg* x = &a->path[i];
+        const seg* y = &b->path[i];
+        if (x->n != y->n || (x->p != y->p && (x->p == NULL || y->p == NULL ||
+                                              memcmp(x->p, y->p, x->n) != 0))) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
 static int entry_order(const void* pa, const void* pb) {
     const entry* a   = *(entry* const*)pa;
     const entry* b   = *(entry* const*)pb;
@@ -333,7 +350,7 @@ static int entry_order(const void* pa, const void* pb) {
 
 static size_t next_key(const side* s, size_t i) {
     const entry* first = s->ordered[i++];
-    while (i < s->count && key_order(first, s->ordered[i]) == 0) {
+    while (i < s->count && key_equal(first, s->ordered[i])) {
         ++i;
     }
     return i;
@@ -507,23 +524,24 @@ static cf_bool write_change(const char* kind, const entry* e, unsigned flags) {
 }
 
 static cf_bool value_equal(const cf_def* d, const cf_value* a, const cf_value* b) {
-    cf_value x = *a, y = *b;
-    unit_value(d, &x);
-    unit_value(d, &y);
-    return cf_value_equal(&x, &y);
+    if (d != NULL && d->unit != NULL && d->type == CF_TYPE_INT) {
+        cf_value x = *a, y = *b;
+        unit_value(d, &x);
+        unit_value(d, &y);
+        return cf_value_equal(&x, &y);
+    }
+    return cf_value_equal(a, b);
 }
 
-static cf_bool entry_equal(const cf_defset* ds, const entry* a, const entry* b) {
+static cf_bool entry_equal(const cf_def* d, const entry* a, const entry* b) {
     const array_item* x;
     const array_item* y;
-    const cf_def*     d;
     if (a->kind != b->kind) {
         return CF_FALSE;
     }
     if (a->kind == ENTRY_TABLES || a->kind == ENTRY_ARRAYS) {
         return CF_TRUE;
     }
-    d = entry_def(ds, a);
     if (a->kind == ENTRY_SCALAR) {
         return value_equal(d != NULL && d->list_mode == CF_LIST_NONE ? d : NULL,
                            &a->value.scalar, &b->value.scalar);
@@ -559,12 +577,9 @@ static cf_bool value_refused(const cf_def* d, const cf_value* v) {
 
 /* What the contract says of an entry: out of range only for the right
    side's value of an added or changed key, secret for every kind. */
-static unsigned entry_flags(const cf_defset* ds, const entry* e, cf_bool judge) {
-    const cf_def* d = (ds != NULL && e->kind != ENTRY_TABLES && e->kind != ENTRY_ARRAYS)
-                          ? entry_def(ds, e)
-                          : NULL;
-    unsigned      flags = 0;
-    if (d == NULL) {
+static unsigned flags_for_def(const cf_def* d, const entry* e, cf_bool judge) {
+    unsigned flags = 0;
+    if (d == NULL || e->kind == ENTRY_TABLES || e->kind == ENTRY_ARRAYS) {
         return 0;
     }
     if (judge) {
@@ -588,6 +603,10 @@ static unsigned entry_flags(const cf_defset* ds, const entry* e, cf_bool judge) 
     return flags;
 }
 
+static unsigned entry_flags(const cf_defset* ds, const entry* e, cf_bool judge) {
+    return flags_for_def(entry_def(ds, e), e, judge);
+}
+
 static int compare(const cf_defset* ds, const side* left, const side* right) {
     size_t i = 0, j = 0;
     int    rc = 0;
@@ -600,7 +619,7 @@ static int compare(const cf_defset* ds, const side* left, const side* right) {
             kind = "removed";
         } else if (order > 0) {
             kind = "added";
-        } else if (!entry_equal(ds, a, b)) {
+        } else if (!entry_equal(entry_def(ds, a), a, b)) {
             kind = "changed";
         }
         if (kind != NULL) {
@@ -624,7 +643,8 @@ static int compare(const cf_defset* ds, const side* left, const side* right) {
 static void usage(FILE* out) {
     (void)fputs("usage: configforge diff [--as-left FORMAT] [--as-right FORMAT] "
                 "[--schema SCHEMA] [--] LEFT RIGHT\n"
-                "       configforge diff --all [--as FORMAT] [--] FILE...\n",
+                "       configforge diff --all [--as FORMAT] [--schema SCHEMA] [--] "
+                "FILE...\n",
                 out);
 }
 
@@ -632,10 +652,12 @@ static void usage(FILE* out) {
 
 /* One line for a path the files do not all agree on: the groups of files
    (by 1-based position) that agree, smallest first, ties by first file; a
-   group of files without the key is marked "-". No value (D-117). */
+   group of files without the key is marked "-". No value (D-117). With a
+   contract, then `out-of-range=` and the positions of the files whose value
+   it refuses, and `secret` for a sensitive key (D-247). */
 static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfirst,
                            const size_t* gsize, const cf_bool* gabsent, size_t groups,
-                           size_t n) {
+                           size_t n, const cf_bool* refused, cf_bool secret) {
     size_t   g, k, done = 0;
     cf_bool* shown = (cf_bool*)calloc(groups, sizeof *shown);
     if (shown == NULL || !write_head("drift", e)) {
@@ -673,11 +695,28 @@ static cf_bool write_drift(const entry* e, const size_t* gid, const size_t* gfir
         }
     }
     free(shown);
+    if (refused != NULL) {
+        cf_bool first_refused = CF_TRUE;
+        for (k = 0; k < n; ++k) {
+            if (!refused[k]) {
+                continue;
+            }
+            if (fputs(first_refused ? "\tout-of-range=" : ",", stdout) == EOF ||
+                fprintf(stdout, "%lu", (unsigned long)(k + 1)) < 0) {
+                return CF_FALSE;
+            }
+            first_refused = CF_FALSE;
+        }
+    }
+    if (secret && fputs("\tsecret", stdout) == EOF) {
+        return CF_FALSE;
+    }
     return putchar('\n') == EOF ? CF_FALSE : CF_TRUE;
 }
 
-/* N-way merge over the sorted entries: a cursor a file. */
-static int drift(const char* format, char** files, size_t n) {
+/* N-way merge over the sorted entries: a cursor a file. `ds`, when not
+   NULL, is the contract each file's value is judged by (C-12). */
+static int drift(const cf_defset* ds, const char* format, char** files, size_t n) {
     side*         sides   = (side*)calloc(n, sizeof *sides);
     size_t*       cur     = (size_t*)calloc(n, sizeof *cur);
     size_t*       gid     = (size_t*)calloc(n, sizeof *gid);
@@ -685,10 +724,12 @@ static int drift(const char* format, char** files, size_t n) {
     size_t*       gsize   = (size_t*)calloc(n, sizeof *gsize);
     const entry** grep    = (const entry**)calloc(n, sizeof *grep);
     cf_bool*      gabsent = (cf_bool*)calloc(n, sizeof *gabsent);
+    cf_bool*      refused = ds != NULL ? (cf_bool*)calloc(n, sizeof *refused) : NULL;
     size_t        k;
     int           rc = 2;
     if (sides == NULL || cur == NULL || gid == NULL || gfirst == NULL ||
-        gsize == NULL || grep == NULL || gabsent == NULL) {
+        gsize == NULL || grep == NULL || gabsent == NULL ||
+        (ds != NULL && refused == NULL)) {
         (void)fputs("diff: out of memory\n", stderr);
         goto done;
     }
@@ -700,8 +741,10 @@ static int drift(const char* format, char** files, size_t n) {
     }
     rc = 0;
     for (;;) {
-        const entry* least  = NULL;
-        size_t       groups = 0, absent = n;
+        const entry*  least  = NULL;
+        size_t        groups = 0, absent = n;
+        cf_bool       secret = CF_FALSE;
+        const cf_def* def;
         for (k = 0; k < n; ++k) {
             if (cur[k] < sides[k].count &&
                 (least == NULL || key_order(sides[k].ordered[cur[k]], least) < 0)) {
@@ -711,17 +754,26 @@ static int drift(const char* format, char** files, size_t n) {
         if (least == NULL) {
             break;
         }
+        /* All entries in this group have the same path, independent of kind. */
+        def = entry_def(ds, least);
         for (k = 0; k < n; ++k) {
             const entry* e = cur[k] < sides[k].count ? sides[k].ordered[cur[k]] : NULL;
             size_t       g;
-            if (e != NULL && key_order(e, least) != 0) {
+            if (e != NULL && !key_equal(e, least)) {
                 e = NULL;
+            }
+            if (refused != NULL) {
+                unsigned flags = e != NULL ? flags_for_def(def, e, CF_TRUE) : 0;
+                refused[k]     = (flags & FLAG_RANGE) != 0 ? CF_TRUE : CF_FALSE;
+                if ((flags & FLAG_SECRET) != 0) {
+                    secret = CF_TRUE;
+                }
             }
             if (e == NULL) {
                 g = absent == n ? groups : absent;
             } else {
                 for (g = 0; g < n && g < groups; ++g) {
-                    if (grep[g] != NULL && entry_equal(NULL, grep[g], e)) {
+                    if (grep[g] != NULL && entry_equal(def, grep[g], e)) {
                         break;
                     }
                 }
@@ -748,7 +800,8 @@ static int drift(const char* format, char** files, size_t n) {
             }
         }
         if (groups > 1) {
-            if (!write_drift(least, gid, gfirst, gsize, gabsent, groups, n)) {
+            if (!write_drift(least, gid, gfirst, gsize, gabsent, groups, n, refused,
+                             secret)) {
                 rc = 2;
                 (void)fputs("diff: cannot write output\n", stderr);
                 goto done;
@@ -773,32 +826,51 @@ done:
     free(gsize);
     free((void*)grep);
     free(gabsent);
+    free(refused);
     return rc;
 }
 
 static int run_all(int argc, char** argv) {
     const char* format = NULL;
-    int         i = 2, ended = 0;
+    const char* schema = NULL;
+    cf_arena*   arena  = NULL;
+    cf_defset   ds;
+    int         i = 2, rc;
     while (i < argc && argv[i][0] == '-') {
+        const char** slot;
         if (strcmp(argv[i], "--") == 0) {
             ++i;
-            ended = 1;
             break;
         }
-        if (strcmp(argv[i], "--as") != 0 || format != NULL || i + 1 == argc ||
-            argv[i + 1][0] == '-') {
+        slot = strcmp(argv[i], "--as") == 0       ? &format
+               : strcmp(argv[i], "--schema") == 0 ? &schema
+                                                  : NULL;
+        if (slot == NULL || *slot != NULL || i + 1 == argc || argv[i + 1][0] == '-') {
             usage(stderr);
             return 2;
         }
-        format = argv[i + 1];
+        *slot = argv[i + 1];
         i += 2;
     }
-    (void)ended;
     if (argc - i < 2 || argc - i > (int)DRIFT_MAX) {
         (void)fputs("diff: at least 2 and at most 1024 files\n", stderr);
         return 2;
     }
-    return drift(format, argv + i, (size_t)(argc - i));
+    /* Read as for two files, and before any of the files (C-12). */
+    if (schema != NULL) {
+        cf_error err = CF_ERROR_INIT;
+        arena        = cf_arena_new(NULL, 0);
+        if (arena == NULL || !cf_defset_init(&ds, arena, 0) ||
+            !cf_defset_schema_file(&ds, schema, &err)) {
+            (void)fprintf(stderr, "diff: schema refused: %s\n",
+                          arena == NULL ? "cannot start" : err.message);
+            cf_arena_free(arena);
+            return 2;
+        }
+    }
+    rc = drift(schema != NULL ? &ds : NULL, format, argv + i, (size_t)(argc - i));
+    cf_arena_free(arena);
+    return rc;
 }
 
 int main(int argc, char** argv) {
