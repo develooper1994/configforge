@@ -97,13 +97,13 @@ static cf_bool tags_match(unsigned bits, unsigned wanted, cf_bool any) {
 
 static void print_row(const char* name, const char* ext, const char* kind,
                       unsigned bits, cf_bool markdown, cf_bool show_tags) {
-    size_t i;
     if (markdown) {
         printf("| %s | %s | %s |", name, ext, kind);
     } else {
         printf("%-11s %-22s %s", name, ext, kind);
     }
     if (show_tags) {
+        size_t i;
         for (i = 0; i < sizeof format_tags / sizeof format_tags[0]; ++i) {
             if ((bits & format_tags[i].bit) != 0u) {
                 printf(" #%s", format_tags[i].name);
