@@ -642,7 +642,7 @@ accepted.
 
 ### From the security pass of 2026-11-11
 
-* 🟨 **The readers proved, not only tested** (card N-11: the BOM skip, 765de40; the BOM skip, `cf_fmt` and the integer conversions are proved, the blob and an INI reader are not yet). The aim is the safety a
+* 🟩 **The readers proved, not only tested** (N-11, K-3a, K-3b: the blob, the BOM skip, `cf_fmt`, the integer conversions and the INI reader are proved, each to its bound; the other readers' tokenizers are under "Not yet proven" in Safety.md). The aim is the safety a
   language such as Rust or Go gives by construction, shown here by
   evidence: sanitizers, fuzzing and three analyzers find what an input
   happens to reach, and a bounded model checker (CBMC) shows that no

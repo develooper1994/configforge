@@ -144,10 +144,12 @@ out (`tests/proofs`, `verify -DEXTRA=proofs`, tier 2).
 | `cf_fmt` - every error message and `explain()` line | capacity, string of up to 6 bytes, slice of it, int64 | nothing written past `cap`; terminated; the length the whole text needs |
 | `cf_blob_skip_bom` - every text reader's first read | blob of up to 4 bytes, every byte any value | no access outside the blob; 0 or 3, 3 exactly for EF BB BF, never more than the length |
 | `cf_blob_file` - every file any reader opens | file of up to 8 bytes, a reported size from -1 to 24 bytes, any short read | no access outside the buffers; the blob is NUL-terminated; false only with a named code |
+| `cf_codec_ini.decode` - every INI file | document of up to 6 bytes, every byte any value, a sink that takes or refuses each call | no access outside the document; the names and values the sink sees lie in it or in the reader's buffers; no call after a refusal; a refusal has a code, a reason and a message |
 
 A proof that cannot fail proves nothing: with an off-by-one put into
-`cf_text_to_u64`'s loop, CBMC names the line and the read past the
-input.
+`cf_text_to_u64`'s loop, or into where the INI reader's document or a line
+of it ends, CBMC names the line and the read past the input. The INI proof
+takes about ten minutes and 7 GB, the others together half a minute.
 
 ## Proven, for every value: Frama-C EVA
 
@@ -269,8 +271,8 @@ false, and the program closes the socket.
 ## Not yet proven
 
 The float-text parser beyond the EVA harness's 64-byte bound, the
-printer's subnormal branch (EVA cuts it, above), the codecs' tokenizers
-(the INI reader first), and `cf_live`'s ticket lock (that it excludes, and
+printer's subnormal branch (EVA cuts it, above), the tokenizers
+of the codecs other than INI, and `cf_live`'s ticket lock (that it excludes, and
 always admits). Each is
 covered by the sanitizers, fuzzing and its tests, and none is claimed as
 proven until its harness is in `tests/proofs`.
