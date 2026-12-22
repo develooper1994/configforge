@@ -843,6 +843,7 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
         if (s->json5 && *s->p == '\'') {
             return js_text(s, name, nlen, &at);
         }
+        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
         if (s->json5 ? !js5_number(s, &v, &textual) : !js_number(s, &v)) {
             return CF_FALSE;
         }

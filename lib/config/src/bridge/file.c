@@ -835,7 +835,8 @@ static cf_bool overrides_keep_candidates(const cf_keyspace* ks, const char* cons
             e->selected->next == NULL) {
             continue;
         }
-        if (bsearch(&e->key, drop, ndrop, sizeof *drop, overrides_key_order) == NULL) {
+        if (bsearch((const void*)&e->key, (const void*)drop, ndrop, sizeof *drop,
+                    overrides_key_order) == NULL) {
             return cf_error_set(err, CF_E_CAPABILITY, e->key, path,
                                 "'%s': cannot write back untouched repeated key '%s'",
                                 path, e->key);

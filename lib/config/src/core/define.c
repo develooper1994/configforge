@@ -1250,8 +1250,10 @@ size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
             size_t i;
 
             for (i = 0u; i < k; ++i) {
-                if (i < lead) {
-                    buf[i] = ((i + 1u) < lead) ? name[i] : ':';
+                if ((i + 1u) < lead) {
+                    buf[i] = name[i];
+                } else if (i < lead) {
+                    buf[i] = ':';
                 } else {
                     size_t b = (size_t)d[(i - lead) / 2u];
                     buf[i]   = hx[(((i - lead) % 2u) == 0u) ? (b >> 4) : (b & 15u)];

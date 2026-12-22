@@ -1720,7 +1720,7 @@ cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn) {
     cf_error      e    = CF_ERROR_INIT;
     const char*   what = NULL;
     cf_digest_fn* copy = NULL;
-    char*         name = NULL;
+    const char*   name = NULL;
     cf_bool       ok   = CF_FALSE;
 
     if ((b == NULL) || b->failed) {
@@ -2027,10 +2027,10 @@ static void config_inherit_origins(cf_config* c, const cf_config* base) {
     int    map[CF_BUILDER_SOURCES];
     size_t i, k, next = 0;
 
+    memset(map, 0, sizeof map);
     for (i = 0; i < base->sv.count; ++i) {
         const cf_source* o = base->sv.items[i];
 
-        map[i] = 0;
         if (next < c->sv.count && config_stands_for(&c->sources[next], o)) {
             map[i] = (int)++next;
             continue;

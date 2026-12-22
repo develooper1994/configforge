@@ -1619,6 +1619,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         cf_value_bool(&v, CF_FALSE);
         break;
     default:
+        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
         if (!toml_number(s, &v, &textual)) {
             return CF_FALSE;
         }
