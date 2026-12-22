@@ -4787,7 +4787,7 @@ CF_API double cf_f64_from_bits(cf_u64 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1027), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1033).
+Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1026), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1032).
 
 A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5)
 
@@ -4798,7 +4798,7 @@ CF_API double cf_f64_from_f32_bits(cf_u32 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1042), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1059).
+Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1041), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1058).
 
 A half- and a single-precision pattern (in the low 16 and 32 bits) as
 a double, exactly, the non-finite ones included. (1.5)
@@ -4814,7 +4814,7 @@ CF_API cf_scalar_kind cf_infer_scalar(const char* s, size_t len);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1164).
+Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1163).
 
 ### Units: durations and sizes (D-113, D-222)
 
@@ -4837,7 +4837,7 @@ largest cf_i64 before it is made; an overflow is a refusal.
 CF_API void cf_unit_options_init(cf_unit_options* o);
 ```
 
-Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1516).
+Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1515).
 
 The defaults above. A NULL pointer is accepted and left alone.
 Guarantee: nothrow.
@@ -4847,7 +4847,7 @@ CF_API const cf_unit* cf_unit_duration_get(void);
 CF_API const cf_unit* cf_unit_size_get(void);
 ```
 
-Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1921), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1925).
+Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1920), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1924).
 
 The two built-in units, valid for the life of the program.
 Guarantee: nothrow.
@@ -4856,7 +4856,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1527).
+Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1526).
 
 `u->parse`, usable alone: NULL arguments (no unit, no text, no place for the
 number) are refused. `reason` may be NULL, and is NULL on a refusal that has
@@ -4867,7 +4867,7 @@ Guarantee: strong.
 CF_API size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1538).
+Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1537).
 
 `u->format`: a duration as "1h30m", a size as "512MiB" (the largest exact
 suffix), a negative number as the bare number. Returns the length written
@@ -4879,7 +4879,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1453).
+Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1452).
 
 One term, or a sum of terms, `number` and an abbreviation, read exactly (no
 floating point): the notation above, over this table. A bare number
@@ -7543,7 +7543,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_value_equal(const cf_value* a, const cf_value* b);
 ```
 
-Implementation: [`cf_value_equal` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L259).
+Implementation: [`cf_value_equal` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L262).
 
 Guarantee: strong. A pure comparison; it changes nothing.
 

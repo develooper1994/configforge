@@ -856,10 +856,9 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
     big_set_u64(&digits, (cf_u64)0);
 
     if (s[0] == '+' || s[0] == '-') {
-        neg = (s[0] == '-');
-        ++s;
-        --len;
+        neg   = (s[0] == '-');
         signs = 1;
+        i     = signs;
     }
 
     while (i < len && cf_is_digit((unsigned char)s[i])) {
@@ -949,7 +948,7 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
     }
 
     if (end != NULL) {
-        *end = i + signs;
+        *end = i;
     } else if (i != len) {
         return CF_FALSE;
     }
@@ -1003,8 +1002,8 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
         cf_long_text whole;
         double       r;
 
-        whole.s   = s;
-        whole.len = len;
+        whole.s   = s + signs;
+        whole.len = len - signs;
         whole.mag = mag;
         r         = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {

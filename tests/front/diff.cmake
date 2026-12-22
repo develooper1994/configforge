@@ -810,7 +810,7 @@ if(HAVE_CBOR AND CMAKE_HOST_UNIX)
   execute_process(
     COMMAND
       sh -c
-      "{ printf '\\241\\141a\\232\\000\\001\\206\\240'; head -c 100000 /dev/zero | tr '\\000' '\\200'; } > empties.cbor"
+      "{ printf '\\241\\141a\\232\\000\\001\\206\\240'; head -c 100000 /dev/zero | LC_ALL=C tr '\\000' '\\200'; } > empties.cbor"
     WORKING_DIRECTORY "${WORK}"
     RESULT_VARIABLE rc)
   if(NOT rc EQUAL 0)

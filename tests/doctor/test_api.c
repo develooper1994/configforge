@@ -1260,7 +1260,7 @@ static void own_init(void* ctx) {
 }
 static void own_update(void* ctx, const void* p, size_t n) {
     const unsigned char* s = (const unsigned char*)p;
-    while (n-- > 0u) {
+    for (; n > 0u; --n) {
         *(unsigned*)ctx = (*(unsigned*)ctx * 31u + *s++) & 0xffffu;
     }
 }

@@ -77,8 +77,8 @@
 - cf_value_from_text 77-129
 - cf_value_infer 131-150
 - cf_value_to_text 152-220
-- cf_value_cmp 222-257
-- cf_value_equal 259-261
+- cf_value_cmp 222-260
+- cf_value_equal 262-264
 `lib/compress/include/configforge/cf_compress.h`
 - #define CONFIGFORGE_CF_COMPRESS_H 17
 - #define CF_COMPRESS_DEFAULT 28
@@ -924,7 +924,7 @@
 - fp_walk 1267-1294
 - cf_defset_fingerprint 1296-1301
 - cf_defset_fingerprint_text 1303-1319
-- cfi_defset_fingerprint_store 1321-1338
+- cfi_defset_fingerprint_store 1321-1339
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -1435,48 +1435,48 @@
 - struct cf_long_text 746-750
 - cf_slow_path 752-822
 - cf_text_to_f64 836-838
-- cf_text_to_f64_flags 840-1022
-- cf_f64_bits 1027-1031
-- cf_f64_from_bits 1033-1037
-- cf_f64_from_f16_bits 1042-1057
-- cf_f64_from_f32_bits 1059-1074
-- cf_looks_real 1087-1135
-- cf_has_leading_zero 1139-1162
-- cf_infer_scalar 1164-1186
-- struct ubig 1203-1205
-- ubig_zero 1207-1213
-- ubig_muladd 1216-1227
-- ubig_add 1229-1240
-- ubig_mul64 1243-1257
-- ubig_divmod 1260-1271
-- ubig_to_i64 1273-1288
-- struct unit_num 1304-1309
-- unit_digit 1311-1313
-- unit_push 1315-1327
-- unit_number 1330-1373
-- unit_add 1377-1396
-- unit_finish 1399-1404
-- unit_refuse 1406-1411
-- unit_failed 1413-1418
-- unit_is_bare 1421-1434
-- unit_find 1436-1447
-- cf_unit_table_read 1453-1510
-- cf_unit_options_init 1516-1525
-- cf_unit_parse 1527-1536
-- cf_unit_format 1538-1546
-- unit_put_num 1552-1567
-- unit_put_str 1569-1574
-- unit_hand_over 1576-1583
-- unit_put_negative 1586-1590
-- duration_base 1624-1641
-- iso_designator 1645-1688
-- duration_iso 1693-1744
-- duration_parse 1746-1771
-- duration_format 1787-1820
-- size_parse 1852-1871
-- size_format 1881-1901
-- cf_unit_duration_get 1921-1923
-- cf_unit_size_get 1925-1927
+- cf_text_to_f64_flags 840-1021
+- cf_f64_bits 1026-1030
+- cf_f64_from_bits 1032-1036
+- cf_f64_from_f16_bits 1041-1056
+- cf_f64_from_f32_bits 1058-1073
+- cf_looks_real 1086-1134
+- cf_has_leading_zero 1138-1161
+- cf_infer_scalar 1163-1185
+- struct ubig 1202-1204
+- ubig_zero 1206-1212
+- ubig_muladd 1215-1226
+- ubig_add 1228-1239
+- ubig_mul64 1242-1256
+- ubig_divmod 1259-1270
+- ubig_to_i64 1272-1287
+- struct unit_num 1303-1308
+- unit_digit 1310-1312
+- unit_push 1314-1326
+- unit_number 1329-1372
+- unit_add 1376-1395
+- unit_finish 1398-1403
+- unit_refuse 1405-1410
+- unit_failed 1412-1417
+- unit_is_bare 1420-1433
+- unit_find 1435-1446
+- cf_unit_table_read 1452-1509
+- cf_unit_options_init 1515-1524
+- cf_unit_parse 1526-1535
+- cf_unit_format 1537-1545
+- unit_put_num 1551-1566
+- unit_put_str 1568-1573
+- unit_hand_over 1575-1582
+- unit_put_negative 1585-1589
+- duration_base 1623-1640
+- iso_designator 1644-1687
+- duration_iso 1692-1743
+- duration_parse 1745-1770
+- duration_format 1786-1819
+- size_parse 1851-1870
+- size_format 1880-1900
+- cf_unit_duration_get 1920-1922
+- cf_unit_size_get 1924-1926
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
