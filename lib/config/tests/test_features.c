@@ -66,6 +66,8 @@ static void test_listed(void) {
     check(cf_has_feature("dom") == (CF_WITH_DOM ? CF_TRUE : CF_FALSE),
           "a document tree");
     check(cf_has_feature("image") == (CF_WITH_IMAGE ? CF_TRUE : CF_FALSE), "an image");
+    check(cf_has_feature("insitu") == (CF_WITH_INSITU ? CF_TRUE : CF_FALSE),
+          "in-situ reading");
     check(cf_has_feature("report") == (CF_WITH_REPORT ? CF_TRUE : CF_FALSE),
           "a report");
 }

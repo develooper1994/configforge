@@ -29,6 +29,7 @@ option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
 option(CF_WITH_DOM "the read-only document tree, cf_dom" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
+option(CF_WITH_INSITU "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
 option(
   CF_WITH_REPORT
   "the provenance report, Report Replay, the JSON Schema writer - and Doctor"
@@ -149,6 +150,7 @@ set(CF_FEATURES
     EMIT
     DOM
     IMAGE
+    INSITU
     REPORT
     PREFERENCES)
 

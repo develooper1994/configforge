@@ -1135,6 +1135,30 @@ declares, and the binary formats check the text strings they hold. The
 contents of a secrets or credentials directory are opaque bytes the
 library never parses or prints, and are not checked.
 
+### Reading in the caller's buffer
+
+A program that has a JSON or CBOR document in memory, and no use for the
+bytes afterwards, can let the reader work in them. `cf_codec_decode_insitu`
+unescapes each JSON string over its own bytes, ends it with a NUL where its
+closing quote was, and hands the sink a pointer into the buffer: no copy,
+and no `reserve_text` call, so a sink with no text storage reads strings of
+any length. CBOR's text strings are pointers into the buffer as well, by
+their length and not ended by a NUL; one sent in chunks is gathered over its
+own bytes.
+
+```c
+char*   buf = read_whole_file("state.json", &n);   /* the program's own */
+cf_bool ok  = cf_codec_decode_insitu(cf_codec_by_name("json"), buf, n,
+                                     "state.json", &sink, &err);
+/* buf is no longer the document: the strings the sink kept point into it */
+```
+
+The strings live as long as the buffer, unchanged. After the call, read or
+refused, the buffer's bytes are not the document any more: copy it first to
+keep it. Other formats, JSON5 among them, refuse with `CF_E_CAPABILITY`;
+so does every call in a build without `CF_WITH_INSITU`, which is on in
+every profile but `minimal` (M-16, D-181).
+
 ### Compressed input
 
 ConfigForge links no compressor. A program that has zlib reads a `.toml.gz`

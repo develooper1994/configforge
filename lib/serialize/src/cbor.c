@@ -50,6 +50,7 @@ typedef struct cbor_scan {
     cf_error*            err;
     int                  depth;
     cf_bool              writeback;
+    unsigned char*       wbase; /* in situ: the caller's writable `base`, else NULL */
 #ifdef CF_CBOR_PROJECTION_PILOT
     cf_cbor_ignore_chunked_text ignore_chunked_text;
     size_t                      text_cap;
@@ -261,7 +262,9 @@ static cf_bool cbor_chunks(cbor_scan* s, size_t* total, char* into) {
             return CF_FALSE;
         }
         if (into != NULL) {
-            memcpy(into + sum, p, n);
+            /* memmove: in situ, `into` is the string's own bytes, behind
+               the chunk just read (each chunk has a head of a byte or more) */
+            memmove(into + sum, p, n);
         }
         sum += n;
     }
@@ -285,7 +288,11 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     if (!cbor_chunks(s, &total, NULL)) {
         return CF_FALSE;
     }
-    if (which == CBOR_VALUE && total < cap) {
+    if (which == CBOR_VALUE && s->wbase != NULL) {
+        /* In situ (D-181): gathered over its own bytes, from its first
+           chunk's head on; the NUL lands on a head or the break, both read. */
+        buf = (char*)(s->wbase + (start - s->base));
+    } else if (which == CBOR_VALUE && total < cap) {
         buf = local;
     } else if (which == CBOR_VALUE) {
         if (!cfi_doc_sink_has_text(s->out)) {
@@ -682,11 +689,12 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
 
 #ifdef CF_CBOR_PROJECTION_PILOT
 static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
-                                cf_bool writeback, cf_error* err,
+                                unsigned char* wbase, cf_bool writeback, cf_error* err,
                                 cf_cbor_ignore_chunked_text ignore, size_t text_cap) {
 #else
 static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
-                                cf_bool writeback, cf_error* err) {
+                                unsigned char* wbase, cf_bool writeback,
+                                cf_error* err) {
 #endif
     cbor_scan s;
     cbor_head h;
@@ -699,6 +707,7 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
     s.err       = err;
     s.depth     = 0;
     s.writeback = writeback;
+    s.wbase     = wbase;
 #ifdef CF_CBOR_PROJECTION_PILOT
     s.ignore_chunked_text = ignore;
     s.text_cap            = text_cap;
@@ -744,19 +753,35 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
     return CF_TRUE;
 }
 
+/* The decoder without the pilot's hook: `wbase` in situ, else NULL. */
+static cf_bool cbor_decode_in(const cf_blob* in, const cf_doc_sink* out,
+                              unsigned char* wbase, cf_bool writeback, cf_error* err) {
 #ifdef CF_CBOR_PROJECTION_PILOT
-static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return cbor_decode_with(in, out, CF_FALSE, err, NULL, 0);
+    return cbor_decode_with(in, out, wbase, writeback, err, NULL, 0);
+#else
+    return cbor_decode_with(in, out, wbase, writeback, err);
+#endif
 }
 
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_in(in, out, NULL, CF_FALSE, err);
+}
+
+#ifdef CF_CBOR_PROJECTION_PILOT
 cf_bool cfi_cbor_projection_pilot(const cf_blob* in, const cf_doc_sink* out,
                                   cf_error* err, cf_cbor_ignore_chunked_text ignore,
                                   size_t text_cap) {
-    return cbor_decode_with(in, out, CF_FALSE, err, ignore, text_cap);
+    return cbor_decode_with(in, out, NULL, CF_FALSE, err, ignore, text_cap);
 }
-#else
-static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return cbor_decode_with(in, out, CF_FALSE, err);
+#endif
+
+#if CF_WITH_INSITU
+cf_bool cfi_cbor_decode_insitu(char* buf, size_t n, const char* name,
+                               const cf_doc_sink* out, cf_error* err) {
+    cf_blob b;
+
+    cf_blob_mem(&b, buf, n, name);
+    return cbor_decode_in(&b, out, (unsigned char*)buf, CF_FALSE, err);
 }
 #endif
 
@@ -764,11 +789,7 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 
 cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
                                   cf_error* err) {
-#ifdef CF_CBOR_PROJECTION_PILOT
-    return cbor_decode_with(in, out, CF_TRUE, err, NULL, 0);
-#else
-    return cbor_decode_with(in, out, CF_TRUE, err);
-#endif
+    return cbor_decode_in(in, out, NULL, CF_TRUE, err);
 }
 
 /* ================================================================== *

@@ -493,7 +493,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
   6. Format, generators, ACCEPT.
 * **accept**: the standard ACCEPT; `ctest -R test_insitu` exit 0.
 * **stop if**: `js_string`'s capacity checks (`json.c:197-232`, the check at 229) are needed by the in-situ write (the write can never pass `p`: if a case shows otherwise it is a bug in the card: stop).
-* **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "`cf_codec_decode_insitu` for JSON and CBOR (`CF_WITH_INSITU`)". `docs/Roadmap.md`: nothing until M-17. `docs/Decisions.md`: D-181 — "**D-181 — In-situ reading gives the buffer up.** JSON strings are unescaped over the caller's own bytes and passed by pointer; no copy, no allocation; the buffer is not the document afterwards. CBOR text strings are passed by pointer, length-delimited. Other codecs refuse."
+* **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "`cf_codec_decode_insitu` for JSON and CBOR (`CF_WITH_INSITU`)". `docs/Roadmap.md`: nothing until M-17. `docs/Decisions.md`: D-181 — "**D-181 — In-situ reading gives the buffer up.** JSON strings are unescaped over the caller's own bytes and passed by pointer; no copy, no allocation; the buffer is not the document afterwards. CBOR text strings are passed by pointer, length-delimited. Other codecs refuse." Pending release changelog: `cf_codec_decode_insitu`: a JSON or CBOR document read in a buffer the caller gives up, its strings unescaped in place and handed to the sink by pointer, with no copy and no sink text storage (`CF_WITH_INSITU`, on but in `minimal`; M-16, D-181).
 
 <a id="m-17"></a>
 ## M-17 - Ways to read: the table, and each mode measured

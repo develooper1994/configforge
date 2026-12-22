@@ -10,6 +10,7 @@ cf_builder_create|test_oom_paths.c:test_builder_document
 # K-9j: test_oom_paths.c:oom_builder_again gives the builder's source again after each refusal; oom_add_candidate sweeps cf_ks_add_candidate (internal).
 cf_builder_open|test_oom_paths.c:test_builder_document
 cf_codec_decode|test_oom_decode.c:sweep_codec
+cf_codec_decode_insitu|-|allocates nothing: it calls no allocator and lends the sink no storage; the strings are the caller's own buffer, checked in lib/serialize/tests/test_insitu.c
 cf_derive|test_oom_paths.c:test_derive
 cf_derive_in|test_oom_paths.c:test_derive
 cf_edit_commit|test_oom_paths.c:test_edit_commit

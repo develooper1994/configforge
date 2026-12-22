@@ -89,6 +89,9 @@
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif
+#ifndef CF_WITH_INSITU
+#define CF_WITH_INSITU 1
+#endif
 #ifndef CF_WITH_REPORT
 #define CF_WITH_REPORT 1
 #endif
