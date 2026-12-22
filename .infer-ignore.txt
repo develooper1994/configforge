@@ -50,6 +50,7 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_fn
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_errors
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_fingerprint
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_int
@@ -58,6 +59,7 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_limits
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_numbers
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_open
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_real
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_relation
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_response_files
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_schema
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_schema_file

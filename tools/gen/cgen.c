@@ -311,29 +311,28 @@ static void cg_place(cg_ctx* g, const cf_entry* e) {
     cf_sink_puts(&g->out, " */\n");
 }
 
-/* The number of elements when keys[lo, hi), all under one name whose text
-   ends at `at`, are a list: `.count` and `.0` to one before it. 0 when they
-   are a table. */
-static cf_bool cg_is_list(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
-    cf_bool count = CF_FALSE;
-    size_t  i;
-
-    for (i = lo; i < hi; ++i) {
-        const char* rest = g->keys[i]->key + at + 1u;
-
-        if (strcmp(rest, "count") == 0 &&
-            g->keys[i]->selected->value.type == CF_TYPE_INT) {
-            count = CF_TRUE;
-        } else if (strspn(rest, "0123456789") != strcspn(rest, ".")) {
-            return CF_FALSE;
-        }
+/* The place in keys[lo, hi) of the group's `count`, or hi. */
+static size_t cg_count(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
+    while (lo < hi && strcmp(g->keys[lo]->key + at, ".count") != 0) {
+        ++lo;
     }
-    if (!count) {
+    return lo;
+}
+
+/* Whether keys[lo, hi), all under one name whose text ends at `at`, are a list
+   and not a table. The library decides it from every key it has, so that a
+   null, which is not among `keys`, is an element still. */
+static cf_bool cg_is_list(const cg_ctx* g, size_t lo, size_t hi, size_t at) {
+    const char*  key   = g->keys[lo]->key;
+    const size_t count = cg_count(g, lo, hi, at);
+
+    if (count == hi || g->keys[count]->selected->value.type != CF_TYPE_INT ||
+        !cfi_ks_is_array(cf_keys(g->c), key, at)) {
         return CF_FALSE;
     }
-    if (hi - lo == 1u) {
+    if (g->keys[count]->selected->value.u.i == 0) {
         /* A count alone: an empty list, if the contract has a list there. */
-        const cf_def* d = cf_defset_find(cf_defs(g->c), g->keys[lo]->key, at);
+        const cf_def* d = cf_defset_find(cf_defs(g->c), key, at);
 
         return (d != NULL && d->list_mode != CF_LIST_NONE) ? CF_TRUE : CF_FALSE;
     }
@@ -354,7 +353,8 @@ static size_t cg_element(const cg_ctx* g, size_t lo, size_t hi, size_t at,
 
 static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, size_t hi,
                        size_t at, int depth) {
-    const size_t    n     = hi - lo - 1u; /* the count is one of them */
+    /* As many as the group has, by cg_is_list. */
+    const size_t    n = (size_t)g->keys[cg_count(g, lo, hi, at)]->selected->value.u.i;
     const cf_entry* first = g->keys[lo];
     cf_type         type  = CF_TYPE_INT;
     size_t          i;
@@ -368,8 +368,8 @@ static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, siz
 
         if (e == NULL) {
             return cg_refuse(g, first->key,
-                             "an array of tables has no plain C form; "
-                             "--target c-baked writes it");
+                             "an array of tables or with a null in it has no plain "
+                             "C form; --target c-baked writes it");
         }
         if (i == 0) {
             type = e->selected->value.type;

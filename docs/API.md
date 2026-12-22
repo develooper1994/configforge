@@ -103,7 +103,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_image.h`](#cf_imageh) - 14
 - [`cf_image_share.h`](#cf_image_shareh) - 4
 - [`cf_iterate.h`](#cf_iterateh) - 5
-- [`cf_keyspace.h`](#cf_keyspaceh) - 41
+- [`cf_keyspace.h`](#cf_keyspaceh) - 42
 - [`cf_live.h`](#cf_liveh) - 23
 - [`cf_lock.h`](#cf_lockh) - 2
 - [`cf_log.h`](#cf_logh) - 1
@@ -1788,7 +1788,7 @@ CF_EXPERIMENTAL(2, 2) const cf_baked_entry* cf_baked_find(const cf_baked* b, con
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_find` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L12).
+Implementation: [`cf_baked_find` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L13).
 
 The key's entry, or NULL when the configuration does not have it, or was
 written for another version of this header. A list is its elements,
@@ -1801,7 +1801,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_int(const cf_baked* b, const char* ke
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_int` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L44).
+Implementation: [`cf_baked_get_int` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L45).
 
 The value of a key of that type. CF_FALSE, and nothing written, for any
 other: a name misspelt and a type mistaken look the same.
@@ -1813,7 +1813,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_bool(const cf_baked* b, const char* k
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_bool` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L55).
+Implementation: [`cf_baked_get_bool` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L56).
 
 Guarantee: nothrow. As cf_baked_get_int.
 
@@ -1823,7 +1823,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_real(const cf_baked* b, const char* k
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_real` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L67).
+Implementation: [`cf_baked_get_real` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L68).
 
 Guarantee: nothrow. As cf_baked_get_int.
 
@@ -1833,7 +1833,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_text(const cf_baked* b, const char* k
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_text` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L79).
+Implementation: [`cf_baked_get_text` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L80).
 
 `out` lives as long as the program.
 Guarantee: nothrow. As cf_baked_get_int.
@@ -1844,7 +1844,7 @@ CF_EXPERIMENTAL(2, 2) size_t cf_baked_explain(const cf_baked* b, const char* key
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L129).
+Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L130).
 
 Where the key's value came from, the two lines cf_explain has for the
 source that won, ending "(baked at build time)". Measure-or-write: the
@@ -2038,7 +2038,7 @@ CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, si
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_schema` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L1275).
+Implementation: [`cf_defset_schema` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L1300).
 
 Definitions from a JSON Schema (draft 2020-12 or 2019-09), the reverse
 of cf_schema_write: an object's properties are keys, a leaf's type,
@@ -2058,7 +2058,7 @@ CF_NODISCARD CF_API cf_bool cf_defset_schema_file(cf_defset* ds, const char* pat
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_defset_schema_file` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L1324).
+Implementation: [`cf_defset_schema_file` (lib/config/src/bridge/schema.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/schema.c#L1349).
 
 The same, from a file. (1.2)
 
@@ -2212,7 +2212,7 @@ down the chain only when that is what the definition asked for.
 CF_API void cf_policy_text(const char* const* policy, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_policy_text` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L990).
+Implementation: [`cf_policy_text` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L991).
 
 Renders a policy list as the specification writes it: "env > local".
 Shared because both the rejection message and the coherence check
@@ -2224,7 +2224,7 @@ a NULL `buf` stores nothing, and a NULL or empty policy gives "".
 CF_NODISCARD CF_API cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names, cf_unknown_policy    unknown, cf_apply_report* report, cf_error* err);
 ```
 
-Implementation: [`cf_defs_apply` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L1679).
+Implementation: [`cf_defs_apply` (lib/config/src/core/validate.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/validate.c#L1680).
 
 Applies the definitions to the key space: types, defaults, policy, lists, arrays.
 Guarantee: basic. `ks` stays valid but may be applied up to the key that failed
@@ -3651,7 +3651,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1580).
+Implementation: [`cf_doc_emit` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1595).
 
 Walk a resolved key space, emitting the document it describes.
 Structure is reconstructed from the sorted keys with nothing built:
@@ -3676,7 +3676,7 @@ CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_do
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1607).
+Implementation: [`cf_doc_emit_where` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1622).
 
 ## cf_image.h
 
@@ -4332,6 +4332,19 @@ Index of the first key that is not less than `key`, which is where a
 prefix scan starts. Returns cf_ks_count when every key sorts before
 it. The space is sorted, so this is a binary search and a prefix scan
 costs O(log n) plus the matches rather than a walk.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* group, size_t glen);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_ks_is_array` (lib/config/src/bridge/flatten.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/flatten.c#L1264).
+
+Whether the keys below the first `glen` bytes of `group`, whose next byte is
+the '.', are an array, as every writer decides it: 0 to n-1, a `count` of n
+and nothing else. A table that only has a `count` is none. Internal:
+`gen build`.
 
 ```c
 CF_API const cf_value* cf_ks_get(const cf_keyspace* ks, const char* key, size_t keylen);

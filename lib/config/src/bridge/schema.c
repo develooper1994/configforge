@@ -944,6 +944,25 @@ static const char* sw_const(const swalk* w, const snode* v) {
     return kept;
 }
 
+/* Whether a value of `d` can be the const `v`: JSON's 1 is not its "1", and a
+   relation reads every const as the key's type. A number's kind is the
+   relation's to refuse, and a text may be a number with the key's unit. */
+static cf_bool sw_const_fits(const cf_def* d, const snode* v) {
+    cf_type t;
+
+    if ((d == NULL) || (v->kind != SN_SCALAR)) {
+        return CF_TRUE; /* refused where the reason is known */
+    }
+    t = v->value.type;
+    if (t == CF_TYPE_TEXT) {
+        return ((d->type == CF_TYPE_TEXT) || (d->unit != NULL)) ? CF_TRUE : CF_FALSE;
+    }
+    if (t == CF_TYPE_BOOL) {
+        return (d->type == CF_TYPE_BOOL) ? CF_TRUE : CF_FALSE;
+    }
+    return ((d->type == CF_TYPE_INT) || (d->type == CF_TYPE_REAL)) ? CF_TRUE : CF_FALSE;
+}
+
 /* "if" one key, present or of one value or of several, "then" others. */
 static cf_bool sw_if(const swalk* w, const snode* cond, const snode* then,
                      const char* key, size_t klen) {
@@ -1005,6 +1024,12 @@ static cf_bool sw_if(const swalk* w, const snode* cond, const snode* then,
     do {
         const char* text = sw_const(w, v);
 
+        if ((text != NULL) &&
+            !sw_const_fits(
+                cf_defset_find(w->ds, test.first->key, strlen(test.first->key)), v)) {
+            return sw_fail(w, v, "cannot have this value: it is of another type",
+                           test.first->key, strlen(test.first->key));
+        }
         if ((text == NULL) || !sw_relate(w, v, CF_REL_IF_EQUALS, test.first->key,
                                          others, wanted.count, text)) {
             return CF_FALSE;

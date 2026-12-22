@@ -180,7 +180,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | ---- | ------ | ------- | ----- | ---- |
 | R.12.1 | backlog | 2113 | 72 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.2 | backlog | 13 | 8 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.12.3 | backlog | 144 | 33 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.12.3 | backlog | 142 | 31 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.4 | clean | - | - | - |
 | R.12.5 | not checked | - | - | review |
 | R.12.6 | not checked | - | - | review |

@@ -446,3 +446,34 @@ if(UNIX)
     endif()
   endif()
 endif()
+
+# What the commands do with documents, from C (docs/Tools.md, "From C"): run
+# beside the commands themselves. Every format it converts between is needed.
+if(CF_WITH_DOM AND CF_WITH_EMIT)
+  add_executable(documents documents.c)
+  target_link_libraries(documents PRIVATE configforge)
+  set_target_properties(
+    documents
+    PROPERTIES C_STANDARD 90
+               C_STANDARD_REQUIRED ON
+               C_EXTENSIONS OFF)
+  configforge_apply_warnings(documents)
+  configforge_apply_analysis(documents)
+  if(TARGET configforge_codec
+     AND TARGET configforge_diff
+     AND CF_WITH_JSON
+     AND CF_WITH_TOML
+     AND CF_WITH_YAML
+     AND CF_WITH_REAL
+     AND NOT CF_PLATFORM STREQUAL "none"
+     AND NOT CMAKE_CROSSCOMPILING)
+    add_test(
+      NAME example.documents
+      COMMAND
+        ${CMAKE_COMMAND} -DDOCUMENTS=$<TARGET_FILE:documents>
+        -DCODEC=$<TARGET_FILE:configforge_codec>
+        -DDIFF=$<TARGET_FILE:configforge_diff>
+        -DDIR=${CMAKE_CURRENT_BINARY_DIR}/documents-run -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/documents_test.cmake)
+  endif()
+endif()

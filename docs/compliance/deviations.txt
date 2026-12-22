@@ -323,7 +323,6 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.3 | lib/platform/src/file_layer.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/cbor.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/detect.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.3 | lib/serialize/src/dom.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/ini.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/msgpack.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -334,7 +333,6 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.3 | lib/serialize/src/yamlparse.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/text/src/encoding.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/text/src/escape.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.3 | lib/text/src/hash.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/text/src/refs.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/config/src/bridge/expr.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/config/src/bridge/flatten.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation

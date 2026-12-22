@@ -932,7 +932,8 @@ static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report*
         cf_entry* e = cf_ks_at_mut(ks, i);
         if (e != NULL && !cfi_entry_failed(e) && !expand_entry(x, e, 0)) {
             /* No error: a key it needs had one. */
-            if (err->code != CF_OK && !cfi_errors_keep(errors, err)) {
+            if ((err == NULL) ||
+                ((err->code != CF_OK) && !cfi_errors_keep(errors, err))) {
                 return CF_FALSE;
             }
             cfi_entry_fail(e);

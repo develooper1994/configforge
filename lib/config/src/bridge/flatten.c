@@ -1261,6 +1261,21 @@ static cf_bool group_is_array(const cf_keyspace* ks, size_t lo, size_t hi,
     return (have == 0 || top + 1 == have) ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* group, size_t glen) {
+    const size_t lo = cf_ks_lower_bound(ks, group, glen + 1u); /* with its "." */
+    size_t       hi = lo;
+
+    while (hi < cf_ks_count(ks)) {
+        const cf_entry* e = cf_ks_at(ks, hi);
+
+        if ((e->keylen <= glen) || (memcmp(e->key, group, glen + 1u) != 0)) {
+            break;
+        }
+        ++hi;
+    }
+    return ((hi > lo) && group_is_array(ks, lo, hi, glen)) ? CF_TRUE : CF_FALSE;
+}
+
 typedef struct emit_ctx {
     cf_emit_pred pred;
     const void*  ctx;

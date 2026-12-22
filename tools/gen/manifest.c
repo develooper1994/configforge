@@ -76,9 +76,10 @@ static void mf_keys(cf_sink* out, const char* name, const gen_manifest* m, int w
 }
 
 /* The digests are computed once: `hex` is the inputs' and then the
-   contract's, `sum` the output's. */
-static size_t mf_write(const gen_manifest* m, const char (*hex)[65], const char* sum,
-                       const char* epoch, char* buf, size_t cap) {
+   contract's, `sum` the output's and that of the file beside it. */
+static size_t mf_write(const gen_manifest* m, const char (*hex)[65],
+                       const char (*sum)[65], const char* epoch, char* buf,
+                       size_t cap) {
     cf_sink out;
     size_t  i;
 
@@ -102,19 +103,23 @@ static size_t mf_write(const gen_manifest* m, const char (*hex)[65], const char*
     mf_keys(&out, "sealed", m, GEN_KEY_SEALED);
     mf_text(&out, ",\n  \"output\": {\"target\": ", m->target);
     mf_text(&out, ", \"path\": ", m->out);
-    mf_text(&out, ", \"sha256\": ", sum);
+    mf_text(&out, ", \"sha256\": ", sum[0]);
+    if (m->beside != NULL) {
+        mf_text(&out, ", \"source\": {\"path\": ", m->beside);
+        mf_text(&out, ", \"sha256\": ", sum[1]);
+        cf_sink_puts(&out, "}");
+    }
     cf_sink_puts(&out, "}");
     cf_sink_fmt(&out, ",\n  \"source_date_epoch\": %s\n}\n",
                 (epoch != NULL) ? epoch : "null");
     return out.len;
 }
 
-char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
-                        size_t* n) {
+char* gen_manifest_make(const gen_manifest* m, const gen_output* o, size_t* n) {
     char (*hex)[65]     = (char (*)[65])calloc(m->ninput + 1u, sizeof *hex);
     const char*   epoch = getenv("SOURCE_DATE_EPOCH");
     unsigned char sum[32];
-    char          own[65];
+    char          own[2][65];
     char*         text = NULL;
     size_t        i;
 
@@ -138,14 +143,20 @@ char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
         fputs("gen: SOURCE_DATE_EPOCH is not a number of seconds; left out\n", stderr);
         epoch = NULL;
     }
-    cf_sha256(output, size, sum);
-    mf_hex(own, sum);
-    *n   = mf_write(m, (const char (*)[65])hex, own, epoch, NULL, 0);
+    cf_sha256(o->text, o->n, sum);
+    mf_hex(own[0], sum);
+    own[1][0] = '\0';
+    if (o->beside != NULL) {
+        cf_sha256(o->beside, o->nbeside, sum);
+        mf_hex(own[1], sum);
+    }
+    *n = mf_write(m, (const char (*)[65])hex, (const char (*)[65])own, epoch, NULL, 0);
     text = (char*)malloc(*n + 1u);
     if (text == NULL) {
         fputs("gen: no room for the manifest\n", stderr);
     } else {
-        (void)mf_write(m, (const char (*)[65])hex, own, epoch, text, *n + 1u);
+        (void)mf_write(m, (const char (*)[65])hex, (const char (*)[65])own, epoch, text,
+                       *n + 1u);
     }
     free(hex);
     return text;

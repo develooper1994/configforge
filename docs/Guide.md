@@ -298,7 +298,8 @@ In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
 ]
 ```
 
-`if` asks for one key, present or with a `const` or an `enum`; `then` and each
+`if` asks for one key, present or with a `const` or an `enum` of the key's own
+type; `then` and each
 schema of a `oneOf` ask for keys by `required`. Under `if` the key is in
 `required` too: to JSON Schema an absent property passes any test. `else`, a
 pattern, and a `oneOf` of anything else are refused by name. `configforge gen

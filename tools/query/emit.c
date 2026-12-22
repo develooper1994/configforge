@@ -164,6 +164,38 @@ static void sort_keys(cf_sink* out, const q_plan* p, q_dialect d) {
     }
 }
 
+static int has_aggregate(const q_expr* e) {
+    for (; e != NULL; e = e->next) {
+        if (e->kind == QX_CALL || has_aggregate(e->args)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Whether the plan is one group with no GROUP BY and no aggregate among its
+   items, only in HAVING or ORDER BY. The standard has this, and SQLite
+   takes it for a statement that is not grouped and refuses it. */
+static int group_unseen(const q_plan* p) {
+    const q_item* it;
+    const q_sort* s;
+
+    if (p->group != NULL) {
+        return 0;
+    }
+    for (it = p->items; it != NULL; it = it->next) {
+        if (has_aggregate(it->e)) {
+            return 0;
+        }
+    }
+    for (s = p->order; s != NULL; s = s->next) {
+        if (s->output == NULL && has_aggregate(s->e)) {
+            return 1;
+        }
+    }
+    return has_aggregate(p->having);
+}
+
 void q_plan_sql(cf_sink* out, const q_plan* p, q_dialect d) {
     const q_item* it;
     const q_expr* g;
@@ -171,8 +203,13 @@ void q_plan_sql(cf_sink* out, const q_plan* p, q_dialect d) {
 
     cf_sink_puts(out, "SELECT ");
     for (it = p->items; it != NULL; it = it->next) {
+        /* A count that is always there, over no rows as well, makes the group
+           seen; the item keeps its value. */
+        const int show = it == p->items && group_unseen(p);
+
+        cf_sink_puts(out, show ? "CASE WHEN count(*) >= 0 THEN " : "");
         expr(out, p, it->e);
-        cf_sink_puts(out, " AS ");
+        cf_sink_puts(out, show ? " END AS " : " AS ");
         name(out, it->name);
         cf_sink_puts(out, (it->next != NULL) ? ", " : "");
     }

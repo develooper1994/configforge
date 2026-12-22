@@ -78,6 +78,7 @@ function(run name expected needle)
   if(NOT "${rc}" STREQUAL "${expected}" OR at EQUAL -1)
     message(FATAL_ERROR "${name}: exit ${rc}, not ${expected}\n${o}${e}")
   endif()
+  set(o "${o}" PARENT_SCOPE)
 endfunction()
 
 # made(<name> <document> <expected-exit> <text on stderr> <arg>...): a
@@ -87,6 +88,7 @@ function(made name text expected needle)
   file(WRITE "${WORK}/${name}.src.json" "${text}")
   run(${name} ${expected} "${needle}" --schema open.json --unknown warn
       --source ${name}.src.json=user-file ${ARGN})
+  set(o "${o}" PARENT_SCOPE)
 endfunction()
 
 set(c --target c --out x.h)
@@ -99,6 +101,30 @@ made(clash "{\"a-b\": 1, \"a_b\": 2}" 2 "another key makes the same C name"
 made(clash_count "{\"l\": [1], \"l_count\": 2}" 2 "the same C name" ${c})
 made(tables "{\"s\": [{\"p\": 1}]}" 2 "an array of tables" ${c})
 made(tables_baked "{\"s\": [{\"p\": 1}]}" 0 "" ${b})
+made(with_null "{\"s\": [42, null]}" 2 "with a null in it" ${c})
+made(only_null "{\"s\": [null]}" 2 "with a null in it" ${c})
+# A table with a `count` and an index is a table until the two agree.
+made(not_a_list "{\"s\": {\"count\": 9, \"0\": 42}}" 0 "" ${c})
+file(READ "${WORK}/x.c" text)
+string(FIND "${text}" "        42L,\n        9L,\n" at)
+if(at EQUAL -1)
+  message(FATAL_ERROR "not_a_list: a member is lost\n${text}")
+endif()
+# The manifest has both files, each under its own digest.
+made(manifest "{\"a\": 1}" 0 "" ${c} --manifest m.json)
+file(READ "${WORK}/m.json" text)
+file(SHA256 "${WORK}/x.h" sum_header)
+file(SHA256 "${WORK}/x.c" sum_source)
+string(FIND "${text}" "\"path\": \"x.h\", \"sha256\": \"${sum_header}\", \
+\"source\": {\"path\": \"x.c\", \"sha256\": \"${sum_source}\"}}" at)
+if(at EQUAL -1)
+  message(FATAL_ERROR "manifest: not the files' digests\n${text}")
+endif()
+# With --json the list says why there is no output.
+made(listed "{\"a\": 2147483648}" 2 "" ${c} --json)
+if(NOT o MATCHES "\"valid\": false" OR NOT o MATCHES "it needs 64 bits")
+  message(FATAL_ERROR "listed: the error is not in the list\n${o}")
+endif()
 made(mixed "{\"s\": [1, \"x\"]}" 2 "more than one type" ${c})
 made(mixed_baked "{\"s\": [1, \"x\"]}" 0 "" ${b})
 made(many "{\"l\": [0,1,2,3,4,5,6,7,8,9,10,11]}" 0 "" ${c})

@@ -7,18 +7,18 @@
 - #define CF_BAKED_VERSION 49
 - struct cf_baked 52-57
 `lib/baked/src/baked.c`
-- cf_baked_find 12-34
-- baked_of 37-42
-- cf_baked_get_int 44-53
-- cf_baked_get_bool 55-64
-- cf_baked_get_real 67-76
-- cf_baked_get_text 79-88
-- struct baked_out 91-95
-- baked_put 97-102
-- baked_puts 104-110
-- baked_pad 113-117
-- baked_value 119-127
-- cf_baked_explain 129-163
+- cf_baked_find 13-35
+- baked_of 38-43
+- cf_baked_get_int 45-54
+- cf_baked_get_bool 56-65
+- cf_baked_get_real 68-77
+- cf_baked_get_text 80-89
+- struct baked_out 92-96
+- baked_put 98-103
+- baked_puts 105-111
+- baked_pad 114-118
+- baked_value 120-128
+- cf_baked_explain 130-164
 `lib/base/include/configforge/cf_alloc.h`
 - #define CONFIGFORGE_CF_ALLOC_H 14
 - struct cf_allocator 22-26
@@ -230,7 +230,7 @@
 - #define CF_KS_CONV_SKIP 409
 - #define CF_KS_CONV_FAIL 410
 - typedef cf_ks_convert_fn 411
-- struct cfi_sha256 578-583
+- struct cfi_sha256 587-592
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -525,25 +525,26 @@
 - count_value 1144-1158
 - index_value 1164-1179
 - group_is_array 1208-1262
-- struct emit_ctx 1264-1268
-- included 1270-1278
-- override_array 1283-1299
-- emit_is_array 1301-1305
-- emit_textual 1307-1313
-- any_included 1318-1327
-- run_end 1331-1346
-- fl_key_fail 1358-1366
-- emit_refused 1370-1388
-- too_deep 1390-1393
-- emit_group 1407-1444
-- emit_table 1446-1519
-- emit_array 1524-1578
-- cf_doc_emit 1580-1582
-- doc_emit_where 1584-1605
-- cf_doc_emit_where 1607-1610
-- cfi_doc_emit_overrides 1613-1616
-- cf_doc_emit 1621-1623
-- cf_doc_emit_where 1625-1633
+- cfi_ks_is_array 1264-1277
+- struct emit_ctx 1279-1283
+- included 1285-1293
+- override_array 1298-1314
+- emit_is_array 1316-1320
+- emit_textual 1322-1328
+- any_included 1333-1342
+- run_end 1346-1361
+- fl_key_fail 1373-1381
+- emit_refused 1385-1403
+- too_deep 1405-1408
+- emit_group 1422-1459
+- emit_table 1461-1534
+- emit_array 1539-1593
+- cf_doc_emit 1595-1597
+- doc_emit_where 1599-1620
+- cf_doc_emit_where 1622-1625
+- cfi_doc_emit_overrides 1628-1631
+- cf_doc_emit 1636-1638
+- cf_doc_emit_where 1640-1648
 `lib/config/src/bridge/format_choice.h`
 - cfi_bridge_format 7-12
 - cfi_bridge_codec 16-23
@@ -713,16 +714,17 @@
 - sw_relate 885-898
 - sw_term_keys 901-916
 - sw_const 919-945
-- sw_if 948-1015
-- sw_dependent 1018-1058
-- sw_one_of 1061-1087
-- sw_at_least 1090-1112
-- sw_relations 1116-1156
-- sw_object 1158-1273
-- cf_defset_schema 1275-1319
-- cf_defset_schema_file 1324-1344
-- cf_defset_schema 1348-1356
-- cf_defset_schema_file 1358-1360
+- sw_const_fits 950-964
+- sw_if 967-1040
+- sw_dependent 1043-1083
+- sw_one_of 1086-1112
+- sw_at_least 1115-1137
+- sw_relations 1141-1181
+- sw_object 1183-1298
+- cf_defset_schema 1300-1344
+- cf_defset_schema_file 1349-1369
+- cf_defset_schema 1373-1381
+- cf_defset_schema_file 1383-1385
 `lib/config/src/bridge/secrets.c`
 - struct secrets_state 55-66
 - typedef secrets_name 70
@@ -1202,24 +1204,24 @@
 - expand_no_value 751-763
 - expand_next 766-776
 - expand_entry 782-914
-- expand_all 916-942
-- cfi_candidate_name 965-973
-- policy_index 976-988
-- cf_policy_text 990-1003
-- apply_policy 1008-1067
-- array_member 1102-1117
-- index_reaches 1123-1132
-- cut_reason 1139-1163
-- cut_array 1167-1217
-- cut_arrays 1223-1245
-- struct validate_list_plan 1247-1254
-- validate_policies 1256-1266
-- validate_part_later 1268-1281
-- validate_append_lists 1283-1404
-- validate_list_shape 1406-1445
-- defs_apply 1447-1677
-- cf_defs_apply 1679-1689
-- cfi_defs_apply 1691-1695
+- expand_all 916-943
+- cfi_candidate_name 966-974
+- policy_index 977-989
+- cf_policy_text 991-1004
+- apply_policy 1009-1068
+- array_member 1103-1118
+- index_reaches 1124-1133
+- cut_reason 1140-1164
+- cut_array 1168-1218
+- cut_arrays 1224-1246
+- struct validate_list_plan 1248-1255
+- validate_policies 1257-1267
+- validate_part_later 1269-1282
+- validate_append_lists 1284-1405
+- validate_list_shape 1407-1446
+- defs_apply 1448-1678
+- cf_defs_apply 1680-1690
+- cfi_defs_apply 1692-1696
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19
@@ -3209,21 +3211,23 @@
 - build_check_open 343-382
 - build_check_secrets 386-426
 - build_render 433-472
-- build_make_c 475-492
-- build_make 496-518
-- build_to_stdout 520-522
-- build_apart 525-538
-- build_outputs_apart 540-582
-- build_included 586-592
-- build_includes_apart 596-612
-- build_inputs 616-655
-- build_manifest 658-676
-- build_put 678-696
-- build_write_pair 699-715
-- build_write 720-756
-- build_create 760-808
-- build_run 810-848
-- gen_build 850-887
+- build_failed 475-480
+- build_make_c 483-500
+- build_make 504-526
+- build_to_stdout 528-530
+- build_apart 533-546
+- build_outputs_apart 548-590
+- build_included 594-600
+- build_includes_apart 604-620
+- build_inputs 624-663
+- build_beside 666-674
+- build_manifest 677-703
+- build_put 705-723
+- build_output 728-738
+- build_write 743-785
+- build_create 789-837
+- build_run 839-877
+- gen_build 879-916
 `tools/gen/build.h`
 - struct build_rank 21-24
 - struct build_source 30-33
@@ -3417,9 +3421,10 @@
 - main 84-86
 `tools/gen/gen.h`
 - struct gen_input 50-54
-- struct gen_manifest 56-66
-- typedef gen_lang 79
-- enum gen_c_part 126-136
+- struct gen_manifest 56-67
+- struct gen_output 71-76
+- typedef gen_lang 88
+- enum gen_c_part 135-145
 `tools/gen/helpfiles.c`
 `tools/gen/hover.c`
 - hover_usage 34-39
@@ -3443,8 +3448,8 @@
 - mf_file 25-46
 - mf_text 48-55
 - mf_keys 59-76
-- mf_write 80-110
-- gen_manifest_make 112-152
+- mf_write 80-116
+- gen_manifest_make 118-163
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39
@@ -3521,11 +3526,13 @@
 - expr 46-124
 - table_ref 126-143
 - sort_keys 145-165
-- q_plan_sql 167-213
-- member 219-227
-- relation 231-257
-- export_text 262-282
-- q_emit 284-309
+- has_aggregate 167-174
+- group_unseen 179-197
+- q_plan_sql 199-250
+- member 256-264
+- relation 268-294
+- export_text 299-319
+- q_emit 321-346
 `tools/query/main.c`
 - struct q_guard 36-40
 - q_authorize 47-67
@@ -3574,22 +3581,23 @@
 - hex_digit 111-122
 - parse_quoted 126-167
 - q_path_parse 169-228
-- struct qv_ctx 236-250
-- qv_fail 252-260
-- qv_charge 263-272
-- qv_add 276-360
-- qv_open 362-376
-- qv_table 378-380
-- qv_array 382-384
-- qv_end 386-393
-- integer_text 396-416
-- qv_scalar 418-480
-- qv_text 483-498
-- qv_work 500-508
-- read_bytes 512-539
-- q_view_read 541-602
-- q_view_free 604-611
-- q_view_find 613-622
+- struct qv_ctx 236-251
+- qv_fail 253-261
+- qv_charge 264-273
+- qv_add 277-361
+- qv_open 363-377
+- qv_table 379-381
+- qv_array 383-385
+- qv_end 387-394
+- integer_text 397-417
+- qv_scalar 419-481
+- qv_text 484-499
+- qv_work 501-509
+- read_bytes 513-540
+- qv_read 544-577
+- q_view_read 579-612
+- q_view_free 614-621
+- q_view_find 623-632
 `tools/query/query.h`
 - struct q_limits 29-36
 - enum q_type 44-53

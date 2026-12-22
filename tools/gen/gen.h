@@ -63,12 +63,21 @@ typedef struct gen_manifest {
     const unsigned char* state;
     const char*          target;
     const char*          out;
+    const char*          beside; /* the second file's path, or NULL */
 } gen_manifest;
 
-/* The manifest of a build whose output is the `size` bytes at `output`: `*n`
-   bytes the caller frees, or NULL with the reason on stderr. */
-char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
-                        size_t* n);
+/* What a build writes: one file, and for plain C the source beside its
+   header; `beside` is NULL for the others. */
+typedef struct gen_output {
+    char*  text;
+    size_t n;
+    char*  beside;
+    size_t nbeside;
+} gen_output;
+
+/* The manifest of a build whose output is `o`: `*n` bytes the caller frees, or
+   NULL with the reason on stderr. */
+char* gen_manifest_make(const gen_manifest* m, const gen_output* o, size_t* n);
 
 /* The contract as code (contract.c), in the language `--lang` names, C
    by default. argv is the program's own: argv[0], then --schema, --lang,

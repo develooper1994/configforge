@@ -521,6 +521,15 @@ CF_API const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key,
 CF_API size_t cf_ks_lower_bound(const cf_keyspace* ks, const char* key, size_t keylen);
 #endif /* CF_INTERNAL_API */
 
+/* Whether the keys below the first `glen` bytes of `group`, whose next byte is
+   the '.', are an array, as every writer decides it: 0 to n-1, a `count` of n
+   and nothing else. A table that only has a `count` is none. Internal:
+   `gen build`. */
+#if CF_INTERNAL_API
+CF_NODISCARD CF_API cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* group,
+                                            size_t glen);
+#endif /* CF_INTERNAL_API */
+
 /* The selected value, or NULL when the key is absent or every
    candidate was rejected. */
 #if CF_INTERNAL_API

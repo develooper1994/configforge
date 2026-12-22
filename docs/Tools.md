@@ -585,7 +585,8 @@ configforge gen build --schema app.schema.json \
 - `--manifest <file>` writes what the output was made from (D-210): the
   library's version, the profile, each input, what an input includes, and the contract with their
   SHA-256, the open and the sealed keys (null without `--runtime`), the output
-  with its SHA-256, and `SOURCE_DATE_EPOCH` when the environment has it. Paths
+  with its SHA-256 (for `--target c` the header, and in `source` the `.c` beside
+  it with its own), and `SOURCE_DATE_EPOCH` when the environment has it. Paths
   are as they were given. `--manifest-in-image` puts the same text into the
   image, where `cf_image_manifest` finds it; its digest is then that of the
   image without it (D-213).
@@ -1136,3 +1137,50 @@ changed     443              444
 missing     443              NULL
 unreported  443              NULL
 ```
+
+## From C
+
+No program has to be started for what a command does with documents or with a
+configuration: the commands are built on the library. The table names the
+calls. The first part is one program,
+[`examples/c/documents.c`](https://github.com/develooper1994/configforge/blob/dev/examples/c/documents.c),
+which the test `example.documents` runs beside the commands: the bytes it
+writes are theirs.
+
+| Command | From C | Tested |
+| ------- | ------ | ------ |
+| `codec formats`, `codec list` | `cf_codec_at`, `cf_codec_kind`; every format, built or not: `cf_format_at`, `cf_format_option` | `example.documents` |
+| `codec list --tag` | the bits of `cf_codec.caps`; `cf_codec_can_read` | `unit.test_codec` |
+| `codec pairs` | `cf_format_holds`, `cf_format_limits`: what one format holds and the other does not | `example.documents` |
+| `codec detect` | `cf_inspect_file`; bytes in memory: `cf_codec_detect` | `example.documents`, `unit.test_detect` |
+| `codec check` | `cf_check_file`; bytes in memory: `cf_codec_check` | `example.documents`, `unit.test_detect` |
+| `codec dump`, `codec textconv` | `cf_dom_read`, then `cf_dom_first` and `cf_dom_next`; a value's place: `cf_dom_at` | `example.documents` |
+| `codec format`, `codec convert` | `cf_dom_read`, then `cf_dom_write` | `example.documents` |
+| `codec recode` | `cf_encoding_by_name`, `cf_encoding_recode`; `--check`: `cf_encoding_check` | `example.documents` |
+| `diff` | two configurations and `cf_diff`, `cf_diff_text` or `cf_diff_json` | `example.documents` |
+| `gen check` | `cf_builder_schema_file` and `cf_builder_create`; every error: `cf_builder_errors` | `unit.test_schema`, `unit.test_diag` |
+| `gen build --target image`, `report` | `cf_image_write_with`, `cf_report_write` | `unit.test_image`, `unit.test_report` |
+| `gen build --target <format>` | `cf_emit`, `cf_write_new_file` | `unit.test_emit` |
+| `doctor explain`, `doctor dump` | of the running program's own configuration: `cf_explain`, `cf_inspect` | `unit.test_report` |
+
+The commands add choices of their own to three of these:
+
+* `codec convert` leaves out what the target cannot hold and names it, and
+  puts a table's values before its arrays and its tables. `cf_dom_write`
+  leaves nothing out: it refuses the document, and `cf_format_holds` says
+  beforehand what the format lacks.
+* `diff` compares an array as one value. The library's configuration has a
+  key for each element, so `cf_diff` names the element.
+* `cf_diff` also reports a value that is the same and comes from somewhere
+  else (`CF_CHANGE_ORIGIN`), which two documents always are.
+
+What stays with the programs, and why:
+
+| Command | Why |
+| ------- | --- |
+| `gen --lang`, `gen build --target c` | writes source code, which a build does before there is a program |
+| `doctor lint`, `diff`, `history`, `blame`, `drift` | read the reports of other programs and never a configuration (D-13); the library writes the reports |
+| `doctor pull` | a client for a program that already serves its report (`cf_serve_report`) |
+| `doctor import-*` | turn another tool's output into a report |
+| `query` | SQLite's: the statement, its limits and its tables; a program that links SQLite asks it directly |
+| `configforge` | finds and starts the others |

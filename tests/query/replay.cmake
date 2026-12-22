@@ -332,6 +332,17 @@ rows(
 replay(counts "SELECT count(port) AS some, count(*) AS every FROM \
 inventory.registrations" ${INV})
 rows(counts "\"some\": 2, \"every\": 3")
+# One group with no GROUP BY, whose only aggregate is not a result: one row,
+# over no rows as well, or none.
+replay(having_alone "SELECT 1 AS ok, 'a' AS b FROM inventory.registrations \
+HAVING count(*) > 0" ${INV})
+rows(having_alone "\"ok\": 1, \"b\": \"a\"")
+replay(having_none "SELECT 1 AS ok FROM inventory.registrations \
+WHERE port = 1 HAVING count(*) > 0" ${INV})
+rows(having_none)
+replay(order_alone "SELECT 'x' AS ok FROM inventory.registrations \
+WHERE port = 1 ORDER BY count(*)" ${INV})
+rows(order_alone "\"ok\": \"x\"")
 replay(inner "SELECT s.name FROM docs.services s INNER JOIN \
 inventory.registrations r ON r.name = s.name AND r.port = s.port" ${DOC} ${INV})
 rows(inner "\"name\": \"same\"")

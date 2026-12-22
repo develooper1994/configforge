@@ -471,6 +471,14 @@ static size_t build_render(const build_args* a, const cf_config* c, const char* 
                    cap, err);
 }
 
+/* Why there is no output, to whoever reads it: the list as well. */
+static void build_failed(const build_args* a, const cf_error* err) {
+    fprintf(stderr, "gen: %s\n", err->message);
+    if (a->list != NULL) {
+        gen_diagnostics_take(err, (int)CF_LOG_ERROR, a->list);
+    }
+}
+
 /* One file of a C target, as build_make makes the others. */
 static char* build_make_c(const build_args* a, const cf_config* c, gen_c_part part,
                           size_t* n) {
@@ -486,25 +494,25 @@ static char* build_make_c(const build_args* a, const cf_config* c, gen_c_part pa
     o.defaults = a->defaults;
     buf        = gen_c_make(c, &o, part, n, &err);
     if (buf == NULL) {
-        fprintf(stderr, "gen: %s\n", err.message);
+        build_failed(a, &err);
     }
     return buf;
 }
 
-/* The whole output in a block the caller frees, or NULL with the reason on
-   stderr. For plain C it is the source, which has the values. */
+/* The whole output of one file in a block the caller frees, or NULL with the
+   reason said. */
 static char* build_make(const build_args* a, const cf_config* c, const char* title,
                         const char* manifest, size_t nmanifest, size_t* n) {
     cf_error err = CF_ERROR_INIT;
     char*    buf;
 
-    if (build_is_plain(a) || build_is_baked(a)) {
-        return build_make_c(a, c, build_is_plain(a) ? GEN_C_SOURCE : GEN_C_BAKED, n);
+    if (build_is_baked(a)) {
+        return build_make_c(a, c, GEN_C_BAKED, n);
     }
     *n = build_render(a, c, title, manifest, nmanifest, NULL, 0, &err);
     /* No bytes are a document too: a TOML file with no key in it. */
     if (err.code != CF_OK) {
-        fprintf(stderr, "gen: %s\n", err.message);
+        build_failed(a, &err);
         return NULL;
     }
     buf = (char*)malloc(*n + 1u);
@@ -654,9 +662,20 @@ static gen_input* build_inputs(const build_args* a, const cf_config* c, cf_arena
     return input;
 }
 
+/* The path of plain C's source, from its header's; NULL for no room. */
+static char* build_beside(const char* header, cf_arena* arena) {
+    const size_t n    = strlen(header);
+    char*        path = cf_arena_dup(arena, header, n);
+
+    if (path != NULL) {
+        path[n - 1u] = 'c'; /* build_c_sound saw the .h */
+    }
+    return path;
+}
+
 /* The manifest of `output`, or NULL with the reason on stderr. */
 static char* build_manifest(const build_args* a, const cf_config* c,
-                            const unsigned char* state, const char* output, size_t size,
+                            const unsigned char* state, const gen_output* output,
                             cf_arena* arena, size_t* n) {
     gen_manifest m;
 
@@ -672,7 +691,15 @@ static char* build_manifest(const build_args* a, const cf_config* c,
     m.state   = a->runtime_given ? state : NULL;
     m.target  = a->target;
     m.out     = build_to_stdout(a) ? NULL : a->out;
-    return gen_manifest_make(&m, output, size, n);
+    m.beside  = NULL;
+    if (output->beside != NULL) {
+        m.beside = build_beside(a->out, arena);
+        if (m.beside == NULL) {
+            fputs("gen: no room for the manifest\n", stderr);
+            return NULL;
+        }
+    }
+    return gen_manifest_make(&m, output, n);
 }
 
 static int build_put(const char* path, const char* buf, size_t n) {
@@ -695,23 +722,19 @@ static int build_put(const char* path, const char* buf, size_t n) {
     return 0;
 }
 
-/* Plain C: the header at `out`, and the source, which `buf` has, beside it. */
-static int build_write_pair(const build_args* a, const cf_config* c, char* out,
-                            const char* buf, size_t n) {
-    size_t       nheader = 0;
-    char*        header  = build_make_c(a, c, GEN_C_HEADER, &nheader);
-    const size_t len     = (out != NULL) ? strlen(out) : 0;
-    int          rc      = 2;
-
-    if (header != NULL && len != 0) {
-        rc = build_put(out, header, nheader);
-        if (rc == 0) {
-            out[len - 1] = 'c'; /* build_c_sound saw the .h */
-            rc           = build_put(out, buf, n);
-        }
+/* The output, and for plain C the source in `beside`: its header is what
+   `--out` names. The source has the values, so it is made first and says why
+   there is none. */
+static cf_bool build_output(const build_args* a, const cf_config* c, const char* title,
+                            const char* manifest, size_t nmanifest, gen_output* o) {
+    if (build_is_plain(a)) {
+        o->beside = build_make_c(a, c, GEN_C_SOURCE, &o->nbeside);
+        o->text = (o->beside != NULL) ? build_make_c(a, c, GEN_C_HEADER, &o->n) : NULL;
+    } else {
+        free(o->text);
+        o->text = build_make(a, c, title, manifest, nmanifest, &o->n);
     }
-    free(header);
-    return rc;
+    return (o->text != NULL) ? CF_TRUE : CF_FALSE;
 }
 
 /* Everything is made before anything is written. The manifest's digest is
@@ -722,36 +745,42 @@ static int build_write(const build_args* a, const cf_config* c, const char* titl
     char*       out = build_to_stdout(a) ? NULL : build_path(a, a->out, arena);
     const char* beside =
         (a->manifest != NULL) ? build_path(a, a->manifest, arena) : NULL;
-    size_t n         = 0;
-    size_t nmanifest = 0;
-    char*  manifest  = NULL;
-    char*  buf       = build_make(a, c, title, NULL, 0, &n);
-    int    rc        = 2;
+    const char* source    = NULL;
+    size_t      nmanifest = 0;
+    char*       manifest  = NULL;
+    gen_output  o         = {NULL, 0, NULL, 0};
+    cf_bool     ok;
+    int         rc = 2;
 
+    if (out != NULL && build_is_plain(a)) {
+        source = build_beside(out, arena);
+    }
     if ((out == NULL && !build_to_stdout(a)) ||
-        (beside == NULL && a->manifest != NULL)) {
+        (beside == NULL && a->manifest != NULL) ||
+        (source == NULL && build_is_plain(a))) {
         fputs("gen: cannot start\n", stderr);
-        free(buf);
         return 2;
     }
-    if (buf != NULL && (a->manifest != NULL || a->manifest_in_image)) {
-        manifest = build_manifest(a, c, state, buf, n, arena, &nmanifest);
-        if (manifest == NULL || a->manifest_in_image) {
-            free(buf);
-            buf = (manifest != NULL) ? build_make(a, c, title, manifest, nmanifest, &n)
-                                     : NULL;
+    ok = build_output(a, c, title, NULL, 0, &o);
+    if (ok && (a->manifest != NULL || a->manifest_in_image)) {
+        manifest = build_manifest(a, c, state, &o, arena, &nmanifest);
+        ok       = (manifest != NULL) ? CF_TRUE : CF_FALSE;
+        if (ok && a->manifest_in_image) {
+            ok = build_output(a, c, title, manifest, nmanifest, &o);
         }
     }
-    if (buf != NULL && build_is_plain(a)) {
-        rc = build_write_pair(a, c, out, buf, n);
-    } else if (buf != NULL) {
-        rc = build_put(out, buf, n);
+    if (ok) {
+        rc = build_put(out, o.text, o.n);
+    }
+    if (rc == 0 && o.beside != NULL) {
+        rc = build_put(source, o.beside, o.nbeside);
     }
     if (rc == 0 && a->manifest != NULL) {
         rc = build_put(beside, manifest, nmanifest);
     }
     free(manifest);
-    free(buf);
+    free(o.beside);
+    free(o.text);
     return rc;
 }
 

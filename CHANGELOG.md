@@ -27,6 +27,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge query`: a read-only SQL query over documents and a SQLite table, built with `CF_WITH_SQLITE` (Y-43, D-246)
 - `configforge query --emit-sql standard`, the binding manifest and `source()` (D-246). The statement is held to a documented subset of standard SQL, which the tool now parses itself: `coalesce`, `length`, `lower`, `upper`, `abs` and other constructs outside it are refused, and `LIKE` compares case. `--max-rows`, `--max-input-bytes` and `--timeout-ms` lower the limits (Y-44)
 - A guide to the serialization SDK, linked from the README: what it needs, the formats to choose, a first program (`examples/serialize_sdk`), sizes and common errors. CI builds, moves and uses a JSON-only SDK, static and shared, and a static one with XML (#266)
+- `docs/Tools.md`, "From C": the calls behind each command, and `examples/c/documents.c`, a program that does with them what `configforge codec` and `configforge diff` do, held to their output by a test (L-32)
 - The CWE table (docs/compliance/Cwe.md): each weakness with what holds it, held by gate.cwe (D-253)
 
 ### Changed
@@ -41,6 +42,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `cf_defs_apply` with no error to write to no longer reads one after a reference that names nothing
+- A schema's `if` refuses a `const` or an `enum` value of another JSON type than the key's: `"1"` was taken for the integer 1
+- `gen build --target c` tells a table with a `count` and index members from a list as every writer does, and refuses a list with a null, which it had shortened; its manifest names the header and the source, each with its own SHA-256; with `--json` the list has the reason a target could not be written
+- `configforge query`: an aggregate only in `HAVING` or `ORDER BY`, without a `GROUP BY`, makes one group; a document's bytes and its reader's memory are given back once `source()` has its rows
 - A range with one end shows that end alone, `..65535` or `3..`, in a refusal, the help, the man page and the hover text; the other was the smallest or largest number there is (#341)
 - `cf_dom_write` to TOML writes the tables of one name as one wherever they are, and refuses a value whose name came before; it wrote both, which no TOML reader takes (#340)
 - `cf_explain` and `cf_diff_text` show a text longer than a key may be whole; they showed it as `""`

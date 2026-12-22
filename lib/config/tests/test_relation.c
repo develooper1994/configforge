@@ -346,6 +346,12 @@ static void test_schema_refused(void) {
         {IN_TLS("\"if\": {\"properties\": {\"level\": {\"const\": \"x\"}}, "
                 "\"required\": [\"level\"]}, \"then\": {\"required\": [\"cert\"]}"),
          "cannot have", "if a value of another type"},
+        {IN_TLS("\"if\": {\"properties\": {\"level\": {\"const\": \"1\"}}, "
+                "\"required\": [\"level\"]}, \"then\": {\"required\": [\"cert\"]}"),
+         "of another type", "if a number is a text of it"},
+        {IN_TLS("\"if\": {\"properties\": {\"key\": {\"enum\": [\"a\", 1]}}, "
+                "\"required\": [\"key\"]}, \"then\": {\"required\": [\"cert\"]}"),
+         "of another type", "if a text is one of a number"},
         {IN_TLS("\"dependentRequired\": {\"key\": [\"crt\"]}"), "'tls.crt'",
          "dependentRequired of no key"},
         {IN_TLS("\"dependentRequired\": {\"key\": \"cert\"}"), "array of names",

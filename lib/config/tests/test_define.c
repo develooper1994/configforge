@@ -247,6 +247,24 @@ static void test_required_and_unknown(cf_arena* ar) {
     has(err.message, "server.port", "the suggestion is the right key");
 }
 
+/* A caller who does not want the reason says so with NULL. */
+static void test_no_error_wanted(cf_arena* ar) {
+    cf_defset    ds;
+    cf_keyspace  ks;
+    cf_error     err   = CF_ERROR_INIT;
+    static char  e0[]  = "MYAPP_DIR=${no.such.key}";
+    static char* env[] = {e0, NULL};
+
+    cf_defset_init(&ds, ar, 4);
+    cf_def_text(&ds, "dir", "x", 0, &err);
+    cf_defset_seal(&ds);
+    load(&ks, ar, env, 0, NULL);
+    seed_defaults(&ks, &ds);
+    cf_ks_resolve(&ks);
+    check(!cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, NULL, NULL),
+          "a reference to nothing fails with no error to write");
+}
+
 static void test_typed_source_mismatch(cf_arena* ar) {
     cf_defset   ds;
     cf_keyspace ks;
@@ -411,6 +429,7 @@ int main(void) {
     test_definition_decides_the_type(ar);
     test_range_rejection_is_strict(ar);
     test_fallback_is_opt_in(ar);
+    test_no_error_wanted(ar);
     test_required_and_unknown(ar);
     test_typed_source_mismatch(ar);
     test_allowed_values(ar);

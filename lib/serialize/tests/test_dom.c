@@ -510,7 +510,8 @@ static void test_names_once(void) {
     };
     size_t i;
 
-    if (cf_codec_by_name("json") == NULL || cf_codec_by_name("toml") == NULL) {
+    if (cf_codec_by_name("json") == NULL || cf_codec_by_name("toml") == NULL ||
+        !can_write(cf_codec_by_name("toml"))) {
         return;
     }
     for (i = 0; i < sizeof text / sizeof text[0]; ++i) {
