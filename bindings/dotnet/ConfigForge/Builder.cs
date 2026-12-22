@@ -90,8 +90,18 @@ public sealed class Builder : IDisposable
         ArgumentNullException.ThrowIfNull(argv);
         ErrorLayout.Check();
         var pins = new Pins();
-        IntPtr n = pins.Text(name);
-        IntPtr a = pins.Array(Texts(pins, argv));
+        IntPtr n;
+        IntPtr a;
+        try
+        {
+            n = pins.Text(name);
+            a = pins.Array(Texts(pins, argv));
+        }
+        catch
+        {
+            pins.Free();
+            throw;
+        }
         var handle = new BuilderHandle(Native.cf_app_builder(n, argv.Length, a));
         if (handle.IsInvalid)
         {
@@ -172,9 +182,18 @@ public sealed class Builder : IDisposable
         return this;
     }
 
+    // A real that equals an integer keeps saying it is one: "1.0", not "1",
+    // which the library would take for an integer.
+    private static string RealText(IFormattable v)
+    {
+        string s = v.ToString(null, CultureInfo.InvariantCulture);
+        return s.IndexOfAny(new[] { '.', 'E', 'N', 'y' }) < 0 ? s + ".0" : s;
+    }
+
     private static string TextOf(object v) => v switch
     {
         bool x => x ? "true" : "false",
+        double or float or Half => RealText((IFormattable)v),
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => v.ToString() ?? "",
     };

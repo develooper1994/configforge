@@ -23,24 +23,24 @@ public sealed class Config : IDisposable
             $"{key}: {Native.Text(Native.cf_code_description(code))}", "", 0, 0);
 
     /// <summary>Whether the key has a value.</summary>
-    public bool Has(string key) => Native.cf_has(Live(), key) != 0;
+    public bool Has(string key) => Native.cf_has(Live(), Native.Whole(key)) != 0;
 
     /// <summary>An integer. Throws <see cref="ConfigForgeException"/> when the
     /// key has none or holds another type.</summary>
     public long GetInt(string key)
     {
-        int code = Native.cf_try_int(Live(), key, out long value);
+        int code = Native.cf_try_int(Live(), Native.Whole(key), out long value);
         return code == 0 ? value : throw Refused(code, key);
     }
 
     /// <summary>An integer, or false when the key has none.</summary>
     public bool TryGetInt(string key, out long value) =>
-        Native.cf_try_int(Live(), key, out value) == 0;
+        Native.cf_try_int(Live(), Native.Whole(key), out value) == 0;
 
     /// <summary>A boolean.</summary>
     public bool GetBool(string key)
     {
-        int code = Native.cf_try_bool(Live(), key, out int value);
+        int code = Native.cf_try_bool(Live(), Native.Whole(key), out int value);
         return code == 0 ? value != 0 : throw Refused(code, key);
     }
 
@@ -48,7 +48,7 @@ public sealed class Config : IDisposable
     public string GetText(string key)
     {
         ConfigHandle h = Live();
-        int code = Native.cf_try_text(h, key, out IntPtr text, out nuint length);
+        int code = Native.cf_try_text(h, Native.Whole(key), out IntPtr text, out nuint length);
         if (code != 0)
         {
             throw Refused(code, key);
@@ -78,7 +78,7 @@ public sealed class Config : IDisposable
         double value;
         try
         {
-            code = Native.cf_try_real(Live(), key, out value);
+            code = Native.cf_try_real(Live(), Native.Whole(key), out value);
         }
         catch (EntryPointNotFoundException e)
         {
@@ -91,7 +91,7 @@ public sealed class Config : IDisposable
     public unsafe string Explain(string key)
     {
         ConfigHandle h = Live();
-        nuint n = Native.cf_explain(h, key, null, 0);
+        nuint n = Native.cf_explain(h, Native.Whole(key), null, 0);
         if (n == 0)
         {
             return "";
@@ -99,7 +99,7 @@ public sealed class Config : IDisposable
         byte[] buf = new byte[checked((int)n + 1)];
         fixed (byte* p = buf)
         {
-            n = Native.cf_explain(h, key, p, (nuint)buf.Length);
+            n = Native.cf_explain(h, Native.Whole(key), p, (nuint)buf.Length);
         }
         return System.Text.Encoding.UTF8.GetString(buf, 0, (int)Math.Min(n, (nuint)buf.Length - 1));
     }

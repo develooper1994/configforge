@@ -111,6 +111,30 @@ public class BuilderTests
         Assert.Contains("9090", text, StringComparison.Ordinal);
     }
 
+    // A C text ends at its first NUL: such a text is refused, not cut.
+    [Fact]
+    public void NulRefused()
+    {
+        Assert.Throws<ArgumentException>(() => Port().DefineText("title", "abc\0def"));
+        Assert.Throws<ArgumentException>(() => Port().Memory(
+            "m", Rank.UserFile, new Dictionary<string, object> { ["title"] = "abc\0def" }));
+        Assert.Throws<ArgumentException>(() => Port().Memory(
+            "m", Rank.UserFile, new Dictionary<string, object> { ["title\0x"] = "abc" }));
+        Assert.Throws<ArgumentException>(() => Builder.App("app", new[] { "app", "--a=b\0c" }));
+        using Config cfg = Port().Create();
+        Assert.Throws<ArgumentException>(() => cfg.GetInt("server.port\0x"));
+    }
+
+    [Fact]
+    public void RealStaysReal()
+    {
+        using Config cfg = new Builder()
+            .Memory("m", Rank.UserFile, new Dictionary<string, object> { ["gain"] = 1.0 })
+            .Create();
+        Assert.Equal(1.0, cfg.GetReal("gain"));
+        Assert.False(cfg.TryGetInt("gain", out _));
+    }
+
     [Fact]
     public void Disposed()
     {
