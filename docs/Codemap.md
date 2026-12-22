@@ -3388,7 +3388,7 @@
 - diagnostics_lines 114-130
 - diagnostics_text 132-138
 - diagnostics_json 140-173
-- gen_diagnostics_print 175-200
+- gen_diagnostics_print 175-198
 `tools/gen/diagnostics.h`
 - struct gen_diagnostics 14-22
 `tools/gen/gen.c`

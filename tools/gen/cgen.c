@@ -491,7 +491,7 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
 
 static void cg_upper(char* dst, const char* s) {
     for (; *s != '\0'; ++s) {
-        *dst++ = (*s >= 'a' && *s <= 'z') ? (char)(*s - 'a' + 'A') : *s;
+        *dst++ = (char)((*s >= 'a' && *s <= 'z') ? *s - 'a' + 'A' : *s);
     }
     *dst = '\0';
 }

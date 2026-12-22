@@ -173,9 +173,6 @@ static size_t diagnostics_json(const gen_diagnostics* d, char* buf, size_t cap) 
 }
 
 int gen_diagnostics_print(const gen_diagnostics* d, cf_bool json) {
-    size_t n;
-    char*  buf;
-
     if (d->lost) {
         fputs("gen: no room for the list of errors\n", stderr);
         return 2;
@@ -183,8 +180,9 @@ int gen_diagnostics_print(const gen_diagnostics* d, cf_bool json) {
     if (!json) {
         diagnostics_lines(d);
     } else {
-        n   = diagnostics_json(d, NULL, 0);
-        buf = (char*)malloc(n + 1u);
+        const size_t n   = diagnostics_json(d, NULL, 0);
+        char*        buf = (char*)malloc(n + 1u);
+
         if (buf == NULL) {
             fputs("gen: no room for the list of errors\n", stderr);
             return 2;
