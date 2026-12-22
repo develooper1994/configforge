@@ -3,6 +3,7 @@
 # its own inputs.
 #
 #   -DCODEC=<the program>  -DWORK=<a directory of its own>  -DCBOR=ON|OFF
+#   -DMSGPACK=ON|OFF
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -511,6 +512,56 @@ if(CBOR)
                           ${WORK}/piped.cbor RESULT_VARIABLE same)
   if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
     message(FATAL_ERROR "cbor: standard output is not the file's bytes")
+  endif()
+endif()
+
+# MessagePack the same way (X-1): to a file and back is the same document,
+# and standard output is the file's bytes.
+if(MSGPACK)
+  cv_case(
+    msgpack_to
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    msgpack
+    --out
+    a.msgpack)
+  cv_case(
+    msgpack_back
+    0
+    "^$"
+    convert
+    a.msgpack
+    --to
+    json
+    --out
+    mp_back.json)
+  cv_case(
+    msgpack_same
+    0
+    "^$"
+    convert
+    a.json
+    --to
+    json
+    --out
+    mp_same.json)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/mp_back.json
+                          ${WORK}/mp_same.json RESULT_VARIABLE same)
+  if(NOT same EQUAL 0)
+    message(FATAL_ERROR "msgpack: the round trip is not the same bytes")
+  endif()
+  execute_process(
+    COMMAND ${CODEC} convert a.json --to msgpack
+    WORKING_DIRECTORY ${WORK}
+    OUTPUT_FILE ${WORK}/piped.msgpack
+    RESULT_VARIABLE rc)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${WORK}/a.msgpack
+                          ${WORK}/piped.msgpack RESULT_VARIABLE same)
+  if(NOT rc EQUAL 0 OR NOT same EQUAL 0)
+    message(FATAL_ERROR "msgpack: standard output is not the file's bytes")
   endif()
 endif()
 

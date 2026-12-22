@@ -582,6 +582,27 @@ static const unsigned char g_cbor[] = {
     0x61, 0x6B, 0xF9, 0x00, 0x01, 0xFF /* the map's end */
 };
 
+/* MessagePack: a map 16 holding a member of each kind the reader takes -
+   nested fixmap and fixarray, str 8, nil, the booleans, int 8, uint 32,
+   both floats, array 16, map 32 and a negative fixint (X-1). */
+static const unsigned char g_msgpack[] = {
+    0xDE, 0x00, 0x0B, /* a map 16 of 11 pairs */
+    /* "server": {"port": 8080, "hosts": ["a", "b"]} */
+    0xA6, 0x73, 0x65, 0x72, 0x76, 0x65, 0x72, 0x82, 0xA4, 0x70, 0x6F, 0x72, 0x74, 0xCD,
+    0x1F, 0x90, 0xA5, 0x68, 0x6F, 0x73, 0x74, 0x73, 0x92, 0xA1, 0x61, 0xA1, 0x62,
+    /* "s": "abc" as str 8 */
+    0xA1, 0x73, 0xD9, 0x03, 0x61, 0x62, 0x63,
+    /* "n": nil, "t": true, "f": false */
+    0xA1, 0x6E, 0xC0, 0xA1, 0x74, 0xC3, 0xA1, 0x66, 0xC2,
+    /* "i": -100 as int 8, "u": 65536 as uint 32 */
+    0xA1, 0x69, 0xD0, 0x9C, 0xA1, 0x75, 0xCE, 0x00, 0x01, 0x00, 0x00,
+    /* "r": 100000.0 as float 32, "d": 1.1 as float 64 */
+    0xA1, 0x72, 0xCA, 0x47, 0xC3, 0x50, 0x00, 0xA1, 0x64, 0xCB, 0x3F, 0xF1, 0x99, 0x99,
+    0x99, 0x99, 0x99, 0x9A,
+    /* "a": [1] as array 16, "m": {"k": -1} as map 32 */
+    0xA1, 0x61, 0xDC, 0x00, 0x01, 0x01, 0xA1, 0x6D, 0xDF, 0x00, 0x00, 0x00, 0x01, 0xA1,
+    0x6B, 0xFF};
+
 /* TLV under fz_tlv's layout: W4-T2's device document, then BCD, hex and
    a list of two nests, then the end tag. */
 static const unsigned char g_tlv[] = {
@@ -675,6 +696,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("xml", &v);
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
+        feed_codec("msgpack", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
     }
@@ -692,6 +714,7 @@ static void fuzz_from_nothing(void) {
         feed_codec("xml", &v);  /* and this */
         feed_codec("properties", &v);
         feed_codec("cbor", &v);
+        feed_codec("msgpack", &v);
         feed_tlv(fz_tlv(), &v);
         feed_tlv(fz_ber(), &v);
         feed_dotenv(&v);
@@ -816,6 +839,7 @@ int main(void) {
                sizeof g_space_properties - 1);
     write_seed("seed_dotenv_space", g_space_env, sizeof g_space_env - 1);
     write_seed("seed_cbor", (const char*)g_cbor, sizeof g_cbor);
+    write_seed("seed_msgpack", (const char*)g_msgpack, sizeof g_msgpack);
     write_seed("seed_tlv", (const char*)g_tlv, sizeof g_tlv);
     write_seed("seed_ber", (const char*)g_ber, sizeof g_ber);
     write_seed("seed_dotenv", g_env, strlen(g_env));
@@ -878,6 +902,7 @@ int main(int argc, char** argv) {
     fuzz_text("properties", g_space_properties, 0);
     fuzz_text(NULL, g_space_env, -1);
     fuzz_bytes(cf_codec_by_name("cbor"), g_cbor, sizeof g_cbor);
+    fuzz_bytes(cf_codec_by_name("msgpack"), g_msgpack, sizeof g_msgpack);
     fuzz_bytes(fz_tlv(), g_tlv, sizeof g_tlv);
     fuzz_bytes(fz_ber(), g_ber, sizeof g_ber);
     fuzz_text(NULL, g_env, -1);

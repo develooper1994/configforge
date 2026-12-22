@@ -38,6 +38,9 @@ extern const cf_codec cf_codec_properties;
 #if CF_WITH_CBOR
 extern const cf_codec cf_codec_cbor;
 #endif
+#if CF_WITH_MSGPACK
+extern const cf_codec cf_codec_msgpack;
+#endif
 
 static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_INI
@@ -61,6 +64,9 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_CBOR
     &cf_codec_cbor,
+#endif
+#if CF_WITH_MSGPACK
+    &cf_codec_msgpack,
 #endif
     NULL};
 
@@ -335,6 +341,7 @@ static const cf_format_info cf_formats[] = {
      NO_LIMIT, DEPTH_MAX},
     {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, NO_LIMIT, 0u},
     {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
+    {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {
