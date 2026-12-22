@@ -686,7 +686,11 @@ static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_def* d
                             "%s: %s", e->key, cf_refusal_text(CF_REFUSAL_NO_VALUE));
     }
     return cf_error_set(x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
-                        "%s: ${%S} names a key with no value", e->key, name, nlen);
+                        x->ds->open_run
+                            ? "%s: ${%S} names a key with no value; one the program's "
+                              "run gives cannot be part of a value made now"
+                            : "%s: ${%S} names a key with no value",
+                        e->key, name, nlen);
 }
 
 /* Move to the next eligible candidate after the current winner is refused. */
@@ -1534,7 +1538,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         }
 
         if (e == NULL || e->selected == NULL) {
-            if ((d->flags & CF_REQUIRED) != 0 && !predicted) {
+            if ((d->flags & CF_REQUIRED) != 0 && !predicted && !ds->open_run) {
                 return cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
                                     "'%s' is required and has no value", d->key);
             }

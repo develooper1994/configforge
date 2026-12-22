@@ -11,6 +11,7 @@
 #include <configforge/cf_flatten.h>
 #include <configforge/cf_keyspace.h>
 #include <configforge/cf_serialize.h>
+#include <configforge/configforge.h>
 
 #include <stdio.h>
 
@@ -25,6 +26,18 @@ int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* k
 /* Files read against a JSON Schema contract, as a program built from
    it would read them (contract.c). argv is what follows `check`. */
 int gen_check(int argc, char** argv);
+
+/* A builder that holds the contract in `schema` and no source yet, unknown
+   keys judged by `unknown`; `title`, when not NULL, is the contract's own,
+   kept in `arena`. NULL with `err` set when the contract cannot be read
+   (common.c). */
+cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
+                        cf_unknown_policy unknown, cf_error* err);
+
+/* Files made one configuration by rank under a contract, and that written
+   as an image, a report or a file (build.c, D-205). argv is what follows
+   `build`. */
+int gen_build(int argc, char** argv);
 
 /* The contract as code (contract.c), in the language `--lang` names, C
    by default. argv is the program's own: argv[0], then --schema, --lang,

@@ -51,7 +51,13 @@ enum {
     /* Write major 1, the 64-byte header of 1.x, for a reader that is
        not 2.0 yet. A request made at write time: not stored in the
        image's own flags. */
-    CF_IMAGE_V1 = 1u << 1
+    CF_IMAGE_V1 = 1u << 1,
+    /* Only what a source configured: a key whose value is its default is
+       left out, so that the image does not freeze a default the next
+       release of the program changes (D-207). A request, as CF_IMAGE_V1
+       is, and not stored: the image holds fewer keys and is otherwise
+       the same. (2.2) */
+    CF_IMAGE_CONFIGURED = 1u << 2
 };
 
 /* Write the image. Measure-or-write, like everything else that renders:

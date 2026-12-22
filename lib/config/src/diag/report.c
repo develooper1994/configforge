@@ -679,6 +679,16 @@ static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
            honours it will not echo the value in hints. */
         cf_sink_puts(out, ", \"writeOnly\": true");
     }
+    if (d->policy != NULL && d->policy[0] != NULL) {
+        size_t i;
+
+        cf_sink_puts(out, ", \"x-sources\": [");
+        for (i = 0; d->policy[i] != NULL; ++i) {
+            cf_sink_puts(out, (i == 0) ? "" : ", ");
+            report_quote_z(out, d->policy[i]);
+        }
+        cf_sink_puts(out, "]");
+    }
     if (d->has_default && !secret) {
         cf_sink_puts(out, ", \"default\": ");
         report_default(out, d);

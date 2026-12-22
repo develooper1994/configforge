@@ -2543,8 +2543,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         size_t        j, k;
         cf_bool       any = CF_FALSE;
 
-        if (d->policy == NULL) {
-            continue;
+        if (d->policy == NULL || c->defs.open_run) {
+            continue; /* a source of the program's run may be the one named */
         }
         for (j = 0; d->policy[j] != NULL && !any; ++j) {
             for (k = 0; k < c->sv.count; ++k) {
@@ -2614,6 +2614,12 @@ cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error* err) {
         cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
     }
     return cf_builder_create(b, err);
+}
+
+void cfi_builder_open_run(cf_builder* b) {
+    if (b != NULL) {
+        b->defs.open_run = CF_TRUE;
+    }
 }
 
 cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) {

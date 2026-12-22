@@ -4,6 +4,7 @@
  *
  *     configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
  *     configforge gen check --schema <schema> <file>...
+ *     configforge gen build --schema <schema> --source <file>=<rank>... --target <t>
  *     configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
  *     configforge gen hover --schema <schema> --report <report> [--out <file>]
  *     configforge gen --version
@@ -29,6 +30,11 @@ static int usage(void) {
           stderr);
     fputs("  configforge gen check --schema <schema> <file>...\n", stderr);
     fputs("                                 files against the contract\n", stderr);
+    fputs("  configforge gen build --schema <schema> --source <file>=<rank> ... "
+          "--target <target> [--out <file>]\n",
+          stderr);
+    fputs("                                 the files made one image, report or file\n",
+          stderr);
     fputs("  configforge gen schema --from <file> [--as <format>] [--title <t>] "
           "[--out <file>]\n",
           stderr);
@@ -41,8 +47,9 @@ static int usage(void) {
           "its hover text\n",
           stderr);
     fputs("  configforge gen --version\n\n", stderr);
-    fputs("Exit codes: 0 done, and for check every file holds to the contract;\n",
-          stderr);
+    fputs(
+        "Exit codes: 0 done, and for check and build the files hold to the contract;\n",
+        stderr);
     fputs("1 a file does not; 2 unusable input.\n", stderr);
     return 2;
 }
@@ -50,6 +57,9 @@ static int usage(void) {
 static int gen_command(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "check") == 0) {
         return gen_check(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "build") == 0) {
+        return gen_build(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "schema") == 0) {
         return gen_schema(argc - 2, argv + 2);

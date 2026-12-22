@@ -537,6 +537,9 @@ CF_NODISCARD CF_API cf_bool cf_ks_is_sorted(const cf_keyspace* ks);
    requirement made checkable. */
 #if CF_INTERNAL_API
 CF_API cf_u64 cf_ks_digest(const cf_keyspace* ks);
+/* The same without the keys whose value has the rank `rank`: with the
+   defaults' rank, what an image written with CF_IMAGE_CONFIGURED holds. */
+cf_u64 cfi_ks_digest_except(const cf_keyspace* ks, int rank);
 #endif /* CF_INTERNAL_API */
 
 /* FNV-1a over one value's canonical text: what a value-blind report

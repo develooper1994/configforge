@@ -1,0 +1,513 @@
+/*
+ * build.c - `gen build`: files made one configuration when the program is
+ * built, and that written as an image, a report or a file (D-205).
+ *
+ * The same inputs give the same bytes: no clock, no host name and no
+ * environment is read. What the program's own run may still set is only
+ * named, by --runtime, and checked against the contract (D-206).
+ */
+
+#include "../out_file.h"
+#include "gen.h"
+
+#include <configforge/cf_emit.h>
+#include <configforge/cf_image.h>
+#include <configforge/cf_report.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+/* The sources one builder takes, and one more for it to refuse. */
+#define BUILD_SOURCES 17
+
+/* The ranks of cf_source.h, the strongest first. A definition's default is
+   the contract's, not a file's, so its rank is not one of them. A source has
+   its rank's name, which is what an x-sources names. */
+typedef struct build_rank {
+    const char* name;
+    int         rank;
+} build_rank;
+
+static const build_rank build_ranks[] = {{"override", CF_RANK_OVERRIDE},
+                                         {"cli", CF_RANK_CLI},
+                                         {"env", CF_RANK_ENV},
+                                         {"user-profile", CF_RANK_USER_PROFILE},
+                                         {"user-file", CF_RANK_USER_FILE},
+                                         {"sys-dropin", CF_RANK_SYS_DROPIN},
+                                         {"sys-profile", CF_RANK_SYS_PROFILE},
+                                         {"sys-file", CF_RANK_SYS_FILE}};
+
+#define BUILD_RANKS (sizeof build_ranks / sizeof build_ranks[0])
+
+typedef struct build_source {
+    char*             path; /* its own copy */
+    const build_rank* rank;
+} build_source;
+
+typedef struct build_args {
+    const char*       schema;
+    const char*       profile;
+    const char*       target;
+    const char*       out;
+    cf_unknown_policy unknown;
+    build_source      source[BUILD_SOURCES];
+    int               nsource;
+    cf_bool           runtime_given;
+    cf_bool           runtime[BUILD_RANKS]; /* by build_ranks */
+    cf_bool           defaults;
+    cf_bool           secrets;
+    cf_bool           provenance;
+    cf_bool           verbose;
+} build_args;
+
+static int build_usage(void) {
+    fputs("  configforge gen build --schema <schema> --source <file>=<rank> ... "
+          "--target image|report|<format> [--out <file>|-]\n"
+          "      [--runtime <rank>,...|none] [--include defaults|secrets|provenance] "
+          "[--profile <name>] [--unknown warn|reject] [--verbose]\n",
+          stderr);
+    return 2;
+}
+
+/* The rank `n` bytes at `s` name, or NULL with what is one on stderr. */
+static const build_rank* build_rank_of(const char* s, size_t n) {
+    size_t i;
+
+    for (i = 0; i < BUILD_RANKS; ++i) {
+        if (strlen(build_ranks[i].name) == n &&
+            memcmp(build_ranks[i].name, s, n) == 0) {
+            return &build_ranks[i];
+        }
+    }
+    fprintf(stderr, "gen: unknown rank '%.*s'; ranks are", (int)((n < 80) ? n : 80), s);
+    for (i = 0; i < BUILD_RANKS; ++i) {
+        fprintf(stderr, "%s %s", (i == 0) ? "" : ",", build_ranks[i].name);
+    }
+    fputc('\n', stderr);
+    return NULL;
+}
+
+/* "<file>=<rank>": the last '=' splits them, so a file's name may hold one. */
+static cf_bool build_take_source(build_args* a, const char* arg) {
+    const char*       eq = strrchr(arg, '=');
+    const build_rank* rank;
+    size_t            n;
+    char*             path;
+
+    if (eq == NULL || eq == arg) {
+        fprintf(stderr, "gen: --source takes <file>=<rank>, not '%s'\n", arg);
+        return CF_FALSE;
+    }
+    rank = build_rank_of(eq + 1, strlen(eq + 1));
+    if (rank == NULL) {
+        return CF_FALSE;
+    }
+    if (a->nsource == BUILD_SOURCES) {
+        fputs("gen: too many sources\n", stderr);
+        return CF_FALSE;
+    }
+    n    = (size_t)(eq - arg);
+    path = (char*)malloc(n + 1);
+    if (path == NULL) {
+        fputs("gen: cannot start\n", stderr);
+        return CF_FALSE;
+    }
+    memcpy(path, arg, n);
+    path[n]                    = '\0';
+    a->source[a->nsource].path = path;
+    a->source[a->nsource].rank = rank;
+    a->nsource += 1;
+    return CF_TRUE;
+}
+
+static cf_bool build_take_runtime(build_args* a, const char* arg) {
+    a->runtime_given = CF_TRUE;
+    if (strcmp(arg, "none") == 0) {
+        return CF_TRUE;
+    }
+    for (;;) {
+        size_t            n = strcspn(arg, ",");
+        const build_rank* r = build_rank_of(arg, n);
+
+        if (r == NULL) {
+            return CF_FALSE;
+        }
+        a->runtime[r - build_ranks] = CF_TRUE;
+        if (arg[n] == '\0') {
+            return CF_TRUE;
+        }
+        arg += n + 1;
+    }
+}
+
+/* The options that take a value. CF_FALSE with the reason on stderr. */
+static cf_bool build_take(build_args* a, const char* name, const char* value) {
+    const char** once = NULL;
+
+    if (strcmp(name, "--source") == 0) {
+        return build_take_source(a, value);
+    }
+    if (strcmp(name, "--runtime") == 0 && !a->runtime_given) {
+        return build_take_runtime(a, value);
+    }
+    if (strcmp(name, "--include") == 0) {
+        if (strcmp(value, "defaults") == 0) {
+            a->defaults = CF_TRUE;
+            return CF_TRUE;
+        }
+        if (strcmp(value, "secrets") == 0) {
+            a->secrets = CF_TRUE;
+            return CF_TRUE;
+        }
+        if (strcmp(value, "provenance") == 0) {
+            a->provenance = CF_TRUE;
+            return CF_TRUE;
+        }
+    } else if (strcmp(name, "--unknown") == 0) {
+        if (strcmp(value, "warn") == 0 || strcmp(value, "reject") == 0) {
+            a->unknown = (value[0] == 'w') ? CF_UNKNOWN_WARN : CF_UNKNOWN_REJECT;
+            return CF_TRUE;
+        }
+    } else if (strcmp(name, "--schema") == 0) {
+        once = &a->schema;
+    } else if (strcmp(name, "--profile") == 0) {
+        once = &a->profile;
+    } else if (strcmp(name, "--target") == 0) {
+        once = &a->target;
+    } else if (strcmp(name, "--out") == 0) {
+        once = &a->out;
+    }
+    if (once == NULL || *once != NULL) {
+        (void)build_usage();
+        return CF_FALSE;
+    }
+    *once = value;
+    return CF_TRUE;
+}
+
+/* What --target names: an image, a report, or a codec that writes. */
+static cf_bool build_target_known(const char* target) {
+    const cf_codec* codec = cf_codec_by_name(target);
+    size_t          i;
+
+    if (strcmp(target, "image") == 0 || strcmp(target, "report") == 0 ||
+        (codec != NULL && (codec->caps & CF_CODEC_WRITE) != 0)) {
+        return CF_TRUE;
+    }
+    fprintf(stderr,
+            "gen: unknown target '%s'; targets are image, report and the formats that "
+            "can be written:",
+            target);
+    for (i = 0; i < cf_codec_count(); ++i) {
+        codec = cf_codec_at(i);
+        if ((codec->caps & CF_CODEC_WRITE) != 0) {
+            fprintf(stderr, " %s", codec->name);
+        }
+    }
+    fputc('\n', stderr);
+    return CF_FALSE;
+}
+
+static cf_bool build_parse(build_args* a, int argc, char** argv) {
+    int i;
+
+    memset(a, 0, sizeof *a);
+    a->unknown = CF_UNKNOWN_REJECT;
+    for (i = 0; i < argc; ++i) {
+        if (strcmp(argv[i], "--verbose") == 0) {
+            a->verbose = CF_TRUE;
+        } else if (i + 1 == argc) {
+            (void)build_usage();
+            return CF_FALSE;
+        } else {
+            if (!build_take(a, argv[i], argv[i + 1])) {
+                return CF_FALSE;
+            }
+            ++i;
+        }
+    }
+    if (a->schema == NULL || a->target == NULL || a->nsource == 0) {
+        (void)build_usage();
+        return CF_FALSE;
+    }
+    if (!build_target_known(a->target)) {
+        return CF_FALSE;
+    }
+    if (a->provenance && strcmp(a->target, "image") != 0) {
+        fputs("gen: --include provenance is an image's\n", stderr);
+        return CF_FALSE;
+    }
+    if (strcmp(a->target, "image") == 0 && a->out == NULL) {
+        fputs("gen: an image is binary; give --out\n", stderr);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+/* ------------------------------------------------------------------ *
+ * What the contract says of the result
+ * ------------------------------------------------------------------ */
+
+/* Whether a source of the program's run may set `d`: one --runtime names,
+   that the definition's policy, if it has one, names too. */
+static cf_bool build_open(const build_args* a, const cf_def* d) {
+    size_t i, j;
+
+    for (i = 0; i < BUILD_RANKS; ++i) {
+        if (!a->runtime[i]) {
+            continue;
+        }
+        if (d->policy == NULL) {
+            return CF_TRUE;
+        }
+        for (j = 0; d->policy[j] != NULL; ++j) {
+            if (strcmp(d->policy[j], build_ranks[i].name) == 0) {
+                return CF_TRUE;
+            }
+        }
+    }
+    return CF_FALSE;
+}
+
+static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
+    const cf_entry* e;
+    char            key[CF_KEY_MAX + sizeof ".count"];
+
+    if (d->list_mode == CF_LIST_NONE) {
+        e = cf_ks_find(cf_keys(c), d->key, strlen(d->key));
+    } else {
+        size_t n = cf_fmt(key, sizeof key, "%s.count", d->key);
+
+        e = cf_ks_find(cf_keys(c), key, n);
+    }
+    return (e != NULL && e->selected != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+/* The keys the build leaves to the run (D-206): a required key nothing here
+   sets and nothing there may, is one that can never be set. Returns how many
+   there are, each on stdout; with --verbose the keys the run may not change
+   on stderr. */
+static int build_check_open(const build_args* a, const cf_config* c) {
+    const cf_defset* ds     = cf_defs(c);
+    int              wrong  = 0;
+    cf_bool          sealed = CF_FALSE;
+    size_t           i, k;
+
+    for (i = 0; i < cf_defset_count(ds); ++i) {
+        const cf_def* d = cf_defset_at(ds, i);
+
+        if (build_open(a, d)) {
+            continue;
+        }
+        if (build_has_value(c, d)) {
+            if (a->verbose) {
+                fprintf(stderr, "sealed: %s\n", d->key);
+            }
+            sealed = CF_TRUE;
+        } else if ((d->flags & CF_REQUIRED) != 0) {
+            const char* sep = "";
+
+            printf("'%s' is required, no source gives it and no source of the run (",
+                   d->key);
+            for (k = 0; k < BUILD_RANKS; ++k) {
+                if (a->runtime[k]) {
+                    printf("%s%s", sep, build_ranks[k].name);
+                    sep = ", ";
+                }
+            }
+            printf("%s) may: it can never be set\n", (*sep == '\0') ? "none" : "");
+            ++wrong;
+        }
+    }
+    if (a->verbose && !sealed) {
+        fputs("sealed: no key\n", stderr);
+    }
+    return wrong;
+}
+
+/* The secrets the output would hold: refused, or with `--include secrets`
+   warned of. Returns how many were refused. */
+static int build_check_secrets(const build_args* a, const cf_config* c) {
+    const cf_keyspace* ks      = cf_keys(c);
+    int                refused = 0;
+    size_t             i;
+
+    for (i = 0; i < cf_ks_count(ks); ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+        const cf_def*   d;
+        cf_bool         secret;
+
+        /* A key nothing won is written only with its candidates. */
+        if (e->selected == NULL) {
+            if (!a->provenance || e->chain == NULL) {
+                continue;
+            }
+        } else if (!a->defaults && e->selected->source == CF_RANK_DEFAULT) {
+            continue;
+        }
+        d      = cf_defset_find(cf_defs(c), e->key, e->keylen);
+        secret = (d != NULL) ? (d->flags & CF_SENSITIVE) != 0
+                             : (e->chain != NULL &&
+                                (e->chain->flags & CF_CAND_SECRET_LIKE) != 0);
+        if (!secret) {
+            continue;
+        }
+        if (a->secrets) {
+            fprintf(stderr, "gen: warning: '%s' is sensitive and is in the output\n",
+                    e->key);
+        } else {
+            printf("'%s' is sensitive and would be written to the output; pass "
+                   "--include secrets to write it\n",
+                   e->key);
+            ++refused;
+        }
+    }
+    return refused;
+}
+
+/* ------------------------------------------------------------------ *
+ * The output
+ * ------------------------------------------------------------------ */
+
+/* The target's bytes, measured or written as each of the three is. */
+static size_t build_render(const build_args* a, const cf_config* c, const char* title,
+                           char* buf, size_t cap, cf_error* err) {
+    if (strcmp(a->target, "image") == 0) {
+        unsigned flags = 0;
+        size_t   n;
+
+        if (!a->defaults) {
+            flags |= (unsigned)CF_IMAGE_CONFIGURED;
+        }
+        if (a->provenance) {
+            flags |= (unsigned)CF_IMAGE_PROVENANCE;
+        }
+        n = cf_image_write(cf_keys(c), cf_sources(c), flags, buf, cap);
+        if (n == 0) {
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, "image",
+                               "this build was compiled without CF_WITH_IMAGE");
+        }
+        return n;
+    }
+    if (strcmp(a->target, "report") == 0) {
+        cf_report_info info = CF_REPORT_INFO_INIT;
+
+        info.predicted   = CF_TRUE;
+        info.application = title;
+        info.profile     = a->profile;
+        return cf_report(c, &info, buf, cap);
+    }
+    return cf_emit(c, a->target, a->defaults ? CF_EMIT_ALL : CF_EMIT_CONFIGURED, 0, buf,
+                   cap, err);
+}
+
+static int build_write(const build_args* a, const cf_config* c, const char* title) {
+    cf_error err  = CF_ERROR_INIT;
+    size_t   need = build_render(a, c, title, NULL, 0, &err);
+    char*    buf;
+    int      rc = 0;
+
+    if (need == 0) {
+        fprintf(stderr, "gen: %s\n",
+                (err.code != 0) ? err.message : "there is nothing to write");
+        return 2;
+    }
+    buf = (char*)malloc(need + 1u);
+    if (buf == NULL || build_render(a, c, title, buf, need + 1u, &err) != need) {
+        free(buf);
+        fputs("gen: cannot make the output\n", stderr);
+        return 2;
+    }
+    if (a->out == NULL || strcmp(a->out, "-") == 0) {
+#ifdef _WIN32
+        (void)_setmode(_fileno(stdout), _O_BINARY);
+#endif
+        if (fwrite(buf, 1, need, stdout) != need || fflush(stdout) != 0) {
+            fputs("gen: cannot write standard output\n", stderr);
+            rc = 2;
+        }
+    } else if (out_file_write(a->out, buf, need, &err) != 0) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        rc = 2;
+    }
+    free(buf);
+    return rc;
+}
+
+/* The configuration the sources make, or NULL with `*rc` the exit code: what
+   the contract refuses is 1 and on stdout, what cannot be read 2. */
+static cf_config* build_create(const build_args* a, cf_arena* arena, const char** title,
+                               int* rc) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = gen_builder(a->schema, arena, title, a->unknown, &err);
+    cf_config*  c;
+    int         i;
+
+    if (b == NULL) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        *rc = 2;
+        return NULL;
+    }
+    if (a->runtime_given) {
+        cfi_builder_open_run(b);
+    } else {
+        fputs("gen: no --runtime given; open keys not checked\n", stderr);
+    }
+    for (i = 0; i < a->nsource; ++i) {
+        const build_rank* r = a->source[i].rank;
+
+        cf_builder_file(b, r->name, r->rank, a->source[i].path, NULL, 0);
+    }
+    c = cf_builder_create(b, &err);
+    if (c != NULL) {
+        return c;
+    }
+    if ((err.code == CF_E_SOURCE && err.where.line == 0) || err.code == CF_E_MEMORY ||
+        err.code == CF_E_CAPABILITY || a->nsource == BUILD_SOURCES) {
+        fprintf(stderr, "gen: %s\n", err.message);
+        *rc = 2;
+    } else {
+        printf("%s\n", err.message);
+        *rc = 1;
+    }
+    return NULL;
+}
+
+int gen_build(int argc, char** argv) {
+    build_args  a;
+    cf_arena*   arena = NULL;
+    cf_config*  c     = NULL;
+    const char* title = NULL;
+    int         rc    = 2;
+    int         i;
+
+    if (build_parse(&a, argc, argv)) {
+        arena = cf_arena_new(NULL, 0);
+        if (arena == NULL) {
+            fputs("gen: cannot start\n", stderr);
+        } else {
+            c = build_create(&a, arena, &title, &rc);
+        }
+    }
+    if (c != NULL) {
+        int wrong = a.runtime_given ? build_check_open(&a, c) : 0;
+
+        /* A blind report holds no secret's value. */
+        if (strcmp(a.target, "report") != 0) {
+            wrong += build_check_secrets(&a, c);
+        }
+        rc = (wrong != 0) ? 1 : build_write(&a, c, title);
+        cf_config_free(c);
+    }
+    cf_arena_free(arena);
+    for (i = 0; i < a.nsource; ++i) {
+        free(a.source[i].path);
+    }
+    return rc;
+}

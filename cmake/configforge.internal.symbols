@@ -153,6 +153,7 @@ cfi_app_places
 cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
+cfi_builder_open_run
 cfi_emit_keyspace
 cfi_overrides_write
 cfi_sha256_final

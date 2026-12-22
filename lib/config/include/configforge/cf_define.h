@@ -247,6 +247,9 @@ typedef struct cf_defset {
     size_t       open_limit; /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
     struct cf_list_projection* lists;
     cf_bool partial; /* write authorization checks only the supplied keys */
+    /* Built before the program runs: a source of its run may still give a
+       required key, so one with no value is not refused (gen build, D-206). */
+    cf_bool open_run;
 
     /* Until it is sealed, a hash of each definition's position (plus one;
        0 is empty), so defining N keys checks each against the others in
@@ -304,14 +307,13 @@ CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* 
 
 /* Definitions from a JSON Schema (draft 2020-12 or 2019-09), the reverse
    of cf_schema_write: an object's properties are keys, a leaf's type,
-   range, length, enum, default, x-unit, deprecated and writeOnly (sensitive) its
-   definition, "required" CF_REQUIRED, an array of scalars a list, and
-   additionalProperties true an open prefix. A keyword this library does
-   not read - $ref, allOf, pattern and the rest - is refused by name and
-   place rather than dropped: a constraint the program believes in and
-   the library does not enforce is worse than an error. Read by the JSON
-   reader, so CF_E_CAPABILITY in a build without CF_WITH_JSON. `name`
-   is what errors call the text. (1.2) */
+   range, length, enum, default, x-unit, x-sources (its policy, 2.2), deprecated
+   and writeOnly (sensitive) its definition, "required" CF_REQUIRED, an array of scalars
+   a list, and additionalProperties true an open prefix. A keyword this library does not
+   read - $ref, allOf, pattern and the rest - is refused by name and place rather than
+   dropped: a constraint the program believes in and the library does not enforce is
+   worse than an error. Read by the JSON reader, so CF_E_CAPABILITY in a build without
+   CF_WITH_JSON. `name` is what errors call the text. (1.2) */
 CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n,
                                              const char* name, cf_error* err);
 /* The same, from a file. (1.2) */

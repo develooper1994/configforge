@@ -17,6 +17,8 @@ endif()
 add_executable(
   configforge_gen
   gen.c
+  build.c
+  common.c
   contract.c
   hover.c
   shells.c

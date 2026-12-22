@@ -1308,7 +1308,9 @@ Go or .NET binding (a new binding).
   each, behind its own build option. The library's own numbers first
   ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
   an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).
-* ⬜ **A configuration compiler.** Not only merge, parse and convert,
+* 🟨 **A configuration compiler** (`gen build`, D-205 to D-207: ranks, an image, a
+  report or a written file, the open keys, defaults and secrets out; the C targets,
+  the manifest and the rules remain, [Y-27](plan/Y-asked.md#y-27) to [Y-31](plan/Y-asked.md#y-31)). Not only merge, parse and convert,
   but compile: sources, contract and rules in, one checked artifact out,
   with what a compiler gives (a front end, an intermediate form, passes
   that check and fold, diagnostics with places, a target chosen). Not yet

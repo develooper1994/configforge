@@ -473,6 +473,8 @@ configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
                                the contract as code, C by default
 configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] <file>...
                                files against the contract
+configforge gen build --schema <schema> --source <file>=<rank> ... --target <target> [--out <file>]
+                               the files made one image, report or file
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
 configforge gen hover --schema <schema> --report <report> [--out <file>]
@@ -516,6 +518,45 @@ structure could not be resolved (for example, a reference cycle, an
 inconsistent list or a policy that prevents resolution), or the report could not be
 written. A report file is written whole or not at all. The same files give
 the same bytes (D-214).
+
+`configforge gen build` is the contract's compiler (D-205): files of any
+format are made one configuration by rank, checked against the contract, and
+written.
+
+```sh
+configforge gen build --schema app.schema.json \
+  --source base.yaml=sys-file --source prod.toml=user-file \
+  --runtime env,cli --target image --out app.cfgb
+```
+
+- `--source <file>=<rank>`, once a file. The ranks, the strongest first:
+  `override`, `cli`, `env`, `user-profile`, `user-file`, `sys-dropin`,
+  `sys-profile`, `sys-file`. The stronger rank wins in any order of the
+  options; of two files at one rank the later one does.
+- `--target`: `image` (`cf_image_write`; needs `--out`), `report` (blind,
+  marked predicted, for `configforge doctor`), or a format that can be
+  written, such as `toml` or `json`. `--profile <name>` labels the report.
+- `--runtime <rank>,...`, or `none`: the sources the program will still have
+  when it runs (D-206). A required key that no file gives and none of them may
+  set is refused, since it could never be set; one they may set is left out of
+  the output. A `${...}` naming such a key is refused. `--verbose` lists the
+  keys the run cannot change. Without `--runtime` every required key has to
+  be in the files.
+- Defaults are left out, so that the next release can change them, and a
+  sensitive value is refused; `--include defaults` and `--include secrets`
+  ask for them (D-207). `--include provenance` makes an image carry where each
+  value came from, for `explain` on the device; it is larger.
+- `--unknown warn` keeps a key the contract does not have; the default is
+  `reject`.
+
+The same inputs give the same bytes: no clock, host name or environment is
+read. Exit codes: 0 written; 1 the contract refuses the result, with the
+reason on standard output and nothing written; 2 unusable input.
+
+A property can say which sources may set it, in their order of precedence:
+`"x-sources": ["env", "user-file"]`. It is the definition's `policy`, and the
+names are the program's own source names; `gen build` names each file's source
+by its rank.
 
 An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
 For an array of integers, put `x-unit` in `items`. Bounds and defaults are

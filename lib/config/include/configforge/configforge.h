@@ -816,6 +816,10 @@ CF_NODISCARD CF_API cf_config* cf_builder_create(cf_builder* b, cf_error* err);
    unreadable sources still fail. Consumes the builder as cf_builder_create. */
 CF_NODISCARD CF_API cf_config* cfi_builder_create_predicted(cf_builder* b,
                                                             cf_error*   err);
+/* For `gen build --runtime` (D-206): the program's run brings sources this
+   build does not have, so a required key with no value, and a policy that
+   names none of the sources here, are left to the caller to judge. */
+CF_API void cfi_builder_open_run(cf_builder* b);
 #endif
 
 /* ------------------------------------------------------------------ *

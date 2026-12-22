@@ -1,0 +1,7 @@
+[server]
+host = "a.example"
+port = 8080
+tags = ["x", "y"]
+
+[tls]
+cert = "/etc/app.pem"

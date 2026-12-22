@@ -1919,6 +1919,10 @@ configforge gen check --schema app.schema.json app.toml
 configforge gen check --schema app.schema.json app.yaml
 ```
 
+To ship one checked file instead of several, compile them: `configforge gen
+build --schema app.schema.json --source app.yaml=sys-file --source
+app.toml=user-file --target image --out app.cfgb` (Tools.md, D-205).
+
 Open these files with the [YAML language server](https://github.com/redhat-developer/yaml-language-server)
 or [Taplo](https://taplo.tamasfe.dev/configuration/using-schemas.html).
 Their respective comments, `# yaml-language-server: $schema=app.schema.json`

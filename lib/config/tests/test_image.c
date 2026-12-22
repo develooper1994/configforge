@@ -450,8 +450,47 @@ static void test_major_1_fixture(void) {
           "and its values read");
 }
 
+/* CF_IMAGE_CONFIGURED (D-207): a key that is its default stays out, one a
+   source set to the same value stays in, and the digest is that of what the
+   image holds. */
+static void test_configured(void) {
+    static char  a0[]   = "prog";
+    static char  a1[]   = "--same=1";
+    static char  a2[]   = "--set=x";
+    static char* argv[] = {a0, a1, a2, NULL};
+    cf_error     err    = CF_ERROR_INIT;
+    cf_builder*  b      = cf_build(NULL);
+    cf_config*   cfg;
+    cf_image     img;
+    cf_value     v;
+    size_t       n, all;
+
+    cf_builder_cli(b, "cli", CF_RANK_CLI, 3, argv);
+    cf_builder_int(b, "same", 1, 0, 9, 0);
+    cf_builder_int(b, "left", 2, 0, 9, 0);
+    cf_builder_text(b, "set", "d", 0);
+    cfg = cf_builder_create(b, &err);
+    check(cfg != NULL, "builds");
+    if (cfg == NULL) {
+        return;
+    }
+    n   = cf_image_write(cf_keys(cfg), NULL, CF_IMAGE_CONFIGURED, g_img.b,
+                         sizeof g_img.b);
+    all = cf_image_write(cf_keys(cfg), NULL, 0, NULL, 0);
+    check(n != 0 && n < all, "smaller than the image with the defaults");
+    check(cf_image_open(&img, g_img.b, n, &err), "opens");
+    check(cf_image_count(&img) == 2, "two keys were configured");
+    check(!cf_image_get(&img, "left", 4, &v), "the default is out");
+    check(cf_image_get(&img, "same", 4, &v) && v.u.i == 1,
+          "a value set to the default is in");
+    check(img.flags == 0, "the request is not stored");
+    check(img.digest != cf_ks_digest(cf_keys(cfg)), "the digest is of what it holds");
+    cf_config_free(cfg);
+}
+
 int main(void) {
     test_round_trip();
+    test_configured();
     test_as_a_source();
     test_refusals();
     test_corrupt_index_is_refused();

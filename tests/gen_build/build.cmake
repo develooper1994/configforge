@@ -1,0 +1,197 @@
+# `gen build` (Y-24 to Y-26: D-205, D-206, D-207): files made one
+# configuration by rank, and written. Run with -DGEN=<configforge-gen>
+# -DDOCTOR=<configforge-doctor> -DWORK=<a directory of its own>, and
+# -DLOAD=<load_image> when the build has images.
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+set(DIR "${CMAKE_CURRENT_LIST_DIR}")
+
+# run(<name> <expected-exit> <arg>...): sets out and err.
+function(run name expected)
+  execute_process(
+    COMMAND "${GEN}" build --schema app.schema.json ${ARGN}
+    WORKING_DIRECTORY "${DIR}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  if(NOT "${rc}" STREQUAL "${expected}")
+    message(
+      FATAL_ERROR "${name}: expected exit ${expected}, got ${rc}\n${o}${e}")
+  endif()
+  set(out "${o}" PARENT_SCOPE)
+  set(err "${e}" PARENT_SCOPE)
+endfunction()
+
+function(has name text needle)
+  string(FIND "${text}" "${needle}" at)
+  if(at EQUAL -1)
+    message(FATAL_ERROR "${name}: no '${needle}' in\n${text}")
+  endif()
+endfunction()
+
+function(has_not name text needle)
+  string(FIND "${text}" "${needle}" at)
+  if(NOT at EQUAL -1)
+    message(FATAL_ERROR "${name}: unexpected '${needle}' in\n${text}")
+  endif()
+endfunction()
+
+function(same name a b)
+  file(SHA256 "${a}" x)
+  file(SHA256 "${b}" y)
+  if(NOT x STREQUAL y)
+    message(FATAL_ERROR "${name}: ${a} and ${b} differ")
+  endif()
+endfunction()
+
+set(base --source defaults.toml=sys-file)
+set(site --source site.toml=user-file)
+set(both ${base} ${site} --runtime none)
+
+# The stronger rank wins in either order of the options, and the same inputs
+# give the same bytes.
+foreach(target json report)
+  run(order 0 ${both} --target ${target} --out "${WORK}/a.${target}")
+  run(order 0 ${site} ${base} --runtime none --target ${target} --out
+      "${WORK}/b.${target}")
+  if(target STREQUAL "json")
+    same(order "${WORK}/a.json" "${WORK}/b.json")
+  endif()
+  run(twice 0 ${both} --target ${target} --out "${WORK}/c.${target}")
+  same(twice "${WORK}/a.${target}" "${WORK}/c.${target}")
+endforeach()
+file(READ "${WORK}/a.json" json)
+has(rank "${json}" "\"port\": 9000")
+has(rank "${json}" "\"host\": \"a.example\"")
+run(stdout 0 ${both} --target json)
+if(NOT out STREQUAL json)
+  message(FATAL_ERROR "stdout and --out differ:\n${out}")
+endif()
+# Of two at one rank the later wins, as `gen check` reads its files.
+run(equal 0 --source defaults.toml=user-file ${site} --target json)
+has(equal "${out}" "\"port\": 9000")
+run(equal 0 ${site} --source defaults.toml=user-file --target json)
+has(equal "${out}" "\"port\": 8080")
+
+# A report names the source and the place, and is one Doctor reads.
+file(READ "${WORK}/a.report" report)
+has(report "${report}" "site.toml:2")
+has(report "${report}" "\"predicted\": true")
+has(report "${report}" "\"generated\": null")
+has(report "${report}" "\"name\": \"buildapp\"")
+execute_process(
+  COMMAND "${DOCTOR}" lint "${WORK}/a.report"
+  RESULT_VARIABLE rc
+  OUTPUT_VARIABLE o
+  ERROR_VARIABLE e)
+if(rc EQUAL 2)
+  message(FATAL_ERROR "doctor does not read the report:\n${o}${e}")
+endif()
+
+# What the contract refuses is 1 and writes nothing; what cannot be used is 2.
+run(bad 1 --source bad.toml=user-file --target json --out "${WORK}/bad.json")
+has(bad "${out}" "server.port")
+if(EXISTS "${WORK}/bad.json")
+  message(FATAL_ERROR "bad: a refused configuration was written")
+endif()
+run(rank_name 2 --source site.toml=foo --target json)
+has(rank_name "${err}" "unknown rank 'foo'")
+run(default_rank 2 --source site.toml=default --target json)
+run(no_rank 2 --source site.toml --target json)
+run(target 2 ${site} --target xml)
+has(target "${err}" "unknown target 'xml'")
+run(image_stdout 2 ${site} --target image)
+has(image_stdout "${err}" "give --out")
+run(missing 2 --source none.toml=user-file --target json)
+run(no_source 2 --target json)
+run(twice_target 2 ${site} --target json --target toml)
+execute_process(
+  COMMAND "${GEN}" build --source site.toml=user-file --target json
+  WORKING_DIRECTORY "${DIR}"
+  RESULT_VARIABLE rc
+  OUTPUT_QUIET ERROR_QUIET)
+if(NOT rc EQUAL 2)
+  message(FATAL_ERROR "no --schema: expected exit 2, got ${rc}")
+endif()
+
+# The keys left to the run (D-206). server.port is required and has no "env".
+set(host --source host.toml=user-file --target json)
+run(open 0 ${host} --runtime env,cli)
+has_not(open "${out}" "port")
+run(never 1 ${host} --runtime env)
+has(never "${out}" "'server.port' is required, no source gives it")
+run(never_none 1 ${host} --runtime none)
+has(never_none "${out}" "(none) may")
+run(strict 1 ${host})
+has(strict "${err}" "no --runtime given")
+has(strict "${out}" "'server.port' is required and has no value")
+run(template 1 --source open.toml=user-file --runtime cli --target json)
+has(template "${out}" "server.url: \${server.port} names a key with no value")
+run(
+  template_set
+  0
+  ${base}
+  --source
+  open.toml=user-file
+  --runtime
+  cli
+  --target
+  json)
+has(template_set "${out}" "http://a.example:8080/")
+run(sealed 0 ${both} --target json --verbose)
+has(sealed "${err}" "sealed: server.port")
+run(sealed 0 ${base} ${site} --runtime cli --target json --verbose)
+has(sealed "${err}" "sealed: tls.cert")
+has_not(sealed "${err}" "sealed: server.port")
+run(runtime_name 2 ${site} --target json --runtime env,foo)
+
+# Defaults and secrets stay out unless asked for (D-207).
+run(defaults 0 ${site} --target json)
+has_not(defaults "${out}" "localhost")
+has_not(defaults "${out}" "workers")
+run(defaults 0 ${site} --target json --include defaults)
+has(defaults "${out}" "localhost")
+set(secret --source secret.toml=user-file)
+run(secret 1 ${secret} --target json)
+has(secret "${out}" "'db.password' is sensitive")
+has_not(secret "${out}" "example-only")
+run(secret_asked 0 ${secret} --target json --include secrets)
+has(secret_asked "${out}" "example-only")
+has(secret_asked "${err}" "warning: 'db.password'")
+run(secret_report 0 ${secret} --target report)
+has_not(secret_report "${out}" "example-only")
+
+# The image, read back and held to the same files read by the library.
+if(LOAD)
+  foreach(what configured defaults)
+    set(include "")
+    if(what STREQUAL "defaults")
+      set(include --include defaults)
+    endif()
+    run(image 0 ${both} --target image ${include} --out "${WORK}/${what}.cfgb")
+    run(image 0 ${both} --target image ${include} --out "${WORK}/again.cfgb")
+    same(image "${WORK}/${what}.cfgb" "${WORK}/again.cfgb")
+    execute_process(
+      COMMAND "${LOAD}" ${what} "${WORK}/${what}.cfgb" app.schema.json
+              defaults.toml site.toml
+      WORKING_DIRECTORY "${DIR}"
+      RESULT_VARIABLE rc
+      OUTPUT_VARIABLE o
+      ERROR_VARIABLE e)
+    if(NOT rc EQUAL 0)
+      message(FATAL_ERROR "load_image ${what}: ${rc}\n${o}${e}")
+    endif()
+  endforeach()
+  # With its candidates it is larger, and holds the place each came from.
+  run(chain 0 ${both} --target image --include provenance --out
+      "${WORK}/chain.cfgb")
+  file(STRINGS "${WORK}/chain.cfgb" places REGEX "site.toml:2")
+  if(NOT places)
+    message(FATAL_ERROR "chain: no place in the image")
+  endif()
+  run(chain_target 2 ${both} --target json --include provenance)
+  run(image_secret 1 ${secret} --target image --out "${WORK}/secret.cfgb")
+  if(EXISTS "${WORK}/secret.cfgb")
+    message(FATAL_ERROR "image_secret: written though refused")
+  endif()
+endif()

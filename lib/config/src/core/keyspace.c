@@ -1473,7 +1473,7 @@ size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, cha
     return sizeof t;
 }
 
-cf_u64 cf_ks_digest(const cf_keyspace* ks) {
+static cf_u64 ks_digest(const cf_keyspace* ks, const int* except) {
     /* 14695981039346656037 written as an expression: a 64-bit literal
        would need the LL suffix, which -std=c89 -pedantic rejects. */
     cf_u64 h = ((cf_u64)3421674724U << 32) | (cf_u64)2216829733U;
@@ -1487,7 +1487,7 @@ cf_u64 cf_ks_digest(const cf_keyspace* ks) {
         const cf_entry* e = &ks->entries[i];
         const char*     tn;
 
-        if (e->selected == NULL) {
+        if (e->selected == NULL || (except != NULL && e->selected->source == *except)) {
             continue;
         }
         h = fnv1a(h, e->key, e->keylen);
@@ -1506,4 +1506,12 @@ cf_u64 cf_ks_digest(const cf_keyspace* ks) {
         h = fnv1a(h, "\036", 1);
     }
     return h;
+}
+
+cf_u64 cf_ks_digest(const cf_keyspace* ks) {
+    return ks_digest(ks, NULL);
+}
+
+cf_u64 cfi_ks_digest_except(const cf_keyspace* ks, int rank) {
+    return ks_digest(ks, &rank);
 }

@@ -339,6 +339,27 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_check_work -P
     ${CMAKE_SOURCE_DIR}/tests/gen_check/check.cmake)
 
+# Files made one configuration by rank and written (`gen build`, D-205);
+# the files are tests/gen_build's.
+if(CF_WITH_EMIT AND CF_WITH_TOML)
+  set(load_image "")
+  if(CF_WITH_IMAGE)
+    add_executable(load_image ${CMAKE_SOURCE_DIR}/tests/gen_build/load_image.c)
+    target_compile_definitions(load_image PRIVATE CF_INTERNAL_API=1)
+    target_link_libraries(load_image PRIVATE configforge)
+    configforge_apply_warnings(load_image)
+    configforge_apply_analysis(load_image)
+    set(load_image -DLOAD=$<TARGET_FILE:load_image>)
+  endif()
+  add_test(
+    NAME gen_build.build
+    COMMAND
+      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+      -DDOCTOR=$<TARGET_FILE:doctor>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_work ${load_image} -P
+      ${CMAKE_SOURCE_DIR}/tests/gen_build/build.cmake)
+endif()
+
 # The schema with a report's origins in its hover text (`gen hover`,
 # D-219); the files are tests/gen_hover's.
 if(CF_WITH_EMIT) # the writer of a schema

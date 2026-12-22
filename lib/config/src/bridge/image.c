@@ -86,6 +86,18 @@ typedef struct img_plan {
     size_t total;
 } img_plan;
 
+/* Whether the image that `flags` asks for holds `e`: with the chains, also a
+   key nothing won; of what a source configured, no key that is its default. */
+static cf_bool img_holds(const cf_entry* e, unsigned flags) {
+    if (e->selected == NULL) {
+        return ((flags & CF_IMAGE_PROVENANCE) != 0) ? CF_TRUE : CF_FALSE;
+    }
+    return ((flags & CF_IMAGE_CONFIGURED) == 0 ||
+            e->selected->source != CF_RANK_DEFAULT)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* The string blob is built by appending, and the same key or value text
    appearing twice is stored twice. Deduplicating would shrink the image
    and would need a hash table at write time; configuration key spaces
@@ -99,7 +111,7 @@ static size_t plan_strings(const cf_keyspace* ks, unsigned flags) {
         const cf_entry*     e = cf_ks_at(ks, i);
         const cf_candidate* c;
 
-        if (e->selected == NULL && (flags & CF_IMAGE_PROVENANCE) == 0) {
+        if (!img_holds(e, flags)) {
             continue;
         }
         n += e->keylen + 1;
@@ -132,7 +144,7 @@ static void plan(const cf_keyspace* ks, unsigned flags, img_plan* p) {
     for (i = 0; i < cf_ks_count(ks); ++i) {
         const cf_entry*     e = cf_ks_at(ks, i);
         const cf_candidate* c;
-        if (e->selected == NULL && (flags & CF_IMAGE_PROVENANCE) == 0) {
+        if (!img_holds(e, flags)) {
             continue;
         }
         ++p->count;
@@ -227,7 +239,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
         }
         w_at(&w, 6, t, 2);
     }
-    w_u32(&w, 8, (cf_u32)(flags & ~(unsigned)CF_IMAGE_V1));
+    w_u32(&w, 8, (cf_u32)(flags & ~(unsigned)(CF_IMAGE_V1 | CF_IMAGE_CONFIGURED)));
     w_u32(&w, 12, (cf_u32)p.count);
     w_u32(&w, 16, (cf_u32)p.index_off);
     w_u32(&w, 20, (cf_u32)p.value_off);
@@ -235,7 +247,10 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
     w_u32(&w, 28, (cf_u32)p.string_len);
     w_u32(&w, 32, (cf_u32)((p.chain_count > 0) ? p.chain_off : 0));
     w_u32(&w, 36, (cf_u32)p.chain_count);
-    w_u64(&w, 40, cf_ks_digest(ks));
+    w_u64(&w, 40,
+          ((flags & CF_IMAGE_CONFIGURED) != 0)
+              ? cfi_ks_digest_except(ks, CF_RANK_DEFAULT)
+              : cf_ks_digest(ks));
     w_u32(&w, 48, (cf_u32)p.total);
     {
         /* 52-63 reserved; in major 2 the rest of the header follows. */
@@ -265,7 +280,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
         size_t              val         = p.value_off + ki * VAL_SIZE;
         cf_u32              first_chain = 0xFFFFFFFFu;
 
-        if (e->selected == NULL && (flags & CF_IMAGE_PROVENANCE) == 0) {
+        if (!img_holds(e, flags)) {
             continue;
         }
         w_u32(&w, idx, w_text(&w, e->key, e->keylen));
