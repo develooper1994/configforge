@@ -565,8 +565,9 @@ configforge gen build --schema app.schema.json \
   `sys-profile`, `sys-file`. The stronger rank wins in any order of the
   options; of two files at one rank the later one does.
 - `--target`: `image` (`cf_image_write`; needs `--out`), `report` (blind,
-  marked predicted, for `configforge doctor`), or a format that can be
-  written, such as `toml` or `json`. `--profile <name>` labels the report.
+  marked predicted, for `configforge doctor`), `c` or `c-baked` (below), or a
+  format that can be written, such as `toml` or `json`. `--profile <name>`
+  labels the report.
 - `--runtime <rank>,...`, or `none`: the sources the program will still have
   when it runs (D-206). A required key that no file gives and none of them may
   set is refused, since it could never be set; one they may set is left out of
@@ -588,6 +589,21 @@ configforge gen build --schema app.schema.json \
   are as they were given. `--manifest-in-image` puts the same text into the
   image, where `cf_image_manifest` finds it; its digest is then that of the
   image without it (D-213).
+
+Two targets are C89 source, for a program that holds its configuration and no
+parser (D-208):
+
+- `--target c --out app_config.h` writes that header and `app_config.c`:
+  `struct app_config` with a member for each key and a struct for each table,
+  and `extern const struct app_config APP_CONFIG`. It needs no library. `-` and
+  `.` become `_`, a word C or C++ keeps gets a `_` after it, and a list is an
+  array with `<name>_count` beside it. A comment says where each value came
+  from. Integers are `long`, and `long long` with `--int64`, without which one
+  past 32 bits is refused. An array of tables has no form here.
+- `--target c-baked --out app_config.c` writes one file of constant tables, which
+  `cf_baked.h` reads; the program links `configforge_baked`.
+- `--symbol <name>` is what the C names begin with: `app` for the first,
+  `baked_config` for the second.
 
 A repository with several targets keeps the description in a file and runs
 `configforge gen build --file build.toml` (D-212):
@@ -613,7 +629,7 @@ include = ["defaults"]
 ```
 
 The names are the options'. `profile` and `unknown` may stand beside
-`schema`, and `manifest_in_image` in a target; `runtime = []` is `none`. The
+`schema`, and `manifest_in_image`, `symbol` and `int64` in a target; `runtime = []` is `none`. The
 file can be in any format the library reads. Its relative paths are relative
 to the file, and a manifest holds them as the file does. It takes at most 16
 sources and 64 targets. Every target is made in the file's order; one that

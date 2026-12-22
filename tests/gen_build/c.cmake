@@ -34,6 +34,20 @@ if(NOT want_explain STREQUAL baked_explain)
     FATAL_ERROR "explain:\n${baked_explain}\nthe library:\n${want_explain}")
 endif()
 
+# A misspelt key does not compile, and the same file without it does.
+if(CC)
+  foreach(misspelt "" "-DMISSPELT=1")
+    execute_process(
+      COMMAND "${CC}" -std=c89 -fsyntax-only -DFROM_PLAIN=1 ${misspelt}
+              "-I${PLAIN_DIR}" "${DIR}/c_values.c"
+      RESULT_VARIABLE rc
+      ERROR_VARIABLE e)
+    if((misspelt AND rc EQUAL 0) OR (NOT misspelt AND NOT rc EQUAL 0))
+      message(FATAL_ERROR "compiling with '${misspelt}': exit ${rc}\n${e}")
+    endif()
+  endforeach()
+endif()
+
 # No parser, and in plain C nothing of ConfigForge at all.
 if(NM)
   foreach(which PLAIN BAKED)

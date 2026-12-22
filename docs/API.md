@@ -87,8 +87,9 @@ Document refusals also carry a reason and, where known, a line and column.
 
 - [`configforge.h`](#configforgeh) - 115
 - [`cf_alloc.h`](#cf_alloch) - 12
+- [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 6
-- [`cf_define.h`](#cf_defineh) - 33
+- [`cf_define.h`](#cf_defineh) - 34
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_dom.h`](#cf_domh) - 11
 - [`cf_edit.h`](#cf_edith) - 9
@@ -1148,7 +1149,7 @@ Guarantee: nothrow. Neither configuration is touched; `fn` may stop it.
 CF_API size_t cf_diff_text(const cf_config* before, const cf_config* after, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_diff_text` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L274).
+Implementation: [`cf_diff_text` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L277).
 
 One line per change, with where each new value came from, and the
 values of CF_SENSITIVE keys redacted as explain() redacts them:
@@ -1166,7 +1167,7 @@ Guarantee: strong. Neither configuration is touched; the size needed is returned
 CF_API size_t cf_diff_json(const cf_config* before, const cf_config* after, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_diff_json` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L262).
+Implementation: [`cf_diff_json` (lib/config/src/diag/diff.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/diff.c#L265).
 
 The same changes as JSON Lines, one object a line, for a log pipeline:
 
@@ -1772,6 +1773,84 @@ Implementation: [`cf_arena_is_fixed` (lib/base/src/alloc.c)](https://github.com/
 
 Guarantee: strong. A query; it changes nothing, and a NULL arena is not fixed.
 
+## cf_baked.h
+
+cf_baked.h - a configuration resolved when the program was built (D-208).
+
+`configforge gen build --target c-baked` writes a file of constant tables;
+these functions read them. They allocate nothing and call no other part of
+the library: a program links the generated file and configforge_baked, and
+holds no parser. Experimental in 2.2.
+
+```c
+CF_EXPERIMENTAL(2, 2) const cf_baked_entry* cf_baked_find(const cf_baked* b, const char*     key);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_baked_find` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L11).
+
+The key's entry, or NULL when the configuration does not have it, or was
+written for another version of this header. A list is its elements,
+`ports.0`, and their number, `ports.count`.
+Guarantee: nothrow.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_int(const cf_baked* b, const char* key, cf_i64* out);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_baked_get_int` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L43).
+
+The value of a key of that type. CF_FALSE, and nothing written, for any
+other: a name misspelt and a type mistaken look the same.
+Guarantee: nothrow.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_bool(const cf_baked* b, const char* key, cf_bool* out);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_baked_get_bool` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L54).
+
+Guarantee: nothrow. As cf_baked_get_int.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_real(const cf_baked* b, const char* key, double* out);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_baked_get_real` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L66).
+
+Guarantee: nothrow. As cf_baked_get_int.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_text(const cf_baked* b, const char* key, const char** out);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_baked_get_text` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L78).
+
+`out` lives as long as the program.
+Guarantee: nothrow. As cf_baked_get_int.
+
+```c
+CF_EXPERIMENTAL(2, 2) size_t cf_baked_explain(const cf_baked* b, const char* key, char* buf, size_t cap);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L128).
+
+Where the key's value came from, the two lines cf_explain has for the
+source that won, ending "(baked at build time)". Measure-or-write: the
+length is returned, and what fits is written with a NUL; 0 for no key.
+Guarantee: nothrow.
+
 ## cf_compress.h
 
 cf_compress.h - compression's two interfaces and their bounds (D-196,
@@ -2104,6 +2183,14 @@ Whether `v`, a value of the definition's own type, is one the definition
 permits: CF_REFUSAL_NONE when it is, else the kind (range, allowed
 spelling, length). A value of another type is CF_REFUSAL_NONE. The
 library's own test, with no message and no bound (D-115).
+
+```c
+CF_API const struct cf_source* cfi_cand_source(const struct cf_source_view* sv, const cf_candidate*          c);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_cand_source` (lib/config/src/diag/explain.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/explain.c#L33).
 
 ### Applying the contract
 
@@ -5692,8 +5779,9 @@ dynamic symbol table holds the interface and nothing else.
 
 CF_SHARED comes from cf_build_options.h, which states the build's
 facts: a consumer of an installed DLL gets dllimport without being
-told. CF_BUILDING_LIBRARY is defined only while the library's own
-sources compile.
+told, unless it links configforge_baked, which is always static and
+whose target defines CF_LINKS_STATIC. CF_BUILDING_LIBRARY is defined
+only while the library's own sources compile.
 
 ### Compile-time assertion
 

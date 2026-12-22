@@ -483,11 +483,13 @@ const char* cfi_source_name(const struct cf_config* c, const cf_candidate* k);
 
 /* The source of candidate `c` in `sv`: the one its origin names, else the
    first of its rank (two sources may share one), else NULL. Internal:
-   explain(), the report. */
+   explain(), the report, `gen build`. */
+#if CF_INTERNAL_API
 struct cf_source;
 struct cf_source_view;
 CF_API const struct cf_source* cfi_cand_source(const struct cf_source_view* sv,
-                                        const cf_candidate*          c);
+                                               const cf_candidate*          c);
+#endif
 
 /* ------------------------------------------------------------------ *
  * Applying the contract

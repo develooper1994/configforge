@@ -2170,6 +2170,31 @@ radio.channel = 11  (int)
 
 `examples/c/embedded.c` is both halves.
 
+### A configuration baked into the program
+
+When nothing is to be decided on the device, the configuration can be code.
+`configforge gen build` ([Tools](Tools.md#configforge-gen)) writes it in two
+ways. As plain C, which needs no library at all:
+
+```sh
+configforge gen build --schema app.schema.json --source base.yaml=sys-file \
+  --source release.toml=user-file --target c --out app_config.h
+```
+
+After `#include "app_config.h"` a value is a member, `APP_CONFIG.server.port`,
+and a misspelt name does not compile.
+
+Or as tables, with `--target c-baked`, for a program that looks keys up by
+name or has to say where a value came from. It links `configforge_baked`,
+which has no parser and allocates nothing (experimental in 2.2). The file
+defines `const cf_baked baked_config`; `cf_baked_get_int(&baked_config,
+"server.port", &port)` reads a key, and `cf_baked_explain` answers for it:
+
+```text
+server.port = 9000  (int)
+  user-file   9000                  selected   release.toml:2:8 (baked at build time)
+```
+
 For such a target:
 
 * turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,

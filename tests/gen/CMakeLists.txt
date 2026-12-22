@@ -416,13 +416,17 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
                    C_EXTENSIONS OFF)
       configforge_apply_warnings(${t})
     endforeach()
+    set(c_compiler "")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_CROSSCOMPILING)
+      set(c_compiler ${CMAKE_C_COMPILER})
+    endif()
     add_test(
       NAME gen_build.c
       COMMAND
         ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
         -DLIBRARY=$<TARGET_FILE:gen_c_library>
         -DPLAIN=$<TARGET_FILE:gen_c_plain> -DBAKED=$<TARGET_FILE:gen_c_baked>
-        -DNM=${CMAKE_NM} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P
+        -DNM=${CMAKE_NM} -DCC=${c_compiler} -DPLAIN_DIR=${c_dir} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P
         ${c_in}/c.cmake)
   endif()
 endif()

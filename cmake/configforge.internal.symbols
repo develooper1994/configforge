@@ -154,6 +154,7 @@ cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
 cfi_builder_open_run
+cfi_cand_source
 cfi_emit_keyspace
 cfi_overrides_write
 cfi_sha256_final

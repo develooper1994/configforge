@@ -178,6 +178,12 @@ allocation words (the default where its header says none).
 | `cf_arena_wipe` | `cf_alloc.h` | nothrow | distinct objects | unsafe | may |
 | `cf_array_count` | `cf_iterate.h` | nothrow | distinct objects | unsafe | may |
 | `cf_array_key` | `cf_iterate.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_explain` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_find` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_get_bool` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_get_int` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_get_real` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_get_text` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
 | `cf_blob_arena` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_blob_arena_done` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_blob_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
@@ -552,7 +558,7 @@ allocation words (the default where its header says none).
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 179, strong 126, basic 84, not yet 0
+nothrow 185, strong 126, basic 84, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 
