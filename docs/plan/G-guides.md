@@ -185,8 +185,8 @@ index (the index of `docs/Decisions.md`).
 * **why**: as G-3, for the C++ reader, who is told in the Guide to read section 13 after twelve others (docs/Guide.md:1399).
 * **needs**: G-3
 * **size**: small (G-3 decided the form)
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d)
 * **decided**:
   * The form, the markers (`// start:<n>`, `// end:<n>`), the six headings and the gate are G-3's and D-160's. The program is the C one in C++: `cf::` calls from `docs/Guide.md:1399-1472` (section 13), no call that section and `examples/cpp/tier1.cpp` do not show. Heading 1 gives the one CMake line, `target_link_libraries(app PRIVATE ConfigForge::configforge)` (Guide:62) and says the header is the same.
   * Built by `examples/cpp/CMakeLists.txt`: add `start` to the `foreach(ex tier0 tier1 layers ...)` list (lines 5-16; the target is `start_cpp`, C++98 with `-pedantic -Werror`, so the program is C++98: no `auto`, no `nullptr`), and run with `example_expect(start_cpp ${CMAKE_CURRENT_BINARY_DIR}/start-run <regex>...)` as G-3 does for C (the test is `example.start_cpp`; `tier0`/`tier1` use a bare `add_test`, not the model).
@@ -211,8 +211,8 @@ index (the index of `docs/Decisions.md`).
 * **why**: as G-3, for the Rust reader (Guide section "Rust", docs/Guide.md:1511).
 * **needs**: G-3
 * **size**: small
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d)
 * **decided**:
   * Form, markers (`// start:<n>`) and gate as G-3. Heading 1 gives the Cargo line the Guide gives (read `docs/Guide.md:1511-1562`; if it names a path dependency, the page says so and does not invent a crates.io name: publishing is the maintainer's, 1.10.0). The program uses the calls of `examples/rust/tier0.rs` and the Guide's Rust section only.
   * Built and run as the other Rust examples are: cargo finds an example through a `[[example]]` entry in `bindings/rust/Cargo.toml` (lines 28-31 show `tier0`: `name = "start"`, `path = "../../examples/rust/start.rs"`), and `examples/rust/CMakeLists.txt` registers `rust_expect(start ${CMAKE_CURRENT_BINARY_DIR}/start-run <regex>...)` (test `example.start_rust`; `file(MAKE_DIRECTORY)` for the directory as `tier0-run` is made there), one regex a line of `start.expected`. A machine without cargo skips the example test as the others are; `gate.start` still checks the page against the file and the recorded output.
@@ -241,8 +241,8 @@ index (the index of `docs/Decisions.md`).
 * **why**: as G-3, for the Python reader (Guide "Python", docs/Guide.md:1563; install is `python -m pip install .`, line 1567).
 * **needs**: G-2 (the mover), G-3, G-4, G-5 (so that the last card marks the item)
 * **size**: small
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d)
 * **decided**:
   * Form, markers (`# start:<n>`) and gate as G-3. Heading 1 is the Guide's install line (docs/Guide.md:1567) and nothing else. The program uses the calls of `examples/python/tier0.py` and the Guide's Python section only. Run as `examples/python/CMakeLists.txt:32` does `tier0.py`: `file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/start-run)` and `python_expect(start ${CMAKE_CURRENT_BINARY_DIR}/start-run <regex>...)` (test `example.start_python`), one regex a line of `start.expected`.
   * The item is marked 🟩 here, and `python scripts/docs/move_done.py` (G-2) moves it to `docs/Done.md`.

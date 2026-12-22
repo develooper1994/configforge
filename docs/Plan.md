@@ -425,10 +425,10 @@ of a card's CI.
 | 130 | [M-7](plan/M-maintainer.md#m-7) The stream, native: JSON, JSON5 and `.properties` | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-6](plan/M-maintainer.md#m-6) | waits: [M-5](plan/M-maintainer.md#m-5) |
 | 131 | [M-8](plan/M-maintainer.md#m-8) The stream, native: INI and TOML (the readers that look back) | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7) | waits: [M-5](plan/M-maintainer.md#m-5) |
 | 132 | [M-9](plan/M-maintainer.md#m-9) The stream, native: YAML, and the file source that uses it | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7), [M-8](plan/M-maintainer.md#m-8) | waits: [M-5](plan/M-maintainer.md#m-5) |
-| 133 | [M-14](plan/M-maintainer.md#m-14) Ways to read: the document tree (DOM), a public type of the serialization library | 2.4.0 | large | nothing | open |
-| 134 | [M-15](plan/M-maintainer.md#m-15) Ways to read: lazy, a structural index first | 2.4.0 | large | [M-14](plan/M-maintainer.md#m-14) | waits: [M-14](plan/M-maintainer.md#m-14) |
-| 135 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.4.0 | medium | nothing | open |
-| 136 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [M-14](plan/M-maintainer.md#m-14) |
+| 133 | [M-14](plan/M-maintainer.md#m-14) Ways to read: the document tree (DOM), a public type of the serialization library | 2.2.0 | large | nothing | done (3dd1390dd41eda7c27f15b60366eed6a961810f1) |
+| 134 | [M-15](plan/M-maintainer.md#m-15) Ways to read: lazy, a structural index first | 2.4.0 | large | [M-14](plan/M-maintainer.md#m-14) | open |
+| 135 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.2.0 | medium | nothing | done (b682fe2e0cb044e5367dcabac43d57e7a0140f51) |
+| 136 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [M-15](plan/M-maintainer.md#m-15) |
 | 137 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-9](plan/M-maintainer.md#m-9) |
 | 138 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.4.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | open |
 | 139 | [X-1](plan/X-formats.md#x-1) MessagePack: reader, writer, vectors, fuzz target | 2.2.0 | large | nothing | done (21696c95723979eb1b3addf6948147c51f2a8197) |
@@ -454,12 +454,12 @@ of a card's CI.
 | 159 | [X-25](plan/X-formats.md#x-25) Cap'n Proto by its compiled schema through `cf_schema_codec` | 2.6.0 | large | [X-22](plan/X-formats.md#x-22) | parked: steps are written when the card opens |
 | 160 | [M-1](plan/M-maintainer.md#m-1) Go (cgo): the module over the C library | 2.6.0 | large | nothing | open |
 | 161 | [M-2](plan/M-maintainer.md#m-2) Go: an example and a CI job | 2.6.0 | medium | [M-1](plan/M-maintainer.md#m-1) | waits: [M-1](plan/M-maintainer.md#m-1) |
-| 162 | [M-3](plan/M-maintainer.md#m-3) .NET (P/Invoke): the assembly over the C library | 2.6.0 | large | nothing | open |
-| 163 | [M-4](plan/M-maintainer.md#m-4) .NET: an example and a CI job | 2.6.0 | medium | [M-3](plan/M-maintainer.md#m-3) | waits: [M-3](plan/M-maintainer.md#m-3) |
+| 162 | [M-3](plan/M-maintainer.md#m-3) .NET (P/Invoke): the assembly over the C library | 2.2.0 | large | nothing | done (dfae03a9211cb81604324b531ba6de16dd828102) |
+| 163 | [M-4](plan/M-maintainer.md#m-4) .NET: an example and a CI job | 2.6.0 | medium | [M-3](plan/M-maintainer.md#m-3) | open |
 | 164 | [G-3](plan/G-guides.md#g-3) "Start here" in C, and the gate that keeps every such page true | 2.2.0 | medium | [G-1b](plan/G-guides.md#g-1b), [G-1b](plan/G-guides.md#g-1b), [G-2](plan/G-guides.md#g-2) | done (d3f5bb598c1b4af7d4859671c1078b5fbf7603bf) |
-| 165 | [G-4](plan/G-guides.md#g-4) "Start here" in C++ | 2.6.0 | small | [G-3](plan/G-guides.md#g-3) | open |
-| 166 | [G-5](plan/G-guides.md#g-5) "Start here" in Rust | 2.6.0 | small | [G-3](plan/G-guides.md#g-3) | open |
-| 167 | [G-6](plan/G-guides.md#g-6) "Start here" in Python | 2.6.0 | small | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3), [G-4](plan/G-guides.md#g-4), [G-5](plan/G-guides.md#g-5) | waits: [G-4](plan/G-guides.md#g-4) |
+| 165 | [G-4](plan/G-guides.md#g-4) "Start here" in C++ | 2.2.0 | small | [G-3](plan/G-guides.md#g-3) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |
+| 166 | [G-5](plan/G-guides.md#g-5) "Start here" in Rust | 2.2.0 | small | [G-3](plan/G-guides.md#g-3) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |
+| 167 | [G-6](plan/G-guides.md#g-6) "Start here" in Python | 2.2.0 | small | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3), [G-4](plan/G-guides.md#g-4), [G-5](plan/G-guides.md#g-5) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |
 | 168 | [G-7](plan/G-guides.md#g-7) Recipes: reload events as log records, a report in OPA and CUE | 2.6.0 | medium | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3) | open |
 | 169 | [G-8](plan/G-guides.md#g-8) A playground on the documentation site | 2.6.0 | large | [G-1b](plan/G-guides.md#g-1b), [G-3](plan/G-guides.md#g-3) | open |
 | 170 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.3.0 | large | [G-3](plan/G-guides.md#g-3) | open |
@@ -481,7 +481,7 @@ of a card's CI.
 | 186 | [L-16a](plan/L-tools-2.md#l-16a) The emitter sized from the key space it walks, kept only if it pays | 2.7.0 | small | nothing | open |
 | 187 | [L-16b](plan/L-tools-2.md#l-16b) Sequential read advice for a large file, kept only if it pays | 2.1.0 | small | nothing | done (523afa9553ca04c6d07d262255616fc306fb0590) |
 | 188 | [L-16c](plan/L-tools-2.md#l-16c) Branch hints on the readers' hot paths, kept only where they pay | 2.7.0 | medium | [P-3](plan/P-word-at-a-time.md#p-3) | waits: [P-3](plan/P-word-at-a-time.md#p-3) |
-| 189 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.7.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | open |
+| 189 | [Y-11](plan/Y-asked.md#y-11) `cf_live_reader`: a worker's handle that caches a snapshot, its test under ThreadSanitizer, C++ and Rust wrappers | 2.2.0 | medium | [Y-10](plan/Y-asked.md#y-10), [Y-9](plan/Y-asked.md#y-9) | done (43ebaf18b543963b9d4f2ff74003c41c3de41af1) |
 | 190 | [P-17](plan/P-measured.md#p-17) SIMD behind `CF_WITH_SIMD`: the SSE2 and NEON forms put under lanes, if P-13's numbers allow it | 2.7.0 | medium | [P-13](plan/P-measured.md#p-13), [P-3](plan/P-word-at-a-time.md#p-3) | parked: steps are written when P-13's numbers exist |
 | 191 | [Y-43](plan/Y-asked.md#y-43) `configforge query`, the pilot: native YAML, TOML and CBOR documents each joined to a SQLite table (D-246) | 2.2.0 | medium | nothing | done (9d5db192e469d76e4360b6c593a29d37af22771a) |
 | 192 | [Y-44](plan/Y-asked.md#y-44) `configforge query`, portable replay: `--emit-sql standard`, the binding manifest, `source()` and the edge tests (D-246) | 2.2.0 | medium | [Y-43](plan/Y-asked.md#y-43) | open |

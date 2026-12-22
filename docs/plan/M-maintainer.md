@@ -89,8 +89,8 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: as M-1, for .NET programs (`docs/Roadmap.md:147-148`).
 * **needs**: nothing
 * **size**: large
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (dfae03a9211cb81604324b531ba6de16dd828102)
 * **decided**:
   * **Decided: where the native library comes from.** (a) the assembly loads `configforge` by `NativeLibrary` from the application's directory, and the package carries a built shared library per runtime identifier (`runtimes/<rid>/native/`), as the Python wheel carries its own (`pyproject.toml`'s scikit-build wheel). (b) a source build on install (not possible with NuGet). **Chosen: ()**; the cards are written for it. It needs a shared build per RID (linux-x64, win-x64, osx-arm64, the release's three, `release.yml:79-195`), made by the release workflow, which is the part M-4 cannot do before the registry card M-23-m publishes anything. Rejected: (b) a source build on install, which NuGet cannot run.
   * **Names** (PascalCase, .NET's rules): namespace `ConfigForge`; `Builder.App(string name, string[] argv)`, `.Cli`, `.Env`, `.File(name, rank, path, FileFlags flags = None)`, `.Memory(name, rank, IReadOnlyDictionary<string, object> values)`, `.DefineBool/Int/Text/Real`, `.Schema`, `.SchemaFile`, `.Unknown(UnknownPolicy)`, `.Create() : Config`. `Config : IDisposable`: `GetInt(key) : long` (throws `ConfigForgeException`), `TryGetInt(key, out long)`, `GetText`, `GetBool`, `GetReal`, `Has`, `Explain`. A refusal throws `ConfigForgeException` with `Code` (int), `Name`, `Key`, `Source`, `Line`, `Column`; the message is the C message as the Python `Error` writes it (`_config.py:21-46`). Disposed use throws `ObjectDisposedException`.
@@ -429,8 +429,8 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: "a document rather than a configuration" (`docs/Roadmap.md:1027-1040`): the readers already give events and that interface is public (`cf_doc_sink`, `lib/serialize/include/configforge/cf_serialize.h:126-150`); `configforge codec convert` builds a tree of its own (`tools/codec/convert_core.c`, `cv_convert` 858-895). This card moves that idea into the library as a public type and leaves the tool using it.
 * **needs**: nothing
 * **size**: large (a public interface)
-* **version**: 2.4.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (3dd1390dd41eda7c27f15b60366eed6a961810f1)
 * **decided**:
   * **Decided: the tree's shape.** (a) A **node tree**: one `cf_dom_node` per table, array and scalar, parent and child links, in an arena the `cf_dom` owns; walked by `cf_dom_root`, `cf_dom_child`, `cf_dom_next`. (b) A **flat index** like the key space's (path strings to values): smaller, but a document with arrays of tables and repeated names (XML, TOML array tables) is not a key space (`docs/Architecture.md`, "What is deliberately not here"). **Chosen: ()**; it is what "a document rather than a configuration" asks for. Written for (a). Rejected: (b) a flat index, because arrays of tables and repeated names are not a key space.
   * **Names.** `typedef struct cf_dom cf_dom;` `typedef struct cf_dom_node cf_dom_node;` (opaque). `CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);` (NULL with `err` set; the tree is not partial); `cf_dom_free(cf_dom*)`; `cf_dom_root(const cf_dom*)`; `cf_dom_kind(const cf_dom_node*)` returns `CF_DOM_TABLE`, `CF_DOM_ARRAY` or `CF_DOM_SCALAR`; `cf_dom_name(const cf_dom_node*, size_t* n)` (the member's name, NULL for an array element and the root); `cf_dom_first(const cf_dom_node*)`, `cf_dom_next(const cf_dom_node*)`; `cf_dom_find(const cf_dom_node* table, const char* name, size_t n)` (the first member of that name; a table may hold repeated names, as XML does); `cf_dom_value(const cf_dom_node*, cf_value*)` (a scalar); `cf_dom_at(const cf_dom_node*)` (the `cf_loc` of the node: `cf_serialize.h`'s `cf_loc`). `cf_dom_write(const cf_dom*, const cf_codec*, cf_sink*, cf_error*)` writes it through an encoder (`cf_codec.encoder`, `cf_serialize.h:234`).
@@ -490,8 +490,8 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: RapidJSON's in-situ mode (`docs/Roadmap.md:1030-1033`): no copy, no allocation for strings; a binary format is in-situ by nature (`:1255-1257`), so CBOR's text strings are passed by pointer into the blob in the same call.
 * **needs**: nothing
 * **size**: medium
-* **version**: 2.4.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (b682fe2e0cb044e5367dcabac43d57e7a0140f51)
 * **decided**:
   * **Decided: the buffer.** (a) A `char*` and a length the caller owns and **gives up** (the call writes into it: unescaped strings shrink in place, each followed by a NUL written over the closing quote). (b) A copy made by the library first (no gain). **Chosen: ()**, the only form that is in-situ. Written for (a). Rejected: (b) a copy made by the library, because it gains nothing and is not in-situ.
   * **Names.** `CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name, const cf_doc_sink* out, cf_error* err);` For JSON: the sink's `scalar` receives `v->u.t.p` pointing into `buf` (a text, NUL-terminated, valid until the caller reuses the buffer); `reserve_text` is not called. For CBOR (text strings are already unescaped): the pointer is into `buf` and the string is not NUL-terminated by the reader unless the byte after it is a head, so the call copies nothing and `textual` stays as the reader sets it; the header says a CBOR text is length-delimited and not terminated. For any other codec: `CF_E_CAPABILITY`, "in-situ reading is for JSON and CBOR". An unescape that would grow (never in JSON: `\uXXXX` shrinks) cannot happen; a string with an invalid escape refuses as the whole read does.

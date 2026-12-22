@@ -1280,7 +1280,7 @@
 - lanes_cpu 149-175
 - lanes_built 177-185
 - lanes_by_isa 187-203
-- lanes_best 207-217
+- lanes_best 207-218
 `lib/lanes/src/scalar.c`
 - lanes_set_init 10-18
 - scalar_find_byte 20-29
