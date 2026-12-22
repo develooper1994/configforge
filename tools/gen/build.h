@@ -29,7 +29,6 @@ extern const build_rank build_ranks[BUILD_RANKS];
 
 typedef struct build_source {
     const char*       path;
-    char*             copy; /* the same, when it is the caller's to free */
     const build_rank* rank;
 } build_source;
 

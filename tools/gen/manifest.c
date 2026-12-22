@@ -12,11 +12,11 @@
 
 static void mf_hex(char* out, const unsigned char sum[32]) {
     static const char hex[] = "0123456789abcdef";
-    int               i;
+    size_t            i;
 
-    for (i = 0; i < 32; ++i) {
-        out[2 * i]     = hex[sum[i] >> 4];
-        out[2 * i + 1] = hex[sum[i] & 15u];
+    for (i = 0; i < 32u; ++i) {
+        out[2u * i]        = hex[sum[i] >> 4];
+        out[(2u * i) + 1u] = hex[sum[i] & 15u];
     }
     out[64] = '\0';
 }
@@ -34,9 +34,10 @@ static cf_bool mf_file(const char* path, char* hex) {
         return CF_FALSE;
     }
     cfi_sha256_init(&s);
-    while ((n = fread(buf, 1, sizeof buf, f)) != 0) {
+    do {
+        n = fread(buf, 1, sizeof buf, f);
         cfi_sha256_update(&s, buf, n);
-    }
+    } while (n == sizeof buf);
     ok = (ferror(f) == 0) ? CF_TRUE : CF_FALSE;
     (void)fclose(f);
     cfi_sha256_final(&s, sum);
@@ -110,7 +111,7 @@ static size_t mf_write(const gen_manifest* m, const char (*hex)[65], const char*
 
 char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
                         size_t* n) {
-    char (*hex)[65]     = (char (*)[65])malloc((m->ninput + 1) * sizeof *hex);
+    char (*hex)[65]     = (char (*)[65])calloc(m->ninput + 1u, sizeof *hex);
     const char*   epoch = getenv("SOURCE_DATE_EPOCH");
     unsigned char sum[32];
     char          own[65];

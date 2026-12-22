@@ -63,12 +63,12 @@ const build_rank* build_rank_of(const char* s, size_t n) {
     return NULL;
 }
 
-/* "<file>=<rank>": the last '=' splits them, so a file's name may hold one. */
-static cf_bool build_take_source(build_args* a, const char* arg) {
+/* "<file>=<rank>": the last '=' splits them, so a file's name may hold one.
+   `arg` is one of the program's own, and the path is the part of it before
+   the '=', cut there: nothing to copy, and nothing to free. */
+static cf_bool build_take_source(build_args* a, char* arg) {
     const char*       eq = strrchr(arg, '=');
     const build_rank* rank;
-    size_t            n;
-    char*             path;
 
     if (eq == NULL || eq == arg) {
         fprintf(stderr, "gen: --source takes <file>=<rank>, not '%s'\n", arg);
@@ -82,16 +82,8 @@ static cf_bool build_take_source(build_args* a, const char* arg) {
         fputs("gen: too many sources\n", stderr);
         return CF_FALSE;
     }
-    n    = (size_t)(eq - arg);
-    path = (char*)malloc(n + 1);
-    if (path == NULL) {
-        fputs("gen: cannot start\n", stderr);
-        return CF_FALSE;
-    }
-    memcpy(path, arg, n);
-    path[n]                    = '\0';
-    a->source[a->nsource].path = path;
-    a->source[a->nsource].copy = path;
+    arg[eq - arg]              = '\0';
+    a->source[a->nsource].path = arg;
     a->source[a->nsource].rank = rank;
     a->nsource += 1;
     return CF_TRUE;
@@ -118,7 +110,7 @@ static cf_bool build_take_runtime(build_args* a, const char* arg) {
 }
 
 /* The options that take a value. CF_FALSE with the reason on stderr. */
-static cf_bool build_take(build_args* a, const char* name, const char* value) {
+static cf_bool build_take(build_args* a, const char* name, char* value) {
     const char** once = NULL;
 
     if (strcmp(name, "--source") == 0) {
@@ -709,14 +701,6 @@ int build_run(const build_args* a) {
     return rc;
 }
 
-static void build_done(build_args* a) {
-    int i;
-
-    for (i = 0; i < a->nsource; ++i) {
-        free(a->source[i].copy);
-    }
-}
-
 int gen_build(int argc, char** argv) {
     build_args      a;
     gen_diagnostics list;
@@ -738,6 +722,5 @@ int gen_build(int argc, char** argv) {
         rc = build_run(&a);
         cf_arena_free(list.arena);
     }
-    build_done(&a);
     return rc;
 }

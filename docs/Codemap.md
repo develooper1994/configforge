@@ -3179,36 +3179,35 @@
 `tools/gen/build.c`
 - build_usage 36-46
 - build_rank_of 49-64
-- build_take_source 67-98
-- build_take_runtime 100-118
-- build_take 121-167
-- build_path 169-187
-- build_target_known 190-211
-- build_parse 213-247
-- build_is_plain 249-251
-- build_is_baked 253-255
-- build_c_sound 257-279
-- build_target_sound 281-296
-- build_open 304-321
-- build_has_value 323-335
-- build_refuse 338-345
-- build_check_open 351-390
-- build_check_secrets 394-434
-- build_render 441-474
-- build_make_c 477-494
-- build_make 498-520
-- build_to_stdout 522-524
-- build_manifest 527-549
-- build_put 551-569
-- build_write 574-618
-- build_create 622-670
-- build_run 672-710
-- build_done 712-718
-- gen_build 720-743
+- build_take_source 69-90
+- build_take_runtime 92-110
+- build_take 113-159
+- build_path 161-179
+- build_target_known 182-203
+- build_parse 205-239
+- build_is_plain 241-243
+- build_is_baked 245-247
+- build_c_sound 249-271
+- build_target_sound 273-288
+- build_open 296-313
+- build_has_value 315-327
+- build_refuse 330-337
+- build_check_open 343-382
+- build_check_secrets 386-426
+- build_render 433-466
+- build_make_c 469-486
+- build_make 490-512
+- build_to_stdout 514-516
+- build_manifest 519-541
+- build_put 543-561
+- build_write 566-610
+- build_create 614-662
+- build_run 664-702
+- gen_build 704-726
 `tools/gen/build.h`
 - struct build_rank 21-24
-- struct build_source 30-34
-- struct build_args 36-57
+- struct build_source 30-33
+- struct build_args 35-56
 `tools/gen/buildfile.c`
 - file_key 25-29
 - file_define 31-39
@@ -3419,11 +3418,11 @@
 - gen_hover 366-451
 `tools/gen/manifest.c`
 - mf_hex 13-22
-- mf_file 25-45
-- mf_text 47-54
-- mf_keys 58-75
-- mf_write 79-109
-- gen_manifest_make 111-151
+- mf_file 25-46
+- mf_text 48-55
+- mf_keys 59-76
+- mf_write 80-110
+- gen_manifest_make 112-152
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39
@@ -3473,17 +3472,18 @@
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
 `tools/out_file.c`
-- out_target 34-71
-- out_file_same 73-79
-- out_open 84-92
-- out_target 95-116
-- out_file_same 118-138
-- out_target 142-148
-- out_file_same 150-152
-- out_through 157-172
-- out_file_write 174-187
-- out_file_stage 189-227
-- out_file_commit 229-252
+- out_fits 31-39
+- out_target 46-81
+- out_file_same 83-89
+- out_open 94-102
+- out_target 105-124
+- out_file_same 126-146
+- out_target 150-155
+- out_file_same 157-159
+- out_through 164-179
+- out_file_write 181-194
+- out_file_stage 196-234
+- out_file_commit 236-261
 `tools/out_file.h`
 `tools/query/emit.c`
 - quote 20-29
