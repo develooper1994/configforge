@@ -70,8 +70,8 @@ Common to the codec cards (so a card need not say it again):
 * **why**: a device or service that keeps its settings in MessagePack has them copied into JSON to be read, and the copy is what `explain()` then names (D-91's question again). This is the first of the formats of `docs/Done.md:9-11` and the pattern the next five follow.
 * **needs**: nothing (the codec table and the CBOR reader it copies from are in the tree).
 * **size**: large (a codec of about 700 lines and its wiring in about 20 files; a worker that passes ~60 turns stops, and the writer becomes X-1b).
-* **version**: 2.5.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (21696c95723979eb1b3addf6948147c51f2a8197)
 * **decided**:
   * **Names.** Option `CF_WITH_MSGPACK` ("the MessagePack codec", ON); source `lib/serialize/src/msgpack.c`; codec `cf_codec_msgpack`; name `"msgpack"`; extensions `".msgpack;.mpk"`; test `lib/config/tests/test_msgpack.c`; feature name `"msgpack"`. Caps: `CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED | CF_CODEC_ARRAYS | CF_CODEC_BINARY` (as `cf_codec_cbor`, `cbor.c:947-956`); a read-only build (`!CF_WITH_EMIT`) drops WRITE and the encoder (`cbor.c:958-968`).
   * **The model is D-91's.** A map with text keys at the top; maps, arrays, integers, `float 32` and `float 64`, strings, `false`, `true`, `nil` (= null) inside. Its row in `cf_formats[]` is `CF_HOLDS_ALL`, `NO_LIMIT`, `DEPTH_MAX` (`codec.c:336`, copied with the name changed).
@@ -356,8 +356,8 @@ Common to the codec cards (so a card need not say it again):
 * **why**: D-93 reads BER-TLV and a fixed layout; the standards that sit on top of them differ in small rules (DER's shortest lengths, SIMPLE-TLV's one-byte tags and its 255-escape, KLV's 16-byte keys) that make a reader refuse a good file or accept a bad one.
 * **needs**: nothing (`lib/serialize/src/tlv.c` and `test_tlv.c` are in the tree)
 * **size**: large
-* **version**: 2.5.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (152cf97e4ca22936e32c9c5a33199499eb4c7040)
 * **Organiser's answers** (2026-11-27): KLV keys go through `cf_tlv_tag_more` (option a) (the maintainer's standing approval, 2026-11-27).
 * **decided**: What the tree has (D-93, `tlv.c`): `CF_TLV_FIXED` layouts of 1, 2 or 4-byte tags and lengths in big or little byte order (`tlv_check`, `lib/serialize/src/tlv.c:317-376`) and `CF_TLV_BER`, whose tags are the identifier bytes as one big-endian number up to 4 bytes (`tlv_ber_tag`, `lib/serialize/src/tlv.c:415-448`) and whose lengths are short form or long form of up to 4 bytes, the indefinite length refused (`tlv_ber_len`, `lib/serialize/src/tlv.c:449-491`). `cf_tlv_layout` is a sized struct (`cf_serialize.h:401-414`; `tlv_sized`, `lib/serialize/src/tlv.c:1086-1092`): fields are added only after `ntags`, never inside it, and a layout from an earlier build reads the new fields as zero (D-51, D-93). **No new function; only constants and fields.**
   * **EMV needs no new code.** EMV (Book 3, annex B) is BER-TLV with one and two-byte tags, constructed tags nesting and no indefinite lengths: what `CF_TLV_BER` already reads. The card adds the test `emv` to `test_tlv.c` reading the file-control information of the payment system directory, `6f 1a 84 0e 31 50 41 59 2e 53 59 53 2e 44 44 46 30 31 a5 08 88 01 01 5f 2d 02 65 6e` (26 bytes inside `6f`: `84` the DF name "1PAY.SYS.DDF01", `a5` the proprietary template holding `88` the SFI 1 and `5f2d` the language preference "en"), with a layout `{6f nest {84 text, a5 nest {88 uint 1, 5f2d text}}}` and its keys `fci.df_name`, `fci.pt.sfi`, `fci.pt.lang`; and a section "EMV" of `docs/Guide.md` showing that layout. The `CF_TLV_PADDING` flag (`lib/serialize/src/tlv.c:492-500`: `00` and `ff` between elements) is EMV's, and the test sets it.

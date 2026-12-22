@@ -135,8 +135,8 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the Roadmap item is done "when `settings.c` is that source's example and no longer writes a file itself" (`docs/Roadmap.md:674-677`).
 * **needs**: F-2a, F-1b (F-1b's change to `save()` is what this card removes)
 * **size**: small
-* **version**: 2.3.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (8cbd8de0c720cfd0967aa5e5e5cac562515abc5a)
 * **decided**:
   * `load()` (`settings.c:28-52`): the `cf_builder_file(b, "settings", CF_RANK_USER_FILE, SETTINGS_FILE, NULL, CF_OPTIONAL)` call (line 36) becomes the shortcut of D-225, `cf_builder_overrides(b, "settings", CF_RANK_USER_FILE, SETTINGS_FILE)` (four arguments: a file source read last, writable, the format told by the name; no options are set, so the defaults of D-225 and D-227 hold: `wait_ms` 0, `lock` `cf_lock_none`), followed by `cf_builder_writable(b, "settings")` (the program's grant, D-42); the comment above it says what the file is, and that a program that keeps what its user changed has no file until the first write, so a missing file is not an error (F-2a makes the shortcut so; if F-2a as landed refuses a missing file, stop).
   * The `--set` path (`settings.c:107-155`, from `if (cf_has(cfg, "set"))`) no longer derives and saves: it builds one `cf_write_item` with the key, `cf_value_text` of the text after `=` (the contract types it: `cf_write` applies it as it applies a file's value), `op = CF_WRITE_SET`, and calls `cf_write(cfg, "settings", &change, 1, "settings --set", &err)`. On failure it prints `settings: <err.message>` and returns 1, as it does today. On success it prints `saved settings.json`, rebuilds with `load()` and prints `print()`'s line, exactly as the example prints now. `cf_write` hands the item to the source as it is, a text value (`write_authorized` checks it against the contract and does not retype it), so the file holds `"server.port": "9000"` as a JSON string where `save()` wrote the integer; the contract reads it back as the integer, and `settings_test.cmake:43-48` matches only `9000` in the file. The example's comment says so; no library change.
