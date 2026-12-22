@@ -1983,8 +1983,20 @@ configforge query query.sql \
 ```
 
 `#services` makes each member of the `services` array a row with its
-keys as columns. The statement may only read, and every limit is finite;
-[Tools](Tools.md#configforge-query) has the rest.
+keys as columns. The statement may only read, and every limit is finite.
+
+A statement can also name a document itself, as the table of its nodes:
+
+```sh
+configforge query "SELECT d.path, d.value
+    FROM source('services.yaml#services') AS d ORDER BY d.path"
+```
+
+`source()` reads only inside the directory the tool runs in. To take a
+question to another engine, `--emit-sql standard` writes it as portable
+SQL with a manifest that says which file, table and columns each name
+stands for. [Tools](Tools.md#configforge-query) has the rest, and the
+subset of SQL the tool takes.
 
 ## 12. Small targets
 

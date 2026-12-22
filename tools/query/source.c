@@ -8,7 +8,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 /* ------------------------------------------------------------------ *
  * Entries
@@ -56,8 +55,7 @@ static char* stem_of(const char* path) {
                  (dot != NULL && dot != base) ? (size_t)(dot - base) : strlen(base));
 }
 
-/* One entry, `n` bytes at `p` with "\," already a comma. */
-static int entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap) {
+int q_entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap) {
     const char* eq  = NULL;
     const char* loc = p;
     size_t      i, loc_n = n;
@@ -84,8 +82,9 @@ static int entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t ca
             eq = NULL;
         }
         if (eq != NULL) {
-            loc   = eq + 1;
-            loc_n = n - (size_t)(loc - p);
+            e->aliased = 1;
+            loc        = eq + 1;
+            loc_n      = n - (size_t)(loc - p);
         }
     }
     if (loc_n == 0) {
@@ -125,7 +124,7 @@ static int entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t ca
     return 0;
 }
 
-static void entry_free(q_entry* e) {
+void q_entry_free(q_entry* e) {
     free(e->schema);
     free(e->name);
     free(e->locator);
@@ -162,7 +161,7 @@ int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap) {
             (void)cf_fmt(err, cap, "an empty --source entry in '%s'", arg);
             return 2;
         }
-        rc = entry_parse(buf, n, &e, err, cap);
+        rc = q_entry_parse(buf, n, &e, err, cap);
         if (rc == 0 &&
             (e.name == NULL || e.locator == NULL || (e.is_sqlite && e.table == NULL))) {
             (void)cf_fmt(err, cap, "no room for the sources");
@@ -173,7 +172,7 @@ int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap) {
             rc = 2;
         }
         if (rc != 0) {
-            entry_free(&e);
+            q_entry_free(&e);
             free(buf);
             return rc;
         }
@@ -187,7 +186,7 @@ void q_entries_free(q_entries* list) {
     size_t i;
 
     for (i = 0; i < list->count; ++i) {
-        entry_free(&list->e[i]);
+        q_entry_free(&list->e[i]);
     }
     list->count = 0;
 }
@@ -688,7 +687,7 @@ static int copy_strict(sqlite3* src, const char* table, int* strict) {
 static int source_progress(void* ctx) {
     q_budget* b = (q_budget*)ctx;
 
-    if (!b->late && difftime(time(NULL), b->start) > (double)Q_DEADLINE_SECONDS) {
+    if (!b->late && q_expired(b->lim)) {
         b->late = 1;
     }
     return b->late;
@@ -700,7 +699,8 @@ static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
     sqlite3_stmt* to  = NULL;
     copy_ctx      c;
     char*         sql;
-    long          rows = 0;
+    long          rows  = 0;
+    size_t        input = 0; /* the bytes of the values copied */
     int           rc = 0, step = SQLITE_DONE;
 
     memset(&c, 0, sizeof c);
@@ -760,7 +760,16 @@ static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
         }
         for (i = 0; i < c.cols && rc == 0; ++i) {
             sqlite3_value* val = sqlite3_column_value(c.from, i);
-            rc = charge(b, (size_t)sqlite3_value_bytes(val) + 8u, e, err, cap);
+            size_t         n   = (size_t)sqlite3_value_bytes(val);
+            if (n > b->lim->table_bytes - input) {
+                (void)cf_fmt(err, cap,
+                             "%s/%s: more than %zu bytes, the limit of a source",
+                             e->locator, e->table, b->lim->table_bytes);
+                rc = 2;
+                break;
+            }
+            input += n;
+            rc = charge(b, n + 8u, e, err, cap);
             if (rc == 0 && sqlite3_bind_value(to, i + 1, val) != SQLITE_OK) {
                 (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
                 rc = 2;
@@ -774,8 +783,8 @@ static int stage_sqlite(sqlite3* db, const q_entry* e, q_budget* b, char* err,
     }
     if (rc == 0 && step != SQLITE_DONE) {
         if (b->late) {
-            (void)cf_fmt(err, cap, "staging ran past %d seconds, the limit",
-                         (int)Q_DEADLINE_SECONDS);
+            (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
+                         (size_t)b->lim->timeout_ms);
         } else {
             (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(src));
         }
@@ -797,7 +806,8 @@ int q_stage(sqlite3* db, const q_entry* e, q_budget* b, char* err, size_t cap) {
     if (e->is_sqlite) {
         return stage_sqlite(db, e, b, err, cap);
     }
-    rc = q_view_read(&v, e->locator, Q_STAGING_BYTES - b->staged, b->start, err, cap);
+    rc = q_view_read(&v, e->locator, NULL, Q_STAGING_BYTES - b->staged, b->lim, err,
+                     cap);
     if (rc == 0) {
         rc = (e->selector != NULL) ? stage_records(db, e, &v, b, err, cap)
                                    : stage_nodes(db, e, &v, b, err, cap);

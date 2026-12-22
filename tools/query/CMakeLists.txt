@@ -1,8 +1,16 @@
-# configforge-query (Y-43, D-246): one read-only SQL statement over documents
-# read by ConfigForge's own readers and SQLite tables. Built only with
-# CF_WITH_SQLITE, with the sqlite3 the library's build found; the library and
-# its profiles gain nothing from it.
-add_executable(configforge_query main.c source.c node_view.c)
+# configforge-query (Y-43, Y-44, D-246): one read-only SQL statement over
+# documents read by ConfigForge's own readers and SQLite tables. Built only
+# with CF_WITH_SQLITE, with the sqlite3 the library's build found; the library
+# and its profiles gain nothing from it.
+add_executable(
+  configforge_query
+  main.c
+  source.c
+  source_fn.c
+  subset.c
+  emit.c
+  node_view.c)
+target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
 target_link_libraries(configforge_query PRIVATE configforge
                                                 ${CF_SQLITE_LIBRARY})
 target_include_directories(configforge_query PRIVATE ${CF_SQLITE_INCLUDE_DIR})

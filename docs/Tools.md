@@ -871,8 +871,9 @@ with `CF_WITH_SQLITE` (the `full` profile turns it on), from the sqlite3
 the library's build found; the library gains nothing from it.
 
 ```text
-configforge query <sql-or-file> --source <entry>[,<entry>...] [--source ...]
-                  [--format table|json|csv]
+configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
+                  [--format table|json|csv] [--emit-sql standard]
+                  [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
 ```
 
 The first argument is a file of SQL when a file of that name exists, and
@@ -882,13 +883,17 @@ its name picks, or `[name=|schema.name=]sqlite:<db>/<table>`, a table of a
 database opened read-only. A document's table is named by its file's stem
 unless the entry names it; a database's by its table. `\,` is a comma
 inside an entry; an empty entry, and two entries with one name, are exit 2.
+A statement reads at least one `--source` or one [`source()`](#source).
 
 A document is the table of its nodes, `(path, type, value, present)`, one
 row a node in document order: `path` is reversible (the root is empty, a
 key joined by `.`, a position as `[n]`, a key that is not a plain word
 quoted, so `"a.b"` is one key and `a.b` two), `type` is `table`, `array`,
 `string`, `int`, `real`, `bool`, `null` or `binary`, and `value` is the
-scalar in its own SQL type. A value YAML gives as plain text is typed as
+scalar in its own SQL type. `present` is 1 on every row: a key the
+document does not have has no row, and a key it gives as null has a row
+whose `type` is `null`. A table or an array has its own row, an empty one
+too, with no value. A value YAML gives as plain text is typed as
 the library types it, so `0755` stays text; a run of digits without a
 leading zero that is past 64 bits is exit 2 naming its path. A view may hold
 the run's staging budget and is refused, naming the limit, when it would
@@ -899,21 +904,139 @@ of first appearance, NULL where a member lacks one. A container in a
 scalar column or a record key containing NUL is refused, with its path.
 SQLite STRICT `ANY` columns keep their stored value types.
 
-The statement runs in an in-memory SQLite that may only read: `SELECT`,
-reading tables, and the functions `count`, `sum`, `min`, `max`, `avg`,
-`coalesce`, `length`, `lower`, `upper` and `abs`. Anything else
-(`ATTACH`, `PRAGMA`, a write, another function) is refused as `not
-allowed`, and a second statement after the first as `one statement only`.
-Trailing SQL comments and empty statements are accepted.
+### The portable subset
+
+The tool reads the statement with a parser of its own, for this subset of
+standard SQL and nothing else. What is outside it is exit 2 with the line
+and a mark under the token. The statement is bound to the sources,
+written again from the result, and that text is what SQLite gets.
+
+```text
+SELECT item [, item]...
+  [FROM relation [, relation | [INNER] JOIN relation ON condition
+                             | LEFT [OUTER] JOIN relation ON condition]...]
+  [WHERE condition] [GROUP BY column [, column]...] [HAVING condition]
+  [ORDER BY key [ASC|DESC] [NULLS FIRST|LAST] [, ...]]
+  [FETCH FIRST n ROWS ONLY | LIMIT n]
+
+item       *  |  relation.*  |  value [[AS] alias]
+relation   [schema.]table [[AS] alias]  |  source('locator') [[AS] alias]
+value      [[schema.]relation.]column  |  [-]number  |  'text'  |  X'0a1b'
+           | count(*)  |  count(value) | sum(value) | min(value)
+           | max(value) | avg(value)
+condition  value = value  (and <>, !=, <, <=, >, >=)
+           | value IS [NOT] NULL  |  value [NOT] IN (value, ...)
+           | value [NOT] BETWEEN value AND value
+           | value [NOT] LIKE value [ESCAPE 'c']
+           | NOT condition | condition AND condition
+           | condition OR condition | (condition)
+key        a column, a result column's name, or an aggregate
+```
+
+* Names match without regard to ASCII case. A name that is a word of the
+  language, or is not a plain word, is written in double quotes.
+* A condition is not a value and a value is not a condition. `NULL` is
+  written only after `IS`.
+* Where there is a `GROUP BY` or an aggregate, a column outside an
+  aggregate is one of `GROUP BY`'s. `HAVING` needs one of the two.
+* An `ON` sees the relations of its own chain of joins, not one before a
+  comma.
+* A row limit needs an `ORDER BY`, and `n` is an integer that is not
+  negative. `LIMIT n` is SQLite's spelling of the same limit. Rows that
+  tie on every key come in no promised order.
+* `LIKE` compares case, as the standard's does (SQLite's own does not).
+* Text is compared by its bytes, whatever collation a source's column
+  declares.
+* Text against a number follows SQLite's affinity: a column declared
+  `INTEGER` compared with `'443'` compares as a number, a `TEXT` column
+  compared with `443` as text, and a column with no declared type, such as
+  a node view's `value`, never finds `'443'` equal to `443`.
+
+Outside it, for example: subqueries, `WITH`, `UNION`, `DISTINCT`, window
+functions, arithmetic and `||`, `CASE`, `CAST`, `COLLATE`, other
+functions (`coalesce`, `lower` and the like), parameters, `RIGHT`, `FULL`,
+`CROSS` and `NATURAL` joins, `USING`, `OFFSET`, and a sort key given as a
+column's number. A second statement is refused as `one statement only`,
+and one that is not a `SELECT` as `not allowed`; trailing comments and `;`
+are accepted. A statement may have 100,000 tokens, 64 levels of nesting,
+32 relations and 2,000 result columns.
+
+### source()
+
+`source('locator')` reads a document in the statement itself, with the
+entry syntax and the readers of `--source`, as the node view: always the
+columns `path, type, value, present`. With `#selector` it is the node at
+that path and every node below it; record columns need a `--source` entry,
+since a locator cannot change a statement's columns.
+
+```sh
+configforge query "SELECT d.path, d.type, d.value
+    FROM source('services.yaml#services') AS d ORDER BY d.path"
+```
+
+It reads only a file inside the directory the tool runs in. The locator is
+a string literal, relative or absolute, with no `..`, no scheme
+(`http:`), no `sqlite:` and no alias. A locator that leaves the directory
+is refused before anything is read, and so is a link inside the directory
+whose file is outside it. A file `--source` names is not held to this: the
+command line's author chooses it.
+
+### --emit-sql standard
+
+`--emit-sql standard` runs no statement. It reads the sources and prints
+the statement in the subset above, a line `---`, and the binding manifest:
+
+```text
+$ configforge query "SELECT d.path, d.value FROM source('services.yaml#services') AS d
+    WHERE d.type = 'int' ORDER BY d.path LIMIT 2" --emit-sql standard
+SELECT "d"."path" AS "path", "d"."value" AS "value" FROM "d" AS "d" WHERE "d"."type" = 'int' ORDER BY "d"."path" ASC NULLS FIRST FETCH FIRST 2 ROWS ONLY
+---
+{"relations": [{"name": "d", "schema": null, "adapter": "yaml-nodes", "profile": null, "locator": "services.yaml", "selector": "services", "columns": [{"name": "path", "type": "TEXT"}, {"name": "type", "type": "TEXT"}, {"name": "value", "type": ""}, {"name": "present", "type": "INTEGER"}]}], "parameters": []}
+```
+
+Each `source()` becomes a relation named by its alias, or `source_1`,
+`source_2` in order of appearance, passing over a name already in use. The
+names are quoted, the place of NULLs is always said, and a row limit is
+spelled `FETCH FIRST n ROWS ONLY`. The same statement over the same
+sources gives the same bytes.
+
+A relation of the manifest has:
+
+| Key | What it is |
+| --- | --- |
+| `name`, `schema` | The relation the statement reads; `schema` is `null` for the default one. |
+| `adapter` | `sqlite` (a database's table), `<reader>-nodes` or `<reader>-records`, such as `yaml-nodes`. |
+| `profile` | A connection profile's name; `null`, as the tool has none yet. A manifest never holds a credential. |
+| `locator` | The file, as it was given: a relative one is relative to the directory the export ran in. |
+| `selector` | The `#selector`, or a database's table; `null` for a whole document. |
+| `columns` | Each column's `name` and declared `type`; `""` is none, each value keeping its own. |
+
+`parameters` is empty: the tool binds none, so a statement with a
+parameter is refused. To replay an export, bind each relation as the
+manifest says, under the same access policy, and run the statement. On
+SQLite, write `FETCH FIRST n ROWS ONLY` as `LIMIT n` and set
+`PRAGMA case_sensitive_like = ON`. The rows are tested to be the same on
+SQLite (`query.replay`); another engine may refuse a comparison of text
+with a number, or order text by its own collation. A `SELECT` without
+`FROM` has no standard spelling and is not exported.
+
+### Running and limits
+
+The statement runs in an in-memory SQLite that may only read, with the
+functions `count`, `sum`, `min`, `max`, `avg` and `like`.
 The limits are finite: 16 MiB and 100,000 rows a source, 64 MiB staged in
 all and of SQLite's heap, 32 MiB of a reader's workspace, 10,000 rows and
-16 MiB of result, 10 seconds. The rows are printed once the statement has
-finished within them: `table` pads each column with a header line, `json`
+16 MiB of result, 10 seconds. Three flags lower them for one run, each a
+number from 0 to the limit it lowers: `--max-rows` (result rows),
+`--max-input-bytes` (the bytes of each document, and of the values read
+from each database table) and `--timeout-ms` (the run's time). Passing a
+limit is exit 2 with the word `limit`, never a shorter result. The rows
+are printed once the statement has finished
+within them: `table` pads each column with a header line, `json`
 is an array of objects with each value in its JSON type, `csv` is RFC 4180
 (records end in CRLF). A BLOB is written losslessly as `{"$blob":"<hex>"}`
 in JSON and as `x'<hex>'` in table and CSV output. Exit 0 with rows or
-without; 2 for any error, which
-prints nothing on standard output.
+without; 2 for any error, which prints nothing on standard output.
 
 ```text
 $ configforge query 'SELECT s.name, s.port AS configured_port, r.port AS registered_port

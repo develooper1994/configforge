@@ -21,6 +21,7 @@ typedef struct q_entry {
     char* selector; /* a document's records, by path; NULL: its node view */
     char* table;    /* a SQLite source's table */
     int   is_sqlite;
+    int   aliased; /* the entry gave the name itself */
 } q_entry;
 
 typedef struct q_entries {
@@ -30,10 +31,15 @@ typedef struct q_entries {
 
 /* What the run has staged, against its budget. */
 typedef struct q_budget {
-    size_t staged;
-    time_t start; /* the run's start, for its deadline */
-    int    late;  /* the deadline passed while a source was staged */
+    size_t          staged;
+    const q_limits* lim;
+    int             late; /* the deadline passed while a source was staged */
 } q_budget;
+
+/* One entry, `n` bytes at `p` with "\," already a comma: 0, or 2. Its
+   texts are freed by q_entry_free, on an error too. */
+int  q_entry_parse(const char* p, size_t n, q_entry* e, char* err, size_t cap);
+void q_entry_free(q_entry* e);
 
 /* One --source argument's entries appended: 0, or 2 with the reason. */
 int q_entries_add(q_entries* list, const char* arg, char* err, size_t cap);
@@ -46,5 +52,28 @@ void q_entries_free(q_entries* list);
 int q_schema(sqlite3* db, const q_entry* e, char* err, size_t cap);
 /* The entry staged as a table of the coordinator: 0, or 2. */
 int q_stage(sqlite3* db, const q_entry* e, q_budget* b, char* err, size_t cap);
+
+/* ------------------------------------------------------------------ *
+ * source(), source_fn.c (Y-44)
+ * ------------------------------------------------------------------ */
+
+/* The coordinator's name of the table function that source() is. */
+#define Q_SOURCE_FUNCTION "cf_source_nodes"
+
+/* The policy of source()'s argument, by its text alone: a document's path,
+   with a '#' selector or not, inside the directory the tool runs in. `e`
+   holds the parts, freed by q_entry_free in either case. 0, or 2. */
+int q_source_locator(const char* locator, q_entry* e, char* err, size_t cap);
+
+typedef struct q_sources q_sources;
+
+/* The table function registered with `db`; the views it opens are charged
+   to `b`. NULL with the reason. */
+q_sources* q_sources_new(sqlite3* db, q_budget* b, char* err, size_t cap);
+/* `locator` opened, once: the policy checked, the file's own path resolved
+   and held to it, then read. The table function calls this too, so nothing
+   reaches a file another way. 0, or 2. */
+int  q_source_open(q_sources* s, const char* locator, char* err, size_t cap);
+void q_sources_free(q_sources* s);
 
 #endif /* CONFIGFORGE_QUERY_SOURCE_H */

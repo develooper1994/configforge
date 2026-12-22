@@ -1,0 +1,24 @@
+# Y-44: the shapes a query must not change. The first host has a null
+# note, the second has none; "443" is a text beside the number 443.
+hosts:
+  - name: a
+    port: 443
+    label: "443"
+    note: null
+  - name: B
+    port: 8080
+    label: "a b"
+items:
+  - first
+  - second
+empty_table: {}
+empty_array: []
+nested:
+  inner:
+    deep: 1
+a.b: dotted
+a:
+  b: nested
+"with space": spaced
+flag: true
+ratio: 1.5
