@@ -239,7 +239,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.17.4 | not checked | - | - | review |
 | R.17.5 | not checked | - | - | review |
 | R.17.6 | clean | - | - | - |
-| R.17.7 | backlog | 459 | 47 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.17.7 | backlog | 460 | 47 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.17.8 | backlog | 124 | 29 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.17.9 | not checked | - | - | review |
 | R.17.10 | not checked | - | - | review |

@@ -78,22 +78,21 @@ static const char* relation_types(cf_relation kind, const cf_def* d,
    had the room. */
 static const char* const* relation_names(cf_arena* ar, const char* const* names,
                                          size_t n) {
-    const char** list = NULL;
-    size_t       i;
+    /* `names` is an array of n such pointers, so the size cannot wrap. */
+    const char** list = (const char**)cf_arena_alloc(ar, (n + 1u) * sizeof *list);
+    size_t       kept = 0u;
 
-    if (n < (((size_t)-1) / sizeof *list)) {
-        list = (const char**)cf_arena_alloc(ar, (n + 1u) * sizeof *list);
-    }
-    for (i = 0u; (list != NULL) && (i < n); ++i) {
-        list[i] = cf_arena_dup(ar, names[i], strlen(names[i]));
-        if (list[i] == NULL) {
-            list = NULL;
-        }
-    }
     if (list != NULL) {
-        list[n] = NULL;
+        while (kept < n) {
+            list[kept] = cf_arena_dup(ar, names[kept], strlen(names[kept]));
+            if (list[kept] == NULL) {
+                break;
+            }
+            ++kept;
+        }
+        list[kept] = NULL;
     }
-    return list;
+    return (kept == n) ? list : NULL;
 }
 
 /* The relation, in the arena and at the end of the set's list. */

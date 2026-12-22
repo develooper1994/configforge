@@ -917,9 +917,8 @@ static const char* const* sw_term_keys(const swalk* w, const sw_term* from, size
 
 /* The text of a const, which the relation reads as the key's type. */
 static const char* sw_const(const swalk* w, const snode* v) {
-    char   text[CF_VALUE_TEXT_MAX];
-    size_t n    = 0u;
-    char*  kept = NULL;
+    char  text[CF_VALUE_TEXT_MAX];
+    char* kept = NULL;
 
     if ((v->kind == SN_SCALAR) && (v->value.type == CF_TYPE_TEXT)) {
         if (memchr(v->value.u.t.p, '\0', v->value.u.t.n) != NULL) {
@@ -930,7 +929,8 @@ static const char* sw_const(const swalk* w, const snode* v) {
     } else if ((v->kind == SN_SCALAR) &&
                ((v->value.type == CF_TYPE_BOOL) || (v->value.type == CF_TYPE_INT) ||
                 (v->value.type == CF_TYPE_REAL))) {
-        n    = cf_value_to_text(&v->value, text, sizeof text);
+        const size_t n = cf_value_to_text(&v->value, text, sizeof text);
+
         kept = cf_arena_dup(w->ar, text, n);
     } else {
         (void)sw_fail(w, v, "a relation asks about a text, a number or a boolean", NULL,
