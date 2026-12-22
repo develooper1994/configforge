@@ -2559,7 +2559,7 @@ what git config, systemd drop-ins and sudoers.d all are.
 CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_what what, int rank, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L353).
+Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L354).
 
 Measure-or-write, like everything else that renders: with a NULL
 buffer nothing is stored and the length still accumulates.
@@ -2585,7 +2585,7 @@ Guarantee: strong. The configuration is untouched; a refusal returns 0 with
 CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L456).
+Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L457).
 
 cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
 old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
@@ -2602,7 +2602,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c, const
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L462).
+Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L463).
 
 As cf_write_file, but atomically refuses to replace any existing entry.
 When the filesystem cannot publish without replacement, fail rather
@@ -2616,7 +2616,7 @@ CF_API size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec, co
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L390).
+Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L391).
 
 cf_emit over a key space of one's own: every key it selects (CF_EMIT_ALL),
 no definitions, and the `ndrop` keys of `drop` left out, through `codec`.
@@ -5325,7 +5325,7 @@ CF_API int cf_platform_write_file_with(const char* path, const void* data, size_
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L453), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L411).
+Implementation: [`cf_platform_write_file_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L47), [`cf_platform_write_file_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L458), [`cf_platform_write_file_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L411).
 
 ------------------------------------------------------------------ *
 The core of cf_file_replace (cf_file.h; D-224, D-127)
@@ -5371,7 +5371,7 @@ CF_API int cf_platform_write_file_if_with(const char* path, const void* data, si
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L470), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L418).
+Implementation: [`cf_platform_write_file_if_with` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L63), [`cf_platform_write_file_if_with` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L475), [`cf_platform_write_file_if_with` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L418).
 
 The core of both, failing at step `fail_at` as cf_platform_write_file_with
 does (the test's loop over the steps).
@@ -5382,7 +5382,7 @@ CF_API int cf_platform_write_file_new(const char* path, const void* data, size_t
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_platform_write_file_new` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L75), [`cf_platform_write_file_new` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L485), [`cf_platform_write_file_new` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L433).
+Implementation: [`cf_platform_write_file_new` (lib/platform/src/none/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/none/file.c#L75), [`cf_platform_write_file_new` (lib/platform/src/posix/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/posix/file.c#L490), [`cf_platform_write_file_new` (lib/platform/src/win32/file.c)](https://github.com/develooper1994/configforge/blob/main/lib/platform/src/win32/file.c#L433).
 
 1 when `path` is a new file that holds the data; -1 when an entry of that
 name exists, which is left as it is; 0 for any other failure. The name is

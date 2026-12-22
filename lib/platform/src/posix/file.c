@@ -208,14 +208,32 @@ static int file_unchanged(const cfi_file_guard* g, const char* path) {
     return cfi_file_holds(path, g->expect, g->expect_size) ? 1 : 0;
 }
 
-/* The file's name given to the temporary, and to no file that has it. For the
-   test, one past the last step is a file system with no hard links. */
-static int file_publish_new(const char* tmp, const char* path, unsigned fail_at) {
-    if (fail_at == 7u) {
+/* The file's name given to the temporary. Where no file is expected, only if
+   no entry has that name (link): the guard's check leaves a gap that this
+   closes. No hard links (FAT, some mounts; for the test, `fail_at` one past
+   the last step) is a failure to a caller that asked for a new file only,
+   and a rename after the check to the others. */
+static int file_publish(replace_state* x, const char* path, unsigned fail_at) {
+    if (x->guard != NULL && x->guard->expect == NULL) {
+        int rc = -1;
+
         errno = EPERM;
-        return -1;
+        if (fail_at != 7u) {
+            rc = link(x->tmp, path);
+        }
+        if (rc == 0) {
+            (void)unlink(x->tmp);
+            return 1;
+        }
+        if (errno == EEXIST) {
+            x->changed = 1;
+            return 0;
+        }
+        if (x->guard->only_new) {
+            return file_failed(x);
+        }
     }
-    return link(tmp, path);
+    return (rename(x->tmp, path) == 0) ? 1 : file_failed(x);
 }
 
 /* The temporary made, written, synced, given the original's mode and put in
@@ -313,21 +331,8 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     if (fail_at == 6u) {
         return file_injected(x, 6u);
     }
-    if (x->guard != NULL && x->guard->expect == NULL) {
-        /* Publish the completed temporary only if no entry has that name;
-           the guard's check above leaves a gap that this closes. */
-        if (file_publish_new(x->tmp, path, fail_at) == 0) {
-            (void)unlink(x->tmp);
-        } else if (errno == EEXIST) {
-            x->changed = 1;
-            return 0;
-        } else if (x->guard->only_new || rename(x->tmp, path) != 0) {
-            /* No hard links here (FAT, some mounts): the guard's check is
-               what a caller that did not ask for more gets. */
-            return file_failed(x);
-        }
-    } else if (rename(x->tmp, path) != 0) {
-        return file_failed(x);
+    if (!file_publish(x, path, fail_at)) {
+        return 0;
     }
     x->made = 0;
     return 1;

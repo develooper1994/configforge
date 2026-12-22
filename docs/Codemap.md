@@ -321,32 +321,32 @@
 - cf_source_dotenv_error 163-171
 - cf_source_dotenv_defs 173-177
 `lib/config/src/bridge/emit.c`
-- struct emit_filter 34-43
-- keep 45-83
-- struct emit_probe 94-104
-- probe_open 106-120
-- probe_table 122-126
-- probe_array 128-132
-- probe_scalar 134-146
-- probe_end 148-161
-- emit_document 164-172
-- find_array 175-188
-- struct emit_literals 190-197
-- literal_table 199-202
-- literal_array 204-207
-- literal_end 209-212
-- escape_written 218-230
-- literal_scalar 232-257
-- emit_run 262-351
-- cf_emit 353-387
-- cfi_emit_keyspace 390-409
-- emit_file_mode 412-454
-- cf_emit_file 456-460
-- cf_write_new_file 462-465
-- cf_emit 469-481
-- cf_emit_file 483-489
-- cf_write_new_file 491-494
-- cfi_emit_keyspace 499-518
+- struct emit_filter 35-44
+- keep 46-84
+- struct emit_probe 95-105
+- probe_open 107-121
+- probe_table 123-127
+- probe_array 129-133
+- probe_scalar 135-147
+- probe_end 149-162
+- emit_document 165-173
+- find_array 176-189
+- struct emit_literals 191-198
+- literal_table 200-203
+- literal_array 205-208
+- literal_end 210-213
+- escape_written 219-231
+- literal_scalar 233-258
+- emit_run 263-352
+- cf_emit 354-388
+- cfi_emit_keyspace 391-410
+- emit_file_mode 413-455
+- cf_emit_file 457-461
+- cf_write_new_file 463-466
+- cf_emit 470-482
+- cf_emit_file 484-490
+- cf_write_new_file 492-495
+- cfi_emit_keyspace 500-519
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
 - struct expr_state 45-56
@@ -1516,15 +1516,15 @@
 - file_injected 187-190
 - file_failed 193-196
 - file_unchanged 199-209
-- file_publish_new 213-219
-- file_steps 224-334
-- file_sync_directory 341-361
-- file_policy 366-376
-- file_core 380-451
-- cf_platform_write_file_with 453-462
-- cfi_file_replace_deferred 464-468
-- cf_platform_write_file_if_with 470-483
-- cf_platform_write_file_new 485-496
+- file_publish 216-237
+- file_steps 242-339
+- file_sync_directory 346-366
+- file_policy 371-381
+- file_core 385-456
+- cf_platform_write_file_with 458-467
+- cfi_file_replace_deferred 469-473
+- cf_platform_write_file_if_with 475-488
+- cf_platform_write_file_new 490-501
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
