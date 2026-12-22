@@ -417,6 +417,7 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
                    C_STANDARD_REQUIRED ON
                    C_EXTENSIONS OFF)
       configforge_apply_warnings(${t})
+      configforge_apply_analysis(${t})
     endforeach()
     set(c_compiler "")
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT CMAKE_CROSSCOMPILING)

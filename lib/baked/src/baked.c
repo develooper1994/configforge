@@ -1,10 +1,11 @@
 /*
  * baked.c - reading the tables of a configuration that was resolved when the
  * program was built (D-208). C89, no allocation, and no call into another
- * component: gate.baked_nolink holds a program that links only this to it.
+ * component: the test gen_build.c holds a program that links only this to it.
  */
 
 #include "configforge/cf_baked.h"
+#include "configforge/cf_port.h"
 
 #include <string.h>
 
