@@ -601,7 +601,8 @@ static cf_bool cg_baked_entry(cg_ctx* g, size_t i) {
 
         cg_literal(&g->out, shown, len);
     }
-    cf_sink_fmt(&g->out, ", %zuu, ", n);
+    cf_sink_fmt(&g->out, ", %zuu, %s, ", n,
+                gen_is_secret(g->c, e) ? "CF_TRUE" : "CF_FALSE");
     cg_literal(&g->out, cg_source(g, e), strlen(cg_source(g, e)));
     cf_sink_puts(&g->out, ", ");
     if (e->selected->at != NULL) {

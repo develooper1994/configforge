@@ -408,6 +408,30 @@ if(NOT "${q_export}" MATCHES "\"source_1\" AS \"s\"")
 ${q_export}")
 endif()
 
+# One name in two schemas needs no alias: the schema says which. Exported,
+# the second has a name of its own, and "main" is said where the bare name
+# would be the other's.
+set(TWO --source "main.c=services.yaml" --source "temp.c=shapes.yaml")
+replay(two_main "SELECT m.path AS p, count(*) AS n FROM main.c AS m \
+JOIN temp.c AS t ON m.path = '' AND t.path = '' GROUP BY m.path" ${TWO})
+rows(two_main "\"p\": \"\", \"n\": 1")
+replay(two_only "SELECT count(*) AS n FROM main.c AS m WHERE m.path LIKE \
+'services%' AND m.path IN ('services', 'x') OR m.path = 'no'" ${TWO})
+rows(two_only "\"n\": 1")
+replay(two_first "SELECT count(m.path) AS n, count(t.path) AS k FROM main.c \
+AS m LEFT JOIN temp.c AS t ON m.path = t.path WHERE m.path = 'services'" ${TWO})
+rows(two_first "\"n\": 1, \"k\": 0")
+if(NOT "${q_export}" MATCHES "FROM \"main\"\\.\"c\" AS \"m\"")
+  message(FATAL_ERROR "two_first: the export's c could be temp's:\n${q_export}")
+endif()
+set(TWO --source "l.c=services.yaml" --source "r.c=shapes.yaml")
+replay(two_schemas "SELECT l.c.path FROM l.c JOIN r.c ON l.c.path = r.c.path \
+ORDER BY r.c.path" ${TWO})
+rows(two_schemas "\"path\": \"\"")
+if(NOT "${q_export}" MATCHES "JOIN \"r\"\\.\"c\" AS \"c_2\"")
+  message(FATAL_ERROR "two_schemas: the second is not c_2:\n${q_export}")
+endif()
+
 # ---- absent and null; text and number ------------------------------------
 # The first host's note is null: a row. The second has none: no row.
 replay(absent "SELECT d.path, d.type, d.value, d.present FROM \
@@ -470,6 +494,9 @@ q_refused(
 refused(
   aliases "two relations are named 's'"
   "SELECT 1 FROM source('services.yaml') AS s, source('shapes.yaml') AS s")
+refused(
+  which_schema "ambiguous column 'c.path'"
+  "SELECT c.path FROM l.c JOIN r.c ON l.c.path = r.c.path" ${TWO})
 refused(
   ambiguous
   "ambiguous column 'name'"

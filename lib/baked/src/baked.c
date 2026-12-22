@@ -121,8 +121,31 @@ static void baked_pad(baked_out* o, size_t from, size_t width) {
     } while ((o->at - from) < width);
 }
 
+static void baked_size(baked_out* o, size_t n) {
+    char   digits[3u * sizeof n];
+    size_t at = 0u;
+
+    do {
+        digits[at] = (char)('0' + (int)(n % 10u));
+        n /= 10u;
+        ++at;
+    } while (n != 0u);
+    while (at > 0u) {
+        --at;
+        baked_put(o, digits[at]);
+    }
+}
+
 static void baked_value(baked_out* o, const cf_baked_entry* e) {
-    if (e->kind == CF_BAKED_TEXT) {
+    if (e->secret) {
+        baked_puts(o, "<sensitive");
+        if (e->kind == CF_BAKED_TEXT) {
+            baked_puts(o, ", ");
+            baked_size(o, e->n);
+            baked_puts(o, " bytes");
+        }
+        baked_put(o, '>');
+    } else if (e->kind == CF_BAKED_TEXT) {
         baked_put(o, '"');
         baked_puts(o, e->s);
         baked_put(o, '"');

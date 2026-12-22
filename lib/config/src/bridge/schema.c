@@ -888,7 +888,7 @@ static cf_bool sw_relate(const swalk* w, const snode* at, cf_relation kind,
     if (!cfi_defset_relation(w->ds, kind, key, others, n, value, w->err)) {
         char why[CF_MESSAGE_MAX];
 
-        if (w->err->code == CF_E_MEMORY) {
+        if ((w->err == NULL) || (w->err->code == CF_E_MEMORY)) {
             return CF_FALSE;
         }
         (void)cf_fmt(why, sizeof why, "%s", w->err->message);

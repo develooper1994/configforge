@@ -1,11 +1,11 @@
 `lib/baked/include/configforge/cf_baked.h`
 - #define CONFIGFORGE_CF_BAKED_H 11
 - enum cf_baked_kind 19-24
-- struct cf_baked_entry 28-39
-- #define CF_BAKED_ENTRY 42
-- #define CF_BAKED_ENTRY 45
-- #define CF_BAKED_VERSION 49
-- struct cf_baked 52-57
+- struct cf_baked_entry 28-40
+- #define CF_BAKED_ENTRY 43
+- #define CF_BAKED_ENTRY 46
+- #define CF_BAKED_VERSION 50
+- struct cf_baked 53-58
 `lib/baked/src/baked.c`
 - cf_baked_find 17-39
 - baked_of 42-47
@@ -17,8 +17,9 @@
 - baked_put 102-107
 - baked_puts 109-115
 - baked_pad 118-122
-- baked_value 124-132
-- cf_baked_explain 134-168
+- baked_size 124-137
+- baked_value 139-155
+- cf_baked_explain 157-191
 `lib/base/include/configforge/cf_alloc.h`
 - #define CONFIGFORGE_CF_ALLOC_H 14
 - struct cf_allocator 22-26
@@ -545,6 +546,7 @@
 - cfi_doc_emit_overrides 1628-1631
 - cf_doc_emit 1636-1638
 - cf_doc_emit_where 1640-1648
+- cfi_ks_is_array 1650-1655
 `lib/config/src/bridge/format_choice.h`
 - cfi_bridge_format 7-12
 - cfi_bridge_codec 16-23
@@ -3209,25 +3211,26 @@
 - build_has_value 315-327
 - build_refuse 330-337
 - build_check_open 343-382
-- build_check_secrets 386-426
-- build_render 433-472
-- build_failed 475-480
-- build_make_c 483-500
-- build_make 504-526
-- build_to_stdout 528-530
-- build_apart 533-546
-- build_outputs_apart 548-590
-- build_included 594-600
-- build_includes_apart 604-620
-- build_inputs 624-663
-- build_beside 666-674
-- build_manifest 677-703
-- build_put 705-723
-- build_output 728-738
-- build_write 743-785
-- build_create 789-837
-- build_run 839-877
-- gen_build 879-916
+- gen_is_secret 384-391
+- build_check_secrets 395-429
+- build_render 436-475
+- build_failed 478-483
+- build_make_c 486-503
+- build_make 507-529
+- build_to_stdout 531-533
+- build_apart 536-549
+- build_outputs_apart 551-593
+- build_included 597-603
+- build_includes_apart 607-623
+- build_inputs 627-666
+- build_beside 669-677
+- build_manifest 680-706
+- build_put 708-726
+- build_output 731-741
+- build_write 746-788
+- build_create 792-840
+- build_run 842-880
+- gen_build 882-919
 `tools/gen/build.h`
 - struct build_rank 21-24
 - struct build_source 30-33
@@ -3261,10 +3264,10 @@
 - cg_upper 496-501
 - cg_plain 503-531
 - cg_i64 538-549
-- cg_baked_entry 551-614
-- cg_baked 616-637
-- cg_write 643-654
-- gen_c_make 656-680
+- cg_baked_entry 551-615
+- cg_baked 617-638
+- cg_write 644-655
+- gen_c_make 657-681
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29
@@ -3420,11 +3423,11 @@
 - gen_command 57-82
 - main 84-86
 `tools/gen/gen.h`
-- struct gen_input 50-54
-- struct gen_manifest 56-67
-- struct gen_output 71-76
-- typedef gen_lang 88
-- enum gen_c_part 135-145
+- struct gen_input 55-59
+- struct gen_manifest 61-72
+- struct gen_output 76-81
+- typedef gen_lang 93
+- enum gen_c_part 140-150
 `tools/gen/helpfiles.c`
 `tools/gen/hover.c`
 - hover_usage 34-39
@@ -3524,15 +3527,15 @@
 - name 31-33
 - inner 38-44
 - expr 46-124
-- table_ref 126-143
-- sort_keys 145-165
-- has_aggregate 167-174
-- group_unseen 179-197
-- q_plan_sql 199-250
-- member 256-264
-- relation 268-294
-- export_text 299-319
-- q_emit 321-346
+- table_ref 126-145
+- sort_keys 147-167
+- has_aggregate 169-176
+- group_unseen 181-199
+- q_plan_sql 201-252
+- member 258-266
+- relation 270-298
+- export_text 303-323
+- q_emit 325-350
 `tools/query/main.c`
 - struct q_guard 36-40
 - q_authorize 47-67
@@ -3607,10 +3610,10 @@
 - enum q_xkind 125-140
 - struct q_expr 142-154
 - struct q_table 158-167
-- struct q_relation 169-181
-- struct q_item 183-190
-- struct q_sort 192-198
-- struct q_plan 200-210
+- struct q_relation 169-183
+- struct q_item 185-192
+- struct q_sort 194-200
+- struct q_plan 202-212
 `tools/query/source.c`
 - ident 16-31
 - dup_n 33-40
@@ -3750,12 +3753,14 @@
 - bind_expr 1124-1146
 - check_grouped 1150-1174
 - find_table 1178-1209
-- name_taken 1212-1227
-- name_relations 1231-1276
-- expand_stars 1279-1325
-- name_items 1329-1349
-- bind_sort 1352-1373
-- q_bind 1375-1440
+- name_taken 1212-1226
+- two_tables 1230-1233
+- write_names 1237-1271
+- name_relations 1275-1322
+- expand_stars 1325-1371
+- name_items 1375-1395
+- bind_sort 1398-1419
+- q_bind 1421-1486
 `tools/stdout_done.h`
 - tool_stdout_done 12-18
 `docs/Architecture.md`

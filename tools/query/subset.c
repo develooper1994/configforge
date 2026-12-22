@@ -1215,8 +1215,7 @@ static int name_taken(const q_plan* p, const char* name) {
     for (i = 0; i < p->nrel; ++i) {
         const q_relation* r = &p->rel[i];
 
-        if (r->locator == NULL && same_name(r->table->schema, "main") &&
-            same_name(r->table->name, name)) {
+        if (r->locator == NULL && same_name(r->table->name, name)) {
             return 1;
         }
         if (r->lowered != NULL && same_name(r->lowered, name)) {
@@ -1224,6 +1223,51 @@ static int name_taken(const q_plan* p, const char* name) {
         }
     }
     return 0;
+}
+
+/* Whether two relations are tables of one name in two schemas, with no alias:
+   `schema.name` still says which is meant. */
+static int two_tables(const q_relation* a, const q_relation* b) {
+    return a->locator == NULL && b->locator == NULL && a->alias == NULL &&
+           b->alias == NULL && !same_name(a->table->schema, b->table->schema);
+}
+
+/* The name each relation is written under: the one it is read under, or for
+   the second table of that name one with a number no other relation has. */
+static void write_names(binder* b) {
+    q_plan* p = b->p;
+    size_t  i, j, next;
+
+    for (i = 0; i < p->nrel; ++i) {
+        q_relation* r    = &p->rel[i];
+        int         used = 0;
+
+        r->written = r->exposed;
+        for (j = 0; j < p->nrel; ++j) {
+            const q_relation* o = &p->rel[j];
+
+            used |= j < i && same_name(o->written, r->written);
+            r->main_named |= r->locator == NULL && o->locator == NULL &&
+                             same_name(r->table->schema, "main") &&
+                             !same_name(o->table->schema, "main") &&
+                             same_name(o->table->name, r->table->name);
+        }
+        for (next = 2; used; ++next) {
+            const size_t cap  = strlen(r->exposed) + 24u;
+            char*        text = (char*)zalloc(&b->s, cap);
+
+            if (text == NULL) {
+                return;
+            }
+            (void)cf_fmt(text, cap, "%s_%zu", r->exposed, next);
+            r->written = text;
+            used       = 0;
+            for (j = 0; j < p->nrel; ++j) {
+                used |= j != i && (same_name(p->rel[j].exposed, r->written) ||
+                                   (j < i && same_name(p->rel[j].written, r->written)));
+            }
+        }
+    }
 }
 
 /* The name of each source() relation: its alias, or source_1, source_2 in
@@ -1263,7 +1307,8 @@ static void name_relations(binder* b) {
     }
     for (i = 0; i < p->nrel; ++i) {
         for (j = 0; j < i; ++j) {
-            if (same_name(p->rel[i].exposed, p->rel[j].exposed)) {
+            if (same_name(p->rel[i].exposed, p->rel[j].exposed) &&
+                !two_tables(&p->rel[i], &p->rel[j])) {
                 char what[256];
                 (void)cf_fmt(what, sizeof what,
                              "two relations are named '%s' here: give one an alias",
@@ -1273,6 +1318,7 @@ static void name_relations(binder* b) {
             }
         }
     }
+    write_names(b);
 }
 
 /* Each '*' replaced by its columns. */

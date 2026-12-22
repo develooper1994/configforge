@@ -1024,6 +1024,9 @@ key        a column, a result column's name, or an aggregate
 
 * Names match without regard to ASCII case. A name that is a word of the
   language, or is not a plain word, is written in double quotes.
+* Two tables of one name in two schemas need no alias: `a.t.path` and
+  `b.t.path` are told apart. The export writes the second as `t_2`, and
+  names the schema `main` only where another schema's table has the name.
 * A condition is not a value and a value is not a condition. `NULL` is
   written only after `IS`.
 * Where there is a `GROUP BY` or an aggregate, a column outside an

@@ -381,6 +381,15 @@ static int build_check_open(const build_args* a, const cf_config* c,
     return wrong;
 }
 
+cf_bool gen_is_secret(const cf_config* c, const cf_entry* e) {
+    const cf_def* d = cf_defset_find(cf_defs(c), e->key, e->keylen);
+
+    if (d != NULL) {
+        return (d->flags & CF_SENSITIVE) != 0;
+    }
+    return e->chain != NULL && (e->chain->flags & CF_CAND_SECRET_LIKE) != 0;
+}
+
 /* The secrets the output would hold: refused, or with `--include secrets`
    warned of. Returns how many were refused. */
 static int build_check_secrets(const build_args* a, const cf_config* c) {
@@ -390,8 +399,6 @@ static int build_check_secrets(const build_args* a, const cf_config* c) {
 
     for (i = 0; i < cf_ks_count(ks); ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
-        const cf_def*   d;
-        cf_bool         secret;
 
         /* A key nothing won is written only with its candidates. */
         if (e->selected == NULL) {
@@ -401,11 +408,7 @@ static int build_check_secrets(const build_args* a, const cf_config* c) {
         } else if (!a->defaults && e->selected->source == CF_RANK_DEFAULT) {
             continue;
         }
-        d      = cf_defset_find(cf_defs(c), e->key, e->keylen);
-        secret = (d != NULL) ? (d->flags & CF_SENSITIVE) != 0
-                             : (e->chain != NULL &&
-                                (e->chain->flags & CF_CAND_SECRET_LIKE) != 0);
-        if (!secret) {
+        if (!gen_is_secret(c, e)) {
             continue;
         }
         if (a->secrets) {
