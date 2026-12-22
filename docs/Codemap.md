@@ -1345,13 +1345,13 @@
 - struct cf_locker 29-42
 `lib/platform/include/configforge/cf_platform.h`
 - #define CONFIGFORGE_CF_PLATFORM_H 29
-- #define CF_PLATFORM_NAME_MAX 137
-- struct cf_platform_reg_value 195-203
-- typedef cf_platform_reg_fn 207
-- struct cf_platform_pref_event 242-255
-- typedef cf_platform_pref_fn 259
-- struct cf_stamp 290-294
-- typedef cf_platform_wake 384
+- #define CF_PLATFORM_NAME_MAX 138
+- struct cf_platform_reg_value 196-204
+- typedef cf_platform_reg_fn 208
+- struct cf_platform_pref_event 243-256
+- typedef cf_platform_pref_fn 260
+- struct cf_stamp 291-295
+- typedef cf_platform_wake 385
 `lib/platform/include/configforge/cf_platform_file.h`
 - #define CONFIGFORGE_CF_PLATFORM_FILE_H 20
 - #define CF_PLATFORM_WIN32 41
@@ -1571,55 +1571,57 @@
 - cf_platform_has_dir_list 47-49
 - cf_platform_has_wide_args 51-53
 - cf_platform_environ 55-57
-- cf_platform_args 59-101
-- win32_wide 106-113
-- win32_pattern 116-127
-- win32_join 132-135
-- win32_stamp_dir 139-169
-- cf_platform_lock_take 176-235
-- cf_platform_lock_give 237-242
-- cf_platform_stamp 244-267
-- cf_platform_world_readable 269-272
-- cf_platform_has_private_create 274-276
-- cf_platform_create_private 278-319
-- win32_name_error 324-339
-- cf_platform_dir_list 341-389
-- cf_platform_has_trusted_dir 394-396
-- cf_platform_dir_list_trusted 398-401
-- struct win32_target 422-429
-- struct cf_platform_wake 431-436
-- win32_is_sep 438-440
-- win32_up 446-472
-- win32_dir_of 475-494
-- win32_open_dir 496-507
-- win32_disarm 516-531
-- win32_issue 533-540
-- win32_arm 543-571
-- cf_platform_has_wake 573-575
-- cf_platform_wake_open 577-624
-- cf_platform_wake_fd 626-629
-- cf_platform_wake_handle 631-633
-- cf_platform_wake_drain 635-665
-- cf_platform_wake_wait 667-685
-- cf_platform_wake_close 687-700
-- cf_platform_has_registry 711-713
-- struct win32_reg 715-723
-- win32_reg_hive 726-747
-- win32_reg_utf8 752-767
-- win32_reg_fail 769-773
-- win32_reg_value 776-823
-- win32_reg_key 825-893
-- cf_platform_registry_walk 895-942
-- win32_socket 949-951
-- win32_poll_ms 955-960
-- win32_wait_ms 963-968
-- cf_platform_has_fd_io 970-972
-- cf_platform_fd_is_socket 974-983
-- cf_platform_fd_nonblock 988-992
-- cf_platform_fd_read 996-1022
-- cf_platform_fd_write 1035-1085
-- cf_platform_has_preferences 1089-1091
-- cf_platform_preferences_walk 1093-1108
+- args_narrow 61-72
+- args_same 76-85
+- cf_platform_args 93-142
+- win32_wide 147-154
+- win32_pattern 157-168
+- win32_join 173-176
+- win32_stamp_dir 180-210
+- cf_platform_lock_take 217-276
+- cf_platform_lock_give 278-283
+- cf_platform_stamp 285-308
+- cf_platform_world_readable 310-313
+- cf_platform_has_private_create 315-317
+- cf_platform_create_private 319-360
+- win32_name_error 365-380
+- cf_platform_dir_list 382-430
+- cf_platform_has_trusted_dir 435-437
+- cf_platform_dir_list_trusted 439-442
+- struct win32_target 463-470
+- struct cf_platform_wake 472-477
+- win32_is_sep 479-481
+- win32_up 487-513
+- win32_dir_of 516-535
+- win32_open_dir 537-548
+- win32_disarm 557-572
+- win32_issue 574-581
+- win32_arm 584-612
+- cf_platform_has_wake 614-616
+- cf_platform_wake_open 618-665
+- cf_platform_wake_fd 667-670
+- cf_platform_wake_handle 672-674
+- cf_platform_wake_drain 676-706
+- cf_platform_wake_wait 708-726
+- cf_platform_wake_close 728-741
+- cf_platform_has_registry 752-754
+- struct win32_reg 756-764
+- win32_reg_hive 767-788
+- win32_reg_utf8 793-808
+- win32_reg_fail 810-814
+- win32_reg_value 817-864
+- win32_reg_key 866-934
+- cf_platform_registry_walk 936-983
+- win32_socket 990-992
+- win32_poll_ms 996-1001
+- win32_wait_ms 1004-1009
+- cf_platform_has_fd_io 1011-1013
+- cf_platform_fd_is_socket 1015-1024
+- cf_platform_fd_nonblock 1029-1033
+- cf_platform_fd_read 1037-1063
+- cf_platform_fd_write 1076-1126
+- cf_platform_has_preferences 1130-1132
+- cf_platform_preferences_walk 1134-1149
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30

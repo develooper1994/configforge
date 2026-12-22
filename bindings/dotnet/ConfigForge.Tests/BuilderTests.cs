@@ -80,7 +80,9 @@ public class BuilderTests
     [Fact]
     public void PlaceOfAParseError()
     {
-        string path = Path.Combine(Path.GetTempPath(), $"cf-dotnet-{Guid.NewGuid():N}.json");
+        // In the working directory: a source past the library's limit, as a
+        // path under the temporary directory can be, is cut in the error.
+        string path = $"cf-{Guid.NewGuid():N}.json";
         File.WriteAllText(path, "{\n  \"a\": 1,\n  \"b\": }\n");
         try
         {

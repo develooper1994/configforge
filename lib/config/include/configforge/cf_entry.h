@@ -259,7 +259,9 @@ CF_NODISCARD CF_API cf_bool cf_cli_expand(int argc, char* const* argv, cf_arena*
  * value containing any non-ASCII character is wrong before any parser
  * sees it - and what the code page dropped cannot be converted back,
  * which is why the Windows path reads GetCommandLineW rather than
- * converting argv.
+ * converting argv. Only for the process's own arguments, or the last of
+ * them (a script's, without its interpreter): any other argv is returned
+ * as it is, and has to be in UTF-8.
  *
  * Identity everywhere else, so a caller writes the same two lines on
  * every platform and only one of them needed them.

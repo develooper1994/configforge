@@ -491,10 +491,8 @@ static void test_response_file(void) {
 }
 
 /* cf_cli_args against the arguments this process was really started
-   with, because on Windows that is what it reads: the wide command
-   line, not the argv it is handed. An invented argv passes on POSIX,
-   where the call is the identity, and fails on Windows for the right
-   reason - so the test has to use the real one.
+   with, because on Windows those are read from the wide command line.
+   test_cli_args_given has the ones it was not started with.
 
    Run a second time by the suite with --utf8 and three Turkish
    letters, which is the round trip win32.c said nothing asserted:
@@ -531,9 +529,36 @@ static void test_cli_args(int argc, char** argv) {
     cf_arena_free(ar);
 }
 
+/* An argv the caller made is what counts, not the command line of the
+   process: the bindings hand over lists of their own (#319). And the last
+   of the process's own arguments keep their places, as a script's do under
+   its interpreter. */
+static void test_cli_args_given(int argc, char** argv) {
+    static char  a0[]   = "app";
+    static char  a1[]   = "--given=1";
+    static char  a2[]   = "\xC3\xA7";
+    static char* made[] = {a0, a1, a2, NULL};
+    cf_arena*    ar     = cf_arena_new(NULL, 0);
+    cf_error     err    = CF_ERROR_INIT;
+    int          m      = 0;
+    char* const* u      = cf_cli_args(3, made, ar, &m);
+    cf_config*   c;
+
+    check(u != NULL && m == 3 && strcmp(u[0], a0) == 0 && strcmp(u[1], a1) == 0 &&
+              strcmp(u[2], a2) == 0,
+          "an argv the caller made is returned as it is");
+    c = cf_builder_create(cf_app_builder("given", 2, made), &err);
+    check(c != NULL && cf_has(c, "given"), "and cf_app_builder reads it");
+    cf_config_free(c);
+    if (argc >= 2) {
+        u = cf_cli_args(argc - 1, argv + 1, ar, &m);
+        check(u != NULL && m == argc - 1, "the last arguments keep their count");
+    }
+    cf_arena_free(ar);
+}
+
 /* Response files are opt-in (D-79). The arguments are this process's
-   real ones, for the reason test_cli_args gives: on Windows cf_app_builder
-   reads the real command line, so an invented argv would be ignored.
+   real ones: a real argument that starts with @ is what is asked about.
    The suite runs it twice: with @cf_rsp_args.txt, a file this writes, and
    with @cf_rsp_absent.txt, one that does not exist. */
 static void test_response_files_opt_in(int argc, char** argv) {
@@ -588,6 +613,7 @@ static void test_response_files_no_cli(void) {
 
 int main(int argc, char** argv) {
     test_cli_args(argc, argv);
+    test_cli_args_given(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "--utf8") == 0) {
         return cf_test_done();
     }
