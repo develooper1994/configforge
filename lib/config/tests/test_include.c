@@ -1459,6 +1459,16 @@ static void test_options_edges(void) {
     cf_file_source_options_init(NULL); /* ignored */
     cf_file_source_options_init(&o);
     check(o.size == sizeof o, "init after a NULL call still sets the size");
+    check(!o.writable, "full initializer defaults to read-only");
+    o.writable = CF_TRUE;
+    (cf_file_source_options_init)(&o);
+    check(o.size == offsetof(cf_file_source_options, writable),
+          "legacy symbol reports the original extent");
+    check(o.extensions == CF_EXT_REF && o.max_depth == 16 && o.expr_max_ops == 256,
+          "legacy symbol keeps the original defaults");
+    check(o.writable, "legacy symbol never touches the appended field");
+    cf_file_source_options_init_sized(&o, sizeof o);
+    check(o.size == sizeof o && !o.writable, "sized initializer handles new callers");
     check(!cf_extensions_parse(NULL, &bits, &err), "no text is refused");
     check(err.code == CF_E_DEFINITION, "as a definition");
     has(err.message, "no extensions text to read", "saying so");

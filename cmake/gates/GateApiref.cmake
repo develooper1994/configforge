@@ -58,7 +58,8 @@ foreach(link IN LISTS links)
     message(FATAL_ERROR "invalid implementation line in ${link}")
   endif()
   list(GET source_lines_${id} ${index} line)
-  if(NOT line MATCHES "(^|[ \t*])${symbol}[ \t]*\\(")
+  if(NOT line MATCHES "(^|[ \t*])${symbol}[ \t]*\\(" AND
+     NOT line MATCHES "\\(${symbol}\\)[ \t]*\\(")
     message(FATAL_ERROR "implementation link does not name ${symbol}: ${link}\n"
                         "target line: ${line}")
   endif()

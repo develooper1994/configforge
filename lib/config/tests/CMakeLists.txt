@@ -62,6 +62,7 @@ set(CF_UNIT_TESTS
     test_secretsdir
     test_properties
     test_write
+    test_overrides
     test_registry
     test_preferences
     test_interpolate
@@ -86,6 +87,7 @@ set(CF_UNIT_TESTS
     test_trusted
     test_credentials
     test_cbor
+    test_msgpack
     test_tlv
     test_compose
     test_kinds

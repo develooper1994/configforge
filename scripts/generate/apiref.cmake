@@ -79,9 +79,11 @@ file(
   RELATIVE "${REPO}"
   "${REPO}/lib/*.c" "${REPO}/tools/doctor/*.c")
 list(SORT implementations)
-set(definition_pattern "(^|\n)[A-Za-z_][A-Za-z0-9_ \t*]*[ \t*]")
+set(definition_pattern "(^|\n)[A-Za-z_][A-Za-z0-9_ \t*]*")
+# C permits (name)(args), e.g. to define a legacy symbol without invoking a macro.
+set(definition_symbol "(cfi?_[A-Za-z0-9_]+)")
 string(APPEND definition_pattern
-       "(cfi?_[A-Za-z0-9_]+)[ \t]*\\([^;{}]*\\)[ \t\r\n]*\\{")
+       "([ \t*]${definition_symbol}|\\(${definition_symbol}\\))[ \t]*\\([^;{}]*\\)[ \t\r\n]*\\{")
 foreach(source IN LISTS implementations)
   file(READ "${REPO}/${source}" implementation)
   string(REPLACE "[" "<LB>" implementation "${implementation}")
@@ -89,7 +91,7 @@ foreach(source IN LISTS implementations)
   string(REGEX MATCHALL "${definition_pattern}" definitions "${implementation}")
   set(seen "")
   foreach(definition IN LISTS definitions)
-    string(REGEX MATCH "(cfi?_[A-Za-z0-9_]+)[ \t]*\\(" match "${definition}")
+    string(REGEX MATCH "${definition_symbol}\\)?[ \t]*\\(" match "${definition}")
     set(symbol "${CMAKE_MATCH_1}")
     if(symbol IN_LIST seen)
       continue()

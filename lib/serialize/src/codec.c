@@ -6,6 +6,7 @@
  * point of the compile-time options.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
@@ -37,6 +38,9 @@ extern const cf_codec cf_codec_properties;
 #if CF_WITH_CBOR
 extern const cf_codec cf_codec_cbor;
 #endif
+#if CF_WITH_MSGPACK
+extern const cf_codec cf_codec_msgpack;
+#endif
 
 static const cf_codec* const cf_codecs[] = {
 #if CF_WITH_INI
@@ -60,6 +64,9 @@ static const cf_codec* const cf_codecs[] = {
 #endif
 #if CF_WITH_CBOR
     &cf_codec_cbor,
+#endif
+#if CF_WITH_MSGPACK
+    &cf_codec_msgpack,
 #endif
     NULL};
 
@@ -334,6 +341,7 @@ static const cf_format_info cf_formats[] = {
      NO_LIMIT, DEPTH_MAX},
     {"properties", ".properties", "CF_WITH_PROPERTIES", 0u, NO_LIMIT, 0u},
     {"cbor", ".cbor", "CF_WITH_CBOR", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
+    {"msgpack", ".msgpack;.mpk", "CF_WITH_MSGPACK", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {NULL, NULL, NULL, 0u, 0u, 0u}};
 
 const char* cf_format_of_path(const char* path) {
@@ -412,17 +420,8 @@ const char* cf_format_option(const char* format) {
  * Workspace for a long key (D-176)
  * ------------------------------------------------------------------ */
 
-static cf_bool sink_has_work(const cf_doc_sink* out) {
-    return (out != NULL &&
-            out->size >=
-                offsetof(cf_doc_sink, reserve_work) + sizeof out->reserve_work &&
-            out->reserve_work != NULL)
-               ? CF_TRUE
-               : CF_FALSE;
-}
-
 size_t cf_sink_key_limit(const cf_doc_sink* out) {
-    if (sink_has_work(out) &&
+    if (out != NULL && cfi_doc_sink_has_work(out) &&
         out->size >= offsetof(cf_doc_sink, key_limit) + sizeof out->key_limit &&
         out->key_limit > (size_t)CF_KEY_MAX - 1u) {
         return out->key_limit;
@@ -438,7 +437,7 @@ cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t kee
     if (need <= *cap) {
         return CF_TRUE;
     }
-    if (!sink_has_work(out)) {
+    if (out == NULL || !cfi_doc_sink_has_work(out)) {
         return CF_FALSE;
     }
     more = (*cap > (size_t)-1 / 2) ? need : *cap * 2u;

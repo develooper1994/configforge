@@ -22,6 +22,7 @@
  * and a library would not say which byte a value came from.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
@@ -36,6 +37,10 @@
 
 #if CF_WITH_CBOR
 
+#ifdef CF_CBOR_PROJECTION_PILOT
+#include "cbor-projection-pilot.h"
+#endif
+
 typedef struct cbor_scan {
     const unsigned char* base;
     const unsigned char* p;
@@ -44,7 +49,12 @@ typedef struct cbor_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth;
-    char                 where[CF_PATH_MAX + 32];
+    cf_bool              writeback;
+#ifdef CF_CBOR_PROJECTION_PILOT
+    cf_cbor_ignore_chunked_text ignore_chunked_text;
+    size_t                      text_cap;
+#endif
+    char where[CF_PATH_MAX + 32];
 } cbor_scan;
 
 /* One data item's head: its major type, the argument it carries, and
@@ -69,22 +79,6 @@ static size_t cbor_left(const cbor_scan* s) {
 
 static size_t cbor_at(const cbor_scan* s) {
     return (size_t)(s->p - s->base);
-}
-
-/* Whether the sink is at least as new as the member that gives text and
-   work storage, and has it. */
-static cf_bool cbor_has_text(const cf_doc_sink* o) {
-    return (o->size >= offsetof(cf_doc_sink, reserve_text) + sizeof o->reserve_text &&
-            o->reserve_text != NULL)
-               ? CF_TRUE
-               : CF_FALSE;
-}
-
-static cf_bool cbor_has_work(const cf_doc_sink* o) {
-    return (o->size >= offsetof(cf_doc_sink, reserve_work) + sizeof o->reserve_work &&
-            o->reserve_work != NULL)
-               ? CF_TRUE
-               : CF_FALSE;
 }
 
 /* "<name>, byte <n>: <what>" */
@@ -294,7 +288,7 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     if (which == CBOR_VALUE && total < cap) {
         buf = local;
     } else if (which == CBOR_VALUE) {
-        if (!cbor_has_text(s->out)) {
+        if (!cfi_doc_sink_has_text(s->out)) {
             return cbor_fail(s, h->off, CF_REASON_STORAGE,
                              "an indefinite-length text string needs sink "
                              "text storage");
@@ -307,7 +301,7 @@ static cf_bool cbor_string(cbor_scan* s, const cbor_head* h, int which, char* lo
     } else {
         /* A key must outlive the value's own parse, so it is kept where
            the decode keeps its work. */
-        if (!cbor_has_work(s->out)) {
+        if (!cfi_doc_sink_has_work(s->out)) {
             return cbor_fail(s, h->off, CF_REASON_STORAGE,
                              "an indefinite-length map key needs sink work "
                              "storage");
@@ -335,6 +329,22 @@ static cf_bool cbor_text_value(cbor_scan* s, const cbor_head* h, size_t start,
     size_t      n = 0;
     cf_value    v;
 
+#ifdef CF_CBOR_PROJECTION_PILOT
+    if (h->indef && s->ignore_chunked_text != NULL &&
+        s->ignore_chunked_text(s->out->ctx, name, nlen)) {
+        const unsigned char* before = s->p;
+        if (!cbor_chunks(s, &n, NULL)) {
+            return CF_FALSE;
+        }
+        /* Keep the negotiated storage limit and requirement. The private
+           sink does not need an event or a successful temporary allocation
+           for this value. Keys use the unmodified materializing path. */
+        if (n < sizeof local || (n < s->text_cap && cfi_doc_sink_has_text(s->out))) {
+            return CF_TRUE;
+        }
+        s->p = before;
+    }
+#endif
     if (!cbor_string(s, h, CBOR_VALUE, local, sizeof local, &p, &n)) {
         return CF_FALSE;
     }
@@ -364,6 +374,13 @@ static cf_bool cbor_float(cbor_scan* s, const cbor_head* h, size_t start,
     if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
         const char* t = "nan";
 
+        if (s->writeback) {
+            cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
+                         "%s, byte %zu: cannot write back a non-finite CBOR number",
+                         s->name, h->off);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h->off);
+            return CF_FALSE;
+        }
         if ((bits & (((cf_u64)1 << 52) - 1u)) == 0) {
             t = ((bits >> 63) != 0) ? "-inf" : "inf";
         }
@@ -615,11 +632,20 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h.off);
             return CF_FALSE;
         }
-        if (h.arg != 0 && h.arg != 1u && h.arg != 32u) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag %U, which this reader does not read: "
-                         "it reads tags 0, 1, 32 and 55799",
-                         s->name, h.off, h.arg);
+        if ((s->writeback != CF_FALSE) ||
+            ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u))) {
+            if ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u)) {
+                (void)cf_error_set(
+                    s->err, CF_E_SOURCE, NULL, s->name,
+                    "%s, byte %zu: tag %U, which this reader does not read: "
+                    "it reads tags 0, 1, 32 and 55799",
+                    s->name, h.off, h.arg);
+            } else {
+                (void)cf_error_set(
+                    s->err, CF_E_CAPABILITY, NULL, s->name,
+                    "%s, byte %zu: cannot write back CBOR semantic tag %U", s->name,
+                    h.off, h.arg);
+            }
             cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
             return CF_FALSE;
         }
@@ -654,17 +680,29 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     return cbor_value(s, &h, start, name, nlen);
 }
 
-static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+#ifdef CF_CBOR_PROJECTION_PILOT
+static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
+                                cf_bool writeback, cf_error* err,
+                                cf_cbor_ignore_chunked_text ignore, size_t text_cap) {
+#else
+static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
+                                cf_bool writeback, cf_error* err) {
+#endif
     cbor_scan s;
     cbor_head h;
 
-    s.base  = (const unsigned char*)in->p;
-    s.p     = s.base;
-    s.end   = s.base + ((in->p != NULL) ? in->n : 0);
-    s.name  = (in->name != NULL) ? in->name : "<cbor>";
-    s.out   = out;
-    s.err   = err;
-    s.depth = 0;
+    s.base      = (const unsigned char*)in->p;
+    s.p         = s.base;
+    s.end       = s.base + ((in->p != NULL) ? in->n : 0);
+    s.name      = (in->name != NULL) ? in->name : "<cbor>";
+    s.out       = out;
+    s.err       = err;
+    s.depth     = 0;
+    s.writeback = writeback;
+#ifdef CF_CBOR_PROJECTION_PILOT
+    s.ignore_chunked_text = ignore;
+    s.text_cap            = text_cap;
+#endif
 
     if (s.p == s.end) {
         cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: the document is empty",
@@ -706,7 +744,32 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     return CF_TRUE;
 }
 
+#ifdef CF_CBOR_PROJECTION_PILOT
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_with(in, out, CF_FALSE, err, NULL, 0);
+}
+
+cf_bool cfi_cbor_projection_pilot(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err, cf_cbor_ignore_chunked_text ignore,
+                                  size_t text_cap) {
+    return cbor_decode_with(in, out, CF_FALSE, err, ignore, text_cap);
+}
+#else
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_with(in, out, CF_FALSE, err);
+}
+#endif
+
 #if CF_WITH_EMIT
+
+cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err) {
+#ifdef CF_CBOR_PROJECTION_PILOT
+    return cbor_decode_with(in, out, CF_TRUE, err, NULL, 0);
+#else
+    return cbor_decode_with(in, out, CF_TRUE, err);
+#endif
+}
 
 /* ================================================================== *
  * Writing

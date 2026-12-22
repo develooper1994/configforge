@@ -1,5 +1,5 @@
 /*
- * pairs.c - every document through every ordered pair of the six writing
+ * pairs.c - every document through every ordered pair of the seven writing
  * formats, and what comes back held to the table of what each format can
  * hold (D-109).
  *
@@ -33,7 +33,8 @@
 
 #define PR_SHOWN 20 /* failures printed */
 
-static const char* const g_writers[] = {"ini", "json", "json5", "toml", "yaml", "cbor"};
+static const char* const g_writers[] = {"ini",  "json", "json5",  "toml",
+                                        "yaml", "cbor", "msgpack"};
 
 #define WRITERS (sizeof g_writers / sizeof g_writers[0])
 
@@ -650,8 +651,9 @@ int main(int argc, char** argv) {
     }
     pr_run_docs(&st);
     cf_arena_free(st.arena);
-    printf("pairs: %lu documents (%lu not read), 36 pairs, %lu checks, %lu failures\n",
+    printf("pairs: %lu documents (%lu not read), %lu pairs, %lu checks, %lu failures\n",
            (unsigned long)st.ndocs, (unsigned long)st.not_read,
-           (unsigned long)st.checks, (unsigned long)st.failures);
+           (unsigned long)(WRITERS * WRITERS), (unsigned long)st.checks,
+           (unsigned long)st.failures);
     return (st.failures == 0) ? 0 : 1;
 }

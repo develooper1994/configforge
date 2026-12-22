@@ -689,7 +689,10 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
            move it. */
         yaml_rec r = s->recs[a.first + k];
         yaml_ev  e;
-        char     tag[256];
+        /* Completed anchors have passed yaml_known_tag, whose longest
+           accepted core suffix is "float". Keep a copy: recording an
+           enclosing anchor can grow the pool. */
+        char tag[sizeof(YAML_CORE "float")];
         /* The copy below, alive until the event is handled. */
         char local[256];
         e.kind  = r.kind;
@@ -1526,13 +1529,38 @@ static cf_bool yaml_enc_array(void* ctx, const char* name, size_t n) {
     return yaml_enc_open((yaml_enc*)ctx, name, n, CF_TRUE);
 }
 
+/* Only in block-style writeback. A plain token is not equivalent to
+   quoting it, and a token parsed in another context may not be safe
+   in block style. Refuse values we cannot preserve there. */
+static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
+    size_t i;
+
+    if (n == 0 || p[0] == ' ' || p[n - 1] == ' ' ||
+        strchr("[]{}#,&*!|>'\"%@`", p[0]) != NULL ||
+        ((p[0] == '-' || p[0] == '?' || p[0] == ':') && (n == 1 || p[1] == ' '))) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        unsigned char c = (unsigned char)p[i];
+        if (c < 0x20 || c == 0x7F || (c == ':' && (i + 1 == n || p[i + 1] == ' ')) ||
+            (c == '#' && i != 0 && p[i - 1] == ' ') ||
+            (c == 0xC2 && i + 1 < n && (unsigned char)p[i + 1] == 0x85) ||
+            (c == 0xE2 && n - i > 2 && (unsigned char)p[i + 1] == 0x80 &&
+             ((unsigned char)p[i + 2] == 0xA8 || (unsigned char)p[i + 2] == 0xA9))) {
+            return CF_FALSE;
+        }
+    }
+    cf_sink_write(out, p, n);
+    return CF_TRUE;
+}
+
 static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
-    yaml_enc* e = (yaml_enc*)ctx;
-    char      tmp[CF_VALUE_TEXT_MAX];
-    size_t    len;
+    yaml_enc*     e = (yaml_enc*)ctx;
+    char          tmp[CF_VALUE_TEXT_MAX];
+    size_t        len;
+    const cf_bool writeback = (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0;
 
-    (void)textual;
     (void)at;
     yaml_lead(e, name, n);
     if (!yaml_compact(e)) {
@@ -1543,15 +1571,25 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
         cf_sink_puts(e->out, "null");
         break;
     case CF_TYPE_BOOL:
+        if (writeback) {
+            cf_sink_puts(e->out, "!!bool ");
+        }
         cf_sink_puts(e->out, v->u.b ? "true" : "false");
         break;
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
+        if (writeback) {
+            cf_sink_puts(e->out, v->type == CF_TYPE_INT ? "!!int " : "!!float ");
+        }
         len = cf_value_to_text(v, tmp, sizeof tmp);
         cf_sink_write(e->out, tmp, len);
         break;
     case CF_TYPE_TEXT:
-        if (!yaml_quote(e->out, v->u.t.p, v->u.t.n)) {
+        if (writeback && textual) {
+            if (yaml_compact(e) || !yaml_write_plain(e->out, v->u.t.p, v->u.t.n)) {
+                return CF_FALSE;
+            }
+        } else if (!yaml_quote(e->out, v->u.t.p, v->u.t.n)) {
             return CF_FALSE;
         }
         break;

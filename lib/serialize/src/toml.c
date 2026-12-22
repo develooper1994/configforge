@@ -39,6 +39,7 @@
  * in a TOML file exactly as it does in any other.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_text.h"
@@ -831,8 +832,7 @@ static cf_bool toml_track_init(toml_scan* s) {
     s->buckets = NULL;
     s->pool    = NULL;
     s->seed    = (cf_u32)cf_text_seed(s);
-    if (o->size < offsetof(cf_doc_sink, reserve_work) + sizeof o->reserve_work ||
-        o->reserve_work == NULL) {
+    if (!cfi_doc_sink_has_work(o)) {
         return CF_TRUE;
     }
     s->cnodes   = 64;
@@ -1539,9 +1539,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             return CF_TRUE;
         }
         if (n >= sizeof local) {
-            if (s->out->size <
-                    offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
-                s->out->reserve_text == NULL) {
+            if (!cfi_doc_sink_has_text(s->out)) {
                 return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
                                        (size_t)(start - s->begin), CF_REASON_STORAGE,
                                        "a long string needs sink text storage");
@@ -2370,7 +2368,6 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     size_t    len;
     size_t    k;
 
-    (void)textual;
     (void)at;
     if (v->type == CF_TYPE_NULL) {
         /* TOML has no null; an absent key is how it says nothing. */
@@ -2379,7 +2376,20 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     toml_enc_lead(e, name, n);
     switch (v->type) {
     case CF_TYPE_TEXT:
-        toml_quote(e->out, v->u.t.p, v->u.t.n);
+        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
+            /* Only raw date/time and non-finite numeric tokens come
+               from the TOML reader as textual. Keep their native
+               type; reject framing bytes before writing raw text. */
+            for (k = 0; k < v->u.t.n; ++k) {
+                unsigned char c = (unsigned char)v->u.t.p[k];
+                if (c == 0 || strchr("0123456789+-: .TtZzinfa", c) == NULL) {
+                    return CF_FALSE;
+                }
+            }
+            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
+        } else {
+            toml_quote(e->out, v->u.t.p, v->u.t.n);
+        }
         break;
     case CF_TYPE_BOOL:
         cf_sink_puts(e->out, v->u.b ? "true" : "false");

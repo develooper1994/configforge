@@ -1,0 +1,108 @@
+name: Windows MinGW preview
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-mingw.yml
+      - CMakeLists.txt
+      - cmake/**
+      - lib/**
+      - tools/**
+      - tests/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mingw-ucrt64:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-python
+      - name: Build and test MinGW Release
+        run: |
+          set -euo pipefail
+          test "$MSYSTEM" = UCRT64
+          # MSYS2's strict PATH omits the runner Git used by Python/CTest.
+          export PATH="$PATH:$(cygpath -u "${PROGRAMFILES:-${ProgramFiles:-C:/Program Files}}")/Git/cmd"
+          git --version
+          test "$(gcc -dumpmachine)" = x86_64-w64-mingw32
+          gcc --version
+          cmake --version
+          cmake -S . -B build-mingw -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_EXE_LINKER_FLAGS=-static
+          cmake --build build-mingw --parallel 4
+          status=0
+          ctest --test-dir build-mingw --output-on-failure || status=$?
+          if [ "$status" -ne 0 ]; then
+            sed -nE 's/^[[:space:]]*[0-9]+:([^[:space:]]+).*/::error::MinGW CTest failed: \1/p' \
+              build-mingw/Testing/Temporary/LastTestsFailed.log 2>/dev/null || true
+            if grep -q ':gate.amalgamation$' build-mingw/Testing/Temporary/LastTestsFailed.log; then
+              diagnostic=$(ctest --test-dir build-mingw -R '^gate[.]amalgamation$' \
+                --output-on-failure 2>&1 || true)
+              diagnostic=${diagnostic:0:3500}
+              diagnostic=${diagnostic//%/%25}
+              diagnostic=${diagnostic//$'\r'/%0D}
+              diagnostic=${diagnostic//$'\n'/%0A}
+              printf '::error::%s\n' "$diagnostic"
+            fi
+            exit "$status"
+          fi
+      - name: Stage and verify the optional MinGW package
+        run: |
+          set -euo pipefail
+          trap 'printf "::error::MinGW packaging failed at line %s (exit %s): %s\n" "$LINENO" "$?" "$BASH_COMMAND"' ERR
+          stage="$PWD/stage-mingw"
+          cmake --install build-mingw --prefix "$stage"
+          test -f "$stage/bin/configforge.exe"
+          mkdir -p "$PWD/mingw-smoke"
+          printf '{"test":{"ok":true}}\n' > "$PWD/mingw-smoke/fixture.json"
+          pe_sections() {
+            "$MINGW_PREFIX/bin/objdump" -h "$1" | awk '$2 ~ /^(\.text|\.data|\.rdata|\.pdata|\.xdata|\.idata|\.reloc|\.tls)$/ { print $2, $3 }'
+          }
+          imports() {
+            "$MINGW_PREFIX/bin/objdump" -p "$1" | sed -n 's/^[[:space:]]*DLL Name:[[:space:]]*//p' | LC_ALL=C sort
+          }
+          for tool in configforge configforge-doctor configforge-gen configforge-codec configforge-diff; do
+            test -f "$stage/bin/$tool.exe"
+            # Native MinGW PE release copies only; do not touch any archive, DLL, or Debug output.
+            pe_sections "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.sections.before"
+            imports "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.imports.before"
+            "$MINGW_PREFIX/bin/strip" --strip-unneeded "$stage/bin/$tool.exe"
+            pe_sections "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.sections"
+            imports "$stage/bin/$tool.exe" > "$PWD/mingw-smoke/$tool.imports"
+            cmake -E compare_files "$PWD/mingw-smoke/$tool.sections.before" "$PWD/mingw-smoke/$tool.sections"
+            cmake -E compare_files "$PWD/mingw-smoke/$tool.imports.before" "$PWD/mingw-smoke/$tool.imports"
+            if grep -Eiq '(msys-2\.0|libgcc_s_seh-1|libstdc\+\+-6|libwinpthread-1)\.dll' "$PWD/mingw-smoke/$tool.imports"; then
+              echo "$tool has an unbundled MinGW/MSYS runtime DLL" >&2
+              exit 1
+            fi
+          done
+          "$stage/bin/configforge.exe" --version
+          "$stage/bin/configforge.exe" doctor --version
+          "$stage/bin/configforge.exe" gen --version
+          "$stage/bin/configforge.exe" codec check "$PWD/mingw-smoke/fixture.json" --as json
+          "$stage/bin/configforge.exe" diff "$PWD/mingw-smoke/fixture.json" "$PWD/mingw-smoke/fixture.json"
+          mkdir -p dist
+          cmake -E tar cf "$PWD/dist/configforge-windows-x64-mingw-ucrt64-preview.zip" --format=zip stage-mingw
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-x64-mingw-ucrt64-preview
+          path: dist/*
+          if-no-files-found: error

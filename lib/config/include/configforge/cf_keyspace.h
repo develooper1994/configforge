@@ -132,6 +132,11 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
    references in it are replaced. */
 #define CF_CAND_EXPR 1024u
 
+#if CF_INTERNAL_API
+/* Writeback-only provenance on a synthesized array count. */
+#define CFI_CAND_ARRAY_COUNT 2048u
+#endif
+
 typedef struct cf_candidate {
     int                  source; /* precedence rank; lower wins      */
     unsigned             flags;
@@ -336,6 +341,12 @@ void            cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n)
 CF_NODISCARD CF_API cf_bool cf_ks_add_default(cf_keyspace* ks, const char* key,
                                               size_t keylen, int source,
                                               const cf_value* value);
+
+#if CF_INTERNAL_API
+CF_NODISCARD cf_bool cfi_ks_add_array_count(cf_keyspace* ks, const char* key,
+                                            size_t keylen, int source,
+                                            const cf_value* value);
+#endif
 
 /* Before resolution: every candidate of `from` offered to `to` as well,
    CF_CAND_RENAMED. The old key keeps its own, for code that still reads

@@ -978,15 +978,21 @@ void cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err) {
  * The options
  * ------------------------------------------------------------------ */
 
-void cf_file_source_options_init(cf_file_source_options* o) {
-    if (o == NULL) {
-        return;
+/* Parenthesize the legacy ABI symbol so its function-like macro does not expand. */
+void(cf_file_source_options_init)(cf_file_source_options* o) {
+    cf_file_source_options_init_sized(o, offsetof(cf_file_source_options, writable));
+}
+
+void cf_file_source_options_init_sized(cf_file_source_options* o, size_t size) {
+    const size_t actual = (size > sizeof *o) ? sizeof *o : size;
+
+    if ((o != NULL) && (actual >= offsetof(cf_file_source_options, writable))) {
+        (void)memset(o, 0, actual);
+        o->size         = actual;
+        o->extensions   = CF_EXT_REF;
+        o->max_depth    = 16;
+        o->expr_max_ops = 256;
     }
-    memset(o, 0, sizeof *o);
-    o->size         = sizeof *o;
-    o->extensions   = CF_EXT_REF;
-    o->max_depth    = 16;
-    o->expr_max_ops = 256;
 }
 
 cf_bool cf_extensions_parse(const char* text, unsigned* bits, cf_error* err) {

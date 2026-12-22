@@ -20,6 +20,13 @@ yaml-libfyaml-values 110
 # CBOR (D-91): RFC 8949 Appendix A's vectors, read or refused by name for the model; Appendix F.1's malformed items, refused
 cbor 68 94
 cbor-values 55
+# MessagePack (D-141): msgpack-test-suite 1.0.0's encodings, read or refused by
+# name for the model (bin, ext and timestamp, and uint 64 past 63 bits);
+# conformance.py's INVALID_MSGPACK, refused
+msgpack 192 7
+msgpack-values 188
+# one document from the msgpack package, where it is installed
+msgpack-reference 1
 # "<name> <documents>": valid documents read to the expected values, by
 # Python's json for JSON and by toml-test's own expectations for TOML.
 # INI against Python's configparser, with the differences by design listed
@@ -31,11 +38,13 @@ toml-values 218
 # the content alone> <valid documents the reader accepts>". Low for JSON
 # and JSON5 because their suites are mostly lone values and lists, which
 # are no configuration, and a JSON5 file that is also JSON is taken as JSON.
-# CBOR's are nearly all lone values; its maps are taken (D-91).
+# CBOR's are nearly all lone values; its maps are taken (D-91). MessagePack
+# is never detected from content (D-141), so its count is 0 by design.
 detect-json 11 95
 detect-json5 12 83
 detect-toml 199 218
 detect-yaml 109 122
 detect-cbor 4 68
+detect-msgpack 0 192
 # .properties against Java's Properties.load(Reader) (PropsDump.java, needs a JDK), same form
 properties-java 60 60

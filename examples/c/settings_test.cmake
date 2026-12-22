@@ -33,6 +33,19 @@ endfunction()
 # Nothing configured yet, so every value is its default.
 run(0 "0\\.0\\.0\\.0:8080")
 
+if(READ_ONLY)
+  # An existing file is still a source; --set cannot change it.
+  set(existing [=[{"server":{"port":8765}}]=])
+  file(WRITE "${work}/settings.json" "${existing}")
+  run(0 "0\\.0\\.0\\.0:8765")
+  run(1 "--set requires CF_WITH_EMIT" --set=server.port=9000)
+  file(READ "${work}/settings.json" after)
+  if(NOT after STREQUAL existing)
+    message(FATAL_ERROR "a read-only build changed the settings file")
+  endif()
+  return()
+endif()
+
 # No settings file, and that is not an error. explain() lists the source
 # anyway, saying it had nothing for this key - which is a different
 # answer from not mentioning it, and the one a reader needs.

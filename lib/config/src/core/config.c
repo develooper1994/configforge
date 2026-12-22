@@ -667,6 +667,65 @@ static void builder_include(cf_builder* b, const cf_file_source_options* o,
                             loader, o->expr_max_ops);
 }
 
+/* An overrides file is written back in its own format (D-128): one this
+   build writes, by the format given or the file's name, and not a program's
+   own format, which a derived configuration could not find again. The
+   encoding is UTF-8: a writer does not recode. */
+static cf_bool builder_overrides_ok(cf_builder* b, const char* path, const char* format,
+                                    unsigned flags) {
+    cf_error        e = CF_ERROR_INIT;
+    const cf_codec* codec;
+
+#if !CF_WITH_EMIT
+    (void)format;
+    (void)flags;
+    (void)codec;
+    (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                       "'%s' cannot be an overrides file: writing a document needs "
+                       "CF_WITH_EMIT, and this build was compiled without it",
+                       (path != NULL) ? path : "");
+    builder_fail(b, &e);
+    return CF_FALSE;
+#else
+    if (path == NULL) {
+        return CF_TRUE; /* cf_source_file refuses it, as for any file */
+    }
+    codec = (format != NULL) ? cf_codec_by_name(format) : cf_codec_by_path(path);
+    if (cf_codec_among(b->codecs, b->ncodecs, format, path) != NULL) {
+        (void)cf_error_set(
+            &e, CF_E_CAPABILITY, NULL, path,
+            "'%s' cannot be an overrides file: a program's own format is "
+            "not written back",
+            path);
+    } else if (codec == NULL) {
+        (void)cf_error_set(
+            &e, CF_E_CAPABILITY, NULL, path,
+            "'%s' cannot be an overrides file: no format is called by its "
+            "name",
+            path);
+    } else if ((codec->caps & CF_CODEC_WRITE) == 0) {
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                           "'%s' cannot be an overrides file: '%s' can be read but not "
+                           "written",
+                           path, codec->name);
+    } else if ((codec->caps & CF_CODEC_SCHEMA) != 0) {
+        (void)cf_error_set(
+            &e, CF_E_CAPABILITY, NULL, path,
+            "'%s' cannot be an overrides file: '%s' is written only with "
+            "its layout",
+            path, codec->name);
+    } else if ((flags & CF_ENCODING_MASK) != CF_ENCODING_UTF8) {
+        (void)cf_error_set(
+            &e, CF_E_CAPABILITY, NULL, path,
+            "'%s' cannot be an overrides file: an overrides file is UTF-8", path);
+    } else {
+        return CF_TRUE;
+    }
+    builder_fail(b, &e);
+    return CF_FALSE;
+#endif
+}
+
 static cf_bool builder_file(cf_builder* b, const char* name, int rank, const char* path,
                             const char* format, unsigned flags,
                             const cf_file_source_options* o, unsigned extensions) {
@@ -675,7 +734,22 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
     const cf_codec*        own;
     const cf_codec* const* list;
 
-    if (b == NULL) {
+    cf_bool ready = (b != NULL) ? CF_TRUE : CF_FALSE;
+
+    if ((ready != CF_FALSE) && (o->writable != CF_FALSE)) {
+        ready = builder_overrides_ok(b, path, format, flags);
+        /* Whole-document writeback cannot keep a directive's origin
+           or recreate its expression. Refuse this before reading. */
+        if ((ready != CF_FALSE) &&
+            ((extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) != 0u)) {
+            cf_error e = CF_ERROR_INIT;
+            ready =
+                cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                             "an overrides file cannot use include, import or expr");
+            builder_fail(b, &e);
+        }
+    }
+    if (ready == CF_FALSE) {
         return CF_FALSE;
     }
     /* The program's own codec, by the name given or the file's: ahead
@@ -710,6 +784,9 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
         return CF_FALSE;
     }
     cf_source_file_codecs(s, list, b->ncodecs);
+    if (o->writable != CF_FALSE) {
+        (void)cf_source_file_overrides(s); /* a file source: never refused */
+    }
     ++b->nsources;
     builder_include(b, o, extensions);
     return CF_TRUE;
@@ -760,12 +837,15 @@ static cf_bool builder_options(cf_builder* b, const char* path,
     if (in->size >= offsetof(cf_file_source_options, expr_max_ops)) {
         use->loader = in->loader;
     }
-    if (in->size >= sizeof(cf_file_source_options)) {
+    if (in->size >= offsetof(cf_file_source_options, writable)) {
         use->expr_max_ops = in->expr_max_ops;
     }
+    if (in->size >= offsetof(cf_file_source_options, writable) + sizeof in->writable) {
+        use->writable = in->writable;
+    }
     if ((use->extensions & CF_EXT_REF) == 0) {
-        cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
-                     "extensions: references cannot be turned off yet");
+        (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                           "extensions: references cannot be turned off yet");
     } else if ((use->extensions & ~(unsigned)(CF_EXT_REF | CF_EXT_INCLUDE |
                                               CF_EXT_IMPORT | CF_EXT_EXPR)) != 0) {
         cf_error_set(&e, CF_E_DEFINITION, NULL, path,
@@ -801,6 +881,16 @@ cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
     }
     return builder_file(b, name, rank, path, use.format, use.flags, &use,
                         use.extensions);
+}
+
+cf_bool cf_builder_overrides(cf_builder* b, const char* name, int rank,
+                             const char* path) {
+    cf_file_source_options o;
+
+    cf_file_source_options_init(&o);
+    o.flags    = CF_OPTIONAL;
+    o.writable = CF_TRUE;
+    return cf_builder_file_with(b, name, rank, path, &o);
 }
 
 /* A document as a source: the `n` bytes given, or - with `variable` - the
@@ -2008,7 +2098,17 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
        unambiguously without it, which is why both are Tier 1. */
     if (cf_defset_count(&c->defs) > 0) {
         for (i = 0; i < c->sv.count; ++i) {
-            if (c->sources[i].vt == NULL || config_is_ghost(&c->sources[i])) {
+            if (c->sources[i].vt == NULL) {
+                continue;
+            }
+            if (config_is_ghost(&c->sources[i]) != CF_FALSE) {
+#if CF_WITH_EMIT
+                /* No writer means no writable ghost metadata. */
+                if (cfi_source_is_overrides_write(&c->sources[i]) != CF_FALSE) {
+                    cfi_overrides_ghost* ghost = c->sources[i].ext;
+                    ghost->defs                = &c->defs;
+                }
+#endif
                 continue;
             }
             if (strcmp(c->sources[i].vt->kind, "env") == 0) {
@@ -2291,9 +2391,11 @@ cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) 
 /* A ghost of `o` in `b`: everything copied into the derived arena, so
    the original may be freed first. */
 static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
-    cf_source_vtable* vt   = (cf_source_vtable*)cf_arena_calloc(b->arena, sizeof *vt);
-    const char*       path = cf_source_path(o);
+    cf_source_vtable* vt    = cf_arena_calloc(b->arena, sizeof *vt);
+    const char*       path  = cf_source_path(o);
+    void*             ghost = NULL;
     cf_source*        s;
+    cf_bool           ready = CF_TRUE;
 
     if (vt == NULL) {
         return CF_FALSE;
@@ -2305,7 +2407,29 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
     vt->path    = config_ghost_path;
     vt->write   = o->vt->write; /* through the path, which the ghost has */
     s           = builder_slot(b);
-    if (s == NULL || vt->kind == NULL) {
+#if CF_WITH_EMIT
+    /* An overrides file's stand-in keeps the format it was given, a copy:
+       the path alone may not name it (D-128). */
+    if ((s != NULL) && (cfi_source_is_overrides_write(o) != CF_FALSE)) {
+        const char*          format = NULL;
+        cfi_overrides_ghost* writable;
+        if (!cfi_source_overrides_format(o, &format)) {
+            const cfi_overrides_ghost* original = o->ext;
+            format                              = original->format;
+        }
+        writable = cf_arena_calloc(b->arena, sizeof *writable);
+        ghost    = writable;
+        if (writable == NULL) {
+            ready = CF_FALSE;
+        } else if (format != NULL) {
+            writable->format = cf_arena_dup(b->arena, format, strlen(format));
+            ready            = (writable->format != NULL) ? CF_TRUE : CF_FALSE;
+        } else {
+            /* No explicit format: the path selects it. */
+        }
+    }
+#endif
+    if ((ready == CF_FALSE) || (s == NULL) || (vt->kind == NULL)) {
         return CF_FALSE;
     }
     memset(s, 0, sizeof *s);
@@ -2313,6 +2437,7 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
     s->rank = o->rank;
     s->name = cf_arena_dup(b->arena, o->name, strlen(o->name));
     s->ref  = (path != NULL) ? cf_arena_dup(b->arena, path, strlen(path)) : NULL;
+    s->ext  = ghost;
     if (s->name == NULL || (path != NULL && s->ref == NULL)) {
         return CF_FALSE;
     }
@@ -2601,13 +2726,16 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     }
     cf_defset_seal(ds);
     ds->partial = CF_TRUE;
+    if (cfi_source_is_overrides_write(s) != CF_FALSE) {
+        cfi_ks_limits(ks, c->keys.key_limit, c->keys.text_limit);
+    }
 
     for (i = 0; ok && i < count; ++i) {
         const char*   key = items[i].key;
         size_t        n   = (key != NULL) ? strlen(key) : 0;
         const cf_def* d;
 
-        if (key == NULL || !cf_key_valid(key, n)) {
+        if (!cfi_key_valid_n(key, n, cfi_ks_key_limit(ks))) {
             ok = cf_error_set(err, CF_E_KEY, key, s->name, "'%s' is not a valid key",
                               (key != NULL) ? key : "");
             break;
@@ -2816,7 +2944,11 @@ cf_bool cf_write(const cf_config* c, const char* target, const cf_write_item* it
     }
     ok = write_local_keys(c, s, items, count, &storage, &local, err);
     if (ok) {
-        ok = s->vt->write(s, local, count, meta, err);
+        if (cfi_source_is_overrides_write(s) != CF_FALSE) {
+            ok = cfi_overrides_write(s, &c->keys, local, count, meta, NULL, NULL, err);
+        } else {
+            ok = s->vt->write(s, local, count, meta, err);
+        }
     }
     cf_arena_free(storage);
     return ok;

@@ -58,6 +58,8 @@ fn main() {
 
     let mut files = Vec::new();
     let mut build = cc::Build::new();
+    // File ingestion uses the text component's private BOM classifier.
+    build.include(lib.join("text").join("src"));
     for component in &components {
         let include = component.join("include");
         if include.is_dir() {

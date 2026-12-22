@@ -136,15 +136,20 @@ static cf_i64 win32_join(DWORD hi, DWORD lo) {
 
 /* A directory by what it holds. See cf_platform.h for why the
    directory's own time is not enough. */
-static void win32_stamp_dir(const char* path, cf_stamp* out) {
-    wchar_t          pattern[CF_PLATFORM_NAME_MAX];
+static void win32_stamp_dir(wchar_t* pattern, cf_stamp* out) {
+    const size_t     n = wcslen(pattern);
     WIN32_FIND_DATAW fd;
     HANDLE           h;
 
-    if (!win32_pattern(path, pattern, CF_PLATFORM_NAME_MAX)) {
+    /* The converted path is no longer needed without the wildcard. Keep
+       the same bound as win32_pattern's conversion with cap - 2. */
+    if (n > CF_PLATFORM_NAME_MAX - 3u) {
         return;
     }
-    h = FindFirstFileW(pattern, &fd);
+    pattern[n]     = L'\\';
+    pattern[n + 1] = L'*';
+    pattern[n + 2] = L'\0';
+    h              = FindFirstFileW(pattern, &fd);
     if (h == INVALID_HANDLE_VALUE) {
         return;
     }
@@ -254,7 +259,7 @@ cf_bool cf_platform_stamp(const char* path, cf_stamp* out) {
         win32_join(fa.ftLastWriteTime.dwHighDateTime, fa.ftLastWriteTime.dwLowDateTime);
     out->present = CF_TRUE;
     if ((fa.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
-        win32_stamp_dir(path, out);
+        win32_stamp_dir(wpath, out);
     } else {
         out->size = win32_join(fa.nFileSizeHigh, fa.nFileSizeLow);
     }

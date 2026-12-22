@@ -138,6 +138,12 @@ CF_API void cf_flatten_budget(cf_flatten* f, size_t bytes);
 cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* blob,
                          const cf_doc_sink* sink, cf_error* err, cf_arena* scratch);
 
+#if CF_WITH_EMIT
+cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
+                                     const cf_blob* blob, const char* path,
+                                     cf_error* err);
+#endif
+
 /* `blob` through `codec` into the flattener's key space, bounded by
    cf_decode_budget(blob->n) unless a budget is set already. False
    with `err` set: the codec's reason, or, when the budget refused a
@@ -205,6 +211,10 @@ typedef cf_bool (*cf_emit_pred)(const void* ctx, const cf_entry* e);
 CF_NODISCARD CF_API cf_bool cf_doc_emit_where(const cf_keyspace* ks,
                                               const cf_doc_sink* out, cf_emit_pred pred,
                                               const void* ctx, cf_error* err);
+/* Internal override writer: preserve decoded array and scalar provenance. */
+CF_NODISCARD cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks,
+                                            const cf_doc_sink* out, cf_emit_pred pred,
+                                            const void* ctx, cf_error* err);
 #endif /* CF_INTERNAL_API */
 
 #ifdef __cplusplus

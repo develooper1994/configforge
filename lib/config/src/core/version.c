@@ -55,6 +55,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_CBOR
                                           "cbor",
 #endif
+#if CF_WITH_MSGPACK
+                                          "msgpack",
+#endif
 #if CF_WITH_TLV
                                           "tlv",
 #endif

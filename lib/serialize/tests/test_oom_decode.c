@@ -36,6 +36,8 @@ typedef struct decode_case {
 typedef struct decode_state {
     cf_arena* arena;
     cf_u64    digest;
+    unsigned  text_calls;
+    unsigned  work_calls;
 } decode_state;
 
 static void mix(decode_state* s, const char* p, size_t n) {
@@ -81,11 +83,15 @@ static cf_bool on_end(void* ctx) {
 }
 
 static char* on_reserve_text(void* ctx, size_t n) {
-    return (char*)cf_arena_alloc(((decode_state*)ctx)->arena, n);
+    decode_state* st = (decode_state*)ctx;
+    ++st->text_calls;
+    return (char*)cf_arena_alloc(st->arena, n);
 }
 
 static void* on_reserve_work(void* ctx, size_t n) {
-    return cf_arena_alloc(((decode_state*)ctx)->arena, n);
+    decode_state* st = (decode_state*)ctx;
+    ++st->work_calls;
+    return cf_arena_alloc(st->arena, n);
 }
 
 static int try_decode(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* err) {
@@ -96,9 +102,9 @@ static int try_decode(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error
     cf_blob            in;
     cf_bool            ok;
 
-    *digest   = 0;
-    st.digest = 0;
-    st.arena  = cf_arena_new(a, 0);
+    *digest = 0;
+    memset(&st, 0, sizeof st);
+    st.arena = cf_arena_new(a, 0);
     if (st.arena == NULL) {
         cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for an arena");
         return CF_OOM_FAILED;
@@ -190,8 +196,67 @@ static void test_decode(void) {
     sweep_codec("cbor", "oom.cbor", cbor, sizeof cbor - 1u);
 }
 
+/* The bytes may contain a callback, but a shorter advertised size
+   must not make that member available to the reader. */
+static void sink_boundary(const char* format, const char* doc, cf_bool text) {
+    const cf_codec* c = cf_codec_by_name(format);
+    size_t          edge;
+    int             mode;
+
+    if (c == NULL || !cf_codec_can_read(c)) {
+        return;
+    }
+    edge = text ? offsetof(cf_doc_sink, reserve_text) +
+                      sizeof(((cf_doc_sink*)0)->reserve_text)
+                : offsetof(cf_doc_sink, reserve_work) +
+                      sizeof(((cf_doc_sink*)0)->reserve_work);
+    for (mode = 0; mode < 3; ++mode) {
+        cf_blob      in;
+        cf_doc_sink  sink;
+        decode_state st;
+        cf_error     err = CF_ERROR_INIT;
+        cf_bool      ok;
+        unsigned     calls;
+
+        memset(&st, 0, sizeof st);
+        st.arena = cf_arena_new(NULL, 0);
+        check(st.arena != NULL, "arena exists for the callback-size boundary test");
+        if (st.arena == NULL) {
+            return;
+        }
+        memset(&sink, 0, sizeof sink);
+        sink.size         = mode == 0 ? edge - 1u : edge;
+        sink.begin_table  = on_table;
+        sink.begin_array  = on_array;
+        sink.scalar       = on_scalar;
+        sink.end          = on_end;
+        sink.ctx          = &st;
+        sink.reserve_text = (text && mode != 2) ? on_reserve_text : NULL;
+        sink.reserve_work = (!text && mode != 2) ? on_reserve_work : NULL;
+        cf_blob_mem(&in, doc, strlen(doc), format);
+        ok    = cf_codec_decode(c, &in, &sink, &err);
+        calls = text ? st.text_calls : st.work_calls;
+        if (mode == 1) {
+            check(ok && calls != 0, "a complete callback field supplies storage");
+        } else {
+            check(calls == 0, "an incomplete or null callback is not used");
+            if (text) {
+                check(!ok && err.reason == CF_REASON_STORAGE,
+                      "missing text storage keeps the format's explicit error");
+            } else {
+                check(ok, "optional workspace retains the reader's fallback");
+            }
+        }
+        cf_arena_free(st.arena);
+    }
+}
+
 int main(void) {
     test_decode();
+    sink_boundary("ini", "[general]\na[]=one\na[]=two\n", CF_FALSE);
+    sink_boundary("toml", "[general]\na = 1\n", CF_FALSE);
+    sink_boundary("json", g_json, CF_TRUE);
+    sink_boundary("toml", g_toml, CF_TRUE);
 
     return cf_test_done();
 }

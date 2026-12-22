@@ -40,6 +40,9 @@ set(cf_codec_scripts
     textconv)
 if(CF_WITH_EMIT)
   list(APPEND cf_codec_scripts convert)
+  if(CF_WITH_JSON)
+    list(APPEND cf_codec_scripts write_output)
+  endif()
 endif()
 foreach(script ${cf_codec_scripts})
   add_test(
@@ -47,6 +50,7 @@ foreach(script ${cf_codec_scripts})
     COMMAND
       ${CMAKE_COMMAND} -DCODEC=$<TARGET_FILE:configforge_codec>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/${script} -DCBOR=${CF_WITH_CBOR}
+      -DMSGPACK=${CF_WITH_MSGPACK}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DKEY_MAX=${CF_KEY_MAX}
       -DDATA=${CMAKE_CURRENT_SOURCE_DIR}/data -P
@@ -64,7 +68,7 @@ add_test(NAME codec.usage
          COMMAND ${CMAKE_COMMAND} -DCODEC=$<TARGET_FILE:configforge_codec> -P
                  ${CMAKE_CURRENT_SOURCE_DIR}/usage.cmake)
 
-# D-109: every document through every ordered pair of the six writing
+# D-109: every document through every ordered pair of the seven writing
 # formats, held to the table of what each can hold. It runs the
 # converter's own code (convert_core.c) without a process, which is why it
 # is a program and not a script; it needs every format the pairs name.
@@ -74,7 +78,8 @@ if(CF_WITH_EMIT
    AND CF_WITH_JSON
    AND CF_WITH_TOML
    AND CF_WITH_YAML
-   AND CF_WITH_CBOR)
+   AND CF_WITH_CBOR
+   AND CF_WITH_MSGPACK)
   add_executable(codec_pairs pairs.c
                              ${CMAKE_SOURCE_DIR}/tools/codec/convert_core.c)
   target_include_directories(codec_pairs

@@ -21,6 +21,7 @@
  * `.jsonc` chooses it too. Writing is JSON's, which is valid JSON5.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
@@ -696,9 +697,7 @@ static cf_bool js_text(js_scan* s, const char* name, size_t nlen, const cf_loc* 
     }
 #endif
     if (n >= sizeof local) {
-        if (s->out->size <
-                offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
-            s->out->reserve_text == NULL) {
+        if (!cfi_doc_sink_has_text(s->out)) {
             return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at->line, at->col,
                                    (size_t)(start - s->begin), CF_REASON_STORAGE,
                                    "a long string needs sink text storage");
@@ -972,20 +971,36 @@ static cf_bool js_enc_array(void* ctx, const char* name, size_t n) {
     return js_enc_open((js_enc*)ctx, name, n, '[');
 }
 
+/* Only the JSON5 override writer may emit these decoder-marked numbers. */
+static cf_bool js5_native_number(const char* p, size_t n) {
+    if (n != 0 && (*p == '+' || *p == '-')) {
+        ++p;
+        --n;
+    }
+    return ((n == 8 && memcmp(p, "Infinity", 8) == 0) ||
+            (n == 3 && memcmp(p, "NaN", 3) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                              cf_bool textual, const cf_loc* at) {
     js_enc* e = (js_enc*)ctx;
     char    tmp[CF_VALUE_TEXT_MAX];
     size_t  len;
 
-    (void)textual;
     (void)at;
     js_sep(e);
     js_name(e, name, n);
 
     switch (v->type) {
     case CF_TYPE_TEXT:
-        cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
+        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
+            js5_native_number(v->u.t.p, v->u.t.n)) {
+            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
+        } else {
+            cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
+        }
         break;
     case CF_TYPE_NULL:
         cf_sink_puts(e->out, "null");

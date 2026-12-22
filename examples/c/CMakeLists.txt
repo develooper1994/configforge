@@ -29,6 +29,11 @@ if(CF_WITH_EMIT)
   add_test(NAME example.settings
            COMMAND ${CMAKE_COMMAND} -DSETTINGS=$<TARGET_FILE:settings> -P
                    ${CMAKE_CURRENT_SOURCE_DIR}/settings_test.cmake)
+elseif(CF_WITH_JSON)
+  add_test(NAME example.settings_readonly
+           COMMAND ${CMAKE_COMMAND} -DSETTINGS=$<TARGET_FILE:settings>
+                   -DREAD_ONLY=ON -P
+                   ${CMAKE_CURRENT_SOURCE_DIR}/settings_test.cmake)
 endif()
 
 # The failure paths are part of the documentation too, so they are run

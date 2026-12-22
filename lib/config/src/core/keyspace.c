@@ -407,6 +407,12 @@ cf_bool cf_ks_add(cf_keyspace* ks, const char* key, size_t keylen, int source,
     return cf_ks_push(ks, key, keylen, source, value, at, CF_OUT_PENDING, NULL, 0u);
 }
 
+cf_bool cfi_ks_add_array_count(cf_keyspace* ks, const char* key, size_t keylen,
+                               int source, const cf_value* value) {
+    return cf_ks_push(ks, key, keylen, source, value, NULL, CF_OUT_PENDING, NULL,
+                      CFI_CAND_ARRAY_COUNT);
+}
+
 cf_bool cf_ks_add_text(cf_keyspace* ks, const char* key, size_t keylen, int source,
                        const char* text, size_t textlen, const char* at) {
     cf_value v;

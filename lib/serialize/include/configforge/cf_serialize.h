@@ -198,6 +198,19 @@ cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
                                 cfi_toml_observer* position_ctx, cf_arena* scratch);
 #endif
 
+#if CF_WITH_CBOR && CF_WITH_EMIT
+/* Decode an existing override file, refusing tags its writer cannot retain. */
+cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err);
+#endif
+
+#if CF_WITH_MSGPACK && CF_WITH_EMIT
+/* Decode an existing override file, refusing a number that is not finite,
+   which the reader gives as text and the writer would keep as text. */
+cf_bool cfi_msgpack_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                     cf_error* err);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
@@ -325,6 +338,9 @@ typedef struct cf_encoder_head {
     unsigned flags;
 } cf_encoder_head;
 enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
+#if CF_INTERNAL_API
+#define CFI_ENCODE_TEXT_WRITEBACK (1u << 2)
+#endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build
    left it out, which the caller must report rather than ignore: a
@@ -447,7 +463,10 @@ CF_API size_t cf_codec_kind(const cf_codec* c, char* buf, size_t cap);
  * is wave 6's.
  * ------------------------------------------------------------------ */
 
-enum { CF_TLV_FIXED = 0, CF_TLV_BER = 1 }; /* the layout's kind */
+/* The layout's kind: fixed widths, BER-TLV (X.690 8.1, ISO/IEC 7816-4,
+   EMV), or SIMPLE-TLV (ISO/IEC 7816-4 5.4.2: a tag of one byte, 01 to FE,
+   and a length of one byte, or FF and two more, big-endian). (D-93, D-147) */
+enum { CF_TLV_FIXED = 0, CF_TLV_BER = 1, CF_TLV_SIMPLE = 2 };
 enum {
     CF_TLV_BIG    = 1,
     CF_TLV_LITTLE = 2
@@ -468,7 +487,9 @@ enum { CF_TLV_SKIP = 1u << 0, CF_TLV_LIST = 1u << 1 }; /* a tag's flags */
 enum {
     CF_TLV_END        = 1u << 0,
     CF_TLV_END_LENGTH = 1u << 1,
-    CF_TLV_PADDING    = 1u << 2
+    CF_TLV_PADDING    = 1u << 2, /* 00 and FF between elements: BER, SIMPLE */
+    CF_TLV_DER        = 1u << 3  /* BER's shortest forms only, and a bool of
+                                    00 or FF (X.690 section 10) */
 }; /* a layout's */
 enum { CF_TLV_UNKNOWN_REFUSE = 0, CF_TLV_UNKNOWN_SKIP = 1, CF_TLV_UNKNOWN_KEEP = 2 };
 
@@ -480,7 +501,8 @@ typedef struct cf_tlv_tag {
     cf_u32 tag;                     /* CF_TLV_FIXED: its value read in the
                                        layout's order; CF_TLV_BER: its
                                        identifier bytes as one big-endian
-                                       number, as EMV writes it: 0x9F02 */
+                                       number, as EMV writes it: 0x9F02;
+                                       CF_TLV_SIMPLE: the byte, 01 to FE */
     const char* key;                /* "port", or dotted, "net.port";
                                        NULL for a skipped or refused one */
     int      type;                  /* CF_TLV_TEXT ...                   */
@@ -498,17 +520,18 @@ typedef struct cf_tlv_tag {
    ascending order of `tag`, which is how it is searched and how a tag
    listed twice is found. */
 typedef struct cf_tlv_layout {
-    size_t            size;         /* sizeof(cf_tlv_layout)          */
-    const char*       name;         /* the format's name: "devcfg"    */
-    const char*       extensions;   /* ".dcfg", or NULL: by name only */
-    int               kind;         /* CF_TLV_FIXED or CF_TLV_BER     */
-    unsigned          tag_width;    /* CF_TLV_FIXED: 1, 2 or 4        */
-    unsigned          length_width; /* CF_TLV_FIXED: 1, 2 or 4        */
-    int               order;        /* CF_TLV_FIXED: BIG or LITTLE    */
-    unsigned          flags;        /* CF_TLV_END, _END_LENGTH, _PADDING */
-    cf_u32            end_tag;      /* with CF_TLV_END                */
-    int               unknown;      /* CF_TLV_UNKNOWN_REFUSE ...      */
-    const cf_tlv_tag* tags;         /* the top level's                */
+    size_t      size;          /* sizeof(cf_tlv_layout)          */
+    const char* name;          /* the format's name: "devcfg"    */
+    const char* extensions;    /* ".dcfg", or NULL: by name only */
+    int         kind;          /* CF_TLV_FIXED, _BER or _SIMPLE  */
+    unsigned    tag_width;     /* CF_TLV_FIXED: 1, 2 or 4        */
+    unsigned    length_width;  /* CF_TLV_FIXED: 1, 2 or 4        */
+    int         order;         /* CF_TLV_FIXED: BIG or LITTLE    */
+    unsigned    flags;         /* CF_TLV_END, _END_LENGTH, _PADDING,
+                                  _DER                           */
+    cf_u32            end_tag; /* with CF_TLV_END                */
+    int               unknown; /* CF_TLV_UNKNOWN_REFUSE ...      */
+    const cf_tlv_tag* tags;    /* the top level's                */
     size_t            ntags;
 } cf_tlv_layout;
 

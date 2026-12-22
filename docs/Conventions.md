@@ -256,6 +256,13 @@ row appeared to be untested when what was actually broken was the
 experiment. Disable a rule by returning early from it, after its
 declarations, and assert the build before believing the result.
 
+**Size a text buffer from what is written into it.** `test_msgpack`'s
+depth test wrote 9 characters a level (`"81 a1 61 "`) into a buffer sized
+6 a level; it passed in every build without the address sanitizer,
+because the overflow landed in the next static array, and CI's
+`sanitize` job found it (X-1). Count the characters of the pattern in the
+size expression and say so in a comment beside it.
+
 **Negative tests for gates.** A gate is proved by breaking the thing it
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
@@ -396,6 +403,22 @@ was built in a 72-byte local and copied out with `memcpy`; MSVC's
 had been written (C6385) and failed the build, which no Linux compiler
 warns about. A loop that writes each character into the caller's
 buffer, bounded by its room, says the same and passes both.
+
+**A document written back keeps its own texts.** F-2a's card wrote an
+overrides file through `cf_emit`'s walk, which doubles each `${` because
+it writes a resolved configuration's values. The overrides file's key
+space holds the document's own texts, not resolved ones, so a reference
+in the file would have come back as text: `"${log.level}"` written as
+`"$${log.level}"`. The test that writes a file holding a reference found
+it. A text read from a document is written as it was read, and a value a
+program supplies is escaped once, where it enters.
+
+**Flags of two enums are joined as `unsigned`.** F-2a's test passed
+`CF_OPTIONAL | CF_ENCODING_UTF16LE`, two members of different anonymous
+enums. GCC and Clang accept it; MSVC warns (C5287, "operands are different
+enum types"), and `/WX` made it an error on the Windows build. The
+library already casts each operand (`(unsigned)CF_ENCODING_UTF16LE`); a
+test does the same.
 
 **A size baseline carries its README table.** `docs/sizes.txt` feeds
 the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
