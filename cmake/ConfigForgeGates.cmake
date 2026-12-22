@@ -283,6 +283,10 @@ function(configforge_add_gates tgt)
     if(CF_WITH_SQLITE AND CF_BUILD_TOOLS)
       list(APPEND trace_scopes sqlite)
     endif()
+    # lib/compress is built, and its test registered, only when asked (D-221).
+    if(CF_WITH_COMPRESS)
+      list(APPEND trace_scopes compress)
+    endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)
       list(APPEND trace_scopes unix-bash)
@@ -316,7 +320,8 @@ function(configforge_add_gates tgt)
     NAME gate.abi
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}
-      -DLIB=$<TARGET_LINKER_FILE:${tgt}> -DWITH_REAL=${CF_WITH_REAL} -P
+      -DLIB=$<TARGET_LINKER_FILE:${tgt}> -DWITH_REAL=${CF_WITH_REAL}
+      -DWITH_COMPRESS=${CF_WITH_COMPRESS} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateAbi.cmake)
   # The serialization library's own list (D-90): its promised functions,
   # every one of them libconfigforge's too, and what its library defines.
@@ -325,7 +330,8 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DPART=serialize
       -DLIB=$<TARGET_LINKER_FILE:configforge_serialize>
-      -DWITH_REAL=${CF_WITH_REAL} -P
+      -DWITH_REAL=${CF_WITH_REAL}
+      -DWITH_COMPRESS=${CF_WITH_COMPRESS} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateAbi.cmake)
   add_test(
     NAME gate.sbom

@@ -19,6 +19,10 @@ option(CF_WITH_MSGPACK "the MessagePack codec" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
        ON)
+option(
+  CF_WITH_COMPRESS
+  "the compression component: the packer and unpacker interfaces and their bounds (backends are options of their own)"
+  OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
@@ -143,6 +147,7 @@ set(CF_FEATURES
     MSGPACK
     TLV
     COMPOSE
+    COMPRESS
     XML
     YAML
     SQLITE

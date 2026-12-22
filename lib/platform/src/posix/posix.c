@@ -1713,7 +1713,7 @@ static int share_memfd(void) {
 /* The shm_open name's counter: process-wide, so two shares of one process
    at one millisecond differ; a clash between threads is the EEXIST the
    loop retries. */
-static unsigned long g_share_counter;
+static cf_refcount g_share_counter;
 #endif
 
 /* The object sized to `n` and filled through a writable shared mapping,
@@ -1773,7 +1773,7 @@ cf_bool cf_platform_share_create(const void* bytes, size_t n, long* handle,
         for (tries = 0; tries < 8u && writer < 0; ++tries) {
             (void)cf_fmt(name, sizeof name, "/cf-%x-%x-%x",
                          (unsigned)((unsigned long)getpid() & 0xFFFFFFFFul),
-                         (unsigned)(++g_share_counter & 0xFFFFFFFFul),
+                         (unsigned)cf_ref_inc(&g_share_counter),
                          (unsigned)(cf_platform_now_ms() & 0xFFFFFFFFul));
             writer = shm_open(name, O_CREAT | O_EXCL | O_RDWR, 0600);
             if (writer < 0 && errno != EEXIST) {

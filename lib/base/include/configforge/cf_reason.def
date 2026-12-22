@@ -32,7 +32,9 @@ CF_REASON_X(CF_REASON_KEY,           "key",               "a name or value that 
 CF_REASON_X(CF_REASON_STRUCTURE,     "structure",         "a shape the key space cannot hold")
 CF_REASON_X(CF_REASON_UNSUPPORTED,   "unsupported",       "a construct this library does not read")
 CF_REASON_X(CF_REASON_STORAGE,       "storage",           "the consumer or its workspace refused")
-CF_REASON_LAST_X(CF_REASON_EXPRESSION, "expression",      "an expression that cannot be evaluated")
+CF_REASON_X(CF_REASON_EXPRESSION,    "expression",        "an expression that cannot be evaluated")
+CF_REASON_X(CF_REASON_UNPACK_BOMB,   "unpack-bomb",       "a compressed document that makes more than its bound")
+CF_REASON_LAST_X(CF_REASON_UNPACK_CORRUPT, "unpack-corrupt", "a compressed document that does not decompress")
 
 #ifdef CF_REASON_LAST_X_IS_DEFAULT
 #undef CF_REASON_LAST_X

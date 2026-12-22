@@ -1299,9 +1299,10 @@ Go or .NET binding (a new binding).
   file written (`flock`/`fcntl`, `LockFileEx`) around F-1a's whole-or-
   nothing write, a lock taken by a reload, and what the library does when
   the lock is held (wait with a bound, or refuse).
-* ⬜ **Compression.** A document or an image read from, and written to,
+* 🟨 **Compression** (the interfaces and their bound done: `lib/compress`,
+  [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; the stream, the backends and the binding remain). A document or an image read from, and written to,
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
-  composed codec (D-103) so no reader changes; a new optional dependency
+  byte layer under the codecs (D-221) so no reader changes; a new optional dependency
   each, behind its own build option. The library's own numbers first
   ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
   an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).

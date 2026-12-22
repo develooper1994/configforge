@@ -205,11 +205,15 @@ gets reopened every six months.
 | [D-193](decisions/D-193.md) | A worker may hold a reader handle that caches a snapshot | — | **Decided**; built in Y-11. |
 | [D-194](decisions/D-194.md) | Workers are told of a swap by a function on the driving thread | — | **Decided** |
 | [D-195](decisions/D-195.md) | A shared image is a sealed read-only object handed over by the program | — | Built: Y-13-m. |
+| [D-196](decisions/D-196.md) | Compression is a component with two interfaces, bounded once | — | Built: Y-15a. |
+| [D-197](decisions/D-197.md) | The bound of an unpacking: four options and one formula | — | Built: Y-15a. |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
 | [D-216](decisions/D-216.md) | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |
 | [D-217](decisions/D-217.md) | Defined but never read needs a set of reports | — | Built: Y-38. |
 | [D-219](decisions/D-219.md) | The editor's hover comes from the schema, written with the report's origins | — | Built: Y-40-m. |
+| [D-220](decisions/D-220.md) | Parts that compose, options with defaults (the maintainer, 2026-11-26) | — | **Decided**; first built in Y-15a. |
+| [D-221](decisions/D-221.md) | Compression, its own component (the maintainer, 2026-11-26) | — | **Decided**; built in part in Y-15a. |
 | [D-223](decisions/D-223.md) | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
 | [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |

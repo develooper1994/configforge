@@ -38,6 +38,7 @@ HEADERS = [
     "cf_serialize_version.h",
     "cf_serialize.h",
     "cf_dom.h",
+    "cf_compress.h",
     "cf_yamlparse.h",
     "cf_source.h",
     "cf_define.h",
@@ -86,6 +87,7 @@ SOURCES = [
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_writer.c",
     "serialize/src/json.c", "serialize/src/toml.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/msgpack.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/version.c",
+    "compress/src/compress.c",
     "config/src/sources/entry.c", "config/src/sources/memory.c", "config/src/sources/defaults.c", "config/src/sources/env.c",
     "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c", "config/src/sources/appfiles.c",
     "config/src/bridge/flatten.c", "config/src/bridge/include.c", "config/src/bridge/expr.c", "config/src/bridge/file.c", "config/src/bridge/dotenv.c", "config/src/bridge/dir.c", "config/src/bridge/emit.c", "config/src/bridge/image.c", "config/src/bridge/image_share.c", "config/src/bridge/store.c", "config/src/bridge/secrets.c", "config/src/bridge/registry.c", "config/src/bridge/preferences.c","config/src/bridge/schema.c",
@@ -95,7 +97,7 @@ SOURCES = [
 # The components, in D-100's order: the public headers of each are in
 # lib/<component>/include/configforge/, and the sources in
 # lib/<component>/src/.  A header is looked for in each in turn.
-COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "config", "cxx"]
+COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compress", "config", "cxx"]
 
 # lanes is not ConfigForge's (D-101): "lanes/..." and <lanes/...> are local
 # includes too. Its header is put into configforge.c under its prefix, and
