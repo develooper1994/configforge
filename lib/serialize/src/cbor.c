@@ -338,7 +338,7 @@ static cf_bool cbor_text_value(cbor_scan* s, const cbor_head* h, size_t start,
         /* Keep the negotiated storage limit and requirement. The private
            sink does not need an event or a successful temporary allocation
            for this value. Keys use the unmodified materializing path. */
-        if (n < sizeof local || (n < s->text_cap && cbor_has_text(s->out))) {
+        if (n < sizeof local || (n < s->text_cap && cfi_doc_sink_has_text(s->out))) {
             return CF_TRUE;
         }
         s->p = before;
