@@ -163,3 +163,17 @@ if(UNIX_HOST)
     "${err}"
     "hello a b")
 endif()
+
+# Standard output that takes nothing is exit 2.
+if(UNIX_HOST AND EXISTS "/dev/full")
+  foreach(arg --version --help)
+    execute_process(
+      COMMAND ${FRONT} ${arg}
+      OUTPUT_FILE "/dev/full"
+      RESULT_VARIABLE rc
+      ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "2" OR NOT err MATCHES "standard output")
+      message(FATAL_ERROR "configforge ${arg} > /dev/full: exit ${rc}\n${err}")
+    endif()
+  endforeach()
+endif()

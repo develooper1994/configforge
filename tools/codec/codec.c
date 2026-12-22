@@ -21,6 +21,7 @@
  * library is enough. C89.
  */
 
+#include "../stdout_done.h"
 #include "codec.h"
 
 #include <stdio.h>
@@ -81,7 +82,7 @@ static int usage(void) {
     return 2;
 }
 
-int main(int argc, char** argv) {
+static int codec_command(int argc, char** argv) {
     if (argc >= 2 &&
         (strcmp(argv[1], "formats") == 0 || strcmp(argv[1], "list") == 0)) {
         return codec_formats(argc - 2, argv + 2);
@@ -115,4 +116,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     return usage();
+}
+
+int main(int argc, char** argv) {
+    return tool_stdout_done("codec", codec_command(argc, argv));
 }

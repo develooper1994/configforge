@@ -14,6 +14,7 @@
  * so that no path and no option is ever run.
  */
 
+#include "../stdout_done.h"
 #include "front.h"
 
 #include "configforge/cf_platform.h"
@@ -76,11 +77,11 @@ int main(int argc, char** argv) {
     if (argc == 2 && (strcmp(argv[1], "help") == 0 || strcmp(argv[1], "--help") == 0 ||
                       strcmp(argv[1], "-h") == 0)) {
         help(stdout);
-        return 0;
+        return tool_stdout_done("configforge", 0);
     }
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("ConfigForge %s\n", CF_VERSION_STRING);
-        return 0;
+        return tool_stdout_done("configforge", 0);
     }
     if (!is_name(argv[1])) {
         fprintf(stderr, "configforge: '%s' is not a command name\n", argv[1]);
