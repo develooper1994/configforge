@@ -2303,20 +2303,20 @@
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
 `lib/serialize/src/window.c`
-- utf8_len 31-45
-- utf8_could_finish 50-68
-- window_place_of 71-84
-- window_check 89-119
-- cfi_window_open 125-141
-- cfi_window_utf8 143-145
-- window_make_room 152-179
-- cfi_window_peek 181-214
-- cfi_window_take 216-229
-- cfi_window_mark 231-233
-- cfi_window_rewind 235-249
-- cfi_window_failed 251-253
-- cfi_window_place 255-258
-- cfi_window_too_long 260-270
+- utf8_len 30-44
+- utf8_could_finish 49-67
+- window_place_of 70-83
+- window_check 88-118
+- cfi_window_open 124-140
+- cfi_window_utf8 142-144
+- window_make_room 151-178
+- cfi_window_peek 180-213
+- cfi_window_take 215-228
+- cfi_window_mark 230-232
+- cfi_window_rewind 234-248
+- cfi_window_failed 250-252
+- cfi_window_place 254-257
+- cfi_window_too_long 259-269
 `lib/serialize/src/xml.c`
 - struct xml_name 70-75
 - struct xml_slot 85-89
