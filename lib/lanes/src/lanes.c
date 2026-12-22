@@ -210,8 +210,9 @@ const lanes_ops* lanes_best(void) {
 #ifdef LANES_AVX2_EXPERIMENT
     const lanes_ops* vector = lanes_by_isa(LANES_ISA_AVX2);
 
-    if (vector != NULL)
+    if (vector != NULL) {
         return vector;
+    }
 #endif
     return w != NULL ? w : lanes_scalar();
 }
