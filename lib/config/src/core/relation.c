@@ -267,11 +267,12 @@ static cf_bool relation_at_least(const relation_view* w, const cf_rel* r,
     if ((a != NULL) && (b != NULL) && (a->value.type == b->value.type)) {
         if (a->value.type == CF_TYPE_INT) {
             ok = (a->value.u.i >= b->value.u.i) ? CF_TRUE : CF_FALSE;
-        } else if (a->value.type == CF_TYPE_REAL) {
-            /* a NaN is not at least anything */
-            ok = (a->value.u.r >= b->value.u.r) ? CF_TRUE : CF_FALSE;
         } else {
-            /* refused when it was added */
+#if CF_WITH_REAL
+            /* two reals, or it was refused when it was added; a NaN is not
+               at least anything */
+            ok = (a->value.u.r >= b->value.u.r) ? CF_TRUE : CF_FALSE;
+#endif
         }
     }
     if (ok == CF_FALSE) {
