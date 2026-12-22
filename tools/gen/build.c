@@ -598,6 +598,14 @@ int build_run(const build_args* a) {
     return rc;
 }
 
+static void build_done(build_args* a) {
+    int i;
+
+    for (i = 0; i < a->nsource; ++i) {
+        free(a->source[i].copy);
+    }
+}
+
 int gen_build(int argc, char** argv) {
     build_args a;
     int        rc = 2;
@@ -613,8 +621,6 @@ int gen_build(int argc, char** argv) {
     if (build_parse(&a, argc, argv)) {
         rc = build_run(&a);
     }
-    for (i = 0; i < a.nsource; ++i) {
-        free(a.source[i].copy);
-    }
+    build_done(&a);
     return rc;
 }
