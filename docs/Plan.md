@@ -532,7 +532,7 @@ of a card's CI.
 | 237 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
 | 238 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
 | 239 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | open |
-| 240 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | open |
+| 240 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
 | 241 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | waits: [L-31](plan/L-tools-2.md#l-31) |
 <!-- index end -->
 
