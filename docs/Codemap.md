@@ -362,28 +362,28 @@
 - cf_write_new_file 500-503
 - cfi_emit_keyspace 508-527
 `lib/config/src/bridge/expr.c`
-- enum expr_kind 35-43
-- struct expr_state 45-57
-- kind_name 59-61
-- fail 64-68
-- fail_pair 70-75
-- skip_space 77-82
-- count_op 85-94
-- is_digit 96-98
-- magnitude 106-108
-- int_add 110-116
-- int_sub 118-124
-- int_signed 127-140
-- int_mul 142-154
-- real_finite 159-161
-- as_real 163-165
-- apply 172-251
-- parse_number 261-322
-- parse_text 325-360
-- parse_unary 362-417
-- parse_product 419-443
-- parse_sum 445-469
-- cfi_expr_eval 478-533
+- enum expr_kind 36-44
+- struct expr_state 46-58
+- kind_name 60-62
+- fail 65-69
+- fail_pair 71-76
+- skip_space 78-83
+- count_op 86-95
+- is_digit 97-99
+- magnitude 107-109
+- int_add 111-117
+- int_sub 119-125
+- int_signed 128-141
+- int_mul 143-155
+- real_finite 160-162
+- as_real 164-166
+- apply 173-252
+- parse_number 262-323
+- parse_text 326-361
+- parse_unary 363-418
+- parse_product 420-444
+- parse_sum 446-470
+- cfi_expr_eval 479-534
 `lib/config/src/bridge/file.c`
 - struct file_state 43-61
 - cf_file_read_stable 67-92
@@ -436,84 +436,84 @@
 - cf_source_file_error 1180-1184
 - cf_source_file_encoding 1186-1190
 `lib/config/src/bridge/flatten.c`
-- fl_fit 36-66
-- fl_name_valid 70-80
-- fl_room 82-84
-- fl_can_push 86-100
-- fl_push 102-134
-- fl_enter_member 139-179
-- fl_begin_table 181-202
-- fl_begin_array 204-223
-- fl_charge 227-238
-- fl_split 244-309
-- fl_scalar_with 311-376
-- fl_scalar 378-381
-- fl_number 383-394
-- fl_close 396-438
-- fl_end 440-442
-- fl_reserve_text 444-468
-- fl_reserve_work 472-474
-- cf_flatten_init 476-499
-- cf_flatten_sink 501-503
-- cf_flatten_lists 505-509
-- cf_decode_budget 511-516
-- cf_flatten_budget 518-523
-- struct cfi_toml_observer 530-548
-- order_table 551-559
-- order_array 561-569
-- order_position 571-585
-- order_record 588-609
-- order_direct 613-631
-- order_scalar 634-643
-- order_number 645-654
-- order_end 656-676
-- order_text 678-681
-- order_work 683-686
-- order_decode_toml 690-701
-- order_decode_leaf 706-710
-- flatten_ordered 715-756
-- enum fl_toml_route 758-763
-- flatten_toml_route 765-790
-- cfi_flatten_read 793-825
-- flatten_decode_as 830-850
-- flatten_decode_to 852-898
-- cf_flatten_decode 900-903
-- struct fl_empty_table 907-911
-- struct fl_override 913-921
-- fl_override_child 923-937
-- fl_override_table 939-942
-- fl_override_array 944-947
-- fl_override_scalar 949-955
-- fl_override_number 957-969
-- fl_override_text 971-973
-- fl_override_work 975-977
-- fl_override_end 979-1010
-- override_check_tables 1012-1035
-- cfi_flatten_decode_overrides 1037-1075
-- all_digits 1115-1126
-- seg_len 1129-1136
-- count_value 1143-1157
-- index_value 1163-1178
-- group_is_array 1207-1261
-- struct emit_ctx 1263-1267
-- included 1269-1277
-- override_array 1282-1298
-- emit_is_array 1300-1304
-- emit_textual 1306-1312
-- any_included 1317-1326
-- run_end 1330-1345
-- fl_key_fail 1357-1365
-- emit_refused 1369-1387
-- too_deep 1389-1392
-- emit_group 1406-1443
-- emit_table 1445-1518
-- emit_array 1523-1577
-- cf_doc_emit 1579-1581
-- doc_emit_where 1583-1604
-- cf_doc_emit_where 1606-1609
-- cfi_doc_emit_overrides 1612-1615
-- cf_doc_emit 1620-1622
-- cf_doc_emit_where 1624-1632
+- fl_fit 37-67
+- fl_name_valid 71-81
+- fl_room 83-85
+- fl_can_push 87-101
+- fl_push 103-135
+- fl_enter_member 140-180
+- fl_begin_table 182-203
+- fl_begin_array 205-224
+- fl_charge 228-239
+- fl_split 245-310
+- fl_scalar_with 312-377
+- fl_scalar 379-382
+- fl_number 384-395
+- fl_close 397-439
+- fl_end 441-443
+- fl_reserve_text 445-469
+- fl_reserve_work 473-475
+- cf_flatten_init 477-500
+- cf_flatten_sink 502-504
+- cf_flatten_lists 506-510
+- cf_decode_budget 512-517
+- cf_flatten_budget 519-524
+- struct cfi_toml_observer 531-549
+- order_table 552-560
+- order_array 562-570
+- order_position 572-586
+- order_record 589-610
+- order_direct 614-632
+- order_scalar 635-644
+- order_number 646-655
+- order_end 657-677
+- order_text 679-682
+- order_work 684-687
+- order_decode_toml 691-702
+- order_decode_leaf 707-711
+- flatten_ordered 716-757
+- enum fl_toml_route 759-764
+- flatten_toml_route 766-791
+- cfi_flatten_read 794-826
+- flatten_decode_as 831-851
+- flatten_decode_to 853-899
+- cf_flatten_decode 901-904
+- struct fl_empty_table 908-912
+- struct fl_override 914-922
+- fl_override_child 924-938
+- fl_override_table 940-943
+- fl_override_array 945-948
+- fl_override_scalar 950-956
+- fl_override_number 958-970
+- fl_override_text 972-974
+- fl_override_work 976-978
+- fl_override_end 980-1011
+- override_check_tables 1013-1036
+- cfi_flatten_decode_overrides 1038-1076
+- all_digits 1116-1127
+- seg_len 1130-1137
+- count_value 1144-1158
+- index_value 1164-1179
+- group_is_array 1208-1262
+- struct emit_ctx 1264-1268
+- included 1270-1278
+- override_array 1283-1299
+- emit_is_array 1301-1305
+- emit_textual 1307-1313
+- any_included 1318-1327
+- run_end 1331-1346
+- fl_key_fail 1358-1366
+- emit_refused 1370-1388
+- too_deep 1390-1393
+- emit_group 1407-1444
+- emit_table 1446-1519
+- emit_array 1524-1578
+- cf_doc_emit 1580-1582
+- doc_emit_where 1584-1605
+- cf_doc_emit_where 1607-1610
+- cfi_doc_emit_overrides 1613-1616
+- cf_doc_emit 1621-1623
+- cf_doc_emit_where 1625-1633
 `lib/config/src/bridge/format_choice.h`
 - cfi_bridge_format 7-12
 - cfi_bridge_codec 16-23
@@ -2017,49 +2017,49 @@
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 44-59
-- struct cbor_head 64-71
-- cbor_left 77-79
-- cbor_at 81-83
-- cbor_fail 86-91
-- cbor_kind 94-114
-- cbor_head_read 118-175
-- cbor_place 178-194
-- cbor_refused 197-205
-- cbor_emit 207-216
-- cbor_definite 220-236
-- cbor_chunks 242-273
-- cbor_string 278-330
-- cbor_text_value 332-361
-- cbor_float 367-399
-- cbor_enter 407-416
-- cbor_close 418-427
-- cbor_key 431-451
-- cbor_map 453-509
-- cbor_array 511-549
-- cbor_value 552-610
-- cbor_item 616-688
-- cbor_decode_with 691-754
-- cbor_decode_in 757-764
-- cbor_decode 766-768
-- cfi_cbor_projection_pilot 771-775
-- cfi_cbor_decode_insitu 779-785
-- cfi_cbor_decode_writeback 790-793
+- struct cbor_scan 43-58
+- struct cbor_head 63-70
+- cbor_left 76-78
+- cbor_at 80-82
+- cbor_fail 85-90
+- cbor_kind 93-113
+- cbor_head_read 117-174
+- cbor_place 177-193
+- cbor_refused 196-204
+- cbor_emit 206-215
+- cbor_definite 219-235
+- cbor_chunks 241-272
+- cbor_string 277-329
+- cbor_text_value 331-360
+- cbor_float 366-398
+- cbor_enter 406-415
+- cbor_close 417-426
+- cbor_key 430-450
+- cbor_map 452-508
+- cbor_array 510-548
+- cbor_value 551-609
+- cbor_item 615-687
+- cbor_decode_with 690-753
+- cbor_decode_in 756-763
+- cbor_decode 765-767
+- cfi_cbor_projection_pilot 770-774
+- cfi_cbor_decode_insitu 778-784
+- cfi_cbor_decode_writeback 789-792
 `lib/serialize/src/cbor_emit.c`
-- cbor_put 32-41
-- cbor_put_head 45-59
-- cbor_put_text 62-78
-- cbor_put_int 80-86
-- typedef cbor_float_is_32 91
-- cbor_half 96-123
-- cbor_put_real 127-157
-- cbor_put_byte 161-163
-- cbor_enc_open 168-178
-- cbor_enc_table 180-182
-- cbor_enc_array 184-186
-- cbor_enc_scalar 188-224
-- cbor_enc_end 226-235
-- cfi_cbor_encoder 237-254
+- cbor_put 33-42
+- cbor_put_head 46-60
+- cbor_put_text 63-79
+- cbor_put_int 81-87
+- typedef cbor_float_is_32 92
+- cbor_half 97-124
+- cbor_put_real 128-158
+- cbor_put_byte 162-164
+- cbor_enc_open 169-179
+- cbor_enc_table 181-183
+- cbor_enc_array 185-187
+- cbor_enc_scalar 189-225
+- cbor_enc_end 227-236
+- cfi_cbor_encoder 238-255
 `lib/serialize/src/cbor_internal.h`
 - struct cbor_enc 15-19
 - typedef cbor_enc_fits 22
@@ -2183,21 +2183,21 @@
 - ini_names_seen 303-311
 - ini_decode 313-549
 `lib/serialize/src/ini_emit.c`
-- ini_blank 32-34
-- ini_name_bytes 38-51
-- ini_key_ok 55-70
-- ini_segment_ok 73-75
-- ini_enc_push 77-93
-- ini_compact 95-97
-- ini_enc_header 101-114
-- ini_enc_table 119-125
-- ini_enc_array 130-144
-- ini_text_form 154-171
-- ini_text_form_long 174-200
-- ini_name_eq 204-232
-- ini_enc_scalar 234-285
-- ini_enc_end 287-299
-- cfi_ini_encoder 301-318
+- ini_blank 33-35
+- ini_name_bytes 39-52
+- ini_key_ok 56-71
+- ini_segment_ok 74-76
+- ini_enc_push 78-94
+- ini_compact 96-98
+- ini_enc_header 102-115
+- ini_enc_table 120-126
+- ini_enc_array 131-145
+- ini_text_form 155-172
+- ini_text_form_long 175-201
+- ini_name_eq 205-233
+- ini_enc_scalar 235-286
+- ini_enc_end 288-300
+- cfi_ini_encoder 302-319
 `lib/serialize/src/ini_internal.h`
 - struct ini_enc 21-35
 - typedef ini_enc_fits 38
@@ -2232,57 +2232,57 @@
 - json5_decode 938-945
 - cfi_json_decode_insitu 948-959
 `lib/serialize/src/json_emit.c`
-- js_indent 26-35
-- js_sep 37-45
-- js_name 47-52
-- js_enc_open 54-74
-- js_enc_table 76-86
-- js_enc_array 88-90
-- js5_native_number 93-102
-- js_enc_scalar 104-142
-- js_enc_end 144-163
-- cfi_json_encoder 165-182
+- js_indent 27-36
+- js_sep 38-46
+- js_name 48-53
+- js_enc_open 55-75
+- js_enc_table 77-87
+- js_enc_array 89-91
+- js5_native_number 94-103
+- js_enc_scalar 105-143
+- js_enc_end 145-164
+- cfi_json_encoder 166-183
 `lib/serialize/src/json_internal.h`
 - struct js_enc 17-26
 - typedef js_enc_fits 29
 `lib/serialize/src/msgpack.c`
-- struct mp_scan 40-50
-- mp_left 52-54
-- mp_at 56-58
-- mp_fail 61-66
-- mp_kind 70-102
-- mp_arg 106-120
-- mp_fits 124-134
-- mp_place 136-152
-- mp_refused 155-163
-- mp_emit 165-174
-- mp_str_bytes 178-190
-- mp_str_len 194-212
-- mp_float 216-246
-- mp_enter 252-261
-- mp_close 263-272
-- mp_key 276-297
-- mp_map 299-336
-- mp_array 338-358
-- mp_ext 362-381
-- mp_item 383-498
-- mp_decode_with 500-544
-- mp_decode 546-548
-- cfi_msgpack_decode_writeback 551-554
+- struct mp_scan 39-49
+- mp_left 51-53
+- mp_at 55-57
+- mp_fail 60-65
+- mp_kind 69-101
+- mp_arg 105-119
+- mp_fits 123-133
+- mp_place 135-151
+- mp_refused 154-162
+- mp_emit 164-173
+- mp_str_bytes 177-189
+- mp_str_len 193-211
+- mp_float 215-245
+- mp_enter 251-260
+- mp_close 262-271
+- mp_key 275-296
+- mp_map 298-335
+- mp_array 337-357
+- mp_ext 361-380
+- mp_item 382-497
+- mp_decode_with 499-543
+- mp_decode 545-547
+- cfi_msgpack_decode_writeback 550-553
 `lib/serialize/src/msgpack_emit.c`
-- mp_put 25-34
-- mp_put_str_head 37-50
-- mp_put_text 53-72
-- mp_put_int 75-105
-- typedef mp_float_is_32 109
-- mp_put_real 113-138
-- mp_enc_member 143-151
-- mp_enc_open 155-176
-- mp_enc_table 178-180
-- mp_enc_array 182-184
-- mp_enc_scalar 186-224
-- mp_enc_end 228-249
-- cfi_msgpack_encoder 251-268
+- mp_put 26-35
+- mp_put_str_head 38-51
+- mp_put_text 54-73
+- mp_put_int 76-106
+- typedef mp_float_is_32 110
+- mp_put_real 114-139
+- mp_enc_member 144-152
+- mp_enc_open 156-177
+- mp_enc_table 179-181
+- mp_enc_array 183-185
+- mp_enc_scalar 187-225
+- mp_enc_end 229-250
+- cfi_msgpack_encoder 252-269
 `lib/serialize/src/msgpack_internal.h`
 - struct mp_open 18-21
 - struct mp_enc 23-28
@@ -2418,19 +2418,19 @@
 - cfi_toml_decode_include 2233-2245
 - toml_decode 2247-2249
 `lib/serialize/src/toml_emit.c`
-- toml_quote 47-62
-- toml_name_ok 66-68
-- toml_name 71-82
-- toml_enc_dotted 87-97
-- toml_compact 99-101
-- toml_key_fits 106-118
-- toml_enc_lead 123-157
-- toml_enc_open_inline 159-174
-- toml_enc_table 176-204
-- toml_enc_array 206-208
-- toml_enc_scalar 210-269
-- toml_enc_end 271-292
-- cfi_toml_encoder 294-309
+- toml_quote 48-63
+- toml_name_ok 67-69
+- toml_name 72-83
+- toml_enc_dotted 88-98
+- toml_compact 100-102
+- toml_key_fits 107-119
+- toml_enc_lead 124-158
+- toml_enc_open_inline 160-175
+- toml_enc_table 177-205
+- toml_enc_array 207-209
+- toml_enc_scalar 211-270
+- toml_enc_end 272-293
+- cfi_toml_encoder 295-310
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 17-30
 - typedef toml_enc_fits 33
@@ -2534,19 +2534,19 @@
 - yaml_b_work 1422-1425
 - yaml_decode 1427-1439
 `lib/serialize/src/yaml_emit.c`
-- yaml_quote 39-66
-- yaml_reserved 70-81
-- yaml_key 83-100
-- yaml_compact 102-104
-- yaml_lead_flow 110-121
-- yaml_lead 126-146
-- yaml_enc_open 148-162
-- yaml_enc_table 164-166
-- yaml_enc_array 168-170
-- yaml_write_plain 175-195
-- yaml_enc_scalar 197-250
-- yaml_enc_end 252-272
-- cfi_yaml_encoder 274-289
+- yaml_quote 40-67
+- yaml_reserved 71-82
+- yaml_key 84-101
+- yaml_compact 103-105
+- yaml_lead_flow 111-122
+- yaml_lead 127-147
+- yaml_enc_open 149-163
+- yaml_enc_table 165-167
+- yaml_enc_array 169-171
+- yaml_write_plain 176-196
+- yaml_enc_scalar 198-251
+- yaml_enc_end 253-273
+- cfi_yaml_encoder 275-290
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 15-21
 - typedef yaml_enc_fits 24
