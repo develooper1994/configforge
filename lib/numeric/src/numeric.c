@@ -745,14 +745,14 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg, int lost) {
 /* Where the digit count and the power of ten stop counting. Each moves
    by one a digit, and text of more than 2^31 digits would overflow an
    int. Past these the answer is already decided: a digit count beyond
-   CF_PARSE_DIGITS and 19 is read only as "more than both", and a power
-   of ten beyond ten million stays beyond the 309 and -400 the range
-   checks test even after the exponent part, which is read to no more
-   than 999999, moves it, so it is refused as it was. A count that
-   stops changes no comparison made of it, and every result is as
-   before. */
+   CF_PARSE_DIGITS and 19 is read only as "more than both". The power of
+   ten and the exponent part each stop at a thousand million, so that
+   their sum fits an int: a long run of zeros and an exponent as large
+   undo each other (0.00..01e1000001), and either one cut short before
+   that is another number. Only text of a thousand million digits meets
+   the bound. */
 #define NUMERIC_NDIG_CLAMP (CF_PARSE_DIGITS + 20)
-#define NUMERIC_EXP10_CLAMP 10000000
+#define NUMERIC_EXP10_CLAMP 1000000000
 
 cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
     cf_big digits;
@@ -846,7 +846,7 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
             ++i;
         }
         while (i < len && cf_is_digit((unsigned char)s[i])) {
-            if (exppart < 100000L) {
+            if (exppart < NUMERIC_EXP10_CLAMP / 10) {
                 exppart = exppart * 10 + (long)(s[i] - '0');
             }
             ++edig;

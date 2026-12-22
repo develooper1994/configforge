@@ -1334,7 +1334,8 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     {
         double d;
         if (!cf_text_to_f64(buf, n, &d, NULL)) {
-            return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
+            return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
+                             "the number is out of a real's range");
         }
         cf_value_real(v, d);
         return CF_TRUE;

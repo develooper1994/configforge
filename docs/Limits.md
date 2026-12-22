@@ -276,6 +276,9 @@ fuzzing and their tests, and none is claimed as proven: see
 qualified tool has run, and never "certified" to ISO 26262, IEC 61508 or
 any process standard without an assessor: see
 [What may be said, and when](Compliance.md#what-may-be-said-and-when).
+What broke other readers is tested here row by row, 81 of them, in
+[Known weaknesses](compliance/known-weaknesses.md); a weakness nobody has
+reported yet is not in that table.
 
 ## Not offered
 

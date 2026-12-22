@@ -338,8 +338,8 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
     {
         double d;
         if (!cf_text_to_f64(start, len, &d, NULL)) {
-            return js_fail(s, start, CF_REASON_NUMBER,
-                           "malformed number: out of range");
+            return js_fail(s, start, CF_REASON_NUMBER_RANGE,
+                           "the number is out of a real's range");
         }
         cf_value_real(v, d);
         return CF_TRUE;
