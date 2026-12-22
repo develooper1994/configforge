@@ -163,8 +163,9 @@
 - #define CF_IMAGE_MAGIC_2 38
 - #define CF_IMAGE_MAGIC_3 39
 - #define CF_IMAGE_MAJOR 43
-- #define CF_IMAGE_MINOR 44
-- struct cf_image 79-101
+- #define CF_IMAGE_MINOR 46
+- struct cf_image_options 76-81
+- struct cf_image 103-125
 `lib/config/include/configforge/cf_image_share.h`
 - #define CONFIGFORGE_CF_IMAGE_SHARE_H 30
 - struct cf_image_share 44-50
@@ -202,7 +203,7 @@
 - #define CF_KS_CONV_SKIP 405
 - #define CF_KS_CONV_FAIL 406
 - typedef cf_ks_convert_fn 407
-- struct cfi_sha256 571-576
+- struct cfi_sha256 574-579
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -524,40 +525,51 @@
 - get_u16 60-62
 - put_u16 64-67
 - align8 69-72
-- struct img_plan 78-87
-- img_holds 91-99
-- plan_strings 106-137
-- plan 139-163
-- struct img_w 165-171
-- w_at 173-182
-- w_u32 184-188
-- w_u64 190-194
-- w_text 198-206
-- cf_image_write 208-368
-- bad 374-376
-- region_fits 379-381
-- records_fit 388-393
-- cf_image_open 395-509
-- cf_image_count 511-513
-- read_value 515-549
-- cf_image_at 551-584
-- cf_image_get 586-613
-- image_origin 622-659
-- cf_image_load 661-681
-- cf_image_write 687-696
-- cf_image_open 698-706
-- cf_image_count 708-711
-- cf_image_at 713-721
-- cf_image_get 723-729
-- cf_image_load 731-737
-- struct image_state 745-751
-- image_load_src 753-778
-- image_destroy 780-782
-- cf_source_image_state_size 787-789
-- image_source_init 791-805
-- cf_source_image_mem 807-818
-- cf_source_image_file 820-827
-- cf_source_image_error 829-837
+- struct img_plan 78-88
+- img_holds 92-100
+- plan_strings 107-138
+- plan 140-164
+- struct img_w 166-172
+- w_at 174-183
+- w_u32 185-189
+- w_u64 191-195
+- w_text 199-207
+- cf_image_options_init 209-214
+- cf_image_write 216-223
+- cf_image_write_with 225-400
+- bad 406-408
+- region_fits 411-413
+- records_fit 420-425
+- cf_image_open 427-546
+- cf_image_manifest 548-557
+- cf_image_count 559-561
+- read_value 563-597
+- cf_image_at 599-632
+- cf_image_get 634-661
+- image_chain 666-685
+- image_candidate 687-689
+- image_origin 698-716
+- image_unset 720-733
+- cf_image_verify 735-765
+- cf_image_load 767-793
+- cf_image_write 799-808
+- cf_image_options_init 810-815
+- cf_image_write_with 817-821
+- cf_image_verify 823-825
+- cf_image_manifest 827-832
+- cf_image_open 834-842
+- cf_image_count 844-847
+- cf_image_at 849-857
+- cf_image_get 859-865
+- cf_image_load 867-873
+- struct image_state 881-887
+- image_load_src 889-914
+- image_destroy 916-918
+- cf_source_image_state_size 923-925
+- image_source_init 927-941
+- cf_source_image_mem 943-954
+- cf_source_image_file 956-963
+- cf_source_image_error 965-973
 `lib/config/src/bridge/image_share.c`
 - cf_image_share_create 22-65
 - cf_image_share_map 67-89
@@ -1008,9 +1020,10 @@
 - cf_siphash24 1405-1439
 - ks_hex_digits 1443-1451
 - cf_ks_secret_digest_text 1453-1474
-- ks_digest 1476-1509
-- cf_ks_digest 1511-1513
-- cfi_ks_digest_except 1515-1517
+- cfi_ks_digest_add 1476-1492
+- ks_digest 1498-1510
+- cf_ks_digest 1512-1514
+- cfi_ks_digest_except 1516-1518
 `lib/config/src/core/live.c`
 - struct cf_live 22-85
 - live_lock 95-99
@@ -3089,22 +3102,26 @@
 `tools/gen/build.c`
 - struct build_rank 32-35
 - struct build_source 48-51
-- struct build_args 53-67
-- build_usage 69-76
-- build_rank_of 79-94
-- build_take_source 97-127
-- build_take_runtime 129-147
-- build_take 150-192
-- build_target_known 195-215
-- build_parse 217-251
-- build_open 259-276
-- build_has_value 278-290
-- build_check_open 296-332
-- build_check_secrets 336-372
-- build_render 379-408
-- build_write 410-441
-- build_create 445-480
-- gen_build 482-513
+- struct build_args 53-69
+- build_usage 71-80
+- build_rank_of 83-98
+- build_take_source 101-131
+- build_take_runtime 133-151
+- build_take 154-198
+- build_target_known 201-221
+- build_parse 223-260
+- build_open 268-285
+- build_has_value 287-299
+- build_check_open 305-340
+- build_check_secrets 344-380
+- build_render 387-420
+- build_make 424-443
+- build_to_stdout 445-447
+- build_manifest 450-470
+- build_put 472-490
+- build_write 495-520
+- build_create 524-559
+- gen_build 561-601
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29
@@ -3236,7 +3253,9 @@
 - gen_command 57-82
 - main 84-86
 `tools/gen/gen.h`
-- typedef gen_lang 48
+- struct gen_input 50-53
+- struct gen_manifest 55-64
+- typedef gen_lang 77
 `tools/gen/helpfiles.c`
 `tools/gen/hover.c`
 - hover_usage 33-38
@@ -3254,6 +3273,13 @@
 - hv_compose 318-333
 - hv_write 337-364
 - gen_hover 366-451
+`tools/gen/manifest.c`
+- mf_hex 13-22
+- mf_file 25-45
+- mf_text 47-54
+- mf_keys 58-75
+- mf_write 79-109
+- gen_manifest_make 111-150
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39

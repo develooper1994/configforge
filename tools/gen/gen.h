@@ -39,6 +39,35 @@ cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
    `build`. */
 int gen_build(int argc, char** argv);
 
+/* What a manifest says of a build (manifest.c, D-210). `state` has one byte
+   for each definition, or is NULL when no run was named. */
+enum {
+    GEN_KEY_PLAIN = 0,
+    GEN_KEY_OPEN,  /* no value, and the program's run may give one */
+    GEN_KEY_SEALED /* a value, and nothing of the run may change it */
+};
+
+typedef struct gen_input {
+    const char* path;
+    const char* rank;
+} gen_input;
+
+typedef struct gen_manifest {
+    const char*          profile;
+    const char*          schema;
+    const gen_input*     input;
+    size_t               ninput;
+    const cf_defset*     defs;
+    const unsigned char* state;
+    const char*          target;
+    const char*          out;
+} gen_manifest;
+
+/* The manifest of a build whose output is the `size` bytes at `output`: `*n`
+   bytes the caller frees, or NULL with the reason on stderr. */
+char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
+                        size_t* n);
+
 /* The contract as code (contract.c), in the language `--lang` names, C
    by default. argv is the program's own: argv[0], then --schema, --lang,
    --name, --out. */

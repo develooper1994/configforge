@@ -177,6 +177,7 @@ cf_image_count
 cf_image_get
 cf_image_load
 cf_image_open
+cf_image_options_init
 cf_image_share_close
 cf_image_share_create
 cf_image_share_map

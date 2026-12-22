@@ -84,6 +84,7 @@ typedef struct img_plan {
     size_t string_off;
     size_t string_len;
     size_t total;
+    size_t manifest_off;
 } img_plan;
 
 /* Whether the image that `flags` asks for holds `e`: with the chains, also a
@@ -205,17 +206,44 @@ static cf_u32 w_text(img_w* w, const char* p, size_t n) {
     return (cf_u32)off;
 }
 
+void cf_image_options_init(cf_image_options* o) {
+    if (o != NULL) {
+        memset(o, 0, sizeof *o);
+        o->size = sizeof *o;
+    }
+}
+
 size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned flags,
                       char* buf, size_t cap) {
+    cf_image_options o;
+
+    cf_image_options_init(&o);
+    o.flags = flags;
+    return cf_image_write_with(ks, sv, &o, buf, cap);
+}
+
+size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view* sv,
+                           const cf_image_options* o, char* buf, size_t cap) {
     img_plan p;
     img_w    w;
     size_t   i, ki = 0, ci = 0;
+    size_t   manifest_len = 0;
+    unsigned flags        = 0;
 
     (void)sv;
-    if (ks == NULL) {
+    if (o != NULL) {
+        if (o->size < sizeof *o) {
+            return 0;
+        }
+        flags        = o->flags;
+        manifest_len = (o->manifest != NULL) ? o->manifest_len : 0;
+    }
+    if (ks == NULL || (manifest_len != 0 && (flags & CF_IMAGE_V1) != 0)) {
         return 0;
     }
     plan(ks, flags, &p);
+    p.manifest_off = p.total;
+    p.total += manifest_len;
 
     w.buf     = buf;
     w.cap     = (buf != NULL) ? cap : 0;
@@ -233,10 +261,7 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
         char t[2];
         put_u16(t, ((flags & CF_IMAGE_V1) != 0) ? 1u : (cf_u32)CF_IMAGE_MAJOR);
         w_at(&w, 4, t, 2);
-        put_u16(t, (cf_u32)CF_IMAGE_MINOR);
-        if ((flags & CF_IMAGE_V1) != 0) {
-            put_u16(t, 0u); /* major 1 had minor 0 */
-        }
+        put_u16(t, (manifest_len != 0) ? (cf_u32)CF_IMAGE_MINOR : 0u);
         w_at(&w, 6, t, 2);
     }
     w_u32(&w, 8, (cf_u32)(flags & ~(unsigned)(CF_IMAGE_V1 | CF_IMAGE_CONFIGURED)));
@@ -268,7 +293,11 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
             put_u16(z + 70 - 52, (cf_u32)CF_MAX_DEPTH);
             /* At most 31 bytes of the id and a NUL; the padding is zero. */
             memcpy(z + 72 - 52, id, (il > 31u) ? 31u : il);
-            /* 104-111 (the manifest, Y-33) and 112-127 stay zero. */
+            if (manifest_len != 0) {
+                put_u32(z + 104 - 52, (cf_u32)p.manifest_off);
+                put_u32(z + 108 - 52, (cf_u32)manifest_len);
+            }
+            /* 112-127 stay zero. */
             w_at(&w, 52, z, sizeof z);
         }
     }
@@ -364,6 +393,9 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
         memset(z, 0, sizeof z);
         w_at(&w, p.total - 1, z, 1);
     }
+    if (manifest_len != 0) {
+        w_at(&w, p.manifest_off, o->manifest, manifest_len);
+    }
     return w.len;
 }
 
@@ -448,6 +480,9 @@ cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err) {
         if (i == 104) {
             return bad(err, "image build id is not terminated");
         }
+        if (get_u32(buf + 108) != 0 && get_u32(buf + 104) < (cf_u32)HDR_V2) {
+            return bad(err, "image offsets fall inside its header");
+        }
     }
 
     total      = get_u32(buf + 48);
@@ -477,7 +512,9 @@ cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err) {
         if (!records_fit(get_u32(buf + 16), count, IDX_SIZE, limit) ||
             !records_fit(get_u32(buf + 20), count, VAL_SIZE, limit) ||
             !region_fits(string_off, string_len, limit) ||
-            !records_fit(chain_off, chain_count, CHAIN_SIZE, limit)) {
+            !records_fit(chain_off, chain_count, CHAIN_SIZE, limit) ||
+            (major >= 2u &&
+             !region_fits(get_u32(buf + 104), get_u32(buf + 108), limit))) {
             return bad(err, "image offsets fall outside the image");
         }
         if (get_u32(buf + 16) < hdr || get_u32(buf + 20) < hdr || string_off < hdr ||
@@ -505,6 +542,17 @@ cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err) {
         img->max_depth   = (cf_u16)get_u16(buf + 70);
         img->build_id    = buf + 72;
     }
+    return CF_TRUE;
+}
+
+cf_bool cf_image_manifest(const cf_image* img, const char** json, size_t* n) {
+    /* Bytes 104-111 are major 2's; cf_image_open held them to the image. */
+    if (img == NULL || img->build_id == NULL || json == NULL || n == NULL ||
+        get_u32(img->base + 108) == 0) {
+        return CF_FALSE;
+    }
+    *json = img->base + get_u32(img->base + 104);
+    *n    = (size_t)get_u32(img->base + 108);
     return CF_TRUE;
 }
 
@@ -612,6 +660,34 @@ cf_bool cf_image_get(const cf_image* img, const char* key, size_t klen, cf_value
     return CF_FALSE;
 }
 
+/* The candidates of the i-th key, [*first, *end): CF_FALSE when it has none,
+   or claims some outside the image's. A key's candidates run to where the
+   next key's begin. */
+static cf_bool image_chain(const cf_image* img, size_t i, size_t* first, size_t* end) {
+    size_t count = get_u32(img->base + 36);
+    size_t from  = get_u32(img->index + i * IDX_SIZE + 12);
+    size_t to    = count;
+    size_t j;
+
+    if (from >= count) {
+        return CF_FALSE; /* 0xFFFFFFFF, for none, as well */
+    }
+    for (j = i + 1; j < img->count; ++j) {
+        cf_u32 f = get_u32(img->index + j * IDX_SIZE + 12);
+        if (f != 0xFFFFFFFFu) {
+            to = f;
+            break;
+        }
+    }
+    *first = from;
+    *end   = to;
+    return (to <= count && to >= from) ? CF_TRUE : CF_FALSE;
+}
+
+static const char* image_candidate(const cf_image* img, size_t k) {
+    return img->base + get_u32(img->base + 32) + k * CHAIN_SIZE;
+}
+
 /* Where a value was set before it was baked: the location of the
    winning candidate in the chain, when the image carries one. Without
    this the chain travelled and nothing read it - every value said
@@ -620,32 +696,13 @@ cf_bool cf_image_get(const cf_image* img, const char* key, size_t klen, cf_value
    is in the image, which outlives the configuration as its text values
    do, and every number on the way to it is checked like every other. */
 static const char* image_origin(const cf_image* img, size_t i) {
-    cf_u32 chain_off   = get_u32(img->base + 32);
-    cf_u32 chain_count = get_u32(img->base + 36);
-    cf_u32 first, end;
-    size_t j, k;
+    size_t first, end, k;
 
-    if (chain_count == 0) {
-        return "image";
-    }
-    first = get_u32(img->index + i * IDX_SIZE + 12);
-    if (first == 0xFFFFFFFFu || first >= chain_count) {
-        return "image";
-    }
-    /* A key's candidates run to where the next key's begin. */
-    end = chain_count;
-    for (j = i + 1; j < img->count; ++j) {
-        cf_u32 f = get_u32(img->index + j * IDX_SIZE + 12);
-        if (f != 0xFFFFFFFFu) {
-            end = f;
-            break;
-        }
-    }
-    if (end > chain_count || end < first) {
+    if (!image_chain(img, i, &first, &end)) {
         return "image";
     }
     for (k = first; k < end; ++k) {
-        const char* rec = img->base + chain_off + k * CHAIN_SIZE;
+        const char* rec = image_candidate(img, k);
         if (get_u32(rec + 4) == (cf_u32)CF_OUT_SELECTED) {
             cf_u32 at = get_u32(rec + 20);
             if (at != 0 && (size_t)at < img->size &&
@@ -658,11 +715,30 @@ static const char* image_origin(const cf_image* img, size_t i) {
     return "image";
 }
 
-cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* err) {
-    size_t i;
+/* Whether the i-th key is here for its candidates only: none of them was
+   selected, so it has no value, which its record writes as a null. */
+static cf_bool image_unset(const cf_image* img, size_t i) {
+    size_t first, end, k;
 
-    if (img == NULL || ks == NULL) {
-        return bad(err, "nothing to load");
+    if (img->values[i * VAL_SIZE] != (char)CF_TYPE_NULL ||
+        !image_chain(img, i, &first, &end)) {
+        return CF_FALSE;
+    }
+    for (k = first; k < end; ++k) {
+        if (get_u32(image_candidate(img, k) + 4) == (cf_u32)CF_OUT_SELECTED) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+cf_bool cf_image_verify(const cf_image* img, cf_error* err) {
+    cf_u64  h     = cf_ks_digest(NULL);
+    cf_bool reals = CF_FALSE;
+    size_t  i;
+
+    if (img == NULL || img->base == NULL) {
+        return bad(err, "no image to verify");
     }
     for (i = 0; i < img->count; ++i) {
         const char* key;
@@ -671,6 +747,42 @@ cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* 
 
         if (!cf_image_at(img, i, &key, &klen, &v)) {
             return bad(err, "image entry is malformed");
+        }
+        if (v.type == CF_TYPE_REAL) {
+            reals = CF_TRUE;
+        }
+        if (!image_unset(img, i)) {
+            h = cfi_ks_digest_add(h, key, klen, &v);
+        }
+    }
+    /* The digest takes a real as text, and which digits are the shortest is
+       the build's: another build's digest over one says nothing. */
+    if (h == img->digest || (reals && (img->build_id == NULL ||
+                                       strcmp(img->build_id, cf_build_id()) != 0))) {
+        return CF_TRUE;
+    }
+    return bad(err, "image digest does not match: its bytes changed after it was made");
+}
+
+cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* err) {
+    size_t i;
+
+    if (img == NULL || ks == NULL) {
+        return bad(err, "nothing to load");
+    }
+    if (!cf_image_verify(img, err)) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < img->count; ++i) {
+        const char* key;
+        size_t      klen;
+        cf_value    v;
+
+        if (!cf_image_at(img, i, &key, &klen, &v)) {
+            return bad(err, "image entry is malformed");
+        }
+        if (image_unset(img, i)) {
+            continue;
         }
         if (!cf_ks_add_resolved(ks, key, klen, rank, &v, image_origin(img, i))) {
             return cf_error_set(err, CF_E_MEMORY, key, "image", "no room for '%S'", key,
@@ -693,6 +805,30 @@ size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned 
         buf[0] = '\0';
     }
     return 0;
+}
+
+void cf_image_options_init(cf_image_options* o) {
+    if (o != NULL) {
+        memset(o, 0, sizeof *o);
+        o->size = sizeof *o;
+    }
+}
+
+size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view* sv,
+                           const cf_image_options* o, char* buf, size_t cap) {
+    (void)o;
+    return cf_image_write(ks, sv, 0, buf, cap);
+}
+
+cf_bool cf_image_verify(const cf_image* img, cf_error* err) {
+    return cf_image_load(img, NULL, 0, err);
+}
+
+cf_bool cf_image_manifest(const cf_image* img, const char** json, size_t* n) {
+    (void)img;
+    (void)json;
+    (void)n;
+    return CF_FALSE;
 }
 
 cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err) {

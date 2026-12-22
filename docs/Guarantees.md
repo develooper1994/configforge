@@ -345,12 +345,16 @@ allocation words (the default where its header says none).
 | `cf_image_count` | `cf_image.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_get` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_load` | `cf_image.h` | basic | distinct objects | unsafe | may |
+| `cf_image_manifest` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_open` | `cf_image.h` | basic | distinct objects | unsafe | may |
+| `cf_image_options_init` | `cf_image.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_share_close` | `cf_image_share.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_share_create` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
 | `cf_image_share_map` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
 | `cf_image_share_source` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
+| `cf_image_verify` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_write` | `cf_image.h` | strong | distinct objects | unsafe | may |
+| `cf_image_write_with` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_iter_children` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
@@ -545,7 +549,7 @@ allocation words (the default where its header says none).
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 177, strong 123, basic 82, not yet 0
+nothrow 178, strong 126, basic 82, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

@@ -548,9 +548,16 @@ configforge gen build --schema app.schema.json \
   value came from, for `explain` on the device; it is larger.
 - `--unknown warn` keeps a key the contract does not have; the default is
   `reject`.
+- `--manifest <file>` writes what the output was made from (D-210): the
+  library's version, the profile, each input and the contract with their
+  SHA-256, the open and the sealed keys (null without `--runtime`), the output
+  with its SHA-256, and `SOURCE_DATE_EPOCH` when the environment has it. Paths
+  are as they were given. `--manifest-in-image` puts the same text into the
+  image, where `cf_image_manifest` finds it; its digest is then that of the
+  image without it (D-213).
 
-The same inputs give the same bytes: no clock, host name or environment is
-read. Exit codes: 0 written; 1 the contract refuses the result, with the
+The same inputs give the same bytes: no clock, no host name and nothing of
+the environment but `SOURCE_DATE_EPOCH` is read. Exit codes: 0 written; 1 the contract refuses the result, with the
 reason on standard output and nothing written; 2 unusable input.
 
 A property can say which sources may set it, in their order of precedence:

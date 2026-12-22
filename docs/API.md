@@ -99,7 +99,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_explain.h`](#cf_explainh) - 4
 - [`cf_file.h`](#cf_fileh) - 9
 - [`cf_flatten.h`](#cf_flattenh) - 10
-- [`cf_image.h`](#cf_imageh) - 10
+- [`cf_image.h`](#cf_imageh) - 14
 - [`cf_image_share.h`](#cf_image_shareh) - 4
 - [`cf_iterate.h`](#cf_iterateh) - 5
 - [`cf_keyspace.h`](#cf_keyspaceh) - 41
@@ -3552,13 +3552,34 @@ with no filesystem can still answer why a value is what it is.
 CF_API size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv, unsigned flags, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_image_write` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L208).
+Implementation: [`cf_image_write` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L216).
 
 Write the image. Measure-or-write, like everything else that renders:
 with a NULL buffer nothing is stored and the length still
 accumulates.
 Guarantee: strong. The key space is only read; the size needed is returned
 (0 for a NULL one) and `buf` is the caller's.
+
+```c
+CF_API void cf_image_options_init(cf_image_options* o);
+```
+
+Implementation: [`cf_image_options_init` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L209).
+
+Guarantee: nothrow. No flags and no manifest.
+
+```c
+CF_EXPERIMENTAL(2, 2) size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view*   sv, const cf_image_options* o, char* buf, size_t cap);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_image_write_with` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L225).
+
+cf_image_write with options; `o` NULL is the defaults. 0 as well for an `o`
+whose size is not cf_image_options_init's or later, and for a manifest with
+CF_IMAGE_V1, whose header has no place for one.
+Guarantee: strong. As cf_image_write's.
 
 ### Reading
 
@@ -3570,19 +3591,49 @@ a target where the buffer is a `const char[]` in flash.
 CF_NODISCARD CF_API cf_bool cf_image_open(cf_image* img, const char* buf, size_t n, cf_error* err);
 ```
 
-Implementation: [`cf_image_open` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L395).
+Implementation: [`cf_image_open` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L427).
 
-Validates the header, the bounds and the digest. Refuses rather than
+Validates the header and the bounds. Refuses rather than
 guesses: a truncated image and a corrupt one look the same from
-inside, and neither should produce a configuration.
+inside, and neither should produce a configuration. A value whose bytes
+changed inside the bounds is not seen here, which reads no key: that is
+cf_image_verify's, and cf_image_load's.
 Guarantee: basic. `img` is always valid: a refusal leaves it zeroed, an empty
 image, so a caller that ignores the result iterates nothing; `err` says why.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_image_verify(const cf_image* img, cf_error* err);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_image_verify` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L735).
+
+Holds the image's keys and values to the digest it was written with: one
+pass over it, no allocation. For a program that reads the image in place;
+cf_image_load does it itself. It finds an accident (a partial write, a
+changed flash page) and is no proof of who made the image. An image that
+holds a real and was made by another build is taken without it, since the
+text of a real, which the digest is over, may differ between builds.
+Guarantee: strong. The image is only read; CF_FALSE with `err` set.
+
+```c
+CF_EXPERIMENTAL(2, 2) cf_bool cf_image_manifest(const cf_image* img, const char** json, size_t* n);
+```
+
+Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_image_manifest` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L548).
+
+The manifest the image carries: `*json` points at its `*n` bytes inside the
+image, with no NUL after them. CF_FALSE when it carries none.
+Guarantee: strong. The image is only read; the outputs are written on CF_TRUE.
 
 ```c
 CF_API size_t cf_image_count(const cf_image* img);
 ```
 
-Implementation: [`cf_image_count` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L511).
+Implementation: [`cf_image_count` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L559).
 
 Guarantee: nothrow. 0 for a NULL image.
 
@@ -3591,7 +3642,7 @@ CF_NODISCARD CF_API cf_bool cf_image_at(const cf_image* img, size_t i, const cha
 CF_NODISCARD CF_API cf_bool cf_image_get(const cf_image* img, const char* key, size_t klen, cf_value* v);
 ```
 
-Implementation: [`cf_image_at` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L551), [`cf_image_get` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L586).
+Implementation: [`cf_image_at` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L599), [`cf_image_get` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L634).
 
 Guarantee: strong. A read of the image; false for an index past the end, a NULL
 image or a record that points outside it, and then `key`, `klen` and `v` are
@@ -3601,11 +3652,11 @@ unspecified.
 CF_NODISCARD CF_API cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* err);
 ```
 
-Implementation: [`cf_image_load` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L661).
+Implementation: [`cf_image_load` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L767).
 
 Load an image into a key space at a rank, which is what a source
-does. Text values point into the image, so it must outlive the
-configuration.
+does, once cf_image_verify finds nothing wrong. Text values point into
+the image, so it must outlive the configuration.
 Guarantee: basic. The key space stays valid and may hold the keys added before
 a refusal; the image is only read, and `err` says why.
 
@@ -3615,7 +3666,7 @@ a refusal; the image is only read, and `err` says why.
 CF_API size_t cf_source_image_state_size(void);
 ```
 
-Implementation: [`cf_source_image_state_size` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L787).
+Implementation: [`cf_source_image_state_size` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L923).
 
 Guarantee: nothrow. A size.
 
@@ -3623,7 +3674,7 @@ Guarantee: nothrow. A size.
 CF_NODISCARD CF_API cf_bool cf_source_image_mem(cf_source* s, const char* name, int rank, const char* buf, size_t n, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_image_mem` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L807).
+Implementation: [`cf_source_image_mem` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L943).
 
 From memory: a build-time image linked into the program. No file, no
 parser, no allocation - the freestanding path.
@@ -3634,7 +3685,7 @@ CF_FALSE leaves both as they were. The image is read at load, not here.
 CF_NODISCARD CF_API cf_bool cf_source_image_file(cf_source* s, const char* name, int rank, const char* path, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_image_file` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L820).
+Implementation: [`cf_source_image_file` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L956).
 
 From a file, for hosted targets.
 Guarantee: strong. As cf_source_image_mem.
@@ -3643,7 +3694,7 @@ Guarantee: strong. As cf_source_image_mem.
 CF_API const cf_error* cf_source_image_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L829).
+Implementation: [`cf_source_image_error` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L965).
 
 Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
 an image source).
@@ -4165,7 +4216,7 @@ CF_API cf_u64 cf_ks_digest(const cf_keyspace* ks);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_ks_digest` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1511).
+Implementation: [`cf_ks_digest` (lib/config/src/core/keyspace.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/keyspace.c#L1512).
 
 Order-independent digest over the resolved space. Two runs that
 produce the same configuration produce the same digest, on every

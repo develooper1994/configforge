@@ -51,7 +51,8 @@ off  size  field
 
 ### Header, major 2
 
-Bytes 0-51 are the major 1 header, with `major` 2 and `minor` 0; the
+Bytes 0-51 are the major 1 header, with `major` 2 and `minor` 0, or 1 when
+the image carries a manifest (D-213); the
 header grows to 128 bytes and `index_off` is never below 128.
 
 ```text
@@ -62,15 +63,28 @@ off  size  field
  68     2  message_max    CF_MESSAGE_MAX
  70     2  max_depth      CF_MAX_DEPTH
  72    32  build_id       at most 31 bytes of cf_build_id(), NUL, NUL padded
-104     4  manifest_off   reserved for Y-33: zero in 2.0.0
-108     4  manifest_len   reserved for Y-33: zero in 2.0.0
+104     4  manifest_off   where the manifest starts, a multiple of 8; zero without one
+108     4  manifest_len   its bytes, which end at `total`; zero without one
 112    16  reserved       zero
 ```
 
 Offsets stay 32-bit. A reader ignores every reserved byte and every
-field of a higher minor, so an image whose manifest fields are filled
-opens. An image whose `key_max` exceeds the reader's `CF_KEY_MAX` is
+field of a higher minor, so an image that carries a manifest opens in a
+2.0 or 2.1 reader. A manifest outside the image, or inside its header, is
+refused. An image whose `key_max` exceeds the reader's `CF_KEY_MAX` is
 refused ("image was made with longer keys (its limit N, this build's M)").
+
+### The manifest
+
+What `configforge gen build --manifest-in-image` adds: the JSON of D-210, or
+any text a caller of `cf_image_write_with` gives, after the strings, with no
+NUL. `cf_image_manifest` points at it.
+
+The manifest says the SHA-256 of the image it came with, and that image
+cannot hold its own digest. So `output.sha256` is that of the same image
+without the manifest: take the bytes before `manifest_off`, write `minor` 0,
+`total` as `manifest_off`, and zero in `manifest_off` and `manifest_len`; the
+SHA-256 of the result is the one in the manifest.
 
 ### Loading major 1
 
@@ -119,9 +133,14 @@ in-memory model, so the convenience accessor stays free and an embedded
 NUL is caught when the image is written rather than much later.
 
 **The digest travels with the image and is verified on load.** It costs
-one pass and it catches truncation, a partial write and a corrupted
-flash page - three failures that otherwise produce a configuration that
-looks fine.
+one pass and it catches a partial write and a corrupted flash page, which
+otherwise produce a configuration that looks fine. `cf_image_load`, and so a
+source made of an image, does it; `cf_image_open` reads no key and does not,
+so a program that reads the image in place calls `cf_image_verify` once. The
+digest is over the text of each value, and the shortest text of a real may
+differ between two builds of the library: an image that holds a real and has
+another build's id is loaded without the comparison. It is a check against
+accidents, not a signature. (2.2; until then the digest was only stored, #338.)
 
 **Every number in an image is a claim, not a fact.** The reader validates
 each region against the image's own length before dereferencing

@@ -9,6 +9,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - `configforge gen build`: files of any format made one configuration by rank under a contract, and written as an image, a report or a file, the same bytes for the same inputs (Y-24, D-205)
 - `gen build --runtime`: a required key that no file gives and no source of the program's run may set is refused, a `${...}` that needs the run is refused, and the keys the run cannot change are listed (Y-25, D-206)
+- `gen build --manifest`: the inputs and the contract with their SHA-256, the open and the sealed keys and the output's digest, as JSON (Y-29, D-210); `--manifest-in-image` keeps it in the image, `cf_image_write_with` and `cf_image_manifest` are the calls (Y-33, D-213)
+- `cf_image_verify`: an image read in place is held to the digest it was written with (#338)
 - `"x-sources"` in a JSON Schema: which sources may set a key, read as the definition's policy and written by `cf_schema` (Y-25, D-206)
 - `CF_IMAGE_CONFIGURED`: an image of only what a source set; `gen build` leaves defaults out and refuses a secret unless `--include defaults` or `--include secrets` asks (Y-26, D-207)
 - The blob's file reader proved up to a bound: `tests/proofs/proof_blob_file.c`, a CBMC harness that `verify -DEXTRA=proofs` runs, shows that for every file of up to 8 bytes, whatever size from -1 to 24 bytes the system reports for it and however it is read in pieces, `cf_blob_file` reads and writes nothing outside its buffers and returns a blob whose `p[n]` is a NUL. The first buffer's size is `CF_BLOB_FIRST_CAP` (4096 by default), so the harness can set it small (K-3a; docs/Safety.md).
@@ -29,6 +31,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `cf_image_load`, and a source made of an image, compare the image's digest as its format said they do: an image whose values changed after it was written is refused, where it was loaded. A key that only refused candidates had is loaded as no value, not as a null (#338)
 - A number whose exponent has seven digits or more beside a run of zeros about as long is read right: the exponent was cut to six digits, so `0.` and 99,999 zeros and `1e1000000` was read as 1.0, and `0.` and a million zeros and `1e1000001`, which is 1, was refused. Text of more than 290 digits is read as the nearest double, also at a halfway point, where it could be one unit in the last place off; and a real is written in the shortest text that reads back in the few cases (one in some seven thousand) where it had a digit too many. A well-formed number past a real's range is refused with `CF_REASON_NUMBER_RANGE` in JSON and TOML, no longer as malformed (#323)
 - The built-in YAML reader reads a double-quoted value whose `\L` or `\P` escapes make it longer than the document, which it refused: it now borrows up to about one and a half times the document as work room, so an arena sized for YAML at the document and one byte is too small (K-4b)
 - The libyaml reader reads a document that starts with a byte order mark, which it refused; line 1's columns no longer count the mark (K-4b)

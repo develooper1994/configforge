@@ -352,7 +352,7 @@ static void test_major_2(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_config*  cfg = build(&err, 1);
     cf_image    img;
-    size_t      n, m, i;
+    size_t      n, m;
     cf_value    v;
     const char* id = cf_build_id();
 
@@ -413,19 +413,15 @@ static void test_major_2(void) {
     check(!cf_image_open(&img, g_img.b, n, &err), "major 3 refused");
     has(err.message, "this build reads", "naming what it can read");
 
-    /* A later minor with the manifest fields filled and unknown bytes
-       in the reserved ranges opens: a reader ignores what it does not
-       know. */
+    /* A later minor with unknown bytes in the reserved ranges opens: a reader ignores
+       what it does not know. */
     cfg = build(&err, 1);
     n   = cf_image_write(cf_keys(cfg), NULL, 0, g_img.b, sizeof g_img.b);
     cf_config_free(cfg);
-    g_img.b[6] = 1;
-    for (i = 104; i < 112; ++i) {
-        g_img.b[i] = (char)0x5A;
-    }
+    g_img.b[6]   = 9;
     g_img.b[52]  = 7;
     g_img.b[120] = 9;
-    check(cf_image_open(&img, g_img.b, n, &err), "a later minor with a manifest opens");
+    check(cf_image_open(&img, g_img.b, n, &err), "a later minor opens");
     check(cf_image_get(&img, "server.host", 11, &v), "and reads");
 }
 
@@ -488,8 +484,135 @@ static void test_configured(void) {
     cf_config_free(cfg);
 }
 
+/* A manifest in the image (D-213): minor 1, the text byte for byte, and the
+   image without it is what cf_image_write makes. */
+static void test_manifest(void) {
+    static const char json[] = "{\"manifest_version\": 1}\n";
+    static char       a0[]   = "prog";
+    static char       a1[]   = "--k=text";
+    static char*      argv[] = {a0, a1, NULL};
+    cf_error          err    = CF_ERROR_INIT;
+    cf_builder*       b      = cf_build(NULL);
+    cf_config*        cfg;
+    cf_image_options  o;
+    cf_image          img;
+    const char*       got = NULL;
+    size_t            len = 0, n, plain, i;
+    cf_bool           same;
+
+    cf_builder_cli(b, "cli", CF_RANK_CLI, 2, argv);
+    cfg = cf_builder_create(b, &err);
+    check(cfg != NULL, "builds");
+    if (cfg == NULL) {
+        return;
+    }
+    plain = cf_image_write(cf_keys(cfg), NULL, 0, g_img.b, sizeof g_img.b);
+    check(cf_image_open(&img, g_img.b, plain, &err) &&
+              !cf_image_manifest(&img, &got, &len),
+          "none was given");
+    check(rd16(g_img.b + 6) == 0, "and the minor is 0");
+
+    cf_image_options_init(&o);
+    check(cf_image_write_with(cf_keys(cfg), NULL, &o, NULL, 0) == plain &&
+              cf_image_write_with(cf_keys(cfg), NULL, NULL, NULL, 0) == plain,
+          "the defaults are cf_image_write's");
+    o.manifest     = json;
+    o.manifest_len = sizeof json - 1;
+    n = cf_image_write_with(cf_keys(cfg), NULL, &o, g_img2.b, sizeof g_img2.b);
+    check(n == plain + sizeof json - 1, "the manifest is the image's end");
+    check(cf_image_open(&img, g_img2.b, n, &err), "opens");
+    check(cf_image_manifest(&img, &got, &len) && len == sizeof json - 1 &&
+              memcmp(got, json, len) == 0,
+          "and gives it back");
+    check(rd16(g_img2.b + 6) == 1, "minor 1");
+    /* The digest rule: minor, total and the two fields put back, the bytes
+       before the manifest are the image without one. */
+    same = CF_TRUE;
+    for (i = 0; i < plain; ++i) {
+        if (g_img.b[i] != g_img2.b[i] && !(i >= 6 && i < 8) && !(i >= 48 && i < 52) &&
+            !(i >= 104 && i < 112)) {
+            same = CF_FALSE;
+        }
+    }
+    check(same, "the rest is the image without it");
+
+    memset(g_img2.b + 107, 0x7f, 1);
+    check(!cf_image_open(&img, g_img2.b, n, &err), "a place past the end is refused");
+    memset(g_img2.b + 104, 0, 4);
+    check(!cf_image_open(&img, g_img2.b, n, &err), "and one inside the header");
+    o.flags = CF_IMAGE_V1;
+    check(cf_image_write_with(cf_keys(cfg), NULL, &o, NULL, 0) == 0,
+          "major 1 has no place for one");
+    o.flags = 0;
+    o.size  = 0;
+    check(cf_image_write_with(cf_keys(cfg), NULL, &o, NULL, 0) == 0,
+          "options not initialised are refused");
+    cf_config_free(cfg);
+}
+
+/* The digest is compared (#338): a byte of a value changed inside the bounds
+   is found by cf_image_verify and refused by a load, whichever type it is,
+   and a key that had only refused candidates is no change and no value. */
+static void test_verify(void) {
+    static char  a0[]   = "prog";
+    static char  a1[]   = "--t=text";
+    static char  a2[]   = "--n=7";
+    static char  a3[]   = "--refused=x";
+    static char* argv[] = {a0, a1, a2, a3, NULL};
+    cf_error     err    = CF_ERROR_INIT;
+    cf_builder*  b      = cf_build(NULL);
+    cf_arena*    ar     = cf_arena_new(NULL, 0);
+    cf_config*   cfg;
+    cf_image     img;
+    cf_keyspace  ks;
+    cf_value     v;
+    char*        at;
+    size_t       n;
+
+    cf_builder_cli(b, "cli", CF_RANK_CLI, 4, argv);
+    cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
+    {
+        cf_def d;
+        cf_def_init(&d, CF_TYPE_INT, "refused");
+        d.on_invalid = CF_INVALID_FALLBACK;
+        cf_builder_define(b, &d);
+    }
+    cfg = cf_builder_create(b, &err);
+    check(cfg != NULL && ar != NULL, "builds");
+    if (cfg == NULL || ar == NULL) {
+        return;
+    }
+    n = cf_image_write(cf_keys(cfg), NULL, CF_IMAGE_PROVENANCE, g_img.b,
+                       sizeof g_img.b);
+    check(cf_image_open(&img, g_img.b, n, &err) && cf_image_verify(&img, &err),
+          "an image is its digest's");
+    check(cf_image_get(&img, "refused", 7, &v) && v.type == CF_TYPE_NULL,
+          "with a key nothing won");
+    check(cf_ks_init(&ks, ar, 0) && cf_image_load(&img, &ks, 0, &err), "and loads");
+    check(cf_ks_resolve(&ks) && cf_ks_count(&ks) == cf_image_count(&img) - 1,
+          "without that key");
+
+    check(cf_image_get(&img, "t", 1, &v) && v.type == CF_TYPE_TEXT, "the text");
+    at = g_img.b + (v.u.t.p - img.base);
+    ++*at;
+    check(!cf_image_verify(&img, &err), "a letter changed is found");
+    has(err.message, "digest", "and named");
+    check(!cf_image_load(&img, &ks, 0, &err), "and refused by a load");
+    --*at;
+    check(cf_image_verify(&img, &err), "put back, it is whole");
+    at = g_img.b + (img.values - img.base) + 8; /* the first key's number */
+    check(cf_image_get(&img, "n", 1, &v) && v.u.i == 7, "the number");
+    ++*at;
+    check(!cf_image_verify(&img, &err), "a number changed is found");
+    check(!cf_image_verify(NULL, &err), "no image is refused");
+    cf_config_free(cfg);
+    cf_arena_free(ar);
+}
+
 int main(void) {
     test_round_trip();
+    test_verify();
+    test_manifest();
     test_configured();
     test_as_a_source();
     test_refusals();

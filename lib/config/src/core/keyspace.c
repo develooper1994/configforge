@@ -1473,37 +1473,38 @@ size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, cha
     return sizeof t;
 }
 
-static cf_u64 ks_digest(const cf_keyspace* ks, const int* except) {
-    /* 14695981039346656037 written as an expression: a 64-bit literal
-       would need the LL suffix, which -std=c89 -pedantic rejects. */
-    cf_u64 h = ((cf_u64)3421674724U << 32) | (cf_u64)2216829733U;
-    size_t i;
-    char   buf[CF_KEY_MAX > 64 ? CF_KEY_MAX : 64];
+cf_u64 cfi_ks_digest_add(cf_u64 h, const char* key, size_t keylen, const cf_value* v) {
+    char        buf[CF_KEY_MAX > 64 ? CF_KEY_MAX : 64];
+    const char* tn = cf_type_name(v->type);
 
-    if (ks == NULL) {
-        return h;
+    h = fnv1a(h, key, keylen);
+    h = fnv1a(h, "\037", 1);
+    h = fnv1a(h, tn, strlen(tn));
+    h = fnv1a(h, "\037", 1);
+    if (v->type == CF_TYPE_TEXT) {
+        h = fnv1a(h, v->u.t.p, v->u.t.n);
+    } else {
+        size_t n = cf_value_to_text(v, buf, sizeof buf);
+
+        h = fnv1a(h, buf, n);
     }
-    for (i = 0; i < ks->count; ++i) {
+    return fnv1a(h, "\036", 1);
+}
+
+/* 14695981039346656037 written as an expression: a 64-bit literal would
+   need the LL suffix, which -std=c89 -pedantic rejects. */
+#define KS_DIGEST_START (((cf_u64)3421674724U << 32) | (cf_u64)2216829733U)
+
+static cf_u64 ks_digest(const cf_keyspace* ks, const int* except) {
+    cf_u64 h = KS_DIGEST_START;
+    size_t i;
+
+    for (i = 0; ks != NULL && i < ks->count; ++i) {
         const cf_entry* e = &ks->entries[i];
-        const char*     tn;
 
-        if (e->selected == NULL || (except != NULL && e->selected->source == *except)) {
-            continue;
+        if (e->selected != NULL && (except == NULL || e->selected->source != *except)) {
+            h = cfi_ks_digest_add(h, e->key, e->keylen, &e->selected->value);
         }
-        h = fnv1a(h, e->key, e->keylen);
-        h = fnv1a(h, "\037", 1);
-
-        tn = cf_type_name(e->selected->value.type);
-        h  = fnv1a(h, tn, strlen(tn));
-        h  = fnv1a(h, "\037", 1);
-
-        if (e->selected->value.type == CF_TYPE_TEXT) {
-            h = fnv1a(h, e->selected->value.u.t.p, e->selected->value.u.t.n);
-        } else {
-            size_t n = cf_value_to_text(&e->selected->value, buf, sizeof buf);
-            h        = fnv1a(h, buf, n);
-        }
-        h = fnv1a(h, "\036", 1);
     }
     return h;
 }

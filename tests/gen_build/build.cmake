@@ -161,6 +161,44 @@ has(secret_asked "${err}" "warning: 'db.password'")
 run(secret_report 0 ${secret} --target report)
 has_not(secret_report "${out}" "example-only")
 
+# The manifest (D-210): what went in, what is left to the run, what came out.
+set(ENV{SOURCE_DATE_EPOCH})
+run(manifest 0 ${both} --target json --profile p --out "${WORK}/m.json"
+    --manifest "${WORK}/m1")
+run(manifest 0 ${both} --target json --profile p --out "${WORK}/m.json"
+    --manifest "${WORK}/m2")
+same(manifest "${WORK}/m1" "${WORK}/m2")
+file(READ "${WORK}/m1" manifest)
+file(SHA256 "${DIR}/defaults.toml" sum_defaults)
+file(SHA256 "${DIR}/site.toml" sum_site)
+file(SHA256 "${DIR}/app.schema.json" sum_schema)
+file(SHA256 "${WORK}/m.json" sum_out)
+foreach(
+  line
+  "  \"manifest_version\": 1,\n  \"configforge\": \""
+  "\"profile\": \"p\""
+  "{\"path\": \"defaults.toml\", \"rank\": \"sys-file\", \"sha256\": \"${sum_defaults}\"},"
+  "{\"path\": \"site.toml\", \"rank\": \"user-file\", \"sha256\": \"${sum_site}\"}\n"
+  "\"contract\": {\"path\": \"app.schema.json\", \"sha256\": \"${sum_schema}\"}"
+  "\"open\": [],"
+  "\"sealed\": [\"server.host\", \"server.port\", "
+  "\"output\": {\"target\": \"json\", "
+  "\"sha256\": \"${sum_out}\"}"
+  "\"source_date_epoch\": null\n}\n")
+  has(manifest "${manifest}" "${line}")
+endforeach()
+set(ENV{SOURCE_DATE_EPOCH} 1700000000)
+run(manifest_open 0 ${host} --runtime cli --manifest "${WORK}/m3")
+unset(ENV{SOURCE_DATE_EPOCH})
+file(READ "${WORK}/m3" manifest)
+has(manifest_open "${manifest}" "\"open\": [\"db.password\", \"server.port\"")
+has(manifest_open "${manifest}" "\"path\": null")
+has(manifest_open "${manifest}" "\"source_date_epoch\": 1700000000")
+run(manifest_unknown 0 ${site} --target json --manifest "${WORK}/m4")
+file(READ "${WORK}/m4" manifest)
+has(manifest_unknown "${manifest}" "\"open\": null")
+run(manifest_place 2 ${site} --target json --manifest-in-image)
+
 # The image, read back and held to the same files read by the library.
 if(LOAD)
   foreach(what configured defaults)
@@ -188,6 +226,23 @@ if(LOAD)
   file(STRINGS "${WORK}/chain.cfgb" places REGEX "site.toml:2")
   if(NOT places)
     message(FATAL_ERROR "chain: no place in the image")
+  endif()
+  # The manifest inside: its digest is that of the image without it (D-213),
+  # and the image is read as the other is.
+  run(inside 0 ${both} --target image --manifest-in-image --manifest
+      "${WORK}/inside.json" --out "${WORK}/inside.cfgb")
+  file(READ "${WORK}/inside.json" manifest)
+  file(SHA256 "${WORK}/configured.cfgb" sum_image)
+  has(inside "${manifest}" "\"sha256\": \"${sum_image}\"}")
+  execute_process(
+    COMMAND "${LOAD}" configured "${WORK}/inside.cfgb" app.schema.json
+            defaults.toml site.toml "${WORK}/inside.json"
+    WORKING_DIRECTORY "${DIR}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "inside: ${rc}\n${o}${e}")
   endif()
   run(chain_target 2 ${both} --target json --include provenance)
   run(image_secret 1 ${secret} --target image --out "${WORK}/secret.cfgb")

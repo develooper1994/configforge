@@ -41,7 +41,9 @@ extern "C" {
 /* Major 2 (2.0): a 128-byte header that carries the build's limits and
    id. Major 1 images (a 64-byte header) still load. */
 #define CF_IMAGE_MAJOR 2
-#define CF_IMAGE_MINOR 0
+/* The highest minor this build writes and knows: 1 when the image carries a
+   manifest, else 0 (D-213). */
+#define CF_IMAGE_MINOR 1
 
 enum {
     /* Carry every candidate, not just the winners, so explain() still
@@ -67,6 +69,28 @@ enum {
    (0 for a NULL one) and `buf` is the caller's. */
 CF_API size_t cf_image_write(const cf_keyspace* ks, const cf_source_view* sv,
                              unsigned flags, char* buf, size_t cap);
+
+/* cf_image_write's flags, and the manifest of the build that made the image
+   (`gen build --manifest-in-image`, D-213): JSON text, or any other, kept as
+   it is after the image's other regions. NULL is no manifest. */
+typedef struct cf_image_options {
+    size_t      size;
+    unsigned    flags;
+    const char* manifest;
+    size_t      manifest_len;
+} cf_image_options;
+
+/* Guarantee: nothrow. No flags and no manifest. */
+CF_API void cf_image_options_init(cf_image_options* o);
+
+/* cf_image_write with options; `o` NULL is the defaults. 0 as well for an `o`
+   whose size is not cf_image_options_init's or later, and for a manifest with
+   CF_IMAGE_V1, whose header has no place for one.
+   Guarantee: strong. As cf_image_write's. */
+CF_EXPERIMENTAL(2, 2) size_t cf_image_write_with(const cf_keyspace*      ks,
+                                                 const cf_source_view*   sv,
+                                                 const cf_image_options* o, char* buf,
+                                                 size_t cap);
 
 /* ------------------------------------------------------------------ *
  * Reading
@@ -100,13 +124,30 @@ typedef struct cf_image {
     void* reserved[2];
 } cf_image;
 
-/* Validates the header, the bounds and the digest. Refuses rather than
+/* Validates the header and the bounds. Refuses rather than
    guesses: a truncated image and a corrupt one look the same from
-   inside, and neither should produce a configuration.
+   inside, and neither should produce a configuration. A value whose bytes
+   changed inside the bounds is not seen here, which reads no key: that is
+   cf_image_verify's, and cf_image_load's.
    Guarantee: basic. `img` is always valid: a refusal leaves it zeroed, an empty
    image, so a caller that ignores the result iterates nothing; `err` says why. */
 CF_NODISCARD CF_API cf_bool cf_image_open(cf_image* img, const char* buf, size_t n,
                                           cf_error* err);
+
+/* Holds the image's keys and values to the digest it was written with: one
+   pass over it, no allocation. For a program that reads the image in place;
+   cf_image_load does it itself. It finds an accident (a partial write, a
+   changed flash page) and is no proof of who made the image. An image that
+   holds a real and was made by another build is taken without it, since the
+   text of a real, which the digest is over, may differ between builds.
+   Guarantee: strong. The image is only read; CF_FALSE with `err` set. */
+CF_EXPERIMENTAL(2, 2) cf_bool cf_image_verify(const cf_image* img, cf_error* err);
+
+/* The manifest the image carries: `*json` points at its `*n` bytes inside the
+   image, with no NUL after them. CF_FALSE when it carries none.
+   Guarantee: strong. The image is only read; the outputs are written on CF_TRUE. */
+CF_EXPERIMENTAL(2, 2) cf_bool cf_image_manifest(const cf_image* img, const char** json,
+                                                size_t* n);
 
 /* Guarantee: nothrow. 0 for a NULL image. */
 CF_API size_t cf_image_count(const cf_image* img);
@@ -120,8 +161,8 @@ CF_NODISCARD CF_API cf_bool cf_image_get(const cf_image* img, const char* key,
                                          size_t klen, cf_value* v);
 
 /* Load an image into a key space at a rank, which is what a source
-   does. Text values point into the image, so it must outlive the
-   configuration.
+   does, once cf_image_verify finds nothing wrong. Text values point into
+   the image, so it must outlive the configuration.
    Guarantee: basic. The key space stays valid and may hold the keys added before
    a refusal; the image is only read, and `err` says why. */
 CF_NODISCARD CF_API cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks,

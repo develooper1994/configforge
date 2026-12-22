@@ -55,6 +55,7 @@ typedef struct build_args {
     const char*       profile;
     const char*       target;
     const char*       out;
+    const char*       manifest;
     cf_unknown_policy unknown;
     build_source      source[BUILD_SOURCES];
     int               nsource;
@@ -63,6 +64,7 @@ typedef struct build_args {
     cf_bool           defaults;
     cf_bool           secrets;
     cf_bool           provenance;
+    cf_bool           manifest_in_image;
     cf_bool           verbose;
 } build_args;
 
@@ -70,7 +72,9 @@ static int build_usage(void) {
     fputs("  configforge gen build --schema <schema> --source <file>=<rank> ... "
           "--target image|report|<format> [--out <file>|-]\n"
           "      [--runtime <rank>,...|none] [--include defaults|secrets|provenance] "
-          "[--profile <name>] [--unknown warn|reject] [--verbose]\n",
+          "[--profile <name>] "
+          "[--manifest <file>] [--manifest-in-image] [--unknown warn|reject] "
+          "[--verbose]\n",
           stderr);
     return 2;
 }
@@ -182,6 +186,8 @@ static cf_bool build_take(build_args* a, const char* name, const char* value) {
         once = &a->target;
     } else if (strcmp(name, "--out") == 0) {
         once = &a->out;
+    } else if (strcmp(name, "--manifest") == 0) {
+        once = &a->manifest;
     }
     if (once == NULL || *once != NULL) {
         (void)build_usage();
@@ -222,6 +228,8 @@ static cf_bool build_parse(build_args* a, int argc, char** argv) {
     for (i = 0; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
             a->verbose = CF_TRUE;
+        } else if (strcmp(argv[i], "--manifest-in-image") == 0) {
+            a->manifest_in_image = CF_TRUE;
         } else if (i + 1 == argc) {
             (void)build_usage();
             return CF_FALSE;
@@ -239,8 +247,9 @@ static cf_bool build_parse(build_args* a, int argc, char** argv) {
     if (!build_target_known(a->target)) {
         return CF_FALSE;
     }
-    if (a->provenance && strcmp(a->target, "image") != 0) {
-        fputs("gen: --include provenance is an image's\n", stderr);
+    if ((a->provenance || a->manifest_in_image) && strcmp(a->target, "image") != 0) {
+        fputs("gen: --include provenance and --manifest-in-image are an image's\n",
+              stderr);
         return CF_FALSE;
     }
     if (strcmp(a->target, "image") == 0 && a->out == NULL) {
@@ -289,28 +298,30 @@ static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
     return (e != NULL && e->selected != NULL) ? CF_TRUE : CF_FALSE;
 }
 
-/* The keys the build leaves to the run (D-206): a required key nothing here
-   sets and nothing there may, is one that can never be set. Returns how many
-   there are, each on stdout; with --verbose the keys the run may not change
-   on stderr. */
-static int build_check_open(const build_args* a, const cf_config* c) {
-    const cf_defset* ds     = cf_defs(c);
-    int              wrong  = 0;
-    cf_bool          sealed = CF_FALSE;
+/* The keys the build leaves to the run (D-206), one GEN_KEY_* in `state` for
+   each definition: a required key nothing here sets and nothing there may, is
+   one that can never be set. Returns how many of those there are, each on
+   stdout; with --verbose the keys the run may not change on stderr. */
+static int build_check_open(const build_args* a, const cf_config* c,
+                            unsigned char* state) {
+    const cf_defset* ds    = cf_defs(c);
+    int              wrong = 0;
     size_t           i, k;
 
     for (i = 0; i < cf_defset_count(ds); ++i) {
-        const cf_def* d = cf_defset_at(ds, i);
+        const cf_def* d    = cf_defset_at(ds, i);
+        cf_bool       open = build_open(a, d);
+        cf_bool       has  = build_has_value(c, d);
 
-        if (build_open(a, d)) {
-            continue;
-        }
-        if (build_has_value(c, d)) {
+        if (open || !has) {
+            state[i] = (open && !has) ? GEN_KEY_OPEN : GEN_KEY_PLAIN;
+        } else {
+            state[i] = GEN_KEY_SEALED;
             if (a->verbose) {
                 fprintf(stderr, "sealed: %s\n", d->key);
             }
-            sealed = CF_TRUE;
-        } else if ((d->flags & CF_REQUIRED) != 0) {
+        }
+        if (!open && !has && (d->flags & CF_REQUIRED) != 0) {
             const char* sep = "";
 
             printf("'%s' is required, no source gives it and no source of the run (",
@@ -324,9 +335,6 @@ static int build_check_open(const build_args* a, const cf_config* c) {
             printf("%s) may: it can never be set\n", (*sep == '\0') ? "none" : "");
             ++wrong;
         }
-    }
-    if (a->verbose && !sealed) {
-        fputs("sealed: no key\n", stderr);
     }
     return wrong;
 }
@@ -377,18 +385,22 @@ static int build_check_secrets(const build_args* a, const cf_config* c) {
 
 /* The target's bytes, measured or written as each of the three is. */
 static size_t build_render(const build_args* a, const cf_config* c, const char* title,
-                           char* buf, size_t cap, cf_error* err) {
+                           const char* manifest, size_t nmanifest, char* buf,
+                           size_t cap, cf_error* err) {
     if (strcmp(a->target, "image") == 0) {
-        unsigned flags = 0;
-        size_t   n;
+        cf_image_options o;
+        size_t           n;
 
+        cf_image_options_init(&o);
+        o.manifest     = manifest;
+        o.manifest_len = nmanifest;
         if (!a->defaults) {
-            flags |= (unsigned)CF_IMAGE_CONFIGURED;
+            o.flags |= (unsigned)CF_IMAGE_CONFIGURED;
         }
         if (a->provenance) {
-            flags |= (unsigned)CF_IMAGE_PROVENANCE;
+            o.flags |= (unsigned)CF_IMAGE_PROVENANCE;
         }
-        n = cf_image_write(cf_keys(c), cf_sources(c), flags, buf, cap);
+        n = cf_image_write_with(cf_keys(c), cf_sources(c), &o, buf, cap);
         if (n == 0) {
             (void)cf_error_set(err, CF_E_CAPABILITY, NULL, "image",
                                "this build was compiled without CF_WITH_IMAGE");
@@ -407,35 +419,102 @@ static size_t build_render(const build_args* a, const cf_config* c, const char* 
                    cap, err);
 }
 
-static int build_write(const build_args* a, const cf_config* c, const char* title) {
-    cf_error err  = CF_ERROR_INIT;
-    size_t   need = build_render(a, c, title, NULL, 0, &err);
+/* The whole output in a block the caller frees, or NULL with the reason on
+   stderr. */
+static char* build_make(const build_args* a, const cf_config* c, const char* title,
+                        const char* manifest, size_t nmanifest, size_t* n) {
+    cf_error err = CF_ERROR_INIT;
     char*    buf;
-    int      rc = 0;
 
-    if (need == 0) {
+    *n = build_render(a, c, title, manifest, nmanifest, NULL, 0, &err);
+    if (*n == 0) {
         fprintf(stderr, "gen: %s\n",
                 (err.code != 0) ? err.message : "there is nothing to write");
-        return 2;
+        return NULL;
     }
-    buf = (char*)malloc(need + 1u);
-    if (buf == NULL || build_render(a, c, title, buf, need + 1u, &err) != need) {
+    buf = (char*)malloc(*n + 1u);
+    if (buf == NULL ||
+        build_render(a, c, title, manifest, nmanifest, buf, *n + 1u, &err) != *n) {
         free(buf);
         fputs("gen: cannot make the output\n", stderr);
+        return NULL;
+    }
+    return buf;
+}
+
+static cf_bool build_to_stdout(const build_args* a) {
+    return (a->out == NULL || strcmp(a->out, "-") == 0) ? CF_TRUE : CF_FALSE;
+}
+
+/* The manifest of `output`, or NULL with the reason on stderr. */
+static char* build_manifest(const build_args* a, const cf_config* c,
+                            const unsigned char* state, const char* output, size_t size,
+                            size_t* n) {
+    gen_input    input[BUILD_SOURCES];
+    gen_manifest m;
+    int          i;
+
+    for (i = 0; i < a->nsource; ++i) {
+        input[i].path = a->source[i].path;
+        input[i].rank = a->source[i].rank->name;
+    }
+    m.profile = a->profile;
+    m.schema  = a->schema;
+    m.input   = input;
+    m.ninput  = (size_t)a->nsource;
+    m.defs    = cf_defs(c);
+    m.state   = a->runtime_given ? state : NULL;
+    m.target  = a->target;
+    m.out     = build_to_stdout(a) ? NULL : a->out;
+    return gen_manifest_make(&m, output, size, n);
+}
+
+static int build_put(const char* path, const char* buf, size_t n) {
+    cf_error err = CF_ERROR_INIT;
+
+    if (path != NULL) {
+        if (out_file_write(path, buf, n, &err) != 0) {
+            fprintf(stderr, "gen: %s\n", err.message);
+            return 2;
+        }
+        return 0;
+    }
+#ifdef _WIN32
+    (void)_setmode(_fileno(stdout), _O_BINARY);
+#endif
+    if (fwrite(buf, 1, n, stdout) != n || fflush(stdout) != 0) {
+        fputs("gen: cannot write standard output\n", stderr);
         return 2;
     }
-    if (a->out == NULL || strcmp(a->out, "-") == 0) {
-#ifdef _WIN32
-        (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-        if (fwrite(buf, 1, need, stdout) != need || fflush(stdout) != 0) {
-            fputs("gen: cannot write standard output\n", stderr);
-            rc = 2;
+    return 0;
+}
+
+/* Everything is made before anything is written. The manifest's digest is
+   that of the output without the manifest: an image that carries one is
+   written again with it (D-213). */
+static int build_write(const build_args* a, const cf_config* c, const char* title,
+                       const unsigned char* state) {
+    size_t n         = 0;
+    size_t nmanifest = 0;
+    char*  manifest  = NULL;
+    char*  buf       = build_make(a, c, title, NULL, 0, &n);
+    int    rc        = 2;
+
+    if (buf != NULL && (a->manifest != NULL || a->manifest_in_image)) {
+        manifest = build_manifest(a, c, state, buf, n, &nmanifest);
+        if (manifest == NULL || a->manifest_in_image) {
+            free(buf);
+            buf = (manifest != NULL) ? build_make(a, c, title, manifest, nmanifest, &n)
+                                     : NULL;
         }
-    } else if (out_file_write(a->out, buf, need, &err) != 0) {
-        fprintf(stderr, "gen: %s\n", err.message);
-        rc = 2;
     }
+    if (buf != NULL) {
+        rc = build_put(build_to_stdout(a) ? NULL : a->out, buf, n);
+    }
+    if (rc == 0 && a->manifest != NULL) {
+        rc = build_put(a->manifest, manifest, nmanifest);
+    }
+    free(manifest);
     free(buf);
     return rc;
 }
@@ -496,13 +575,22 @@ int gen_build(int argc, char** argv) {
         }
     }
     if (c != NULL) {
-        int wrong = a.runtime_given ? build_check_open(&a, c) : 0;
+        unsigned char* state =
+            (unsigned char*)cf_arena_calloc(arena, cf_defset_count(cf_defs(c)) + 1u);
+        int wrong = 0;
 
-        /* A blind report holds no secret's value. */
-        if (strcmp(a.target, "report") != 0) {
-            wrong += build_check_secrets(&a, c);
+        if (state == NULL) {
+            fputs("gen: cannot start\n", stderr);
+        } else {
+            if (a.runtime_given) {
+                wrong = build_check_open(&a, c, state);
+            }
+            /* A blind report holds no secret's value. */
+            if (strcmp(a.target, "report") != 0) {
+                wrong += build_check_secrets(&a, c);
+            }
+            rc = (wrong != 0) ? 1 : build_write(&a, c, title, state);
         }
-        rc = (wrong != 0) ? 1 : build_write(&a, c, title);
         cf_config_free(c);
     }
     cf_arena_free(arena);

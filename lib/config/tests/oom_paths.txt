@@ -27,6 +27,7 @@ cf_file_writer_write|test_oom_file.c:test_file_writer
 cf_image_load|test_oom_paths.c:test_image
 cf_image_open|test_oom_paths.c:test_image
 cf_image_write|test_oom_paths.c:test_image
+cf_image_write_with|test_oom_paths.c:test_image
 cf_live_commit|test_oom_paths.c:test_live_commit
 cf_live_open|test_oom_paths.c:test_live_open
 cf_live_open_with|test_oom_paths.c:test_live_open

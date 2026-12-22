@@ -21,6 +21,7 @@ add_executable(
   common.c
   contract.c
   hover.c
+  manifest.c
   shells.c
   helpfiles.c
   ../out_file.c
