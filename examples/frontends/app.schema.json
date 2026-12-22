@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "server": {
+      "type": "object",
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+      },
+      "required": ["port"]
+    },
+    "log": {
+      "type": "object",
+      "properties": {
+        "level": { "type": "string", "enum": ["debug", "info", "warn"] }
+      }
+    },
+    "db": {
+      "type": "object",
+      "properties": { "host": { "type": "string", "minLength": 1 } },
+      "required": ["host"]
+    }
+  }
+}

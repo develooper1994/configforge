@@ -1968,6 +1968,77 @@ examples. External checks use the YAML language server, Taplo, jq and
 [Conftest](https://www.conftest.dev/) when installed; absent tools are
 reported as skipped.
 
+### A language in front of ConfigForge
+
+CUE, Pkl, Jsonnet, Dhall, Nickel and KCL compute a configuration and write
+it as JSON. ConfigForge reads JSON, so each of them can stand in front of
+`gen build`: the language exports one file, and that file is a source like
+any other. `examples/frontends/` has one small file in each language, all
+with the same three keys (`server.port`, `log.level` and `db.host`), and a
+contract for them in `app.schema.json`. Export one of them:
+
+```sh
+cd examples/frontends
+cue export app.cue > out.json                    # CUE
+pkl eval -f json app.pkl > out.json              # Pkl
+jsonnet app.jsonnet > out.json                   # Jsonnet
+dhall-to-json --file app.dhall > out.json        # Dhall
+nickel export app.ncl > out.json                 # Nickel
+kcl run app.k --format json > out.json           # KCL
+```
+
+Then take it from there:
+
+```sh
+configforge gen build --schema app.schema.json \
+  --source out.json=user-file --target toml
+```
+
+All six give the same TOML:
+
+```toml
+[db]
+host = "db.example.com"
+
+[log]
+level = "info"
+
+[server]
+port = 8080
+```
+
+The other targets, `image` for one, work the same way
+([Tools](Tools.md#configforge-gen)). The export can stand beside other files:
+with `--source site.toml=sys-file` added, a key that both files give is taken
+from `out.json`, because `user-file` is the stronger rank.
+
+What ConfigForge does not do:
+
+- It has no templates.
+- It has no configuration language of its own, and it does not run these
+  tools. Run the export before `gen build`, in your build or CI step.
+- What these languages call unification, merging or overriding happens
+  inside the tool, before the export. It is not a rank of ConfigForge's: the
+  whole export is one source, at the one rank `--source` gives it.
+- A place that ConfigForge records for a value is in the exported file, not
+  in the `.cue`, `.pkl` or other file it was made from.
+
+The contract is still checked: an export with `server.port` at 99999 is
+refused with `server.port: 99999 is outside 1..65535`.
+
+The commands above were run with CUE 0.18.1, Pkl 0.33.2, go-jsonnet 0.22.0,
+dhall-to-json 1.7.11, Nickel 1.18.0 and KCL 0.13.3. For the languages see
+[CUE](https://cuelang.org/docs/reference/command/cue-help-export/),
+[Pkl](https://pkl-lang.org/main/current/language-reference/index.html),
+[Jsonnet](https://jsonnet.org/),
+[Dhall](https://github.com/dhall-lang/dhall-lang/blob/master/README.md),
+[Nickel](https://nickel-lang.org/user-manual/merging) and
+[KCL](https://www.kcl-lang.io/docs/user_docs/getting-started/intro).
+
+`ctest --preset default -R frontends -V` runs each tool that is on the PATH
+through `gen build` and compares the result with `golden.toml`; a tool that
+is not found is reported as skipped.
+
 ### Query across sources
 
 A question about a document and a database together - which of the

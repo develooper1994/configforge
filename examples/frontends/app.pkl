@@ -1,0 +1,12 @@
+// Export: pkl eval -f json app.pkl
+server {
+  port = 8080
+}
+
+log {
+  level = "info"
+}
+
+db {
+  host = "db.example.com"
+}
