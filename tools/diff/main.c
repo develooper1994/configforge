@@ -532,6 +532,7 @@ static const cf_def* entry_def(const cf_defset* ds, const entry* e) {
     if (ds == NULL) {
         return NULL;
     }
+    key[0] = '\0'; /* the root has no segment, and no definition */
     path_segments(e->path, path);
     for (i = 0; i < e->path->depth; ++i) {
         const seg* g = path[i];

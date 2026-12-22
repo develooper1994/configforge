@@ -2908,21 +2908,21 @@
 - refused_input 484-489
 - write_segment 491-517
 - path_segments 520-524
-- entry_def 528-549
-- unit_value 553-560
-- write_head 567-580
-- write_change 582-594
-- value_equal 596-604
-- entry_equal 606-632
-- value_refused 637-646
-- flags_for_def 650-674
-- entry_flags 676-678
-- compare 680-711
-- usage 713-719
-- write_drift 728-785
-- drift 789-903
-- run_all 905-946
-- main 948-1027
+- entry_def 528-550
+- unit_value 554-561
+- write_head 568-581
+- write_change 583-595
+- value_equal 597-605
+- entry_equal 607-633
+- value_refused 638-647
+- flags_for_def 651-675
+- entry_flags 677-679
+- compare 681-712
+- usage 714-720
+- write_drift 729-786
+- drift 790-904
+- run_all 906-947
+- main 949-1028
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 48-73
