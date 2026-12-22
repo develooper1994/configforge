@@ -65,10 +65,30 @@ static cf_bool toml_compact(const toml_enc* e) {
     return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
 }
 
+/* Whether the reader takes the key that writes `name` here (#336): it holds
+   the header's name and the dotted key joined, and for a key of an inline
+   table the header's name and that key, to CF_KEY_MAX - 2 bytes. */
+static cf_bool toml_key_fits(const toml_enc* e, size_t n) {
+    size_t before = 0;
+
+    if ((e->head.flags & CFI_ENCODE_LONG_KEYS) != 0) {
+        return CF_TRUE;
+    }
+    if (e->depth >= 2) {
+        before = ((e->inl > 0) ? e->hlen : e->plen) + 1u;
+    }
+    return (before <= (size_t)CF_KEY_MAX - 2u && n <= (size_t)CF_KEY_MAX - 2u - before)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* What comes before a value. Inside an array: a separator only, since
    position is the name. Inside an inline table: a separator and the
    name. Outside both: the pending header, then the key relative to it. */
 static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
+    if ((e->inl == 0 || !e->is_array[e->inl]) && name != NULL && !toml_key_fits(e, n)) {
+        return CF_FALSE;
+    }
     if (e->inl > 0) {
         if (!e->first[e->inl]) {
             cf_sink_puts(e->out, toml_compact(e) ? "," : ", ");

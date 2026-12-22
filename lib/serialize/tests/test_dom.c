@@ -861,8 +861,66 @@ static void test_header_again(void) {
     cf_error_clear(&err);
 }
 
+/* A TOML key of an inline table is read with the header's name before it,
+   to CF_KEY_MAX - 2 bytes: a longer one is refused (#336). */
+static void test_inline_key_length(void) {
+    static const struct {
+        size_t table, key;
+        int    written;
+    } cases[] = {{0u, (size_t)CF_KEY_MAX - 2u, 1},
+                 {0u, (size_t)CF_KEY_MAX - 1u, 0},
+                 {(size_t)CF_KEY_MAX - 5u, 2u, 1},
+                 {(size_t)CF_KEY_MAX - 4u, 2u, 0}};
+    static char     text[2 * CF_KEY_MAX + 64], out[2 * CF_KEY_MAX + 64];
+    static char     name[CF_KEY_MAX + 1];
+    const cf_codec* json = cf_codec_by_name("json");
+    const cf_codec* toml = cf_codec_by_name("toml");
+    size_t          i;
+
+    if (json == NULL || toml == NULL || !can_write(toml)) {
+        return;
+    }
+    memset(name, 'n', sizeof name - 1u);
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        cf_error err = CF_ERROR_INIT;
+        cf_blob  in;
+        cf_sink  s;
+        cf_dom*  dom;
+        cf_dom*  back;
+        cf_bool  ok;
+
+        if (cases[i].table != 0u) {
+            cf_fmt(text, sizeof text, "{\"%S\": {\"a\": [{\"%S\": 1}]}}", name,
+                   cases[i].table, name, cases[i].key);
+        } else {
+            cf_fmt(text, sizeof text, "{\"a\": [{\"%S\": 1}]}", name, cases[i].key);
+        }
+        cf_blob_mem(&in, text, strlen(text), "long.json");
+        dom = cf_dom_read(json, &in, NULL, &err);
+        check(dom != NULL, "the long document reads");
+        if (dom == NULL) {
+            cf_error_clear(&err);
+            continue;
+        }
+        cf_sink_init(&s, out, sizeof out);
+        ok = cf_dom_write(dom, toml, &s, &err);
+        check((ok != CF_FALSE) == (cases[i].written != 0), "an inline key's length");
+        cf_error_clear(&err);
+        if (ok) {
+            cf_sink_terminate(&s);
+            cf_blob_mem(&in, out, strlen(out), "long.toml");
+            back = cf_dom_read(toml, &in, NULL, &err);
+            check(back != NULL, "what was written reads");
+            cf_dom_free(back);
+        }
+        cf_dom_free(dom);
+        cf_error_clear(&err);
+    }
+}
+
 int main(void) {
     test_fixtures();
+    test_inline_key_length();
     test_header_order();
     test_after_a_header();
     test_header_again();

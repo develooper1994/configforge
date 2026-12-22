@@ -329,6 +329,10 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     } else if (literals.binary && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }
+    if (codec == cf_codec_by_name("toml") &&
+        cfi_ks_key_limit(ks) > (size_t)CF_KEY_MAX - 1u) {
+        state.head.flags |= CFI_ENCODE_LONG_KEYS;
+    }
     literals.encoded = &sink;
     literals.out     = &out;
     memset(&literal_sink, 0, sizeof literal_sink);

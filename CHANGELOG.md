@@ -33,6 +33,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
 - `cf_dom_write` to TOML or INI writes a table's values before the tables whose headers would take them, and TOML gets the tables of one name at the top as one; the TOML and INI encoders refuse a value that comes after a header which would take it, where they wrote it into that table (#334)
 - The YAML writer escapes U+2028 and U+2029 in names and values: written raw, a YAML 1.1 reader (libyaml, PyYAML) took them for line breaks, changing the value or refusing the document (#335)
+- The TOML writer refuses a key whose path is longer than its reader takes, `CF_KEY_MAX - 2` bytes, where it wrote a document that did not read back; a configuration read with a raised key limit writes its long keys as before (#336)
 
 ## 2.1.0 — 2026-12-15
 

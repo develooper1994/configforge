@@ -692,6 +692,104 @@ static void test_round_trip(void) {
     cf_config_free(a);
     cf_config_free(b);
 }
+
+#if CF_WITH_JSON
+/* A configuration from a JSON text of one key, the table `outer` around it
+   when that is not zero: {"o...": {"i...": 1}}. The key's path is outer +
+   1 + inner bytes. */
+static cf_config* long_path(size_t outer, size_t inner, cf_bool sizing, cf_error* err) {
+    static char       text[1024];
+    cf_builder*       b;
+    cf_sizing_options o;
+    size_t            i, n = 0;
+
+    text[n++] = '{';
+    if (outer != 0u) {
+        text[n++] = '"';
+        for (i = 0; i < outer; ++i) {
+            text[n++] = 'o';
+        }
+        memcpy(text + n, "\":{", 3);
+        n += 3;
+    }
+    text[n++] = '"';
+    for (i = 0; i < inner; ++i) {
+        text[n++] = 'i';
+    }
+    memcpy(text + n, "\":1", 3);
+    n += 3;
+    if (outer != 0u) {
+        text[n++] = '}';
+    }
+    memcpy(text + n, "}", 2);
+    if (!spill("cf_toml_long.json", text)) {
+        return NULL;
+    }
+    b = cf_build(NULL);
+    if (sizing) {
+        cf_sizing_options_init(&o);
+        o.mode = CF_SIZING_DYNAMIC;
+        check(cf_builder_sizing(b, &o), "dynamic sizing");
+    }
+    cf_builder_file(b, "file", CF_RANK_USER_FILE, "cf_toml_long.json", NULL, 0);
+    return cf_builder_create(b, err);
+}
+
+/* The TOML reader takes a path of CF_KEY_MAX - 2 bytes, one less than a
+   key may have, so a path past it is refused rather than written (#336). */
+static void test_long_paths(void) {
+    static const struct {
+        size_t      outer, inner;
+        cf_bool     written;
+        const char* what;
+    } cases[] = {
+        {0u, (size_t)CF_KEY_MAX - 2u, CF_TRUE, "a key of the reader's length"},
+        {0u, (size_t)CF_KEY_MAX - 1u, CF_FALSE, "a key past it"},
+        {(size_t)CF_KEY_MAX - 4u, 1u, CF_TRUE, "a table's key of the length"},
+        {(size_t)CF_KEY_MAX - 3u, 1u, CF_FALSE, "a long table's key past it"},
+        {1u, (size_t)CF_KEY_MAX - 3u, CF_FALSE, "a long key in a table past it"}};
+    static char out[2048];
+    size_t      i;
+
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* a   = long_path(cases[i].outer, cases[i].inner, CF_FALSE, &err);
+        cf_config* b;
+        size_t     n;
+
+        check(a != NULL, cases[i].what);
+        if (a == NULL) {
+            cf_error_clear(&err);
+            continue;
+        }
+        n = cf_emit(a, "toml", CF_EMIT_ALL, 0, out, sizeof out, &err);
+        check((n != 0u) == (cases[i].written != CF_FALSE), cases[i].what);
+        if (n != 0u && n < sizeof out) {
+            b = load(out, &err);
+            check(b != NULL && cf_digest(a) == cf_digest(b), cases[i].what);
+            cf_config_free(b);
+        }
+        cf_config_free(a);
+        cf_error_clear(&err);
+    }
+#if !CF_FIXED_LIMITS
+    {
+        /* A raised key limit reads longer keys, so they are still written. */
+        cf_error   err = CF_ERROR_INIT;
+        cf_config* a   = long_path(1u, (size_t)CF_KEY_MAX + 40u, CF_TRUE, &err);
+
+        check(a != NULL, "a long key under dynamic sizing");
+        if (a != NULL) {
+            check(cf_emit(a, "toml", CF_EMIT_ALL, 0, out, sizeof out, &err) != 0u,
+                  "and it is written");
+            cf_config_free(a);
+        }
+        cf_error_clear(&err);
+    }
+#endif
+    remove("cf_toml_long.json");
+}
+#endif
 #endif
 
 /* A pair can begin on either side of a prefilter block, including
@@ -749,6 +847,9 @@ int main(void) {
     test_seeded();
 #if CF_WITH_EMIT
     test_round_trip();
+#if CF_WITH_JSON
+    test_long_paths();
+#endif
 #endif
     remove("cf_toml.toml");
 #else
