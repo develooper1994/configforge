@@ -79,6 +79,8 @@ function(sh name script)
   endif()
 endfunction()
 
+# A shell command is one string, however long.
+# cmake-lint: disable=C0301
 if(CMAKE_HOST_UNIX)
   file(REMOVE "${WORK}/in-place.json" "${WORK}/kept.json" "${WORK}/link.json"
        "${WORK}/real.json" "${WORK}/fifo" "${WORK}/read.json")

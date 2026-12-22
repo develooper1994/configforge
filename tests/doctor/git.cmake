@@ -108,6 +108,8 @@ function(sh name script)
 endfunction()
 
 # Standard output that takes nothing is exit 2, whatever the command found.
+# A shell command is one string, however long.
+# cmake-lint: disable=C0301
 if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
   foreach(
     args

@@ -593,6 +593,9 @@ the error lists the built-in languages and exits 2. `--name` follows the
 selected language's identifier rules. It names the C function or C++
 namespace (default `cf_contract`), the Rust or Python struct (default
 `Settings`), or the command a shell script completes (default `program`).
+A C name is not a keyword, `main`, or a macro the generated file's include
+defines; a C++ name is not a keyword, `cf`, `cf_i64` or such a macro. An
+option is given once.
 
 `--lang cpp` writes one header. It holds the same calls as the C file, whole
 - descriptions, enumerations, lengths, lists, aliases, policies and the
@@ -600,7 +603,9 @@ opened prefixes, which a `cf::Key` has no place for - in `inline bool
 define(cf_builder*)`, so it needs no JSON reader either; and, where a program
 reads, two things that cannot drift from them. `keys` has a `cf::Key` for each
 key, named by its text with `.` and `-` as `_` (`server.max-conn` is
-`server_max_conn`; a leading digit gets `k_`, a reserved word `_` after it),
+`server_max_conn`; a leading digit gets `k_`, and a reserved word, or a
+name the header's includes define as a macro or a type, such as `linux`,
+`errno` or `cf_i64`, gets `_` after it),
 its default the schema's. A struct is made of the keys' shape: a key of one
 segment is a field of `Settings`, one of two or more a field of its top
 segment's struct (`server.tls.cert` is `Server::tls_cert`), in the order the

@@ -784,8 +784,8 @@ file(WRITE "${WORK}/written.json" [[{"a":{"x":1},"a":2}]])
 file(WRITE "${WORK}/means.json" [[{"a":3}]])
 check(1 "changed\t$[\"a\"]\n" "" written.json means.json)
 # An array of tables is a name's one definition, whichever comes first.
-foreach(twice [=[{"a":{"x":1},"a":[{"y":1}]}]=] [=[{"a":[{"y":1}],"a":{"x":1}}]=]
-              [=[{"a":[[1]],"a":{}}]=])
+foreach(twice [=[{"a":{"x":1},"a":[{"y":1}]}]=]
+              [=[{"a":[{"y":1}],"a":{"x":1}}]=] [=[{"a":[[1]],"a":{}}]=])
   file(WRITE "${WORK}/written.json" "${twice}")
   check(2 "" "${lerr}" written.json means.json)
 endforeach()
@@ -804,6 +804,8 @@ check(
 
 # An input that does need more is refused with the reason: in CBOR an empty
 # array is one byte.
+# A shell command is one string, however long.
+# cmake-lint: disable=C0301
 if(HAVE_CBOR AND CMAKE_HOST_UNIX)
   execute_process(
     COMMAND
