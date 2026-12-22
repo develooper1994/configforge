@@ -2388,7 +2388,8 @@ its place, in document order. A table keeps two members of one name, as
 XML and an INI file with a section given twice have them: this is a
 document, not a configuration, which would keep the later one. The tree
 is read-only (editing a file is cf_edit's, which keeps its layout) and
-is written back through any encoder as the same events.
+is written back through any encoder as the same events, in the order
+TOML and INI need them (cf_dom_write).
 
 Every node, name and text is in one arena the tree owns, taken from the
 allocator given to cf_dom_read; cf_dom_free zeroes it and gives it back.
@@ -2403,7 +2404,7 @@ cf_dom_write then refuse with CF_E_CAPABILITY and name the option.
 CF_NODISCARD CF_API cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);
 ```
 
-Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L186).
+Implementation: [`cf_dom_read` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L252).
 
 The document `in` read through `c` into a tree in an arena from `alloc`
 (NULL: cf_default_allocator()). NULL with `err` set when the codec
@@ -2416,7 +2417,7 @@ changed.
 CF_API void cf_dom_free(cf_dom* dom);
 ```
 
-Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L239).
+Implementation: [`cf_dom_free` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L311).
 
 The tree's arena zeroed and given back. NULL does nothing.
 Guarantee: nothrow.
@@ -2425,7 +2426,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_root(const cf_dom* dom);
 ```
 
-Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L245).
+Implementation: [`cf_dom_root` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L317).
 
 The document's table: the one node with no parent and no name. NULL for
 NULL.
@@ -2435,7 +2436,7 @@ Guarantee: nothrow.
 CF_API cf_dom_node_kind cf_dom_kind(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L249).
+Implementation: [`cf_dom_kind` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L321).
 
 What `n` is. CF_DOM_SCALAR for NULL.
 Guarantee: nothrow.
@@ -2444,7 +2445,7 @@ Guarantee: nothrow.
 CF_API const char* cf_dom_name(const cf_dom_node* n, size_t* len);
 ```
 
-Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L253).
+Implementation: [`cf_dom_name` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L325).
 
 The member's name and its length in *n, which may be NULL. NULL and 0
 for the root and for an element of an array, whose place is its name.
@@ -2455,7 +2456,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_first(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L260).
+Implementation: [`cf_dom_first` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L332).
 
 The first member of a table or element of an array, and the one after
 `n` in its table or array; NULL past the last, for a value and for
@@ -2466,7 +2467,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_next(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L264).
+Implementation: [`cf_dom_next` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L336).
 
 Guarantee: nothrow.
 
@@ -2474,7 +2475,7 @@ Guarantee: nothrow.
 CF_API const cf_dom_node* cf_dom_find(const cf_dom_node* table, const char* name, size_t n);
 ```
 
-Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L268).
+Implementation: [`cf_dom_find` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L340).
 
 The first member of `table` called `name` (n bytes): a table may hold
 several of one name, and cf_dom_next walks to the others. NULL when
@@ -2486,7 +2487,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_value(const cf_dom_node* n, cf_value* v);
 ```
 
-Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L282).
+Implementation: [`cf_dom_value` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L354).
 
 A value's value in *v: a text points into the tree, NUL-terminated as
 well. CF_FALSE, *v untouched, for a table, an array and NULL.
@@ -2496,7 +2497,7 @@ Guarantee: strong. *v is written only on success.
 CF_API cf_loc cf_dom_at(const cf_dom_node* n);
 ```
 
-Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L290).
+Implementation: [`cf_dom_at` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L362).
 
 Where a value was in its document: the reader's place, its file name
 copied into the tree. A table, an array and NULL have none: a zeroed
@@ -2507,11 +2508,15 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L344).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L483).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
-go to it directly. `out` counts what would have been written past its
+go to it directly. For the codecs named "toml" and "ini", whose headers
+cover what follows them, a table's values and arrays go before its
+tables where a header would take them (TOML: at the top; INI: in every
+table), and TOML gets the tables of one name at the top as one. `out`
+counts what would have been written past its
 room, as cf_sink does, so a call with no room measures. CF_FALSE with
 `err` set when `c` does not write (CF_E_CAPABILITY) or its encoder
 refuses an event (CF_E_SOURCE): `out` may then hold part of the
@@ -2632,7 +2637,7 @@ what git config, systemd drop-ins and sudoers.d all are.
 CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_what what, int rank, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L355).
+Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L359).
 
 Measure-or-write, like everything else that renders: with a NULL
 buffer nothing is stored and the length still accumulates.
@@ -2658,7 +2663,7 @@ Guarantee: strong. The configuration is untouched; a refusal returns 0 with
 CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L458).
+Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L462).
 
 cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
 old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
@@ -2675,7 +2680,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c, const
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L464).
+Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L468).
 
 As cf_write_file, but atomically refuses to replace any existing entry.
 When the filesystem cannot publish without replacement, fail rather
@@ -2689,7 +2694,7 @@ CF_API size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec, co
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L392).
+Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L396).
 
 cf_emit over a key space of one's own: every key it selects (CF_EMIT_ALL),
 no definitions, and the `ndrop` keys of `drop`, which are in strcmp order,
@@ -4738,11 +4743,12 @@ CF_API size_t cf_f64_to_text(double v, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L557).
+Implementation: [`cf_f64_to_text` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L561).
 
-Write the shortest decimal string that reads back as exactly v.
-Output is identical on every platform. Returns the length written,
-or 0 when cap is too small or v is not finite.
+Write the shortest decimal string that reads back as exactly v, the sign
+of a zero included; of two shortest strings as near to v, the one whose
+last digit is even. Output is identical on every platform. Returns the
+length written, or 0 when cap is too small or v is not finite.
 
 NaN and infinity are deliberately not representable: a configuration
 value cannot be either, and rejecting them here keeps every codec
@@ -4754,7 +4760,7 @@ CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* ou
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L828).
+Implementation: [`cf_text_to_f64` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L836).
 
 Parse a C-locale floating point number. The decimal separator is
 always '.', never the locale's. Accepts the forms produced by
@@ -4772,7 +4778,7 @@ CF_NODISCARD CF_API cf_bool cf_text_to_f64_flags(const char* s, size_t len, doub
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_to_f64_flags` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L832).
+Implementation: [`cf_text_to_f64_flags` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L840).
 
 ```c
 CF_API cf_u64 cf_f64_bits(double d);
@@ -4781,7 +4787,7 @@ CF_API double cf_f64_from_bits(cf_u64 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1019), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1025).
+Implementation: [`cf_f64_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1027), [`cf_f64_from_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1033).
 
 A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5)
 
@@ -4792,7 +4798,7 @@ CF_API double cf_f64_from_f32_bits(cf_u32 bits);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1034), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1051).
+Implementation: [`cf_f64_from_f16_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1042), [`cf_f64_from_f32_bits` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1059).
 
 A half- and a single-precision pattern (in the low 16 and 32 bits) as
 a double, exactly, the non-finite ones included. (1.5)
@@ -4808,7 +4814,7 @@ CF_API cf_scalar_kind cf_infer_scalar(const char* s, size_t len);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1156).
+Implementation: [`cf_infer_scalar` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1164).
 
 ### Units: durations and sizes (D-113, D-222)
 
@@ -4831,7 +4837,7 @@ largest cf_i64 before it is made; an overflow is a refusal.
 CF_API void cf_unit_options_init(cf_unit_options* o);
 ```
 
-Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1508).
+Implementation: [`cf_unit_options_init` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1516).
 
 The defaults above. A NULL pointer is accepted and left alone.
 Guarantee: nothrow.
@@ -4841,7 +4847,7 @@ CF_API const cf_unit* cf_unit_duration_get(void);
 CF_API const cf_unit* cf_unit_size_get(void);
 ```
 
-Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1913), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1917).
+Implementation: [`cf_unit_duration_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1921), [`cf_unit_size_get` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1925).
 
 The two built-in units, valid for the life of the program.
 Guarantee: nothrow.
@@ -4850,7 +4856,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_unit_parse(const cf_unit* u, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1519).
+Implementation: [`cf_unit_parse` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1527).
 
 `u->parse`, usable alone: NULL arguments (no unit, no text, no place for the
 number) are refused. `reason` may be NULL, and is NULL on a refusal that has
@@ -4861,7 +4867,7 @@ Guarantee: strong.
 CF_API size_t cf_unit_format(const cf_unit* u, cf_i64 v, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1530).
+Implementation: [`cf_unit_format` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1538).
 
 `u->format`: a duration as "1h30m", a size as "512MiB" (the largest exact
 suffix), a negative number as the bare number. Returns the length written
@@ -4873,7 +4879,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_unit_table_read(const cf_unit_table* t, const char* s, size_t n, cf_i64* out, const char** reason);
 ```
 
-Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1445).
+Implementation: [`cf_unit_table_read` (lib/numeric/src/numeric.c)](https://github.com/develooper1994/configforge/blob/main/lib/numeric/src/numeric.c#L1453).
 
 One term, or a sum of terms, `number` and an abbreviation, read exactly (no
 floating point): the notation above, over this table. A bare number
@@ -5803,7 +5809,7 @@ Guarantee: strong. As cf_report_write.
 CF_API size_t cf_schema_write(const cf_defset* ds, const char* title, cf_bool closed, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_schema_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L899).
+Implementation: [`cf_schema_write` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1011).
 
 The definitions as a JSON Schema (draft 2020-12), for editors: a file
 that names it gets completion, documentation and validation as it is
@@ -5826,7 +5832,7 @@ CF_API size_t cf_schema_write_hover(const cf_defset* ds, const char* title, cf_b
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_schema_write_hover` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L904).
+Implementation: [`cf_schema_write_hover` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1016).
 
 INTERNAL (D-51, D-219): cf_schema_write with a "markdownDescription"
 beside each definition's description, for `configforge gen hover`.
@@ -5849,7 +5855,7 @@ refused rather than half-applied.
 CF_API size_t cf_source_replay_state_size(void);
 ```
 
-Implementation: [`cf_source_replay_state_size` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1139).
+Implementation: [`cf_source_replay_state_size` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1251).
 
 Guarantee: nothrow. A size.
 
@@ -5857,7 +5863,7 @@ Guarantee: nothrow. A size.
 CF_NODISCARD CF_API cf_bool cf_source_replay(cf_source* s, const char* name, int rank, const char* path, unsigned flags, void* state, size_t state_size);
 ```
 
-Implementation: [`cf_source_replay` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1143).
+Implementation: [`cf_source_replay` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1255).
 
 Guarantee: strong. The arguments are checked before `s` or `state` is touched;
 CF_FALSE leaves both as they were. The file is read at load, not here.
@@ -5866,7 +5872,7 @@ CF_FALSE leaves both as they were. The file is read at load, not here.
 CF_API const cf_error* cf_source_replay_error(const cf_source* s);
 ```
 
-Implementation: [`cf_source_replay_error` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1163).
+Implementation: [`cf_source_replay_error` (lib/config/src/diag/report.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/report.c#L1275).
 
 Guarantee: nothrow. The load's error, or NULL when it did not fail (or `s` is not
 a replay source).

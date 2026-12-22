@@ -21,7 +21,7 @@ hand.
 | utf8 | `blob.c` | `cf_text_is_utf8` | 3 | `cf_text_utf8_valid` | shared (public name over the one validator) |
 | utf8 | `json.c` | `js_put_cp` | 6 | `cf_text_utf8_encode` | shared |
 | utf8 | `toml.c` | `toml_string` | 162 | `cf_text_utf8_decode` | shared (inline) |
-| utf8 | `yaml_emit.c` | `yaml_quote` | 26 | `cf_text_utf8_decode` | shared (inline) |
+| utf8 | `yaml_emit.c` | `yaml_quote` | 28 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yamlparse.c` | `yp_put_cp` | 12 | `cf_text_utf8_encode` | shared |
 | escape | `json.c` | `js_hex` | 14 | `cf_text_hex_value` | move (a loop of k hex digits) |
 | escape | `json.c` | `js_escape` | 45 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
@@ -50,7 +50,7 @@ hand.
 
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
-| utf8 | 5 | 209 | 0 |
+| utf8 | 5 | 211 | 0 |
 | escape | 3 | 80 | 1 |
 | number | 6 | 290 | 0 |
 | space | 12 | 113 | 1 |
