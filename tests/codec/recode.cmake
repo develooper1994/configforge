@@ -96,6 +96,21 @@ recode_case(2 - "codec: cannot read missing.ini" missing.ini --check)
 # The refusals of the command line.
 recode_case(2 - "codec: write to a new file and review the difference"
             w1254.ini --from windows-1254 --out w1254.ini)
+# The input is the file, however it is spelled.
+recode_case(2 - "codec: write to a new file and review the difference"
+            w1254.ini --from windows-1254 --out ./w1254.ini)
+if(CMAKE_HOST_UNIX)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink w1254.ini
+                          ${WORK}/w1254.lnk)
+  recode_case(2 - "codec: write to a new file and review the difference"
+              w1254.ini --from windows-1254 --out w1254.lnk)
+  file(REMOVE ${WORK}/w1254.lnk)
+endif()
+file(SHA256 ${WORK}/w1254.ini now)
+file(SHA256 ${DATA}/w1254.ini then)
+if(NOT now STREQUAL then)
+  message(FATAL_ERROR "a refused recode changed its input")
+endif()
 recode_case(2 - "codec: 'w1254.ini' is to be UTF-8 already; use --check"
             w1254.ini --from utf-8)
 recode_case(

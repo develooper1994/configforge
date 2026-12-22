@@ -12,7 +12,8 @@ add_executable(
   dump.c
   formats.c
   pairs.c
-  recode.c)
+  recode.c
+  ../out_file.c)
 target_link_libraries(configforge_codec PRIVATE configforge_serialize)
 target_include_directories(
   configforge_codec PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/text/src")

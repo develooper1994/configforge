@@ -268,7 +268,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         rc = cv_report(&k, &a, from, rc, &res, &err);
     }
     if (rc == 0) {
-        rc = codec_write_bytes(a.out, res.out.p, res.out.n, CODEC_REMOVE_PARTIAL);
+        rc = codec_write_bytes(a.out, res.out.p, res.out.n);
     }
     cf_arena_free(ar);
     return rc;
