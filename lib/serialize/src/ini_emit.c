@@ -7,6 +7,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "ini_internal.h"
@@ -26,6 +27,52 @@
  * reader adds to the same section; the document has no header to repeat,
  * and its value after any header is refused.
  * ------------------------------------------------------------------ */
+
+/* What the reader trims off either end of a name. */
+static cf_bool ini_blank(char c) {
+    return (c == ' ' || c == '\t' || c == '\r') ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether the name is UTF-8 and holds neither of the two bytes, in one pass:
+   most names are short and ASCII. */
+static cf_bool ini_name_bytes(const char* p, size_t n, char no1, char no2) {
+    unsigned high = 0u;
+    size_t   i;
+
+    for (i = 0; i < n; ++i) {
+        const char c = p[i];
+
+        if (c == '\n' || c == no1 || c == no2) {
+            return CF_FALSE;
+        }
+        high |= (unsigned char)c;
+    }
+    return (high < 0x80u || cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether the reader gives back the name of a "name = value" line, or of the
+   "name[] = value" lines of an array. INI has no quoting for a name. */
+static cf_bool ini_key_ok(const char* p, size_t n, cf_bool array) {
+    size_t index = 0;
+
+    /* For an array "[]" comes after the name, and a '[' of its own would be
+       taken for that one. */
+    if (p == NULL || n == 0 || ini_blank(p[0]) || p[0] == '#' || p[0] == ';' ||
+        p[0] == '[' || !ini_name_bytes(p, n, '=', array ? '[' : '=')) {
+        return CF_FALSE;
+    }
+    if (n >= 3 && memcmp(p, "\xEF\xBB\xBF", 3) == 0) {
+        return CF_FALSE; /* on the first line, a byte order mark */
+    }
+    return (array || (!ini_blank(p[n - 1]) && cfi_ini_bracket(p, n, &index) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Whether a table's name is one segment of a header as the reader splits it. */
+static cf_bool ini_segment_ok(const char* p, size_t n) {
+    return (n > 0 && ini_name_bytes(p, n, '.', ']')) ? CF_TRUE : CF_FALSE;
+}
 
 static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
     if (e->depth >= (int)(sizeof e->stack / sizeof e->stack[0])) {
@@ -55,7 +102,8 @@ static cf_bool ini_enc_header(ini_enc* e) {
     if (e->section == e->depth) {
         return CF_TRUE;
     }
-    if (e->plen == 0) {
+    /* The reader trims the header's path. */
+    if (e->plen == 0 || ini_blank(e->path[0]) || ini_blank(e->path[e->plen - 1])) {
         return CF_FALSE;
     }
     cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
@@ -70,7 +118,7 @@ static cf_bool ini_enc_header(ini_enc* e) {
    the last line of defence, not the way it is found. */
 static cf_bool ini_enc_table(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
-    if (e->arrays) {
+    if (e->arrays || (name != NULL && !ini_segment_ok(name, n))) {
         return CF_FALSE;
     }
     return ini_enc_push(e, name, n);
@@ -83,7 +131,7 @@ static cf_bool ini_enc_array(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
     size_t   from;
 
-    if (e->arrays || name == NULL || !ini_enc_header(e)) {
+    if (e->arrays || !ini_key_ok(name, n, CF_TRUE) || !ini_enc_header(e)) {
         return CF_FALSE;
     }
     from = (e->plen > 0) ? e->plen + 1 : 0;
@@ -204,18 +252,17 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
             return CF_FALSE;
         }
     }
-    /* An array's elements are in the section its own opening saw to. */
-    if (!e->arrays && !ini_enc_header(e)) {
+    /* An array's elements have its name, and are in the section its own
+       opening saw to. */
+    if (!e->arrays && (!ini_key_ok(name, n, CF_FALSE) || !ini_enc_header(e))) {
         return CF_FALSE;
     }
     if (e->arrays) {
         cf_sink_write(e->out, e->path + e->arr_from, e->plen - e->arr_from);
         cf_sink_puts(e->out, "[]");
         cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
-    } else if (name != NULL) {
-        ini_name_eq(e->out, name, n, ini_compact(e));
     } else {
-        cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
+        ini_name_eq(e->out, name, n, ini_compact(e));
     }
 
     if (v->type == CF_TYPE_TEXT) {

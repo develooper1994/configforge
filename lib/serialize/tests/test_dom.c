@@ -918,8 +918,104 @@ static void test_inline_key_length(void) {
     }
 }
 
+/* A name goes out as one the reader gives back, or not at all: TOML quotes
+   one that is not a bare key; INI, which has no quoting for names, refuses
+   one its lines would read as something else. */
+typedef struct name_case {
+    const char* to;
+    const char* json;
+    const char* expect; /* NULL: refused */
+} name_case;
+
+static const name_case name_cases[] = {
+    {"toml",
+     "{\"a b\": 1, \"x.y\": 2, \"t u\": {\"v.w\": {\"x y\": 3}}, \"l\": [{\"a b\": "
+     "4}]}",
+     "\"a b\" = 1\n\"x.y\" = 2\nl = [{ \"a b\" = 4 }]\n\n[\"t u\"]\n\"v.w\".\"x y\" = "
+     "3\n"},
+    {"toml", "{\"\": {\"\": {\"a\": 1}}}", "\n[\"\"]\n\"\".a = 1\n"},
+    {"ini", "{\"a b\": 1, \"x.y\": 2, \"s t\": {\"x.y\": 3, \"a b\": [4]}}",
+     "a b = 1\nx.y = 2\n\n[s t]\nx.y = 3\na b[] = 4\n"},
+    {"ini", "{\"x.y\": {\"k\": 1}}", NULL},
+    {"ini", "{\" a\": 1}", NULL},
+    {"ini", "{\"a \": 1}", NULL},
+    {"ini", "{\"x[1]\": 1}", NULL},
+    {"ini", "{\"\": 1}", NULL},
+    {"ini", "{\"\": {\"a\": 1}}", NULL},
+    {"ini", "{\" s\": {\"a\": 1}}", NULL},
+    {"ini", "{\"s \": {\"a\": 1}}", NULL}};
+
+static void test_names(void) {
+    const cf_codec* json = cf_codec_by_name("json");
+    size_t          i;
+
+    for (i = 0; i < sizeof name_cases / sizeof name_cases[0]; ++i) {
+        const name_case* c   = &name_cases[i];
+        const cf_codec*  to  = cf_codec_by_name(c->to);
+        cf_error         err = CF_ERROR_INIT;
+        cf_blob          in;
+        cf_sink          s;
+        cf_dom*          dom;
+        cf_dom*          back;
+        char             out[256];
+        char             what[128];
+        cf_bool          ok;
+
+        if (json == NULL || to == NULL || !can_write(to)) {
+            continue;
+        }
+        cf_fmt(what, sizeof what, "name case %u, to %s", (unsigned)i, c->to);
+        cf_blob_mem(&in, c->json, strlen(c->json), "names.json");
+        dom = cf_dom_read(json, &in, NULL, &err);
+        check(dom != NULL, what);
+        if (dom == NULL) {
+            cf_error_clear(&err);
+            continue;
+        }
+        cf_sink_init(&s, out, sizeof out);
+        ok = cf_dom_write(dom, to, &s, &err);
+        cf_sink_terminate(&s);
+        cf_error_clear(&err);
+        check((ok != CF_FALSE) == (c->expect != NULL), what);
+        if (ok && c->expect != NULL) {
+            check_text(out, c->expect, what);
+            cf_blob_mem(&in, out, strlen(out), "names.out");
+            back = cf_dom_read(to, &in, NULL, &err);
+            check(back != NULL, what);
+            cf_dom_free(back);
+        }
+        cf_dom_free(dom);
+        cf_error_clear(&err);
+    }
+}
+
+/* A TOML name is a string, and a string is UTF-8. */
+static void test_name_not_utf8(void) {
+    const cf_codec* toml = cf_codec_by_name("toml");
+    cf_doc_sink     enc;
+    enc_state       state;
+    cf_value        v;
+    cf_loc          none = {NULL, 0u, 0u};
+    cf_sink         s;
+    char            out[64];
+
+    if (toml == NULL || !can_write(toml)) {
+        return;
+    }
+    memset(&enc, 0, sizeof enc);
+    cf_sink_init(&s, out, sizeof out);
+    cf_value_text(&v, "v", 1u);
+    check(toml->encoder(&s, state.b, &enc) && enc.begin_table(enc.ctx, NULL, 0u),
+          "the encoder starts");
+    check(!enc.scalar(enc.ctx, "a\xff", 2u, &v, CF_FALSE, &none), "a value's name");
+    check(!enc.begin_array(enc.ctx, "a\xff", 2u), "an array's");
+    check(!enc.begin_table(enc.ctx, "a\xff", 2u), "a table's");
+}
+
 int main(void) {
     test_fixtures();
+    test_names();
+    test_name_not_utf8();
     test_inline_key_length();
     test_header_order();
     test_after_a_header();

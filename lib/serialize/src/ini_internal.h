@@ -10,6 +10,12 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 
+#if CF_WITH_INI
+/* `name[]` or `name[i]`, which the reader takes for an element of `name`:
+   the length of `name`, or 0 when `key` is neither (ini.c). */
+size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index);
+#endif
+
 #if CF_WITH_INI && CF_WITH_EMIT
 
 typedef struct ini_enc {

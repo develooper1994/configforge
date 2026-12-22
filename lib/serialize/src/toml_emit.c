@@ -61,6 +61,41 @@ static void toml_quote(cf_sink* out, const char* p, size_t n) {
     cf_sink_putc(out, '"');
 }
 
+/* A name the writer can spell, bare or quoted: a quoted key is a string,
+   and a string is UTF-8. */
+static cf_bool toml_name_ok(const char* p, size_t n) {
+    return (cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
+}
+
+/* One segment of a key: bare where TOML allows it, else quoted. */
+static void toml_name(cf_sink* out, const char* p, size_t n) {
+    size_t i = 0;
+
+    while (i < n && (cf_is_alnum((unsigned char)p[i]) || p[i] == '_' || p[i] == '-')) {
+        ++i;
+    }
+    if (n > 0 && i == n) {
+        cf_sink_write(out, p, n);
+    } else {
+        toml_quote(out, p, n);
+    }
+}
+
+/* The names of the tables below the header's, each with its dot. The path
+   holds them as they are, dots between; stack[i] is its length before the
+   i-th table's name went in. */
+static void toml_enc_dotted(toml_enc* e) {
+    int i;
+
+    for (i = 2; i < e->depth; ++i) {
+        const size_t from = (size_t)e->stack[i] + 1u;
+        const size_t to   = (i + 1 < e->depth) ? (size_t)e->stack[i + 1] : e->plen;
+
+        toml_name(e->out, e->path + from, to - from);
+        cf_sink_putc(e->out, '.');
+    }
+}
+
 static cf_bool toml_compact(const toml_enc* e) {
     return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
 }
@@ -86,7 +121,8 @@ static cf_bool toml_key_fits(const toml_enc* e, size_t n) {
    position is the name. Inside an inline table: a separator and the
    name. Outside both: the pending header, then the key relative to it. */
 static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
-    if ((e->inl == 0 || !e->is_array[e->inl]) && name != NULL && !toml_key_fits(e, n)) {
+    if ((e->inl == 0 || !e->is_array[e->inl]) && name != NULL &&
+        (!toml_name_ok(name, n) || !toml_key_fits(e, n))) {
         return CF_FALSE;
     }
     if (e->inl > 0) {
@@ -95,7 +131,7 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
         }
         e->first[e->inl] = CF_FALSE;
         if (!e->is_array[e->inl] && name != NULL) {
-            cf_sink_write(e->out, name, n);
+            toml_name(e->out, name, n);
             cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
         }
         return CF_TRUE;
@@ -107,18 +143,14 @@ static cf_bool toml_enc_lead(toml_enc* e, const char* name, size_t n) {
     }
     if (e->header_pending) {
         cf_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
-        cf_sink_write(e->out, e->path, e->hlen);
+        toml_name(e->out, e->path, e->hlen);
         cf_sink_puts(e->out, "]\n");
         e->header_pending = CF_FALSE;
         e->headed         = CF_TRUE;
     }
-    if (e->plen > e->hlen) {
-        size_t from = (e->hlen > 0) ? e->hlen + 1 : 0;
-        cf_sink_write(e->out, e->path + from, e->plen - from);
-        cf_sink_putc(e->out, '.');
-    }
+    toml_enc_dotted(e);
     if (name != NULL) {
-        cf_sink_write(e->out, name, n);
+        toml_name(e->out, name, n);
     }
     cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
     return CF_TRUE;
@@ -154,10 +186,10 @@ static cf_bool toml_enc_table(void* ctx, const char* name, size_t n) {
     if (name == NULL) {
         return CF_TRUE; /* the document itself */
     }
-    if (e->plen + n + 2 > sizeof e->path) {
+    if (!toml_name_ok(name, n) || e->plen + n + 2 > sizeof e->path) {
         return CF_FALSE;
     }
-    if (e->plen > 0) {
+    if (e->depth > 2) { /* a table's name is before it, empty or not */
         e->path[e->plen++] = '.';
     }
     memcpy(e->path + e->plen, name, n);

@@ -105,7 +105,7 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
 
 /* `name[]` (an element appended, *index 0) or `name[i]` (*index i+1):
    the length of `name`, or 0 when `key` is neither. */
-static size_t ini_bracket(const char* key, size_t klen, size_t* index) {
+size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index) {
     size_t open = 0, i;
 
     if (klen < 3 || key[klen - 1] != ']') {
@@ -448,7 +448,7 @@ static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* e
 
             {
                 size_t index = 0;
-                size_t nlen  = ini_bracket(key, klen, &index);
+                size_t nlen  = cfi_ini_bracket(key, klen, &index);
 
                 if (nlen > 0 && index == 0) {
                     /* name[]: one more element of the run, or a new run */
