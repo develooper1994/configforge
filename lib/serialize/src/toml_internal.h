@@ -26,6 +26,7 @@ typedef struct toml_enc {
     cf_u8           first[TOML_MAX_DEPTH + 2];
     cf_u8           is_array[TOML_MAX_DEPTH + 2];
     cf_bool         header_pending;
+    cf_bool         headed; /* a [header] has been written */
 } toml_enc;
 
 /* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */

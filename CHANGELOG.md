@@ -49,6 +49,11 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Python: `define` without `type=` takes the type from the default, so `"007"` stays a text; an integer too wide for C raises `OverflowError` instead of wrapping; a `gen --lang python` field for a `__name__` key is `k__name__` (#326).
 - `diff`: a key written again replaces all that was under it, as `convert` reads it, so `{"a":{"x":1},"a":2}` holds no `a.x`; a document with many keys in a deep table is no longer refused for memory, and a refusal for memory says so (#327).
 - `gen`: a C++ key or `--name` that is a macro or type of the includes, and a `--name` that is a keyword, no longer make a file that does not compile; an option given twice is refused; `gen schema --from` and `--lang cpp`/`rust` take time that grows with the number of keys, not its square (#328).
+- `cf_dom_write` to TOML or INI writes a table's values before the tables whose headers would take them, and TOML gets the tables of one name at the top as one; the TOML and INI encoders refuse a value that comes after a header which would take it, where they wrote it into that table (#334)
+- The YAML writer escapes U+2028 and U+2029 in names and values: written raw, a YAML 1.1 reader (libyaml, PyYAML) took them for line breaks, changing the value or refusing the document (#335)
+- The TOML writer refuses a key whose path is longer than its reader takes, `CF_KEY_MAX - 2` bytes, where it wrote a document that did not read back; a configuration read with a raised key limit writes its long keys as before (#336)
+- A negative zero is written `-0.0`; it was written `0.0`. Of two shortest texts as near to a real, the one ending in an even digit is written, as Python's `repr` does: 2 to the power -25 is `2.9802322387695312e-08`, not `...313e-08` (#337)
+- The TOML and INI tree writers refuse a name they cannot spell; TOML writes a name that is not a bare key in quotes
 
 ## 2.1.0 — 2026-12-15
 

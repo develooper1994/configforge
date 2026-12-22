@@ -10,6 +10,12 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 
+#if CF_WITH_INI
+/* `name[]` or `name[i]`, which the reader takes for an element of `name`:
+   the length of `name`, or 0 when `key` is neither (ini.c). */
+size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index);
+#endif
+
 #if CF_WITH_INI && CF_WITH_EMIT
 
 typedef struct ini_enc {
@@ -19,7 +25,9 @@ typedef struct ini_enc {
     size_t          plen;
     cf_u16          stack[CF_MAX_DEPTH]; /* lengths within path */
     int             depth;
-    cf_bool         header_pending;
+    /* The depth of the open table whose section the output is in, 1 before
+       any header; 0 when it is in none of the open tables'. */
+    int section;
     /* Inside an array: its name is path[arr_from, plen), written before
        each element's "[] = ". */
     cf_bool arrays;

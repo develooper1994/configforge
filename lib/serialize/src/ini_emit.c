@@ -7,6 +7,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 #include "number_internal.h"
 #include "ini_internal.h"
@@ -21,8 +22,57 @@
  *
  * Sections are emitted for every table, and a scalar at the top level
  * comes first so it does not land inside the previous section - the
- * classic way a hand-written INI writer corrupts its own output.
+ * classic way a hand-written INI writer corrupts its own output. A table's
+ * value after one of its subsections repeats the table's header, which the
+ * reader adds to the same section; the document has no header to repeat,
+ * and its value after any header is refused.
  * ------------------------------------------------------------------ */
+
+/* What the reader trims off either end of a name. */
+static cf_bool ini_blank(char c) {
+    return (c == ' ' || c == '\t' || c == '\r') ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether the name is UTF-8 and holds neither of the two bytes, in one pass:
+   most names are short and ASCII. */
+static cf_bool ini_name_bytes(const char* p, size_t n, char no1, char no2) {
+    unsigned high = 0u;
+    size_t   i;
+
+    for (i = 0; i < n; ++i) {
+        const char c = p[i];
+
+        if (c == '\n' || c == no1 || c == no2) {
+            return CF_FALSE;
+        }
+        high |= (unsigned char)c;
+    }
+    return (high < 0x80u || cf_text_utf8_valid(p, n) == n) ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether the reader gives back the name of a "name = value" line, or of the
+   "name[] = value" lines of an array. INI has no quoting for a name. */
+static cf_bool ini_key_ok(const char* p, size_t n, cf_bool array) {
+    size_t index = 0;
+
+    /* For an array "[]" comes after the name, and a '[' of its own would be
+       taken for that one. */
+    if (p == NULL || n == 0 || ini_blank(p[0]) || p[0] == '#' || p[0] == ';' ||
+        p[0] == '[' || !ini_name_bytes(p, n, '=', array ? '[' : '=')) {
+        return CF_FALSE;
+    }
+    if (n >= 3 && memcmp(p, "\xEF\xBB\xBF", 3) == 0) {
+        return CF_FALSE; /* on the first line, a byte order mark */
+    }
+    return (array || (!ini_blank(p[n - 1]) && cfi_ini_bracket(p, n, &index) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* Whether a table's name is one segment of a header as the reader splits it. */
+static cf_bool ini_segment_ok(const char* p, size_t n) {
+    return (n > 0 && ini_name_bytes(p, n, '.', ']')) ? CF_TRUE : CF_FALSE;
+}
 
 static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
     if (e->depth >= (int)(sizeof e->stack / sizeof e->stack[0])) {
@@ -38,7 +88,6 @@ static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
         }
         memcpy(e->path + e->plen, name, n);
         e->plen += n;
-        e->header_pending = CF_TRUE;
     }
     return CF_TRUE;
 }
@@ -47,13 +96,21 @@ static cf_bool ini_compact(const ini_enc* e) {
     return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
 }
 
-static void ini_enc_header(ini_enc* e) {
-    if (e->header_pending && e->plen > 0) {
-        cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
-        cf_sink_write(e->out, e->path, e->plen);
-        cf_sink_puts(e->out, "]\n");
-        e->header_pending = CF_FALSE;
+/* The lines that follow are to be the open table's: its header, unless the
+   output is already in its section. False for the document after a header. */
+static cf_bool ini_enc_header(ini_enc* e) {
+    if (e->section == e->depth) {
+        return CF_TRUE;
     }
+    /* The reader trims the header's path. */
+    if (e->plen == 0 || ini_blank(e->path[0]) || ini_blank(e->path[e->plen - 1])) {
+        return CF_FALSE;
+    }
+    cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
+    cf_sink_write(e->out, e->path, e->plen);
+    cf_sink_puts(e->out, "]\n");
+    e->section = e->depth;
+    return CF_TRUE;
 }
 
 /* A table inside an array, and an array inside one, have no INI form;
@@ -61,7 +118,7 @@ static void ini_enc_header(ini_enc* e) {
    the last line of defence, not the way it is found. */
 static cf_bool ini_enc_table(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
-    if (e->arrays) {
+    if (e->arrays || (name != NULL && !ini_segment_ok(name, n))) {
         return CF_FALSE;
     }
     return ini_enc_push(e, name, n);
@@ -74,17 +131,15 @@ static cf_bool ini_enc_array(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
     size_t   from;
 
-    if (e->arrays || name == NULL) {
+    if (e->arrays || !ini_key_ok(name, n, CF_TRUE) || !ini_enc_header(e)) {
         return CF_FALSE;
     }
-    ini_enc_header(e);
     from = (e->plen > 0) ? e->plen + 1 : 0;
     if (!ini_enc_push(e, name, n)) {
         return CF_FALSE;
     }
-    e->header_pending = CF_FALSE;
-    e->arrays         = CF_TRUE;
-    e->arr_from       = from;
+    e->arrays   = CF_TRUE;
+    e->arr_from = from;
     return CF_TRUE;
 }
 
@@ -197,15 +252,17 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
             return CF_FALSE;
         }
     }
-    ini_enc_header(e);
+    /* An array's elements have its name, and are in the section its own
+       opening saw to. */
+    if (!e->arrays && (!ini_key_ok(name, n, CF_FALSE) || !ini_enc_header(e))) {
+        return CF_FALSE;
+    }
     if (e->arrays) {
         cf_sink_write(e->out, e->path + e->arr_from, e->plen - e->arr_from);
         cf_sink_puts(e->out, "[]");
         cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
-    } else if (name != NULL) {
-        ini_name_eq(e->out, name, n, ini_compact(e));
     } else {
-        cf_sink_puts(e->out, ini_compact(e) ? "=" : " = ");
+        ini_name_eq(e->out, name, n, ini_compact(e));
     }
 
     if (v->type == CF_TYPE_TEXT) {
@@ -233,9 +290,11 @@ static cf_bool ini_enc_end(void* ctx) {
     if (e->depth <= 0) {
         return CF_FALSE;
     }
-    e->plen           = e->stack[--e->depth];
-    e->arrays         = CF_FALSE;
-    e->header_pending = CF_FALSE;
+    e->plen   = e->stack[--e->depth];
+    e->arrays = CF_FALSE;
+    if (e->section > e->depth) {
+        e->section = 0; /* the section's table is closed */
+    }
     return CF_TRUE;
 }
 
@@ -246,7 +305,8 @@ cf_bool cfi_ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
         return CF_FALSE;
     }
     memset(e, 0, sizeof *e);
-    e->out = out;
+    e->out     = out;
+    e->section = 1;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = ini_enc_table;

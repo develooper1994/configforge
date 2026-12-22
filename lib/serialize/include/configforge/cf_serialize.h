@@ -413,6 +413,9 @@ typedef struct cf_encoder_head {
 enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
 #if CF_INTERNAL_API
 #define CFI_ENCODE_TEXT_WRITEBACK (1u << 2)
+/* The configuration written was read with a raised key limit, so a TOML key
+   longer than a default reader takes is written. */
+#define CFI_ENCODE_LONG_KEYS (1u << 3)
 
 /* What an encoder's scalar gets as `textual` for a text that is a number's
    literal, one past the range kept as text (D-241): written bare. Any other

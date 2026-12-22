@@ -6,6 +6,10 @@
  * The walk is a loop over the parent links, not a recursion: the depth is
  * the reader's, up to CF_MAX_DEPTH, and a loop's frame does not grow with
  * it.
+ *
+ * A [header] of TOML or INI covers the lines after it, so the walk gives
+ * those two a table's values before its tables, and TOML, which refuses a
+ * header written twice, the tables of one name at the top as one.
  */
 
 #include "configforge/cf_dom.h"
@@ -14,6 +18,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
@@ -32,6 +37,10 @@ struct cf_dom_node {
     cf_loc              at;
     cf_dom_node_kind    kind;
     cf_bool             textual; /* the reader's flag, given back to an encoder */
+    /* For a table at the top whose name comes again: the next of that
+       name, and in each after the first, the first. */
+    struct cf_dom_node* again;
+    struct cf_dom_node* head;
 };
 
 struct cf_dom {
@@ -183,6 +192,63 @@ static void* dom_work(void* ctx, size_t n) {
     return p;
 }
 
+static cf_bool dom_same_name(const cf_dom_node* a, const cf_dom_node* b) {
+    return (a->nlen == b->nlen && memcmp(a->name, b->name, a->nlen) == 0) ? CF_TRUE
+                                                                          : CF_FALSE;
+}
+
+/* FNV-1a from a seed of this run's, so that a document cannot choose names
+   that all meet. */
+static size_t dom_hash(cf_u32 seed, const cf_dom_node* n) {
+    cf_u32 h = seed;
+    size_t i;
+
+    for (i = 0; i < n->nlen; ++i) {
+        h = (h ^ (cf_u32)(unsigned char)n->name[i]) * 16777619u;
+    }
+    return (size_t)h;
+}
+
+/* The tables at the top that share a name, chained in the document's order
+   for the walk. A hash of the last of each name: linear in their number. */
+static cf_bool dom_chain(cf_dom* d) {
+    const cf_u32  seed = (cf_u32)cf_text_seed(d);
+    cf_dom_node** last;
+    cf_dom_node*  m;
+    size_t        count = 0, cap = 4;
+
+    for (m = d->root->first; m != NULL; m = m->next) {
+        count += (m->kind == CF_DOM_TABLE && m->name != NULL) ? 1u : 0u;
+    }
+    if (count < 2u) {
+        return CF_TRUE;
+    }
+    while (cap / 2u < count) {
+        cap *= 2u;
+    }
+    last = (cf_dom_node**)cf_arena_calloc(d->ar, cap * sizeof *last);
+    if (last == NULL) {
+        return CF_FALSE;
+    }
+    for (m = d->root->first; m != NULL; m = m->next) {
+        size_t at;
+
+        if (m->kind != CF_DOM_TABLE || m->name == NULL) {
+            continue;
+        }
+        at = dom_hash(seed, m) & (cap - 1u);
+        while (last[at] != NULL && !dom_same_name(last[at], m)) {
+            at = (at + 1u) & (cap - 1u);
+        }
+        if (last[at] != NULL) {
+            last[at]->again = m;
+            m->head         = (last[at]->head != NULL) ? last[at]->head : last[at];
+        }
+        last[at] = m;
+    }
+    return CF_TRUE;
+}
+
 cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc,
                     cf_error* err) {
     cf_arena*   ar;
@@ -230,6 +296,12 @@ cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* al
     if (d->root == NULL || d->cur != NULL) {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, in->name,
                            "the '%s' reader left the document unfinished", c->name);
+        cf_arena_free(ar);
+        return NULL;
+    }
+    if (!dom_chain(d)) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, in->name,
+                           "no room for the document tree");
         cf_arena_free(ar);
         return NULL;
     }
@@ -310,40 +382,108 @@ static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
     return s->scalar(s->ctx, n->name, n->nlen, &n->value, n->textual, &n->at);
 }
 
-/* The tree in document order: a node, then its members, then its end;
-   then the next node, or the parents' ends until one has a next. */
-static cf_bool dom_walk(cf_doc_sink* s, const cf_dom_node* root) {
+/* What the format being written asks of the order. */
+typedef enum dom_form { DOM_AS_READ, DOM_TOML, DOM_INI } dom_form;
+
+/* Whether p's tables are walked after its other members: where a header
+   would take what follows it. TOML writes one for a table at the top only,
+   INI for every table. */
+static cf_bool dom_tables_last(const cf_dom_node* p, dom_form form) {
+    return ((form == DOM_INI && p->kind == CF_DOM_TABLE) ||
+            (form == DOM_TOML && p->parent == NULL))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+/* The first from n on that is a table, or that is not one. For TOML a table
+   walked as part of an earlier one of its name is passed over. */
+static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
+                                   cf_bool tables) {
+    while (n != NULL && ((n->kind == CF_DOM_TABLE) != (tables != CF_FALSE) ||
+                         (tables && form == DOM_TOML && n->head != NULL))) {
+        n = n->next;
+    }
+    return n;
+}
+
+/* The first member of p, or where TOML walks several tables as one, of the
+   first of them from p that has one. */
+static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
+    while (p != NULL && p->first == NULL) {
+        p = (form == DOM_TOML) ? p->again : NULL;
+    }
+    return (p != NULL) ? p->first : NULL;
+}
+
+static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
+    const cf_dom_node* m;
+
+    if (!dom_tables_last(n, form)) {
+        return dom_first_from(n, form);
+    }
+    m = dom_pick(n->first, form, CF_FALSE);
+    return (m != NULL) ? m : dom_pick(n->first, form, CF_TRUE);
+}
+
+/* The member walked after n, or NULL when its table or array is done. */
+static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
+    const cf_dom_node* p = n->parent;
+    const cf_dom_node* m;
+
+    if (dom_tables_last(p, form)) {
+        if (n->kind == CF_DOM_TABLE) {
+            return dom_pick(n->next, form, CF_TRUE);
+        }
+        m = dom_pick(n->next, form, CF_FALSE);
+        return (m != NULL) ? m : dom_pick(p->first, form, CF_TRUE);
+    }
+    if (n->next != NULL) {
+        return n->next;
+    }
+    return (form == DOM_TOML) ? dom_first_from(p->again, form) : NULL;
+}
+
+/* The tree in the order the format asks, the document's where it asks for
+   none: a node, then its members, then its end; then the next node, or the
+   parents' ends until one has a next. */
+static cf_bool dom_walk(cf_doc_sink* s, const cf_dom_node* root, dom_form form) {
     const cf_dom_node* n = root;
 
     for (;;) {
+        const cf_dom_node* m = NULL;
+
         if (!dom_put(s, n)) {
             return CF_FALSE;
         }
         if (n->kind != CF_DOM_SCALAR) {
-            if (n->first != NULL) {
-                n = n->first;
-                continue;
-            }
-            if (!s->end(s->ctx)) {
+            m = dom_enter(n, form);
+            if (m == NULL && !s->end(s->ctx)) {
                 return CF_FALSE;
             }
         }
-        while (n != root && n->next == NULL) {
-            n = n->parent;
-            if (!s->end(s->ctx)) {
-                return CF_FALSE;
+        while (m == NULL && n != root) {
+            m = dom_after(n, form);
+            if (m == NULL) {
+                n = n->parent;
+                if (form == DOM_TOML && n->head != NULL) {
+                    n = n->head;
+                }
+                if (!s->end(s->ctx)) {
+                    return CF_FALSE;
+                }
             }
         }
-        if (n == root) {
+        if (m == NULL) {
             return CF_TRUE;
         }
-        n = n->next;
+        n = m;
     }
 }
 
 cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
                      cf_error* err) {
     cf_doc_sink sink;
+    dom_form    form = DOM_AS_READ;
     /* The encoder's state, on the stack as cf_emit holds it: aligned
        through the union because a char array is not aligned for a
        struct. */
@@ -370,7 +510,12 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         return cf_error_set(err, CF_E_MEMORY, NULL, c->name, "the '%s' encoder refused",
                             c->name);
     }
-    if (!dom_walk(&sink, dom->root)) {
+    if (strcmp(c->name, "toml") == 0) {
+        form = DOM_TOML;
+    } else if (strcmp(c->name, "ini") == 0) {
+        form = DOM_INI;
+    }
+    if (!dom_walk(&sink, dom->root, form)) {
         return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
                             "the '%s' encoder refused the document", c->name);
     }
