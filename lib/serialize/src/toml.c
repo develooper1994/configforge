@@ -39,6 +39,7 @@
  * in a TOML file exactly as it does in any other.
  */
 
+#include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_text.h"
@@ -831,8 +832,7 @@ static cf_bool toml_track_init(toml_scan* s) {
     s->buckets = NULL;
     s->pool    = NULL;
     s->seed    = (cf_u32)cf_text_seed(s);
-    if (o->size < offsetof(cf_doc_sink, reserve_work) + sizeof o->reserve_work ||
-        o->reserve_work == NULL) {
+    if (!cfi_doc_sink_has_work(o)) {
         return CF_TRUE;
     }
     s->cnodes   = 64;
@@ -1539,9 +1539,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
             return CF_TRUE;
         }
         if (n >= sizeof local) {
-            if (s->out->size <
-                    offsetof(cf_doc_sink, reserve_text) + sizeof s->out->reserve_text ||
-                s->out->reserve_text == NULL) {
+            if (!cfi_doc_sink_has_text(s->out)) {
                 return cf_text_fail_at(s->err, CF_E_SOURCE, s->file, at.line, at.col,
                                        (size_t)(start - s->begin), CF_REASON_STORAGE,
                                        "a long string needs sink text storage");
