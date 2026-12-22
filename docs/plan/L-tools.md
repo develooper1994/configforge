@@ -96,7 +96,7 @@ second opinion beside cppcheck's.
 * **needs**: [L-11](#l-11)
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (7440d95b6bab7d5f553ee15c551e62b5af5622ae)
 * **decided**: (code lines are of `scripts/check/mutation.py` at ab3e344 on `claude/L-11`; read again if L-11 landed changed):
   * **The pieces**: `scripts/check/mutation-long.txt`, one piece a line, `<test> <component>` or `<test> <component> <file>`, fields separated by one space; blank lines and lines starting with `#` are not pieces and are not counted. At first: every pair of a `SKIPPED` test (the seven, lines 64-73) and a directory of `lib/` with C sources (`base config lanes numeric platform port serialize text`; `cxx` has none), test by test in `SKIPPED`'s order, components in that order: 56 lines. `<file>` is the path below `lib/<component>/src/` (`diag/report.c`; `config`'s sources are all in subdirectories).
   * **What a piece builds**: its own Mull configuration, `<build>/mull-piece.yml`: `mutators` as `mull.yml`, and `includePaths` one entry, `'.*/lib/<component>/src/.*'`, or for a file `'.*/lib/<component>/src/' + re.escape(<file>) + '$'`. The plugin reads `MULL_CONFIG` when it compiles, so: configure with `cmake --preset mutation -B <build>` (the preset's own `MULL_CONFIG` then only reaches the configure step), and build with `cmake --build <build> -j <workers>` run by `mutation.py` with `MULL_CONFIG=<build>/mull-piece.yml` in its environment (not `--build --preset`, which is bound to `build-mutation`). `run_mull` (181-212) gains a parameter `config` (default `CONFIG`) for the `MULL_CONFIG` it gives the runner; `long` passes the piece's. Each piece builds the tree once (about 67 s plus the build on CI): the price of a narrow plugin.

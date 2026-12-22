@@ -175,7 +175,6 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
-| L-11b | Claude-Platform | claude/L-11b | 2026-12-12 | landed as #202 (7440d95); open until the first `mutation-long` run: the workflow is on `main` since 2026-12-15 and its schedule (Saturdays 02:41 UTC) first fires on 2026-12-19 |
 | L-11b (60-minute limit) | Claude-Duet | claude/mutation-test-limit, #208 (ready for review) | 2026-12-13 | done on the branch: each test of the weekly mutation run stopped at 60 minutes (the maintainer, 2026-12-12), named in the report and not scored; CHANGELOG under 2.1.0 beside L-11b, which landed as #202; CI green, mergeable |
 | Y-48 | Claude-Duet | claude/Y-48, #213 (draft) | 2026-12-12 | done on the branch; PR held until 2.3.0 opens |
 | L-16a | Claude-Duet | claude/L-16a, #214 (draft) | 2026-12-12 | done on the branch: documents only; PR held until 2.7.0 opens |
