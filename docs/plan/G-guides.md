@@ -152,8 +152,8 @@ index (the index of `docs/Decisions.md`).
 * **why**: Design.md, Decisions.md and API.md are 11,000 lines between them; the Guide is 1,700. A newcomer needs the one path that works, and a page whose code is not tested rots (docs/Done.md:180-185).
 * **needs**: G-1b (D-160 is a file in `docs/decisions/`; the nav lines are the same ones G-1b and G-2 edit)
 * **size**: medium
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (d3f5bb598c1b4af7d4859671c1078b5fbf7603bf)
 * **decided**:
   * **Pages.** `docs/start/c.md`, `cpp.md`, `rust.md`, `python.md` (G-4 to G-6), (no index page `docs/start/index.md` is made); the nav has "Start here" with the four pages, and the README's and the Guide's first lines link to them (G-3 adds the C link and the "Start here" nav group; G-4 to G-6 add theirs).
   * **Form of a page (D-160, below).** Six headings, the same in every language: "1. Get it" (the one build line from Guide section 1, `docs/Guide.md:55-96`, for that language), "2. A contract" (a key with a default and a range), "3. Read a value", "4. Override it", "5. Ask why" (`explain()`; the output is the real output, copied from the test), "6. Where next" (three links into the Guide: sections 3, 5 and 7). No page explains a concept: a link does. A page carries one program of at most 40 lines, shown in pieces; the pieces together are that file, in order.
