@@ -373,6 +373,9 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
     # the quoted time-like text and CRLF source coordinates.
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
          "1e-331 = 0\r\n1 = 0\r\nlabel = '12:34:60'\r\nt = 12:34:60\r\nx = 1e-331\r\n")
+    # a lone CR before a CRLF: both readers refuse it, so tomlc17's copy must
+    # still hold it
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_cr" "a = 1\r\r\nb = 2\r\n")
     add_executable(fuzz_tomldiff tomldiff.c diff_known.c)
     target_compile_definitions(
       fuzz_tomldiff
@@ -393,7 +396,8 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap"
-        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose")
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_cr")
     set_tests_properties(fuzz.tomldiff.seed PROPERTIES LABELS fuzz)
   else()
     message(

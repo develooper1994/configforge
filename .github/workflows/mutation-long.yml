@@ -40,9 +40,9 @@ jobs:
       - name: Mull 0.39.1, from its release packages
         # The two packages setup.sh pins, each checked against its checksum.
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-0.39.1-ubuntu-amd64-26.04.deb
+          curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 -o "$RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-0.39.1-ubuntu-amd64-26.04.deb
           echo "809546a5d76c11fa5bcd70a3abdbe74e87dacf15ef8573b9274e40701596c0a2  $RUNNER_TEMP/Mull-0.39.1-ubuntu-amd64-26.04.deb" | sha256sum -c -
-          curl -fsSL -o "$RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb
+          curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 -o "$RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" https://github.com/mull-project/mull/releases/download/0.39.1/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb
           echo "b8725bf3620b2a0b6f53ab249398cf0d61e3852dbd5941e0681a80b8f5fa9307  $RUNNER_TEMP/Mull-21-0.39.1-LLVM-21.1.8-ubuntu-amd64-26.04.deb" | sha256sum -c -
           sudo apt-get install -y --no-install-recommends "$RUNNER_TEMP"/Mull-*.deb
       - name: Build with the piece's configuration and run its test under mull-runner

@@ -930,7 +930,7 @@ jobs:
           trap 'rm -rf -- "$scratch"' EXIT
           status=0
           ./fuzz_tomldiff corpus_tomldiff -max_total_time=600 -max_len=8192 \
-            -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff,seed_tomldiff_min,seed_tomldiff_leap,seed_tomldiff_compose \
+            -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff,seed_tomldiff_min,seed_tomldiff_leap,seed_tomldiff_compose,seed_tomldiff_cr \
             -artifact_prefix="$scratch/" >"$scratch/output" 2>&1 || status=$?
           if [ "$status" -ne 0 ]; then
             category=comparison-runtime
