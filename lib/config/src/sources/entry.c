@@ -352,12 +352,15 @@ cf_bool cf_lex_env(char* const* environment, const cf_keymap* map,
         }
         /* The location of an environment value is the variable name:
            what a reader would have to change, not the word
-           "environment". */
-        if (namelen + 1 > sizeof at) {
-            continue;
+           "environment". A name longer than any key - a prefix, and "__"
+           for each dot - is cut there; its value is read all the same. */
+        if (namelen < sizeof at) {
+            memcpy(at, line, namelen);
+            at[namelen] = '\0';
+        } else {
+            memcpy(at, line, sizeof at - 4);
+            memcpy(at + sizeof at - 4, "...", 4);
         }
-        memcpy(at, line, namelen);
-        at[namelen] = '\0';
 
         /* Only a variable that maps to a key is looked at, so an unrelated
            one never stops a start, and the message names the variable,
