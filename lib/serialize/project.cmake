@@ -13,6 +13,7 @@ foreach(
   DOTENV
   IMAGE
   REPORT
+  WRITEBACK
   CXX)
   set(CF_WITH_${feature} OFF)
 endforeach()

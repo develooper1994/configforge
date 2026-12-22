@@ -32,6 +32,12 @@ option(CF_WITH_DIR "the drop-in directory source" ON)
 option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
 option(CF_WITH_DOM "the read-only document tree, cf_dom" ON)
+option(CF_WITH_WRITEBACK "Save changes to writable document sources" ON)
+# An encoder is necessary for writeback. Do not let an emit-off build
+# advertise a feature it cannot provide.
+if(NOT CF_WITH_EMIT)
+  set(CF_WITH_WRITEBACK OFF)
+endif()
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
 option(CF_WITH_INSITU "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
 option(CF_WITH_IMAGE_SHARE
@@ -163,6 +169,7 @@ set(CF_FEATURES
     DOTENV
     EMIT
     DOM
+    WRITEBACK
     IMAGE
     INSITU
     IMAGE_SHARE

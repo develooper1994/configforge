@@ -232,6 +232,7 @@ allocation words (the default where its header says none).
 | `cf_builder_unknown` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_builder_writable` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_changed` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_check_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_cli_args` | `cf_entry.h` | basic | distinct objects | unsafe | may |
 | `cf_cli_expand` | `cf_entry.h` | basic | distinct objects | unsafe | may |
 | `cf_code_description` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
@@ -241,6 +242,7 @@ allocation words (the default where its header says none).
 | `cf_codec_by_name` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_codec_by_path` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_codec_can_read` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
+| `cf_codec_check` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_codec_compose_sized` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_codec_count` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_codec_decode` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
@@ -347,6 +349,7 @@ allocation words (the default where its header says none).
 | `cf_image_share_source` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
 | `cf_image_write` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_inspect_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_iter_children` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_keys` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
 | `cf_iter_next` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
@@ -536,8 +539,9 @@ allocation words (the default where its header says none).
 | `cf_watcher_open` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 176, strong 122, basic 76, not yet 0
+nothrow 176, strong 122, basic 80, not yet 0
 
 thread safe 11, signal safe 10, alloc none 10
 

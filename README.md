@@ -323,13 +323,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 360.7 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 351.5 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 283.6 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 291.6 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 215.8 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 207.6 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 357.6 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 373.3 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 358.9 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 290.9 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 298.8 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 223.1 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 214.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 367.2 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -354,6 +354,7 @@ What each profile sets:
 | `CF_WITH_DOTENV` | on | on | off | off | off | off | on |
 | `CF_WITH_EMIT` | on | on | off | off | off | off | on |
 | `CF_WITH_DOM` | on | on | off | on | on | on | on |
+| `CF_WITH_WRITEBACK` | on | on | off | off | off | off | on |
 | `CF_WITH_IMAGE` | on | on | off | off | off | off | on |
 | `CF_WITH_INSITU` | on | on | off | on | on | on | on |
 | `CF_WITH_IMAGE_SHARE` | on | off | off | off | off | off | on |
@@ -394,8 +395,9 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_WITH_IMAGE` `CF_WITH_IMAGE_SHARE` `CF_WITH_INI` `CF_WITH_INSITU`
 `CF_WITH_JSON` `CF_WITH_MSGPACK` `CF_WITH_PREFERENCES`
 `CF_WITH_PROPERTIES` `CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE`
-`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_XML` `CF_WITH_YAML`
-`CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
+`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_WRITEBACK` `CF_WITH_XML`
+`CF_WITH_YAML` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
+`CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 
@@ -411,13 +413,13 @@ drop-in directory a build cannot read never looks like an empty one
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
 | `CF_WITH_YAML` | the YAML codec | 26.7 KB | 18.0 KB |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 24.0 KB | 14.8 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 24.1 KB | 14.9 KB |
 | `CF_WITH_TOML` | the TOML codec | 21.9 KB | 14.6 KB |
 | `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 17.5 KB | 12.2 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 13.3 KB | 9.5 KB |
 | `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.1 KB | 7.7 KB |
 | `CF_WITH_REAL` | floating point and its exact formatter | 9.4 KB | 6.4 KB |
-| `CF_WITH_CBOR` | the CBOR codec | 9.2 KB | 6.5 KB |
+| `CF_WITH_CBOR` | the CBOR codec | 9.3 KB | 6.5 KB |
 | `CF_WITH_MSGPACK` | the MessagePack codec | 7.5 KB | 5.0 KB |
 | `CF_WITH_INI` | the INI codec | 6.2 KB | 3.7 KB |
 | `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
@@ -425,8 +427,16 @@ drop-in directory a build cannot read never looks like an empty one
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 352 KB to 273 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 359 KB to 280 KB.
 <!-- matrix:end parts -->
+
+For applications which read existing files and export snapshots but never
+save changes back to a writable source, configure with
+`-DCF_WITH_WRITEBACK=OFF`. This does not disable `cf_emit` or `cf_emit_file`.
+A program which never needs MessagePack can additionally configure with
+`-DCF_WITH_MSGPACK=OFF`. Setting the feature off in an application header
+cannot change a prebuilt library: configure the library itself. The default
+and full profiles keep both features.
 
 A static link with `--gc-sections` already drops functions a program never
 calls; the options are for what it cannot drop - a shared library, the
@@ -677,6 +687,7 @@ is an optional presentation of the same files.
 * [Component map](docs/Components.md) — ownership, public targets, tests and links to component-specific documents
 * [`docs/Architecture.md`](docs/Architecture.md) — the layers, the rules that keep them, and recipes for adding a format, a source, a definition attribute or a Doctor rule
 * [`docs/Conventions.md`](docs/Conventions.md) — naming, memory, errors, project idioms, the forbidden list, and what a good test looks like here
+* [Serialization SDK](lib/serialize/README.md) — only the readers and writers, with the formats you choose: build it, install it and link a first program
 * Start here: [C](docs/start/c.md), [C++](docs/start/cpp.md), [Rust](docs/start/rust.md) and [Python](docs/start/python.md) — from a first build to a value and its explanation
 * [`docs/Guide.md`](docs/Guide.md) — the full guide: from the first line of code to a device with no heap, every program it quotes run by the suite; its first table lists every example in `examples/` by the situation it shows
 * [`docs/API.md`](docs/API.md) — every function, its header comment and implementation links; generated, and checked against headers and source by `gate.apiref`

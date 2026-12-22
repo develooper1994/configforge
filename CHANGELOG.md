@@ -12,6 +12,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - SHA-256 as an option of the fingerprint: `cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text` and the report's `"fingerprint"` `sha256:` and 64 hex digits over the same entries as FNV-1a, with explicit field lengths; `cf_fingerprint` stays FNV-1a, and Doctor names two reports of different kinds with CFD020 (M-32, D-184)
 - `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document (K-4b, D-137).
 - `configforge query`: a read-only SQL query over documents and a SQLite table, built with `CF_WITH_SQLITE` (Y-43, D-246)
+- A guide to the serialization SDK, linked from the README: what it needs, the formats to choose, a first program (`examples/serialize_sdk`), sizes and common errors. CI builds, moves and uses a JSON-only SDK, static and shared, and a static one with XML (#266)
 
 ### Changed
 
@@ -26,6 +27,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The libyaml reader reads a document that starts with a byte order mark, which it refused; line 1's columns no longer count the mark (K-4b)
 - On Windows `cf_cli_args` and `cf_app_builder` use the `argv` they are given when it is not the process's own, which they ignored: a binding's argument list is read, and a script's `explain` counts from the script (#319)
 - The Python binding refuses a text or a key that holds a NUL character with a `ValueError`; it was cut there (#317)
+- A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
 
 ## 2.1.0 — 2026-12-15
 

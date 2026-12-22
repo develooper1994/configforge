@@ -30,7 +30,7 @@ static cf_config* load(int argc, char** argv, cf_error* err) {
 
     cf_builder_cli(b, "cli", CF_RANK_CLI, argc, argv);
     cf_builder_env(b, "env", CF_RANK_ENV, "SETTINGS_", cf_environ());
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     /* The file the library keeps the user's settings in (D-128): read
        like any file, and written back whole by cf_write once the program
        grants it. A program that keeps what its user changed has no file
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
        "9000" where the contract says integer would be refused. Text that
        is not of that type goes as text, and the contract refuses it. */
     if (cf_has(cfg, "set")) {
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
         cf_write_item change;
         const char*   spec = cf_get_text(cfg, "set", "");
         const char*   eq   = strchr(spec, '=');
@@ -139,7 +139,11 @@ int main(int argc, char** argv) {
         cf_config_free(cfg);
         return 0;
 #else
+#if CF_WITH_EMIT
+        fprintf(stderr, "settings: --set requires CF_WITH_WRITEBACK\n");
+#else
         fprintf(stderr, "settings: --set requires CF_WITH_EMIT\n");
+#endif
         cf_config_free(cfg);
         return 1;
 #endif

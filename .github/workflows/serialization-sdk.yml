@@ -12,6 +12,7 @@ on:
       - 'lib/port/**'
       - 'lib/text/**'
       - 'cmake/**'
+      - 'examples/serialize_sdk/**'
   workflow_dispatch:
 
 permissions:
@@ -58,3 +59,46 @@ jobs:
           cmake -S lib/serialize/tests/consumer -B build-serialize-embedded -DCMAKE_BUILD_TYPE=Release -DCF_SERIALIZE_SOURCE_DIR="$PWD/lib/serialize"
           cmake --build build-serialize-embedded --config Release --parallel
           ctest --test-dir build-serialize-embedded -C Release --output-on-failure --no-tests=error
+
+  # lib/serialize/README.md's steps: an SDK of one format, static and shared,
+  # and a static one with XML, whose Expat the consumer has to find. Each is
+  # moved after the install, and a format left out is refused by name.
+  formats:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update; sudo apt-get install -y libexpat1-dev
+      - name: Build, install, move and use each selection
+        run: |
+          set -euo pipefail
+          only_json="-DCF_WITH_TOML=OFF -DCF_WITH_YAML=OFF -DCF_WITH_INI=OFF -DCF_WITH_PROPERTIES=OFF -DCF_WITH_CBOR=OFF -DCF_WITH_MSGPACK=OFF -DCF_WITH_TLV=OFF"
+          sdk() { # <name> <options>
+            name=$1; shift
+            cmake -S lib/serialize -B "build-$name" -DCMAKE_BUILD_TYPE=MinSizeRel "$@"
+            cmake --build "build-$name" --parallel
+            ctest --test-dir "build-$name" --output-on-failure --no-tests=error
+            cmake --install "build-$name" --prefix "$PWD/first-$name"
+            mv "first-$name" "sdk-$name"
+            cmake -S examples/serialize_sdk -B "use-$name" -DCMAKE_PREFIX_PATH="$PWD/sdk-$name"
+            cmake --build "use-$name"
+          }
+          says() { # <exit> <text> <command...>
+            want=$1; text=$2; shift 2; rc=0
+            out=$("$@" 2>&1) || rc=$?
+            echo "$out"
+            [ "$rc" = "$want" ] && [ "$out" = "$text" ]
+          }
+          echo '{"a": [1, 2.5]}' > ok.json
+          echo '{"a": }' > bad.json
+          echo '<a b="1"/>' > ok.xml
+          # shellcheck disable=SC2086 # a list of options
+          sdk json $only_json
+          # shellcheck disable=SC2086
+          sdk json-shared $only_json -DBUILD_SHARED_LIBS=ON
+          sdk xml -DCF_WITH_XML=ON
+          for name in json json-shared; do
+            says 0 'ok.json: valid json' "use-$name/checkdoc" json ok.json
+            says 1 'bad.json:1:7: expected a value' "use-$name/checkdoc" json bad.json
+            says 2 'toml: not in this build of the SDK' "use-$name/checkdoc" toml ok.json
+          done
+          says 0 'ok.xml: valid xml' use-xml/checkdoc xml ok.xml

@@ -64,7 +64,7 @@ NOT_AMALGAMATED = {"cf_doctor.h"}
 # Private headers of a component's src/, read before the sources: the
 # amalgamation drops every local include, so what a source takes from such a
 # header has to be written out once, here.
-PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/ini_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h"]
+PRIVATE_HEADERS = ["platform/src/file_prim.h", "serialize/src/detect_orders.h", "serialize/src/ini_internal.h", "serialize/src/doc_sink_internal.h", "text/src/encoding_mark.h", "config/src/bridge/format_choice.h"]
 
 SOURCES = [
     # Every platform, each guarded internally: the amalgamation is one
@@ -79,6 +79,7 @@ SOURCES = [
     "text/src/utf8.c", "text/src/hex.c", "text/src/hash.c", "text/src/encoding.c", "text/src/place.c", "text/src/escape.c", "text/src/refs.c",
     "text/src/space.c", "text/src/track.c", "text/src/fail.c",
     "lanes/src/lanes.c", "lanes/src/scalar.c", "lanes/src/swar.c",
+    "lanes/src/avx2.c",  # remains dormant in the default single-file build
     "base/src/value.c", "config/src/core/keyspace.c", "config/src/core/sha256.c", "config/src/core/define.c",
     "config/src/core/validate.c",
     "config/src/core/config.c", "config/src/core/iterate.c", "config/src/core/live.c",
@@ -104,7 +105,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|ini_internal|doc_sink_internal|encoding_mark)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|ini_internal|doc_sink_internal|encoding_mark|format_choice)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

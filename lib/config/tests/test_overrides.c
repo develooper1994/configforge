@@ -18,7 +18,7 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_EMIT && CF_WITH_JSON
+#if CF_WITH_WRITEBACK && CF_WITH_JSON
 
 /* The whole file, or "" when it cannot be opened. */
 static const char* slurp(const char* path) {
@@ -1399,10 +1399,10 @@ static void test_another_writer(void) {
     (void)remove(path);
 }
 
-#endif /* CF_WITH_EMIT && CF_WITH_JSON */
+#endif /* CF_WITH_WRITEBACK && CF_WITH_JSON */
 
 int main(void) {
-#if CF_WITH_EMIT && CF_WITH_JSON
+#if CF_WITH_WRITEBACK && CF_WITH_JSON
     if (cf_platform_write_steps() == 0u) {
         const char*   path     = "cf_ov_no_writer.json";
         const char*   original = "{\"server\":{\"port\":8081}}";
@@ -1471,7 +1471,7 @@ int main(void) {
     test_derived_list();
     test_references();
     test_another_writer();
-#elif !CF_WITH_EMIT
+#elif !CF_WITH_WRITEBACK
     {
         /* Without a writer, an overrides file is refused, and says why. */
         cf_error    err = CF_ERROR_INIT;
@@ -1481,10 +1481,30 @@ int main(void) {
         (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, "cf_ov.json");
         c = cf_builder_create(b, &err);
         check(c == NULL && err.code == CF_E_CAPABILITY,
-              "without CF_WITH_EMIT an overrides file is refused");
+              "without writeback an overrides file is refused");
+#if CF_WITH_EMIT
+        has(err.message, "CF_WITH_WRITEBACK", "and names the option");
+#else
         has(err.message, "CF_WITH_EMIT", "and names the option");
+#endif
         cf_config_free(c);
     }
+#if CF_WITH_EMIT && CF_WITH_JSON
+    {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  c;
+        char        buf[128];
+
+        (void)cf_builder_int(b, "value", 42, 0, 99, 0);
+        c = cf_builder_create(b, &err);
+        check(c != NULL, "a build without writeback still creates snapshots");
+        check(cf_emit(c, "json", CF_EMIT_ALL, 0, buf, sizeof buf, &err) != 0,
+              "a build without writeback still exports snapshots");
+        has(buf, "42", "the snapshot export contains the value");
+        cf_config_free(c);
+    }
+#endif
 #else
     printf("test_overrides: needs CF_WITH_JSON; skipped\n");
 #endif

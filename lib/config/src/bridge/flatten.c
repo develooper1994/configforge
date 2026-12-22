@@ -800,7 +800,7 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
 static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
                                  const cf_blob* blob, const cf_doc_sink* sink,
                                  cf_bool writeback, cf_error* err) {
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     if (writeback && (codec != NULL)) {
 #if CF_WITH_CBOR
         if (codec == cf_codec_by_name("cbor")) {
@@ -872,7 +872,7 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
     return flatten_decode_to(f, codec, blob, cf_flatten_sink(f), path, CF_FALSE, err);
 }
 
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
 
 typedef struct fl_empty_table {
     struct fl_empty_table* next;
@@ -1028,6 +1028,10 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
     }
     return ok;
 }
+
+#endif /* CF_WITH_WRITEBACK */
+
+#if CF_WITH_EMIT
 
 /* ------------------------------------------------------------------ *
  * Encoding: the key space back into events
@@ -1535,10 +1539,12 @@ cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
     return doc_emit_where(ks, out, pred, ctx, CF_FALSE, err);
 }
 
+#if CF_WITH_WRITEBACK
 cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks, const cf_doc_sink* out,
                                cf_emit_pred pred, const void* ctx, cf_error* err) {
     return doc_emit_where(ks, out, pred, ctx, CF_TRUE, err);
 }
+#endif
 
 #else /* !CF_WITH_EMIT */
 

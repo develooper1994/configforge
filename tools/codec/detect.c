@@ -11,6 +11,68 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+#include "projection-pilot.h"
+
+static cf_bool ignore_value_text(void* ctx, const char* key, size_t len) {
+    (void)ctx;
+    (void)key;
+    (void)len;
+    return CF_TRUE;
+}
+
+/* A sink that keeps nothing: every event is welcome, and the room a
+   reader asks for is lent from the file's arena, so that none refuses a
+   long string for want of it. */
+static cf_bool keep_table(void* ctx, const char* name, size_t n) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    return CF_TRUE;
+}
+
+static cf_bool keep_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                           cf_bool textual, const cf_loc* at) {
+    (void)ctx;
+    (void)name;
+    (void)n;
+    (void)v;
+    (void)textual;
+    (void)at;
+    return CF_TRUE;
+}
+
+static cf_bool keep_end(void* ctx) {
+    (void)ctx;
+    return CF_TRUE;
+}
+
+static char* lend_text(void* ctx, size_t n) {
+    return (char*)cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+static void* lend_work(void* ctx, size_t n) {
+    return cf_arena_alloc((cf_arena*)ctx, n);
+}
+
+/* cf_codec_check for strict JSON, the values' texts checked and not kept. */
+static cf_bool check_strict_json(const cf_blob* blob, cf_arena* ar, cf_error* err) {
+    const cf_projection_probe discard = {ignore_value_text, NULL};
+    cf_doc_sink               sink;
+
+    memset(&sink, 0, sizeof sink);
+    sink.size         = sizeof sink;
+    sink.begin_table  = keep_table;
+    sink.begin_array  = keep_table;
+    sink.scalar       = keep_scalar;
+    sink.end          = keep_end;
+    sink.ctx          = ar;
+    sink.reserve_text = lend_text;
+    sink.reserve_work = lend_work;
+    return cfi_json_projection_probe(blob, &sink, err, &discard);
+}
+#endif
+
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -149,45 +211,14 @@ int codec_detect(int argc, char** argv) {
     return rc;
 }
 
-/* A sink that keeps nothing: every event is welcome, and the room a
-   reader asks for is lent from the file's arena, so that none refuses a
-   long string for want of it. */
-static cf_bool keep_table(void* ctx, const char* name, size_t n) {
-    (void)ctx;
-    (void)name;
-    (void)n;
-    return CF_TRUE;
-}
-
-static cf_bool keep_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                           cf_bool textual, const cf_loc* at) {
-    (void)ctx;
-    (void)name;
-    (void)n;
-    (void)v;
-    (void)textual;
-    (void)at;
-    return CF_TRUE;
-}
-
-static cf_bool keep_end(void* ctx) {
-    (void)ctx;
-    return CF_TRUE;
-}
-
-static char* lend_text(void* ctx, size_t n) {
-    return (char*)cf_arena_alloc((cf_arena*)ctx, n);
-}
-
-static void* lend_work(void* ctx, size_t n) {
-    return cf_arena_alloc((cf_arena*)ctx, n);
-}
-
 int codec_check(int argc, char** argv) {
     const char* as    = NULL;
     int         worst = 0;
     int         files = 0;
     int         a;
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    const cf_codec* strict_json;
+#endif
 
     for (a = 0; a < argc; ++a) {
         if (strcmp(argv[a], "--as") == 0) {
@@ -205,12 +236,16 @@ int codec_check(int argc, char** argv) {
         return 2;
     }
 
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+    /* codec_read returns a built-in descriptor for both named and
+       detected formats. Find strict JSON once per invocation. */
+    strict_json = cf_codec_by_name("json");
+#endif
     for (a = 0; a < argc; ++a) {
         cf_arena*       ar;
         cf_blob         blob;
         const cf_codec* c;
         cf_detect       how;
-        cf_doc_sink     sink;
         cf_error        err = CF_ERROR_INIT;
         int             rc;
 
@@ -225,16 +260,13 @@ int codec_check(int argc, char** argv) {
         }
         rc = codec_read(argv[a], as, ar, &blob, &c, &how);
         if (rc == 0) {
-            memset(&sink, 0, sizeof sink);
-            sink.size         = sizeof sink;
-            sink.begin_table  = keep_table;
-            sink.begin_array  = keep_table;
-            sink.scalar       = keep_scalar;
-            sink.end          = keep_end;
-            sink.ctx          = ar;
-            sink.reserve_text = lend_text;
-            sink.reserve_work = lend_work;
-            if (cf_codec_decode(c, &blob, &sink, &err)) {
+#ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
+            cf_bool ok = (c == strict_json) ? check_strict_json(&blob, ar, &err)
+                                            : cf_codec_check(c, &blob, ar, &err);
+#else
+            cf_bool ok = cf_codec_check(c, &blob, ar, &err);
+#endif
+            if (ok) {
                 printf("%s: ok\n", argv[a]);
             } else {
                 printf("%s: %s\n", argv[a], err.message);

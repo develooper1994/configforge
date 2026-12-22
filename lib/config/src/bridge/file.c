@@ -15,6 +15,8 @@
  */
 
 #include "encoding_mark.h"
+#include "format_choice.h"
+
 #include "configforge/configforge.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_emit.h"
@@ -122,7 +124,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
             }
         }
     }
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     if (writeback != CF_FALSE) {
         ok = cfi_flatten_decode_overrides(&flat, codec, blob, path, err);
     } else {
@@ -183,30 +185,25 @@ static cf_bool file_named(file_state* st, const cf_codec** codec) {
     if (st->codec != NULL) {
         *codec  = st->codec;
         st->how = CF_DETECT_NAMED;
-    } else if (st->format != NULL) {
-        *codec = cf_codec_among(st->codecs, st->ncodecs, st->format, NULL);
-        if (*codec == NULL) {
-            *codec = cf_codec_by_name(st->format);
-        }
-        if (*codec == NULL) {
-            return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
-                                "format '%s' is not compiled into this build",
-                                st->format);
-        }
-        st->how = CF_DETECT_NAMED;
     } else {
-        *codec = cf_codec_among(st->codecs, st->ncodecs, NULL, st->path);
-        if (*codec == NULL) {
-            *codec = cf_codec_by_path(st->path);
-        }
-        if (*codec != NULL) {
+        *codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, st->path);
+        if (st->format != NULL) {
+            if (*codec == NULL) {
+                return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
+                                    "format '%s' is not compiled into this build",
+                                    st->format);
+            }
+            st->how = CF_DETECT_NAMED;
+        } else if (*codec != NULL) {
             st->how = CF_DETECT_EXTENSION;
-        } else if (cf_format_of_path(st->path) != NULL) {
-            const char* fmt = cf_format_of_path(st->path);
-            return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
-                                "source '%s' requires %s support; this "
-                                "build was compiled without %s",
-                                st->path, fmt, cf_format_option(fmt));
+        } else {
+            const char* fmt = cfi_bridge_format(NULL, st->path);
+            if (fmt != NULL) {
+                return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
+                                    "source '%s' requires %s support; this "
+                                    "build was compiled without %s",
+                                    st->path, fmt, cf_format_option(fmt));
+            }
         }
     }
     return CF_TRUE;
@@ -601,16 +598,16 @@ static const cf_source_vtable cf_document_vt = {
  * editing a person's file in place is wave 6's (F-3).
  * ------------------------------------------------------------------ */
 
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
 static cf_bool overrides_write(const cf_source* s, const cf_write_item* items,
                                size_t count, const char* meta, cf_error* err);
 #endif
 
 /* The same reader as a file's, with the override encoding requirement.
-   The builder refuses writable sources without CF_WITH_EMIT. */
+   The builder refuses writable sources without CF_WITH_WRITEBACK. */
 static const cf_source_vtable cf_overrides_vt = {
     sizeof(cf_source_vtable), "file", overrides_load, file_destroy, file_path,
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     overrides_write,
 #else
     NULL,
@@ -647,7 +644,7 @@ cf_bool cfi_source_overrides_format(const cf_source* s, const char** format) {
     return ok;
 }
 
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
 
 /* The format an overrides file is written in: the one it was given, or its
    name's. A derived configuration's stand-in for it has no file state; it
@@ -997,7 +994,7 @@ cf_bool cfi_source_is_overrides_write(const cf_source* s) {
                                                                            : CF_FALSE;
 }
 
-#else /* !CF_WITH_EMIT */
+#else /* !CF_WITH_WRITEBACK */
 
 cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
                             const cf_write_item* items, size_t count, const char* meta,
@@ -1010,7 +1007,11 @@ cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
     (void)sizeof between;
     (void)user;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+#if CF_WITH_EMIT
+                        "an overrides file needs CF_WITH_WRITEBACK");
+#else
                         "an overrides file needs CF_WITH_EMIT");
+#endif
 }
 
 cf_bool cfi_source_is_overrides_write(const cf_source* s) {
@@ -1018,7 +1019,7 @@ cf_bool cfi_source_is_overrides_write(const cf_source* s) {
     return CF_FALSE;
 }
 
-#endif /* CF_WITH_EMIT */
+#endif /* CF_WITH_WRITEBACK */
 
 cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path,
                        const char* format, unsigned flags, void* state,

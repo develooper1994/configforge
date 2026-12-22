@@ -385,7 +385,7 @@ static void test_response_file(void) {
 /* A value of each source kind, written by cf_emit and read back. */
 static void test_round_trip(void) {
 #define SUKRU "\xC5\x9E\xC3\xBCkr\xC3\xBC"
-#if CF_WITH_JSON && CF_WITH_DOTENV
+#if CF_WITH_JSON && CF_WITH_DOTENV && CF_WITH_EMIT
     static char          e1[]  = "T_E=" SUKRU;
     static char          c0[]  = "prog";
     static char          c1[]  = "--c=" SUKRU;

@@ -25,7 +25,7 @@ configforge_apply_analysis(settings)
 # The whole lifecycle, driven from a script so that every line of the
 # README's output is produced by the code rather than transcribed from
 # it. Run in its own directory because it writes a file.
-if(CF_WITH_EMIT)
+if(CF_WITH_WRITEBACK)
   add_test(NAME example.settings
            COMMAND ${CMAKE_COMMAND} -DSETTINGS=$<TARGET_FILE:settings> -P
                    ${CMAKE_CURRENT_SOURCE_DIR}/settings_test.cmake)

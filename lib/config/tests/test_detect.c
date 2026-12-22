@@ -726,8 +726,39 @@ static void test_orders_in_table(void) {
     }
 }
 
+#if CF_WITH_JSON
+static void test_file_operations(void) {
+    const char*     json_name = "cf_inspect.json";
+    const char*     unnamed   = "cf_inspect_content";
+    cf_detect       how;
+    cf_error        err = CF_ERROR_INIT;
+    const cf_codec* codec;
+
+    check(spill(json_name, "{\n\"a\" 1}"), "write a syntax-error file");
+    codec = cf_inspect_file(json_name, NULL, &how, &err);
+    check(codec == cf_codec_by_name("json") && how.how == CF_DETECT_EXTENSION,
+          "extension inspection is not a syntax check");
+    check(!cf_check_file(json_name, NULL, &how, &err) &&
+              how.how == CF_DETECT_EXTENSION && err.where.line == 2,
+          "check preserves the selected format and the syntax error line");
+    check(spill(unnamed, "{\"a\":1}"), "write an extensionless JSON file");
+    check(cf_check_file(unnamed, NULL, &how, &err) && how.how == CF_DETECT_CONTENT,
+          "check detects extensionless JSON");
+    check(cf_check_file(unnamed, "json", &how, &err) && how.how == CF_DETECT_NAMED,
+          "explicit format takes precedence");
+    check(!cf_check_file(unnamed, "no-such-codec", &how, &err) &&
+              err.code == CF_E_CAPABILITY,
+          "explicit unknown format does not trigger auto detection");
+    (void)remove(json_name);
+    (void)remove(unnamed);
+}
+#endif
+
 int main(void) {
     test_orders_in_table();
+#if CF_WITH_JSON
+    test_file_operations();
+#endif
 #if CF_WITH_DIR && CF_WITH_JSON && CF_WITH_TOML
     if (cf_platform_has_dir_list()) {
         test_dir();

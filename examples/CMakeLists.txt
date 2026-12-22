@@ -37,8 +37,10 @@ if(BUILD_SHARED_LIBS)
   add_subdirectory(python)
 endif()
 
-# The editor/CI recipes need the contract tool and both input formats.
-if(CF_BUILD_TESTING
+# The editor/CI recipes need the contract tool, which writes a schema
+# only with the emitters, and both input formats.
+if(CF_WITH_EMIT
+   AND CF_BUILD_TESTING
    AND TARGET configforge_gen
    AND CF_WITH_TOML
    AND CF_WITH_YAML)

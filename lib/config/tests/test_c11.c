@@ -121,7 +121,7 @@ int main(void) {
                                     {"tls", "true"},
                                     {"host", "web1"},
                                     {"ratio", "0.5"}};
-    cf_error             err     = CF_ERROR_INIT;
+    static cf_error      err     = CF_ERROR_INIT;
     cf_builder*          b       = cf_build(NULL);
     cf_config*           c;
     int                  port = 0, small = 7;

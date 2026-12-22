@@ -2022,8 +2022,9 @@ Note what is missing from that list. `yes`, `no`, `on`, `off`, `y`, `n` stay tex
 reads `NO` as boolean false, which turns the country code for Norway into `false`, and the
 same class of surprise reaches INI files the moment a parser gets creative.
 
-Leading zeros stay text, so `08` is a string rather than an octal accident. A version
-string `1.10` stays text rather than becoming the real number `1.1`. **A value a human
+Leading zeros stay text, so `08` is a string rather than an octal accident; `0.25` is a
+real. A version such as `1.10` matches the real grammar, so give it a definition; `1.2.3`
+stays text. **A value a human
 would have to stop and think about is left alone.**
 
 ---

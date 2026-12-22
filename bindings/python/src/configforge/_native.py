@@ -266,6 +266,8 @@ _declare("cf_builder_schema", c_int, B, c_char_p, c_size_t, c_char_p, optional=T
 _declare("cf_builder_schema_file", c_int, B, c_char_p, optional=True)
 _declare("cf_builder_credentials", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
 _declare("cf_builder_preferences", c_int, B, c_char_p, c_int, c_char_p, c_uint, optional=True)
+_declare("cf_emit_file", c_int, C, c_char_p, c_char_p, c_int, c_int, c_void_p, E,
+         optional=True)
 HAVE_ENCODING = all(
     hasattr(lib, name)
     for name in ("cf_encoding_by_name", "cf_encoding_name", "cf_source_file_encoding")

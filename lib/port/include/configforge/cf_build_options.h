@@ -89,6 +89,9 @@
 #ifndef CF_WITH_DOM
 #define CF_WITH_DOM 1
 #endif
+#ifndef CF_WITH_WRITEBACK
+#define CF_WITH_WRITEBACK CF_WITH_EMIT
+#endif
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif

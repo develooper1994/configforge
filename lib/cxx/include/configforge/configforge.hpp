@@ -665,6 +665,11 @@ class Config {
         return s;
     }
 
+    /* Export configured values; a null format uses the target extension. */
+    bool writeFile(const char* path, const char* format = 0, Error* err = 0) const {
+        return cf_write_file(c_, path, format, err != 0 ? err->raw() : 0) != 0;
+    }
+
     /* `info` starts from CF_REPORT_INFO_INIT; one that does not is
        refused, and the string is empty (D-51). */
     std::string report(const cf_report_info& info) const {
@@ -1041,6 +1046,13 @@ class Builder {
                              : (unsigned)CF_ENCODING_MASK;
             }
             cf_builder_file(b_, name, rank, path, format, flags);
+        }
+        return *this;
+    }
+
+    Builder& read(const char* path, const char* format = 0) {
+        if (b_) {
+            cf_builder_read(b_, path, format);
         }
         return *this;
     }

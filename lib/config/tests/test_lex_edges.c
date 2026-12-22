@@ -92,6 +92,25 @@ static void test_reals(void) {
           "an exponent with nothing after it");
     check(cf_infer_scalar("1.5e3", 5) != cf_infer_scalar("15", 2),
           "inference tells them apart");
+    {
+        static const struct {
+            const char*    text;
+            cf_scalar_kind kind;
+        } zeros[] = {{"0.25", CF_SCALAR_REAL},  {"-0.5", CF_SCALAR_REAL},
+                     {"+0.5", CF_SCALAR_REAL},  {"0.0", CF_SCALAR_REAL},
+                     {"0e1", CF_SCALAR_REAL},   {"0E-2", CF_SCALAR_REAL},
+                     {"0", CF_SCALAR_INT},      {"08", CF_SCALAR_TEXT},
+                     {"0755", CF_SCALAR_TEXT},  {"00.5", CF_SCALAR_TEXT},
+                     {"-01", CF_SCALAR_TEXT},   {"0x1F", CF_SCALAR_TEXT},
+                     {"0.2.5", CF_SCALAR_TEXT}, {"0e", CF_SCALAR_TEXT}};
+        size_t i;
+
+        for (i = 0; i < sizeof zeros / sizeof zeros[0]; ++i) {
+            check(cf_infer_scalar(zeros[i].text, strlen(zeros[i].text)) ==
+                      zeros[i].kind,
+                  zeros[i].text);
+        }
+    }
     (void)cf_infer_scalar("", 0);
     (void)cf_infer_scalar("+", 1);
     (void)cf_infer_scalar("1.", 2);

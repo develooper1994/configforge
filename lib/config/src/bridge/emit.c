@@ -13,6 +13,8 @@
  * which is what git config, systemd drop-ins and sudoers.d all are.
  */
 
+#include "format_choice.h"
+
 #include "configforge/configforge.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
@@ -21,6 +23,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_file.h"
 #include "configforge/cf_keyspace.h"
+#include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
@@ -158,6 +161,17 @@ static cf_bool probe_end(void* ctx) {
     return CF_TRUE;
 }
 
+/* Both the probe and the encoding pass use the same document shape. */
+static cf_bool emit_document(const cf_keyspace* ks, const cf_doc_sink* sink,
+                             const emit_filter* f, cf_error* err) {
+#if CF_WITH_WRITEBACK
+    if (f->raw) {
+        return cfi_doc_emit_overrides(ks, sink, keep, f, err);
+    }
+#endif
+    return cf_doc_emit_where(ks, sink, keep, f, err);
+}
+
 /* CF_FALSE when the walk itself failed; `err` says why. */
 static cf_bool find_array(const cf_keyspace* ks, const emit_filter* f,
                           emit_probe* found, cf_error* err) {
@@ -171,8 +185,7 @@ static cf_bool find_array(const cf_keyspace* ks, const emit_filter* f,
     probe.scalar      = probe_scalar;
     probe.end         = probe_end;
     probe.ctx         = found;
-    return f->raw ? cfi_doc_emit_overrides(ks, &probe, keep, f, err)
-                  : cf_doc_emit_where(ks, &probe, keep, f, err);
+    return emit_document(ks, &probe, f, err);
 }
 
 typedef struct emit_literals {
@@ -325,8 +338,7 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     literal_sink.scalar      = literal_scalar;
     literal_sink.end         = literal_end;
     literal_sink.ctx         = &literals;
-    if (!(f->raw ? cfi_doc_emit_overrides(ks, &literal_sink, keep, f, err)
-                 : cf_doc_emit_where(ks, &literal_sink, keep, f, err))) {
+    if (!emit_document(ks, &literal_sink, f, err)) {
         /* The walk may have written part of the document before it failed,
            and half a file reads as a whole one to anything that looks no
            further than the buffer. */
@@ -375,6 +387,7 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
     return emit_run(cf_keys(c), codec, format, &f, buf, cap, err);
 }
 
+#if CF_WITH_WRITEBACK
 size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
                          const char* const* drop, size_t ndrop, char* buf, size_t cap,
                          cf_error* err) {
@@ -395,10 +408,11 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
     f.raw   = CF_TRUE;
     return emit_run(ks, codec, codec->name, &f, buf, cap, err);
 }
+#endif
 
-cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
-                     cf_emit_what what, int rank, const cf_file_options* o,
-                     cf_error* err) {
+static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
+                              cf_emit_what what, int rank, const cf_file_options* o,
+                              cf_bool new_only, cf_error* err) {
     const cf_allocator* al;
     char*               buf;
     size_t              n;
@@ -407,9 +421,7 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
     if (err != NULL) {
         cf_error_clear(err);
     }
-    if (format == NULL && path != NULL) {
-        format = cf_format_of_path(path);
-    }
+    format = cfi_bridge_format(format, path);
     if (format == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "cannot tell the format of '%s' from its name; name it",
@@ -436,9 +448,21 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
         al->release(al->ctx, buf);
         return CF_FALSE;
     }
-    ok = cf_file_replace(path, buf, n, o, err);
+    ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
+                  : cf_file_replace(path, buf, n, o, err);
     al->release(al->ctx, buf);
     return ok;
+}
+
+cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
+                     cf_emit_what what, int rank, const cf_file_options* o,
+                     cf_error* err) {
+    return emit_file_mode(c, path, format, what, rank, o, CF_FALSE, err);
+}
+
+cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,
+                          cf_error* err) {
+    return emit_file_mode(c, path, format, CF_EMIT_CONFIGURED, 0, NULL, CF_TRUE, err);
 }
 
 #else /* !CF_WITH_EMIT */
@@ -465,6 +489,14 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
     return cf_emit(c, format, what, rank, NULL, 0, err) != 0 ? CF_TRUE : CF_FALSE;
 }
 
+cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,
+                          cf_error* err) {
+    return cf_write_file(c, path, format, err);
+}
+
+#endif /* CF_WITH_EMIT */
+
+#if !CF_WITH_WRITEBACK
 size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
                          const char* const* drop, size_t ndrop, char* buf, size_t cap,
                          cf_error* err) {
@@ -475,10 +507,15 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
     if ((buf != NULL) && (cap > 0u)) {
         buf[0] = '\0';
     }
+#if CF_WITH_EMIT
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                       "writing a document back needs CF_WITH_WRITEBACK");
+#else
     (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                        "writing a document needs CF_WITH_EMIT, and this build was "
                        "compiled without it");
+#endif
     return 0u;
 }
 
-#endif /* CF_WITH_EMIT */
+#endif /* !CF_WITH_WRITEBACK */

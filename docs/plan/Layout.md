@@ -94,3 +94,5 @@ cards.
 `index.py` (0.1) reads a `cost` line from each card after it lands
 (model, effort, turns, share of the 5-hour window); the versions above are
 re-cut by those numbers after module 1.
+
+**C entry points for file tools** {2.2.0}: L-31 (inspection and validation), F-8 (new-file export), then L-32 (remaining library operations).
