@@ -1127,11 +1127,11 @@
 - relation_given 227-230
 - relation_place 232-243
 - relation_requires 246-259
-- relation_at_least 261-283
-- relation_append 286-293
-- relation_member 297-299
-- relation_one_of 301-341
-- cfi_defs_relations 343-379
+- relation_at_least 261-284
+- relation_append 287-294
+- relation_member 298-300
+- relation_one_of 302-342
+- cfi_defs_relations 344-380
 `lib/config/src/core/sha256.c`
 - sha_rotr 18-22
 - sha_block 24-93
