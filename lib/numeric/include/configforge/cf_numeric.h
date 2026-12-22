@@ -50,15 +50,22 @@ CF_NODISCARD CF_API cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* ou
  * only part of the library that a very small target might refuse.
  * ------------------------------------------------------------------ */
 
+/* What a program asks of the numbers a document holds, the bits of
+   cf_doc_sink.numbers (D-241). (2.2) */
+#define CF_NUMBERS_NO_UNDERFLOW 1u /* refuse a real that would read as 0 */
+#define CF_NUMBERS_NONFINITE 2u    /* inf and nan are reals */
+#define CF_NUMBERS_TEXT 4u         /* a number past the range is its text */
+
 #if CF_WITH_REAL
 
 /* Worst case: sign, 17 digits, point, 'e', exponent sign, 3 exponent
    digits, terminator. */
 #define CF_F64_DIGITS 32
 
-/* Write the shortest decimal string that reads back as exactly v.
-   Output is identical on every platform. Returns the length written,
-   or 0 when cap is too small or v is not finite.
+/* Write the shortest decimal string that reads back as exactly v, the sign
+   of a zero included; of two shortest strings as near to v, the one whose
+   last digit is even. Output is identical on every platform. Returns the
+   length written, or 0 when cap is too small or v is not finite.
 
    NaN and infinity are deliberately not representable: a configuration
    value cannot be either, and rejecting them here keeps every codec
@@ -72,14 +79,23 @@ CF_API size_t cf_f64_to_text(double v, char* buf, size_t cap);
    cf_f64_to_text and the usual hand-written ones.
 
    Range: a number from 10^309 up, or one that would round to infinity,
-   is refused. Below the smallest subnormal the result is zero. At most
-   290 significant digits decide the value; later digits move only the
-   exponent and the rounding, so a literal of hundreds of digits is read
-   as what it is, and one lying exactly on a halfway point may be one
-   unit in the last place off. */
+   is refused. Below the smallest subnormal the result is zero, down to
+   10^-400; a number under that is refused as well. The result is the
+   nearest double, the even one of two as near, however many digits the
+   text has. */
 #if CF_INTERNAL_API
 CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* out,
                                            size_t* end);
+
+/* cf_text_to_f64, and why the number is not what the text says: in *flags
+   (NULL to ask nothing) CF_F64_UNDERFLOW when digits that are not all zero
+   are too small for a double, read as zero or, under 10^-400, refused, and
+   CF_F64_OVERFLOW when the number is refused as past the largest; 0 for
+   any other text. (2.2, D-241) */
+#define CF_F64_UNDERFLOW 1u
+#define CF_F64_OVERFLOW 2u
+CF_NODISCARD CF_API cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out,
+                                                 size_t* end, unsigned* flags);
 #endif /* CF_INTERNAL_API */
 
 /* A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5) */

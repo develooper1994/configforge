@@ -8,6 +8,7 @@
 
 #include "doc_sink_internal.h"
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_value.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_encoding.h"
 #include "configforge/cf_error.h"
@@ -535,6 +536,23 @@ size_t cf_sink_key_limit(const cf_doc_sink* out) {
         return out->key_limit;
     }
     return (size_t)CF_KEY_MAX - 1u;
+}
+
+unsigned cfi_sink_numbers(const cf_doc_sink* out) {
+    return (out != NULL &&
+            out->size >= offsetof(cf_doc_sink, numbers) + sizeof out->numbers)
+               ? out->numbers
+               : 0u;
+}
+
+cf_bool cf_sink_number(const cf_doc_sink* out, const char* name, size_t n,
+                       const cf_value* v, const char* text, size_t len,
+                       const cf_loc* at) {
+    if (out->size >= offsetof(cf_doc_sink, number) + sizeof out->number &&
+        out->number != NULL) {
+        return out->number(out->ctx, name, n, v, text, len, at);
+    }
+    return out->scalar(out->ctx, name, n, v, CF_FALSE, at);
 }
 
 cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, size_t* cap, size_t keep,

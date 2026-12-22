@@ -51,9 +51,12 @@ set(CF_UNIT_TESTS
     test_wipe
     test_secrets
     test_marker
+    test_digestfn
     test_digestkey
     test_fingerprint
     test_sizing
+    test_number_options
+    test_number_text
     test_secretlike
     test_diff
     test_schema
@@ -62,6 +65,7 @@ set(CF_UNIT_TESTS
     test_store
     test_secretsdir
     test_properties
+    test_weaknesses
     test_write
     test_overrides
     test_registry
@@ -262,12 +266,14 @@ if(_CF_YAML_LIBYAML)
   target_compile_definitions(test_places PRIVATE CF_YAML_LIBYAML=1)
   target_compile_definitions(test_reason PRIVATE CF_YAML_LIBYAML=1)
   target_compile_definitions(test_yaml PRIVATE CF_YAML_LIBYAML=1)
+  target_compile_definitions(test_weaknesses PRIVATE CF_YAML_LIBYAML=1)
 endif()
 if(_CF_YAML_LIBFYAML)
   target_compile_definitions(test_reader_corpus PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_places PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_reason PRIVATE CF_YAML_LIBFYAML=1)
   target_compile_definitions(test_yaml PRIVATE CF_YAML_LIBFYAML=1)
+  target_compile_definitions(test_weaknesses PRIVATE CF_YAML_LIBFYAML=1)
 endif()
 # And the inputs a YAML parser once hung on, which test_yaml reads: a hang
 # is this test's timeout.

@@ -27,6 +27,7 @@
  * the command line and prints.
  */
 
+#include "../stdout_done.h"
 #include "adapters.h"
 #include "engine.h"
 
@@ -564,7 +565,7 @@ static char** read_list(const char* file, char* const* reports, size_t* count) {
     return paths;
 }
 
-int main(int argc, char** argv) {
+static int doctor_command(int argc, char** argv) {
     cf_doctor* D;
     int        rc;
 
@@ -604,6 +605,10 @@ int main(int argc, char** argv) {
     rc = run(D, argc, argv);
     cf_doctor_free(D);
     return rc;
+}
+
+int main(int argc, char** argv) {
+    return tool_stdout_done("doctor", doctor_command(argc, argv));
 }
 
 static int run(cf_doctor* D, int argc, char** argv) {

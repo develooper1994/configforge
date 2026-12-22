@@ -228,6 +228,34 @@ class Reading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.Builder().define("k", [1])
 
+    def test_define_takes_its_type_from_the_default(self):
+        # The default decides, not its text: "007" stays a text.
+        cfg = (cf.Builder()
+               .define("code", "007").define("word", "true").define("version", "1.5")
+               .create())
+        self.assertEqual([cfg.get(k) for k in ("code", "word", "version")],
+                         ["007", "true", "1.5"])
+        for value in (float("nan"), float("inf")):
+            with self.assertRaises(cf.Error):
+                cf.Builder().define("x", value).create()
+
+    def test_an_integer_c_cannot_hold_is_refused(self):
+        for add in (lambda b: b.define_int("k", 2**64 + 5),
+                    lambda b: b.define_int("k", 2**63),
+                    lambda b: b.define_int("k", -(2**63) - 1),
+                    lambda b: b.define_int("k", 1, 0, 2**64),
+                    lambda b: b.define_int("k", 1, flags=2**32),
+                    lambda b: b.define_bool("k", flags=-1),
+                    lambda b: b.define("k", 1, flags=2**32),
+                    lambda b: b.define_list("k", int, flags=2**32),
+                    lambda b: b.memory("m", 2**32, {})):
+            with self.assertRaises(OverflowError):
+                add(cf.Builder())
+        cfg = cf.Builder().define_int("k", 2**63 - 1).define_int("j", -(2**63)).create()
+        self.assertEqual((cfg.k, cfg.j), (2**63 - 1, -(2**63)))
+        with self.assertRaises(OverflowError):
+            cf.edit(server_cfg(), "file").set("server.port", 2**64 + 5)
+
     def test_a_consumed_builder(self):
         b = cf.Builder()
         b.create()
@@ -676,6 +704,44 @@ class Schema(unittest.TestCase):
                 cf.Builder().schema(self.TEXT)
             with self.assertRaisesRegex(RuntimeError, "cf_builder_schema"):
                 cf.Builder().schema_file("s.json")
+
+
+class NumberText(unittest.TestCase):
+    """A number's literal, kept when the program asks (K-10a, D-241)."""
+
+    def setUp(self):
+        self.path = os.path.join(WORK, "py_number_text.json")
+        with open(self.path, "w") as f:
+            f.write('{"a": 6.62607015e-34}')
+
+    def _build(self, keep):
+        b = cf.Builder()
+        if keep:
+            b.numbers(keep_text=True)
+        return b.file("n", rank.USER_FILE, self.path).create()
+
+    def test_the_literal_is_kept_on_request(self):
+        cfg = self._build(True)
+        self.assertEqual(cfg.number_text("a"), "6.62607015e-34")
+        self.assertIsNone(cfg.number_text("nope"))
+
+    def test_nothing_is_kept_by_default(self):
+        self.assertIsNone(self._build(False).number_text("a"))
+
+    def test_a_number_past_the_range_is_its_text(self):
+        with open(self.path, "w") as f:
+            f.write('{"a": 123456789012345678901234567890}')
+        cfg = (cf.Builder().numbers(overflow_text=True)
+               .file("n", rank.USER_FILE, self.path).create())
+        self.assertEqual(int(cfg.number_text("a")), 123456789012345678901234567890)
+
+    def test_an_underflow_is_refused_on_request(self):
+        with open(self.path, "w") as f:
+            f.write('{"a": 1e-400}')
+        b = (cf.Builder().numbers(refuse_underflow=True)
+             .file("n", rank.USER_FILE, self.path))
+        with self.assertRaises(cf.Error):
+            b.create()
 
 
 @unittest.skipUnless(native.HAVE_ENCODING, "library with another encoding by name")

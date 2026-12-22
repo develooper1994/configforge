@@ -11,6 +11,7 @@
 #include <configforge/cf_flatten.h>
 #include <configforge/cf_keyspace.h>
 #include <configforge/cf_serialize.h>
+#include <configforge/configforge.h>
 
 #include <stdio.h>
 
@@ -25,6 +26,49 @@ int gen_read_keys(const char* path, const char* as, cf_arena* ar, cf_keyspace* k
 /* Files read against a JSON Schema contract, as a program built from
    it would read them (contract.c). argv is what follows `check`. */
 int gen_check(int argc, char** argv);
+
+/* A builder that holds the contract in `schema` and no source yet, unknown
+   keys judged by `unknown`; `title`, when not NULL, is the contract's own,
+   kept in `arena`. NULL with `err` set when the contract cannot be read
+   (common.c). */
+cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
+                        cf_unknown_policy unknown, cf_error* err);
+
+/* Files made one configuration by rank under a contract, and that written
+   as an image, a report or a file (build.c, D-205). argv is what follows
+   `build`. */
+int gen_build(int argc, char** argv);
+
+/* What a manifest says of a build (manifest.c, D-210). `state` has one byte
+   for each definition, or is NULL when no run was named. */
+enum {
+    GEN_KEY_PLAIN = 0,
+    GEN_KEY_OPEN,  /* no value, and the program's run may give one */
+    GEN_KEY_SEALED /* a value, and nothing of the run may change it */
+};
+
+typedef struct gen_input {
+    const char* path; /* as it was given, which the manifest says */
+    const char* file; /* where it is */
+    const char* rank;
+} gen_input;
+
+typedef struct gen_manifest {
+    const char*          profile;
+    const char*          schema; /* as it was given */
+    const char*          file;   /* where it is */
+    const gen_input*     input;
+    size_t               ninput;
+    const cf_defset*     defs;
+    const unsigned char* state;
+    const char*          target;
+    const char*          out;
+} gen_manifest;
+
+/* The manifest of a build whose output is the `size` bytes at `output`: `*n`
+   bytes the caller frees, or NULL with the reason on stderr. */
+char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
+                        size_t* n);
 
 /* The contract as code (contract.c), in the language `--lang` names, C
    by default. argv is the program's own: argv[0], then --schema, --lang,

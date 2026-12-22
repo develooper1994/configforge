@@ -80,7 +80,7 @@ lib/numeric/src/numeric.c big_sub initialization
 lib/numeric/src/numeric.c big_mul_u32 initialization
 lib/numeric/src/numeric.c big_shl initialization
 
-# The digit loops of cf_text_to_f64 test each byte with cf_is_digit, an
+# The digit loops of cf_text_to_f64_flags test each byte with cf_is_digit, an
 # inline function: EVA does not carry its result back to the byte, so it
 # takes s[i] - '0' as -176..79, not 0..9, and widens exppart below zero
 # (numeric.c:833). exppart is in 0..999999 (it grows only while under
@@ -89,7 +89,7 @@ lib/numeric/src/numeric.c big_shl initialization
 # byte's range is the loop abstraction's, as with a terminator; the
 # sanitize presets run "1e999999999" and the long runs of
 # unit.test_lex_edges under the undefined behaviour sanitizer.
-lib/numeric/src/numeric.c cf_text_to_f64 signed_overflow
+lib/numeric/src/numeric.c cf_text_to_f64_flags signed_overflow
 
 # cf_slow_path rounds once and scales with ldexp (numeric.c:724). Between
 # DBL_MAX and 10^309 the rounding can reach 2^1024, and ldexp then returns

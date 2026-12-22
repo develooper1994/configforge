@@ -331,9 +331,9 @@ static void case_h(const cf_config* c) {
 }
 #else
 static void case_h(const cf_config* c) {
-    cf_error err = CF_ERROR_INIT;
-    int      fd  = open("/dev/null", O_RDWR);
-    int      p[2];
+    cf_error err  = CF_ERROR_INIT;
+    int      fd   = open("/dev/null", O_RDWR);
+    int      p[2] = {-1, -1};
 
     check(fd >= 0, "h: /dev/null opens");
     check(!cf_serve_report(c, fd, NULL, &err), "h: a file is refused");

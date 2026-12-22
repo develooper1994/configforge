@@ -40,6 +40,7 @@
  */
 
 #include "doc_sink_internal.h"
+#include "toml_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_text.h"
@@ -48,6 +49,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -57,8 +59,6 @@
 /* ================================================================== *
  * Decoding
  * ================================================================== */
-
-#define TOML_MAX_DEPTH CF_MAX_DEPTH
 
 /* A key's length and offsets, sixteen bits: a TOML key, however the sizing
    mode (D-176) grows it, is at most 65535 bytes. */
@@ -140,8 +140,10 @@ typedef struct toml_scan {
     size_t               nused;
     char*                closed; /* last array of tables left: closed_buf or a block */
     size_t               ccap;
-    cf_bool              closed_set; /* and whether there was one */
-    size_t               klimit;     /* the longest a key may be (cf_sink_key_limit) */
+    cf_bool              closed_set;  /* and whether there was one */
+    size_t               klimit;      /* the longest a key may be (cf_sink_key_limit) */
+    unsigned             numbers;     /* CF_NUMBERS_* the sink asked for */
+    cf_bool              long_number; /* the number read is past its buffer */
     char                 names_buf[CF_KEY_MAX];
     char                 closed_buf[CF_KEY_MAX];
 
@@ -218,11 +220,11 @@ static size_t toml_source_offset(const toml_scan* s, const char* at) {
     return (size_t)offset;
 }
 
-static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
-                             cf_bool ok) {
+static cf_bool toml_position_say(toml_scan* s, const char* at, const char* count_at,
+                                 cf_bool ok) {
     cf_bool result = ok;
 
-    if ((s->position != NULL) && !s->plan && (s->order != NULL)) {
+    if (!s->plan && (s->order != NULL)) {
         if (at != NULL) {
             size_t offset = toml_source_offset(s, at);
 
@@ -238,6 +240,13 @@ static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
         }
     }
     return result;
+}
+
+/* Two calls an event, and nearly every reading has nobody to tell: the test
+   is the part that is inlined. */
+static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
+                             cf_bool ok) {
+    return (s->position != NULL) ? toml_position_say(s, at, count_at, ok) : ok;
 }
 
 static cf_bool toml_emit_begin(toml_scan* s, const char* name, size_t n, cf_bool array,
@@ -259,7 +268,14 @@ static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
     cf_bool ok;
 
     (void)toml_position(s, at, NULL, CF_TRUE);
-    ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
+    if (textual == CF_FALSE && (v->type == CF_TYPE_INT || v->type == CF_TYPE_REAL ||
+                                (v->type == CF_TYPE_TEXT && v->u.t.p == at))) {
+        /* The literal, from `at` to where the reader stands, goes with the
+           value, or is it (D-241): a string's text is past its quote. */
+        ok = cf_sink_number(s->out, name, n, v, at, (size_t)(s->p - at), loc);
+    } else {
+        ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
+    }
     return toml_position(s, NULL, NULL, ok);
 }
 
@@ -1006,6 +1022,23 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
 
 #define TOML_NUMBER_CAPACITY "malformed number: too many digits"
 
+/* The character at s->p into `buf`. With no room for it `n` is `cap`, a
+   sentinel, and the number is refused - or, where a number past the range is
+   kept as its text, read on for its syntax alone. */
+static cf_bool toml_number_put(toml_scan* s, char* buf, size_t cap, size_t* n) {
+    if (*n + 1u < cap) {
+        buf[*n] = *s->p;
+        ++(*n);
+    } else if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
+        s->long_number = CF_TRUE;
+    } else {
+        *n = cap;
+        return CF_FALSE;
+    }
+    ++s->p;
+    return CF_TRUE;
+}
+
 /* One run of digits in `base`, as the TOML 1.0 ABNF writes it: a digit,
    then digits each optionally after one underscore - so an underscore
    only ever stands between two digits. Appended to buf without the
@@ -1017,12 +1050,10 @@ static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t
     for (;;) {
         int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
         if (d >= 0 && d < base) {
-            if (*n + 1 >= cap) {
-                *n = cap; /* Sentinel: no byte was appended. */
+            if (!toml_number_put(s, buf, cap, n)) {
                 return CF_FALSE;
             }
-            buf[(*n)++] = *s->p++;
-            any         = CF_TRUE;
+            any = CF_TRUE;
             continue;
         }
         if (any && s->p + 1 < s->end && *s->p == '_') {
@@ -1152,30 +1183,13 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
    same sentinel as toml_digits. The caller already checked the marker. */
 static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
                                 cf_bool exponent) {
-    size_t  room = cap - 1u;
-    cf_bool ok   = CF_FALSE;
+    cf_bool ok = toml_number_put(s, buf, cap, n);
 
-    if (*n < room) {
-        buf[*n] = *s->p;
-        ++(*n);
-        ++s->p;
-        if ((exponent == CF_TRUE) && (s->p < s->end) &&
-            ((*s->p == '+') || (*s->p == '-'))) {
-            if (*n < room) {
-                buf[*n] = *s->p;
-                ++(*n);
-                ++s->p;
-            } else {
-                *n = cap;
-            }
-        }
-        if (*n < cap) {
-            ok = toml_digits(s, 10, buf, cap, n);
-        }
-    } else {
-        *n = cap;
+    if ((ok == CF_TRUE) && (exponent == CF_TRUE) && (s->p < s->end) &&
+        ((*s->p == '+') || (*s->p == '-'))) {
+        ok = toml_number_put(s, buf, cap, n);
     }
-    return ok;
+    return ((ok == CF_TRUE) && toml_digits(s, 10, buf, cap, n)) ? CF_TRUE : CF_FALSE;
 }
 
 /* Known power-of-two radix: preserve syntax and
@@ -1223,6 +1237,10 @@ static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v, int 
                (cf_is_alpha((unsigned char)*s->p) || (*s->p == '_') || (*s->p == '.') ||
                 cf_is_digit((unsigned char)*s->p))) {
         ok = toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
+    } else if ((overflow == CF_TRUE || acc > (cf_u64)CF_I64_MAX) &&
+               (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+        cf_value_text(v, start, (size_t)(s->p - start));
+        ok = CF_TRUE;
     } else if (overflow == CF_TRUE) {
         ok = toml_fail(s, start, CF_REASON_NUMBER_RANGE,
                        "the integer does not fit in 64 bits");
@@ -1243,7 +1261,8 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     size_t      n       = 0;
     cf_bool     is_real = CF_FALSE;
 
-    *textual = CF_FALSE;
+    *textual       = CF_FALSE;
+    s->long_number = CF_FALSE;
     /* Four digits and '-', or two and ':', begin a date or a time. */
     if ((toml_fixed(s->p, s->end, 4) >= 0 && s->end - s->p > 4 && s->p[4] == '-') ||
         (toml_fixed(s->p, s->end, 2) >= 0 && s->end - s->p > 2 && s->p[2] == ':')) {
@@ -1264,6 +1283,12 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
             (cf_is_alnum((unsigned char)*s->p) || *s->p == '_' || *s->p == '.')) {
             return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
         }
+#if CF_WITH_REAL
+        if ((s->numbers & CF_NUMBERS_NONFINITE) != 0u) {
+            cf_value_real(v, cfi_f64_nonfinite(s->p[-1] == 'n', *start == '-'));
+            return CF_TRUE;
+        }
+#endif
         *textual = CF_TRUE;
         cf_value_text(v, start, (size_t)(s->p - start));
         return CF_TRUE;
@@ -1323,7 +1348,12 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
     if (!is_real) {
         cf_i64 i;
-        if (!cf_text_to_i64(buf, n, &i, NULL)) {
+        /* No leading zero, so one past the buffer is past the range. */
+        if (s->long_number || !cf_text_to_i64(buf, n, &i, NULL)) {
+            if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
+                cf_value_text(v, start, (size_t)(s->p - start));
+                return CF_TRUE;
+            }
             return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
                              "the integer does not fit in 64 bits");
         }
@@ -1332,9 +1362,27 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
 #if CF_WITH_REAL
     {
-        double d;
-        if (!cf_text_to_f64(buf, n, &d, NULL)) {
-            return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
+        double   d;
+        unsigned flags = 0u;
+        cf_bool  ok;
+        if (s->long_number && memchr(start, '_', (size_t)(s->p - start)) != NULL) {
+            /* The document's own bytes are its digits only without one. */
+            return toml_fail(s, start, CF_REASON_NUMBER, TOML_NUMBER_CAPACITY);
+        }
+        ok = s->long_number
+                 ? cf_text_to_f64_flags(start, (size_t)(s->p - start), &d, NULL, &flags)
+                 : cf_text_to_f64_flags(buf, n, &d, NULL, &flags);
+        if ((flags & CF_F64_UNDERFLOW) != 0u &&
+            (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
+            return toml_fail(s, start, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);
+        }
+        if ((flags & CF_F64_OVERFLOW) != 0u && (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+            cf_value_text(v, start, (size_t)(s->p - start));
+            return CF_TRUE;
+        }
+        if (!ok) {
+            return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
+                             "the number is out of a real's range");
         }
         cf_value_real(v, d);
         return CF_TRUE;
@@ -1579,6 +1627,7 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
         cf_value_bool(&v, CF_FALSE);
         break;
     default:
+        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
         if (!toml_number(s, &v, &textual)) {
             return CF_FALSE;
         }
@@ -1613,27 +1662,18 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
 
 /* Whether the document may have an array of tables: a [[ anywhere. */
 cf_bool cfi_toml_has_tables(const char* p, size_t n) {
-    size_t  at    = 1u;
-    cf_bool found = CF_FALSE;
+    const char* const end   = p + n;
+    const char*       q     = p;
+    cf_bool           found = CF_FALSE;
 
-    /* A quick absence test skips an entire ordinary document. On a hit,
-       prefilter short spans without converting memchr's returned pointer. */
-    if ((n > 1u) && (memchr(&p[at], '[', n - at) != NULL)) {
-        while ((found == CF_FALSE) && (at < n)) {
-            const size_t left = n - at;
-            const size_t span = (left < 32u) ? left : 32u;
-            const size_t end  = at + span;
-
-            if (memchr(&p[at], '[', span) != NULL) {
-                while (at < end) {
-                    if ((p[at] == '[') && (p[at - 1u] == '[')) {
-                        found = CF_TRUE;
-                        break;
-                    }
-                    ++at;
-                }
-            }
-            at = end;
+    /* From one '[' to the next: a document has few of them. */
+    while ((found == CF_FALSE) && ((end - q) > 1)) {
+        q = (const char*)memchr(q, '[', (size_t)(end - q) - 1u);
+        if (q == NULL) {
+            q = end;
+        } else {
+            ++q;
+            found = (*q == '[') ? CF_TRUE : CF_FALSE;
         }
     }
     return found;
@@ -2115,6 +2155,7 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
     dry.begin_table = toml_dry_open;
     dry.begin_array = toml_dry_open;
     dry.scalar      = toml_dry_scalar;
+    dry.number      = NULL; /* a planned number has no literal to keep */
     dry.end         = toml_dry_end;
     s->out          = &dry;
     s->plan         = CF_TRUE;
@@ -2158,6 +2199,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->closed       = s->closed_buf;
     s->ccap         = sizeof s->closed_buf;
     s->klimit       = cf_sink_key_limit(out);
+    s->numbers      = cfi_sink_numbers(out);
     if (s->klimit > (size_t)65535u) {
         s->klimit = 65535u;
     }
@@ -2215,254 +2257,13 @@ static cf_bool toml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 
 #if CF_WITH_EMIT
 
-/* ================================================================== *
- * Encoding
- *
- * A [header] for each top-level table, and everything inside it as a
- * dotted key relative to that header: [server] then limits.ports = [..].
- * Arrays and their elements are written inline.
- *
- * Why not a header per table: the emitter hands over a table's leaves
- * and then its containers in name order, so an array can arrive after a
- * sub-table's header has been written - and TOML forbids writing the
- * parent's header again. A top-level table is visited exactly once, so
- * headers at that level never repeat, and dotted keys below them are
- * valid in any order. The result is valid TOML for every reader, not
- * only for this one.
- * ================================================================== */
-
-typedef struct toml_enc {
-    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
-    cf_sink*        out;
-    char            path[CF_KEY_MAX];
-    size_t          plen;
-    size_t          hlen; /* how much of path the current [header] covers */
-    cf_u16          stack[TOML_MAX_DEPTH + 2]; /* lengths within path */
-    int             depth; /* tables open outside any inline value */
-    int             inl;   /* inline levels open: arrays and inline tables */
-    cf_u8           first[TOML_MAX_DEPTH + 2];
-    cf_u8           is_array[TOML_MAX_DEPTH + 2];
-    cf_bool         header_pending;
-} toml_enc;
-
-/* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
-typedef char toml_enc_fits[(sizeof(toml_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
-
-/* What a TOML basic string escapes, as data (D-102): the quote, the
-   backslash, three letters, the other C0 controls and DEL as backslash, u
-   and four digits (this writer gives a backspace and a form feed no short
-   form). Bytes from 0x80 go as they are. */
-static const cf_text_escaper toml_escaper = {"\"\""
-                                             "\\\\"
-                                             "\nn"
-                                             "\rr"
-                                             "\tt",
-                                             0x20u, 0x7Fu, 0x7Fu, 0u};
-
-static void toml_quote(cf_sink* out, const char* p, size_t n) {
-    size_t i;
-
-    cf_sink_putc(out, '"');
-    for (i = 0; i < n; ++i) {
-        char   esc[8];
-        size_t len = cf_text_escape(&toml_escaper, (unsigned char)p[i], esc);
-
-        if (len == 0) {
-            cf_sink_putc(out, p[i]);
-        } else {
-            cf_sink_write(out, esc, len);
-        }
-    }
-    cf_sink_putc(out, '"');
-}
-
-static cf_bool toml_compact(const toml_enc* e) {
-    return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
-}
-
-/* What comes before a value. Inside an array: a separator only, since
-   position is the name. Inside an inline table: a separator and the
-   name. Outside both: the pending header, then the key relative to it. */
-static void toml_enc_lead(toml_enc* e, const char* name, size_t n) {
-    if (e->inl > 0) {
-        if (!e->first[e->inl]) {
-            cf_sink_puts(e->out, toml_compact(e) ? "," : ", ");
-        }
-        e->first[e->inl] = CF_FALSE;
-        if (!e->is_array[e->inl] && name != NULL) {
-            cf_sink_write(e->out, name, n);
-            cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
-        }
-        return;
-    }
-    if (e->header_pending) {
-        cf_sink_puts(e->out, toml_compact(e) ? "[" : "\n[");
-        cf_sink_write(e->out, e->path, e->hlen);
-        cf_sink_puts(e->out, "]\n");
-        e->header_pending = CF_FALSE;
-    }
-    if (e->plen > e->hlen) {
-        size_t from = (e->hlen > 0) ? e->hlen + 1 : 0;
-        cf_sink_write(e->out, e->path + from, e->plen - from);
-        cf_sink_putc(e->out, '.');
-    }
-    if (name != NULL) {
-        cf_sink_write(e->out, name, n);
-    }
-    cf_sink_puts(e->out, toml_compact(e) ? "=" : " = ");
-}
-
-static cf_bool toml_enc_open_inline(toml_enc* e, const char* name, size_t n,
-                                    cf_bool array) {
-    /* The tables above it count too: the decoder allows the document and
-       TOML_MAX_DEPTH - 1 levels inside it, however they are written. */
-    if (e->depth + e->inl >= TOML_MAX_DEPTH) {
-        return CF_FALSE;
-    }
-    toml_enc_lead(e, name, n);
-    cf_sink_puts(e->out, array ? "[" : (toml_compact(e) ? "{" : "{ "));
-    ++e->inl;
-    e->first[e->inl]    = CF_TRUE;
-    e->is_array[e->inl] = (cf_u8)(array ? 1 : 0);
-    return CF_TRUE;
-}
-
-static cf_bool toml_enc_table(void* ctx, const char* name, size_t n) {
-    toml_enc* e = (toml_enc*)ctx;
-
-    if (e->inl > 0) {
-        return toml_enc_open_inline(e, name, n, CF_FALSE);
-    }
-    if (e->depth >= TOML_MAX_DEPTH) {
-        return CF_FALSE;
-    }
-    e->stack[e->depth++] = (cf_u16)e->plen;
-    if (name == NULL) {
-        return CF_TRUE; /* the document itself */
-    }
-    if (e->plen + n + 2 > sizeof e->path) {
-        return CF_FALSE;
-    }
-    if (e->plen > 0) {
-        e->path[e->plen++] = '.';
-    }
-    memcpy(e->path + e->plen, name, n);
-    e->plen += n;
-    if (e->depth == 2) {
-        /* A top-level table: its own header, written at its first leaf
-           so that a table holding only tables gets none. */
-        e->hlen           = e->plen;
-        e->header_pending = CF_TRUE;
-    }
-    return CF_TRUE;
-}
-
-static cf_bool toml_enc_array(void* ctx, const char* name, size_t n) {
-    return toml_enc_open_inline((toml_enc*)ctx, name, n, CF_TRUE);
-}
-
-static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                               cf_bool textual, const cf_loc* at) {
-    toml_enc* e = (toml_enc*)ctx;
-    char      tmp[CF_VALUE_TEXT_MAX + 2];
-    size_t    len;
-    size_t    k;
-
-    (void)at;
-    if (v->type == CF_TYPE_NULL) {
-        /* TOML has no null; an absent key is how it says nothing. */
-        return CF_FALSE;
-    }
-    toml_enc_lead(e, name, n);
-    switch (v->type) {
-    case CF_TYPE_TEXT:
-        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
-            /* Only raw date/time and non-finite numeric tokens come
-               from the TOML reader as textual. Keep their native
-               type; reject framing bytes before writing raw text. */
-            for (k = 0; k < v->u.t.n; ++k) {
-                unsigned char c = (unsigned char)v->u.t.p[k];
-                if (c == 0 || strchr("0123456789+-: .TtZzinfa", c) == NULL) {
-                    return CF_FALSE;
-                }
-            }
-            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
-        } else {
-            toml_quote(e->out, v->u.t.p, v->u.t.n);
-        }
-        break;
-    case CF_TYPE_BOOL:
-        cf_sink_puts(e->out, v->u.b ? "true" : "false");
-        break;
-    case CF_TYPE_INT:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(e->out, tmp, len);
-        break;
-    case CF_TYPE_REAL:
-        /* A real must look like one, or it reads back as an integer. */
-        k = cf_value_to_text(v, tmp, sizeof tmp - 2);
-        cf_sink_write(e->out, tmp, k);
-        if (memchr(tmp, '.', k) == NULL && memchr(tmp, 'e', k) == NULL &&
-            memchr(tmp, 'E', k) == NULL) {
-            cf_sink_puts(e->out, ".0");
-        }
-        break;
-    case CF_TYPE_NULL:
-        break;
-    }
-    if (e->inl == 0) {
-        cf_sink_putc(e->out, '\n');
-    }
-    return CF_TRUE;
-}
-
-static cf_bool toml_enc_end(void* ctx) {
-    toml_enc* e = (toml_enc*)ctx;
-
-    if (e->inl > 0) {
-        cf_sink_puts(e->out,
-                     e->is_array[e->inl] ? "]" : (toml_compact(e) ? "}" : " }"));
-        --e->inl;
-        if (e->inl == 0) {
-            cf_sink_putc(e->out, '\n');
-        }
-        return CF_TRUE;
-    }
-    if (e->depth <= 0) {
-        return CF_FALSE;
-    }
-    e->plen = e->stack[--e->depth];
-    if (e->depth <= 1) {
-        e->hlen           = 0; /* back at the top: no header covers it */
-        e->header_pending = CF_FALSE;
-    }
-    return CF_TRUE;
-}
-
-static cf_bool toml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
-    toml_enc* e = (toml_enc*)state;
-
-    if (e == NULL || sink == NULL) {
-        return CF_FALSE;
-    }
-    memset(e, 0, sizeof *e);
-    e->out            = out;
-    sink->size        = offsetof(cf_doc_sink, reserve_text);
-    sink->begin_table = toml_enc_table;
-    sink->begin_array = toml_enc_array;
-    sink->scalar      = toml_enc_scalar;
-    sink->end         = toml_enc_end;
-    sink->ctx         = e;
-    return CF_TRUE;
-}
-
 const cf_codec cf_codec_toml = {sizeof(cf_codec),
                                 "toml",
                                 ".toml",
                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
                                     CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                 toml_decode,
-                                toml_encoder,
+                                cfi_toml_encoder,
                                 sizeof(toml_enc),
                                 NULL,
                                 NULL,

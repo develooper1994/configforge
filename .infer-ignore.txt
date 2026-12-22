@@ -43,16 +43,19 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_options
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_overrides_ok
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot_mask
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_two_digests
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_bool
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_key
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_digest_fn
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_dir
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_file_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_fingerprint
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_int
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_key
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_limits
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_numbers
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_open
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_real
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_response_files
@@ -74,3 +77,14 @@ BUFFER_OVERRUN_L2 lib/config/src/sources/entry.c cf_lex_env
 # and reports the call with cf_build_id()'s literal as "Size: 8" (full
 # run 50028546780).
 BUFFER_OVERRUN_L2 lib/config/src/diag/report.c cfi_report_reads
+
+# n is strlen of "inf", "-inf" or "nan", whichever odd points at, and the
+# test above leaves when n + 1 > cap. Infer mixes the three: "Size: 4" is
+# the room of "inf" with the length of "-inf".
+BUFFER_OVERRUN_L2 lib/base/src/value.c cf_value_to_text
+
+# cf_fp_text writes "<name>:" and two digits a byte into CFI_FP_TEXT_MAX,
+# which is the longest name (16) and digest (64 bytes) that
+# cf_builder_digest_fn takes; Infer has no bound for the function's fields and
+# takes "sha256" for the name (Size: 7).
+BUFFER_OVERRUN_L2 lib/config/src/core/define.c cfi_defset_fingerprint_store

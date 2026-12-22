@@ -269,7 +269,7 @@ expect_ref(origin_swapped_value "${gen_out}" server.port "\"value\": 8081")
 expect_ref(origin_swapped_selected "${gen_out}" server.port
            "\"selected\": [{] \"source\": \"[^\"]*first.toml\"")
 # Sixteen files, the most the builder takes: the last still wins and is
-# named; a seventeenth is refused as before.
+# named; a seventeenth is unusable input.
 set(many "")
 foreach(k RANGE 1 17)
   file(WRITE "${WORK}/many${k}.toml" "[server]\nport = 80${k}\n")
@@ -281,6 +281,13 @@ gen_run(origin_sixteen 0 --schema "${SCHEMA}" --report - ${many})
 expect_ref(origin_sixteen_value "${gen_out}" server.port "\"value\": 8016")
 expect_ref(origin_sixteen_selected "${gen_out}" server.port
            "\"selected\": [{] \"source\": \"[^\"]*many16.toml\"")
-gen_run(origin_seventeen 1 --schema "${SCHEMA}" ${many} "${WORK}/many17.toml")
+gen_run(origin_seventeen 2 --schema "${SCHEMA}" ${many} "${WORK}/many17.toml")
+expect(origin_seventeen_why "${gen_err}" "^gen: more than 16 sources")
+
+# A file that cannot be read is unusable input, not a finding.
+gen_run(no_file 2 --schema "${SCHEMA}" good.toml "${WORK}/none.toml")
+expect(no_file_why "${gen_err}" "^gen: cannot open ")
+gen_run(a_directory 2 --schema "${SCHEMA}" "${WORK}")
+gen_run(dash 2 --schema "${SCHEMA}" -)
 
 file(REMOVE_RECURSE "${WORK}")

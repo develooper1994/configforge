@@ -7,15 +7,25 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `configforge gen build`: files of any format made one configuration by rank under a contract, and written as an image, a report or a file, the same bytes for the same inputs (Y-24, D-205)
+- `gen build --runtime`: a required key that no file gives and no source of the program's run may set is refused, a `${...}` that needs the run is refused, and the keys the run cannot change are listed (Y-25, D-206)
+- `gen build --manifest`: the inputs and the contract with their SHA-256, the open and the sealed keys and the output's digest, as JSON (Y-29, D-210); `--manifest-in-image` keeps it in the image, `cf_image_write_with` and `cf_image_manifest` are the calls (Y-33, D-213)
+- `gen build --file <build file>`: the sources, the ranks and any number of targets described in a file, in any format the library reads (Y-32-m, D-212)
+- `cf_image_verify`: an image read in place is held to the digest it was written with (#338)
+- `"x-sources"` in a JSON Schema: which sources may set a key, read as the definition's policy and written by `cf_schema` (Y-25, D-206)
+- `CF_IMAGE_CONFIGURED`: an image of only what a source set; `gen build` leaves defaults out and refuses a secret unless `--include defaults` or `--include secrets` asks (Y-26, D-207)
 - The blob's file reader proved up to a bound: `tests/proofs/proof_blob_file.c`, a CBMC harness that `verify -DEXTRA=proofs` runs, shows that for every file of up to 8 bytes, whatever size from -1 to 24 bytes the system reports for it and however it is read in pieces, `cf_blob_file` reads and writes nothing outside its buffers and returns a blob whose `p[n]` is a NUL. The first buffer's size is `CF_BLOB_FIRST_CAP` (4096 by default), so the harness can set it small (K-3a; docs/Safety.md).
+- 81 known weaknesses of 18 other parsers, each a test here: `docs/compliance/known-weaknesses.md` names the CVEs and issues, and `gate.weaknesses` fails a row whose test is missing or not run (K-2, D-135)
 - `configforge diff --all --schema`: a drift line says which files hold a value the contract refuses and whether the key is secret (C-12, D-247)
 - SHA-256 as an option of the fingerprint: `cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text` and the report's `"fingerprint"` `sha256:` and 64 hex digits over the same entries as FNV-1a, with explicit field lengths; `cf_fingerprint` stays FNV-1a, and Doctor names two reports of different kinds with CFD020 (M-32, D-184)
 - `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document (K-4b, D-137).
 - `configforge query`: a read-only SQL query over documents and a SQLite table, built with `CF_WITH_SQLITE` (Y-43, D-246)
 - A guide to the serialization SDK, linked from the README: what it needs, the formats to choose, a first program (`examples/serialize_sdk`), sizes and common errors. CI builds, moves and uses a JSON-only SDK, static and shared, and a static one with XML (#266)
+- The CWE table (docs/compliance/Cwe.md): each weakness with what holds it, held by gate.cwe (D-253)
 
 ### Changed
 
+- The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - The TOML reader refuses a bare key with a byte past ASCII by saying so ("a bare key holds only ASCII letters, digits, '_' and '-'; quote it") rather than "expected a key", and a quoted key too long to hold as "the key is too long" rather than in the string scanner's words (K-4b)
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
 - The unit table reader is `cf_unit_table_read`, and `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; a table whose `size` does not reach its last member is refused, so the table can grow in a later 2.x. 2.1's experimental `cf_unit_table_parse` is removed: a program built against 2.1 that calls it fails to load, rather than having its table read at the new offsets. Its source renames the call and sets `t.size = sizeof t;` (D-252)
@@ -23,11 +33,32 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `expr`: a `${` in an expression that opens no reference is refused with its column, and what an expression makes on the way counts toward `CF_EXPAND_TOTAL_MAX`; each is evaluated once
+- A value with a reference keeps what follows a NUL byte
+- `cf_emit_file` wipes its copy of the document before releasing it
+- `cf_image_load`, and a source made of an image, compare the image's digest as its format said they do: an image whose values changed after it was written is refused, where it was loaded. A key that only refused candidates had is loaded as no value, not as a null (#338)
+- A number whose exponent has seven digits or more beside a run of zeros about as long is read right: the exponent was cut to six digits, so `0.` and 99,999 zeros and `1e1000000` was read as 1.0, and `0.` and a million zeros and `1e1000001`, which is 1, was refused. Text of more than 290 digits is read as the nearest double, also at a halfway point, where it could be one unit in the last place off; and a real is written in the shortest text that reads back in the few cases (one in some seven thousand) where it had a digit too many. A well-formed number past a real's range is refused with `CF_REASON_NUMBER_RANGE` in JSON and TOML, no longer as malformed (#323)
 - The built-in YAML reader reads a double-quoted value whose `\L` or `\P` escapes make it longer than the document, which it refused: it now borrows up to about one and a half times the document as work room, so an arena sized for YAML at the document and one byte is too small (K-4b)
 - The libyaml reader reads a document that starts with a byte order mark, which it refused; line 1's columns no longer count the mark (K-4b)
 - On Windows `cf_cli_args` and `cf_app_builder` use the `argv` they are given when it is not the process's own, which they ignored: a binding's argument list is read, and a script's `explain` counts from the script (#319)
 - The Python binding refuses a text or a key that holds a NUL character with a `ValueError`; it was cut there (#317)
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
+- A key's policy, and the check of a write against it, name the source a value came from by its origin, not by the first source of its rank
+- `explain`, the report, `cf_diff_text` and the reload events name each value's own source when sources share a rank, and a derived configuration keeps it for what it inherits (#332)
+- A value refused for its `${` stays refused in a derived configuration and after a live reload that keeps a `CF_RESTART` key; it came back as selected (#329)
+- `CF_LIST_APPEND` lists of two sources that share a rank are appended, in the order the sources were added; only one of them was kept, the rest dropped as truncated (#330)
+- An environment variable whose name is 256 bytes or longer sets its key; it was skipped without a word, though the key itself was valid (#331)
+- `cf_live_reload` and `cf_live_poll` compare the values themselves, where two configurations whose digest text ran together were reported unchanged; unknown keys are compared with the secret definitions only, not every definition; and a `cf_write` of thousands of deletes to an overrides file takes time in proportion to the batch, not to its square (#333)
+- `--out` of `codec convert`, `format`, `recode`, `gen`, `gen schema` and `gen hover` replaces the file whole or not at all and removes nothing, so a failed run keeps the old file and `gen` may write over its schema; `recode` refuses its input by any name (#324).
+- Every tool exits 2 when standard output did not take what it printed, and when standard input cannot be read, which was an empty input; `gen check` exits 2, not 1, for a file it cannot read and for a seventeenth file (#325).
+- Python: `define` without `type=` takes the type from the default, so `"007"` stays a text; an integer too wide for C raises `OverflowError` instead of wrapping; a `gen --lang python` field for a `__name__` key is `k__name__` (#326).
+- `diff`: a key written again replaces all that was under it, as `convert` reads it, so `{"a":{"x":1},"a":2}` holds no `a.x`; a document with many keys in a deep table is no longer refused for memory, and a refusal for memory says so (#327).
+- `gen`: a C++ key or `--name` that is a macro or type of the includes, and a `--name` that is a keyword, no longer make a file that does not compile; an option given twice is refused; `gen schema --from` and `--lang cpp`/`rust` take time that grows with the number of keys, not its square (#328).
+- `cf_dom_write` to TOML or INI writes a table's values before the tables whose headers would take them, and TOML gets the tables of one name at the top as one; the TOML and INI encoders refuse a value that comes after a header which would take it, where they wrote it into that table (#334)
+- The YAML writer escapes U+2028 and U+2029 in names and values: written raw, a YAML 1.1 reader (libyaml, PyYAML) took them for line breaks, changing the value or refusing the document (#335)
+- The TOML writer refuses a key whose path is longer than its reader takes, `CF_KEY_MAX - 2` bytes, where it wrote a document that did not read back; a configuration read with a raised key limit writes its long keys as before (#336)
+- A negative zero is written `-0.0`; it was written `0.0`. Of two shortest texts as near to a real, the one ending in an even digit is written, as Python's `repr` does: 2 to the power -25 is `2.9802322387695312e-08`, not `...313e-08` (#337)
+- The TOML and INI tree writers refuse a name they cannot spell; TOML writes a name that is not a bare key in quotes
 
 ## 2.1.0 — 2026-12-15
 
@@ -70,6 +101,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge gen` writes a section 1 man page and TOML and YAML sample files from JSON Schema (C-6b, D-119).
 - The Guide shows one snapshot per request, SIGHUP reload, a snapshot built before a single-threaded fork, and a private image handoff to an exec'd child, with C examples and a fork regression test (Y-7).
 - `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
+- `cf_number_options`, `cf_builder_numbers` and `cf_get_number_text`: a number's literal kept on request, with `number_text` in the Python, Rust and C++ bindings (K-10a, D-241).
+- `cf_number_options.underflow` and `nonfinite`: a real too small for a `double` refused, and TOML's and YAML's infinities and NaN read as reals and written back, both on request (K-10b, D-241).
+- `cf_number_options.overflow` and `CF_OVERFLOW_TEXT`: a number past 64 bits or a `double` kept as its text and written back bare, on request (K-10c-m, D-241).
+- `CF_WITH_TEXT_FORMATS` and `CF_WITH_BINARY_FORMATS`: the two families of formats a build can leave out with one option each (X-21, D-150).
+- `cf_builder_digest_fn`: a digest function of the program's own for the fingerprint, an HMAC or a hash engine, named in the report (M-33, D-185).
+- `examples/c/fingerprint_gate.c` and its Guide section: start only under a configuration approved by its SHA-256 fingerprint (M-34).
 - `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
 - `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
 - `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).

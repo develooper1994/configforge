@@ -774,7 +774,7 @@ first user meets. In the order proposed:
   and the posts: [G-12-m](plan/G-guides.md#g-12-m), parked). Written in the project's voice, as
   every document here. Done when the playground is live and the
   articles are published.
-* ⬜ **One digest a purpose, and a door for the program's own.** A
+* 🟩 **One digest a purpose, and a door for the program's own.** A
   digest does one of four jobs, and each wants its own kind: telling a
   change (the fingerprint: FNV-1a, fast and stable), hiding a secret
   that is compared (keyed SipHash-2-4, H-8a), deciding something - a
@@ -857,7 +857,7 @@ first user meets. In the order proposed:
   that a wrong line would fail a test. Mutation testing (mull, for C
   through LLVM) on the core and the readers, its score reported beside
   coverage; evidence `docs/Compliance.md` can cite.
-* ⬜ **The serialization sources, laid out by what they share.** Today
+* 🟩 **The serialization sources, laid out by what they share.** (The single-file build waits for a user.) Today
   `lib/serialize/src/` is one file per format (about 10,900 lines; `toml.c`,
   `yamlparse.c`, `yaml.c`, `json.c` and `tlv.c` over 1,100 each). To
   weigh, each split or merge kept only if it removes duplicated code or
@@ -865,7 +865,8 @@ first user meets. In the order proposed:
   * **Split by stage**: each large format as its lexer, its parser and
     its printer (`toml_lex.c`, `toml_parse.c`, `toml_emit.c`), so a
     read-only build links no printer, a review reads one stage, and the
-    MISRA matrix and coverage count per stage.
+    MISRA matrix and coverage count per stage. The printers are apart
+    ([X-19](plan/X-formats.md#x-19)); the lexer/parser split was weighed and not taken (D-150).
   * **Merge what repeats**: UTF-8 validation, escape decoding, number
     text to value (integer and real), whitespace and comment skips, and
     the line/column count are likely written once per format; one
@@ -1029,7 +1030,8 @@ first user meets. In the order proposed:
   counted, not only speed; and a case ConfigForge loses is kept on the
   page, not dropped. Built (P-1b), first round: 11 libraries in 6
   formats; the README's lead lines wait for the first weekly run.
-* ⬜ **The other libraries' CVEs and bug reports, as tests here.** The
+* 🟩 **The other libraries' CVEs and bug reports, as tests here** (2.2.0,
+  K-2: 81 rows, `docs/compliance/known-weaknesses.md`). The
   readers this project is compared with have public histories: CVEs and
   issue trackers of libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml,
   RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2,
@@ -1306,7 +1308,9 @@ Go or .NET binding (a new binding).
   each, behind its own build option. The library's own numbers first
   ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
   an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).
-* ⬜ **A configuration compiler.** Not only merge, parse and convert,
+* 🟨 **A configuration compiler** (`gen build`, D-205 to D-207: ranks, an image, a
+  report or a written file, the open keys, defaults and secrets out; the C targets,
+  the manifest and the rules remain, [Y-27](plan/Y-asked.md#y-27) to [Y-31](plan/Y-asked.md#y-31)). Not only merge, parse and convert,
   but compile: sources, contract and rules in, one checked artifact out,
   with what a compiler gives (a front end, an intermediate form, passes
   that check and fold, diagnostics with places, a target chosen). Not yet

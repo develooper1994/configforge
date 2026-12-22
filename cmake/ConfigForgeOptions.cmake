@@ -9,6 +9,13 @@
 include("${CMAKE_CURRENT_LIST_DIR}/ConfigForgeProfile.cmake")
 cf_profile_load()
 
+# The two families (D-150): OFF leaves out every format of the family,
+# whatever its own option says; ON lets each format's option decide. JSON is
+# in neither: Report Replay and Doctor read it.
+option(CF_WITH_TEXT_FORMATS
+       "the text formats: INI, TOML, YAML, XML and Java .properties" ON)
+option(CF_WITH_BINARY_FORMATS "the binary formats: CBOR, MessagePack and TLV"
+       ON)
 option(CF_WITH_INI "the INI codec" ON)
 option(CF_WITH_JSON
        "the JSON and JSON5 codec, which Report Replay and Doctor read" ON)
@@ -25,6 +32,16 @@ option(
   OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
+if(NOT CF_WITH_TEXT_FORMATS)
+  foreach(format INI TOML YAML XML PROPERTIES)
+    set(CF_WITH_${format} OFF)
+  endforeach()
+endif()
+if(NOT CF_WITH_BINARY_FORMATS)
+  foreach(format CBOR MSGPACK TLV)
+    set(CF_WITH_${format} OFF)
+  endforeach()
+endif()
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
 option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
        OFF)

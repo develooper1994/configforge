@@ -1,0 +1,3 @@
+[server]
+host = "a.example"
+url = "http://${server.host}:${server.port}/"

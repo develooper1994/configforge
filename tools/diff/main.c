@@ -20,7 +20,15 @@ typedef struct seg {
     size_t      n;
 } seg;
 
-enum { ENTRY_SCALAR, ENTRY_ARRAY, ENTRY_TABLES, ENTRY_ARRAYS };
+/* A path: its last segment and, shared by all under it, the ones before. */
+typedef struct node {
+    const struct node* up; /* NULL at the first segment */
+    seg                s;
+    size_t             depth; /* 1 at the first segment */
+} node;
+
+/* ENTRY_TABLE marks where a named table was opened; it is not compared. */
+enum { ENTRY_SCALAR, ENTRY_ARRAY, ENTRY_TABLES, ENTRY_ARRAYS, ENTRY_TABLE };
 
 typedef struct array_item {
     struct array_item* next;
@@ -29,8 +37,7 @@ typedef struct array_item {
 
 typedef struct entry {
     struct entry* next;
-    const seg*    path;
-    size_t        depth;
+    const node*   path;
     size_t        ordinal;
     int           kind;
     union {
@@ -42,13 +49,14 @@ typedef struct entry {
 typedef struct side {
     cf_arena*    arena;
     size_t       remaining;
+    cf_bool      starved; /* the memory allowed for this input ran out */
     size_t       count;
     entry*       first;
     entry*       last;
     entry**      ordered;
     size_t       tables;
     cf_bool      seen;
-    seg*         stack;
+    const node** stack; /* stack[k]: the table open at level k; [0] the root */
     array_item** array_next;
     entry*       array;
     entry*       outer;
@@ -64,6 +72,7 @@ static void* reserve_work(void* ctx, size_t n) {
         n = 1;
     }
     if (n > s->remaining) {
+        s->starved = CF_TRUE;
         return NULL;
     }
     s->remaining -= n;
@@ -82,8 +91,49 @@ static char* copy_span(side* s, const char* p, size_t n) {
     return copy;
 }
 
+static const node* make_node(side* s, const node* up, const char* p, size_t n) {
+    node* made = (node*)reserve_work(s, sizeof *made);
+    if (made != NULL) {
+        made->up    = up;
+        made->s.p   = p;
+        made->s.n   = n;
+        made->depth = up == NULL ? 1u : up->depth + 1u;
+    }
+    return made;
+}
+
+/* The path of the name `name` in the table that is open. */
+static const node* make_name(side* s, const char* name, size_t n) {
+    const char* copy;
+    if (s->tables == 0 || name == NULL) {
+        return NULL;
+    }
+    copy = copy_span(s, name, n);
+    return copy == NULL ? NULL : make_node(s, s->stack[s->tables - 1], copy, n);
+}
+
+/* Guarantee: link a completed path only when there is room for the entry. */
+static entry* append_entry(side* s, const node* path, int kind) {
+    entry* e = path == NULL ? NULL : (entry*)reserve_work(s, sizeof *e);
+    if (e == NULL) {
+        return NULL;
+    }
+    e->path    = path;
+    e->kind    = kind;
+    e->ordinal = s->count++;
+    e->next    = NULL;
+    if (s->last != NULL) {
+        s->last->next = e;
+    } else {
+        s->first = e;
+    }
+    s->last = e;
+    return e;
+}
+
 static cf_bool begin_table(void* ctx, const char* name, size_t n) {
-    side* s = (side*)ctx;
+    side*        s = (side*)ctx;
+    const entry* e;
     if (name == NULL && s->array != NULL) {
         entry* a = s->array;
         if (s->in_element || s->outer != NULL || s->tables + 2 > DIFF_SEGMENTS) {
@@ -97,9 +147,11 @@ static cf_bool begin_table(void* ctx, const char* name, size_t n) {
             s->array_next = NULL;
             s->element    = 0;
         }
-        s->stack[s->tables - 1] = a->path[a->depth - 1];
-        s->stack[s->tables].p   = NULL;
-        s->stack[s->tables].n   = s->element++;
+        s->stack[s->tables]     = a->path;
+        s->stack[s->tables + 1] = make_node(s, a->path, NULL, s->element++);
+        if (s->stack[s->tables + 1] == NULL) {
+            return CF_FALSE;
+        }
         s->tables += 2;
         s->element_tables = s->tables;
         s->in_element     = CF_TRUE;
@@ -112,74 +164,28 @@ static cf_bool begin_table(void* ctx, const char* name, size_t n) {
         if (s->tables != 0) {
             return CF_FALSE;
         }
-        s->tables = 1;
-        s->seen   = CF_TRUE;
+        s->stack[0] = NULL;
+        s->tables   = 1;
+        s->seen     = CF_TRUE;
         return CF_TRUE;
     }
     if (s->tables == 0 || s->tables >= DIFF_SEGMENTS) {
         return CF_FALSE;
     }
-    s->stack[s->tables - 1].p = copy_span(s, name, n);
-    if (s->stack[s->tables - 1].p == NULL) {
+    e = append_entry(s, make_name(s, name, n), ENTRY_TABLE);
+    if (e == NULL) {
         return CF_FALSE;
     }
-    s->stack[s->tables - 1].n = n;
-    ++s->tables;
+    s->stack[s->tables++] = e->path;
     return CF_TRUE;
 }
 
-/* Guarantee: link a completed path only when there is room for the entry. */
-static entry* append_entry(side* s, const seg* path, size_t depth) {
-    entry* e = (entry*)reserve_work(s, sizeof *e);
-    if (e == NULL) {
-        return NULL;
-    }
-    e->path    = path;
-    e->depth   = depth;
-    e->ordinal = s->count++;
-    e->next    = NULL;
-    if (s->last != NULL) {
-        s->last->next = e;
-    } else {
-        s->first = e;
-    }
-    s->last = e;
-    return e;
-}
-
-static entry* record_entry(side* s, const char* name, size_t n) {
-    seg* path;
-    if (s->tables == 0 || name == NULL) {
-        return NULL;
-    }
-    path = (seg*)reserve_work(s, s->tables * sizeof *path);
-    if (path == NULL) {
-        return NULL;
-    }
-    memcpy(path, s->stack, (s->tables - 1) * sizeof *path);
-    path[s->tables - 1].p = copy_span(s, name, n);
-    if (path[s->tables - 1].p == NULL) {
-        return NULL;
-    }
-    path[s->tables - 1].n = n;
-    return append_entry(s, path, s->tables);
-}
-
 /* Guarantee: extend the outer path by one segment within DIFF_SEGMENTS. */
-static entry* record_indexed(side* s, const entry* outer, size_t index) {
-    const size_t depth = outer->depth + 1;
-    seg*         path;
-    if (depth > DIFF_SEGMENTS) {
+static entry* record_indexed(side* s, const entry* outer, size_t index, int kind) {
+    if (outer->path->depth >= DIFF_SEGMENTS) {
         return NULL;
     }
-    path = (seg*)reserve_work(s, depth * sizeof *path);
-    if (path == NULL) {
-        return NULL;
-    }
-    memcpy(path, outer->path, outer->depth * sizeof *path);
-    path[outer->depth].p = NULL;
-    path[outer->depth].n = index;
-    return append_entry(s, path, depth);
+    return append_entry(s, make_node(s, outer->path, NULL, index), kind);
 }
 
 static cf_bool begin_array(void* ctx, const char* name, size_t n) {
@@ -195,11 +201,10 @@ static cf_bool begin_array(void* ctx, const char* name, size_t n) {
         if (a->kind != ENTRY_ARRAYS) {
             return CF_FALSE;
         }
-        e = record_indexed(s, s->outer, s->element++);
+        e = record_indexed(s, s->outer, s->element++, ENTRY_ARRAY);
         if (e == NULL) {
             return CF_FALSE;
         }
-        e->kind        = ENTRY_ARRAY;
         e->value.items = NULL;
         s->array_next  = &e->value.items;
         s->in_inner    = CF_TRUE;
@@ -208,11 +213,10 @@ static cf_bool begin_array(void* ctx, const char* name, size_t n) {
     if (s->array_next != NULL || (s->array != NULL && !s->in_element)) {
         return CF_FALSE;
     }
-    e = record_entry(s, name, n);
+    e = append_entry(s, make_name(s, name, n), ENTRY_ARRAY);
     if (e == NULL) {
         return CF_FALSE;
     }
-    e->kind        = ENTRY_ARRAY;
     e->value.items = NULL;
     s->array_next  = &e->value.items;
     if (!s->in_element) {
@@ -284,58 +288,53 @@ static cf_bool scalar(void* ctx, const char* name, size_t n, const cf_value* v,
     if (s->outer != NULL) {
         return CF_FALSE;
     }
-    e = record_entry(s, name, n);
+    e = append_entry(s, make_name(s, name, n), ENTRY_SCALAR);
     if (e == NULL) {
         return CF_FALSE;
     }
-    e->kind = ENTRY_SCALAR;
     return copy_value(s, &e->value.scalar, v);
 }
 
-static int key_order(const entry* a, const entry* b) {
-    size_t depth = a->depth < b->depth ? a->depth : b->depth;
-    size_t i;
-    for (i = 0; i < depth; ++i) {
-        const seg* x = &a->path[i];
-        const seg* y = &b->path[i];
-        size_t     n;
-        int        cmp;
-        if (x->p == NULL || y->p == NULL) {
-            if (x->p != y->p) {
-                return x->p == NULL ? -1 : 1;
-            }
-            if (x->n != y->n) {
-                return x->n > y->n ? 1 : -1;
-            }
-            continue;
+/* Index segments before names, by number; names in unsigned byte order. */
+static int seg_order(const seg* x, const seg* y) {
+    if (x->p == NULL || y->p == NULL) {
+        if (x->p != y->p) {
+            return x->p == NULL ? -1 : 1;
         }
-        n   = x->n < y->n ? x->n : y->n;
-        cmp = memcmp(x->p, y->p, n);
+    } else {
+        const int cmp = memcmp(x->p, y->p, x->n < y->n ? x->n : y->n);
         if (cmp != 0) {
             return cmp;
         }
-        if (x->n != y->n) {
-            return x->n > y->n ? 1 : -1;
-        }
     }
-    return (a->depth > b->depth) - (a->depth < b->depth);
+    return (x->n > y->n) - (x->n < y->n);
 }
 
-/* Equality does not need lexical ordering or prefix comparisons. */
-static cf_bool key_equal(const entry* a, const entry* b) {
-    size_t i;
-    if (a->depth != b->depth) {
-        return CF_FALSE;
+/* Segment by segment from the first, a path before those under it. The walk
+   goes up from the two ends to what they share, so the last difference it
+   sees is the first of the paths. */
+static int path_order(const node* a, const node* b) {
+    const int tail = (a->depth > b->depth) - (a->depth < b->depth);
+    int       cmp  = 0;
+    while (a->depth > b->depth) {
+        a = a->up;
     }
-    for (i = 0; i < a->depth; ++i) {
-        const seg* x = &a->path[i];
-        const seg* y = &b->path[i];
-        if (x->n != y->n || (x->p != y->p && (x->p == NULL || y->p == NULL ||
-                                              memcmp(x->p, y->p, x->n) != 0))) {
-            return CF_FALSE;
+    while (b->depth > a->depth) {
+        b = b->up;
+    }
+    while (a != b) {
+        const int here = seg_order(&a->s, &b->s);
+        if (here != 0) {
+            cmp = here;
         }
+        a = a->up;
+        b = b->up;
     }
-    return CF_TRUE;
+    return cmp != 0 ? cmp : tail;
+}
+
+static int key_order(const entry* a, const entry* b) {
+    return path_order(a->path, b->path);
 }
 
 static int entry_order(const void* pa, const void* pb) {
@@ -350,7 +349,7 @@ static int entry_order(const void* pa, const void* pb) {
 
 static size_t next_key(const side* s, size_t i) {
     const entry* first = s->ordered[i++];
-    while (i < s->count && key_equal(first, s->ordered[i])) {
+    while (i < s->count && key_order(first, s->ordered[i]) == 0) {
         ++i;
     }
     return i;
@@ -376,6 +375,51 @@ static cf_bool no_repeated_tables(const side* s) {
     return CF_TRUE;
 }
 
+/* Keep of the sorted entries what the document means, one for each path. A
+   table reopened is one table; anything else met again is replaced by the
+   later one, so a value ends what was written under its name before it, and
+   a table opened after a value takes its place. */
+static void keep_last(side* s) {
+    /* The paths above the one at hand, each with the ordinal below which
+       what is under it was replaced. */
+    const node* above[DIFF_SEGMENTS];
+    size_t      ended[DIFF_SEGMENTS];
+    size_t      held = 0, kept = 0, i = 0;
+
+    while (i < s->count) {
+        entry*       latest = s->ordered[i];
+        const size_t next   = next_key(s, i);
+        size_t       end;
+
+        while (held != 0) {
+            const node* up = latest->path;
+            while (up->depth > above[held - 1]->depth) {
+                up = up->up;
+            }
+            if (up->depth == above[held - 1]->depth &&
+                latest->path->depth > up->depth &&
+                path_order(up, above[held - 1]) == 0) {
+                break;
+            }
+            --held;
+        }
+        end = held != 0 ? ended[held - 1] : 0;
+        if (latest->ordinal >= end && latest->kind != ENTRY_TABLE) {
+            s->ordered[kept++] = latest;
+        }
+        for (; i < next; ++i) {
+            const entry* e = s->ordered[i];
+            if (e->kind != ENTRY_TABLE && e->ordinal > end) {
+                end = e->ordinal;
+            }
+        }
+        above[held] = latest->path;
+        ended[held] = end;
+        ++held;
+    }
+    s->count = kept;
+}
+
 static cf_bool read_side(side* s, const char* path, const char* format) {
     cf_blob         blob;
     cf_doc_sink     sink;
@@ -384,9 +428,10 @@ static cf_bool read_side(side* s, const char* path, const char* format) {
     entry*          e;
 
     s->arena = cf_arena_new(NULL, 0);
-    s->stack = s->arena == NULL
-                   ? NULL
-                   : (seg*)cf_arena_alloc(s->arena, DIFF_SEGMENTS * sizeof *s->stack);
+    s->stack =
+        s->arena == NULL
+            ? NULL
+            : (const node**)cf_arena_alloc(s->arena, DIFF_SEGMENTS * sizeof *s->stack);
     if (s->stack == NULL || !cf_blob_file(&blob, s->arena, path, &err)) {
         return CF_FALSE;
     }
@@ -416,6 +461,7 @@ static cf_bool read_side(side* s, const char* path, const char* format) {
         return CF_TRUE;
     }
     if (s->count > s->remaining / sizeof *s->ordered) {
+        s->starved = CF_TRUE;
         return CF_FALSE;
     }
     s->ordered = (entry**)reserve_work(s, s->count * sizeof *s->ordered);
@@ -426,7 +472,20 @@ static cf_bool read_side(side* s, const char* path, const char* format) {
         s->ordered[e->ordinal] = e;
     }
     qsort((void*)s->ordered, s->count, sizeof *s->ordered, entry_order);
-    return no_repeated_tables(s);
+    if (!no_repeated_tables(s)) {
+        return CF_FALSE;
+    }
+    keep_last(s);
+    return CF_TRUE;
+}
+
+/* Which input was refused, and why when it is this tool's own limit: nothing
+   of the input is in either. */
+static void refused_input(const char* which, const side* s) {
+    (void)fprintf(stderr, "diff: %s refused%s\n", which,
+                  s->starved ? ": it needs more memory than 1 MiB and 64 bytes "
+                               "for each of its bytes"
+                             : "");
 }
 
 static cf_bool write_segment(const seg* g) {
@@ -457,16 +516,26 @@ static cf_bool write_segment(const seg* g) {
     return fputs("\"]", stdout) == EOF ? CF_FALSE : CF_TRUE;
 }
 
+/* A path's segments, the first one first. */
+static void path_segments(const node* n, const seg** out) {
+    for (; n != NULL; n = n->up) {
+        out[n->depth - 1] = &n->s;
+    }
+}
+
 /* The contract's definition for an entry whose path is all names without a
    dot (nothing inside an array of tables or of arrays), or NULL. */
 static const cf_def* entry_def(const cf_defset* ds, const entry* e) {
-    char   key[CF_KEY_MAX];
-    size_t len = 0, i;
-    if (ds == NULL || e->depth == 0) {
+    char       key[CF_KEY_MAX];
+    const seg* path[DIFF_SEGMENTS];
+    size_t     len = 0, i;
+    if (ds == NULL) {
         return NULL;
     }
-    for (i = 0; i < e->depth; ++i) {
-        const seg* g = &e->path[i];
+    key[0] = '\0'; /* the root has no segment, and no definition */
+    path_segments(e->path, path);
+    for (i = 0; i < e->path->depth; ++i) {
+        const seg* g = path[i];
         if (g->p == NULL || memchr(g->p, '.', g->n) != NULL ||
             g->n + (i != 0 ? 1u : 0u) > sizeof key - len) {
             return NULL;
@@ -497,12 +566,14 @@ static void unit_value(const cf_def* d, cf_value* v) {
 /* A third field naming what the contract says of the key, never a value or
    a bound (D-115): the flags in a fixed order, joined by a comma. */
 static cf_bool write_head(const char* kind, const entry* e) {
-    size_t i;
+    const seg* path[DIFF_SEGMENTS];
+    size_t     i;
     if (e == NULL || fputs(kind, stdout) == EOF || fputs("\t$", stdout) == EOF) {
         return CF_FALSE;
     }
-    for (i = 0; i < e->depth; ++i) {
-        if (!write_segment(&e->path[i])) {
+    path_segments(e->path, path);
+    for (i = 0; i < e->path->depth; ++i) {
+        if (!write_segment(path[i])) {
             return CF_FALSE;
         }
     }
@@ -735,7 +806,9 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
     }
     for (k = 0; k < n; ++k) {
         if (!read_side(&sides[k], files[k], format)) {
-            (void)fprintf(stderr, "diff: input %lu refused\n", (unsigned long)(k + 1));
+            char which[32];
+            (void)sprintf(which, "input %lu", (unsigned long)(k + 1));
+            refused_input(which, &sides[k]);
             goto done;
         }
     }
@@ -759,7 +832,7 @@ static int drift(const cf_defset* ds, const char* format, char** files, size_t n
         for (k = 0; k < n; ++k) {
             const entry* e = cur[k] < sides[k].count ? sides[k].ordered[cur[k]] : NULL;
             size_t       g;
-            if (e != NULL && !key_equal(e, least)) {
+            if (e != NULL && key_order(e, least) != 0) {
                 e = NULL;
             }
             if (refused != NULL) {
@@ -939,9 +1012,9 @@ int main(int argc, char** argv) {
         }
     }
     if (!read_side(&left, argv[i], formats[0])) {
-        (void)fputs("diff: left input refused\n", stderr);
+        refused_input("left input", &left);
     } else if (!read_side(&right, argv[i + 1], formats[1])) {
-        (void)fputs("diff: right input refused\n", stderr);
+        refused_input("right input", &right);
     } else {
         rc = compare(schema != NULL ? &ds : NULL, &left, &right);
         if (rc == 2) {

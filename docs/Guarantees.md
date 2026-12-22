@@ -196,6 +196,7 @@ allocation words (the default where its header says none).
 | `cf_builder_create` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_builder_credentials` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_define` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_digest_fn` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_digest_key` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_dir` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_document` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -212,6 +213,7 @@ allocation words (the default where its header says none).
 | `cf_builder_limits` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_log` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_builder_memory` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_numbers` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_on_invalid` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_builder_open` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_overrides` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -333,6 +335,7 @@ allocation words (the default where its header says none).
 | `cf_format_option` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_get_bool` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_int` | `configforge.h` | nothrow | safe | safe | none |
+| `cf_get_number_text` | `configforge.h` | strong | safe | safe | none |
 | `cf_get_real` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_text` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_text_n` | `configforge.h` | nothrow | safe | safe | none |
@@ -342,12 +345,16 @@ allocation words (the default where its header says none).
 | `cf_image_count` | `cf_image.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_get` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_load` | `cf_image.h` | basic | distinct objects | unsafe | may |
+| `cf_image_manifest` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_open` | `cf_image.h` | basic | distinct objects | unsafe | may |
+| `cf_image_options_init` | `cf_image.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_share_close` | `cf_image_share.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_share_create` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
 | `cf_image_share_map` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
 | `cf_image_share_source` | `cf_image_share.h` | strong | distinct objects | unsafe | may |
+| `cf_image_verify` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_image_write` | `cf_image.h` | strong | distinct objects | unsafe | may |
+| `cf_image_write_with` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_inspect_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
 | `cf_iter_children` | `cf_iterate.h` | strong | distinct objects | unsafe | may |
@@ -405,6 +412,7 @@ allocation words (the default where its header says none).
 | `cf_log_level_name` | `cf_log.h` | nothrow | distinct objects | unsafe | may |
 | `cf_misread_at` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_misreads` | `configforge.h` | strong | distinct objects | unsafe | may |
+| `cf_number_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_outcome_can_win` | `cf_keyspace.h` | strong | distinct objects | unsafe | may |
 | `cf_outcome_name` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
 | `cf_pack` | `cf_compress.h` | strong | distinct objects | unsafe | may |
@@ -541,8 +549,8 @@ allocation words (the default where its header says none).
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 176, strong 122, basic 80, not yet 0
+nothrow 178, strong 126, basic 82, not yet 0
 
-thread safe 11, signal safe 10, alloc none 10
+thread safe 12, signal safe 11, alloc none 11
 
 <!-- guarantees:end -->

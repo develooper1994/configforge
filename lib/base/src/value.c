@@ -7,6 +7,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 
+#include <float.h>
 #include <string.h>
 
 const char* cf_type_name(cf_type t) {
@@ -182,6 +183,19 @@ size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap) {
 
     case CF_TYPE_REAL:
 #if CF_WITH_REAL
+        /* Not finite (cf_number_options.nonfinite): TOML's spelling. */
+        if (!(v->u.r <= DBL_MAX && v->u.r >= -DBL_MAX)) {
+            const char* odd =
+                (v->u.r > 0.0) ? "inf" : ((v->u.r < 0.0) ? "-inf" : "nan");
+            size_t n = strlen(odd);
+
+            if (n + 1u > cap) {
+                buf[0] = '\0';
+                return 0;
+            }
+            memcpy(buf, odd, n + 1u);
+            return n;
+        }
         return cf_f64_to_text(v->u.r, buf, cap);
 #else
         buf[0] = '\0';
@@ -205,6 +219,22 @@ size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap) {
     }
 }
 
+#if CF_WITH_REAL
+/* Two tests rather than one: compilers and checkers take v != v, or the two
+   joined, for a mistake. */
+static cf_bool is_nan(double v) {
+    cf_bool nan = CF_TRUE;
+
+    if (v <= 0.0) {
+        nan = CF_FALSE;
+    }
+    if (v > 0.0) {
+        nan = CF_FALSE;
+    }
+    return nan;
+}
+#endif
+
 int cf_value_cmp(const cf_value* a, const cf_value* b) {
     if (a->type != b->type) {
         return (a->type < b->type) ? -1 : 1;
@@ -227,7 +257,14 @@ int cf_value_cmp(const cf_value* a, const cf_value* b) {
         if (a->u.r == b->u.r) {
             return 0;
         }
-        return (a->u.r < b->u.r) ? -1 : 1;
+        if (a->u.r < b->u.r || a->u.r > b->u.r) {
+            return (a->u.r < b->u.r) ? -1 : 1;
+        }
+        /* A NaN: the same as another, and after every number. */
+        if (!is_nan(a->u.r)) {
+            return -1;
+        }
+        return is_nan(b->u.r) ? 0 : 1;
 #else
         return 0;
 #endif

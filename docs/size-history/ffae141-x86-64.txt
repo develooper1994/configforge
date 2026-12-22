@@ -1,0 +1,25 @@
+# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
+tool|x86_64|GNU 15.2.0|MinSizeRel|ffae141|2026-12-22
+base|default|377138
+off|CF_WITH_INI|7015
+off|CF_WITH_JSON|18394
+off|CF_WITH_TOML|23150
+off|CF_WITH_PROPERTIES|1862
+off|CF_WITH_CBOR|9322
+off|CF_WITH_MSGPACK|7602
+off|CF_WITH_TLV|13307
+off|CF_WITH_YAML|27861
+off|CF_WITH_DIR|3597
+off|CF_WITH_DOTENV|1533
+off|CF_WITH_EMIT|26973
+off|CF_WITH_IMAGE|6335
+off|CF_WITH_REPORT|12319
+off|CF_WITH_REAL|12084
+all|parts|290393
+profile|full|391453
+profile|default|377138
+profile|minimal|300384
+profile|misra|309122
+profile|embedded-json|232649
+profile|embedded-cbor|223812
+profile|server|385349

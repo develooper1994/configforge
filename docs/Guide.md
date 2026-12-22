@@ -640,6 +640,60 @@ cf_builder_track_misreads(b);
 for (i = 0; cf_misread_at(cfg, i, &key, &kind, &wanted, &found); ++i) { /* a typo? */ }
 ```
 
+### Numbers beyond double
+
+An integer is 64 bits and a real a binary64 `double`; a program that holds
+a physical constant or a price to more digits than that hands the digits
+to its own big-number or decimal library. With
+`cf_number_options.keep_text` the library keeps each number's literal, as
+the document spelt it (`6.62607015e-34`, TOML's `1_000`), and
+`cf_get_number_text` returns it. The JSON, TOML and YAML readers keep
+the literal (YAML's plain and `!!int`/`!!float` tagged numbers, and an
+included file's too); every other value (a number from CBOR, MessagePack or TLV, a
+default, a `${}` reference, a unit such as `1h30m`, a renamed key) gives
+the shortest form that reads back exactly. The default keeps nothing and
+costs nothing: `cf_get_number_text` returns NULL.
+
+Three more members say what becomes of a number the two types do not hold.
+Each default is what the library has always done:
+
+| Member | Default | Asked for |
+| --- | --- | --- |
+| `underflow` | `CF_UNDERFLOW_ZERO`: `1e-400` reads as zero | `CF_UNDERFLOW_REFUSE`: refused, from any format |
+| `nonfinite` | `CF_NONFINITE_REFUSE`: TOML's `inf` and `nan` and YAML's `.inf` and `.nan` are text, which a real refuses | `CF_NONFINITE_ACCEPT`: they are reals; a definition's bounds still hold, and none holds NaN |
+| `overflow` | `CF_OVERFLOW_REFUSE`: an integer past 64 bits or a real past the largest `double` is refused (JSON's long integer is read as a real) | `CF_OVERFLOW_TEXT`: in JSON, TOML and YAML it is a text value, its literal, which `cf_get_number_text` returns too |
+
+What is refused is refused with `CF_REASON_NUMBER_RANGE`. A key defined as an
+int or a real refuses a number past its range whatever `overflow` says; a key
+defined as text, or not at all, takes it. `cf_emit` writes such a number bare
+to JSON, TOML and YAML, without the `+` and the underscores JSON has no place
+for, and an infinity or NaN to TOML and YAML in their spellings. Where a
+format has no form for the value (an infinity in JSON or INI, a 30-digit
+integer in CBOR or MessagePack, TOML's hexadecimal in JSON), it fails with
+`CF_E_CONVERT` and names the key. An image keeps the text and not that it was
+a number.
+
+```c
+cf_number_options o;
+size_t            len;
+const char*       text;
+
+cf_number_options_init(&o);
+o.keep_text = CF_TRUE;
+cf_builder_numbers(b, &o);
+/* ... cf_builder_file(b, ...); cfg = cf_builder_create(b, &err); */
+text = cf_get_number_text(cfg, "planck", &len); /* "6.62607015e-34", or NULL */
+```
+
+The bindings have it too: `Builder.numbers(keep_text=True)` and
+`Config.number_text(key)` in Python; `Builder::numbers(true)` and
+`Config::number_text(key)` in Rust; `Builder::numbers(true)` and
+`Config::number_text(key)` in C++ (a `std::optional<std::string_view>`
+under C++17, a `const char*` before it). The other members are keywords of
+the same call in Python (`refuse_underflow`, `accept_nonfinite`,
+`overflow_text`), `Builder::numbers_with(NumberOptions { .. })` in Rust, and
+`Builder::numbers(const cf_number_options&)` in C++.
+
 ## 7. Errors
 
 A `cf_error` is a plain struct the caller owns, filled by the call that
@@ -728,6 +782,11 @@ is worse than a program that refuses to start.
 | Java `.properties` | `CF_WITH_PROPERTIES` | read only; as java.util.Properties reads it, UTF-8; typed by the contract |
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
+
+Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
+TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
+MessagePack, TLV). JSON belongs to neither. An embedded build that reads only
+CBOR sets the first and `CF_WITH_JSON=OFF`.
 
 The format is the one you name, else the extension's, else - for a name
 that gives none - the one the content reads as, decided by reading it and
@@ -1731,6 +1790,45 @@ kind. A secret still enters by its digest: without a digest key
 (`cf_builder_digest_key`, D-85) that digest is FNV-1a, so a SHA-256
 fingerprint is as guessable for that secret as before.
 
+**Approving a configuration by its fingerprint.** A gate is a comparison:
+someone reviews a configuration and writes its fingerprint down, and the
+program refuses to start under any other. `examples/c/fingerprint_gate.c`:
+
+```c
+cf_builder_fingerprint(b, CF_FP_SHA256);
+cfg = cf_builder_create(b, &err);
+
+char now[72]; /* "sha256:", 64 digits and the NUL */
+cf_fingerprint_text(cfg, now, sizeof now);
+if (strcmp(now, approved) != 0) {
+    return 3; /* not the one that was approved */
+}
+```
+
+Run without an argument it prints the fingerprint to approve, which is the
+same on every platform. `strcmp` will do, since the fingerprint is no
+secret. FNV-1a tells that something changed; only SHA-256 may decide. When
+the gate covers a secret with few possible values, give a digest key too.
+
+**A digest function of the program's own**, for a rule that names one
+(HMAC-SHA-256) or a chip that hashes in hardware (D-185):
+
+```c
+cf_digest_fn fn;
+fn.size    = sizeof fn;
+fn.name    = "hmac-sha256"; /* what stands before the digits */
+fn.out_len = 32;
+fn.init    = hmac_init;     /* (ctx)         */
+fn.update  = hmac_update;   /* (ctx, p, n)   */
+fn.final   = hmac_final;    /* (ctx, out)    */
+fn.ctx     = &hmac;         /* the program's; outlives the configuration */
+cf_builder_digest_fn(b, &fn);
+```
+
+It is given the bytes SHA-256 would be and runs once for each configuration
+created, never when one is read. Doctor compares two such reports and cannot
+recompute one, so its CFD019 is silent for them.
+
 A health page asks `cf_live_status_get`, from any thread: the
 generation serving, how many rebuilds were tried and failed, what the
 last one did, whether a change waits for approval, and why the last
@@ -1820,6 +1918,10 @@ configforge gen schema --from app.toml --title "Example worker pool" --out app.s
 configforge gen check --schema app.schema.json app.toml
 configforge gen check --schema app.schema.json app.yaml
 ```
+
+To ship one checked file instead of several, compile them: `configforge gen
+build --schema app.schema.json --source app.yaml=sys-file --source
+app.toml=user-file --target image --out app.cfgb` (Tools.md, D-205).
 
 Open these files with the [YAML language server](https://github.com/redhat-developer/yaml-language-server)
 or [Taplo](https://taplo.tamasfe.dev/configuration/using-schemas.html).
@@ -2130,7 +2232,10 @@ settings = cf.read(cf.define(cf.Builder.app("myapp"), Settings).create(), Settin
 `define` is one spelling for every scalar type (D-74): the type is the
 default's, or the one named with `type=`, and the library checks the
 rest, through `cf_builder_key`: a default of another type is refused at
-`create`. `define_int`, `define_text`, `define_bool` and `define_real`
+`create`. A `str` default is a text whatever it reads like (`"007"`,
+`"true"`). An integer too wide for its C parameter - a default, a bound, a
+rank, flags, a value set in an edit - is an `OverflowError`, never cut.
+`define_int`, `define_text`, `define_bool` and `define_real`
 stay and mean the same.
 
 A contract that is already a JSON Schema is read by `Builder.schema(text,

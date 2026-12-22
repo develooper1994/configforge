@@ -366,6 +366,36 @@ static cf_bool sw_real(const snode* s, double* out) {
 }
 #endif
 
+/* An array of strings as a NULL-terminated list in the arena; what is
+   not one is refused as `array` or `texts` says. */
+static cf_bool sw_texts(const swalk* w, const snode* c, const char* array,
+                        const char* texts, const char* const** out) {
+    const snode* e;
+    size_t       n = 0, i = 0;
+    const char** list;
+
+    if (c->kind != SN_ARRAY) {
+        return sw_fail(w, c, array, NULL, 0);
+    }
+    for (e = c->first; e != NULL; e = e->next) {
+        if (e->kind != SN_SCALAR || e->value.type != CF_TYPE_TEXT) {
+            return sw_fail(w, e, texts, NULL, 0);
+        }
+        ++n;
+    }
+    list = (const char**)cf_arena_alloc(w->ar, (n + 1) * sizeof *list);
+    if (list == NULL) {
+        return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                            "no room for a list of texts");
+    }
+    for (e = c->first; e != NULL; e = e->next) {
+        list[i++] = sw_dup(w, e);
+    }
+    list[n] = NULL;
+    *out    = list;
+    return CF_TRUE;
+}
+
 /* The scalar part of a leaf - a property's, or its array's items' - its
    type and the constraints of that type, into d. */
 static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
@@ -378,13 +408,16 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
     };
     static const char* const k_int[] = {
         "type",   "minimum", "exclusiveMinimum", "maximum",   "exclusiveMaximum",
-        "x-unit", "default", "deprecated",       "writeOnly", NULL};
-    static const char* const k_num[] = {"type",       "minimum",   "maximum", "default",
-                                        "deprecated", "writeOnly", NULL};
-    static const char* const k_str[] = {"type",    "minLength",  "maxLength", "enum",
-                                        "default", "deprecated", "writeOnly", NULL};
-    static const char* const k_bool[] = {"type", "default", "deprecated", "writeOnly",
-                                         NULL};
+        "x-unit", "default", "deprecated",       "writeOnly", "x-sources",
+        NULL};
+    static const char* const k_num[]  = {"type",      "minimum",    "maximum",
+                                         "default",   "deprecated", "writeOnly",
+                                         "x-sources", NULL};
+    static const char* const k_str[]  = {"type",      "minLength", "maxLength",
+                                         "enum",      "default",   "deprecated",
+                                         "writeOnly", "x-sources", NULL};
+    static const char* const k_bool[] = {"type",      "default",   "deprecated",
+                                         "writeOnly", "x-sources", NULL};
     const snode*             type     = sn_child(s, "type");
     const snode*             c;
 
@@ -490,29 +523,9 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
             d->max_len = (size_t)v;
         }
         c = sn_child(s, "enum");
-        if (c != NULL) {
-            const snode* e;
-            size_t       n = 0, i = 0;
-            const char** list;
-            if (c->kind != SN_ARRAY) {
-                return sw_fail(w, c, "enum is an array", NULL, 0);
-            }
-            for (e = c->first; e != NULL; e = e->next) {
-                if (e->kind != SN_SCALAR || e->value.type != CF_TYPE_TEXT) {
-                    return sw_fail(w, e, "enum of a string holds strings", NULL, 0);
-                }
-                ++n;
-            }
-            list = (const char**)cf_arena_alloc(w->ar, (n + 1) * sizeof *list);
-            if (list == NULL) {
-                return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
-                                    "no room for an enum");
-            }
-            for (e = c->first; e != NULL; e = e->next) {
-                list[i++] = sw_dup(w, e);
-            }
-            list[n]    = NULL;
-            d->allowed = list;
+        if (c != NULL && !sw_texts(w, c, "enum is an array",
+                                   "enum of a string holds strings", &d->allowed)) {
+            return CF_FALSE;
         }
         return CF_TRUE;
     }
@@ -569,8 +582,8 @@ static cf_bool sw_value(const swalk* w, const snode* s, cf_type type, cf_value* 
 /* A property that is a value or a list of values. */
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
-    static const char* const k_arr[] = {"type",       "items",     "default",
-                                        "deprecated", "writeOnly", NULL};
+    static const char* const k_arr[] = {
+        "type", "items", "default", "deprecated", "writeOnly", "x-sources", NULL};
     /* Every keyword a leaf of any type may have: one outside these is
        refused by its own name before the type is looked at, so "$ref"
        is called "$ref" and not "no type". */
@@ -584,6 +597,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                                         "exclusiveMinimum",
                                         "exclusiveMaximum",
                                         "x-unit",
+                                        "x-sources",
                                         "minLength",
                                         "maxLength",
                                         "enum",
@@ -620,7 +634,7 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     }
     if (body != s &&
         (sn_child(body, "default") != NULL || sn_child(body, "deprecated") != NULL ||
-         sn_child(body, "writeOnly") != NULL)) {
+         sn_child(body, "writeOnly") != NULL || sn_child(body, "x-sources") != NULL)) {
         return sw_fail(w, body, "an item's default and flags belong to its array", NULL,
                        0);
     }
@@ -636,6 +650,16 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     }
     if (required) {
         d.flags |= CF_REQUIRED;
+    }
+    c = sn_child(s, "x-sources");
+    if (c != NULL) {
+        if (!sw_texts(w, c, "x-sources is an array", "x-sources holds source names",
+                      &d.policy)) {
+            return CF_FALSE;
+        }
+        if (d.policy[0] == NULL) {
+            return sw_fail(w, c, "x-sources names at least one source", NULL, 0);
+        }
     }
     c = sn_child(s, "default");
     if (c != NULL) {

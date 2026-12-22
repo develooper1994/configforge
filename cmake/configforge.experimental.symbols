@@ -11,6 +11,9 @@ cf_feed_mem 2.4
 cf_file_replace_deferred 2.7
 cf_file_source_options_init_sized 2.3
 cf_file_sync_directory 2.7
+cf_image_manifest 2.2
+cf_image_verify 2.2
+cf_image_write_with 2.2
 cf_inspect_file 2.2
 cf_live_reader_close 2.7
 cf_live_reader_generation 2.7

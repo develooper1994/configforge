@@ -114,6 +114,7 @@ cf_schema_write_hover
 cf_sha256
 cf_sink_grow
 cf_sink_key_limit
+cf_sink_number
 cf_siphash24
 cf_source_by_content
 cf_source_file_overrides
@@ -137,6 +138,7 @@ cf_text_ref_widen
 cf_text_seed
 cf_text_skip
 cf_text_to_f64 real
+cf_text_to_f64_flags real
 cf_text_to_i64
 cf_text_to_u64
 cf_text_track_col
@@ -151,6 +153,7 @@ cfi_app_places
 cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
+cfi_builder_open_run
 cfi_emit_keyspace
 cfi_overrides_write
 cfi_sha256_final

@@ -134,6 +134,9 @@ if(CF_WITH_YAML)
       "${library}"
       CACHE FILEPATH "The YAML parser's library" FORCE)
   list(APPEND cf_serialize_files src/yaml.c src/yamlparse.c)
+  if(CF_WITH_EMIT)
+    list(APPEND cf_serialize_files src/yaml_emit.c)
+  endif()
   if(_CF_YAML_LIBFYAML)
     # libfyaml's header is a system one: this library's warnings are for
     # its own code, and yaml.c still gets every one of them. It needs C11,

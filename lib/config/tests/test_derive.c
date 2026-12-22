@@ -278,10 +278,75 @@ static void test_name_is_copied(void) {
     cf_config_free(base);
 }
 
+/* Two sources may share a rank. A derived configuration, its report and a
+   diff still name the one each value came from, a policy still asks that
+   one, and a change added twice keeps its own name. */
+static void test_same_rank_sources(void) {
+    static const char* const only_site[] = {"site", NULL};
+    static const cf_pair     base_kv[]   = {{"a.name", "n"}};
+    static const cf_pair     site_kv[]   = {{"a.host", "h"}, {"a.zone", "z"}};
+    static const cf_pair     first[]     = {{"a.port", "1"}};
+    static const cf_pair     second[]    = {{"a.host", "h2"}};
+    static char              buf[8192];
+    cf_error                 err = CF_ERROR_INIT;
+    cf_builder*              b   = cf_build(NULL);
+    cf_config*               base;
+    cf_config*               once;
+    cf_config*               twice;
+    cf_config*               without;
+    cf_def                   d;
+
+    cf_builder_memory(b, "base", CF_RANK_USER_FILE, base_kv, 1);
+    cf_builder_memory(b, "site", CF_RANK_USER_FILE, site_kv, 2);
+    cf_def_init(&d, CF_TYPE_TEXT, "a.zone");
+    d.policy = only_site;
+    cf_builder_define(b, &d);
+    base = cf_builder_create(b, &err);
+    if (base == NULL) {
+        check(0, "the shared-rank base builds");
+        return;
+    }
+    once  = cf_derive(base, "set", first, 1, &err);
+    twice = (once != NULL) ? cf_derive(once, "set", second, 1, &err) : NULL;
+    check(twice != NULL, "derives twice from a shared rank");
+    if (twice != NULL) {
+        cf_explain(twice, "a.zone", buf, sizeof buf);
+        has(buf, "site        \"z\"                   selected",
+            "an inherited value keeps its source");
+        check(strcmp(cf_get_text(twice, "a.zone", "?"), "z") == 0,
+              "and the policy naming that source still admits it");
+        cf_explain(twice, "a.port", buf, sizeof buf);
+        has(buf, "set         1                     selected",
+            "an earlier change is the change's own");
+        cf_inspect(twice, buf, sizeof buf);
+        lacks(buf, "note: source 'base'", "base is not called empty");
+#if CF_WITH_REPORT
+        cf_report(twice, NULL, buf, sizeof buf);
+        has(buf, "{ \"source\": \"site\", \"present\": true, \"value\": \"z\"",
+            "the report names the source of an inherited value");
+#endif
+        cf_diff_text(base, twice, buf, sizeof buf);
+        has(buf, "(set", "a diff names the change");
+    }
+    b = cf_build(NULL);
+    cf_builder_memory(b, "base", CF_RANK_USER_FILE, base_kv, 1);
+    without = cf_builder_create(b, &err);
+    if (without != NULL) {
+        cf_diff_text(without, base, buf, sizeof buf);
+        has(buf, "a.host: added, \"h\" (site",
+            "a diff names the source, not the first of its rank");
+    }
+    cf_config_free(without);
+    cf_config_free(twice);
+    cf_config_free(once);
+    cf_config_free(base);
+}
+
 int main(void) {
     test_derive();
     test_names_survive();
     test_name_is_copied();
+    test_same_rank_sources();
     test_contract_travels();
     test_derive_chain();
     test_fixed_arena();

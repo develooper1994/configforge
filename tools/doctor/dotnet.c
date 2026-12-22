@@ -269,6 +269,11 @@ int doctor_import_dotnet(int argc, char** argv) {
             return 3;
         }
     }
+    if (ferror(stdin)) {
+        fprintf(stderr, "doctor: cannot read standard input\n");
+        cf_arena_free(ar);
+        return 2;
+    }
     if (nsources == 0) {
         fprintf(stderr, "doctor: stdin holds no values; is it GetDebugView()?\n");
         cf_arena_free(ar);

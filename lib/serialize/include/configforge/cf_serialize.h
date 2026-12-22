@@ -216,6 +216,21 @@ typedef struct cf_doc_sink {
        workspace, grows its key buffer, each growth one reserve_work call,
        and refuses a key past this with CF_REASON_BUDGET. (2.0) */
     size_t key_limit;
+
+    /* Optional: a number with its literal, the `len` bytes the document
+       spelt it with (sign, digits, point, exponent, underscores; no NUL,
+       valid until the call returns). A reader that holds the literal of
+       an int or a real calls this in place of scalar when the sink sets
+       it; a sink without it gets scalar, as before. (2.1, D-241) */
+    cf_bool (*number)(void* ctx, const char* name, size_t n, const cf_value* v,
+                      const char* text, size_t len, const cf_loc* at);
+
+    /* What the program asked of the numbers, CF_NUMBERS_* bits: 0, the
+       zeroed default, is a real too small for a double read as zero, and
+       TOML's and YAML's infinities and NaN and a number past the range
+       not taken as numbers. With CF_NUMBERS_TEXT a reader hands such a
+       number to `number` as a text value, its literal. (2.2, D-241) */
+    unsigned numbers;
 } cf_doc_sink;
 
 #if CF_INTERNAL_API
@@ -255,12 +270,22 @@ cf_bool cfi_msgpack_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
+/* The sink's `numbers` when it reaches that member, otherwise 0. */
+unsigned cfi_sink_numbers(const cf_doc_sink* out);
+
 /* Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
    more) from reserve_work, the kept bytes copied. CF_FALSE, with *buf and
    *cap as they were, when the sink lends no workspace or is out of it. */
 CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf,
                                          size_t* cap, size_t keep, size_t need);
+
+/* A typed number to the sink, with its literal: the sink's number when it
+   reaches that member and sets it, otherwise scalar (not textual). */
+CF_NODISCARD CF_API cf_bool cf_sink_number(const cf_doc_sink* out, const char* name,
+                                           size_t n, const cf_value* v,
+                                           const char* text, size_t len,
+                                           const cf_loc* at);
 #endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *
@@ -388,6 +413,21 @@ typedef struct cf_encoder_head {
 enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
 #if CF_INTERNAL_API
 #define CFI_ENCODE_TEXT_WRITEBACK (1u << 2)
+/* The configuration written was read with a raised key limit, so a TOML key
+   longer than a default reader takes is written. */
+#define CFI_ENCODE_LONG_KEYS (1u << 3)
+
+/* What an encoder's scalar gets as `textual` for a text that is a number's
+   literal, one past the range kept as text (D-241): written bare. Any other
+   encoder sees text a textual source wrote. */
+#define CFI_TEXTUAL_NUMBER ((cf_bool)2)
+
+/* The literal of a number, as a reader of any format took it, written as
+   the one spelling JSON, TOML and YAML share: no sign '+', no underscore,
+   no leading zero, a digit on each side of a point. A hexadecimal, octal or
+   binary integer has none: CF_FALSE, and nothing is written, as for a text
+   that is no number. */
+cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n);
 #endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build

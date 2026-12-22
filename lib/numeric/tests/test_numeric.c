@@ -12,6 +12,7 @@
 
 #include <float.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <locale.h>
 #include <math.h>
@@ -93,6 +94,25 @@ static void test_f64_format(void) {
     fmt_is(1e16, "1.0e+16", "first exponential value");
     fmt_is(1234.5678, "1234.5678", "mixed");
     fmt_is(-0.0625, "-0.0625", "negative fraction");
+    /* 56546073803800380 is halfway to the double below, and reads back as
+       this one, whose last bit is even: 17 digits are one too many. */
+    fmt_is(56546073803800384.0, "5.654607380380038e+16", "shortest at an edge");
+    fmt_is(60057455496201584.0, "6.005745549620158e+16", "and at another");
+
+    /* A zero keeps its sign (#337). */
+    fmt_is(-0.0, "-0.0", "minus zero");
+    /* Halfway between two shortest texts, the even digit, as Python's
+       repr and other shortest printers write it (#337). */
+    fmt_is(ldexp(1.0, -25), "2.9802322387695312e-08", "a tie at a power of two");
+    fmt_is(1125899906842624.25, "1125899906842624.2", "a tie, down to even");
+    fmt_is(1125899906842624.75, "1125899906842624.8", "a tie, up to even");
+    {
+        char buf[CF_F64_DIGITS];
+
+        check(cf_f64_to_text(-0.0, buf, 4) == 0 && buf[0] == '\0',
+              "minus zero needs five bytes");
+        check(cf_f64_to_text(-0.0, buf, 5) == 4, "and has them");
+    }
 }
 
 static void test_f64_parse(void) {
@@ -267,6 +287,77 @@ static void test_f64_roundtrip(void) {
         double value;
         memcpy(&value, &cbor[i], sizeof value);
         check_f64_roundtrip(value, sizeof vals / sizeof vals[0] + i);
+    }
+}
+
+/* m x 5^n in decimal, n far past any integer: a halfway point's digits. */
+static size_t digits_of(char* out, int m, int n) {
+    size_t len = 1, i;
+
+    out[0] = (char)m; /* lowest digit first */
+    while (n-- > 0) {
+        int carry = 0;
+        for (i = 0; i < len; ++i) {
+            carry += out[i] * 5;
+            out[i] = (char)(carry % 10);
+            carry /= 10;
+        }
+        if (carry != 0) {
+            out[len++] = (char)carry;
+        }
+    }
+    for (i = 0; i < len / 2; ++i) {
+        char c           = out[i];
+        out[i]           = out[len - 1 - i];
+        out[len - 1 - i] = c;
+    }
+    for (i = 0; i < len; ++i) {
+        out[i] = (char)(out[i] + '0');
+    }
+    return len;
+}
+
+/* Text of 750 digits that ends on a halfway point, just under it and just
+   over it: 2^-1074 times a half and one and a half. */
+static void test_f64_halfway(void) {
+    static char d[900];
+    int         m;
+
+    for (m = 1; m <= 3; m += 2) {
+        size_t n    = digits_of(d, m, 1075);
+        double r    = -1.0;
+        double unit = ldexp(1.0, -1074);
+
+        memcpy(d + n, "e-1075", 6);
+        check(cf_text_to_f64(d, n + 6, &r, NULL) && r == (m == 1 ? 0.0 : 2.0 * unit),
+              "on a halfway point the even double is taken");
+        /* 5^1075 ends in 5, so one less only changes the last digit. */
+        --d[n - 1];
+        check(cf_text_to_f64(d, n + 6, &r, NULL) && r == (m == 1 ? 0.0 : unit),
+              "under it, by the last of 750 digits, the lower one");
+        ++d[n - 1];
+        memcpy(d + n, ".0000001e-1075", 14);
+        check(cf_text_to_f64(d, n + 14, &r, NULL) && r == (m == 1 ? unit : 2.0 * unit),
+              "over it the higher one");
+    }
+    /* A million zeros and an exponent as long undo each other (#323). */
+    {
+        size_t n    = 1000000u;
+        char*  text = (char*)malloc(n + 16u);
+        double r    = 0.0;
+
+        if (text == NULL) {
+            return;
+        }
+        memset(text, '0', n);
+        text[1] = '.';
+        memcpy(text + n, "1e999999", 8); /* n - 2 zeros after the point */
+        check(cf_text_to_f64(text, n + 8, &r, NULL) && r == 1.0,
+              "0.00..01e999999 is one");
+        memcpy(text + n, "1e9999990", 9);
+        check(!cf_text_to_f64(text, n + 9, &r, NULL),
+              "and ten times the exponent is not");
+        free(text);
     }
 }
 
@@ -654,6 +745,7 @@ int main(int argc, char** argv) {
     test_f64_exact_bits();
     test_f64_carry();
     test_f64_roundtrip();
+    test_f64_halfway();
     test_f64_rejects_nonfinite();
 #endif
 

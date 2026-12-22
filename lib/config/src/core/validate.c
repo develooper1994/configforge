@@ -53,13 +53,13 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
-        if (v->u.r < d->rmin || v->u.r > d->rmax) {
+        if (!(v->u.r >= d->rmin && v->u.r <= d->rmax)) { /* and NaN */
             char lo[CF_F64_DIGITS], hi[CF_F64_DIGITS], got[CF_F64_DIGITS];
             *kind = CF_REFUSAL_RANGE;
             if (secret) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_f64_to_text(v->u.r, got, sizeof got);
+            cf_value_to_text(v, got, sizeof got);
             cf_f64_to_text(d->rmin, lo, sizeof lo);
             cf_f64_to_text(d->rmax, hi, sizeof hi);
             cf_fmt(reason, rcap, "%s is outside %s..%s", got, lo, hi);
@@ -296,11 +296,43 @@ cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* ou
     return ok;
 }
 
+/* Whether `v`, read from `text`, is a zero the text does not say, and the
+   program asked to be told (cf_number_options.underflow). */
+static cf_bool underflowed(const cf_keyspace* ks, const cf_text* text,
+                           const cf_value* v) {
+#if CF_WITH_REAL
+    double   d     = 0.0;
+    unsigned flags = 0u;
+
+    if ((ks->numbers & CF_NUMBERS_NO_UNDERFLOW) == 0u || v->type != CF_TYPE_REAL) {
+        return CF_FALSE;
+    }
+    return (cf_text_to_f64_flags(text->p, text->n, &d, NULL, &flags) &&
+            (flags & CF_F64_UNDERFLOW) != 0u)
+               ? CF_TRUE
+               : CF_FALSE;
+#else
+    (void)ks;
+    (void)text;
+    (void)v;
+    return CF_FALSE;
+#endif
+}
+
+/* The refusal of such a value where no definition refuses it. */
+static cf_bool underflow_refused(cf_error* err, const cf_entry* e,
+                                 const cf_candidate* c) {
+    cf_error_set(err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
+                 "%s: a real too small for a double", e->key);
+    cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
+    return CF_FALSE;
+}
+
 /* One candidate against its definition: converted, type-checked and
    validated. NULL when it passes; a template passes until it is one. */
-static const char* apply_candidate(const cf_def* d, cf_candidate* c,
-                                   cf_apply_report* rep, char* reason, size_t rcap,
-                                   cf_refusal* kind) {
+static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
+                                   cf_candidate* c, cf_apply_report* rep, char* reason,
+                                   size_t rcap, cf_refusal* kind) {
     cf_bool textual;
     cf_bool has_unit;
 
@@ -336,6 +368,15 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
             }
             return reason;
         }
+        if (underflowed(ks, &c->value.u.t, &converted)) {
+            *kind = CF_REFUSAL_NUMBER;
+            if ((d->flags & CF_SENSITIVE) != 0) {
+                return sealed(*kind, reason, rcap);
+            }
+            cf_fmt(reason, rcap, "\"%s\" is a real too small for a double",
+                   c->value.u.t.p);
+            return reason;
+        }
         if ((has_unit != CF_FALSE) && (c->written == NULL)) {
             c->written = c->value.u.t.p;
         }
@@ -345,6 +386,14 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
         c->value = converted;
         c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
         ++rep->converted;
+    } else if ((c->flags & CF_CAND_NUMBER_TEXT) != 0 && d->type != CF_TYPE_TEXT) {
+        *kind = CF_REFUSAL_NUMBER;
+        if ((d->flags & CF_SENSITIVE) != 0) {
+            return sealed(*kind, reason, rcap);
+        }
+        cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
+               cf_type_name(d->type));
+        return reason;
     } else if (c->value.type != d->type) {
         /* A typed source said something different from the declaration.
            Coercing here would undo the only reason to have a typed
@@ -372,9 +421,13 @@ static cf_bool reject(cf_keyspace* ks, const cf_def* d, cf_candidate* c,
     c->reason = (stored != NULL) ? stored : "invalid";
     ++rep->rejected;
     if (d == NULL || d->on_invalid == CF_INVALID_STRICT) {
-        return cf_error_set(err, CF_E_VALIDATE, (d != NULL) ? d->key : NULL,
-                            (c->at != NULL) ? c->at : "", "%s: %s",
-                            (d != NULL) ? d->key : "", c->reason);
+        cf_error_set(err, CF_E_VALIDATE, (d != NULL) ? d->key : NULL,
+                     (c->at != NULL) ? c->at : "", "%s: %s", (d != NULL) ? d->key : "",
+                     c->reason);
+        if (kind == CF_REFUSAL_NUMBER) {
+            cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
+        }
+        return CF_FALSE;
     }
     return CF_TRUE;
 }
@@ -395,7 +448,7 @@ static cf_bool apply_entry(cf_keyspace* ks, const cf_def* d, cf_entry* e,
                                ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE,
                                reason, sizeof reason, &kind);
         if (why == NULL) {
-            why = apply_candidate(d, c, rep, reason, sizeof reason, &kind);
+            why = apply_candidate(ks, d, c, rep, reason, sizeof reason, &kind);
         }
         if (why != NULL && !reject(ks, d, c, why, kind, rep, err)) {
             return CF_FALSE;
@@ -440,27 +493,70 @@ enum {
     VALIDATE_EXPAND_OK,
     VALIDATE_EXPAND_NO_ROOM,
     VALIDATE_EXPAND_TOO_LARGE,
+    VALIDATE_EXPAND_TOTAL,
     VALIDATE_EXPAND_EXPR
 };
+
+/* The result of one expression of a value, kept from the measuring pass to
+   the writing one. */
+typedef struct expand_result {
+    struct expand_result* next;
+    const char*           p;
+    size_t                n;
+} expand_result;
+
+typedef struct expand_ctx {
+    cf_keyspace*     ks;
+    const cf_defset* ds;
+    cf_apply_report* rep;
+    cf_error*        err;
+    cf_bool          predicted;
+    size_t           total; /* bytes every expansion so far has made */
+    size_t           col;   /* where in the value an expression is refused */
+    char             reason[CF_MESSAGE_MAX]; /* one, not one a level */
+} expand_ctx;
+
+/* Refuse an expression for `what`, at the byte `at` of the value. */
+static int expand_bad(expand_ctx* x, size_t at, const char* what) {
+    cf_fmt(x->reason, sizeof x->reason, "%s", what);
+    x->col = at + 1;
+    return VALIDATE_EXPAND_EXPR;
+}
+
+/* The key named by the reference at p[i], and *next past its "}"; NULL when
+   it is not a reference to a key with a value before `end`. */
+static const cf_entry* expand_key(const cf_keyspace* ks, const char* p, size_t i,
+                                  size_t end, size_t* next) {
+    const char*     name  = p + i + 2;
+    const char*     close = (const char*)memchr(name, '}', end - i - 2);
+    const cf_entry* t;
+
+    if (close == NULL) {
+        return NULL;
+    }
+    *next = (size_t)(close - p) + 1;
+    t     = cf_ks_find(ks, name, (size_t)(close - name));
+    return (t != NULL && t->selected != NULL) ? t : NULL;
+}
 
 /* The expression of the "${=" in `p` that starts at `from` (the byte after
    the "=") and ends at the "}" `close`: its references replaced - a text
    reference inside quotes with its quotes doubled, so that no value can
    end the text - then evaluated by the hook the source gave the key space,
    held to `max_ops`, the bound of the candidate's own source. The result, or
-   VALIDATE_EXPAND_EXPR with `why` and `*col` (in the whole value) set. */
-static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t from,
-                       size_t close, const char** res, size_t* rn, char* why,
-                       size_t wcap, size_t* col) {
-    char*  buf  = NULL;
-    size_t len  = 0;
-    size_t ecol = 0;
-    int    pass;
+   VALIDATE_EXPAND_EXPR with the reason and the column (in the whole value)
+   set. What it takes from the arena counts as expanded text. */
+static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from,
+                       size_t close, expand_result* res) {
+    cf_keyspace* ks   = x->ks;
+    char*        buf  = NULL;
+    size_t       len  = 0;
+    size_t       ecol = 0;
+    size_t       used = cf_arena_used(ks->arena);
+    int          pass;
 
     if (ks->expr_eval == NULL) {
-        cf_fmt(why, wcap, "expressions are not turned on");
-        *col = from + 1;
-        return VALIDATE_EXPAND_EXPR;
+        return expand_bad(x, from, "expressions are not turned on");
     }
     for (pass = 0; pass < 2; ++pass) {
         size_t  i = from, j = 0;
@@ -475,14 +571,15 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
                 j += 2;
                 i += 3;
             } else if (p[i] == '$' && i + 1 < close && p[i + 1] == '{') {
-                const char*     name = p + i + 2;
-                const char*     end  = (const char*)memchr(name, '}', close - i - 2);
-                const cf_entry* t;
+                size_t          next = 0;
+                const cf_entry* t    = expand_key(ks, p, i, close, &next);
                 const char*     s;
                 char            tmp[CF_VALUE_TEXT_MAX];
                 size_t          sn, k;
 
-                t  = cf_ks_find(ks, name, (size_t)(end - name));
+                if (t == NULL) {
+                    return expand_bad(x, i, "'${' in an expression opens no reference");
+                }
                 sn = ref_text(t, tmp, sizeof tmp, &s);
                 for (k = 0; k < sn; ++k) {
                     if (buf != NULL) {
@@ -493,7 +590,7 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
                     }
                     j += (quote != CF_FALSE && s[k] == '\'') ? 2 : 1;
                 }
-                i = (size_t)(end - p) + 1;
+                i = next;
             } else {
                 if (p[i] == '\'') {
                     quote = (quote != CF_FALSE) ? CF_FALSE : CF_TRUE;
@@ -505,13 +602,14 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
                 ++i;
             }
             if (j > (size_t)CF_EXPAND_MAX) {
-                cf_fmt(why, wcap, "the expression is too long");
-                *col = from + 1;
-                return VALIDATE_EXPAND_EXPR;
+                return expand_bad(x, from, "the expression is too long");
             }
         }
         if (pass == 0) {
             len = j;
+            if (!expand_fits(x->total, len, (size_t)CF_EXPAND_TOTAL_MAX)) {
+                return VALIDATE_EXPAND_TOTAL;
+            }
             buf = (char*)cf_arena_alloc(ks->arena, len + 1);
             if (buf == NULL) {
                 return VALIDATE_EXPAND_NO_ROOM;
@@ -520,10 +618,16 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
             buf[len] = '\0';
         }
     }
-    if (!ks->expr_eval(ks->arena, buf, len, max_ops, res, rn, why, wcap, &ecol)) {
-        *col = from + ecol;
+    if (!ks->expr_eval(ks->arena, buf, len, max_ops, &res->p, &res->n, x->reason,
+                       sizeof x->reason, &ecol)) {
+        x->col = from + ecol;
         return VALIDATE_EXPAND_EXPR;
     }
+    used = cf_arena_used(ks->arena) - used;
+    if (!expand_fits(x->total, used, (size_t)CF_EXPAND_TOTAL_MAX)) {
+        return VALIDATE_EXPAND_TOTAL;
+    }
+    x->total += used;
     return VALIDATE_EXPAND_OK;
 }
 
@@ -531,17 +635,22 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
    into the arena. Every key it names is finished by now. The measuring
    pass refuses a result past `cap` - CF_EXPAND_MAX, or what is left of
    CF_EXPAND_TOTAL_MAX if that is less - so nothing is allocated for
-   one. */
-static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
-                        size_t wcap, size_t* col) {
-    const char* p   = c->written;
-    size_t      n   = strlen(p);
-    char*       out = NULL;
-    size_t      len = 0;
-    int         pass;
+   one. The template is the candidate's value until then, with its length:
+   a text may hold a NUL. */
+static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
+    cf_keyspace*    ks      = x->ks;
+    const char*     p       = c->value.u.t.p;
+    const size_t    n       = c->value.u.t.n;
+    expand_result*  results = NULL;
+    expand_result** tail    = &results;
+    char*           out     = NULL;
+    size_t          len     = 0;
+    int             pass;
 
     for (pass = 0; pass < 2; ++pass) {
-        size_t i = 0, j = 0;
+        expand_result* res = results;
+        size_t         i = 0, j = 0;
+
         while (i < n) {
             if (p[i] == '$' && i + 2 < n && p[i + 1] == '$' && p[i + 2] == '{') {
                 if (!expand_fits(j, 2, cap)) {
@@ -555,38 +664,43 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
                 i += 3;
             } else if ((c->flags & CF_CAND_EXPR) != 0 && p[i] == '$' && i + 2 < n &&
                        p[i + 1] == '{' && p[i + 2] == '=') {
-                size_t      close = expr_extent(p, n, i + 3);
-                const char* res   = NULL;
-                size_t      rn    = 0;
-                int         er;
+                const size_t close = expr_extent(p, n, i + 3);
 
                 if (close == (size_t)-1) {
-                    cf_fmt(why, wcap, "an expression with no closing '}'");
-                    *col = i + 1;
-                    return VALIDATE_EXPAND_EXPR;
+                    return expand_bad(x, i, "an expression with no closing '}'");
                 }
-                er = expand_expr(ks, c->expr_max_ops, p, i + 3, close, &res, &rn, why,
-                                 wcap, col);
-                if (er != VALIDATE_EXPAND_OK) {
-                    return er;
+                if (out == NULL) {
+                    int er;
+
+                    res = (expand_result*)cf_arena_calloc(ks->arena, sizeof *res);
+                    if (res == NULL) {
+                        return VALIDATE_EXPAND_NO_ROOM;
+                    }
+                    er = expand_expr(x, c->expr_max_ops, p, i + 3, close, res);
+                    if (er != VALIDATE_EXPAND_OK) {
+                        return er;
+                    }
+                    if (!expand_fits(j, res->n, cap)) {
+                        return VALIDATE_EXPAND_TOO_LARGE;
+                    }
+                    *tail = res;
+                    tail  = &res->next;
+                } else {
+                    memcpy(out + j, res->p, res->n);
                 }
-                if (!expand_fits(j, rn, cap)) {
-                    return VALIDATE_EXPAND_TOO_LARGE;
-                }
-                if (out != NULL) {
-                    memcpy(out + j, res, rn);
-                }
-                j += rn;
-                i = close + 1;
+                j += res->n;
+                res = res->next;
+                i   = close + 1;
             } else if (p[i] == '$' && i + 1 < n && p[i + 1] == '{') {
-                const char*     name  = p + i + 2;
-                const char*     close = (const char*)memchr(name, '}', n - i - 2);
-                const cf_entry* t;
+                size_t          next = 0;
+                const cf_entry* t    = expand_key(ks, p, i, n, &next);
                 const char*     s;
                 char            tmp[CF_VALUE_TEXT_MAX];
                 size_t          sn;
 
-                t  = cf_ks_find(ks, name, (size_t)(close - name));
+                if (t == NULL) {
+                    return expand_bad(x, i, "'${' opens no reference");
+                }
                 sn = ref_text(t, tmp, sizeof tmp, &s);
                 if (!expand_fits(j, sn, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
@@ -595,7 +709,7 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
                     memcpy(out + j, s, sn);
                 }
                 j += sn;
-                i = (size_t)(close - p) + 1;
+                i = next;
             } else {
                 if (!expand_fits(j, 1, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
@@ -609,6 +723,10 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
         }
         if (pass == 0) {
             len = j;
+            /* `cap` is from before the expressions, which took their share. */
+            if (!expand_fits(x->total, len, (size_t)CF_EXPAND_TOTAL_MAX)) {
+                return VALIDATE_EXPAND_TOTAL;
+            }
             out = (char*)cf_arena_alloc(ks->arena, len + 1);
             if (out == NULL) {
                 return VALIDATE_EXPAND_NO_ROOM;
@@ -622,16 +740,6 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
     return VALIDATE_EXPAND_OK;
 }
 
-typedef struct expand_ctx {
-    cf_keyspace*     ks;
-    const cf_defset* ds;
-    cf_apply_report* rep;
-    cf_error*        err;
-    cf_bool          predicted;
-    size_t           total;                  /* bytes every expansion so far has made */
-    char             reason[CF_MESSAGE_MAX]; /* one, not one a level */
-} expand_ctx;
-
 /* A reference in `c`, the winner of `e`, names a key with no value. The
    name is part of what was written, so for a sensitive key it is not
    quoted: "${mark}" in a password is eight bytes of the password. */
@@ -642,7 +750,11 @@ static cf_bool expand_no_value(expand_ctx* x, const cf_entry* e, const cf_def* d
                             "%s: %s", e->key, cf_refusal_text(CF_REFUSAL_NO_VALUE));
     }
     return cf_error_set(x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
-                        "%s: ${%S} names a key with no value", e->key, name, nlen);
+                        x->ds->open_run
+                            ? "%s: ${%S} names a key with no value; one the program's "
+                              "run gives cannot be part of a value made now"
+                            : "%s: ${%S} names a key with no value",
+                        e->key, name, nlen);
 }
 
 /* Move to the next eligible candidate after the current winner is refused. */
@@ -673,7 +785,6 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         size_t        i = 0, nlen = 0, left, cap;
         cf_bool       missing = CF_FALSE;
         int           built, rn;
-        size_t        ecol = 0;
 
         if (c == NULL || (c->flags & CF_CAND_TEMPLATE) == 0) {
             return CF_TRUE;
@@ -689,7 +800,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
                 "%s: references nest deeper than %d", e->key, CF_MAX_DEPTH);
         }
         c->flags |= CF_CAND_EXPANDING;
-        while ((rn = ref_next(c->written, strlen(c->written), &i, &name, &nlen,
+        while ((rn = ref_next(c->value.u.t.p, c->value.u.t.n, &i, &name, &nlen,
                               ((c->flags & CF_CAND_EXPR) != 0) ? CF_TRUE : CF_FALSE)) >
                0) {
             cf_entry*     t;
@@ -740,16 +851,17 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
            Whichever is nearer is the limit for this one. */
         left  = (size_t)CF_EXPAND_TOTAL_MAX - x->total;
         cap   = (left < (size_t)CF_EXPAND_MAX) ? left : (size_t)CF_EXPAND_MAX;
-        built = expand_build(x->ks, c, cap, x->reason, sizeof x->reason, &ecol);
+        built = expand_build(x, c, cap);
         if (built == VALIDATE_EXPAND_EXPR) {
             /* The reason names no operand: the key may be sensitive. */
             cf_error_set(x->err, CF_E_CONVERT, e->key, (c->at != NULL) ? c->at : "",
                          "%s: %s (column %U of the value)", e->key, x->reason,
-                         (cf_u64)ecol);
+                         (cf_u64)x->col);
             cf_error_place(x->err, CF_REASON_EXPRESSION, 0, 0);
             return CF_FALSE;
         }
-        if (built == VALIDATE_EXPAND_TOO_LARGE && cap < (size_t)CF_EXPAND_MAX) {
+        if (built == VALIDATE_EXPAND_TOTAL ||
+            (built == VALIDATE_EXPAND_TOO_LARGE && cap < (size_t)CF_EXPAND_MAX)) {
             return cf_error_set(
                 x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
                 "%s: its references and those before it expand to more than %U "
@@ -774,12 +886,15 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             /* No contract: Tier 0 inference, as for any text. */
             cf_value v;
             if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v)) {
+                if (underflowed(x->ks, &c->value.u.t, &v)) {
+                    return underflow_refused(x->err, e, c);
+                }
                 c->value = v;
             }
             c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
             return CF_TRUE;
         }
-        why = apply_candidate(d, c, x->rep, x->reason, sizeof x->reason, &kind);
+        why = apply_candidate(x->ks, d, c, x->rep, x->reason, sizeof x->reason, &kind);
         if (why == NULL) {
             return CF_TRUE;
         }
@@ -834,11 +949,14 @@ static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report*
  * rather than to refuse to run.
  * ------------------------------------------------------------------ */
 
-static const char* source_name(const cf_rank_names* names, int rank) {
-    if (names == NULL || names->name_of == NULL) {
+static const char* source_name(const cfi_names* names, const cf_candidate* c) {
+    if (names->of != NULL) {
+        return names->of(names->ctx, c);
+    }
+    if (names->ranks == NULL || names->ranks->name_of == NULL) {
         return NULL;
     }
-    return names->name_of(names->ctx, rank);
+    return names->ranks->name_of(names->ranks->ctx, c->source);
 }
 
 /* Position in the policy list, or -1 when the source is not permitted. */
@@ -874,7 +992,7 @@ void cf_policy_text(const char* const* policy, char* buf, size_t cap) {
 /* Re-selects one entry under its policy. The chain keeps its rank order
    so explain() shows what actually happened; the reason on each loser
    says why the usual answer is not the answer. */
-static void apply_policy(cf_entry* e, const cf_def* d, const cf_rank_names* names,
+static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
                          cf_arena* arena) {
     char          list[CF_MESSAGE_MAX];
     cf_candidate* c;
@@ -884,7 +1002,7 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cf_rank_names* name
     cf_policy_text(d->policy, list, sizeof list);
 
     for (c = e->chain; c != NULL; c = c->next) {
-        const char* name = source_name(names, c->source);
+        const char* name = source_name(names, c);
         int         at;
 
         if (!cf_outcome_can_win(c->outcome)) {
@@ -928,7 +1046,7 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cf_rank_names* name
             char msg[CF_MESSAGE_MAX];
             c->outcome = CF_OUT_SHADOWED;
             cf_fmt(msg, sizeof msg, "policy puts %s first for this key",
-                   (best != NULL) ? source_name(names, best->source) : "nothing");
+                   (best != NULL) ? source_name(names, best) : "nothing");
             c->reason = cf_arena_dup(arena, msg, cf_fmt(NULL, 0, "%s", msg));
         }
     }
@@ -1006,7 +1124,7 @@ static cf_bool index_reaches(const char* d, size_t n, const char* limit, size_t 
    placeholder, and where the length came from is said either way, as
    explain() says it. */
 static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
-                              const char* shown, const cf_rank_names* names) {
+                              const char* shown, const cfi_names* names) {
     const cf_candidate* w = length->selected;
     const char*         from;
     const char*         sep;
@@ -1016,7 +1134,7 @@ static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
     if ((w->flags & CF_CAND_DEFAULT) != 0) {
         from = "the default";
     } else {
-        from = source_name(names, w->source);
+        from = source_name(names, w);
     }
     sep = (from != NULL) ? ", from " : "";
     if (from == NULL) {
@@ -1034,7 +1152,7 @@ static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
 /* One array: the keys under "<array>." are the contiguous run that
    starts at its length key's prefix. */
 static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* length,
-                      const cf_rank_names* names) {
+                      const cfi_names* names) {
     size_t        plen   = length->keylen - COUNT_KEY_TAIL_LEN;
     size_t        first  = cf_ks_lower_bound(ks, length->key, plen + 1);
     size_t        last   = first;
@@ -1089,8 +1207,7 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
    or is negative, fixes nothing. Nor does one that is still a template:
    it is a number only once its references are in, and this runs before
    they are read. */
-static void cut_arrays(cf_keyspace* ks, const cf_defset* ds,
-                       const cf_rank_names* names) {
+static void cut_arrays(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names) {
     size_t i = cf_ks_count(ks);
 
     /* Last key first. An array's length key sorts after those of the
@@ -1124,7 +1241,7 @@ struct validate_list_plan {
 };
 
 static void validate_policies(cf_keyspace* ks, const cf_defset* ds,
-                              const cf_rank_names* names) {
+                              const cfi_names* names) {
     size_t i;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
@@ -1140,12 +1257,18 @@ static cf_bool validate_part_later(const cf_list_part* a, const cf_list_part* b)
     if (((a->flags ^ b->flags) & CF_CAND_PINNED) != 0) {
         return (a->flags & CF_CAND_PINNED) != 0;
     }
-    return a->priority < b->priority ||
-           (a->priority == b->priority && a->source < b->source);
+    if (a->priority != b->priority) {
+        return a->priority < b->priority;
+    }
+    if (a->source != b->source) {
+        return a->source < b->source;
+    }
+    /* Within one rank the source added later is the higher. */
+    return a->origin > b->origin;
 }
 
 static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
-                                     const cf_rank_names* names, cf_error* err) {
+                                     const cfi_names* names, cf_error* err) {
     struct validate_list_plan* plans = NULL;
     struct validate_list_plan* p;
     size_t                     i;
@@ -1188,12 +1311,15 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
         }
         for (c = e->chain; c != NULL; c = c->next) {
             cf_list_part* part;
-            for (j = 0; j < p->count && p->parts[j].source != c->source; ++j) {
+            for (j = 0; j < p->count && (p->parts[j].source != c->source ||
+                                         p->parts[j].origin != c->origin);
+                 ++j) {
             }
             part = &p->parts[j];
             if (j == p->count) {
                 ++p->count;
                 part->source   = c->source;
+                part->origin   = c->origin;
                 part->length   = -1;
                 part->priority = c->source;
             }
@@ -1209,10 +1335,9 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
             if ((c->flags & CF_CAND_PINNED) != 0) {
                 part->priority = INT_MIN;
             } else if (d->policy != NULL) {
-                part->priority =
-                    (c->flags & CF_CAND_DEFAULT) != 0
-                        ? INT_MAX
-                        : policy_index(d->policy, source_name(names, c->source));
+                part->priority = (c->flags & CF_CAND_DEFAULT) != 0
+                                     ? INT_MAX
+                                     : policy_index(d->policy, source_name(names, c));
             }
         }
         for (j = 1; j < p->count; ++j) {
@@ -1305,11 +1430,13 @@ static cf_bool validate_list_shape(const cf_keyspace* ks, const cf_def* d,
     return CF_TRUE;
 }
 
-static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
-                          const cf_rank_names* names, cf_unknown_policy unknown,
-                          cf_apply_report* report, cf_error* err, cf_bool predicted) {
+static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
+                          cf_unknown_policy unknown, cf_apply_report* report,
+                          cf_error* err, cf_bool predicted) {
     cf_apply_report local;
     size_t          i;
+    const cf_def**  secrets  = NULL;
+    size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
 
     if (report == NULL) {
         report = &local;
@@ -1364,7 +1491,11 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
 
             ++report->unknown;
             /* A typo of a secret's name is kept as that secret (D-84). */
-            if (cfi_defset_nearest_secret(ds, e->key, e->keylen) != NULL) {
+            if (nsecrets == (size_t)-1) {
+                nsecrets = cfi_defset_secrets(ds, cf_ks_arena(ks), &secrets);
+            }
+            if (nsecrets != 0 && cfi_defset_nearest_secret(ds, secrets, nsecrets,
+                                                           e->key, e->keylen) != NULL) {
                 for (c = e->chain; c != NULL; c = c->next) {
                     c->flags |= CF_CAND_SECRET_LIKE;
                 }
@@ -1399,6 +1530,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
                     continue;
                 }
                 if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v)) {
+                    if (cf_outcome_can_win(c->outcome) &&
+                        underflowed(ks, &c->value.u.t, &v)) {
+                        return underflow_refused(err, e, c);
+                    }
                     c->value = v;
                     c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
                 }
@@ -1466,7 +1601,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
         }
 
         if (e == NULL || e->selected == NULL) {
-            if ((d->flags & CF_REQUIRED) != 0 && !predicted) {
+            if ((d->flags & CF_REQUIRED) != 0 && !predicted && !ds->open_run) {
                 return cf_error_set(err, CF_E_REQUIRED, d->key, NULL,
                                     "'%s' is required and has no value", d->key);
             }
@@ -1485,11 +1620,16 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
 cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names,
                       cf_unknown_policy unknown, cf_apply_report* report,
                       cf_error* err) {
-    return defs_apply(ks, ds, names, unknown, report, err, CF_FALSE);
+    cfi_names by_rank;
+
+    by_rank.of    = NULL;
+    by_rank.ctx   = NULL;
+    by_rank.ranks = names;
+    return defs_apply(ks, ds, &by_rank, unknown, report, err, CF_FALSE);
 }
 
-cf_bool cfi_defs_apply_predicted(cf_keyspace* ks, const cf_defset* ds,
-                                 const cf_rank_names* names, cf_unknown_policy unknown,
-                                 cf_apply_report* report, cf_error* err) {
-    return defs_apply(ks, ds, names, unknown, report, err, CF_TRUE);
+cf_bool cfi_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
+                       cf_unknown_policy unknown, cf_apply_report* report,
+                       cf_error* err, cf_bool predicted) {
+    return defs_apply(ks, ds, names, unknown, report, err, predicted);
 }

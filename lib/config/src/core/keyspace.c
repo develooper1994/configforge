@@ -74,7 +74,8 @@ static const struct {
                     {"too-short", "too short"},
                     {"too-long", "too long"},
                     {"reference", "a malformed reference"},
-                    {"no-value", "a reference names a key with no value"}};
+                    {"no-value", "a reference names a key with no value"},
+                    {"number-range", "a number its type cannot hold"}};
 
 const char* cf_refusal_name(cf_refusal k) {
     return ((unsigned)k < sizeof refusal_rows / sizeof refusal_rows[0])
@@ -115,6 +116,13 @@ struct cf_cand_rec {
     size_t       seq; /* insertion order, part of the sort key */
     cf_candidate cand;
 };
+
+/* A candidate's number literal (D-241), and whether a typed reader gave
+   it with the value, or a textual source wrote it as the value's text. */
+typedef struct cf_number_lit {
+    const char* p;
+    cf_bool     typed;
+} cf_number_lit;
 
 cf_bool cf_ks_init(cf_keyspace* ks, cf_arena* arena, size_t hint) {
     if (ks == NULL) {
@@ -204,6 +212,15 @@ static cf_bool cf_ks_resize(cf_keyspace* ks, size_t ncap) {
         return CF_FALSE;
     }
     memcpy(nc, ks->cands, ks->ncand * sizeof(cf_cand_rec));
+    if (ks->number_text != NULL) {
+        cf_number_lit* nl =
+            (cf_number_lit*)cf_arena_calloc(ks->arena, ncap * sizeof(cf_number_lit));
+        if (nl == NULL) {
+            return CF_FALSE;
+        }
+        memcpy(nl, ks->number_text, ks->ncand * sizeof(cf_number_lit));
+        ks->number_text = nl;
+    }
     ks->cands = nc;
     ks->ccand = ncap;
     return CF_TRUE;
@@ -421,8 +438,51 @@ cf_bool cf_ks_add_text(cf_keyspace* ks, const char* key, size_t keylen, int sour
         return CF_FALSE;
     }
     cf_value_text(&v, text, textlen);
-    return cf_ks_push(ks, key, keylen, source, &v, at, CF_OUT_PENDING, NULL,
-                      CF_CAND_TEXTUAL | CF_CAND_AUTHORED);
+    if (!cf_ks_push(ks, key, keylen, source, &v, at, CF_OUT_PENDING, NULL,
+                    CF_CAND_TEXTUAL | CF_CAND_AUTHORED)) {
+        return CF_FALSE;
+    }
+    /* A text that becomes a number is that number's literal: the copy the
+       candidate holds, no second one (D-241). */
+    if (ks->number_text != NULL) {
+        const cf_candidate* c                = &ks->cands[ks->ncand - 1].cand;
+        ks->number_text[ks->ncand - 1].p     = c->value.u.t.p;
+        ks->number_text[ks->ncand - 1].typed = CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_ks_keep_numbers(cf_keyspace* ks) {
+    if (ks == NULL || ks->cands == NULL) {
+        return CF_FALSE;
+    }
+    if (ks->number_text == NULL) {
+        ks->number_text = (cf_number_lit*)cf_arena_calloc(
+            ks->arena, ks->ccand * sizeof(cf_number_lit));
+    }
+    return (ks->number_text != NULL) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cfi_ks_add_number(cf_keyspace* ks, const char* key, size_t keylen, int source,
+                          const cf_value* value, const char* text, size_t len,
+                          const char* at) {
+    if (value->type == CF_TYPE_TEXT) {
+        /* Past the range: the value is the literal, and no reference. */
+        return cf_ks_push(ks, key, keylen, source, value, at, CF_OUT_PENDING, NULL,
+                          CF_CAND_NUMBER_TEXT);
+    }
+    if (!cf_ks_add_authored(ks, key, keylen, source, value, at)) {
+        return CF_FALSE;
+    }
+    if (ks->number_text != NULL && text != NULL) {
+        const char* p = cf_arena_dup(ks->arena, text, len);
+        if (p == NULL) {
+            return CF_FALSE;
+        }
+        ks->number_text[ks->ncand - 1].p     = p;
+        ks->number_text[ks->ncand - 1].typed = CF_TRUE;
+    }
+    return CF_TRUE;
 }
 
 cf_bool cf_ks_add_authored(cf_keyspace* ks, const char* key, size_t keylen, int source,
@@ -557,9 +617,17 @@ cf_bool cf_ks_rename_list(cf_keyspace* ks, const char* from, size_t fromlen,
 cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
                             const cf_candidate* c) {
     const char* written = NULL;
+    unsigned    flags;
 
     if (c == NULL || ks == NULL) {
         return CF_FALSE;
+    }
+    flags = c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
+                        CF_CAND_PINNED | CF_CAND_EXPR | CF_CAND_NUMBER_TEXT);
+    /* One refused for its references has not been read through: the copy
+       is read, and refused, again. */
+    if (CF_CAND_REFUSAL(c) == CF_REFUSAL_REFERENCE) {
+        flags |= CF_CAND_AUTHORED;
     }
     /* The text first: the candidate is added only once everything it
        carries has room, so a refusal leaves the key space as it was. */
@@ -570,8 +638,7 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
         }
     }
     if (!cf_ks_push(ks, key, keylen, c->source, &c->value, c->at, CF_OUT_PENDING, NULL,
-                    c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
-                                CF_CAND_PINNED | CF_CAND_EXPR))) {
+                    flags)) {
         return CF_FALSE;
     }
     ks->cands[ks->ncand - 1].cand.written = written;
@@ -620,6 +687,60 @@ const char* cf_ks_original_key(const cf_keyspace* ks, const cf_candidate* c) {
     return r->seq < ks->original_capacity ? ks->original_keys[r->seq] : NULL;
 }
 
+/* The record `c` is the member of, found as cf_ks_original_key finds it:
+   NULL for a candidate of another space. */
+static const cf_cand_rec* ks_rec_of(const cf_keyspace* ks, const cf_candidate* c) {
+    const char* first;
+    const char* at;
+    size_t      off;
+
+    if (ks == NULL || c == NULL || ks->cands == NULL || ks->ncand == 0) {
+        return NULL;
+    }
+    first = (const char*)&ks->cands[0].cand;
+    at    = (const char*)c;
+    if (at < first) {
+        return NULL;
+    }
+    off = (size_t)(at - first);
+    if (off % sizeof(cf_cand_rec) != 0 || off / sizeof(cf_cand_rec) >= ks->ncand) {
+        return NULL;
+    }
+    return &ks->cands[off / sizeof(cf_cand_rec)];
+}
+
+const char* cfi_ks_number_text(const cf_keyspace* ks, const cf_candidate* c,
+                               cf_bool* typed) {
+    const cf_cand_rec* r =
+        (ks != NULL && ks->number_text != NULL) ? ks_rec_of(ks, c) : NULL;
+
+    if (r == NULL || r->seq >= ks->ncand) {
+        return NULL;
+    }
+    if (typed != NULL) {
+        *typed = ks->number_text[r->seq].typed;
+    }
+    return ks->number_text[r->seq].p;
+}
+
+cf_bool cfi_ks_set_number_text(cf_keyspace* ks, const cf_candidate* c, const char* text,
+                               size_t len) {
+    const cf_cand_rec* r =
+        (ks != NULL && ks->number_text != NULL) ? ks_rec_of(ks, c) : NULL;
+    const char* p;
+
+    if (r == NULL || r->seq >= ks->ncand) {
+        return CF_FALSE;
+    }
+    p = cf_arena_dup(ks->arena, text, len);
+    if (p == NULL) {
+        return CF_FALSE;
+    }
+    ks->number_text[r->seq].p     = p;
+    ks->number_text[r->seq].typed = CF_TRUE;
+    return CF_TRUE;
+}
+
 cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
     size_t i;
     if (ks == NULL || base == NULL || !base->resolved) {
@@ -637,6 +758,23 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         if (!cf_ks_add_candidate(ks, key, strlen(key), &r->cand)) {
             return CF_FALSE;
         }
+        /* The literal goes with its candidate: copied, as the base may
+           be freed first (D-241). */
+        if (ks->number_text != NULL && base->number_text != NULL &&
+            r->seq < base->ncand && base->number_text[r->seq].p != NULL) {
+            const char* p = cf_arena_dup(ks->arena, base->number_text[r->seq].p,
+                                         strlen(base->number_text[r->seq].p));
+            if (p == NULL) {
+                return CF_FALSE;
+            }
+            ks->number_text[ks->ncand - 1].p     = p;
+            ks->number_text[ks->ncand - 1].typed = base->number_text[r->seq].typed;
+        }
+        /* Replayed as a source, it is that source's; otherwise it keeps
+           the origin it had, for cfi_ks_map_origins to renumber. */
+        if (ks->loading == 0) {
+            ks->cands[ks->ncand - 1].cand.origin = r->cand.origin;
+        }
         /* A losing template was never expanded. Only resolved values
            are frozen; a template that becomes selected must still run. */
         if ((r->cand.flags & CF_CAND_TEMPLATE) != 0) {
@@ -644,6 +782,18 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         }
     }
     return CF_TRUE;
+}
+
+void cfi_ks_map_origins(cf_keyspace* ks, const int* map, size_t n) {
+    size_t i;
+
+    for (i = 0; i < ks->ncand; ++i) {
+        int origin = ks->cands[i].cand.origin;
+
+        if (origin > 0) {
+            ks->cands[i].cand.origin = ((size_t)origin <= n) ? map[origin - 1] : 0;
+        }
+    }
 }
 
 /* An error that names a key or a place, held to the sizing mode: MANUAL
@@ -686,7 +836,9 @@ cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen,
             !cf_is_digit((unsigned char)r->key[keylen + 1])) {
             continue;
         }
-        for (j = 0; j < count && parts[j].source != r->cand.source; ++j) {
+        for (j = 0; j < count && (parts[j].source != r->cand.source ||
+                                  parts[j].origin != r->cand.origin);
+             ++j) {
         }
         if (j == count) {
             continue; /* no local count: an explicit final-index patch */
@@ -895,6 +1047,12 @@ cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool c
                 cf_cand_rec item = ks->cands[i];
                 ks->cands[i]     = ks->cands[dest];
                 ks->cands[dest]  = item;
+                /* A number's text is found by its candidate's place. */
+                if (ks->number_text != NULL) {
+                    const cf_number_lit lit = ks->number_text[i];
+                    ks->number_text[i]      = ks->number_text[dest];
+                    ks->number_text[dest]   = lit;
+                }
             }
         }
     }
@@ -1321,37 +1479,46 @@ size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, cha
     return sizeof t;
 }
 
-cf_u64 cf_ks_digest(const cf_keyspace* ks) {
-    /* 14695981039346656037 written as an expression: a 64-bit literal
-       would need the LL suffix, which -std=c89 -pedantic rejects. */
-    cf_u64 h = ((cf_u64)3421674724U << 32) | (cf_u64)2216829733U;
-    size_t i;
-    char   buf[CF_KEY_MAX > 64 ? CF_KEY_MAX : 64];
+cf_u64 cfi_ks_digest_add(cf_u64 h, const char* key, size_t keylen, const cf_value* v) {
+    const char* tn = cf_type_name(v->type);
 
-    if (ks == NULL) {
-        return h;
+    h = fnv1a(h, key, keylen);
+    h = fnv1a(h, "\037", 1);
+    h = fnv1a(h, tn, strlen(tn));
+    h = fnv1a(h, "\037", 1);
+    if (v->type == CF_TYPE_TEXT) {
+        h = fnv1a(h, v->u.t.p, v->u.t.n);
+    } else {
+        char   buf[CF_KEY_MAX > 64 ? CF_KEY_MAX : 64];
+        size_t n = cf_value_to_text(v, buf, sizeof buf);
+
+        h = fnv1a(h, buf, n);
     }
-    for (i = 0; i < ks->count; ++i) {
+    return fnv1a(h, "\036", 1);
+}
+
+/* 14695981039346656037 written as an expression: a 64-bit literal would
+   need the LL suffix, which -std=c89 -pedantic rejects. */
+#define KS_DIGEST_START (((cf_u64)3421674724U << 32) | (cf_u64)2216829733U)
+
+static cf_u64 ks_digest(const cf_keyspace* ks, const int* except) {
+    cf_u64 h = KS_DIGEST_START;
+    size_t i;
+
+    for (i = 0; ks != NULL && i < ks->count; ++i) {
         const cf_entry* e = &ks->entries[i];
-        const char*     tn;
 
-        if (e->selected == NULL) {
-            continue;
+        if (e->selected != NULL && (except == NULL || e->selected->source != *except)) {
+            h = cfi_ks_digest_add(h, e->key, e->keylen, &e->selected->value);
         }
-        h = fnv1a(h, e->key, e->keylen);
-        h = fnv1a(h, "\037", 1);
-
-        tn = cf_type_name(e->selected->value.type);
-        h  = fnv1a(h, tn, strlen(tn));
-        h  = fnv1a(h, "\037", 1);
-
-        if (e->selected->value.type == CF_TYPE_TEXT) {
-            h = fnv1a(h, e->selected->value.u.t.p, e->selected->value.u.t.n);
-        } else {
-            size_t n = cf_value_to_text(&e->selected->value, buf, sizeof buf);
-            h        = fnv1a(h, buf, n);
-        }
-        h = fnv1a(h, "\036", 1);
     }
     return h;
+}
+
+cf_u64 cf_ks_digest(const cf_keyspace* ks) {
+    return ks_digest(ks, NULL);
+}
+
+cf_u64 cfi_ks_digest_except(const cf_keyspace* ks, int rank) {
+    return ks_digest(ks, &rank);
 }

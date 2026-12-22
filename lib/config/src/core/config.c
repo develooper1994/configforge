@@ -19,6 +19,7 @@
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_report.h"
@@ -58,6 +59,8 @@ struct cf_builder {
     cf_bool           track_reads;
     cf_bool           track_misreads;
     cf_bool           predicted;
+    cf_bool           keep_numbers; /* cf_number_options.keep_text (D-241) */
+    unsigned          numbers;      /* its other members, as CF_NUMBERS_* */
 
     /* The first failure, held until create reports it. A definition
        block should read as a block rather than as an error check after
@@ -1554,6 +1557,59 @@ void cf_builder_track_reads(cf_builder* b) {
     }
 }
 
+void cf_number_options_init(cf_number_options* o) {
+    if (o != NULL) {
+        memset(o, 0, sizeof *o);
+        o->size      = sizeof(cf_number_options);
+        o->keep_text = CF_FALSE;
+        o->underflow = CF_UNDERFLOW_ZERO;
+        o->nonfinite = CF_NONFINITE_REFUSE;
+        o->overflow  = CF_OVERFLOW_REFUSE;
+    }
+}
+
+cf_bool cf_builder_numbers(cf_builder* b, const cf_number_options* o) {
+    cf_error e        = CF_ERROR_INIT;
+    int      overflow = CF_OVERFLOW_REFUSE;
+
+    if (b == NULL || b->failed) {
+        return CF_FALSE;
+    }
+    if (o == NULL) {
+        b->keep_numbers = CF_FALSE;
+        b->numbers      = 0u;
+        return CF_TRUE;
+    }
+    if (o->size < offsetof(cf_number_options, nonfinite) + sizeof(int)) {
+        cf_error_set(&e, CF_E_POLICY, NULL, NULL, "number options of an unknown size");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    if (o->size >= offsetof(cf_number_options, overflow) + sizeof o->overflow) {
+        overflow = o->overflow;
+    }
+    if ((o->underflow != CF_UNDERFLOW_ZERO && o->underflow != CF_UNDERFLOW_REFUSE) ||
+        (o->nonfinite != CF_NONFINITE_REFUSE && o->nonfinite != CF_NONFINITE_ACCEPT) ||
+        (overflow != CF_OVERFLOW_REFUSE && overflow != CF_OVERFLOW_TEXT)) {
+        cf_error_set(&e, CF_E_POLICY, NULL, NULL,
+                     "number options with a value that has no meaning");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
+    b->keep_numbers = o->keep_text ? CF_TRUE : CF_FALSE;
+    b->numbers      = 0u;
+    if (o->underflow == CF_UNDERFLOW_REFUSE) {
+        b->numbers |= CF_NUMBERS_NO_UNDERFLOW;
+    }
+    if (o->nonfinite == CF_NONFINITE_ACCEPT) {
+        b->numbers |= CF_NUMBERS_NONFINITE;
+    }
+    if (overflow == CF_OVERFLOW_TEXT) {
+        b->numbers |= CF_NUMBERS_TEXT;
+    }
+    return CF_TRUE;
+}
+
 void cf_builder_track_misreads(cf_builder* b) {
     if (b != NULL) {
         b->track_misreads = CF_TRUE;
@@ -1586,6 +1642,15 @@ cf_bool cf_builder_digest_key(cf_builder* b, const unsigned char* key, size_t n)
     return CF_TRUE;
 }
 
+static void builder_two_digests(cf_builder* b) {
+    cf_error e = CF_ERROR_INIT;
+
+    (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL,
+                       "a fingerprint has one kind: SHA-256 or the program's own "
+                       "digest function, not both");
+    builder_fail(b, &e);
+}
+
 cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind) {
     cf_error e  = CF_ERROR_INIT;
     cf_bool  ok = CF_FALSE;
@@ -1596,9 +1661,73 @@ cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind) {
         (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL, "no fingerprint of kind %d",
                            (int)kind);
         builder_fail(b, &e);
+    } else if ((kind == CF_FP_SHA256) && (b->defs.digest_fn != NULL)) {
+        builder_two_digests(b);
     } else {
         b->defs.fp_kind = (int)kind;
         ok              = CF_TRUE;
+    }
+    return ok;
+}
+
+/* 1 to 16 of a-z, 0-9 and '-', and not the library's own. */
+static cf_bool digest_name_valid(const char* name) {
+    static const char* const ours[] = {"fnv1a", "sip24", "sha256"};
+    size_t                   n      = 0u;
+    size_t                   i;
+    cf_bool                  ok = (name != NULL) ? CF_TRUE : CF_FALSE;
+
+    while ((ok != CF_FALSE) && (name[n] != '\0')) {
+        if ((n == 16u) ||
+            (strchr("abcdefghijklmnopqrstuvwxyz0123456789-", name[n]) == NULL)) {
+            ok = CF_FALSE;
+        }
+        ++n;
+    }
+    for (i = 0u; (ok != CF_FALSE) && (i < (sizeof ours / sizeof ours[0])); ++i) {
+        if (strcmp(name, ours[i]) == 0) {
+            ok = CF_FALSE;
+        }
+    }
+    return ((ok != CF_FALSE) && (n != 0u)) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn) {
+    cf_error      e    = CF_ERROR_INIT;
+    const char*   what = NULL;
+    cf_digest_fn* copy = NULL;
+    const char*   name = NULL;
+    cf_bool       ok   = CF_FALSE;
+
+    if ((b == NULL) || b->failed) {
+        /* nothing to set */
+    } else if (b->defs.fp_kind == (int)CF_FP_SHA256) {
+        builder_two_digests(b);
+    } else {
+        if ((fn == NULL) || (fn->size != sizeof *fn)) {
+            what = "a digest function of an unknown size";
+        } else if (!digest_name_valid(fn->name)) {
+            what = "a digest's name is 1 to 16 of a-z, 0-9 and '-', and none of "
+                   "the library's own (fnv1a, sip24, sha256)";
+        } else if ((fn->out_len < 8u) || (fn->out_len > (size_t)CFI_DIGEST_MAX)) {
+            what = "a digest is 8 to 64 bytes long";
+        } else if ((fn->init == NULL) || (fn->update == NULL) || (fn->final == NULL)) {
+            what = "a digest function needs init, update and final";
+        } else {
+            copy = (cf_digest_fn*)cf_arena_alloc(b->arena, sizeof *copy);
+            name = cf_arena_dup(b->arena, fn->name, strlen(fn->name));
+        }
+        if ((copy != NULL) && (name != NULL)) {
+            *copy             = *fn;
+            copy->name        = name;
+            b->defs.digest_fn = copy;
+            ok                = CF_TRUE;
+        } else {
+            (void)cf_error_set(
+                &e, (what != NULL) ? CF_E_POLICY : CF_E_MEMORY, NULL, NULL, "%s",
+                (what != NULL) ? what : "no room for the digest function");
+            builder_fail(b, &e);
+        }
     }
     return ok;
 }
@@ -1696,7 +1825,12 @@ void cfi_builder_expect_like(cf_builder* b, const cf_config* previous) {
     }
 }
 
-static const char* config_name_of_rank(const void* ctx, int rank);
+/* The name of the source a candidate came from: two may share a rank. */
+static const char* config_name_of(const void* ctx, const cf_candidate* c) {
+    const cf_source* s = cfi_cand_source((const cf_source_view*)ctx, c);
+
+    return (s != NULL) ? s->name : NULL;
+}
 
 /* One event to the configuration's log, if it has one and the level
    reaches the floor it asked for. */
@@ -1740,7 +1874,7 @@ static void config_log_events(const cf_config* c) {
         if (e == NULL || e->selected == NULL) {
             continue;
         }
-        from = config_name_of_rank(&c->sv, e->selected->source);
+        from = config_name_of(&c->sv, e->selected);
         d    = cf_defset_find(&c->defs, e->key, e->keylen);
         if (d == NULL) {
             if (c->unknown == CF_UNKNOWN_WARN &&
@@ -1764,7 +1898,7 @@ static void config_log_events(const cf_config* c) {
         }
         for (k = e->chain; k != NULL; k = k->next) {
             if (k->outcome == CF_OUT_REJECTED && d->on_invalid == CF_INVALID_FALLBACK) {
-                const char* by = config_name_of_rank(&c->sv, k->source);
+                const char* by = config_name_of(&c->sv, k);
                 cf_fmt(msg, sizeof msg, "%s: %s from %s refused (%s); %s used instead",
                        e->key, (by != NULL) ? by : "?", (k->at != NULL) ? k->at : "-",
                        /* A secret's reason is the fixed wording of its kind
@@ -1802,22 +1936,37 @@ cf_bool cf_builder_writable(cf_builder* b, const char* source_name) {
  * The whole error surface of the library is this function.
  * ------------------------------------------------------------------ */
 
-/* The one thing the apply pass asks of the world outside the core: what
-   is this rank called. Supplied here because this is where the sources
-   are; the core never sees a cf_source. */
-static const char* config_name_of_rank(const void* ctx, int rank) {
-    const cf_source_view* sv = (const cf_source_view*)ctx;
-    size_t                i;
+/* Whether `s` is the stand-in a derived configuration holds for `o`. */
+static cf_bool config_stands_for(const cf_source* s, const cf_source* o) {
+    return (config_is_ghost(s) && s->rank == o->rank && strcmp(s->name, o->name) == 0)
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
-    if (sv == NULL) {
-        return NULL;
-    }
-    for (i = 0; i < sv->count; ++i) {
-        if (sv->items[i] != NULL && sv->items[i]->rank == rank) {
-            return sv->items[i]->name;
+/* The inherited candidates name their source by the original's numbering.
+   The stand-ins are the original's sources in order; one with none is the
+   source this change adds again, under the same name and rank. */
+static void config_inherit_origins(cf_config* c, const cf_config* base) {
+    int    map[CF_BUILDER_SOURCES];
+    size_t i, k, next = 0;
+
+    memset(map, 0, sizeof map);
+    for (i = 0; i < base->sv.count; ++i) {
+        const cf_source* o = base->sv.items[i];
+
+        if (next < c->sv.count && config_stands_for(&c->sources[next], o)) {
+            map[i] = (int)++next;
+            continue;
+        }
+        for (k = 0; k < c->sv.count; ++k) {
+            if (c->sources[k].rank == o->rank &&
+                strcmp(c->sources[k].name, o->name) == 0) {
+                map[i] = (int)k + 1;
+                break;
+            }
         }
     }
-    return NULL;
+    cfi_ks_map_origins(&c->keys, map, base->sv.count);
 }
 
 /* `own`, when not NULL, is the error `what` is (the builder's pending one or
@@ -2032,6 +2181,61 @@ static cf_bool config_rename_all(cf_config* c, cf_error* e) {
     return ok;
 }
 
+/* Whether `lit`, a text a textual source wrote, is the literal of the
+   number `v` its candidate became: it reads back as that same value. Not
+   so for a unit's text or a reference's (D-241). */
+static cf_bool number_text_is(const char* lit, const cf_value* v) {
+    cf_value back;
+
+    memset(&back, 0, sizeof back);
+    if (!cf_value_from_text(v->type, lit, strlen(lit), &back)) {
+        return CF_FALSE;
+    }
+    return cf_value_equal(&back, v);
+}
+
+/* Every selected number's text, when the builder kept them (D-241): the
+   literal its reader gave, the text its textual source wrote when that
+   reads back as the value, else the shortest text that reads back. */
+static cf_bool config_number_texts(cf_config* c) {
+    size_t i;
+
+    if (c->keys.number_text == NULL) {
+        return CF_TRUE;
+    }
+    for (i = 0; i < cf_ks_count(&c->keys); ++i) {
+        const cf_entry*     e     = cf_ks_at(&c->keys, i);
+        const cf_candidate* sc    = (e != NULL) ? e->selected : NULL;
+        cf_bool             typed = CF_FALSE;
+        const char*         lit;
+        char                buf[40];
+        size_t              n;
+
+        if (sc == NULL ||
+            (sc->value.type != CF_TYPE_INT && sc->value.type != CF_TYPE_REAL)) {
+            continue;
+        }
+        lit = cfi_ks_number_text(&c->keys, sc, &typed);
+        if (lit != NULL && (typed || number_text_is(lit, &sc->value))) {
+            continue;
+        }
+        if (sc->value.type == CF_TYPE_INT) {
+            n = cf_i64_to_text(sc->value.u.i, buf, sizeof buf);
+        } else {
+#if CF_WITH_REAL
+            n = cf_value_to_text(&sc->value, buf, sizeof buf);
+#else
+            n = 0;
+#endif
+        }
+        if (n == 0 || n >= sizeof buf ||
+            !cfi_ks_set_number_text(&c->keys, sc, buf, n)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
 cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     cf_error*  e;
     cf_config* c;
@@ -2175,6 +2379,11 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     config_ks_sizing(&c->keys, &c->defs);
     c->keys.document_depth  = b->document_depth;
     c->keys.document_budget = b->document_budget;
+    c->keys.numbers         = b->numbers;
+    if (b->keep_numbers && !cfi_ks_keep_numbers(&c->keys)) {
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
+        return create_failed(b, err, e, e);
+    }
 
     /* A derived configuration's inheritance: every candidate the
        original held, at the rank it had. Loaded before the sources, not
@@ -2190,6 +2399,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                          "no room for the inherited configuration");
             return create_failed(b, err, e, e);
         }
+        config_inherit_origins(c, b->inherit);
     }
 
     for (i = 0; i < c->sv.count; ++i) {
@@ -2333,8 +2543,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         size_t        j, k;
         cf_bool       any = CF_FALSE;
 
-        if (d->policy == NULL) {
-            continue;
+        if (d->policy == NULL || c->defs.open_run) {
+            continue; /* a source of the program's run may be the one named */
         }
         for (j = 0; d->policy[j] != NULL && !any; ++j) {
             for (k = 0; k < c->sv.count; ++k) {
@@ -2357,21 +2567,23 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
 
     {
-        cf_rank_names names;
-        cf_bool       applied;
+        cfi_names names;
 
-        names.name_of = config_name_of_rank;
-        names.ctx     = &c->sv;
-        if (b->predicted != CF_FALSE) {
-            applied = cfi_defs_apply_predicted(&c->keys, &c->defs, &names, b->unknown,
-                                               &c->report, e);
-        } else {
-            applied =
-                cf_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, e);
-        }
-        if (!applied) {
+        names.of    = config_name_of;
+        names.ctx   = &c->sv;
+        names.ranks = NULL;
+        if (!cfi_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, e,
+                            b->predicted)) {
             return create_failed(b, err, e, e);
         }
+    }
+    if (!config_number_texts(c)) {
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
+        return create_failed(b, err, e, e);
+    }
+    if (!cfi_defset_fingerprint_store(&c->defs, &c->keys, c->arena)) {
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the fingerprint");
+        return create_failed(b, err, e, e);
     }
     /* After the definitions, which may add keys. One more than the
        count, so an empty configuration still says it tracks. */
@@ -2402,6 +2614,12 @@ cf_config* cfi_builder_create_predicted(cf_builder* b, cf_error* err) {
         cf_builder_on_invalid(b, CF_INVALID_FALLBACK);
     }
     return cf_builder_create(b, err);
+}
+
+void cfi_builder_open_run(cf_builder* b) {
+    if (b != NULL) {
+        b->defs.open_run = CF_TRUE;
+    }
 }
 
 cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) {
@@ -2583,14 +2801,19 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     /* Tracking travels, the reads do not: each snapshot records what
        was read through it. */
     b->track_reads    = (base->reads != NULL) ? CF_TRUE : CF_FALSE;
+    b->keep_numbers   = (base->keys.number_text != NULL) ? CF_TRUE : CF_FALSE;
+    b->numbers        = base->keys.numbers;
     b->track_misreads = (base->misreads != NULL) ? CF_TRUE : CF_FALSE;
     /* So does the digest key (D-85): a derived configuration's secrets
        are digested as the original's were. */
     if (base->defs.digest_key != NULL) {
         cf_builder_digest_key(b, base->defs.digest_key, 16);
     }
-    /* And the fingerprint's kind (D-184). */
+    /* And the fingerprint's kind (D-184), or the program's own (D-185). */
     b->defs.fp_kind = base->defs.fp_kind;
+    if (base->defs.digest_fn != NULL) {
+        (void)cf_builder_digest_fn(b, base->defs.digest_fn);
+    }
     /* And its sizing mode (D-175). */
     b->defs.sizing_mode = base->defs.sizing_mode;
     b->defs.sizing_cap  = base->defs.sizing_cap;
@@ -2730,7 +2953,7 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     cf_arena*           ar;
     cf_keyspace*        ks;
     cf_defset*          ds;
-    cf_rank_names       names;
+    cfi_names           names;
     cf_bool             ok = CF_TRUE;
     size_t              i;
 
@@ -2762,6 +2985,13 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
         cfi_ks_limits(ks, c->keys.key_limit, c->keys.text_limit);
     }
 
+    /* The items come from the target: the policy asks about it, not about
+       the first source of its rank. */
+    for (i = 0; i < c->sv.count; ++i) {
+        if (c->sv.items[i] == s) {
+            ks->loading = (int)i + 1;
+        }
+    }
     for (i = 0; ok && i < count; ++i) {
         const char*   key = items[i].key;
         size_t        n   = (key != NULL) ? strlen(key) : 0;
@@ -2800,9 +3030,10 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
         ok = cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to check a write");
     }
     if (ok) {
-        names.name_of = config_name_of_rank;
-        names.ctx     = &c->sv;
-        ok            = cf_defs_apply(ks, ds, &names, c->unknown, NULL, err);
+        names.of    = config_name_of;
+        names.ctx   = &c->sv;
+        names.ranks = NULL;
+        ok          = cfi_defs_apply(ks, ds, &names, c->unknown, NULL, err, CF_FALSE);
     }
     for (i = 0; ok && i < cf_ks_count(ks); ++i) {
         const cf_entry*     e = cf_ks_at(ks, i);
@@ -2866,8 +3097,8 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         length = cf_ks_find(&c->keys, physical, n);
         for (candidate = length != NULL ? length->chain : NULL; candidate != NULL;
              candidate = candidate->next) {
-            if (candidate->source == s->rank &&
-                (candidate->flags & CF_CAND_LIST_RESULT) == 0) {
+            if ((candidate->flags & CF_CAND_LIST_RESULT) == 0 &&
+                cfi_cand_source(&c->sv, candidate) == s) {
                 contributes = CF_TRUE;
                 break;
             }
@@ -2882,8 +3113,8 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         }
         for (candidate = element->chain; candidate != NULL;
              candidate = candidate->next) {
-            if (candidate->source == s->rank &&
-                cf_outcome_can_win(candidate->outcome)) {
+            if (cf_outcome_can_win(candidate->outcome) &&
+                cfi_cand_source(&c->sv, candidate) == s) {
                 break;
             }
         }
@@ -3172,6 +3403,39 @@ const char* cf_get_text_n(const cf_config* c, const char* key, size_t* len,
         *len = (fallback != NULL) ? strlen(fallback) : 0;
     }
     return fallback;
+}
+
+const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len) {
+    const cf_value*     v;
+    const cf_candidate* sc;
+    const char*         lit;
+
+    if (c == NULL || key == NULL ||
+        (c->keys.number_text == NULL && (c->keys.numbers & CF_NUMBERS_TEXT) == 0u)) {
+        return NULL;
+    }
+    v = lookup_as(c, key, CF_TYPE_NULL);
+    if (v == NULL || (v->type != CF_TYPE_INT && v->type != CF_TYPE_REAL &&
+                      v->type != CF_TYPE_TEXT)) {
+        return NULL;
+    }
+    {
+        const cf_entry* e = cf_ks_find(&c->keys, key, strlen(key));
+        sc                = (e != NULL) ? e->selected : NULL;
+    }
+    if (sc == NULL || &sc->value != v) {
+        return NULL; /* a value that is not the selected candidate's */
+    }
+    if (v->type == CF_TYPE_TEXT) {
+        /* A number past the range is its literal; other text is none. */
+        lit = ((sc->flags & CF_CAND_NUMBER_TEXT) != 0u) ? v->u.t.p : NULL;
+    } else {
+        lit = cfi_ks_number_text(&c->keys, sc, NULL);
+    }
+    if (lit != NULL && len != NULL) {
+        *len = strlen(lit);
+    }
+    return lit;
 }
 
 #if CF_WITH_REAL

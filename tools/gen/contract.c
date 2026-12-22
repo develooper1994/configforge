@@ -19,6 +19,7 @@
  * the schema it came from (tests/gen/test_gen.c).
  */
 
+#include "../out_file.h"
 #include "gen.h"
 #include "spawn.h"
 
@@ -47,118 +48,6 @@ static int contract_usage(void) {
 /* ------------------------------------------------------------------ *
  * check
  * ------------------------------------------------------------------ */
-
-typedef struct check_title {
-    cf_arena*   arena;
-    const char* title;
-    char*       scratch;
-    size_t      scratch_cap;
-    size_t      depth;
-    cf_bool     seen;
-} check_title;
-
-static cf_bool check_title_member(check_title* title, const char* name, size_t n) {
-    if (title->depth == 1 && !title->seen && name != NULL && n == 5 &&
-        memcmp(name, "title", 5) == 0) {
-        title->seen = CF_TRUE;
-        return CF_TRUE;
-    }
-    return CF_FALSE;
-}
-
-static cf_bool check_title_open(void* ctx, const char* name, size_t n) {
-    check_title* title = (check_title*)ctx;
-
-    (void)check_title_member(title, name, n);
-    ++title->depth;
-    return CF_TRUE;
-}
-
-static cf_bool check_title_close(void* ctx) {
-    check_title* title = (check_title*)ctx;
-
-    --title->depth;
-    return CF_TRUE;
-}
-
-static cf_bool check_title_scalar(void* ctx, const char* name, size_t n,
-                                  const cf_value* value, cf_bool textual,
-                                  const cf_loc* at) {
-    check_title* title = (check_title*)ctx;
-
-    (void)textual;
-    (void)at;
-    /* application is a C string. Do not give an embedded NUL a new meaning. */
-    if (check_title_member(title, name, n) && value->type == CF_TYPE_TEXT &&
-        memchr(value->u.t.p, '\0', value->u.t.n) == NULL) {
-        title->title = cf_arena_dup(title->arena, value->u.t.p, value->u.t.n);
-        return title->title != NULL;
-    }
-    return CF_TRUE;
-}
-
-static char* check_title_scratch(void* ctx, size_t n) {
-    check_title* title = (check_title*)ctx;
-
-    if (n > title->scratch_cap) {
-        char* p = (char*)realloc(title->scratch, n);
-
-        if (p == NULL) {
-            return NULL;
-        }
-        title->scratch     = p;
-        title->scratch_cap = n;
-    }
-    return title->scratch;
-}
-
-static cf_bool check_schema_title(const cf_blob* blob, cf_arena* arena,
-                                  const char** application, cf_error* err) {
-    check_title     title;
-    cf_doc_sink     sink;
-    const cf_codec* json = cf_codec_by_name("json");
-    cf_bool         ok;
-
-    memset(&title, 0, sizeof title);
-    title.arena = arena;
-    memset(&sink, 0, sizeof sink);
-    sink.size         = sizeof sink;
-    sink.begin_table  = check_title_open;
-    sink.begin_array  = check_title_open;
-    sink.scalar       = check_title_scalar;
-    sink.end          = check_title_close;
-    sink.ctx          = &title;
-    sink.reserve_text = check_title_scratch;
-    ok                = cf_codec_decode(json, blob, &sink, err);
-    *application      = title.title;
-    free(title.scratch);
-    return ok;
-}
-
-cf_bool gen_schema_title(const cf_blob* blob, cf_arena* arena, const char** title,
-                         cf_error* err) {
-    return check_schema_title(blob, arena, title, err);
-}
-
-static cf_bool check_report_schema(cf_builder* b, const char* path, cf_arena* arena,
-                                   const char** application, cf_error* err) {
-    cf_blob blob;
-
-    if (!cf_blob_file(&blob, arena, path, err)) {
-        cf_builder_abort(b);
-        return CF_FALSE;
-    }
-    if (!cf_builder_schema(b, blob.p, blob.n, path)) {
-        (void)cf_builder_create(b, err);
-        return CF_FALSE;
-    }
-    /* Resolve the contract and read its annotation from the same file bytes. */
-    if (!check_schema_title(&blob, arena, application, err)) {
-        cf_builder_abort(b);
-        return CF_FALSE;
-    }
-    return CF_TRUE;
-}
 
 /* The report of what the files would configure, marked predicted, written
    whole or not at all to `path` ("-" is standard output). 0, or 2. */
@@ -234,31 +123,22 @@ int gen_check(int argc, char** argv) {
     if (schema == NULL || nfiles == 0) {
         return contract_usage();
     }
-    b = cf_build(NULL);
-    if (b == NULL) {
-        fprintf(stderr, "gen: cannot start\n");
-        return 2;
-    }
-    /* A schema that cannot be read is unusable input, not a finding
-       about the files. */
     if (report != NULL) {
         schema_arena = cf_arena_new(NULL, 0);
         if (schema_arena == NULL) {
-            cf_builder_abort(b);
             fprintf(stderr, "gen: cannot start\n");
             return 2;
         }
-        if (!check_report_schema(b, schema, schema_arena, &application, &err)) {
-            fprintf(stderr, "gen: %s\n", err.message);
-            cf_arena_free(schema_arena);
-            return 2;
-        }
-    } else if (!cf_builder_schema_file(b, schema)) {
-        (void)cf_builder_create(b, &err);
+    }
+    /* A schema that cannot be read is unusable input, not a finding
+       about the files. */
+    b = gen_builder(schema, schema_arena, (report != NULL) ? &application : NULL,
+                    unknown, &err);
+    if (b == NULL) {
         fprintf(stderr, "gen: %s\n", err.message);
+        cf_arena_free(schema_arena);
         return 2;
     }
-    cf_builder_unknown(b, unknown);
     /* Each file has a rank of its own, the later file one lower so that
        it still wins: a candidate holds its source's rank, and the report
        names the source by that rank, so two files at one rank would both
@@ -287,6 +167,13 @@ int gen_check(int argc, char** argv) {
         if (report != NULL) {
             fprintf(stderr, "gen: %s\n", err.message);
             cf_arena_free(schema_arena);
+            return 2;
+        }
+        /* A file that cannot be read (the refusal names no line) and more
+           files than the builder's sixteen are unusable input, not a
+           finding about them. */
+        if ((err.code == CF_E_SOURCE && err.where.line == 0) || nfiles > 16) {
+            fprintf(stderr, "gen: %s\n", err.message);
             return 2;
         }
         printf("%s\n", err.message);
@@ -639,8 +526,76 @@ static cf_bool c_define(FILE* out, size_t i, const cf_def* d) {
     return CF_TRUE;
 }
 
-/* A C identifier, as the function's name must be. */
-static cf_bool c_identifier(const char* s) {
+static int gen_word_cmp(const void* word, const void* entry) {
+    return strcmp((const char*)word, *(const char* const*)entry);
+}
+
+/* C's keywords, `main`, and the macros the generated file's include
+   defines, none of which can name its function; sorted. */
+static const char* const gen_c_reserved[] = {"alignas",
+                                             "alignof",
+                                             "asm",
+                                             "auto",
+                                             "bool",
+                                             "break",
+                                             "case",
+                                             "cf_codec_compose",
+                                             "cf_def_init",
+                                             "cf_file_source_options_init",
+                                             "cf_get",
+                                             "cf_tlv_codec",
+                                             "char",
+                                             "const",
+                                             "constexpr",
+                                             "continue",
+                                             "default",
+                                             "do",
+                                             "double",
+                                             "else",
+                                             "enum",
+                                             "errno",
+                                             "extern",
+                                             "false",
+                                             "float",
+                                             "for",
+                                             "fortran",
+                                             "goto",
+                                             "if",
+                                             "inline",
+                                             "int",
+                                             "linux",
+                                             "long",
+                                             "main",
+                                             "nullptr",
+                                             "offsetof",
+                                             "register",
+                                             "restrict",
+                                             "return",
+                                             "short",
+                                             "signed",
+                                             "sizeof",
+                                             "static",
+                                             "static_assert",
+                                             "struct",
+                                             "switch",
+                                             "thread_local",
+                                             "true",
+                                             "typedef",
+                                             "typeof",
+                                             "typeof_unqual",
+                                             "union",
+                                             "unix",
+                                             "unsigned",
+                                             "va_arg",
+                                             "va_copy",
+                                             "va_end",
+                                             "va_start",
+                                             "void",
+                                             "volatile",
+                                             "while"};
+
+/* Letters, digits and '_', not a digit first. */
+static cf_bool c_word(const char* s) {
     size_t i;
     if (s[0] == '\0' || cf_is_digit((unsigned char)s[0])) {
         return CF_FALSE;
@@ -651,6 +606,13 @@ static cf_bool c_identifier(const char* s) {
         }
     }
     return CF_TRUE;
+}
+
+/* A C identifier, as the function's name must be. */
+static cf_bool c_identifier(const char* s) {
+    return c_word(s) && bsearch(s, (const void*)gen_c_reserved,
+                                sizeof gen_c_reserved / sizeof gen_c_reserved[0],
+                                sizeof gen_c_reserved[0], gen_word_cmp) == NULL;
 }
 
 /* The schema's file name, for the generated file's comment: no
@@ -795,14 +757,19 @@ static int gen_c_file(FILE* out, const cf_defset* ds, const char* schema,
  * here, from the keys (docs/Tools.md).
  * ------------------------------------------------------------------ */
 
-/* C++'s reserved words, and the names the header makes itself; sorted. */
+/* C++'s reserved words, the names the header makes itself, and the macros
+   and the type its includes define; sorted. */
 static const char* const gen_cxx_reserved[] = {"Contract",
                                                "alignas",
                                                "alignof",
+                                               "alloca",
                                                "and",
                                                "and_eq",
                                                "asm",
                                                "auto",
+                                               "be16toh",
+                                               "be32toh",
+                                               "be64toh",
                                                "bind",
                                                "bitand",
                                                "bitor",
@@ -811,6 +778,11 @@ static const char* const gen_cxx_reserved[] = {"Contract",
                                                "case",
                                                "catch",
                                                "cf",
+                                               "cf_codec_compose",
+                                               "cf_def_init",
+                                               "cf_file_source_options_init",
+                                               "cf_i64",
+                                               "cf_tlv_codec",
                                                "char",
                                                "char16_t",
                                                "char32_t",
@@ -836,6 +808,7 @@ static const char* const gen_cxx_reserved[] = {"Contract",
                                                "dynamic_cast",
                                                "else",
                                                "enum",
+                                               "errno",
                                                "explicit",
                                                "export",
                                                "extern",
@@ -844,10 +817,20 @@ static const char* const gen_cxx_reserved[] = {"Contract",
                                                "for",
                                                "friend",
                                                "goto",
+                                               "htobe16",
+                                               "htobe32",
+                                               "htobe64",
+                                               "htole16",
+                                               "htole32",
+                                               "htole64",
                                                "if",
                                                "inline",
                                                "int",
                                                "keys",
+                                               "le16toh",
+                                               "le32toh",
+                                               "le64toh",
+                                               "linux",
                                                "long",
                                                "mutable",
                                                "namespace",
@@ -856,11 +839,16 @@ static const char* const gen_cxx_reserved[] = {"Contract",
                                                "not",
                                                "not_eq",
                                                "nullptr",
+                                               "offsetof",
                                                "operator",
                                                "or",
                                                "or_eq",
                                                "private",
                                                "protected",
+                                               "pthread_cleanup_pop",
+                                               "pthread_cleanup_pop_restore_np",
+                                               "pthread_cleanup_push",
+                                               "pthread_cleanup_push_defer_np",
                                                "public",
                                                "register",
                                                "reinterpret_cast",
@@ -872,6 +860,8 @@ static const char* const gen_cxx_reserved[] = {"Contract",
                                                "static",
                                                "static_assert",
                                                "static_cast",
+                                               "strdupa",
+                                               "strndupa",
                                                "struct",
                                                "switch",
                                                "template",
@@ -884,8 +874,13 @@ static const char* const gen_cxx_reserved[] = {"Contract",
                                                "typeid",
                                                "typename",
                                                "union",
+                                               "unix",
                                                "unsigned",
                                                "using",
+                                               "va_arg",
+                                               "va_copy",
+                                               "va_end",
+                                               "va_start",
                                                "virtual",
                                                "void",
                                                "volatile",
@@ -898,8 +893,20 @@ static const char* const gen_cxx_reserved[] = {"Contract",
    it, `Table` or `_` after. */
 #define GEN_NAME_MAX (CF_KEY_MAX + 8)
 
-static int gen_word_cmp(const void* word, const void* entry) {
-    return strcmp((const char*)word, *(const char* const*)entry);
+/* A namespace's name: an identifier C++ does not reserve. The names the
+   header makes inside the namespace may name it too. */
+static cf_bool cxx_identifier(const char* s) {
+    static const char* const inner[] = {"Contract", "bind", "define", "keys"};
+    size_t                   i;
+
+    for (i = 0; i < sizeof inner / sizeof inner[0]; ++i) {
+        if (strcmp(s, inner[i]) == 0) {
+            return CF_TRUE;
+        }
+    }
+    return c_word(s) && bsearch(s, (const void*)gen_cxx_reserved,
+                                sizeof gen_cxx_reserved / sizeof gen_cxx_reserved[0],
+                                sizeof gen_cxx_reserved[0], gen_word_cmp) == NULL;
 }
 
 static cf_bool gen_reserved(const gen_lang* lang, const char* word) {
@@ -909,7 +916,8 @@ static cf_bool gen_reserved(const gen_lang* lang, const char* word) {
 }
 
 /* A key's identifier: its text with '.' and '-' as '_'; `k_` before a
-   digit; `_` after a word the language reserves. */
+   digit; `_` after a word the language reserves; in Python, `k` before a
+   name that begins and ends with "__". */
 static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) {
     size_t i;
     size_t o = 0;
@@ -929,6 +937,12 @@ static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) 
     if (gen_reserved(lang, dst)) {
         dst[o++] = '_';
         dst[o]   = '\0';
+    } else if (strcmp(lang->name, "python") == 0 && o >= 2 && dst[0] == '_' &&
+               dst[1] == '_' && dst[o - 1] == '_' && dst[o - 2] == '_') {
+        /* Python keeps the names __x__ for itself: a dataclass field of one
+           replaces a method the class needs. */
+        memmove(dst + 1, dst, o + 1);
+        dst[0] = 'k';
     }
 }
 
@@ -975,6 +989,7 @@ typedef struct cx_table {
     size_t      top_n;
     const char* first_key; /* the first key under it, for what is said */
     size_t      first;     /* and its place among the keys */
+    size_t      last;      /* the place of the latest key under it */
     char        member[GEN_NAME_MAX];
     char        type[GEN_NAME_MAX];
 } cx_table;
@@ -985,6 +1000,7 @@ typedef struct cx_key {
     const cf_def* def;
     const char*   rest;  /* the key past its top segment: the field's text */
     size_t        table; /* the struct it is in, or CX_TOP */
+    size_t        next;  /* the next key of its struct, or CX_TOP */
     int           skip;  /* 0 a field, 1 a list, 2 a type C++ does not read */
     char          full[GEN_NAME_MAX];
     char          field[GEN_NAME_MAX];
@@ -1017,41 +1033,85 @@ static const char* cx_type(cf_type t) {
 
 /* The struct under a key's top segment, made at its first key. */
 static size_t cx_table_of(cx_model* m, const char* key, size_t top_n, size_t index) {
-    size_t    t;
-    cx_table* tb;
+    const size_t t  = m->tables_n++;
+    cx_table*    tb = &m->tables[t];
 
-    for (t = 0; t < m->tables_n; ++t) {
-        if (m->tables[t].top_n == top_n && memcmp(m->tables[t].top, key, top_n) == 0) {
-            return t;
-        }
-    }
-    t             = m->tables_n++;
-    tb            = &m->tables[t];
     tb->top       = key;
     tb->top_n     = top_n;
     tb->first_key = key;
     tb->first     = index;
+    tb->last      = index;
     gen_ident(tb->member, key, top_n, m->lang);
     gen_struct_name(tb->type, key, top_n, m->top, m->lang);
     return t;
 }
 
+/* A key of two segments or more: its top segment and its place. */
+typedef struct cx_under {
+    const char* key;
+    size_t      top_n;
+    size_t      index;
+} cx_under;
+
+static int cx_under_cmp(const void* a, const void* b) {
+    const cx_under* x   = (const cx_under*)a;
+    const cx_under* y   = (const cx_under*)b;
+    const int       cmp = cf_cmp_bytes(x->key, x->top_n, y->key, y->top_n);
+
+    if (cmp != 0) {
+        return cmp;
+    }
+    return (x->index > y->index) - (x->index < y->index);
+}
+
 /* The shape: a key of one segment is a field of the top struct, of two
    or more a field of its top segment's struct (two levels, as far as a
-   Binding reaches), in the order the keys come. */
-static void cx_shape(cx_model* m, const cf_defset* ds) {
-    size_t i;
+   Binding reaches), in the order the keys come. CF_FALSE without memory. */
+static cf_bool cx_shape(cx_model* m, const cf_defset* ds) {
+    cx_under* under = (cx_under*)calloc(m->n > 0 ? m->n : 1, sizeof *under);
+    size_t    i, n = 0, head = 0;
 
+    if (under == NULL) {
+        return CF_FALSE;
+    }
     for (i = 0; i < m->n; ++i) {
-        cx_key*     k = &m->keys[i];
-        const char* key;
-        const char* dot;
+        const char* key  = cf_defset_at(ds, i)->key;
+        const char* dot  = strchr(key, '.');
+        m->keys[i].table = CX_TOP;
+        if (dot != NULL) {
+            under[n].key   = key;
+            under[n].top_n = (size_t)(dot - key);
+            under[n].index = i;
+            ++n;
+        }
+    }
+    qsort(under, n, sizeof *under, cx_under_cmp);
+    /* Each key under a top segment first holds the place of the segment's
+       first key. */
+    for (i = 0; i < n; ++i) {
+        if (i == 0 || cf_cmp_bytes(under[head].key, under[head].top_n, under[i].key,
+                                   under[i].top_n) != 0) {
+            head = i;
+        }
+        m->keys[under[i].index].table = under[head].index;
+    }
+    free(under);
+    for (i = 0; i < m->n; ++i) {
+        cx_key*     k   = &m->keys[i];
+        const char* key = (k->def = cf_defset_at(ds, i))->key;
+        const char* dot = strchr(key, '.');
 
-        k->def   = cf_defset_at(ds, i);
-        key      = k->def->key;
-        dot      = strchr(key, '.');
-        k->table = (dot != NULL) ? cx_table_of(m, key, (size_t)(dot - key), i) : CX_TOP;
-        k->rest  = (dot != NULL) ? dot + 1 : key;
+        k->next = CX_TOP;
+        if (dot != NULL) {
+            if (k->table == i) {
+                k->table = cx_table_of(m, key, (size_t)(dot - key), i);
+            } else {
+                k->table                               = m->keys[k->table].table;
+                m->keys[m->tables[k->table].last].next = i;
+                m->tables[k->table].last               = i;
+            }
+        }
+        k->rest = (dot != NULL) ? dot + 1 : key;
         gen_ident(k->full, key, strlen(key), m->lang);
         gen_ident(k->field, k->rest, strlen(k->rest), m->lang);
         k->skip = (k->def->list_mode != CF_LIST_NONE) ? 1 : 0;
@@ -1059,6 +1119,7 @@ static void cx_shape(cx_model* m, const cf_defset* ds) {
             k->skip = 2;
         }
     }
+    return CF_TRUE;
 }
 
 static int cx_clash(const cx_model* m, const char* a, const char* b, const char* name) {
@@ -1067,30 +1128,100 @@ static int cx_clash(const cx_model* m, const char* a, const char* b, const char*
     return 2;
 }
 
+/* A name one of the things at `index` has, within a `group`. */
+typedef struct gen_name {
+    const char* name;
+    size_t      group;
+    size_t      index;
+} gen_name;
+
+static int gen_name_cmp(const void* a, const void* b) {
+    const gen_name* x = (const gen_name*)a;
+    const gen_name* y = (const gen_name*)b;
+    int             cmp;
+
+    if (x->group != y->group) {
+        return x->group < y->group ? -1 : 1;
+    }
+    cmp = strcmp(x->name, y->name);
+    if (cmp != 0) {
+        return cmp;
+    }
+    return (x->index > y->index) - (x->index < y->index);
+}
+
+/* Lower (*first, *second) to the two things of one name and group that a
+   walk over every pair of indices would meet first; CF_TRUE when it did.
+   Sorts `names`. */
+static cf_bool gen_first_pair(gen_name* names, size_t n, size_t* first,
+                              size_t* second) {
+    size_t  i;
+    cf_bool found = CF_FALSE;
+
+    qsort(names, n, sizeof *names, gen_name_cmp);
+    for (i = 1; i < n; ++i) {
+        const gen_name* a = &names[i - 1];
+        const gen_name* b = &names[i];
+        if (a->group == b->group && strcmp(a->name, b->name) == 0 &&
+            (a->index < *first || (a->index == *first && b->index < *second))) {
+            *first  = a->index;
+            *second = b->index;
+            found   = CF_TRUE;
+        }
+    }
+    return found;
+}
+
 /* The structs' names and members, against each other and against the
    top struct's fields. */
-static int cx_distinct_tables(const cx_model* m) {
-    size_t i;
-    size_t j;
+static int cx_distinct_tables(const cx_model* m, gen_name* names) {
+    size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
+    const char* shared = NULL;
 
     for (i = 0; i < m->tables_n; ++i) {
-        const cx_table* a = &m->tables[i];
-        for (j = i + 1; j < m->tables_n; ++j) {
-            const cx_table* b = &m->tables[j];
-            if (strcmp(a->member, b->member) == 0) {
-                return cx_clash(m, a->first_key, b->first_key, a->member);
-            }
-            if (strcmp(a->type, b->type) == 0) {
-                return cx_clash(m, a->first_key, b->first_key, a->type);
+        names[i].name  = m->tables[i].member;
+        names[i].group = 0;
+        names[i].index = i;
+    }
+    if (gen_first_pair(names, m->tables_n, &first, &second)) {
+        shared = m->tables[first].member;
+    }
+    for (i = 0; i < m->tables_n; ++i) {
+        names[i].name  = m->tables[i].type;
+        names[i].group = 0;
+        names[i].index = i;
+    }
+    if (gen_first_pair(names, m->tables_n, &first, &second)) {
+        shared = m->tables[first].type;
+    }
+    /* The top struct's fields, to look each member up among them. */
+    for (i = 0; i < m->n; ++i) {
+        if (m->keys[i].table == CX_TOP && m->keys[i].skip == 0) {
+            names[n].name  = m->keys[i].field;
+            names[n].group = 0;
+            names[n].index = i;
+            ++n;
+        }
+    }
+    qsort(names, n, sizeof *names, gen_name_cmp);
+    for (i = 0; i < m->tables_n && i < first; ++i) {
+        size_t lo = 0, hi = n;
+        while (lo < hi) {
+            const size_t mid = lo + (hi - lo) / 2;
+            if (strcmp(names[mid].name, m->tables[i].member) < 0) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
             }
         }
-        for (j = 0; j < m->n; ++j) {
-            const cx_key* k = &m->keys[j];
-            if (k->table == CX_TOP && k->skip == 0 &&
-                strcmp(k->field, a->member) == 0) {
-                return cx_clash(m, k->def->key, a->first_key, a->member);
-            }
+        if (lo < n && strcmp(names[lo].name, m->tables[i].member) == 0) {
+            return cx_clash(m, m->keys[names[lo].index].def->key,
+                            m->tables[i].first_key, m->tables[i].member);
         }
+    }
+    if (shared != NULL) {
+        return cx_clash(m, m->tables[first].first_key, m->tables[second].first_key,
+                        shared);
     }
     return 0;
 }
@@ -1098,25 +1229,44 @@ static int cx_distinct_tables(const cx_model* m) {
 /* Two keys of one identifier are refused, whole or as fields of one
    struct. */
 static int cx_distinct(const cx_model* m) {
-    size_t i;
-    size_t j;
+    size_t      first = (size_t)-1, second = (size_t)-1, n, i;
+    const char* shared = NULL;
+    gen_name*   names  = (gen_name*)calloc(m->n > 0 ? m->n : 1, sizeof *names);
+    int         rc;
 
+    if (names == NULL) {
+        fputs("gen: cannot start\n", stderr);
+        return 2;
+    }
+    n = 0;
     for (i = 0; i < m->n; ++i) {
-        const cx_key* a = &m->keys[i];
-        for (j = i + 1; j < m->n && a->skip == 0; ++j) {
-            const cx_key* b = &m->keys[j];
-            if (b->skip != 0) {
-                continue;
-            }
-            if (strcmp(a->full, b->full) == 0) {
-                return cx_clash(m, a->def->key, b->def->key, a->full);
-            }
-            if (a->table == b->table && strcmp(a->field, b->field) == 0) {
-                return cx_clash(m, a->def->key, b->def->key, a->field);
-            }
+        if (m->keys[i].skip == 0) {
+            names[n].name  = m->keys[i].full;
+            names[n].group = 0;
+            names[n].index = i;
+            ++n;
         }
     }
-    return cx_distinct_tables(m);
+    if (gen_first_pair(names, n, &first, &second)) {
+        shared = m->keys[first].full;
+    }
+    n = 0;
+    for (i = 0; i < m->n; ++i) {
+        if (m->keys[i].skip == 0) {
+            names[n].name  = m->keys[i].field;
+            names[n].group = m->keys[i].table;
+            names[n].index = i;
+            ++n;
+        }
+    }
+    if (gen_first_pair(names, n, &first, &second)) {
+        shared = m->keys[first].field;
+    }
+    rc = shared != NULL
+             ? cx_clash(m, m->keys[first].def->key, m->keys[second].def->key, shared)
+             : cx_distinct_tables(m, names);
+    free(names);
+    return rc;
 }
 
 /* A key's default, or its type's zero, as a C++ expression. */
@@ -1206,10 +1356,8 @@ static void cx_structs(FILE* out, const cx_model* m) {
 
     for (t = 0; t < m->tables_n; ++t) {
         fprintf(out, "struct %s {\n", m->tables[t].type);
-        for (i = 0; i < m->n; ++i) {
-            if (m->keys[i].table == t) {
-                cx_member(out, &m->keys[i]);
-            }
+        for (i = m->tables[t].first; i != CX_TOP; i = m->keys[i].next) {
+            cx_member(out, &m->keys[i]);
         }
         fputs("};\n\n", out);
     }
@@ -1324,7 +1472,10 @@ static int cx_start(cx_model* m, const cf_defset* ds, const gen_lang* lang,
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
-    cx_shape(m, ds);
+    if (!cx_shape(m, ds)) {
+        fputs("gen: cannot start\n", stderr);
+        return 2;
+    }
     return cx_distinct(m);
 }
 
@@ -1532,19 +1683,32 @@ static void rs_shape(rs_key* keys, size_t n, const cf_defset* ds,
 /* Two keys of one identifier are refused: a field and a constant are each
    one thing. */
 static int rs_distinct(const rs_key* keys, size_t n, const gen_lang* lang) {
-    size_t i;
-    size_t j;
+    size_t    first = (size_t)-1, second = (size_t)-1, i, pass;
+    gen_name* names = (gen_name*)calloc(n > 0 ? n : 1, sizeof *names);
 
-    for (i = 0; i < n; ++i) {
-        for (j = i + 1; j < n && keys[i].skip == 0; ++j) {
-            if (keys[j].skip == 0 &&
-                (strcmp(keys[i].field, keys[j].field) == 0 ||
-                 strcmp(keys[i].constant, keys[j].constant) == 0)) {
-                fprintf(stderr, "gen: '%s' and '%s' are both '%s' in %s; rename one\n",
-                        keys[i].def->key, keys[j].def->key, keys[i].field, lang->name);
-                return 2;
+    if (names == NULL) {
+        fputs("gen: cannot start\n", stderr);
+        return 2;
+    }
+    for (pass = 0; pass < 2; ++pass) {
+        size_t used = 0;
+
+        for (i = 0; i < n; ++i) {
+            if (keys[i].skip == 0) {
+                names[used].name  = pass == 0 ? keys[i].field : keys[i].constant;
+                names[used].group = 0;
+                names[used].index = i;
+                ++used;
             }
         }
+        (void)gen_first_pair(names, used, &first, &second);
+    }
+    free(names);
+    if (first != (size_t)-1) {
+        fprintf(stderr, "gen: '%s' and '%s' are both '%s' in %s; rename one\n",
+                keys[first].def->key, keys[second].def->key, keys[first].field,
+                lang->name);
+        return 2;
     }
     return 0;
 }
@@ -2352,7 +2516,9 @@ static int gen_json_file(FILE* out, const cf_defset* ds, const char* schema,
     }
     json = gen_contract_bytes(ds, schema, name, text, text_n, &len);
     if (json != NULL) {
-        rc = (fwrite(json, 1, len, out) == len) ? 0 : 2;
+        /* A stream that did not take it is told of by who closes it. */
+        (void)fwrite(json, 1, len, out);
+        rc = 0;
     }
     free(json);
     free(text);
@@ -2376,7 +2542,7 @@ static int gen_man_file(FILE* out, const cf_defset* ds, const char* schema,
 
 static const gen_lang gen_langs[] = {
     {"c", ".c", "cf_contract", c_identifier, NULL, 0, gen_c_file},
-    {"cpp", ".hpp", "cf_contract", c_identifier, gen_cxx_reserved,
+    {"cpp", ".hpp", "cf_contract", cxx_identifier, gen_cxx_reserved,
      sizeof gen_cxx_reserved / sizeof gen_cxx_reserved[0], gen_cxx_file},
     {"rust", ".rs", "Settings", rs_identifier, gen_rs_reserved,
      sizeof gen_rs_reserved / sizeof gen_rs_reserved[0], gen_rs_file},
@@ -2543,29 +2709,36 @@ int gen_code(int argc, char** argv) {
     const char*     schema     = NULL;
     const char*     name       = NULL;
     const char*     path       = NULL;
-    const char*     lang       = "c";
+    const char*     lang       = NULL;
     const char*     env_prefix = NULL;
     const gen_lang* gl;
     cf_arena*       ar;
     cf_defset       ds;
+    cf_error        err = CF_ERROR_INIT;
     FILE*           out = stdout;
     int             rc;
     int             i;
 
     for (i = 1; i + 1 < argc; i += 2) {
+        const char** slot = NULL;
         if (strcmp(argv[i], "--schema") == 0) {
-            schema = argv[i + 1];
+            slot = &schema;
         } else if (strcmp(argv[i], "--lang") == 0) {
-            lang = argv[i + 1];
+            slot = &lang;
         } else if (strcmp(argv[i], "--name") == 0) {
-            name = argv[i + 1];
+            slot = &name;
         } else if (strcmp(argv[i], "--env-prefix") == 0) {
-            env_prefix = argv[i + 1];
+            slot = &env_prefix;
         } else if (strcmp(argv[i], "--out") == 0) {
-            path = argv[i + 1];
-        } else {
+            slot = &path;
+        }
+        if (slot == NULL || *slot != NULL) {
             return contract_usage();
         }
+        *slot = argv[i + 1];
+    }
+    if (lang == NULL) {
+        lang = "c";
     }
     if (i != argc || schema == NULL ||
         (env_prefix != NULL && strcmp(lang, "man") != 0)) {
@@ -2589,8 +2762,10 @@ int gen_code(int argc, char** argv) {
         /* As with cf_usage: key order and inherited sensitivity. */
         cf_defset_seal(&ds);
     }
+    /* `path` is not touched until the whole of the output is made: the writers
+       read the schema again, and may fail. */
     if (path != NULL) {
-        out = fopen(path, "wb");
+        out = out_file_stage(0);
         if (out == NULL) {
             fprintf(stderr, "gen: cannot write %s\n", path);
             cf_arena_free(ar);
@@ -2609,9 +2784,13 @@ int gen_code(int argc, char** argv) {
 #endif
     rc = (env_prefix != NULL) ? gen_man(out, &ds, name, env_prefix)
                               : gl->write(out, &ds, schema, name, gl);
-    if (path != NULL && (fclose(out) != 0 || rc != 0)) {
-        (void)remove(path);
-        rc = (rc != 0) ? rc : 2;
+    if (path != NULL) {
+        if (rc != 0) {
+            (void)fclose(out);
+        } else if (out_file_commit(out, path, &err) != 0) {
+            fprintf(stderr, "gen: cannot write %s\n", path);
+            rc = 2;
+        }
     }
     cf_arena_free(ar);
     return rc;
@@ -2621,9 +2800,9 @@ int gen_code(int argc, char** argv) {
  * schema --from
  * ------------------------------------------------------------------ */
 
-/* The bytes of standard input, in memory the caller frees; NULL when
-   there is no room. On Windows a text stream would turn CR LF into LF,
-   so the stream is made binary. */
+/* The bytes of standard input, in memory the caller frees; NULL when it
+   cannot be read or there is no room. On Windows a text stream would turn CR LF into
+   LF, so the stream is made binary. */
 static char* sd_stdin(size_t* n) {
     size_t cap = 4096;
     size_t len = 0;
@@ -2651,6 +2830,10 @@ static char* sd_stdin(size_t* n) {
             break;
         }
         len += got;
+    }
+    if (ferror(stdin)) {
+        free(buf);
+        return NULL;
     }
     *n = len;
     return buf;
@@ -3004,8 +3187,7 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
                     cf_arena* ar, cf_error* err) {
     size_t need = cf_schema_write(ds, title, CF_TRUE, NULL, 0, err);
     char*  buf;
-    FILE*  out = stdout;
-    int    rc  = 0;
+    int    rc;
 
     if (need == 0) {
         fprintf(stderr, "gen: %s\n", err->message);
@@ -3017,19 +3199,16 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
         fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
-    if (path != NULL) {
-        out = fopen(path, "w");
-        if (out == NULL) {
-            fprintf(stderr, "gen: cannot write %s\n", path);
-            return 2;
+    if (path == NULL) {
+        rc = (fwrite(buf, 1, need, stdout) != need) ? 2 : 0;
+    } else {
+        FILE* stage = out_file_stage(1);
+
+        if (stage != NULL && fwrite(buf, 1, need, stage) != need) {
+            (void)fclose(stage);
+            stage = NULL;
         }
-    }
-    if (fwrite(buf, 1, need, out) != need) {
-        rc = 2;
-    }
-    if (path != NULL && (fclose(out) != 0 || rc != 0)) {
-        (void)remove(path);
-        rc = 2;
+        rc = (stage == NULL || out_file_commit(stage, path, err) != 0) ? 2 : 0;
     }
     if (rc != 0) {
         fprintf(stderr, "gen: cannot write %s\n",
@@ -3053,17 +3232,20 @@ int gen_schema(int argc, char** argv) {
     int         i;
 
     for (i = 0; i + 1 < argc; i += 2) {
+        const char** slot = NULL;
         if (strcmp(argv[i], "--from") == 0) {
-            from = argv[i + 1];
+            slot = &from;
         } else if (strcmp(argv[i], "--as") == 0) {
-            as = argv[i + 1];
+            slot = &as;
         } else if (strcmp(argv[i], "--title") == 0) {
-            title = argv[i + 1];
+            slot = &title;
         } else if (strcmp(argv[i], "--out") == 0) {
-            out = argv[i + 1];
-        } else {
+            slot = &out;
+        }
+        if (slot == NULL || *slot != NULL) {
             return schema_usage();
         }
+        *slot = argv[i + 1];
     }
     if (i != argc || from == NULL) {
         return schema_usage();

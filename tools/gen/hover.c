@@ -18,6 +18,7 @@
  * written, as cf_schema_write leaves it out.
  */
 
+#include "../out_file.h"
 #include "gen.h"
 
 #include "../doctor/engine.h"
@@ -355,7 +356,7 @@ static int hv_write(const cf_defset* ds, const char* title, const char* const* m
         }
         return 0;
     }
-    if (!cf_file_replace(path, buf, need, NULL, err)) {
+    if (out_file_write(path, buf, need, err) != 0) {
         fprintf(stderr, "gen: %s\n", err->message);
         return 2;
     }

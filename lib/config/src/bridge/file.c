@@ -32,6 +32,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
+#include <stdlib.h>
 #include <string.h>
 /* iwyu asks for this include and against it by turns (cf_keyspace.h
    and cf_error.h carry each other's names): it is kept. */
@@ -744,6 +745,15 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
 /* One attempt: the file read, the items applied, the document written if
    the file still holds what was read. 1 written, -1 the file changed, 0
    refused with `err` set. */
+/* What the configuration was read with, so that a document it took is one
+   the write reads too. */
+static void overrides_policy(cf_keyspace* ks, const cf_keyspace* from) {
+    cfi_ks_limits(ks, from->key_limit, from->text_limit);
+    ks->document_depth  = from->document_depth;
+    ks->document_budget = from->document_budget;
+    ks->numbers         = from->numbers;
+}
+
 /* The output must satisfy the actual reader, not just the input value
    checks: a typed value may become text on the wire, with a different
    size, or the encoder may choose a form the reader refuses. */
@@ -758,9 +768,65 @@ static cf_bool overrides_readback(const cf_source* rd, const cf_codec* codec,
         return cf_error_set(err, CF_E_MEMORY, NULL, path,
                             "no room to check the written document");
     }
-    cfi_ks_limits(reread, written->key_limit, written->text_limit);
+    overrides_policy(reread, written);
     cf_blob_mem(&blob, bytes, n, path);
     return source_read_with(rd, reread, codec, &blob, path, NULL, CF_TRUE, err);
+}
+
+/* One item of a batch, to find what was last said of each key. */
+typedef struct overrides_edit {
+    const cf_write_item* item;
+    size_t               at;
+} overrides_edit;
+
+/* By key, and by place in the batch within one key. */
+static int overrides_edit_order(const void* a, const void* b) {
+    const overrides_edit* x = (const overrides_edit*)a;
+    const overrides_edit* y = (const overrides_edit*)b;
+    int                   c = strcmp(x->item->key, y->item->key);
+
+    if (c != 0) {
+        return c;
+    }
+    return (x->at < y->at) ? -1 : ((x->at > y->at) ? 1 : 0);
+}
+
+static int overrides_key_order(const void* a, const void* b) {
+    return strcmp(*(const char* const*)a, *(const char* const*)b);
+}
+
+/* The keys a batch leaves deleted - those whose last item is a DELETE, so
+   that a later SET cancels every earlier one - into `drop`, in strcmp
+   order, their number into *ndrop. CF_FALSE when `ar` has no room. */
+static cf_bool overrides_dropped(cf_arena* ar, const cf_write_item* items, size_t count,
+                                 const char** drop, size_t* ndrop) {
+    overrides_edit* edits;
+    size_t          i;
+
+    *ndrop = 0;
+    for (i = 0; i < count && items[i].op != CF_WRITE_DELETE; ++i) {
+    }
+    if (i == count) {
+        return CF_TRUE;
+    }
+    edits = (overrides_edit*)cf_arena_alloc(ar, count * sizeof *edits);
+    if (edits == NULL) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < count; ++i) {
+        edits[i].item = &items[i];
+        edits[i].at   = i;
+    }
+    qsort(edits, count, sizeof *edits, overrides_edit_order);
+    for (i = 0; i < count; ++i) {
+        const cf_write_item* item = edits[i].item;
+
+        if (item->op == CF_WRITE_DELETE &&
+            (i + 1u == count || strcmp(item->key, edits[i + 1u].item->key) != 0)) {
+            drop[(*ndrop)++] = item->key;
+        }
+    }
+    return CF_TRUE;
 }
 
 /* A rewrite keeps only the selected candidate. If only the file supplied
@@ -773,16 +839,13 @@ static cf_bool overrides_keep_candidates(const cf_keyspace* ks, const char* cons
 
     for (i = 0; i < ks->count; ++i) {
         const cf_entry* e = cf_ks_at(ks, i);
-        size_t          j = 0;
 
         if (e->selected == NULL || e->selected->origin == 0 ||
             e->selected->next == NULL) {
             continue;
         }
-        while (j < ndrop && strcmp(drop[j], e->key) != 0) {
-            ++j;
-        }
-        if (j == ndrop) {
+        if (bsearch((const void*)&e->key, (const void*)drop, ndrop, sizeof *drop,
+                    overrides_key_order) == NULL) {
             return cf_error_set(err, CF_E_CAPABILITY, e->key, path,
                                 "'%s': cannot write back untouched repeated key '%s'",
                                 path, e->key);
@@ -810,13 +873,14 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
     ks   = (ar != NULL) ? (cf_keyspace*)cf_arena_calloc(ar, sizeof *ks) : NULL;
     drop = (ar != NULL) ? (const char**)cf_arena_calloc(ar, (count + 1u) * sizeof *drop)
                         : NULL;
-    if (ks == NULL || drop == NULL || !cf_ks_init(ks, ar, count + 1u)) {
+    if (ks == NULL || drop == NULL || !cf_ks_init(ks, ar, count + 1u) ||
+        !overrides_dropped(ar, items, count, drop, &ndrop)) {
         cf_arena_free(ar);
         cf_error_set(err, CF_E_MEMORY, NULL, rd->name, "no room to write '%s'", path);
         return 0;
     }
     if (policy != NULL) {
-        cfi_ks_limits(ks, policy->key_limit, policy->text_limit);
+        overrides_policy(ks, policy);
     }
     /* The file as it is now; a missing one is an empty document. One the
        reader refuses is never replaced: the library cannot tell what in it
@@ -841,21 +905,7 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_value v;
 
         if (items[i].op == CF_WRITE_DELETE) {
-            drop[ndrop++] = items[i].key;
             continue;
-        }
-        /* A later SET cancels every earlier DELETE of the same key.
-           The drop list has no order: it is only a membership test. */
-        {
-            size_t j = 0;
-            while (j < ndrop) {
-                if (strcmp(drop[j], items[i].key) == 0) {
-                    --ndrop;
-                    drop[j] = drop[ndrop];
-                } else {
-                    ++j;
-                }
-            }
         }
         /* Added after what the file holds, at its rank: the later wins. */
         if (!overrides_value(rd, codec, ar, &items[i], &v, err)) {

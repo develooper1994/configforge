@@ -28,6 +28,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #if CF_WITH_EMIT
@@ -36,26 +37,26 @@ typedef struct emit_filter {
     cf_emit_what       what;
     int                rank;
     const cf_defset*   defs; /* NULL: no definitions, nothing is transient */
-    const char* const* drop; /* keys left out, whatever they hold (F-2a)   */
+    const char* const* drop; /* keys left out, in strcmp order (F-2a)      */
     size_t             ndrop;
     /* The texts are a document's own, read and not resolved: a "${" in
        them is a reference or already "$${", and is written as it is. */
     cf_bool raw;
 } emit_filter;
 
+static int drop_order(const void* key, const void* at) {
+    return strcmp((const char*)key, *(const char* const*)at);
+}
+
 static cf_bool keep(const void* ctx, const cf_entry* e) {
     const emit_filter* f = (const emit_filter*)ctx;
-
-    size_t i;
 
     if (e->selected == NULL) {
         return CF_FALSE;
     }
-    for (i = 0; i < f->ndrop; ++i) {
-        if (strlen(f->drop[i]) == e->keylen &&
-            memcmp(f->drop[i], e->key, e->keylen) == 0) {
-            return CF_FALSE;
-        }
+    if (f->ndrop != 0 && bsearch(e->key, (const void*)f->drop, f->ndrop,
+                                 sizeof *f->drop, drop_order) != NULL) {
+        return CF_FALSE;
     }
     /* A command is never written out. --cf.explain asks a question; a
        file that records it would ask the question again on every run
@@ -329,6 +330,10 @@ static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char*
     } else if (literals.binary && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }
+    if (codec == cf_codec_by_name("toml") &&
+        cfi_ks_key_limit(ks) > (size_t)CF_KEY_MAX - 1u) {
+        state.head.flags |= CFI_ENCODE_LONG_KEYS;
+    }
     literals.encoded = &sink;
     literals.out     = &out;
     memset(&literal_sink, 0, sizeof literal_sink);
@@ -413,10 +418,10 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
 static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
                               cf_emit_what what, int rank, const cf_file_options* o,
                               cf_bool new_only, cf_error* err) {
-    const cf_allocator* al;
-    char*               buf;
-    size_t              n;
-    cf_bool             ok;
+    cf_arena* ar;
+    char*     buf;
+    size_t    n;
+    cf_bool   ok;
 
     if (err != NULL) {
         cf_error_clear(err);
@@ -435,22 +440,25 @@ static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* 
         }
         return CF_FALSE;
     }
-    al = cf_default_allocator();
-    if (al == NULL) {
+    if (cf_default_allocator() == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "this build has no allocator to write a file with");
     }
-    buf = (char*)al->alloc(al->ctx, n + 1);
+    /* An arena, which is wiped before its release: the document holds what the
+       configuration does, its secrets too when they are asked for. */
+    ar  = cf_arena_new(NULL, n + 1);
+    buf = (char*)cf_arena_alloc(ar, n + 1);
     if (buf == NULL) {
+        cf_arena_free(ar);
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
     }
     if (cf_emit(c, format, what, rank, buf, n + 1, err) != n) {
-        al->release(al->ctx, buf);
+        cf_arena_free(ar);
         return CF_FALSE;
     }
     ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
                   : cf_file_replace(path, buf, n, o, err);
-    al->release(al->ctx, buf);
+    cf_arena_free(ar);
     return ok;
 }
 

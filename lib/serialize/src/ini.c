@@ -105,7 +105,7 @@ static cf_bool ini_emit_path(const cf_doc_sink* out, const char* path, size_t n,
 
 /* `name[]` (an element appended, *index 0) or `name[i]` (*index i+1):
    the length of `name`, or 0 when `key` is neither. */
-static size_t ini_bracket(const char* key, size_t klen, size_t* index) {
+size_t cfi_ini_bracket(const char* key, size_t klen, size_t* index) {
     size_t open = 0, i;
 
     if (klen < 3 || key[klen - 1] != ']') {
@@ -310,7 +310,7 @@ static cf_bool ini_names_seen(const char* after, const char* eq) {
     return CF_TRUE;
 }
 
-cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+static cf_bool ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
     ini_scan     s;
     int          depth = 0;
     ini_run      run;
@@ -448,7 +448,7 @@ cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err)
 
             {
                 size_t index = 0;
-                size_t nlen  = ini_bracket(key, klen, &index);
+                size_t nlen  = cfi_ini_bracket(key, klen, &index);
 
                 if (nlen > 0 && index == 0) {
                     /* name[]: one more element of the run, or a new run */
@@ -547,5 +547,34 @@ cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err)
     }
     return CF_TRUE;
 }
+
+#if CF_WITH_EMIT
+
+const cf_codec cf_codec_ini = {sizeof(cf_codec),
+                               "ini",
+                               ".ini;.cfg;.conf",
+                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_SCALAR_ARRAYS |
+                                   CF_CODEC_COMPACT,
+                               ini_decode,
+                               cfi_ini_encoder,
+                               sizeof(ini_enc),
+                               NULL,
+                               NULL,
+                               NULL};
+
+#else /* !CF_WITH_EMIT: read only */
+
+const cf_codec cf_codec_ini = {sizeof(cf_codec),
+                               "ini",
+                               ".ini;.cfg;.conf",
+                               CF_CODEC_READ | CF_CODEC_SCALAR_ARRAYS,
+                               ini_decode,
+                               NULL,
+                               0,
+                               NULL,
+                               NULL,
+                               NULL};
+
+#endif /* CF_WITH_EMIT */
 
 #endif /* CF_WITH_INI */

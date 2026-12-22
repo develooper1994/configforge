@@ -258,10 +258,10 @@ static void ini_runs(cf_arena* ar, const char* doc, const char* needle, const ch
     size_t           i;
 
     for (i = 0; i < sizeof lent / sizeof lent[0]; ++i) {
-        cf_keyspace     ks;
-        cf_error        err = CF_ERROR_INIT;
-        cf_bool         ok;
-        const cf_value* v;
+        static cf_keyspace ks;
+        cf_error           err = CF_ERROR_INIT;
+        cf_bool            ok;
+        const cf_value*    v;
 
         cf_ks_init(&ks, ar, 8);
         ok = ini_decode_lent(doc, &ks, ar, lent[i], &err);
@@ -588,10 +588,10 @@ static void test_json_roundtrip(cf_arena* ar) {
    the number back the way INI does: by inference. */
 static void round_trip(cf_arena* ar, const char* fmt, cf_bool by_contract,
                        const char* doc, const char* what) {
-    static char buf[OUT_MAX];
-    static char msg[160];
-    cf_keyspace ks, ks2;
-    cf_error    err = CF_ERROR_INIT;
+    static char        buf[OUT_MAX];
+    static char        msg[160];
+    static cf_keyspace ks, ks2;
+    cf_error           err = CF_ERROR_INIT;
 
     cf_ks_init(&ks, ar, 128);
     cf_fmt(msg, sizeof msg, "%s: the document reads", what);
@@ -802,7 +802,7 @@ static void test_deepest_document(cf_arena* ar) {
     int                      s;
 
     for (s = 0; shapes[s] != '\0'; ++s) {
-        cf_keyspace built;
+        static cf_keyspace built;
 
         if (has_json) {
             cf_keyspace read;
@@ -1019,7 +1019,7 @@ static void test_reader_text_storage(void) {
     static const char* formats[] = {"json", "toml"};
     static char        doc[4096], expected[513], fixed[2048];
     cf_error           err = CF_ERROR_INIT;
-    cf_keyspace        ks;
+    static cf_keyspace ks;
     cf_flatten         fl;
     cf_doc_sink        sink;
     cf_blob            blob;

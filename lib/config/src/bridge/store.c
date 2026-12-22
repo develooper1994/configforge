@@ -138,7 +138,7 @@ static cf_bool store_load(const cf_source* s, cf_keyspace* ks) {
         size_t      n    = (size_t)sqlite3_column_bytes(q, 2);
         const char* meta = (const char*)sqlite3_column_text(q, 3);
         char        at[CF_PATH_MAX + 160];
-        size_t      klen = (key != NULL) ? strlen(key) : 0;
+        size_t      klen = (key != NULL) ? (size_t)sqlite3_column_bytes(q, 0) : 0;
         cf_value    v;
 
         if (key == NULL || !cf_key_valid(key, klen)) {

@@ -190,7 +190,7 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL &&
-        (v->u.r < d->rmin || v->u.r > d->rmax)) {
+        !(v->u.r >= d->rmin && v->u.r <= d->rmax)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "default is outside its own range");
     }
@@ -1031,8 +1031,31 @@ static size_t nearest_cutoff(size_t keylen) {
     return cutoff;
 }
 
-const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
-                                        size_t keylen) {
+size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out) {
+    size_t n = 0;
+    size_t i;
+
+    *out = NULL;
+    for (i = 0; i < ds->count; ++i) {
+        n += ((ds->defs[i].flags & CF_SENSITIVE) != 0) ? 1u : 0u;
+    }
+    if (n == 0) {
+        return 0;
+    }
+    *out = (const cf_def**)cf_arena_alloc(ar, n * sizeof **out);
+    if (*out != NULL) {
+        size_t k = 0;
+        for (i = 0; i < ds->count; ++i) {
+            if ((ds->defs[i].flags & CF_SENSITIVE) != 0) {
+                (*out)[k++] = &ds->defs[i];
+            }
+        }
+    }
+    return n;
+}
+
+const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
+                                        size_t n, const char* key, size_t keylen) {
     const cf_def* best = NULL;
     size_t        cutoff;
     size_t        best_d;
@@ -1044,16 +1067,19 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
     }
     cutoff = nearest_cutoff(keylen);
     best_d = cutoff + 1;
-    for (i = 0; i < ds->count; ++i) {
-        const char* k = ds->defs[i].key;
-        size_t      d;
-        if ((ds->defs[i].flags & CF_SENSITIVE) == 0) {
+    if (only == NULL) {
+        n = ds->count;
+    }
+    for (i = 0; i < n; ++i) {
+        const cf_def* def = (only != NULL) ? only[i] : &ds->defs[i];
+        size_t        d;
+        if ((def->flags & CF_SENSITIVE) == 0) {
             continue;
         }
-        d = edit_distance(key, keylen, k, strlen(k), cutoff);
+        d = edit_distance(key, keylen, def->key, strlen(def->key), cutoff);
         if (d < best_d) {
             best_d = d;
-            best   = &ds->defs[i];
+            best   = def;
         }
     }
     return best;
@@ -1144,7 +1170,15 @@ cf_u64 cf_fingerprint_step(cf_u64 h, const char* key, size_t keylen, const char*
 /* A field is a minimal base-128 length in least-significant group
    order, followed by exactly that many bytes. No byte in a value is
    interpreted as a field boundary. */
-static void fp_sha_field(cfi_sha256* sha, const char* p, size_t n) {
+static void fp_update(cf_fp_state* s, const void* p, size_t n) {
+    if (s->fn != NULL) {
+        s->fn->update(s->fn->ctx, p, n);
+    } else {
+        cfi_sha256_update(&s->sha, p, n);
+    }
+}
+
+static void fp_sha_field(cf_fp_state* s, const char* p, size_t n) {
     unsigned char length[((sizeof(size_t) * (size_t)CHAR_BIT) + 6u) / 7u];
     size_t        k         = 0u;
     size_t        remaining = (p != NULL) ? n : 0u;
@@ -1155,21 +1189,22 @@ static void fp_sha_field(cfi_sha256* sha, const char* p, size_t n) {
         length[k] = (unsigned char)(octet | ((remaining != 0u) ? 128u : 0u));
         ++k;
     } while (remaining != 0u);
-    cfi_sha256_update(sha, length, k);
+    fp_update(s, length, k);
     if ((p != NULL) && (n != 0u)) {
-        cfi_sha256_update(sha, p, n);
+        fp_update(s, p, n);
     }
 }
 
-void cf_fp_begin(cf_fp_state* s, int kind) {
-    static const char domain[] = "ConfigForge/fingerprint/sha256/v1";
+static const char fp_domain[] = "ConfigForge/fingerprint/sha256/v1";
 
+void cf_fp_begin(cf_fp_state* s, int kind) {
     if (s != NULL) {
         s->kind = (kind == (int)CF_FP_SHA256) ? CF_FP_SHA256 : CF_FP_FNV1A;
         s->fnv  = cf_fingerprint_seed();
+        s->fn   = NULL;
         if (s->kind == (int)CF_FP_SHA256) {
             cfi_sha256_init(&s->sha);
-            cfi_sha256_update(&s->sha, domain, (sizeof domain) - 1u);
+            fp_update(s, fp_domain, (sizeof fp_domain) - 1u);
         }
     }
 }
@@ -1180,38 +1215,48 @@ void cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen, const char* typ
     if (s == NULL) {
         /* nothing to add to */
     } else if (s->kind == (int)CF_FP_SHA256) {
-        fp_sha_field(&s->sha, key, keylen);
-        fp_sha_field(&s->sha, type, (type != NULL) ? strlen(type) : 0u);
-        fp_sha_field(&s->sha, text, n);
+        fp_sha_field(s, key, keylen);
+        fp_sha_field(s, type, (type != NULL) ? strlen(type) : 0u);
+        fp_sha_field(s, text, n);
     } else {
         s->fnv = cf_fingerprint_step(s->fnv, key, keylen, type, text, n);
     }
 }
 
-/* "sha256:" and the 64 hex digits, written straight into `buf` one
+/* The kind's name, a colon and the hex digits, written straight into `buf` one
    character at a time: MSVC's /analyze took the earlier copy through a
    72-byte buffer for a read past what had been written (C6385). */
 size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap) {
-    static const char hx[]     = "0123456789abcdef";
-    static const char prefix[] = "sha256:";
-    size_t            n        = 71u;
+    static const char hx[] = "0123456789abcdef";
+    size_t            n;
 
     if ((s == NULL) || (s->kind != (int)CF_FP_SHA256)) {
         n = cf_ks_digest_text((s != NULL) ? s->fnv : cf_fingerprint_seed(), buf, cap);
     } else {
-        unsigned char d[32];
+        unsigned char d[CFI_DIGEST_MAX];
+        const char*   name = (s->fn != NULL) ? s->fn->name : "sha256";
+        size_t        lead = strlen(name) + 1u;
 
-        cfi_sha256_final(&s->sha, d);
+        memset(d, 0, sizeof d);
+        if (s->fn != NULL) {
+            s->fn->final(s->fn->ctx, d);
+            n = lead + (2u * s->fn->out_len);
+        } else {
+            cfi_sha256_final(&s->sha, d);
+            n = lead + 64u;
+        }
         if ((buf != NULL) && (cap != 0u)) {
             size_t k = (n < (cap - 1u)) ? n : (cap - 1u);
             size_t i;
 
             for (i = 0u; i < k; ++i) {
-                if (i < 7u) {
-                    buf[i] = prefix[i];
+                if ((i + 1u) < lead) {
+                    buf[i] = name[i];
+                } else if (i < lead) {
+                    buf[i] = ':';
                 } else {
-                    size_t b = (size_t)d[(i - 7u) / 2u];
-                    buf[i]   = hx[(((i - 7u) % 2u) == 0u) ? (b >> 4) : (b & 15u)];
+                    size_t b = (size_t)d[(i - lead) / 2u];
+                    buf[i]   = hx[(((i - lead) % 2u) == 0u) ? (b >> 4) : (b & 15u)];
                 }
             }
             buf[k] = '\0';
@@ -1260,7 +1305,37 @@ cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks) {
 size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks, char* buf,
                                   size_t cap) {
     cf_fp_state st;
+
+    if ((ds != NULL) && (ds->fp_text != NULL)) {
+        size_t n = strlen(ds->fp_text);
+        if ((buf != NULL) && (cap != 0u)) {
+            size_t k = (n < cap) ? n : (cap - 1u);
+            memcpy(buf, ds->fp_text, k);
+            buf[k] = '\0';
+        }
+        return n;
+    }
     cf_fp_begin(&st, (ds != NULL) ? ds->fp_kind : (int)CF_FP_FNV1A);
     fp_walk(ds, ks, &st);
     return cf_fp_text(&st, buf, cap);
+}
+
+cf_bool cfi_defset_fingerprint_store(cf_defset* ds, const cf_keyspace* ks,
+                                     cf_arena* arena) {
+    cf_fp_state st;
+    char        text[CFI_FP_TEXT_MAX];
+
+    if (ds->digest_fn == NULL) {
+        return CF_TRUE;
+    }
+    text[0] = '\0';
+    /* SHA-256's stream, given to the program's function instead. */
+    st.kind = CF_FP_SHA256;
+    st.fnv  = 0u;
+    st.fn   = ds->digest_fn;
+    st.fn->init(st.fn->ctx);
+    fp_update(&st, fp_domain, (sizeof fp_domain) - 1u);
+    fp_walk(ds, ks, &st);
+    ds->fp_text = cf_arena_dup(arena, text, cf_fp_text(&st, text, sizeof text));
+    return (ds->fp_text != NULL) ? CF_TRUE : CF_FALSE;
 }

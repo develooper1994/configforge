@@ -123,7 +123,9 @@ and sixteen hex digits, the `cf_fingerprint` a reload's log events and
 a trace carry, so a report can be matched to them with one field; or,
 when the program chose SHA-256 (`cf_builder_fingerprint`, D-184),
 "sha256:" and 64 hex digits, which the log events, still FNV-1a, do not
-match. A secret enters it only as
+match. With a digest function of the program's own
+(`cf_builder_digest_fn`, D-185) it is that function's name and digits, which
+Doctor compares and cannot recompute (no CFD019). A secret enters it only as
 the digest a blind report shows, so it is the same in a full and a blind
 report of one configuration. Doctor shows it in `dump` and in Markdown,
 where a diff says whether it changed. An additive schema-1 field; a
@@ -691,7 +693,8 @@ adopts Doctor one change at a time.
 ```text
 0   no findings at or above the failure threshold
 1   findings at or above the threshold
-2   report unreadable, schema version unsupported, or unusable options
+2   report unreadable, schema version unsupported, unusable options, or
+    standard output that did not take what was printed
 3   internal error
 ```
 

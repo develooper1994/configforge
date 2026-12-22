@@ -320,6 +320,9 @@ class Builder:
         type nor a default."""
         if not n.HAVE_KEY:
             raise RuntimeError("define needs libconfigforge 1.3 (cf_builder_key)")
+        if type is None and default is not None:
+            # bool before int, which a bool also is
+            type = next((t for t in (bool, int, float, str) if isinstance(default, t)), None)
         kinds = {None: n.TYPE_NULL, bool: n.TYPE_BOOL, int: n.TYPE_INT,
                  float: n.TYPE_REAL, str: n.TYPE_TEXT}
         if type not in kinds:
@@ -358,7 +361,7 @@ class Builder:
         d = n.cf_def()
         n.lib.cf_def_init_sized(ctypes.byref(d), ctypes.sizeof(d),
                                 kinds[element_type], self._keep.s(key))
-        d.flags = flags
+        d.flags = n.fit(flags, ctypes.c_uint)
         d.list_mode = n.LIST_APPEND if append else n.LIST_REPLACE
         d.list_separator = encoded_separator
         if min != max:
@@ -431,6 +434,26 @@ class Builder:
 
     def unknown(self, policy: int) -> Builder:
         n.lib.cf_builder_unknown(self._live(), policy)
+        return self
+
+    def numbers(self, *, keep_text: bool = False, refuse_underflow: bool = False,
+                accept_nonfinite: bool = False, overflow_text: bool = False) -> Builder:
+        """How numbers are read (needs a library with
+        ``cf_builder_numbers``). ``keep_text`` keeps each number's literal
+        for ``Config.number_text``; ``refuse_underflow`` refuses a real that
+        would read as zero though its digits are not; ``accept_nonfinite``
+        reads TOML's ``inf`` and ``nan`` and YAML's ``.inf`` and ``.nan`` as
+        floats; ``overflow_text`` keeps a number past 64 bits or a double as
+        its text, for ``int`` or ``decimal.Decimal``."""
+        if not n.HAVE_NUMBER_TEXT:
+            raise RuntimeError("numbers needs libconfigforge 2.1 (cf_builder_numbers)")
+        o = n.cf_number_options()
+        n.lib.cf_number_options_init(ctypes.byref(o))
+        o.keep_text = 1 if keep_text else 0
+        o.underflow = 1 if refuse_underflow else 0
+        o.nonfinite = 1 if accept_nonfinite else 0
+        o.overflow = 1 if overflow_text else 0
+        n.lib.cf_builder_numbers(self._live(), ctypes.byref(o))
         return self
 
     def track_reads(self) -> Builder:
@@ -610,6 +633,16 @@ class Config(collections.abc.Mapping):
                                      (type is not int or not isinstance(v, bool))):
             return default
         return v
+
+    def number_text(self, key: str) -> str | None:
+        """The literal of an int or real as its document spelt it, when the
+        builder asked for it (``Builder.numbers(keep_text=True)``); ``None``
+        when the key is absent, not a number, or nothing was kept."""
+        if not n.HAVE_NUMBER_TEXT:
+            raise RuntimeError("number_text needs libconfigforge 2.1 (cf_get_number_text)")
+        ln = ctypes.c_size_t()
+        p = n.lib.cf_get_number_text(self._c, n.encode(key), ctypes.byref(ln))
+        return None if p is None else p[:ln.value].decode("utf-8", "replace")
 
     def _walk(self, prefix: str | None, children: bool) -> list[str]:
         it = n.cf_iter()

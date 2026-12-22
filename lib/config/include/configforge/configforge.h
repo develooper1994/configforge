@@ -767,6 +767,44 @@ CF_NODISCARD CF_API cf_bool cf_builder_sizing(cf_builder*              b,
    Guarantee: strong. A query; `o` is not written when it returns CF_FALSE. */
 CF_NODISCARD CF_API cf_bool cf_config_sizing(const cf_config* c, cf_sizing_options* o);
 
+/* How numbers are read (D-241). The defaults are the behaviour before
+   the options existed: no text kept, a real below the smallest
+   subnormal read as zero, infinity and NaN refused. */
+#define CF_UNDERFLOW_ZERO 0   /* a real too small for a double reads as 0 */
+#define CF_UNDERFLOW_REFUSE 1 /* it is refused, CF_REASON_NUMBER_RANGE */
+#define CF_NONFINITE_REFUSE 0 /* inf and nan are refused */
+#define CF_NONFINITE_ACCEPT                                                            \
+    1                        /* TOML's inf and nan, YAML's .inf and .nan are           \
+                                reals; no bound of a definition holds NaN */
+#define CF_OVERFLOW_REFUSE 0 /* a number past 64 bits or a double is refused */
+#define CF_OVERFLOW_TEXT                                                               \
+    1 /* in JSON, TOML and YAML it is text, its literal,                               \
+         which cf_get_number_text gives and cf_emit                                    \
+         writes bare; a definition of an int or a real                                 \
+         still refuses it */
+
+typedef struct cf_number_options {
+    size_t  size;      /* sizeof(cf_number_options): set by cf_number_options_init */
+    cf_bool keep_text; /* keep each number's literal for cf_get_number_text;
+                          default CF_FALSE */
+    int underflow;     /* default CF_UNDERFLOW_ZERO */
+    int nonfinite;     /* default CF_NONFINITE_REFUSE */
+    int overflow;      /* default CF_OVERFLOW_REFUSE; read when `size` reaches it */
+} cf_number_options;
+
+/* Guarantee: nothrow. */
+CF_API void cf_number_options_init(cf_number_options* o);
+
+/* Sets how what this builder creates reads numbers; the last call wins.
+   NULL options are the defaults. CF_FALSE, with the error held for
+   cf_builder_create, for a NULL builder, options too small to hold
+   `nonfinite` or a value no macro above names (CF_E_POLICY). A derived
+   configuration keeps its original's options.
+   Guarantee: basic. the builder stays valid and holds its first failure; the
+   options are as they were when they are refused. */
+CF_NODISCARD CF_API cf_bool cf_builder_numbers(cf_builder*              b,
+                                               const cf_number_options* o);
+
 /* Guarantee: strong. The configuration is made apart and published at the end. The
  * builder is consumed whether this succeeds or fails, and the failure is in `err`; no
  * half-made configuration exists. */
@@ -778,6 +816,10 @@ CF_NODISCARD CF_API cf_config* cf_builder_create(cf_builder* b, cf_error* err);
    unreadable sources still fail. Consumes the builder as cf_builder_create. */
 CF_NODISCARD CF_API cf_config* cfi_builder_create_predicted(cf_builder* b,
                                                             cf_error*   err);
+/* For `gen build --runtime` (D-206): the program's run brings sources this
+   build does not have, so a required key with no value, and a policy that
+   names none of the sources here, are left to the caller to judge. */
+CF_API void cfi_builder_open_run(cf_builder* b);
 #endif
 
 /* ------------------------------------------------------------------ *
@@ -816,6 +858,19 @@ CF_API double cf_get_real(const cf_config* c, const char* key, double fallback);
    Alloc: none. */
 CF_API const char* cf_get_text_n(const cf_config* c, const char* key, size_t* len,
                                  const char* fallback);
+
+/* An int's or a real's literal as its document spelt it (sign, digits,
+   point, exponent, TOML's underscores), NUL-terminated, its length in
+   *len when `len` is not NULL; for a value with no literal (a binary
+   format's, a default, a reference's result, a unit's) the shortest text
+   that reads back exactly. NULL when the key is absent, its value is no
+   number, or the builder did not set cf_number_options.keep_text (D-241).
+   The text lives as long as the configuration.
+   Guarantee: strong. A query; `len` is not written when it returns NULL.
+   Thread: safe.
+   Signal: safe.
+   Alloc: none. */
+CF_API const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len);
 
 /* CF_OK, CF_E_KEY when absent, CF_E_CONVERT on a type mismatch.
    Guarantee: strong. A read; the configuration is untouched and `out` is unspecified
@@ -1061,9 +1116,25 @@ CF_API size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap);
    cf_builder_create reports it. */
 CF_NODISCARD CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);
 
+/* The program's own digest function (cf_digest_fn, cf_define.h) for
+   cf_fingerprint_text and the report's "fingerprint": `name`, a colon and
+   two hex digits a byte, over the bytes SHA-256 would be given (D-184).
+   The struct and its name are copied; `ctx` is the program's, and lives as
+   long as the configuration and every one derived from it. The function
+   runs once in cf_builder_create - so also at each reload and derivation -
+   and nowhere else; the text is kept. A program that builds two
+   configurations at once on two threads gives each its own `ctx`.
+   False, and the builder holds the failure (CF_E_POLICY), for a name or a
+   length out of range, a NULL function, an unknown `size`, or a builder
+   told CF_FP_SHA256 as well, in either order: a fingerprint has one kind.
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it. */
+CF_NODISCARD CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn);
+
 /* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
    digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`
    allows, always terminated when `cap` is not 0; the length it needs.
+   With cf_builder_digest_fn its name and digits, 145 at most.
    NULL is the FNV-1a length, 22.
    Guarantee: nothrow. `buf` is the caller's; the length needed is returned. */
 CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);

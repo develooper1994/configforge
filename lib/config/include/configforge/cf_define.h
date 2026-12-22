@@ -247,6 +247,9 @@ typedef struct cf_defset {
     size_t       open_limit; /* 0: unlimited; cf_defset_init: CF_MAX_OPEN_PREFIXES */
     struct cf_list_projection* lists;
     cf_bool partial; /* write authorization checks only the supplied keys */
+    /* Built before the program runs: a source of its run may still give a
+       required key, so one with no value is not refused (gen build, D-206). */
+    cf_bool open_run;
 
     /* Until it is sealed, a hash of each definition's position (plus one;
        0 is empty), so defining N keys checks each against the others in
@@ -257,6 +260,9 @@ typedef struct cf_defset {
 
     const unsigned char* digest_key; /* 16 bytes in the arena, or NULL: FNV-1a (D-85) */
     int fp_kind; /* a cf_fp_kind: 0 FNV-1a, the zeroed default (D-184) */
+    const struct cf_digest_fn* digest_fn; /* the program's own, or NULL (D-185) */
+    const char*                fp_text;   /* what it gave when the configuration was
+                                             created; NULL before that */
 
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
@@ -301,14 +307,13 @@ CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* 
 
 /* Definitions from a JSON Schema (draft 2020-12 or 2019-09), the reverse
    of cf_schema_write: an object's properties are keys, a leaf's type,
-   range, length, enum, default, x-unit, deprecated and writeOnly (sensitive) its
-   definition, "required" CF_REQUIRED, an array of scalars a list, and
-   additionalProperties true an open prefix. A keyword this library does
-   not read - $ref, allOf, pattern and the rest - is refused by name and
-   place rather than dropped: a constraint the program believes in and
-   the library does not enforce is worse than an error. Read by the JSON
-   reader, so CF_E_CAPABILITY in a build without CF_WITH_JSON. `name`
-   is what errors call the text. (1.2) */
+   range, length, enum, default, x-unit, x-sources (its policy, 2.2), deprecated
+   and writeOnly (sensitive) its definition, "required" CF_REQUIRED, an array of scalars
+   a list, and additionalProperties true an open prefix. A keyword this library does not
+   read - $ref, allOf, pattern and the rest - is refused by name and place rather than
+   dropped: a constraint the program believes in and the library does not enforce is
+   worse than an error. Read by the JSON reader, so CF_E_CAPABILITY in a build without
+   CF_WITH_JSON. `name` is what errors call the text. (1.2) */
 CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n,
                                              const char* name, cf_error* err);
 /* The same, from a file. (1.2) */
@@ -347,24 +352,50 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
    the length it needs. cf_fp_text ends a SHA-256 state: call it once,
    last. Exported for Doctor, which recomputes a report's.
    Guarantee: nothrow. */
+#define CFI_DIGEST_MAX 64   /* a digest's bytes */
+#define CFI_FP_TEXT_MAX 146 /* 16 of name, ':', 128 digits, NUL */
 typedef struct cf_fp_state {
-    int        kind;
-    cf_u64     fnv;
-    cfi_sha256 sha;
+    int                        kind;
+    cf_u64                     fnv;
+    cfi_sha256                 sha;
+    const struct cf_digest_fn* fn; /* the program's own, or NULL */
 } cf_fp_state;
 CF_API void   cf_fp_begin(cf_fp_state* s, int kind);
 CF_API void   cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen,
                           const char* type, const char* text, size_t n);
 CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
 /* The fingerprint of `ks` as text, of the kind `ds` was given
-   (cf_builder_fingerprint; FNV-1a when `ds` is NULL). */
+   (cf_builder_fingerprint; FNV-1a when `ds` is NULL). With a function of
+   the program's own, the text stored when the configuration was created. */
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks,
                                          char* buf, size_t cap);
+/* Runs the program's function over `ks` once and stores its text in
+   `arena`; true and nothing done without one. False: no memory. */
+cf_bool cfi_defset_fingerprint_store(cf_defset* ds, const cf_keyspace* ks,
+                                     cf_arena* arena);
 #endif /* CF_INTERNAL_API */
 /* The kinds of fingerprint (D-184): FNV-1a tells changes apart and is the
    default; SHA-256 decides - approving a configuration, letting it
    through a gate - where FNV-1a's collisions can be made on purpose. */
 typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;
+
+/* A digest function of the program's own for the fingerprint (D-185): an
+   HMAC a rule asks for, a microcontroller's hash engine. `size` is the
+   struct's own at the call. `name` is what stands before the digits,
+   1 to 16 of a-z, 0-9 and '-', and none of the library's own ("fnv1a",
+   "sip24", "sha256"). `out_len` is the digest's length, 8 to 64 bytes.
+   For each fingerprint the library calls `init` once, `update` with the
+   bytes in as many pieces as it likes, and `final` once, which writes
+   `out_len` bytes to `out`. */
+typedef struct cf_digest_fn {
+    size_t      size;
+    const char* name;
+    size_t      out_len;
+    void (*init)(void* ctx);
+    void (*update)(void* ctx, const void* p, size_t n);
+    void (*final)(void* ctx, unsigned char* out);
+    void* ctx;
+} cf_digest_fn;
 
 /* The fingerprint a step at a time, for a reader that holds keys as text -
    Doctor, recomputing a report's - and not as a key space: start from the
@@ -402,21 +433,26 @@ cf_bool       cfi_split_error(cf_error* err, const char* key);
 cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
                               const char** why);
 
+/* The number of CF_SENSITIVE definitions, and in *out a list of them
+   from `ar`: NULL when there are none, or `ar` has no room for it.
+   Internal. */
+size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out);
+
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
-   cf_defset_nearest uses, or NULL. Only the secrets are compared, so
-   an undefined key costs as many comparisons as there are secrets,
-   not keys. Internal (D-84). */
-const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
-                                        size_t keylen);
+   cf_defset_nearest uses, or NULL. With the `n` secrets listed in
+   `only`, a name costs `n` comparisons; with `only` NULL every
+   definition is walked. Internal (D-84). */
+const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
+                                        size_t n, const char* key, size_t keylen);
 
 /* Whether `e` is shown as a secret: its definition is CF_SENSITIVE,
    or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
 
-/* The name of the source of precedence rank `rank` in `c`, or "?".
+/* The name of the source candidate `k` of `c` came from, or "?".
    Internal: the diff's lines and cf_live's "key-changed" events. */
 struct cf_config;
-const char* cfi_source_name(const struct cf_config* c, int rank);
+const char* cfi_source_name(const struct cf_config* c, const cf_candidate* k);
 
 /* The source of candidate `c` in `sv`: the one its origin names, else the
    first of its rank (two sources may share one), else NULL. Internal:
@@ -480,11 +516,21 @@ CF_NODISCARD CF_API cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds,
                                           cf_apply_report* report, cf_error* err);
 
 #if CF_INTERNAL_API
-/* Applies the contract for a predicted report only. Closed unknowns cannot
-   win under REJECT, and missing required keys are left unselected. */
-cf_bool cfi_defs_apply_predicted(cf_keyspace* ks, const cf_defset* ds,
-                                 const cf_rank_names* names, cf_unknown_policy unknown,
-                                 cf_apply_report* report, cf_error* err);
+/* How the pass names the source a candidate came from. Two sources may share
+   a rank, so a builder answers for the candidate (`of`); a caller with ranks
+   only (`ranks`, cf_defs_apply) answers for its rank. Either may be NULL. */
+typedef struct cfi_names {
+    const char* (*of)(const void* ctx, const cf_candidate* c);
+    const void*          ctx;
+    const cf_rank_names* ranks;
+} cfi_names;
+
+/* cf_defs_apply for a builder. `predicted` is for a predicted report only:
+   closed unknowns cannot win under REJECT, and missing required keys are
+   left unselected. */
+cf_bool cfi_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
+                       cf_unknown_policy unknown, cf_apply_report* report,
+                       cf_error* err, cf_bool predicted);
 #endif
 
 /* Definition defaults, as an ordinary source. Declared here because

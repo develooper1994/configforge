@@ -224,6 +224,10 @@ function(configforge_add_gates tgt)
     COMMAND
       ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR} -P
       ${CMAKE_SOURCE_DIR}/cmake/gates/GateLimits.cmake)
+  add_test(
+    NAME gate.weaknesses
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P
+            ${CMAKE_SOURCE_DIR}/cmake/gates/GateWeaknesses.cmake)
   # The MISRA matrix is the record and the rule list, regenerated (D-152).
   add_test(
     NAME gate.misramatrix
@@ -296,6 +300,10 @@ function(configforge_add_gates tgt)
     if(CF_WITH_COMPRESS)
       list(APPEND trace_scopes compress)
     endif()
+    # gate.cwe, below.
+    if(UNIX)
+      list(APPEND trace_scopes unix)
+    endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)
       list(APPEND trace_scopes unix-bash)
@@ -313,6 +321,15 @@ function(configforge_add_gates tgt)
       COMMAND
         ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
         -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateManual.cmake)
+    # The CWE table names tests of the default surface too (D-253), one of
+    # them gate.symbols, which only a Unix build has.
+    if(UNIX)
+      add_test(
+        NAME gate.cwe
+        COMMAND
+          ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+          -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateCwe.cmake)
+    endif()
   endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).

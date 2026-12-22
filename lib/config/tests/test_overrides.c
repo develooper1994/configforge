@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "cf_test.h"
 
@@ -408,6 +409,84 @@ static void test_write_order(void) {
     }
     cf_error_clear(&err);
     (void)remove(path);
+}
+
+#define BULK 4000
+
+/* The time to delete every key but one of an overrides file of `n` keys,
+   one of them set again after its delete; negative if it went wrong. */
+static double bulk_delete(size_t n) {
+    static const char    path[] = "cf_ov_bulk.json";
+    static char          keys[BULK][8];
+    static cf_write_item changes[BULK + 1];
+    cf_error             err = CF_ERROR_INIT;
+    cf_config*           c;
+    FILE*                f;
+    clock_t              t0;
+    double               ms = -1.0;
+    size_t               i;
+
+    if (n == 0 || n > BULK) {
+        return -1.0;
+    }
+    f = fopen(path, "wb");
+    if (f == NULL) {
+        return -1.0;
+    }
+    fputc('{', f);
+    for (i = 0; i < n; ++i) {
+        keys[i][0] = 'k';
+        keys[i][1] = (char)('0' + i / 1000 % 10);
+        keys[i][2] = (char)('0' + i / 100 % 10);
+        keys[i][3] = (char)('0' + i / 10 % 10);
+        keys[i][4] = (char)('0' + i % 10);
+        keys[i][5] = '\0';
+        fprintf(f, "%s\"%s\":1", i ? "," : "", keys[i]);
+        drop(&changes[i], keys[i]);
+    }
+    fputs("}\n", f);
+    (void)fclose(f);
+    set_int(&changes[n], keys[n / 2], 7);
+    c = build(path, CF_TRUE, &err);
+    if (c != NULL) {
+        t0 = clock();
+        if (cf_write(c, "user", changes, n + 1u, "t", &err)) {
+            ms = (double)(clock() - t0) * 1000.0 / (double)CLOCKS_PER_SEC;
+        }
+        cf_config_free(c);
+    }
+    c = reread(path, &err);
+    if (c == NULL || cf_get_int(c, keys[n / 2], 0) != 7 || cf_has(c, keys[0]) ||
+        cf_has(c, keys[n - 1])) {
+        ms = -1.0;
+    }
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)remove(path);
+    return ms;
+}
+
+/* Deleting costs about as much a key in a long batch as in a short one. */
+static void test_bulk_delete(void) {
+    double small = 0.0;
+    double large;
+    double t;
+    int    i;
+
+    for (i = 0; i < 8; ++i) {
+        t = bulk_delete(BULK / 8);
+        check(t >= 0.0, "a batch of deletes, and a set after one, is written");
+        small += t;
+    }
+    large = bulk_delete(BULK);
+    check(large >= 0.0, "a long batch is written");
+    printf("  %d deletes as 8 x %d: %.1f ms, at once: %.1f ms\n", BULK, BULK / 8, small,
+           large);
+    if (small < 5.0 || getenv("CF_UNDER_VALGRIND") != NULL) {
+        printf("  (too fast to compare; ratio not checked)\n");
+        return;
+    }
+    check(large < small * 3.0, "a batch of deletes is not quadratic");
 }
 
 static void test_array_write_contract(void) {
@@ -1401,6 +1480,35 @@ static void test_another_writer(void) {
 
 #endif /* CF_WITH_WRITEBACK && CF_WITH_JSON */
 
+#if CF_WITH_WRITEBACK && CF_WITH_JSON && CF_WITH_TOML && CF_WITH_REAL
+/* A document the options let in is one a write reads too, and what the write
+   does not name stays its literal. */
+static void test_number_policy(void) {
+    static const char path[] = "cf_ov_numbers.toml";
+    cf_number_options o;
+    cf_error          err = CF_ERROR_INIT;
+    cf_builder*       b   = cf_build(NULL);
+    cf_config*        c;
+    cf_write_item     one;
+
+    put(path, "a = 123456789012345678901234567890\nb = 1\n");
+    cf_number_options_init(&o);
+    o.overflow = CF_OVERFLOW_TEXT;
+    (void)cf_builder_numbers(b, &o);
+    (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path);
+    (void)cf_builder_writable(b, "user");
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "numbers: the file is read");
+    set_int(&one, "b", 2);
+    check(c != NULL && cf_write(c, "user", &one, 1, "t", &err), "numbers: and written");
+    check_text(slurp(path), "a = 123456789012345678901234567890\nb = 2\n",
+               "numbers: the long one as it was");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 int main(void) {
 #if CF_WITH_WRITEBACK && CF_WITH_JSON
     if (cf_platform_write_steps() == 0u) {
@@ -1432,6 +1540,7 @@ int main(void) {
     test_emit_refused();
     test_empty_without_diagnostics();
     test_write_order();
+    test_bulk_delete();
     test_array_write_contract();
     test_writeback_types_and_shapes();
 #if CF_WITH_INI
@@ -1461,6 +1570,9 @@ int main(void) {
     test_empty_tables();
 #if CF_WITH_TOML
     test_writeback_toml_native();
+#if CF_WITH_REAL
+    test_number_policy();
+#endif
 #endif
 #if !CF_FIXED_LIMITS
     test_write_sizing();

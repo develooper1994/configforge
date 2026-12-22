@@ -323,7 +323,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
        (D-84): which one, a key name and not a value. An added field. */
     if (d == NULL && e != NULL && e->chain != NULL &&
         (e->chain->flags & CF_CAND_SECRET_LIKE) != 0) {
-        const cf_def* like = cfi_defset_nearest_secret(ds, e->key, e->keylen);
+        const cf_def* like = cfi_defset_nearest_secret(ds, NULL, 0, e->key, e->keylen);
         if (like != NULL) {
             cf_sink_puts(out, ",\n");
             cf_sink_puts(out, indent);
@@ -492,7 +492,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
        a report to a log line or a trace. Added beside the others, which
        no reader of schema 1 objects to. */
     {
-        char   fp[80];
+        char   fp[CFI_FP_TEXT_MAX];
         size_t len = cf_defset_fingerprint_text(ds, ks, fp, sizeof fp);
         cf_sink_puts(&out, ",\n  \"fingerprint\": \"");
         cf_sink_write(&out, fp, len);
@@ -652,6 +652,103 @@ static const char* schema_segment(const char* key, size_t n, size_t plen,
     return key + a;
 }
 
+/* A key against a name of a sealed set, the name followed by `tail` when
+   that is not negative: below, at or above it in byte order. */
+static int schema_cmp(const char* key, const char* name, size_t len, int tail) {
+    const size_t n   = strlen(key);
+    const int    cmp = cf_cmp_bytes(key, n < len ? n : len, name, len);
+
+    if (cmp != 0) {
+        return cmp;
+    }
+    if (tail < 0) {
+        return (n > len) ? 1 : 0;
+    }
+    if (n == len || (unsigned char)key[len] < tail) {
+        return -1;
+    }
+    return ((unsigned char)key[len] > tail || n > len + 1) ? 1 : 0;
+}
+
+/* The first definition of a sealed set whose key is not below that. */
+static size_t schema_lower(const cf_defset* ds, const char* name, size_t len,
+                           int tail) {
+    size_t lo = 0, hi = ds->count;
+
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (schema_cmp(ds->defs[mid].key, name, len, tail) < 0) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+}
+
+/* The definition of exactly that name in a sealed set, or ds->count, and
+   whether any lies under it. */
+static size_t schema_named(const cf_defset* ds, const char* name, size_t len,
+                           cf_bool* under) {
+    const size_t at    = schema_lower(ds, name, len, -1);
+    const size_t below = schema_lower(ds, name, len, '.');
+
+    *under = (below < ds->count &&
+              schema_under(ds->defs[below].key, strlen(ds->defs[below].key), name, len))
+                 ? CF_TRUE
+                 : CF_FALSE;
+    return (at < ds->count && schema_cmp(ds->defs[at].key, name, len, -1) == 0)
+               ? at
+               : ds->count;
+}
+
+/* A sealed set's definitions under (p, plen) are one run in byte order: the
+   smallest segment among them after `last`, a slice of `lastkey` up to its
+   end, is found by search. NULL when there is none. */
+static const char* schema_next(const cf_defset* ds, const char* p, size_t plen,
+                               const char* lastkey, const char* last, size_t lastn,
+                               const char** bestkey, size_t* bestn) {
+    size_t i = 0;
+
+    if (last != NULL) {
+        i = schema_lower(ds, lastkey, (size_t)(last - lastkey) + lastn, -1);
+    } else if (plen != 0) {
+        i = schema_lower(ds, p, plen, '.');
+    }
+    while (i < ds->count) {
+        const char*  key = ds->defs[i].key;
+        const size_t n   = strlen(key);
+        const char*  sg;
+        size_t       sn, j;
+
+        if (!schema_under(key, n, p, plen)) {
+            break;
+        }
+        sg = schema_segment(key, n, plen, &sn);
+        if (last != NULL && cf_cmp_bytes(sg, sn, last, lastn) <= 0) {
+            const size_t len = (size_t)(sg - key) + sn;
+            i                = (n == len) ? i + 1 : schema_lower(ds, key, len, '.' + 1);
+            continue;
+        }
+        *bestkey = key;
+        *bestn   = sn;
+        /* A name this one starts with sorts before it, yet its keys sort
+           after it where the next byte is below '.', as '-' is. */
+        for (j = 1; j < sn; ++j) {
+            const size_t len = (size_t)(sg - key) + j;
+            cf_bool      under;
+            if ((unsigned char)sg[j] < '.' &&
+                (last == NULL || cf_cmp_bytes(sg, j, last, lastn) > 0) &&
+                (schema_named(ds, key, len, &under) < ds->count || under)) {
+                *bestn = j;
+                break;
+            }
+        }
+        return sg;
+    }
+    return NULL;
+}
+
 static void schema_indent(cf_sink* out, int depth) {
     int i;
     for (i = 0; i < depth; ++i) {
@@ -678,6 +775,16 @@ static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
         /* What JSON Schema has for "never shown back": an editor that
            honours it will not echo the value in hints. */
         cf_sink_puts(out, ", \"writeOnly\": true");
+    }
+    if (d->policy != NULL && d->policy[0] != NULL) {
+        size_t i;
+
+        cf_sink_puts(out, ", \"x-sources\": [");
+        for (i = 0; d->policy[i] != NULL; ++i) {
+            cf_sink_puts(out, (i == 0) ? "" : ", ");
+            report_quote_z(out, d->policy[i]);
+        }
+        cf_sink_puts(out, "]");
     }
     if (d->has_default && !secret) {
         cf_sink_puts(out, ", \"default\": ");
@@ -748,10 +855,14 @@ static void schema_leaf(schema_ctx* s, const cf_def* d, const char* md) {
    needed for a name: every name is a slice of a key that exists. */
 static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool open,
                           int depth) {
-    cf_sink*    out   = s->out;
-    const char* last  = NULL;
-    size_t      lastn = 0;
-    cf_bool     first = CF_TRUE;
+    cf_sink*    out     = s->out;
+    const char* last    = NULL;
+    const char* lastkey = NULL;
+    size_t      lastn   = 0;
+    cf_bool     first   = CF_TRUE;
+    /* Once sealed the definitions are sorted and searched; what is left to
+       scan is the open prefixes, or everything before that. */
+    const size_t scanned = s->ds->sealed ? cf_defset_count(s->ds) : 0;
 
     if (depth >= CF_MAX_DEPTH) {
         if (!s->failed) {
@@ -780,7 +891,10 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         size_t        n;
         const cf_def* d;
 
-        for (i = 0; schema_item(s, i, &key, &n, &d); ++i) {
+        if (s->ds->sealed) {
+            best = schema_next(s->ds, p, plen, lastkey, last, lastn, &bestkey, &bestn);
+        }
+        for (i = scanned; schema_item(s, i, &key, &n, &d); ++i) {
             size_t      sn;
             const char* sg;
             if (!schema_under(key, n, p, plen)) {
@@ -802,7 +916,14 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
         /* The property's full name is the prefix of the key it came
            from, up to the end of its segment. */
         clen = (size_t)(best - bestkey) + bestn;
-        for (i = 0; schema_item(s, i, &key, &n, &d); ++i) {
+        if (s->ds->sealed) {
+            const size_t at = schema_named(s->ds, bestkey, clen, &below);
+            if (at < s->ds->count) {
+                leaf  = &s->ds->defs[at];
+                leafi = at;
+            }
+        }
+        for (i = scanned; schema_item(s, i, &key, &n, &d); ++i) {
             if (n == clen && memcmp(key, bestkey, clen) == 0) {
                 if (d != NULL) {
                     leaf  = d;
@@ -829,9 +950,10 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
             schema_indent(out, depth + 2);
             cf_sink_puts(out, "}");
         }
-        first = CF_FALSE;
-        last  = best;
-        lastn = bestn;
+        first   = CF_FALSE;
+        last    = best;
+        lastkey = bestkey;
+        lastn   = bestn;
     }
     if (!first) {
         cf_sink_puts(out, "\n");

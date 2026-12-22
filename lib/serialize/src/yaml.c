@@ -45,6 +45,7 @@
  * which is a value here, as JSON's null is.
  */
 
+#include "yaml_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 
@@ -55,6 +56,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -144,7 +146,8 @@ typedef struct yaml_scan {
     int                depth; /* -1 before the top-level mapping */
     char*              key;   /* key_inl, or a block the sink lent (D-176) */
     size_t             kcap;
-    size_t             klimit; /* the longest a key may be (cf_sink_key_limit) */
+    size_t             klimit;  /* the longest a key may be (cf_sink_key_limit) */
+    unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     char               key_inl[CF_KEY_MAX];
     size_t             klen;
     int                documents;
@@ -468,10 +471,70 @@ static cf_bool yaml_is_null(const char* p, size_t n) {
                : CF_FALSE;
 }
 
+/* .inf or .nan, signed or not, in the forms YAML 1.2 lists: 0 for neither,
+   1 for an infinity, 2 for NaN, which has no sign. */
+static int yaml_nonfinite(const char* p, size_t n) {
+    static const char* const odd[] = {".inf", ".Inf", ".INF", ".nan", ".NaN", ".NAN"};
+    size_t                   k     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    int                      i;
+
+    if (n - k != 4u) {
+        return 0;
+    }
+    for (i = 0; i < 6; ++i) {
+        if (memcmp(p + k, odd[i], 4) == 0 && (k == 0 || i < 3)) {
+            return (i < 3) ? 1 : 2;
+        }
+    }
+    return 0;
+}
+
+/* Whether a plain scalar is a number past the range: digits the core
+   schema reads as an integer that 64 bits do not hold, or a real past the
+   largest double. */
+static cf_bool yaml_past_range(const char* p, size_t n) {
+    size_t i     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    size_t first = i;
+    cf_i64 v     = 0;
+
+    if (i < n && p[i] == '0' && i + 1 < n && cf_is_digit((unsigned char)p[i + 1])) {
+        return CF_FALSE; /* 007: text, as a number that fits is */
+    }
+    while (i < n && cf_is_digit((unsigned char)p[i])) {
+        ++i;
+    }
+    if (i == n) {
+        return (i > first && !cf_text_to_i64(p, n, &v, NULL)) ? CF_TRUE : CF_FALSE;
+    }
+#if CF_WITH_REAL
+    {
+        double   d     = 0.0;
+        unsigned flags = 0u;
+        return (!cf_text_to_f64_flags(p, n, &d, NULL, &flags) &&
+                (flags & CF_F64_OVERFLOW) != 0u)
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
+#else
+    return CF_FALSE;
+#endif
+}
+
+/* An integer as the core schema writes it: digits, after a sign or none. */
+static cf_bool yaml_is_digits(const char* p, size_t n) {
+    size_t       i     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    const size_t first = i;
+
+    while (i < n && cf_is_digit((unsigned char)p[i])) {
+        ++i;
+    }
+    return (i == n && i > first) ? CF_TRUE : CF_FALSE;
+}
+
 /* A scalar tagged with a core type is that type, as YAML 1.2's core
    schema spells it; a value that is not one is refused, by name. */
-static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
-                           cf_bool* plain) {
+static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool* plain,
+                           cf_bool* number) {
     const char* t = e->tag + sizeof YAML_CORE - 1;
     *plain        = CF_FALSE;
     if (strcmp(t, "str") == 0) {
@@ -503,30 +566,45 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
             cf_value_int(v, i);
             return CF_TRUE;
         }
+        if ((s->numbers & CF_NUMBERS_TEXT) != 0u && yaml_is_digits(e->text, e->n) &&
+            yaml_past_range(e->text, e->n)) {
+            cf_value_text(v, e->text, e->n);
+            *number = CF_TRUE;
+            return CF_TRUE;
+        }
     }
     if (strcmp(t, "float") == 0) {
 #if CF_WITH_REAL
-        double d;
-        if (cf_text_to_f64(e->text, e->n, &d, NULL)) {
+        double   d;
+        unsigned flags = 0u;
+        cf_bool  ok    = cf_text_to_f64_flags(e->text, e->n, &d, NULL, &flags);
+        int      odd;
+        if ((flags & CF_F64_UNDERFLOW) != 0u &&
+            (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
+            return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_NUMBER_RANGE,
+                                 CFI_UNDERFLOW_TEXT);
+        }
+        if (ok) {
             cf_value_real(v, d);
+            return CF_TRUE;
+        }
+        if ((flags & CF_F64_OVERFLOW) != 0u && (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+            cf_value_text(v, e->text, e->n);
+            *number = CF_TRUE;
+            return CF_TRUE;
+        }
+        odd = yaml_nonfinite(e->text, e->n);
+        if (odd != 0 && (s->numbers & CF_NUMBERS_NONFINITE) != 0u) {
+            cf_value_real(v, cfi_f64_nonfinite(odd == 2, e->text[0] == '-'));
             return CF_TRUE;
         }
 #endif
         /* .inf and .nan: the library keeps reals finite, so the text, for
            a definition to refuse or keep (as TOML's inf is, D-62). */
-        {
-            static const char* const odd[] = {".inf", ".Inf", ".INF",
-                                              ".nan", ".NaN", ".NAN"};
-            size_t k = (e->n > 0 && (e->text[0] == '+' || e->text[0] == '-')) ? 1u : 0u;
-            int    i;
-            for (i = 0; i < 6; ++i) {
-                if (e->n - k == 4 && memcmp(e->text + k, odd[i], 4) == 0 &&
-                    (k == 0 || i < 3)) {
-                    cf_value_text(v, e->text, e->n);
-                    *plain = CF_TRUE;
-                    return CF_TRUE;
-                }
-            }
+        if (yaml_nonfinite(e->text, e->n) != 0) {
+            cf_value_text(v, e->text, e->n);
+            *plain = CF_TRUE;
+            return CF_TRUE;
         }
     }
     {
@@ -537,7 +615,8 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
 }
 
 static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
-    cf_bool     plain = e->plain;
+    cf_bool     plain  = e->plain;
+    cf_bool     number = CF_FALSE;
     yaml_level* l;
     const char* name;
     size_t      nlen;
@@ -587,12 +666,26 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
         return CF_FALSE;
     }
     if (e->tag != NULL && strcmp(e->tag, "!") != 0) {
-        if (!yaml_tagged(s, e, &v, &plain)) {
+        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
+        if (!yaml_tagged(s, e, &v, &plain, &number)) {
             return CF_FALSE;
         }
+        number = (number || v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL) ? CF_TRUE
+                                                                             : CF_FALSE;
     } else if (plain && e->tag == NULL && yaml_is_null(e->text, e->n)) {
         cf_value_null(&v);
         plain = CF_FALSE;
+#if CF_WITH_REAL
+    } else if (plain && e->tag == NULL && (s->numbers & CF_NUMBERS_NONFINITE) != 0u &&
+               yaml_nonfinite(e->text, e->n) != 0) {
+        cf_value_real(&v, cfi_f64_nonfinite(yaml_nonfinite(e->text, e->n) == 2,
+                                            e->text[0] == '-'));
+        number = CF_TRUE;
+#endif
+    } else if (plain && e->tag == NULL && (s->numbers & CF_NUMBERS_TEXT) != 0u &&
+               yaml_past_range(e->text, e->n)) {
+        cf_value_text(&v, e->text, e->n);
+        number = CF_TRUE;
     } else {
         /* "!" is the non-specific tag of a quoted scalar: text, typed. */
         cf_value_text(&v, e->text, e->n);
@@ -603,6 +696,15 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
     at.file = s->file;
     at.line = e->line;
     at.col  = e->col;
+    if (number) {
+        /* A tagged number, or a plain one the program asked for (D-241):
+           its literal goes with the value. */
+        if (!cf_sink_number(s->out, name, nlen, &v, e->text, e->n, &at)) {
+            return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_KEY,
+                                 "not a valid key");
+        }
+        return CF_TRUE;
+    }
     if (!s->out->scalar(s->out->ctx, name, nlen, &v, plain, &at)) {
         return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_KEY,
                              "not a valid key");
@@ -765,14 +867,15 @@ static cf_bool yaml_stream_end(yaml_scan* s, unsigned line, unsigned col) {
 static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* out,
                            cf_error* err) {
     memset(s, 0, sizeof *s);
-    s->seed   = (cf_u32)cf_text_seed(s);
-    s->file   = (in->name != NULL) ? in->name : "<yaml>";
-    s->out    = out;
-    s->err    = err;
-    s->depth  = -1;
-    s->key    = s->key_inl;
-    s->kcap   = sizeof s->key_inl;
-    s->klimit = cf_sink_key_limit(out);
+    s->seed    = (cf_u32)cf_text_seed(s);
+    s->file    = (in->name != NULL) ? in->name : "<yaml>";
+    s->out     = out;
+    s->err     = err;
+    s->depth   = -1;
+    s->key     = s->key_inl;
+    s->kcap    = sizeof s->key_inl;
+    s->klimit  = cf_sink_key_limit(out);
+    s->numbers = cfi_sink_numbers(out);
     /* Saturated rather than wrapped, for a document near SIZE_MAX. */
     s->max_bytes =
         (in->n > ((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR)
@@ -1369,283 +1472,13 @@ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 
 #if CF_WITH_EMIT
 
-typedef struct yaml_enc {
-    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
-    cf_sink*        out;
-    int             depth; /* containers open, the top-level one included */
-    unsigned char   is_seq[CF_MAX_DEPTH + 1];
-    unsigned char   empty[CF_MAX_DEPTH + 1]; /* opened, nothing in it yet */
-} yaml_enc;
-
-/* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
-typedef char yaml_enc_fits[(sizeof(yaml_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
-
-/* What a double-quoted YAML scalar escapes, as data (D-102): the quote and
-   the backslash, a line feed and a tab as letters, the C0 controls, DEL and
-   the C1 controls as backslash, x and two digits, and U+FFFE and U+FFFF as
-   backslash, u and four. */
-static const cf_text_escaper yaml_escaper = {"\"\""
-                                             "\\\\"
-                                             "\nn"
-                                             "\tt",
-                                             0x20u, 0x7Fu, 0x9Fu,
-                                             CF_ESCAPER_X | CF_ESCAPER_NONCHARS};
-
-/* One double-quoted scalar. Escaped is what a reader would not give
-   back as written: the C0 controls, DEL, and the C1 controls, which
-   libyaml refuses outright - but for U+0085, which it takes for a line
-   break and folds into a space - and U+FFFE and U+FFFF, which it refuses
-   as well; and U+FEFF, a byte order mark, which YAML allows only before a
-   document and the reader refuses inside one (YAML 1.2.2 5.2). False for a string that
-   is not UTF-8, with the scalar left unfinished. */
-static cf_bool yaml_quote(cf_sink* out, const char* p, size_t n) {
-    size_t i = 0;
-
-    cf_sink_putc(out, '"');
-    while (i < n) {
-        cf_u32 cp;
-        char   esc[8];
-        size_t len = cf_text_utf8_decode(p + i, p + n, &cp);
-        size_t elen;
-
-        if (len == 0) {
-            return CF_FALSE;
-        }
-        elen = cf_text_escape(&yaml_escaper, cp, esc);
-        if (cp == 0xFEFFu) {
-            cf_sink_write(out, "\\uFEFF", 6);
-        } else if (elen == 0) {
-            cf_sink_write(out, p + i, len);
-        } else {
-            cf_sink_write(out, esc, elen);
-        }
-        i += len;
-    }
-    cf_sink_putc(out, '"');
-    return CF_TRUE;
-}
-
-/* Words a YAML reader of either version takes for something other than
-   a string, as a key or as a value. */
-static cf_bool yaml_reserved(const char* p, size_t n) {
-    static const char* const words[] = {"y",    "n",     "yes",  "no", "on", "off",
-                                        "true", "false", "null", "~",  NULL};
-    size_t                   i;
-
-    for (i = 0; words[i] != NULL; ++i) {
-        if (cf_cmp_ascii_ci(p, n, words[i], strlen(words[i])) == 0) {
-            return CF_TRUE;
-        }
-    }
-    return CF_FALSE;
-}
-
-static void yaml_key(cf_sink* out, const char* p, size_t n) {
-    size_t  i;
-    cf_bool bare = (n > 0 && !yaml_reserved(p, n) && cf_is_alpha((unsigned char)p[0]))
-                       ? CF_TRUE
-                       : CF_FALSE;
-
-    for (i = 0; bare && i < n; ++i) {
-        unsigned char c = (unsigned char)p[i];
-        if (!cf_is_alnum(c) && c != '_' && c != '-') {
-            bare = CF_FALSE;
-        }
-    }
-    if (bare) {
-        cf_sink_write(out, p, n);
-    } else {
-        (void)yaml_quote(out, p, n); /* a key is ASCII, and ASCII is UTF-8 */
-    }
-}
-
-static cf_bool yaml_compact(const yaml_enc* e) {
-    return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
-}
-
-/* Compact (D-243): the document is one flow collection on one line. The
-   document's own bracket is written before its first member, so that an
-   empty document stays nothing at all. A member: a comma unless it is
-   the first, then its key and ": " in a mapping. */
-static void yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
-    if (e->depth == 1 && e->empty[1]) {
-        cf_sink_putc(e->out, e->is_seq[1] ? '[' : '{');
-    } else if (!e->empty[e->depth]) {
-        cf_sink_putc(e->out, ',');
-    }
-    e->empty[e->depth] = 0;
-    if (!e->is_seq[e->depth]) {
-        yaml_key(e->out, name, n);
-        cf_sink_puts(e->out, ": ");
-    }
-}
-
-/* Where a member starts: its indentation, its name or its dash. A
-   container that had nothing in it yet is given its line break first,
-   since until now it might have been written as {} or []. */
-static void yaml_lead(yaml_enc* e, const char* name, size_t n) {
-    int i;
-
-    if (yaml_compact(e)) {
-        yaml_lead_flow(e, name, n);
-        return;
-    }
-    if (e->depth > 1 && e->empty[e->depth]) {
-        cf_sink_putc(e->out, '\n');
-    }
-    e->empty[e->depth] = 0;
-    for (i = 1; i < e->depth; ++i) {
-        cf_sink_puts(e->out, "  ");
-    }
-    if (e->is_seq[e->depth]) {
-        cf_sink_putc(e->out, '-');
-    } else {
-        yaml_key(e->out, name, n);
-        cf_sink_putc(e->out, ':');
-    }
-}
-
-static cf_bool yaml_enc_open(yaml_enc* e, const char* name, size_t n, cf_bool seq) {
-    if (e->depth >= CF_MAX_DEPTH) {
-        return CF_FALSE;
-    }
-    if (e->depth > 0) {
-        yaml_lead(e, name, n);
-        if (yaml_compact(e)) {
-            cf_sink_putc(e->out, seq ? '[' : '{');
-        }
-    }
-    ++e->depth;
-    e->is_seq[e->depth] = (unsigned char)(seq ? 1 : 0);
-    e->empty[e->depth]  = 1;
-    return CF_TRUE;
-}
-
-static cf_bool yaml_enc_table(void* ctx, const char* name, size_t n) {
-    return yaml_enc_open((yaml_enc*)ctx, name, n, CF_FALSE);
-}
-
-static cf_bool yaml_enc_array(void* ctx, const char* name, size_t n) {
-    return yaml_enc_open((yaml_enc*)ctx, name, n, CF_TRUE);
-}
-
-/* Only in block-style writeback. A plain token is not equivalent to
-   quoting it, and a token parsed in another context may not be safe
-   in block style. Refuse values we cannot preserve there. */
-static cf_bool yaml_write_plain(cf_sink* out, const char* p, size_t n) {
-    size_t i;
-
-    if (n == 0 || p[0] == ' ' || p[n - 1] == ' ' ||
-        strchr("[]{}#,&*!|>'\"%@`", p[0]) != NULL ||
-        ((p[0] == '-' || p[0] == '?' || p[0] == ':') && (n == 1 || p[1] == ' '))) {
-        return CF_FALSE;
-    }
-    for (i = 0; i < n; ++i) {
-        unsigned char c = (unsigned char)p[i];
-        if (c < 0x20 || c == 0x7F || (c == ':' && (i + 1 == n || p[i + 1] == ' ')) ||
-            (c == '#' && i != 0 && p[i - 1] == ' ') ||
-            (c == 0xC2 && i + 1 < n && (unsigned char)p[i + 1] == 0x85) ||
-            (c == 0xE2 && n - i > 2 && (unsigned char)p[i + 1] == 0x80 &&
-             ((unsigned char)p[i + 2] == 0xA8 || (unsigned char)p[i + 2] == 0xA9))) {
-            return CF_FALSE;
-        }
-    }
-    cf_sink_write(out, p, n);
-    return CF_TRUE;
-}
-
-static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                               cf_bool textual, const cf_loc* at) {
-    yaml_enc*     e = (yaml_enc*)ctx;
-    char          tmp[CF_VALUE_TEXT_MAX];
-    size_t        len;
-    const cf_bool writeback = (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0;
-
-    (void)at;
-    yaml_lead(e, name, n);
-    if (!yaml_compact(e)) {
-        cf_sink_putc(e->out, ' ');
-    }
-    switch (v->type) {
-    case CF_TYPE_NULL:
-        cf_sink_puts(e->out, "null");
-        break;
-    case CF_TYPE_BOOL:
-        if (writeback) {
-            cf_sink_puts(e->out, "!!bool ");
-        }
-        cf_sink_puts(e->out, v->u.b ? "true" : "false");
-        break;
-    case CF_TYPE_INT:
-    case CF_TYPE_REAL:
-        if (writeback) {
-            cf_sink_puts(e->out, v->type == CF_TYPE_INT ? "!!int " : "!!float ");
-        }
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(e->out, tmp, len);
-        break;
-    case CF_TYPE_TEXT:
-        if (writeback && textual) {
-            if (yaml_compact(e) || !yaml_write_plain(e->out, v->u.t.p, v->u.t.n)) {
-                return CF_FALSE;
-            }
-        } else if (!yaml_quote(e->out, v->u.t.p, v->u.t.n)) {
-            return CF_FALSE;
-        }
-        break;
-    }
-    if (!yaml_compact(e)) {
-        cf_sink_putc(e->out, '\n');
-    }
-    return CF_TRUE;
-}
-
-static cf_bool yaml_enc_end(void* ctx) {
-    yaml_enc* e = (yaml_enc*)ctx;
-
-    if (e->depth <= 0) {
-        return CF_FALSE;
-    }
-    if (yaml_compact(e)) {
-        if (e->depth > 1 || !e->empty[1]) {
-            cf_sink_putc(e->out, e->is_seq[e->depth] ? ']' : '}');
-        }
-        --e->depth; /* no line feed after the root, as JSON's (D-242) */
-        return CF_TRUE;
-    }
-    if (e->depth > 1 && e->empty[e->depth]) {
-        cf_sink_puts(e->out, e->is_seq[e->depth] ? " []\n" : " {}\n");
-    }
-    /* An empty document is nothing at all, which the reader takes as an
-       empty configuration: its own `{}` it refused as a single value. */
-    --e->depth;
-    return CF_TRUE;
-}
-
-static cf_bool yaml_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
-    yaml_enc* e = (yaml_enc*)state;
-
-    if (e == NULL || sink == NULL) {
-        return CF_FALSE;
-    }
-    memset(e, 0, sizeof *e);
-    e->out            = out;
-    sink->size        = offsetof(cf_doc_sink, reserve_text);
-    sink->begin_table = yaml_enc_table;
-    sink->begin_array = yaml_enc_array;
-    sink->scalar      = yaml_enc_scalar;
-    sink->end         = yaml_enc_end;
-    sink->ctx         = e;
-    return CF_TRUE;
-}
-
 const cf_codec cf_codec_yaml = {sizeof(cf_codec),
                                 "yaml",
                                 ".yaml;.yml",
                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_ARRAYS |
                                     CF_CODEC_COMPACT,
                                 yaml_decode,
-                                yaml_encoder,
+                                cfi_yaml_encoder,
                                 sizeof(yaml_enc),
                                 NULL,
                                 NULL,

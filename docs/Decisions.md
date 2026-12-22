@@ -179,6 +179,7 @@ gets reopened every six months.
 | [D-127](decisions/D-127.md) | A file is replaced whole or not at all | — | Built: F-1a. Held to: `test_writefile` fails each step. |
 | [D-128](decisions/D-128.md) | An override file is a file source that cf_write commits to | — | **Decided** (D-225); built in F-2a. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
+| [D-135](decisions/D-135.md) | Other parsers' weaknesses are rows, each with a test (K-2) | — | Built: K-2b. |
 | [D-137](decisions/D-137.md) | What a difference between two readers means (K-4a) | — | **Decided** |
 | [D-138](decisions/D-138.md) | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
@@ -197,6 +198,7 @@ gets reopened every six months.
 | [D-179](decisions/D-179.md) | A DOM is a read-only node tree built from the events | — | Built: M-14. |
 | [D-181](decisions/D-181.md) | In-situ reading gives the buffer up | — | Built: M-16. |
 | [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
+| [D-185](decisions/D-185.md) | The program's own digest is a streaming triple with a name | — | Built: M-33. |
 | [D-186](decisions/D-186.md) | A write checks that the file is still what it was read from | — | Built: Y-2 (the check; `overrides_write` uses it in F-2a). |
 | [D-187](decisions/D-187.md) | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`). |
 | [D-189](decisions/D-189.md) | Windows readers that share delete access: measured, a rename over one still fails | — | **Decided** |
@@ -208,6 +210,12 @@ gets reopened every six months.
 | [D-195](decisions/D-195.md) | A shared image is a sealed read-only object handed over by the program | — | Built: Y-13-m. |
 | [D-196](decisions/D-196.md) | Compression is a component with two interfaces, bounded once | — | Built: Y-15a. |
 | [D-197](decisions/D-197.md) | The bound of an unpacking: four options and one formula | — | Built: Y-15a. |
+| [D-205](decisions/D-205.md) | The compiler is `gen build`, and it is deterministic | — | Built: Y-24. |
+| [D-206](decisions/D-206.md) | The compiler proves what the contract can be met with | — | Built: Y-25. |
+| [D-207](decisions/D-207.md) | An image keeps only what was configured, unless asked | — | Built: Y-26. |
+| [D-210](decisions/D-210.md) | The manifest is a JSON file beside the artifact | — | Built: Y-29. |
+| [D-212](decisions/D-212.md) | A build file is a configuration read with the tool's own contract | — | Built: Y-32-m. |
+| [D-213](decisions/D-213.md) | The manifest may live in the image | — | Built: Y-33. |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
 | [D-216](decisions/D-216.md) | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |
@@ -223,6 +231,7 @@ gets reopened every six months.
 | [D-236](decisions/D-236.md) | The CERT C matrix is generated, and says what no tool sees | — | Built: L-28. |
 | [D-237](decisions/D-237.md) | Out of memory returns `CF_E_MEMORY` on every path, proved by an exhaustive allocation sweep | — | Built: K-9b. |
 | [D-240](decisions/D-240.md) | A file includes another in its own syntax: `$include` and `$import`, off by default, under a root and a depth, through a loader that plugs in | — | Built: Y-42. |
+| [D-241](decisions/D-241.md) | A number's text is kept on request; defaults unchanged | — | Built: K-10a. |
 | [D-242](decisions/D-242.md) | An encoder writes compact text when its caller asks | — | Built: P-11b. |
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
 | [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
@@ -233,6 +242,7 @@ gets reopened every six months.
 | [D-249](decisions/D-249.md) | A candidate records the source that gave it, apart from its rank | — | Built: no card (#222's report finding). |
 | [D-250](decisions/D-250.md) | P-3's scans live in `lib/text/` and use the program's table | P-3 | Decided: card P-3; not built. |
 | [D-252](decisions/D-252.md) | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | — | Built: no card (the version that opens 2.2.0). |
+| [D-253](decisions/D-253.md) | The CWE table is a page of rows a gate reads | — | Built: L-29. |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

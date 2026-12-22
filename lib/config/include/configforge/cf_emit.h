@@ -90,12 +90,12 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c,
 
 #if CF_INTERNAL_API
 /* cf_emit over a key space of one's own: every key it selects (CF_EMIT_ALL),
-   no definitions, and the `ndrop` keys of `drop` left out, through `codec`.
-   What an overrides file writes (F-2a): the file's document with the change
-   applied. The texts are written as the key space holds them, a document's
-   own: a reference is kept and nothing is doubled, so a caller adding a
-   value of its own writes each "${" in it as "$${" first. The same refusals
-   as cf_emit, `codec`'s name in them.
+   no definitions, and the `ndrop` keys of `drop`, which are in strcmp order,
+   left out, through `codec`. What an overrides file writes (F-2a): the
+   file's document with the change applied. The texts are written as the key
+   space holds them, a document's own: a reference is kept and nothing is
+   doubled, so a caller adding a value of its own writes each "${" in it as
+   "$${" first. The same refusals as cf_emit, `codec`'s name in them.
    Guarantee: strong, as cf_emit's. */
 CF_API size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
                                 const char* const* drop, size_t ndrop, char* buf,

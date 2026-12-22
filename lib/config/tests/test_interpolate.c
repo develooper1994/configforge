@@ -429,6 +429,45 @@ static void test_reference_to_nothing(void) {
     cf_config_free(c);
 }
 
+/* A value refused for its references stays refused in a configuration
+   derived from this one, which reads it again as it was written. */
+static void test_refused_stays_refused(void) {
+    static const cf_pair file[] = {{"motd", "cost ${ x"}, {"word", "a$${b}"}};
+    static const cf_pair more[] = {{"other", "1"}};
+    cf_error             err    = CF_ERROR_INIT;
+    cf_builder*          b      = cf_build(NULL);
+    cf_config*           c;
+    cf_config*           d;
+    cf_config*           e;
+    cf_def               def;
+    static char          buf[2048];
+
+    cf_builder_memory(b, "file", CF_RANK_USER_FILE, file, 2);
+    cf_def_init(&def, CF_TYPE_TEXT, "motd");
+    def.on_invalid  = CF_INVALID_FALLBACK;
+    def.has_default = CF_TRUE;
+    cf_value_text(&def.default_value, "plain", 5);
+    cf_builder_define(b, &def);
+    c = cf_builder_create(b, &err);
+    check(c != NULL && strcmp(cf_get_text(c, "motd", "?"), "plain") == 0,
+          "a value with a malformed reference falls back");
+    d = (c != NULL) ? cf_derive(c, "set", more, 1, &err) : NULL;
+    e = (d != NULL) ? cf_derive(d, "set", more, 1, &err) : NULL;
+    check(e != NULL, "derives twice");
+    if (e != NULL) {
+        check(strcmp(cf_get_text(d, "motd", "?"), "plain") == 0 &&
+                  strcmp(cf_get_text(e, "motd", "?"), "plain") == 0,
+              "and is still refused when derived");
+        cf_explain(e, "motd", buf, sizeof buf);
+        has(buf, "rejected: '${ x' refers to no key", "with the same reason");
+        check(strcmp(cf_get_text(e, "word", "?"), "a${b}") == 0,
+              "an escape read once is not read again");
+    }
+    cf_config_free(e);
+    cf_config_free(d);
+    cf_config_free(c);
+}
+
 int main(void) {
     test_basic();
     test_precedence_first();
@@ -445,5 +484,6 @@ int main(void) {
     printf("skipped: this build limits nesting to %d levels\n", CF_MAX_DEPTH);
 #endif
     test_reference_to_nothing();
+    test_refused_stays_refused();
     return cf_test_done();
 }

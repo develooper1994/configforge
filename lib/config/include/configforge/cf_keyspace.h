@@ -132,6 +132,10 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
    references in it are replaced. */
 #define CF_CAND_EXPR 1024u
 
+/* A number past 64 bits or a double, kept as text by
+   CF_OVERFLOW_TEXT: the value is its literal. */
+#define CF_CAND_NUMBER_TEXT 2048u
+
 #if CF_INTERNAL_API
 /* Writeback-only provenance on a synthesized array count. */
 #define CFI_CAND_ARRAY_COUNT 2048u
@@ -150,10 +154,11 @@ typedef struct cf_candidate {
        CF_CAND_EXPR, the bound of the source that wrote it. */
     size_t expr_max_ops;
     /* Appended too: 1 + the index, in its configuration's sources, of the
-       source whose load added it; 0 when no load did (a default, a
-       derived configuration's inherited value, a synthesized count).
-       Two sources may share a rank, so this, not `source`, says which one
-       it was; 0 falls back to the first source of that rank. */
+       source whose load added it; a derived configuration's inherited value
+       keeps the source that first gave it. 0 when no load did (a key space
+       filled by hand, a synthesized count). Two sources may share a rank,
+       so this, not `source`, says which one it was; 0 falls back to the
+       first source of that rank. */
     int origin;
 } cf_candidate;
 
@@ -172,7 +177,8 @@ typedef enum cf_refusal {
     CF_REFUSAL_TOO_SHORT, /* text under its declared minimum length   */
     CF_REFUSAL_TOO_LONG,  /* text over its declared maximum length    */
     CF_REFUSAL_REFERENCE, /* a ${...} that is not a well-formed key   */
-    CF_REFUSAL_NO_VALUE   /* a reference to a key that has no value   */
+    CF_REFUSAL_NO_VALUE,  /* a reference to a key that has no value   */
+    CF_REFUSAL_NUMBER     /* a number the declared type cannot hold   */
 } cf_refusal;
 
 /* The kind's short name ("range"), as the report writes it, and the fixed
@@ -255,9 +261,20 @@ typedef struct cf_keyspace {
        each candidate added records as its origin. Set by the
        configuration around each source's load. */
     int loading;
+
+    /* Each candidate's number literal, by insertion order, as many as
+       there is room for candidates (D-241): NULL, and no byte spent,
+       unless the builder kept the texts (cfi_ks_keep_numbers). */
+    struct cf_number_lit* number_text;
+
+    /* CF_NUMBERS_* of cf_serialize.h, from the builder's options: what the
+       flattener's sink asks of a reader, and what a text converted here is
+       held to (D-241). */
+    unsigned numbers;
 } cf_keyspace;
 
-/* Internal append plan: source-local bounds and final offsets.
+/* Internal append plan: source-local bounds and final offsets, a part a
+   source, named by its rank and origin together.
    A negative length means the source's count was refused; included is
    false below a resolved snapshot's boundary. */
 typedef struct cf_list_part {
@@ -267,6 +284,7 @@ typedef struct cf_list_part {
     cf_bool  included;
     int      priority;
     unsigned flags;
+    int      origin; /* the source's, as its candidates carry it */
 } cf_list_part;
 
 #if CF_INTERNAL_API
@@ -321,6 +339,10 @@ cf_bool cfi_ks_add_pinned(cf_keyspace* ks, const char* key, size_t keylen, int s
    Candidates already held are counted: `more` is what is still to come. */
 void cfi_ks_expect(cf_keyspace* ks, size_t more);
 
+/* Internal to derive: each candidate's origin `o` (1 to `n`) becomes
+   map[o - 1]. */
+void cfi_ks_map_origins(cf_keyspace* ks, const int* map, size_t n);
+
 /* Internal to the ordered TOML read: source offsets are temporary. */
 void    cfi_ks_mark_order(cf_keyspace* ks, size_t first, size_t offset);
 cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool commit);
@@ -339,6 +361,21 @@ size_t          cfi_ks_key_limit(const cf_keyspace* ks);
 void            cfi_ks_limits(cf_keyspace* ks, size_t key_limit, size_t text_limit);
 const cf_error* cfi_ks_refusal(const cf_keyspace* ks);
 void            cfi_ks_expect_lines(cf_keyspace* ks, const char* text, size_t n);
+
+/* Internal (D-241): keep the numbers' literals from now on; CF_FALSE when
+   the arena has no room. A number with its literal, recorded as
+   cf_ks_add_authored records it, the literal kept when the space keeps
+   them. A candidate's literal and whether a typed reader gave it (else it
+   is the text a textual source wrote); NULL for none. Setting one copies
+   `text` into the arena. */
+cf_bool cfi_ks_keep_numbers(cf_keyspace* ks);
+cf_bool cfi_ks_add_number(cf_keyspace* ks, const char* key, size_t keylen, int source,
+                          const cf_value* value, const char* text, size_t len,
+                          const char* at);
+const char* cfi_ks_number_text(const cf_keyspace* ks, const cf_candidate* c,
+                               cf_bool* typed);
+cf_bool cfi_ks_set_number_text(cf_keyspace* ks, const cf_candidate* c, const char* text,
+                               size_t len);
 
 /* Record a definition's default (CF_CAND_DEFAULT).
    Guarantee: basic. As cf_ks_add. */
@@ -380,7 +417,8 @@ CF_NODISCARD CF_API cf_bool cf_ks_rename_with(cf_keyspace* ks, const char* from,
 
 /* Record a copy of another key space's candidate, at its rank, with what
    it was - textual, a default, the template it was made from - and not
-   what it was waiting for: it is not read for references again.
+   what it was waiting for: it is not read for references again, unless it
+   was refused for them, and then it is refused again.
    Guarantee: strong. The candidate is added with its `written` text or not at all;
    false leaves the key space as it was. */
 CF_NODISCARD CF_API cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key,
@@ -499,6 +537,12 @@ CF_NODISCARD CF_API cf_bool cf_ks_is_sorted(const cf_keyspace* ks);
    requirement made checkable. */
 #if CF_INTERNAL_API
 CF_API cf_u64 cf_ks_digest(const cf_keyspace* ks);
+/* The same without the keys whose value has the rank `rank`: with the
+   defaults' rank, what an image written with CF_IMAGE_CONFIGURED holds. */
+cf_u64 cfi_ks_digest_except(const cf_keyspace* ks, int rank);
+/* The digest `h` with one more key and its value, in the keys' order; it
+   starts as the digest of a NULL key space. */
+cf_u64 cfi_ks_digest_add(cf_u64 h, const char* key, size_t keylen, const cf_value* v);
 #endif /* CF_INTERNAL_API */
 
 /* FNV-1a over one value's canonical text: what a value-blind report

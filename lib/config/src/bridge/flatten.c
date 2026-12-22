@@ -20,6 +20,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_encoding.h"
 #include "configforge/cf_keyspace.h"
+#include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
@@ -360,6 +361,9 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
     if (textual) {
         ok = cf_ks_add_text(f->ks, f->path, f->plen, f->rank, v->u.t.p, v->u.t.n,
                             at_text);
+    } else if (f->lit != NULL) { /* fl_number's, for this call only (D-241) */
+        ok = cfi_ks_add_number(f->ks, f->path, f->plen, f->rank, v, f->lit, f->litlen,
+                               at_text);
     } else {
         /* Typed, and still written by somebody: a JSON string can
            carry ${ as easily as an environment variable can. */
@@ -375,6 +379,19 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
 static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                          cf_bool textual, const cf_loc* at) {
     return fl_scalar_with((cf_flatten*)ctx, name, n, v, textual, at, CF_FALSE);
+}
+
+static cf_bool fl_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                         const char* text, size_t len, const cf_loc* at) {
+    cf_flatten* f = (cf_flatten*)ctx;
+    cf_bool     ok;
+
+    f->lit    = text;
+    f->litlen = len;
+    ok        = fl_scalar(ctx, name, n, v, CF_FALSE, at);
+    f->lit    = NULL;
+    f->litlen = 0;
+    return ok;
 }
 
 static cf_bool fl_close(void* ctx, cf_bool writeback) {
@@ -477,6 +494,8 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->sink.reserve_text = fl_reserve_text;
     f->sink.reserve_work = fl_reserve_work;
     f->sink.key_limit    = ks->key_limit;
+    f->sink.number       = fl_number;
+    f->sink.numbers      = ks->numbers;
     return CF_TRUE;
 }
 
@@ -624,6 +643,17 @@ static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_valu
     return ok;
 }
 
+static cf_bool order_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                            const char* text, size_t len, const cf_loc* at) {
+    cfi_toml_observer* o     = (cfi_toml_observer*)ctx;
+    const size_t       begin = o->ks->ncand;
+
+    if (cf_sink_number(o->next, name, n, v, text, len, at) == CF_FALSE) {
+        return CF_FALSE;
+    }
+    return order_record(o, begin, o->offset);
+}
+
 static cf_bool order_end(void* ctx) {
     cfi_toml_observer* o      = (cfi_toml_observer*)ctx;
     size_t             begin  = o->ks->ncand;
@@ -701,6 +731,7 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
         proxy.begin_table  = order_table;
         proxy.begin_array  = order_array;
         proxy.scalar       = order_scalar;
+        proxy.number       = order_number;
         proxy.end          = order_end;
         proxy.reserve_text = order_text;
         proxy.reserve_work = order_work;
@@ -924,6 +955,20 @@ static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
            fl_scalar_with(o->flat, name, n, v, textual, at, o->yaml_writeback);
 }
 
+static cf_bool fl_override_number(void* ctx, const char* name, size_t n,
+                                  const cf_value* v, const char* text, size_t len,
+                                  const cf_loc* at) {
+    cf_flatten* f = ((fl_override*)ctx)->flat;
+    cf_bool     ok;
+
+    f->lit    = text;
+    f->litlen = len;
+    ok        = fl_override_scalar(ctx, name, n, v, CF_FALSE, at);
+    f->lit    = NULL;
+    f->litlen = 0;
+    return ok;
+}
+
 static char* fl_override_text(void* ctx, size_t n) {
     return fl_reserve_text(((fl_override*)ctx)->flat, n);
 }
@@ -1010,6 +1055,7 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
     sink.begin_table  = fl_override_table;
     sink.begin_array  = fl_override_array;
     sink.scalar       = fl_override_scalar;
+    sink.number       = fl_override_number;
     sink.end          = fl_override_end;
     sink.reserve_text = fl_override_text;
     sink.reserve_work = fl_override_work;
@@ -1259,6 +1305,9 @@ static cf_bool emit_is_array(const cf_keyspace* ks, size_t lo, size_t hi, size_t
 }
 
 static cf_bool emit_textual(const emit_ctx* f, const cf_candidate* c) {
+    if ((c->flags & CF_CAND_NUMBER_TEXT) != 0) {
+        return CFI_TEXTUAL_NUMBER;
+    }
     return (f != NULL && f->writeback && (c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE
                                                                             : CF_FALSE;
 }
@@ -1314,6 +1363,28 @@ static cf_bool fl_key_fail(const cf_keyspace* ks, cf_error* err, cf_code code,
     return cf_error_set_long(err, code, key, NULL,
                              (ks->key_limit == (size_t)-1) ? 0u : ks->key_limit, fmt,
                              arg);
+}
+
+/* A value the writer did not take: by name when it is a number the format
+   has no form for (D-241). */
+static cf_bool emit_refused(const cf_keyspace* ks, cf_error* err, const cf_entry* e) {
+    const cf_candidate* c = e->selected;
+
+    if ((c->flags & CF_CAND_NUMBER_TEXT) != 0) {
+        return fl_key_fail(ks, err, CF_E_CONVERT, e->key,
+                           "'%s' is a number beyond 64 bits or a double, which this "
+                           "format cannot write",
+                           e->key);
+    }
+#if CF_WITH_REAL
+    if (c->value.type == CF_TYPE_REAL &&
+        ((cf_f64_bits(c->value.u.r) >> 52) & 0x7FFu) == 0x7FFu) {
+        return fl_key_fail(ks, err, CF_E_CONVERT, e->key,
+                           "'%s' is an infinity or NaN, which this format cannot write",
+                           e->key);
+    }
+#endif
+    return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
 }
 
 static cf_bool too_deep(cf_error* err) {
@@ -1393,7 +1464,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
         }
         if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value,
                          emit_textual(f, e->selected), NULL)) {
-            return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
+            return emit_refused(ks, err, e);
         }
     }
 
@@ -1488,8 +1559,7 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                 if (e->selected != NULL &&
                     !out->scalar(out->ctx, NULL, 0, &e->selected->value,
                                  emit_textual(f, e->selected), NULL)) {
-                    return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                                        "sink refused '%s'", e->key);
+                    return emit_refused(ks, err, e);
                 }
                 ++i;
                 continue;

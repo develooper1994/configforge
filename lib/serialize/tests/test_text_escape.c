@@ -930,7 +930,40 @@ static void test_files(void) {
     cf_arena_free(ar);
 }
 
+/* U+2028 and U+2029 are line breaks to a YAML 1.1 reader, as libyaml and
+   PyYAML are: the writer escapes them, in a name as in a value (#335). */
+static void test_yaml_breaks(void) {
+    static const char name[]  = "a\xE2\x80\xA8"
+                                "b";
+    static const char value[] = "x  \xE2\x80\xA8  y\xE2\x80\xA9";
+    const cf_codec*   yaml    = cf_codec_by_name("yaml");
+    cf_doc_sink       enc;
+    cf_value          v;
+    cf_loc            none = {NULL, 0u, 0u};
+    cf_sink           s;
+    char              out[128];
+    union {
+        cf_i64 align;
+        char   b[CF_ENCODER_STATE_MAX];
+    } state;
+
+    if (yaml == NULL || yaml->encoder == NULL) {
+        return;
+    }
+    memset(&enc, 0, sizeof enc);
+    cf_sink_init(&s, out, sizeof out);
+    cf_value_text(&v, value, sizeof value - 1u);
+    check(yaml->encoder(&s, state.b, &enc) && enc.begin_table(enc.ctx, NULL, 0u) &&
+              enc.scalar(enc.ctx, name, sizeof name - 1u, &v, CF_FALSE, &none) &&
+              enc.end(enc.ctx),
+          "written");
+    cf_sink_terminate(&s);
+    check_text(out, "\"a\\u2028b\": \"x  \\u2028  y\\u2029\"\n",
+               "U+2028 and U+2029 are escaped");
+}
+
 int main(void) {
+    test_yaml_breaks();
     test_files();
     test_decoder();
     test_writers();

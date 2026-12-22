@@ -323,13 +323,13 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 373.3 KB | Every part that builds on a host with expat and sqlite3. |
-| `default` | 358.9 KB | What a plain build gives: the formats that need nothing, reals, threads. |
-| `minimal` | 290.9 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
-| `misra` | 298.8 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
-| `embedded-json` | 223.1 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
-| `embedded-cbor` | 214.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
-| `server` | 367.2 KB | Every format, XML too, and every source but SQLite and preferences. |
+| `full` | 391.5 KB | Every part that builds on a host with expat and sqlite3. |
+| `default` | 377.1 KB | What a plain build gives: the formats that need nothing, reals, threads. |
+| `minimal` | 300.4 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
+| `misra` | 309.1 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
+| `embedded-json` | 232.6 KB | JSON alone, for a device: no files, no reals, one thread, nesting 16. |
+| `embedded-cbor` | 223.8 KB | CBOR alone, for a device: no files, no reals, one thread, nesting 16. |
+| `server` | 385.3 KB | Every format, XML too, and every source but SQLite and preferences. |
 <!-- matrix:end profiles -->
 
 What each profile sets:
@@ -390,14 +390,14 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_PLATFORM` `CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
 `CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD`
 `CF_SINGLE_THREADED` `CF_STREAM_WINDOW` `CF_WAKE_KQUEUE` `CF_WERROR`
-`CF_WITH_CBOR` `CF_WITH_COMPOSE` `CF_WITH_COMPRESS` `CF_WITH_CXX`
-`CF_WITH_DIR` `CF_WITH_DOM` `CF_WITH_DOTENV` `CF_WITH_EMIT`
-`CF_WITH_IMAGE` `CF_WITH_IMAGE_SHARE` `CF_WITH_INI` `CF_WITH_INSITU`
-`CF_WITH_JSON` `CF_WITH_MSGPACK` `CF_WITH_PREFERENCES`
-`CF_WITH_PROPERTIES` `CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE`
-`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_WRITEBACK` `CF_WITH_XML`
-`CF_WITH_YAML` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
-`CF_YAML_LIBRARY`.
+`CF_WITH_BINARY_FORMATS` `CF_WITH_CBOR` `CF_WITH_COMPOSE`
+`CF_WITH_COMPRESS` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOM`
+`CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_IMAGE` `CF_WITH_IMAGE_SHARE`
+`CF_WITH_INI` `CF_WITH_INSITU` `CF_WITH_JSON` `CF_WITH_MSGPACK`
+`CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES` `CF_WITH_REAL`
+`CF_WITH_REPORT` `CF_WITH_SQLITE` `CF_WITH_TEXT_FORMATS` `CF_WITH_TLV`
+`CF_WITH_TOML` `CF_WITH_WRITEBACK` `CF_WITH_XML` `CF_WITH_YAML`
+`CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 
@@ -412,22 +412,22 @@ drop-in directory a build cannot read never looks like an empty one
 <!-- matrix:begin parts -->
 | Option | What goes | Code it saves (x86_64, `-Os`) | Code it saves (Cortex-M4, soft float, `-Os`) |
 | ------ | --------- | ------------------------------: | -----------------------------------------: |
-| `CF_WITH_YAML` | the YAML codec | 26.7 KB | 18.0 KB |
-| `CF_WITH_EMIT` | cf_emit and every encoder | 24.1 KB | 14.9 KB |
-| `CF_WITH_TOML` | the TOML codec | 21.9 KB | 14.6 KB |
-| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 17.5 KB | 12.2 KB |
+| `CF_WITH_YAML` | the YAML codec | 27.9 KB | 18.8 KB |
+| `CF_WITH_EMIT` | cf_emit and every encoder | 27.0 KB | 16.5 KB |
+| `CF_WITH_TOML` | the TOML codec | 23.2 KB | 15.3 KB |
+| `CF_WITH_JSON` | the JSON and JSON5 codec, which Report Replay and Doctor read | 18.4 KB | 12.8 KB |
 | `CF_WITH_TLV` | the TLV codecs made from a layout | 13.3 KB | 9.5 KB |
-| `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 11.1 KB | 7.7 KB |
-| `CF_WITH_REAL` | floating point and its exact formatter | 9.4 KB | 6.4 KB |
+| `CF_WITH_REPORT` | the provenance report, Report Replay, the JSON Schema writer - and Doctor | 12.3 KB | 8.4 KB |
+| `CF_WITH_REAL` | floating point and its exact formatter | 12.1 KB | 8.5 KB |
 | `CF_WITH_CBOR` | the CBOR codec | 9.3 KB | 6.5 KB |
-| `CF_WITH_MSGPACK` | the MessagePack codec | 7.5 KB | 5.0 KB |
-| `CF_WITH_INI` | the INI codec | 6.2 KB | 3.7 KB |
-| `CF_WITH_IMAGE` | the binary snapshot image | 5.0 KB | 3.2 KB |
+| `CF_WITH_MSGPACK` | the MessagePack codec | 7.6 KB | 5.0 KB |
+| `CF_WITH_INI` | the INI codec | 7.0 KB | 4.2 KB |
+| `CF_WITH_IMAGE` | the binary snapshot image | 6.3 KB | 4.0 KB |
 | `CF_WITH_DIR` | the drop-in directory source | 3.6 KB | 2.2 KB |
 | `CF_WITH_PROPERTIES` | the Java .properties reader | 1.9 KB | 1.2 KB |
 | `CF_WITH_DOTENV` | the .env source | 1.5 KB | 0.9 KB |
 
-Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 359 KB to 280 KB.
+Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 377 KB to 290 KB.
 <!-- matrix:end parts -->
 
 For applications which read existing files and export snapshots but never

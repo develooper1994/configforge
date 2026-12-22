@@ -399,7 +399,7 @@ typedef struct cf_digits {
 static void cf_gen_digits(double v, cf_digits* out) {
     cf_big R, S, mp, mm, t;
     cf_u64 f;
-    int    e, is_boundary, k, n, low, high, d;
+    int    e, is_boundary, k, n, low, high, d, even;
     int    e2;
 
     out->n = 0;
@@ -424,6 +424,10 @@ static void cf_gen_digits(double v, cf_digits* out) {
         is_boundary = (f == ((cf_u64)1 << 52)) && (e2 > -1021);
     }
 
+    /* Text on the edge of v's interval, halfway to a neighbour, reads back
+       as v when v's last bit is even: such an edge is inside. */
+    even = (f & (cf_u64)1) == 0;
+
     if (e >= 0) {
         big_set_u64(&R, f);
         big_mul_pow2(&R, e + (is_boundary ? 2 : 1));
@@ -441,12 +445,13 @@ static void cf_gen_digits(double v, cf_digits* out) {
         big_set_u64(&mm, (cf_u64)1);
     }
 
-    /* Scale so that 1/10 < (R + mp) / S <= 1. */
+    /* Scale so that 1/10 < (R + mp) / S <= 1, or 1/10 <= and < 1 when that
+       edge is inside. */
     k = 0;
     for (;;) {
         big_copy(&t, &R);
         big_add(&t, &mp);
-        if (big_cmp(&t, &S) > 0) {
+        if (big_cmp(&t, &S) > -even) {
             big_mul10(&S);
             ++k;
             continue;
@@ -454,7 +459,7 @@ static void cf_gen_digits(double v, cf_digits* out) {
         big_copy(&t, &R);
         big_add(&t, &mp);
         big_mul10(&t);
-        if (big_cmp(&t, &S) <= 0) {
+        if (big_cmp(&t, &S) <= -even) {
             big_mul10(&R);
             big_mul10(&mp);
             big_mul10(&mm);
@@ -472,10 +477,10 @@ static void cf_gen_digits(double v, cf_digits* out) {
 
         d = big_div_digit(&R, &S);
 
-        low = (big_cmp(&R, &mm) < 0);
+        low = (big_cmp(&R, &mm) < even);
         big_copy(&t, &R);
         big_add(&t, &mp);
-        high = (big_cmp(&t, &S) > 0);
+        high = (big_cmp(&t, &S) > -even);
 
         if (low || high) {
             break;
@@ -490,10 +495,14 @@ static void cf_gen_digits(double v, cf_digits* out) {
     } else if (high && !low) {
         ++d;
     } else {
+        /* Both read back: the nearer, and of two as near, the even one. */
         cf_big r2;
+        int    half;
+
         big_copy(&r2, &R);
         big_mul_u32(&r2, 2);
-        if (big_cmp(&r2, &S) >= 0) {
+        half = big_cmp(&r2, &S);
+        if (half > 0 || (half == 0 && (d & 1) != 0)) {
             ++d;
         }
     }
@@ -564,12 +573,16 @@ size_t cf_f64_to_text(double v, char* buf, size_t cap) {
         return 0;
     }
     if (v == 0.0) {
-        if (cap < 4) {
+        /* The sign of a zero is part of the value: -0.0 reads back as it. */
+        const char*  zero = ((cf_f64_bits(v) >> 63) != 0) ? "-0.0" : "0.0";
+        const size_t len  = strlen(zero);
+
+        if (cap <= len) {
             buf[0] = '\0';
             return 0;
         }
-        memcpy(buf, "0.0", 4);
-        return 3;
+        memcpy(buf, zero, len + 1);
+        return len;
     }
     if (v < 0.0) {
         at = put(buf, cap, at, '-');
@@ -673,14 +686,71 @@ static const double cf_pow10_exact[23] = {
    halfway points can need: a value cf_text_to_f64 lets through is at
    least 10^-324, so its denominator is at most 10^(digits + 323), and
    that has to fit in 2048 bits with one to spare for the long
-   division's shift: 10^613 is 2037 bits. Truncation with the sticky
-   flag rounds every input of up to 290 digits correctly, and a longer
-   one correctly unless its first 290 digits are those of a halfway
-   point between two doubles and the rest are not - an input built for
-   the purpose, and still within one unit in the last place. */
+   division's shift: 10^613 is 2037 bits. The digits left out matter only
+   when the ones kept end just below a halfway point, and then the text is
+   compared with that point digit by digit (cf_text_reaches). */
 #define CF_PARSE_DIGITS 290
 
-static double cf_slow_path(const cf_big* digits, int exp10, int neg, int lost) {
+/* Where the text of a number is compared with (2q + 1) x 2^e, a halfway
+   point: -1 below it, 0 on it, 1 above. The text is 0.d1d2... x 10^mag,
+   its sign gone and its exponent part in `mag`; no digit is left out. The
+   point has at most 54 bits, e is at least -1075 and mag from -323 to
+   309, so both sides of the fraction stay under 1200 bits. */
+static int cf_text_reaches(const char* s, size_t len, int mag, cf_u64 q, int e) {
+    cf_big R, S;
+    size_t i;
+    int    begun = 0;
+
+    big_set_u64(&R, q);
+    big_mul_u32(&R, 2);
+    big_set_u64(&S, (cf_u64)1);
+    big_add(&R, &S);
+    if (e >= 0) {
+        big_mul_pow2(&R, e);
+    } else {
+        big_mul_pow2(&S, -e);
+    }
+    if (mag >= 0) {
+        big_mul_pow10(&S, mag);
+    } else {
+        big_mul_pow10(&R, -mag);
+    }
+    if (big_cmp(&R, &S) >= 0) {
+        return -1; /* 10^mag or more, which the text is below */
+    }
+    for (i = 0; i < len; ++i) {
+        int have, want;
+
+        if (s[i] == '.' || (s[i] == '0' && !begun)) {
+            continue;
+        }
+        if (!cf_is_digit((unsigned char)s[i])) {
+            break;
+        }
+        begun = 1;
+        have  = s[i] - '0';
+        want  = 0;
+        if (!big_is_zero(&R)) {
+            big_mul10(&R);
+            want = big_div_digit(&R, &S);
+        }
+        if (have != want) {
+            return (have < want) ? -1 : 1;
+        }
+    }
+    return big_is_zero(&R) ? 0 : -1;
+}
+
+/* What cf_slow_path was given less than all of: the number's text, after
+   its sign, and its power of ten. */
+typedef struct cf_long_text {
+    const char* s;
+    size_t      len;
+    int         mag;
+} cf_long_text;
+
+static double cf_slow_path(const cf_big* digits, int exp10, int neg,
+                           const cf_long_text* lost) {
     cf_big N, D;
     cf_u64 q = 0;
     int    i, bn, bd, shiftN, shiftD, exponent, bits, guard;
@@ -720,7 +790,10 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg, int lost) {
        unit of 2^-1074; rounding to 53 bits first can manufacture a tie. */
     exponent = shiftD - shiftN;
     if (exponent < -1075) {
-        return neg ? -0.0 : 0.0;
+        /* Under half the smallest subnormal; the digits left out may still
+           reach it. */
+        exponent = -1075;
+        big_zero(&N);
     }
     bits = exponent < -1022 ? exponent + 1075 : 53;
     for (i = 0; i < bits; ++i) {
@@ -731,10 +804,16 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg, int lost) {
         }
         big_shl(&N, 1);
     }
-    /* N/D is twice the remaining fraction. At exactly one, decimal
-       digits omitted from N break the tie; otherwise choose even. */
+    /* N/D is twice the remaining fraction: over one rounds up, and at
+       exactly one the even neighbour is taken. Digits left out of N put
+       the number above what N says, by less than its last digit. */
     guard = big_cmp(&N, &D);
-    if (guard > 0 || (guard == 0 && (lost || (q & (cf_u64)1) != 0))) {
+    if (lost != NULL && guard <= 0) {
+        guard = (guard == 0) ? 1
+                             : cf_text_reaches(lost->s, lost->len, lost->mag, q,
+                                               exponent - bits);
+    }
+    if (guard > 0 || (guard == 0 && (q & (cf_u64)1) != 0)) {
         ++q;
     }
 
@@ -745,32 +824,41 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg, int lost) {
 /* Where the digit count and the power of ten stop counting. Each moves
    by one a digit, and text of more than 2^31 digits would overflow an
    int. Past these the answer is already decided: a digit count beyond
-   CF_PARSE_DIGITS and 19 is read only as "more than both", and a power
-   of ten beyond ten million stays beyond the 309 and -400 the range
-   checks test even after the exponent part, which is read to no more
-   than 999999, moves it, so it is refused as it was. A count that
-   stops changes no comparison made of it, and every result is as
-   before. */
+   CF_PARSE_DIGITS and 19 is read only as "more than both". The power of
+   ten and the exponent part each stop at a thousand million, so that
+   their sum fits an int: a long run of zeros and an exponent as large
+   undo each other (0.00..01e1000001), and either one cut short before
+   that is another number. Only text of a thousand million digits meets
+   the bound. */
 #define NUMERIC_NDIG_CLAMP (CF_PARSE_DIGITS + 20)
-#define NUMERIC_EXP10_CLAMP 10000000
+#define NUMERIC_EXP10_CLAMP 1000000000
 
 cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
+    return cf_text_to_f64_flags(s, len, out, end, NULL);
+}
+
+cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end,
+                             unsigned* flags) {
     cf_big digits;
     cf_u64 fast = 0;
-    size_t i    = 0;
+    size_t i = 0, signs = 0;
     int    neg = 0, any = 0, fast_ok = 1, ndig = 0, dropped = 0;
     int    exp10   = 0;
     int    mag     = 0;
     long   exppart = 0;
 
+    if (flags != NULL) {
+        *flags = 0u;
+    }
     if (s == NULL || out == NULL || len == 0) {
         return CF_FALSE;
     }
     big_set_u64(&digits, (cf_u64)0);
 
     if (s[0] == '+' || s[0] == '-') {
-        neg = (s[0] == '-');
-        i   = 1;
+        neg   = (s[0] == '-');
+        signs = 1;
+        i     = signs;
     }
 
     while (i < len && cf_is_digit((unsigned char)s[i])) {
@@ -846,7 +934,7 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
             ++i;
         }
         while (i < len && cf_is_digit((unsigned char)s[i])) {
-            if (exppart < 100000L) {
+            if (exppart < NUMERIC_EXP10_CLAMP / 10) {
                 exppart = exppart * 10 + (long)(s[i] - '0');
             }
             ++edig;
@@ -896,6 +984,9 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
        (the bound this function has always had); further down the text
        is refused as no number anyone meant. */
     mag = exp10 + ((ndig < CF_PARSE_DIGITS) ? ndig : CF_PARSE_DIGITS);
+    if (flags != NULL) {
+        *flags = (mag > 309) ? CF_F64_OVERFLOW : ((mag < -323) ? CF_F64_UNDERFLOW : 0u);
+    }
     if (mag > 309 || mag < -400) {
         return CF_FALSE;
     }
@@ -908,9 +999,21 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
        which is infinity: refuse it rather than put a non-finite real
        into the key space, where nothing could write it back. */
     {
-        double r = cf_slow_path(&digits, exp10, neg, dropped);
+        cf_long_text whole;
+        double       r;
+
+        whole.s   = s + signs;
+        whole.len = len - signs;
+        whole.mag = mag;
+        r         = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {
+            if (flags != NULL) {
+                *flags = CF_F64_OVERFLOW;
+            }
             return CF_FALSE;
+        }
+        if (flags != NULL && !(r > 0.0) && !(r < 0.0)) {
+            *flags = CF_F64_UNDERFLOW;
         }
         *out = r;
     }

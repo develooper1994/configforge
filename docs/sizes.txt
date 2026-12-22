@@ -1,26 +1,26 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
-tool|x86_64|GNU 15.2.0|MinSizeRel|bac515a|2026-12-22
-# Batch 6 (#322): hosted bac515a, 2026-12-22; see size-history/2.2.0-feeds.md.
-base|default|358941
-off|CF_WITH_INI|6224
-off|CF_WITH_JSON|17501
-off|CF_WITH_TOML|21924
+tool|x86_64|GNU 15.2.0|MinSizeRel|ffae141|2026-12-22
+# Batch 7 (#339): hosted ffae141, 2026-12-22; see size-history/2.2.0-emit.md.
+base|default|377138
+off|CF_WITH_INI|7015
+off|CF_WITH_JSON|18394
+off|CF_WITH_TOML|23150
 off|CF_WITH_PROPERTIES|1862
-off|CF_WITH_CBOR|9252
-off|CF_WITH_MSGPACK|7529
+off|CF_WITH_CBOR|9322
+off|CF_WITH_MSGPACK|7602
 off|CF_WITH_TLV|13307
-off|CF_WITH_YAML|26683
+off|CF_WITH_YAML|27861
 off|CF_WITH_DIR|3597
 off|CF_WITH_DOTENV|1533
-off|CF_WITH_EMIT|24123
-off|CF_WITH_IMAGE|5005
-off|CF_WITH_REPORT|11094
-off|CF_WITH_REAL|9412
-all|parts|280160
-profile|full|373250
-profile|default|358941
-profile|minimal|290864
-profile|misra|298799
-profile|embedded-json|223051
-profile|embedded-cbor|214805
-profile|server|367152
+off|CF_WITH_EMIT|26973
+off|CF_WITH_IMAGE|6335
+off|CF_WITH_REPORT|12319
+off|CF_WITH_REAL|12084
+all|parts|290393
+profile|full|391453
+profile|default|377138
+profile|minimal|300384
+profile|misra|309122
+profile|embedded-json|232649
+profile|embedded-cbor|223812
+profile|server|385349

@@ -21,16 +21,16 @@ hand.
 | utf8 | `blob.c` | `cf_text_is_utf8` | 3 | `cf_text_utf8_valid` | shared (public name over the one validator) |
 | utf8 | `json.c` | `js_put_cp` | 6 | `cf_text_utf8_encode` | shared |
 | utf8 | `toml.c` | `toml_string` | 162 | `cf_text_utf8_decode` | shared (inline) |
-| utf8 | `yaml.c` | `yaml_quote` | 26 | `cf_text_utf8_decode` | shared (inline) |
+| utf8 | `yaml_emit.c` | `yaml_quote` | 28 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yamlparse.c` | `yp_put_cp` | 12 | `cf_text_utf8_encode` | shared |
 | escape | `json.c` | `js_hex` | 14 | `cf_text_hex_value` | move (a loop of k hex digits) |
 | escape | `json.c` | `js_escape` | 45 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | escape | `yamlparse.c` | `yp_escape` | 21 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
-| number | `json.c` | `js_number_value` | 27 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
+| number | `json.c` | `js_number_value` | 42 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
 | number | `json.c` | `js_number` | 55 | - | keep (JSON's number grammar) |
-| number | `toml.c` | `toml_digits` | 24 | `cf_text_hex_value` | keep (underscores between digits, TOML's grammar) |
+| number | `toml.c` | `toml_digits` | 22 | `cf_text_hex_value` | keep (underscores between digits, TOML's grammar) |
 | number | `toml.c` | `toml_fixed` | 13 | - | keep (fixed-width date and time digits) |
-| number | `toml.c` | `toml_number` | 107 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
+| number | `toml.c` | `toml_number` | 137 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
 | number | `yaml.c` | `yaml_fy_version_ok` | 28 | - | keep (a library version, not a configuration number; inline) |
 | space | `json.c` | `js_space` | 9 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_blank` | 3 | `cf_text_blanks` | shared |
@@ -46,13 +46,13 @@ hand.
 | space | `properties.c` | `prop_next_line` | 4 | `cf_text_break` | shared |
 | line | `toml.c` | `toml_newline` | 9 | `cf_text_break` | shared (TOML's two-byte break) |
 | line | `yamlparse.c` | `yp_eat_break` | 4 | `cf_text_break` | shared |
-| line | `ini.c` | `cfi_ini_decode` | 237 | `cf_text_track_line` | shared (inline) |
+| line | `ini.c` | `ini_decode` | 237 | `cf_text_track_line` | shared (inline) |
 
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
-| utf8 | 5 | 209 | 0 |
+| utf8 | 5 | 211 | 0 |
 | escape | 3 | 80 | 1 |
-| number | 6 | 254 | 0 |
+| number | 6 | 297 | 0 |
 | space | 12 | 113 | 1 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->

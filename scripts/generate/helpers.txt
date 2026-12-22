@@ -17,7 +17,7 @@
 utf8 | lib/serialize/src/blob.c | cf_text_is_utf8 | cf_text_utf8_valid | shared | public name over the one validator
 utf8 | lib/serialize/src/json.c | js_put_cp | cf_text_utf8_encode | shared
 utf8 | lib/serialize/src/toml.c | toml_string | cf_text_utf8_decode | shared | inline
-utf8 | lib/serialize/src/yaml.c | yaml_quote | cf_text_utf8_decode | shared | inline
+utf8 | lib/serialize/src/yaml_emit.c | yaml_quote | cf_text_utf8_decode | shared | inline
 utf8 | lib/serialize/src/yamlparse.c | yp_put_cp | cf_text_utf8_encode | shared
 escape | lib/serialize/src/json.c | js_hex | cf_text_hex_value | move | a loop of k hex digits
 escape | lib/serialize/src/json.c | js_escape | cf_text_esc_decode | shared | the reader's own error mapping
@@ -42,4 +42,4 @@ space | lib/serialize/src/properties.c | prop_eol | cf_text_eol | shared
 space | lib/serialize/src/properties.c | prop_next_line | cf_text_break | shared
 line | lib/serialize/src/toml.c | toml_newline | cf_text_break | shared | TOML's two-byte break
 line | lib/serialize/src/yamlparse.c | yp_eat_break | cf_text_break | shared
-line | lib/serialize/src/ini.c | cfi_ini_decode | cf_text_track_line | shared | inline
+line | lib/serialize/src/ini.c | ini_decode | cf_text_track_line | shared | inline

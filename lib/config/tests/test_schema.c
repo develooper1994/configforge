@@ -292,6 +292,20 @@ static void test_read_keywords(void) {
     check(d != NULL && d->list_mode == CF_LIST_REPLACE && d->type == CF_TYPE_INT &&
               d->has_default && d->list_default_count == 2,
           "an array of integers is a list, its default the list's");
+    d = schema_def(&ds, ar,
+                   "{\"properties\": {\"p\": {\"type\": \"integer\", \"x-sources\": "
+                   "[\"env\", \"user-file\"]}}}",
+                   "p");
+    check(d != NULL && d->policy != NULL && strcmp(d->policy[0], "env") == 0 &&
+              strcmp(d->policy[1], "user-file") == 0 && d->policy[2] == NULL,
+          "x-sources is the policy, in its order");
+    {
+        char text[512];
+
+        check(cf_schema_write(&ds, NULL, CF_TRUE, text, sizeof text, NULL) != 0,
+              "written");
+        has(text, "\"x-sources\": [\"env\", \"user-file\"]", "and written again");
+    }
     cf_arena_free(ar);
 }
 
@@ -332,6 +346,12 @@ static void test_read_refusals(void) {
     schema_refused("{\"properties\": {\"a\": {\"type\": \"integer\", \"minimum\": 5, "
                    "\"default\": 1}}}",
                    "s.json:1:", "a default outside its range, with the place");
+    schema_refused(
+        "{\"properties\": {\"a\": {\"type\": \"string\", \"x-sources\": []}}}",
+        "x-sources names at least one source", "an empty x-sources");
+    schema_refused(
+        "{\"properties\": {\"a\": {\"type\": \"string\", \"x-sources\": \"env\"}}}",
+        "x-sources is an array", "an x-sources that is no list");
     schema_refused("{\"properties\": {\"a\": {}}}", "has no type",
                    "a property with no type");
     schema_refused("{\"properties\": ", "s.json", "JSON that does not close");

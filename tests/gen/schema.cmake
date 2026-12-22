@@ -253,3 +253,290 @@ file(WRITE "${WORK}/unit-on-string.json"
 sc_run(unit_on_string 2 --schema unit-on-string.json)
 sc_has(unit_on_string "stderr" "${sc_err}"
        "x-unit.*is a JSON Schema keyword this library does not read")
+
+# A shell command is one string, however long.
+# cmake-lint: disable=C0301
+# `--out`, for both writers (D-127): the file is replaced whole or not at
+# all, its schema may be the file, and what is not a regular file is written
+# through.
+set(out_schema
+    [[{"type":"object","additionalProperties":false,"properties":{"a.b":{"type":"integer","default":1}}}]]
+)
+file(WRITE ${WORK}/s.json "${out_schema}")
+file(WRITE ${WORK}/sample.json "{\"x\":1}\n")
+sc_run(
+  to_file
+  0
+  --schema
+  s.json
+  --lang
+  python
+  --out
+  mod.py)
+file(READ ${WORK}/mod.py want)
+file(WRITE ${WORK}/self.json "${out_schema}")
+sc_run(
+  to_schema
+  0
+  --schema
+  self.json
+  --lang
+  python
+  --out
+  self.json)
+file(READ ${WORK}/self.json got)
+string(REPLACE "self.json" "s.json" got "${got}")
+if(NOT got STREQUAL want)
+  message(
+    FATAL_ERROR
+      "--out naming the schema: the schema was cut before it was read:\n${got}")
+endif()
+
+# A run that fails leaves what was there: two keys that are one C++ name.
+file(
+  WRITE ${WORK}/clash.json
+  [[{"type":"object","additionalProperties":false,"properties":{"a.b":{"type":"integer"},"a_b":{"type":"integer"}}}]]
+)
+file(WRITE ${WORK}/kept.hpp "kept\n")
+sc_run(
+  failed
+  2
+  --schema
+  clash.json
+  --lang
+  cpp
+  --out
+  kept.hpp)
+if(NOT EXISTS ${WORK}/kept.hpp)
+  message(FATAL_ERROR "a failed gen removed the file at --out")
+endif()
+file(READ ${WORK}/kept.hpp got)
+if(NOT got STREQUAL "kept\n")
+  message(FATAL_ERROR "a failed gen changed the file at --out:\n${got}")
+endif()
+
+# sh(<name> <script>): the script in WORK, the program as $1; exit 0.
+function(sh name script)
+  execute_process(
+    COMMAND sh -c "${script}" sh "${GEN}"
+    WORKING_DIRECTORY ${WORK}
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0")
+    message(FATAL_ERROR "${name}: exit ${rc}\n${out}\n${err}")
+  endif()
+endfunction()
+
+if(CMAKE_HOST_UNIX)
+  sh("a full file system keeps the files"
+     "cp sample.json kept.json && printf old > old.py &&
+     ( trap '' XFSZ; ulimit -f 0;
+       \"$1\" --schema s.json --lang python --out old.py; test $? = 2 ) &&
+     ( trap '' XFSZ; ulimit -f 0;
+       \"$1\" schema --from sample.json --out kept.json; test $? = 2 ) &&
+     test \"$(cat old.py)\" = old && cmp sample.json kept.json && ! ls -a | grep cf-tmp"
+  )
+  sh("a symbolic link as --out"
+     "printf old > real.py && ln -s real.py link.py &&
+     \"$1\" --schema s.json --lang python --out link.py && test -h link.py &&
+     cmp real.py mod.py &&
+     \"$1\" schema --from sample.json --out link.py && test -h link.py && grep -q schema real.py"
+  )
+  sh("a failed gen keeps a link and a FIFO"
+     "ln -s /dev/null null.hpp && mkfifo fifo &&
+     { \"$1\" --schema clash.json --lang cpp --out null.hpp; test $? = 2; } &&
+     { \"$1\" --schema clash.json --lang cpp --out fifo; test $? = 2; } &&
+     test -h null.hpp && test -p fifo")
+  sh("a FIFO, /dev/null and /dev/stdout as --out"
+     "{ cat fifo > read.py & } &&
+     \"$1\" --schema s.json --lang python --out fifo && wait && test -p fifo &&
+     cmp read.py mod.py &&
+     \"$1\" --schema s.json --lang python --out /dev/null && test -c /dev/null &&
+     \"$1\" --schema s.json --lang python --out /dev/stdout | cmp - mod.py &&
+     \"$1\" --schema s.json --lang python --out /dev/stdout > read.py && cmp read.py mod.py"
+  )
+  file(REMOVE ${WORK}/fifo ${WORK}/link.py ${WORK}/null.hpp)
+endif()
+
+# Standard output that takes nothing is exit 2, for every command that
+# prints; standard input that cannot be read drafts nothing.
+if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
+  foreach(
+    lang
+    c
+    cpp
+    rust
+    python
+    contract-json
+    bash
+    zsh
+    fish
+    powershell
+    man
+    sample-toml
+    sample-yaml)
+    sh("${lang} > /dev/full"
+       "\"$1\" --schema s.json --lang ${lang} > /dev/full 2> said; test $? = 2 && grep -q 'standard output' said"
+    )
+  endforeach()
+  foreach(args "schema --from sample.json" "check --schema s.json sample.json"
+               "--version")
+    if(args MATCHES "^check")
+      file(WRITE ${WORK}/sample.json "{\"a\":{\"b\":1}}\n")
+    endif()
+    sh("${args} > /dev/full"
+       "\"$1\" ${args} > /dev/full 2> said; test $? = 2 && grep -q 'standard output' said"
+    )
+  endforeach()
+endif()
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  sh("schema --from a directory on standard input"
+     "\"$1\" schema --from - --as json < . > printed; test $? = 2 && test ! -s printed"
+  )
+  sh("schema --from no standard input"
+     "\"$1\" schema --from - --as json <&- > printed; test $? = 2 && test ! -s printed"
+  )
+endif()
+
+# A name the generated language keeps for itself is no --name, and an option
+# given twice is refused rather than one of the two dropped.
+file(WRITE ${WORK}/n.json "{\"type\":\"object\",\"properties\":{}}\n")
+foreach(
+  name
+  int
+  for
+  default
+  void
+  main
+  linux
+  errno
+  offsetof
+  va_start)
+  sc_run(
+    "--name ${name} for C"
+    2
+    --schema
+    n.json
+    --name
+    ${name})
+endforeach()
+foreach(
+  name
+  cf
+  default
+  class
+  int
+  linux
+  errno
+  cf_i64)
+  sc_run(
+    "--name ${name} for C++"
+    2
+    --schema
+    n.json
+    --lang
+    cpp
+    --name
+    ${name})
+endforeach()
+sc_run(
+  "--name class for C"
+  0
+  --schema
+  n.json
+  --name
+  class)
+foreach(
+  name
+  keys
+  bind
+  define
+  Contract
+  restrict)
+  sc_run(
+    "--name ${name} for C++"
+    0
+    --schema
+    n.json
+    --lang
+    cpp
+    --name
+    ${name})
+endforeach()
+foreach(option "--schema;n.json" "--lang;c" "--name;x" "--out;o.c")
+  sc_run(
+    "${option} twice"
+    2
+    --schema
+    n.json
+    --lang
+    c
+    --name
+    x
+    --out
+    o.c
+    ${option})
+  if(EXISTS ${WORK}/o.c)
+    message(FATAL_ERROR "${option} twice: a file was written")
+  endif()
+endforeach()
+file(
+  WRITE ${WORK}/order.json
+  "{\"a\":{\"x\":1},\"ab\":1,\"a_\":1,\"a-b-c\":{\"y\":1},\"a-b\":1,\"a-a\":{\"z\":1},"
+  "\"p\":{\"q\":{\"x\":1},\"q-r\":2}}\n")
+foreach(option "--from;order.json" "--title;t" "--out;o.json")
+  sc_run(
+    "schema ${option} twice"
+    2
+    schema
+    --from
+    order.json
+    --title
+    t
+    --out
+    o.json
+    ${option})
+endforeach()
+
+# A level's properties are in byte order of their names, where a name sorts
+# before the longer ones it starts, whatever is nested under it.
+sc_run(
+  "order"
+  0
+  schema
+  --from
+  order.json)
+string(REGEX MATCHALL "\"[^\"]+\": {" got "${sc_out}")
+string(REGEX REPLACE "\"properties\": {;?" "" got "${got}")
+string(REGEX REPLACE "[\": {]" "" got "${got}")
+string(REGEX REPLACE ";+" " " got "${got}")
+string(STRIP "${got}" got)
+if(NOT got STREQUAL "a x a-a z a-b a-b-c y a_ ab p q x q-r")
+  message(FATAL_ERROR "order: ${got}\n${sc_out}")
+endif()
+
+# The time both writers take grows with the number of keys, not its square.
+# cmake-lint does not know the one-number form of RANGE.
+# cmake-lint: disable=E1120
+set(keys "")
+foreach(i RANGE 199)
+  set(block "")
+  foreach(j RANGE 199)
+    string(APPEND block "\"k${i}-${j}\":1,")
+  endforeach()
+  string(APPEND keys "${block}\"t${i}\":{\"v\":1},")
+endforeach()
+file(WRITE ${WORK}/many.json "{${keys}\"z\":1}\n")
+foreach(args "schema;--from;many.json;--out;many.schema.json"
+             "--schema;many.schema.json;--lang;cpp;--out;many.hpp")
+  execute_process(
+    COMMAND ${GEN} ${args}
+    WORKING_DIRECTORY ${WORK}
+    RESULT_VARIABLE rc
+    ERROR_VARIABLE err
+    TIMEOUT 60)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "many keys, ${args}: ${rc}\n${err}")
+  endif()
+endforeach()

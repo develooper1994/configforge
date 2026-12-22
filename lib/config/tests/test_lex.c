@@ -193,6 +193,34 @@ static void test_lex_env(void) {
           "no environment is not an error");
 }
 
+/* A key as long as a key may be is set from its variable, though the
+   prefix and each "__" make the variable's name longer than any key. */
+static void test_lex_env_long(void) {
+    static char  line[CF_KEY_MAX + 32];
+    static char* env[] = {line, NULL};
+    static char  want[CF_KEY_MAX];
+    static rec   r;
+    cf_keymap    map;
+    cf_error     err = CF_ERROR_INIT;
+    size_t       i, at = 0;
+
+    memcpy(line, "MYAPP_A__", 9);
+    at = 9;
+    memcpy(want, "a.", 2);
+    for (i = 2; i < CF_KEY_MAX - 1; ++i) {
+        line[at++] = 'B';
+        want[i]    = 'b';
+    }
+    want[i] = '\0';
+    memcpy(line + at, "=42", 4);
+
+    rec_init(&r);
+    cf_keymap_init(&map, CF_KEYMAP_ENV, "MYAPP_");
+    check(cf_lex_env(env, &map, &r.sink, &err), "a long variable lexes");
+    check(r.n == 1 && strcmp(r.key[0], want) == 0 && strcmp(r.val[0], "42") == 0,
+          "and is not skipped");
+}
+
 static void test_lex_cli(void) {
     static char  a0[]   = "prog";
     static char  a1[]   = "--server.port=8080";
@@ -624,6 +652,7 @@ int main(int argc, char** argv) {
     test_response_files_no_cli();
     test_keymap();
     test_lex_env();
+    test_lex_env_long();
     test_lex_cli();
     test_cli_with_a_contract();
     test_cli_without_a_contract();

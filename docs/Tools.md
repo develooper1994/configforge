@@ -30,7 +30,11 @@ refused the command line, when there is no such program (`'x' is not a
 configforge command`), when it could not be started (`cannot run`), or
 on out of memory. 127 and 126, which shells use for these, are not used:
 Doctor and the other tools answer 2 to unusable input, so a CI step that
-runs `configforge doctor lint` has one meaning for "it did not run".
+runs `configforge doctor lint` has one meaning for "it did not run". For
+the same reason a program whose standard output did not take what it printed
+(a full disk) says `cannot write to standard output` or names what it was
+writing, and exits 2 whatever it found, and standard input that cannot be
+read is unusable input, not an empty document.
 
 **Where the programs are.** In a build tree every tool is in
 `tools/bin/` (below `Debug/` or `Release/` for a multi-config generator);
@@ -75,7 +79,10 @@ a format explicitly, place its option before the paths. Use `--`
 before paths beginning with a dash. Both paths name files, even `-`.
 
 Keys can include dots, quotes and the empty string. Where a reader
-accepts duplicate keys, the last value wins. Comparison preserves the
+accepts duplicate keys, a name met again is the same member, as for
+[`convert`](#converting-between-formats): a table reopened is one table,
+and anything else is replaced by the later one, with all that was under
+it. Comparison preserves the
 reader's scalar types, so the JSON string `"1"` differs from the number
 `1`. Empty mappings are supported, and an empty nested table equals a
 missing one. A scalar is named by its whole path, so `{"a.b":1}` and
@@ -143,7 +150,10 @@ status is unchanged.
 
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
-failed and leaves stdout empty. Use `configforge diff --help` for usage.
+failed and leaves stdout empty. One input's comparison is allowed 1 MiB of
+memory and 64 bytes for each byte of it (D-82's bound); an input that needs
+more, which takes a binary format's one-byte containers, is refused saying
+so. Use `configforge diff --help` for usage.
 
 ### Many files
 
@@ -424,6 +434,14 @@ the later one. Comments are lost. Exit 0 converted; 1 `--strict` and a
 finding, or a format that cannot be told; 2 unusable input; 3 an encoder
 refused what the check let through (a bug).
 
+The file `--out` names is written whole or not at all (D-127): a run that
+fails leaves what was there, so a file may be formatted onto itself. A
+symbolic link stays a link and the file it names is replaced (on Windows it
+is written in place). What is not a regular file (a device, a FIFO,
+`/dev/stdout`) is written through, and nothing is removed. This holds for
+`--out` of `convert`, `format`, `recode`, `configforge gen`, `gen schema`
+and `gen hover`.
+
 ### Converting a file to UTF-8
 
 `configforge codec recode app.ini --from windows-1254 --out app.utf8.ini`
@@ -434,7 +452,7 @@ to be lenient (D-108). `--from` takes the names `cf_encoding_by_name` knows
 (`windows-1254`, `cp1254`, `latin5`...); without `--out` the result is
 standard output, binary on Windows too. A file that starts with a UTF-16
 byte-order mark needs no `--from`: the mark decides and is dropped. `--out`
-may not be the input, and a byte with no character in the encoding is
+may not be the input, by any name of it, and a byte with no character in the encoding is
 refused with its line and column and nothing is written.
 `recode <file> --check` says `'<file>' is UTF-8` (exit 0), or exit 1 with the
 refusal a reader would give, hint included, or `is UTF-16LE (by its
@@ -455,6 +473,10 @@ configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
                                the contract as code, C by default
 configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] <file>...
                                files against the contract
+configforge gen build --schema <schema> --source <file>=<rank> ... --target <target> [--out <file>]
+                               the files made one image, report or file
+configforge gen build --file <build file>
+                               the same, for every target a file describes
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
 configforge gen hover --schema <schema> --report <report> [--out <file>]
@@ -463,7 +485,8 @@ configforge gen --version
 ```
 
 Exit codes: 0 done, and for `check` every file holds to the contract; 1 a
-file does not; 2 unusable input. `doctor check` and `doctor gen` of earlier
+file does not; 2 unusable input, which is also a file that cannot be read
+and more than the sixteen files the builder takes. `doctor check` and `doctor gen` of earlier
 releases are these two commands; Doctor stopped answering them in 1.8.0
 (Doctor.md, section 7).
 
@@ -471,8 +494,8 @@ releases are these two commands; Doctor stopped answering them in 1.8.0
 reads the files as the program would - in that order, each overriding the
 ones before - against the contract, unknown keys refused outside a prefix
 the schema opens. It prints `ok` and exits 0, or prints the first refusal,
-with the key and the reason, and exits 1; a schema it cannot read is
-unusable input, exit 2. A required key is required of the files: check the
+with the key and the reason, and exits 1; a schema or a file it cannot read
+is unusable input, exit 2. A required key is required of the files: check the
 files that together make a complete configuration. In CI or a pre-commit
 hook it catches a misspelt key or a port out of range before a deploy does:
 
@@ -497,6 +520,89 @@ structure could not be resolved (for example, a reference cycle, an
 inconsistent list or a policy that prevents resolution), or the report could not be
 written. A report file is written whole or not at all. The same files give
 the same bytes (D-214).
+
+`configforge gen build` is the contract's compiler (D-205): files of any
+format are made one configuration by rank, checked against the contract, and
+written.
+
+```sh
+configforge gen build --schema app.schema.json \
+  --source base.yaml=sys-file --source prod.toml=user-file \
+  --runtime env,cli --target image --out app.cfgb
+```
+
+- `--source <file>=<rank>`, once a file. The ranks, the strongest first:
+  `override`, `cli`, `env`, `user-profile`, `user-file`, `sys-dropin`,
+  `sys-profile`, `sys-file`. The stronger rank wins in any order of the
+  options; of two files at one rank the later one does.
+- `--target`: `image` (`cf_image_write`; needs `--out`), `report` (blind,
+  marked predicted, for `configforge doctor`), or a format that can be
+  written, such as `toml` or `json`. `--profile <name>` labels the report.
+- `--runtime <rank>,...`, or `none`: the sources the program will still have
+  when it runs (D-206). A required key that no file gives and none of them may
+  set is refused, since it could never be set; one they may set is left out of
+  the output. A `${...}` naming such a key is refused. `--verbose` lists the
+  keys the run cannot change. Without `--runtime` every required key has to
+  be in the files.
+- Defaults are left out, so that the next release can change them, and a
+  sensitive value is refused; `--include defaults` and `--include secrets`
+  ask for them (D-207). `--include provenance` makes an image carry where each
+  value came from, for `explain` on the device; it is larger.
+- `--unknown warn` keeps a key the contract does not have; the default is
+  `reject`.
+- `--manifest <file>` writes what the output was made from (D-210): the
+  library's version, the profile, each input and the contract with their
+  SHA-256, the open and the sealed keys (null without `--runtime`), the output
+  with its SHA-256, and `SOURCE_DATE_EPOCH` when the environment has it. Paths
+  are as they were given. `--manifest-in-image` puts the same text into the
+  image, where `cf_image_manifest` finds it; its digest is then that of the
+  image without it (D-213).
+
+A repository with several targets keeps the description in a file and runs
+`configforge gen build --file build.toml` (D-212):
+
+```toml
+schema = "app.schema.json"
+runtime = ["env", "cli"]
+
+[[source]]
+path = "base.yaml"
+rank = "sys-file"
+
+[[source]]
+path = "prod.toml"
+rank = "user-file"
+
+[[target]]
+name = "device"
+kind = "image"
+out = "app.cfgb"
+manifest = "app.cfgb.json"
+include = ["defaults"]
+```
+
+The names are the options'. `profile` and `unknown` may stand beside
+`schema`, and `manifest_in_image` in a target; `runtime = []` is `none`. The
+file can be in any format the library reads. Its relative paths are relative
+to the file, and a manifest holds them as the file does. It takes at most 16
+sources and 64 targets. Every target is made in the file's order; one that
+fails stops the run and is named, and those before it are written. The file is
+the whole description, so no other option goes with `--file`. A mistake in it
+is exit 2, with its line and column.
+
+An output that is a file the build reads, or the one another output of the
+build is, by any name, is refused before anything is written; so is one whose
+path is too long to be replaced whole.
+
+The same inputs give the same bytes: no clock, no host name and nothing of
+the environment but `SOURCE_DATE_EPOCH` is read. Exit codes: 0 written; 1 the
+contract refuses the result, with the reason on standard output and nothing
+written; 2 unusable input.
+
+A property can say which sources may set it, in their order of precedence:
+`"x-sources": ["env", "user-file"]`. It is the definition's `policy`, and the
+names are the program's own source names; `gen build` names each file's source
+by its rank.
 
 An integer property can declare `"x-unit": "duration"` or `"x-unit": "size"`.
 For an array of integers, put `x-unit` in `items`. Bounds and defaults are
@@ -526,6 +632,9 @@ the error lists the built-in languages and exits 2. `--name` follows the
 selected language's identifier rules. It names the C function or C++
 namespace (default `cf_contract`), the Rust or Python struct (default
 `Settings`), or the command a shell script completes (default `program`).
+A C name is not a keyword, `main`, or a macro the generated file's include
+defines; a C++ name is not a keyword, `cf`, `cf_i64` or such a macro. An
+option is given once.
 
 `--lang cpp` writes one header. It holds the same calls as the C file, whole
 - descriptions, enumerations, lengths, lists, aliases, policies and the
@@ -533,7 +642,9 @@ opened prefixes, which a `cf::Key` has no place for - in `inline bool
 define(cf_builder*)`, so it needs no JSON reader either; and, where a program
 reads, two things that cannot drift from them. `keys` has a `cf::Key` for each
 key, named by its text with `.` and `-` as `_` (`server.max-conn` is
-`server_max_conn`; a leading digit gets `k_`, a reserved word `_` after it),
+`server_max_conn`; a leading digit gets `k_`, and a reserved word, or a
+name the header's includes define as a macro or a type, such as `linux`,
+`errno` or `cf_i64`, gets `_` after it),
 its default the schema's. A struct is made of the keys' shape: a key of one
 segment is a field of `Settings`, one of two or more a field of its top
 segment's struct (`server.tls.cert` is `Server::tls_cert`), in the order the
@@ -608,7 +719,9 @@ nothing reads those when the contract is the schema, but a `SENSITIVE` field
 stays out of the dataclass's `repr`. The program reads with `cf.read(cfg,
 Settings)` and does not also call `cf.define`: the keys are defined already.
 The identifier rule is Python's, with its reserved words, the module's own
-names and `bool`, `float`, `int` and `str`; the file is UTF-8.
+names and `bool`, `float`, `int` and `str`; a name that begins and ends with
+`__` is Python's own, so its field is `k__init__` for the key `__init__`. The
+file is UTF-8.
 
 ```python
 import app_contract                      # configforge gen --schema app.schema.json
