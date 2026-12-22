@@ -133,6 +133,11 @@ static void test_refuses(void) {
         {"{a: .}", "malformed number"},
         {"{a: 1e}", "exponent"},
         {"{\\u0031: 1}", "a name may hold"},
+        {"{\\uD83D\\uDE00: 1}", "a name may hold"},
+        {"{\\u006: 1}", "four hexadecimal digits"},
+        {"{\\u00", "four hexadecimal digits"},
+        {"{\\x61: 1}", "four hexadecimal digits"},
+        {"{a\\", "four hexadecimal digits"},
     };
     size_t i;
 

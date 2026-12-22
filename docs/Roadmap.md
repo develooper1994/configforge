@@ -872,6 +872,8 @@ first user meets. In the order proposed:
     the line/column count are likely written once per format; one
     internal `scan.c`/`text.c` holds each once, tested once, and is the
     one place [P-3](plan/P-word-at-a-time.md#p-3)'s word-at-a-time scans go.
+    Done ([X-20](plan/X-formats.md#x-20)): what is left in a reader differs on
+    purpose, or costs more than 1% as a call (`docs/Layout.md`).
   * **Group by family**: the text formats (JSON, YAML, TOML, INI,
     properties, XML) and the binary ones (CBOR, TLV, blob) as two
     groups a build can take apart (`CF_WITH_TEXT_FORMATS`,

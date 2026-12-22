@@ -93,22 +93,6 @@ static cf_bool js_space(js_scan* s) {
     return CF_TRUE;
 }
 
-/* k hexadecimal digits at p, which has at least k bytes. */
-static cf_bool js_hex(const char* p, int k, cf_u32* out) {
-    cf_u32 v = 0;
-    int    i;
-
-    for (i = 0; i < k; ++i) {
-        int d = cf_text_hex_value((unsigned char)p[i]);
-        if (d < 0) {
-            return CF_FALSE;
-        }
-        v = (v << 4) | (cf_u32)d;
-    }
-    *out = v;
-    return CF_TRUE;
-}
-
 /* k bytes onto a string being decoded, or measured with a NULL
    destination, always leaving room for its terminator. */
 /* The refusal of js_put, apart from it so that js_put stays small enough
@@ -274,6 +258,11 @@ static cf_bool js5_is_id(cf_u32 cp, cf_bool first) {
     return (cp >= 0x80u && !cf_text_is_ecma_space(cp)) ? CF_TRUE : CF_FALSE;
 }
 
+/* The one escape a name may hold: a code unit, never one of a pair. */
+static const cf_text_esc_simple js5_no_simple   = {'\0', 0};
+static const cf_text_esc_family js5_name_family = {
+    &js5_no_simple, "", "u", "", 0, CF_ESC_AT_LETTER, CF_NL_NONE};
+
 /* An unquoted member name, decoded as js_string decodes a string. */
 static size_t js5_name(js_scan* s, char* dst, size_t cap) {
     size_t  n     = 0;
@@ -284,14 +273,18 @@ static size_t js5_name(js_scan* s, char* dst, size_t cap) {
         const char* at = s->p;
 
         if (s->p < s->end && *s->p == '\\') {
-            if (s->end - s->p < 6 || s->p[1] != 'u' || !js_hex(s->p + 2, 4, &cp)) {
+            cf_text_esc r;
+
+            cf_text_esc_decode(&js5_name_family, s->p + 1, s->end, &r);
+            if (r.kind != CF_ESC_CP && r.kind != CF_ESC_E_SCALAR) {
                 js_fail(s, at, CF_REASON_ESCAPE,
                         "an escape in a name is \\"
                         "u and four hexadecimal digits");
                 return (size_t)-1;
             }
-            s->p += 6;
-            if ((cp >= 0xD800u && cp <= 0xDFFFu) || !js5_is_id(cp, first)) {
+            s->p += 1 + r.used;
+            cp = r.cp;
+            if (r.kind != CF_ESC_CP || !js5_is_id(cp, first)) {
                 js_fail(s, at, CF_REASON_ESCAPE,
                         "the escape is not a character a name may hold");
                 return (size_t)-1;
