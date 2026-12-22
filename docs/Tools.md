@@ -79,7 +79,10 @@ a format explicitly, place its option before the paths. Use `--`
 before paths beginning with a dash. Both paths name files, even `-`.
 
 Keys can include dots, quotes and the empty string. Where a reader
-accepts duplicate keys, the last value wins. Comparison preserves the
+accepts duplicate keys, a name met again is the same member, as for
+[`convert`](#converting-between-formats): a table reopened is one table,
+and anything else is replaced by the later one, with all that was under
+it. Comparison preserves the
 reader's scalar types, so the JSON string `"1"` differs from the number
 `1`. Empty mappings are supported, and an empty nested table equals a
 missing one. A scalar is named by its whole path, so `{"a.b":1}` and
@@ -147,7 +150,10 @@ status is unchanged.
 
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
-failed and leaves stdout empty. Use `configforge diff --help` for usage.
+failed and leaves stdout empty. One input's comparison is allowed 1 MiB of
+memory and 64 bytes for each byte of it (D-82's bound); an input that needs
+more, which takes a binary format's one-byte containers, is refused saying
+so. Use `configforge diff --help` for usage.
 
 ### Many files
 
