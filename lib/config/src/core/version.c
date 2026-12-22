@@ -94,6 +94,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_EMIT
                                           "emit",
 #endif
+#if CF_WITH_WRITEBACK
+                                          "writeback",
+#endif
 #if CF_WITH_IMAGE
                                           "image",
 #endif

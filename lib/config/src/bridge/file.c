@@ -122,7 +122,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
             }
         }
     }
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     if (writeback != CF_FALSE) {
         ok = cfi_flatten_decode_overrides(&flat, codec, blob, path, err);
     } else {
@@ -599,16 +599,16 @@ static const cf_source_vtable cf_document_vt = {
  * editing a person's file in place is wave 6's (F-3).
  * ------------------------------------------------------------------ */
 
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
 static cf_bool overrides_write(const cf_source* s, const cf_write_item* items,
                                size_t count, const char* meta, cf_error* err);
 #endif
 
 /* The same reader as a file's, with the override encoding requirement.
-   The builder refuses writable sources without CF_WITH_EMIT. */
+   The builder refuses writable sources without CF_WITH_WRITEBACK. */
 static const cf_source_vtable cf_overrides_vt = {
     sizeof(cf_source_vtable), "file", overrides_load, file_destroy, file_path,
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     overrides_write,
 #else
     NULL,
@@ -645,7 +645,7 @@ cf_bool cfi_source_overrides_format(const cf_source* s, const char** format) {
     return ok;
 }
 
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
 
 /* The format an overrides file is written in: the one it was given, or its
    name's. A derived configuration's stand-in for it has no file state; it
@@ -995,7 +995,7 @@ cf_bool cfi_source_is_overrides_write(const cf_source* s) {
                                                                            : CF_FALSE;
 }
 
-#else /* !CF_WITH_EMIT */
+#else /* !CF_WITH_WRITEBACK */
 
 cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
                             const cf_write_item* items, size_t count, const char* meta,
@@ -1008,7 +1008,11 @@ cf_bool cfi_overrides_write(const cf_source* s, const cf_keyspace* policy,
     (void)sizeof between;
     (void)user;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+#if CF_WITH_EMIT
+                        "an overrides file needs CF_WITH_WRITEBACK");
+#else
                         "an overrides file needs CF_WITH_EMIT");
+#endif
 }
 
 cf_bool cfi_source_is_overrides_write(const cf_source* s) {
@@ -1016,7 +1020,7 @@ cf_bool cfi_source_is_overrides_write(const cf_source* s) {
     return CF_FALSE;
 }
 
-#endif /* CF_WITH_EMIT */
+#endif /* CF_WITH_WRITEBACK */
 
 cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path,
                        const char* format, unsigned flags, void* state,

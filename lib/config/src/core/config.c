@@ -676,14 +676,21 @@ static cf_bool builder_overrides_ok(cf_builder* b, const char* path, const char*
     cf_error        e = CF_ERROR_INIT;
     const cf_codec* codec;
 
-#if !CF_WITH_EMIT
+#if !CF_WITH_WRITEBACK
     (void)format;
     (void)flags;
     (void)codec;
+#if !CF_WITH_EMIT
     (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
                        "'%s' cannot be an overrides file: writing a document needs "
                        "CF_WITH_EMIT, and this build was compiled without it",
                        (path != NULL) ? path : "");
+#else
+    (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
+                       "'%s' cannot be an overrides file: this build needs "
+                       "CF_WITH_WRITEBACK",
+                       (path != NULL) ? path : "");
+#endif
     builder_fail(b, &e);
     return CF_FALSE;
 #else
@@ -2102,7 +2109,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                 continue;
             }
             if (config_is_ghost(&c->sources[i]) != CF_FALSE) {
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
                 /* No writer means no writable ghost metadata. */
                 if (cfi_source_is_overrides_write(&c->sources[i]) != CF_FALSE) {
                     cfi_overrides_ghost* ghost = c->sources[i].ext;
@@ -2407,7 +2414,7 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
     vt->path    = config_ghost_path;
     vt->write   = o->vt->write; /* through the path, which the ghost has */
     s           = builder_slot(b);
-#if CF_WITH_EMIT
+#if CF_WITH_WRITEBACK
     /* An overrides file's stand-in keeps the format it was given, a copy:
        the path alone may not name it (D-128). */
     if ((s != NULL) && (cfi_source_is_overrides_write(o) != CF_FALSE)) {

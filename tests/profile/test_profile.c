@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
                     {"dotenv", CF_WITH_DOTENV},
                     {"preferences", CF_WITH_PREFERENCES},
                     {"emit", CF_WITH_EMIT},
+                    {"writeback", CF_WITH_WRITEBACK},
                     {"image", CF_WITH_IMAGE},
                     {"report", CF_WITH_REPORT}};
     static const struct {

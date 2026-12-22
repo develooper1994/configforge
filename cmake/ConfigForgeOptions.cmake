@@ -27,6 +27,12 @@ option(CF_WITH_PREFERENCES "macOS user defaults source (links CoreFoundation)"
 option(CF_WITH_DIR "the drop-in directory source" ON)
 option(CF_WITH_DOTENV "the .env source" ON)
 option(CF_WITH_EMIT "cf_emit and every encoder" ON)
+option(CF_WITH_WRITEBACK "Save changes to writable document sources" ON)
+# An encoder is necessary for writeback. Do not let an emit-off build
+# advertise a feature it cannot provide.
+if(NOT CF_WITH_EMIT)
+  set(CF_WITH_WRITEBACK OFF)
+endif()
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
 option(
   CF_WITH_REPORT
@@ -146,6 +152,7 @@ set(CF_FEATURES
     DIR
     DOTENV
     EMIT
+    WRITEBACK
     IMAGE
     REPORT
     PREFERENCES)
