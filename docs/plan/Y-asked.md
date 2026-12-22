@@ -1323,6 +1323,10 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R frontends` exit 0 (skips count).
 * **stop if**: none of the six tools can be run on any machine at hand (the recipes would be unrun: write which are unrun under notes and mark them so in the Guide); three failures of the same step.
 * **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "A Guide page and `examples/frontends/` on putting CUE, Pkl, Jsonnet, Dhall, Nickel or KCL in front of `gen build` (Y-31)." `docs/Roadmap.md`: "A configuration compiler" 🟩 when Y-27 to Y-29 are done.
+* **notes**:
+  * All six tools were run on Linux x86_64: CUE 0.18.1 and go-jsonnet 0.22.0 (built from the Go module proxy), KCL 0.13.3 (Go module proxy), Nickel 1.18.0 (crates.io), Pkl 0.33.2 (Maven Central), dhall-to-json 1.7.11 (Hackage source, built with Ubuntu's GHC and `dhall` 1.41.2). Not run on Windows or macOS.
+  * The harness is `examples/frontends/check.cmake`, one test a tool (`frontends.<tool>`), with `app.schema.json` and `golden.toml` beside it. An absent tool is shown by ctest as skipped, as for `recipes.*`.
+  * The CHANGELOG entry is under 2.2.0, the card's version, not the 1.10.0 its **docs** line names. `docs/Roadmap.md` is not changed: Y-27 is open.
 
 ---
 
