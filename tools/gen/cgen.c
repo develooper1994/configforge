@@ -209,7 +209,7 @@ static void cg_member(char* dst, const char* s, size_t n) {
         dst[at++] = '_';
     }
     for (i = 0; i < n; ++i) {
-        dst[at++] = cf_is_alnum((unsigned char)s[i]) ? s[i] : '_';
+        dst[at++] = (char)(cf_is_alnum((unsigned char)s[i]) ? s[i] : '_');
     }
     dst[at] = '\0';
     if (gen_c_reserved_word(dst)) {
@@ -277,7 +277,7 @@ static cf_bool cg_constant(cg_ctx* g, size_t i) {
 
     switch (v->type) {
     case CF_TYPE_BOOL:
-        cf_sink_putc(&g->out, v->u.b ? '1' : '0');
+        cf_sink_puts(&g->out, v->u.b ? "1" : "0");
         return CF_TRUE;
     case CF_TYPE_INT:
         return cg_int(g, e);
@@ -576,7 +576,7 @@ static cf_bool cg_baked_entry(cg_ctx* g, size_t i) {
     if (v->type == CF_TYPE_INT) {
         cg_i64(&g->out, v->u.i);
     } else {
-        cf_sink_putc(&g->out, (v->type == CF_TYPE_BOOL && v->u.b) ? '1' : '0');
+        cf_sink_puts(&g->out, (v->type == CF_TYPE_BOOL && v->u.b) ? "1" : "0");
     }
     cf_sink_puts(&g->out, ", ");
 #if CF_WITH_REAL

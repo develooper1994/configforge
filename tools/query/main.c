@@ -457,7 +457,7 @@ static char* statement_of(const char* arg, char* err, size_t cap) {
         (void)cf_fmt(err, cap, "cannot read the statement in '%s'", arg);
         return NULL;
     }
-    text[size] = '\0';
+    text[got] = '\0';
     /* The parser reads to the first NUL: nothing may hide behind one. */
     if (strlen(text) != got) {
         free(text);

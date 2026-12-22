@@ -560,6 +560,25 @@ static int build_put(const char* path, const char* buf, size_t n) {
     return 0;
 }
 
+/* Plain C: the header at `out`, and the source, which `buf` has, beside it. */
+static int build_write_pair(const build_args* a, const cf_config* c, char* out,
+                            const char* buf, size_t n) {
+    size_t       nheader = 0;
+    char*        header  = build_make_c(a, c, GEN_C_HEADER, &nheader);
+    const size_t len     = (out != NULL) ? strlen(out) : 0;
+    int          rc      = 2;
+
+    if (header != NULL && len != 0) {
+        rc = build_put(out, header, nheader);
+        if (rc == 0) {
+            out[len - 1] = 'c'; /* build_c_sound saw the .h */
+            rc           = build_put(out, buf, n);
+        }
+    }
+    free(header);
+    return rc;
+}
+
 /* Everything is made before anything is written. The manifest's digest is
    that of the output without the manifest: an image that carries one is
    written again with it (D-213). */
@@ -589,15 +608,7 @@ static int build_write(const build_args* a, const cf_config* c, const char* titl
         }
     }
     if (buf != NULL && build_is_plain(a)) {
-        size_t nheader = 0;
-        char*  header  = build_make_c(a, c, GEN_C_HEADER, &nheader);
-
-        rc = (header != NULL) ? build_put(out, header, nheader) : 2;
-        free(header);
-        out[strlen(out) - 1] = 'c'; /* build_c_sound saw the .h */
-        if (rc == 0) {
-            rc = build_put(out, buf, n);
-        }
+        rc = build_write_pair(a, c, out, buf, n);
     } else if (buf != NULL) {
         rc = build_put(out, buf, n);
     }

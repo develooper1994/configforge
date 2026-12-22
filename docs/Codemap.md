@@ -18,7 +18,7 @@
 - baked_puts 103-109
 - baked_pad 112-116
 - baked_value 118-126
-- cf_baked_explain 128-161
+- cf_baked_explain 128-162
 `lib/base/include/configforge/cf_alloc.h`
 - #define CONFIGFORGE_CF_ALLOC_H 14
 - struct cf_allocator 22-26
@@ -3200,10 +3200,11 @@
 - build_to_stdout 514-516
 - build_manifest 519-541
 - build_put 543-561
-- build_write 566-610
-- build_create 614-662
-- build_run 664-702
-- gen_build 704-726
+- build_write_pair 564-580
+- build_write 585-621
+- build_create 625-673
+- build_run 675-713
+- gen_build 715-737
 `tools/gen/build.h`
 - struct build_rank 21-24
 - struct build_source 30-33

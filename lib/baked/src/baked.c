@@ -129,12 +129,13 @@ size_t cf_baked_explain(const cf_baked* b, const char* key, char* buf, size_t ca
     static const char* const types[] = {"?", "bool", "int", "real", "text"};
     const cf_baked_entry*    e       = cf_baked_find(b, key);
     baked_out                o;
-    size_t                   from;
 
     o.buf = buf;
     o.cap = cap;
     o.at  = 0u;
     if (e != NULL) {
+        size_t from;
+
         baked_puts(&o, e->key);
         baked_puts(&o, " = ");
         baked_value(&o, e);

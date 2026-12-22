@@ -54,8 +54,8 @@ static char* read_file(const char* path) {
 }
 
 static char* dup_text(const char* s) {
-    size_t n = strlen(s) + 1u;
-    char*  d = (char*)malloc(n);
+    size_t n = (s != NULL) ? strlen(s) + 1u : 0u;
+    char*  d = (n != 0u) ? (char*)malloc(n) : NULL;
 
     if (d != NULL) {
         memcpy(d, s, n);
