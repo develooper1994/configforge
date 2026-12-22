@@ -21,7 +21,10 @@
  *
  * Sections are emitted for every table, and a scalar at the top level
  * comes first so it does not land inside the previous section - the
- * classic way a hand-written INI writer corrupts its own output.
+ * classic way a hand-written INI writer corrupts its own output. A table's
+ * value after one of its subsections repeats the table's header, which the
+ * reader adds to the same section; the document has no header to repeat,
+ * and its value after any header is refused.
  * ------------------------------------------------------------------ */
 
 static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
@@ -38,7 +41,6 @@ static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
         }
         memcpy(e->path + e->plen, name, n);
         e->plen += n;
-        e->header_pending = CF_TRUE;
     }
     return CF_TRUE;
 }
@@ -47,13 +49,20 @@ static cf_bool ini_compact(const ini_enc* e) {
     return (e->head.flags & CF_ENCODE_COMPACT) != 0 ? CF_TRUE : CF_FALSE;
 }
 
-static void ini_enc_header(ini_enc* e) {
-    if (e->header_pending && e->plen > 0) {
-        cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
-        cf_sink_write(e->out, e->path, e->plen);
-        cf_sink_puts(e->out, "]\n");
-        e->header_pending = CF_FALSE;
+/* The lines that follow are to be the open table's: its header, unless the
+   output is already in its section. False for the document after a header. */
+static cf_bool ini_enc_header(ini_enc* e) {
+    if (e->section == e->depth) {
+        return CF_TRUE;
     }
+    if (e->plen == 0) {
+        return CF_FALSE;
+    }
+    cf_sink_puts(e->out, ini_compact(e) ? "[" : "\n[");
+    cf_sink_write(e->out, e->path, e->plen);
+    cf_sink_puts(e->out, "]\n");
+    e->section = e->depth;
+    return CF_TRUE;
 }
 
 /* A table inside an array, and an array inside one, have no INI form;
@@ -74,17 +83,15 @@ static cf_bool ini_enc_array(void* ctx, const char* name, size_t n) {
     ini_enc* e = (ini_enc*)ctx;
     size_t   from;
 
-    if (e->arrays || name == NULL) {
+    if (e->arrays || name == NULL || !ini_enc_header(e)) {
         return CF_FALSE;
     }
-    ini_enc_header(e);
     from = (e->plen > 0) ? e->plen + 1 : 0;
     if (!ini_enc_push(e, name, n)) {
         return CF_FALSE;
     }
-    e->header_pending = CF_FALSE;
-    e->arrays         = CF_TRUE;
-    e->arr_from       = from;
+    e->arrays   = CF_TRUE;
+    e->arr_from = from;
     return CF_TRUE;
 }
 
@@ -197,7 +204,10 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
             return CF_FALSE;
         }
     }
-    ini_enc_header(e);
+    /* An array's elements are in the section its own opening saw to. */
+    if (!e->arrays && !ini_enc_header(e)) {
+        return CF_FALSE;
+    }
     if (e->arrays) {
         cf_sink_write(e->out, e->path + e->arr_from, e->plen - e->arr_from);
         cf_sink_puts(e->out, "[]");
@@ -233,9 +243,11 @@ static cf_bool ini_enc_end(void* ctx) {
     if (e->depth <= 0) {
         return CF_FALSE;
     }
-    e->plen           = e->stack[--e->depth];
-    e->arrays         = CF_FALSE;
-    e->header_pending = CF_FALSE;
+    e->plen   = e->stack[--e->depth];
+    e->arrays = CF_FALSE;
+    if (e->section > e->depth) {
+        e->section = 0; /* the section's table is closed */
+    }
     return CF_TRUE;
 }
 
@@ -246,7 +258,8 @@ cf_bool cfi_ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
         return CF_FALSE;
     }
     memset(e, 0, sizeof *e);
-    e->out = out;
+    e->out     = out;
+    e->section = 1;
 
     sink->size        = offsetof(cf_doc_sink, reserve_text);
     sink->begin_table = ini_enc_table;

@@ -8,7 +8,8 @@
  * XML and an INI file with a section given twice have them: this is a
  * document, not a configuration, which would keep the later one. The tree
  * is read-only (editing a file is cf_edit's, which keeps its layout) and
- * is written back through any encoder as the same events.
+ * is written back through any encoder as the same events, in the order
+ * TOML and INI need them (cf_dom_write).
  *
  * Every node, name and text is in one arena the tree owns, taken from the
  * allocator given to cf_dom_read; cf_dom_free zeroes it and gives it back.
@@ -96,7 +97,11 @@ CF_API cf_loc cf_dom_at(const cf_dom_node* n);
 
 /* The tree through `c`'s encoder into `out`, the events in the tree's
    order: the bytes are those the encoder writes when the decoder's events
-   go to it directly. `out` counts what would have been written past its
+   go to it directly. For the codecs named "toml" and "ini", whose headers
+   cover what follows them, a table's values and arrays go before its
+   tables where a header would take them (TOML: at the top; INI: in every
+   table), and TOML gets the tables of one name at the top as one. `out`
+   counts what would have been written past its
    room, as cf_sink does, so a call with no room measures. CF_FALSE with
    `err` set when `c` does not write (CF_E_CAPABILITY) or its encoder
    refuses an event (CF_E_SOURCE): `out` may then hold part of the

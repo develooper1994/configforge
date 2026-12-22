@@ -243,6 +243,12 @@ static void event_read(const cf_codec* c, const cf_blob* in, outcome* o) {
 
 static size_t g_compared, g_refusals;
 
+/* Whether `c` is a format whose headers cover what follows them, so that
+   the tree may write what the events in their own order cannot (#334). */
+static int has_headers(const cf_codec* c) {
+    return strcmp(c->name, "toml") == 0 || strcmp(c->name, "ini") == 0;
+}
+
 /* One document of `c`: the tree reads what the event read reads, or
    refuses it in the same words; and what the encoder writes from the
    tree is what it writes from the decoder's events, including whether
@@ -267,7 +273,17 @@ static void same(const cf_codec* c, const char* text, size_t n, const char* name
         direct(c, &in, &a);
         cf_fmt(what, sizeof what, "%s (%s): written from the tree as from the events",
                name, c->name);
-        check(a.written == b.written, what);
+        if (!a.written && b.written && has_headers(c)) {
+            /* The events' order would put a value under a header: the
+               tree's order is another, and what it writes reads. */
+            cf_fmt(what, sizeof what, "%s (%s): written in another order, read back",
+                   name, c->name);
+            cf_blob_mem(&in, b.bytes, b.n, name);
+            event_read(c, &in, &plain);
+            check(plain.read, what);
+        } else {
+            check(a.written == b.written, what);
+        }
         if (a.written && b.written) {
             check(a.n == b.n && memcmp(a.bytes, b.bytes, a.n) == 0, what);
             ++g_compared;
@@ -680,7 +696,7 @@ static int try_read(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
         !named(array, "b") || cf_dom_next(array) != NULL || int_of(first) != 1 ||
         cf_dom_next(second) != NULL || !named(flag, "c") ||
         !cf_dom_value(flag, &value) || value.type != CF_TYPE_BOOL || !value.u.b ||
-        cf_dom_next(flag) != NULL || !cf_dom_value(second, &value) ||
+        !named(cf_dom_next(flag), "a") || !cf_dom_value(second, &value) ||
         value.type != CF_TYPE_TEXT || value.u.t.n != payload_len ||
         memcmp(value.u.t.p, sc->payload, payload_len) != 0) {
         cf_dom_free(dom);
@@ -704,14 +720,152 @@ static void test_sweep(void) {
     }
     memset(long_text, 'x', sizeof long_text - 1u);
     long_text[sizeof long_text - 1u] = '\0';
-    cf_fmt(text, sizeof text, "{\"a\": {\"b\": [1, \"%s\"]}, \"c\": true}", long_text);
+    cf_fmt(text, sizeof text, "{\"a\": {\"b\": [1, \"%s\"]}, \"c\": true, \"a\": {}}",
+           long_text);
     sc.text    = text;
     sc.payload = long_text;
     (void)cf_oom_sweep("cf_dom_read", try_read, &sc);
 }
 
+/* What a tree of `from`'s reading of `text` is when written through `to`
+   (#334): a header of TOML and of INI covers what follows it, so the
+   values of a table are written before its tables, and TOML writes a
+   table at the top once, however often the document opens it. */
+typedef struct order_case {
+    const char* from;
+    const char* to;
+    const char* text;
+    const char* expect;
+} order_case;
+
+static const order_case order_cases[] = {
+    {"toml", "toml", "a.b = 1\nc = 2\n", "c = 2\n\n[a]\nb = 1\n"},
+    {"toml", "ini", "a.b = 1\nc = 2\n", "c = 2\n\n[a]\nb = 1\n"},
+    {"toml", "toml", "a.b = 1\nc = 2\na.d = 3\n", "c = 2\n\n[a]\nb = 1\nd = 3\n"},
+    {"toml", "toml", "a.b = 1\nx.y = 2\na.c.d = 3\nx.z = 4\na.c.e = 5\n",
+     "\n[a]\nb = 1\nc.d = 3\nc.e = 5\n\n[x]\ny = 2\nz = 4\n"},
+    {"json", "toml", "{\"a\": {\"b\": {\"x\": 1}, \"c\": 2}, \"d\": [3]}",
+     "d = [3]\n\n[a]\nb.x = 1\nc = 2\n"},
+    {"json", "ini", "{\"a\": {\"b\": {\"x\": 1}, \"c\": 2, \"l\": [4]}, \"d\": 3}",
+     "d = 3\n\n[a]\nc = 2\nl[] = 4\n\n[a.b]\nx = 1\n"},
+    {"json", "ini", "{\"a\": {\"b\": {}, \"z\": 1}}", "\n[a]\nz = 1\n"},
+    {"json", "toml",
+     "{\"a\": {}, \"b\": 1, \"a\": {\"x\": 2}, \"c\": {\"z\": 4}, \"a\": {\"y\": 3},"
+     " \"a\": {}}",
+     "b = 1\n\n[a]\nx = 2\ny = 3\n\n[c]\nz = 4\n"}};
+
+static void test_header_order(void) {
+    size_t i;
+
+    for (i = 0; i < sizeof order_cases / sizeof order_cases[0]; ++i) {
+        const order_case* c    = &order_cases[i];
+        const cf_codec*   from = cf_codec_by_name(c->from);
+        const cf_codec*   to   = cf_codec_by_name(c->to);
+        cf_error          err  = CF_ERROR_INIT;
+        cf_blob           in;
+        cf_sink           s;
+        cf_dom*           dom;
+        char              out[256];
+        char              what[128];
+
+        if (from == NULL || to == NULL || !can_write(to)) {
+            continue;
+        }
+        cf_fmt(what, sizeof what, "order case %u, %s to %s", (unsigned)i, c->from,
+               c->to);
+        cf_blob_mem(&in, c->text, strlen(c->text), "order");
+        dom = cf_dom_read(from, &in, NULL, &err);
+        check(dom != NULL, what);
+        if (dom == NULL) {
+            cf_error_clear(&err);
+            continue;
+        }
+        cf_sink_init(&s, out, sizeof out);
+        check(cf_dom_write(dom, to, &s, &err), what);
+        cf_sink_terminate(&s);
+        check_text(out, c->expect, what);
+        cf_dom_free(dom);
+        cf_error_clear(&err);
+    }
+}
+
+/* The encoders take events in the order their headers need; a value that a
+   header already written would take into its table is refused. */
+static void test_after_a_header(void) {
+    static const char  text[] = "a.b = 1\nc = 2\n";
+    static const char* to[]   = {"toml", "ini"};
+    const cf_codec*    toml   = cf_codec_by_name("toml");
+    size_t             i;
+
+    for (i = 0; i < sizeof to / sizeof to[0]; ++i) {
+        const cf_codec* c   = cf_codec_by_name(to[i]);
+        cf_error        err = CF_ERROR_INIT;
+        cf_doc_sink     enc, sink;
+        relay           r;
+        enc_state       state;
+        cf_blob         in;
+        cf_sink         s;
+        char            out[64];
+
+        if (toml == NULL || c == NULL || !can_write(c)) {
+            continue;
+        }
+        cf_sink_init(&s, out, sizeof out);
+        memset(&enc, 0, sizeof enc);
+        check(c->encoder(&s, state.b, &enc), "the encoder starts");
+        r.down  = &enc;
+        r.arena = cf_arena_new(NULL, 0);
+        if (r.arena == NULL) {
+            return;
+        }
+        relay_sink(&sink, &r);
+        cf_blob_mem(&in, text, sizeof text - 1u, "order");
+        check(!cf_codec_decode(toml, &in, &sink, &err),
+              "a value after the header of another table is refused");
+        cf_arena_free(r.arena);
+        cf_error_clear(&err);
+    }
+}
+
+/* INI adds a header given again to its section, so the encoder repeats a
+   table's header for a value that follows a subsection. */
+static void test_header_again(void) {
+    static const char text[] = "{\"a\": {\"b\": {\"y\": 1}, \"z\": [2], \"w\": 3}}";
+    const cf_codec*   json   = cf_codec_by_name("json");
+    const cf_codec*   ini    = cf_codec_by_name("ini");
+    cf_error          err    = CF_ERROR_INIT;
+    cf_doc_sink       enc, sink;
+    relay             r;
+    enc_state         state;
+    cf_blob           in;
+    cf_sink           s;
+    char              out[128];
+
+    if (json == NULL || ini == NULL || !can_write(ini)) {
+        return;
+    }
+    cf_sink_init(&s, out, sizeof out);
+    memset(&enc, 0, sizeof enc);
+    check(ini->encoder(&s, state.b, &enc), "the encoder starts");
+    r.down  = &enc;
+    r.arena = cf_arena_new(NULL, 0);
+    if (r.arena == NULL) {
+        return;
+    }
+    relay_sink(&sink, &r);
+    cf_blob_mem(&in, text, sizeof text - 1u, "again");
+    check(cf_codec_decode(json, &in, &sink, &err), "written");
+    cf_sink_terminate(&s);
+    check_text(out, "\n[a.b]\ny = 1\n\n[a]\nz[] = 2\nw = 3\n", "the header again");
+    cf_arena_free(r.arena);
+    cf_error_clear(&err);
+}
+
 int main(void) {
     test_fixtures();
+    test_header_order();
+    test_after_a_header();
+    test_header_again();
     test_repeated_names();
     test_locations();
     test_accessors();

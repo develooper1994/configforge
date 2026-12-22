@@ -31,6 +31,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - On Windows `cf_cli_args` and `cf_app_builder` use the `argv` they are given when it is not the process's own, which they ignored: a binding's argument list is read, and a script's `explain` counts from the script (#319)
 - The Python binding refuses a text or a key that holds a NUL character with a `ValueError`; it was cut there (#317)
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
+- `cf_dom_write` to TOML or INI writes a table's values before the tables whose headers would take them, and TOML gets the tables of one name at the top as one; the TOML and INI encoders refuse a value that comes after a header which would take it, where they wrote it into that table (#334)
 
 ## 2.1.0 — 2026-12-15
 

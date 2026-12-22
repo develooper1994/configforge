@@ -19,7 +19,9 @@ typedef struct ini_enc {
     size_t          plen;
     cf_u16          stack[CF_MAX_DEPTH]; /* lengths within path */
     int             depth;
-    cf_bool         header_pending;
+    /* The depth of the open table whose section the output is in, 1 before
+       any header; 0 when it is in none of the open tables'. */
+    int section;
     /* Inside an array: its name is path[arr_from, plen), written before
        each element's "[] = ". */
     cf_bool arrays;
