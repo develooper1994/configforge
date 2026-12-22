@@ -149,6 +149,7 @@ gets reopened every six months.
 | [D-158](decisions/D-158.md) | A QEMU line is recorded with its commit | target matrix, `gate.matrix` | **Decided** |
 | [D-234](decisions/D-234.md) | A decision names its tests on one line, and a gate holds the names | traceability | **Decided** |
 | [D-159](decisions/D-159.md) | One decision, one file | documents | **Decided** |
+| [D-160](decisions/D-160.md) | A page's code is a tested file | documents | **Decided**; built in G-3. |
 | [D-164](decisions/D-164.md) | The profile follows the benchmark | benchmark, diagnosis | **Decided** |
 | [D-165](decisions/D-165.md) | Benchmark outliers are reported | benchmark, diagnosis | **Decided** |
 | [D-166](decisions/D-166.md) | Optimisation ideas are surveyed against source, and each has one verdict | benchmark | **Decided** |
@@ -216,6 +217,7 @@ gets reopened every six months.
 | [D-247](decisions/D-247.md) | Drift over files can say which values break the contract | — | Built: C-12. |
 | [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
 | [D-249](decisions/D-249.md) | A candidate records the source that gave it, apart from its rank | — | Built: no card (#222's report finding). |
+| [D-250](decisions/D-250.md) | P-3's scans live in `lib/text/` and use the program's table | P-3 | Decided: card P-3; not built. |
 | [D-252](decisions/D-252.md) | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | — | Built: no card (the version that opens 2.2.0). |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,

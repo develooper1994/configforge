@@ -71,7 +71,7 @@ each side's tables and arrays and values are lines, a date, a time and a
 date-time are printed alike from their fields, a table has no order (the lines
 are sorted), and a difference that `tests/fuzz/tomldiff.known` does not document
 aborts. Run it from the build's `tests/fuzz` (`./fuzz_tomldiff corpus_tomldiff
--max_len=8192 -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff,seed_tomldiff_min,seed_tomldiff_leap,seed_tomldiff_compose`
+-max_len=8192 -seed_inputs=seed_toml,seed_toml_space,seed_toml_utf8,seed_tomldiff,seed_tomldiff_min,seed_tomldiff_leap,seed_tomldiff_compose,seed_tomldiff_cr`
 after `./fuzz_seeds`); it runs ten minutes in the `diffs` job after
 `fuzz_cbordiff`, and its seed is the ctest test `fuzz.tomldiff.seed`.
 

@@ -378,9 +378,9 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_BUILD_JSON_MODE_PILOT` `CF_BUILD_TESTING` `CF_BUILD_TOOLS`
 `CF_C89_ONLY` `CF_CLANG_TIDY` `CF_COVERAGE` `CF_COVERAGE_MCDC`
 `CF_CPPCHECK` `CF_ENABLE_GATES` `CF_FIXED_LIMITS` `CF_FORCE_PORTABLE`
-`CF_FUZZ` `CF_FUZZ_SANITIZE` `CF_GC_SECTIONS` `CF_HARDEN`
-`CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB` `CF_PLATFORM`
-`CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
+`CF_FUZZ` `CF_FUZZ_ENGINE` `CF_FUZZ_SANITIZE` `CF_GC_SECTIONS`
+`CF_HARDEN` `CF_LANES_BACKENDS` `CF_LTO` `CF_NO_STDIO` `CF_NO_STDLIB`
+`CF_PLATFORM` `CF_PROFILE` `CF_PROFILE_FILE` `CF_RUST` `CF_SANITIZE`
 `CF_SANITIZE_MEMORY` `CF_SANITIZE_STRICT` `CF_SANITIZE_THREAD`
 `CF_SINGLE_THREADED` `CF_WAKE_KQUEUE` `CF_WERROR` `CF_WITH_CBOR`
 `CF_WITH_COMPOSE` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOTENV`
@@ -669,7 +669,8 @@ is an optional presentation of the same files.
 * [Component map](docs/Components.md) — ownership, public targets, tests and links to component-specific documents
 * [`docs/Architecture.md`](docs/Architecture.md) — the layers, the rules that keep them, and recipes for adding a format, a source, a definition attribute or a Doctor rule
 * [`docs/Conventions.md`](docs/Conventions.md) — naming, memory, errors, project idioms, the forbidden list, and what a good test looks like here
-* [`docs/Guide.md`](docs/Guide.md) — **start here**: from the first line of code to a device with no heap, every program it quotes run by the suite; its first table lists every example in `examples/` by the situation it shows
+* [`docs/start/c.md`](docs/start/c.md) — five minutes in C, from a first build to a value and its explanation
+* [`docs/Guide.md`](docs/Guide.md) — the full guide: from the first line of code to a device with no heap, every program it quotes run by the suite; its first table lists every example in `examples/` by the situation it shows
 * [`docs/API.md`](docs/API.md) — every function, its header comment and implementation links; generated, and checked against headers and source by `gate.apiref`
 * [`docs/Design.md`](docs/Design.md) — the full specification
 * [`docs/Doctor.md`](docs/Doctor.md) — the pre-deployment analysis tool

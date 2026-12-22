@@ -813,13 +813,17 @@ static void td_report(const char* side, const unsigned char* d, size_t n, cf_boo
 
 /* tomlc17's copy of the input, every CRLF written as LF. TOML reads the
    two newlines alike, so the document is the same; a lone CR stays and both
-   readers still meet it. tomlc17 then has no CRLF left to keep in a
-   multi-line string, and an escaped CR reaches both sides as it was. */
+   readers still meet it. A CRLF right after a lone CR stays whole: without
+   its own CR the lone one would become a CRLF, and tomlc17 would read a
+   document that ConfigForge is right to refuse. In a document both read,
+   tomlc17 then has no CRLF left to keep in a multi-line string, and an
+   escaped CR reaches both sides as it was. */
 static size_t td_lf_copy(char* out, const unsigned char* in, size_t n) {
     size_t i, k = 0;
 
     for (i = 0; i < n; ++i) {
-        if (in[i] == '\r' && i + 1u < n && in[i + 1u] == '\n') {
+        if (in[i] == '\r' && i + 1u < n && in[i + 1u] == '\n' &&
+            (i == 0 || in[i - 1u] != '\r')) {
             continue;
         }
         out[k++] = (char)in[i];

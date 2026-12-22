@@ -289,7 +289,24 @@ default can be argued from a number.
 | sequential read advice (`posix_fadvise(..., POSIX_FADV_SEQUENTIAL)`) for a regular file of 1 MiB or more opened by `cf_platform_fopen` (D-76, L-16b) | Supplementary, not the card's canonical trial (WSL with `hyperfine`, not measured): GCC 13 Release, ext4 on a 4-core cloud VM, 2026-12-12; `configforge codec check` of a 256 MiB generated JSON file, its pages dropped (`POSIX_FADV_DONTNEED`) before each of 10 runs, two rounds interleaved; no `hyperfine` here, the same rule by a script | median 2.948 -> 3.020 s (+2.4%), slowest 3.510 -> 4.163 s. A cold read of the file is 0.10-0.14 s of the three seconds, so the advice cannot move the median 5% while parsing is the cost. Not kept; a disk slow enough to make the read the cost would be a different measurement |
 | Native mixed 16 MiB typed lookup (D-155, L-15a) | [Performance](Performance.md#a-local-lookup-sample-l-15a) | All eleven supported rows matched 1,000/1,000 typed paths; no time recorded for the one TOML refusal. |
 | (numbers of this kind now go to `docs/Performance.md`, with the machine, the compiler and the commit; the comparison with other libraries and its history are there too, D-111) | `docs/Performance.md` | see that page |
+| `fdatasync` in place of `fsync` for a replace on Linux (F-6), removed | `cf_bench replace`, 1000 replaces of a 4 KiB file, GCC Release, a cloud VM's ext4, 2026-12-12, two sessions, 10 and 6 runs | fsync 0.307 / 0.309 / median 0.39 s, fdatasync 0.324 / 0.347 / median 0.38 s: within the noise, short of the card's 10%. The VM's disk is mounted `nobarrier`, so a flush costs little there; on a disk that honours flushes fdatasync saves no more, because the temporary is a new file whose size changes, and a size change makes fdatasync commit the metadata as fsync does. Removed; `F_FULLFSYNC` on macOS kept (correctness) |
 | `FUZZ_COST_EMPTY` (`test_fuzz.c`, H-4): the arena an empty or one-byte input costs a reader | `cf_arena_used` in `feed_codec`, GCC 15 Debug, WSL, 2026-11-13, every format `fuzz_from_nothing` feeds | JSON, JSON5, INI, XML 3,072 bytes; `.properties` 3,152; YAML 3,080; TOML 5,376 (the largest). Rounded up to 8,192 and doubled: 16,384. The costliest input of the whole deterministic run was 9,480 bytes (YAML, 324 bytes of input) |
+
+## Counts
+
+One row a month, added by the `counts` workflow's pull request on the
+2nd (M-31: `scripts/release/counts.py`). Downloads are the running count over assets still present when the row
+is collected, not a calendar-month total. Deleted assets and collection
+time can affect differences between rows. Views and clones need a token that may administer
+the repository; the workflow's token may not, so they read "not
+collected" unless the script is run by hand with `--traffic` and such a
+token. GitHub keeps 14 days of traffic: a partial count labels how many
+dates were returned; no dates means "not collected" rather than zero.
+Issues are those created and those closed in the month, pull requests
+left out. An incomplete issue search prevents writing a row.
+
+| month | downloads to date | views | clones | issues opened | issues closed |
+| ----- | ----------------- | ----- | ------ | ------------- | ------------- |
 
 ## Where the tokens go
 

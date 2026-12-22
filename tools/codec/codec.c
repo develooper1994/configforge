@@ -41,6 +41,8 @@ static int usage(void) {
         "ConfigForge codec: documents, in every format the library reads\n",
         "\n",
         "  configforge codec formats [--format text|markdown]\n",
+        "  configforge codec list [--tag NAME]... [--match all|any]\n",
+        "                         [--support read|write|planned] [--show-tags]\n",
         "                                 the built-in codecs and their kind\n",
         "  configforge codec pairs [--format text|markdown]\n",
         "                                 what each format can hold, and what each\n",
@@ -80,7 +82,8 @@ static int usage(void) {
 }
 
 int main(int argc, char** argv) {
-    if (argc >= 2 && strcmp(argv[1], "formats") == 0) {
+    if (argc >= 2 &&
+        (strcmp(argv[1], "formats") == 0 || strcmp(argv[1], "list") == 0)) {
         return codec_formats(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "pairs") == 0) {

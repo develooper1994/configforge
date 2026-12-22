@@ -10,6 +10,11 @@ if(Python3_Interpreter_FOUND)
       COMMAND "${Python3_EXECUTABLE}"
               "${CMAKE_SOURCE_DIR}/scripts/release/test_evidence.py")
   endif()
+  # The monthly count against a fake gh (M-31); no network.
+  add_test(
+    NAME work.counts
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_SOURCE_DIR}/scripts/release/test_counts.py")
   add_test(
     NAME work.brief
     COMMAND
@@ -42,6 +47,12 @@ if(Python3_Interpreter_FOUND)
     COMMAND
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_guarantees.py"
       "${CMAKE_SOURCE_DIR}/scripts/check/guarantees.py"
+      "${CMAKE_CURRENT_BINARY_DIR}")
+  add_test(
+    NAME work.start
+    COMMAND
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_start.py"
+      "${CMAKE_SOURCE_DIR}/scripts/check/start.py"
       "${CMAKE_CURRENT_BINARY_DIR}")
   add_test(
     NAME work.decisions

@@ -8,6 +8,8 @@
 #                                                 against its scalar loops (P-2)
 #   build-bench/bench/cf_bench --emit-docs <dir>  the documents as files, which
 #                                                 bench/compare/ reads (P-1b)
+#   build-bench/bench/cf_bench replace <dir> [n]  n replaces of a 4 KiB file,
+#                                                 for hyperfine (F-6)
 #
 # Release, or the numbers are the debug build's. The comparison with other
 # libraries is bench/compare/, a CMake project of its own that this one never

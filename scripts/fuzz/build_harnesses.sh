@@ -9,11 +9,15 @@
 # options do not apply. Stop before packaging when a build step fails.
 set -eu
 # CF_FUZZ_SANITIZE empty: $CFLAGS carries the one sanitiser of this build.
+# CF_FUZZ_ENGINE: the builder's $LIB_FUZZING_ENGINE, so OSS-Fuzz's AFL++,
+# honggfuzz and coverage builds link their own engine and keep their own
+# instrumentation; ClusterFuzzLite sets it to -fsanitize=fuzzer.
 cmake -S "$SRC/configforge" -B build -DCMAKE_BUILD_TYPE=Debug -DCF_FUZZ=ON -DCF_FUZZ_SANITIZE= \
+  "-DCF_FUZZ_ENGINE=${LIB_FUZZING_ENGINE:-}" \
   -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" \
   -DCMAKE_C_FLAGS="$CFLAGS" -DCMAKE_CXX_FLAGS="$CXXFLAGS" -DCF_WITH_CXX=OFF
 cmake --build build --parallel "$(nproc)" --target fuzz_seeds
-# fuzz_seeds writes seed_<reader>/ where it runs, as the fuzz.* tests read them.
+# fuzz_seeds writes the seed_<reader> files where it runs, as the fuzz.* tests read them.
 (cd build/tests/fuzz && ./fuzz_seeds)
 cmake --build build --parallel "$(nproc)"
 for h in build/tests/fuzz/fuzz_*; do
@@ -22,7 +26,17 @@ for h in build/tests/fuzz/fuzz_*; do
   [ -x "$h" ] || continue
   cp "$h" "$OUT/"
   reader=${name#fuzz_}
-  if [ -d "build/tests/fuzz/seed_$reader" ]; then
-    (cd "build/tests/fuzz/seed_$reader" && zip -q -r "$OUT/${name}_seed_corpus.zip" .)
+  # fuzz_seeds writes each corpus as files, seed_<reader> and
+  # seed_<reader>_<kind> (seed_json_utf8, ...), not as a directory;
+  # tests/fuzz writes fuzz_chain's as fuzz_chain_seed<n>.
+  seeds=()
+  for f in "build/tests/fuzz/seed_$reader" build/tests/fuzz/seed_"$reader"_* \
+    build/tests/fuzz/"$name"_seed[0-9]*; do
+    if [ -f "$f" ]; then
+      seeds+=("$f")
+    fi
+  done
+  if [ "${#seeds[@]}" -gt 0 ]; then
+    zip -q -j "$OUT/${name}_seed_corpus.zip" "${seeds[@]}"
   fi
 done
