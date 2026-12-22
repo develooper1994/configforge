@@ -783,6 +783,11 @@ is worse than a program that refuses to start.
 | CBOR | `CF_WITH_CBOR` | RFC 8949: maps, arrays, numbers, text, booleans and null, typed by the file; each value placed by its byte; byte strings and most tags refused by name (D-91) |
 | TLV, by a layout | `CF_WITH_TLV` | read only; tag and length widths, byte order, an end tag, BER-TLV; each tag's key and type from the program's table (D-93) |
 
+Two more options take a whole family out: `CF_WITH_TEXT_FORMATS=OFF` (INI,
+TOML, YAML, XML, `.properties`) and `CF_WITH_BINARY_FORMATS=OFF` (CBOR,
+MessagePack, TLV). JSON belongs to neither. An embedded build that reads only
+CBOR sets the first and `CF_WITH_JSON=OFF`.
+
 The format is the one you name, else the extension's, else - for a name
 that gives none - the one the content reads as, decided by reading it and
 never by a guess at its first bytes (D-73; `docs/Formats.md` has the

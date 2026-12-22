@@ -25,3 +25,9 @@ add_test(NAME matrix.emit_apart
          COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
                  "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/emit-apart" -P
                  "${CMAKE_CURRENT_SOURCE_DIR}/emit_apart.cmake")
+
+# A family switched off takes each of its formats with it (D-150).
+add_test(NAME matrix.families
+         COMMAND ${CMAKE_COMMAND} "-DSRC=${CMAKE_SOURCE_DIR}"
+                 "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/families" -P
+                 "${CMAKE_CURRENT_SOURCE_DIR}/families.cmake")

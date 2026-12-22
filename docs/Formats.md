@@ -43,6 +43,11 @@ when the page and the codecs differ:
 | msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written |
 <!-- formats:end -->
 
+`CF_WITH_TEXT_FORMATS=OFF` and `CF_WITH_BINARY_FORMATS=OFF` leave out all
+formats of one of the two kinds at once, whatever each one's own option says;
+the TLV layouts go with the binary ones. JSON and JSON5 are in neither,
+because reports are read with them: `CF_WITH_JSON` decides alone (D-150).
+
 ## Filter the format catalogue
 
 `configforge codec list` is an alias for `configforge codec formats`. With

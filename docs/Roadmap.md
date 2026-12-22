@@ -857,7 +857,7 @@ first user meets. In the order proposed:
   that a wrong line would fail a test. Mutation testing (mull, for C
   through LLVM) on the core and the readers, its score reported beside
   coverage; evidence `docs/Compliance.md` can cite.
-* ⬜ **The serialization sources, laid out by what they share.** Today
+* 🟩 **The serialization sources, laid out by what they share.** (The single-file build waits for a user.) Today
   `lib/serialize/src/` is one file per format (about 10,900 lines; `toml.c`,
   `yamlparse.c`, `yaml.c`, `json.c` and `tlv.c` over 1,100 each). To
   weigh, each split or merge kept only if it removes duplicated code or
