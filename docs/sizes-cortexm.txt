@@ -1,4 +1,5 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
+# Batch 4 (cf_dom, in-situ reading, cf_live_reader; CF_WITH_MSGPACK as a part): rows follow from its own sizes job.
 tool|arm|GNU 14.2.1|MinSizeRel|662a2dc|2026-12-22
 # Batches 2 and 3 (#314): hosted 662a2dc, 2026-12-22; see size-history/2.2.0-overrides-msgpack.md.
 base|default|221781
