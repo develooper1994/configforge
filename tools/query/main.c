@@ -1,23 +1,26 @@
 /*
- * main.c - configforge-query (Y-43, D-246): one read-only SQL statement
- * over documents and SQLite tables.
+ * main.c - configforge-query (Y-43, Y-44, D-246): one read-only SQL
+ * statement over documents and SQLite tables.
  *
  *     configforge query <sql-or-file> --source <entry>[,<entry>...]
  *                       [--source ...] [--format table|json|csv]
+ *                       [--emit-sql standard] [--max-rows <n>]
+ *                       [--max-input-bytes <n>] [--timeout-ms <n>]
  *
+ * The statement is read by the parser of the portable subset (subset.c).
  * Each source is staged into an in-memory SQLite, the coordinator, as a
- * table; the statement runs there under an authorizer that allows reading
- * and a short list of functions only. Every limit is finite. Rows are
- * printed only once the statement has finished within its limits; an
- * error prints nothing on standard output. Exit 0 with rows or without,
- * 2 for any error.
+ * table, and source() is a virtual table of it; the plan is bound to them,
+ * written again as SQL and run there under an authorizer that allows
+ * reading and a short list of functions only, or written for another
+ * engine. Every limit is finite. Rows are printed only once the statement
+ * has finished within its limits; an error prints nothing on standard
+ * output. Exit 0 with rows or without, 2 for any error.
  */
 
 #include "source.h"
 
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #if defined(_WIN32)
 #include <fcntl.h>
@@ -31,14 +34,15 @@
  * ------------------------------------------------------------------ */
 
 typedef struct q_guard {
-    int    denied;
-    time_t start;
-    int    late;
+    int             denied;
+    int             late;
+    const q_limits* lim;
 } q_guard;
 
-static const char* const q_functions[] = {"count", "sum",      "min",    "max",
-                                          "avg",   "coalesce", "length", "lower",
-                                          "upper", "abs",      NULL};
+/* A second guard only: the parser has already refused what is outside the
+   subset, and the coordinator sees the plan written again. */
+static const char* const q_functions[] = {"count", "sum",  "min", "max",
+                                          "avg",   "like", NULL};
 
 static int q_authorize(void* ctx, int action, const char* a, const char* b,
                        const char* db, const char* trigger) {
@@ -63,7 +67,7 @@ static int q_authorize(void* ctx, int action, const char* a, const char* b,
 }
 
 static cf_bool q_late(q_guard* g) {
-    if (!g->late && difftime(time(NULL), g->start) > (double)Q_DEADLINE_SECONDS) {
+    if (!g->late && q_expired(g->lim)) {
         g->late = 1;
     }
     return g->late ? CF_TRUE : CF_FALSE;
@@ -142,9 +146,9 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
     }
     while ((step = sqlite3_step(st)) == SQLITE_ROW) {
         q_cell* row;
-        if (r->rows >= Q_RESULT_ROWS) {
-            (void)cf_fmt(err, cap, "the result has more than %d rows, the limit",
-                         (int)Q_RESULT_ROWS);
+        if (r->rows >= g->lim->rows) {
+            (void)cf_fmt(err, cap, "the result has more than %zu rows, the limit",
+                         (size_t)g->lim->rows);
             return 2;
         }
         if (r->rows == r->cap) {
@@ -196,13 +200,14 @@ static int collect(sqlite3* db, sqlite3_stmt* st, q_result* r, q_guard* g, char*
             return 2;
         }
     }
+    /* A statement that finished late has not finished within its time. */
+    if (q_late(g)) {
+        (void)cf_fmt(err, cap, "the statement ran past %zu ms, the limit",
+                     (size_t)g->lim->timeout_ms);
+        return 2;
+    }
     if (step != SQLITE_DONE) {
-        if (g->late) {
-            (void)cf_fmt(err, cap, "the statement ran past %d seconds, the limit",
-                         (int)Q_DEADLINE_SECONDS);
-        } else {
-            (void)cf_fmt(err, cap, "%s", sqlite3_errmsg(db));
-        }
+        (void)cf_fmt(err, cap, "%s", sqlite3_errmsg(db));
         return 2;
     }
     return 0;
@@ -407,9 +412,15 @@ static int usage(void) {
     fputs("  configforge query <sql-or-file> --source <entry>[,<entry>...] "
           "[--source ...]\n",
           stderr);
-    fputs("                    [--format table|json|csv]\n\n", stderr);
+    fputs("                    [--format table|json|csv] [--emit-sql standard]\n",
+          stderr);
+    fputs("                    [--max-rows <n>] [--max-input-bytes <n>] "
+          "[--timeout-ms <n>]\n\n",
+          stderr);
     fputs("An entry is [name=|schema.name=]<file>[#<selector>] or "
           "[name=|schema.name=]sqlite:<db>/<table>.\n",
+          stderr);
+    fputs("source('<file>[#<selector>]') reads a document inside this directory.\n",
           stderr);
     fputs("Exit codes: 0 done, with rows or without; 2 any error.\n", stderr);
     return 2;
@@ -447,43 +458,274 @@ static char* statement_of(const char* arg, char* err, size_t cap) {
         return NULL;
     }
     text[got] = '\0';
-    return text;
-}
-
-/* SQLite's own parser skips comments and empty statements. A prepared
-   second statement is never stepped, and the same authorizer is active. */
-static cf_bool no_second_statement(sqlite3* db, const char* tail) {
-    sqlite3_stmt* next = NULL;
-    cf_bool       ok   = CF_TRUE;
-
-    if (tail != NULL && *tail != '\0') {
-        ok =
-            (sqlite3_prepare_v2(db, tail, -1, &next, NULL) == SQLITE_OK && next == NULL)
-                ? CF_TRUE
-                : CF_FALSE;
-        (void)sqlite3_finalize(next);
+    /* The parser reads to the first NUL: nothing may hide behind one. */
+    if (strlen(text) != got) {
+        free(text);
+        (void)cf_fmt(err, cap, "the statement in '%s' holds a NUL byte", arg);
+        return NULL;
     }
-    return ok;
+    return text;
 }
 
 typedef enum q_format { Q_FORMAT_TABLE, Q_FORMAT_JSON, Q_FORMAT_CSV } q_format;
 
-static int run(const char* sql, const q_entries* list, q_format format, char* err,
-               size_t cap) {
-    sqlite3*      db   = NULL;
-    sqlite3_stmt* st   = NULL;
-    const char*   tail = NULL;
-    q_guard       g;
-    q_budget      b;
-    q_result      r;
-    size_t        i;
-    int           rc = 0;
+/* What the command line asked for. */
+typedef struct q_options {
+    q_format format;
+    int      emit; /* --emit-sql standard */
+    q_limits lim;
+} q_options;
+
+/* The sources as the binder sees them: each one's columns as the
+   coordinator holds them. */
+typedef struct q_catalog {
+    q_table        table[Q_MAX_SOURCES];
+    q_table        view[Q_PLAN_RELATIONS];
+    q_entry        view_entry[Q_PLAN_RELATIONS];
+    const q_table* views[Q_PLAN_RELATIONS];
+} q_catalog;
+
+/* The reader's name and the mapping: "yaml-records", "yaml-nodes". */
+static const char* adapter_of(cf_arena* ar, const char* locator, const char* view) {
+    const cf_codec* codec = cf_codec_by_path(locator);
+    const char*     name  = (codec != NULL) ? codec->name : "";
+    size_t          n     = strlen(name) + strlen(view) + 2u;
+    char*           s     = (char*)cf_arena_alloc(ar, n);
+
+    if (s != NULL) {
+        (void)cf_fmt(s, n, "%s-%s", name, view);
+    }
+    return s;
+}
+
+static const char* kept(cf_arena* ar, const char* s) {
+    size_t n = strlen(s) + 1u;
+    char*  d = (char*)cf_arena_alloc(ar, n);
+
+    if (d != NULL) {
+        memcpy(d, s, n);
+    }
+    return d;
+}
+
+static void table_info_sql(cf_sink* out, const q_table* t) {
+    const char* s;
+    int         i;
+
+    cf_sink_puts(out, "PRAGMA ");
+    for (i = 0; i < 2; ++i) {
+        cf_sink_puts(out, (i == 0) ? "\"" : ".table_info(\"");
+        for (s = (i == 0) ? t->schema : t->name; *s != '\0'; ++s) {
+            if (*s == '"') {
+                cf_sink_putc(out, '"');
+            }
+            cf_sink_putc(out, *s);
+        }
+        cf_sink_puts(out, (i == 0) ? "\"" : "\")");
+    }
+}
+
+/* The columns of the staged table `t`, asked of the coordinator before the
+   authorizer is set. */
+static int columns_of(sqlite3* db, cf_arena* ar, q_table* t, char* err, size_t cap) {
+    sqlite3_stmt* st = NULL;
+    cf_sink       s;
+    char*         sql;
+    size_t        room = 0;
+    int           step = SQLITE_ERROR;
+
+    cf_sink_init(&s, NULL, 0);
+    table_info_sql(&s, t);
+    sql = (char*)cf_arena_alloc(ar, s.len + 1u);
+    if (sql == NULL) {
+        (void)cf_fmt(err, cap, "no room for the columns");
+        return 2;
+    }
+    cf_sink_init(&s, sql, s.len + 1u);
+    table_info_sql(&s, t);
+    cf_sink_terminate(&s);
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK) {
+        (void)cf_fmt(err, cap, "%s", sqlite3_errmsg(db));
+        return 2;
+    }
+    while ((step = sqlite3_step(st)) == SQLITE_ROW) {
+        const char* name = (const char*)sqlite3_column_text(st, 1);
+        const char* type = (const char*)sqlite3_column_text(st, 2);
+
+        if (t->ncols == room) {
+            const char** more;
+            room = (room == 0) ? 16u : room * 2u;
+            more = (const char**)cf_arena_alloc(ar, 2u * room * sizeof *more);
+            if (more == NULL) {
+                break;
+            }
+            if (t->ncols != 0) {
+                memcpy((void*)more, (const void*)t->column, t->ncols * sizeof *more);
+                memcpy((void*)(more + room), (const void*)t->type,
+                       t->ncols * sizeof *more);
+            }
+            t->column = more;
+            t->type   = more + room;
+        }
+        t->column[t->ncols] = kept(ar, (name != NULL) ? name : "");
+        t->type[t->ncols]   = kept(ar, (type != NULL) ? type : "");
+        if (t->column[t->ncols] == NULL || t->type[t->ncols] == NULL) {
+            break;
+        }
+        ++t->ncols;
+    }
+    (void)sqlite3_finalize(st);
+    if (step != SQLITE_DONE) {
+        (void)cf_fmt(err, cap, "no room for the columns");
+        return 2;
+    }
+    return 0;
+}
+
+/* The bound sources' tables. */
+static int catalog_sources(sqlite3* db, cf_arena* ar, const q_entries* list,
+                           q_catalog* c, char* err, size_t cap) {
+    size_t i;
+    int    rc = 0;
+
+    for (i = 0; i < list->count && rc == 0; ++i) {
+        const q_entry* e = &list->e[i];
+        q_table*       t = &c->table[i];
+
+        t->schema   = (e->schema != NULL) ? e->schema : "main";
+        t->name     = e->name;
+        t->locator  = e->locator;
+        t->selector = e->is_sqlite ? e->table : e->selector;
+        t->adapter  = e->is_sqlite
+                          ? "sqlite"
+                          : adapter_of(ar, e->locator,
+                                       (e->selector != NULL) ? "records" : "nodes");
+        if (t->adapter == NULL) {
+            (void)cf_fmt(err, cap, "no room for the columns");
+            return 2;
+        }
+        rc = columns_of(db, ar, t, err, cap);
+    }
+    return rc;
+}
+
+/* source()'s four columns, whatever the document. */
+static const char* view_columns[] = {"path", "type", "value", "present"};
+static const char* view_types[]   = {"TEXT", "TEXT", "", "INTEGER"};
+
+/* Every source() of the plan opened, and its table. */
+static int open_views(q_sources* s, cf_arena* ar, const q_plan* plan, q_catalog* c,
+                      q_guard* g, char* err, size_t cap) {
+    size_t i;
+
+    for (i = 0; i < plan->nrel; ++i) {
+        const char* locator = plan->rel[i].locator;
+        q_table*    t       = &c->view[i];
+        q_entry*    e       = &c->view_entry[i];
+
+        if (locator == NULL) {
+            continue;
+        }
+        if (q_source_open(s, locator, err, cap) != 0 ||
+            q_source_locator(locator, e, err, cap) != 0) {
+            return 2;
+        }
+        if (q_late(g)) {
+            (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
+                         (size_t)g->lim->timeout_ms);
+            return 2;
+        }
+        t->schema   = "main";
+        t->name     = "";
+        t->locator  = e->locator;
+        t->selector = e->selector;
+        t->adapter  = adapter_of(ar, e->locator, "nodes");
+        t->ncols    = 4u;
+        t->column   = view_columns;
+        t->type     = view_types;
+        c->views[i] = t;
+        if (t->adapter == NULL) {
+            (void)cf_fmt(err, cap, "no room for the columns");
+            return 2;
+        }
+    }
+    return 0;
+}
+
+/* LIKE compares case, as the standard's does: SQLite's does not until it is
+   told, and a build that will not be told does not run. */
+static int standard_like(sqlite3* db, char* err, size_t cap) {
+    sqlite3_stmt* st = NULL;
+    int           ok;
+
+    ok = sqlite3_exec(db, "PRAGMA case_sensitive_like = ON", NULL, NULL, NULL) ==
+             SQLITE_OK &&
+         sqlite3_prepare_v2(db, "SELECT 'a' LIKE 'A'", -1, &st, NULL) == SQLITE_OK &&
+         sqlite3_step(st) == SQLITE_ROW && sqlite3_column_int(st, 0) == 0;
+    (void)sqlite3_finalize(st);
+    if (!ok) {
+        (void)cf_fmt(err, cap, "this SQLite cannot compare case in LIKE");
+        return 2;
+    }
+    return 0;
+}
+
+/* The plan written for the coordinator, run, its rows kept in `r`. */
+static int execute(sqlite3* db, const q_plan* plan, q_result* r, q_guard* g, char* err,
+                   size_t cap) {
+    sqlite3_stmt* st = NULL;
+    cf_sink       s;
+    char*         sql;
+    int           rc = standard_like(db, err, cap);
+
+    if (rc != 0) {
+        return rc;
+    }
+    cf_sink_init(&s, NULL, 0);
+    q_plan_sql(&s, plan, Q_SQL_COORDINATOR);
+    sql = (char*)malloc(s.len + 1u);
+    if (sql == NULL) {
+        (void)cf_fmt(err, cap, "no room for a statement");
+        return 2;
+    }
+    cf_sink_init(&s, sql, s.len + 1u);
+    q_plan_sql(&s, plan, Q_SQL_COORDINATOR);
+    cf_sink_terminate(&s);
+    /* From here on the statement may only read. */
+    (void)sqlite3_set_authorizer(db, q_authorize, g);
+    sqlite3_progress_handler(db, 1000, q_progress, g);
+    if (sqlite3_prepare_v2(db, sql, -1, &st, NULL) != SQLITE_OK || st == NULL ||
+        !sqlite3_stmt_readonly(st)) {
+        (void)cf_fmt(err, cap, "%s",
+                     g->denied ? "not allowed: the statement only reads"
+                               : sqlite3_errmsg(db));
+        rc = 2;
+    }
+    free(sql);
+    if (rc == 0) {
+        rc = collect(db, st, r, g, err, cap);
+    }
+    (void)sqlite3_finalize(st);
+    return rc;
+}
+
+static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_options* opt,
+               char* err, size_t cap) {
+    static q_catalog c;
+    sqlite3*         db      = NULL;
+    q_sources*       sources = NULL;
+    char*            text    = NULL;
+    q_guard          g;
+    q_budget         b;
+    q_result         r;
+    size_t           i;
+    int              rc = 0;
 
     memset(&g, 0, sizeof g);
     memset(&b, 0, sizeof b);
     memset(&r, 0, sizeof r);
-    g.start = time(NULL);
-    b.start = g.start;
+    g.lim = &opt->lim;
+    b.lim = &opt->lim;
 #if SQLITE_VERSION_NUMBER >= 3031000
     (void)sqlite3_hard_heap_limit64((sqlite3_int64)Q_HEAP_LIMIT);
 #else
@@ -498,39 +740,38 @@ static int run(const char* sql, const q_entries* list, q_format format, char* er
     for (i = 0; i < list->count && rc == 0; ++i) {
         rc = q_stage(db, &list->e[i], &b, err, cap);
         if (rc == 0 && q_late(&g)) {
-            (void)cf_fmt(err, cap, "staging ran past %d seconds, the limit",
-                         (int)Q_DEADLINE_SECONDS);
+            (void)cf_fmt(err, cap, "staging ran past %zu ms, the limit",
+                         (size_t)opt->lim.timeout_ms);
             rc = 2;
         }
     }
     if (rc == 0) {
-        /* From here on the statement may only read. */
-        (void)sqlite3_set_authorizer(db, q_authorize, &g);
-        sqlite3_progress_handler(db, 1000, q_progress, &g);
-        if (sqlite3_prepare_v2(db, sql, -1, &st, &tail) != SQLITE_OK || st == NULL) {
-            (void)cf_fmt(err, cap, "%s",
-                         g.denied ? "not allowed: the statement only reads"
-                         : (st == NULL && sqlite3_errcode(db) == SQLITE_OK)
-                             ? "no statement"
-                             : sqlite3_errmsg(db));
-            rc = 2;
-        } else if (!no_second_statement(db, tail)) {
-            (void)cf_fmt(err, cap, "one statement only: '%s' follows it", tail);
-            rc = 2;
-        } else if (!sqlite3_stmt_readonly(st)) {
-            (void)cf_fmt(err, cap, "not allowed: the statement only reads");
-            rc = 2;
-        }
+        rc = catalog_sources(db, ar, list, &c, err, cap);
     }
     if (rc == 0) {
-        rc = collect(db, st, &r, &g, err, cap);
+        sources = q_sources_new(db, &b, err, cap);
+        rc = (sources == NULL) ? 2 : open_views(sources, ar, plan, &c, &g, err, cap);
     }
-    (void)sqlite3_finalize(st);
+    if (rc == 0) {
+        rc = q_bind(ar, plan, c.table, list->count, c.views, err, cap);
+    }
+    if (rc == 0 && opt->emit) {
+        text = q_emit(plan, err, cap);
+        rc   = (text == NULL) ? 2 : 0;
+    } else if (rc == 0) {
+        rc = execute(db, plan, &r, &g, err, cap);
+    }
     (void)sqlite3_close(db);
+    q_sources_free(sources);
+    for (i = 0; i < Q_PLAN_RELATIONS; ++i) {
+        q_entry_free(&c.view_entry[i]);
+    }
     if (rc == 0) {
-        if (format == Q_FORMAT_JSON) {
+        if (opt->emit) {
+            fputs(text, stdout);
+        } else if (opt->format == Q_FORMAT_JSON) {
             print_json(&r);
-        } else if (format == Q_FORMAT_CSV) {
+        } else if (opt->format == Q_FORMAT_CSV) {
             print_csv(&r);
         } else {
             print_table(&r);
@@ -540,16 +781,128 @@ static int run(const char* sql, const q_entries* list, q_format format, char* er
             rc = 2;
         }
     }
+    free(text);
     result_free(&r);
+    return rc;
+}
+
+/* A budget flag's value: digits only, from 0 to `most`, the internal limit
+   it lowers. */
+static int budget(const char* flag, const char* text, unsigned long most,
+                  unsigned long* out, char* err, size_t cap) {
+    unsigned long v = 0;
+    size_t        i;
+
+    for (i = 0; text[i] >= '0' && text[i] <= '9' && v <= most; ++i) {
+        v = v * 10u + (unsigned long)(text[i] - '0');
+    }
+    if (i == 0 || text[i] != '\0' || v > most) {
+        (void)cf_fmt(err, cap, "%s: '%s' is not a number from 0 to %zu, the limit",
+                     flag, text, (size_t)most);
+        return 2;
+    }
+    *out = v;
+    return 0;
+}
+
+/* One flag and its value: 0, 2 with the reason, or -1 for no such flag. */
+static int option(const char* flag, const char* value, q_options* opt, q_entries* list,
+                  char* err, size_t cap) {
+    unsigned long n = 0;
+    int           rc;
+
+    if (strcmp(flag, "--source") == 0) {
+        return q_entries_add(list, value, err, cap);
+    }
+    if (strcmp(flag, "--format") == 0) {
+        if (strcmp(value, "table") == 0) {
+            opt->format = Q_FORMAT_TABLE;
+        } else if (strcmp(value, "json") == 0) {
+            opt->format = Q_FORMAT_JSON;
+        } else if (strcmp(value, "csv") == 0) {
+            opt->format = Q_FORMAT_CSV;
+        } else {
+            return -1;
+        }
+        return 0;
+    }
+    if (strcmp(flag, "--emit-sql") == 0) {
+        opt->emit = 1;
+        return (strcmp(value, "standard") == 0) ? 0 : -1;
+    }
+    if (strcmp(flag, "--max-rows") == 0) {
+        rc = budget(flag, value, (unsigned long)Q_RESULT_ROWS, &n, err, cap);
+        if (rc == 0) {
+            opt->lim.rows = (long)n;
+        }
+        return rc;
+    }
+    if (strcmp(flag, "--max-input-bytes") == 0) {
+        rc = budget(flag, value, (unsigned long)Q_MAX_SOURCE_BYTES, &n, err, cap);
+        if (rc == 0) {
+            opt->lim.doc_bytes   = (size_t)n;
+            opt->lim.table_bytes = (size_t)n;
+        }
+        return rc;
+    }
+    if (strcmp(flag, "--timeout-ms") == 0) {
+        rc = budget(flag, value, Q_DEADLINE_MS, &n, err, cap);
+        if (rc == 0) {
+            opt->lim.timeout_ms = n;
+        }
+        return rc;
+    }
+    return -1;
+}
+
+/* Whether the plan reads source(). */
+static int uses_source(const q_plan* p) {
+    size_t i;
+
+    for (i = 0; i < p->nrel; ++i) {
+        if (p->rel[i].locator != NULL) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The statement read into its plan, and the plan run or exported. */
+static int answer(const char* what, const q_entries* list, const q_options* opt,
+                  int* no_source, char* err, size_t cap) {
+    cf_arena* ar   = NULL;
+    q_plan*   plan = NULL;
+    char*     sql  = statement_of(what, err, cap);
+    int       rc   = 2;
+
+    if (sql != NULL) {
+        ar = cf_arena_new(NULL, 0);
+        if (ar == NULL) {
+            (void)cf_fmt(err, cap, "no room for the statement's plan");
+        } else {
+            plan = q_parse(ar, sql, err, cap);
+        }
+    }
+    if (plan != NULL) {
+        /* A statement needs a source: --source, or source() in it. */
+        *no_source = list->count == 0 && !uses_source(plan);
+        /* source()'s locators are held to their policy before any file of
+           this run is touched. */
+        if (!*no_source && q_bind_locators(plan, err, cap) == 0) {
+            rc = run(ar, plan, list, opt, err, cap);
+        }
+    }
+    cf_arena_free(ar);
+    free(sql);
     return rc;
 }
 
 int main(int argc, char** argv) {
     static q_entries list;
-    const char*      what   = NULL;
-    q_format         format = Q_FORMAT_TABLE;
+    static q_options opt;
+    const char*      what      = NULL;
+    int              no_source = 0;
     char             err[Q_ERR];
-    char*            sql;
     int              i, rc = 0;
 
 #if defined(_WIN32)
@@ -561,41 +914,32 @@ int main(int argc, char** argv) {
         printf("ConfigForge query %s\n", cf_version());
         return 0;
     }
+    q_limits_init(&opt.lim);
     for (i = 1; i < argc && rc == 0; ++i) {
-        if (strcmp(argv[i], "--source") == 0 && i + 1 < argc) {
-            rc = q_entries_add(&list, argv[++i], err, sizeof err);
-        } else if (strcmp(argv[i], "--format") == 0 && i + 1 < argc) {
+        if (strncmp(argv[i], "--", 2) == 0) {
+            rc = (i + 1 < argc)
+                     ? option(argv[i], argv[i + 1], &opt, &list, err, sizeof err)
+                     : -1;
             ++i;
-            if (strcmp(argv[i], "table") == 0) {
-                format = Q_FORMAT_TABLE;
-            } else if (strcmp(argv[i], "json") == 0) {
-                format = Q_FORMAT_JSON;
-            } else if (strcmp(argv[i], "csv") == 0) {
-                format = Q_FORMAT_CSV;
-            } else {
-                q_entries_free(&list);
-                return usage();
-            }
-        } else if (strncmp(argv[i], "--", 2) == 0 || what != NULL) {
-            q_entries_free(&list);
-            return usage();
+        } else if (what != NULL) {
+            rc = -1;
         } else {
             what = argv[i];
         }
     }
-    if (rc == 0 && (what == NULL || list.count == 0)) {
-        q_entries_free(&list);
-        return usage();
+    if (rc == 0 && what == NULL) {
+        rc = -1;
     }
     if (rc == 0) {
         rc = q_entries_check(&list, err, sizeof err);
     }
     if (rc == 0) {
-        sql = statement_of(what, err, sizeof err);
-        rc  = (sql == NULL) ? 2 : run(sql, &list, format, err, sizeof err);
-        free(sql);
+        rc = answer(what, &list, &opt, &no_source, err, sizeof err);
     }
     q_entries_free(&list);
+    if (rc == -1 || no_source) {
+        return usage();
+    }
     if (rc != 0) {
         fprintf(stderr, "query: %s\n", err);
     }

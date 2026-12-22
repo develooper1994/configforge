@@ -215,7 +215,7 @@
 | D-243 | Compact output in every text format that has layout to drop | `unit.serialize_alone`, `codec.convert`. |
 | D-244 | Expressions are total and small: concatenation and four operators, bounded by an option | `unit.test_expr`, `unit.test_reason`. |
 | D-245 | Applications can choose tighter document limits | `unit.test_budget`, `unit.test_limits`. |
-| D-246 | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | `query.pilot` [sqlite], `query.path` [sqlite]. |
+| D-246 | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | `query.pilot` [sqlite], `query.path` [sqlite], `query.replay` [sqlite]. |
 | D-247 | Drift over files can say which values break the contract | `front.diff`. |
 | D-248 | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | `unit.test_yaml`, `unit.test_roundtrip`. |
 | D-249 | A candidate records the source that gave it, apart from its rank | `unit.test_report`. |

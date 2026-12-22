@@ -9,18 +9,21 @@ set_target_properties(
              C_STANDARD_REQUIRED ON
              C_EXTENSIONS OFF)
 configforge_apply_warnings(query_make_db)
+configforge_apply_analysis(query_make_db)
 
 add_executable(query_path_test path_test.c
                                ${CMAKE_SOURCE_DIR}/tools/query/node_view.c)
 target_link_libraries(query_path_test PRIVATE configforge)
 target_include_directories(query_path_test
                            PRIVATE ${CMAKE_SOURCE_DIR}/tools/query)
+target_compile_definitions(query_path_test PRIVATE CF_INTERNAL_API=1)
 set_target_properties(
   query_path_test
   PROPERTIES C_STANDARD 90
              C_STANDARD_REQUIRED ON
              C_EXTENSIONS OFF)
 configforge_apply_warnings(query_path_test)
+configforge_apply_analysis(query_path_test)
 
 add_test(NAME query.path COMMAND query_path_test
                                  ${CMAKE_CURRENT_SOURCE_DIR}/data/paths.yaml)
@@ -33,3 +36,27 @@ add_test(
     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/pilot_work -DYAML=${CF_WITH_YAML}
     -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/pilot.cmake)
+
+# Y-44: the other side of --emit-sql standard, and query.replay.
+add_executable(query_replay replay.c ${CMAKE_SOURCE_DIR}/tools/query/source.c
+                            ${CMAKE_SOURCE_DIR}/tools/query/node_view.c)
+target_link_libraries(query_replay PRIVATE configforge ${CF_SQLITE_LIBRARY})
+target_include_directories(query_replay PRIVATE ${CMAKE_SOURCE_DIR}/tools/query
+                                                ${CF_SQLITE_INCLUDE_DIR})
+target_compile_definitions(query_replay PRIVATE CF_INTERNAL_API=1)
+set_target_properties(
+  query_replay
+  PROPERTIES C_STANDARD 90
+             C_STANDARD_REQUIRED ON
+             C_EXTENSIONS OFF)
+configforge_apply_warnings(query_replay)
+configforge_apply_analysis(query_replay)
+
+add_test(
+  NAME query.replay
+  COMMAND
+    ${CMAKE_COMMAND} -DQUERY=$<TARGET_FILE:configforge_query>
+    -DMAKE_DB=$<TARGET_FILE:query_make_db> -DREPLAY=$<TARGET_FILE:query_replay>
+    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/replay_work -DYAML=${CF_WITH_YAML}
+    -DTOML=${CF_WITH_TOML} -DCBOR=${CF_WITH_CBOR} -DJSON_READER=${CF_WITH_JSON}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/replay.cmake)

@@ -3431,100 +3431,240 @@
 - out_file_stage 189-227
 - out_file_commit 229-252
 `tools/out_file.h`
+`tools/query/emit.c`
+- quote 20-29
+- name 31-33
+- inner 38-44
+- expr 46-124
+- table_ref 126-143
+- sort_keys 145-165
+- q_plan_sql 167-213
+- member 219-227
+- relation 231-257
+- export_text 262-282
+- q_emit 284-309
 `tools/query/main.c`
-- struct q_guard 33-37
-- q_authorize 43-63
-- q_late 65-70
-- q_progress 72-74
-- struct q_cell 80-84
-- struct q_result 86-93
-- result_free 95-110
-- dup_bytes 112-121
-- collect 124-209
-- shown 215-217
-- shown_len 219-224
-- print_blob 226-237
-- pad 239-245
-- print_table 248-287
-- json_text 289-308
-- json_number 311-321
-- print_json 324-350
-- csv_field 354-374
-- print_csv 376-397
-- usage 403-416
-- statement_of 420-451
-- no_second_statement 455-467
+- struct q_guard 36-40
+- q_authorize 47-67
+- q_late 69-74
+- q_progress 76-78
+- struct q_cell 84-88
+- struct q_result 90-97
+- result_free 99-114
+- dup_bytes 116-125
+- collect 128-214
+- shown 220-222
+- shown_len 224-229
+- print_blob 231-242
+- pad 244-250
+- print_table 253-292
+- json_text 294-313
+- json_number 316-326
+- print_json 329-355
+- csv_field 359-379
+- print_csv 381-402
+- usage 408-427
+- statement_of 431-468
+- enum q_format 470-477
+- struct q_catalog 481-486
+- adapter_of 489-499
+- kept 501-509
+- table_info_sql 511-526
+- columns_of 530-583
+- catalog_sources 586-610
+- open_views 617-653
+- standard_like 657-671
+- execute 674-710
+- run 712-787
+- budget 791-806
+- option 809-856
+- uses_source 859-868
+- answer 871-898
+- main 900-947
 `tools/query/node_view.c`
-- q_type_name 13-33
-- bare_key 39-54
-- q_path_put 56-87
-- q_path_write 89-95
-- hex_digit 97-108
-- parse_quoted 112-153
-- q_path_parse 155-214
-- struct qv_ctx 222-236
-- qv_fail 238-246
-- qv_charge 249-258
-- qv_add 262-347
-- qv_open 349-363
-- qv_table 365-367
-- qv_array 369-371
-- qv_end 373-380
-- integer_text 383-403
-- qv_scalar 405-467
-- qv_text 470-485
-- qv_work 487-495
-- read_bytes 498-525
-- q_view_read 527-586
-- q_view_free 588-595
-- q_view_find 597-606
+- q_type_name 14-34
+- q_limits_init 36-42
+- q_expired 44-47
+- bare_key 53-68
+- q_path_put 70-101
+- q_path_write 103-109
+- hex_digit 111-122
+- parse_quoted 126-167
+- q_path_parse 169-228
+- struct qv_ctx 236-250
+- qv_fail 252-260
+- qv_charge 263-272
+- qv_add 276-360
+- qv_open 362-376
+- qv_table 378-380
+- qv_array 382-384
+- qv_end 386-393
+- integer_text 396-416
+- qv_scalar 418-480
+- qv_text 483-498
+- qv_work 500-508
+- read_bytes 512-539
+- q_view_read 541-602
+- q_view_free 604-611
+- q_view_find 613-622
 `tools/query/query.h`
-- enum q_type 31-40
-- struct q_node 45-53
-- struct q_view 56-61
-- struct q_seg 83-88
+- struct q_limits 29-36
+- enum q_type 44-53
+- struct q_node 58-66
+- struct q_view 69-75
+- struct q_seg 98-103
+- enum q_xkind 125-140
+- struct q_expr 142-154
+- struct q_table 158-167
+- struct q_relation 169-181
+- struct q_item 183-190
+- struct q_sort 192-198
+- struct q_plan 200-210
 `tools/query/source.c`
-- ident 17-32
-- dup_n 34-41
-- stem_of 44-57
-- entry_parse 60-126
-- entry_free 128-134
-- q_entries_add 136-184
-- q_entries_free 186-193
-- schema_of 195-197
-- q_entries_check 199-214
-- quote_ident 221-230
-- typedef sql_writer 233
-- sql_of 235-249
-- exec 251-264
-- attach_sql 267-270
-- q_schema 272-290
-- table_name 293-297
-- charge 300-308
-- bind_node_value 310-333
-- node_bytes 335-337
-- sql_type 339-356
-- nodes_create 359-363
-- nodes_insert 365-369
-- stage_nodes 371-404
-- struct rec_cols 409-414
-- recs_create 416-432
-- recs_insert 434-445
-- col_of 447-456
-- stage_records 458-591
-- struct copy_ctx 597-602
-- plain_type 606-616
-- copy_create 618-638
-- copy_insert 640-651
-- copy_select 653-656
-- copy_strict 660-684
-- source_progress 688-695
-- stage_sqlite 697-788
-- q_stage 790-807
+- ident 16-31
+- dup_n 33-40
+- stem_of 43-56
+- q_entry_parse 58-125
+- q_entry_free 127-133
+- q_entries_add 135-183
+- q_entries_free 185-192
+- schema_of 194-196
+- q_entries_check 198-213
+- quote_ident 220-229
+- typedef sql_writer 232
+- sql_of 234-248
+- exec 250-263
+- attach_sql 266-269
+- q_schema 271-289
+- table_name 292-296
+- charge 299-307
+- bind_node_value 309-332
+- node_bytes 334-336
+- sql_type 338-355
+- nodes_create 358-362
+- nodes_insert 364-368
+- stage_nodes 370-403
+- struct rec_cols 408-413
+- recs_create 415-431
+- recs_insert 433-444
+- col_of 446-455
+- stage_records 457-590
+- struct copy_ctx 596-601
+- plain_type 605-615
+- copy_create 617-637
+- copy_insert 639-650
+- copy_select 652-655
+- copy_strict 659-683
+- source_progress 687-694
+- stage_sqlite 696-797
+- q_stage 799-817
 `tools/query/source.h`
-- struct q_entry 17-24
-- struct q_entries 26-29
-- struct q_budget 32-36
+- struct q_entry 17-25
+- struct q_entries 27-30
+- struct q_budget 33-37
+- typedef q_sources 68
+`tools/query/source_fn.c`
+- sep 36-38
+- fold 40-45
+- utf8_of 47-49
+- here 52-57
+- resolve 62-82
+- absolute 85-87
+- sep 91-93
+- fold 95-97
+- here 99-101
+- resolve 103-118
+- absolute 120-122
+- under 128-137
+- has_scheme 141-150
+- climbs 153-169
+- outside 171-177
+- q_source_locator 179-227
+- struct qs_loaded 233-237
+- struct q_sources 239-243
+- loaded 245-254
+- select_rows 258-276
+- q_source_open 278-333
+- struct qs_table 342-345
+- struct qs_cursor 347-351
+- qs_connect 353-374
+- qs_disconnect 376-379
+- qs_best_index 381-396
+- qs_open 398-408
+- qs_close 410-413
+- qs_filter 415-441
+- qs_next 443-446
+- qs_eof 448-452
+- result_value 455-481
+- qs_column 483-505
+- qs_rowid 507-510
+- q_sources_new 512-537
+- q_sources_free 539-550
+`tools/query/subset.c`
+- point 21-48
+- enum tkind 54-62
+- struct tok 64-68
+- struct ps 70-79
+- fail_at 81-86
+- fail_tok 89-100
+- no_room 102-107
+- zalloc 109-118
+- keep 120-127
+- lower 129-131
+- same_name 134-139
+- digit 141-143
+- letter 145-147
+- hex 149-151
+- closing 155-167
+- decode 170-180
+- lex 183-287
+- tokens 291-334
+- peek 341-345
+- take 347-354
+- is_word 356-358
+- is_punct 360-362
+- accept_word 364-370
+- accept_punct 372-378
+- expect_punct 380-386
+- reserved 389-405
+- is_name 407-409
+- take_name 411-417
+- node 419-428
+- taken_end 431-433
+- is_value 435-438
+- need_value 440-445
+- need_condition 447-452
+- number 457-479
+- call 482-528
+- column 531-552
+- primary 554-607
+- predicate 610-722
+- parse_not 724-745
+- joined 748-771
+- parse_and 773-775
+- parse_or 777-779
+- items 781-813
+- relation 816-858
+- from 860-898
+- group_by 900-918
+- order_by 920-957
+- row_count 960-968
+- fetch 971-993
+- statement 995-1030
+- q_parse 1032-1050
+- q_bind_locators 1056-1075
+- struct binder 1077-1080
+- names 1083-1090
+- bind_column 1093-1119
+- bind_expr 1124-1146
+- check_grouped 1150-1174
+- find_table 1178-1209
+- name_taken 1212-1227
+- name_relations 1231-1276
+- expand_stars 1279-1325
+- name_items 1329-1349
+- bind_sort 1352-1373
+- q_bind 1375-1440
 `tools/stdout_done.h`
 - tool_stdout_done 12-18
 `docs/Architecture.md`
