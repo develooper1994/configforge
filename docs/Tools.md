@@ -621,7 +621,9 @@ nothing reads those when the contract is the schema, but a `SENSITIVE` field
 stays out of the dataclass's `repr`. The program reads with `cf.read(cfg,
 Settings)` and does not also call `cf.define`: the keys are defined already.
 The identifier rule is Python's, with its reserved words, the module's own
-names and `bool`, `float`, `int` and `str`; the file is UTF-8.
+names and `bool`, `float`, `int` and `str`; a name that begins and ends with
+`__` is Python's own, so its field is `k__init__` for the key `__init__`. The
+file is UTF-8.
 
 ```python
 import app_contract                      # configforge gen --schema app.schema.json

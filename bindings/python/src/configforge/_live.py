@@ -82,9 +82,9 @@ class Live:
         o.mode = int(mode)
         o.build = self._fn
         o.log = self._log
-        o.log_min = level
+        o.log_min = n.fit(level, ctypes.c_int)
         o.health = self._health
-        o.probation = probation
+        o.probation = n.fit(probation, ctypes.c_uint)
         e = n.new_error()
         self._l = n.lib.cf_live_open_with(ctypes.byref(o), ctypes.byref(e))
         if not self._l:
