@@ -41,6 +41,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- A range with one end shows that end alone, `..65535` or `3..`, in a refusal, the help, the man page and the hover text; the other was the smallest or largest number there is (#341)
 - `cf_dom_write` to TOML writes the tables of one name as one wherever they are, and refuses a value whose name came before; it wrote both, which no TOML reader takes (#340)
 - `cf_explain` and `cf_diff_text` show a text longer than a key may be whole; they showed it as `""`
 - `expr`: a `${` in an expression that opens no reference is refused with its column, and what an expression makes on the way counts toward `CF_EXPAND_TOTAL_MAX`; each is evaluated once

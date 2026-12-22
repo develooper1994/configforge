@@ -142,11 +142,12 @@
 - #define CFI_FP_TEXT_MAX 378
 - struct cf_fp_state 379-384
 - enum cf_fp_kind 402-420
-- enum cf_unknown_policy 504-508
-- struct cf_apply_report 510-516
-- struct cf_rank_names 533-536
-- struct cfi_names 551-556
-- struct cfi_errors 559-566
+- #define CF_RANGE_TEXT_MAX 452
+- enum cf_unknown_policy 510-514
+- struct cf_apply_report 516-522
+- struct cf_rank_names 539-542
+- struct cfi_names 557-562
+- struct cfi_errors 565-572
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -916,61 +917,62 @@
 - cf_keys 3820-3822
 - cf_log_level_name 3824-3836
 `lib/config/src/core/define.c`
-- struct cf_list_projection 30-35
-- cf_def_init_sized 37-49
-- cf_defset_init 51-70
-- defset_grow 72-83
-- index_hash_start 95-97
-- index_hash_extend 99-107
-- index_hash_fold 109-111
-- index_hash 113-115
-- index_put 117-124
-- index_reserve 127-151
-- index_find_hashed 153-165
-- index_find 167-169
-- def_check_default 179-199
-- def_check 201-365
-- defset_dup_list 369-393
-- defset_dup 395-405
-- defset_under 407-409
-- defset_project_list 411-450
-- cf_define 452-628
-- cf_def_bool 634-644
-- cf_def_int 646-661
-- cf_def_text 663-673
-- cf_def_real 676-691
-- defset_open_room 700-721
-- cf_defset_open 723-746
-- cf_defset_is_open 748-765
-- def_order 767-771
-- cfi_split_source 776-784
-- cfi_split_error 786-791
-- cf_defset_seal 797-808
-- defset_inherit_sensitive 819-861
-- defset_exact 863-897
-- defset_list_projection 900-912
-- cf_defset_find 914-941
-- cf_defset_list 943-946
-- cf_defset_count 948-950
-- cf_defset_at 952-957
-- edit_distance 975-1019
-- nearest_cutoff 1023-1032
-- cfi_defset_secrets 1034-1055
-- cfi_defset_nearest_secret 1057-1086
-- cfi_entry_secret 1088-1101
-- cf_defset_nearest 1103-1128
-- fp_mix 1141-1152
-- cf_fingerprint_seed 1154-1156
-- cf_fingerprint_step 1160-1168
-- fp_update 1173-1179
-- fp_sha_field 1181-1196
-- cf_fp_begin 1200-1210
-- cf_fp_entry 1213-1224
-- cf_fp_text 1229-1266
-- fp_walk 1269-1296
-- cf_defset_fingerprint 1298-1303
-- cf_defset_fingerprint_text 1305-1321
-- cfi_defset_fingerprint_store 1323-1341
+- struct cf_list_projection 31-36
+- cf_def_init_sized 38-50
+- cf_defset_init 52-71
+- defset_grow 73-84
+- index_hash_start 96-98
+- index_hash_extend 100-108
+- index_hash_fold 110-112
+- index_hash 114-116
+- index_put 118-125
+- index_reserve 128-152
+- index_find_hashed 154-166
+- index_find 168-170
+- cf_def_range_text 180-203
+- def_check_default 205-227
+- def_check 229-393
+- defset_dup_list 397-421
+- defset_dup 423-433
+- defset_under 435-437
+- defset_project_list 439-478
+- cf_define 480-656
+- cf_def_bool 662-672
+- cf_def_int 674-689
+- cf_def_text 691-701
+- cf_def_real 704-719
+- defset_open_room 728-749
+- cf_defset_open 751-774
+- cf_defset_is_open 776-793
+- def_order 795-799
+- cfi_split_source 804-812
+- cfi_split_error 814-819
+- cf_defset_seal 825-836
+- defset_inherit_sensitive 847-889
+- defset_exact 891-925
+- defset_list_projection 928-940
+- cf_defset_find 942-969
+- cf_defset_list 971-974
+- cf_defset_count 976-978
+- cf_defset_at 980-985
+- edit_distance 1003-1047
+- nearest_cutoff 1051-1060
+- cfi_defset_secrets 1062-1083
+- cfi_defset_nearest_secret 1085-1114
+- cfi_entry_secret 1116-1129
+- cf_defset_nearest 1131-1156
+- fp_mix 1169-1180
+- cf_fingerprint_seed 1182-1184
+- cf_fingerprint_step 1188-1196
+- fp_update 1201-1207
+- fp_sha_field 1209-1224
+- cf_fp_begin 1228-1238
+- cf_fp_entry 1241-1252
+- cf_fp_text 1257-1294
+- fp_walk 1297-1324
+- cf_defset_fingerprint 1326-1331
+- cf_defset_fingerprint_text 1333-1349
+- cfi_defset_fingerprint_store 1351-1369
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -1176,48 +1178,48 @@
 - cf_sha256 156-162
 `lib/config/src/core/validate.c`
 - sealed 35-38
-- validate_value 40-116
-- cf_def_refusal 121-130
-- expr_extent 161-183
-- ref_next 189-214
-- unescape 217-228
-- reference_syntax 234-279
-- cfi_read_defined_text 285-297
-- underflowed 301-320
-- underflow_refused 323-329
-- apply_candidate 333-410
-- reject 414-433
-- apply_entry 435-461
-- find_mut 468-473
-- ref_text 476-485
-- expand_fits 491-493
-- struct expand_result 505-509
-- struct expand_ctx 511-521
-- expand_bad 524-528
-- expand_key 532-544
-- expand_expr 553-636
-- expand_build 644-745
-- expand_no_value 750-762
-- expand_next 765-775
-- expand_entry 781-913
-- expand_all 915-941
-- cfi_candidate_name 964-972
-- policy_index 975-987
-- cf_policy_text 989-1002
-- apply_policy 1007-1066
-- array_member 1101-1116
-- index_reaches 1122-1131
-- cut_reason 1138-1162
-- cut_array 1166-1216
-- cut_arrays 1222-1244
-- struct validate_list_plan 1246-1253
-- validate_policies 1255-1265
-- validate_part_later 1267-1280
-- validate_append_lists 1282-1403
-- validate_list_shape 1405-1444
-- defs_apply 1446-1676
-- cf_defs_apply 1678-1688
-- cfi_defs_apply 1690-1694
+- validate_value 40-117
+- cf_def_refusal 122-131
+- expr_extent 162-184
+- ref_next 190-215
+- unescape 218-229
+- reference_syntax 235-280
+- cfi_read_defined_text 286-298
+- underflowed 302-321
+- underflow_refused 324-330
+- apply_candidate 334-411
+- reject 415-434
+- apply_entry 436-462
+- find_mut 469-474
+- ref_text 477-486
+- expand_fits 492-494
+- struct expand_result 506-510
+- struct expand_ctx 512-522
+- expand_bad 525-529
+- expand_key 533-545
+- expand_expr 554-637
+- expand_build 645-746
+- expand_no_value 751-763
+- expand_next 766-776
+- expand_entry 782-914
+- expand_all 916-942
+- cfi_candidate_name 965-973
+- policy_index 976-988
+- cf_policy_text 990-1003
+- apply_policy 1008-1067
+- array_member 1102-1117
+- index_reaches 1123-1132
+- cut_reason 1139-1163
+- cut_array 1167-1217
+- cut_arrays 1223-1245
+- struct validate_list_plan 1247-1254
+- validate_policies 1256-1266
+- validate_part_later 1268-1281
+- validate_append_lists 1283-1404
+- validate_list_shape 1406-1445
+- defs_apply 1447-1677
+- cf_defs_apply 1679-1689
+- cfi_defs_apply 1691-1695
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19
@@ -1314,11 +1316,11 @@
 - struct usage_items 30-33
 - item 35-39
 - put_value 43-55
-- put_range 57-78
-- put_flags 80-109
-- put_description 111-123
-- put_details 125-172
-- cf_usage 174-209
+- put_range 57-64
+- put_flags 66-95
+- put_description 97-109
+- put_details 111-158
+- cf_usage 160-195
 `lib/config/src/sources/appfiles.c`
 - enum appf_kind 28-40
 - appf_lower 42-44
@@ -3420,21 +3422,22 @@
 - enum gen_c_part 126-136
 `tools/gen/helpfiles.c`
 `tools/gen/hover.c`
-- hover_usage 33-38
-- hv_code 45-77
-- hv_code_z 79-81
-- hv_value 83-91
-- hv_default 95-110
-- hv_default_shown 112-114
-- hv_place 117-137
-- hv_who 141-147
-- hv_contract 151-212
-- hv_report 216-279
-- hv_text 283-297
-- hv_key 303-314
-- hv_compose 318-333
-- hv_write 337-364
-- gen_hover 366-451
+- hover_usage 34-39
+- hv_code 46-78
+- hv_code_z 80-82
+- hv_value 84-92
+- hv_default 96-111
+- hv_default_shown 113-115
+- hv_place 118-138
+- hv_who 142-148
+- hv_range 151-169
+- hv_contract 173-228
+- hv_report 232-295
+- hv_text 299-313
+- hv_key 319-330
+- hv_compose 334-349
+- hv_write 353-380
+- gen_hover 382-467
 `tools/gen/manifest.c`
 - mf_hex 13-22
 - mf_file 25-46

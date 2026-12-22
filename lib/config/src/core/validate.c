@@ -40,6 +40,7 @@ static const char* sealed(cf_refusal kind, char* reason, size_t rcap) {
 static const char* validate_value(const cf_def* d, const cf_value* v, char* reason,
                                   size_t rcap, cf_refusal* kind) {
     cf_bool secret = ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE;
+    char    range[CF_RANGE_TEXT_MAX];
 
     if (d->has_range && d->type == CF_TYPE_INT) {
         if (v->u.i < d->imin || v->u.i > d->imax) {
@@ -47,22 +48,22 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
             if (secret) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_fmt(reason, rcap, "%I is outside %I..%I", v->u.i, d->imin, d->imax);
+            (void)cf_fmt(reason, rcap, "%I is outside %s", v->u.i,
+                         cf_def_range_text(d, range, sizeof range));
             return reason;
         }
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
         if (!(v->u.r >= d->rmin && v->u.r <= d->rmax)) { /* and NaN */
-            char lo[CF_F64_DIGITS], hi[CF_F64_DIGITS], got[CF_F64_DIGITS];
+            char got[CF_F64_DIGITS];
             *kind = CF_REFUSAL_RANGE;
             if (secret) {
                 return sealed(*kind, reason, rcap);
             }
             cf_value_to_text(v, got, sizeof got);
-            cf_f64_to_text(d->rmin, lo, sizeof lo);
-            cf_f64_to_text(d->rmax, hi, sizeof hi);
-            cf_fmt(reason, rcap, "%s is outside %s..%s", got, lo, hi);
+            (void)cf_fmt(reason, rcap, "%s is outside %s", got,
+                         cf_def_range_text(d, range, sizeof range));
             return reason;
         }
     }

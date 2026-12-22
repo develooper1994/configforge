@@ -7,6 +7,7 @@ cf_cmp_bytes
 cf_decode_budget
 cf_def_bool
 cf_def_int
+cf_def_range_text
 cf_def_real real
 cf_def_refusal
 cf_def_text

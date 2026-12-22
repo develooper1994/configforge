@@ -11,6 +11,7 @@
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
 
+#include <float.h>
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -176,7 +177,34 @@ static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
  * value happens to exercise it.
  * ------------------------------------------------------------------ */
 
+const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap) {
+    char lo[CF_VALUE_TEXT_MAX] = "";
+    char hi[CF_VALUE_TEXT_MAX] = "";
+
+    if (d->type == CF_TYPE_INT) {
+        if (d->imin != CF_I64_MIN) {
+            (void)cf_fmt(lo, sizeof lo, "%I", d->imin);
+        }
+        if (d->imax != CF_I64_MAX) {
+            (void)cf_fmt(hi, sizeof hi, "%I", d->imax);
+        }
+#if CF_WITH_REAL
+    } else if (d->type == CF_TYPE_REAL) {
+        if (d->rmin > -DBL_MAX) {
+            (void)cf_f64_to_text(d->rmin, lo, sizeof lo);
+        }
+        if (d->rmax < DBL_MAX) {
+            (void)cf_f64_to_text(d->rmax, hi, sizeof hi);
+        }
+#endif
+    }
+    (void)cf_fmt(buf, cap, "%s..%s", lo, hi);
+    return buf;
+}
+
 static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* err) {
+    char range[CF_RANGE_TEXT_MAX];
+
     if (v->type != d->type) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "default is %s but the parameter is %s",
@@ -185,8 +213,8 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     if (d->has_range && d->type == CF_TYPE_INT &&
         (v->u.i < d->imin || v->u.i > d->imax)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
-                            "default %I is outside its own range %I..%I", v->u.i,
-                            d->imin, d->imax);
+                            "default %I is outside its own range %s", v->u.i,
+                            cf_def_range_text(d, range, sizeof range));
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL &&

@@ -5,6 +5,7 @@
 #include "configforge/cf_define.h"
 #include "configforge/cf_source.h"
 
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -375,6 +376,32 @@ static void test_dotted_list_ownership(cf_arena* ar) {
     has(err.message, "a list owns", "old descendant diagnostic is unchanged");
 }
 
+/* An end nobody set is not shown as the smallest or the largest number. */
+static void test_open_range_text(void) {
+    char   buf[CF_RANGE_TEXT_MAX];
+    cf_def d;
+
+    cf_def_init(&d, CF_TYPE_INT, "n");
+    d.has_range = CF_TRUE;
+    d.imin      = CF_I64_MIN;
+    d.imax      = 65535;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf), "..65535") == 0, "no minimum");
+    d.imin = 3;
+    d.imax = CF_I64_MAX;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf), "3..") == 0, "no maximum");
+    d.imin = CF_I64_MIN + 1;
+    d.imax = CF_I64_MAX - 1;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf),
+                 "-9223372036854775807..9223372036854775806") == 0,
+          "both ends, at their longest");
+#if CF_WITH_REAL
+    d.type = CF_TYPE_REAL;
+    d.rmin = 0.5;
+    d.rmax = DBL_MAX;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf), "0.5..") == 0, "a real's");
+#endif
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -389,6 +416,7 @@ int main(void) {
     test_allowed_values(ar);
     test_defaults_are_ordinary_candidates(ar);
     test_null_text_is_empty();
+    test_open_range_text();
 
     cf_arena_free(ar);
     return cf_test_done();
