@@ -85,8 +85,8 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: between the store (SQLite, D-42) and wave 6 there is the common case `examples/c/settings.c` writes by hand: a program keeps what its user changed in a file of its own, and a store may not be there (`docs/Design.md:1976`: "the built-in overrides file where it is not"). The Roadmap item is "An override file the library owns" (`docs/Roadmap.md:669`).
 * **needs**: F-1a, Y-2 (the optimistic check, amended 2026-11-26), Y-42 (`cf_file_source_options`)
 * **size**: large (a source, a refactor of `cf_emit`, a contract for what a write does to a file)
-* **version**: 2.3.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (1e0d7a5e)
 * **decided**:
   * **Decided (the shape of the public interface), D-225.** Writing is a capability any file source can take, through `cf_file_source_options` (Y-42 defines the struct and `cf_builder_file_with(b, name, rank, path, const cf_file_source_options* o)`; this card appends `cf_bool writable;` and `unsigned encoding;` to it as it stands, after the members Y-42 and Y-3 and Y-4 gave it, `size` rule D-51, defaults in `cf_file_source_options_init`: `writable` `CF_FALSE`, `encoding` `CF_ENCODING_AUTO`); `format` is the option Y-42 gave, by default the file name's. `CF_API cf_bool cf_builder_overrides(cf_builder* b, const char* name, int rank, const char* path);` in `configforge.h` after `cf_builder_file` (line 152) is the one-line shortcut: `cf_builder_file_with` with `writable` set and `CF_OPTIONAL` (the file may be missing: a program that keeps what its user changed has no file until the first write). Writing stays off until the program grants it (`cf_builder_writable`, D-42). **Rejected**: the call with a `flags` word (A of the first version) and a `format` argument (B): the options struct carries both; a flag `CF_WRITABLE_FILE` in `cf_builder_file`'s word (C: the word is also the encoding's, `CF_ENCODING_MASK`, `file.c:482`). A derived configuration's stand-in for a source keeps the path and nothing else (`derive_ghost`, `config.c:1580-1608`, copies `vt->write` and the path), so `derive_ghost` also copies the source's `format` name (a static string of the codec table), one more member of the stand-in. The steps are D-225's.
   * **What it is.** A file source (`file.c:479-500`) whose vtable differs in `write` only: a second `cf_source_vtable`, `cf_overrides_vt`, in `lib/config/src/bridge/file.c` after `cf_file_vt` (line 462), `kind` still `"file"` (so reports and Doctor see a file, as the Roadmap asks), `load`, `destroy` and `path` shared, `write = overrides_write`. `file_state_of` (`file.c:471-477`, which accepts `cf_file_vt` and `cf_document_vt`) accepts `cf_overrides_vt` as well. `cf_source_file_overrides(cf_source* s)` (new, declared under `#if CF_INTERNAL_API` in `cf_source.h` after `cf_source_file`, line 284) sets `s->vt = &cf_overrides_vt`; `cf_builder_file_with` with `writable` set calls `cf_source_file_overrides` on the source it added (so does `cf_builder_overrides`, which only sets that option) (the slot `builder_slot_file`, `config.c:402`, returned for it: `b->nsources - 1` after the call).
@@ -595,8 +595,8 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the maintainer (2026-11-27): "perhaps it makes sense when there are very many files". With one small file the open and the parse are both microseconds; with a thousand, the per-file system calls and above all a thousand `fsync`s of the same directory add up, and nothing in docs/Performance.md measures it yet.
 * **needs**: nothing
 * **size**: medium
-* **version**: 2.7.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (a0a9071c)
 * **decided**:
   * **Measured with free tools**: `strace -c -f` for the system call share and `perf stat` (or `hyperfine`) for wall time, on WSL's ext4 and, where the maintainer's VM is up, on its disk; the report is a table in docs/Performance.md, "Many files".
   * **Rejected now**: `io_uring` (Linux only, a new dependency surface, and the library is synchronous by design, D-14); threads inside the library (D-14: the caller owns threads; a caller may load files in parallel itself, and the document says how).

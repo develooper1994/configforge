@@ -395,7 +395,7 @@ index (the index of `docs/Decisions.md`).
 * **needs**: nothing
 * **size**: medium (about 45 tools read one by one; the work is reading, not writing)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (096877e9)
 * **decided**:
   * **What is read, and where.** For a tool with a repository on GitHub: `gh api repos/<owner>/<repo> --jq '{license: .license.spdx_id, archived: .archived, pushed: .pushed_at}'` and `gh api repos/<owner>/<repo>/releases/latest --jq '.tag_name + " " + .published_at'` (a repository with no release answers 404: use `pushed`). The owner and repository come from the tool's own site or documentation, never from memory; where the licence file and GitHub's answer differ (`NOASSERTION`, a dual licence), the licence file is read and quoted by its name. For a tool that is not on GitHub or is a service (AWS Config, AppConfig, LaunchDarkly, Azure App Configuration and the like): the vendor's own page for its licence or price model (`commercial`, with the page's address) and its status. A page that cannot be read after one try (an error, a login wall, a block) leaves the cell as it is, with `(unconfirmed: <why>)`; no second try, no guess.
   * **What "active" says**: `yes, <tag or "push"> of <date>` when the latest release or, with none, the latest push is within 365 days of the day of reading; `no, last release <date>` when older; `archived` when the repository is archived; `discontinued` only where the vendor says so. The day of reading is `date -u +%F`, written once per section under its heading: "Read on <date>: licence from the repository's licence file, activity from the latest release or push."
