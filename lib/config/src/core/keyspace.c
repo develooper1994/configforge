@@ -557,9 +557,17 @@ cf_bool cf_ks_rename_list(cf_keyspace* ks, const char* from, size_t fromlen,
 cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
                             const cf_candidate* c) {
     const char* written = NULL;
+    unsigned    flags;
 
     if (c == NULL || ks == NULL) {
         return CF_FALSE;
+    }
+    flags = c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
+                        CF_CAND_PINNED | CF_CAND_EXPR);
+    /* One refused for its references has not been read through: the copy
+       is read, and refused, again. */
+    if (CF_CAND_REFUSAL(c) == CF_REFUSAL_REFERENCE) {
+        flags |= CF_CAND_AUTHORED;
     }
     /* The text first: the candidate is added only once everything it
        carries has room, so a refusal leaves the key space as it was. */
@@ -570,8 +578,7 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
         }
     }
     if (!cf_ks_push(ks, key, keylen, c->source, &c->value, c->at, CF_OUT_PENDING, NULL,
-                    c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
-                                CF_CAND_PINNED | CF_CAND_EXPR))) {
+                    flags)) {
         return CF_FALSE;
     }
     ks->cands[ks->ncand - 1].cand.written = written;

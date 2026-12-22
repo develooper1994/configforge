@@ -32,6 +32,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
 - A key's policy, and the check of a write against it, name the source a value came from by its origin, not by the first source of its rank
 - `explain`, the report, `cf_diff_text` and the reload events name each value's own source when sources share a rank, and a derived configuration keeps it for what it inherits (#332)
+- A value refused for its `${` stays refused in a derived configuration and after a live reload that keeps a `CF_RESTART` key; it came back as selected (#329)
 
 ## 2.1.0 — 2026-12-15
 
