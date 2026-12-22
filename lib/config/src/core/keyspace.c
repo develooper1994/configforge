@@ -637,6 +637,11 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         if (!cf_ks_add_candidate(ks, key, strlen(key), &r->cand)) {
             return CF_FALSE;
         }
+        /* Replayed as a source, it is that source's; otherwise it keeps
+           the origin it had, for cfi_ks_map_origins to renumber. */
+        if (ks->loading == 0) {
+            ks->cands[ks->ncand - 1].cand.origin = r->cand.origin;
+        }
         /* A losing template was never expanded. Only resolved values
            are frozen; a template that becomes selected must still run. */
         if ((r->cand.flags & CF_CAND_TEMPLATE) != 0) {
@@ -644,6 +649,18 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         }
     }
     return CF_TRUE;
+}
+
+void cfi_ks_map_origins(cf_keyspace* ks, const int* map, size_t n) {
+    size_t i;
+
+    for (i = 0; i < ks->ncand; ++i) {
+        int origin = ks->cands[i].cand.origin;
+
+        if (origin > 0) {
+            ks->cands[i].cand.origin = ((size_t)origin <= n) ? map[origin - 1] : 0;
+        }
+    }
 }
 
 /* An error that names a key or a place, held to the sizing mode: MANUAL

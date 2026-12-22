@@ -30,6 +30,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - On Windows `cf_cli_args` and `cf_app_builder` use the `argv` they are given when it is not the process's own, which they ignored: a binding's argument list is read, and a script's `explain` counts from the script (#319)
 - The Python binding refuses a text or a key that holds a NUL character with a `ValueError`; it was cut there (#317)
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
+- A key's policy, and the check of a write against it, name the source a value came from by its origin, not by the first source of its rank
+- `explain`, the report, `cf_diff_text` and the reload events name each value's own source when sources share a rank, and a derived configuration keeps it for what it inherits (#332)
 
 ## 2.1.0 — 2026-12-15
 

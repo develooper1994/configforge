@@ -385,6 +385,48 @@ static void test_policy_keeps_default(void) {
     cf_config_free(cfg);
 }
 
+/* A policy names sources, and two sources may share a rank: the name asked
+   for is that of the source a value came from, whichever of the two was
+   added first. */
+static void test_policy_asks_the_source(void) {
+    static const char* const only_vault[] = {"vault", NULL};
+    static const cf_pair     from_vault[] = {{"db.user", "from-vault"}};
+    static const cf_pair     from_local[] = {{"db.user", "from-local"}};
+    static char              buf[2048];
+    int                      order;
+
+    for (order = 0; order < 2; ++order) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  cfg;
+        cf_def      d;
+
+        if (order == 0) {
+            cf_builder_memory(b, "vault", CF_RANK_USER_FILE, from_vault, 1);
+        }
+        cf_builder_memory(b, "local", CF_RANK_USER_FILE, from_local, 1);
+        if (order == 1) {
+            cf_builder_memory(b, "vault", CF_RANK_USER_FILE, from_vault, 1);
+        }
+        cf_def_init(&d, CF_TYPE_TEXT, "db.user");
+        d.policy = only_vault;
+        cf_builder_define(b, &d);
+        cfg = cf_builder_create(b, &err);
+        check(cfg != NULL, "two sources of one rank under a policy build");
+        if (cfg == NULL) {
+            printf("  %s\n", err.message);
+            continue;
+        }
+        check(strcmp(cf_get_text(cfg, "db.user", "?"), "from-vault") == 0,
+              "the source the policy names supplies the value");
+        cf_explain(cfg, "db.user", buf, sizeof buf);
+        has(buf, "vault       \"from-vault\"          selected", "and explain says so");
+        has(buf, "local       \"from-local\"          rejected",
+            "the other one is the one refused");
+        cf_config_free(cfg);
+    }
+}
+
 static void test_policy_typo(void) {
     static const char* const nowhere[] = {"envrionment", NULL};
     cf_error                 err       = CF_ERROR_INIT;
@@ -464,6 +506,7 @@ int main(void) {
     test_on_invalid();
     test_policy();
     test_policy_reorders();
+    test_policy_asks_the_source();
     test_policy_typo();
     test_policy_keeps_default();
     test_natural_env_spelling();

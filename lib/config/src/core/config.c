@@ -1696,7 +1696,12 @@ void cfi_builder_expect_like(cf_builder* b, const cf_config* previous) {
     }
 }
 
-static const char* config_name_of_rank(const void* ctx, int rank);
+/* The name of the source a candidate came from: two may share a rank. */
+static const char* config_name_of(const void* ctx, const cf_candidate* c) {
+    const cf_source* s = cfi_cand_source((const cf_source_view*)ctx, c);
+
+    return (s != NULL) ? s->name : NULL;
+}
 
 /* One event to the configuration's log, if it has one and the level
    reaches the floor it asked for. */
@@ -1740,7 +1745,7 @@ static void config_log_events(const cf_config* c) {
         if (e == NULL || e->selected == NULL) {
             continue;
         }
-        from = config_name_of_rank(&c->sv, e->selected->source);
+        from = config_name_of(&c->sv, e->selected);
         d    = cf_defset_find(&c->defs, e->key, e->keylen);
         if (d == NULL) {
             if (c->unknown == CF_UNKNOWN_WARN &&
@@ -1764,7 +1769,7 @@ static void config_log_events(const cf_config* c) {
         }
         for (k = e->chain; k != NULL; k = k->next) {
             if (k->outcome == CF_OUT_REJECTED && d->on_invalid == CF_INVALID_FALLBACK) {
-                const char* by = config_name_of_rank(&c->sv, k->source);
+                const char* by = config_name_of(&c->sv, k);
                 cf_fmt(msg, sizeof msg, "%s: %s from %s refused (%s); %s used instead",
                        e->key, (by != NULL) ? by : "?", (k->at != NULL) ? k->at : "-",
                        /* A secret's reason is the fixed wording of its kind
@@ -1802,22 +1807,37 @@ cf_bool cf_builder_writable(cf_builder* b, const char* source_name) {
  * The whole error surface of the library is this function.
  * ------------------------------------------------------------------ */
 
-/* The one thing the apply pass asks of the world outside the core: what
-   is this rank called. Supplied here because this is where the sources
-   are; the core never sees a cf_source. */
-static const char* config_name_of_rank(const void* ctx, int rank) {
-    const cf_source_view* sv = (const cf_source_view*)ctx;
-    size_t                i;
+/* Whether `s` is the stand-in a derived configuration holds for `o`. */
+static cf_bool config_stands_for(const cf_source* s, const cf_source* o) {
+    return (config_is_ghost(s) && s->rank == o->rank && strcmp(s->name, o->name) == 0)
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
-    if (sv == NULL) {
-        return NULL;
-    }
-    for (i = 0; i < sv->count; ++i) {
-        if (sv->items[i] != NULL && sv->items[i]->rank == rank) {
-            return sv->items[i]->name;
+/* The inherited candidates name their source by the original's numbering.
+   The stand-ins are the original's sources in order; one with none is the
+   source this change adds again, under the same name and rank. */
+static void config_inherit_origins(cf_config* c, const cf_config* base) {
+    int    map[CF_BUILDER_SOURCES];
+    size_t i, k, next = 0;
+
+    for (i = 0; i < base->sv.count; ++i) {
+        const cf_source* o = base->sv.items[i];
+
+        map[i] = 0;
+        if (next < c->sv.count && config_stands_for(&c->sources[next], o)) {
+            map[i] = (int)++next;
+            continue;
+        }
+        for (k = 0; k < c->sv.count; ++k) {
+            if (c->sources[k].rank == o->rank &&
+                strcmp(c->sources[k].name, o->name) == 0) {
+                map[i] = (int)k + 1;
+                break;
+            }
         }
     }
-    return NULL;
+    cfi_ks_map_origins(&c->keys, map, base->sv.count);
 }
 
 /* `own`, when not NULL, is the error `what` is (the builder's pending one or
@@ -2190,6 +2210,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                          "no room for the inherited configuration");
             return create_failed(b, err, e, e);
         }
+        config_inherit_origins(c, b->inherit);
     }
 
     for (i = 0; i < c->sv.count; ++i) {
@@ -2357,19 +2378,13 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
 
     {
-        cf_rank_names names;
-        cf_bool       applied;
+        cfi_names names;
 
-        names.name_of = config_name_of_rank;
-        names.ctx     = &c->sv;
-        if (b->predicted != CF_FALSE) {
-            applied = cfi_defs_apply_predicted(&c->keys, &c->defs, &names, b->unknown,
-                                               &c->report, e);
-        } else {
-            applied =
-                cf_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, e);
-        }
-        if (!applied) {
+        names.of    = config_name_of;
+        names.ctx   = &c->sv;
+        names.ranks = NULL;
+        if (!cfi_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, e,
+                            b->predicted)) {
             return create_failed(b, err, e, e);
         }
     }
@@ -2730,7 +2745,7 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
     cf_arena*           ar;
     cf_keyspace*        ks;
     cf_defset*          ds;
-    cf_rank_names       names;
+    cfi_names           names;
     cf_bool             ok = CF_TRUE;
     size_t              i;
 
@@ -2762,6 +2777,13 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
         cfi_ks_limits(ks, c->keys.key_limit, c->keys.text_limit);
     }
 
+    /* The items come from the target: the policy asks about it, not about
+       the first source of its rank. */
+    for (i = 0; i < c->sv.count; ++i) {
+        if (c->sv.items[i] == s) {
+            ks->loading = (int)i + 1;
+        }
+    }
     for (i = 0; ok && i < count; ++i) {
         const char*   key = items[i].key;
         size_t        n   = (key != NULL) ? strlen(key) : 0;
@@ -2800,9 +2822,10 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
         ok = cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to check a write");
     }
     if (ok) {
-        names.name_of = config_name_of_rank;
-        names.ctx     = &c->sv;
-        ok            = cf_defs_apply(ks, ds, &names, c->unknown, NULL, err);
+        names.of    = config_name_of;
+        names.ctx   = &c->sv;
+        names.ranks = NULL;
+        ok          = cfi_defs_apply(ks, ds, &names, c->unknown, NULL, err, CF_FALSE);
     }
     for (i = 0; ok && i < cf_ks_count(ks); ++i) {
         const cf_entry*     e = cf_ks_at(ks, i);

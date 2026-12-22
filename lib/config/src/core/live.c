@@ -504,7 +504,7 @@ static cf_bool live_key_changed(void* ctx, const char* key, size_t klen, cf_chan
         break;
     }
     live_event(c->l, CF_LOG_DEBUG, "key-changed", CF_OK, name,
-               (after != NULL) ? cfi_source_name(c->next, after->source) : NULL, what);
+               (after != NULL) ? cfi_source_name(c->next, after) : NULL, what);
     return CF_TRUE;
 }
 

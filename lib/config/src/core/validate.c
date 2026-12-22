@@ -834,11 +834,14 @@ static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report*
  * rather than to refuse to run.
  * ------------------------------------------------------------------ */
 
-static const char* source_name(const cf_rank_names* names, int rank) {
-    if (names == NULL || names->name_of == NULL) {
+static const char* source_name(const cfi_names* names, const cf_candidate* c) {
+    if (names->of != NULL) {
+        return names->of(names->ctx, c);
+    }
+    if (names->ranks == NULL || names->ranks->name_of == NULL) {
         return NULL;
     }
-    return names->name_of(names->ctx, rank);
+    return names->ranks->name_of(names->ranks->ctx, c->source);
 }
 
 /* Position in the policy list, or -1 when the source is not permitted. */
@@ -874,7 +877,7 @@ void cf_policy_text(const char* const* policy, char* buf, size_t cap) {
 /* Re-selects one entry under its policy. The chain keeps its rank order
    so explain() shows what actually happened; the reason on each loser
    says why the usual answer is not the answer. */
-static void apply_policy(cf_entry* e, const cf_def* d, const cf_rank_names* names,
+static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
                          cf_arena* arena) {
     char          list[CF_MESSAGE_MAX];
     cf_candidate* c;
@@ -884,7 +887,7 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cf_rank_names* name
     cf_policy_text(d->policy, list, sizeof list);
 
     for (c = e->chain; c != NULL; c = c->next) {
-        const char* name = source_name(names, c->source);
+        const char* name = source_name(names, c);
         int         at;
 
         if (!cf_outcome_can_win(c->outcome)) {
@@ -928,7 +931,7 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cf_rank_names* name
             char msg[CF_MESSAGE_MAX];
             c->outcome = CF_OUT_SHADOWED;
             cf_fmt(msg, sizeof msg, "policy puts %s first for this key",
-                   (best != NULL) ? source_name(names, best->source) : "nothing");
+                   (best != NULL) ? source_name(names, best) : "nothing");
             c->reason = cf_arena_dup(arena, msg, cf_fmt(NULL, 0, "%s", msg));
         }
     }
@@ -1006,7 +1009,7 @@ static cf_bool index_reaches(const char* d, size_t n, const char* limit, size_t 
    placeholder, and where the length came from is said either way, as
    explain() says it. */
 static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
-                              const char* shown, const cf_rank_names* names) {
+                              const char* shown, const cfi_names* names) {
     const cf_candidate* w = length->selected;
     const char*         from;
     const char*         sep;
@@ -1016,7 +1019,7 @@ static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
     if ((w->flags & CF_CAND_DEFAULT) != 0) {
         from = "the default";
     } else {
-        from = source_name(names, w->source);
+        from = source_name(names, w);
     }
     sep = (from != NULL) ? ", from " : "";
     if (from == NULL) {
@@ -1034,7 +1037,7 @@ static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
 /* One array: the keys under "<array>." are the contiguous run that
    starts at its length key's prefix. */
 static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* length,
-                      const cf_rank_names* names) {
+                      const cfi_names* names) {
     size_t        plen   = length->keylen - COUNT_KEY_TAIL_LEN;
     size_t        first  = cf_ks_lower_bound(ks, length->key, plen + 1);
     size_t        last   = first;
@@ -1089,8 +1092,7 @@ static void cut_array(cf_keyspace* ks, const cf_defset* ds, const cf_entry* leng
    or is negative, fixes nothing. Nor does one that is still a template:
    it is a number only once its references are in, and this runs before
    they are read. */
-static void cut_arrays(cf_keyspace* ks, const cf_defset* ds,
-                       const cf_rank_names* names) {
+static void cut_arrays(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names) {
     size_t i = cf_ks_count(ks);
 
     /* Last key first. An array's length key sorts after those of the
@@ -1124,7 +1126,7 @@ struct validate_list_plan {
 };
 
 static void validate_policies(cf_keyspace* ks, const cf_defset* ds,
-                              const cf_rank_names* names) {
+                              const cfi_names* names) {
     size_t i;
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
@@ -1145,7 +1147,7 @@ static cf_bool validate_part_later(const cf_list_part* a, const cf_list_part* b)
 }
 
 static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
-                                     const cf_rank_names* names, cf_error* err) {
+                                     const cfi_names* names, cf_error* err) {
     struct validate_list_plan* plans = NULL;
     struct validate_list_plan* p;
     size_t                     i;
@@ -1209,10 +1211,9 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
             if ((c->flags & CF_CAND_PINNED) != 0) {
                 part->priority = INT_MIN;
             } else if (d->policy != NULL) {
-                part->priority =
-                    (c->flags & CF_CAND_DEFAULT) != 0
-                        ? INT_MAX
-                        : policy_index(d->policy, source_name(names, c->source));
+                part->priority = (c->flags & CF_CAND_DEFAULT) != 0
+                                     ? INT_MAX
+                                     : policy_index(d->policy, source_name(names, c));
             }
         }
         for (j = 1; j < p->count; ++j) {
@@ -1305,9 +1306,9 @@ static cf_bool validate_list_shape(const cf_keyspace* ks, const cf_def* d,
     return CF_TRUE;
 }
 
-static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
-                          const cf_rank_names* names, cf_unknown_policy unknown,
-                          cf_apply_report* report, cf_error* err, cf_bool predicted) {
+static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
+                          cf_unknown_policy unknown, cf_apply_report* report,
+                          cf_error* err, cf_bool predicted) {
     cf_apply_report local;
     size_t          i;
 
@@ -1485,11 +1486,16 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
 cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names,
                       cf_unknown_policy unknown, cf_apply_report* report,
                       cf_error* err) {
-    return defs_apply(ks, ds, names, unknown, report, err, CF_FALSE);
+    cfi_names by_rank;
+
+    by_rank.of    = NULL;
+    by_rank.ctx   = NULL;
+    by_rank.ranks = names;
+    return defs_apply(ks, ds, &by_rank, unknown, report, err, CF_FALSE);
 }
 
-cf_bool cfi_defs_apply_predicted(cf_keyspace* ks, const cf_defset* ds,
-                                 const cf_rank_names* names, cf_unknown_policy unknown,
-                                 cf_apply_report* report, cf_error* err) {
-    return defs_apply(ks, ds, names, unknown, report, err, CF_TRUE);
+cf_bool cfi_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
+                       cf_unknown_policy unknown, cf_apply_report* report,
+                       cf_error* err, cf_bool predicted) {
+    return defs_apply(ks, ds, names, unknown, report, err, predicted);
 }
