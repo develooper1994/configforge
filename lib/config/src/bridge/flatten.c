@@ -360,6 +360,9 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
     if (textual) {
         ok = cf_ks_add_text(f->ks, f->path, f->plen, f->rank, v->u.t.p, v->u.t.n,
                             at_text);
+    } else if (f->lit != NULL) { /* fl_number's, for this call only (D-241) */
+        ok = cfi_ks_add_number(f->ks, f->path, f->plen, f->rank, v, f->lit, f->litlen,
+                               at_text);
     } else {
         /* Typed, and still written by somebody: a JSON string can
            carry ${ as easily as an environment variable can. */
@@ -375,6 +378,19 @@ static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
 static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                          cf_bool textual, const cf_loc* at) {
     return fl_scalar_with((cf_flatten*)ctx, name, n, v, textual, at, CF_FALSE);
+}
+
+static cf_bool fl_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                         const char* text, size_t len, const cf_loc* at) {
+    cf_flatten* f = (cf_flatten*)ctx;
+    cf_bool     ok;
+
+    f->lit    = text;
+    f->litlen = len;
+    ok        = fl_scalar(ctx, name, n, v, CF_FALSE, at);
+    f->lit    = NULL;
+    f->litlen = 0;
+    return ok;
 }
 
 static cf_bool fl_close(void* ctx, cf_bool writeback) {
@@ -477,6 +493,7 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->sink.reserve_text = fl_reserve_text;
     f->sink.reserve_work = fl_reserve_work;
     f->sink.key_limit    = ks->key_limit;
+    f->sink.number       = fl_number;
     return CF_TRUE;
 }
 
@@ -624,6 +641,17 @@ static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_valu
     return ok;
 }
 
+static cf_bool order_number(void* ctx, const char* name, size_t n, const cf_value* v,
+                            const char* text, size_t len, const cf_loc* at) {
+    cfi_toml_observer* o     = (cfi_toml_observer*)ctx;
+    size_t             begin = o->ks->ncand;
+    cf_bool            ok    = cf_sink_number(o->next, name, n, v, text, len, at);
+    if (ok == CF_TRUE) {
+        ok = order_record(o, begin, o->offset);
+    }
+    return ok;
+}
+
 static cf_bool order_end(void* ctx) {
     cfi_toml_observer* o      = (cfi_toml_observer*)ctx;
     size_t             begin  = o->ks->ncand;
@@ -701,6 +729,7 @@ static cf_bool flatten_ordered(cf_keyspace* ks, const cf_codec* codec,
         proxy.begin_table  = order_table;
         proxy.begin_array  = order_array;
         proxy.scalar       = order_scalar;
+        proxy.number       = order_number;
         proxy.end          = order_end;
         proxy.reserve_text = order_text;
         proxy.reserve_work = order_work;
@@ -924,6 +953,20 @@ static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
            fl_scalar_with(o->flat, name, n, v, textual, at, o->yaml_writeback);
 }
 
+static cf_bool fl_override_number(void* ctx, const char* name, size_t n,
+                                  const cf_value* v, const char* text, size_t len,
+                                  const cf_loc* at) {
+    cf_flatten* f = ((fl_override*)ctx)->flat;
+    cf_bool     ok;
+
+    f->lit    = text;
+    f->litlen = len;
+    ok        = fl_override_scalar(ctx, name, n, v, CF_FALSE, at);
+    f->lit    = NULL;
+    f->litlen = 0;
+    return ok;
+}
+
 static char* fl_override_text(void* ctx, size_t n) {
     return fl_reserve_text(((fl_override*)ctx)->flat, n);
 }
@@ -1010,6 +1053,7 @@ cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
     sink.begin_table  = fl_override_table;
     sink.begin_array  = fl_override_array;
     sink.scalar       = fl_override_scalar;
+    sink.number       = fl_override_number;
     sink.end          = fl_override_end;
     sink.reserve_text = fl_override_text;
     sink.reserve_work = fl_override_work;

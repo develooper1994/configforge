@@ -259,7 +259,13 @@ static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
     cf_bool ok;
 
     (void)toml_position(s, at, NULL, CF_TRUE);
-    ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
+    if (textual == CF_FALSE && (v->type == CF_TYPE_INT || v->type == CF_TYPE_REAL)) {
+        /* The literal, from `at` to where the reader stands, goes with the
+           value (D-241). */
+        ok = cf_sink_number(s->out, name, n, v, at, (size_t)(s->p - at), loc);
+    } else {
+        ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
+    }
     return toml_position(s, NULL, NULL, ok);
 }
 
@@ -2115,6 +2121,7 @@ static cf_bool toml_plan(toml_scan* s, const cf_text_track* tr) {
     dry.begin_table = toml_dry_open;
     dry.begin_array = toml_dry_open;
     dry.scalar      = toml_dry_scalar;
+    dry.number      = NULL; /* a planned number has no literal to keep */
     dry.end         = toml_dry_end;
     s->out          = &dry;
     s->plan         = CF_TRUE;

@@ -114,6 +114,7 @@ cf_schema_write_hover
 cf_sha256
 cf_sink_grow
 cf_sink_key_limit
+cf_sink_number
 cf_siphash24
 cf_source_by_content
 cf_source_file_overrides

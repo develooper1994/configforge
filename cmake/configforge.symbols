@@ -52,6 +52,7 @@ cf_builder_key
 cf_builder_limits
 cf_builder_log
 cf_builder_memory
+cf_builder_numbers
 cf_builder_on_invalid
 cf_builder_open
 cf_builder_preferences
@@ -164,6 +165,7 @@ cf_format_of_path
 cf_format_option
 cf_get_bool
 cf_get_int
+cf_get_number_text
 cf_get_real real
 cf_get_text
 cf_get_text_n
@@ -230,6 +232,7 @@ cf_lock_sidecar
 cf_log_level_name
 cf_misread_at
 cf_misreads
+cf_number_options_init
 cf_outcome_can_win
 cf_outcome_name
 cf_pack compress

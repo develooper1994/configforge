@@ -834,6 +834,13 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
                            (size_t)(s->p - start));
     }
 #endif
+    if (!textual && (v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL)) {
+        /* The literal goes with the value (D-241). */
+        return cf_sink_number(s->out, name, nlen, &v, start, (size_t)(s->p - start),
+                              &at)
+                   ? CF_TRUE
+                   : js_fail(s, start, CF_REASON_KEY, "key is not valid");
+    }
     return s->out->scalar(s->out->ctx, name, nlen, &v, textual, &at)
                ? CF_TRUE
                : js_fail(s, start, CF_REASON_KEY, "key is not valid");
