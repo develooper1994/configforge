@@ -2201,7 +2201,7 @@
 - mp_enc_end 783-804
 - mp_encoder 806-823
 `lib/serialize/src/projection-pilot.h`
-- struct cf_projection_probe 4-7
+- struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
 - struct prop_scan 42-49
 - prop_fail 51-54
@@ -2645,11 +2645,18 @@
 - struct cv_finding 31-35
 - struct cv_result 37-42
 `tools/codec/detect.c`
-- read_stdin 24-56
-- codec_named 58-75
-- codec_read 77-125
-- codec_detect 127-150
-- codec_check 152-208
+- ignore_value_text 17-22
+- keep_table 27-32
+- keep_scalar 34-43
+- keep_end 45-48
+- lend_text 50-52
+- lend_work 54-56
+- check_strict_json 59-73
+- read_stdin 86-118
+- codec_named 120-137
+- codec_read 139-187
+- codec_detect 189-212
+- codec_check 214-284
 `tools/codec/dump.c`
 - struct dp_frame 30-35
 - struct dp_ctx 37-46
