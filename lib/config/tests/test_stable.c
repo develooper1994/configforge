@@ -96,6 +96,7 @@ int main(void) {
     check(strstr(err.message, "cannot open") != NULL, "as cf_blob_file does");
     check(calls <= 1, "with no retry");
 
+#if CF_WITH_JSON
     /* (e) a builder reads a stable file as before */
     {
         cf_builder* b;
@@ -112,5 +113,6 @@ int main(void) {
             cf_config_free(cfg);
         }
     }
+#endif
     return cf_test_done();
 }

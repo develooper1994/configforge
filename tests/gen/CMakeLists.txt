@@ -35,13 +35,15 @@ gen_case(check_alone 2 check|cf_fx_contract_ok.json)
 # A contract drafted from a sample file (`gen schema --from`, D-96), each
 # case in the script's own directory; a format this build left out skips
 # the cases that read it.
-add_test(
-  NAME gen.schema
-  COMMAND
-    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/schema_work -DTOML=${CF_WITH_TOML}
-    -DINI=${CF_WITH_INI} -DUNIT_SCHEMA=${unit_contract} -P
-    ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
+if(CF_WITH_EMIT) # the writer of a schema
+  add_test(
+    NAME gen.schema
+    COMMAND
+      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/schema_work -DTOML=${CF_WITH_TOML}
+      -DINI=${CF_WITH_INI} -DUNIT_SCHEMA=${unit_contract} -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/schema.cmake)
+endif()
 
 add_test(
   NAME gen.shells
@@ -339,9 +341,11 @@ add_test(
 
 # The schema with a report's origins in its hover text (`gen hover`,
 # D-219); the files are tests/gen_hover's.
-add_test(
-  NAME gen_hover.schema
-  COMMAND
-    ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
-    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_hover_work -P
-    ${CMAKE_SOURCE_DIR}/tests/gen_hover/hover.cmake)
+if(CF_WITH_EMIT) # the writer of a schema
+  add_test(
+    NAME gen_hover.schema
+    COMMAND
+      ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_hover_work -P
+      ${CMAKE_SOURCE_DIR}/tests/gen_hover/hover.cmake)
+endif()

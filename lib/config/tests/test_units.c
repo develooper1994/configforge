@@ -55,6 +55,7 @@ static cf_config* from_pairs(const cf_pair* pairs, size_t n, unsigned flags,
     return cf_builder_create(b, err);
 }
 
+#if CF_WITH_JSON
 static cf_config* from_json(const char* doc, cf_error* err) {
     cf_builder* b = cf_build(NULL);
 
@@ -64,6 +65,8 @@ static cf_config* from_json(const char* doc, cf_error* err) {
     define_all(b, 0, CF_INVALID_STRICT);
     return cf_builder_create(b, err);
 }
+
+#endif
 
 /* The text a source wrote, the int the program reads, and the history. */
 static void test_textual(void) {
@@ -107,6 +110,7 @@ static void test_bare_and_default(void) {
     cf_config_free(c);
 }
 
+#if CF_WITH_JSON
 /* A quoted string in a typed document is read as the unit; a number is
    what it was. */
 static void test_typed(void) {
@@ -133,6 +137,8 @@ static void test_typed(void) {
     has(err.message, "source supplied text where int was declared",
         "the typed text of a plain int is refused as before");
 }
+
+#endif
 
 /* The environment reads it too. */
 static void test_env(void) {
@@ -605,7 +611,9 @@ int main(void) {
     test_def_refusal();
     test_textual();
     test_bare_and_default();
+#if CF_WITH_JSON
     test_typed();
+#endif
     test_env();
     test_refusals();
     test_fallback();

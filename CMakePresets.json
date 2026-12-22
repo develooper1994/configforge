@@ -285,7 +285,7 @@
     {"name": "misra", "configurePreset": "misra", "configuration": "Debug", "output": {"outputOnFailure": true}},
     {"name": "none", "configurePreset": "none", "configuration": "Debug", "output": {"outputOnFailure": true}},
     {"name": "none-bare", "configurePreset": "none-bare", "configuration": "MinSizeRel", "output": {"outputOnFailure": true}, "filter": {"include": {"name": "^platform\\.freestanding$"}}, "execution": {"noTestsAction": "error"}},
-    {"name": "embedded-json", "configurePreset": "embedded-json", "configuration": "MinSizeRel", "output": {"outputOnFailure": true}, "filter": {"include": {"name": "^(profile|gate\\.(version|text|layering|detection|cversion|profiles))"}}},
-    {"name": "embedded-cbor", "configurePreset": "embedded-cbor", "configuration": "MinSizeRel", "output": {"outputOnFailure": true}, "filter": {"include": {"name": "^(profile|gate\\.(version|text|layering|detection|cversion|profiles))"}}}
+    {"name": "embedded-json", "configurePreset": "embedded-json", "configuration": "MinSizeRel", "output": {"outputOnFailure": true}, "filter": {"include": {"name": "^(profile|unit\\.|gate\\.(version|text|layering|detection|cversion|profiles|install))"}}},
+    {"name": "embedded-cbor", "configurePreset": "embedded-cbor", "configuration": "MinSizeRel", "output": {"outputOnFailure": true}, "filter": {"include": {"name": "^(profile|unit\\.|gate\\.(version|text|layering|detection|cversion|profiles|install))"}}}
   ]
 }

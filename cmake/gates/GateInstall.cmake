@@ -126,7 +126,13 @@ execute_process(
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
-if(NOT rc EQUAL 0 OR NOT out MATCHES "^serialize ok: ")
+# Without JSON the program says so, and that is what is expected of it.
+if(EXPECT_JSON)
+  set(serialize_says "^serialize ok: ")
+else()
+  set(serialize_says "^serialize: no json in this build")
+endif()
+if(NOT rc EQUAL 0 OR NOT out MATCHES "${serialize_says}")
   message("${out}")
   message(FATAL_ERROR "a program cannot use the serialization library alone")
 endif()
@@ -318,7 +324,7 @@ if(PKG_CONFIG_EXE)
     RESULT_VARIABLE rc
     OUTPUT_VARIABLE out
     ERROR_VARIABLE out)
-  if(NOT rc EQUAL 0 OR NOT out MATCHES "^serialize ok: ")
+  if(NOT rc EQUAL 0 OR NOT out MATCHES "${serialize_says}")
     message("${out}")
     message(FATAL_ERROR "the pkg-config serialization program does not run")
   endif()

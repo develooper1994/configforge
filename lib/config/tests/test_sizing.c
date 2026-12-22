@@ -329,6 +329,10 @@ static void sz_readers_one(const char* format) {
     size_t      n = 0;
     char        what[96];
 
+    if (cf_codec_by_name(format) == NULL) {
+        printf("skipped: %s is not compiled in\n", format);
+        return;
+    }
     sz_key_name(key, 600);
 
     /* MANUAL: refused, as before. */
