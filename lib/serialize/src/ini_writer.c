@@ -278,6 +278,7 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                ini_encoder,
                                sizeof(ini_enc),
                                NULL,
+                               NULL,
                                NULL};
 
 #else /* !CF_WITH_EMIT: read only */
@@ -289,6 +290,7 @@ const cf_codec cf_codec_ini = {sizeof(cf_codec),
                                cfi_ini_decode,
                                NULL,
                                0,
+                               NULL,
                                NULL,
                                NULL};
 

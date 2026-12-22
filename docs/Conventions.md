@@ -149,7 +149,11 @@ overflow, which is a bug that was shipped once here.
 (`cf_i64`), `%U` (`cf_u64`) and `%S` (pointer and length). **No width,
 no precision, no flags.** Reaching for `%08x` produced a digest that was
 the literal format string in every provenance report, and the test only
-checked the prefix. If output needs alignment, build it.
+checked the prefix. If output needs alignment, build it. `%lu` is not
+among them either: M-5's read window wrote its size with `%lu`, as a
+`printf` would, and its refusal came out with no message at all; the
+test that looks for the window's size in it found that. A `size_t` is
+`%zu`.
 
 **The `.def` X-macro lists.** Enum plus names in one place, because an
 enum beside a hand-written switch drifts and the drift is silent. Used
@@ -237,6 +241,14 @@ test.** Three allocation sweeps at different block sizes reported
 identical numbers, because the arena clamps anything under a kilobyte
 and all three had silently become the default. The sweep now asserts
 that the runs disagreed with each other.
+
+**`memcpy` never takes NULL, even for zero bytes.** C says a NULL
+pointer passed to `memcpy` is undefined behaviour whatever the count, and
+UBSan's `nonnull-attribute` check stops on it. M-5's `test_stream` copied
+an event's name with `memcpy(dst, name, n)`, and an array's element has
+no name: NULL and 0. The gcc build passed; the sanitize and arm64 jobs did
+not. A copy of something that may be absent returns first when there is
+nothing to copy.
 
 **Fuzz what reads untrusted bytes.** `test_fuzz` takes a valid document,
 corrupts it, and requires the parser to return — success or error, never

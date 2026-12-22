@@ -189,6 +189,7 @@ gets reopened every six months.
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
 | [D-172](decisions/D-172.md) | The .NET binding is P/Invoke over a shared library per runtime identifier | — | **Decided**; built in M-3. |
+| [D-173](decisions/D-173.md) | A stream is a pull feed and a bounded window | serialization interface | **Decided**; the interface and its fallback built in M-5. |
 | [D-175](decisions/D-175.md) | Sizing is a mode of the builder | — | **Decided**; built in M-10. |
 | [D-176](decisions/D-176.md) | Sizing grows what the allocator holds, and `cf_error` owns its text | — | **Decided**; sizing was built in M-11a and error-owned text in M-11b. |
 | [D-177](decisions/D-177.md) | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |

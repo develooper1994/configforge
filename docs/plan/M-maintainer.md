@@ -157,6 +157,14 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; `ctest -R "test_stream|test_window"` exit 0.
 * **stop if**: `cf_codec` cannot grow without changing a size a test pins (`grep -rn "sizeof(cf_codec)" lib tests`); the fallback needs `reserve_work` in a sink the loader does not give (`lib/config/src/bridge/flatten.c`'s).
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "`cf_feed`, `cf_codec_decode_stream` and the read window"; "### Changed": "`cf_codec` has a `decode_stream` member (D-173)". `docs/Roadmap.md`: the item "Whole or as a stream, in every format that can" (line 187) stays ⬜ until M-9. `docs/Decisions.md`: D-173 — "**D-173 — A stream is a pull feed and a bounded window.** `cf_feed` is read by the library when its window is empty; `cf_codec` gains `decode_stream`; a codec with none is fed the whole input, so the call works for every format; the window is `CF_STREAM_WINDOW` bytes (default 4096), a value or look-back past it is refused with `CF_REASON_BUDGET` at its first byte, and a refusal names the place the same input has read whole. Rejected: a push parser, a feed as a blob with a callback."
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"); D-173 records each choice:
+  * **`cf_feed_mem` takes a `cf_feed_memory`**, which holds the feed and its position: the card's signature has nowhere to keep where the feed has got to, and an allocation would defeat the feed.
+  * **`cf_feed_file` takes the `FILE*` as `void*`**, as `cf_platform_fopen` returns one, so `cf_serialize.h` needs no `<stdio.h>` (gate.interface).
+  * **No `window.h`.** The window is declared in `cf_serialize.h` under `CF_INTERNAL_API`: the internal tier is what a test reaches in a shared build, and `gate.abi` reads the public headers. `cfi_window_open` takes the `cf_error*` its failures are written to; `cfi_window_utf8` turns the UTF-8 check on; `cfi_window_failed`, `cfi_window_place` and `cfi_window_too_long` are added for a reader.
+  * **The fixtures are in the test.** `tests/codec` holds no format documents, so `test_stream.c` carries one document each text codec reads, one it refuses on its third line, bytes that are not UTF-8, and a JSON document of 2,000 keys.
+  * **Experimental** (D-89): the three public names are `CF_EXPERIMENTAL(2, 4)`.
+  * **The changelog** lines wait for a 2.4.0 section (the PR body has them); dev's `CHANGELOG.md` has none yet.
+  * **The stop-if**: no test pins `sizeof(cf_codec)`; every static construction site (20) sets `decode_stream` to NULL, and the two run-time ones (`cf_tlv_codec_sized`, `cf_compose_codec`) zero the whole struct first.
 
 <a id="m-6"></a>
 ## M-6 - The stream, native: CBOR and TLV (the length-prefixed formats first)

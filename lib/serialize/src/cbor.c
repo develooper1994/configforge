@@ -1044,6 +1044,7 @@ const cf_codec cf_codec_cbor = {sizeof(cf_codec),
                                 cbor_encoder,
                                 sizeof(cbor_enc),
                                 NULL,
+                                NULL,
                                 NULL};
 
 #else /* !CF_WITH_EMIT: read only */
@@ -1056,6 +1057,7 @@ const cf_codec cf_codec_cbor = {sizeof(cf_codec),
                                 cbor_decode,
                                 NULL,
                                 0,
+                                NULL,
                                 NULL,
                                 NULL};
 

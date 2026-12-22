@@ -123,6 +123,9 @@
  *                   32 allows tables and arrays 31 levels inside it.
  *                   Every reader and writer takes that much and no more,
  *                   and each keeps a small frame per level.
+ *   CF_STREAM_WINDOW bytes a streaming reader looks back and ahead over
+ *                   a cf_feed (D-173); a value or a look-back longer is
+ *                   refused. The buffer is the reader's to supply.
  * ------------------------------------------------------------------ */
 
 #ifndef CF_KEY_MAX
@@ -136,6 +139,9 @@
 #endif
 #ifndef CF_MAX_DEPTH
 #define CF_MAX_DEPTH 32
+#endif
+#ifndef CF_STREAM_WINDOW
+#define CF_STREAM_WINDOW 4096
 #endif
 #ifndef CF_FIXED_LIMITS
 #define CF_FIXED_LIMITS 0
