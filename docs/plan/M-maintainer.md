@@ -951,7 +951,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-32 (the stream interface and the kinds)
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Decided: the function's shape.** (a) A streaming triple `init(ctx)`, `update(ctx, p, n)`, `final(ctx, out, cap) -> n` (what a hash engine's driver offers; any digest size up to 64 bytes). (b) One-shot `digest(ctx, p, n, out)`: the library would have to buffer the whole byte stream (a configuration's can be large; no allocation for it in a freestanding build). **Chosen: ()**; written for (a). Rejected: (b) one-shot `digest`, because it would buffer the whole byte stream, which a freestanding build cannot allocate.
   * **Names.** `typedef struct cf_digest_fn { size_t size; const char* name; size_t out_len; void (*init)(void* ctx); void (*update)(void* ctx, const void* p, size_t n); void (*final)(void* ctx, unsigned char* out); void* ctx; } cf_digest_fn;` — `size` is `sizeof` at the call site (D-51); `name` is `[a-z0-9-]` 1 to 16 characters (`"hmac-sha256"`, `"stm32-hash"`; the Roman letters of `cf_key_valid`'s class so a prefix is never ambiguous: `fnv1a`, `sip24` and `sha256` are refused as names: "that name is the library's"); `out_len` 8 to 64. `CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn);` — the struct is copied (the pointers it holds are the program's: it keeps `ctx` alive for the configuration's life, said in the header); refused with `CF_E_ARG` for a bad name, `out_len`, NULL function or a `size` too small, and `CF_E_POLICY` when `cf_builder_fingerprint` was given `CF_FP_SHA256` too ("one digest a purpose: a fingerprint has one kind"). With it `cf_fingerprint_text` writes `<name>:<2*out_len hex digits>`, up to 16 + 1 + 128 characters, over M-32's byte stream; `cf_fingerprint` (u64) stays FNV-1a.
@@ -978,7 +978,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-32, M-33
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * The recipe is `examples/c/fingerprint_gate.c`: it builds a configuration (the example `examples/c/settings.c`'s first twenty lines for the pattern), calls `cf_builder_fingerprint(b, CF_FP_SHA256)`, reads `cf_fingerprint_text`, compares it to an approved string given as `argv[1]` with `strcmp` (not constant-time: the fingerprint is not a secret, said in the Guide) and exits 0 on equal and 3 otherwise, printing both. A second run with a changed value exits 3.
   * `examples/CMakeLists.txt`: two tests `example.fingerprint_gate.ok` and `.refused`, the first computing the approved string by running the example with no argument (it prints its own fingerprint when `argv[1]` is absent), the second passing a wrong one and expecting exit 3 (`WILL_FAIL`-style through `PASS_REGULAR_EXPRESSION` as `examples/expect.cmake` does for the others).
