@@ -30,7 +30,11 @@ refused the command line, when there is no such program (`'x' is not a
 configforge command`), when it could not be started (`cannot run`), or
 on out of memory. 127 and 126, which shells use for these, are not used:
 Doctor and the other tools answer 2 to unusable input, so a CI step that
-runs `configforge doctor lint` has one meaning for "it did not run".
+runs `configforge doctor lint` has one meaning for "it did not run". For
+the same reason a program whose standard output did not take what it printed
+(a full disk) says `cannot write to standard output` or names what it was
+writing, and exits 2 whatever it found, and standard input that cannot be
+read is unusable input, not an empty document.
 
 **Where the programs are.** In a build tree every tool is in
 `tools/bin/` (below `Debug/` or `Release/` for a multi-config generator);
@@ -471,7 +475,8 @@ configforge gen --version
 ```
 
 Exit codes: 0 done, and for `check` every file holds to the contract; 1 a
-file does not; 2 unusable input. `doctor check` and `doctor gen` of earlier
+file does not; 2 unusable input, which is also a file that cannot be read
+and more than the sixteen files the builder takes. `doctor check` and `doctor gen` of earlier
 releases are these two commands; Doctor stopped answering them in 1.8.0
 (Doctor.md, section 7).
 
@@ -479,8 +484,8 @@ releases are these two commands; Doctor stopped answering them in 1.8.0
 reads the files as the program would - in that order, each overriding the
 ones before - against the contract, unknown keys refused outside a prefix
 the schema opens. It prints `ok` and exits 0, or prints the first refusal,
-with the key and the reason, and exits 1; a schema it cannot read is
-unusable input, exit 2. A required key is required of the files: check the
+with the key and the reason, and exits 1; a schema or a file it cannot read
+is unusable input, exit 2. A required key is required of the files: check the
 files that together make a complete configuration. In CI or a pre-commit
 hook it catches a misspelt key or a port out of range before a deploy does:
 

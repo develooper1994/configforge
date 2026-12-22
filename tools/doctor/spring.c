@@ -303,6 +303,11 @@ int doctor_import_spring(int argc, char** argv) {
         cf_arena_free(s.ar);
         return 3;
     }
+    if (ferror(stdin)) {
+        fprintf(stderr, "doctor: cannot read standard input\n");
+        cf_arena_free(s.ar);
+        return 2;
+    }
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof(cf_doc_sink);
     sink.begin_table  = spring_table;

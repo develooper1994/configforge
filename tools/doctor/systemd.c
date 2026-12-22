@@ -252,6 +252,11 @@ int doctor_import_systemd(int argc, char** argv) {
             return 3;
         }
     }
+    if (ferror(stdin)) {
+        fprintf(stderr, "doctor: cannot read standard input\n");
+        cf_arena_free(ar);
+        return 2;
+    }
     if (file < 0) {
         fprintf(stderr,
                 "doctor: stdin names no file; is it systemd-analyze cat-config?\n");

@@ -81,8 +81,8 @@ static cf_bool check_strict_json(const cf_blob* blob, cf_arena* ar, cf_error* er
 /* Standard input is read in chunks of this many bytes. */
 #define STDIN_CHUNK 65536u
 
-/* Standard input, whole, into `ar`, named `stdin`. False when there is
-   no room. */
+/* Standard input, whole, into `ar`, named `stdin`. False when it cannot be
+   read or there is no room. */
 static cf_bool read_stdin(cf_arena* ar, cf_blob* out) {
     size_t cap = STDIN_CHUNK;
     size_t n   = 0;
@@ -112,6 +112,9 @@ static cf_bool read_stdin(cf_arena* ar, cf_blob* out) {
         if (got < STDIN_CHUNK) {
             break;
         }
+    }
+    if (ferror(stdin)) {
+        return CF_FALSE;
     }
     cf_blob_mem(out, buf, n, "stdin");
     return CF_TRUE;

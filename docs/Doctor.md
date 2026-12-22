@@ -691,7 +691,8 @@ adopts Doctor one change at a time.
 ```text
 0   no findings at or above the failure threshold
 1   findings at or above the threshold
-2   report unreadable, schema version unsupported, or unusable options
+2   report unreadable, schema version unsupported, unusable options, or
+    standard output that did not take what was printed
 3   internal error
 ```
 

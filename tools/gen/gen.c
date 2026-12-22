@@ -11,6 +11,7 @@
  * The work is contract.c's; this file reads the first argument.
  */
 
+#include "../stdout_done.h"
 #include "gen.h"
 
 #include <configforge/configforge.h>
@@ -46,7 +47,7 @@ static int usage(void) {
     return 2;
 }
 
-int main(int argc, char** argv) {
+static int gen_command(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "check") == 0) {
         return gen_check(argc - 2, argv + 2);
     }
@@ -68,4 +69,8 @@ int main(int argc, char** argv) {
         return gen_code(argc, argv);
     }
     return usage();
+}
+
+int main(int argc, char** argv) {
+    return tool_stdout_done("gen", gen_command(argc, argv));
 }

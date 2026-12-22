@@ -258,25 +258,53 @@ sc_has(unit_on_string "stderr" "${sc_err}"
 # all, its schema may be the file, and what is not a regular file is written
 # through.
 set(out_schema
-    [[{"type":"object","additionalProperties":false,"properties":{"a.b":{"type":"integer","default":1}}}]])
+    [[{"type":"object","additionalProperties":false,"properties":{"a.b":{"type":"integer","default":1}}}]]
+)
 file(WRITE ${WORK}/s.json "${out_schema}")
 file(WRITE ${WORK}/sample.json "{\"x\":1}\n")
-sc_run(to_file 0 --schema s.json --lang python --out mod.py)
+sc_run(
+  to_file
+  0
+  --schema
+  s.json
+  --lang
+  python
+  --out
+  mod.py)
 file(READ ${WORK}/mod.py want)
 file(WRITE ${WORK}/self.json "${out_schema}")
-sc_run(to_schema 0 --schema self.json --lang python --out self.json)
+sc_run(
+  to_schema
+  0
+  --schema
+  self.json
+  --lang
+  python
+  --out
+  self.json)
 file(READ ${WORK}/self.json got)
 string(REPLACE "self.json" "s.json" got "${got}")
 if(NOT got STREQUAL want)
-  message(FATAL_ERROR "--out naming the schema: the schema was cut before it was read:\n${got}")
+  message(
+    FATAL_ERROR
+      "--out naming the schema: the schema was cut before it was read:\n${got}")
 endif()
 
 # A run that fails leaves what was there: two keys that are one C++ name.
 file(
   WRITE ${WORK}/clash.json
-  [[{"type":"object","additionalProperties":false,"properties":{"a.b":{"type":"integer"},"a_b":{"type":"integer"}}}]])
+  [[{"type":"object","additionalProperties":false,"properties":{"a.b":{"type":"integer"},"a_b":{"type":"integer"}}}]]
+)
 file(WRITE ${WORK}/kept.hpp "kept\n")
-sc_run(failed 2 --schema clash.json --lang cpp --out kept.hpp)
+sc_run(
+  failed
+  2
+  --schema
+  clash.json
+  --lang
+  cpp
+  --out
+  kept.hpp)
 if(NOT EXISTS ${WORK}/kept.hpp)
   message(FATAL_ERROR "a failed gen removed the file at --out")
 endif()
@@ -299,33 +327,72 @@ function(sh name script)
 endfunction()
 
 if(CMAKE_HOST_UNIX)
-  sh(
-    "a full file system keeps the files"
-    "cp sample.json kept.json && printf old > old.py &&
+  sh("a full file system keeps the files"
+     "cp sample.json kept.json && printf old > old.py &&
      ( trap '' XFSZ; ulimit -f 0;
        \"$1\" --schema s.json --lang python --out old.py; test $? = 2 ) &&
      ( trap '' XFSZ; ulimit -f 0;
        \"$1\" schema --from sample.json --out kept.json; test $? = 2 ) &&
-     test \"$(cat old.py)\" = old && cmp sample.json kept.json && ! ls -a | grep cf-tmp")
-  sh(
-    "a symbolic link as --out"
-    "printf old > real.py && ln -s real.py link.py &&
+     test \"$(cat old.py)\" = old && cmp sample.json kept.json && ! ls -a | grep cf-tmp"
+  )
+  sh("a symbolic link as --out"
+     "printf old > real.py && ln -s real.py link.py &&
      \"$1\" --schema s.json --lang python --out link.py && test -h link.py &&
      cmp real.py mod.py &&
-     \"$1\" schema --from sample.json --out link.py && test -h link.py && grep -q schema real.py")
-  sh(
-    "a failed gen keeps a link and a FIFO"
-    "ln -s /dev/null null.hpp && mkfifo fifo &&
+     \"$1\" schema --from sample.json --out link.py && test -h link.py && grep -q schema real.py"
+  )
+  sh("a failed gen keeps a link and a FIFO"
+     "ln -s /dev/null null.hpp && mkfifo fifo &&
      { \"$1\" --schema clash.json --lang cpp --out null.hpp; test $? = 2; } &&
      { \"$1\" --schema clash.json --lang cpp --out fifo; test $? = 2; } &&
      test -h null.hpp && test -p fifo")
-  sh(
-    "a FIFO, /dev/null and /dev/stdout as --out"
-    "{ cat fifo > read.py & } &&
+  sh("a FIFO, /dev/null and /dev/stdout as --out"
+     "{ cat fifo > read.py & } &&
      \"$1\" --schema s.json --lang python --out fifo && wait && test -p fifo &&
      cmp read.py mod.py &&
      \"$1\" --schema s.json --lang python --out /dev/null && test -c /dev/null &&
      \"$1\" --schema s.json --lang python --out /dev/stdout | cmp - mod.py &&
-     \"$1\" --schema s.json --lang python --out /dev/stdout > read.py && cmp read.py mod.py")
+     \"$1\" --schema s.json --lang python --out /dev/stdout > read.py && cmp read.py mod.py"
+  )
   file(REMOVE ${WORK}/fifo ${WORK}/link.py ${WORK}/null.hpp)
+endif()
+
+# Standard output that takes nothing is exit 2, for every command that
+# prints; standard input that cannot be read drafts nothing.
+if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
+  foreach(
+    lang
+    c
+    cpp
+    rust
+    python
+    contract-json
+    bash
+    zsh
+    fish
+    powershell
+    man
+    sample-toml
+    sample-yaml)
+    sh("${lang} > /dev/full"
+       "\"$1\" --schema s.json --lang ${lang} > /dev/full 2> said; test $? = 2 && grep -q 'standard output' said"
+    )
+  endforeach()
+  foreach(args "schema --from sample.json" "check --schema s.json sample.json"
+               "--version")
+    if(args MATCHES "^check")
+      file(WRITE ${WORK}/sample.json "{\"a\":{\"b\":1}}\n")
+    endif()
+    sh("${args} > /dev/full"
+       "\"$1\" ${args} > /dev/full 2> said; test $? = 2 && grep -q 'standard output' said"
+    )
+  endforeach()
+endif()
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  sh("schema --from a directory on standard input"
+     "\"$1\" schema --from - --as json < . > printed; test $? = 2 && test ! -s printed"
+  )
+  sh("schema --from no standard input"
+     "\"$1\" schema --from - --as json <&- > printed; test $? = 2 && test ! -s printed"
+  )
 endif()

@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.10)
 file(MAKE_DIRECTORY "${WORK}")
 file(WRITE "${WORK}/source.json" "{\"key\":1}\n")
 file(WRITE "${WORK}/empty.txt" "")
+file(WRITE "${WORK}/broken.json" "{")
 
 function(expect_write_error target)
   execute_process(
@@ -107,3 +108,26 @@ if(CMAKE_HOST_UNIX)
   file(REMOVE "${WORK}/in-place.json" "${WORK}/kept.json" "${WORK}/link.json"
        "${WORK}/real.json" "${WORK}/fifo" "${WORK}/read.json")
 endif()
+
+# Standard output that takes nothing is exit 2, said, for every command that
+# prints; standard input that cannot be read is not an empty document.
+if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
+  foreach(args "check source.json" "detect source.json" "dump source.json"
+               "textconv source.json" "textconv broken.json" "formats" "pairs"
+               "--version" "recode source.json --check"
+               "recode source.json --from windows-1254"
+               "convert source.json --to json")
+    sh("${args} > /dev/full"
+       "\"$1\" ${args} > /dev/full 2> said; test $? = 2 && test $(grep -c 'standard output' said) = 1")
+  endforeach()
+endif()
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  foreach(verb "check - --as json" "dump - --as json" "textconv - --as json"
+               "convert - --as json --to json")
+    sh("${verb} < a directory"
+       "\"$1\" ${verb} < . > printed; test $? = 2 && test ! -s printed")
+    sh("${verb} with no standard input"
+       "\"$1\" ${verb} <&- > printed; test $? = 2 && test ! -s printed")
+  endforeach()
+endif()
+file(REMOVE "${WORK}/said" "${WORK}/printed")

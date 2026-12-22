@@ -290,6 +290,13 @@ int gen_check(int argc, char** argv) {
             cf_arena_free(schema_arena);
             return 2;
         }
+        /* A file that cannot be read (the refusal names no line) and more
+           files than the builder's sixteen are unusable input, not a
+           finding about them. */
+        if ((err.code == CF_E_SOURCE && err.where.line == 0) || nfiles > 16) {
+            fprintf(stderr, "gen: %s\n", err.message);
+            return 2;
+        }
         printf("%s\n", err.message);
         return 1;
     }
@@ -2629,9 +2636,9 @@ int gen_code(int argc, char** argv) {
  * schema --from
  * ------------------------------------------------------------------ */
 
-/* The bytes of standard input, in memory the caller frees; NULL when
-   there is no room. On Windows a text stream would turn CR LF into LF,
-   so the stream is made binary. */
+/* The bytes of standard input, in memory the caller frees; NULL when it
+   cannot be read or there is no room. On Windows a text stream would turn CR LF into
+   LF, so the stream is made binary. */
 static char* sd_stdin(size_t* n) {
     size_t cap = 4096;
     size_t len = 0;
@@ -2659,6 +2666,10 @@ static char* sd_stdin(size_t* n) {
             break;
         }
         len += got;
+    }
+    if (ferror(stdin)) {
+        free(buf);
+        return NULL;
     }
     *n = len;
     return buf;
