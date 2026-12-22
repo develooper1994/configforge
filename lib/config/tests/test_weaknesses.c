@@ -659,7 +659,11 @@ static void kw_27_rapidjson_assert(void) {
 /* ---- cJSON ---- */
 
 static void kw_28_cjson_cut(void) {
-    static const char doc[]   = "{\"1\":1,\"k\":[-12.5e3,null,\"\\\\\"]}";
+#if CF_WITH_REAL
+    static const char doc[] = "{\"1\":1,\"k\":[-12.5e3,null,\"\\\\\"]}";
+#else
+    static const char doc[] = "{\"1\":1,\"k\":[-12,null,\"\\\\\"]}";
+#endif
     static const char doc5[]  = "{/* bla */a:'x',// y\nb:[1,],}";
     static const char quote[] = "\"000000000000000000\\";
 
