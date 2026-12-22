@@ -492,7 +492,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
        a report to a log line or a trace. Added beside the others, which
        no reader of schema 1 objects to. */
     {
-        char   fp[80];
+        char   fp[CFI_FP_TEXT_MAX];
         size_t len = cf_defset_fingerprint_text(ds, ks, fp, sizeof fp);
         cf_sink_puts(&out, ",\n  \"fingerprint\": \"");
         cf_sink_write(&out, fp, len);

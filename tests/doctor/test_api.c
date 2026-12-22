@@ -1255,6 +1255,23 @@ static void test_misread(void) {
 /* CFD019. A report's fingerprint is recomputed from its keys, in either
    mode: a good one passes, one value changed fails, a report without the
    field - written before 1.1 - is not an error. */
+static void own_init(void* ctx) {
+    *(unsigned*)ctx = 0u;
+}
+static void own_update(void* ctx, const void* p, size_t n) {
+    const unsigned char* s = (const unsigned char*)p;
+    while (n-- > 0u) {
+        *(unsigned*)ctx = (*(unsigned*)ctx * 31u + *s++) & 0xffffu;
+    }
+}
+static void own_final(void* ctx, unsigned char* out) {
+    memset(out, 0, 8);
+    out[6] = (unsigned char)(*(unsigned*)ctx >> 8);
+    out[7] = (unsigned char)(*(unsigned*)ctx & 0xffu);
+}
+
+/* `sha` 0 is FNV-1a, 1 SHA-256, 2 a function of the program's own (D-185),
+   3 the same with another port. */
 static size_t fingerprint_report(cf_report_mode mode, int sha, char* buf, size_t cap) {
     static const cf_pair pairs[] = {{"server.port", "9000"}, {"server.host", "web1"},
                                     {"tls", "true"},         {"ratio", "2.0"},
@@ -1279,8 +1296,23 @@ static size_t fingerprint_report(cf_report_mode mode, int sha, char* buf, size_t
     cf_def_init(&d, CF_TYPE_INT, "pin"); /* a secret that is not text */
     d.flags = CF_SENSITIVE;
     cf_builder_define(b, &d);
-    if (sha) {
+    if (sha == 1) {
         cf_builder_fingerprint(b, CF_FP_SHA256);
+    } else if (sha != 0) {
+        static unsigned state;
+        cf_digest_fn    fn;
+
+        fn.size    = sizeof fn;
+        fn.name    = "own-31";
+        fn.out_len = 8;
+        fn.init    = own_init;
+        fn.update  = own_update;
+        fn.final   = own_final;
+        fn.ctx     = &state;
+        cf_builder_digest_fn(b, &fn);
+        if (sha == 3) {
+            cf_builder_text(b, "extra", "1", 0);
+        }
     }
     c = cf_builder_create(b, &err);
     if (c == NULL) {
@@ -1376,6 +1408,37 @@ static void test_fingerprint(void) {
                   err.message);
             check(find(d, "CFD020", "fingerprint") == NULL,
                   "two SHA-256 fingerprints are compared, no CFD020");
+        }
+        cf_doctor_free(d);
+        /* The program's own: nothing to recompute it with, so no CFD019;
+           another kind is CFD020, its own kind is not. */
+        nb = fingerprint_report(CF_REPORT_BLIND, 2, other, sizeof other);
+        d  = cf_doctor_new();
+        if (d != NULL && nb > 0) {
+            has(other, "\"fingerprint\": \"own-31:", "the report names the function");
+            check(cf_doctor_lint_report(d, other, nb, "own.json", &err), err.message);
+            check(count_rule(d, "CFD019", NULL) == 0,
+                  "a digest of its own is left alone");
+        }
+        cf_doctor_free(d);
+        d = cf_doctor_new();
+        if (d != NULL && nb > 0) {
+            check(
+                cf_doctor_diff_report(d, text, na, "a.json", other, nb, "b.json", &err),
+                err.message);
+            f = find(d, "CFD020", "fingerprint");
+            check(f != NULL && strstr(f->message, "fnv1a here, own-31 there") != NULL,
+                  "its name is the kind CFD020 gives");
+        }
+        cf_doctor_free(d);
+        d  = cf_doctor_new();
+        na = fingerprint_report(CF_REPORT_BLIND, 3, text, sizeof text);
+        if (d != NULL && nb > 0 && na > 0) {
+            check(
+                cf_doctor_diff_report(d, text, na, "a.json", other, nb, "b.json", &err),
+                err.message);
+            check(find(d, "CFD020", "fingerprint") == NULL,
+                  "two of its own are one kind");
         }
         cf_doctor_free(d);
     }

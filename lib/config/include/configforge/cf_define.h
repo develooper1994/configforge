@@ -257,6 +257,9 @@ typedef struct cf_defset {
 
     const unsigned char* digest_key; /* 16 bytes in the arena, or NULL: FNV-1a (D-85) */
     int fp_kind; /* a cf_fp_kind: 0 FNV-1a, the zeroed default (D-184) */
+    const struct cf_digest_fn* digest_fn; /* the program's own, or NULL (D-185) */
+    const char*                fp_text;   /* what it gave when the configuration was
+                                             created; NULL before that */
 
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
@@ -347,24 +350,50 @@ CF_API cf_u64 cf_defset_fingerprint(const cf_defset* ds, const cf_keyspace* ks);
    the length it needs. cf_fp_text ends a SHA-256 state: call it once,
    last. Exported for Doctor, which recomputes a report's.
    Guarantee: nothrow. */
+#define CFI_DIGEST_MAX 64   /* a digest's bytes */
+#define CFI_FP_TEXT_MAX 146 /* 16 of name, ':', 128 digits, NUL */
 typedef struct cf_fp_state {
-    int        kind;
-    cf_u64     fnv;
-    cfi_sha256 sha;
+    int                        kind;
+    cf_u64                     fnv;
+    cfi_sha256                 sha;
+    const struct cf_digest_fn* fn; /* the program's own, or NULL */
 } cf_fp_state;
 CF_API void   cf_fp_begin(cf_fp_state* s, int kind);
 CF_API void   cf_fp_entry(cf_fp_state* s, const char* key, size_t keylen,
                           const char* type, const char* text, size_t n);
 CF_API size_t cf_fp_text(cf_fp_state* s, char* buf, size_t cap);
 /* The fingerprint of `ks` as text, of the kind `ds` was given
-   (cf_builder_fingerprint; FNV-1a when `ds` is NULL). */
+   (cf_builder_fingerprint; FNV-1a when `ds` is NULL). With a function of
+   the program's own, the text stored when the configuration was created. */
 CF_API size_t cf_defset_fingerprint_text(const cf_defset* ds, const cf_keyspace* ks,
                                          char* buf, size_t cap);
+/* Runs the program's function over `ks` once and stores its text in
+   `arena`; true and nothing done without one. False: no memory. */
+cf_bool cfi_defset_fingerprint_store(cf_defset* ds, const cf_keyspace* ks,
+                                     cf_arena* arena);
 #endif /* CF_INTERNAL_API */
 /* The kinds of fingerprint (D-184): FNV-1a tells changes apart and is the
    default; SHA-256 decides - approving a configuration, letting it
    through a gate - where FNV-1a's collisions can be made on purpose. */
 typedef enum cf_fp_kind { CF_FP_FNV1A = 0, CF_FP_SHA256 = 1 } cf_fp_kind;
+
+/* A digest function of the program's own for the fingerprint (D-185): an
+   HMAC a rule asks for, a microcontroller's hash engine. `size` is the
+   struct's own at the call. `name` is what stands before the digits,
+   1 to 16 of a-z, 0-9 and '-', and none of the library's own ("fnv1a",
+   "sip24", "sha256"). `out_len` is the digest's length, 8 to 64 bytes.
+   For each fingerprint the library calls `init` once, `update` with the
+   bytes in as many pieces as it likes, and `final` once, which writes
+   `out_len` bytes to `out`. */
+typedef struct cf_digest_fn {
+    size_t      size;
+    const char* name;
+    size_t      out_len;
+    void (*init)(void* ctx);
+    void (*update)(void* ctx, const void* p, size_t n);
+    void (*final)(void* ctx, unsigned char* out);
+    void* ctx;
+} cf_digest_fn;
 
 /* The fingerprint a step at a time, for a reader that holds keys as text -
    Doctor, recomputing a report's - and not as a key space: start from the

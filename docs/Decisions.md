@@ -198,6 +198,7 @@ gets reopened every six months.
 | [D-179](decisions/D-179.md) | A DOM is a read-only node tree built from the events | — | Built: M-14. |
 | [D-181](decisions/D-181.md) | In-situ reading gives the buffer up | — | Built: M-16. |
 | [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
+| [D-185](decisions/D-185.md) | The program's own digest is a streaming triple with a name | — | Built: M-33. |
 | [D-186](decisions/D-186.md) | A write checks that the file is still what it was read from | — | Built: Y-2 (the check; `overrides_write` uses it in F-2a). |
 | [D-187](decisions/D-187.md) | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`). |
 | [D-189](decisions/D-189.md) | Windows readers that share delete access: measured, a rename over one still fails | — | **Decided** |

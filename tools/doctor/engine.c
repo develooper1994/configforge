@@ -1921,9 +1921,17 @@ static void rule_fingerprint(const report* r) {
     if (r->fingerprint == NULL || (r->nkeys > 1 && r->byname == NULL)) {
         return;
     }
-    /* Of the kind the report states (D-184): the same steps either way. */
-    cf_fp_begin(&st, strncmp(r->fingerprint, "sha256:", 7) == 0 ? CF_FP_SHA256
-                                                                : CF_FP_FNV1A);
+    /* Of the kind the report states (D-184): the same steps either way. A
+       digest of the program's own (D-185) is one only the program can
+       compute, so there is nothing to hold it to. */
+    if (strncmp(r->fingerprint, "sha256:", 7) == 0) {
+        cf_fp_begin(&st, CF_FP_SHA256);
+    } else if (strncmp(r->fingerprint, "fnv1a:", 6) == 0 ||
+               strchr(r->fingerprint, ':') == NULL) {
+        cf_fp_begin(&st, CF_FP_FNV1A);
+    } else {
+        return;
+    }
     for (i = 0; i < r->nkeys; ++i) {
         const rkey*     k = (r->byname != NULL) ? r->byname[i].k : &r->keys[i];
         const cand*     w = winner(k);

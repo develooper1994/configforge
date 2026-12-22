@@ -774,7 +774,7 @@ first user meets. In the order proposed:
   and the posts: [G-12-m](plan/G-guides.md#g-12-m), parked). Written in the project's voice, as
   every document here. Done when the playground is live and the
   articles are published.
-* ⬜ **One digest a purpose, and a door for the program's own.** A
+* 🟩 **One digest a purpose, and a door for the program's own.** A
   digest does one of four jobs, and each wants its own kind: telling a
   change (the fingerprint: FNV-1a, fast and stable), hiding a secret
   that is compared (keyed SipHash-2-4, H-8a), deciding something - a

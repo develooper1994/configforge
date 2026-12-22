@@ -1642,6 +1642,15 @@ cf_bool cf_builder_digest_key(cf_builder* b, const unsigned char* key, size_t n)
     return CF_TRUE;
 }
 
+static void builder_two_digests(cf_builder* b) {
+    cf_error e = CF_ERROR_INIT;
+
+    (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL,
+                       "a fingerprint has one kind: SHA-256 or the program's own "
+                       "digest function, not both");
+    builder_fail(b, &e);
+}
+
 cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind) {
     cf_error e  = CF_ERROR_INIT;
     cf_bool  ok = CF_FALSE;
@@ -1652,9 +1661,73 @@ cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind) {
         (void)cf_error_set(&e, CF_E_POLICY, NULL, NULL, "no fingerprint of kind %d",
                            (int)kind);
         builder_fail(b, &e);
+    } else if ((kind == CF_FP_SHA256) && (b->defs.digest_fn != NULL)) {
+        builder_two_digests(b);
     } else {
         b->defs.fp_kind = (int)kind;
         ok              = CF_TRUE;
+    }
+    return ok;
+}
+
+/* 1 to 16 of a-z, 0-9 and '-', and not the library's own. */
+static cf_bool digest_name_valid(const char* name) {
+    static const char* const ours[] = {"fnv1a", "sip24", "sha256"};
+    size_t                   n      = 0u;
+    size_t                   i;
+    cf_bool                  ok = (name != NULL) ? CF_TRUE : CF_FALSE;
+
+    while ((ok != CF_FALSE) && (name[n] != '\0')) {
+        if ((n == 16u) ||
+            (strchr("abcdefghijklmnopqrstuvwxyz0123456789-", name[n]) == NULL)) {
+            ok = CF_FALSE;
+        }
+        ++n;
+    }
+    for (i = 0u; (ok != CF_FALSE) && (i < (sizeof ours / sizeof ours[0])); ++i) {
+        if (strcmp(name, ours[i]) == 0) {
+            ok = CF_FALSE;
+        }
+    }
+    return ((ok != CF_FALSE) && (n != 0u)) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn) {
+    cf_error      e    = CF_ERROR_INIT;
+    const char*   what = NULL;
+    cf_digest_fn* copy = NULL;
+    char*         name = NULL;
+    cf_bool       ok   = CF_FALSE;
+
+    if ((b == NULL) || b->failed) {
+        /* nothing to set */
+    } else if (b->defs.fp_kind == (int)CF_FP_SHA256) {
+        builder_two_digests(b);
+    } else {
+        if ((fn == NULL) || (fn->size != sizeof *fn)) {
+            what = "a digest function of an unknown size";
+        } else if (!digest_name_valid(fn->name)) {
+            what = "a digest's name is 1 to 16 of a-z, 0-9 and '-', and none of "
+                   "the library's own (fnv1a, sip24, sha256)";
+        } else if ((fn->out_len < 8u) || (fn->out_len > (size_t)CFI_DIGEST_MAX)) {
+            what = "a digest is 8 to 64 bytes long";
+        } else if ((fn->init == NULL) || (fn->update == NULL) || (fn->final == NULL)) {
+            what = "a digest function needs init, update and final";
+        } else {
+            copy = (cf_digest_fn*)cf_arena_alloc(b->arena, sizeof *copy);
+            name = cf_arena_dup(b->arena, fn->name, strlen(fn->name));
+        }
+        if ((copy != NULL) && (name != NULL)) {
+            *copy             = *fn;
+            copy->name        = name;
+            b->defs.digest_fn = copy;
+            ok                = CF_TRUE;
+        } else {
+            (void)cf_error_set(
+                &e, (what != NULL) ? CF_E_POLICY : CF_E_MEMORY, NULL, NULL, "%s",
+                (what != NULL) ? what : "no room for the digest function");
+            builder_fail(b, &e);
+        }
     }
     return ok;
 }
@@ -2493,6 +2566,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
         return create_failed(b, err, e, e);
     }
+    if (!cfi_defset_fingerprint_store(&c->defs, &c->keys, c->arena)) {
+        cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the fingerprint");
+        return create_failed(b, err, e, e);
+    }
     /* After the definitions, which may add keys. One more than the
        count, so an empty configuration still says it tracks. */
     if (b->track_reads) {
@@ -2711,8 +2788,11 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
     if (base->defs.digest_key != NULL) {
         cf_builder_digest_key(b, base->defs.digest_key, 16);
     }
-    /* And the fingerprint's kind (D-184). */
+    /* And the fingerprint's kind (D-184), or the program's own (D-185). */
     b->defs.fp_kind = base->defs.fp_kind;
+    if (base->defs.digest_fn != NULL) {
+        (void)cf_builder_digest_fn(b, base->defs.digest_fn);
+    }
     /* And its sizing mode (D-175). */
     b->defs.sizing_mode = base->defs.sizing_mode;
     b->defs.sizing_cap  = base->defs.sizing_cap;

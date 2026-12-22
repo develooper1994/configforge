@@ -1785,6 +1785,45 @@ kind. A secret still enters by its digest: without a digest key
 (`cf_builder_digest_key`, D-85) that digest is FNV-1a, so a SHA-256
 fingerprint is as guessable for that secret as before.
 
+**Approving a configuration by its fingerprint.** A gate is a comparison:
+someone reviews a configuration and writes its fingerprint down, and the
+program refuses to start under any other. `examples/c/fingerprint_gate.c`:
+
+```c
+cf_builder_fingerprint(b, CF_FP_SHA256);
+cfg = cf_builder_create(b, &err);
+
+char now[72]; /* "sha256:", 64 digits and the NUL */
+cf_fingerprint_text(cfg, now, sizeof now);
+if (strcmp(now, approved) != 0) {
+    return 3; /* not the one that was approved */
+}
+```
+
+Run without an argument it prints the fingerprint to approve, which is the
+same on every platform. `strcmp` will do, since the fingerprint is no
+secret. FNV-1a tells that something changed; only SHA-256 may decide. When
+the gate covers a secret with few possible values, give a digest key too.
+
+**A digest function of the program's own**, for a rule that names one
+(HMAC-SHA-256) or a chip that hashes in hardware (D-185):
+
+```c
+cf_digest_fn fn;
+fn.size    = sizeof fn;
+fn.name    = "hmac-sha256"; /* what stands before the digits */
+fn.out_len = 32;
+fn.init    = hmac_init;     /* (ctx)         */
+fn.update  = hmac_update;   /* (ctx, p, n)   */
+fn.final   = hmac_final;    /* (ctx, out)    */
+fn.ctx     = &hmac;         /* the program's; outlives the configuration */
+cf_builder_digest_fn(b, &fn);
+```
+
+It is given the bytes SHA-256 would be and runs once for each configuration
+created, never when one is read. Doctor compares two such reports and cannot
+recompute one, so its CFD019 is silent for them.
+
 A health page asks `cf_live_status_get`, from any thread: the
 generation serving, how many rebuilds were tried and failed, what the
 last one did, whether a change waits for approval, and why the last

@@ -1112,9 +1112,25 @@ CF_API size_t cf_fingerprint_format(cf_u64 fp, char* buf, size_t cap);
    cf_builder_create reports it. */
 CF_NODISCARD CF_API cf_bool cf_builder_fingerprint(cf_builder* b, cf_fp_kind kind);
 
+/* The program's own digest function (cf_digest_fn, cf_define.h) for
+   cf_fingerprint_text and the report's "fingerprint": `name`, a colon and
+   two hex digits a byte, over the bytes SHA-256 would be given (D-184).
+   The struct and its name are copied; `ctx` is the program's, and lives as
+   long as the configuration and every one derived from it. The function
+   runs once in cf_builder_create - so also at each reload and derivation -
+   and nowhere else; the text is kept. A program that builds two
+   configurations at once on two threads gives each its own `ctx`.
+   False, and the builder holds the failure (CF_E_POLICY), for a name or a
+   length out of range, a NULL function, an unknown `size`, or a builder
+   told CF_FP_SHA256 as well, in either order: a fingerprint has one kind.
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it. */
+CF_NODISCARD CF_API cf_bool cf_builder_digest_fn(cf_builder* b, const cf_digest_fn* fn);
+
 /* The fingerprint of the kind the builder chose: "fnv1a:" and 16 hex
    digits (22) or "sha256:" and 64 (71), in `buf` as far as `cap`
    allows, always terminated when `cap` is not 0; the length it needs.
+   With cf_builder_digest_fn its name and digits, 145 at most.
    NULL is the FNV-1a length, 22.
    Guarantee: nothrow. `buf` is the caller's; the length needed is returned. */
 CF_API size_t cf_fingerprint_text(const cf_config* c, char* buf, size_t cap);

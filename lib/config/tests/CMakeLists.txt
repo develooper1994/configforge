@@ -51,6 +51,7 @@ set(CF_UNIT_TESTS
     test_wipe
     test_secrets
     test_marker
+    test_digestfn
     test_digestkey
     test_fingerprint
     test_sizing

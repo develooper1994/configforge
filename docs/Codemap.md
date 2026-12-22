@@ -113,11 +113,14 @@
 - #define CF_MAX_OPEN_PREFIXES 204
 - #define CF_EXPAND_MAX 214
 - #define CF_EXPAND_TOTAL_MAX 224
-- struct cf_defset 231-264
-- struct cf_fp_state 350-354
-- enum cf_fp_kind 367-443
-- struct cf_apply_report 445-451
-- struct cf_rank_names 468-471
+- struct cf_defset 231-267
+- #define CFI_DIGEST_MAX 353
+- #define CFI_FP_TEXT_MAX 354
+- struct cf_fp_state 355-360
+- enum cf_fp_kind 378-396
+- enum cf_unknown_policy 468-472
+- struct cf_apply_report 474-480
+- struct cf_rank_names 497-500
 `lib/config/include/configforge/cf_edit.h`
 - #define CONFIGFORGE_CF_EDIT_H 26
 - typedef cf_edit 37
@@ -299,9 +302,9 @@
 - enum cf_misread_kind 981-984
 - enum cf_change 1036-1041
 - typedef cf_diff_fn 1048
-- struct cf_serve_options 1142-1146
-- #define CF_SERVE_OPTIONS_INIT 1149
-- typedef cf_watcher 1390
+- struct cf_serve_options 1158-1162
+- #define CF_SERVE_OPTIONS_INIT 1165
+- typedef cf_watcher 1406
 `lib/config/src/bridge/dir.c`
 - struct dir_state 36-47
 - typedef dir_name 60
@@ -761,85 +764,88 @@
 - cf_builder_numbers 1571-1611
 - cf_builder_track_misreads 1613-1617
 - cf_builder_digest_key 1619-1643
-- cf_builder_fingerprint 1645-1660
-- config_ks_sizing 1666-1679
-- cf_sizing_options_init 1681-1688
-- cf_builder_sizing 1690-1729
-- cf_config_sizing 1731-1739
-- cf_builder_log 1741-1747
-- cfi_builder_expect_like 1749-1753
-- config_log 1759-1777
-- config_log_events 1783-1835
-- cf_builder_writable 1837-1853
-- config_name_of_rank 1864-1877
-- create_failed 1882-1890
-- cf_memmem_ref 1893-1901
-- struct migrate_ctx 1904-1912
-- migrate_hook 1917-1984
-- config_split_order 1988-2028
-- config_rename_all 2032-2089
-- number_text_is 2094-2102
-- config_number_texts 2107-2144
-- cf_builder_create 2146-2517
-- cfi_builder_create_predicted 2519-2525
-- cf_app 2527-2529
-- derive_ghost 2543-2596
-- derive_onto 2598-2721
-- cf_derive 2723-2743
-- cf_derive_in 2745-2752
-- cfi_config_allocator 2754-2756
-- cfi_config_keep_values 2758-2809
-- write_locked 2830-2842
-- write_authorized 2848-2948
-- write_local_keys 2954-3054
-- cf_write 3056-3109
-- cf_watch_count 3126-3128
-- cf_watch_path 3130-3135
-- cf_changed 3137-3156
-- cf_watcher_open 3160-3177
-- cf_watcher_fd 3179-3181
-- cf_watcher_handle 3183-3185
-- cf_watcher_drain 3187-3189
-- cf_watcher_wait 3191-3193
-- cf_watcher_close 3195-3197
-- cf_config_ref 3199-3203
-- cf_config_free 3205-3216
-- misread_judge 3224-3240
-- lookup_as 3244-3266
-- cf_get_bool 3268-3271
-- cf_get_int 3273-3276
-- cf_get_text 3278-3281
-- cf_get_text_n 3283-3297
-- cf_get_number_text 3299-3330
-- cf_get_real 3333-3336
-- try_of 3339-3351
-- cf_try_bool 3353-3360
-- cf_try_int 3362-3369
-- cf_try_text 3371-3384
-- cf_try_real 3387-3394
-- cf_type_of 3397-3400
-- cf_has 3402-3404
-- cf_tracks_misreads 3406-3408
-- cf_misreads 3410-3412
-- cf_misread_at 3414-3438
-- cf_tracks_reads 3440-3442
-- cf_was_read 3444-3453
-- cf_read_count 3455-3467
-- cf_explain 3473-3482
-- cf_inspect 3484-3492
-- cf_schema 3494-3506
-- cf_digest 3508-3510
-- cf_fingerprint 3512-3515
-- cf_fingerprint_format 3517-3519
-- cf_fingerprint_text 3521-3524
-- cf_count 3526-3528
-- cf_apply_stats 3530-3532
-- cf_sources 3534-3536
-- cf_defs 3538-3540
-- cf_explain_json 3542-3552
-- cf_report 3554-3583
-- cf_keys 3585-3587
-- cf_log_level_name 3589-3601
+- builder_two_digests 1645-1652
+- cf_builder_fingerprint 1654-1671
+- digest_name_valid 1674-1693
+- cf_builder_digest_fn 1695-1733
+- config_ks_sizing 1739-1752
+- cf_sizing_options_init 1754-1761
+- cf_builder_sizing 1763-1802
+- cf_config_sizing 1804-1812
+- cf_builder_log 1814-1820
+- cfi_builder_expect_like 1822-1826
+- config_log 1832-1850
+- config_log_events 1856-1908
+- cf_builder_writable 1910-1926
+- config_name_of_rank 1937-1950
+- create_failed 1955-1963
+- cf_memmem_ref 1966-1974
+- struct migrate_ctx 1977-1985
+- migrate_hook 1990-2057
+- config_split_order 2061-2101
+- config_rename_all 2105-2162
+- number_text_is 2167-2175
+- config_number_texts 2180-2217
+- cf_builder_create 2219-2594
+- cfi_builder_create_predicted 2596-2602
+- cf_app 2604-2606
+- derive_ghost 2620-2673
+- derive_onto 2675-2801
+- cf_derive 2803-2823
+- cf_derive_in 2825-2832
+- cfi_config_allocator 2834-2836
+- cfi_config_keep_values 2838-2889
+- write_locked 2910-2922
+- write_authorized 2928-3028
+- write_local_keys 3034-3134
+- cf_write 3136-3189
+- cf_watch_count 3206-3208
+- cf_watch_path 3210-3215
+- cf_changed 3217-3236
+- cf_watcher_open 3240-3257
+- cf_watcher_fd 3259-3261
+- cf_watcher_handle 3263-3265
+- cf_watcher_drain 3267-3269
+- cf_watcher_wait 3271-3273
+- cf_watcher_close 3275-3277
+- cf_config_ref 3279-3283
+- cf_config_free 3285-3296
+- misread_judge 3304-3320
+- lookup_as 3324-3346
+- cf_get_bool 3348-3351
+- cf_get_int 3353-3356
+- cf_get_text 3358-3361
+- cf_get_text_n 3363-3377
+- cf_get_number_text 3379-3410
+- cf_get_real 3413-3416
+- try_of 3419-3431
+- cf_try_bool 3433-3440
+- cf_try_int 3442-3449
+- cf_try_text 3451-3464
+- cf_try_real 3467-3474
+- cf_type_of 3477-3480
+- cf_has 3482-3484
+- cf_tracks_misreads 3486-3488
+- cf_misreads 3490-3492
+- cf_misread_at 3494-3518
+- cf_tracks_reads 3520-3522
+- cf_was_read 3524-3533
+- cf_read_count 3535-3547
+- cf_explain 3553-3562
+- cf_inspect 3564-3572
+- cf_schema 3574-3586
+- cf_digest 3588-3590
+- cf_fingerprint 3592-3595
+- cf_fingerprint_format 3597-3599
+- cf_fingerprint_text 3601-3604
+- cf_count 3606-3608
+- cf_apply_stats 3610-3612
+- cf_sources 3614-3616
+- cf_defs 3618-3620
+- cf_explain_json 3622-3632
+- cf_report 3634-3663
+- cf_keys 3665-3667
+- cf_log_level_name 3669-3681
 `lib/config/src/core/define.c`
 - struct cf_list_projection 30-35
 - cf_def_init_sized 37-49
@@ -886,13 +892,15 @@
 - fp_mix 1115-1126
 - cf_fingerprint_seed 1128-1130
 - cf_fingerprint_step 1134-1142
-- fp_sha_field 1147-1162
-- cf_fp_begin 1164-1175
-- cf_fp_entry 1178-1189
-- cf_fp_text 1194-1221
-- fp_walk 1224-1251
-- cf_defset_fingerprint 1253-1258
-- cf_defset_fingerprint_text 1260-1266
+- fp_update 1147-1153
+- fp_sha_field 1155-1170
+- cf_fp_begin 1174-1184
+- cf_fp_entry 1187-1198
+- cf_fp_text 1203-1238
+- fp_walk 1241-1268
+- cf_defset_fingerprint 1270-1275
+- cf_defset_fingerprint_text 1277-1293
+- cfi_defset_fingerprint_store 1295-1312
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -2915,65 +2923,65 @@
 - default_of 1807-1816
 - rule_default_drift 1824-1877
 - rule_unread 1886-1905
-- rule_fingerprint 1916-1981
-- rule_misread 1985-2002
-- typedef lint_rule 2008
-- typedef diff_rule 2009
-- struct lint_entry 2011-2014
-- doctor_predicted_rule 2026-2037
-- rule_fingerprint_kinds 2042-2059
-- doctor_lint_reports 2065-2080
-- doctor_diff_reports 2082-2091
-- typedef step_result 2105
-- chosen 2107-2109
-- key_step 2117-2179
-- history_step 2182-2199
-- history_pass 2204-2231
-- blame_key 2236-2273
-- typedef drift_kind 2292
-- struct drift_state 2295-2300
-- struct drift_group 2302-2306
-- struct drift_work 2310-2314
-- drift_state_of 2316-2324
-- drift_agree 2329-2344
-- drift_group_text 2349-2382
-- drift_message 2386-2409
-- drift_key 2414-2482
-- drift_pass 2487-2518
-- note_set 2528-2537
-- unread_pass 2539-2600
-- cf_doctor_new 2606-2614
-- cf_doctor_free 2616-2628
-- cf_doctor_only_changed_file 2630-2654
-- cf_doctor_unchanged_count 2656-2658
-- cf_doctor_redact_all 2660-2664
-- cf_doctor_drift_by_source 2666-2670
-- cf_doctor_accept 2672-2682
-- cf_doctor_baseline 2684-2690
-- cf_doctor_severity 2692-2713
-- cf_doctor_severity_file 2715-2720
-- doctor_report_of 2724-2746
-- doctor_report_free 2748-2760
-- cf_doctor_lint_report 2762-2776
-- cf_doctor_lint_file 2778-2791
-- cf_doctor_lint 2793-2807
-- cf_doctor_diff_report 2809-2827
-- cf_doctor_diff_files 2829-2845
-- cf_doctor_diff 2847-2862
-- reports_release 2864-2872
-- reports_load 2877-2908
-- key_in_any 2910-2919
-- cf_doctor_history_files 2921-2939
-- cf_doctor_blame_files 2941-2963
-- cf_doctor_count 2965-2967
-- cf_doctor_finding 2969-2982
-- cf_doctor_count_at 2984-3001
-- cf_doctor_stale_count 3003-3015
-- cf_doctor_stale 3017-3036
-- cf_doctor_rule_count 3038-3040
-- cf_doctor_rule_id 3042-3044
-- cf_doctor_rule_text 3046-3055
-- cf_doctor_drift_files 3057-3099
+- rule_fingerprint 1916-1989
+- rule_misread 1993-2010
+- typedef lint_rule 2016
+- typedef diff_rule 2017
+- struct lint_entry 2019-2022
+- doctor_predicted_rule 2034-2045
+- rule_fingerprint_kinds 2050-2067
+- doctor_lint_reports 2073-2088
+- doctor_diff_reports 2090-2099
+- typedef step_result 2113
+- chosen 2115-2117
+- key_step 2125-2187
+- history_step 2190-2207
+- history_pass 2212-2239
+- blame_key 2244-2281
+- typedef drift_kind 2300
+- struct drift_state 2303-2308
+- struct drift_group 2310-2314
+- struct drift_work 2318-2322
+- drift_state_of 2324-2332
+- drift_agree 2337-2352
+- drift_group_text 2357-2390
+- drift_message 2394-2417
+- drift_key 2422-2490
+- drift_pass 2495-2526
+- note_set 2536-2545
+- unread_pass 2547-2608
+- cf_doctor_new 2614-2622
+- cf_doctor_free 2624-2636
+- cf_doctor_only_changed_file 2638-2662
+- cf_doctor_unchanged_count 2664-2666
+- cf_doctor_redact_all 2668-2672
+- cf_doctor_drift_by_source 2674-2678
+- cf_doctor_accept 2680-2690
+- cf_doctor_baseline 2692-2698
+- cf_doctor_severity 2700-2721
+- cf_doctor_severity_file 2723-2728
+- doctor_report_of 2732-2754
+- doctor_report_free 2756-2768
+- cf_doctor_lint_report 2770-2784
+- cf_doctor_lint_file 2786-2799
+- cf_doctor_lint 2801-2815
+- cf_doctor_diff_report 2817-2835
+- cf_doctor_diff_files 2837-2853
+- cf_doctor_diff 2855-2870
+- reports_release 2872-2880
+- reports_load 2885-2916
+- key_in_any 2918-2927
+- cf_doctor_history_files 2929-2947
+- cf_doctor_blame_files 2949-2971
+- cf_doctor_count 2973-2975
+- cf_doctor_finding 2977-2990
+- cf_doctor_count_at 2992-3009
+- cf_doctor_stale_count 3011-3023
+- cf_doctor_stale 3025-3044
+- cf_doctor_rule_count 3046-3048
+- cf_doctor_rule_id 3050-3052
+- cf_doctor_rule_text 3054-3063
+- cf_doctor_drift_files 3065-3107
 `tools/doctor/engine.h`
 - struct cand 21-33
 - struct rkey 35-54

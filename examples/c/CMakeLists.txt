@@ -76,6 +76,7 @@ foreach(
   flags
   live
   tlv
+  fingerprint_gate
   start)
   add_executable(${ex} ${ex}.c)
   target_link_libraries(${ex} PRIVATE configforge)
@@ -86,6 +87,15 @@ foreach(
                C_EXTENSIONS OFF)
   configforge_apply_warnings(${ex})
   configforge_apply_analysis(${ex})
+endforeach()
+
+# Approve a configuration by its SHA-256 fingerprint, refuse any other.
+foreach(case ok refused)
+  add_test(
+    NAME example.fingerprint_gate.${case}
+    COMMAND
+      ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:fingerprint_gate> -DCASE=${case} -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/fingerprint_gate.cmake)
 endforeach()
 
 if(UNIX
