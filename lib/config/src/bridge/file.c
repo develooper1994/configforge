@@ -14,6 +14,7 @@
  * way of choosing a format and one of reading it.
  */
 
+#include "encoding_mark.h"
 #include "configforge/configforge.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_entry.h"
@@ -284,28 +285,6 @@ static cf_bool file_refuse_at(cf_error* err, const char* path, unsigned enc,
                         CF_REASON_ENCODING, "an unpaired UTF-16 surrogate 0x%s", hex);
 }
 
-/* The encoding the first bytes declare: UTF-16's byte-order mark, or
-   none, with the bytes it takes; CF_FALSE when they are UTF-32's, which
-   is refused by name. */
-static cf_bool file_mark(const cf_blob* in, unsigned* enc, size_t* skip) {
-    const unsigned char* u = (const unsigned char*)in->p;
-
-    *enc  = CF_ENCODING_UTF8;
-    *skip = 0;
-    if (in->n >= 4 && ((u[0] == 0xFF && u[1] == 0xFE && u[2] == 0 && u[3] == 0) ||
-                       (u[0] == 0 && u[1] == 0 && u[2] == 0xFE && u[3] == 0xFF))) {
-        return CF_FALSE;
-    }
-    if (in->n >= 2 && u[0] == 0xFF && u[1] == 0xFE) {
-        *enc  = CF_ENCODING_UTF16LE;
-        *skip = 2;
-    } else if (in->n >= 2 && u[0] == 0xFE && u[1] == 0xFF) {
-        *enc  = CF_ENCODING_UTF16BE;
-        *skip = 2;
-    }
-    return CF_TRUE;
-}
-
 cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* in,
                           cf_blob* out, unsigned* used, cf_arena* arena,
                           cf_error* err) {
@@ -330,7 +309,7 @@ cf_bool cfi_source_recode(unsigned flags, const cf_codec* codec, const cf_blob* 
         return CF_TRUE;
     }
     if (enc == 0) {
-        if (!file_mark(in, &enc, &skip)) {
+        if (!cfi_encoding_mark(in->p, in->n, &enc, &skip)) {
             cf_error_set(err, CF_E_SOURCE, NULL, path,
                          "'%s' is UTF-32, which this library does not read; "
                          "convert it to UTF-8",

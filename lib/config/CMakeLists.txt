@@ -62,6 +62,9 @@ cf_component(
   src/bridge/preferences.c
   src/bridge/schema.c)
 
+target_include_directories(${CF_FULL_TARGET}
+                           PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../text/src")
+
 # The store through sqlite3, found as a header and a library like the
 # other dependencies. Without it the source still exists and refuses
 # by name.
