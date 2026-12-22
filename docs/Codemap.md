@@ -3115,21 +3115,21 @@
 - build_take 121-165
 - build_path 167-185
 - build_target_known 188-208
-- build_parse 210-235
-- build_target_sound 237-252
-- build_open 260-277
-- build_has_value 279-291
-- build_check_open 297-332
-- build_check_secrets 336-372
-- build_render 379-412
-- build_make 416-435
-- build_to_stdout 437-439
-- build_manifest 442-464
-- build_put 466-484
-- build_write 489-523
-- build_create 527-565
-- build_run 567-600
-- gen_build 602-620
+- build_parse 210-234
+- build_target_sound 236-251
+- build_open 259-276
+- build_has_value 278-290
+- build_check_open 296-331
+- build_check_secrets 335-371
+- build_render 378-411
+- build_make 415-434
+- build_to_stdout 436-438
+- build_manifest 441-463
+- build_put 465-483
+- build_write 488-522
+- build_create 526-564
+- build_run 566-599
+- gen_build 601-620
 `tools/gen/build.h`
 - struct build_rank 19-22
 - struct build_source 28-32

@@ -210,7 +210,6 @@ cf_bool build_target_known(const char* target) {
 static cf_bool build_parse(build_args* a, int argc, char** argv) {
     int i;
 
-    memset(a, 0, sizeof *a);
     a->unknown = CF_UNKNOWN_REJECT;
     for (i = 0; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
@@ -604,6 +603,7 @@ int gen_build(int argc, char** argv) {
     int        rc = 2;
     int        i;
 
+    memset(&a, 0, sizeof a);
     for (i = 0; i < argc; ++i) {
         if (strcmp(argv[i], "--file") == 0) {
             /* The file is the whole description: no option is beside it. */
