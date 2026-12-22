@@ -55,7 +55,7 @@ stays here, marked, so what is finished is seen beside what is not.
 | 🟩 | Continuous fuzzing in CI (ClusterFuzzLite): every pull request and a daily batch on main, green with no finding open (read 2026-11-27) | `.clusterfuzzlite/`, cflite.yml |
 | 🟩 | INI compared with `configparser` (36 of 36; `.properties` needs a JVM, left to its tests) | plan item 9 |
 | 🟩 | Native OS sources: systemd's credentials (D-80) and macOS's user defaults (D-87), in C, C++, Rust and Python | plan item 9 |
-| ⬜ | Go and .NET bindings, when asked | plan item 9 |
+| 🟨 | Go and .NET bindings, when asked: the .NET assembly is built (`bindings/dotnet`, D-172); its CI job ([M-4](plan/M-maintainer.md#m-4)) and Go wait | plan item 9 |
 | 🟩 | Binary configuration: a layout-driven TLV codec, BER-TLV, CBOR | D-91, D-93 |
 | ⬜ | Every operation on a file's data, written back in its format | assessment |
 | 🟩 | Converting between formats | D-94 |
@@ -149,8 +149,9 @@ short keeps its branch, unmerged, and says so here.
 6. ⬜ **Wave 6**: every operation on a file's data through its codec -
    read, add, change, remove, written back in its own format, keeping
    the layout where the format can. **2.2.0.**
-7. ⬜ **Wave 7**: Go (cgo) and .NET (P/Invoke) bindings, each with its
-   tests, an example and a CI job. **2.3.0.**
+7. 🟨 **Wave 7**: Go (cgo) and .NET (P/Invoke) bindings, each with its
+   tests, an example and a CI job. The .NET assembly and its tests are in
+   `bindings/dotnet` ([M-3](plan/M-maintainer.md#m-3), D-172). **2.3.0.**
 8. 🟩 **Wave 8, 2.0**: the dynamic sizing modes and the breaks of 2.0, once (docs/Migrating-2.0.md); the stream reader moved to 2.4.0, additive
    (D-61), and what else waits for a major version (the image header's
    layout), together, once. **2.0.0.**
