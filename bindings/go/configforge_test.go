@@ -149,6 +149,33 @@ func TestMemoryReal(t *testing.T) {
 	}
 }
 
+// A C text ends at its first NUL: such a string is refused, not cut.
+func TestNulRefused(t *testing.T) {
+	for name, b := range map[string]*Builder{
+		"default": New().DefineText("title", "abc\x00def"),
+		"value":   New().Memory("m", RankOverride, map[string]any{"title": "abc\x00def"}),
+		"key":     New().Memory("m", RankOverride, map[string]any{"title\x00x": "abc"}),
+		"argv":    App("app", []string{"app", "--title=abc\x00def"}),
+	} {
+		cfg, err := b.Create()
+		var e *Error
+		if !errors.As(err, &e) || e.Name != "argument" {
+			t.Errorf("%s: %v", name, err)
+		}
+		if cfg != nil {
+			cfg.Close()
+		}
+	}
+	cfg, err := New().DefineText("title", "abc").Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cfg.Close()
+	if s, err := cfg.Text("title\x00x"); err == nil {
+		t.Errorf("a key with a NUL read %q", s)
+	}
+}
+
 func TestSchema(t *testing.T) {
 	cfg, err := New().Schema(schemaText, "s.json").Create()
 	if err != nil {

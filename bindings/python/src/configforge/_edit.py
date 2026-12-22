@@ -25,7 +25,7 @@ class Edit:
 
     def __init__(self, cfg: Config, target: str, note: str | None = None):
         e = n.new_error()
-        self._e = n.lib.cf_edit_begin(cfg._c, target.encode("utf-8"), ctypes.byref(e))
+        self._e = n.lib.cf_edit_begin(cfg._c, n.text(target), ctypes.byref(e))
         if not self._e:
             raise Error._from(e)
         self._note = note
@@ -38,7 +38,7 @@ class Edit:
     def set(self, key: str, value: Any) -> Edit:
         """Set ``key``: a bool, int, float or str - text is typed by the
         contract as a file's is."""
-        k = key.encode("utf-8")
+        k = n.text(key)
         if isinstance(value, bool):
             n.lib.cf_edit_set_bool(self._live(), k, int(value))
         elif isinstance(value, int):
@@ -48,14 +48,14 @@ class Edit:
                 raise RuntimeError("this libconfigforge was built without reals")
             n.lib.cf_edit_set_real(self._live(), k, value)
         elif isinstance(value, str):
-            n.lib.cf_edit_set_text(self._live(), k, value.encode("utf-8"))
+            n.lib.cf_edit_set_text(self._live(), k, n.text(value))
         else:
             raise TypeError(f"a setting is bool, int, float or str, not {type(value)!r}")
         return self
 
     def unset(self, key: str) -> Edit:
         """Delete ``key`` from the target, so the next source down supplies it."""
-        n.lib.cf_edit_unset(self._live(), key.encode("utf-8"))
+        n.lib.cf_edit_unset(self._live(), n.text(key))
         return self
 
     __setitem__ = set

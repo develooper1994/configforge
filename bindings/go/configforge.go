@@ -167,9 +167,30 @@ func New() *Builder {
 // snapshot. argv[0] is the program's name.
 func App(name string, argv []string) *Builder {
 	b := &Builder{}
-	n := b.keep.text(name)
-	b.b = C.cfgo_app_utf8(n, C.int(len(argv)), b.keep.argv(argv), b.keep.argv(os.Environ()))
+	n := b.text(name)
+	b.b = C.cfgo_app_utf8(n, C.int(len(argv)), b.argv(argv), b.argv(os.Environ()))
 	return b
+}
+
+// text is s for C, kept by the builder. A C text ends at its first NUL, so
+// a string that holds one is the binding's error "argument": Create reports
+// it, and nothing is cut short.
+func (b *Builder) text(s string) *C.char {
+	b.whole(s)
+	return b.keep.text(s)
+}
+
+func (b *Builder) whole(s string) {
+	if strings.IndexByte(s, 0) >= 0 && b.err == nil {
+		b.err = &Error{Code: -1, Name: "argument", Message: "a text holds a NUL character"}
+	}
+}
+
+func (b *Builder) argv(items []string) **C.char {
+	for _, s := range items {
+		b.whole(s)
+	}
+	return b.keep.argv(items)
 }
 
 func (b *Builder) live() *C.cf_builder {
@@ -182,7 +203,7 @@ func (b *Builder) live() *C.cf_builder {
 // Cli is a command line: --key=value arguments, argv[0] skipped.
 func (b *Builder) Cli(name string, rank int, argv []string) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_cli(h, b.keep.text(name), C.int(rank), C.int(len(argv)), b.keep.argv(argv))
+		C.cf_builder_cli(h, b.text(name), C.int(rank), C.int(len(argv)), b.argv(argv))
 	}
 	return b
 }
@@ -190,7 +211,7 @@ func (b *Builder) Cli(name string, rank int, argv []string) *Builder {
 // Env captures the process environment; variables that start with prefix are configuration keys.
 func (b *Builder) Env(name string, rank int, prefix string) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_env(h, b.keep.text(name), C.int(rank), b.keep.text(prefix), b.keep.argv(os.Environ()))
+		C.cf_builder_env(h, b.text(name), C.int(rank), b.text(prefix), b.argv(os.Environ()))
 	}
 	return b
 }
@@ -202,7 +223,7 @@ func (b *Builder) File(name string, rank int, path string, opts ...FileOption) *
 		flags |= C.uint(o)
 	}
 	if h := b.live(); h != nil {
-		C.cf_builder_file(h, b.keep.text(name), C.int(rank), b.keep.text(path), nil, flags)
+		C.cf_builder_file(h, b.text(name), C.int(rank), b.text(path), nil, flags)
 	}
 	return b
 }
@@ -249,9 +270,9 @@ func (b *Builder) Memory(name string, rank int, values map[string]any) *Builder 
 	p := C.cfgo_pairs(C.size_t(len(texts)))
 	b.keep = append(b.keep, unsafe.Pointer(p))
 	for i, kv := range texts {
-		C.cfgo_pair_set(p, C.size_t(i), b.keep.text(kv[0]), b.keep.text(kv[1]))
+		C.cfgo_pair_set(p, C.size_t(i), b.text(kv[0]), b.text(kv[1]))
 	}
-	C.cf_builder_memory(h, b.keep.text(name), C.int(rank), p, C.size_t(len(texts)))
+	C.cf_builder_memory(h, b.text(name), C.int(rank), p, C.size_t(len(texts)))
 	return b
 }
 
@@ -273,7 +294,7 @@ func sumFlags(flags []uint) C.uint {
 // DefineBool defines a boolean key and its default.
 func (b *Builder) DefineBool(key string, def bool, flags ...uint) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_bool(h, b.keep.text(key), cbool(def), sumFlags(flags))
+		C.cf_builder_bool(h, b.text(key), cbool(def), sumFlags(flags))
 	}
 	return b
 }
@@ -282,7 +303,7 @@ func (b *Builder) DefineBool(key string, def bool, flags ...uint) *Builder {
 // max both 0 is no range.
 func (b *Builder) DefineInt(key string, def, min, max int64, flags ...uint) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_int(h, b.keep.text(key), C.cf_i64(def), C.cf_i64(min), C.cf_i64(max),
+		C.cf_builder_int(h, b.text(key), C.cf_i64(def), C.cf_i64(min), C.cf_i64(max),
 			sumFlags(flags))
 	}
 	return b
@@ -291,7 +312,7 @@ func (b *Builder) DefineInt(key string, def, min, max int64, flags ...uint) *Bui
 // DefineText defines a text key and its default.
 func (b *Builder) DefineText(key, def string, flags ...uint) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_text(h, b.keep.text(key), b.keep.text(def), sumFlags(flags))
+		C.cf_builder_text(h, b.text(key), b.text(def), sumFlags(flags))
 	}
 	return b
 }
@@ -299,7 +320,7 @@ func (b *Builder) DefineText(key, def string, flags ...uint) *Builder {
 // DefineReal defines a real key, its default and its range.
 func (b *Builder) DefineReal(key string, def, min, max float64, flags ...uint) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_real(h, b.keep.text(key), C.double(def), C.double(min), C.double(max),
+		C.cf_builder_real(h, b.text(key), C.double(def), C.double(min), C.double(max),
 			sumFlags(flags))
 	}
 	return b
@@ -309,7 +330,7 @@ func (b *Builder) DefineReal(key string, def, min, max float64, flags ...uint) *
 // said to come from in messages.
 func (b *Builder) Schema(text, name string) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_schema(h, b.keep.text(text), C.size_t(len(text)), b.keep.text(name))
+		C.cf_builder_schema(h, b.text(text), C.size_t(len(text)), b.text(name))
 	}
 	return b
 }
@@ -317,7 +338,7 @@ func (b *Builder) Schema(text, name string) *Builder {
 // SchemaFile is the contract from a JSON Schema file.
 func (b *Builder) SchemaFile(path string) *Builder {
 	if h := b.live(); h != nil {
-		C.cf_builder_schema_file(h, b.keep.text(path))
+		C.cf_builder_schema_file(h, b.text(path))
 	}
 	return b
 }
@@ -413,6 +434,9 @@ func (c *Config) read(key string, f func(*C.cf_config, *C.char) C.cf_code) error
 	defer c.mu.RUnlock()
 	if c.c == nil {
 		return ErrClosed
+	}
+	if strings.IndexByte(key, 0) >= 0 {
+		return &Error{Code: -1, Name: "argument", Key: key, Message: "a key holds a NUL character"}
 	}
 	k := C.CString(key)
 	defer C.free(unsafe.Pointer(k))

@@ -120,7 +120,7 @@ class Live:
         e = ctypes.cast(err, ctypes.POINTER(n.cf_error)).contents
         e.code = n.E_POLICY
         # The text goes into the inline store and `message` points at it.
-        e.store_message = n.encode(reason)[: n.MESSAGE_MAX - 1]
+        e.store_message = reason.encode("utf-8")[: n.MESSAGE_MAX - 1]
         e.message = ctypes.addressof(e) + n.cf_error.store_message.offset
         return 0
 

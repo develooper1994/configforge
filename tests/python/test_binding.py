@@ -44,6 +44,23 @@ class Refusal(unittest.TestCase):
         self.assertEqual((error.reason, error.line, error.column), ("syntax", 1, 6))
 
 
+class NulCharacter(unittest.TestCase):
+    """A C text ends at its first NUL: such a str is refused, not cut."""
+
+    def test_a_definition_or_a_source_refuses_it(self):
+        for add in (lambda b: b.define_text("title", "abc\0def"),
+                    lambda b: b.define_text("title\0x", "abc"),
+                    lambda b: b.memory("m", 40, {"title": "abc\0def"}),
+                    lambda b: b.cli("cli", 20, ["app", "--title=abc\0def"])):
+            with self.assertRaises(ValueError):
+                add(cf.Builder())
+
+    def test_a_key_that_is_read_refuses_it(self):
+        cfg = cf.Builder().define_text("title", "abc").create()
+        with self.assertRaises(ValueError):
+            cfg["title\0x"]
+
+
 class Lists(unittest.TestCase):
     @staticmethod
     def values(cfg, key):
