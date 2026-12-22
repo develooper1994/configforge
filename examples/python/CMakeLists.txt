@@ -30,6 +30,20 @@ endfunction()
 
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tier0-run)
 python_expect(tier0 ${CMAKE_CURRENT_BINARY_DIR}/tier0-run "tls=off")
+
+# Tie the entire output to the corresponding tested guide.
+set(start_args
+    "-E|||env|||CONFIGFORGE_LIB=$<TARGET_FILE:configforge>"
+    "|||PYTHONPATH=${CMAKE_SOURCE_DIR}/bindings/python/src"
+    "|||${Python3_EXECUTABLE}|||${CMAKE_CURRENT_SOURCE_DIR}/start.py")
+string(REPLACE ";" "" start_args "${start_args}")
+add_test(
+  NAME example.start_python
+  COMMAND
+    ${CMAKE_COMMAND} "-DEXE=${CMAKE_COMMAND}" "-DEXAMPLE_PREFIX=${start_args}"
+    "-DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run"
+    "-DEXPECT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/start.expected" -P
+    "${CMAKE_SOURCE_DIR}/examples/start-exact.cmake")
 if(CF_WITH_TOML
    AND CF_WITH_DIR
    AND CF_WITH_DOTENV)

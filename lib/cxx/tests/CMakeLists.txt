@@ -34,7 +34,8 @@ set_tests_properties(
 
 # Changing and keeping, and reading without repeating a default,
 # through the wrapper, built the same way.
-foreach(t test_wrapper_write test_wrapper_access test_wrapper_include)
+foreach(t test_wrapper_write test_wrapper_access test_wrapper_include
+          test_wrapper_reader)
   add_executable(${t} ${t}.cpp)
   target_link_libraries(${t} PRIVATE ${CF_TEST_LIB})
   set_target_properties(
@@ -74,6 +75,23 @@ if("cxx_std_11" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
   endif()
   configforge_apply_analysis(test_wrapper_callback)
   add_test(NAME unit.test_wrapper_callback COMMAND test_wrapper_callback)
+
+  # cf::LiveReader's C++11 parts: Live::reader() and the move (Y-11).
+  add_executable(test_wrapper_reader_cxx11 test_wrapper_reader.cpp)
+  target_link_libraries(test_wrapper_reader_cxx11 PRIVATE ${CF_TEST_LIB})
+  set_target_properties(
+    test_wrapper_reader_cxx11
+    PROPERTIES CXX_STANDARD 11
+               CXX_STANDARD_REQUIRED ON
+               CXX_EXTENSIONS OFF)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    target_compile_options(test_wrapper_reader_cxx11 PRIVATE -pedantic -Werror
+                                                             -Wall -Wextra)
+  elseif(MSVC)
+    configforge_apply_warnings(test_wrapper_reader_cxx11)
+  endif()
+  configforge_apply_analysis(test_wrapper_reader_cxx11)
+  add_test(NAME unit.test_wrapper_reader_cxx11 COMMAND test_wrapper_reader_cxx11)
 endif()
 
 # The same reads under C++17. The header is C++03 but is included by

@@ -1,0 +1,361 @@
+// The C library, loaded and declared: the one file that knows P/Invoke.
+//
+// Found in $CONFIGFORGE_NATIVE_DIR, then in the application's directory,
+// then where the runtime looks for a package's runtimes/<rid>/native/
+// library. It must be a shared build (-DBUILD_SHARED_LIBS=ON). The layout
+// of cf_error follows the library's own limits, read from it at load
+// (cf_build_limit), so a library built with other limits is read right
+// rather than refused (D-172).
+using System;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace ConfigForge;
+
+internal static partial class Native
+{
+    internal const string Library = "configforge";
+
+    // Runs before the first call into the library, which is a call on this
+    // class: the resolver is in place before anything is loaded.
+    static Native() =>
+        NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, Resolve);
+
+    private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? path)
+    {
+        if (name != Library)
+        {
+            return IntPtr.Zero;
+        }
+        string file = OperatingSystem.IsWindows() ? "configforge.dll"
+            : OperatingSystem.IsMacOS() ? "libconfigforge.dylib"
+            : "libconfigforge.so";
+        foreach (string? dir in new[] {
+                     Environment.GetEnvironmentVariable("CONFIGFORGE_NATIVE_DIR"),
+                     AppContext.BaseDirectory })
+        {
+            if (!string.IsNullOrEmpty(dir) &&
+                NativeLibrary.TryLoad(Path.Combine(dir, file), out IntPtr h))
+            {
+                return h;
+            }
+        }
+        // The runtime's own search: runtimes/<rid>/native/ in a package.
+        return IntPtr.Zero;
+    }
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_version();
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial nuint cf_build_limit(string name);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_has_feature(string name);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_code_name(int code);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_code_description(int code);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_reason_name(int reason);
+
+    [LibraryImport(Library)]
+    internal static partial void cf_error_clear(IntPtr err);
+
+    // The builder keeps the pointers it is handed, so every text below is
+    // an unmanaged copy the handle owns (Pins), not a marshalled string.
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_build(IntPtr allocator);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_app_builder(IntPtr name, int argc, IntPtr argv);
+
+    [LibraryImport(Library)]
+    internal static partial void cf_builder_abort(IntPtr b);
+
+    [LibraryImport(Library)]
+    internal static partial IntPtr cf_builder_create(IntPtr b, IntPtr err);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_cli(IntPtr b, IntPtr name, int rank, int argc,
+                                               IntPtr argv);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_env(IntPtr b, IntPtr name, int rank, IntPtr prefix,
+                                               IntPtr environment);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_file(IntPtr b, IntPtr name, int rank, IntPtr path,
+                                                IntPtr format, uint flags);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_memory(IntPtr b, IntPtr name, int rank, IntPtr pairs,
+                                                  nuint count);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_bool(IntPtr b, IntPtr key, int dflt, uint flags);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_int(IntPtr b, IntPtr key, long dflt, long min,
+                                               long max, uint flags);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_text(IntPtr b, IntPtr key, IntPtr dflt, uint flags);
+
+    // Present only where the library was built with reals (CF_WITH_REAL).
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_real(IntPtr b, IntPtr key, double dflt, double min,
+                                                double max, uint flags);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_schema(IntPtr b, IntPtr text, nuint n, IntPtr name);
+
+    [LibraryImport(Library)]
+    internal static partial int cf_builder_schema_file(IntPtr b, IntPtr path);
+
+    [LibraryImport(Library)]
+    internal static partial void cf_builder_unknown(IntPtr b, int policy);
+
+    [LibraryImport(Library)]
+    internal static partial void cf_config_free(IntPtr c);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_has(ConfigHandle c, string key);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_try_bool(ConfigHandle c, string key, out int value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_try_int(ConfigHandle c, string key, out long value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_try_text(ConfigHandle c, string key, out IntPtr text,
+                                            out nuint length);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int cf_try_real(ConfigHandle c, string key, out double value);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial nuint cf_explain(ConfigHandle c, string key, byte* buf,
+                                                    nuint cap);
+
+    internal static string Text(IntPtr p) => Marshal.PtrToStringUTF8(p) ?? "";
+
+    /// <summary><paramref name="s"/> itself. A C text ends at its first NUL,
+    /// so one that holds a NUL is refused here and never cut short.</summary>
+    internal static string Whole(string s) =>
+        s.Contains('\0')
+            ? throw new ArgumentException("configforge: a text holds a NUL character")
+            : s;
+}
+
+/// <summary>Where each member of a cf_error is, from the library's own
+/// limits. The struct ends at <c>reason</c>, as the Python binding's does:
+/// its <c>size</c> does not reach the blocks for long texts (D-176), so
+/// every text stays in the inline store, cut at the store's size, and the
+/// error never owns memory.</summary>
+internal static class ErrorLayout
+{
+    private static readonly object Gate = new();
+    private static string? refusal;
+    private static bool checkedOnce;
+
+    internal static int Code { get; private set; }
+    internal static int Key { get; private set; }
+    internal static int Source { get; private set; }
+    internal static int Message { get; private set; }
+    internal static int Line { get; private set; }
+    internal static int Column { get; private set; }
+    internal static int Reason { get; private set; }
+    internal static int Size { get; private set; }
+
+    /// <summary>Reads the library's limits once; throws, every time, if the
+    /// library cannot be used from .NET.</summary>
+    internal static void Check()
+    {
+        lock (Gate)
+        {
+            if (!checkedOnce)
+            {
+                refusal = Measure();
+                checkedOnce = true;
+            }
+        }
+        if (refusal is not null)
+        {
+            throw new ConfigForgeException(refusal);
+        }
+    }
+
+    private static string? Measure()
+    {
+        int p = IntPtr.Size; // a pointer and a size_t alike
+        long keyMax = (long)Native.cf_build_limit("key");
+        long sourceMax = (long)Native.cf_build_limit("source");
+        long messageMax = (long)Native.cf_build_limit("message");
+        if (keyMax <= 0 || sourceMax <= 0 || messageMax <= 0 ||
+            keyMax + sourceMax + messageMax > 1 << 24)
+        {
+            return $"native library built with other limits: key {keyMax}, " +
+                   $"source {sourceMax}, message {messageMax}";
+        }
+        // A single-threaded build has no atomics, and .NET threads call the
+        // library at once.
+        if (Native.cf_has_feature("single-threaded") != 0)
+        {
+            return "native library built CF_SINGLE_THREADED, and .NET threads call it at once";
+        }
+        Code = p;
+        Key = Align(Code + sizeof(int), p);
+        Source = Key + p;
+        Message = Source + p;
+        int where = Align(Message + p + (int)(keyMax + sourceMax + messageMax), p);
+        Line = where + p;
+        Column = Line + sizeof(uint);
+        Reason = Column + sizeof(uint);
+        Size = Align(Reason + sizeof(int), p);
+        return null;
+    }
+
+    private static int Align(int n, int a) => (n + a - 1) / a * a;
+}
+
+/// <summary>An error the library fills: unmanaged, zeroed, its size set.</summary>
+internal sealed unsafe class ErrorBuffer : IDisposable
+{
+    internal readonly IntPtr Pointer;
+
+    internal ErrorBuffer()
+    {
+        Pointer = (IntPtr)NativeMemory.AllocZeroed((nuint)ErrorLayout.Size);
+        Marshal.WriteIntPtr(Pointer, 0, (IntPtr)ErrorLayout.Size);
+    }
+
+    internal ConfigForgeException ToException()
+    {
+        int code = Marshal.ReadInt32(Pointer, ErrorLayout.Code);
+        int reason = Marshal.ReadInt32(Pointer, ErrorLayout.Reason);
+        return new ConfigForgeException(
+            code,
+            Native.Text(Native.cf_code_name(code)),
+            Native.Text(Marshal.ReadIntPtr(Pointer, ErrorLayout.Key)),
+            Native.Text(Marshal.ReadIntPtr(Pointer, ErrorLayout.Source)),
+            Native.Text(Marshal.ReadIntPtr(Pointer, ErrorLayout.Message)),
+            reason != 0 ? Native.Text(Native.cf_reason_name(reason)) : "",
+            (int)(uint)Marshal.ReadInt32(Pointer, ErrorLayout.Line),
+            (int)(uint)Marshal.ReadInt32(Pointer, ErrorLayout.Column));
+    }
+
+    public void Dispose()
+    {
+        Native.cf_error_clear(Pointer);
+        NativeMemory.Free((void*)Pointer);
+    }
+}
+
+/// <summary>What the C side borrows - texts, argv, pair arrays - kept until
+/// the configuration that may point into it is freed.</summary>
+internal sealed class Pins
+{
+    private readonly System.Collections.Generic.List<IntPtr> items = new();
+
+    internal IntPtr Text(string? s)
+    {
+        if (s is null)
+        {
+            return IntPtr.Zero;
+        }
+        IntPtr p = Marshal.StringToCoTaskMemUTF8(Native.Whole(s));
+        items.Add(p);
+        return p;
+    }
+
+    /// <summary>An array of pointers, NULL after the last.</summary>
+    internal IntPtr Array(System.Collections.Generic.IReadOnlyList<IntPtr> values)
+    {
+        IntPtr a = Marshal.AllocCoTaskMem(IntPtr.Size * (values.Count + 1));
+        items.Add(a);
+        for (int i = 0; i < values.Count; ++i)
+        {
+            Marshal.WriteIntPtr(a, i * IntPtr.Size, values[i]);
+        }
+        Marshal.WriteIntPtr(a, values.Count * IntPtr.Size, IntPtr.Zero);
+        return a;
+    }
+
+    /// <summary>Takes over another set's items.</summary>
+    internal void Adopt(Pins other)
+    {
+        items.AddRange(other.items);
+        other.items.Clear();
+    }
+
+    /// <summary>A new set holding these items; this one is left empty.</summary>
+    internal Pins Release()
+    {
+        var moved = new Pins();
+        moved.Adopt(this);
+        return moved;
+    }
+
+    internal void Free()
+    {
+        foreach (IntPtr p in items)
+        {
+            Marshal.FreeCoTaskMem(p);
+        }
+        items.Clear();
+    }
+}
+
+internal sealed class BuilderHandle : SafeHandle
+{
+    internal readonly Pins Pins = new();
+
+    internal BuilderHandle(IntPtr raw) : base(IntPtr.Zero, true) => SetHandle(raw);
+
+    public override bool IsInvalid => handle == IntPtr.Zero;
+
+    /// <summary>The native builder, handed over: cf_builder_create consumes it
+    /// whatever it returns, so this handle will not abort it.</summary>
+    internal IntPtr Take()
+    {
+        IntPtr raw = handle;
+        SetHandleAsInvalid();
+        return raw;
+    }
+
+    protected override bool ReleaseHandle()
+    {
+        Native.cf_builder_abort(handle);
+        Pins.Free();
+        return true;
+    }
+}
+
+internal sealed class ConfigHandle : SafeHandle
+{
+    private readonly Pins pins;
+
+    internal ConfigHandle(IntPtr raw, Pins pins) : base(IntPtr.Zero, true)
+    {
+        this.pins = pins;
+        SetHandle(raw);
+    }
+
+    // For the marshaller, which never makes one.
+    public ConfigHandle() : base(IntPtr.Zero, true) => pins = new Pins();
+
+    public override bool IsInvalid => handle == IntPtr.Zero;
+
+    protected override bool ReleaseHandle()
+    {
+        Native.cf_config_free(handle);
+        pins.Free();
+        return true;
+    }
+}

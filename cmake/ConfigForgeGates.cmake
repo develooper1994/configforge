@@ -259,6 +259,13 @@ function(configforge_add_gates tgt)
        AND Python3_Interpreter_FOUND)
       list(APPEND trace_scopes shared-python-ini)
     endif()
+    find_program(DOTNET_EXE dotnet)
+    if(BUILD_SHARED_LIBS
+       AND DOTNET_EXE
+       AND CF_WITH_JSON
+       AND NOT CF_SINGLE_THREADED)
+      list(APPEND trace_scopes shared-dotnet)
+    endif()
     if("c_std_11" IN_LIST CMAKE_C_COMPILE_FEATURES AND NOT CF_FORCE_PORTABLE)
       list(APPEND trace_scopes c-eleven-nonportable)
     endif()

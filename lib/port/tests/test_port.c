@@ -6,7 +6,9 @@
 
 #include "configforge/cf_port.h"
 
+#include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <locale.h>
 
@@ -61,6 +63,28 @@ static void test_fmt(void) {
     check_text(buf, "a=1 b=2", "fmt append");
 }
 
+static void test_hex(void) {
+    char   buf[(sizeof(unsigned int) * CHAR_BIT + 3) / 4 + 2];
+    char*  end;
+    size_t n;
+
+    n = cf_fmt(buf, sizeof buf, "%x", 0u);
+    check(n == 1, "hex zero length");
+    check_text(buf, "0", "hex zero digit");
+    n = cf_fmt(buf, sizeof buf, "%x", 0x10afu);
+    check(n == 4, "hex mixed length");
+    check_text(buf, "10af", "hex lowercase and interior zero");
+    n = cf_fmt(buf, sizeof buf, "%x", UINT_MAX);
+    check(n == strlen(buf) && n < sizeof buf - 1, "hex maximum fits");
+    check(strtoul(buf, &end, 16) == (unsigned long)UINT_MAX && end == buf + n,
+          "hex maximum round trips");
+    buf[2] = '!';
+    n      = cf_fmt(buf, 2, "%x", UINT_MAX);
+    check(n > 1, "hex truncate reports full length");
+    check(buf[0] != '\0' && buf[1] == '\0' && buf[2] == '!',
+          "hex truncate terminates and preserves the next byte");
+}
+
 /* ---------------------------------------------------------------- */
 
 int main(int argc, char** argv) {
@@ -74,6 +98,7 @@ int main(int argc, char** argv) {
     test_ascii_case();
     test_compare();
     test_fmt();
+    test_hex();
 
     return cf_test_done();
 }

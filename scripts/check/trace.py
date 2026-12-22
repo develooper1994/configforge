@@ -20,6 +20,7 @@ SCOPED_TESTS = {
     "doctor.pull.tcp": "doctor-report",
     "check.warning_flags": "native-gnu-warnings",
     "python.binding": "shared-python-ini",
+    "dotnet.test": "shared-dotnet",
     "unit.test_c11": "c-eleven-nonportable",
     "unit.refused.define1.c11": "c-eleven-nonportable",
     "unit.refused.define3.c11": "c-eleven-nonportable",

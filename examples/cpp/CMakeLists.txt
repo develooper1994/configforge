@@ -13,7 +13,8 @@ foreach(
   references
   migration
   flags
-  live)
+  live
+  start)
   add_executable(${ex}_cpp ${ex}.cpp)
   target_link_libraries(${ex}_cpp PRIVATE configforge)
   set_target_properties(
@@ -188,3 +189,12 @@ if(CF_WITH_INI)
     "serving on :8080, log info, 600 requests"
     "the same file again: unchanged")
 endif()
+
+# Tie the entire output to the corresponding tested guide.
+add_test(
+  NAME example.start_cpp
+  COMMAND
+    ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:start_cpp>" "-DEXAMPLE_PREFIX="
+    "-DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run"
+    "-DEXPECT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/start.expected" -P
+    "${CMAKE_SOURCE_DIR}/examples/start-exact.cmake")

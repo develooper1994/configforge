@@ -24,7 +24,9 @@ int main(int argc, char** argv) {
                     {"dotenv", CF_WITH_DOTENV},
                     {"preferences", CF_WITH_PREFERENCES},
                     {"emit", CF_WITH_EMIT},
+                    {"dom", CF_WITH_DOM},
                     {"image", CF_WITH_IMAGE},
+                    {"insitu", CF_WITH_INSITU},
                     {"report", CF_WITH_REPORT}};
     static const struct {
         const char* name;

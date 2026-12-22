@@ -4,3 +4,8 @@
 # One line a name, "name major.minor": the release it came in, which the next minor makes promised or removes (D-89).
 cf_builder_overrides 2.3
 cf_file_source_options_init_sized 2.3
+cf_live_reader_close 2.7
+cf_live_reader_generation 2.7
+cf_live_reader_get 2.7
+cf_live_reader_open 2.7
+cf_live_reader_release 2.7

@@ -393,6 +393,10 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
     # a lone CR before a CRLF: both readers refuse it, so tomlc17's copy must
     # still hold it
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_cr" "a = 1\r\r\nb = 2\r\n")
+    # a judged difference and a documented one: tomlc17 refuses the float, and
+    # the copy without it for its limit of 10 key parts
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_parts"
+         "x = 1e-331\na.b.c.d.e.f.g.h.i.j.k = 0\n")
     add_executable(fuzz_tomldiff tomldiff.c diff_known.c)
     target_compile_definitions(
       fuzz_tomldiff
@@ -414,7 +418,8 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
-        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_cr")
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_cr"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_parts")
     set_tests_properties(fuzz.tomldiff.seed PROPERTIES LABELS fuzz)
   else()
     message(

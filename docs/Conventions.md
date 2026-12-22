@@ -267,6 +267,13 @@ size expression and say so in a comment beside it.
 protects and watching it fail, then restoring. Do this once per gate and
 say so.
 
+**A test splits its own lines; it does not `sscanf` into a buffer.**
+`sscanf(line, "%15s", mode)` ends `mode`, but MSVC `/analyze` cannot see
+that and reports C6054 (the string might not be zero-terminated), which
+the analyze build treats as an error (M-14, `test_dom.c`). A small loop
+that copies a word, checks the room left by subtraction and writes the
+end itself keeps every write in view of the analyser.
+
 **A script's tests run on Windows too.** `check.mutation` runs in the
 Windows matrix even though Mull runs only on Linux. `os.killpg` and
 `signal.SIGKILL` are POSIX only: #208's first push called them
@@ -419,6 +426,13 @@ enums. GCC and Clang accept it; MSVC warns (C5287, "operands are different
 enum types"), and `/WX` made it an error on the Windows build. The
 library already casts each operand (`(unsigned)CF_ENCODING_UTF16LE`); a
 test does the same.
+
+**A binding's test expects what the library says.** The .NET binding's
+first range test expected the refusal to name the memory source that held
+70000. The library names the key and leaves the source empty for a
+validation refusal, and the Python binding reads the same. A binding's test
+copies the library's answer from a binding that already reads it, so the
+test checks the binding, not a guess about the library.
 
 **A size baseline carries its README table.** `docs/sizes.txt` feeds
 the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed

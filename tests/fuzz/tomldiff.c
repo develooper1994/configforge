@@ -75,11 +75,16 @@ static cf_bool td_judged_side(const char* side, const char* key, unsigned line) 
 
 /* A judged side only applies when it is the whole reason for the refusal:
    the input is rewritten without the feature (td_leap_second,
-   td_float_underflow) and must then parse in tomlc17. A match inside a
-   comment or a string alone cannot hide another refusal that way. */
+   td_float_underflow) and must then parse in tomlc17, or be refused for a
+   reason that a lib-refuses rule documents: one input may hold two known
+   differences. A match inside a comment or a string alone cannot hide
+   another refusal that way. */
 static cf_bool td_parses(const char* p, size_t n) {
-    toml_result_t r  = toml_parse(p, (int)n);
-    cf_bool       ok = r.ok ? CF_TRUE : CF_FALSE;
+    toml_result_t r = toml_parse(p, (int)n);
+    cf_bool ok = (r.ok || dk_covered(&g_known, TD_LIB_REFUSES, (const unsigned char*)p,
+                                     n, r.errmsg))
+                     ? CF_TRUE
+                     : CF_FALSE;
 
     toml_free(r);
     return ok;

@@ -29,6 +29,20 @@ function(rust_expect name dir)
 endfunction()
 
 rust_expect(tier0 ${CMAKE_CURRENT_BINARY_DIR}/tier0-run "tls=off")
+
+# Tie the entire output to the corresponding tested guide.
+set(start_args
+    "-E|||env|||CARGO_TARGET_DIR=${target}|||${CARGO_EXE}|||run|||--locked"
+    "|||--quiet|||--manifest-path|||${manifest}|||--example|||start|||--")
+string(REPLACE ";" "" start_args "${start_args}")
+add_test(
+  NAME example.start_rust
+  COMMAND
+    ${CMAKE_COMMAND} "-DEXE=${CMAKE_COMMAND}" "-DEXAMPLE_PREFIX=${start_args}"
+    "-DDIR=${CMAKE_CURRENT_BINARY_DIR}/start-run"
+    "-DEXPECT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/start.expected" -P
+    "${CMAKE_SOURCE_DIR}/examples/start-exact.cmake")
+set_tests_properties(example.start_rust PROPERTIES RUN_SERIAL TRUE)
 rust_expect(
   layers
   ${CMAKE_SOURCE_DIR}/examples/c/layers

@@ -8,8 +8,9 @@ The reference for each function is [`API.md`](API.md); the reasons are in
 [`Decisions.md`](Decisions.md). Every function in `docs/API.md` not marked
 Internal is promised for 1.x.
 
-New to the library? [Start here](start/c.md): five minutes in C, from the
-build to a value and the reason it has that value.
+New to the library? Start here: five minutes from the build to a value
+and the reason it has that value, in [C](start/c.md),
+[C++](start/cpp.md), [Rust](start/rust.md) or [Python](start/python.md).
 
 1. [Getting it into a build](#1-getting-it-into-a-build)
 2. [The first program](#2-the-first-program)
@@ -38,7 +39,7 @@ lines.
 | Example | What it shows | Section |
 | ------- | ------------- | ------- |
 | `tier0.c`, `tier0.cpp`, `tier0.rs` | the smallest complete program: command line, environment, defaults | 2 |
-| `start.c` | [Start here](start/c.md)'s program: a contract, a value, an override, and why it has the value | 2 |
+| `start.c`, `start.cpp`, `start.rs`, `start.py` | [Start here](start/c.md)'s program: a contract, a value, an override, and why it has the value | 2 |
 | `tier1.c`, `tier1.cpp` | the same with a contract | 3, 13 |
 | `layers.c`, `layers.cpp`, `layers.rs` | six sources at once, and why each value won | 4 |
 | `explain_demo.c` | `explain()` on one key | 5 |
@@ -1134,6 +1135,30 @@ declares, and the binary formats check the text strings they hold. The
 contents of a secrets or credentials directory are opaque bytes the
 library never parses or prints, and are not checked.
 
+### Reading in the caller's buffer
+
+A program that has a JSON or CBOR document in memory, and no use for the
+bytes afterwards, can let the reader work in them. `cf_codec_decode_insitu`
+unescapes each JSON string over its own bytes, ends it with a NUL where its
+closing quote was, and hands the sink a pointer into the buffer: no copy,
+and no `reserve_text` call, so a sink with no text storage reads strings of
+any length. CBOR's text strings are pointers into the buffer as well, by
+their length and not ended by a NUL; one sent in chunks is gathered over its
+own bytes.
+
+```c
+char*   buf = read_whole_file("state.json", &n);   /* the program's own */
+cf_bool ok  = cf_codec_decode_insitu(cf_codec_by_name("json"), buf, n,
+                                     "state.json", &sink, &err);
+/* buf is no longer the document: the strings the sink kept point into it */
+```
+
+The strings live as long as the buffer, unchanged. After the call, read or
+refused, the buffer's bytes are not the document any more: copy it first to
+keep it. Other formats, JSON5 among them, refuse with `CF_E_CAPABILITY`;
+so does every call in a build without `CF_WITH_INSITU`, which is on in
+every profile but `minimal` (M-16, D-181).
+
 ### Compressed input
 
 ConfigForge links no compressor. A program that has zlib reads a `.toml.gz`
@@ -1164,6 +1189,32 @@ because it is the program's bound, not the library's. The composed codec
 is named only, so it is never chosen from content, and read only. It
 shares no bound with anything else. `lib/compress` (Y-15a) is planned as
 the layer that detects compressed input and bounds it.
+
+### A document as a tree
+
+A configuration is keys and values; a document is what a file holds,
+repeated names and order included. `cf_dom_read` reads one through any
+codec into a read-only tree (`configforge/cf_dom.h`, `CF_WITH_DOM`, off
+only in the minimal profile), which a program walks as often as it
+likes and writes back through any encoder:
+
+```c
+cf_dom* dom = cf_dom_read(cf_codec_by_name("ini"), &blob, NULL, &err);
+if (dom != NULL) {
+    const cf_dom_node* s;
+    for (s = cf_dom_first(cf_dom_root(dom)); s != NULL; s = cf_dom_next(s)) {
+        size_t n;
+        const char* name = cf_dom_name(s, &n); /* both [a] of a file with two */
+        /* cf_dom_find(s, "port", 4), cf_dom_value(), cf_dom_at() ... */
+    }
+    cf_dom_free(dom);
+}
+```
+
+The tree refuses what the reader refuses, in its words, and is never
+partial. Each value keeps its place (`cf_dom_at`); a table or an array
+has none, because no reader gives one for opening it. To edit a file
+and keep its comments, use `cf_edit`; the tree has no setters (D-179).
 
 ## 9. Secrets
 
@@ -2273,6 +2324,32 @@ the same handle must not be made from it, and are not checked. A worker
 that needs the very snapshot it was told of takes its reference with
 `cf_live_get` inside the function and posts that; one taken later may be
 of a newer generation.
+
+### Give each worker a reader
+
+`cf_live_get` takes the lock and a reference on every call, and those
+shared writes stop scaling at two threads (`docs/Performance.md`,
+"Readers under threads"). A worker that reads the configuration on every
+request can open its own `cf_live_reader` instead (2.7, D-193):
+
+```c
+cf_live_reader* r = cf_live_reader_open(live, &err);  /* once, per worker */
+for (;;) {
+    const cf_config* cfg = cf_live_reader_get(r);      /* borrowed */
+    handle(next_request(), cf_get_int(cfg, "server.port", 8080));
+}
+cf_live_reader_close(r);                                /* before cf_live_close */
+```
+
+While nothing was swapped, `cf_live_reader_get` returns the snapshot it
+holds after one atomic load, and writes nothing shared. The pointer is
+borrowed until the reader's next call; do not free it, and do not hand
+it to another thread (take a reference with `cf_live_get` for that). One
+thread uses a reader at a time. An idle reader pins the snapshot it last
+saw, so call `cf_live_reader_release` when a worker goes idle. Close
+every reader before `cf_live_close`. C++ has `cf::LiveReader` (from
+C++11 `live.reader()`), Rust `Live::local_reader()` and
+`LiveReader::local()`.
 
 The application still owns when requests take snapshots, when to reload,
 which settings need a worker restart, and which files or handles reach a

@@ -265,9 +265,80 @@ impl LiveReader {
         self.inner.get()
     }
 
+    /// A [`LocalReader`] for the thread that calls it.
+    pub fn local(&self) -> Result<LocalReader, Error> {
+        LocalReader::open(self.inner.clone())
+    }
+
     /// The reloads' status, for a health page on a worker thread.
     pub fn status(&self) -> Status {
         self.inner.status()
+    }
+}
+
+/// One worker's reader (cf_live_reader, 2.7, D-193): it caches the
+/// snapshot it was last given, so that [`LocalReader::get`] writes no
+/// shared memory while nothing was swapped, where [`LiveReader::get`]
+/// takes the lock and a reference each time. It is `Send` and not `Sync`:
+/// a worker owns it, one thread uses it at a time. The snapshot `get`
+/// returns is borrowed from `&mut self`, so the borrow checker keeps it to
+/// "until the next call". It holds the [`Live`]'s state alive, so it may
+/// outlive the [`Live`] it came from.
+pub struct LocalReader {
+    r: *mut sys::cf_live_reader,
+    held: Option<Config>,
+    inner: Arc<Inner>,
+}
+
+// One thread at a time uses a cf_live_reader (cf_live.h); the raw pointer
+// already keeps it from being Sync.
+unsafe impl Send for LocalReader {}
+
+impl LocalReader {
+    fn open(inner: Arc<Inner>) -> Result<LocalReader, Error> {
+        let mut e = new_error();
+        let r = unsafe { sys::cf_live_reader_open(inner.l, &mut e) };
+        if r.is_null() {
+            return Err(Error::from_raw(&e));
+        }
+        Ok(LocalReader {
+            r,
+            held: None,
+            inner,
+        })
+    }
+
+    /// The current snapshot. While nothing was swapped this is one atomic
+    /// load; after a swap, the new snapshot and one reference for it.
+    pub fn get(&mut self) -> &Config {
+        let p = unsafe { sys::cf_live_reader_get(self.r) } as *mut sys::cf_config;
+        let same = matches!(&self.held, Some(c) if c.c == p);
+        if !same {
+            // The C reader's reference is borrowed until its next call;
+            // the Config handed out owns one of its own.
+            unsafe { sys::cf_config_ref(p) };
+            self.held = Some(Config::shared(p, self.inner.kept.clone()));
+        }
+        self.held.as_ref().expect("held is set above")
+    }
+
+    /// The generation of the snapshot held; 0 before a get and after a
+    /// release.
+    pub fn generation(&self) -> u64 {
+        unsafe { sys::cf_live_reader_generation(self.r) }
+    }
+
+    /// Drop the held snapshot, for a worker going idle: an idle reader
+    /// pins the snapshot it last saw.
+    pub fn release(&mut self) {
+        unsafe { sys::cf_live_reader_release(self.r) };
+        self.held = None;
+    }
+}
+
+impl Drop for LocalReader {
+    fn drop(&mut self) {
+        unsafe { sys::cf_live_reader_close(self.r) };
     }
 }
 
@@ -368,6 +439,12 @@ impl Live {
         LiveReader {
             inner: self.inner.clone(),
         }
+    }
+
+    /// A [`LocalReader`]: one worker's reader, cheaper per call than
+    /// [`LiveReader::get`] while nothing is swapped.
+    pub fn local_reader(&self) -> Result<LocalReader, Error> {
+        LocalReader::open(self.inner.clone())
     }
 
     /// Rebuild if a file changed (Approve and Auto).
@@ -523,6 +600,42 @@ mod tests {
         assert!(live.get().fingerprint_text().starts_with("fnv1a:"));
         assert_eq!(live.get().fingerprint_text().len(), 22);
         assert!(!format!("{:?}", live.get()).contains("digest"));
+    }
+
+    #[test]
+    fn local_reader_caches_until_a_swap() {
+        let (which, build) = levels();
+        let mut live = Live::open(Mode::Manual, build).unwrap();
+        let mut local = live.local_reader().unwrap();
+        assert_eq!(local.generation(), 0);
+        let first = local.get().fingerprint();
+        let first_ptr = local.get() as *const _;
+        assert_eq!(local.generation(), 1);
+        assert_eq!(
+            local.get() as *const _,
+            first_ptr,
+            "no swap: the same snapshot"
+        );
+        which.store(1, Ordering::SeqCst);
+        assert_eq!(live.reload().unwrap(), Reload::Swapped);
+        assert_eq!(local.get().text("log.level").as_deref(), Some("debug"));
+        assert_ne!(local.get().fingerprint(), first);
+        assert_eq!(local.generation(), 2);
+        local.release();
+        assert_eq!(local.generation(), 0);
+        assert_eq!(local.get().text("log.level").as_deref(), Some("debug"));
+
+        // A worker's own reader, made from the shared one, on its thread.
+        let shared = live.reader();
+        let t = std::thread::spawn(move || {
+            let mut mine = shared.local().unwrap();
+            mine.get().text("log.level")
+        });
+        assert_eq!(t.join().unwrap().as_deref(), Some("debug"));
+
+        // It keeps the live's state alive past the Live.
+        drop(live);
+        assert_eq!(local.get().text("log.level").as_deref(), Some("debug"));
     }
 
     #[test]

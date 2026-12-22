@@ -1,19 +1,20 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
-tool|arm|GNU 14.2.1|MinSizeRel|662a2dc|2026-12-22
-# Batches 2 and 3 (#314): hosted 662a2dc, 2026-12-22; see size-history/2.2.0-overrides-msgpack.md.
-base|default|221781
+tool|arm|GNU 14.2.1|MinSizeRel|7fd6682|2026-12-22
+# Batch 4 (#315): hosted 7fd6682, 2026-12-22; see size-history/2.2.0-dom-insitu.md.
+base|default|224269
 off|CF_WITH_INI|3690
-off|CF_WITH_JSON|11840
+off|CF_WITH_JSON|12190
 off|CF_WITH_TOML|14586
 off|CF_WITH_PROPERTIES|1236
-off|CF_WITH_CBOR|6274
+off|CF_WITH_CBOR|6458
+off|CF_WITH_MSGPACK|5033
 off|CF_WITH_TLV|9454
 off|CF_WITH_YAML|17981
 off|CF_WITH_DIR|2207
 off|CF_WITH_DOTENV|898
-off|CF_WITH_EMIT|14761
+off|CF_WITH_EMIT|14805
 off|CF_WITH_IMAGE|3176
 off|CF_WITH_REPORT|7660
 off|CF_WITH_REAL|6369
-all|parts|171047
-profile|minimal|177830
+all|parts|173491
+profile|minimal|178469

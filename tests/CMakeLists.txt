@@ -85,3 +85,10 @@ if(BUILD_SHARED_LIBS AND CF_WITH_INI)
         ${CMAKE_CURRENT_BINARY_DIR}/python)
   endif()
 endif()
+
+# The .NET binding loads the library by P/Invoke, which needs a shared build
+# as Python's does.
+if(BUILD_SHARED_LIBS)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/bindings/dotnet
+                   ${CMAKE_CURRENT_BINARY_DIR}/dotnet)
+endif()

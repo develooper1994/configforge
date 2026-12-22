@@ -1,0 +1,304 @@
+// Sources and definitions, gathered; resolved once, by Create.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.InteropServices;
+
+namespace ConfigForge;
+
+/// <summary>Source ranks: lower wins.</summary>
+public static class Rank
+{
+    /// <summary>Above everything: a program's own overrides.</summary>
+    public const int Override = -10;
+    /// <summary>The command line.</summary>
+    public const int Cli = 0;
+    /// <summary>The environment.</summary>
+    public const int Env = 10;
+    /// <summary>A user's file.</summary>
+    public const int UserFile = 20;
+    /// <summary>A system-wide file.</summary>
+    public const int SysFile = 30;
+    /// <summary>Below every source.</summary>
+    public const int Default = 40;
+}
+
+/// <summary>A definition's flags.</summary>
+[Flags]
+public enum DefineFlags : uint
+{
+    /// <summary>None.</summary>
+    None = 0,
+    /// <summary>A value must come from a source.</summary>
+    Required = 1u << 0,
+    /// <summary>The value is never shown.</summary>
+    Sensitive = 1u << 1,
+    /// <summary>The key is on its way out.</summary>
+    Deprecated = 1u << 2,
+    /// <summary>The value is not kept.</summary>
+    Transient = 1u << 3,
+    /// <summary>A change takes a restart.</summary>
+    Restart = 1u << 4,
+}
+
+/// <summary>A file source's flags.</summary>
+[Flags]
+public enum FileFlags : uint
+{
+    /// <summary>None: a missing file is an error.</summary>
+    None = 0,
+    /// <summary>The file may be absent.</summary>
+    Optional = 1u << 16,
+}
+
+/// <summary>What a key no definition names does.</summary>
+public enum UnknownPolicy
+{
+    /// <summary>Kept: shared files carry others' keys.</summary>
+    Ignore = 0,
+    /// <summary>Kept, with a warning.</summary>
+    Warn = 1,
+    /// <summary>Refused at Create.</summary>
+    Reject = 2,
+}
+
+/// <summary>Sources and definitions, gathered, then resolved once by
+/// <see cref="Create"/>, which is where every error is thrown.</summary>
+public sealed class Builder : IDisposable
+{
+    private BuilderHandle? b;
+
+    /// <summary>An empty builder.</summary>
+    public Builder()
+    {
+        ErrorLayout.Check();
+        b = new BuilderHandle(Native.cf_build(IntPtr.Zero));
+        if (b.IsInvalid)
+        {
+            throw new OutOfMemoryException("configforge: no room for a builder");
+        }
+    }
+
+    private Builder(BuilderHandle handle) => b = handle;
+
+    /// <summary>The usual sources for an application: its command line, its
+    /// environment and its files, by the library's conventions.</summary>
+    public static Builder App(string name, string[] argv)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(argv);
+        ErrorLayout.Check();
+        var pins = new Pins();
+        IntPtr n;
+        IntPtr a;
+        try
+        {
+            n = pins.Text(name);
+            a = pins.Array(Texts(pins, argv));
+        }
+        catch
+        {
+            pins.Free();
+            throw;
+        }
+        var handle = new BuilderHandle(Native.cf_app_builder(n, argv.Length, a));
+        if (handle.IsInvalid)
+        {
+            pins.Free();
+            throw new OutOfMemoryException("configforge: no room for a builder");
+        }
+        handle.Pins.Adopt(pins);
+        return new Builder(handle);
+    }
+
+    private BuilderHandle Live() =>
+        b ?? throw new InvalidOperationException("this builder was already consumed");
+
+    private static List<IntPtr> Texts(Pins pins, IEnumerable<string> items)
+    {
+        var list = new List<IntPtr>();
+        foreach (string s in items)
+        {
+            list.Add(pins.Text(s));
+        }
+        return list;
+    }
+
+    /// <summary>Command-line arguments as a source.</summary>
+    public Builder Cli(string name, int rank, string[] argv)
+    {
+        ArgumentNullException.ThrowIfNull(argv);
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_cli(h.DangerousGetHandle(), h.Pins.Text(name), rank, argv.Length,
+                                  h.Pins.Array(Texts(h.Pins, argv)));
+        return this;
+    }
+
+    /// <summary>A snapshot of the process environment. Variables that start
+    /// with <paramref name="prefix"/> supply configuration keys.</summary>
+    public Builder Env(string name, int rank, string prefix)
+    {
+        BuilderHandle h = Live();
+        var environment = new List<IntPtr>();
+        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        {
+            if (entry.Key is string key && entry.Value is string value)
+            {
+                environment.Add(h.Pins.Text($"{key}={value}"));
+            }
+        }
+        // The C builder borrows the full environment (also used by file
+        // extensions). Pins transfers it from the builder to the config.
+        _ = Native.cf_builder_env(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                  h.Pins.Text(prefix), h.Pins.Array(environment));
+        return this;
+    }
+
+    /// <summary>A file, its format from its extension.</summary>
+    public Builder File(string name, int rank, string path, FileFlags flags = FileFlags.None)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_file(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                   h.Pins.Text(path), IntPtr.Zero, (uint)flags);
+        return this;
+    }
+
+    /// <summary>Values the program holds, as a source: each written as the
+    /// text a file would hold, and typed by the definitions.</summary>
+    public Builder Memory(string name, int rank, IReadOnlyDictionary<string, object> values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        BuilderHandle h = Live();
+        var flat = new List<IntPtr>(values.Count * 2);
+        foreach (KeyValuePair<string, object> kv in values)
+        {
+            flat.Add(h.Pins.Text(kv.Key));
+            flat.Add(h.Pins.Text(TextOf(kv.Value)));
+        }
+        // cf_pair is two pointers; the array's last entry is never read.
+        _ = Native.cf_builder_memory(h.DangerousGetHandle(), h.Pins.Text(name), rank,
+                                     h.Pins.Array(flat), (nuint)values.Count);
+        return this;
+    }
+
+    // A real that equals an integer keeps saying it is one: "1.0", not "1",
+    // which the library would take for an integer.
+    private static string RealText(IFormattable v)
+    {
+        string s = v.ToString(null, CultureInfo.InvariantCulture);
+        return s.IndexOfAny(new[] { '.', 'E', 'N', 'y' }) < 0 ? s + ".0" : s;
+    }
+
+    private static string TextOf(object v) => v switch
+    {
+        bool x => x ? "true" : "false",
+        double or float or Half => RealText((IFormattable)v),
+        IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+        _ => v.ToString() ?? "",
+    };
+
+    /// <summary>A boolean key with its default.</summary>
+    public Builder DefineBool(string key, bool value = false,
+                              DefineFlags flags = DefineFlags.None)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_bool(h.DangerousGetHandle(), h.Pins.Text(key), value ? 1 : 0,
+                                   (uint)flags);
+        return this;
+    }
+
+    /// <summary>An integer key with its default and, when min &lt; max, its
+    /// range.</summary>
+    public Builder DefineInt(string key, long value = 0, long min = 0, long max = 0,
+                             DefineFlags flags = DefineFlags.None)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_int(h.DangerousGetHandle(), h.Pins.Text(key), value, min, max,
+                                  (uint)flags);
+        return this;
+    }
+
+    /// <summary>A text key with its default, or none.</summary>
+    public Builder DefineText(string key, string? value = null,
+                              DefineFlags flags = DefineFlags.None)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_text(h.DangerousGetHandle(), h.Pins.Text(key), h.Pins.Text(value),
+                                   (uint)flags);
+        return this;
+    }
+
+    /// <summary>A real key with its default and, when min &lt; max, its range.
+    /// Throws <see cref="NotSupportedException"/> where the library was built
+    /// without reals.</summary>
+    public Builder DefineReal(string key, double value = 0.0, double min = 0.0,
+                              double max = 0.0, DefineFlags flags = DefineFlags.None)
+    {
+        BuilderHandle h = Live();
+        try
+        {
+            _ = Native.cf_builder_real(h.DangerousGetHandle(), h.Pins.Text(key), value, min,
+                                       max, (uint)flags);
+        }
+        catch (EntryPointNotFoundException e)
+        {
+            throw new NotSupportedException("the native library was built without reals", e);
+        }
+        return this;
+    }
+
+    /// <summary>The contract from a JSON Schema text.</summary>
+    public Builder Schema(string text, string name = "<schema>")
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        BuilderHandle h = Live();
+        IntPtr t = h.Pins.Text(text);
+        _ = Native.cf_builder_schema(h.DangerousGetHandle(), t,
+                                     (nuint)System.Text.Encoding.UTF8.GetByteCount(text),
+                                     h.Pins.Text(name));
+        return this;
+    }
+
+    /// <summary>The contract from a JSON Schema file.</summary>
+    public Builder SchemaFile(string path)
+    {
+        BuilderHandle h = Live();
+        _ = Native.cf_builder_schema_file(h.DangerousGetHandle(), h.Pins.Text(path));
+        return this;
+    }
+
+    /// <summary>What a key no definition names does.</summary>
+    public Builder Unknown(UnknownPolicy policy)
+    {
+        Native.cf_builder_unknown(Live().DangerousGetHandle(), (int)policy);
+        return this;
+    }
+
+    /// <summary>Resolves everything, once. The builder is spent whatever
+    /// happens. Throws <see cref="ConfigForgeException"/>, which names the
+    /// key and the place.</summary>
+    public Config Create()
+    {
+        BuilderHandle h = Live();
+        b = null;
+        var pins = h.Pins.Release();
+        IntPtr raw = h.Take();
+        h.Dispose();
+        using var err = new ErrorBuffer();
+        IntPtr cfg = Native.cf_builder_create(raw, err.Pointer);
+        if (cfg == IntPtr.Zero)
+        {
+            pins.Free();
+            throw err.ToException();
+        }
+        return new Config(new ConfigHandle(cfg, pins));
+    }
+
+    /// <summary>Lets go of a builder that was never created.</summary>
+    public void Dispose()
+    {
+        b?.Dispose();
+        b = null;
+    }
+}

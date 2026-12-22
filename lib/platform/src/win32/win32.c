@@ -56,47 +56,88 @@ char* const* cf_platform_environ(void) {
     return (char* const*)_environ;
 }
 
+/* One wide argument in code page `cp`; NULL when it does not convert or
+   there is no room. */
+static char* args_narrow(cf_arena* arena, UINT cp, LPCWSTR wide) {
+    int   need = WideCharToMultiByte(cp, 0, wide, -1, NULL, 0, NULL, NULL);
+    char* buf  = NULL;
+
+    if (need > 0) {
+        buf = (char*)cf_arena_alloc(arena, (size_t)need);
+    }
+    if (buf != NULL) {
+        (void)WideCharToMultiByte(cp, 0, wide, -1, buf, need, NULL, NULL);
+    }
+    return buf;
+}
+
+/* Whether the narrow `arg` is the wide argument: in UTF-8, as `utf8` has
+   it, or in the active code page, as the CRT hands it to main. */
+static cf_bool args_same(cf_arena* arena, const char* arg, LPCWSTR wide,
+                         const char* utf8) {
+    const char* ansi;
+
+    if (strcmp(arg, utf8) == 0) {
+        return CF_TRUE;
+    }
+    ansi = args_narrow(arena, CP_ACP, wide);
+    return (ansi != NULL && strcmp(arg, ansi) == 0) ? CF_TRUE : CF_FALSE;
+}
+
+/* The wide command line rather than a conversion of argv: argv has already
+   lost anything the active code page cannot represent, and what is lost
+   cannot be converted back. It answers only for an argv that is this
+   process's own: the CRT's, or one that holds the last arguments of the
+   command line, as an interpreter gives its script. Any other argv is the
+   caller's, and is returned as it is (#319). */
 char* const* cf_platform_args(int argc, char* const* argv, cf_arena* arena,
                               int* out_argc) {
     LPWSTR* wide;
     int     n = 0;
-    char**  out;
+    int     skip;
     int     i;
+    cf_bool crt;
+    cf_bool own;
+    char**  out;
 
     *out_argc = argc;
-    if (arena == NULL) {
+    if (arena == NULL || argv == NULL || argc <= 0) {
         return argv;
     }
-    /* The wide command line rather than a conversion of argv: argv has
-       already lost anything the active code page cannot represent, and
-       what is lost cannot be converted back. */
     wide = CommandLineToArgvW(GetCommandLineW(), &n);
-    if (wide == NULL || n <= 0) {
+    if (wide == NULL) {
         return argv;
     }
-    out = (char**)cf_arena_alloc(arena, (size_t)(n + 1) * sizeof(char*));
-    if (out == NULL) {
-        LocalFree(wide);
-        return argv;
+    crt = ((char* const*)__argv == argv && argc == __argc) ? CF_TRUE : CF_FALSE;
+    if (crt) {
+        argc = n;
     }
-    for (i = 0; i < n; ++i) {
-        int   need = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, NULL, 0, NULL, NULL);
-        char* buf;
-        if (need <= 0) {
-            LocalFree(wide);
-            return argv;
-        }
-        buf = (char*)cf_arena_alloc(arena, (size_t)need);
-        if (buf == NULL) {
-            LocalFree(wide);
-            return argv;
-        }
-        WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, buf, need, NULL, NULL);
-        out[i] = buf;
+    skip = n - argc;
+    out  = NULL;
+    own  = (argc > 0 && skip >= 0) ? CF_TRUE : CF_FALSE;
+    if (own) {
+        out = (char**)cf_arena_alloc(arena, (size_t)(argc + 1) * sizeof(char*));
+        own = (out != NULL) ? CF_TRUE : CF_FALSE;
     }
-    out[n] = NULL;
+    for (i = 0; own && i < argc; ++i) {
+        out[i] = args_narrow(arena, CP_UTF8, wide[skip + i]);
+        if (out[i] == NULL) {
+            own = CF_FALSE;
+        } else if (!crt && !args_same(arena, argv[i], wide[skip + i], out[i])) {
+            /* argv[0] is a name, which a caller may choose. */
+            if (i == 0) {
+                out[i] = argv[i];
+            } else {
+                own = CF_FALSE;
+            }
+        }
+    }
     LocalFree(wide);
-    *out_argc = n;
+    if (!own) {
+        return argv;
+    }
+    out[argc] = NULL;
+    *out_argc = argc;
     return (char* const*)out;
 }
 

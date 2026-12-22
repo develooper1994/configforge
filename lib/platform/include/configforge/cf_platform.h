@@ -120,8 +120,9 @@ CF_NODISCARD CF_API cf_bool cf_platform_fd_write(int fd, const void* buf, size_t
  * value containing any non-ASCII character is wrong before any parser
  * sees it - and what the code page dropped cannot be converted back,
  * which is why the Windows implementation reads the wide command line
- * rather than converting argv. Identity everywhere else, so a caller
- * writes the same two lines on every platform.
+ * rather than converting argv. It does so only for an argv that is this
+ * process's own; one a caller made is returned as it is. Identity
+ * everywhere else, so a caller writes the same two lines on every platform.
  * ------------------------------------------------------------------ */
 
 #if CF_INTERNAL_API

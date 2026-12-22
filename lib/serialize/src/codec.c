@@ -296,6 +296,38 @@ cf_bool cf_codec_decode(const cf_codec* c, const cf_blob* in, const cf_doc_sink*
     return cfi_codec_decode_raw(c, in, out, err);
 }
 
+cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name,
+                               const cf_doc_sink* out, cf_error* err) {
+#if CF_WITH_INSITU
+    if (c != NULL && buf != NULL) {
+#if CF_WITH_JSON
+        if (c == &cf_codec_json) {
+            /* The UTF-8 check of cf_codec_decode, before a byte is changed. */
+            return cf_encoding_check(name, buf, n, err) &&
+                   cfi_json_decode_insitu(buf, n, name, out, err);
+        }
+#endif
+#if CF_WITH_CBOR
+        if (c == &cf_codec_cbor) {
+            return cfi_cbor_decode_insitu(buf, n, name, out, err);
+        }
+#endif
+    }
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                        "in-situ reading is for JSON and CBOR; '%s' is read with "
+                        "cf_codec_decode",
+                        (c != NULL && c->name != NULL) ? c->name : "");
+#else
+    (void)c;
+    (void)buf;
+    (void)n;
+    (void)out;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+                        "in-situ reading, and this build was compiled without "
+                        "CF_WITH_INSITU");
+#endif
+}
+
 /* ------------------------------------------------------------------ *
  * Formats this library knows about, compiled in or not
  *

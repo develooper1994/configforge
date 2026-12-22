@@ -6,6 +6,7 @@
 
 #include "configforge/cf_port.h"
 
+#include <limits.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -196,16 +197,17 @@ static void cf_puts_n(cf_fmt_out* o, const char* s, size_t n) {
     }
 }
 
-static void cf_put_hex(cf_fmt_out* o, cf_u64 v) {
+static void cf_put_hex(cf_fmt_out* o, unsigned int v) {
     static const char digits[] = "0123456789abcdef";
-    char              tmp[16]; /* a 64-bit value is sixteen digits at most */
+    char              tmp[(sizeof v * CHAR_BIT + 3) / 4];
     size_t            n = sizeof tmp;
 
-    /* From the end, so the bounds are the loop's own: n never passes 0. */
+    /* One shift consumes one digit. The full storage width bounds the
+       shifts needed to zero v, including on targets with padding bits. */
     do {
-        tmp[--n] = digits[(size_t)(v & (cf_u64)0xF)];
+        tmp[--n] = digits[(size_t)(v & 0xFu)];
         v >>= 4;
-    } while (v != 0 && n > 0);
+    } while (v != 0u);
     for (; n < sizeof tmp; ++n) {
         cf_put(o, tmp[n]);
     }
@@ -275,7 +277,7 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
             cf_puts_n(o, num, n);
             break;
         case 'x':
-            cf_put_hex(o, (cf_u64)va_arg(ap, unsigned int));
+            cf_put_hex(o, va_arg(ap, unsigned int));
             break;
         case '%':
             cf_put(o, '%');

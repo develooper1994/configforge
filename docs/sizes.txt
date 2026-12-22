@@ -1,25 +1,26 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
-tool|x86_64|GNU 15.2.0|MinSizeRel|662a2dc|2026-12-22
-# Batches 2 and 3 (#314): hosted 662a2dc, 2026-12-22; see size-history/2.2.0-overrides-msgpack.md.
-base|default|347139
+tool|x86_64|GNU 15.2.0|MinSizeRel|7fd6682|2026-12-22
+# Batch 4 (#315): hosted 7fd6682, 2026-12-22; see size-history/2.2.0-dom-insitu.md.
+base|default|351529
 off|CF_WITH_INI|6224
-off|CF_WITH_JSON|16847
+off|CF_WITH_JSON|17493
 off|CF_WITH_TOML|21916
 off|CF_WITH_PROPERTIES|1862
-off|CF_WITH_CBOR|8959
+off|CF_WITH_CBOR|9246
+off|CF_WITH_MSGPACK|7523
 off|CF_WITH_TLV|13295
 off|CF_WITH_YAML|26683
 off|CF_WITH_DIR|3594
 off|CF_WITH_DOTENV|1533
-off|CF_WITH_EMIT|24002
+off|CF_WITH_EMIT|24006
 off|CF_WITH_IMAGE|5005
 off|CF_WITH_REPORT|11094
 off|CF_WITH_REAL|9412
-all|parts|268469
-profile|full|356348
-profile|default|347139
-profile|minimal|282396
-profile|misra|287184
-profile|embedded-json|211742
-profile|embedded-cbor|203822
-profile|server|353214
+all|parts|272863
+profile|full|360738
+profile|default|351529
+profile|minimal|283610
+profile|misra|291581
+profile|embedded-json|215848
+profile|embedded-cbor|207610
+profile|server|357604

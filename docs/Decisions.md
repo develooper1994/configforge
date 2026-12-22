@@ -188,10 +188,13 @@ gets reopened every six months.
 | [D-155](decisions/D-155.md) | Lookup is measured on the keys of the document, parse included | benchmark | **Decided** |
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
+| [D-172](decisions/D-172.md) | The .NET binding is P/Invoke over a shared library per runtime identifier | — | **Decided**; built in M-3. |
 | [D-175](decisions/D-175.md) | Sizing is a mode of the builder | — | **Decided**; built in M-10. |
 | [D-176](decisions/D-176.md) | Sizing grows what the allocator holds, and `cf_error` owns its text | — | **Decided**; sizing was built in M-11a and error-owned text in M-11b. |
 | [D-177](decisions/D-177.md) | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |
 | [D-178](decisions/D-178.md) | 2.0 breaks once, and says so | — | **Decided**; built in M-13. |
+| [D-179](decisions/D-179.md) | A DOM is a read-only node tree built from the events | — | Built: M-14. |
+| [D-181](decisions/D-181.md) | In-situ reading gives the buffer up | — | Built: M-16. |
 | [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
 | [D-186](decisions/D-186.md) | A write checks that the file is still what it was read from | — | Built: Y-2 (the check; `overrides_write` uses it in F-2a). |
 | [D-187](decisions/D-187.md) | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`). |
@@ -199,6 +202,7 @@ gets reopened every six months.
 | [D-190](decisions/D-190.md) | Every descriptor the library keeps is close-on-exec | — | **Decided** |
 | [D-191](decisions/D-191.md) | A second driver of a cf_live is refused | — | **Decided** |
 | [D-192](decisions/D-192.md) | The read path is measured; `cf_live_generation` takes no lock | — | **Decided** |
+| [D-193](decisions/D-193.md) | A worker may hold a reader handle that caches a snapshot | — | **Decided**; built in Y-11. |
 | [D-194](decisions/D-194.md) | Workers are told of a swap by a function on the driving thread | — | **Decided** |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
