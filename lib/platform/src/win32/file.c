@@ -71,6 +71,41 @@ cf_bool cfi_file_sync(void* stream) {
     return FlushFileBuffers((HANDLE)os_handle) != 0 ? CF_TRUE : CF_FALSE;
 }
 
+/* Nothing to sync: a replace's rename is MOVEFILE_WRITE_THROUGH. True for
+   a directory that exists, so a batch's end says whether `dir` was one. It
+   is opened and asked, since GetFileAttributesW does not know the root of a
+   network share. */
+cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
+    wchar_t                    wdir[CF_PATH_MAX];
+    BY_HANDLE_FILE_INFORMATION info;
+    HANDLE                     h;
+    BOOL                       asked;
+
+    if (!win32f_wide(dir, wdir, CF_PATH_MAX)) {
+        (void)cf_fmt(why, cap, "the path is not valid UTF-8 or is too long");
+        return CF_FALSE;
+    }
+    h = CreateFileW(wdir, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        (void)cf_fmt(why, cap, "error %U", (cf_u64)GetLastError());
+        return CF_FALSE;
+    }
+    asked = GetFileInformationByHandle(h, &info);
+    if (!asked) {
+        (void)cf_fmt(why, cap, "error %U", (cf_u64)GetLastError());
+    }
+    (void)CloseHandle(h);
+    if (!asked) {
+        return CF_FALSE;
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+        (void)cf_fmt(why, cap, "not a directory");
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 const char* cfi_file_why(char* buf, size_t cap) {
     (void)cf_fmt(buf, cap, "error %U", (cf_u64)GetLastError());
     return buf;

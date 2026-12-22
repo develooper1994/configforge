@@ -1,0 +1,2 @@
+cf_component_tests(compress)
+cf_unit_tests(test_compress)

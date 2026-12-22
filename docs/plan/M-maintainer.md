@@ -47,6 +47,14 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT, and `go test -race ./...` exit 0 in `bindings/go` on Linux and on Windows (MinGW or MSVC's cl is not supported by cgo: Windows runs it under the MinGW-w64 gcc that `scripts/buildenv` names; if none is installed ACCEPT-WINDOWS notes `go.test` skipped by `find_program`, and CI is the proof).
 * **stop if**: `amalgamate.py` cannot produce a header cgo can include (a macro it needs from a build option): stop, write the failing include under notes; a Go test needs more than the C library's own behaviour to pass (the binding would then differ from C): stop.
 * **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "Go: the `bindings/go` module over cgo". `docs/Roadmap.md`: "Wave 7" item 7 stays ⬜ until M-2 (CI job) is done; then 🟩. `docs/Decisions.md`: add D-171 (written here) — "**D-171 — The Go binding is cgo over the amalgamation.** The module compiles a committed copy of the amalgamation, so `go get` needs a C compiler only; its surface is Python's builder and config, no more; the C library's refusals pass through unchanged; a `Config` is closed by `Close` and by a finalizer. Rejected: linking a caller-built shared library (a build step Go programs do not expect), a generated binding."
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
+  * **The amalgamation is generated, not committed** (D-171): `go generate` writes it into `native/`, ignored by git, as the Rust crate builds from the sources in a checkout. A committed 1.4 MB copy would change with every library change, conflict with every pull request touching `lib/`, and go stale silently. The card's reason for committing it, `go get`, waits on publishing anyway (`needs`: "used from the repository until the registry card"), and that card stages the amalgamation as `package_rust.cmake` stages the crate.
+  * **`File` takes `Optional` only**: `CF_TRUSTED_DIR` and `CF_ANY_WRITER` are drop-in directory flags that `cf_builder_file` refuses.
+  * **`Error()` is the message alone**, as in Python and .NET; the library's message already starts with the key or the place. The C library's code names are lowercase words (`validate`, `source`), so the binding's own two errors are `ErrClosed` (`Name` "closed") and `"argument"`, both `Code` -1, not `CF_E_STATE` and `CF_E_ARG`, which the library does not have.
+  * **`go.test` under `-DCF_GO=ON`**, as Rust under `CF_RUST`: not every build has go, and the package compiles the library a second time. The test writes the amalgamation, checks `gofmt` and `go vet`, and runs `go test` with `-race` on Linux and macOS.
+  * **Beyond the card's five tests**: a parse error's place (line, column, reason), an optional file, each type, a schema, a builder created once, `App`'s command line, and reads racing `Close` under `-race`. Negative proofs: the line read from the column field fails the place test; a closed configuration read anyway fails `TestClosed`; a gofmt violation and a wrong expectation each fail `go.test`.
+  * **Windows**: not run here (no MinGW-w64 in this container); M-2's CI job is the proof.
+  * **CHANGELOG**: dev has no 2.6.0 section, so the line is in the PR's description.
 
 <a id="m-2"></a>
 ## M-2 - Go: an example and a CI job
@@ -157,6 +165,14 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: the standard ACCEPT; `ctest -R "test_stream|test_window"` exit 0.
 * **stop if**: `cf_codec` cannot grow without changing a size a test pins (`grep -rn "sizeof(cf_codec)" lib tests`); the fallback needs `reserve_work` in a sink the loader does not give (`lib/config/src/bridge/flatten.c`'s).
 * **docs**: `CHANGELOG.md` under "## 2.0.0 — unreleased", "### Added": "`cf_feed`, `cf_codec_decode_stream` and the read window"; "### Changed": "`cf_codec` has a `decode_stream` member (D-173)". `docs/Roadmap.md`: the item "Whole or as a stream, in every format that can" (line 187) stays ⬜ until M-9. `docs/Decisions.md`: D-173 — "**D-173 — A stream is a pull feed and a bounded window.** `cf_feed` is read by the library when its window is empty; `cf_codec` gains `decode_stream`; a codec with none is fed the whole input, so the call works for every format; the window is `CF_STREAM_WINDOW` bytes (default 4096), a value or look-back past it is refused with `CF_REASON_BUDGET` at its first byte, and a refusal names the place the same input has read whole. Rejected: a push parser, a feed as a blob with a callback."
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"); D-173 records each choice:
+  * **`cf_feed_mem` takes a `cf_feed_memory`**, which holds the feed and its position: the card's signature has nowhere to keep where the feed has got to, and an allocation would defeat the feed.
+  * **`cf_feed_file` takes the `FILE*` as `void*`**, as `cf_platform_fopen` returns one, so `cf_serialize.h` needs no `<stdio.h>` (gate.interface).
+  * **No `window.h`.** The window is declared in `cf_serialize.h` under `CF_INTERNAL_API`: the internal tier is what a test reaches in a shared build, and `gate.abi` reads the public headers. `cfi_window_open` takes the `cf_error*` its failures are written to; `cfi_window_utf8` turns the UTF-8 check on; `cfi_window_failed`, `cfi_window_place` and `cfi_window_too_long` are added for a reader.
+  * **The fixtures are in the test.** `tests/codec` holds no format documents, so `test_stream.c` carries one document each text codec reads, one it refuses on its third line, bytes that are not UTF-8, and a JSON document of 2,000 keys.
+  * **Experimental** (D-89): the three public names are `CF_EXPERIMENTAL(2, 4)`.
+  * **The changelog** lines wait for a 2.4.0 section (the PR body has them); dev's `CHANGELOG.md` has none yet.
+  * **The stop-if**: no test pins `sizeof(cf_codec)`; every static construction site (20) sets `decode_stream` to NULL, and the two run-time ones (`cf_tlv_codec_sized`, `cf_compose_codec`) zero the whole struct first.
 
 <a id="m-6"></a>
 ## M-6 - The stream, native: CBOR and TLV (the length-prefixed formats first)
@@ -1001,3 +1017,27 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: ACCEPT's local runs; `ctest --preset default -R "work\.|gate\.plan|gate\.docs"` exit 0 (the names `git grep` finds).
 * **stop if**: an id in the Roadmap names something that is not a card but has a card's shape (a D-number never has it; a rule like `MSC30-C` has a different shape): leave it and list it in the report.
 * **docs**: none beyond the regenerated files.
+
+<a id="m-36"></a>
+## M-36 - Document depth and decode budget as application options
+
+* **id**: M-36
+* **goal**: one builder can tighten document depth and decoded key/value accounting without affecting a different builder, changing defaults, or enlarging a public options struct.
+* **why**: a service and a fixed-memory embedded application can need different budgets with the same readers. A document charge and an actual allocator quota are separate.
+* **needs**: M-10, M-11a
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **decided**:
+  * **Interface**: `cf_builder_document_limits` sets separate depth and byte ceilings. Zero preserves each default. Depth includes the root, and a depth beyond the build limit is rejected with both fields unchanged.
+  * **Accounting**: the application byte ceiling tightens D-82 only. A refusal is reported with `CF_REASON_BUDGET` and names the ceiling. Key and value sizing is unchanged.
+  * **Lifetime**: options are local to one builder and carried by a derived configuration. The fixed-arena allocation contract and existing public layouts stay unchanged.
+* **files**: `lib/config/include/configforge/configforge.h`, `lib/config/include/configforge/cf_flatten.h`, `lib/config/include/configforge/cf_keyspace.h`, `lib/config/src/core/config.c`, `lib/config/src/bridge/flatten.c`, `lib/config/src/bridge/file.c`, `lib/config/tests/test_budget.c`, `cmake/configforge.symbols`, `docs/Limits.md`
+* **steps**:
+  1. Set distinct ceilings on two builders and check a regular JSON document immediately on both sides of the depth boundary.
+  2. Check a lower accounting ceiling, its refusal diagnostic, invalid-update preservation and reset. Keep the default D-82 tests.
+  3. Run the focused tests with ordinary and fixed limits. Regenerate the API reference, guarantees, decision trace and plan index.
+  4. Run ACCEPT on the exact branch and verify that no existing ABI or component ceiling changed.
+* **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI; `unit.test_budget`, `unit.test_limits`, the ABI gate and generated documentation checks pass. Focused fixed-limits evidence is recorded separately.
+* **stop if**: the change replaces the built-in document ceiling, grows a public options layout, alters fixed-arena allocation semantics, or raises decoder stack usage past the configured budget.
+* **docs**: [Limits](../Limits.md), [D-245](../decisions/D-245.md), and generated API reference. Add the release note at integration, not in 2.1.0.

@@ -1115,6 +1115,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 json_encoder,
                                 sizeof(js_enc),
                                 NULL,
+                                NULL,
                                 NULL};
 
 /* Written as JSON, which every JSON5 reader reads. */
@@ -1126,6 +1127,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  json5_decode,
                                  json_encoder,
                                  sizeof(js_enc),
+                                 NULL,
                                  NULL,
                                  NULL};
 
@@ -1139,6 +1141,7 @@ const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 NULL,
                                 0,
                                 NULL,
+                                NULL,
                                 NULL};
 
 const cf_codec cf_codec_json5 = {sizeof(cf_codec),
@@ -1148,6 +1151,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  json5_decode,
                                  NULL,
                                  0,
+                                 NULL,
                                  NULL,
                                  NULL};
 

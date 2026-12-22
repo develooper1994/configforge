@@ -31,6 +31,7 @@ USE_AFTER_FREE lib/platform/src/posix/file.c cf_platform_fopen
 BUFFER_OVERRUN_L2 lib/base/src/error.c cf_error_clear
 BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c bad
 BUFFER_OVERRUN_L2 lib/config/src/bridge/image.c cf_image_load
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c app_builder_inputs
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c app_files_refuse
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_codecs_copy
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_define_profile
@@ -42,7 +43,6 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_options
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_overrides_ok
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c builder_slot_mask
-BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_app_builder
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_bool
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_codec
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_define

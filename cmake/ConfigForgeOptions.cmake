@@ -19,6 +19,10 @@ option(CF_WITH_MSGPACK "the MessagePack codec" ON)
 option(CF_WITH_TLV "the TLV codecs made from a layout" ON)
 option(CF_WITH_COMPOSE "Codecs composed of a base codec and a repair or filter"
        ON)
+option(
+  CF_WITH_COMPRESS
+  "the compression component: the packer and unpacker interfaces and their bounds (backends are options of their own)"
+  OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 option(CF_WITH_SQLITE "SQLite store source (requires sqlite3)" OFF)
@@ -30,6 +34,8 @@ option(CF_WITH_EMIT "cf_emit and every encoder" ON)
 option(CF_WITH_DOM "the read-only document tree, cf_dom" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
 option(CF_WITH_INSITU "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
+option(CF_WITH_IMAGE_SHARE
+       "a configuration's image in a sealed read-only shared object" OFF)
 option(
   CF_WITH_REPORT
   "the provenance report, Report Replay, the JSON Schema writer - and Doctor"
@@ -87,6 +93,12 @@ set(CF_PATH_MAX
 set(CF_MAX_DEPTH
     32
     CACHE STRING "Deepest nesting a document may have (4-1024)")
+# The read window of a streaming reader (D-173): how far it looks back
+# and ahead over a cf_feed. A value or a look-back past it is refused.
+set(CF_STREAM_WINDOW
+    4096
+    CACHE STRING
+          "Bytes a streaming reader looks back and ahead (256-1048576)")
 set(CF_STACK_BUDGET
     2048
     CACHE
@@ -100,6 +112,7 @@ foreach(
   CF_MESSAGE_MAX:64:65535
   CF_PATH_MAX:64:65535
   CF_MAX_DEPTH:4:1024
+  CF_STREAM_WINDOW:256:1048576
   CF_STACK_BUDGET:0:1048576)
   string(REPLACE ":" ";" lim "${lim}")
   list(GET lim 0 name)
@@ -141,6 +154,7 @@ set(CF_FEATURES
     MSGPACK
     TLV
     COMPOSE
+    COMPRESS
     XML
     YAML
     SQLITE
@@ -151,6 +165,7 @@ set(CF_FEATURES
     DOM
     IMAGE
     INSITU
+    IMAGE_SHARE
     REPORT
     PREFERENCES)
 
@@ -159,6 +174,10 @@ option(CF_BUILD_EXAMPLES "Build the examples" ON)
 option(
   CF_RUST
   "Run the Rust binding's examples (needs cargo, which builds the crate itself)"
+  OFF)
+option(
+  CF_GO
+  "Run the Go binding's tests (needs go, which compiles the library itself)"
   OFF)
 option(CF_ENABLE_GATES "Run conformance and symbol gates in CI" ON)
 
@@ -174,7 +193,7 @@ foreach(f ${CF_FEATURES})
     list(APPEND _CF_OPTION_DEFS "-DCF_WITH_${f}=0")
   endif()
 endforeach()
-foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH)
+foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH CF_STREAM_WINDOW)
   list(APPEND _CF_OPTION_DEFS "-D${lim}=${${lim}}")
 endforeach()
 if(CF_FORCE_PORTABLE)
@@ -271,7 +290,13 @@ function(configforge_apply_options tgt)
       target_compile_definitions(${tgt} ${scope} CF_WITH_${f}=0)
     endif()
   endforeach()
-  foreach(lim CF_KEY_MAX CF_MESSAGE_MAX CF_PATH_MAX CF_MAX_DEPTH)
+  foreach(
+    lim
+    CF_KEY_MAX
+    CF_MESSAGE_MAX
+    CF_PATH_MAX
+    CF_MAX_DEPTH
+    CF_STREAM_WINDOW)
     target_compile_definitions(${tgt} ${scope} ${lim}=${${lim}})
   endforeach()
 

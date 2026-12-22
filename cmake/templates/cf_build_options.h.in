@@ -24,6 +24,7 @@
 #define CF_WITH_MSGPACK @CF_OPT_MSGPACK@
 #define CF_WITH_TLV    @CF_OPT_TLV@
 #define CF_WITH_COMPOSE @CF_OPT_COMPOSE@
+#define CF_WITH_COMPRESS @CF_OPT_COMPRESS@
 #define CF_WITH_XML    @CF_OPT_XML@
 #define CF_WITH_YAML   @CF_OPT_YAML@
 #define CF_WITH_SQLITE @CF_OPT_SQLITE@
@@ -34,6 +35,7 @@
 #define CF_WITH_DOM    @CF_OPT_DOM@
 #define CF_WITH_IMAGE  @CF_OPT_IMAGE@
 #define CF_WITH_INSITU @CF_OPT_INSITU@
+#define CF_WITH_IMAGE_SHARE @CF_OPT_IMAGE_SHARE@
 #define CF_WITH_REPORT @CF_OPT_REPORT@
 
 /* The limits this build was compiled with; see the source tree's copy
@@ -42,6 +44,7 @@
 #define CF_MESSAGE_MAX @CF_MESSAGE_MAX@
 #define CF_PATH_MAX    @CF_PATH_MAX@
 #define CF_MAX_DEPTH   @CF_MAX_DEPTH@
+#define CF_STREAM_WINDOW @CF_STREAM_WINDOW@
 #define CF_BUILD_PROFILE "@CF_OPT_PROFILE@"
 
 /* Whether this build refuses the dynamic sizing modes (D-175). */

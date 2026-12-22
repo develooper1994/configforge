@@ -220,6 +220,7 @@ translation unit with no build to choose for it — can carry all three.
 | files (cf_platform_fopen) | `cf_platform_has_files` | yes | yes | E: stdio only; with CF_NO_STDIO the call fails CF_E_CAPABILITY, "this build has no files to read" |
 | file stamps (cf_platform_stamp) | none | yes | yes | E: present is CF_FALSE |
 | directory listing | `cf_platform_has_dir_list` | yes | yes | E: CF_E_CAPABILITY, "this build has no directory listing" |
+| a directory's sync (cf_file_sync_directory) | none | yes | yes: nothing to do, a replace's rename is written through | E: CF_E_CAPABILITY, "this build has no files to sync" |
 | trusted directory (who may write) | `cf_platform_has_trusted_dir` | yes | yes | E: CF_FALSE; a trusted source is refused |
 | private create (a new store) | `cf_platform_has_private_create` | yes | yes | E: CF_FALSE, no permission set |
 | environment | `cf_platform_has_environ` | yes | yes | E: no environment, NULL, not an error |

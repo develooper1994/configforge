@@ -25,6 +25,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The built-in YAML reader reads a double-quoted value whose `\L` or `\P` escapes make it longer than the document, which it refused: it now borrows up to about one and a half times the document as work room, so an arena sized for YAML at the document and one byte is too small (K-4b)
 - The libyaml reader reads a document that starts with a byte order mark, which it refused; line 1's columns no longer count the mark (K-4b)
 - On Windows `cf_cli_args` and `cf_app_builder` use the `argv` they are given when it is not the process's own, which they ignored: a binding's argument list is read, and a script's `explain` counts from the script (#319)
+- The Python binding refuses a text or a key that holds a NUL character with a `ValueError`; it was cut there (#317)
 
 ## 2.1.0 — 2026-12-15
 

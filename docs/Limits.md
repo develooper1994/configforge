@@ -44,6 +44,7 @@ These are the options of "Limits and the stack budget" in the [README](../README
 | `CF_MESSAGE_MAX` | 256 | 64 to 65535 | longest error message; every `cf_error` holds one, and a builder call keeps one on its frame |
 | `CF_PATH_MAX` | 512 | 64 to 65535 | longest file path; the directory source and the platform layer hold two or three at once |
 | `CF_MAX_DEPTH` | 32 | 4 to 1024 | deepest nesting in the configuration layer, counting the document as the first level (see the depth rule below) |
+| `CF_STREAM_WINDOW` | 4096 | 256 to 1048576 | bytes a streaming reader looks back and ahead over a `cf_feed`; a value or a look-back longer is refused with the reason "budget" (D-173) |
 | `CF_STACK_BUDGET` | 2048 | 0 to 1048576 | bytes a library function's stack frame may take; `0` measures without checking |
 
 `CF_KEY_MAX`, `CF_MESSAGE_MAX` and `CF_SOURCE_MAX` size `cf_error`'s inline text store and so belong to a build's ABI (D-45): `cf_build_limit()` says which numbers a library was built with. A text past the store lives in a block the error owns (D-176): `cf_error_set` still cuts at these limits and `cf_error_set_long` does not.
@@ -104,6 +105,28 @@ YAML's aliases are bounded on their own, in `yaml.c`, so that a document of alia
 **The depth rule.** The configuration layer counts the document as level one, so `CF_MAX_DEPTH` 32 allows 31 levels of tables and arrays inside it. `cf_build_limit("depth")` gives the build's limit. See [D-109](decisions/D-109.md) for each codec's nesting limit.
 
 <!-- limits:4:end -->
+
+### An application's document limits
+
+`cf_builder_document_limits(b, depth, bytes)` lets each builder set lower
+ceilings before it creates a configuration. For example, a service that
+only accepts shallow settings can choose 8 levels (including the root)
+and a 256 KiB key/value budget:
+
+```c
+if (!cf_builder_document_limits(b, 8, 256u * 1024u)) {
+    /* The builder is missing or this build's depth ceiling is below 8. */
+}
+```
+
+Either argument can be 0 to keep the corresponding default. The byte
+ceiling is applied per flattened document, never in place of a smaller
+D-82 budget; it is not a limit on total process memory or bytes read. The
+depth ceiling cannot exceed `CF_MAX_DEPTH` and does not enlarge any
+reader's limits or stack. These controls do not change the limit for
+keys or individual values: use [the sizing modes](#what-this-page-is)
+for those, and a caller-owned fixed arena for an actual allocation limit.
+Application limits can also tighten a fixed-limits build.
 
 ## The largest document
 

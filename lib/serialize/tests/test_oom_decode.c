@@ -31,6 +31,8 @@ typedef struct decode_case {
     const char* name; /* the document's name, for a codec chosen by extension */
     const char* text;
     size_t      n;
+    cf_bool     stream; /* through cf_codec_decode_stream, which gathers the
+                           whole input in the workspace first (M-5) */
 } decode_case;
 
 typedef struct decode_state {
@@ -118,8 +120,15 @@ static int try_decode(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error
     sink.ctx          = &st;
     sink.reserve_text = on_reserve_text;
     sink.reserve_work = on_reserve_work;
-    cf_blob_mem(&in, dc->text, dc->n, dc->name);
-    ok      = cf_codec_decode(c, &in, &sink, err);
+    if (dc->stream) {
+        cf_feed_memory m;
+
+        ok = cf_codec_decode_stream(c, cf_feed_mem(&m, dc->text, dc->n, dc->name),
+                                    &sink, err);
+    } else {
+        cf_blob_mem(&in, dc->text, dc->n, dc->name);
+        ok = cf_codec_decode(c, &in, &sink, err);
+    }
     *digest = st.digest;
     cf_arena_free(st.arena);
     return ok ? CF_OOM_DONE : CF_OOM_FAILED;
@@ -159,11 +168,32 @@ static void sweep_codec(const char* codec, const char* name, const char* text,
         !cf_codec_can_read(cf_codec_by_name(codec))) {
         return; /* this build left the format out */
     }
-    dc.codec = codec;
-    dc.name  = name;
-    dc.text  = text;
-    dc.n     = n;
+    dc.codec  = codec;
+    dc.name   = name;
+    dc.text   = text;
+    dc.n      = n;
+    dc.stream = CF_FALSE;
     cf_fmt(what, sizeof what, "decode %s", codec);
+    (void)cf_oom_sweep(what, try_decode, &dc);
+}
+
+/* The same through a feed: the gathering is one more user of the
+   workspace, before the reader's. */
+static void sweep_stream(const char* codec, const char* name, const char* text,
+                         size_t n) {
+    decode_case dc;
+    char        what[64];
+
+    if (cf_codec_by_name(codec) == NULL ||
+        !cf_codec_can_read(cf_codec_by_name(codec))) {
+        return;
+    }
+    dc.codec  = codec;
+    dc.name   = name;
+    dc.text   = text;
+    dc.n      = n;
+    dc.stream = CF_TRUE;
+    cf_fmt(what, sizeof what, "decode_stream %s", codec);
     (void)cf_oom_sweep(what, try_decode, &dc);
 }
 
@@ -194,6 +224,9 @@ static void test_decode(void) {
     sweep_codec("ini", "oom.ini", g_ini, strlen(g_ini));
     sweep_codec("properties", "oom.properties", "server.port=8080\nlong=abc\n", 26);
     sweep_codec("cbor", "oom.cbor", cbor, sizeof cbor - 1u);
+    sweep_stream("json", "oom.json", g_json, strlen(g_json));
+    sweep_stream("toml", "oom.toml", g_toml, strlen(g_toml));
+    sweep_stream("cbor", "oom.cbor", cbor, sizeof cbor - 1u);
 }
 
 /* The bytes may contain a callback, but a shorter advertised size

@@ -120,7 +120,7 @@ class Live:
         e = ctypes.cast(err, ctypes.POINTER(n.cf_error)).contents
         e.code = n.E_POLICY
         # The text goes into the inline store and `message` points at it.
-        e.store_message = n.encode(reason)[: n.MESSAGE_MAX - 1]
+        e.store_message = reason.encode("utf-8")[: n.MESSAGE_MAX - 1]
         e.message = ctypes.addressof(e) + n.cf_error.store_message.offset
         return 0
 
@@ -184,10 +184,10 @@ class Live:
     def commit(self, edit, note: str | None = None) -> Reload:
         """Commit ``edit`` (an :class:`Edit`) and reload, in one step; raise
         :class:`Error`, with nothing written, when the commit is refused."""
+        why = n.encode(note if note is not None else edit._note)  # may raise: the edit stays
         raw, edit._e = edit._live(), None
         e = n.new_error()
-        r = n.lib.cf_live_commit(self._l, raw, n.encode(note if note is not None else edit._note),
-                                 ctypes.byref(e))
+        r = n.lib.cf_live_commit(self._l, raw, why, ctypes.byref(e))
         return self._result(r, e)
 
     @property

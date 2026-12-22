@@ -345,8 +345,16 @@ def fingerprint_text(fp: int) -> str:
     return f"fnv1a:{fp:016x}"
 
 
+def text(s: str) -> bytes:
+    """A C text. It ends at its first NUL, so a str that holds one is refused
+    here and never cut short."""
+    if "\0" in s:
+        raise ValueError("a text holds a NUL character")
+    return s.encode("utf-8")
+
+
 def encode(s: str | None) -> bytes | None:
-    return None if s is None else s.encode("utf-8")
+    return None if s is None else text(s)
 
 
 def decode(b: bytes | None) -> str:

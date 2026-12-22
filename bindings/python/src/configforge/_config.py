@@ -527,7 +527,7 @@ class Config(collections.abc.Mapping):
     # Reading -----------------------------------------------------------
 
     def _read(self, key: str) -> tuple[bool, Any]:
-        k = key.encode("utf-8")
+        k = n.text(key)
         t = n.lib.cf_type_of(self._c, k)
         if t == n.TYPE_BOOL:
             b = ctypes.c_int()
@@ -550,7 +550,7 @@ class Config(collections.abc.Mapping):
 
     def _is_table(self, prefix: str) -> bool:
         it = n.cf_iter()
-        p = prefix.encode("utf-8")  # the iterator points into it
+        p = n.text(prefix)  # the iterator points into it
         n.lib.cf_iter_keys(ctypes.byref(it), self._c, p)
         return n.lib.cf_iter_next(ctypes.byref(it)) != 0
 
@@ -635,7 +635,7 @@ class Config(collections.abc.Mapping):
 
     def explain(self, key: str) -> str:
         """Every candidate for one key, the winner, and why."""
-        k = key.encode("utf-8")
+        k = n.text(key)
         return n.render(lambda buf, cap: n.lib.cf_explain(self._c, k, buf, cap))
 
     def inspect(self) -> str:
@@ -647,7 +647,7 @@ class Config(collections.abc.Mapping):
 
     def schema(self, title: str) -> str:
         """The contract as a JSON Schema, for editors."""
-        t = title.encode("utf-8")
+        t = n.text(title)
         return n.render(lambda buf, cap: n.lib.cf_schema(self._c, t, buf, cap))
 
     @property
@@ -678,7 +678,7 @@ class Config(collections.abc.Mapping):
 
     def was_read(self, key: str) -> bool:
         """Whether the program has read ``key``; asking is not a read."""
-        return n.HAVE_READ_TRACKING and n.lib.cf_was_read(self._c, key.encode("utf-8")) != 0
+        return n.HAVE_READ_TRACKING and n.lib.cf_was_read(self._c, n.text(key)) != 0
 
     @property
     def read_count(self) -> int:

@@ -27,6 +27,7 @@ set(CF_UNIT_TESTS
     test_stable
     test_report
     test_image
+    test_share
     test_iterate
     test_emit
     test_threads

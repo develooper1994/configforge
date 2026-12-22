@@ -26,8 +26,10 @@ int main(int argc, char** argv) {
                     {"emit", CF_WITH_EMIT},
                     {"dom", CF_WITH_DOM},
                     {"image", CF_WITH_IMAGE},
+                    {"image-share", CF_WITH_IMAGE_SHARE},
                     {"insitu", CF_WITH_INSITU},
-                    {"report", CF_WITH_REPORT}};
+                    {"report", CF_WITH_REPORT},
+                    {"compress", CF_WITH_COMPRESS}};
     static const struct {
         const char* name;
         size_t      limit;

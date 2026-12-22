@@ -135,9 +135,11 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if (inc != NULL) {
         /* A budget or a key refused by the key space says so itself, naming
            this document; every other refusal is the include's own. */
-        cfi_include_done(inc, ok,
-                         (flat.over_budget || flat.over_key || flat.over_text) ? NULL
-                                                                               : err);
+        cfi_include_done(
+            inc, ok,
+            (flat.over_budget || flat.over_key || flat.over_text || flat.over_depth)
+                ? NULL
+                : err);
     }
     if (!ok) {
         return CF_FALSE;

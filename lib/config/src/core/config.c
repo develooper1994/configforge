@@ -51,6 +51,8 @@ struct cf_builder {
     cf_arena*         arena;
     cf_source         sources[CF_BUILDER_SOURCES];
     size_t            nsources;
+    size_t            document_depth;
+    size_t            document_budget;
     cf_defset         defs;
     cf_unknown_policy unknown;
     cf_bool           track_reads;
@@ -310,7 +312,10 @@ static void derive_prefix(const char* name, char* out, size_t cap) {
     out[n]   = '\0';
 }
 
-cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
+/* The Go binding's argv and environment are already UTF-8. Native
+   applications keep the platform command-line conversion. */
+static cf_builder* app_builder_inputs(const char* name, int argc, char* const* argv,
+                                      char* const* environment, cf_bool platform_args) {
     cf_builder* b = cf_build(NULL);
     int         n = argc;
 
@@ -326,14 +331,20 @@ cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
        argument here: expanding it is opt-in (D-79), because an
        untrusted positional would otherwise inject options and tell
        which files exist. */
-    argv = cf_cli_args(argc, argv, b->arena, &n);
+    if (platform_args) {
+        argv = cf_cli_args(argc, argv, b->arena, &n);
+    }
     if (cf_builder_cli(b, "cli", CF_RANK_CLI, n, argv)) {
         b->cli_argc = n;
         b->cli_argv = argv;
         b->cli_src  = &b->sources[b->nsources - 1];
     }
-    cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, cf_environ());
+    cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, environment);
     return b;
+}
+
+cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
+    return app_builder_inputs(name, argc, argv, cf_environ(), CF_TRUE);
 }
 
 const char* cf_profile(const cf_config* c) {
@@ -1314,6 +1325,16 @@ cf_bool cf_builder_limits(cf_builder* b, const cf_limit_options* o) {
     return ok;
 }
 
+cf_bool cf_builder_document_limits(cf_builder* b, size_t max_depth,
+                                   size_t max_decode_bytes) {
+    if (b == NULL || max_depth > CF_MAX_DEPTH) {
+        return CF_FALSE;
+    }
+    b->document_depth  = max_depth;
+    b->document_budget = max_decode_bytes;
+    return CF_TRUE;
+}
+
 void cf_limit_options_init(cf_limit_options* o) {
     if (o != NULL) {
         (void)memset(o, 0, sizeof *o);
@@ -2145,6 +2166,8 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     }
     cfi_ks_expect(&c->keys, b->expect); /* a reload's guess; zero for none */
     config_ks_sizing(&c->keys, &c->defs);
+    c->keys.document_depth  = b->document_depth;
+    c->keys.document_budget = b->document_budget;
 
     /* A derived configuration's inheritance: every candidate the
        original held, at the rank it had. Loaded before the sources, not
@@ -2463,7 +2486,9 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
        less than on the one it came from, which is the wrong direction
        for this library to move in. cf_builder_create loads them, before
        the sources, from here. */
-    b->inherit = base;
+    b->inherit         = base;
+    b->document_depth  = base->keys.document_depth;
+    b->document_budget = base->keys.document_budget;
     /* Copied: the change's source is named in every explain() of the
        derived configuration, which outlives the caller's string as it
        outlives the caller's pairs (whose values the load copies). */

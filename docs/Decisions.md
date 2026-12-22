@@ -189,6 +189,7 @@ gets reopened every six months.
 | [D-156](decisions/D-156.md) | Other byte orders and word sizes run under qemu-user in one matrix job | — | Built: L-17. |
 | [D-157](decisions/D-157.md) | The Cortex-M numbers come from a cross build of the library alone | — | Built: L-18a. |
 | [D-172](decisions/D-172.md) | The .NET binding is P/Invoke over a shared library per runtime identifier | — | **Decided**; built in M-3. |
+| [D-173](decisions/D-173.md) | A stream is a pull feed and a bounded window | serialization interface | **Decided**; the interface and its fallback built in M-5. |
 | [D-175](decisions/D-175.md) | Sizing is a mode of the builder | — | **Decided**; built in M-10. |
 | [D-176](decisions/D-176.md) | Sizing grows what the allocator holds, and `cf_error` owns its text | — | **Decided**; sizing was built in M-11a and error-owned text in M-11b. |
 | [D-177](decisions/D-177.md) | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |
@@ -204,11 +205,16 @@ gets reopened every six months.
 | [D-192](decisions/D-192.md) | The read path is measured; `cf_live_generation` takes no lock | — | **Decided** |
 | [D-193](decisions/D-193.md) | A worker may hold a reader handle that caches a snapshot | — | **Decided**; built in Y-11. |
 | [D-194](decisions/D-194.md) | Workers are told of a swap by a function on the driving thread | — | **Decided** |
+| [D-195](decisions/D-195.md) | A shared image is a sealed read-only object handed over by the program | — | Built: Y-13-m. |
+| [D-196](decisions/D-196.md) | Compression is a component with two interfaces, bounded once | — | Built: Y-15a. |
+| [D-197](decisions/D-197.md) | The bound of an unpacking: four options and one formula | — | Built: Y-15a. |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
 | [D-216](decisions/D-216.md) | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |
 | [D-217](decisions/D-217.md) | Defined but never read needs a set of reports | — | Built: Y-38. |
 | [D-219](decisions/D-219.md) | The editor's hover comes from the schema, written with the report's origins | — | Built: Y-40-m. |
+| [D-220](decisions/D-220.md) | Parts that compose, options with defaults (the maintainer, 2026-11-26) | — | **Decided**; first built in Y-15a. |
+| [D-221](decisions/D-221.md) | Compression, its own component (the maintainer, 2026-11-26) | — | **Decided**; built in part in Y-15a. |
 | [D-223](decisions/D-223.md) | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
 | [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |
@@ -220,6 +226,7 @@ gets reopened every six months.
 | [D-242](decisions/D-242.md) | An encoder writes compact text when its caller asks | — | Built: P-11b. |
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
 | [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
+| [D-245](decisions/D-245.md) | Applications can choose tighter document limits | Maintainer request | Decided; M-36 acceptance pending. |
 | [D-246](decisions/D-246.md) | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | — | **Decided** (2026-12-12); the pilot built in Y-43; Y-44 to Y-46 remain. |
 | [D-247](decisions/D-247.md) | Drift over files can say which values break the contract | — | Built: C-12. |
 | [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
@@ -231,6 +238,7 @@ gets reopened every six months.
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be
 decided independently.
 | [D-170](decisions/D-170.md) | Public Scorecard result | Repository evidence | **Decided** |
+| [D-171](decisions/D-171.md) | The Go binding is cgo over the amalgamation (M-1) | bindings | **Decided**; built in M-1. Publishing is M-2. |
 
 ---
 

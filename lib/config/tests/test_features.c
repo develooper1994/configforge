@@ -48,6 +48,8 @@ static void test_listed(void) {
     check(cf_has_feature("tlv") == (CF_WITH_TLV ? CF_TRUE : CF_FALSE), "tlv as built");
     check(cf_has_feature("compose") == (CF_WITH_COMPOSE ? CF_TRUE : CF_FALSE),
           "compose as built");
+    check(cf_has_feature("compress") == (CF_WITH_COMPRESS ? CF_TRUE : CF_FALSE),
+          "compress as built");
     check(cf_has_feature("properties") == (CF_WITH_PROPERTIES ? CF_TRUE : CF_FALSE),
           "the .properties reader, as the build says");
     check(cf_has_feature("json5") == (CF_WITH_JSON ? CF_TRUE : CF_FALSE),
@@ -68,6 +70,8 @@ static void test_listed(void) {
     check(cf_has_feature("image") == (CF_WITH_IMAGE ? CF_TRUE : CF_FALSE), "an image");
     check(cf_has_feature("insitu") == (CF_WITH_INSITU ? CF_TRUE : CF_FALSE),
           "in-situ reading");
+    check(cf_has_feature("image-share") == (CF_WITH_IMAGE_SHARE ? CF_TRUE : CF_FALSE),
+          "an image shared with a child");
     check(cf_has_feature("report") == (CF_WITH_REPORT ? CF_TRUE : CF_FALSE),
           "a report");
 }

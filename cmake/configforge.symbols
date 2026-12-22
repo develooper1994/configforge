@@ -39,6 +39,7 @@ cf_builder_define
 cf_builder_digest_key
 cf_builder_dir
 cf_builder_document
+cf_builder_document_limits
 cf_builder_dotenv
 cf_builder_env
 cf_builder_env_document
@@ -173,6 +174,10 @@ cf_image_count
 cf_image_get
 cf_image_load
 cf_image_open
+cf_image_share_close
+cf_image_share_create
+cf_image_share_map
+cf_image_share_source
 cf_image_write
 cf_inspect
 cf_iter_children
@@ -227,6 +232,8 @@ cf_misread_at
 cf_misreads
 cf_outcome_can_win
 cf_outcome_name
+cf_pack compress
+cf_pack_options_init compress
 cf_platform_has_dir_list
 cf_platform_has_environ
 cf_platform_has_fd_io
@@ -329,6 +336,10 @@ cf_unit_options_init
 cf_unit_parse
 cf_unit_size_get
 cf_unit_table_read
+cf_unpack compress
+cf_unpack_detect compress
+cf_unpack_limit compress
+cf_unpack_options_init compress
 cf_usage
 cf_value_bool
 cf_value_cmp

@@ -6,8 +6,8 @@
 # Doctor CLI (C-4a): read_list checks its one path-block allocation and exits 2 on refusal.
 # Doctor CLI (C-10b): pull_report checks its one response-buffer allocation and exits 3 on failure.
 # Doctor (C-8b): parse refuses the report if its arena cannot hold the misread entries.
-cf_builder_create|test_oom_paths.c:test_builder_document
 # K-9j: test_oom_paths.c:oom_builder_again gives the builder's source again after each refusal; oom_add_candidate sweeps cf_ks_add_candidate (internal).
+cf_builder_create|test_oom_paths.c:test_builder_document
 cf_builder_open|test_oom_paths.c:test_builder_document
 cf_codec_decode|test_oom_decode.c:sweep_codec
 cf_codec_decode_insitu|-|allocates nothing: it calls no allocator and lends the sink no storage; the strings are the caller's own buffer, checked in lib/serialize/tests/test_insitu.c
@@ -18,6 +18,7 @@ cf_emit|test_oom_paths.c:test_emit
 cf_emit_file|-|its one buffer comes from cf_default_allocator(), which a sweep cannot fail; what it emits is cf_emit's, swept through cf_emit (test_emit), and the write is cf_file_replace's, which allocates nothing
 cf_dom_write|-|allocates nothing: the encoder's state is on its own frame and the bytes go to the caller's cf_sink; the tree it walks is cf_dom_read's, swept in lib/serialize/tests/test_dom.c (test_sweep)
 cf_file_replace|-|allocates nothing: it takes no allocator and names its temporary on the stack
+cf_file_replace_deferred|-|allocates nothing: cf_file_replace without its last directory sync
 cf_file_writer_close|test_oom_file.c:test_file_writer
 cf_file_writer_flush|-|allocates nothing: the writer's stream is flushed, no block is taken
 cf_file_writer_open|test_oom_file.c:test_file_writer
@@ -39,3 +40,6 @@ cf_sink_write|-|writes into the caller's buffer through a cf_sink: allocates not
 cf_source_load|-|every source is loaded by cf_builder_create, whose cases sweep the document, file, directory and .env sources
 cf_watcher_open|test_oom_paths.c:test_watcher_open
 cf_write|test_oom.c:test_list_write_sweep
+cf_image_share_create|test_share.c:test_sweep
+cf_platform_share_create|-|allocates nothing: the bytes go into an object of the system (memfd, shm_open, a section), sized by ftruncate or by the mapping; cf_image_share_create, which calls it, is swept in test_share.c
+cf_codec_decode_stream|test_oom_decode.c:sweep_stream

@@ -149,7 +149,11 @@ overflow, which is a bug that was shipped once here.
 (`cf_i64`), `%U` (`cf_u64`) and `%S` (pointer and length). **No width,
 no precision, no flags.** Reaching for `%08x` produced a digest that was
 the literal format string in every provenance report, and the test only
-checked the prefix. If output needs alignment, build it.
+checked the prefix. If output needs alignment, build it. `%lu` is not
+among them either: M-5's read window wrote its size with `%lu`, as a
+`printf` would, and its refusal came out with no message at all; the
+test that looks for the window's size in it found that. A `size_t` is
+`%zu`.
 
 **The `.def` X-macro lists.** Enum plus names in one place, because an
 enum beside a hand-written switch drifts and the drift is silent. Used
@@ -238,6 +242,14 @@ identical numbers, because the arena clamps anything under a kilobyte
 and all three had silently become the default. The sweep now asserts
 that the runs disagreed with each other.
 
+**`memcpy` never takes NULL, even for zero bytes.** C says a NULL
+pointer passed to `memcpy` is undefined behaviour whatever the count, and
+UBSan's `nonnull-attribute` check stops on it. M-5's `test_stream` copied
+an event's name with `memcpy(dst, name, n)`, and an array's element has
+no name: NULL and 0. The gcc build passed; the sanitize and arm64 jobs did
+not. A copy of something that may be absent returns first when there is
+nothing to copy.
+
 **Fuzz what reads untrusted bytes.** `test_fuzz` takes a valid document,
 corrupts it, and requires the parser to return — success or error, never
 a crash and never a read past the end. It is deterministic: the seed is
@@ -273,6 +285,25 @@ that and reports C6054 (the string might not be zero-terminated), which
 the analyze build treats as an error (M-14, `test_dom.c`). A small loop
 that copies a word, checks the room left by subtraction and writes the
 end itself keeps every write in view of the analyser.
+
+**A test asks for POSIX, never for GNU.** A test that needs `fork`,
+`waitpid` or `mmap` defines `_POSIX_C_SOURCE 200112L` (and
+`_DEFAULT_SOURCE` for `syscall`), as `test_fork.c` and `posix.c` do.
+`_GNU_SOURCE` also turns on glibc's C23 names, and glibc 2.43 makes
+`strstr` a `_Generic` macro there; `-pedantic` in C89 then refused
+`has()` inside `cf_test.h` on the ubuntu-26.04 runners while the local
+glibc 2.39 built it clean (Y-13-m, `test_share.c`). A GNU-only call,
+such as `memfd_create`, goes through `syscall` instead.
+
+**A compiled-out function still answers through its out-parameters.**
+A stub that only casts an out-parameter to void leaves it untouched, and
+clang-tidy's readability-non-const-parameter then asks for a const
+pointer, which would change the declaration the real function needs
+(Y-13-m, `cf_platform_share_create` without CF_WITH_IMAGE_SHARE). The
+stub writes the empty answer instead (`*handle = -1`, `*base = NULL`,
+`*n = 0`), so a refusal never leaves the caller reading stale values.
+Run the CF_CLANG_TIDY build with the option at its default, too: the
+stub is only compiled when the option is off.
 
 **A script's tests run on Windows too.** `check.mutation` runs in the
 Windows matrix even though Mull runs only on Linux. `os.killpg` and
@@ -381,6 +412,14 @@ bring their own `main`, and the coverage build has no runtime for the
 `__sanitizer_cov_*` hooks. Take the engine from `$LIB_FUZZING_ENGINE`
 (`CF_FUZZ_ENGINE`) and leave the instrumentation to the builder's flags.
 
+**A member added to an options struct grows every frame that copies it.**
+F-7 added one `cf_bool` to `cf_file_options`, and `file_core`, which held
+a copy, went 16 bytes over the minimal build's 1 KB stack budget under
+CI's GCC 15, though GCC 13 here kept it under. Read the few members a
+function needs in a small `CF_NOINLINE` helper instead of copying the
+struct into a frame the budget watches, and build the `minimal` preset
+before pushing a change to an options struct.
+
 **Commit each verified unit.** Not each file and not each day: each
 thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
@@ -433,6 +472,13 @@ first range test expected the refusal to name the memory source that held
 validation refusal, and the Python binding reads the same. A binding's test
 copies the library's answer from a binding that already reads it, so the
 test checks the binding, not a guess about the library.
+
+**A new enumerator goes last.** Y-15a's card placed its two refusal
+reasons after `CF_REASON_BUDGET`, which was last when the card was written;
+by the time it was built, eight reasons followed it, and an insertion there
+would have changed the value of each of them in every compiled program.
+A card that names a place in a list of values is read against the list as
+it is now: a reason, a code or a type is appended (D-196).
 
 **A size baseline carries its README table.** `docs/sizes.txt` feeds
 the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed

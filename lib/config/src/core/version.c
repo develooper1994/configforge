@@ -64,6 +64,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_COMPOSE
                                           "compose",
 #endif
+#if CF_WITH_COMPRESS
+                                          "compress",
+#endif
 #if CF_WITH_XML
                                           "xml",
 #endif
@@ -102,6 +105,9 @@ static const char* const cf_features[] = {"lists",
 #endif
 #if CF_WITH_INSITU
                                           "insitu",
+#endif
+#if CF_WITH_IMAGE_SHARE
+                                          "image-share",
 #endif
 #if CF_WITH_REPORT
                                           "report",

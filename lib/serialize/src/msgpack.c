@@ -831,6 +831,7 @@ const cf_codec cf_codec_msgpack = {sizeof(cf_codec),
                                    mp_encoder,
                                    sizeof(mp_enc),
                                    NULL,
+                                   NULL,
                                    NULL};
 
 #else /* !CF_WITH_EMIT: read only */
@@ -843,6 +844,7 @@ const cf_codec cf_codec_msgpack = {sizeof(cf_codec),
                                    mp_decode,
                                    NULL,
                                    0,
+                                   NULL,
                                    NULL,
                                    NULL};
 

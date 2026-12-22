@@ -133,8 +133,15 @@ public class BuilderTests
         using Config cfg = new Builder()
             .Memory("m", Rank.UserFile, new Dictionary<string, object> { ["gain"] = 1.0 })
             .Create();
-        Assert.Equal(1.0, cfg.GetReal("gain"));
         Assert.False(cfg.TryGetInt("gain", out _));
+        try
+        {
+            Assert.Equal(1.0, cfg.GetReal("gain"));
+        }
+        catch (NotSupportedException)
+        {
+            // A library built without reals (CF_WITH_REAL) says so.
+        }
     }
 
     [Fact]

@@ -31,6 +31,10 @@ foreach(
   add_subdirectory(${CMAKE_SOURCE_DIR}/lib/${c}/tests
                    ${CMAKE_BINARY_DIR}/lib/${c}/tests)
 endforeach()
+if(CF_WITH_COMPRESS)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/lib/compress/tests
+                   ${CMAKE_BINARY_DIR}/lib/compress/tests)
+endif()
 add_subdirectory(profile)
 add_subdirectory(misra)
 add_subdirectory(matrix)
@@ -91,4 +95,11 @@ endif()
 if(BUILD_SHARED_LIBS)
   add_subdirectory(${CMAKE_SOURCE_DIR}/bindings/dotnet
                    ${CMAKE_CURRENT_BINARY_DIR}/dotnet)
+endif()
+
+# The Go binding compiles the amalgamation itself (D-171), so it needs no
+# shared build; asked for with CF_GO, as Rust is with CF_RUST.
+if(CF_GO)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/bindings/go
+                   ${CMAKE_CURRENT_BINARY_DIR}/go)
 endif()

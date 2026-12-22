@@ -57,6 +57,9 @@
 #ifndef CF_WITH_COMPOSE
 #define CF_WITH_COMPOSE 1
 #endif
+#ifndef CF_WITH_COMPRESS
+#define CF_WITH_COMPRESS 0
+#endif
 #ifndef CF_WITH_XML
 #define CF_WITH_XML 0
 #endif
@@ -92,6 +95,11 @@
 #ifndef CF_WITH_INSITU
 #define CF_WITH_INSITU 1
 #endif
+/* Off by default: the platform code that shares an image with a child
+   process (D-195) is for a program that asks for it. */
+#ifndef CF_WITH_IMAGE_SHARE
+#define CF_WITH_IMAGE_SHARE 0
+#endif
 #ifndef CF_WITH_REPORT
 #define CF_WITH_REPORT 1
 #endif
@@ -115,6 +123,9 @@
  *                   32 allows tables and arrays 31 levels inside it.
  *                   Every reader and writer takes that much and no more,
  *                   and each keeps a small frame per level.
+ *   CF_STREAM_WINDOW bytes a streaming reader looks back and ahead over
+ *                   a cf_feed (D-173); a value or a look-back longer is
+ *                   refused. The buffer is the reader's to supply.
  * ------------------------------------------------------------------ */
 
 #ifndef CF_KEY_MAX
@@ -128,6 +139,9 @@
 #endif
 #ifndef CF_MAX_DEPTH
 #define CF_MAX_DEPTH 32
+#endif
+#ifndef CF_STREAM_WINDOW
+#define CF_STREAM_WINDOW 4096
 #endif
 #ifndef CF_FIXED_LIMITS
 #define CF_FIXED_LIMITS 0
