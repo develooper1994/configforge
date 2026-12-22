@@ -37,6 +37,10 @@
 
 #if CF_WITH_CBOR
 
+#ifdef CF_CBOR_PROJECTION_PILOT
+#include "cbor-projection-pilot.h"
+#endif
+
 typedef struct cbor_scan {
     const unsigned char* base;
     const unsigned char* p;
@@ -45,7 +49,11 @@ typedef struct cbor_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth;
-    char                 where[CF_PATH_MAX + 32];
+#ifdef CF_CBOR_PROJECTION_PILOT
+    cf_cbor_ignore_chunked_text ignore_chunked_text;
+    size_t                      text_cap;
+#endif
+    char where[CF_PATH_MAX + 32];
 } cbor_scan;
 
 /* One data item's head: its major type, the argument it carries, and
@@ -320,6 +328,22 @@ static cf_bool cbor_text_value(cbor_scan* s, const cbor_head* h, size_t start,
     size_t      n = 0;
     cf_value    v;
 
+#ifdef CF_CBOR_PROJECTION_PILOT
+    if (h->indef && s->ignore_chunked_text != NULL &&
+        s->ignore_chunked_text(s->out->ctx, name, nlen)) {
+        const unsigned char* before = s->p;
+        if (!cbor_chunks(s, &n, NULL)) {
+            return CF_FALSE;
+        }
+        /* Keep the negotiated storage limit and requirement. The private
+           sink does not need an event or a successful temporary allocation
+           for this value. Keys use the unmodified materializing path. */
+        if (n < sizeof local || (n < s->text_cap && cbor_has_text(s->out))) {
+            return CF_TRUE;
+        }
+        s->p = before;
+    }
+#endif
     if (!cbor_string(s, h, CBOR_VALUE, local, sizeof local, &p, &n)) {
         return CF_FALSE;
     }
@@ -639,7 +663,13 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
     return cbor_value(s, &h, start, name, nlen);
 }
 
+#ifdef CF_CBOR_PROJECTION_PILOT
+static cf_bool cbor_decode_core(const cf_blob* in, const cf_doc_sink* out,
+                                cf_error* err, cf_cbor_ignore_chunked_text ignore,
+                                size_t text_cap) {
+#else
 static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+#endif
     cbor_scan s;
     cbor_head h;
 
@@ -650,6 +680,10 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     s.out   = out;
     s.err   = err;
     s.depth = 0;
+#ifdef CF_CBOR_PROJECTION_PILOT
+    s.ignore_chunked_text = ignore;
+    s.text_cap            = text_cap;
+#endif
 
     if (s.p == s.end) {
         cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: the document is empty",
@@ -690,6 +724,18 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
     }
     return CF_TRUE;
 }
+
+#ifdef CF_CBOR_PROJECTION_PILOT
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_core(in, out, err, NULL, 0);
+}
+
+cf_bool cfi_cbor_projection_pilot(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err, cf_cbor_ignore_chunked_text ignore,
+                                  size_t text_cap) {
+    return cbor_decode_core(in, out, err, ignore, text_cap);
+}
+#endif
 
 #if CF_WITH_EMIT
 
