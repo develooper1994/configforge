@@ -4,7 +4,7 @@
  * relation cannot be; and the schema written back.
  */
 
-#include <configforge/cf_arena.h>
+#include <configforge/cf_alloc.h>
 #include <configforge/cf_define.h>
 #include <configforge/configforge.h>
 

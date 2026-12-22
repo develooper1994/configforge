@@ -17,9 +17,9 @@
 - baked_put 102-107
 - baked_puts 109-115
 - baked_pad 118-122
-- baked_size 124-137
-- baked_value 139-155
-- cf_baked_explain 157-191
+- baked_size 124-134
+- baked_value 136-152
+- cf_baked_explain 154-188
 `lib/base/include/configforge/cf_alloc.h`
 - #define CONFIGFORGE_CF_ALLOC_H 14
 - struct cf_allocator 22-26
@@ -991,10 +991,10 @@
 - cf_edit_abort 182-188
 - cf_edit_commit 190-204
 `lib/config/src/core/errors.c`
-- cfi_entry_fail 13-19
-- cfi_entry_failed 21-26
-- cfi_errors_hand 28-35
-- cfi_errors_keep 37-48
+- cfi_entry_fail 18-24
+- cfi_entry_failed 26-31
+- cfi_errors_hand 33-40
+- cfi_errors_keep 42-53
 `lib/config/src/core/iterate.c`
 - keys_of 22-24
 - under 30-41
@@ -3258,16 +3258,16 @@
 - cg_written 163-168
 - cg_init 170-189
 - cg_source 191-195
-- enum cg_part 201-406
-- cg_claim 410-429
-- cg_members 434-494
-- cg_upper 496-501
-- cg_plain 503-531
-- cg_i64 538-549
-- cg_baked_entry 551-615
-- cg_baked 617-638
-- cg_write 644-655
-- gen_c_make 657-681
+- enum cg_part 201-407
+- cg_claim 411-430
+- cg_members 435-495
+- cg_upper 497-502
+- cg_plain 504-532
+- cg_i64 539-550
+- cg_baked_entry 552-616
+- cg_baked 618-639
+- cg_write 645-656
+- gen_c_make 658-682
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29

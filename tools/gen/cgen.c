@@ -364,13 +364,14 @@ static cf_bool cg_list(cg_ctx* g, cg_part part, const char* name, size_t lo, siz
     }
     for (i = 0; i < n; ++i) {
         const size_t    k = cg_element(g, lo, hi, at, i);
-        const cf_entry* e = (k < hi) ? g->keys[k] : NULL;
+        const cf_entry* e;
 
-        if (e == NULL) {
+        if (k >= hi) {
             return cg_refuse(g, first->key,
                              "an array of tables or with a null in it has no plain "
                              "C form; --target c-baked writes it");
         }
+        e = g->keys[k];
         if (i == 0) {
             type = e->selected->value.type;
         } else if (type != e->selected->value.type) {

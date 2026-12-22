@@ -122,22 +122,19 @@ static void baked_pad(baked_out* o, size_t from, size_t width) {
 }
 
 static void baked_size(baked_out* o, size_t n) {
-    char   digits[3u * sizeof n];
-    size_t at = 0u;
+    static const char digits[] = "0123456789";
+    size_t            unit     = 1u;
 
-    do {
-        digits[at] = (char)('0' + (int)(n % 10u));
-        n /= 10u;
-        ++at;
-    } while (n != 0u);
-    while (at > 0u) {
-        --at;
-        baked_put(o, digits[at]);
+    while ((n / unit) >= 10u) {
+        unit *= 10u;
+    }
+    for (; unit != 0u; unit /= 10u) {
+        baked_put(o, digits[(n / unit) % 10u]);
     }
 }
 
 static void baked_value(baked_out* o, const cf_baked_entry* e) {
-    if (e->secret) {
+    if (e->secret != CF_FALSE) {
         baked_puts(o, "<sensitive");
         if (e->kind == CF_BAKED_TEXT) {
             baked_puts(o, ", ");
