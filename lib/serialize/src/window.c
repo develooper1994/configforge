@@ -4,11 +4,10 @@
  * A streaming reader sees its input through a buffer it supplies: peek
  * fills the buffer from the feed, take moves past bytes, and a mark is a
  * place to come back to while its bytes are held. When the buffer has no
- * room to read into, the bytes already taken are dropped, oldest first:
- * as many as the read needs, and an eighth of the buffer at least, so that
- * a reader taking a byte at a time does not move the whole buffer for each
- * and the look-back is still seven eighths of it. Lines end at LF and columns count
- * bytes (cf_text_place), so a refusal names the place the same input read whole would.
+ * room to read into, the bytes already taken are dropped, oldest first: as
+ * many as the read needs, and an eighth of the buffer at least, so reading
+ * a byte at a time stays linear. Lines end at LF and columns count bytes
+ * (cf_text_place), so a refusal names the place of the input read whole.
  */
 
 #include "configforge/cf_serialize.h"
@@ -150,7 +149,7 @@ void cfi_window_utf8(cfi_window* w) {
    `want` bytes ahead need, and an eighth of the buffer at least: the move
    then costs at most seven bytes copied for each one read. */
 static void window_make_room(cfi_window* w, size_t want) {
-    size_t drop = w->cap / 8u + 1u;
+    size_t drop = (w->cap / 8u) + 1u;
     size_t i;
 
     if (w->end < w->cap) {
