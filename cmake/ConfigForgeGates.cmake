@@ -317,6 +317,12 @@ function(configforge_add_gates tgt)
       COMMAND
         ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
         -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateManual.cmake)
+    # The CWE table names tests of the default surface too (D-253).
+    add_test(
+      NAME gate.cwe
+      COMMAND
+        ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DBIN=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG> -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateCwe.cmake)
   endif()
   # The CERT C matrix is its list, regenerated, and its clang-tidy cells are
   # checks that .clang-tidy leaves on (D-236).

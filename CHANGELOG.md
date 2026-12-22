@@ -20,6 +20,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document (K-4b, D-137).
 - `configforge query`: a read-only SQL query over documents and a SQLite table, built with `CF_WITH_SQLITE` (Y-43, D-246)
 - A guide to the serialization SDK, linked from the README: what it needs, the formats to choose, a first program (`examples/serialize_sdk`), sizes and common errors. CI builds, moves and uses a JSON-only SDK, static and shared, and a static one with XML (#266)
+- The CWE table (docs/compliance/Cwe.md): each weakness with what holds it, held by gate.cwe (D-253)
 
 ### Changed
 

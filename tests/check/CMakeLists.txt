@@ -62,6 +62,14 @@ add_test(
     -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/manual
     -DBIN=${CMAKE_CURRENT_BINARY_DIR}/manual -DPY=${_cf_py} -P
     ${CMAKE_CURRENT_SOURCE_DIR}/manual/check.cmake)
+# scripts/check/cwe.py against a fixture table (L-29).
+add_test(
+  NAME check.cwe
+  COMMAND
+    ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR}
+    -DFIX=${CMAKE_CURRENT_SOURCE_DIR}/cwe
+    -DBIN=${CMAKE_CURRENT_BINARY_DIR}/cwe -DPY=${_cf_py} -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/cwe/check.cmake)
 
 # Decision D-32: probe GNU-style compilers, not MSVC or cross toolchains.
 if(NOT CMAKE_CROSSCOMPILING
