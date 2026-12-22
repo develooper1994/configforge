@@ -145,7 +145,7 @@ static int rc_recode(const char* path, const cf_blob* blob, size_t skip, unsigne
         rc_refuse(path, enc, blob->p + skip, n, bad);
         rc = 1;
     } else {
-        rc = codec_write_bytes(out, buf, wrote, CODEC_KEEP_PARTIAL);
+        rc = codec_write_bytes(out, buf, wrote);
     }
     free(buf);
     return rc;
@@ -193,7 +193,7 @@ int codec_recode(int argc, char** argv) {
             return 2;
         }
     }
-    if (out != NULL && strcmp(out, path) == 0) {
+    if (out != NULL && (strcmp(out, path) == 0 || out_file_same(out, path))) {
         fprintf(stderr, "codec: write to a new file and review the difference\n");
         return 2;
     }

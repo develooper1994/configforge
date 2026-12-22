@@ -424,6 +424,14 @@ the later one. Comments are lost. Exit 0 converted; 1 `--strict` and a
 finding, or a format that cannot be told; 2 unusable input; 3 an encoder
 refused what the check let through (a bug).
 
+The file `--out` names is written whole or not at all (D-127): a run that
+fails leaves what was there, so a file may be formatted onto itself. A
+symbolic link stays a link and the file it names is replaced (on Windows it
+is written in place). What is not a regular file (a device, a FIFO,
+`/dev/stdout`) is written through, and nothing is removed. This holds for
+`--out` of `convert`, `format`, `recode`, `configforge gen`, `gen schema`
+and `gen hover`.
+
 ### Converting a file to UTF-8
 
 `configforge codec recode app.ini --from windows-1254 --out app.utf8.ini`
@@ -434,7 +442,7 @@ to be lenient (D-108). `--from` takes the names `cf_encoding_by_name` knows
 (`windows-1254`, `cp1254`, `latin5`...); without `--out` the result is
 standard output, binary on Windows too. A file that starts with a UTF-16
 byte-order mark needs no `--from`: the mark decides and is dropped. `--out`
-may not be the input, and a byte with no character in the encoding is
+may not be the input, by any name of it, and a byte with no character in the encoding is
 refused with its line and column and nothing is written.
 `recode <file> --check` says `'<file>' is UTF-8` (exit 0), or exit 1 with the
 refusal a reader would give, hint included, or `is UTF-16LE (by its

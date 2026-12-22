@@ -19,6 +19,7 @@
  * the schema it came from (tests/gen/test_gen.c).
  */
 
+#include "../out_file.h"
 #include "gen.h"
 #include "spawn.h"
 
@@ -2548,6 +2549,7 @@ int gen_code(int argc, char** argv) {
     const gen_lang* gl;
     cf_arena*       ar;
     cf_defset       ds;
+    cf_error        err = CF_ERROR_INIT;
     FILE*           out = stdout;
     int             rc;
     int             i;
@@ -2589,8 +2591,10 @@ int gen_code(int argc, char** argv) {
         /* As with cf_usage: key order and inherited sensitivity. */
         cf_defset_seal(&ds);
     }
+    /* `path` is not touched until the whole of the output is made: the writers
+       read the schema again, and may fail. */
     if (path != NULL) {
-        out = fopen(path, "wb");
+        out = out_file_stage(0);
         if (out == NULL) {
             fprintf(stderr, "gen: cannot write %s\n", path);
             cf_arena_free(ar);
@@ -2609,9 +2613,13 @@ int gen_code(int argc, char** argv) {
 #endif
     rc = (env_prefix != NULL) ? gen_man(out, &ds, name, env_prefix)
                               : gl->write(out, &ds, schema, name, gl);
-    if (path != NULL && (fclose(out) != 0 || rc != 0)) {
-        (void)remove(path);
-        rc = (rc != 0) ? rc : 2;
+    if (path != NULL) {
+        if (rc != 0) {
+            (void)fclose(out);
+        } else if (out_file_commit(out, path, &err) != 0) {
+            fprintf(stderr, "gen: cannot write %s\n", path);
+            rc = 2;
+        }
     }
     cf_arena_free(ar);
     return rc;
@@ -3004,8 +3012,7 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
                     cf_arena* ar, cf_error* err) {
     size_t need = cf_schema_write(ds, title, CF_TRUE, NULL, 0, err);
     char*  buf;
-    FILE*  out = stdout;
-    int    rc  = 0;
+    int    rc;
 
     if (need == 0) {
         fprintf(stderr, "gen: %s\n", err->message);
@@ -3017,19 +3024,16 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
         fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
-    if (path != NULL) {
-        out = fopen(path, "w");
-        if (out == NULL) {
-            fprintf(stderr, "gen: cannot write %s\n", path);
-            return 2;
+    if (path == NULL) {
+        rc = (fwrite(buf, 1, need, stdout) != need) ? 2 : 0;
+    } else {
+        FILE* stage = out_file_stage(1);
+
+        if (stage != NULL && fwrite(buf, 1, need, stage) != need) {
+            (void)fclose(stage);
+            stage = NULL;
         }
-    }
-    if (fwrite(buf, 1, need, out) != need) {
-        rc = 2;
-    }
-    if (path != NULL && (fclose(out) != 0 || rc != 0)) {
-        (void)remove(path);
-        rc = 2;
+        rc = (stage == NULL || out_file_commit(stage, path, err) != 0) ? 2 : 0;
     }
     if (rc != 0) {
         fprintf(stderr, "gen: cannot write %s\n",
