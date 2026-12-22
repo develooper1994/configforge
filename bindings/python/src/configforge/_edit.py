@@ -70,9 +70,9 @@ class Edit:
         """Check and write the whole change, or raise :class:`Error`,
         writing nothing. Spends the edit."""
         e = n.new_error()
+        why = n.encode(note if note is not None else self._note)  # may raise: the edit stays
         raw, self._e = self._live(), None
-        if not n.lib.cf_edit_commit(raw, n.encode(note if note is not None else self._note),
-                                    ctypes.byref(e)):
+        if not n.lib.cf_edit_commit(raw, why, ctypes.byref(e)):
             raise Error._from(e)
 
     def abort(self) -> None:
