@@ -62,6 +62,7 @@ set(CF_UNIT_TESTS
     test_store
     test_secretsdir
     test_properties
+    test_weaknesses
     test_write
     test_overrides
     test_registry
