@@ -560,8 +560,8 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the maintainer (2026-11-27): "IO-bound work: can it be made faster, with the system's own functions?". Reading is CPU-bound (docs/Performance.md: 80 percent of JSON's and TOML's time in the string scanners), but a replace pays one `fsync` (`lib/platform/src/posix/file.c:103` and `:275`), milliseconds against microseconds of parsing. `fdatasync` skips the metadata a new file's size does not need; macOS's `fsync` leaves data in the drive's cache, so durability there needs `F_FULLFSYNC`.
 * **needs**: nothing
 * **size**: small
-* **version**: 2.7.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (088ff9948c2f605c150f4687f3ed999fe4086bac)
 * **decided**:
   * **Where**: one internal function `cf_platform_sync_fd(int fd)` in `lib/platform/src/posix/file.c` used by both call sites; the choice by preprocessor (`__APPLE__` and `F_FULLFSYNC`; `_POSIX_SYNCHRONIZED_IO > 0` or `__linux__` for `fdatasync`); Windows keeps `FlushFileBuffers`.
   * **Durability is unchanged or stronger**: a replace writes a new temporary file, so its size is synced by `fdatasync`; the directory sync after the rename stays as it is.

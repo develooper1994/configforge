@@ -876,8 +876,8 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: "downloads, traffic and issues counted once a month into Maintaining.md" (`docs/Roadmap.md:746-747`); with the M-29-m channels, the end of "Done when each channel installs a release on a clean machine in CI" (line 904).
 * **needs**: nothing
 * **size**: small
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (186c80b04cbef30c6ce364bdba62637a66356ab5)
 * **decided**:
   * The script uses `gh api` only (the CLI's token), no dependency: `repos/{o}/{r}/releases` (`assets[].download_count`), `repos/{o}/{r}/traffic/views` and `/clones` (needs push access: the workflow's `GITHUB_TOKEN` has `contents: read` and traffic needs `administration`-level; so **traffic is written only when `--traffic` is given and the token allows it; otherwise the section says "traffic: not collected"**), `gh issue list --state all --search "created:>=YYYY-MM-01"`. Output: one table row `| 2026-12 | downloads | views | clones | opened | closed |`.
   * The workflow `counts.yml`: `schedule: cron "17 4 2 * *"`, `workflow_dispatch`; `permissions: { contents: write, pull-requests: write }`; it runs the script, appends the row under the heading "## Counts" of `docs/Maintaining.md` (created by the card), and opens a pull request with `gh pr create` (never pushes to `main`).
