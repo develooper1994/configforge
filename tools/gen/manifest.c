@@ -111,7 +111,7 @@ static size_t mf_write(const gen_manifest* m, const char (*hex)[65], const char*
 
 char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
                         size_t* n) {
-    char (*hex)[65]     = (char (*)[65])malloc((m->ninput + 1) * sizeof *hex);
+    char (*hex)[65]     = (char (*)[65])calloc(m->ninput + 1u, sizeof *hex);
     const char*   epoch = getenv("SOURCE_DATE_EPOCH");
     unsigned char sum[32];
     char          own[65];

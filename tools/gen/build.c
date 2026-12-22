@@ -63,11 +63,11 @@ const build_rank* build_rank_of(const char* s, size_t n) {
     return NULL;
 }
 
-/* "<file>=<rank>": the last '=' splits them, so a file's name may hold one. */
-/* `arg` is one of the program's own, and the path is the part of it before
+/* "<file>=<rank>": the last '=' splits them, so a file's name may hold one.
+   `arg` is one of the program's own, and the path is the part of it before
    the '=', cut there: nothing to copy, and nothing to free. */
 static cf_bool build_take_source(build_args* a, char* arg) {
-    char*             eq = strrchr(arg, '=');
+    const char*       eq = strrchr(arg, '=');
     const build_rank* rank;
 
     if (eq == NULL || eq == arg) {
@@ -82,7 +82,7 @@ static cf_bool build_take_source(build_args* a, char* arg) {
         fputs("gen: too many sources\n", stderr);
         return CF_FALSE;
     }
-    *eq                        = '\0';
+    arg[eq - arg]              = '\0';
     a->source[a->nsource].path = arg;
     a->source[a->nsource].rank = rank;
     a->nsource += 1;

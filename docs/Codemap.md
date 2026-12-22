@@ -3110,31 +3110,30 @@
 `tools/gen/build.c`
 - build_usage 36-46
 - build_rank_of 49-64
-- build_take_source 67-98
-- build_take_runtime 100-118
-- build_take 121-165
-- build_path 167-185
-- build_target_known 188-208
-- build_parse 210-234
-- build_target_sound 236-251
-- build_open 259-276
-- build_has_value 278-290
-- build_check_open 296-331
-- build_check_secrets 335-371
-- build_render 378-411
-- build_make 415-434
-- build_to_stdout 436-438
-- build_manifest 441-463
-- build_put 465-483
-- build_write 488-522
-- build_create 526-564
-- build_run 566-599
-- build_done 601-607
-- gen_build 609-626
+- build_take_source 69-90
+- build_take_runtime 92-110
+- build_take 113-157
+- build_path 159-177
+- build_target_known 180-200
+- build_parse 202-226
+- build_target_sound 228-243
+- build_open 251-268
+- build_has_value 270-282
+- build_check_open 288-323
+- build_check_secrets 327-363
+- build_render 370-403
+- build_make 407-426
+- build_to_stdout 428-430
+- build_manifest 433-455
+- build_put 457-475
+- build_write 480-514
+- build_create 518-556
+- build_run 558-591
+- gen_build 593-605
 `tools/gen/build.h`
 - struct build_rank 19-22
-- struct build_source 28-32
-- struct build_args 34-52
+- struct build_source 28-31
+- struct build_args 33-51
 `tools/gen/buildfile.c`
 - file_key 25-29
 - file_define 31-39
@@ -3303,11 +3302,11 @@
 - gen_hover 366-451
 `tools/gen/manifest.c`
 - mf_hex 13-22
-- mf_file 25-45
-- mf_text 47-54
-- mf_keys 58-75
-- mf_write 79-109
-- gen_manifest_make 111-151
+- mf_file 25-46
+- mf_text 48-55
+- mf_keys 59-76
+- mf_write 80-110
+- gen_manifest_make 112-152
 `tools/gen/shells.c`
 - shell_program_name 15-27
 - shell_next 30-39
@@ -3357,17 +3356,18 @@
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
 `tools/out_file.c`
-- out_target 34-71
-- out_file_same 73-79
-- out_open 84-92
-- out_target 95-116
-- out_file_same 118-138
-- out_target 142-148
-- out_file_same 150-152
-- out_through 157-172
-- out_file_write 174-187
-- out_file_stage 189-227
-- out_file_commit 229-252
+- out_fits 31-39
+- out_target 46-81
+- out_file_same 83-89
+- out_open 94-102
+- out_target 105-124
+- out_file_same 126-146
+- out_target 150-155
+- out_file_same 157-159
+- out_through 164-179
+- out_file_write 181-194
+- out_file_stage 196-234
+- out_file_commit 236-261
 `tools/out_file.h`
 `tools/query/main.c`
 - struct q_guard 33-37
