@@ -50,6 +50,12 @@ CF_NODISCARD CF_API cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* ou
  * only part of the library that a very small target might refuse.
  * ------------------------------------------------------------------ */
 
+/* What a program asks of the numbers a document holds, the bits of
+   cf_doc_sink.numbers (D-241). (2.2) */
+#define CF_NUMBERS_NO_UNDERFLOW 1u /* refuse a real that would read as 0 */
+#define CF_NUMBERS_NONFINITE 2u    /* inf and nan are reals */
+#define CF_NUMBERS_TEXT 4u         /* a number past the range is its text */
+
 #if CF_WITH_REAL
 
 /* Worst case: sign, 17 digits, point, 'e', exponent sign, 3 exponent
@@ -79,6 +85,16 @@ CF_API size_t cf_f64_to_text(double v, char* buf, size_t cap);
 #if CF_INTERNAL_API
 CF_NODISCARD CF_API cf_bool cf_text_to_f64(const char* s, size_t len, double* out,
                                            size_t* end);
+
+/* cf_text_to_f64, and why the number is not what the text says: in *flags
+   (NULL to ask nothing) CF_F64_UNDERFLOW when digits that are not all zero
+   are too small for a double, read as zero or, under 10^-400, refused, and
+   CF_F64_OVERFLOW when the number is refused as past the largest; 0 for
+   any other text. (2.2, D-241) */
+#define CF_F64_UNDERFLOW 1u
+#define CF_F64_OVERFLOW 2u
+CF_NODISCARD CF_API cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out,
+                                                 size_t* end, unsigned* flags);
 #endif /* CF_INTERNAL_API */
 
 /* A double as its IEEE 754 bit pattern, and back, by memcpy. (1.5) */

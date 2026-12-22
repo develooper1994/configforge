@@ -101,6 +101,7 @@ pub struct cf_number_options {
     pub keep_text: cf_bool,
     pub underflow: c_int,
     pub nonfinite: c_int,
+    pub overflow: c_int,
 }
 
 #[repr(C)]

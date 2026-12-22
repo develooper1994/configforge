@@ -318,7 +318,8 @@ class cf_def(Structure):
 
 class cf_number_options(Structure):
     _fields_ = [("size", c_size_t), ("keep_text", c_int),
-                ("underflow", c_int), ("nonfinite", c_int)]
+                ("underflow", c_int), ("nonfinite", c_int),
+                ("overflow", c_int)]
 
 
 # Present from the library that keeps a number's text (K-10a, D-241).

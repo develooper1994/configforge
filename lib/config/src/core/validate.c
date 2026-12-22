@@ -53,13 +53,13 @@ static const char* validate_value(const cf_def* d, const cf_value* v, char* reas
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL) {
-        if (v->u.r < d->rmin || v->u.r > d->rmax) {
+        if (!(v->u.r >= d->rmin && v->u.r <= d->rmax)) { /* and NaN */
             char lo[CF_F64_DIGITS], hi[CF_F64_DIGITS], got[CF_F64_DIGITS];
             *kind = CF_REFUSAL_RANGE;
             if (secret) {
                 return sealed(*kind, reason, rcap);
             }
-            cf_f64_to_text(v->u.r, got, sizeof got);
+            cf_value_to_text(v, got, sizeof got);
             cf_f64_to_text(d->rmin, lo, sizeof lo);
             cf_f64_to_text(d->rmax, hi, sizeof hi);
             cf_fmt(reason, rcap, "%s is outside %s..%s", got, lo, hi);
@@ -296,11 +296,34 @@ cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* ou
     return ok;
 }
 
+/* Whether `v`, read from `text`, is a zero the text does not say, and the
+   program asked to be told (cf_number_options.underflow). */
+static cf_bool underflowed(const cf_keyspace* ks, const cf_text* text,
+                           const cf_value* v) {
+#if CF_WITH_REAL
+    double   d     = 0.0;
+    unsigned flags = 0u;
+
+    if ((ks->numbers & CF_NUMBERS_NO_UNDERFLOW) == 0u || v->type != CF_TYPE_REAL) {
+        return CF_FALSE;
+    }
+    return (cf_text_to_f64_flags(text->p, text->n, &d, NULL, &flags) &&
+            (flags & CF_F64_UNDERFLOW) != 0u)
+               ? CF_TRUE
+               : CF_FALSE;
+#else
+    (void)ks;
+    (void)text;
+    (void)v;
+    return CF_FALSE;
+#endif
+}
+
 /* One candidate against its definition: converted, type-checked and
    validated. NULL when it passes; a template passes until it is one. */
-static const char* apply_candidate(const cf_def* d, cf_candidate* c,
-                                   cf_apply_report* rep, char* reason, size_t rcap,
-                                   cf_refusal* kind) {
+static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
+                                   cf_candidate* c, cf_apply_report* rep, char* reason,
+                                   size_t rcap, cf_refusal* kind) {
     cf_bool textual;
     cf_bool has_unit;
 
@@ -336,6 +359,15 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
             }
             return reason;
         }
+        if (underflowed(ks, &c->value.u.t, &converted)) {
+            *kind = CF_REFUSAL_NUMBER;
+            if ((d->flags & CF_SENSITIVE) != 0) {
+                return sealed(*kind, reason, rcap);
+            }
+            cf_fmt(reason, rcap, "\"%s\" is a real too small for a double",
+                   c->value.u.t.p);
+            return reason;
+        }
         if ((has_unit != CF_FALSE) && (c->written == NULL)) {
             c->written = c->value.u.t.p;
         }
@@ -345,6 +377,14 @@ static const char* apply_candidate(const cf_def* d, cf_candidate* c,
         c->value = converted;
         c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
         ++rep->converted;
+    } else if ((c->flags & CF_CAND_NUMBER_TEXT) != 0 && d->type != CF_TYPE_TEXT) {
+        *kind = CF_REFUSAL_NUMBER;
+        if ((d->flags & CF_SENSITIVE) != 0) {
+            return sealed(*kind, reason, rcap);
+        }
+        cf_fmt(reason, rcap, "%s is a number no %s holds", c->value.u.t.p,
+               cf_type_name(d->type));
+        return reason;
     } else if (c->value.type != d->type) {
         /* A typed source said something different from the declaration.
            Coercing here would undo the only reason to have a typed
@@ -372,9 +412,13 @@ static cf_bool reject(cf_keyspace* ks, const cf_def* d, cf_candidate* c,
     c->reason = (stored != NULL) ? stored : "invalid";
     ++rep->rejected;
     if (d == NULL || d->on_invalid == CF_INVALID_STRICT) {
-        return cf_error_set(err, CF_E_VALIDATE, (d != NULL) ? d->key : NULL,
-                            (c->at != NULL) ? c->at : "", "%s: %s",
-                            (d != NULL) ? d->key : "", c->reason);
+        cf_error_set(err, CF_E_VALIDATE, (d != NULL) ? d->key : NULL,
+                     (c->at != NULL) ? c->at : "", "%s: %s", (d != NULL) ? d->key : "",
+                     c->reason);
+        if (kind == CF_REFUSAL_NUMBER) {
+            cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
+        }
+        return CF_FALSE;
     }
     return CF_TRUE;
 }
@@ -395,7 +439,7 @@ static cf_bool apply_entry(cf_keyspace* ks, const cf_def* d, cf_entry* e,
                                ((d->flags & CF_SENSITIVE) != 0) ? CF_TRUE : CF_FALSE,
                                reason, sizeof reason, &kind);
         if (why == NULL) {
-            why = apply_candidate(d, c, rep, reason, sizeof reason, &kind);
+            why = apply_candidate(ks, d, c, rep, reason, sizeof reason, &kind);
         }
         if (why != NULL && !reject(ks, d, c, why, kind, rep, err)) {
             return CF_FALSE;
@@ -779,7 +823,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
             return CF_TRUE;
         }
-        why = apply_candidate(d, c, x->rep, x->reason, sizeof x->reason, &kind);
+        why = apply_candidate(x->ks, d, c, x->rep, x->reason, sizeof x->reason, &kind);
         if (why == NULL) {
             return CF_TRUE;
         }
@@ -1399,6 +1443,14 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds,
                     continue;
                 }
                 if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v)) {
+                    if (cf_outcome_can_win(c->outcome) &&
+                        underflowed(ks, &c->value.u.t, &v)) {
+                        cf_error_set(err, CF_E_VALIDATE, e->key,
+                                     (c->at != NULL) ? c->at : "",
+                                     "%s: a real too small for a double", e->key);
+                        cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
+                        return CF_FALSE;
+                    }
                     c->value = v;
                     c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
                 }

@@ -190,7 +190,7 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
 #if CF_WITH_REAL
     if (d->has_range && d->type == CF_TYPE_REAL &&
-        (v->u.r < d->rmin || v->u.r > d->rmax)) {
+        !(v->u.r >= d->rmin && v->u.r <= d->rmax)) {
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "default is outside its own range");
     }

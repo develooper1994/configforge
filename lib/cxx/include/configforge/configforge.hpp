@@ -1328,10 +1328,16 @@ class Builder {
     /* How numbers are read: keepText keeps each number's literal for
        Config::number_text (cf_builder_numbers, D-241). */
     Builder& numbers(bool keepText) {
+        cf_number_options o;
+        cf_number_options_init(&o);
+        o.keep_text = keepText ? CF_TRUE : CF_FALSE;
+        return numbers(o);
+    }
+
+    /* The same with every option: underflow, non-finite numbers, and a
+       number past the range as text. */
+    Builder& numbers(const cf_number_options& o) {
         if (b_) {
-            cf_number_options o;
-            cf_number_options_init(&o);
-            o.keep_text = keepText ? CF_TRUE : CF_FALSE;
             (void)cf_builder_numbers(b_, &o); /* a failure is held for create */
         }
         return *this;

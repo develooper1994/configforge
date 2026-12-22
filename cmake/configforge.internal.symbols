@@ -138,6 +138,7 @@ cf_text_ref_widen
 cf_text_seed
 cf_text_skip
 cf_text_to_f64 real
+cf_text_to_f64_flags real
 cf_text_to_i64
 cf_text_to_u64
 cf_text_track_col

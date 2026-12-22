@@ -433,15 +433,23 @@ class Builder:
         n.lib.cf_builder_unknown(self._live(), policy)
         return self
 
-    def numbers(self, *, keep_text: bool = False) -> Builder:
-        """How numbers are read. ``keep_text=True`` keeps each number's
-        literal for ``Config.number_text`` (needs a library with
-        ``cf_builder_numbers``); the default keeps nothing."""
+    def numbers(self, *, keep_text: bool = False, refuse_underflow: bool = False,
+                accept_nonfinite: bool = False, overflow_text: bool = False) -> Builder:
+        """How numbers are read (needs a library with
+        ``cf_builder_numbers``). ``keep_text`` keeps each number's literal
+        for ``Config.number_text``; ``refuse_underflow`` refuses a real that
+        would read as zero though its digits are not; ``accept_nonfinite``
+        reads TOML's ``inf`` and ``nan`` and YAML's ``.inf`` and ``.nan`` as
+        floats; ``overflow_text`` keeps a number past 64 bits or a double as
+        its text, for ``int`` or ``decimal.Decimal``."""
         if not n.HAVE_NUMBER_TEXT:
             raise RuntimeError("numbers needs libconfigforge 2.1 (cf_builder_numbers)")
         o = n.cf_number_options()
         n.lib.cf_number_options_init(ctypes.byref(o))
         o.keep_text = 1 if keep_text else 0
+        o.underflow = 1 if refuse_underflow else 0
+        o.nonfinite = 1 if accept_nonfinite else 0
+        o.overflow = 1 if overflow_text else 0
         n.lib.cf_builder_numbers(self._live(), ctypes.byref(o))
         return self
 

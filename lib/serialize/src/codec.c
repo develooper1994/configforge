@@ -538,6 +538,13 @@ size_t cf_sink_key_limit(const cf_doc_sink* out) {
     return (size_t)CF_KEY_MAX - 1u;
 }
 
+unsigned cfi_sink_numbers(const cf_doc_sink* out) {
+    return (out != NULL &&
+            out->size >= offsetof(cf_doc_sink, numbers) + sizeof out->numbers)
+               ? out->numbers
+               : 0u;
+}
+
 cf_bool cf_sink_number(const cf_doc_sink* out, const char* name, size_t n,
                        const cf_value* v, const char* text, size_t len,
                        const cf_loc* at) {

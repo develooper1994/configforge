@@ -652,8 +652,26 @@ the literal (YAML's plain and `!!int`/`!!float` tagged numbers, and an
 included file's too); every other value (a number from CBOR, MessagePack or TLV, a
 default, a `${}` reference, a unit such as `1h30m`, a renamed key) gives
 the shortest form that reads back exactly. The default keeps nothing and
-costs nothing: `cf_get_number_text` returns NULL. A number outside 64 bits
-or `double` is still refused with `CF_REASON_NUMBER_RANGE`.
+costs nothing: `cf_get_number_text` returns NULL.
+
+Three more members say what becomes of a number the two types do not hold.
+Each default is what the library has always done:
+
+| Member | Default | Asked for |
+| --- | --- | --- |
+| `underflow` | `CF_UNDERFLOW_ZERO`: `1e-400` reads as zero | `CF_UNDERFLOW_REFUSE`: refused, from any format |
+| `nonfinite` | `CF_NONFINITE_REFUSE`: TOML's `inf` and `nan` and YAML's `.inf` and `.nan` are text, which a real refuses | `CF_NONFINITE_ACCEPT`: they are reals; a definition's bounds still hold, and none holds NaN |
+| `overflow` | `CF_OVERFLOW_REFUSE`: an integer past 64 bits or a real past the largest `double` is refused (JSON's long integer is read as a real) | `CF_OVERFLOW_TEXT`: in JSON, TOML and YAML it is a text value, its literal, which `cf_get_number_text` returns too |
+
+What is refused is refused with `CF_REASON_NUMBER_RANGE`. A key defined as an
+int or a real refuses a number past its range whatever `overflow` says; a key
+defined as text, or not at all, takes it. `cf_emit` writes such a number bare
+to JSON, TOML and YAML, without the `+` and the underscores JSON has no place
+for, and an infinity or NaN to TOML and YAML in their spellings. Where a
+format has no form for the value (an infinity in JSON or INI, a 30-digit
+integer in CBOR or MessagePack, TOML's hexadecimal in JSON), it fails with
+`CF_E_CONVERT` and names the key. An image keeps the text and not that it was
+a number.
 
 ```c
 cf_number_options o;
@@ -671,7 +689,10 @@ The bindings have it too: `Builder.numbers(keep_text=True)` and
 `Config.number_text(key)` in Python; `Builder::numbers(true)` and
 `Config::number_text(key)` in Rust; `Builder::numbers(true)` and
 `Config::number_text(key)` in C++ (a `std::optional<std::string_view>`
-under C++17, a `const char*` before it).
+under C++17, a `const char*` before it). The other members are keywords of
+the same call in Python (`refuse_underflow`, `accept_nonfinite`,
+`overflow_text`), `Builder::numbers_with(NumberOptions { .. })` in Rust, and
+`Builder::numbers(const cf_number_options&)` in C++.
 
 ## 7. Errors
 

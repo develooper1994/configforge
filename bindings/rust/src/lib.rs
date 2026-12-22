@@ -468,6 +468,20 @@ impl Def {
     }
 }
 
+/// How numbers are read (`Builder::numbers_with`, D-241); the default is
+/// every member false.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NumberOptions {
+    /// Keep each number's literal for `Config::number_text`.
+    pub keep_text: bool,
+    /// Refuse a real that would read as zero though its digits are not.
+    pub refuse_underflow: bool,
+    /// Read TOML's `inf` and `nan` and YAML's `.inf` and `.nan` as reals.
+    pub accept_nonfinite: bool,
+    /// Keep a number past 64 bits or an `f64` as its text.
+    pub overflow_text: bool,
+}
+
 /// A configuration being assembled. Each call adds a source or a
 /// definition; [`Builder::create`] resolves it all, once, and is where
 /// every error is reported.
@@ -820,9 +834,20 @@ impl Builder {
     /// How numbers are read. With `keep_text`, each number's literal is
     /// kept for `Config::number_text` (D-241); the default keeps nothing.
     pub fn numbers(self, keep_text: bool) -> Builder {
+        self.numbers_with(NumberOptions {
+            keep_text,
+            ..NumberOptions::default()
+        })
+    }
+
+    /// `numbers` with every option.
+    pub fn numbers_with(self, options: NumberOptions) -> Builder {
         let mut o: sys::cf_number_options = unsafe { std::mem::zeroed() };
         unsafe { sys::cf_number_options_init(&mut o) };
-        o.keep_text = keep_text as sys::cf_bool;
+        o.keep_text = options.keep_text as sys::cf_bool;
+        o.underflow = options.refuse_underflow as _;
+        o.nonfinite = options.accept_nonfinite as _;
+        o.overflow = options.overflow_text as _;
         unsafe { sys::cf_builder_numbers(self.b, &o) };
         self
     }
@@ -1654,6 +1679,25 @@ mod number_text_tests {
         let cfg = build(true);
         assert_eq!(cfg.number_text("a"), Some("6.62607015e-34"));
         assert_eq!(cfg.number_text("nope"), None);
+    }
+
+    #[test]
+    fn a_number_past_the_range_is_its_text() {
+        let path = std::env::temp_dir().join(format!(
+            "cf_rust_number_over_{}.json",
+            std::process::id()
+        ));
+        std::fs::write(&path, br#"{"a": 123456789012345678901234567890}"#).unwrap();
+        let cfg = Builder::new()
+            .numbers_with(super::NumberOptions {
+                overflow_text: true,
+                ..Default::default()
+            })
+            .file("n", rank::USER_FILE, path.to_str().unwrap(), 0, None)
+            .create()
+            .unwrap();
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(cfg.number_text("a"), Some("123456789012345678901234567890"));
     }
 
     #[test]

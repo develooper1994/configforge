@@ -466,6 +466,24 @@ int main() {
               "NULL for a missing key and for the defaults");
 #endif
     }
+    {
+        check(spill(path.c_str(), "{\"a\": 123456789012345678901234567890}"),
+              "write a long integer");
+        cf_number_options o;
+        cf_number_options_init(&o);
+        o.overflow     = CF_OVERFLOW_TEXT;
+        cf::Config big = cf::Builder()
+                             .numbers(o)
+                             .file("n", CF_RANK_USER_FILE, path.c_str())
+                             .create();
+        check(big.text("a") == "123456789012345678901234567890",
+              "a number past the range is its text on request");
+#if CF_CPP17
+        check(big.number_text("a") ==
+                  std::string_view("123456789012345678901234567890"),
+              "and its literal");
+#endif
+    }
     std::remove(path.c_str());
 #endif
     test_key_rule();

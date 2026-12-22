@@ -170,6 +170,7 @@ static cf_bool compose_filtered(const cf_compose* spec, const cf_blob* cur,
     top.scalar       = compose_scalar;
     top.end          = compose_end;
     top.number       = compose_number;
+    top.numbers      = cfi_sink_numbers(down);
     top.reserve_text = cfi_doc_sink_has_text(&frame.up) || cfi_doc_sink_has_text(down)
                            ? compose_text
                            : NULL;

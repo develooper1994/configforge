@@ -10,6 +10,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 
 #include <stdarg.h>
 #include <string.h>
@@ -385,9 +386,84 @@ void cf_sink_json_value(cf_sink* out, const cf_value* v) {
     case CF_TYPE_INT:
     case CF_TYPE_REAL:
         len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(out, tmp, len);
+        if (cfi_value_nonfinite(v)) {
+            cf_sink_json_string(out, tmp, len); /* JSON has no number for it */
+        } else {
+            cf_sink_write(out, tmp, len);
+        }
         break;
     }
+}
+
+/* The digits of [p, end) without their underscores, a zero when there are
+   none; p is left at the first byte that is neither. `strip` leaves out the
+   zeros in front. */
+static const char* literal_digits(cf_sink* out, const char* p, const char* end,
+                                  cf_bool strip, cf_bool* any) {
+    cf_bool wrote = CF_FALSE;
+
+    *any = CF_FALSE;
+    while (p < end && (cf_is_digit((unsigned char)*p) || (*any && *p == '_'))) {
+        if (*p != '_') {
+            *any = CF_TRUE;
+            if (!strip || wrote || *p != '0') {
+                if (out != NULL) {
+                    cf_sink_putc(out, *p);
+                }
+                wrote = CF_TRUE;
+            }
+        }
+        ++p;
+    }
+    if (!wrote && out != NULL) {
+        cf_sink_putc(out, '0');
+    }
+    return p;
+}
+
+/* One pass over a literal: checked with no sink, then written. */
+static cf_bool literal_pass(cf_sink* out, const char* p, const char* end) {
+    cf_bool whole = CF_FALSE;
+    cf_bool part  = CF_FALSE;
+
+    if (p < end && (*p == '+' || *p == '-')) {
+        if (*p == '-' && out != NULL) {
+            cf_sink_putc(out, '-');
+        }
+        ++p;
+    }
+    p = literal_digits(out, p, end, CF_TRUE, &whole);
+    if (p < end && *p == '.') {
+        if (out != NULL) {
+            cf_sink_putc(out, '.');
+        }
+        p = literal_digits(out, p + 1, end, CF_FALSE, &part);
+    }
+    if (!whole && !part) {
+        return CF_FALSE;
+    }
+    if (p < end && (*p == 'e' || *p == 'E')) {
+        if (out != NULL) {
+            cf_sink_putc(out, 'e');
+        }
+        ++p;
+        if (p < end && (*p == '+' || *p == '-')) {
+            if (out != NULL) {
+                cf_sink_putc(out, *p);
+            }
+            ++p;
+        }
+        p = literal_digits(out, p, end, CF_FALSE, &part);
+        if (!part) {
+            return CF_FALSE;
+        }
+    }
+    return (p == end) ? CF_TRUE : CF_FALSE;
+}
+
+cf_bool cfi_sink_literal(cf_sink* out, const char* p, size_t n) {
+    return (literal_pass(NULL, p, p + n) && literal_pass(out, p, p + n)) ? CF_TRUE
+                                                                         : CF_FALSE;
 }
 
 /* ------------------------------------------------------------------ *

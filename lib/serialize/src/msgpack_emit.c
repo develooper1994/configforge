@@ -187,7 +187,9 @@ static cf_bool mp_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
                              cf_bool textual, const cf_loc* at) {
     mp_enc* e = (mp_enc*)ctx;
 
-    (void)textual;
+    if (textual == CFI_TEXTUAL_NUMBER) {
+        return CF_FALSE; /* no form here for a number past 64 bits */
+    }
     (void)at;
     if (!mp_enc_member(e)) {
         return CF_FALSE;

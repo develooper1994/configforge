@@ -54,6 +54,7 @@ set(CF_UNIT_TESTS
     test_digestkey
     test_fingerprint
     test_sizing
+    test_number_options
     test_number_text
     test_secretlike
     test_diff

@@ -7,6 +7,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 #include "json_internal.h"
 
 #include <string.h>
@@ -107,11 +108,17 @@ static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     size_t  len;
 
     (void)at;
+    if (cfi_value_nonfinite(v)) {
+        return CF_FALSE; /* JSON has no spelling for it */
+    }
     js_sep(e);
     js_name(e, name, n);
 
     switch (v->type) {
     case CF_TYPE_TEXT:
+        if (textual == CFI_TEXTUAL_NUMBER) {
+            return cfi_sink_literal(e->out, v->u.t.p, v->u.t.n);
+        }
         if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
             js5_native_number(v->u.t.p, v->u.t.n)) {
             cf_sink_write(e->out, v->u.t.p, v->u.t.n);

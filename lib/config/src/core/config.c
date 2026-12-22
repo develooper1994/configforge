@@ -60,6 +60,7 @@ struct cf_builder {
     cf_bool           track_misreads;
     cf_bool           predicted;
     cf_bool           keep_numbers; /* cf_number_options.keep_text (D-241) */
+    unsigned          numbers;      /* its other members, as CF_NUMBERS_* */
 
     /* The first failure, held until create reports it. A definition
        block should read as a block rather than as an error check after
@@ -1563,17 +1564,20 @@ void cf_number_options_init(cf_number_options* o) {
         o->keep_text = CF_FALSE;
         o->underflow = CF_UNDERFLOW_ZERO;
         o->nonfinite = CF_NONFINITE_REFUSE;
+        o->overflow  = CF_OVERFLOW_REFUSE;
     }
 }
 
 cf_bool cf_builder_numbers(cf_builder* b, const cf_number_options* o) {
-    cf_error e = CF_ERROR_INIT;
+    cf_error e        = CF_ERROR_INIT;
+    int      overflow = CF_OVERFLOW_REFUSE;
 
     if (b == NULL || b->failed) {
         return CF_FALSE;
     }
     if (o == NULL) {
         b->keep_numbers = CF_FALSE;
+        b->numbers      = 0u;
         return CF_TRUE;
     }
     if (o->size < offsetof(cf_number_options, nonfinite) + sizeof(int)) {
@@ -1581,7 +1585,28 @@ cf_bool cf_builder_numbers(cf_builder* b, const cf_number_options* o) {
         builder_fail(b, &e);
         return CF_FALSE;
     }
+    if (o->size >= offsetof(cf_number_options, overflow) + sizeof o->overflow) {
+        overflow = o->overflow;
+    }
+    if ((o->underflow != CF_UNDERFLOW_ZERO && o->underflow != CF_UNDERFLOW_REFUSE) ||
+        (o->nonfinite != CF_NONFINITE_REFUSE && o->nonfinite != CF_NONFINITE_ACCEPT) ||
+        (overflow != CF_OVERFLOW_REFUSE && overflow != CF_OVERFLOW_TEXT)) {
+        cf_error_set(&e, CF_E_POLICY, NULL, NULL,
+                     "number options with a value that has no meaning");
+        builder_fail(b, &e);
+        return CF_FALSE;
+    }
     b->keep_numbers = o->keep_text ? CF_TRUE : CF_FALSE;
+    b->numbers      = 0u;
+    if (o->underflow == CF_UNDERFLOW_REFUSE) {
+        b->numbers |= CF_NUMBERS_NO_UNDERFLOW;
+    }
+    if (o->nonfinite == CF_NONFINITE_ACCEPT) {
+        b->numbers |= CF_NUMBERS_NONFINITE;
+    }
+    if (overflow == CF_OVERFLOW_TEXT) {
+        b->numbers |= CF_NUMBERS_TEXT;
+    }
     return CF_TRUE;
 }
 
@@ -2105,7 +2130,7 @@ static cf_bool config_number_texts(cf_config* c) {
             n = cf_i64_to_text(sc->value.u.i, buf, sizeof buf);
         } else {
 #if CF_WITH_REAL
-            n = cf_f64_to_text(sc->value.u.r, buf, sizeof buf);
+            n = cf_value_to_text(&sc->value, buf, sizeof buf);
 #else
             n = 0;
 #endif
@@ -2261,6 +2286,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     config_ks_sizing(&c->keys, &c->defs);
     c->keys.document_depth  = b->document_depth;
     c->keys.document_budget = b->document_budget;
+    c->keys.numbers         = b->numbers;
     if (b->keep_numbers && !cfi_ks_keep_numbers(&c->keys)) {
         cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
         return create_failed(b, err, e, e);
@@ -2678,6 +2704,7 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
        was read through it. */
     b->track_reads    = (base->reads != NULL) ? CF_TRUE : CF_FALSE;
     b->keep_numbers   = (base->keys.number_text != NULL) ? CF_TRUE : CF_FALSE;
+    b->numbers        = base->keys.numbers;
     b->track_misreads = (base->misreads != NULL) ? CF_TRUE : CF_FALSE;
     /* So does the digest key (D-85): a derived configuration's secrets
        are digested as the original's were. */
@@ -3274,11 +3301,13 @@ const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len)
     const cf_candidate* sc;
     const char*         lit;
 
-    if (c == NULL || key == NULL || c->keys.number_text == NULL) {
+    if (c == NULL || key == NULL ||
+        (c->keys.number_text == NULL && (c->keys.numbers & CF_NUMBERS_TEXT) == 0u)) {
         return NULL;
     }
     v = lookup_as(c, key, CF_TYPE_NULL);
-    if (v == NULL || (v->type != CF_TYPE_INT && v->type != CF_TYPE_REAL)) {
+    if (v == NULL || (v->type != CF_TYPE_INT && v->type != CF_TYPE_REAL &&
+                      v->type != CF_TYPE_TEXT)) {
         return NULL;
     }
     {
@@ -3288,7 +3317,12 @@ const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len)
     if (sc == NULL || &sc->value != v) {
         return NULL; /* a value that is not the selected candidate's */
     }
-    lit = cfi_ks_number_text(&c->keys, sc, NULL);
+    if (v->type == CF_TYPE_TEXT) {
+        /* A number past the range is its literal; other text is none. */
+        lit = ((sc->flags & CF_CAND_NUMBER_TEXT) != 0u) ? v->u.t.p : NULL;
+    } else {
+        lit = cfi_ks_number_text(&c->keys, sc, NULL);
+    }
     if (lit != NULL && len != NULL) {
         *len = strlen(lit);
     }

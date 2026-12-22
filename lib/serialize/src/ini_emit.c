@@ -8,6 +8,7 @@
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 #include "ini_internal.h"
 
 #include <string.h>
@@ -182,6 +183,9 @@ static cf_bool ini_enc_scalar(void* ctx, const char* name, size_t n, const cf_va
 
     (void)textual;
     (void)at;
+    if (cfi_value_nonfinite(v)) {
+        return CF_FALSE; /* INI has no spelling for it */
+    }
     if (v->type == CF_TYPE_TEXT) {
 #if CF_LIBC_MEMCHR_AVAILABLE
         form = v->u.t.n >= 64 ? ini_text_form_long(v->u.t.p, v->u.t.n)

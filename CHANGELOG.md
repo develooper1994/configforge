@@ -74,6 +74,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - The Guide shows one snapshot per request, SIGHUP reload, a snapshot built before a single-threaded fork, and a private image handoff to an exec'd child, with C examples and a fork regression test (Y-7).
 - `conformance.py` compares the `.properties` reader with Java's `Properties.load(Reader)` (`scripts/check/PropsDump.java`): 60 of 61 documents read the same, 3 more differ by design, kept by a floor (`properties-java`; K-1a, D-134).
 - `cf_number_options`, `cf_builder_numbers` and `cf_get_number_text`: a number's literal kept on request, with `number_text` in the Python, Rust and C++ bindings (K-10a, D-241).
+- `cf_number_options.underflow` and `nonfinite`: a real too small for a `double` refused, and TOML's and YAML's infinities and NaN read as reals and written back, both on request (K-10b, D-241).
+- `cf_number_options.overflow` and `CF_OVERFLOW_TEXT`: a number past 64 bits or a `double` kept as its text and written back bare, on request (K-10c-m, D-241).
 - `cf_format_at(i)` (experimental in 2.1): the formats of the table in order; `codec pairs` reads it and `test_detect` holds `detect.c`'s order tables to it (K-7a, D-139).
 - `docs/Layout.md`: the helpers the readers write again, with `gate.helpers` (X-18, D-150).
 - `gate.decisions`; the card brief and `gate.limits` find a decision in `docs/decisions/` (G-1a, D-159).

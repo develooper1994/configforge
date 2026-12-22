@@ -700,6 +700,21 @@ class NumberText(unittest.TestCase):
     def test_nothing_is_kept_by_default(self):
         self.assertIsNone(self._build(False).number_text("a"))
 
+    def test_a_number_past_the_range_is_its_text(self):
+        with open(self.path, "w") as f:
+            f.write('{"a": 123456789012345678901234567890}')
+        cfg = (cf.Builder().numbers(overflow_text=True)
+               .file("n", rank.USER_FILE, self.path).create())
+        self.assertEqual(int(cfg.number_text("a")), 123456789012345678901234567890)
+
+    def test_an_underflow_is_refused_on_request(self):
+        with open(self.path, "w") as f:
+            f.write('{"a": 1e-400}')
+        b = (cf.Builder().numbers(refuse_underflow=True)
+             .file("n", rank.USER_FILE, self.path))
+        with self.assertRaises(cf.Error):
+            b.create()
+
 
 @unittest.skipUnless(native.HAVE_ENCODING, "library with another encoding by name")
 class Encoding(unittest.TestCase):

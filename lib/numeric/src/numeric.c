@@ -826,6 +826,11 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg,
 #define NUMERIC_EXP10_CLAMP 1000000000
 
 cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
+    return cf_text_to_f64_flags(s, len, out, end, NULL);
+}
+
+cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end,
+                             unsigned* flags) {
     cf_big digits;
     cf_u64 fast = 0;
     size_t i = 0, signs = 0;
@@ -834,6 +839,9 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
     int    mag     = 0;
     long   exppart = 0;
 
+    if (flags != NULL) {
+        *flags = 0u;
+    }
     if (s == NULL || out == NULL || len == 0) {
         return CF_FALSE;
     }
@@ -969,6 +977,9 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
        (the bound this function has always had); further down the text
        is refused as no number anyone meant. */
     mag = exp10 + ((ndig < CF_PARSE_DIGITS) ? ndig : CF_PARSE_DIGITS);
+    if (flags != NULL) {
+        *flags = (mag > 309) ? CF_F64_OVERFLOW : ((mag < -323) ? CF_F64_UNDERFLOW : 0u);
+    }
     if (mag > 309 || mag < -400) {
         return CF_FALSE;
     }
@@ -989,7 +1000,13 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
         whole.mag = mag;
         r         = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {
+            if (flags != NULL) {
+                *flags = CF_F64_OVERFLOW;
+            }
             return CF_FALSE;
+        }
+        if (flags != NULL && !(r > 0.0) && !(r < 0.0)) {
+            *flags = CF_F64_UNDERFLOW;
         }
         *out = r;
     }

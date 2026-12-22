@@ -7,6 +7,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 
+#include <float.h>
 #include <string.h>
 
 const char* cf_type_name(cf_type t) {
@@ -182,6 +183,19 @@ size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap) {
 
     case CF_TYPE_REAL:
 #if CF_WITH_REAL
+        /* Not finite (cf_number_options.nonfinite): TOML's spelling. */
+        if (!(v->u.r <= DBL_MAX && v->u.r >= -DBL_MAX)) {
+            const char* odd =
+                (v->u.r > 0.0) ? "inf" : ((v->u.r < 0.0) ? "-inf" : "nan");
+            size_t n = strlen(odd);
+
+            if (n + 1u > cap) {
+                buf[0] = '\0';
+                return 0;
+            }
+            memcpy(buf, odd, n + 1u);
+            return n;
+        }
         return cf_f64_to_text(v->u.r, buf, cap);
 #else
         buf[0] = '\0';
@@ -227,7 +241,11 @@ int cf_value_cmp(const cf_value* a, const cf_value* b) {
         if (a->u.r == b->u.r) {
             return 0;
         }
-        return (a->u.r < b->u.r) ? -1 : 1;
+        if (a->u.r < b->u.r || a->u.r > b->u.r) {
+            return (a->u.r < b->u.r) ? -1 : 1;
+        }
+        /* A NaN: the same as another, and after every number. */
+        return (a->u.r == a->u.r) ? -1 : ((b->u.r == b->u.r) ? 1 : 0);
 #else
         return 0;
 #endif

@@ -189,7 +189,9 @@ static cf_bool cbor_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
                                cf_bool textual, const cf_loc* at) {
     cbor_enc* e = (cbor_enc*)ctx;
 
-    (void)textual;
+    if (textual == CFI_TEXTUAL_NUMBER) {
+        return CF_FALSE; /* no form here for a number past 64 bits */
+    }
     (void)at;
     if (name != NULL) {
         /* A key holds no $, so there is nothing in it to double. */

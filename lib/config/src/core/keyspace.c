@@ -74,7 +74,8 @@ static const struct {
                     {"too-short", "too short"},
                     {"too-long", "too long"},
                     {"reference", "a malformed reference"},
-                    {"no-value", "a reference names a key with no value"}};
+                    {"no-value", "a reference names a key with no value"},
+                    {"number-range", "a number its type cannot hold"}};
 
 const char* cf_refusal_name(cf_refusal k) {
     return ((unsigned)k < sizeof refusal_rows / sizeof refusal_rows[0])
@@ -465,6 +466,11 @@ cf_bool cfi_ks_keep_numbers(cf_keyspace* ks) {
 cf_bool cfi_ks_add_number(cf_keyspace* ks, const char* key, size_t keylen, int source,
                           const cf_value* value, const char* text, size_t len,
                           const char* at) {
+    if (value->type == CF_TYPE_TEXT) {
+        /* Past the range: the value is the literal, and no reference. */
+        return cf_ks_push(ks, key, keylen, source, value, at, CF_OUT_PENDING, NULL,
+                          CF_CAND_NUMBER_TEXT);
+    }
     if (!cf_ks_add_authored(ks, key, keylen, source, value, at)) {
         return CF_FALSE;
     }
@@ -625,7 +631,7 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
     }
     if (!cf_ks_push(ks, key, keylen, c->source, &c->value, c->at, CF_OUT_PENDING, NULL,
                     c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
-                                CF_CAND_PINNED | CF_CAND_EXPR))) {
+                                CF_CAND_PINNED | CF_CAND_EXPR | CF_CAND_NUMBER_TEXT))) {
         return CF_FALSE;
     }
     ks->cands[ks->ncand - 1].cand.written = written;

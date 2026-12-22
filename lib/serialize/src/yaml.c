@@ -56,6 +56,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -145,7 +146,8 @@ typedef struct yaml_scan {
     int                depth; /* -1 before the top-level mapping */
     char*              key;   /* key_inl, or a block the sink lent (D-176) */
     size_t             kcap;
-    size_t             klimit; /* the longest a key may be (cf_sink_key_limit) */
+    size_t             klimit;  /* the longest a key may be (cf_sink_key_limit) */
+    unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     char               key_inl[CF_KEY_MAX];
     size_t             klen;
     int                documents;
@@ -469,10 +471,59 @@ static cf_bool yaml_is_null(const char* p, size_t n) {
                : CF_FALSE;
 }
 
+/* .inf or .nan, signed or not, in the forms YAML 1.2 lists: 0 for neither,
+   1 for an infinity, 2 for NaN, which has no sign. */
+static int yaml_nonfinite(const char* p, size_t n) {
+    static const char* const odd[] = {".inf", ".Inf", ".INF", ".nan", ".NaN", ".NAN"};
+    size_t                   k     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    int                      i;
+
+    if (n - k != 4u) {
+        return 0;
+    }
+    for (i = 0; i < 6; ++i) {
+        if (memcmp(p + k, odd[i], 4) == 0 && (k == 0 || i < 3)) {
+            return (i < 3) ? 1 : 2;
+        }
+    }
+    return 0;
+}
+
+/* Whether a plain scalar is a number past the range: digits the core
+   schema reads as an integer that 64 bits do not hold, or a real past the
+   largest double. */
+static cf_bool yaml_past_range(const char* p, size_t n) {
+    size_t i     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    size_t first = i;
+    cf_i64 v     = 0;
+
+    if (i < n && p[i] == '0' && i + 1 < n && cf_is_digit((unsigned char)p[i + 1])) {
+        return CF_FALSE; /* 007: text, as a number that fits is */
+    }
+    while (i < n && cf_is_digit((unsigned char)p[i])) {
+        ++i;
+    }
+    if (i == n) {
+        return (i > first && !cf_text_to_i64(p, n, &v, NULL)) ? CF_TRUE : CF_FALSE;
+    }
+#if CF_WITH_REAL
+    {
+        double   d     = 0.0;
+        unsigned flags = 0u;
+        return (!cf_text_to_f64_flags(p, n, &d, NULL, &flags) &&
+                (flags & CF_F64_OVERFLOW) != 0u)
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
+#else
+    return CF_FALSE;
+#endif
+}
+
 /* A scalar tagged with a core type is that type, as YAML 1.2's core
    schema spells it; a value that is not one is refused, by name. */
-static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
-                           cf_bool* plain) {
+static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool* plain,
+                           cf_bool* number) {
     const char* t = e->tag + sizeof YAML_CORE - 1;
     *plain        = CF_FALSE;
     if (strcmp(t, "str") == 0) {
@@ -505,29 +556,41 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
             return CF_TRUE;
         }
     }
+    if ((s->numbers & CF_NUMBERS_TEXT) != 0u &&
+        (strcmp(t, "int") == 0 || strcmp(t, "float") == 0) &&
+        yaml_past_range(e->text, e->n) &&
+        (t[0] == 'f' || memchr(e->text, '.', e->n) == NULL)) {
+        cf_value_text(v, e->text, e->n);
+        *number = CF_TRUE;
+        return CF_TRUE;
+    }
     if (strcmp(t, "float") == 0) {
 #if CF_WITH_REAL
-        double d;
-        if (cf_text_to_f64(e->text, e->n, &d, NULL)) {
+        double   d;
+        unsigned flags = 0u;
+        cf_bool  ok    = cf_text_to_f64_flags(e->text, e->n, &d, NULL, &flags);
+        int      odd;
+        if ((flags & CF_F64_UNDERFLOW) != 0u &&
+            (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
+            return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_NUMBER_RANGE,
+                                 CFI_UNDERFLOW_TEXT);
+        }
+        if (ok) {
             cf_value_real(v, d);
+            return CF_TRUE;
+        }
+        odd = yaml_nonfinite(e->text, e->n);
+        if (odd != 0 && (s->numbers & CF_NUMBERS_NONFINITE) != 0u) {
+            cf_value_real(v, cfi_f64_nonfinite(odd == 2, e->text[0] == '-'));
             return CF_TRUE;
         }
 #endif
         /* .inf and .nan: the library keeps reals finite, so the text, for
            a definition to refuse or keep (as TOML's inf is, D-62). */
-        {
-            static const char* const odd[] = {".inf", ".Inf", ".INF",
-                                              ".nan", ".NaN", ".NAN"};
-            size_t k = (e->n > 0 && (e->text[0] == '+' || e->text[0] == '-')) ? 1u : 0u;
-            int    i;
-            for (i = 0; i < 6; ++i) {
-                if (e->n - k == 4 && memcmp(e->text + k, odd[i], 4) == 0 &&
-                    (k == 0 || i < 3)) {
-                    cf_value_text(v, e->text, e->n);
-                    *plain = CF_TRUE;
-                    return CF_TRUE;
-                }
-            }
+        if (yaml_nonfinite(e->text, e->n) != 0) {
+            cf_value_text(v, e->text, e->n);
+            *plain = CF_TRUE;
+            return CF_TRUE;
         }
     }
     {
@@ -538,7 +601,8 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v,
 }
 
 static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
-    cf_bool     plain = e->plain;
+    cf_bool     plain  = e->plain;
+    cf_bool     number = CF_FALSE;
     yaml_level* l;
     const char* name;
     size_t      nlen;
@@ -588,12 +652,25 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
         return CF_FALSE;
     }
     if (e->tag != NULL && strcmp(e->tag, "!") != 0) {
-        if (!yaml_tagged(s, e, &v, &plain)) {
+        if (!yaml_tagged(s, e, &v, &plain, &number)) {
             return CF_FALSE;
         }
+        number = (number || v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL) ? CF_TRUE
+                                                                             : CF_FALSE;
     } else if (plain && e->tag == NULL && yaml_is_null(e->text, e->n)) {
         cf_value_null(&v);
         plain = CF_FALSE;
+#if CF_WITH_REAL
+    } else if (plain && e->tag == NULL && (s->numbers & CF_NUMBERS_NONFINITE) != 0u &&
+               yaml_nonfinite(e->text, e->n) != 0) {
+        cf_value_real(&v, cfi_f64_nonfinite(yaml_nonfinite(e->text, e->n) == 2,
+                                            e->text[0] == '-'));
+        number = CF_TRUE;
+#endif
+    } else if (plain && e->tag == NULL && (s->numbers & CF_NUMBERS_TEXT) != 0u &&
+               yaml_past_range(e->text, e->n)) {
+        cf_value_text(&v, e->text, e->n);
+        number = CF_TRUE;
     } else {
         /* "!" is the non-specific tag of a quoted scalar: text, typed. */
         cf_value_text(&v, e->text, e->n);
@@ -604,8 +681,9 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
     at.file = s->file;
     at.line = e->line;
     at.col  = e->col;
-    if (!plain && e->tag != NULL && (v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL)) {
-        /* A tagged number: its literal goes with the value (D-241). */
+    if (number) {
+        /* A tagged number, or a plain one the program asked for (D-241):
+           its literal goes with the value. */
         if (!cf_sink_number(s->out, name, nlen, &v, e->text, e->n, &at)) {
             return yaml_fail_off(s, e->line, e->col, e->off, CF_REASON_KEY,
                                  "not a valid key");
@@ -774,14 +852,15 @@ static cf_bool yaml_stream_end(yaml_scan* s, unsigned line, unsigned col) {
 static void yaml_scan_init(yaml_scan* s, const cf_blob* in, const cf_doc_sink* out,
                            cf_error* err) {
     memset(s, 0, sizeof *s);
-    s->seed   = (cf_u32)cf_text_seed(s);
-    s->file   = (in->name != NULL) ? in->name : "<yaml>";
-    s->out    = out;
-    s->err    = err;
-    s->depth  = -1;
-    s->key    = s->key_inl;
-    s->kcap   = sizeof s->key_inl;
-    s->klimit = cf_sink_key_limit(out);
+    s->seed    = (cf_u32)cf_text_seed(s);
+    s->file    = (in->name != NULL) ? in->name : "<yaml>";
+    s->out     = out;
+    s->err     = err;
+    s->depth   = -1;
+    s->key     = s->key_inl;
+    s->kcap    = sizeof s->key_inl;
+    s->klimit  = cf_sink_key_limit(out);
+    s->numbers = cfi_sink_numbers(out);
     /* Saturated rather than wrapped, for a document near SIZE_MAX. */
     s->max_bytes =
         (in->n > ((size_t)-1 - YAML_ALIAS_BYTES_FLOOR) / YAML_ALIAS_BYTES_FACTOR)

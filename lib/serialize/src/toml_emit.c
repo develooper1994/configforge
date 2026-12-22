@@ -8,6 +8,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 #include "toml_internal.h"
 
 #include <string.h>
@@ -159,7 +160,11 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     toml_enc_lead(e, name, n);
     switch (v->type) {
     case CF_TYPE_TEXT:
-        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
+        if (textual == CFI_TEXTUAL_NUMBER) {
+            if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
+                return CF_FALSE;
+            }
+        } else if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
             /* Only raw date/time and non-finite numeric tokens come
                from the TOML reader as textual. Keep their native
                type; reject framing bytes before writing raw text. */
@@ -185,8 +190,8 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
         /* A real must look like one, or it reads back as an integer. */
         k = cf_value_to_text(v, tmp, sizeof tmp - 2);
         cf_sink_write(e->out, tmp, k);
-        if (memchr(tmp, '.', k) == NULL && memchr(tmp, 'e', k) == NULL &&
-            memchr(tmp, 'E', k) == NULL) {
+        if (!cfi_value_nonfinite(v) && memchr(tmp, '.', k) == NULL &&
+            memchr(tmp, 'e', k) == NULL && memchr(tmp, 'E', k) == NULL) {
             cf_sink_puts(e->out, ".0");
         }
         break;

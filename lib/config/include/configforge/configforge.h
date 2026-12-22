@@ -771,7 +771,17 @@ CF_NODISCARD CF_API cf_bool cf_config_sizing(const cf_config* c, cf_sizing_optio
    the options existed: no text kept, a real below the smallest
    subnormal read as zero, infinity and NaN refused. */
 #define CF_UNDERFLOW_ZERO 0   /* a real too small for a double reads as 0 */
+#define CF_UNDERFLOW_REFUSE 1 /* it is refused, CF_REASON_NUMBER_RANGE */
 #define CF_NONFINITE_REFUSE 0 /* inf and nan are refused */
+#define CF_NONFINITE_ACCEPT                                                            \
+    1                        /* TOML's inf and nan, YAML's .inf and .nan are           \
+                                reals; no bound of a definition holds NaN */
+#define CF_OVERFLOW_REFUSE 0 /* a number past 64 bits or a double is refused */
+#define CF_OVERFLOW_TEXT                                                               \
+    1 /* in JSON, TOML and YAML it is text, its literal,                               \
+         which cf_get_number_text gives and cf_emit                                    \
+         writes bare; a definition of an int or a real                                 \
+         still refuses it */
 
 typedef struct cf_number_options {
     size_t  size;      /* sizeof(cf_number_options): set by cf_number_options_init */
@@ -779,6 +789,7 @@ typedef struct cf_number_options {
                           default CF_FALSE */
     int underflow;     /* default CF_UNDERFLOW_ZERO */
     int nonfinite;     /* default CF_NONFINITE_REFUSE */
+    int overflow;      /* default CF_OVERFLOW_REFUSE; read when `size` reaches it */
 } cf_number_options;
 
 /* Guarantee: nothrow. */
@@ -786,9 +797,9 @@ CF_API void cf_number_options_init(cf_number_options* o);
 
 /* Sets how what this builder creates reads numbers; the last call wins.
    NULL options are the defaults. CF_FALSE, with the error held for
-   cf_builder_create, for a NULL builder or options too small to hold
-   `nonfinite` (CF_E_POLICY). A derived configuration keeps its
-   original's keep_text.
+   cf_builder_create, for a NULL builder, options too small to hold
+   `nonfinite` or a value no macro above names (CF_E_POLICY). A derived
+   configuration keeps its original's options.
    Guarantee: basic. the builder stays valid and holds its first failure; the
    options are as they were when they are refused. */
 CF_NODISCARD CF_API cf_bool cf_builder_numbers(cf_builder*              b,

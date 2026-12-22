@@ -494,6 +494,7 @@ cf_bool cf_flatten_init(cf_flatten* f, cf_keyspace* ks, int rank) {
     f->sink.reserve_work = fl_reserve_work;
     f->sink.key_limit    = ks->key_limit;
     f->sink.number       = fl_number;
+    f->sink.numbers      = ks->numbers;
     return CF_TRUE;
 }
 
@@ -1303,6 +1304,9 @@ static cf_bool emit_is_array(const cf_keyspace* ks, size_t lo, size_t hi, size_t
 }
 
 static cf_bool emit_textual(const emit_ctx* f, const cf_candidate* c) {
+    if ((c->flags & CF_CAND_NUMBER_TEXT) != 0) {
+        return CFI_TEXTUAL_NUMBER;
+    }
     return (f != NULL && f->writeback && (c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE
                                                                             : CF_FALSE;
 }
@@ -1358,6 +1362,28 @@ static cf_bool fl_key_fail(const cf_keyspace* ks, cf_error* err, cf_code code,
     return cf_error_set_long(err, code, key, NULL,
                              (ks->key_limit == (size_t)-1) ? 0u : ks->key_limit, fmt,
                              arg);
+}
+
+/* A value the writer did not take: by name when it is a number the format
+   has no form for (D-241). */
+static cf_bool emit_refused(const cf_keyspace* ks, cf_error* err, const cf_entry* e) {
+    const cf_candidate* c = e->selected;
+
+    if ((c->flags & CF_CAND_NUMBER_TEXT) != 0) {
+        return fl_key_fail(ks, err, CF_E_CONVERT, e->key,
+                           "'%s' is a number beyond 64 bits or a double, which this "
+                           "format cannot write",
+                           e->key);
+    }
+#if CF_WITH_REAL
+    if (c->value.type == CF_TYPE_REAL &&
+        ((cf_f64_bits(c->value.u.r) >> 52) & 0x7FFu) == 0x7FFu) {
+        return fl_key_fail(ks, err, CF_E_CONVERT, e->key,
+                           "'%s' is an infinity or NaN, which this format cannot write",
+                           e->key);
+    }
+#endif
+    return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
 }
 
 static cf_bool too_deep(cf_error* err) {
@@ -1437,7 +1463,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
         }
         if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value,
                          emit_textual(f, e->selected), NULL)) {
-            return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
+            return emit_refused(ks, err, e);
         }
     }
 
@@ -1532,8 +1558,7 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                 if (e->selected != NULL &&
                     !out->scalar(out->ctx, NULL, 0, &e->selected->value,
                                  emit_textual(f, e->selected), NULL)) {
-                    return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
-                                        "sink refused '%s'", e->key);
+                    return emit_refused(ks, err, e);
                 }
                 ++i;
                 continue;

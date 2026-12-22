@@ -8,6 +8,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 #include "yaml_internal.h"
 
 #include <string.h>
@@ -217,10 +218,19 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
             cf_sink_puts(e->out, v->type == CF_TYPE_INT ? "!!int " : "!!float ");
         }
         len = cf_value_to_text(v, tmp, sizeof tmp);
+        if (cfi_value_nonfinite(v)) { /* .inf, -.inf, .nan */
+            cf_sink_puts(e->out, (tmp[0] == '-') ? "-." : ".");
+            cf_sink_puts(e->out, (tmp[0] == '-') ? tmp + 1 : tmp);
+            break;
+        }
         cf_sink_write(e->out, tmp, len);
         break;
     case CF_TYPE_TEXT:
-        if (writeback && textual) {
+        if (textual == CFI_TEXTUAL_NUMBER) {
+            if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
+                return CF_FALSE;
+            }
+        } else if (writeback && textual) {
             if (yaml_compact(e) || !yaml_write_plain(e->out, v->u.t.p, v->u.t.n)) {
                 return CF_FALSE;
             }

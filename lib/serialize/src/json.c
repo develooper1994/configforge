@@ -34,6 +34,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -55,7 +56,8 @@ typedef struct js_scan {
     char               scratch[CF_KEY_MAX];
     char*              kbuf; /* the member name: scratch, or a block the sink lent */
     size_t             kcap;
-    size_t             klimit; /* the longest a name may be (cf_sink_key_limit) */
+    size_t             klimit;  /* the longest a name may be (cf_sink_key_limit) */
+    unsigned           numbers; /* CF_NUMBERS_* the sink asked for */
     int                depth;
     cf_bool            json5;
     char*              wbase; /* in situ: the caller's writable `begin`, else NULL */
@@ -331,12 +333,27 @@ static cf_bool js_number_value(js_scan* s, const char* start, cf_bool is_real,
             cf_value_int(v, i);
             return CF_TRUE;
         }
-        /* Too large for an integer: falls through to the real path. */
+        /* Too large for an integer: its text when the program asked for
+           that (D-241), else it falls through to the real path. */
+        if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
+            cf_value_text(v, start, len);
+            return CF_TRUE;
+        }
     }
 #if CF_WITH_REAL
     {
-        double d;
-        if (!cf_text_to_f64(start, len, &d, NULL)) {
+        double   d;
+        unsigned flags = 0u;
+        cf_bool  ok    = cf_text_to_f64_flags(start, len, &d, NULL, &flags);
+        if ((flags & CF_F64_UNDERFLOW) != 0u &&
+            (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
+            return js_fail(s, start, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);
+        }
+        if ((flags & CF_F64_OVERFLOW) != 0u && (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+            cf_value_text(v, start, len);
+            return CF_TRUE;
+        }
+        if (!ok) {
             return js_fail(s, start, CF_REASON_NUMBER_RANGE,
                            "the number is out of a real's range");
         }
@@ -430,6 +447,10 @@ static cf_bool js5_hex(js_scan* s, const char* start, cf_bool neg, cf_value* v) 
     }
     if (!over && neg && mag == (cf_u64)CF_I64_MAX + 1u) {
         cf_value_int(v, CF_I64_MIN);
+        return CF_TRUE;
+    }
+    if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
+        cf_value_text(v, start, (size_t)(s->p - start));
         return CF_TRUE;
     }
 #if CF_WITH_REAL
@@ -833,8 +854,9 @@ static cf_bool js_value(js_scan* s, const char* name, size_t nlen) {
                            (size_t)(s->p - start));
     }
 #endif
-    if (!textual && (v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL)) {
-        /* The literal goes with the value (D-241). */
+    if (!textual &&
+        (v.type == CF_TYPE_INT || v.type == CF_TYPE_REAL || v.type == CF_TYPE_TEXT)) {
+        /* The literal goes with the value, or is it (D-241). */
         return cf_sink_number(s->out, name, nlen, &v, start, (size_t)(s->p - start),
                               &at)
                    ? CF_TRUE
@@ -862,14 +884,15 @@ static cf_bool js_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     s.end   = in->p + in->n;
     s.file  = (in->name != NULL) ? in->name : json5 ? "<json5>" : "<json>";
     cf_text_track_init(&s.tr, s.p);
-    s.out    = out;
-    s.err    = err;
-    s.depth  = 0;
-    s.json5  = json5;
-    s.wbase  = wbase;
-    s.kbuf   = s.scratch;
-    s.kcap   = sizeof s.scratch;
-    s.klimit = cf_sink_key_limit(out);
+    s.out     = out;
+    s.err     = err;
+    s.depth   = 0;
+    s.json5   = json5;
+    s.wbase   = wbase;
+    s.kbuf    = s.scratch;
+    s.kcap    = sizeof s.scratch;
+    s.klimit  = cf_sink_key_limit(out);
+    s.numbers = cfi_sink_numbers(out);
 
     if (!js_space(&s)) {
         return CF_FALSE;

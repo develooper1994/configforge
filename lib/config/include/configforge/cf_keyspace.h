@@ -132,6 +132,10 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
    references in it are replaced. */
 #define CF_CAND_EXPR 1024u
 
+/* A number past 64 bits or a double, kept as text by
+   CF_OVERFLOW_TEXT: the value is its literal. */
+#define CF_CAND_NUMBER_TEXT 2048u
+
 #if CF_INTERNAL_API
 /* Writeback-only provenance on a synthesized array count. */
 #define CFI_CAND_ARRAY_COUNT 2048u
@@ -172,7 +176,8 @@ typedef enum cf_refusal {
     CF_REFUSAL_TOO_SHORT, /* text under its declared minimum length   */
     CF_REFUSAL_TOO_LONG,  /* text over its declared maximum length    */
     CF_REFUSAL_REFERENCE, /* a ${...} that is not a well-formed key   */
-    CF_REFUSAL_NO_VALUE   /* a reference to a key that has no value   */
+    CF_REFUSAL_NO_VALUE,  /* a reference to a key that has no value   */
+    CF_REFUSAL_NUMBER     /* a number the declared type cannot hold   */
 } cf_refusal;
 
 /* The kind's short name ("range"), as the report writes it, and the fixed
@@ -260,6 +265,11 @@ typedef struct cf_keyspace {
        there is room for candidates (D-241): NULL, and no byte spent,
        unless the builder kept the texts (cfi_ks_keep_numbers). */
     struct cf_number_lit* number_text;
+
+    /* CF_NUMBERS_* of cf_serialize.h, from the builder's options: what the
+       flattener's sink asks of a reader, and what a text converted here is
+       held to (D-241). */
+    unsigned numbers;
 } cf_keyspace;
 
 /* Internal append plan: source-local bounds and final offsets.

@@ -49,6 +49,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_value.h"
+#include "number_internal.h"
 
 #include <string.h>
 #include <stddef.h>
@@ -141,6 +142,7 @@ typedef struct toml_scan {
     size_t               ccap;
     cf_bool              closed_set; /* and whether there was one */
     size_t               klimit;     /* the longest a key may be (cf_sink_key_limit) */
+    unsigned             numbers;    /* CF_NUMBERS_* the sink asked for */
     char                 names_buf[CF_KEY_MAX];
     char                 closed_buf[CF_KEY_MAX];
 
@@ -258,9 +260,10 @@ static cf_bool toml_emit_scalar(toml_scan* s, const char* name, size_t n,
     cf_bool ok;
 
     (void)toml_position(s, at, NULL, CF_TRUE);
-    if (textual == CF_FALSE && (v->type == CF_TYPE_INT || v->type == CF_TYPE_REAL)) {
+    if (textual == CF_FALSE && (v->type == CF_TYPE_INT || v->type == CF_TYPE_REAL ||
+                                (v->type == CF_TYPE_TEXT && v->u.t.p == at))) {
         /* The literal, from `at` to where the reader stands, goes with the
-           value (D-241). */
+           value, or is it (D-241): a string's text is past its quote. */
         ok = cf_sink_number(s->out, name, n, v, at, (size_t)(s->p - at), loc);
     } else {
         ok = s->out->scalar(s->out->ctx, name, n, v, textual, loc);
@@ -1228,6 +1231,10 @@ static cf_bool toml_radix_int(toml_scan* s, const char* start, cf_value* v, int 
                (cf_is_alpha((unsigned char)*s->p) || (*s->p == '_') || (*s->p == '.') ||
                 cf_is_digit((unsigned char)*s->p))) {
         ok = toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
+    } else if ((overflow == CF_TRUE || acc > (cf_u64)CF_I64_MAX) &&
+               (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+        cf_value_text(v, start, (size_t)(s->p - start));
+        ok = CF_TRUE;
     } else if (overflow == CF_TRUE) {
         ok = toml_fail(s, start, CF_REASON_NUMBER_RANGE,
                        "the integer does not fit in 64 bits");
@@ -1269,6 +1276,12 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
             (cf_is_alnum((unsigned char)*s->p) || *s->p == '_' || *s->p == '.')) {
             return toml_fail(s, start, CF_REASON_NUMBER, "malformed number");
         }
+#if CF_WITH_REAL
+        if ((s->numbers & CF_NUMBERS_NONFINITE) != 0u) {
+            cf_value_real(v, cfi_f64_nonfinite(s->p[-1] == 'n', *start == '-'));
+            return CF_TRUE;
+        }
+#endif
         *textual = CF_TRUE;
         cf_value_text(v, start, (size_t)(s->p - start));
         return CF_TRUE;
@@ -1329,6 +1342,10 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     if (!is_real) {
         cf_i64 i;
         if (!cf_text_to_i64(buf, n, &i, NULL)) {
+            if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
+                cf_value_text(v, start, (size_t)(s->p - start));
+                return CF_TRUE;
+            }
             return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
                              "the integer does not fit in 64 bits");
         }
@@ -1337,8 +1354,18 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
 #if CF_WITH_REAL
     {
-        double d;
-        if (!cf_text_to_f64(buf, n, &d, NULL)) {
+        double   d;
+        unsigned flags = 0u;
+        cf_bool  ok    = cf_text_to_f64_flags(buf, n, &d, NULL, &flags);
+        if ((flags & CF_F64_UNDERFLOW) != 0u &&
+            (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
+            return toml_fail(s, start, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);
+        }
+        if ((flags & CF_F64_OVERFLOW) != 0u && (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+            cf_value_text(v, start, (size_t)(s->p - start));
+            return CF_TRUE;
+        }
+        if (!ok) {
             return toml_fail(s, start, CF_REASON_NUMBER_RANGE,
                              "the number is out of a real's range");
         }
@@ -2165,6 +2192,7 @@ static cf_bool toml_decode_scan(toml_scan* s, const cf_blob* in, const cf_doc_si
     s->closed       = s->closed_buf;
     s->ccap         = sizeof s->closed_buf;
     s->klimit       = cf_sink_key_limit(out);
+    s->numbers      = cfi_sink_numbers(out);
     if (s->klimit > (size_t)65535u) {
         s->klimit = 65535u;
     }
