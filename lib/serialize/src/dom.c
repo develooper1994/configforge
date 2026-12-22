@@ -9,9 +9,11 @@
  */
 
 #include "configforge/cf_dom.h"
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
@@ -66,7 +68,7 @@ static cf_dom_node* dom_add(cf_dom* d, cf_dom_node_kind kind, const char* name,
         return node;
     }
     if (parent->kind == CF_DOM_TABLE && name != NULL) {
-        char* copy = cf_arena_dup(d->ar, name, n);
+        const char* copy = cf_arena_dup(d->ar, name, n);
 
         if (copy == NULL) {
             d->nomem = CF_TRUE;
@@ -138,7 +140,7 @@ static cf_bool dom_scalar(void* ctx, const char* name, size_t n, const cf_value*
     node->value   = *v;
     node->textual = textual;
     if (v->type == CF_TYPE_TEXT) {
-        char* copy = cf_arena_dup(d->ar, v->u.t.p, v->u.t.n);
+        const char* copy = cf_arena_dup(d->ar, v->u.t.p, v->u.t.n);
 
         if (copy == NULL) {
             d->nomem = CF_TRUE;
