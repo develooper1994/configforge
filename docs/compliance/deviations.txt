@@ -16,6 +16,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 5.5 | lib/lanes/src/scalar.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 5.5 | lib/lanes/src/swar.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 5.9 | lib/port/include/configforge/cf_port.h | 8 | deviation | D-151: the ASCII class helpers (cf_is_digit and its kin) are CF_INLINE in the header so every unit that includes it has its own copy, the C89 way to inline them. Making them external changes the ABI
+5.9 | lib/serialize/src/doc_sink_internal.h | 2 | deviation | D-151: the two checks for the sink's optional storage are CF_INLINE in a private header so every reader that includes it has its own copy, the C89 way to inline them, as cf_port.h's helpers are
 7.1 | lib/platform/src/posix/file.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.1 | lib/platform/src/posix/posix.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 7.3 | lib/config/src/bridge/dir.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -35,6 +36,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 8.4 | lib/serialize/src/cbor.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.4 | lib/serialize/src/ini_writer.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.4 | lib/serialize/src/json.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+8.4 | lib/serialize/src/msgpack.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.4 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.4 | lib/serialize/src/toml.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 8.4 | lib/serialize/src/yaml.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -113,14 +115,15 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.4 | lib/platform/src/file_layer.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/platform/src/posix/posix.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/port/src/port.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/serialize/src/blob.c | 23 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/serialize/src/blob.c | 21 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/cbor.c | 18 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/codec.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/detect.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/ini.c | 43 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/json.c | 23 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/serialize/src/msgpack.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-10.4 | lib/serialize/src/tlv.c | 39 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.4 | lib/serialize/src/tlv.c | 42 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/toml.c | 73 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/yaml.c | 26 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.4 | lib/serialize/src/yamlparse.c | 92 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -152,6 +155,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 10.8 | lib/serialize/src/codec.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/serialize/src/ini.c | 16 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/serialize/src/json.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+10.8 | lib/serialize/src/msgpack.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/serialize/src/properties.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/serialize/src/tlv.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 10.8 | lib/serialize/src/toml.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -258,16 +262,17 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.1 | lib/platform/src/posix/file.c | 8 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/platform/src/posix/posix.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/port/src/port.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/blob.c | 20 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/cbor.c | 22 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/blob.c | 19 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/cbor.c | 20 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/codec.c | 24 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/compose.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/detect.c | 26 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/ini.c | 45 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/json.c | 63 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/ini.c | 44 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/json.c | 62 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/msgpack.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/properties.c | 13 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/tlv.c | 55 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-12.1 | lib/serialize/src/toml.c | 162 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/tlv.c | 70 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.1 | lib/serialize/src/toml.c | 160 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/version.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/yaml.c | 46 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.1 | lib/serialize/src/yamlparse.c | 217 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -307,6 +312,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 12.3 | lib/serialize/src/cbor.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/detect.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/ini.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+12.3 | lib/serialize/src/msgpack.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/tlv.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 12.3 | lib/serialize/src/toml.c | 17 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -334,8 +340,9 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 13.3 | lib/serialize/src/cbor.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/detect.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/json.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/serialize/src/msgpack.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/properties.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-13.3 | lib/serialize/src/tlv.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+13.3 | lib/serialize/src/tlv.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/toml.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/serialize/src/yamlparse.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 13.3 | lib/text/src/refs.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -376,7 +383,8 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 14.4 | lib/serialize/src/detect.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.4 | lib/serialize/src/ini.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.4 | lib/serialize/src/json.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-14.4 | lib/serialize/src/tlv.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+14.4 | lib/serialize/src/msgpack.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+14.4 | lib/serialize/src/tlv.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.4 | lib/serialize/src/toml.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.4 | lib/serialize/src/yaml.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 14.4 | lib/serialize/src/yamlparse.c | 22 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -445,8 +453,9 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.5 | lib/serialize/src/detect.c | 17 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/ini.c | 35 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/json.c | 80 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/msgpack.c | 63 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/properties.c | 10 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
-15.5 | lib/serialize/src/tlv.c | 116 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
+15.5 | lib/serialize/src/tlv.c | 130 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/toml.c | 153 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/yaml.c | 51 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
 15.5 | lib/serialize/src/yamlparse.c | 187 | deviation | docs/Compliance.md, 'One exit per function': early return on error is the house style (docs/Conventions.md)
@@ -476,7 +485,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 15.7 | lib/platform/src/posix/file.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.7 | lib/serialize/src/codec.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.7 | lib/serialize/src/detect.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-15.7 | lib/serialize/src/tlv.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+15.7 | lib/serialize/src/tlv.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.7 | lib/serialize/src/toml.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.7 | lib/serialize/src/yamlparse.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 15.7 | lib/text/src/encoding.c | 1 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -500,6 +509,7 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 17.2 | lib/serialize/src/cbor.c | 5 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
 17.2 | lib/serialize/src/detect.c | 1 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
 17.2 | lib/serialize/src/json.c | 5 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
+17.2 | lib/serialize/src/msgpack.c | 6 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
 17.2 | lib/serialize/src/tlv.c | 6 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
 17.2 | lib/serialize/src/toml.c | 5 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
 17.2 | lib/serialize/src/yamlparse.c | 16 | deviation | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget
@@ -543,8 +553,9 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 17.7 | lib/serialize/src/detect.c | 3 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/ini.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/json.c | 14 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.7 | lib/serialize/src/msgpack.c | 13 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/properties.c | 2 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-17.7 | lib/serialize/src/tlv.c | 34 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+17.7 | lib/serialize/src/tlv.c | 37 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/toml.c | 32 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/yaml.c | 9 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 17.7 | lib/serialize/src/yamlparse.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
@@ -605,8 +616,9 @@ ignore | 8.7 | the rules about a whole program: unused macros, types and tags, a
 18.4 | lib/serialize/src/codec.c | 4 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/ini.c | 32 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/json.c | 31 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/msgpack.c | 7 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/properties.c | 10 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
-18.4 | lib/serialize/src/tlv.c | 5 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
+18.4 | lib/serialize/src/tlv.c | 6 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/toml.c | 84 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/yaml.c | 11 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation
 18.4 | lib/serialize/src/yamlparse.c | 61 | backlog | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation

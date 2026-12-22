@@ -1988,32 +1988,32 @@
 - mp_refused 154-162
 - mp_emit 164-173
 - mp_str_bytes 177-189
-- mp_str_len 193-210
-- mp_float 214-236
-- mp_enter 242-251
-- mp_close 253-262
-- mp_key 266-287
-- mp_map 289-324
-- mp_array 326-343
-- mp_ext 347-366
-- mp_item 368-483
-- mp_decode 485-527
-- struct mp_open 538-541
-- struct mp_enc 543-548
-- typedef mp_enc_fits 551
-- mp_put 554-563
-- mp_put_str_head 566-579
-- mp_put_text 582-601
-- mp_put_int 604-634
-- typedef mp_float_is_32 638
-- mp_put_real 642-667
-- mp_enc_member 672-680
-- mp_enc_open 684-705
-- mp_enc_table 707-709
-- mp_enc_array 711-713
-- mp_enc_scalar 715-751
-- mp_enc_end 755-776
-- mp_encoder 778-795
+- mp_str_len 193-211
+- mp_float 215-237
+- mp_enter 243-252
+- mp_close 254-263
+- mp_key 267-288
+- mp_map 290-327
+- mp_array 329-349
+- mp_ext 353-372
+- mp_item 374-489
+- mp_decode 491-533
+- struct mp_open 544-547
+- struct mp_enc 549-554
+- typedef mp_enc_fits 557
+- mp_put 560-569
+- mp_put_str_head 572-585
+- mp_put_text 588-607
+- mp_put_int 610-640
+- typedef mp_float_is_32 644
+- mp_put_real 648-673
+- mp_enc_member 678-686
+- mp_enc_open 690-711
+- mp_enc_table 713-715
+- mp_enc_array 717-719
+- mp_enc_scalar 721-757
+- mp_enc_end 761-782
+- mp_encoder 784-801
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`

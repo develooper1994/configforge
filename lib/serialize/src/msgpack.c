@@ -194,7 +194,8 @@ static cf_bool mp_str_len(mp_scan* s, size_t start, unsigned b, cf_u64* n,
                           cf_bool* failed) {
     *failed = CF_FALSE;
     if (b >= 0xA0u && b <= 0xBFu) {
-        *n = b & 0x1Fu;
+        *n = b;
+        *n &= 0x1Fu;
         return CF_TRUE;
     }
     if (b >= 0xD9u && b <= 0xDBu) {
@@ -289,6 +290,7 @@ static cf_bool mp_key(mp_scan* s, const char** key, size_t* klen) {
 static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
                       size_t nlen) {
     cf_bool root = (s->depth == 0) ? CF_TRUE : CF_FALSE;
+    cf_u64  left = pairs;
 
     if (!mp_fits(s, start, pairs, 2, "pairs")) {
         return CF_FALSE;
@@ -305,7 +307,7 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
         }
         return mp_refused(s, start, name, nlen);
     }
-    for (; pairs > 0; --pairs) {
+    while (left > 0) {
         const char* key  = NULL;
         size_t      klen = 0;
 
@@ -319,12 +321,15 @@ static cf_bool mp_map(mp_scan* s, size_t start, cf_u64 pairs, const char* name,
         if (!mp_item(s, key, klen)) {
             return CF_FALSE;
         }
+        --left;
     }
     return mp_close(s);
 }
 
 static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name,
                         size_t nlen) {
+    cf_u64 left = items;
+
     if (!mp_fits(s, start, items, 1, "items")) {
         return CF_FALSE;
     }
@@ -334,10 +339,11 @@ static cf_bool mp_array(mp_scan* s, size_t start, cf_u64 items, const char* name
     if (!s->out->begin_array(s->out->ctx, name, nlen)) {
         return mp_refused(s, start, name, nlen);
     }
-    for (; items > 0; --items) {
+    while (left > 0) {
         if (!mp_item(s, NULL, 0)) {
             return CF_FALSE;
         }
+        --left;
     }
     return mp_close(s);
 }
@@ -431,7 +437,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     case 0xCDu:
     case 0xCEu:
     case 0xCFu:
-        if (!mp_arg(s, start, (size_t)1 << (b - 0xCCu), &arg)) {
+        if (!mp_arg(s, start, (size_t)1 << ((size_t)b - 0xCCu), &arg)) {
             return CF_FALSE;
         }
         if (arg > (cf_u64)CF_I64_MAX) {
@@ -445,7 +451,7 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     case 0xD1u:
     case 0xD2u:
     case 0xD3u: {
-        size_t w = (size_t)1 << (b - 0xD0u);
+        size_t w = (size_t)1 << ((size_t)b - 0xD0u);
         cf_i64 i;
 
         if (!mp_arg(s, start, w, &arg)) {
