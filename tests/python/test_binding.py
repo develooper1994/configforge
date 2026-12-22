@@ -435,6 +435,14 @@ class Editing(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             e.commit()
 
+    def test_a_note_that_is_refused_leaves_the_edit(self):
+        e = cf.edit(server_cfg(), "file")
+        e["server.port"] = 9443
+        with self.assertRaises(ValueError):
+            e.commit("a\0b")
+        self.assertEqual(len(e), 1)
+        e.abort()
+
     def test_a_block_that_raises_writes_nothing(self):
         cfg = server_cfg()
         with self.assertRaises(KeyError), cf.edit(cfg, "file") as e:

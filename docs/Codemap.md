@@ -1525,22 +1525,22 @@
 - cf_platform_has_files 86-88
 - cf_platform_now_ms 90-100
 - cfi_file_sync 114-132
-- cfi_file_sync_dir 134-164
-- cfi_file_why 166-168
-- cf_platform_write_steps 170-172
-- struct replace_state 175-184
-- file_injected 187-190
-- file_failed 193-196
-- file_unchanged 199-209
-- file_publish 216-237
-- file_steps 242-339
-- file_sync_directory 346-366
-- file_policy 371-381
-- file_core 385-456
-- cf_platform_write_file_with 458-467
-- cfi_file_replace_deferred 469-473
-- cf_platform_write_file_if_with 475-488
-- cf_platform_write_file_new 490-501
+- cfi_file_sync_dir 134-170
+- cfi_file_why 172-174
+- cf_platform_write_steps 176-178
+- struct replace_state 181-190
+- file_injected 193-196
+- file_failed 199-202
+- file_unchanged 205-215
+- file_publish 222-243
+- file_steps 248-345
+- file_sync_directory 352-372
+- file_policy 377-387
+- file_core 391-462
+- cf_platform_write_file_with 464-473
+- cfi_file_replace_deferred 475-479
+- cf_platform_write_file_if_with 481-494
+- cf_platform_write_file_new 496-507
 `lib/platform/src/posix/posix.c`
 - cf_platform_name 93-95
 - cf_platform_has_environ 97-99
@@ -1641,22 +1641,22 @@
 - cf_platform_has_files 61-63
 - cf_platform_now_ms 65-67
 - cfi_file_sync 69-72
-- cfi_file_sync_dir 76-94
-- cfi_file_why 96-99
-- cf_platform_write_steps 101-103
-- struct replace_state 106-115
-- file_injected 118-121
-- file_failed 124-127
-- file_failed_stdio 130-133
-- file_unchanged 136-151
-- file_open_temp 155-199
-- file_commit 203-263
-- file_steps 268-320
-- file_check_target 323-353
-- file_core 357-409
-- cf_platform_write_file_with 411-416
-- cf_platform_write_file_if_with 418-431
-- cf_platform_write_file_new 433-444
+- cfi_file_sync_dir 78-107
+- cfi_file_why 109-112
+- cf_platform_write_steps 114-116
+- struct replace_state 119-128
+- file_injected 131-134
+- file_failed 137-140
+- file_failed_stdio 143-146
+- file_unchanged 149-164
+- file_open_temp 168-212
+- file_commit 216-276
+- file_steps 281-333
+- file_check_target 336-366
+- file_core 370-422
+- cf_platform_write_file_with 424-429
+- cf_platform_write_file_if_with 431-444
+- cf_platform_write_file_new 446-457
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -2343,20 +2343,20 @@
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
 `lib/serialize/src/window.c`
-- utf8_len 30-44
-- utf8_could_finish 49-67
-- window_place_of 70-83
-- window_check 88-118
-- cfi_window_open 124-140
-- cfi_window_utf8 142-144
-- window_make_room 150-177
-- cfi_window_peek 179-212
-- cfi_window_take 214-227
-- cfi_window_mark 229-231
-- cfi_window_rewind 233-247
-- cfi_window_failed 249-251
-- cfi_window_place 253-256
-- cfi_window_too_long 258-268
+- utf8_len 31-45
+- utf8_could_finish 50-68
+- window_place_of 71-84
+- window_check 89-119
+- cfi_window_open 125-141
+- cfi_window_utf8 143-145
+- window_make_room 152-179
+- cfi_window_peek 181-214
+- cfi_window_take 216-229
+- cfi_window_mark 231-233
+- cfi_window_rewind 235-249
+- cfi_window_failed 251-253
+- cfi_window_place 255-258
+- cfi_window_too_long 260-270
 `lib/serialize/src/xml.c`
 - struct xml_name 70-75
 - struct xml_slot 85-89

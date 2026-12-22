@@ -140,11 +140,17 @@ cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
 #ifdef O_DIRECTORY
     flags |= O_DIRECTORY;
 #endif
+#if defined(O_CLOEXEC)
+    flags |= O_CLOEXEC;
+#endif
     fd = open(dir, flags);
     if (fd < 0) {
         (void)cfi_file_why(why, cap);
         return CF_FALSE;
     }
+#if !defined(O_CLOEXEC)
+    (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
+#endif
     if (fstat(fd, &st) != 0) {
         (void)cfi_file_why(why, cap);
         (void)close(fd);

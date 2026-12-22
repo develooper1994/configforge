@@ -581,6 +581,41 @@ static void test_window_keeps_look_back(void) {
           "and they are the marked ones");
 }
 
+/* A byte at a time through a buffer that stays full: the buffer moves once
+   for many bytes, so the feed is asked far fewer times than bytes read. */
+static size_t g_asked;
+
+static size_t counted_read(void* ctx, char* buf, size_t cap, cf_error* err) {
+    (void)ctx;
+    (void)err;
+    ++g_asked;
+    memset(buf, 'x', cap);
+    return cap;
+}
+
+static void test_window_byte_steps(void) {
+    static char buf[4096];
+    cf_feed     feed;
+    cfi_window  w;
+    cf_error    err = CF_ERROR_INIT;
+    const char* p;
+    size_t      i;
+
+    memset(&feed, 0, sizeof feed);
+    feed.size = sizeof feed;
+    feed.read = counted_read;
+    feed.name = "w";
+    g_asked   = 0;
+    cfi_window_open(&w, &feed, buf, sizeof buf, &err);
+    for (i = 0; i < 4u * sizeof buf && cfi_window_peek(&w, &p, 1) >= 1u; ++i) {
+        cfi_window_take(&w, 1);
+    }
+    check(i == 4u * sizeof buf, "every byte is read");
+    check(g_asked <= 32u, "in few reads, not one for each byte");
+    check(cfi_window_rewind(&w, cfi_window_mark(&w) - 3500u),
+          "and most of the buffer is still behind");
+}
+
 /* #230: a look ahead that the input's end cuts short, in a buffer with a
    free tail, drops nothing: all 12 bytes fit in the 16. */
 static void test_window_short_look_ahead(void) {
@@ -763,6 +798,7 @@ int main(void) {
     test_window_copy();
     test_window_place();
     test_window_rewind();
+    test_window_byte_steps();
     test_window_short_look_ahead();
     test_window_place_after_rewind();
     test_window_keeps_look_back();
