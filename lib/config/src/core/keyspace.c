@@ -1474,7 +1474,6 @@ size_t cf_ks_secret_digest_text(const cf_value* v, const unsigned char* key, cha
 }
 
 cf_u64 cfi_ks_digest_add(cf_u64 h, const char* key, size_t keylen, const cf_value* v) {
-    char        buf[CF_KEY_MAX > 64 ? CF_KEY_MAX : 64];
     const char* tn = cf_type_name(v->type);
 
     h = fnv1a(h, key, keylen);
@@ -1484,6 +1483,7 @@ cf_u64 cfi_ks_digest_add(cf_u64 h, const char* key, size_t keylen, const cf_valu
     if (v->type == CF_TYPE_TEXT) {
         h = fnv1a(h, v->u.t.p, v->u.t.n);
     } else {
+        char   buf[CF_KEY_MAX > 64 ? CF_KEY_MAX : 64];
         size_t n = cf_value_to_text(v, buf, sizeof buf);
 
         h = fnv1a(h, buf, n);

@@ -428,9 +428,10 @@ static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
 /* The member walked after n, or NULL when its table or array is done. */
 static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
     const cf_dom_node* p = n->parent;
-    const cf_dom_node* m;
 
     if (dom_tables_last(p, form)) {
+        const cf_dom_node* m;
+
         if (n->kind == CF_DOM_TABLE) {
             return dom_pick(n->next, form, CF_TRUE);
         }

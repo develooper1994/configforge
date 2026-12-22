@@ -527,7 +527,7 @@ static int build_write(const build_args* a, const cf_config* c, const char* titl
 static cf_config* build_create(const build_args* a, cf_arena* arena, const char** title,
                                int* rc) {
     cf_error    err = CF_ERROR_INIT;
-    char*       at  = build_path(a, a->schema, arena);
+    const char* at  = build_path(a, a->schema, arena);
     cf_builder* b =
         (at != NULL) ? gen_builder(at, arena, title, a->unknown, &err) : NULL;
     cf_config* c;
@@ -578,11 +578,12 @@ int build_run(const build_args* a) {
     if (c != NULL) {
         unsigned char* state =
             (unsigned char*)cf_arena_calloc(arena, cf_defset_count(cf_defs(c)) + 1u);
-        int wrong = 0;
 
         if (state == NULL) {
             fputs("gen: cannot start\n", stderr);
         } else {
+            int wrong = 0;
+
             if (a->runtime_given) {
                 wrong = build_check_open(a, c, state);
             }

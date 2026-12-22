@@ -219,11 +219,11 @@ static size_t toml_source_offset(const toml_scan* s, const char* at) {
     return (size_t)offset;
 }
 
-static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
-                             cf_bool ok) {
+static cf_bool toml_position_say(toml_scan* s, const char* at, const char* count_at,
+                                 cf_bool ok) {
     cf_bool result = ok;
 
-    if ((s->position != NULL) && !s->plan && (s->order != NULL)) {
+    if (!s->plan && (s->order != NULL)) {
         if (at != NULL) {
             size_t offset = toml_source_offset(s, at);
 
@@ -239,6 +239,13 @@ static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
         }
     }
     return result;
+}
+
+/* Two calls an event, and nearly every reading has nobody to tell: the test
+   is the part that is inlined. */
+static cf_bool toml_position(toml_scan* s, const char* at, const char* count_at,
+                             cf_bool ok) {
+    return (s->position != NULL) ? toml_position_say(s, at, count_at, ok) : ok;
 }
 
 static cf_bool toml_emit_begin(toml_scan* s, const char* name, size_t n, cf_bool array,
@@ -1646,27 +1653,18 @@ static cf_bool toml_value(toml_scan* s, const char* name, size_t nlen, cf_u32 no
 
 /* Whether the document may have an array of tables: a [[ anywhere. */
 cf_bool cfi_toml_has_tables(const char* p, size_t n) {
-    size_t  at    = 1u;
-    cf_bool found = CF_FALSE;
+    const char* const end   = p + n;
+    const char*       q     = p;
+    cf_bool           found = CF_FALSE;
 
-    /* A quick absence test skips an entire ordinary document. On a hit,
-       prefilter short spans without converting memchr's returned pointer. */
-    if ((n > 1u) && (memchr(&p[at], '[', n - at) != NULL)) {
-        while ((found == CF_FALSE) && (at < n)) {
-            const size_t left = n - at;
-            const size_t span = (left < 32u) ? left : 32u;
-            const size_t end  = at + span;
-
-            if (memchr(&p[at], '[', span) != NULL) {
-                while (at < end) {
-                    if ((p[at] == '[') && (p[at - 1u] == '[')) {
-                        found = CF_TRUE;
-                        break;
-                    }
-                    ++at;
-                }
-            }
-            at = end;
+    /* From one '[' to the next: a document has few of them. */
+    while ((found == CF_FALSE) && ((end - q) > 1)) {
+        q = (const char*)memchr(q, '[', (size_t)(end - q) - 1u);
+        if (q == NULL) {
+            q = end;
+        } else {
+            ++q;
+            found = (*q == '[') ? CF_TRUE : CF_FALSE;
         }
     }
     return found;

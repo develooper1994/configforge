@@ -1175,7 +1175,7 @@ static cf_bool gen_first_pair(gen_name* names, size_t n, size_t* first,
 /* The structs' names and members, against each other and against the
    top struct's fields. */
 static int cx_distinct_tables(const cx_model* m, gen_name* names) {
-    size_t      first = (size_t)-1, second = (size_t)-1, field = 0, n = 0, i;
+    size_t      first = (size_t)-1, second = (size_t)-1, n = 0, i;
     const char* shared = NULL;
 
     for (i = 0; i < m->tables_n; ++i) {
@@ -1215,9 +1215,8 @@ static int cx_distinct_tables(const cx_model* m, gen_name* names) {
             }
         }
         if (lo < n && strcmp(names[lo].name, m->tables[i].member) == 0) {
-            field = names[lo].index;
-            return cx_clash(m, m->keys[field].def->key, m->tables[i].first_key,
-                            m->tables[i].member);
+            return cx_clash(m, m->keys[names[lo].index].def->key,
+                            m->tables[i].first_key, m->tables[i].member);
         }
     }
     if (shared != NULL) {
@@ -1684,7 +1683,7 @@ static void rs_shape(rs_key* keys, size_t n, const cf_defset* ds,
 /* Two keys of one identifier are refused: a field and a constant are each
    one thing. */
 static int rs_distinct(const rs_key* keys, size_t n, const gen_lang* lang) {
-    size_t    first = (size_t)-1, second = (size_t)-1, i, used, pass;
+    size_t    first = (size_t)-1, second = (size_t)-1, i, pass;
     gen_name* names = (gen_name*)calloc(n > 0 ? n : 1, sizeof *names);
 
     if (names == NULL) {
@@ -1692,7 +1691,8 @@ static int rs_distinct(const rs_key* keys, size_t n, const gen_lang* lang) {
         return 2;
     }
     for (pass = 0; pass < 2; ++pass) {
-        used = 0;
+        size_t used = 0;
+
         for (i = 0; i < n; ++i) {
             if (keys[i].skip == 0) {
                 names[used].name  = pass == 0 ? keys[i].field : keys[i].constant;

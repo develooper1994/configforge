@@ -287,15 +287,15 @@ size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view* sv,
             const char* id = cf_build_id();
             size_t      il = strlen(id);
 
-            put_u16(z + 64 - 52, (cf_u32)CF_KEY_MAX);
-            put_u16(z + 66 - 52, (cf_u32)CF_SOURCE_MAX);
-            put_u16(z + 68 - 52, (cf_u32)CF_MESSAGE_MAX);
-            put_u16(z + 70 - 52, (cf_u32)CF_MAX_DEPTH);
+            put_u16(&z[64 - 52], (cf_u32)CF_KEY_MAX);
+            put_u16(&z[66 - 52], (cf_u32)CF_SOURCE_MAX);
+            put_u16(&z[68 - 52], (cf_u32)CF_MESSAGE_MAX);
+            put_u16(&z[70 - 52], (cf_u32)CF_MAX_DEPTH);
             /* At most 31 bytes of the id and a NUL; the padding is zero. */
-            memcpy(z + 72 - 52, id, (il > 31u) ? 31u : il);
+            memcpy(&z[72 - 52], id, (il > 31u) ? 31u : il);
             if (manifest_len != 0) {
-                put_u32(z + 104 - 52, (cf_u32)p.manifest_off);
-                put_u32(z + 108 - 52, (cf_u32)manifest_len);
+                put_u32(&z[104 - 52], (cf_u32)p.manifest_off);
+                put_u32(&z[108 - 52], (cf_u32)manifest_len);
             }
             /* 112-127 stay zero. */
             w_at(&w, 52, z, sizeof z);

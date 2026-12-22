@@ -132,8 +132,8 @@ static entry* append_entry(side* s, const node* path, int kind) {
 }
 
 static cf_bool begin_table(void* ctx, const char* name, size_t n) {
-    side*  s = (side*)ctx;
-    entry* e;
+    side*        s = (side*)ctx;
+    const entry* e;
     if (name == NULL && s->array != NULL) {
         entry* a = s->array;
         if (s->in_element || s->outer != NULL || s->tables + 2 > DIFF_SEGMENTS) {
@@ -297,13 +297,12 @@ static cf_bool scalar(void* ctx, const char* name, size_t n, const cf_value* v,
 
 /* Index segments before names, by number; names in unsigned byte order. */
 static int seg_order(const seg* x, const seg* y) {
-    int cmp;
     if (x->p == NULL || y->p == NULL) {
         if (x->p != y->p) {
             return x->p == NULL ? -1 : 1;
         }
     } else {
-        cmp = memcmp(x->p, y->p, x->n < y->n ? x->n : y->n);
+        const int cmp = memcmp(x->p, y->p, x->n < y->n ? x->n : y->n);
         if (cmp != 0) {
             return cmp;
         }

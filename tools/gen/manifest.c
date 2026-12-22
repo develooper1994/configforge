@@ -125,7 +125,8 @@ char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
         const char* path = (i < m->ninput) ? m->input[i].file : m->file;
 
         if (path == NULL || !mf_file(path, hex[i])) {
-            fprintf(stderr, "gen: cannot read '%s' again for the manifest\n", path);
+            fprintf(stderr, "gen: cannot read '%s' again for the manifest\n",
+                    (path != NULL) ? path : "?");
             free(hex);
             return NULL;
         }
