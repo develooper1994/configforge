@@ -976,8 +976,8 @@ double cf_f64_from_f32_bits(cf_u32 bits) {
  *
  * Deliberately timid. "yes", "no", "on", "off" stay text: YAML 1.1
  * reads NO as boolean false, which turns Norway's country code into
- * false. Leading zeros stay text, so 08 is not an octal accident and
- * the version string 1.10 does not become the number 1.1.
+ * false. Leading zeros stay text, so 08 is not an octal accident;
+ * 0.25 is a real, and so is 1.10, a version's text without a definition.
  * ================================================================== */
 
 static cf_bool cf_looks_real(const char* s, size_t len) {
@@ -1030,6 +1030,8 @@ static cf_bool cf_looks_real(const char* s, size_t len) {
     return (seen_dot || seen_exp) ? CF_TRUE : CF_FALSE;
 }
 
+/* A zero before anything but a point or an exponent: 08 and 0x1F, and not
+   0.25 or 0e1, which are reals written the only way there is. */
 static cf_bool cf_has_leading_zero(const char* s, size_t len) {
     size_t i = 0;
 
@@ -1042,7 +1044,9 @@ static cf_bool cf_has_leading_zero(const char* s, size_t len) {
     if (len - i < 2) {
         return CF_FALSE;
     }
-    return (s[i] == '0') ? CF_TRUE : CF_FALSE;
+    return (s[i] == '0' && s[i + 1] != '.' && s[i + 1] != 'e' && s[i + 1] != 'E')
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 cf_scalar_kind cf_infer_scalar(const char* s, size_t len) {

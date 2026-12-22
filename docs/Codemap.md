@@ -1362,42 +1362,42 @@
 - cf_f64_from_f16_bits 938-953
 - cf_f64_from_f32_bits 955-970
 - cf_looks_real 983-1031
-- cf_has_leading_zero 1033-1046
-- cf_infer_scalar 1048-1070
-- struct ubig 1087-1089
-- ubig_zero 1091-1097
-- ubig_muladd 1100-1111
-- ubig_add 1113-1124
-- ubig_mul64 1127-1141
-- ubig_divmod 1144-1155
-- ubig_to_i64 1157-1172
-- struct unit_num 1188-1193
-- unit_digit 1195-1197
-- unit_push 1199-1211
-- unit_number 1214-1257
-- unit_add 1261-1280
-- unit_finish 1283-1288
-- unit_refuse 1290-1295
-- unit_failed 1297-1302
-- unit_is_bare 1305-1318
-- unit_find 1320-1331
-- cf_unit_table_read 1337-1394
-- cf_unit_options_init 1400-1409
-- cf_unit_parse 1411-1420
-- cf_unit_format 1422-1430
-- unit_put_num 1436-1451
-- unit_put_str 1453-1458
-- unit_hand_over 1460-1467
-- unit_put_negative 1470-1474
-- duration_base 1508-1525
-- iso_designator 1529-1572
-- duration_iso 1577-1628
-- duration_parse 1630-1655
-- duration_format 1671-1704
-- size_parse 1736-1755
-- size_format 1765-1785
-- cf_unit_duration_get 1805-1807
-- cf_unit_size_get 1809-1811
+- cf_has_leading_zero 1035-1050
+- cf_infer_scalar 1052-1074
+- struct ubig 1091-1093
+- ubig_zero 1095-1101
+- ubig_muladd 1104-1115
+- ubig_add 1117-1128
+- ubig_mul64 1131-1145
+- ubig_divmod 1148-1159
+- ubig_to_i64 1161-1176
+- struct unit_num 1192-1197
+- unit_digit 1199-1201
+- unit_push 1203-1215
+- unit_number 1218-1261
+- unit_add 1265-1284
+- unit_finish 1287-1292
+- unit_refuse 1294-1299
+- unit_failed 1301-1306
+- unit_is_bare 1309-1322
+- unit_find 1324-1335
+- cf_unit_table_read 1341-1398
+- cf_unit_options_init 1404-1413
+- cf_unit_parse 1415-1424
+- cf_unit_format 1426-1434
+- unit_put_num 1440-1455
+- unit_put_str 1457-1462
+- unit_hand_over 1464-1471
+- unit_put_negative 1474-1478
+- duration_base 1512-1529
+- iso_designator 1533-1576
+- duration_iso 1581-1632
+- duration_parse 1634-1659
+- duration_format 1675-1708
+- size_parse 1740-1759
+- size_format 1769-1789
+- cf_unit_duration_get 1809-1811
+- cf_unit_size_get 1813-1815
 `lib/platform/include/configforge/cf_file.h`
 - #define CONFIGFORGE_CF_FILE_H 28
 - enum cf_buf_mode 41-46
