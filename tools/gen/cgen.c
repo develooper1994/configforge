@@ -14,8 +14,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The room a member's name takes: a key, `k_` before, `_count` after. */
-#define CG_NAME (CF_KEY_MAX + 16)
+/* The room a member's name takes besides its segment of the key: `k_` before
+   it, `_`, `_count` and the NUL after. */
+#define CG_AROUND 16u
 /* C89 promises a string literal of 509 characters. */
 #define CG_LITERAL 500u
 
@@ -404,24 +405,27 @@ typedef struct cg_names {
     size_t count;
 } cg_names;
 
-/* `name` with `suffix`, for the key alone. */
-static cf_bool cg_claim(cg_ctx* g, cg_names* s, const char* key, const char* name,
-                        const char* suffix) {
-    const size_t n    = strlen(name) + strlen(suffix) + 1u;
-    char*        made = (char*)malloc(n);
-    size_t       i;
+/* The member for the `n` bytes at `segment`, with `suffix`, for the key
+   alone. It lives as long as `s`; NULL when it is refused. */
+static const char* cg_claim(cg_ctx* g, cg_names* s, const char* key,
+                            const char* segment, size_t n, const char* suffix) {
+    char*  made = (char*)malloc(n + CG_AROUND);
+    size_t i;
 
     if (made == NULL) {
-        return cg_refuse(g, key, "no room to write it");
+        (void)cg_refuse(g, key, "no room to write it");
+        return NULL;
     }
-    (void)cf_fmt(made, n, "%s%s", name, suffix);
+    cg_member(made, segment, n);
+    memcpy(made + strlen(made), suffix, strlen(suffix) + 1u);
     s->name[s->count++] = made;
     for (i = 0; i + 1u < s->count; ++i) {
         if (strcmp(s->name[i], made) == 0) {
-            return cg_refuse(g, key, "another key makes the same C name");
+            (void)cg_refuse(g, key, "another key makes the same C name");
+            return NULL;
         }
     }
-    return CF_TRUE;
+    return made;
 }
 
 /* The members made from keys[lo, hi), whose first `skip` bytes the caller
@@ -442,7 +446,7 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
         const char*  key = g->keys[lo]->key;
         const size_t n   = strcspn(key + skip, ".");
         const size_t at  = skip + n;
-        char         name[CG_NAME];
+        const char*  name;
         cf_bool      leaf = (key[at] == '\0') ? CF_TRUE : CF_FALSE;
         cf_bool      list;
 
@@ -450,10 +454,10 @@ static cf_bool cg_members(cg_ctx* g, cg_part part, size_t lo, size_t hi, size_t 
              !leaf && end < hi && strncmp(g->keys[end]->key, key, at + 1u) == 0;
              ++end) {
         }
-        cg_member(name, key + skip, n);
         list = (!leaf && cg_is_list(g, lo, end, at)) ? CF_TRUE : CF_FALSE;
-        ok   = (cg_claim(g, &names, key, name, "") &&
-                (!list || cg_claim(g, &names, key, name, "_count")))
+        name = cg_claim(g, &names, key, key + skip, n, "");
+        ok   = (name != NULL &&
+                (!list || cg_claim(g, &names, key, key + skip, n, "_count") != NULL))
                    ? CF_TRUE
                    : CF_FALSE;
         if (!ok) {

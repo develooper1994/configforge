@@ -3218,29 +3218,29 @@
 - file_target 152-186
 - build_file 188-242
 `tools/gen/cgen.c`
-- struct cg_ctx 22-30
-- cg_refuse 32-38
-- cg_literal 43-60
-- cg_comment 63-76
-- cg_base 79-88
-- cg_head 90-96
-- cg_long 100-102
-- cg_long_texts 104-131
-- cg_text 133-141
-- cg_real 145-157
-- cg_written 162-167
-- cg_init 169-188
-- cg_source 190-194
-- enum cg_part 200-405
-- cg_claim 408-425
-- cg_members 430-490
-- cg_upper 492-497
-- cg_plain 499-527
-- cg_i64 534-545
-- cg_baked_entry 547-610
-- cg_baked 612-633
-- cg_write 639-650
-- gen_c_make 652-676
+- struct cg_ctx 23-31
+- cg_refuse 33-39
+- cg_literal 44-61
+- cg_comment 64-77
+- cg_base 80-89
+- cg_head 91-97
+- cg_long 101-103
+- cg_long_texts 105-132
+- cg_text 134-142
+- cg_real 146-158
+- cg_written 163-168
+- cg_init 170-189
+- cg_source 191-195
+- enum cg_part 201-406
+- cg_claim 410-429
+- cg_members 434-494
+- cg_upper 496-501
+- cg_plain 503-531
+- cg_i64 538-549
+- cg_baked_entry 551-614
+- cg_baked 616-637
+- cg_write 643-654
+- gen_c_make 656-680
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29

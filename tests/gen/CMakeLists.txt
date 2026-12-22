@@ -379,8 +379,10 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
 
   # The two C targets (Y-27, D-208), compiled as a program compiles them and
   # held against the library's own reading of the file. The plain one links
-  # nothing and the baked one only configforge_baked.
-  if(CF_WITH_REAL)
+  # nothing and the baked one only configforge_baked. A cross build that
+  # cannot run what it built has no output of the generator to compile.
+  if(CF_WITH_REAL AND (NOT CMAKE_CROSSCOMPILING OR CMAKE_CROSSCOMPILING_EMULATOR
+                      ))
     set(c_dir ${CMAKE_CURRENT_BINARY_DIR}/gen_build_c)
     set(c_in ${CMAKE_SOURCE_DIR}/tests/gen_build)
     file(MAKE_DIRECTORY ${c_dir})
