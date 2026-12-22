@@ -30,21 +30,34 @@
 #if CF_WITH_EMIT
 
 typedef struct emit_filter {
-    cf_emit_what     what;
-    int              rank;
-    const cf_defset* defs;
+    cf_emit_what       what;
+    int                rank;
+    const cf_defset*   defs; /* NULL: no definitions, nothing is transient */
+    const char* const* drop; /* keys left out, whatever they hold (F-2a)   */
+    size_t             ndrop;
+    /* The texts are a document's own, read and not resolved: a "${" in
+       them is a reference or already "$${", and is written as it is. */
+    cf_bool raw;
 } emit_filter;
 
 static cf_bool keep(const void* ctx, const cf_entry* e) {
     const emit_filter* f = (const emit_filter*)ctx;
 
+    size_t i;
+
     if (e->selected == NULL) {
         return CF_FALSE;
+    }
+    for (i = 0; i < f->ndrop; ++i) {
+        if (strlen(f->drop[i]) == e->keylen &&
+            memcmp(f->drop[i], e->key, e->keylen) == 0) {
+            return CF_FALSE;
+        }
     }
     /* A command is never written out. --cf.explain asks a question; a
        file that records it would ask the question again on every run
        that reads the file. */
-    {
+    if (f->defs != NULL) {
         const cf_def* d = cf_defset_find(f->defs, e->key, e->keylen);
         if (d != NULL && (d->flags & CF_TRANSIENT) != 0) {
             return CF_FALSE;
@@ -158,7 +171,8 @@ static cf_bool find_array(const cf_keyspace* ks, const emit_filter* f,
     probe.scalar      = probe_scalar;
     probe.end         = probe_end;
     probe.ctx         = found;
-    return cf_doc_emit_where(ks, &probe, keep, f, err);
+    return f->raw ? cfi_doc_emit_overrides(ks, &probe, keep, f, err)
+                  : cf_doc_emit_where(ks, &probe, keep, f, err);
 }
 
 typedef struct emit_literals {
@@ -167,6 +181,7 @@ typedef struct emit_literals {
     /* A binary encoder (CF_CODEC_BINARY) doubles each ${ itself, as it
        writes the text's length: nothing is done after it. */
     cf_bool binary;
+    cf_bool raw; /* emit_filter's: nothing is doubled */
 } emit_literals;
 
 static cf_bool literal_table(void* ctx, const char* name, size_t n) {
@@ -213,7 +228,7 @@ static cf_bool literal_scalar(void* ctx, const char* name, size_t n, const cf_va
     if (!encoded->scalar(encoded->ctx, name, n, v, textual, at)) {
         return CF_FALSE;
     }
-    if (literals->binary) {
+    if (literals->binary || literals->raw) {
         return CF_TRUE;
     }
     if (v->type == CF_TYPE_TEXT) {
@@ -229,15 +244,15 @@ static cf_bool literal_scalar(void* ctx, const char* name, size_t n, const cf_va
     return CF_TRUE;
 }
 
-size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int rank,
-               char* buf, size_t cap, cf_error* err) {
-    const cf_codec*    codec;
-    const cf_keyspace* ks;
-    cf_doc_sink        sink;
-    cf_doc_sink        literal_sink;
-    emit_literals      literals;
-    cf_sink            out;
-    emit_filter        f;
+/* The keys of `ks` that `f` keeps, through `codec`, into `buf`: what
+   cf_emit does once it has the codec, and what an overrides file writes
+   (cfi_emit_keyspace). `format` names the codec in a refusal. */
+static size_t emit_run(const cf_keyspace* ks, const cf_codec* codec, const char* format,
+                       const emit_filter* f, char* buf, size_t cap, cf_error* err) {
+    cf_doc_sink   sink;
+    cf_doc_sink   literal_sink;
+    emit_literals literals;
+    cf_sink       out;
     /* The encoder's state, on the stack: CF_ENCODER_STATE_MAX, which
        follows the limits as the encoders' state does, and which each
        built-in encoder is asserted at compile time to fit. The check
@@ -251,42 +266,15 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
         char            b[CF_ENCODER_STATE_MAX];
     } state;
 
-    if (buf != NULL && cap > 0) {
-        buf[0] = '\0';
-    }
-    if (c == NULL) {
-        cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to write");
-        return 0;
-    }
-    ks = cf_keys(c);
-
-    codec = cf_config_codec(c, format);
-    if (codec == NULL) {
-        const char* option = cf_format_option(format);
-        if (option != NULL) {
-            cf_error_set(err, CF_E_CAPABILITY, NULL, format,
-                         "format '%s' is not compiled into this build; turn "
-                         "on %s",
-                         format, option);
-        } else {
-            cf_error_set(err, CF_E_CAPABILITY, NULL, format, "no format called '%s'",
-                         format);
-        }
-        return 0;
-    }
     if ((codec->caps & CF_CODEC_WRITE) == 0) {
         cf_error_set(err, CF_E_CAPABILITY, NULL, format,
                      "format '%s' can be read but not written", format);
         return 0;
     }
-    f.what = what;
-    f.rank = rank;
-    f.defs = cf_defs(c);
-
     if ((codec->caps & CF_CODEC_ARRAYS) == 0) {
         emit_probe probe;
 
-        if (!find_array(ks, &f, &probe, err)) {
+        if (!find_array(ks, f, &probe, err)) {
             return 0;
         }
         /* The promise the encoders make: the caller checks before
@@ -320,7 +308,12 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
         return 0;
     }
     literals.binary = ((codec->caps & CF_CODEC_BINARY) != 0) ? CF_TRUE : CF_FALSE;
-    if (literals.binary) {
+    literals.raw    = f->raw;
+    if (f->raw &&
+        (codec == cf_codec_by_name("yaml") || codec == cf_codec_by_name("toml") ||
+         codec == cf_codec_by_name("json5"))) {
+        state.head.flags |= CFI_ENCODE_TEXT_WRITEBACK;
+    } else if (literals.binary && !f->raw) {
         state.head.flags |= CF_ENCODE_ESCAPE_REFS;
     }
     literals.encoded = &sink;
@@ -332,7 +325,8 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
     literal_sink.scalar      = literal_scalar;
     literal_sink.end         = literal_end;
     literal_sink.ctx         = &literals;
-    if (!cf_doc_emit_where(ks, &literal_sink, keep, &f, err)) {
+    if (!(f->raw ? cfi_doc_emit_overrides(ks, &literal_sink, keep, f, err)
+                 : cf_doc_emit_where(ks, &literal_sink, keep, f, err))) {
         /* The walk may have written part of the document before it failed,
            and half a file reads as a whole one to anything that looks no
            further than the buffer. */
@@ -343,6 +337,63 @@ size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int ra
     }
     cf_sink_terminate(&out);
     return out.len;
+}
+
+size_t cf_emit(const cf_config* c, const char* format, cf_emit_what what, int rank,
+               char* buf, size_t cap, cf_error* err) {
+    const cf_codec* codec;
+    emit_filter     f;
+
+    if (buf != NULL && cap > 0) {
+        buf[0] = '\0';
+    }
+    if (c == NULL) {
+        cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to write");
+        return 0;
+    }
+
+    codec = cf_config_codec(c, format);
+    if (codec == NULL) {
+        const char* option = cf_format_option(format);
+        if (option != NULL) {
+            cf_error_set(err, CF_E_CAPABILITY, NULL, format,
+                         "format '%s' is not compiled into this build; turn "
+                         "on %s",
+                         format, option);
+        } else {
+            cf_error_set(err, CF_E_CAPABILITY, NULL, format, "no format called '%s'",
+                         format);
+        }
+        return 0;
+    }
+    f.what  = what;
+    f.rank  = rank;
+    f.defs  = cf_defs(c);
+    f.drop  = NULL;
+    f.ndrop = 0;
+    f.raw   = CF_FALSE;
+    return emit_run(cf_keys(c), codec, format, &f, buf, cap, err);
+}
+
+size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
+                         const char* const* drop, size_t ndrop, char* buf, size_t cap,
+                         cf_error* err) {
+    emit_filter f;
+
+    if (buf != NULL && cap > 0) {
+        buf[0] = '\0';
+    }
+    if (ks == NULL || codec == NULL || (drop == NULL && ndrop > 0)) {
+        cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to write");
+        return 0;
+    }
+    f.what  = CF_EMIT_ALL;
+    f.rank  = 0;
+    f.defs  = NULL;
+    f.drop  = drop;
+    f.ndrop = ndrop;
+    f.raw   = CF_TRUE;
+    return emit_run(ks, codec, codec->name, &f, buf, cap, err);
 }
 
 cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
@@ -412,6 +463,22 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
     (void)path;
     (void)o;
     return cf_emit(c, format, what, rank, NULL, 0, err) != 0 ? CF_TRUE : CF_FALSE;
+}
+
+size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
+                         const char* const* drop, size_t ndrop, char* buf, size_t cap,
+                         cf_error* err) {
+    (void)ks;
+    (void)codec;
+    (void)drop;
+    (void)ndrop;
+    if ((buf != NULL) && (cap > 0u)) {
+        buf[0] = '\0';
+    }
+    (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                       "writing a document needs CF_WITH_EMIT, and this build was "
+                       "compiled without it");
+    return 0u;
 }
 
 #endif /* CF_WITH_EMIT */

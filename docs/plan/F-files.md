@@ -113,6 +113,15 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 
 ---
 
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
+  * **No `encoding` member.** Y-42's `flags` already holds the encoding (`CF_ENCODING_MASK`), so a second member would be two places for one fact. `writable` is the one member appended; case (j) sets `CF_ENCODING_UTF16LE` in `flags`.
+  * **Experimental.** `cf_builder_overrides` is `CF_EXPERIMENTAL(2, 3)` in `configforge.experimental.symbols`, as every new name since D-89, not in `configforge.symbols`.
+  * **Texts kept raw.** `cfi_emit_keyspace` writes the key space's texts as they are; `overrides_write` doubles the `${` of a value the program writes. With `cf_emit`'s escaping, a reference in the file came back as text (case (n), added). Recorded in Conventions.
+  * **A program's own format is refused** at the builder: a derived configuration's stand-in finds the codec by name or path only.
+  * **A schema format** (TLV) has its own message, "is written only with its layout", beside the card's two.
+  * **The stand-in's format** is kept in its `ext`, a copy; reading through a stand-in clears its `ref` (its path, not definitions).
+  * **Cites** in this card (`file.c:482`, `config.c:1580-1608`, `config.c:402`) had moved; they are not corrected here.
+
 * **Organiser's answers**:
   * 2026-11-26, the maintainer (relayed from a side session: "I accept your proposal for F-2a"), written as **D-225**: writing is a capability any file source can take, through `cf_file_source_options` (`writable`; `format`, by default the file name's; `encoding`; an init function; NULL is the defaults) given to a `cf_builder_file_with(...)` call, so that `cf_builder_file`'s flag word is not overloaded. `cf_builder_overrides(b, name, rank, path)` stays as a one-line shortcut (a file source read last and writable). Writing stays off until the program grants it (`cf_builder_writable`). This card and F-2b follow D-225.
   * 2026-11-27, the organiser (the maintainer's standing approval, 2026-11-27): Y-42 (docs/plan/Y-asked.md, module 1, 2.1.0) defines `cf_file_source_options` and `cf_builder_file_with(b, name, rank, path, const cf_file_source_options* o)` first, with `format`, `flags`, `extensions`, `max_depth`, `root` and `loader`; this card appends `writable` and `encoding` to the struct as it stands and does not define it again.
@@ -144,6 +153,8 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R example` exit 0.
 * **stop if**: the example's expected output (the test's) cannot be kept by a change of the example alone; F-2a's `cf_builder_overrides` is not the four-argument shortcut of D-225 (`grep -n cf_builder_overrides lib/config/include/configforge/configforge.h`: report the real signature); the shortcut refuses a missing file.
 * **docs**: `CHANGELOG.md`, "### Changed": `examples/c/settings.c` keeps its user's settings in an override file (F-2b). `docs/Roadmap.md`: the item headed "An override file the library owns" becomes 🟩, with "(F-2a, F-2b)" (`docs/Roadmap.md:669`).
+
+* **notes**: Claude-Duet, 2026-12-12. **The value is typed by the contract, not sent as text.** The card had `cf_value_text` of the text after `=`, the contract typing it on the next read. `cf_write` refuses it before writing: "'server.port' is not written to 'settings': source supplied text where int was declared", since the overrides file is JSON, which keeps types. The example reads the text as the key's declared type (`cf_value_from_text(cf_type_of(cfg, key), ...)`), falling back to text, which the contract then refuses; the file holds the integer as `save()` wrote it. An example change only, as the card asks.
 
 ---
 

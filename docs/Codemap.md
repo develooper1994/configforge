@@ -126,7 +126,7 @@
 - #define CF_HOOK_INCLUDE 110
 - #define CF_HOOK_IMPORT 111
 - struct cf_flatten_hook 112-117
-- typedef cf_emit_pred 202
+- typedef cf_emit_pred 208
 `lib/config/include/configforge/cf_image.h`
 - #define CONFIGFORGE_CF_IMAGE_H 25
 - #define CF_IMAGE_MAGIC_0 36
@@ -156,18 +156,19 @@
 - #define CF_CAND_PINNED 123
 - #define CF_CAND_SECRET_LIKE 128
 - #define CF_CAND_EXPR 133
-- struct cf_candidate 135-153
-- enum cf_refusal 162-171
-- struct cf_entry 184-189
-- typedef cf_cand_rec 204
-- typedef cf_expr_fn 210
-- struct cf_keyspace 214-249
-- struct cf_list_part 254-261
-- #define CF_KS_CONV_OK 352
-- #define CF_KS_CONV_SKIP 353
-- #define CF_KS_CONV_FAIL 354
-- typedef cf_ks_convert_fn 355
-- struct cfi_sha256 515-520
+- #define CFI_CAND_ARRAY_COUNT 137
+- struct cf_candidate 140-158
+- enum cf_refusal 167-176
+- struct cf_entry 189-194
+- typedef cf_cand_rec 209
+- typedef cf_expr_fn 215
+- struct cf_keyspace 219-254
+- struct cf_list_part 259-266
+- #define CF_KS_CONV_OK 363
+- #define CF_KS_CONV_SKIP 364
+- #define CF_KS_CONV_FAIL 365
+- typedef cf_ks_convert_fn 366
+- struct cfi_sha256 526-531
 `lib/config/include/configforge/cf_live.h`
 - #define CONFIGFORGE_CF_LIVE_H 78
 - typedef cf_live 92
@@ -208,6 +209,7 @@
 - enum cf_app_platform 378-382
 - struct cf_app_place 383-387
 - #define CF_APP_PLACES_MAX 388
+- struct cfi_overrides_ghost 470-473
 `lib/config/include/configforge/cf_version.h`
 - #define CONFIGFORGE_CF_VERSION_H 24
 - #define CF_VERSION_MAJOR 32
@@ -226,40 +228,41 @@
 - #define CF_EXT_IMPORT 216
 - #define CF_EXT_EXPR 217
 - struct cf_include_loader 226-231
-- struct cf_file_source_options 250-259
-- #define CF_BUILDER_CODECS 340
-- struct cf_limit_options 466-470
-- cf_define_b_ 524-526
-- cf_define_i_ 527-529
-- cf_define_t_ 530-532
-- cf_define_r_ 534-536
-- #define CF_DEFINE_REAL_ 537
-- #define CF_DEFINE_REAL_ 539
-- #define CF_DEFINE 541
-- cf_define_tl_ 564-574
-- #define CF_C11_KEY_ 583
-- #define CF_C11_RANGE_ 586
-- #define CF_C11_LEN_ 592
-- #define CF_C11_DEFAULTED_ 599
-- #define CF_C11_CHECKED_ 602
-- #define CF_DEFINE_INT 609
-- #define CF_DEFINE_TEXT 614
-- enum cf_sizing 686-690
-- struct cf_sizing_options 692-697
-- cf_get_int_ 806-816
-- cf_get_long_ 817-827
-- cf_get_llong_ 828-835
-- cf_get_bool_ 836-843
-- cf_get_text_ 844-847
-- #define CF_GET_REAL_ 849
-- #define CF_GET_REAL_ 851
-- #define cf_get 853
-- enum cf_misread_kind 880-883
-- enum cf_change 935-940
-- typedef cf_diff_fn 947
-- struct cf_serve_options 1041-1045
-- #define CF_SERVE_OPTIONS_INIT 1048
-- typedef cf_watcher 1289
+- struct cf_file_source_options 258-268
+- #define cf_file_source_options_init 280
+- #define CF_BUILDER_CODECS 372
+- struct cf_limit_options 498-502
+- cf_define_b_ 556-558
+- cf_define_i_ 559-561
+- cf_define_t_ 562-564
+- cf_define_r_ 566-568
+- #define CF_DEFINE_REAL_ 569
+- #define CF_DEFINE_REAL_ 571
+- #define CF_DEFINE 573
+- cf_define_tl_ 596-606
+- #define CF_C11_KEY_ 615
+- #define CF_C11_RANGE_ 618
+- #define CF_C11_LEN_ 624
+- #define CF_C11_DEFAULTED_ 631
+- #define CF_C11_CHECKED_ 634
+- #define CF_DEFINE_INT 641
+- #define CF_DEFINE_TEXT 646
+- enum cf_sizing 718-722
+- struct cf_sizing_options 724-729
+- cf_get_int_ 838-848
+- cf_get_long_ 849-859
+- cf_get_llong_ 860-867
+- cf_get_bool_ 868-875
+- cf_get_text_ 876-879
+- #define CF_GET_REAL_ 881
+- #define CF_GET_REAL_ 883
+- #define cf_get 885
+- enum cf_misread_kind 912-915
+- enum cf_change 967-972
+- typedef cf_diff_fn 979
+- struct cf_serve_options 1073-1077
+- #define CF_SERVE_OPTIONS_INIT 1080
+- typedef cf_watcher 1321
 `lib/config/src/bridge/dir.c`
 - struct dir_state 34-45
 - typedef dir_name 58
@@ -287,25 +290,28 @@
 - cf_source_dotenv_error 163-171
 - cf_source_dotenv_defs 173-177
 `lib/config/src/bridge/emit.c`
-- struct emit_filter 32-36
-- keep 38-68
-- struct emit_probe 79-89
-- probe_open 91-105
-- probe_table 107-111
-- probe_array 113-117
-- probe_scalar 119-131
-- probe_end 133-146
-- find_array 149-162
-- struct emit_literals 164-170
-- literal_table 172-175
-- literal_array 177-180
-- literal_end 182-185
-- escape_written 191-203
-- literal_scalar 205-230
-- cf_emit 232-346
-- cf_emit_file 348-391
-- cf_emit 395-407
-- cf_emit_file 409-415
+- struct emit_filter 32-41
+- keep 43-81
+- struct emit_probe 92-102
+- probe_open 104-118
+- probe_table 120-124
+- probe_array 126-130
+- probe_scalar 132-144
+- probe_end 146-159
+- find_array 162-176
+- struct emit_literals 178-185
+- literal_table 187-190
+- literal_array 192-195
+- literal_end 197-200
+- escape_written 206-218
+- literal_scalar 220-245
+- emit_run 250-340
+- cf_emit 342-376
+- cfi_emit_keyspace 378-397
+- cf_emit_file 399-442
+- cf_emit 446-458
+- cf_emit_file 460-466
+- cfi_emit_keyspace 468-482
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
 - struct expr_state 45-56
@@ -330,35 +336,52 @@
 - parse_sum 427-451
 - cfi_expr_eval 460-514
 `lib/config/src/bridge/file.c`
-- struct file_state 36-54
-- cf_file_read_stable 60-85
-- cf_source_read_blob 89-92
-- source_read_with 94-137
-- cfi_source_read 139-157
-- file_named 164-196
-- cf_source_by_content 202-227
-- file_declares 235-240
-- file_hex 243-251
-- file_refuse_at 255-286
-- cfi_source_recode 288-345
-- cfi_source_text 347-395
-- file_hint 400-426
-- file_load 428-514
-- file_destroy 516-518
-- file_path 520-523
-- file_extra_paths 527-532
-- file_state_of 545-551
-- cf_source_file 553-575
-- cf_source_file_codec 577-588
-- cf_source_document 590-604
-- cf_source_env_document 606-619
-- cf_source_file_codecs 623-631
-- cf_source_file_format 633-640
-- cf_source_file_defs 645-649
-- cfi_source_file_include 651-663
-- cf_source_file_state_size 665-667
-- cf_source_file_error 669-673
-- cf_source_file_encoding 675-679
+- struct file_state 39-57
+- cf_file_read_stable 63-88
+- cf_source_read_blob 92-95
+- source_read_with 97-151
+- cfi_source_read 153-171
+- file_named 178-210
+- cf_source_by_content 216-241
+- file_declares 249-254
+- file_hex 257-265
+- file_refuse_at 269-300
+- overrides_utf8 305-325
+- cfi_source_recode 327-384
+- cfi_source_text 386-434
+- file_hint 439-465
+- file_load_as 467-554
+- file_load 556-558
+- overrides_load 560-562
+- file_destroy 564-566
+- file_path 568-571
+- file_extra_paths 575-580
+- file_state_of 618-625
+- cf_source_file_overrides 627-634
+- cfi_source_overrides_format 636-645
+- overrides_codec 652-659
+- overrides_literal 663-688
+- overrides_value 693-742
+- overrides_readback 750-764
+- overrides_keep_candidates 769-792
+- overrides_once 794-929
+- overrides_apply 934-970
+- overrides_write 974-978
+- cfi_overrides_write 980-990
+- cfi_source_is_overrides_write 992-995
+- cfi_overrides_write 999-1011
+- cfi_source_is_overrides_write 1013-1016
+- cf_source_file 1020-1042
+- cf_source_file_codec 1044-1055
+- cf_source_document 1057-1071
+- cf_source_env_document 1073-1086
+- cf_source_file_codecs 1090-1098
+- cf_source_file_format 1100-1107
+- cf_source_file_defs 1112-1116
+- cfi_source_file_include 1118-1130
+- cf_source_file_state_size 1132-1134
+- cf_source_file_error 1136-1140
+- cf_source_file_encoding 1142-1146
 `lib/config/src/bridge/flatten.c`
 - fl_fit 36-66
 - fl_name_valid 70-80
@@ -368,51 +391,70 @@
 - fl_begin_table 166-188
 - fl_begin_array 190-210
 - fl_charge 214-225
-- fl_split 231-282
-- fl_scalar 284-346
-- fl_end 348-387
-- fl_reserve_text 389-413
-- fl_reserve_work 417-419
-- cf_flatten_init 421-442
-- cf_flatten_sink 444-446
-- cf_flatten_lists 448-452
-- cf_decode_budget 454-459
-- cf_flatten_budget 461-466
-- struct cfi_toml_observer 473-491
-- order_table 494-502
-- order_array 504-512
-- order_position 514-528
-- order_record 531-552
-- order_direct 556-574
-- order_scalar 577-586
-- order_end 588-608
-- order_text 610-613
-- order_work 615-618
-- order_decode_toml 622-633
-- order_decode_leaf 638-642
-- flatten_ordered 647-687
-- enum fl_toml_route 689-694
-- flatten_toml_route 696-721
-- cfi_flatten_read 724-756
-- cf_flatten_decode 758-786
-- all_digits 824-835
-- seg_len 838-845
-- count_value 852-866
-- index_value 872-887
-- group_is_array 916-970
-- struct emit_ctx 972-975
-- included 977-985
-- any_included 990-999
-- run_end 1003-1018
-- fl_key_fail 1029-1037
-- too_deep 1039-1042
-- emit_group 1056-1083
-- emit_table 1085-1147
-- emit_array 1152-1205
-- cf_doc_emit 1207-1209
-- cf_doc_emit_where 1211-1230
-- cf_doc_emit 1234-1236
-- cf_doc_emit_where 1238-1246
+- fl_split 231-296
+- fl_scalar_with 298-360
+- fl_scalar 362-365
+- fl_close 367-409
+- fl_end 411-413
+- fl_reserve_text 415-439
+- fl_reserve_work 443-445
+- cf_flatten_init 447-468
+- cf_flatten_sink 470-472
+- cf_flatten_lists 474-478
+- cf_decode_budget 480-485
+- cf_flatten_budget 487-492
+- struct cfi_toml_observer 499-517
+- order_table 520-528
+- order_array 530-538
+- order_position 540-554
+- order_record 557-578
+- order_direct 582-600
+- order_scalar 603-612
+- order_end 614-634
+- order_text 636-639
+- order_work 641-644
+- order_decode_toml 648-659
+- order_decode_leaf 664-668
+- flatten_ordered 673-713
+- enum fl_toml_route 715-720
+- flatten_toml_route 722-747
+- cfi_flatten_read 750-782
+- flatten_decode_to 784-822
+- cf_flatten_decode 824-827
+- struct fl_empty_table 831-835
+- struct fl_override 837-845
+- fl_override_child 847-861
+- fl_override_table 863-866
+- fl_override_array 868-871
+- fl_override_scalar 873-879
+- fl_override_text 881-883
+- fl_override_work 885-887
+- fl_override_end 889-920
+- override_check_tables 922-945
+- cfi_flatten_decode_overrides 947-984
+- all_digits 1020-1031
+- seg_len 1034-1041
+- count_value 1048-1062
+- index_value 1068-1083
+- group_is_array 1112-1166
+- struct emit_ctx 1168-1172
+- included 1174-1182
+- override_array 1187-1203
+- emit_is_array 1205-1209
+- emit_textual 1211-1214
+- any_included 1219-1228
+- run_end 1232-1247
+- fl_key_fail 1259-1267
+- too_deep 1269-1272
+- emit_group 1286-1323
+- emit_table 1325-1398
+- emit_array 1403-1458
+- cf_doc_emit 1460-1462
+- doc_emit_where 1464-1485
+- cf_doc_emit_where 1487-1490
+- cfi_doc_emit_overrides 1492-1495
+- cf_doc_emit 1499-1501
+- cf_doc_emit_where 1503-1511
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -494,8 +536,9 @@
 - inc_member 887-920
 - cfi_include_open 926-966
 - cfi_include_done 968-975
-- cf_file_source_options_init 981-990
-- cf_extensions_parse 992-1034
+- void 982-984
+- cf_file_source_options_init_sized 986-996
+- cf_extensions_parse 998-1040
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73
@@ -612,120 +655,122 @@
 - cf_builder_env 615-625
 - cf_builder_cli 627-635
 - builder_include 639-668
-- builder_file 670-716
-- cf_builder_file 718-727
-- builder_options 731-787
-- cf_builder_file_with 789-804
-- builder_document 809-871
-- cf_builder_document 873-877
-- cf_builder_env_document 879-884
-- cf_builder_file_codec 886-917
-- cf_builder_dotenv 919-939
-- cf_builder_secrets 941-961
-- cf_builder_credentials 963-982
-- cf_builder_registry 984-1003
-- cf_builder_preferences 1005-1024
-- cf_builder_store 1026-1045
-- cf_builder_dir 1047-1084
-- builder_codec_ok 1088-1105
-- cf_builder_codec 1107-1129
-- cf_config_codec 1131-1139
-- cf_builder_replay 1141-1160
-- cf_builder_source 1162-1188
-- cf_builder_open 1190-1201
-- cf_builder_limits 1203-1225
-- cf_limit_options_init 1227-1233
-- cf_builder_schema 1235-1246
-- cf_builder_schema_file 1248-1259
-- cf_builder_define 1261-1272
-- cf_builder_bool 1274-1284
-- cf_builder_int 1286-1297
-- cf_builder_text 1299-1310
-- cf_builder_real 1313-1324
-- key_infer 1329-1343
-- key_bound 1346-1366
-- cf_builder_key 1368-1415
-- cf_builder_unknown 1417-1421
-- cf_builder_on_invalid 1423-1431
-- cf_builder_track_reads 1433-1437
-- cf_builder_track_misreads 1439-1443
-- cf_builder_digest_key 1445-1469
-- cf_builder_fingerprint 1471-1486
-- config_ks_sizing 1492-1505
-- cf_sizing_options_init 1507-1514
-- cf_builder_sizing 1516-1555
-- cf_config_sizing 1557-1565
-- cf_builder_log 1567-1573
-- cfi_builder_expect_like 1575-1579
-- config_log 1585-1603
-- config_log_events 1609-1661
-- cf_builder_writable 1663-1679
-- config_name_of_rank 1690-1703
-- create_failed 1708-1716
-- cf_memmem_ref 1719-1727
-- struct migrate_ctx 1730-1738
-- migrate_hook 1743-1810
-- config_split_order 1814-1854
-- config_rename_all 1858-1915
-- cf_builder_create 1917-2267
-- cfi_builder_create_predicted 2269-2275
-- cf_app 2277-2279
-- derive_ghost 2293-2321
-- derive_onto 2323-2442
-- cf_derive 2444-2464
-- cf_derive_in 2466-2473
-- cfi_config_allocator 2475-2477
-- cfi_config_keep_values 2479-2530
-- write_locked 2551-2563
-- write_authorized 2569-2666
-- write_local_keys 2672-2772
-- cf_write 2774-2823
-- cf_watch_count 2840-2842
-- cf_watch_path 2844-2849
-- cf_changed 2851-2870
-- cf_watcher_open 2874-2891
-- cf_watcher_fd 2893-2895
-- cf_watcher_handle 2897-2899
-- cf_watcher_drain 2901-2903
-- cf_watcher_wait 2905-2907
-- cf_watcher_close 2909-2911
-- cf_config_ref 2913-2917
-- cf_config_free 2919-2930
-- misread_judge 2938-2954
-- lookup_as 2958-2980
-- cf_get_bool 2982-2985
-- cf_get_int 2987-2990
-- cf_get_text 2992-2995
-- cf_get_text_n 2997-3011
-- cf_get_real 3014-3017
-- try_of 3020-3032
-- cf_try_bool 3034-3041
-- cf_try_int 3043-3050
-- cf_try_text 3052-3065
-- cf_try_real 3068-3075
-- cf_type_of 3078-3081
-- cf_has 3083-3085
-- cf_tracks_misreads 3087-3089
-- cf_misreads 3091-3093
-- cf_misread_at 3095-3119
-- cf_tracks_reads 3121-3123
-- cf_was_read 3125-3134
-- cf_read_count 3136-3148
-- cf_explain 3154-3163
-- cf_inspect 3165-3173
-- cf_schema 3175-3187
-- cf_digest 3189-3191
-- cf_fingerprint 3193-3196
-- cf_fingerprint_format 3198-3200
-- cf_fingerprint_text 3202-3205
-- cf_count 3207-3209
-- cf_apply_stats 3211-3213
-- cf_sources 3215-3217
-- cf_defs 3219-3221
-- cf_explain_json 3223-3233
-- cf_report 3235-3264
-- cf_keys 3266-3268
-- cf_log_level_name 3270-3282
+- builder_overrides_ok 674-727
+- builder_file 729-793
+- cf_builder_file 795-804
+- builder_options 808-867
+- cf_builder_file_with 869-884
+- cf_builder_overrides 886-894
+- builder_document 899-961
+- cf_builder_document 963-967
+- cf_builder_env_document 969-974
+- cf_builder_file_codec 976-1007
+- cf_builder_dotenv 1009-1029
+- cf_builder_secrets 1031-1051
+- cf_builder_credentials 1053-1072
+- cf_builder_registry 1074-1093
+- cf_builder_preferences 1095-1114
+- cf_builder_store 1116-1135
+- cf_builder_dir 1137-1174
+- builder_codec_ok 1178-1195
+- cf_builder_codec 1197-1219
+- cf_config_codec 1221-1229
+- cf_builder_replay 1231-1250
+- cf_builder_source 1252-1278
+- cf_builder_open 1280-1291
+- cf_builder_limits 1293-1315
+- cf_limit_options_init 1317-1323
+- cf_builder_schema 1325-1336
+- cf_builder_schema_file 1338-1349
+- cf_builder_define 1351-1362
+- cf_builder_bool 1364-1374
+- cf_builder_int 1376-1387
+- cf_builder_text 1389-1400
+- cf_builder_real 1403-1414
+- key_infer 1419-1433
+- key_bound 1436-1456
+- cf_builder_key 1458-1505
+- cf_builder_unknown 1507-1511
+- cf_builder_on_invalid 1513-1521
+- cf_builder_track_reads 1523-1527
+- cf_builder_track_misreads 1529-1533
+- cf_builder_digest_key 1535-1559
+- cf_builder_fingerprint 1561-1576
+- config_ks_sizing 1582-1595
+- cf_sizing_options_init 1597-1604
+- cf_builder_sizing 1606-1645
+- cf_config_sizing 1647-1655
+- cf_builder_log 1657-1663
+- cfi_builder_expect_like 1665-1669
+- config_log 1675-1693
+- config_log_events 1699-1751
+- cf_builder_writable 1753-1769
+- config_name_of_rank 1780-1793
+- create_failed 1798-1806
+- cf_memmem_ref 1809-1817
+- struct migrate_ctx 1820-1828
+- migrate_hook 1833-1900
+- config_split_order 1904-1944
+- config_rename_all 1948-2005
+- cf_builder_create 2007-2367
+- cfi_builder_create_predicted 2369-2375
+- cf_app 2377-2379
+- derive_ghost 2393-2446
+- derive_onto 2448-2567
+- cf_derive 2569-2589
+- cf_derive_in 2591-2598
+- cfi_config_allocator 2600-2602
+- cfi_config_keep_values 2604-2655
+- write_locked 2676-2688
+- write_authorized 2694-2794
+- write_local_keys 2800-2900
+- cf_write 2902-2955
+- cf_watch_count 2972-2974
+- cf_watch_path 2976-2981
+- cf_changed 2983-3002
+- cf_watcher_open 3006-3023
+- cf_watcher_fd 3025-3027
+- cf_watcher_handle 3029-3031
+- cf_watcher_drain 3033-3035
+- cf_watcher_wait 3037-3039
+- cf_watcher_close 3041-3043
+- cf_config_ref 3045-3049
+- cf_config_free 3051-3062
+- misread_judge 3070-3086
+- lookup_as 3090-3112
+- cf_get_bool 3114-3117
+- cf_get_int 3119-3122
+- cf_get_text 3124-3127
+- cf_get_text_n 3129-3143
+- cf_get_real 3146-3149
+- try_of 3152-3164
+- cf_try_bool 3166-3173
+- cf_try_int 3175-3182
+- cf_try_text 3184-3197
+- cf_try_real 3200-3207
+- cf_type_of 3210-3213
+- cf_has 3215-3217
+- cf_tracks_misreads 3219-3221
+- cf_misreads 3223-3225
+- cf_misread_at 3227-3251
+- cf_tracks_reads 3253-3255
+- cf_was_read 3257-3266
+- cf_read_count 3268-3280
+- cf_explain 3286-3295
+- cf_inspect 3297-3305
+- cf_schema 3307-3319
+- cf_digest 3321-3323
+- cf_fingerprint 3325-3328
+- cf_fingerprint_format 3330-3332
+- cf_fingerprint_text 3334-3337
+- cf_count 3339-3341
+- cf_apply_stats 3343-3345
+- cf_sources 3347-3349
+- cf_defs 3351-3353
+- cf_explain_json 3355-3365
+- cf_report 3367-3396
+- cf_keys 3398-3400
+- cf_log_level_name 3402-3414
 `lib/config/src/core/define.c`
 - struct cf_list_projection 30-35
 - cf_def_init_sized 37-49
@@ -823,50 +868,51 @@
 - ks_pack_strings 283-318
 - cf_ks_push 320-403
 - cf_ks_add 405-408
-- cf_ks_add_text 410-420
-- cf_ks_add_authored 422-426
-- cf_ks_add_default 428-432
-- cf_ks_remember_original 434-456
-- cf_ks_rename_impl 458-533
-- cf_ks_rename 535-538
-- cf_ks_rename_with 540-544
-- cf_ks_rename_list 546-549
-- cf_ks_add_candidate 551-575
-- cf_ks_add_resolved 577-581
-- cfi_ks_add_pinned 583-587
-- cf_ks_original_key 589-615
-- cf_ks_replay 617-641
-- ks_fail 646-654
-- cf_ks_append_list 656-738
-- cf_ks_reject 740-743
-- cand_cmp 761-788
-- cand_merge 790-814
-- cand_buffer 816-818
-- cand_sort 822-843
-- cfi_ks_mark_order 846-852
-- cfi_ks_finish_order 857-896
-- cf_ks_candidate_count 903-905
-- cf_ks_resolve 907-1008
-- cf_ks_infer_untyped 1012-1031
-- cf_ks_at_mut 1033-1038
-- cf_ks_reselect 1040-1064
-- cf_ks_is_sorted 1066-1079
-- cf_ks_lower_bound 1081-1099
-- cf_ks_find 1101-1122
-- cf_ks_get 1124-1130
-- cf_ks_count 1132-1134
-- cf_ks_at 1136-1141
-- fnv1a 1152-1164
-- ks_value_bytes 1168-1175
-- cf_ks_value_digest 1177-1183
-- cf_ks_digest_text 1187-1202
-- struct sip_state 1211-1213
-- sip_round 1215-1230
-- sip_word 1234-1245
-- cf_siphash24 1247-1281
-- ks_hex_digits 1285-1293
-- cf_ks_secret_digest_text 1295-1316
-- cf_ks_digest 1318-1351
+- cfi_ks_add_array_count 410-414
+- cf_ks_add_text 416-426
+- cf_ks_add_authored 428-432
+- cf_ks_add_default 434-438
+- cf_ks_remember_original 440-462
+- cf_ks_rename_impl 464-539
+- cf_ks_rename 541-544
+- cf_ks_rename_with 546-550
+- cf_ks_rename_list 552-555
+- cf_ks_add_candidate 557-581
+- cf_ks_add_resolved 583-587
+- cfi_ks_add_pinned 589-593
+- cf_ks_original_key 595-621
+- cf_ks_replay 623-647
+- ks_fail 652-660
+- cf_ks_append_list 662-744
+- cf_ks_reject 746-749
+- cand_cmp 767-794
+- cand_merge 796-820
+- cand_buffer 822-824
+- cand_sort 828-849
+- cfi_ks_mark_order 852-858
+- cfi_ks_finish_order 863-902
+- cf_ks_candidate_count 909-911
+- cf_ks_resolve 913-1014
+- cf_ks_infer_untyped 1018-1037
+- cf_ks_at_mut 1039-1044
+- cf_ks_reselect 1046-1070
+- cf_ks_is_sorted 1072-1085
+- cf_ks_lower_bound 1087-1105
+- cf_ks_find 1107-1128
+- cf_ks_get 1130-1136
+- cf_ks_count 1138-1140
+- cf_ks_at 1142-1147
+- fnv1a 1158-1170
+- ks_value_bytes 1174-1181
+- cf_ks_value_digest 1183-1189
+- cf_ks_digest_text 1193-1208
+- struct sip_state 1217-1219
+- sip_round 1221-1236
+- sip_word 1240-1251
+- cf_siphash24 1253-1287
+- ks_hex_digits 1291-1299
+- cf_ks_secret_digest_text 1301-1322
+- cf_ks_digest 1324-1357
 `lib/config/src/core/live.c`
 - struct cf_live 22-82
 - live_lock 92-96
@@ -1707,19 +1753,20 @@
 - struct cf_doc_sink 146-179
 - typedef cfi_toml_observer 186
 - typedef cfi_toml_position_fn 187
-- struct cf_codec 286-310
-- #define CF_ENCODER_STATE_MAX 316
-- struct cf_encoder_head 324-326
-- typedef cfi_compose_leaf_fn 369
-- struct cf_tlv_tag 479-495
-- struct cf_tlv_layout 500-513
-- #define CF_TLV_LAYOUT_INIT 515
-- #define cf_tlv_codec 534
-- struct cf_compose 538-547
-- #define CF_COMPOSE_INIT 549
-- #define cf_codec_compose 561
-- enum cf_detect_how 580-586
-- struct cf_detect 591-595
+- struct cf_codec 292-316
+- #define CF_ENCODER_STATE_MAX 322
+- struct cf_encoder_head 330-332
+- #define CFI_ENCODE_TEXT_WRITEBACK 335
+- typedef cfi_compose_leaf_fn 378
+- struct cf_tlv_tag 488-504
+- struct cf_tlv_layout 509-522
+- #define CF_TLV_LAYOUT_INIT 524
+- #define cf_tlv_codec 543
+- struct cf_compose 547-556
+- #define CF_COMPOSE_INIT 558
+- #define cf_codec_compose 570
+- enum cf_detect_how 589-595
+- struct cf_detect 600-604
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -1754,47 +1801,49 @@
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 44-57
-- struct cbor_head 62-69
-- cbor_left 75-77
-- cbor_at 79-81
-- cbor_fail 84-89
-- cbor_kind 92-112
-- cbor_head_read 116-173
-- cbor_place 176-192
-- cbor_refused 195-203
-- cbor_emit 205-214
-- cbor_definite 218-234
-- cbor_chunks 240-269
-- cbor_string 274-322
-- cbor_text_value 324-353
-- cbor_float 359-384
-- cbor_enter 392-401
-- cbor_close 403-412
-- cbor_key 416-436
-- cbor_map 438-494
-- cbor_array 496-534
-- cbor_value 537-595
-- cbor_item 601-664
-- cbor_decode_core 667-726
-- cbor_decode 729-731
-- cfi_cbor_projection_pilot 733-737
-- struct cbor_enc 753-757
-- typedef cbor_enc_fits 760
-- cbor_put 763-772
-- cbor_put_head 776-790
-- cbor_put_text 793-809
-- cbor_put_int 811-817
-- typedef cbor_float_is_32 822
-- cbor_half 827-854
-- cbor_put_real 858-888
-- cbor_put_byte 892-894
-- cbor_enc_open 899-909
-- cbor_enc_table 911-913
-- cbor_enc_array 915-917
-- cbor_enc_scalar 919-953
-- cbor_enc_end 955-964
-- cbor_encoder 966-983
+- struct cbor_scan 44-58
+- struct cbor_head 63-70
+- cbor_left 76-78
+- cbor_at 80-82
+- cbor_fail 85-90
+- cbor_kind 93-113
+- cbor_head_read 117-174
+- cbor_place 177-193
+- cbor_refused 196-204
+- cbor_emit 206-215
+- cbor_definite 219-235
+- cbor_chunks 241-270
+- cbor_string 275-323
+- cbor_text_value 325-354
+- cbor_float 360-392
+- cbor_enter 400-409
+- cbor_close 411-420
+- cbor_key 424-444
+- cbor_map 446-502
+- cbor_array 504-542
+- cbor_value 545-603
+- cbor_item 609-681
+- cbor_decode_with 684-745
+- cbor_decode 748-750
+- cfi_cbor_projection_pilot 752-756
+- cbor_decode 758-760
+- cfi_cbor_decode_writeback 765-772
+- struct cbor_enc 785-789
+- typedef cbor_enc_fits 792
+- cbor_put 795-804
+- cbor_put_head 808-822
+- cbor_put_text 825-841
+- cbor_put_int 843-849
+- typedef cbor_float_is_32 854
+- cbor_half 859-886
+- cbor_put_real 890-920
+- cbor_put_byte 924-926
+- cbor_enc_open 931-941
+- cbor_enc_table 943-945
+- cbor_enc_array 947-949
+- cbor_enc_scalar 951-985
+- cbor_enc_end 987-996
+- cbor_encoder 998-1015
 `lib/serialize/src/codec.c`
 - cf_codec_count 67-73
 - cf_codec_at 75-77
@@ -1922,9 +1971,10 @@
 - js_enc_open 936-956
 - js_enc_table 958-968
 - js_enc_array 970-972
-- js_enc_scalar 974-1002
-- js_enc_end 1004-1023
-- json_encoder 1025-1042
+- js5_native_number 975-984
+- js_enc_scalar 986-1018
+- js_enc_end 1020-1039
+- json_encoder 1041-1058
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`
@@ -2059,9 +2109,9 @@
 - toml_enc_open_inline 2315-2328
 - toml_enc_table 2330-2358
 - toml_enc_array 2360-2362
-- toml_enc_scalar 2364-2405
-- toml_enc_end 2407-2428
-- toml_encoder 2430-2445
+- toml_enc_scalar 2364-2417
+- toml_enc_end 2419-2440
+- toml_encoder 2442-2457
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2155,9 +2205,10 @@
 - yaml_enc_open 1508-1522
 - yaml_enc_table 1524-1526
 - yaml_enc_array 1528-1530
-- yaml_enc_scalar 1532-1566
-- yaml_enc_end 1568-1588
-- yaml_encoder 1590-1605
+- yaml_write_plain 1535-1555
+- yaml_enc_scalar 1557-1601
+- yaml_enc_end 1603-1623
+- yaml_encoder 1625-1640
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61

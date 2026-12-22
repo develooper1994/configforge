@@ -229,7 +229,7 @@ static cf_bool fl_charge(cf_flatten* f, size_t keylen, size_t textlen) {
    write for one, and what the environment's reader writes for the same
    text (entry.c). An empty value is an empty list, as it is there. */
 static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
-                        const char* at_text) {
+                        const char* at_text, cf_bool yaml_writeback) {
     size_t      base = f->plen, i, start = 0;
     cf_u64      count = 0;
     const char* p     = v->u.t.p;
@@ -237,7 +237,8 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     cf_value    total;
 
     for (i = 0; n != 0 && i <= n; ++i) {
-        size_t klen;
+        size_t  klen;
+        cf_bool added;
         if (i != n && p[i] != d->list_separator) {
             continue;
         }
@@ -252,8 +253,19 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
             f->plen = base;
             return CF_FALSE;
         }
-        if (!cf_ks_add_text(f->ks, f->path, base + klen, f->rank, p + start, i - start,
-                            at_text)) {
+        /* A text element cut out of a YAML scalar is not itself a YAML
+           plain token. In particular, "null" and "true" stay strings. */
+        if (yaml_writeback && (d->type == CF_TYPE_TEXT)) {
+            cf_value part;
+
+            cf_value_text(&part, &p[start], i - start);
+            added = cf_ks_add_authored(f->ks, f->path, base + klen, f->rank, &part,
+                                       at_text);
+        } else {
+            added = cf_ks_add_text(f->ks, f->path, base + klen, f->rank, &p[start],
+                                   i - start, at_text);
+        }
+        if (!added) {
             f->failed = CF_TRUE;
             f->plen   = base;
             return CF_FALSE;
@@ -273,7 +285,9 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
         f->plen       = base;
         return CF_FALSE;
     }
-    if (!cf_ks_add(f->ks, f->path, base + 6, f->rank, &total, NULL)) {
+    if (!(yaml_writeback
+              ? cfi_ks_add_array_count(f->ks, f->path, base + 6u, f->rank, &total)
+              : cf_ks_add(f->ks, f->path, base + 6u, f->rank, &total, NULL))) {
         f->failed = CF_TRUE;
     }
     f->path[base] = '\0';
@@ -281,9 +295,9 @@ static cf_bool fl_split(cf_flatten* f, const cf_def* d, const cf_value* v,
     return f->failed ? CF_FALSE : CF_TRUE;
 }
 
-static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                         cf_bool textual, const cf_loc* at) {
-    cf_flatten* f = (cf_flatten*)ctx;
+static cf_bool fl_scalar_with(cf_flatten* f, const char* name, size_t n,
+                              const cf_value* v, cf_bool textual, const cf_loc* at,
+                              cf_bool yaml_writeback) {
     size_t      saved;
     char        where[CF_KEY_MAX];
     const char* at_text = NULL;
@@ -321,7 +335,7 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
         const cf_def* d = cf_defset_find(f->lists, f->path, f->plen);
         if (d != NULL && d->list_mode != CF_LIST_NONE && d->list_separator != 0 &&
             cf_key_cmp(d->key, strlen(d->key), f->path, f->plen) == 0) {
-            ok      = fl_split(f, d, v, at_text);
+            ok      = fl_split(f, d, v, at_text, yaml_writeback);
             f->plen = saved;
             return ok;
         }
@@ -345,7 +359,12 @@ static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* 
     return ok;
 }
 
-static cf_bool fl_end(void* ctx) {
+static cf_bool fl_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
+                         cf_bool textual, const cf_loc* at) {
+    return fl_scalar_with((cf_flatten*)ctx, name, n, v, textual, at, CF_FALSE);
+}
+
+static cf_bool fl_close(void* ctx, cf_bool writeback) {
     cf_flatten*             f = (cf_flatten*)ctx;
     const cf_flatten_frame* fr;
 
@@ -371,7 +390,10 @@ static cf_bool fl_end(void* ctx) {
                 f->path[plen] = '\0';
                 return CF_FALSE;
             }
-            if (!cf_ks_add(f->ks, f->path, plen + 6, f->rank, &count, NULL)) {
+            if (!(writeback
+                      ? cfi_ks_add_array_count(f->ks, f->path, plen + 6u, f->rank,
+                                               &count)
+                      : cf_ks_add(f->ks, f->path, plen + 6u, f->rank, &count, NULL))) {
                 f->failed = CF_TRUE;
             }
             f->path[plen] = '\0';
@@ -384,6 +406,10 @@ static cf_bool fl_end(void* ctx) {
     f->plen = fr->saved_len;
     --f->depth;
     return CF_TRUE;
+}
+
+static cf_bool fl_end(void* ctx) {
+    return fl_close(ctx, CF_FALSE);
 }
 
 static char* fl_reserve_text(void* ctx, size_t n) {
@@ -755,14 +781,24 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
 #endif
 }
 
-cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
-                          const char* path, cf_error* err) {
+static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
+                                 const cf_blob* blob, const cf_doc_sink* sink,
+                                 const char* path, cf_bool writeback, cf_error* err) {
     cf_bool ok;
 
     if (f->budget == 0) {
         cf_flatten_budget(f, cf_decode_budget(blob->n));
     }
-    ok = cfi_flatten_read(f->ks, codec, blob, cf_flatten_sink(f), err, NULL);
+#if CF_WITH_CBOR && CF_WITH_EMIT
+    if (writeback && codec != NULL && codec == cf_codec_by_name("cbor")) {
+        ok = cfi_cbor_decode_writeback(blob, sink, err);
+    } else
+#else
+    (void)writeback;
+#endif
+    {
+        ok = cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
+    }
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,
@@ -785,7 +821,167 @@ cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* b
     return ok;
 }
 
+cf_bool cf_flatten_decode(cf_flatten* f, const cf_codec* codec, const cf_blob* blob,
+                          const char* path, cf_error* err) {
+    return flatten_decode_to(f, codec, blob, cf_flatten_sink(f), path, CF_FALSE, err);
+}
+
 #if CF_WITH_EMIT
+
+typedef struct fl_empty_table {
+    struct fl_empty_table* next;
+    char*                  prefix;
+    size_t                 n;
+} fl_empty_table;
+
+typedef struct fl_override {
+    cf_flatten*     flat;
+    fl_empty_table* empty;
+    cf_bool         segments;
+    cf_bool         reopened_tables;
+    cf_bool         yaml_writeback;
+    cf_bool         dotted;
+    cf_bool         empty_refused;
+} fl_override;
+
+static cf_bool fl_override_child(fl_override* o, const char* name, size_t n) {
+    cf_flatten* f = o->flat;
+
+    if (f->depth >= 0) {
+        if (o->segments && name != NULL && memchr(name, '.', n) != NULL) {
+            o->dotted = CF_TRUE;
+            return CF_FALSE;
+        }
+        if (!f->stack[f->depth].is_array) {
+            /* A table does not use index to count array elements. */
+            f->stack[f->depth].index = 1;
+        }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool fl_override_table(void* ctx, const char* name, size_t n) {
+    fl_override* o = (fl_override*)ctx;
+    return fl_override_child(o, name, n) && fl_begin_table(o->flat, name, n);
+}
+
+static cf_bool fl_override_array(void* ctx, const char* name, size_t n) {
+    fl_override* o = (fl_override*)ctx;
+    return fl_override_child(o, name, n) && fl_begin_array(o->flat, name, n);
+}
+
+static cf_bool fl_override_scalar(void* ctx, const char* name, size_t n,
+                                  const cf_value* v, cf_bool textual,
+                                  const cf_loc* at) {
+    fl_override* o = (fl_override*)ctx;
+    return fl_override_child(o, name, n) &&
+           fl_scalar_with(o->flat, name, n, v, textual, at, o->yaml_writeback);
+}
+
+static char* fl_override_text(void* ctx, size_t n) {
+    return fl_reserve_text(((fl_override*)ctx)->flat, n);
+}
+
+static void* fl_override_work(void* ctx, size_t n) {
+    return fl_reserve_work(((fl_override*)ctx)->flat, n);
+}
+
+static cf_bool fl_override_end(void* ctx) {
+    fl_override* o = (fl_override*)ctx;
+    cf_flatten*  f = o->flat;
+
+    if (f->depth > 0 && !f->stack[f->depth].is_array && f->stack[f->depth].index == 0) {
+        fl_empty_table* e;
+
+        if (!o->reopened_tables) {
+            o->empty_refused = CF_TRUE;
+            return CF_FALSE;
+        }
+        /* TOML can reopen this table and then emit its child. Remember
+           an apparently empty frame; decide once all frames are read. */
+        if (!fl_charge(f, f->plen + 1u, 0)) {
+            return CF_FALSE;
+        }
+        e = (fl_empty_table*)cf_arena_alloc(f->ks->arena, sizeof *e);
+        if (e == NULL) {
+            return CF_FALSE;
+        }
+        e->prefix = (char*)cf_arena_alloc(f->ks->arena, f->plen + 1u);
+        if (e->prefix == NULL) {
+            return CF_FALSE;
+        }
+        memcpy(e->prefix, f->path, f->plen);
+        e->prefix[f->plen] = '.';
+        e->n               = f->plen + 1u;
+        e->next            = o->empty;
+        o->empty           = e;
+    }
+    return fl_close(f, CF_TRUE);
+}
+
+static cf_bool override_check_tables(fl_override* o, const char* path, cf_error* err) {
+    const fl_empty_table* e;
+    /* Resolve a view only when needed. Resolution builds a separate
+       index; the original keyspace stays open for incoming edits.
+       Both views share candidates, whose selected/shadowed states can
+       still win when the final resolution runs with those edits. */
+    cf_keyspace view = *o->flat->ks;
+
+    if (!cf_ks_resolve(&view)) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, path,
+                            "'%s': no room to check table contents", path);
+    }
+    for (e = o->empty; e != NULL; e = e->next) {
+        size_t          i     = cf_ks_lower_bound(&view, e->prefix, e->n);
+        const cf_entry* child = cf_ks_at(&view, i);
+
+        if (child == NULL || child->keylen <= e->n ||
+            memcmp(child->key, e->prefix, e->n) != 0) {
+            o->empty_refused = CF_TRUE;
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_flatten_decode_overrides(cf_flatten* f, const cf_codec* codec,
+                                     const cf_blob* blob, const char* path,
+                                     cf_error* err) {
+    fl_override o;
+    cf_doc_sink sink;
+    cf_bool     ok;
+
+    if (f == NULL) {
+        return CF_FALSE;
+    }
+    sink = f->sink;
+    memset(&o, 0, sizeof o);
+    o.flat            = f;
+    o.segments        = codec != NULL && (codec->caps & CF_CODEC_ARRAYS) != 0;
+    o.reopened_tables = codec != NULL && codec == cf_codec_by_name("toml");
+    o.yaml_writeback  = codec != NULL && codec == cf_codec_by_name("yaml");
+    sink.ctx          = &o;
+    sink.begin_table  = fl_override_table;
+    sink.begin_array  = fl_override_array;
+    sink.scalar       = fl_override_scalar;
+    sink.end          = fl_override_end;
+    sink.reserve_text = fl_override_text;
+    sink.reserve_work = fl_override_work;
+    ok                = flatten_decode_to(f, codec, blob, &sink, path, CF_TRUE, err);
+    if (ok && o.empty != NULL) {
+        ok = override_check_tables(&o, path, err);
+    }
+    if (!ok && o.dotted) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s': cannot write back a literal dot in a member name",
+                            path);
+    }
+    if (!ok && o.empty_refused) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s': cannot write back an empty nested table", path);
+    }
+    return ok;
+}
 
 /* ------------------------------------------------------------------ *
  * Encoding: the key space back into events
@@ -972,6 +1168,7 @@ static cf_bool group_is_array(const cf_keyspace* ks, size_t lo, size_t hi,
 typedef struct emit_ctx {
     cf_emit_pred pred;
     const void*  ctx;
+    cf_bool      writeback;
 } emit_ctx;
 
 static cf_bool included(const emit_ctx* f, const cf_entry* e) {
@@ -982,6 +1179,38 @@ static cf_bool included(const emit_ctx* f, const cf_entry* e) {
         return CF_TRUE;
     }
     return f->pred(f->ctx, e);
+}
+
+/* In a saved document only the reader, not a member named "count",
+   knows which containers were arrays. Keep the evidence even when a
+   later edit supplies a new count; only a complete array may be saved. */
+static cf_bool override_array(const cf_keyspace* ks, size_t lo, size_t hi,
+                              size_t glen) {
+    size_t i;
+    for (i = lo; i < hi; ++i) {
+        const cf_entry* e = cf_ks_at(ks, i);
+        if (e->keylen == glen + 6 && memcmp(e->key + glen, ".count", 6) == 0) {
+            const cf_candidate* c;
+            for (c = e->chain; c != NULL; c = c->next) {
+                if ((c->flags & CFI_CAND_ARRAY_COUNT) != 0) {
+                    return CF_TRUE;
+                }
+            }
+            break;
+        }
+    }
+    return CF_FALSE;
+}
+
+static cf_bool emit_is_array(const cf_keyspace* ks, size_t lo, size_t hi, size_t glen,
+                             const emit_ctx* f) {
+    return (f != NULL && f->writeback) ? override_array(ks, lo, hi, glen)
+                                       : group_is_array(ks, lo, hi, glen);
+}
+
+static cf_bool emit_textual(const emit_ctx* f, const cf_candidate* c) {
+    return (f != NULL && f->writeback && (c->flags & CF_CAND_TEXTUAL) != 0) ? CF_TRUE
+                                                                            : CF_FALSE;
 }
 
 /* Does anything in this range survive the filter? Asked before a group
@@ -1021,7 +1250,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                           size_t hi, size_t plen, int depth, const emit_ctx* f,
                           cf_error* err);
 static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
-                          size_t hi, size_t plen, int depth, cf_error* err);
+                          size_t hi, size_t plen, int depth, const emit_ctx* f,
+                          cf_error* err);
 
 /* An error whose message holds a key, held to the sizing mode as
    cf_error_set holds it under MANUAL and cf_error_set_long under SEMI
@@ -1060,7 +1290,12 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     const cf_entry* e    = cf_ks_at(ks, i);
     const char*     name = in_array ? NULL : e->key + plen;
     size_t          nlen = in_array ? 0 : n;
+    emit_ctx        inner;
 
+    if (is_array && f != NULL && f->writeback && !group_is_array(ks, i, j, plen + n)) {
+        return fl_key_fail(ks, err, CF_E_CAPABILITY, e->key,
+                           "cannot change the shape of an array: '%s'", e->key);
+    }
     if (depth + 1 >= CF_EMIT_MAX_DEPTH) {
         return too_deep(err);
     }
@@ -1071,7 +1306,12 @@ static cf_bool emit_group(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
     }
     /* An array was asked about as a whole, so what is in it is not
        filtered again. */
-    if (!(is_array ? emit_array(ks, out, i, j, plen + n + 1, depth + 1, err)
+    if (f != NULL) {
+        inner      = *f;
+        inner.pred = NULL;
+    }
+    if (!(is_array ? emit_array(ks, out, i, j, plen + n + 1, depth + 1,
+                                f != NULL ? &inner : NULL, err)
                    : emit_table(ks, out, i, j, plen + n + 1, depth + 1, f, err))) {
         return CF_FALSE;
     }
@@ -1101,8 +1341,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
         if (!leaf || !included(f, e)) {
             continue;
         }
-        if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value, CF_FALSE,
-                         NULL)) {
+        if (!out->scalar(out->ctx, e->key + plen, n, &e->selected->value,
+                         emit_textual(f, e->selected), NULL)) {
             return fl_key_fail(ks, err, CF_E_SOURCE, NULL, "sink refused '%s'", e->key);
         }
     }
@@ -1123,7 +1363,7 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                 continue;
             }
             j        = run_end(ks, i, hi, plen, n);
-            is_array = group_is_array(ks, i, j, plen + n);
+            is_array = emit_is_array(ks, i, j, plen + n, f);
             if ((pass == 0) != (is_array != CF_FALSE) || !any_included(ks, f, i, j)) {
                 i = j;
                 continue;
@@ -1134,6 +1374,17 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
                     return fl_key_fail(ks, err, CF_E_KEY, value->key,
                                        "key '%s' is both a value and a container",
                                        value->key);
+                }
+            }
+            if (is_array && f != NULL && f->writeback) {
+                size_t k;
+                for (k = i; k < j; ++k) {
+                    const cf_entry* member = cf_ks_at(ks, k);
+                    if (member->selected != NULL && !included(f, member)) {
+                        return fl_key_fail(ks, err, CF_E_CAPABILITY, member->key,
+                                           "cannot remove part of an array: '%s'",
+                                           member->key);
+                    }
                 }
             }
             if (!emit_group(ks, out, i, j, plen, n, is_array, CF_FALSE, depth, f,
@@ -1150,7 +1401,8 @@ static cf_bool emit_table(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
    index keys are members; the length key lives at the same level and is
    an artifact of the flat model rather than part of the document. */
 static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t lo,
-                          size_t hi, size_t plen, int depth, cf_error* err) {
+                          size_t hi, size_t plen, int depth, const emit_ctx* f,
+                          cf_error* err) {
     size_t done = 0; /* indexes of this many digits are written */
 
     for (;;) {
@@ -1184,8 +1436,8 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             }
             if (leaf) {
                 if (e->selected != NULL &&
-                    !out->scalar(out->ctx, NULL, 0, &e->selected->value, CF_FALSE,
-                                 NULL)) {
+                    !out->scalar(out->ctx, NULL, 0, &e->selected->value,
+                                 emit_textual(f, e->selected), NULL)) {
                     return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
                                         "sink refused '%s'", e->key);
                 }
@@ -1194,8 +1446,9 @@ static cf_bool emit_array(const cf_keyspace* ks, const cf_doc_sink* out, size_t 
             }
             j = run_end(ks, i, hi, plen, n);
             if (any_included(ks, NULL, i, j) &&
-                !emit_group(ks, out, i, j, plen, n, group_is_array(ks, i, j, plen + n),
-                            CF_TRUE, depth, NULL, err)) {
+                !emit_group(ks, out, i, j, plen, n,
+                            emit_is_array(ks, i, j, plen + n, f), CF_TRUE, depth, f,
+                            err)) {
                 return CF_FALSE;
             }
             i = j;
@@ -1208,12 +1461,14 @@ cf_bool cf_doc_emit(const cf_keyspace* ks, const cf_doc_sink* out, cf_error* err
     return cf_doc_emit_where(ks, out, NULL, NULL, err);
 }
 
-cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
-                          cf_emit_pred pred, const void* ctx, cf_error* err) {
+static cf_bool doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
+                              cf_emit_pred pred, const void* ctx, cf_bool writeback,
+                              cf_error* err) {
     emit_ctx f;
 
-    f.pred = pred;
-    f.ctx  = ctx;
+    f.pred      = pred;
+    f.ctx       = ctx;
+    f.writeback = writeback;
 
     if (ks == NULL || out == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "nothing to emit");
@@ -1227,6 +1482,16 @@ cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
     return out->end(out->ctx)
                ? CF_TRUE
                : cf_error_set(err, CF_E_SOURCE, NULL, NULL, "sink refused the end");
+}
+
+cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
+                          cf_emit_pred pred, const void* ctx, cf_error* err) {
+    return doc_emit_where(ks, out, pred, ctx, CF_FALSE, err);
+}
+
+cf_bool cfi_doc_emit_overrides(const cf_keyspace* ks, const cf_doc_sink* out,
+                               cf_emit_pred pred, const void* ctx, cf_error* err) {
+    return doc_emit_where(ks, out, pred, ctx, CF_TRUE, err);
 }
 
 #else /* !CF_WITH_EMIT */

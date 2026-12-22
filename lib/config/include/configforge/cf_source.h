@@ -441,6 +441,41 @@ CF_NODISCARD CF_API cf_bool cf_source_file(cf_source* s, const char* name, int r
                                            unsigned flags, void* state,
                                            size_t state_size);
 
+#if CF_INTERNAL_API
+/* The file source `s` (cf_source_file) made an overrides file (F-2a,
+   D-128): read as before, and written by cf_write, which reads the file
+   again, applies the items and writes the whole document back in its own
+   format. False for a source that is not a plain file source. */
+CF_NODISCARD CF_API cf_bool cf_source_file_overrides(cf_source* s);
+
+/* cf_write's write of an overrides file, with `between(user)` called after
+   each attempt's document is complete and before the replace (the test's,
+   which changes the file there); inherit key/text limits from `policy` when given.
+   Up to three attempts while the file
+   changes under it. NULL `between`: what cf_write does. */
+CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source*     s,
+                                                const cf_keyspace*   policy,
+                                                const cf_write_item* items,
+                                                size_t count, const char*          meta,
+                                                void (*between)(void* user), void* user,
+                                                cf_error* err);
+
+/* Whether `s` is an overrides file, and the format it was given (NULL: its
+   name's) - not a derived configuration's stand-in for one. */
+CF_NODISCARD CF_API cf_bool cfi_source_overrides_format(const cf_source* s,
+                                                        const char**     format);
+
+/* Private state for a derived overrides source. Its ref still names
+   the file; its list definitions belong to the derived configuration. */
+typedef struct cfi_overrides_ghost {
+    const char*             format;
+    const struct cf_defset* defs;
+} cfi_overrides_ghost;
+
+/* Whether `s`, or a stand-in for it, writes as an overrides file does. */
+CF_NODISCARD CF_API cf_bool cfi_source_is_overrides_write(const cf_source* s);
+#endif /* CF_INTERNAL_API */
+
 struct cf_codec;
 
 /* The same, with the codec handed over rather than looked up: a format

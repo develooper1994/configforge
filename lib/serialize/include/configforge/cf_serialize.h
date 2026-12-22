@@ -198,6 +198,12 @@ cf_bool cfi_toml_decode_include(const cf_blob* in, const cf_doc_sink* out,
                                 cfi_toml_observer* position_ctx, cf_arena* scratch);
 #endif
 
+#if CF_WITH_CBOR && CF_WITH_EMIT
+/* Decode an existing override file, refusing tags its writer cannot retain. */
+cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
@@ -325,6 +331,9 @@ typedef struct cf_encoder_head {
     unsigned flags;
 } cf_encoder_head;
 enum { CF_ENCODE_ESCAPE_REFS = 1u << 0, CF_ENCODE_COMPACT = 1u << 1 };
+#if CF_INTERNAL_API
+#define CFI_ENCODE_TEXT_WRITEBACK (1u << 2)
+#endif
 
 /* Compiled-in codecs only. NULL when the format exists but this build
    left it out, which the caller must report rather than ignore: a

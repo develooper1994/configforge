@@ -971,20 +971,36 @@ static cf_bool js_enc_array(void* ctx, const char* name, size_t n) {
     return js_enc_open((js_enc*)ctx, name, n, '[');
 }
 
+/* Only the JSON5 override writer may emit these decoder-marked numbers. */
+static cf_bool js5_native_number(const char* p, size_t n) {
+    if (n != 0 && (*p == '+' || *p == '-')) {
+        ++p;
+        --n;
+    }
+    return ((n == 8 && memcmp(p, "Infinity", 8) == 0) ||
+            (n == 3 && memcmp(p, "NaN", 3) == 0))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                              cf_bool textual, const cf_loc* at) {
     js_enc* e = (js_enc*)ctx;
     char    tmp[CF_VALUE_TEXT_MAX];
     size_t  len;
 
-    (void)textual;
     (void)at;
     js_sep(e);
     js_name(e, name, n);
 
     switch (v->type) {
     case CF_TYPE_TEXT:
-        cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
+        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
+            js5_native_number(v->u.t.p, v->u.t.n)) {
+            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
+        } else {
+            cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
+        }
         break;
     case CF_TYPE_NULL:
         cf_sink_puts(e->out, "null");

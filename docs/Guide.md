@@ -1266,8 +1266,33 @@ release may want to move - is `cf_emit(cfg, "json", CF_EMIT_CONFIGURED,
 0, buf, cap, &err)`. To put it in a file, use `cf_emit_file(cfg, path,
 "json", CF_EMIT_CONFIGURED, 0, NULL, &err)`: the file is replaced whole or
 not at all, with one sync a save by default, and a `cf_file_options` in place
-of the NULL changes how it is buffered and synced. `examples/c/settings.c` is
-the whole cycle: read, explain, set, save, notice the file change.
+of the NULL changes how it is buffered and synced.
+
+A file the library owns can do the saving itself. `cf_builder_overrides(b,
+"user", CF_RANK_USER_FILE, "settings.json")` reads the file like any other,
+missing until the first write, and once the program grants it with
+`cf_builder_writable(b, "user")`, `cf_write(cfg, "user", items, n, meta,
+&err)` reads the file again, applies the change, checks it against the
+contract and writes the whole document back in its format: JSON, TOML, INI,
+YAML or CBOR, by the file's name. Three things follow from the library
+owning it. The first write of a file a person wrote loses its comments and
+its layout; editing a person's file in place is a different thing, still to
+come. One writer is the case it is made for: another process writing the
+same file between the read and the replace makes the write start again, up
+to three times, and only then is it refused. And `meta` is not kept, since
+a file has no place for it; a store keeps it (D-128).
+
+A writable source cannot use include, import or expression extensions; a
+whole-document rewrite cannot preserve their origin. Removing only part of
+an array is refused rather than reported as a successful write. CBOR
+semantic tags 0, 1 and 32 and non-finite numbers can be read but not written back:
+the save is refused without changing the file. The self-described CBOR
+marker (55799) is not a value type and may be dropped on rewrite. A save
+does not collapse repeated assignments to an unrelated key: an earlier
+value may still be used as a fallback. Explicitly setting or deleting
+that key replaces or removes those assignments.
+`examples/c/settings.c` is the whole cycle through such a file: read,
+explain, set, save, notice the file change.
 
 What is written is the document the keys describe, and it reads back as
 the same keys. A group of keys is written as an array when it is exactly

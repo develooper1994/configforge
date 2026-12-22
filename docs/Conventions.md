@@ -397,6 +397,22 @@ had been written (C6385) and failed the build, which no Linux compiler
 warns about. A loop that writes each character into the caller's
 buffer, bounded by its room, says the same and passes both.
 
+**A document written back keeps its own texts.** F-2a's card wrote an
+overrides file through `cf_emit`'s walk, which doubles each `${` because
+it writes a resolved configuration's values. The overrides file's key
+space holds the document's own texts, not resolved ones, so a reference
+in the file would have come back as text: `"${log.level}"` written as
+`"$${log.level}"`. The test that writes a file holding a reference found
+it. A text read from a document is written as it was read, and a value a
+program supplies is escaped once, where it enters.
+
+**Flags of two enums are joined as `unsigned`.** F-2a's test passed
+`CF_OPTIONAL | CF_ENCODING_UTF16LE`, two members of different anonymous
+enums. GCC and Clang accept it; MSVC warns (C5287, "operands are different
+enum types"), and `/WX` made it an error on the Windows build. The
+library already casts each operand (`(unsigned)CF_ENCODING_UTF16LE`); a
+test does the same.
+
 **A size baseline carries its README table.** `docs/sizes.txt` feeds
 the profile sizes in `README.md` (`gate.matrix`). A baseline refreshed
 from a CI run without `cmake -P scripts/generate/matrix.cmake` after it

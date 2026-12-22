@@ -49,6 +49,7 @@ typedef struct cbor_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth;
+    cf_bool              writeback;
 #ifdef CF_CBOR_PROJECTION_PILOT
     cf_cbor_ignore_chunked_text ignore_chunked_text;
     size_t                      text_cap;
@@ -373,6 +374,13 @@ static cf_bool cbor_float(cbor_scan* s, const cbor_head* h, size_t start,
     if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
         const char* t = "nan";
 
+        if (s->writeback) {
+            cf_error_set(s->err, CF_E_CAPABILITY, NULL, s->name,
+                         "%s, byte %zu: cannot write back a non-finite CBOR number",
+                         s->name, h->off);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h->off);
+            return CF_FALSE;
+        }
         if ((bits & (((cf_u64)1 << 52) - 1u)) == 0) {
             t = ((bits >> 63) != 0) ? "-inf" : "inf";
         }
@@ -624,11 +632,20 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h.off);
             return CF_FALSE;
         }
-        if (h.arg != 0 && h.arg != 1u && h.arg != 32u) {
-            cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
-                         "%s, byte %zu: tag %U, which this reader does not read: "
-                         "it reads tags 0, 1, 32 and 55799",
-                         s->name, h.off, h.arg);
+        if ((s->writeback != CF_FALSE) ||
+            ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u))) {
+            if ((h.arg != 0u) && (h.arg != 1u) && (h.arg != 32u)) {
+                (void)cf_error_set(
+                    s->err, CF_E_SOURCE, NULL, s->name,
+                    "%s, byte %zu: tag %U, which this reader does not read: "
+                    "it reads tags 0, 1, 32 and 55799",
+                    s->name, h.off, h.arg);
+            } else {
+                (void)cf_error_set(
+                    s->err, CF_E_CAPABILITY, NULL, s->name,
+                    "%s, byte %zu: cannot write back CBOR semantic tag %U", s->name,
+                    h.off, h.arg);
+            }
             cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, h.off);
             return CF_FALSE;
         }
@@ -664,22 +681,24 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
 }
 
 #ifdef CF_CBOR_PROJECTION_PILOT
-static cf_bool cbor_decode_core(const cf_blob* in, const cf_doc_sink* out,
-                                cf_error* err, cf_cbor_ignore_chunked_text ignore,
-                                size_t text_cap) {
+static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
+                                cf_bool writeback, cf_error* err,
+                                cf_cbor_ignore_chunked_text ignore, size_t text_cap) {
 #else
-static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
+                                cf_bool writeback, cf_error* err) {
 #endif
     cbor_scan s;
     cbor_head h;
 
-    s.base  = (const unsigned char*)in->p;
-    s.p     = s.base;
-    s.end   = s.base + ((in->p != NULL) ? in->n : 0);
-    s.name  = (in->name != NULL) ? in->name : "<cbor>";
-    s.out   = out;
-    s.err   = err;
-    s.depth = 0;
+    s.base      = (const unsigned char*)in->p;
+    s.p         = s.base;
+    s.end       = s.base + ((in->p != NULL) ? in->n : 0);
+    s.name      = (in->name != NULL) ? in->name : "<cbor>";
+    s.out       = out;
+    s.err       = err;
+    s.depth     = 0;
+    s.writeback = writeback;
 #ifdef CF_CBOR_PROJECTION_PILOT
     s.ignore_chunked_text = ignore;
     s.text_cap            = text_cap;
@@ -727,17 +746,30 @@ static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* 
 
 #ifdef CF_CBOR_PROJECTION_PILOT
 static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
-    return cbor_decode_core(in, out, err, NULL, 0);
+    return cbor_decode_with(in, out, CF_FALSE, err, NULL, 0);
 }
 
 cf_bool cfi_cbor_projection_pilot(const cf_blob* in, const cf_doc_sink* out,
                                   cf_error* err, cf_cbor_ignore_chunked_text ignore,
                                   size_t text_cap) {
-    return cbor_decode_core(in, out, err, ignore, text_cap);
+    return cbor_decode_with(in, out, CF_FALSE, err, ignore, text_cap);
+}
+#else
+static cf_bool cbor_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return cbor_decode_with(in, out, CF_FALSE, err);
 }
 #endif
 
 #if CF_WITH_EMIT
+
+cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                  cf_error* err) {
+#ifdef CF_CBOR_PROJECTION_PILOT
+    return cbor_decode_with(in, out, CF_TRUE, err, NULL, 0);
+#else
+    return cbor_decode_with(in, out, CF_TRUE, err);
+#endif
+}
 
 /* ================================================================== *
  * Writing
