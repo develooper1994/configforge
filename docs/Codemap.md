@@ -705,28 +705,28 @@
 - sw_texts 375-401
 - sw_scalar 405-549
 - sw_value 552-584
-- sw_leaf 587-706
-- sw_required 709-722
-- struct sw_term 734-739
-- struct sw_terms 741-745
-- sw_key 748-770
-- sw_term_add 772-792
-- sw_property 795-803
-- sw_term_list 807-882
-- sw_relate 885-898
-- sw_term_keys 901-916
-- sw_const 919-945
-- sw_const_fits 950-964
-- sw_if 967-1040
-- sw_dependent 1043-1083
-- sw_one_of 1086-1112
-- sw_at_least 1115-1137
-- sw_relations 1141-1181
-- sw_object 1183-1298
-- cf_defset_schema 1300-1344
-- cf_defset_schema_file 1349-1369
-- cf_defset_schema 1373-1381
-- cf_defset_schema_file 1383-1385
+- sw_leaf 587-710
+- sw_required 713-726
+- struct sw_term 738-743
+- struct sw_terms 745-749
+- sw_key 752-774
+- sw_term_add 776-796
+- sw_property 799-807
+- sw_term_list 811-886
+- sw_relate 889-902
+- sw_term_keys 905-920
+- sw_const 923-949
+- sw_const_fits 954-968
+- sw_if 971-1044
+- sw_dependent 1047-1087
+- sw_one_of 1090-1116
+- sw_at_least 1119-1141
+- sw_relations 1145-1185
+- sw_object 1187-1302
+- cf_defset_schema 1304-1348
+- cf_defset_schema_file 1353-1373
+- cf_defset_schema 1377-1385
+- cf_defset_schema_file 1387-1389
 `lib/config/src/bridge/secrets.c`
 - struct secrets_state 55-66
 - typedef secrets_name 70
@@ -1156,23 +1156,23 @@
 - cfi_misread_at 69-85
 - cfi_misread_record 87-119
 `lib/config/src/core/relation.c`
-- relation_def 33-37
-- relation_shape 40-56
-- relation_types 59-75
-- relation_names 79-96
-- relation_keep 99-134
-- cfi_defset_relation 136-195
-- struct relation_view 202-206
-- relation_winner 210-223
-- relation_given 226-229
-- relation_place 231-242
-- relation_requires 245-258
-- relation_at_least 260-283
-- relation_append 286-293
-- relation_member 297-299
-- relation_one_of 301-341
-- relation_failed 343-352
-- cfi_defs_relations 354-396
+- relation_def 32-36
+- relation_shape 39-55
+- relation_types 58-74
+- relation_names 78-95
+- relation_keep 98-133
+- cfi_defset_relation 135-194
+- struct relation_view 201-205
+- relation_winner 209-222
+- relation_given 225-228
+- relation_place 230-241
+- relation_requires 244-257
+- relation_at_least 259-282
+- relation_append 285-292
+- relation_member 296-298
+- relation_one_of 300-340
+- relation_failed 342-351
+- cfi_defs_relations 353-395
 `lib/config/src/core/sha256.c`
 - sha_rotr 18-22
 - sha_block 24-93
