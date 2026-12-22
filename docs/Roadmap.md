@@ -1029,7 +1029,8 @@ first user meets. In the order proposed:
   counted, not only speed; and a case ConfigForge loses is kept on the
   page, not dropped. Built (P-1b), first round: 11 libraries in 6
   formats; the README's lead lines wait for the first weekly run.
-* ⬜ **The other libraries' CVEs and bug reports, as tests here.** The
+* 🟩 **The other libraries' CVEs and bug reports, as tests here** (2.2.0,
+  K-2: 81 rows, `docs/compliance/known-weaknesses.md`). The
   readers this project is compared with have public histories: CVEs and
   issue trackers of libyaml, PyYAML, SnakeYAML, yaml-cpp, rapidyaml,
   RapidJSON, cJSON, json-c, Jansson, yyjson, simdjson, expat, libxml2,
