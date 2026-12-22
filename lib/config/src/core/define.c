@@ -178,9 +178,11 @@ static cf_def* index_find(const cf_defset* ds, const char* key, size_t n) {
  * ------------------------------------------------------------------ */
 
 const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap) {
-    char lo[CF_VALUE_TEXT_MAX] = "";
-    char hi[CF_VALUE_TEXT_MAX] = "";
+    char lo[CF_VALUE_TEXT_MAX];
+    char hi[CF_VALUE_TEXT_MAX];
 
+    lo[0] = '\0';
+    hi[0] = '\0';
     if (d->type == CF_TYPE_INT) {
         if (d->imin != CF_I64_MIN) {
             (void)cf_fmt(lo, sizeof lo, "%I", d->imin);
