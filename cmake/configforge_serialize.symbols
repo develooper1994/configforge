@@ -32,6 +32,17 @@ cf_codec_detect
 cf_codec_kind
 cf_codec_select
 cf_default_allocator
+cf_dom_at
+cf_dom_find
+cf_dom_first
+cf_dom_free
+cf_dom_kind
+cf_dom_name
+cf_dom_next
+cf_dom_read
+cf_dom_root
+cf_dom_value
+cf_dom_write
 cf_encoding_by_name
 cf_encoding_check
 cf_encoding_name
