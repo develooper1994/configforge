@@ -77,6 +77,14 @@ cf_bool cfi_file_holds(const char* path, const void* expect, size_t size);
    in cfi_file_why. */
 cf_bool cfi_file_sync(void* stream);
 
+/* POSIX experimental replace: defer only the directory's sync. */
+cf_bool cfi_file_replace_deferred(const char* path, const void* data, size_t size,
+                                  const cf_file_options* o, cf_error* err);
+
+/* The directory `dir` synced (cf_file_sync_directory, F-7): true, or false
+   with the reason in `why`. */
+cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap);
+
 /* The reason of the last failure of a system call (not of the C library's:
    errno's text is cfi_file_why_stdio): POSIX cfi_errno_text(errno), Windows
    `error <GetLastError()>`. */

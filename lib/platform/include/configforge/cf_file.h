@@ -97,6 +97,17 @@ typedef struct cf_file_options {
    Guarantee: nothrow. */
 CF_API void cf_file_options_init(cf_file_options* o);
 
+/* The directory `dir` made durable: its entries, a rename into it among
+   them. What cf_file_replace does after its rename, for a batch of
+   replaces made with cf_file_replace_deferred (F-7). POSIX: fsync of the
+   directory. Windows: nothing to do, since a replace's rename is written
+   through (MOVEFILE_WRITE_THROUGH), and true for a directory that exists.
+   A directory that cannot be opened or synced is CF_E_SOURCE, `cannot sync
+   '%s': <reason>`, source = dir; a build with no files, CF_E_CAPABILITY.
+   Guarantee: strong. Nothing is changed but the directory's durability. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_sync_directory(const char* dir,
+                                                                  cf_error*   err);
+
 /* ------------------------------------------------------------------ *
  * The writer: streaming, in place
  *
@@ -147,6 +158,18 @@ CF_NODISCARD CF_API cf_bool cf_file_writer_close(cf_file_writer* w, cf_error* er
 CF_NODISCARD CF_API cf_bool cf_file_replace(const char* path, const void* data,
                                             size_t size, const cf_file_options* o,
                                             cf_error* err);
+
+/* The ABI scanner requires the annotated name on one line. */
+/* clang-format off */
+/* Like cf_file_replace, except that POSIX defers the final directory sync.
+   Use cf_file_sync_directory on the same directory after the batch. Names
+   may not survive a crash until that call; the file-data policy is unchanged.
+   Windows keeps the normal write-through rename; no-files builds refuse it.
+   Guarantee: strong. On failure the target is as it was and no temporary is left. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_bool cf_file_replace_deferred(
+    const char* path, const void* data, size_t size, const cf_file_options* o,
+    cf_error* err);
+/* clang-format on */
 
 #ifdef __cplusplus
 }

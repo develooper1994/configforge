@@ -381,6 +381,14 @@ bring their own `main`, and the coverage build has no runtime for the
 `__sanitizer_cov_*` hooks. Take the engine from `$LIB_FUZZING_ENGINE`
 (`CF_FUZZ_ENGINE`) and leave the instrumentation to the builder's flags.
 
+**A member added to an options struct grows every frame that copies it.**
+F-7 added one `cf_bool` to `cf_file_options`, and `file_core`, which held
+a copy, went 16 bytes over the minimal build's 1 KB stack budget under
+CI's GCC 15, though GCC 13 here kept it under. Read the few members a
+function needs in a small `CF_NOINLINE` helper instead of copying the
+struct into a frame the budget watches, and build the `minimal` preset
+before pushing a change to an options struct.
+
 **Commit each verified unit.** Not each file and not each day: each
 thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that

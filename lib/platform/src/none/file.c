@@ -85,6 +85,12 @@ cf_bool cfi_file_sync(void* stream) {
     return CF_FALSE;
 }
 
+cf_bool cfi_file_sync_dir(const char* dir, char* why, size_t cap) {
+    (void)dir;
+    (void)cf_fmt(why, cap, "this build has no files to write");
+    return CF_FALSE;
+}
+
 const char* cfi_file_why(char* buf, size_t cap) {
     if (buf != NULL && cap > 0u) {
         buf[0] = '\0';
