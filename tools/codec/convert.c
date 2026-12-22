@@ -14,10 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifdef _WIN32
-#include <fcntl.h>
-#include <io.h>
-#endif
+#include "codec_output.h"
 
 /* The words a message is made of. */
 typedef struct cv_say {
@@ -158,41 +155,6 @@ static void cv_print(const cv_say* k, const cv_finding* f) {
     fprintf(stderr, ", which %s cannot hold; left out\n", k->target->name);
 }
 
-/* `data` to `path`, or to standard output when `path` is NULL. */
-static int cv_write(const char* path, const char* data, size_t n) {
-    FILE*   f = stdout;
-    cf_bool ok;
-
-    if (path != NULL) {
-        f = fopen(path, "wb");
-        if (f == NULL) {
-            fprintf(stderr, "codec: cannot write %s\n", path);
-            return 2;
-        }
-    } else {
-#ifdef _WIN32
-        (void)_setmode(_fileno(stdout), _O_BINARY);
-#endif
-    }
-    ok = (fwrite(data, 1, n, f) == n) ? CF_TRUE : CF_FALSE;
-    if (path != NULL) {
-        if (fclose(f) != 0) {
-            ok = CF_FALSE;
-        }
-    } else if (fflush(f) != 0) {
-        ok = CF_FALSE;
-    }
-    if (!ok) {
-        if (path != NULL) {
-            remove(path);
-        }
-        fprintf(stderr, "codec: cannot write %s\n",
-                (path != NULL) ? path : "standard output");
-        return 2;
-    }
-    return 0;
-}
-
 /* The target must write, and its state must fit. */
 static int cv_target(const cf_codec* c) {
     if ((c->caps & CF_CODEC_WRITE) == 0u || c->encoder == NULL) {
@@ -306,7 +268,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         rc = cv_report(&k, &a, from, rc, &res, &err);
     }
     if (rc == 0) {
-        rc = cv_write(a.out, res.out.p, res.out.n);
+        rc = codec_write_bytes(a.out, res.out.p, res.out.n, CODEC_REMOVE_PARTIAL);
     }
     cf_arena_free(ar);
     return rc;

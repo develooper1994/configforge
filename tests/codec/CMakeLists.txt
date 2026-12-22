@@ -40,6 +40,9 @@ set(cf_codec_scripts
     textconv)
 if(CF_WITH_EMIT)
   list(APPEND cf_codec_scripts convert)
+  if(CF_WITH_JSON)
+    list(APPEND cf_codec_scripts write_output)
+  endif()
 endif()
 foreach(script ${cf_codec_scripts})
   add_test(
