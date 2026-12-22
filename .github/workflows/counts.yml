@@ -1,0 +1,49 @@
+name: counts
+# Once a month (M-31): the downloads, traffic and issues of the month before,
+# as one row of docs/Maintaining.md's "Counts" table, by a pull request to
+# dev. It never pushes to main or to dev; the maintainer merges the PR.
+on:
+  schedule:
+    - cron: '17 4 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: counts
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+          persist-credentials: false
+      # --traffic is asked for, and GITHUB_TOKEN may not read traffic: the
+      # script then writes "not collected" for views and clones.
+      - name: Count, and open a pull request with the row
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          line=$(python3 scripts/release/counts.py --traffic --append docs/Maintaining.md)
+          month=$(printf '%s\n' "$line" | cut -d'|' -f2 | tr -d ' ')
+          if git diff --quiet -- docs/Maintaining.md; then
+            echo "docs/Maintaining.md already has $month"
+            exit 0
+          fi
+          branch="counts/$month"
+          git switch -c "$branch"
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Counts: $month" -- docs/Maintaining.md
+          gh auth setup-git
+          git push origin "$branch"
+          gh pr create --base dev --head "$branch" --title "Counts: $month" \
+            --body "The monthly count (M-31): $line"
