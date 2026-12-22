@@ -54,8 +54,8 @@ static cf_bool keep(const void* ctx, const cf_entry* e) {
     if (e->selected == NULL) {
         return CF_FALSE;
     }
-    if (f->ndrop != 0 &&
-        bsearch(e->key, f->drop, f->ndrop, sizeof *f->drop, drop_order) != NULL) {
+    if (f->ndrop != 0 && bsearch(e->key, (const void*)f->drop, f->ndrop,
+                                 sizeof *f->drop, drop_order) != NULL) {
         return CF_FALSE;
     }
     /* A command is never written out. --cf.explain asks a question; a

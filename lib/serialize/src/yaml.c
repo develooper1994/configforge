@@ -652,6 +652,7 @@ static cf_bool yaml_scalar(yaml_scan* s, const yaml_ev* e) {
         return CF_FALSE;
     }
     if (e->tag != NULL && strcmp(e->tag, "!") != 0) {
+        cf_value_null(&v); /* an analyzer cannot see that a refusal ends here */
         if (!yaml_tagged(s, e, &v, &plain, &number)) {
             return CF_FALSE;
         }

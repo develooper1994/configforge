@@ -1228,7 +1228,7 @@ jobs:
       - name: clang-tidy
         run: |
           cmake -S . -B btidy -DCF_CLANG_TIDY=ON
-          cmake --build btidy
+          cmake --build btidy -- --keep-going
       - name: clang-format
         # The one major version the gate accepts (ConfigForgeClangFormat),
         # pinned as setup.sh pins it; Ubuntu's 18 lays some code out
