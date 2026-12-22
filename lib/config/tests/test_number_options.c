@@ -107,6 +107,9 @@ static void no_underflow(void) {
     }
     cf_config_free(no_accepted("json", "{\"a\": 0.0e-999, \"b\": 5e-324}",
                                CF_UNDERFLOW_REFUSE, 0, 0, NO_NONE));
+    /* and one a reference makes */
+    no_refused("json", "{\"p\": \"1e-\", \"a\": \"${p}400\"}", CF_UNDERFLOW_REFUSE, 0,
+               0, NO_NONE, "a real too small for a double");
 }
 
 /* `c` written as `format` is `want`; NULL: refused with CF_E_CONVERT. */
@@ -258,6 +261,19 @@ static void no_overflow(void) {
     }
 }
 
+/* Refused though a number past the range is kept: it is no number. */
+static void no_malformed(const char* format, const char* text, const char* says) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = no_read(format, text, 0, 0, CF_OVERFLOW_TEXT, NO_NONE, &err);
+
+    check(c == NULL && strstr(err.message, says) != NULL, text);
+    if (c == NULL && strstr(err.message, says) == NULL) {
+        printf("    %s: '%s'\n", format, err.message);
+    }
+    cf_config_free(c);
+    cf_error_clear(&err);
+}
+
 /* Spellings one format has and another has not. */
 static void no_spellings(void) {
     cf_config* c =
@@ -272,6 +288,7 @@ static void no_spellings(void) {
                     NO_NONE);
     no_text_is(c, "a", "0xFFFFFFFFFFFFFFFFFF");
     no_emits(c, "json", NULL);
+    no_emits(c, "toml", "a = 0xFFFFFFFFFFFFFFFFFF\n");
     cf_config_free(c);
 
     if (cf_codec_by_name("json5") != NULL) {
@@ -280,6 +297,41 @@ static void no_spellings(void) {
         no_emits(c, "toml", "a = 0.5e999\nb = 5.0e999\n");
         cf_config_free(c);
     }
+    c = no_accepted("toml", "a = 0o7777_7777_7777_7777_7777_7777\n", 0, 0,
+                    CF_OVERFLOW_TEXT, NO_NONE);
+    no_emits(c, "toml", "a = 0o777777777777777777777777\n");
+    cf_config_free(c);
+
+    /* a number longer than the TOML reader's buffer: still its literal, and a
+       real within the range is that real */
+    c = no_accepted("toml",
+                    "a = 1234567890123456789012345678901234567890123456789\n"
+                    "b = 10000000000000000000000000000000000000000000000.0e999\n"
+                    "c = 1.50000000000000000000000000000000000000000000000000\n"
+                    "d = -1.0e+0000000000000000000000000000000000000000000001\n",
+                    0, 0, CF_OVERFLOW_TEXT, NO_NONE);
+    no_text_is(c, "a", "1234567890123456789012345678901234567890123456789");
+    no_text_is(c, "b", "10000000000000000000000000000000000000000000000.0e999");
+    check(cf_get_real(c, "c", 0.0) == 1.5, "a long real is the real it is");
+    check(cf_get_real(c, "d", 0.0) == -10.0, "and with a long exponent");
+    cf_config_free(c);
+    no_malformed("toml", "a = 12345678901234567890123456789012345678901234567890x\n",
+                 "malformed number");
+    no_malformed("toml", "a = 1.0_00000000000000000000000000000000000000000000\n",
+                 "too many digits");
+
+    /* YAML's tags: a real is held to the double's range, an integer to digits */
+    c = no_accepted("yaml", "a: !!float 9223372036854775808\nb: !!float 1e999\n", 0, 0,
+                    CF_OVERFLOW_TEXT, NO_NONE);
+    check(cf_type_of(c, "a") == CF_TYPE_REAL, "a real past an integer's range");
+    no_text_is(c, "b", "1e999");
+    cf_config_free(c);
+    c = no_accepted("yaml", "a: !!int 9223372036854775808\n", 0, 0, CF_OVERFLOW_TEXT,
+                    NO_NONE);
+    no_text_is(c, "a", "9223372036854775808");
+    cf_config_free(c);
+    no_malformed("yaml", "a: !!int 1e999\n", "is not a !!int");
+
     /* a quoted number is text, and written as text */
     c = no_accepted("yaml", "a: '123456789012345678901234567890'\n", 0, 0,
                     CF_OVERFLOW_TEXT, NO_NONE);

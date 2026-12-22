@@ -50,6 +50,14 @@ typedef struct build_args {
     cf_bool           verbose;
 } build_args;
 
+/* The files a run may not write over, found so far: two of each target. */
+#define BUILD_TARGETS 64
+
+typedef struct build_outputs {
+    const char* path[(2 * BUILD_TARGETS) + 1]; /* and the build file */
+    size_t      n;
+} build_outputs;
+
 /* The usage on stderr, and 2. */
 int build_usage(void);
 
@@ -63,6 +71,11 @@ char* build_path(const build_args* a, const char* path, cf_arena* arena);
 /* Whether the target can be made as asked; the reason on stderr. */
 cf_bool build_target_known(const char* target);
 cf_bool build_target_sound(const build_args* a);
+
+/* Whether what `a` writes is apart from what it reads, from each other and
+   from `taken`, to which it is added; the reason on stderr. Asked before the
+   first write. */
+cf_bool build_outputs_apart(const build_args* a, build_outputs* taken, cf_arena* arena);
 
 /* One target made and written: the exit code. */
 int build_run(const build_args* a);

@@ -392,11 +392,17 @@ static size_t build_render(const build_args* a, const cf_config* c, const char* 
     }
     if (strcmp(a->target, "report") == 0) {
         cf_report_info info = CF_REPORT_INFO_INIT;
+        size_t         n;
 
         info.predicted   = CF_TRUE;
         info.application = title;
         info.profile     = a->profile;
-        return cf_report(c, &info, buf, cap);
+        n                = cf_report(c, &info, buf, cap);
+        if (n == 0) {
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, "report",
+                               "cannot make the report");
+        }
+        return n;
     }
     return cf_emit(c, a->target, a->defaults ? CF_EMIT_ALL : CF_EMIT_CONFIGURED, 0, buf,
                    cap, err);
@@ -410,9 +416,9 @@ static char* build_make(const build_args* a, const cf_config* c, const char* tit
     char*    buf;
 
     *n = build_render(a, c, title, manifest, nmanifest, NULL, 0, &err);
-    if (*n == 0) {
-        fprintf(stderr, "gen: %s\n",
-                (err.code != 0) ? err.message : "there is nothing to write");
+    /* No bytes are a document too: a TOML file with no key in it. */
+    if (err.code != CF_OK) {
+        fprintf(stderr, "gen: %s\n", err.message);
         return NULL;
     }
     buf = (char*)malloc(*n + 1u);
@@ -427,6 +433,59 @@ static char* build_make(const build_args* a, const cf_config* c, const char* tit
 
 static cf_bool build_to_stdout(const build_args* a) {
     return (a->out == NULL || strcmp(a->out, "-") == 0) ? CF_TRUE : CF_FALSE;
+}
+
+/* Whether `path`, one of the files written, is none of the `n` at `other`. */
+static cf_bool build_apart(const char* path, const char* const* other, size_t n) {
+    size_t i;
+
+    for (i = 0; i < n; ++i) {
+        if (out_file_collide(path, other[i])) {
+            fprintf(stderr,
+                    "gen: '%s' would be written over '%s', another file of this "
+                    "build\n",
+                    path, other[i]);
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+cf_bool build_outputs_apart(const build_args* a, build_outputs* taken,
+                            cf_arena* arena) {
+    const char* input[BUILD_SOURCES + 1];
+    const char* output[2];
+    size_t      ninput  = 0;
+    size_t      noutput = 0;
+    size_t      i;
+    int         k;
+
+    input[ninput++] = build_path(a, a->schema, arena);
+    for (k = 0; k < a->nsource; ++k) {
+        input[ninput++] = build_path(a, a->source[k].path, arena);
+    }
+    if (!build_to_stdout(a)) {
+        output[noutput++] = build_path(a, a->out, arena);
+    }
+    if (a->manifest != NULL) {
+        output[noutput++] = build_path(a, a->manifest, arena);
+    }
+    for (i = 0; i < ninput + noutput; ++i) {
+        if (((i < ninput) ? input[i] : output[i - ninput]) == NULL) {
+            fputs("gen: cannot start\n", stderr);
+            return CF_FALSE;
+        }
+    }
+    for (i = 0; i < noutput; ++i) {
+        if (!build_apart(output[i], input, ninput) ||
+            !build_apart(output[i], taken->path, taken->n)) {
+            return CF_FALSE;
+        }
+        if (taken->n < sizeof taken->path / sizeof taken->path[0]) {
+            taken->path[taken->n++] = output[i];
+        }
+    }
+    return CF_TRUE;
 }
 
 /* The manifest of `output`, or NULL with the reason on stderr. */
@@ -601,5 +660,22 @@ int gen_build(int argc, char** argv) {
             return (argc == 2 && i == 0) ? build_file(argv[1]) : build_usage();
         }
     }
-    return build_parse(&a, argc, argv) ? build_run(&a) : 2;
+    if (build_parse(&a, argc, argv)) {
+        cf_arena*      arena = cf_arena_new(NULL, 0);
+        build_outputs* taken =
+            (arena != NULL) ? (build_outputs*)cf_arena_calloc(arena, sizeof *taken)
+                            : NULL;
+        cf_bool apart = CF_FALSE;
+
+        if (taken == NULL) {
+            fputs("gen: cannot start\n", stderr);
+        } else {
+            apart = build_outputs_apart(&a, taken, arena);
+        }
+        cf_arena_free(arena);
+        if (apart) {
+            return build_run(&a);
+        }
+    }
+    return 2;
 }

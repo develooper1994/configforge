@@ -26,7 +26,7 @@ static cf_bool mf_file(const char* path, char* hex) {
     unsigned char buf[1024];
     unsigned char sum[32];
     cfi_sha256    s;
-    FILE*         f = fopen(path, "rb");
+    FILE*         f = (FILE*)cf_platform_fopen(path, "rb");
     size_t        n;
     cf_bool       ok;
 

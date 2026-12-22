@@ -520,6 +520,17 @@ static cf_bool yaml_past_range(const char* p, size_t n) {
 #endif
 }
 
+/* An integer as the core schema writes it: digits, after a sign or none. */
+static cf_bool yaml_is_digits(const char* p, size_t n) {
+    size_t       i     = (n > 0 && (p[0] == '+' || p[0] == '-')) ? 1u : 0u;
+    const size_t first = i;
+
+    while (i < n && cf_is_digit((unsigned char)p[i])) {
+        ++i;
+    }
+    return (i == n && i > first) ? CF_TRUE : CF_FALSE;
+}
+
 /* A scalar tagged with a core type is that type, as YAML 1.2's core
    schema spells it; a value that is not one is refused, by name. */
 static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool* plain,
@@ -555,14 +566,12 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool*
             cf_value_int(v, i);
             return CF_TRUE;
         }
-    }
-    if ((s->numbers & CF_NUMBERS_TEXT) != 0u &&
-        (strcmp(t, "int") == 0 || strcmp(t, "float") == 0) &&
-        yaml_past_range(e->text, e->n) &&
-        (t[0] == 'f' || memchr(e->text, '.', e->n) == NULL)) {
-        cf_value_text(v, e->text, e->n);
-        *number = CF_TRUE;
-        return CF_TRUE;
+        if ((s->numbers & CF_NUMBERS_TEXT) != 0u && yaml_is_digits(e->text, e->n) &&
+            yaml_past_range(e->text, e->n)) {
+            cf_value_text(v, e->text, e->n);
+            *number = CF_TRUE;
+            return CF_TRUE;
+        }
     }
     if (strcmp(t, "float") == 0) {
 #if CF_WITH_REAL
@@ -577,6 +586,11 @@ static cf_bool yaml_tagged(yaml_scan* s, const yaml_ev* e, cf_value* v, cf_bool*
         }
         if (ok) {
             cf_value_real(v, d);
+            return CF_TRUE;
+        }
+        if ((flags & CF_F64_OVERFLOW) != 0u && (s->numbers & CF_NUMBERS_TEXT) != 0u) {
+            cf_value_text(v, e->text, e->n);
+            *number = CF_TRUE;
             return CF_TRUE;
         }
         odd = yaml_nonfinite(e->text, e->n);

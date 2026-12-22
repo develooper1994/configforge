@@ -8,6 +8,8 @@
 
 #include "out_file.h"
 
+#include <configforge/cf_port.h>
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,16 +42,25 @@ static int out_fits(const char* path, char* to, size_t room) {
 
 #if defined(OUT_POSIX)
 
+/* A path with no room for the temporary name: -1, nothing to be done with it,
+   unless it leads to something that is written through. */
+static int out_too_long(const char* path) {
+    struct stat st;
+
+    return (stat(path, &st) == 0 && !S_ISREG(st.st_mode)) ? 0 : -1;
+}
+
 /* The file `path` stands for, in `to`: 1 to replace it, 0 to write through
-   `path` as it is. A name under /proc or /dev/fd is an open descriptor, which
-   is written and not replaced: /dev/stdout leads to one. */
+   `path` as it is, -1 when its path is too long to replace it. A name under /proc or
+   /dev/fd is an open descriptor, which is written and not replaced: /dev/stdout leads
+   to one. */
 static int out_target(const char* path, char* to) {
     char        link[CF_PATH_MAX];
     struct stat st;
     int         hop;
 
     if (!out_fits(path, to, CF_PATH_MAX)) {
-        return 0;
+        return out_too_long(path);
     }
     for (hop = 0; hop < 40; ++hop) {
         const char* slash;
@@ -67,14 +78,14 @@ static int out_target(const char* path, char* to) {
         }
         got = readlink(to, link, sizeof link - 1u);
         if (got <= 0 || (size_t)got >= sizeof link - 1u) {
-            return 0;
+            return out_too_long(path);
         }
         /* a relative target starts in the link's directory */
         slash     = strrchr(to, '/');
         dir       = (link[0] == '/' || slash == NULL) ? 0u : (size_t)(slash - to) + 1u;
         link[got] = '\0';
         if (!out_fits(link, to + dir, CF_PATH_MAX - dir)) {
-            return 0;
+            return out_too_long(path);
         }
     }
     return 0; /* a loop, which opening it reports */
@@ -86,6 +97,12 @@ int out_file_same(const char* a, const char* b) {
 
     return stat(a, &x) == 0 && stat(b, &y) == 0 && x.st_dev == y.st_dev &&
            x.st_ino == y.st_ino;
+}
+
+static int out_regular(const char* path) {
+    struct stat st;
+
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode);
 }
 
 #elif defined(_WIN32)
@@ -107,8 +124,11 @@ static int out_target(const char* path, char* to) {
     HANDLE h;
     DWORD  type = FILE_TYPE_DISK;
 
-    if (!out_fits(path, to, CF_PATH_MAX) || strncmp(path, "\\\\.\\", 4) == 0) {
+    if (strncmp(path, "\\\\.\\", 4) == 0) {
         return 0;
+    }
+    if (!out_fits(path, to, CF_PATH_MAX)) {
+        return -1;
     }
     attributes = GetFileAttributesA(path);
     if (attributes != INVALID_FILE_ATTRIBUTES &&
@@ -145,20 +165,83 @@ int out_file_same(const char* a, const char* b) {
     return same;
 }
 
+/* Only a file has the information out_file_same compares. */
+static int out_regular(const char* path) {
+    (void)path;
+    return 1;
+}
+
 #else /* no operating system: no links, and no files to compare */
 
 static int out_target(const char* path, char* to) {
-    if (!out_fits(path, to, CF_PATH_MAX)) {
-        return 0;
-    }
-    return 1;
+    return out_fits(path, to, CF_PATH_MAX) ? 1 : -1;
 }
 
 int out_file_same(const char* a, const char* b) {
     return strcmp(a, b) == 0;
 }
 
+static int out_regular(const char* path) {
+    (void)path;
+    return 1;
+}
+
 #endif
+
+/* The name in `path`, after its directory, which is cut to end before it. */
+static const char* out_split(char* path, const char** dir) {
+    char* cut = strrchr(path, '/');
+
+#ifdef _WIN32
+    {
+        char* back = strrchr(path, '\\');
+        if (back != NULL && (cut == NULL || back > cut)) {
+            cut = back;
+        }
+    }
+#endif
+    if (cut == NULL) {
+        *dir = ".";
+        return path;
+    }
+    *dir = (cut == path) ? "/" : path;
+    *cut = '\0';
+    return cut + 1;
+}
+
+/* Two names in one directory: Windows and macOS do not tell the cases apart. */
+static int out_name_is(const char* a, const char* b) {
+#if defined(_WIN32) || defined(__APPLE__)
+    while (*a != '\0' &&
+           cf_to_lower((unsigned char)*a) == cf_to_lower((unsigned char)*b)) {
+        ++a;
+        ++b;
+    }
+    return *a == '\0' && *b == '\0';
+#else
+    return strcmp(a, b) == 0;
+#endif
+}
+
+int out_file_collide(const char* a, const char* b) {
+    char        x[CF_PATH_MAX];
+    char        y[CF_PATH_MAX];
+    const char* xdir;
+    const char* ydir;
+    const char* xname;
+    const char* yname;
+
+    if (out_file_same(a, b)) {
+        return out_regular(a);
+    }
+    if (out_target(a, x) != 1 || out_target(b, y) != 1) {
+        return 0;
+    }
+    xname = out_split(x, &xdir);
+    yname = out_split(y, &ydir);
+    return out_name_is(xname, yname) &&
+           (strcmp(xdir, ydir) == 0 || out_file_same(xdir, ydir));
+}
 
 /* The bytes into what is there, which is never removed. */
 static int out_through(const char* path, const void* data, size_t size, cf_error* err) {
@@ -180,9 +263,16 @@ static int out_through(const char* path, const void* data, size_t size, cf_error
 
 int out_file_write(const char* path, const void* data, size_t size, cf_error* err) {
     char to[CF_PATH_MAX];
+    int  how;
 
     cf_error_clear(err);
-    if (out_target(path, to)) {
+    how = out_target(path, to);
+    if (how < 0) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "the path is too long to write '%s'", path);
+        return -1;
+    }
+    if (how > 0) {
         if (cf_file_replace(to, data, size, NULL, err)) {
             return 0;
         }

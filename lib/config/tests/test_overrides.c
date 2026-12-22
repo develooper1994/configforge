@@ -1480,6 +1480,35 @@ static void test_another_writer(void) {
 
 #endif /* CF_WITH_WRITEBACK && CF_WITH_JSON */
 
+#if CF_WITH_WRITEBACK && CF_WITH_JSON && CF_WITH_TOML && CF_WITH_REAL
+/* A document the options let in is one a write reads too, and what the write
+   does not name stays its literal. */
+static void test_number_policy(void) {
+    static const char path[] = "cf_ov_numbers.toml";
+    cf_number_options o;
+    cf_error          err = CF_ERROR_INIT;
+    cf_builder*       b   = cf_build(NULL);
+    cf_config*        c;
+    cf_write_item     one;
+
+    put(path, "a = 123456789012345678901234567890\nb = 1\n");
+    cf_number_options_init(&o);
+    o.overflow = CF_OVERFLOW_TEXT;
+    (void)cf_builder_numbers(b, &o);
+    (void)cf_builder_overrides(b, "user", CF_RANK_USER_FILE, path);
+    (void)cf_builder_writable(b, "user");
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "numbers: the file is read");
+    set_int(&one, "b", 2);
+    check(c != NULL && cf_write(c, "user", &one, 1, "t", &err), "numbers: and written");
+    check_text(slurp(path), "a = 123456789012345678901234567890\nb = 2\n",
+               "numbers: the long one as it was");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    (void)remove(path);
+}
+#endif
+
 int main(void) {
 #if CF_WITH_WRITEBACK && CF_WITH_JSON
     if (cf_platform_write_steps() == 0u) {
@@ -1541,6 +1570,9 @@ int main(void) {
     test_empty_tables();
 #if CF_WITH_TOML
     test_writeback_toml_native();
+#if CF_WITH_REAL
+    test_number_policy();
+#endif
 #endif
 #if !CF_FIXED_LIMITS
     test_write_sizing();

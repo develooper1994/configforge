@@ -16,7 +16,6 @@
 #include <string.h>
 
 /* The most targets of one file: each has its own definitions. */
-#define FILE_TARGETS 64
 
 static const char* const file_unknown[] = {"warn", "reject", NULL};
 static const char* const file_include[] = {"defaults", "secrets", "provenance", NULL};
@@ -57,7 +56,7 @@ static void file_contract(cf_builder* b, const char* const* ranks) {
         file_define(b, file_key(key, sizeof key, "source", i, "rank"), CF_TYPE_TEXT,
                     CF_FALSE, ranks);
     }
-    for (i = 0; i < FILE_TARGETS; ++i) {
+    for (i = 0; i < BUILD_TARGETS; ++i) {
         file_define(b, file_key(key, sizeof key, "target", i, "name"), CF_TYPE_TEXT,
                     CF_FALSE, NULL);
         file_define(b, file_key(key, sizeof key, "target", i, "kind"), CF_TYPE_TEXT,
@@ -179,14 +178,17 @@ static cf_bool file_target(const cf_config* c, const char* path, size_t i,
 }
 
 int build_file(const char* path) {
-    const char* ranks[BUILD_RANKS + 1];
-    cf_error    err = CF_ERROR_INIT;
-    cf_builder* b   = cf_build(NULL);
-    cf_config*  c;
-    build_args  a;
-    size_t      i, n;
-    int         pass;
-    int         rc = 0;
+    const char*    ranks[BUILD_RANKS + 1];
+    cf_error       err = CF_ERROR_INIT;
+    cf_builder*    b   = cf_build(NULL);
+    cf_config*     c;
+    build_args     a;
+    cf_arena*      arena = cf_arena_new(NULL, 0);
+    build_outputs* taken =
+        (arena != NULL) ? (build_outputs*)cf_arena_calloc(arena, sizeof *taken) : NULL;
+    size_t i, n;
+    int    pass;
+    int    rc = 0;
 
     for (i = 0; i < BUILD_RANKS; ++i) {
         ranks[i] = build_ranks[i].name;
@@ -204,12 +206,18 @@ int build_file(const char* path) {
             fprintf(stderr, "gen: %s\n", err.message);
         }
         cf_error_clear(&err);
+        cf_arena_free(arena);
         return 2;
     }
     n = cf_array_count(c, "target");
-    if (!file_common(c, path, &a)) {
+    if (taken == NULL) {
+        fputs("gen: cannot start\n", stderr);
         rc = 2;
-    } else if (n == 0) {
+    } else {
+        taken->path[taken->n++] = path;
+        rc                      = file_common(c, path, &a) ? 0 : 2;
+    }
+    if (rc == 0 && n == 0) {
         fprintf(stderr, "gen: %s: a [[target]] is required\n", path);
         rc = 2;
     }
@@ -218,7 +226,8 @@ int build_file(const char* path) {
         for (i = 0; i < n && rc == 0; ++i) {
             char key[64];
 
-            if (!file_target(c, path, i, &a)) {
+            if (!file_target(c, path, i, &a) ||
+                (pass == 0 && !build_outputs_apart(&a, taken, arena))) {
                 rc = 2;
             } else if (pass != 0) {
                 rc = build_run(&a);
@@ -231,5 +240,6 @@ int build_file(const char* path) {
         }
     }
     cf_config_free(c);
+    cf_arena_free(arena);
     return rc;
 }

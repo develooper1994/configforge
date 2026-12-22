@@ -319,6 +319,15 @@ static cf_bool underflowed(const cf_keyspace* ks, const cf_text* text,
 #endif
 }
 
+/* The refusal of such a value where no definition refuses it. */
+static cf_bool underflow_refused(cf_error* err, const cf_entry* e,
+                                 const cf_candidate* c) {
+    cf_error_set(err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
+                 "%s: a real too small for a double", e->key);
+    cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
+    return CF_FALSE;
+}
+
 /* One candidate against its definition: converted, type-checked and
    validated. NULL when it passes; a template passes until it is one. */
 static const char* apply_candidate(const cf_keyspace* ks, const cf_def* d,
@@ -714,6 +723,10 @@ static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
         }
         if (pass == 0) {
             len = j;
+            /* `cap` is from before the expressions, which took their share. */
+            if (!expand_fits(x->total, len, (size_t)CF_EXPAND_TOTAL_MAX)) {
+                return VALIDATE_EXPAND_TOTAL;
+            }
             out = (char*)cf_arena_alloc(ks->arena, len + 1);
             if (out == NULL) {
                 return VALIDATE_EXPAND_NO_ROOM;
@@ -873,6 +886,9 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
             /* No contract: Tier 0 inference, as for any text. */
             cf_value v;
             if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v)) {
+                if (underflowed(x->ks, &c->value.u.t, &v)) {
+                    return underflow_refused(x->err, e, c);
+                }
                 c->value = v;
             }
             c->flags &= ~(unsigned)CF_CAND_TEXTUAL;
@@ -1516,11 +1532,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                 if (cf_value_infer(c->value.u.t.p, c->value.u.t.n, &v)) {
                     if (cf_outcome_can_win(c->outcome) &&
                         underflowed(ks, &c->value.u.t, &v)) {
-                        cf_error_set(err, CF_E_VALIDATE, e->key,
-                                     (c->at != NULL) ? c->at : "",
-                                     "%s: a real too small for a double", e->key);
-                        cf_error_place(err, CF_REASON_NUMBER_RANGE, 0, 0);
-                        return CF_FALSE;
+                        return underflow_refused(err, e, c);
                     }
                     c->value = v;
                     c->flags &= ~(unsigned)CF_CAND_TEXTUAL;

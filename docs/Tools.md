@@ -590,6 +590,10 @@ fails stops the run and is named, and those before it are written. The file is
 the whole description, so no other option goes with `--file`. A mistake in it
 is exit 2, with its line and column.
 
+An output that is a file the build reads, or the one another output of the
+build is, by any name, is refused before anything is written; so is one whose
+path is too long to be replaced whole.
+
 The same inputs give the same bytes: no clock, no host name and nothing of
 the environment but `SOURCE_DATE_EPOCH` is read. Exit codes: 0 written; 1 the
 contract refuses the result, with the reason on standard output and nothing

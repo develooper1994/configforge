@@ -174,6 +174,27 @@ static void nt_defaults(void) {
     }
 }
 
+#if CF_WITH_TOML
+/* A table opened again is read with its first part: each number keeps its
+   own text. */
+static void nt_reordered(void) {
+    static const char doc[] = "[[a]]\nx = 1_111\n[b]\ny = 2_222\n[[a]]\nx = 3_333\n";
+    cf_number_options o;
+    cf_builder*       b = cf_build(NULL);
+    cf_config*        c;
+
+    cf_number_options_init(&o);
+    o.keep_text = CF_TRUE;
+    (void)cf_builder_numbers(b, &o);
+    cf_builder_document(b, "n.toml", CF_RANK_USER_FILE, doc, strlen(doc), "toml", 0);
+    c = cf_builder_create(b, NULL);
+    nt_expect(c, "a.0.x", "1_111");
+    nt_expect(c, "a.1.x", "3_333");
+    nt_expect(c, "b.y", "2_222");
+    nt_free(c);
+}
+#endif
+
 static void nt_refused(void) {
     cf_number_options o;
     cf_error          err = CF_ERROR_INIT;
@@ -194,6 +215,9 @@ int main(void) {
     nt_init();
     nt_kept();
     nt_defaults();
+#if CF_WITH_TOML
+    nt_reordered();
+#endif
     nt_refused();
     return cf_test_done();
 }

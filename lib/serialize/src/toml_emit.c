@@ -208,6 +208,37 @@ static cf_bool toml_enc_array(void* ctx, const char* name, size_t n) {
     return toml_enc_open_inline((toml_enc*)ctx, name, n, CF_TRUE);
 }
 
+/* A hexadecimal, octal or binary integer, which TOML writes as it reads it,
+   less the underscores; CF_FALSE, and nothing is written, for another text.
+   One with a sign, which JSON5 has, is none of TOML's. */
+static cf_bool toml_radix(cf_sink* out, const char* p, size_t n) {
+    int    base = 0;
+    size_t i;
+
+    if (n > 2u && p[0] == '0') {
+        base = (p[1] == 'x' || p[1] == 'X') ? 16
+               : (p[1] == 'o')              ? 8
+               : (p[1] == 'b')              ? 2
+                                            : 0;
+    }
+    if (base == 0) {
+        return CF_FALSE;
+    }
+    for (i = 2; i < n; ++i) {
+        const int d = cf_text_hex_value((unsigned char)p[i]);
+        if (p[i] != '_' && (d < 0 || d >= base)) {
+            return CF_FALSE;
+        }
+    }
+    cf_sink_puts(out, (base == 16) ? "0x" : ((base == 8) ? "0o" : "0b"));
+    for (i = 2; i < n; ++i) {
+        if (p[i] != '_') {
+            cf_sink_putc(out, p[i]);
+        }
+    }
+    return CF_TRUE;
+}
+
 static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
     toml_enc* e = (toml_enc*)ctx;
@@ -226,7 +257,8 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     switch (v->type) {
     case CF_TYPE_TEXT:
         if (textual == CFI_TEXTUAL_NUMBER) {
-            if (!cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
+            if (!toml_radix(e->out, v->u.t.p, v->u.t.n) &&
+                !cfi_sink_literal(e->out, v->u.t.p, v->u.t.n)) {
                 return CF_FALSE;
             }
         } else if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {

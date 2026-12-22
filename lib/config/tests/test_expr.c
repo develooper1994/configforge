@@ -320,6 +320,21 @@ static void test_bounds(void) {
     has(err_text, "in all", "and why");
     cf_config_free(c);
 
+    /* What an expression took and what it makes fit what is left one by one,
+       and not together. */
+    n = cf_fmt(big, sizeof big, "host = \"");
+    memset(big + n, 'h', 500000u);
+    n += 500000u;
+    n += cf_fmt(big + n, sizeof big - n, "\"\n");
+    for (i = 0; i < 10; ++i) {
+        n += cf_fmt(big + n, sizeof big - n, "k%u = \"${= '${host}'}\"\n", (unsigned)i);
+    }
+    n += cf_fmt(big + n, sizeof big - n, "m = \"${host}\"\nz = \"${= '${host}'}\"\n");
+    c = load(big, CF_EXT_EXPR, 256, "both.toml");
+    check(c == NULL, "an expression and its text past the whole bound");
+    has(err_text, "in all", "and why");
+    cf_config_free(c);
+
     /* A text joined over and over, each time a copy. */
     n = cf_fmt(big, sizeof big, "host = \"");
     memset(big + n, 'h', 500000u);

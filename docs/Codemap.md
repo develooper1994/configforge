@@ -412,30 +412,31 @@
 - overrides_codec 653-660
 - overrides_literal 664-689
 - overrides_value 694-743
-- overrides_readback 751-765
-- struct overrides_edit 768-771
-- overrides_edit_order 774-783
-- overrides_key_order 785-787
-- overrides_dropped 792-821
-- overrides_keep_candidates 826-846
-- overrides_once 848-970
-- overrides_apply 975-1011
-- overrides_write 1015-1019
-- cfi_overrides_write 1021-1031
-- cfi_source_is_overrides_write 1033-1036
-- cfi_overrides_write 1040-1056
-- cfi_source_is_overrides_write 1058-1061
-- cf_source_file 1065-1087
-- cf_source_file_codec 1089-1100
-- cf_source_document 1102-1116
-- cf_source_env_document 1118-1131
-- cf_source_file_codecs 1135-1143
-- cf_source_file_format 1145-1152
-- cf_source_file_defs 1157-1161
-- cfi_source_file_include 1163-1175
-- cf_source_file_state_size 1177-1179
-- cf_source_file_error 1181-1185
-- cf_source_file_encoding 1187-1191
+- overrides_policy 750-755
+- overrides_readback 760-774
+- struct overrides_edit 777-780
+- overrides_edit_order 783-792
+- overrides_key_order 794-796
+- overrides_dropped 801-830
+- overrides_keep_candidates 835-855
+- overrides_once 857-979
+- overrides_apply 984-1020
+- overrides_write 1024-1028
+- cfi_overrides_write 1030-1040
+- cfi_source_is_overrides_write 1042-1045
+- cfi_overrides_write 1049-1065
+- cfi_source_is_overrides_write 1067-1070
+- cf_source_file 1074-1096
+- cf_source_file_codec 1098-1109
+- cf_source_document 1111-1125
+- cf_source_env_document 1127-1140
+- cf_source_file_codecs 1144-1152
+- cf_source_file_format 1154-1161
+- cf_source_file_defs 1166-1170
+- cfi_source_file_include 1172-1184
+- cf_source_file_state_size 1186-1188
+- cf_source_file_error 1190-1194
+- cf_source_file_encoding 1196-1200
 `lib/config/src/bridge/flatten.c`
 - fl_fit 37-67
 - fl_name_valid 71-81
@@ -999,32 +1000,32 @@
 - cand_buffer 974-976
 - cand_sort 980-1001
 - cfi_ks_mark_order 1004-1010
-- cfi_ks_finish_order 1015-1054
-- cf_ks_candidate_count 1061-1063
-- cf_ks_resolve 1065-1166
-- cf_ks_infer_untyped 1170-1189
-- cf_ks_at_mut 1191-1196
-- cf_ks_reselect 1198-1222
-- cf_ks_is_sorted 1224-1237
-- cf_ks_lower_bound 1239-1257
-- cf_ks_find 1259-1280
-- cf_ks_get 1282-1288
-- cf_ks_count 1290-1292
-- cf_ks_at 1294-1299
-- fnv1a 1310-1322
-- ks_value_bytes 1326-1333
-- cf_ks_value_digest 1335-1341
-- cf_ks_digest_text 1345-1360
-- struct sip_state 1369-1371
-- sip_round 1373-1388
-- sip_word 1392-1403
-- cf_siphash24 1405-1439
-- ks_hex_digits 1443-1451
-- cf_ks_secret_digest_text 1453-1474
-- cfi_ks_digest_add 1476-1492
-- ks_digest 1498-1510
-- cf_ks_digest 1512-1514
-- cfi_ks_digest_except 1516-1518
+- cfi_ks_finish_order 1015-1060
+- cf_ks_candidate_count 1067-1069
+- cf_ks_resolve 1071-1172
+- cf_ks_infer_untyped 1176-1195
+- cf_ks_at_mut 1197-1202
+- cf_ks_reselect 1204-1228
+- cf_ks_is_sorted 1230-1243
+- cf_ks_lower_bound 1245-1263
+- cf_ks_find 1265-1286
+- cf_ks_get 1288-1294
+- cf_ks_count 1296-1298
+- cf_ks_at 1300-1305
+- fnv1a 1316-1328
+- ks_value_bytes 1332-1339
+- cf_ks_value_digest 1341-1347
+- cf_ks_digest_text 1351-1366
+- struct sip_state 1375-1377
+- sip_round 1379-1394
+- sip_word 1398-1409
+- cf_siphash24 1411-1445
+- ks_hex_digits 1449-1457
+- cf_ks_secret_digest_text 1459-1480
+- cfi_ks_digest_add 1482-1498
+- ks_digest 1504-1516
+- cf_ks_digest 1518-1520
+- cfi_ks_digest_except 1522-1524
 `lib/config/src/core/live.c`
 - struct cf_live 22-85
 - live_lock 95-99
@@ -1116,39 +1117,40 @@
 - reference_syntax 234-279
 - cfi_read_defined_text 285-297
 - underflowed 301-320
-- apply_candidate 324-401
-- reject 405-424
-- apply_entry 426-449
-- find_mut 456-461
-- ref_text 464-473
-- expand_fits 479-481
-- struct expand_result 493-497
-- struct expand_ctx 499-508
-- expand_bad 511-515
-- expand_key 519-531
-- expand_expr 540-623
-- expand_build 631-728
-- expand_no_value 733-745
-- expand_next 748-758
-- expand_entry 764-890
-- expand_all 892-913
-- source_name 936-944
-- policy_index 947-959
-- cf_policy_text 961-974
-- apply_policy 979-1038
-- array_member 1073-1088
-- index_reaches 1094-1103
-- cut_reason 1110-1134
-- cut_array 1138-1188
-- cut_arrays 1194-1216
-- struct validate_list_plan 1218-1225
-- validate_policies 1227-1237
-- validate_part_later 1239-1252
-- validate_append_lists 1254-1374
-- validate_list_shape 1376-1415
-- defs_apply 1417-1606
-- cf_defs_apply 1608-1617
-- cfi_defs_apply 1619-1623
+- underflow_refused 323-329
+- apply_candidate 333-410
+- reject 414-433
+- apply_entry 435-458
+- find_mut 465-470
+- ref_text 473-482
+- expand_fits 488-490
+- struct expand_result 502-506
+- struct expand_ctx 508-517
+- expand_bad 520-524
+- expand_key 528-540
+- expand_expr 549-632
+- expand_build 640-741
+- expand_no_value 746-758
+- expand_next 761-771
+- expand_entry 777-906
+- expand_all 908-929
+- source_name 952-960
+- policy_index 963-975
+- cf_policy_text 977-990
+- apply_policy 995-1054
+- array_member 1089-1104
+- index_reaches 1110-1119
+- cut_reason 1126-1150
+- cut_array 1154-1204
+- cut_arrays 1210-1232
+- struct validate_list_plan 1234-1241
+- validate_policies 1243-1253
+- validate_part_later 1255-1268
+- validate_append_lists 1270-1390
+- validate_list_shape 1392-1431
+- defs_apply 1433-1618
+- cf_defs_apply 1620-1629
+- cfi_defs_apply 1631-1635
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19
@@ -2354,71 +2356,72 @@
 - enum toml_kind 84-94
 - enum toml_def 102-110
 - struct toml_node 112-122
-- struct toml_scan 124-175
-- struct toml_section 179-182
-- struct toml_item 191-194
-- struct toml_dkey 202-209
-- toml_source_offset 216-220
-- toml_position_say 222-242
-- toml_position 246-249
-- toml_emit_begin 251-262
-- toml_emit_scalar 264-279
-- toml_emit_end 281-287
-- toml_loc 289-293
-- toml_fail 295-300
-- toml_blank 302-304
-- toml_comment_result 306-315
-- toml_comment 317-322
-- toml_space_lines 324-329
-- toml_end_of_line 332-341
-- toml_put 345-355
-- toml_newline 359-367
-- toml_string 374-535
-- toml_bare 541-543
-- toml_key_segment 548-580
-- toml_key_measure 586-600
-- toml_key_grow 605-622
-- toml_key 625-668
-- toml_fail_named 680-703
-- toml_no_room 705-710
-- toml_hash 714-731
-- toml_find 735-749
-- toml_room 754-803
-- toml_add 808-837
-- toml_track_init 842-869
-- toml_define_key 874-918
-- toml_define_header 926-1020
-- toml_digits 1029-1052
-- toml_fixed 1063-1075
-- toml_time 1079-1107
-- toml_datetime 1115-1164
-- toml_number_part 1168-1194
-- toml_radix_int 1198-1257
-- toml_number 1259-1386
-- toml_keyval 1392-1431
-- toml_array 1436-1489
-- toml_inline_table 1494-1550
-- toml_value 1552-1631
-- cfi_toml_has_tables 1656-1672
-- toml_plan_room 1675-1709
-- toml_plan_append 1713-1726
-- toml_plan_add 1734-1775
-- toml_plan_init 1778-1797
-- toml_plan_order 1801-1846
-- toml_track_reset 1849-1856
-- toml_close_to 1868-1902
-- toml_push 1904-1944
-- toml_header 1946-2038
-- toml_lines 2041-2060
-- toml_read 2064-2107
-- toml_dry_open 2110-2115
-- toml_dry_scalar 2117-2126
-- toml_dry_end 2128-2131
-- toml_plan 2139-2170
-- toml_decode_scan 2172-2219
-- cfi_toml_decode_ordered 2221-2227
-- cfi_toml_decode_include 2232-2244
-- toml_decode 2246-2248
+- struct toml_scan 124-176
+- struct toml_section 180-183
+- struct toml_item 192-195
+- struct toml_dkey 203-210
+- toml_source_offset 217-221
+- toml_position_say 223-243
+- toml_position 247-250
+- toml_emit_begin 252-263
+- toml_emit_scalar 265-280
+- toml_emit_end 282-288
+- toml_loc 290-294
+- toml_fail 296-301
+- toml_blank 303-305
+- toml_comment_result 307-316
+- toml_comment 318-323
+- toml_space_lines 325-330
+- toml_end_of_line 333-342
+- toml_put 346-356
+- toml_newline 360-368
+- toml_string 375-536
+- toml_bare 542-544
+- toml_key_segment 549-581
+- toml_key_measure 587-601
+- toml_key_grow 606-623
+- toml_key 626-669
+- toml_fail_named 681-704
+- toml_no_room 706-711
+- toml_hash 715-732
+- toml_find 736-750
+- toml_room 755-804
+- toml_add 809-838
+- toml_track_init 843-870
+- toml_define_key 875-919
+- toml_define_header 927-1021
+- toml_number_put 1028-1040
+- toml_digits 1047-1068
+- toml_fixed 1079-1091
+- toml_time 1095-1123
+- toml_datetime 1131-1180
+- toml_number_part 1184-1193
+- toml_radix_int 1197-1256
+- toml_number 1258-1394
+- toml_keyval 1400-1439
+- toml_array 1444-1497
+- toml_inline_table 1502-1558
+- toml_value 1560-1639
+- cfi_toml_has_tables 1664-1680
+- toml_plan_room 1683-1717
+- toml_plan_append 1721-1734
+- toml_plan_add 1742-1783
+- toml_plan_init 1786-1805
+- toml_plan_order 1809-1854
+- toml_track_reset 1857-1864
+- toml_close_to 1876-1910
+- toml_push 1912-1952
+- toml_header 1954-2046
+- toml_lines 2049-2068
+- toml_read 2072-2115
+- toml_dry_open 2118-2123
+- toml_dry_scalar 2125-2134
+- toml_dry_end 2136-2139
+- toml_plan 2147-2178
+- toml_decode_scan 2180-2227
+- cfi_toml_decode_ordered 2229-2235
+- cfi_toml_decode_include 2240-2252
+- toml_decode 2254-2256
 `lib/serialize/src/toml_emit.c`
 - toml_quote 48-63
 - toml_name_ok 67-69
@@ -2430,9 +2433,10 @@
 - toml_enc_open_inline 160-175
 - toml_enc_table 177-205
 - toml_enc_array 207-209
-- toml_enc_scalar 211-270
-- toml_enc_end 272-293
-- cfi_toml_encoder 295-310
+- toml_radix 214-240
+- toml_enc_scalar 242-302
+- toml_enc_end 304-325
+- cfi_toml_encoder 327-342
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 17-30
 - typedef toml_enc_fits 33
@@ -2505,36 +2509,37 @@
 - yaml_is_null 466-472
 - yaml_nonfinite 476-490
 - yaml_past_range 495-521
-- yaml_tagged 525-601
-- yaml_scalar 603-699
-- yaml_handle 703-728
-- yaml_alias 733-822
-- yaml_node 825-831
-- yaml_document 833-839
-- yaml_stream_end 843-851
-- yaml_scan_init 853-875
-- yaml_ev_init 878-888
-- yaml_header_hash 895-906
-- yaml_header_candidate 908-928
-- yaml_header_error 931-944
-- yaml_fy_text 956-963
-- yaml_fy_tag 967-979
-- yaml_fy_event 981-1040
-- yaml_fy_fail 1043-1060
-- yaml_fy_version_ok 1074-1101
-- yaml_fy_headers 1106-1156
-- yaml_decode 1158-1223
-- yaml_line 1231-1233
-- yaml_col 1234-1236
-- yaml_header_check 1238-1277
-- yaml_event 1282-1332
-- yaml_decode 1334-1381
-- yaml_b_document 1390-1392
-- yaml_b_stream_end 1394-1396
-- yaml_b_alias 1398-1401
-- yaml_b_node 1403-1419
-- yaml_b_work 1423-1426
-- yaml_decode 1428-1440
+- yaml_is_digits 524-532
+- yaml_tagged 536-615
+- yaml_scalar 617-713
+- yaml_handle 717-742
+- yaml_alias 747-836
+- yaml_node 839-845
+- yaml_document 847-853
+- yaml_stream_end 857-865
+- yaml_scan_init 867-889
+- yaml_ev_init 892-902
+- yaml_header_hash 909-920
+- yaml_header_candidate 922-942
+- yaml_header_error 945-958
+- yaml_fy_text 970-977
+- yaml_fy_tag 981-993
+- yaml_fy_event 995-1054
+- yaml_fy_fail 1057-1074
+- yaml_fy_version_ok 1088-1115
+- yaml_fy_headers 1120-1170
+- yaml_decode 1172-1237
+- yaml_line 1245-1247
+- yaml_col 1248-1250
+- yaml_header_check 1252-1291
+- yaml_event 1296-1346
+- yaml_decode 1348-1395
+- yaml_b_document 1404-1406
+- yaml_b_stream_end 1408-1410
+- yaml_b_alias 1412-1415
+- yaml_b_node 1417-1433
+- yaml_b_work 1437-1440
+- yaml_decode 1442-1454
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82
@@ -3121,27 +3126,30 @@
 - build_has_value 270-282
 - build_check_open 288-323
 - build_check_secrets 327-363
-- build_render 370-403
-- build_make 407-426
-- build_to_stdout 428-430
-- build_manifest 433-455
-- build_put 457-475
-- build_write 480-514
-- build_create 518-556
-- build_run 558-591
-- gen_build 593-605
+- build_render 370-409
+- build_make 413-432
+- build_to_stdout 434-436
+- build_apart 439-452
+- build_outputs_apart 454-489
+- build_manifest 492-514
+- build_put 516-534
+- build_write 539-573
+- build_create 577-615
+- build_run 617-650
+- gen_build 652-681
 `tools/gen/build.h`
 - struct build_rank 19-22
 - struct build_source 28-31
 - struct build_args 33-51
+- struct build_outputs 56-59
 `tools/gen/buildfile.c`
-- file_key 25-29
-- file_define 31-39
-- file_contract 42-74
-- file_need 77-85
-- file_common 88-145
-- file_target 148-179
-- build_file 181-235
+- file_key 24-28
+- file_define 30-38
+- file_contract 41-73
+- file_need 76-84
+- file_common 87-144
+- file_target 147-178
+- build_file 180-245
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29
@@ -3356,18 +3364,25 @@
 - spawn_run 402-480
 - typedef spawn_win32_unused 484
 `tools/out_file.c`
-- out_fits 31-39
-- out_target 46-81
-- out_file_same 83-89
-- out_open 94-102
-- out_target 105-124
-- out_file_same 126-146
-- out_target 150-155
-- out_file_same 157-159
-- out_through 164-179
-- out_file_write 181-194
-- out_file_stage 196-234
-- out_file_commit 236-261
+- out_fits 33-41
+- out_too_long 47-51
+- out_target 57-92
+- out_file_same 94-100
+- out_regular 102-106
+- out_open 111-119
+- out_target 122-144
+- out_file_same 146-166
+- out_regular 169-172
+- out_target 176-178
+- out_file_same 180-182
+- out_regular 184-187
+- out_split 192-210
+- out_name_is 213-224
+- out_file_collide 226-244
+- out_through 247-262
+- out_file_write 264-284
+- out_file_stage 286-324
+- out_file_commit 326-351
 `tools/out_file.h`
 `tools/query/main.c`
 - struct q_guard 33-37
