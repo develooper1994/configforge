@@ -109,9 +109,79 @@ static void test_aliases(void) {
 }
 #endif
 
+#if CF_WITH_JSON
+static cf_config* app_document(size_t depth, size_t budget, cf_error* err) {
+    static const char doc[] = "{\"group\":{\"nested\":[{\"value\":1}]}}";
+    cf_builder*       b     = cf_build(NULL);
+    check(b != NULL && cf_builder_document_limits(b, depth, budget),
+          "set document limits on one builder");
+    check(cf_builder_document(b, "settings.json", CF_RANK_USER_FILE, doc,
+                              sizeof doc - 1, "json", 0),
+          "add a regular nested document");
+    return cf_builder_create(b, err);
+}
+
+static void test_app_limits(void) {
+    cf_error          err = CF_ERROR_INIT;
+    cf_config*        c;
+    cf_builder*       b;
+    static const char two_levels[] = "{\"group\":{\"value\":1}}";
+
+    c = app_document(3, 0, &err);
+    check(c == NULL && err.code == CF_E_SOURCE && err.reason == CF_REASON_BUDGET,
+          "depth 3 refuses a four-level document");
+    has(err.message, "depth limit of 3", "reports the application depth");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    c = app_document(4, 0, &err);
+    check(c != NULL, "depth 4 accepts the same document");
+    cf_config_free(c);
+
+    c = app_document(0, 64, &err);
+    check(c == NULL && err.code == CF_E_SOURCE && err.reason == CF_REASON_BUDGET,
+          "a tighter byte budget refuses the document");
+    has(err.message, "document budget of 64 bytes", "reports the application budget");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    c = app_document(0, 0, &err);
+    check(c != NULL, "an independent builder keeps the default");
+    cf_config_free(c);
+    check(!cf_builder_document_limits(NULL, 0, 0), "no builder is refused");
+    b = cf_build(NULL);
+    check(b != NULL && cf_builder_document_limits(b, 1, 64),
+          "set a low cap before replacing it");
+    check(!cf_builder_document_limits(b, CF_MAX_DEPTH + 1u, 0),
+          "the API cannot raise the build's depth ceiling");
+    check(cf_builder_document(b, "settings.json", CF_RANK_USER_FILE, two_levels,
+                              sizeof two_levels - 1, "json", 0),
+          "register a two-level document");
+    c = cf_builder_create(b, &err);
+    check(c == NULL && err.reason == CF_REASON_BUDGET,
+          "an invalid update leaves the earlier cap in place");
+    cf_config_free(c);
+    cf_error_clear(&err);
+
+    b = cf_build(NULL);
+    check(b != NULL && cf_builder_document_limits(b, 1, 64) &&
+              cf_builder_document_limits(b, 0, 0),
+          "zero restores both defaults before create");
+    check(cf_builder_document(b, "settings.json", CF_RANK_USER_FILE, two_levels,
+                              sizeof two_levels - 1, "json", 0),
+          "register a document after reset");
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a document can be read after reset");
+    cf_config_free(c);
+}
+#endif
+
 int main(void) {
     test_formula();
     test_every_format();
+#if CF_WITH_JSON
+    test_app_limits();
+#endif
 #if CF_WITH_YAML
     test_aliases();
 #endif
