@@ -418,10 +418,10 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
 static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
                               cf_emit_what what, int rank, const cf_file_options* o,
                               cf_bool new_only, cf_error* err) {
-    const cf_allocator* al;
-    char*               buf;
-    size_t              n;
-    cf_bool             ok;
+    cf_arena* ar;
+    char*     buf;
+    size_t    n;
+    cf_bool   ok;
 
     if (err != NULL) {
         cf_error_clear(err);
@@ -440,22 +440,25 @@ static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* 
         }
         return CF_FALSE;
     }
-    al = cf_default_allocator();
-    if (al == NULL) {
+    if (cf_default_allocator() == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "this build has no allocator to write a file with");
     }
-    buf = (char*)al->alloc(al->ctx, n + 1);
+    /* An arena, which is wiped before its release: the document holds what the
+       configuration does, its secrets too when they are asked for. */
+    ar  = cf_arena_new(NULL, n + 1);
+    buf = (char*)cf_arena_alloc(ar, n + 1);
     if (buf == NULL) {
+        cf_arena_free(ar);
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
     }
     if (cf_emit(c, format, what, rank, buf, n + 1, err) != n) {
-        al->release(al->ctx, buf);
+        cf_arena_free(ar);
         return CF_FALSE;
     }
     ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
                   : cf_file_replace(path, buf, n, o, err);
-    al->release(al->ctx, buf);
+    cf_arena_free(ar);
     return ok;
 }
 

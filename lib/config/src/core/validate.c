@@ -484,27 +484,70 @@ enum {
     VALIDATE_EXPAND_OK,
     VALIDATE_EXPAND_NO_ROOM,
     VALIDATE_EXPAND_TOO_LARGE,
+    VALIDATE_EXPAND_TOTAL,
     VALIDATE_EXPAND_EXPR
 };
+
+/* The result of one expression of a value, kept from the measuring pass to
+   the writing one. */
+typedef struct expand_result {
+    struct expand_result* next;
+    const char*           p;
+    size_t                n;
+} expand_result;
+
+typedef struct expand_ctx {
+    cf_keyspace*     ks;
+    const cf_defset* ds;
+    cf_apply_report* rep;
+    cf_error*        err;
+    cf_bool          predicted;
+    size_t           total; /* bytes every expansion so far has made */
+    size_t           col;   /* where in the value an expression is refused */
+    char             reason[CF_MESSAGE_MAX]; /* one, not one a level */
+} expand_ctx;
+
+/* Refuse an expression for `what`, at the byte `at` of the value. */
+static int expand_bad(expand_ctx* x, size_t at, const char* what) {
+    cf_fmt(x->reason, sizeof x->reason, "%s", what);
+    x->col = at + 1;
+    return VALIDATE_EXPAND_EXPR;
+}
+
+/* The key named by the reference at p[i], and *next past its "}"; NULL when
+   it is not a reference to a key with a value before `end`. */
+static const cf_entry* expand_key(const cf_keyspace* ks, const char* p, size_t i,
+                                  size_t end, size_t* next) {
+    const char*     name  = p + i + 2;
+    const char*     close = (const char*)memchr(name, '}', end - i - 2);
+    const cf_entry* t;
+
+    if (close == NULL) {
+        return NULL;
+    }
+    *next = (size_t)(close - p) + 1;
+    t     = cf_ks_find(ks, name, (size_t)(close - name));
+    return (t != NULL && t->selected != NULL) ? t : NULL;
+}
 
 /* The expression of the "${=" in `p` that starts at `from` (the byte after
    the "=") and ends at the "}" `close`: its references replaced - a text
    reference inside quotes with its quotes doubled, so that no value can
    end the text - then evaluated by the hook the source gave the key space,
    held to `max_ops`, the bound of the candidate's own source. The result, or
-   VALIDATE_EXPAND_EXPR with `why` and `*col` (in the whole value) set. */
-static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t from,
-                       size_t close, const char** res, size_t* rn, char* why,
-                       size_t wcap, size_t* col) {
-    char*  buf  = NULL;
-    size_t len  = 0;
-    size_t ecol = 0;
-    int    pass;
+   VALIDATE_EXPAND_EXPR with the reason and the column (in the whole value)
+   set. What it takes from the arena counts as expanded text. */
+static int expand_expr(expand_ctx* x, size_t max_ops, const char* p, size_t from,
+                       size_t close, expand_result* res) {
+    cf_keyspace* ks   = x->ks;
+    char*        buf  = NULL;
+    size_t       len  = 0;
+    size_t       ecol = 0;
+    size_t       used = cf_arena_used(ks->arena);
+    int          pass;
 
     if (ks->expr_eval == NULL) {
-        cf_fmt(why, wcap, "expressions are not turned on");
-        *col = from + 1;
-        return VALIDATE_EXPAND_EXPR;
+        return expand_bad(x, from, "expressions are not turned on");
     }
     for (pass = 0; pass < 2; ++pass) {
         size_t  i = from, j = 0;
@@ -519,14 +562,15 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
                 j += 2;
                 i += 3;
             } else if (p[i] == '$' && i + 1 < close && p[i + 1] == '{') {
-                const char*     name = p + i + 2;
-                const char*     end  = (const char*)memchr(name, '}', close - i - 2);
-                const cf_entry* t;
+                size_t          next = 0;
+                const cf_entry* t    = expand_key(ks, p, i, close, &next);
                 const char*     s;
                 char            tmp[CF_VALUE_TEXT_MAX];
                 size_t          sn, k;
 
-                t  = cf_ks_find(ks, name, (size_t)(end - name));
+                if (t == NULL) {
+                    return expand_bad(x, i, "'${' in an expression opens no reference");
+                }
                 sn = ref_text(t, tmp, sizeof tmp, &s);
                 for (k = 0; k < sn; ++k) {
                     if (buf != NULL) {
@@ -537,7 +581,7 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
                     }
                     j += (quote != CF_FALSE && s[k] == '\'') ? 2 : 1;
                 }
-                i = (size_t)(end - p) + 1;
+                i = next;
             } else {
                 if (p[i] == '\'') {
                     quote = (quote != CF_FALSE) ? CF_FALSE : CF_TRUE;
@@ -549,13 +593,14 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
                 ++i;
             }
             if (j > (size_t)CF_EXPAND_MAX) {
-                cf_fmt(why, wcap, "the expression is too long");
-                *col = from + 1;
-                return VALIDATE_EXPAND_EXPR;
+                return expand_bad(x, from, "the expression is too long");
             }
         }
         if (pass == 0) {
             len = j;
+            if (!expand_fits(x->total, len, (size_t)CF_EXPAND_TOTAL_MAX)) {
+                return VALIDATE_EXPAND_TOTAL;
+            }
             buf = (char*)cf_arena_alloc(ks->arena, len + 1);
             if (buf == NULL) {
                 return VALIDATE_EXPAND_NO_ROOM;
@@ -564,10 +609,16 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
             buf[len] = '\0';
         }
     }
-    if (!ks->expr_eval(ks->arena, buf, len, max_ops, res, rn, why, wcap, &ecol)) {
-        *col = from + ecol;
+    if (!ks->expr_eval(ks->arena, buf, len, max_ops, &res->p, &res->n, x->reason,
+                       sizeof x->reason, &ecol)) {
+        x->col = from + ecol;
         return VALIDATE_EXPAND_EXPR;
     }
+    used = cf_arena_used(ks->arena) - used;
+    if (!expand_fits(x->total, used, (size_t)CF_EXPAND_TOTAL_MAX)) {
+        return VALIDATE_EXPAND_TOTAL;
+    }
+    x->total += used;
     return VALIDATE_EXPAND_OK;
 }
 
@@ -575,17 +626,22 @@ static int expand_expr(cf_keyspace* ks, size_t max_ops, const char* p, size_t fr
    into the arena. Every key it names is finished by now. The measuring
    pass refuses a result past `cap` - CF_EXPAND_MAX, or what is left of
    CF_EXPAND_TOTAL_MAX if that is less - so nothing is allocated for
-   one. */
-static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
-                        size_t wcap, size_t* col) {
-    const char* p   = c->written;
-    size_t      n   = strlen(p);
-    char*       out = NULL;
-    size_t      len = 0;
-    int         pass;
+   one. The template is the candidate's value until then, with its length:
+   a text may hold a NUL. */
+static int expand_build(expand_ctx* x, cf_candidate* c, size_t cap) {
+    cf_keyspace*    ks      = x->ks;
+    const char*     p       = c->value.u.t.p;
+    const size_t    n       = c->value.u.t.n;
+    expand_result*  results = NULL;
+    expand_result** tail    = &results;
+    char*           out     = NULL;
+    size_t          len     = 0;
+    int             pass;
 
     for (pass = 0; pass < 2; ++pass) {
-        size_t i = 0, j = 0;
+        expand_result* res = results;
+        size_t         i = 0, j = 0;
+
         while (i < n) {
             if (p[i] == '$' && i + 2 < n && p[i + 1] == '$' && p[i + 2] == '{') {
                 if (!expand_fits(j, 2, cap)) {
@@ -599,38 +655,43 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
                 i += 3;
             } else if ((c->flags & CF_CAND_EXPR) != 0 && p[i] == '$' && i + 2 < n &&
                        p[i + 1] == '{' && p[i + 2] == '=') {
-                size_t      close = expr_extent(p, n, i + 3);
-                const char* res   = NULL;
-                size_t      rn    = 0;
-                int         er;
+                const size_t close = expr_extent(p, n, i + 3);
 
                 if (close == (size_t)-1) {
-                    cf_fmt(why, wcap, "an expression with no closing '}'");
-                    *col = i + 1;
-                    return VALIDATE_EXPAND_EXPR;
+                    return expand_bad(x, i, "an expression with no closing '}'");
                 }
-                er = expand_expr(ks, c->expr_max_ops, p, i + 3, close, &res, &rn, why,
-                                 wcap, col);
-                if (er != VALIDATE_EXPAND_OK) {
-                    return er;
+                if (out == NULL) {
+                    int er;
+
+                    res = (expand_result*)cf_arena_calloc(ks->arena, sizeof *res);
+                    if (res == NULL) {
+                        return VALIDATE_EXPAND_NO_ROOM;
+                    }
+                    er = expand_expr(x, c->expr_max_ops, p, i + 3, close, res);
+                    if (er != VALIDATE_EXPAND_OK) {
+                        return er;
+                    }
+                    if (!expand_fits(j, res->n, cap)) {
+                        return VALIDATE_EXPAND_TOO_LARGE;
+                    }
+                    *tail = res;
+                    tail  = &res->next;
+                } else {
+                    memcpy(out + j, res->p, res->n);
                 }
-                if (!expand_fits(j, rn, cap)) {
-                    return VALIDATE_EXPAND_TOO_LARGE;
-                }
-                if (out != NULL) {
-                    memcpy(out + j, res, rn);
-                }
-                j += rn;
-                i = close + 1;
+                j += res->n;
+                res = res->next;
+                i   = close + 1;
             } else if (p[i] == '$' && i + 1 < n && p[i + 1] == '{') {
-                const char*     name  = p + i + 2;
-                const char*     close = (const char*)memchr(name, '}', n - i - 2);
-                const cf_entry* t;
+                size_t          next = 0;
+                const cf_entry* t    = expand_key(ks, p, i, n, &next);
                 const char*     s;
                 char            tmp[CF_VALUE_TEXT_MAX];
                 size_t          sn;
 
-                t  = cf_ks_find(ks, name, (size_t)(close - name));
+                if (t == NULL) {
+                    return expand_bad(x, i, "'${' opens no reference");
+                }
                 sn = ref_text(t, tmp, sizeof tmp, &s);
                 if (!expand_fits(j, sn, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
@@ -639,7 +700,7 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
                     memcpy(out + j, s, sn);
                 }
                 j += sn;
-                i = (size_t)(close - p) + 1;
+                i = next;
             } else {
                 if (!expand_fits(j, 1, cap)) {
                     return VALIDATE_EXPAND_TOO_LARGE;
@@ -665,16 +726,6 @@ static int expand_build(cf_keyspace* ks, cf_candidate* c, size_t cap, char* why,
     c->flags = (c->flags & ~(unsigned)CF_CAND_TEMPLATE) | CF_CAND_TEXTUAL;
     return VALIDATE_EXPAND_OK;
 }
-
-typedef struct expand_ctx {
-    cf_keyspace*     ks;
-    const cf_defset* ds;
-    cf_apply_report* rep;
-    cf_error*        err;
-    cf_bool          predicted;
-    size_t           total;                  /* bytes every expansion so far has made */
-    char             reason[CF_MESSAGE_MAX]; /* one, not one a level */
-} expand_ctx;
 
 /* A reference in `c`, the winner of `e`, names a key with no value. The
    name is part of what was written, so for a sensitive key it is not
@@ -721,7 +772,6 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
         size_t        i = 0, nlen = 0, left, cap;
         cf_bool       missing = CF_FALSE;
         int           built, rn;
-        size_t        ecol = 0;
 
         if (c == NULL || (c->flags & CF_CAND_TEMPLATE) == 0) {
             return CF_TRUE;
@@ -737,7 +787,7 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
                 "%s: references nest deeper than %d", e->key, CF_MAX_DEPTH);
         }
         c->flags |= CF_CAND_EXPANDING;
-        while ((rn = ref_next(c->written, strlen(c->written), &i, &name, &nlen,
+        while ((rn = ref_next(c->value.u.t.p, c->value.u.t.n, &i, &name, &nlen,
                               ((c->flags & CF_CAND_EXPR) != 0) ? CF_TRUE : CF_FALSE)) >
                0) {
             cf_entry*     t;
@@ -788,16 +838,17 @@ static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
            Whichever is nearer is the limit for this one. */
         left  = (size_t)CF_EXPAND_TOTAL_MAX - x->total;
         cap   = (left < (size_t)CF_EXPAND_MAX) ? left : (size_t)CF_EXPAND_MAX;
-        built = expand_build(x->ks, c, cap, x->reason, sizeof x->reason, &ecol);
+        built = expand_build(x, c, cap);
         if (built == VALIDATE_EXPAND_EXPR) {
             /* The reason names no operand: the key may be sensitive. */
             cf_error_set(x->err, CF_E_CONVERT, e->key, (c->at != NULL) ? c->at : "",
                          "%s: %s (column %U of the value)", e->key, x->reason,
-                         (cf_u64)ecol);
+                         (cf_u64)x->col);
             cf_error_place(x->err, CF_REASON_EXPRESSION, 0, 0);
             return CF_FALSE;
         }
-        if (built == VALIDATE_EXPAND_TOO_LARGE && cap < (size_t)CF_EXPAND_MAX) {
+        if (built == VALIDATE_EXPAND_TOTAL ||
+            (built == VALIDATE_EXPAND_TOO_LARGE && cap < (size_t)CF_EXPAND_MAX)) {
             return cf_error_set(
                 x->err, CF_E_VALIDATE, e->key, (c->at != NULL) ? c->at : "",
                 "%s: its references and those before it expand to more than %U "

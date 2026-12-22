@@ -49,6 +49,7 @@ typedef struct expr_state {
     size_t      pos;
     size_t      ops;
     size_t      max_ops;
+    size_t      joined; /* bytes of every text made by a "+" */
     int         depth;
     char*       why;
     size_t      whycap;
@@ -164,6 +165,9 @@ static double as_real(const expr_val* v) {
 }
 #endif
 
+/* The most bytes the joins of one expression make together. */
+#define EXPR_JOINED_MAX (4u * (size_t)CF_EXPAND_MAX)
+
 /* `a op b`, op one of + - * /, into *r. */
 static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
                      const expr_val* b, expr_val* r) {
@@ -178,6 +182,13 @@ static cf_bool apply(expr_state* x, size_t at, char op, const expr_val* a,
         if (a->kind != b->kind) {
             return fail_pair(x, at, "cannot add", a->kind, b->kind);
         }
+        /* Each join is a new copy: a long text joined a hundred times is a
+           hundred of it. */
+        if (a->n > EXPR_JOINED_MAX - x->joined ||
+            b->n > EXPR_JOINED_MAX - x->joined - a->n) {
+            return fail(x, at, "the texts joined are too long");
+        }
+        x->joined += a->n + b->n;
         out = (char*)cf_arena_alloc(x->ar, a->n + b->n + 1);
         if (out == NULL) {
             return fail(x, at, "no room to join the texts");
@@ -315,8 +326,15 @@ static cf_bool parse_text(expr_state* x, expr_val* out) {
     size_t start = x->pos;
     size_t i     = x->pos + 1;
     size_t m     = 0;
-    char*  buf   = (char*)cf_arena_alloc(x->ar, x->n - x->pos);
+    size_t end   = x->pos + 1;
+    char*  buf;
 
+    /* Its own length, not the rest of the expression's: there may be many. */
+    while (end < x->n &&
+           (x->s[end] != '\'' || (end + 1 < x->n && x->s[end + 1] == '\''))) {
+        end += (x->s[end] == '\'') ? 2 : 1;
+    }
+    buf = (char*)cf_arena_alloc(x->ar, end - start);
     if (buf == NULL) {
         return fail(x, start, "no room for a text");
     }
@@ -472,6 +490,7 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
     x.pos     = 0;
     x.ops     = 0;
     x.max_ops = max_ops;
+    x.joined  = 0;
     x.depth   = 0;
     x.why     = why;
     x.whycap  = whycap;

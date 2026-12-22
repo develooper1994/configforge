@@ -32,6 +32,9 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `expr`: a `${` in an expression that opens no reference is refused with its column, and what an expression makes on the way counts toward `CF_EXPAND_TOTAL_MAX`; each is evaluated once
+- A value with a reference keeps what follows a NUL byte
+- `cf_emit_file` wipes its copy of the document before releasing it
 - `cf_image_load`, and a source made of an image, compare the image's digest as its format said they do: an image whose values changed after it was written is refused, where it was loaded. A key that only refused candidates had is loaded as no value, not as a null (#338)
 - A number whose exponent has seven digits or more beside a run of zeros about as long is read right: the exponent was cut to six digits, so `0.` and 99,999 zeros and `1e1000000` was read as 1.0, and `0.` and a million zeros and `1e1000001`, which is 1, was refused. Text of more than 290 digits is read as the nearest double, also at a halfway point, where it could be one unit in the last place off; and a real is written in the shortest text that reads back in the few cases (one in some seven thousand) where it had a digit too many. A well-formed number past a real's range is refused with `CF_REASON_NUMBER_RANGE` in JSON and TOML, no longer as malformed (#323)
 - The built-in YAML reader reads a double-quoted value whose `\L` or `\P` escapes make it longer than the document, which it refused: it now borrows up to about one and a half times the document as work room, so an arena sized for YAML at the document and one byte is too small (K-4b)

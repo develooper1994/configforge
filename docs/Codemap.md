@@ -354,36 +354,36 @@
 - emit_run 264-357
 - cf_emit 359-393
 - cfi_emit_keyspace 396-415
-- emit_file_mode 418-460
-- cf_emit_file 462-466
-- cf_write_new_file 468-471
-- cf_emit 475-487
-- cf_emit_file 489-495
-- cf_write_new_file 497-500
-- cfi_emit_keyspace 505-524
+- emit_file_mode 418-463
+- cf_emit_file 465-469
+- cf_write_new_file 471-474
+- cf_emit 478-490
+- cf_emit_file 492-498
+- cf_write_new_file 500-503
+- cfi_emit_keyspace 508-527
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 35-43
-- struct expr_state 45-56
-- kind_name 58-60
-- fail 63-67
-- fail_pair 69-74
-- skip_space 76-81
-- count_op 84-93
-- is_digit 95-97
-- magnitude 105-107
-- int_add 109-115
-- int_sub 117-123
-- int_signed 126-139
-- int_mul 141-153
-- real_finite 158-160
-- as_real 162-164
-- apply 168-240
-- parse_number 250-311
-- parse_text 314-342
-- parse_unary 344-399
-- parse_product 401-425
-- parse_sum 427-451
-- cfi_expr_eval 460-514
+- struct expr_state 45-57
+- kind_name 59-61
+- fail 64-68
+- fail_pair 70-75
+- skip_space 77-82
+- count_op 85-94
+- is_digit 96-98
+- magnitude 106-108
+- int_add 110-116
+- int_sub 118-124
+- int_signed 127-140
+- int_mul 142-154
+- real_finite 159-161
+- as_real 163-165
+- apply 172-251
+- parse_number 261-322
+- parse_text 325-360
+- parse_unary 362-417
+- parse_product 419-443
+- parse_sum 445-469
+- cfi_expr_eval 478-533
 `lib/config/src/bridge/file.c`
 - struct file_state 43-61
 - cf_file_read_stable 67-92
@@ -1121,30 +1121,33 @@
 - find_mut 456-461
 - ref_text 464-473
 - expand_fits 479-481
-- expand_expr 496-572
-- expand_build 579-667
-- struct expand_ctx 669-677
-- expand_no_value 682-694
-- expand_next 697-707
-- expand_entry 713-839
-- expand_all 841-862
-- source_name 885-893
-- policy_index 896-908
-- cf_policy_text 910-923
-- apply_policy 928-987
-- array_member 1022-1037
-- index_reaches 1043-1052
-- cut_reason 1059-1083
-- cut_array 1087-1137
-- cut_arrays 1143-1165
-- struct validate_list_plan 1167-1174
-- validate_policies 1176-1186
-- validate_part_later 1188-1201
-- validate_append_lists 1203-1323
-- validate_list_shape 1325-1364
-- defs_apply 1366-1555
-- cf_defs_apply 1557-1566
-- cfi_defs_apply 1568-1572
+- struct expand_result 493-497
+- struct expand_ctx 499-508
+- expand_bad 511-515
+- expand_key 519-531
+- expand_expr 540-623
+- expand_build 631-728
+- expand_no_value 733-745
+- expand_next 748-758
+- expand_entry 764-890
+- expand_all 892-913
+- source_name 936-944
+- policy_index 947-959
+- cf_policy_text 961-974
+- apply_policy 979-1038
+- array_member 1073-1088
+- index_reaches 1094-1103
+- cut_reason 1110-1134
+- cut_array 1138-1188
+- cut_arrays 1194-1216
+- struct validate_list_plan 1218-1225
+- validate_policies 1227-1237
+- validate_part_later 1239-1252
+- validate_append_lists 1254-1374
+- validate_list_shape 1376-1415
+- defs_apply 1417-1606
+- cf_defs_apply 1608-1617
+- cfi_defs_apply 1619-1623
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19

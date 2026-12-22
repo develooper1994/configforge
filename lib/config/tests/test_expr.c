@@ -294,6 +294,54 @@ static void test_bound_per_source(void) {
     }
 }
 
+/* A "${" inside an expression that opens no reference is refused at its own
+   column; what an expression makes on the way counts as expanded text; and a
+   value keeps what follows a NUL. */
+static void test_bounds(void) {
+    static char big[600000];
+    cf_builder* b;
+    cf_config*  c;
+    size_t      i, n;
+
+    refused("n = \"${= ${= 1} }\"\n", "opens no reference", "one inside another");
+    refused("s = \"${= '${=' }\"\n", "opens no reference", "one inside a text");
+    refused("s = \"${= '${= 1}' }\"\n", "opens no reference", "a whole one in a text");
+
+    /* Forty expressions over a text of half a megabyte: 20 MB, for 40 ones. */
+    n = cf_fmt(big, sizeof big, "host = \"");
+    memset(big + n, ' ', 500000u);
+    n += 500000u;
+    n += cf_fmt(big + n, sizeof big - n, "\"\n");
+    for (i = 0; i < 40; ++i) {
+        n += cf_fmt(big + n, sizeof big - n, "k%u = \"${= ${host} 1}\"\n", (unsigned)i);
+    }
+    c = load(big, CF_EXT_EXPR, 256, "big.toml");
+    check(c == NULL, "expressions past the whole bound");
+    has(err_text, "in all", "and why");
+    cf_config_free(c);
+
+    /* A text joined over and over, each time a copy. */
+    n = cf_fmt(big, sizeof big, "host = \"");
+    memset(big + n, 'h', 500000u);
+    n += 500000u;
+    n += cf_fmt(big + n, sizeof big - n, "\"\ns = \"${= '${host}'");
+    for (i = 0; i < 40; ++i) {
+        n += cf_fmt(big + n, sizeof big - n, " + ''");
+    }
+    cf_fmt(big + n, sizeof big - n, "}\"\n");
+    refused(big, "too long", "joins past their bound");
+
+    check(spill(D "nul.toml", "k = \"K\"\na = \"x-${k}\\u0000tail\"\n"), "wrote");
+    b = cf_build(NULL);
+    cf_builder_file(b, "app", CF_RANK_USER_FILE, D "nul.toml", NULL, 0);
+    c = cf_builder_create(b, NULL);
+    n = 0;
+    check(c != NULL && memcmp(cf_get_text_n(c, "a", &n, ""), "x-K\0tail", 8) == 0 &&
+              n == 8,
+          "a NUL ends nothing");
+    cf_config_free(c);
+}
+
 static void test_off(void) {
     cf_config* c;
     char       first[CF_MESSAGE_MAX];
@@ -341,6 +389,7 @@ int main(void) {
     test_values();
     test_in_text();
     test_refusals();
+    test_bounds();
     test_off();
     test_bound_per_source();
     test_double_extension();
