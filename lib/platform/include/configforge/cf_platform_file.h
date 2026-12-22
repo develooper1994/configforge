@@ -113,8 +113,8 @@ CF_API int cf_platform_write_file_with(const char* path, const void* data, size_
 
 /* 1 when `path` holds exactly `size` bytes of `data`. -1 when the file no
    longer holds `expect` (`expect_size` bytes; NULL and 0: the file must not
-   exist), with `err` set (CF_E_SOURCE, "'%s' changed while it was written")
-   and the file as the other writer left it. 0 with `err` set for any other
+   exist at publication), with `err` set (CF_E_SOURCE, "'%s' changed while it was
+   written") and the file as the other writer left it. 0 with `err` set for any other
    failure, as cf_file_replace. */
 CF_API int cf_platform_write_file_if(const char* path, const void* data, size_t size,
                                      const void* expect, size_t expect_size,
@@ -136,6 +136,16 @@ CF_API int cf_platform_write_file_if_with(const char* path, const void* data,
                                           size_t expect_size, const cf_file_options* o,
                                           unsigned fail_at, void (*between)(void* user),
                                           void* user, cf_error* err);
+
+/* 1 when `path` is a new file that holds the data; -1 when an entry of that
+   name exists, which is left as it is; 0 for any other failure. The name is
+   given without replacing (POSIX link, Windows a move without replace), and
+   where that cannot be had this fails. cf_platform_write_file_if with no
+   `expect` then renames, after its check. On POSIX a `fail_at` one past the
+   last step is that case, for the test of both. */
+CF_API int cf_platform_write_file_new(const char* path, const void* data, size_t size,
+                                      const cf_file_options* o, unsigned fail_at,
+                                      cf_error* err);
 
 /* How many steps can fail: POSIX 6, Windows 5, none 0. */
 CF_API unsigned cf_platform_write_steps(void);

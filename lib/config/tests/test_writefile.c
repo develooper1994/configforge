@@ -526,6 +526,30 @@ static void test_if(void) {
         check(!exists(".cf_wi.txt.cf-tmp-0"), "if: a failed step: no temporary");
     }
     (void)remove("cf_wi.txt");
+
+    /* (r) a new file only: made where there is none, refused where there is */
+    check(cf_platform_write_file_new("cf_wi.txt", "new", 3, NULL, 0u, &err) == 1,
+          "new: an absent file is made");
+    check(cf_platform_write_file_new("cf_wi.txt", "two", 3, NULL, 0u, &err) == -1,
+          "new: a file that is there is refused");
+    check(holds("cf_wi.txt", "new"), "new: and left as it is");
+    check(!exists(".cf_wi.txt.cf-tmp-0"), "new: no temporary");
+    (void)remove("cf_wi.txt");
+
+    /* (s) no hard links (POSIX): the first save of a file still works, the
+       promise not to replace is refused */
+    if (steps == 6u) {
+        check(cf_platform_write_file_new("cf_wi.txt", "new", 3, NULL, 7u, &err) == 0,
+              "new: refused where the name cannot be given without replacing");
+        check(!exists("cf_wi.txt") && !exists(".cf_wi.txt.cf-tmp-0"),
+              "new: and nothing is left");
+        check(cf_platform_write_file_if_with("cf_wi.txt", "new", 3, NULL, 0, NULL, 7u,
+                                             NULL, NULL, &err) == 1,
+              "if: no file expected, and no hard links: written by a rename");
+        check(holds("cf_wi.txt", "new"), "if: with the new bytes");
+        check(!exists(".cf_wi.txt.cf-tmp-0"), "if: and no temporary");
+        (void)remove("cf_wi.txt");
+    }
 }
 
 int main(void) {

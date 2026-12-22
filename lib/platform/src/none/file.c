@@ -72,6 +72,12 @@ int cf_platform_write_file_if_with(const char* path, const void* data, size_t si
     return cf_platform_write_file_with(path, data, size, o, fail_at, NULL, NULL, err);
 }
 
+int cf_platform_write_file_new(const char* path, const void* data, size_t size,
+                               const cf_file_options* o, unsigned fail_at,
+                               cf_error* err) {
+    return cf_platform_write_file_with(path, data, size, o, fail_at, NULL, NULL, err);
+}
+
 unsigned cf_platform_write_steps(void) {
     return 0u;
 }

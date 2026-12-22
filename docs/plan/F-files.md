@@ -610,3 +610,22 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **stop if**: the measurement shows parsing above two thirds of the time: write the table, make no change, mark the card done with the numbers.
 * **docs**: `docs/Performance.md` "Many files"; `CHANGELOG.md` only if a change is made.
 * **notes** (F-7, Claude-Duet, 2026-12-12): (1) Step 1's benchmark is `bench/many_files.c` (`cf_many_files make|read|load|write <dir> [n]`, built with `CF_BUILD_BENCH=ON` like `cf_bench`); it times nothing, for hyperfine and `strace -c -f`. A load is one configuration a file: `CF_MAX_SOURCES` is 32, so a thousand files cannot be one builder's sources. The parse is load less read. (2) An indicative run on a cloud VM's ext4 (not the card's disk), 1000 files of 200 to 4096 bytes, 10 runs: read 0.003 s, load 0.031 s, write by replace 0.36 s; under strace a replace made two fsyncs (the file and its directory) and they were 38% of the write's system time. (3) Decided 2026-12-12 under the maintainer's delegation ("Ben yokum, en iyi kararları ver"; asked whether WSL is needed), on this VM rather than WSL: its disk is mounted `nobarrier`, so a sync is cheaper here than on any disk that honours flushes, and a share measured here is a floor. Five runs: the directory's fsyncs were 31 to 41% of the write (median 35%), above the rule's third; the load is about 90% parsing, so the read path is left alone. (4) Step 2, the change: the card's goal names a `cf_file_options` flag, and its decided bullet a `cf_file_batch_begin`/`_end` pair. The experimental flag prototype was replaced after review by `cf_file_replace_deferred` and `cf_file_sync_directory` (both CF_EXPERIMENTAL 2.7). This keeps the stable options layout, initializer and ordinary replace unchanged; no batch handle is allocated. POSIX fsyncs the directory; Windows has nothing to sync (a replace's rename is `MOVEFILE_WRITE_THROUGH`) and checks that the directory exists; a build with no files refuses it. (5) The benchmark again (`cf_many_files batch`): median 0.357 s to 0.283 s, -21%, 1001 fsyncs in place of 2000. The table is docs/Performance.md "Many files". A run on WSL's ext4 can add a row; it cannot reverse the decision, since a dearer sync only makes the batch save more.
+
+<a id="f-8"></a>
+## F-8 - Export to a new file without overwriting
+
+* **id**: F-8
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **target**: Experimental until the public API review
+* **goal**: `cf_write_new_file` shares the regular exporter, but a target that
+  exists at publication is never overwritten. Ordinary export is unchanged.
+* **design**: publish a completed temporary using no-replace primitives.
+  POSIX uses a same-directory link; Windows uses a move without replace.
+  If the filesystem cannot provide this, refuse without an overwriting
+  fallback. Keep original errors and output bytes on successful writes.
+* **accept**: absent target produces a complete file, existing target stays
+  byte-identical, and same-path simultaneous creators do not replace the
+  winner. Verify native Windows and POSIX and the no-files profile before
+  shipping. This is not an authorization to change managed-source policy.

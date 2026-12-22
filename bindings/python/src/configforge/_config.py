@@ -222,6 +222,10 @@ class Builder:
                               self._keep.s(format), flags)
         return self
 
+    def read(self, path: str, format: str | None = None) -> Builder:
+        """Add a required user file, detecting its format if omitted."""
+        return self.file(path, rank.USER_FILE, path, format)
+
     def dir(self, name: str, rank: int, path: str, format: str | None = None,
             flags: int = 0) -> Builder:
         """A drop-in directory, conf.d style."""
@@ -523,6 +527,21 @@ class Config(collections.abc.Mapping):
     def __del__(self) -> None:
         if getattr(self, "_c", None):
             n.lib.cf_config_free(self._c)
+
+    def write_file(self, path: str, format: str | None = None) -> None:
+        """Export configured values; omitted format uses the target extension."""
+        if "\0" in path:
+            raise ValueError("output path must not contain a NUL")
+        if format is not None and "\0" in format:
+            raise ValueError("output format must not contain a NUL")
+        emit = getattr(n.lib, "cf_emit_file", None)
+        if emit is None:
+            raise RuntimeError("writing a file needs libconfigforge's cf_emit_file")
+        err = n.new_error()
+        if not emit(self._c, path.encode("utf-8"),
+                    format.encode("utf-8") if format is not None else None,
+                    1, 0, None, ctypes.byref(err)):
+            raise Error._from(err)
 
     # Reading -----------------------------------------------------------
 

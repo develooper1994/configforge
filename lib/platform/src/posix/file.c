@@ -208,6 +208,16 @@ static int file_unchanged(const cfi_file_guard* g, const char* path) {
     return cfi_file_holds(path, g->expect, g->expect_size) ? 1 : 0;
 }
 
+/* The file's name given to the temporary, and to no file that has it. For the
+   test, one past the last step is a file system with no hard links. */
+static int file_publish_new(const char* tmp, const char* path, unsigned fail_at) {
+    if (fail_at == 7u) {
+        errno = EPERM;
+        return -1;
+    }
+    return link(tmp, path);
+}
+
 /* The temporary made, written, synced, given the original's mode and put in
    place: 1, or 0 with x->why set and whatever it holds still to be undone.
    Steps 1 to 6 are numbered as `fail_at` counts them. */
@@ -303,7 +313,20 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
     if (fail_at == 6u) {
         return file_injected(x, 6u);
     }
-    if (rename(x->tmp, path) != 0) {
+    if (x->guard != NULL && x->guard->expect == NULL) {
+        /* Publish the completed temporary only if no entry has that name;
+           the guard's check above leaves a gap that this closes. */
+        if (file_publish_new(x->tmp, path, fail_at) == 0) {
+            (void)unlink(x->tmp);
+        } else if (errno == EEXIST) {
+            x->changed = 1;
+            return 0;
+        } else if (x->guard->only_new || rename(x->tmp, path) != 0) {
+            /* No hard links here (FAT, some mounts): the guard's check is
+               what a caller that did not ask for more gets. */
+            return file_failed(x);
+        }
+    } else if (rename(x->tmp, path) != 0) {
         return file_failed(x);
     }
     x->made = 0;
@@ -455,6 +478,20 @@ int cf_platform_write_file_if_with(const char* path, const void* data, size_t si
     g.expect_size = expect_size;
     g.between     = between;
     g.user        = user;
+    g.only_new    = 0;
+    return file_core(path, data, size, o, fail_at, &g, CF_FALSE, err);
+}
+
+int cf_platform_write_file_new(const char* path, const void* data, size_t size,
+                               const cf_file_options* o, unsigned fail_at,
+                               cf_error* err) {
+    cfi_file_guard g;
+
+    g.expect      = NULL;
+    g.expect_size = 0u;
+    g.between     = NULL;
+    g.user        = NULL;
+    g.only_new    = 1;
     return file_core(path, data, size, o, fail_at, &g, CF_FALSE, err);
 }
 

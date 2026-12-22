@@ -691,3 +691,40 @@ section at its end).
 * **stop if**: written when the card opens.
 * **docs**: `docs/Compliance.md` (the MISRA C++:2023 row and item 7 of "Order of work"), `CHANGELOG.md`, `docs/Decisions.md`.
 * **notes**: empty.
+
+<a id="l-31"></a>
+## L-31 - Inspect and check documents directly from C
+
+* **id**: L-31
+* **size**: small
+* **version**: 2.2.0
+* **status**: open
+* **target**: Experimental until the public API review
+* **goal**: expose `cf_inspect_file` and `cf_check_file` without starting a
+  process or constructing a configuration tree.
+* **design**: explicit format, extension, then content; report the selection
+  via existing `cf_detect`. Inspect is not a syntax claim. Check validates the
+  captured input using the same discard sink as the CLI, preserving reason
+  and position. Unknown explicit formats are not reinterpreted.
+* **accept**: coverage for all three selection modes, known-extension syntax
+  errors, and explicit refusal. Keep existing CLI stdout, stderr and exit
+  codes. Run standalone serialization, shared ABI and amalgamation gates.
+
+<a id="l-32"></a>
+## L-32 - C library coverage for the tool commands
+
+* **id**: L-32
+* **size**: large
+* **version**: 2.2.0
+* **status**: open
+* **needs**: L-31 and [F-8](F-files.md#f-8)
+* **goal**: a C caller can use each library-relevant CLI operation without
+  spawning an executable. Do not expose `argc`/`argv` plumbing as a C API.
+* **inventory and order**: catalogue/tag filtering, then codec dump/recode/
+  convert/parity; then semantic diff, generator/schema, and diagnostics.
+  Map which semantics already exist as library operations and which are
+  still CLI-only, including format support and error behavior. Leave
+  process management, text presentation and exit codes in the CLI.
+* **accept**: for each operation, a tested C example and a CLI parity case,
+  or a documented reason it is process-only. Reuse the library path; no
+  second parser and no dependency from the library into a tool.

@@ -230,11 +230,19 @@ static CF_NOINLINE int file_commit(replace_state* x, const char* path,
         return file_injected(x, 5u);
     }
     for (;;) {
-        if (MoveFileExW(x->wtmp, wpath,
-                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        int   create_only = (x->guard != NULL && x->guard->expect == NULL);
+        DWORD flags       = MOVEFILE_WRITE_THROUGH;
+        if (!create_only) {
+            flags |= MOVEFILE_REPLACE_EXISTING;
+        }
+        if (MoveFileExW(x->wtmp, wpath, flags)) {
             break;
         }
         le = GetLastError();
+        if (create_only && (le == ERROR_ALREADY_EXISTS || le == ERROR_FILE_EXISTS)) {
+            x->changed = 1;
+            return 0;
+        }
         if ((le != ERROR_ACCESS_DENIED && le != ERROR_SHARING_VIOLATION) ||
             slept >= retry_ms) {
             return file_failed(x, le);
@@ -418,6 +426,20 @@ int cf_platform_write_file_if_with(const char* path, const void* data, size_t si
     g.expect_size = expect_size;
     g.between     = between;
     g.user        = user;
+    g.only_new    = 0;
+    return file_core(path, data, size, o, fail_at, NULL, NULL, &g, err);
+}
+
+int cf_platform_write_file_new(const char* path, const void* data, size_t size,
+                               const cf_file_options* o, unsigned fail_at,
+                               cf_error* err) {
+    cfi_file_guard g;
+
+    g.expect      = NULL;
+    g.expect_size = 0u;
+    g.between     = NULL;
+    g.user        = NULL;
+    g.only_new    = 1;
     return file_core(path, data, size, o, fail_at, NULL, NULL, &g, err);
 }
 

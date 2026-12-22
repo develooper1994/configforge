@@ -13,6 +13,8 @@
  * which is what git config, systemd drop-ins and sudoers.d all are.
  */
 
+#include "format_choice.h"
+
 #include "configforge/configforge.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
@@ -396,9 +398,9 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
     return emit_run(ks, codec, codec->name, &f, buf, cap, err);
 }
 
-cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
-                     cf_emit_what what, int rank, const cf_file_options* o,
-                     cf_error* err) {
+static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
+                              cf_emit_what what, int rank, const cf_file_options* o,
+                              cf_bool new_only, cf_error* err) {
     const cf_allocator* al;
     char*               buf;
     size_t              n;
@@ -407,9 +409,7 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
     if (err != NULL) {
         cf_error_clear(err);
     }
-    if (format == NULL && path != NULL) {
-        format = cf_format_of_path(path);
-    }
+    format = cfi_bridge_format(format, path);
     if (format == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
                             "cannot tell the format of '%s' from its name; name it",
@@ -436,9 +436,21 @@ cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
         al->release(al->ctx, buf);
         return CF_FALSE;
     }
-    ok = cf_file_replace(path, buf, n, o, err);
+    ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
+                  : cf_file_replace(path, buf, n, o, err);
     al->release(al->ctx, buf);
     return ok;
+}
+
+cf_bool cf_emit_file(const cf_config* c, const char* path, const char* format,
+                     cf_emit_what what, int rank, const cf_file_options* o,
+                     cf_error* err) {
+    return emit_file_mode(c, path, format, what, rank, o, CF_FALSE, err);
+}
+
+cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,
+                          cf_error* err) {
+    return emit_file_mode(c, path, format, CF_EMIT_CONFIGURED, 0, NULL, CF_TRUE, err);
 }
 
 #else /* !CF_WITH_EMIT */
@@ -479,6 +491,11 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
                        "writing a document needs CF_WITH_EMIT, and this build was "
                        "compiled without it");
     return 0u;
+}
+
+cf_bool cf_write_new_file(const cf_config* c, const char* path, const char* format,
+                          cf_error* err) {
+    return cf_write_file(c, path, format, err);
 }
 
 #endif /* CF_WITH_EMIT */
