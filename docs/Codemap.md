@@ -2228,19 +2228,20 @@
 - dom_member 219-225
 - dom_repeat 228-235
 - dom_link_few 240-253
-- dom_link_table 258-300
-- dom_link 305-317
-- cf_dom_read 319-376
-- cf_dom_free 378-382
-- cf_dom_root 384-386
-- cf_dom_kind 388-390
-- cf_dom_name 392-397
-- cf_dom_first 399-401
-- cf_dom_next 403-405
-- cf_dom_find 407-419
-- cf_dom_value 421-427
-- cf_dom_at 429-439
-- dom_put 442-450
+- struct dom_seen 256-260
+- dom_link_table 265-306
+- dom_link 311-322
+- cf_dom_read 324-381
+- cf_dom_free 383-387
+- cf_dom_root 389-391
+- cf_dom_kind 393-395
+- cf_dom_name 397-402
+- cf_dom_first 404-406
+- cf_dom_next 408-410
+- cf_dom_find 412-424
+- cf_dom_value 426-432
+- cf_dom_at 434-444
+- dom_put 447-455
 `lib/serialize/src/ini.c`
 - struct ini_scan 48-53
 - ini_lf_end 56-62
@@ -2734,8 +2735,10 @@
 - cf_text_fail 34-46
 `lib/text/src/hash.c`
 - cf_text_seed 24-33
-- hash_step 37-44
-- cf_text_hash 49-73
+- hash_step 37-43
+- hash_word 46-51
+- hash_half 53-58
+- cf_text_hash 63-83
 `lib/text/src/hex.c`
 - cf_text_hex_value 7-18
 `lib/text/src/place.c`

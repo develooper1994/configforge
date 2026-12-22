@@ -36,36 +36,46 @@ size_t cf_text_seed(const void* where) {
    every bit of it reaches the low ones, which are a bucket's number. */
 static size_t hash_step(size_t h, size_t word) {
     const unsigned half = (unsigned)sizeof h * 4u;
+    size_t         x    = h ^ word;
 
-    h ^= word;
-    h ^= h >> half;
-    h *= (size_t)2654435761u;
-    return h ^ (h >> half);
+    x = (x ^ (x >> half)) * (size_t)2654435761u;
+    return x ^ (x >> half);
+}
+
+/* The word at s, in this machine's byte order. */
+static size_t hash_word(const char* s) {
+    size_t word;
+
+    (void)memcpy((void*)&word, (const void*)s, sizeof word);
+    return word;
+}
+
+static size_t hash_half(const char* s) {
+    cf_u32 half;
+
+    (void)memcpy((void*)&half, (const void*)s, sizeof half);
+    return (size_t)half;
 }
 
 /* A word at a time; the last word of a longer name overlaps the one before
    it. A name shorter than a word is read as its two overlapping halves, or by
    its bytes. */
 size_t cf_text_hash(size_t seed, const char* s, size_t n) {
-    size_t h    = seed ^ n;
-    size_t word = 0;
+    size_t h = seed ^ n;
+    size_t word;
     size_t i;
 
     if (n >= sizeof word) {
-        for (i = 0; i + sizeof word < n; i += sizeof word) {
-            memcpy(&word, s + i, sizeof word);
-            h = hash_step(h, word);
+        for (i = 0u; (i + sizeof word) < n; i += sizeof word) {
+            h = hash_step(h, hash_word(&s[i]));
         }
-        memcpy(&word, s + n - sizeof word, sizeof word);
+        word = hash_word(&s[n - sizeof word]);
     } else if (n >= sizeof(cf_u32)) {
-        cf_u32 half[2];
-
-        memcpy(&half[0], s, sizeof half[0]);
-        memcpy(&half[1], s + n - sizeof half[1], sizeof half[1]);
-        h    = hash_step(h, (size_t)half[0]);
-        word = (size_t)half[1];
+        h    = hash_step(h, hash_half(s));
+        word = hash_half(&s[n - sizeof(cf_u32)]);
     } else {
-        for (i = 0; i < n; ++i) {
+        word = 0u;
+        for (i = 0u; i < n; ++i) {
             word = (word << 8) | (size_t)(unsigned char)s[i];
         }
     }

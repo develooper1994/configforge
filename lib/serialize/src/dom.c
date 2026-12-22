@@ -252,15 +252,21 @@ static void dom_link_few(cf_dom_node* const* m, size_t count) {
     }
 }
 
+/* The last member of each name so far, by its hash. */
+typedef struct dom_seen {
+    cf_dom_node** last;
+    size_t        room;
+    size_t        seed;
+} dom_seen;
+
 /* The members of one table, and of those after it of its name, that share a
    name: chained in the document's order for the walk when they are tables,
-   marked when they are not. `last` holds the last of each name by its hash. */
-static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, size_t seed,
-                              cf_dom_node*** last, size_t* room) {
+   marked when they are not. */
+static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, dom_seen* seen) {
     cf_dom_node* few[DOM_FEW];
     cf_dom_node* m;
     size_t       count = 0;
-    size_t       cap   = 2u * DOM_FEW;
+    size_t       cap   = (size_t)DOM_FEW * 2u;
 
     for (m = dom_member(table, table->first); m != NULL;
          m = dom_member(m->parent, m->next)) {
@@ -273,28 +279,28 @@ static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, size_t seed,
         dom_link_few(few, count);
         return CF_TRUE;
     }
-    while (cap / 2u < count) {
+    while ((cap / 2u) < count) {
         cap *= 2u;
     }
-    if (cap > *room) {
-        *last = (cf_dom_node**)cf_arena_alloc(d->ar, cap * sizeof **last);
-        if (*last == NULL) {
-            return CF_FALSE;
-        }
-        *room = cap;
+    if (cap > seen->room) {
+        seen->last = (cf_dom_node**)cf_arena_alloc(d->ar, cap * sizeof *seen->last);
+        seen->room = cap;
     }
-    (void)memset(*last, 0, cap * sizeof **last);
+    if (seen->last == NULL) {
+        return CF_FALSE;
+    }
+    (void)memset((void*)seen->last, 0, cap * sizeof *seen->last);
     for (m = dom_member(table, table->first); m != NULL;
          m = dom_member(m->parent, m->next)) {
-        size_t at = cf_text_hash(seed, m->name, m->nlen) & (cap - 1u);
+        size_t at = cf_text_hash(seen->seed, m->name, m->nlen) & (cap - 1u);
 
-        while ((*last)[at] != NULL && !dom_same_name((*last)[at], m)) {
+        while ((seen->last[at] != NULL) && !dom_same_name(seen->last[at], m)) {
             at = (at + 1u) & (cap - 1u);
         }
-        if ((*last)[at] != NULL) {
-            dom_repeat((*last)[at], m);
+        if (seen->last[at] != NULL) {
+            dom_repeat(seen->last[at], m);
         }
-        (*last)[at] = m;
+        seen->last[at] = m;
     }
     return CF_TRUE;
 }
@@ -303,13 +309,12 @@ static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, size_t seed,
    inside it, so the members of the tables of one name are looked at once and
    together. Linear in the tree. */
 static cf_bool dom_link(cf_dom* d) {
-    const size_t  seed = cf_text_seed(d);
-    cf_dom_node** last = NULL;
-    size_t        room = 0;
-    cf_dom_node*  t;
+    dom_seen     seen = {NULL, 0u, 0u};
+    cf_dom_node* t;
 
+    seen.seed = cf_text_seed(d);
     for (t = d->root; t != NULL; t = t->u.table.later) {
-        if (t->u.table.head == NULL && !dom_link_table(d, t, seed, &last, &room)) {
+        if ((t->u.table.head == NULL) && !dom_link_table(d, t, &seen)) {
             return CF_FALSE;
         }
     }
