@@ -217,6 +217,7 @@ gets reopened every six months.
 | [D-247](decisions/D-247.md) | Drift over files can say which values break the contract | — | Built: C-12. |
 | [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
 | [D-249](decisions/D-249.md) | A candidate records the source that gave it, apart from its rank | — | Built: no card (#222's report finding). |
+| [D-250](decisions/D-250.md) | P-3's scans live in `lib/text/` and use the program's table | P-3 | Decided: card P-3; not built. |
 | [D-252](decisions/D-252.md) | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | — | Built: no card (the version that opens 2.2.0). |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
