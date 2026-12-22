@@ -5,7 +5,7 @@
  */
 
 #include "configforge/cf_baked.h"
-#include "configforge/cf_build_options.h"
+#include "configforge/cf_build_options.h" /* IWYU pragma: keep */
 #include "configforge/cf_port.h"
 
 #include <string.h>

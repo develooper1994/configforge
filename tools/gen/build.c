@@ -742,7 +742,7 @@ static cf_bool build_output(const build_args* a, const cf_config* c, const char*
    written again with it (D-213). */
 static int build_write(const build_args* a, const cf_config* c, const char* title,
                        const unsigned char* state, cf_arena* arena) {
-    char*       out = build_to_stdout(a) ? NULL : build_path(a, a->out, arena);
+    const char* out = build_to_stdout(a) ? NULL : build_path(a, a->out, arena);
     const char* beside =
         (a->manifest != NULL) ? build_path(a, a->manifest, arena) : NULL;
     const char* source    = NULL;

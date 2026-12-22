@@ -1162,6 +1162,7 @@ writes are theirs.
 | `gen build --target image`, `report` | `cf_image_write_with`, `cf_report_write` | `unit.test_image`, `unit.test_report` |
 | `gen build --target <format>` | `cf_emit`, `cf_write_new_file` | `unit.test_emit` |
 | `doctor explain`, `doctor dump` | of the running program's own configuration: `cf_explain`, `cf_inspect` | `unit.test_report` |
+| `doctor lint`, `diff`, `history`, `blame`, `drift` | `cf_doctor.h`, the library `configforge_doctor` that the command is made of (D-41): `cf_doctor_lint` and `cf_doctor_diff` of configurations, `cf_doctor_lint_report` of a report in memory, and `cf_doctor_history_files`, `cf_doctor_blame_files` and `cf_doctor_drift_files` | `doctor.api` |
 
 The commands add choices of their own to three of these:
 
@@ -1179,7 +1180,6 @@ What stays with the programs, and why:
 | Command | Why |
 | ------- | --- |
 | `gen --lang`, `gen build --target c` | writes source code, which a build does before there is a program |
-| `doctor lint`, `diff`, `history`, `blame`, `drift` | read the reports of other programs and never a configuration (D-13); the library writes the reports |
 | `doctor pull` | a client for a program that already serves its report (`cf_serve_report`) |
 | `doctor import-*` | turn another tool's output into a report |
 | `query` | SQLite's: the statement, its limits and its tables; a program that links SQLite asks it directly |
