@@ -208,8 +208,9 @@ CF_NODISCARD CF_API cf_bool cf_text_is_ecma_space(cf_u32 cp);
    and a local's, and never 0. */
 CF_API size_t cf_text_seed(const void* where);
 
-/* FNV-1a of n bytes from seed, in a size_t. The same in 32 bits agrees
-   with its low 32 bits, so a bucket chosen by the low bits is the same. */
+/* The hash of n bytes from seed, for a table in memory: a bucket is its low
+   bits. It differs with the size and the byte order of a word, so it is never
+   written or compared between programs. */
 CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
 
 /* The line and column, both from 1, of the byte at offset `at` of p, in the

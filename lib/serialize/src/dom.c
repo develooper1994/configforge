@@ -26,6 +26,13 @@
 
 #if CF_WITH_DOM
 
+/* What a writer that has a name once needs of a table (TOML). */
+typedef struct dom_names {
+    struct cf_dom_node* again; /* the next table of its name */
+    struct cf_dom_node* head;  /* the first one, in each after it */
+    struct cf_dom_node* later; /* the table opened after this one */
+} dom_names;
+
 struct cf_dom_node {
     struct cf_dom_node* parent;
     struct cf_dom_node* first;
@@ -33,14 +40,15 @@ struct cf_dom_node {
     struct cf_dom_node* next;
     const char*         name; /* NULL for the root and inside an array */
     size_t              nlen;
-    cf_value            value;
-    cf_loc              at;
-    cf_dom_node_kind    kind;
-    cf_bool             textual; /* the reader's flag, given back to an encoder */
-    /* For a table at the top whose name comes again: the next of that
-       name, and in each after the first, the first. */
-    struct cf_dom_node* again;
-    struct cf_dom_node* head;
+    union {
+        cf_value  value; /* a scalar's */
+        dom_names table; /* a table's */
+    } u;
+    cf_loc           at;
+    cf_dom_node_kind kind;
+    cf_bool          textual; /* the reader's flag, given back to an encoder */
+    /* A member whose name came before and that cannot be made one with it. */
+    cf_bool extra;
 };
 
 struct cf_dom {
@@ -49,6 +57,7 @@ struct cf_dom {
     /* While reading: the open table or array, and the last file name
        copied, so that a document's places share one copy. */
     cf_dom_node* cur;
+    cf_dom_node* opened; /* the last table opened */
     const char*  file_in;
     const char*  file_copy;
     cf_bool      nomem;
@@ -102,6 +111,12 @@ static cf_bool dom_open(cf_dom* d, cf_dom_node_kind kind, const char* name, size
         return CF_FALSE;
     }
     d->cur = node;
+    if (kind == CF_DOM_TABLE) {
+        if (d->opened != NULL) {
+            d->opened->u.table.later = node;
+        }
+        d->opened = node;
+    }
     return CF_TRUE;
 }
 
@@ -146,7 +161,7 @@ static cf_bool dom_scalar(void* ctx, const char* name, size_t n, const cf_value*
     if (node == NULL) {
         return CF_FALSE;
     }
-    node->value   = *v;
+    node->u.value = *v;
     node->textual = textual;
     if (v->type == CF_TYPE_TEXT) {
         const char* copy = cf_arena_dup(d->ar, v->u.t.p, v->u.t.n);
@@ -155,7 +170,7 @@ static cf_bool dom_scalar(void* ctx, const char* name, size_t n, const cf_value*
             d->nomem = CF_TRUE;
             return CF_FALSE;
         }
-        node->value.u.t.p = copy;
+        node->u.value.u.t.p = copy;
     }
     return dom_place(d, node, at);
 }
@@ -193,58 +208,110 @@ static void* dom_work(void* ctx, size_t n) {
 }
 
 static cf_bool dom_same_name(const cf_dom_node* a, const cf_dom_node* b) {
-    return (a->nlen == b->nlen && memcmp(a->name, b->name, a->nlen) == 0) ? CF_TRUE
-                                                                          : CF_FALSE;
+    return (a->name != NULL && b->name != NULL && a->nlen == b->nlen &&
+            memcmp(a->name, b->name, a->nlen) == 0)
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
-/* FNV-1a from a seed of this run's, so that a document cannot choose names
-   that all meet. */
-static size_t dom_hash(cf_u32 seed, const cf_dom_node* n) {
-    cf_u32 h = seed;
+/* The first member from n on, in the tables of one name it is a member of, or
+   NULL after the last of them. */
+static cf_dom_node* dom_member(cf_dom_node* table, cf_dom_node* n) {
+    while (n == NULL && table->u.table.again != NULL) {
+        table = table->u.table.again;
+        n     = table->first;
+    }
+    return n;
+}
+
+/* `m` after `was`, the last member before it of the same name. */
+static void dom_repeat(cf_dom_node* was, cf_dom_node* m) {
+    if (was->kind == CF_DOM_TABLE && m->kind == CF_DOM_TABLE) {
+        was->u.table.again = m;
+        m->u.table.head    = (was->u.table.head != NULL) ? was->u.table.head : was;
+    } else {
+        m->extra = CF_TRUE;
+    }
+}
+
+/* Few enough members to compare each with those before it. */
+#define DOM_FEW 8u
+
+static void dom_link_few(cf_dom_node* const* m, size_t count) {
     size_t i;
 
-    for (i = 0; i < n->nlen; ++i) {
-        h = (h ^ (cf_u32)(unsigned char)n->name[i]) * 16777619u;
+    for (i = 1; i < count; ++i) {
+        size_t k = i;
+
+        while (k > 0u && !dom_same_name(m[k - 1u], m[i])) {
+            --k;
+        }
+        if (k > 0u) {
+            dom_repeat(m[k - 1u], m[i]);
+        }
     }
-    return (size_t)h;
 }
 
-/* The tables at the top that share a name, chained in the document's order
-   for the walk. A hash of the last of each name: linear in their number. */
-static cf_bool dom_chain(cf_dom* d) {
-    const cf_u32  seed = (cf_u32)cf_text_seed(d);
-    cf_dom_node** last;
-    cf_dom_node*  m;
-    size_t        count = 0, cap = 4;
+/* The members of one table, and of those after it of its name, that share a
+   name: chained in the document's order for the walk when they are tables,
+   marked when they are not. `last` holds the last of each name by its hash. */
+static cf_bool dom_link_table(cf_dom* d, cf_dom_node* table, size_t seed,
+                              cf_dom_node*** last, size_t* room) {
+    cf_dom_node* few[DOM_FEW];
+    cf_dom_node* m;
+    size_t       count = 0;
+    size_t       cap   = 2u * DOM_FEW;
 
-    for (m = d->root->first; m != NULL; m = m->next) {
-        count += (m->kind == CF_DOM_TABLE && m->name != NULL) ? 1u : 0u;
+    for (m = dom_member(table, table->first); m != NULL;
+         m = dom_member(m->parent, m->next)) {
+        if (count < DOM_FEW) {
+            few[count] = m;
+        }
+        ++count;
     }
-    if (count < 2u) {
+    if (count <= DOM_FEW) {
+        dom_link_few(few, count);
         return CF_TRUE;
     }
     while (cap / 2u < count) {
         cap *= 2u;
     }
-    last = (cf_dom_node**)cf_arena_calloc(d->ar, cap * sizeof *last);
-    if (last == NULL) {
-        return CF_FALSE;
-    }
-    for (m = d->root->first; m != NULL; m = m->next) {
-        size_t at;
-
-        if (m->kind != CF_DOM_TABLE || m->name == NULL) {
-            continue;
+    if (cap > *room) {
+        *last = (cf_dom_node**)cf_arena_alloc(d->ar, cap * sizeof **last);
+        if (*last == NULL) {
+            return CF_FALSE;
         }
-        at = dom_hash(seed, m) & (cap - 1u);
-        while (last[at] != NULL && !dom_same_name(last[at], m)) {
+        *room = cap;
+    }
+    (void)memset(*last, 0, cap * sizeof **last);
+    for (m = dom_member(table, table->first); m != NULL;
+         m = dom_member(m->parent, m->next)) {
+        size_t at = cf_text_hash(seed, m->name, m->nlen) & (cap - 1u);
+
+        while ((*last)[at] != NULL && !dom_same_name((*last)[at], m)) {
             at = (at + 1u) & (cap - 1u);
         }
-        if (last[at] != NULL) {
-            last[at]->again = m;
-            m->head         = (last[at]->head != NULL) ? last[at]->head : last[at];
+        if ((*last)[at] != NULL) {
+            dom_repeat((*last)[at], m);
         }
-        last[at] = m;
+        (*last)[at] = m;
+    }
+    return CF_TRUE;
+}
+
+/* Every table, in the order they were opened: one is linked before those
+   inside it, so the members of the tables of one name are looked at once and
+   together. Linear in the tree. */
+static cf_bool dom_link(cf_dom* d) {
+    const size_t  seed = cf_text_seed(d);
+    cf_dom_node** last = NULL;
+    size_t        room = 0;
+    cf_dom_node*  t;
+
+    for (t = d->root; t != NULL; t = t->u.table.later) {
+        if (t->u.table.head == NULL && !dom_link_table(d, t, seed, &last, &room)) {
+            return CF_FALSE;
+        }
     }
     return CF_TRUE;
 }
@@ -299,7 +366,7 @@ cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* al
         cf_arena_free(ar);
         return NULL;
     }
-    if (!dom_chain(d)) {
+    if (!dom_link(d)) {
         (void)cf_error_set(err, CF_E_MEMORY, NULL, in->name,
                            "no room for the document tree");
         cf_arena_free(ar);
@@ -355,7 +422,7 @@ cf_bool cf_dom_value(const cf_dom_node* n, cf_value* v) {
     if (n == NULL || n->kind != CF_DOM_SCALAR || v == NULL) {
         return CF_FALSE;
     }
-    *v = n->value;
+    *v = n->u.value;
     return CF_TRUE;
 }
 
@@ -379,7 +446,7 @@ static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
     if (n->kind == CF_DOM_ARRAY) {
         return s->begin_array(s->ctx, n->name, n->nlen);
     }
-    return s->scalar(s->ctx, n->name, n->nlen, &n->value, n->textual, &n->at);
+    return s->scalar(s->ctx, n->name, n->nlen, &n->u.value, n->textual, &n->at);
 }
 
 /* What the format being written asks of the order. */
@@ -395,12 +462,31 @@ static cf_bool dom_tables_last(const cf_dom_node* p, dom_form form) {
                : CF_FALSE;
 }
 
+/* The next table of n's name, and the first of them where n comes after it;
+   NULL for a node that is no table. */
+static const cf_dom_node* dom_again(const cf_dom_node* n) {
+    return (n->kind == CF_DOM_TABLE) ? n->u.table.again : NULL;
+}
+
+static const cf_dom_node* dom_head(const cf_dom_node* n) {
+    return (n->kind == CF_DOM_TABLE) ? n->u.table.head : NULL;
+}
+
+/* n, or for TOML the first from it that is not walked as part of an earlier
+   table of its name. */
+static const cf_dom_node* dom_pass(const cf_dom_node* n, dom_form form) {
+    while (n != NULL && form == DOM_TOML && dom_head(n) != NULL) {
+        n = n->next;
+    }
+    return n;
+}
+
 /* The first from n on that is a table, or that is not one. For TOML a table
    walked as part of an earlier one of its name is passed over. */
 static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
                                    cf_bool tables) {
     while (n != NULL && ((n->kind == CF_DOM_TABLE) != (tables != CF_FALSE) ||
-                         (tables && form == DOM_TOML && n->head != NULL))) {
+                         (tables && form == DOM_TOML && dom_head(n) != NULL))) {
         n = n->next;
     }
     return n;
@@ -409,10 +495,13 @@ static const cf_dom_node* dom_pick(const cf_dom_node* n, dom_form form,
 /* The first member of p, or where TOML walks several tables as one, of the
    first of them from p that has one. */
 static const cf_dom_node* dom_first_from(const cf_dom_node* p, dom_form form) {
-    while (p != NULL && p->first == NULL) {
-        p = (form == DOM_TOML) ? p->again : NULL;
+    const cf_dom_node* m = NULL;
+
+    while (p != NULL && m == NULL) {
+        m = dom_pass(p->first, form);
+        p = (form == DOM_TOML) ? dom_again(p) : NULL;
     }
-    return (p != NULL) ? p->first : NULL;
+    return m;
 }
 
 static const cf_dom_node* dom_enter(const cf_dom_node* n, dom_form form) {
@@ -438,44 +527,46 @@ static const cf_dom_node* dom_after(const cf_dom_node* n, dom_form form) {
         m = dom_pick(n->next, form, CF_FALSE);
         return (m != NULL) ? m : dom_pick(p->first, form, CF_TRUE);
     }
-    if (n->next != NULL) {
-        return n->next;
+    n = dom_pass(n->next, form);
+    if (n == NULL && form == DOM_TOML) {
+        n = dom_first_from(dom_again(p), form);
     }
-    return (form == DOM_TOML) ? dom_first_from(p->again, form) : NULL;
+    return n;
 }
 
 /* The tree in the order the format asks, the document's where it asks for
    none: a node, then its members, then its end; then the next node, or the
-   parents' ends until one has a next. */
-static cf_bool dom_walk(cf_doc_sink* s, const cf_dom_node* root, dom_form form) {
+   parents' ends until one has a next. NULL, or the node that was refused. */
+static const cf_dom_node* dom_walk(cf_doc_sink* s, const cf_dom_node* root,
+                                   dom_form form) {
     const cf_dom_node* n = root;
 
     for (;;) {
         const cf_dom_node* m = NULL;
 
-        if (!dom_put(s, n)) {
-            return CF_FALSE;
+        if ((form == DOM_TOML && n->extra) || !dom_put(s, n)) {
+            return n;
         }
         if (n->kind != CF_DOM_SCALAR) {
             m = dom_enter(n, form);
             if (m == NULL && !s->end(s->ctx)) {
-                return CF_FALSE;
+                return n;
             }
         }
         while (m == NULL && n != root) {
             m = dom_after(n, form);
             if (m == NULL) {
                 n = n->parent;
-                if (form == DOM_TOML && n->head != NULL) {
-                    n = n->head;
+                if (form == DOM_TOML && dom_head(n) != NULL) {
+                    n = dom_head(n);
                 }
                 if (!s->end(s->ctx)) {
-                    return CF_FALSE;
+                    return n;
                 }
             }
         }
         if (m == NULL) {
-            return CF_TRUE;
+            return NULL;
         }
         n = m;
     }
@@ -483,8 +574,9 @@ static cf_bool dom_walk(cf_doc_sink* s, const cf_dom_node* root, dom_form form) 
 
 cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
                      cf_error* err) {
-    cf_doc_sink sink;
-    dom_form    form = DOM_AS_READ;
+    cf_doc_sink        sink;
+    const cf_dom_node* bad;
+    dom_form           form = DOM_AS_READ;
     /* The encoder's state, on the stack as cf_emit holds it: aligned
        through the union because a char array is not aligned for a
        struct. */
@@ -516,7 +608,15 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
     } else if (strcmp(c->name, "ini") == 0) {
         form = DOM_INI;
     }
-    if (!dom_walk(&sink, dom->root, form)) {
+    bad = dom_walk(&sink, dom->root, form);
+    if (bad != NULL && form == DOM_TOML && bad->extra) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, c->name,
+                           "'%S' is given twice in one table, and TOML has a name once",
+                           bad->name, bad->nlen);
+        cf_error_place(err, CF_REASON_STRUCTURE, 0, 0);
+        return CF_FALSE;
+    }
+    if (bad != NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, c->name,
                             "the '%s' encoder refused the document", c->name);
     }

@@ -710,25 +710,13 @@ static cf_bool toml_no_room(toml_scan* s) {
     return CF_FALSE;
 }
 
-/* FNV-1a from the decode's seed, over the parent, and the name or the
-   element's number. */
+/* The hash of a name in `parent`, or of the element numbered `index`. */
 static cf_u32 toml_hash(cf_u32 seed, cf_u32 parent, cf_u8 elem, const char* p, size_t n,
                         cf_u32 index) {
-    cf_u32 h = seed;
-    size_t i;
-    for (i = 0; i < 4; ++i) {
-        h = (h ^ ((parent >> (8 * i)) & 0xFFu)) * 16777619u;
-    }
-    if (elem) {
-        for (i = 0; i < 4; ++i) {
-            h = (h ^ ((index >> (8 * i)) & 0xFFu)) * 16777619u;
-        }
-        return (h ^ 0x5Au) * 16777619u;
-    }
-    for (i = 0; i < n; ++i) {
-        h = (h ^ (cf_u32)(unsigned char)p[i]) * 16777619u;
-    }
-    return h;
+    const size_t from = (size_t)seed ^ ((size_t)parent * 2654435761u);
+
+    return (elem != 0u) ? (cf_u32)cf_text_hash(~from, (const char*)&index, sizeof index)
+                        : (cf_u32)cf_text_hash(from, p, n);
 }
 
 /* The child of `parent` named p[0..n), or element `index` of it; 0 when
