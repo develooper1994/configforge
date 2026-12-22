@@ -690,6 +690,21 @@ static cf_builder* live_literal_build(void* user) {
     return b;
 }
 
+static cf_builder* live_fallback_build(void* user) {
+    const cf_pair* const* pairs = (const cf_pair* const*)user;
+    cf_builder*           b     = cf_build(NULL);
+    cf_def                d;
+
+    cf_builder_text(b, "literal", NULL, CF_RESTART);
+    cf_def_init(&d, CF_TYPE_TEXT, "level");
+    d.on_invalid  = CF_INVALID_FALLBACK;
+    d.has_default = CF_TRUE;
+    cf_value_text(&d.default_value, "old", 3);
+    cf_builder_define(b, &d);
+    cf_builder_memory(b, "mem", CF_RANK_USER_FILE, *pairs, 2);
+    return b;
+}
+
 static void test_literal_pin(void) {
     static const cf_pair before[] = {{"literal", "$${kept}"}, {"level", "old"}};
     static const cf_pair after[]  = {{"literal", "changed"}, {"level", "new"}};
@@ -710,6 +725,64 @@ static void test_literal_pin(void) {
               strcmp(cf_get_text(c, "level", ""), "new") == 0,
           "literal scalar text is held while unrelated settings change");
     cf_config_free(c);
+    cf_live_close(live);
+}
+
+/* A reload that keeps a CF_RESTART key derives from what it built: a value
+   refused there for its references is still refused. */
+static void test_refused_reference_kept(void) {
+    static const cf_pair before[] = {{"literal", "one"}, {"level", "${ x"}};
+    static const cf_pair after[]  = {{"literal", "two"}, {"level", "${ x"}};
+    const cf_pair*       pairs    = before;
+    cf_error             err      = CF_ERROR_INIT;
+    cf_live*             live;
+    cf_config*           c;
+
+    live = cf_live_open(CF_LIVE_MANUAL, live_fallback_build, NULL, &pairs, NULL, &err);
+    check(live != NULL, "open with a value that falls back");
+    if (live == NULL) {
+        return;
+    }
+    pairs = after;
+    check(cf_live_reload(live, &err) != CF_LIVE_FAILED, "reload keeping a restart key");
+    c = cf_live_get(live);
+    check(strcmp(cf_get_text(c, "literal", ""), "one") == 0 &&
+              strcmp(cf_get_text(c, "level", ""), "old") == 0,
+          "the key is held, and the refused value is not served");
+    cf_config_free(c);
+    cf_live_close(live);
+}
+
+static size_t g_fields = 2;
+
+static cf_builder* live_fields_build(void* user) {
+    const cf_pair* const* pairs = (const cf_pair* const*)user;
+    cf_builder*           b     = cf_build(NULL);
+    cf_builder_memory(b, "mem", CF_RANK_USER_FILE, *pairs, g_fields);
+    return b;
+}
+
+/* A change is a change whatever bytes the values hold: here one value
+   spells the end of its field and the whole of the next. */
+static void test_change_across_fields(void) {
+    static const cf_pair before[] = {{"a", "x"}, {"b", "y"}};
+    static const cf_pair after[]  = {{"a", "x\036b\037text\037y"}};
+    const cf_pair*       pairs    = before;
+    cf_error             err      = CF_ERROR_INIT;
+    cf_live*             live;
+
+    g_fields = 2;
+    live = cf_live_open(CF_LIVE_MANUAL, live_fields_build, NULL, &pairs, NULL, &err);
+    check(live != NULL, "open two values");
+    if (live == NULL) {
+        return;
+    }
+    check(cf_live_reload(live, &err) == CF_LIVE_UNCHANGED, "the same two again");
+    pairs    = after;
+    g_fields = 1;
+    check(cf_live_reload(live, &err) == CF_LIVE_SWAPPED &&
+              cf_live_generation(live) == 2,
+          "one key fewer is a change");
     cf_live_close(live);
 }
 
@@ -1201,6 +1274,8 @@ int main(void) {
     test_options_init();
     test_auto_and_manual();
     test_literal_pin();
+    test_refused_reference_kept();
+    test_change_across_fields();
     test_approve();
     if (can_stamp()) {
         test_poll();

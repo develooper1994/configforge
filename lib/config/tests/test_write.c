@@ -228,6 +228,42 @@ static void test_policy(void) {
     cf_config_free(c);
 }
 
+/* Two sources may share a rank; a write is checked as the source written,
+   not as the first of that rank. */
+static void test_policy_same_rank(void) {
+    static const char* const only_local[] = {"local", NULL};
+    cf_error                 err          = CF_ERROR_INIT;
+    cf_builder*              b            = cf_build(NULL);
+    cf_config*               c;
+    cf_source                s;
+    cf_def                   d;
+
+    cf_builder_memory(b, "env", CF_RANK_USER_FILE, g_mem, 1);
+    memset(&s, 0, sizeof s);
+    s.vt   = &local_vt;
+    s.name = "local";
+    s.rank = CF_RANK_USER_FILE;
+    cf_builder_source(b, &s);
+    cf_def_init(&d, CF_TYPE_TEXT, "db.password");
+    d.policy = only_env;
+    cf_builder_define(b, &d);
+    cf_def_init(&d, CF_TYPE_TEXT, "db.host");
+    d.policy = only_local;
+    cf_builder_define(b, &d);
+    cf_builder_writable(b, "local");
+    c = cf_builder_create(b, &err);
+    if (c == NULL) {
+        check(0, "the shared-rank policy test builds");
+        return;
+    }
+    check(!write_text(c, "db.password", "hunter2", &err) && g_written == 0 &&
+              err.code == CF_E_POLICY,
+          "a key another source of the rank may set is not written here");
+    check(write_text(c, "db.host", "db1", &err),
+          "a key whose policy names the target is, whatever else has its rank");
+    cf_config_free(c);
+}
+
 /* Every item or none. */
 static void test_all_or_none(void) {
     cf_write_item two[2];
@@ -287,6 +323,7 @@ int main(void) {
     test_grant_checked();
     test_contract();
     test_policy();
+    test_policy_same_rank();
     test_all_or_none();
     test_derived();
     return cf_test_done();

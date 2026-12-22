@@ -438,6 +438,49 @@ static void test_append_policy_and_snapshots(cf_arena* ar) {
     text_is(&ks, "tags.1", "E");
 }
 
+/* Two sources may share a rank; each one's list is its own, appended in
+   the order they were added, or in a policy's. */
+static void test_append_shared_rank(void) {
+    static const cf_pair base_kv[] = {
+        {"tags.count", "2"}, {"tags.0", "a1"}, {"tags.1", "a2"}};
+    static const cf_pair     site_kv[]    = {{"tags.count", "1"}, {"tags.0", "z1"}};
+    static const cf_pair     other[]      = {{"level", "info"}};
+    static const char* const base_first[] = {"base", "site", NULL};
+    int                      policy;
+
+    for (policy = 0; policy < 2; ++policy) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  c;
+        cf_config*  d;
+        cf_def      def;
+
+        cf_builder_memory(b, "base", CF_RANK_USER_FILE, base_kv, 3);
+        cf_builder_memory(b, "site", CF_RANK_USER_FILE, site_kv, 2);
+        cf_def_init(&def, CF_TYPE_TEXT, "tags");
+        def.list_mode = CF_LIST_APPEND;
+        /* The policy puts base first, so its list is the upper one. */
+        def.policy = policy ? base_first : NULL;
+        cf_builder_define(b, &def);
+        c = cf_builder_create(b, &err);
+        check(c != NULL, err.message);
+        if (c == NULL) {
+            continue;
+        }
+        d = cf_derive(c, "set", other, 1, &err);
+        check(d != NULL, "derives");
+        check(cf_get_int(c, "tags.count", -1) == 3 &&
+                  cf_get_int(d, "tags.count", -1) == 3,
+              "both lists of one rank are appended");
+        check(strcmp(cf_get_text(c, policy ? "tags.0" : "tags.2", ""), "z1") == 0 &&
+                  strcmp(cf_get_text(c, policy ? "tags.1" : "tags.0", ""), "a1") == 0 &&
+                  strcmp(cf_get_text(d, policy ? "tags.2" : "tags.1", ""), "a2") == 0,
+              "the later added, or the policy's first, on top");
+        cf_config_free(d);
+        cf_config_free(c);
+    }
+}
+
 static void test_list_renames(void) {
     static char  a0[] = "app", a1[] = "--old.tags=one", a2[] = "--new.tags=two";
     static char* argv[] = {a0, a1, a2};
@@ -1003,7 +1046,8 @@ static const cf_source_vtable list_store_vt = {
     sizeof(cf_source_vtable), "test-store", list_store_load, NULL, NULL,
     list_store_write,         NULL};
 
-static cf_config* list_write_build(cf_bool rename, cf_error* err) {
+/* `shared` puts both sources at one rank, the file added first. */
+static cf_config* list_write_build(cf_bool rename, cf_bool shared, cf_error* err) {
     static const cf_pair file[] = {{"tags.count", "1"}, {"tags.0", "file"}};
     cf_builder*          b      = cf_build(NULL);
     cf_source            s;
@@ -1013,9 +1057,14 @@ static cf_config* list_write_build(cf_bool rename, cf_error* err) {
     s.vt   = &list_store_vt;
     s.name = "store";
     s.rank = CF_RANK_ENV;
+    if (shared) {
+        cf_builder_memory(b, "file", CF_RANK_ENV, file, 2);
+    }
     cf_builder_source(b, &s);
     cf_builder_writable(b, "store");
-    cf_builder_memory(b, "file", CF_RANK_SYS_FILE, file, 2);
+    if (!shared) {
+        cf_builder_memory(b, "file", CF_RANK_SYS_FILE, file, 2);
+    }
     if (rename) {
         cf_def_init(&d, CF_TYPE_TEXT, "old");
         d.list_mode   = CF_LIST_APPEND;
@@ -1039,12 +1088,14 @@ static void test_list_writes(void) {
     cf_config*    reloaded;
     cf_write_item items[2];
     cf_error      err = CF_ERROR_INIT;
-    int           rename;
-    for (rename = 0; rename < 2; ++rename) {
+    int           variant;
+    for (variant = 0; variant < 4; ++variant) {
+        const int rename  = variant % 2;
+        const int shared  = variant / 2;
         g_list_rows_count = g_list_writes = 0;
         list_store_put(rename ? "old.count" : "tags.count", "1");
         list_store_put(rename ? "old.0" : "tags.0", "stored");
-        c = list_write_build(rename, &err);
+        c = list_write_build(rename, shared, &err);
         check(c != NULL, err.message);
         if (c == NULL) {
             continue;
@@ -1054,7 +1105,7 @@ static void test_list_writes(void) {
         cf_value_text(&items[0].value, "updated", 7);
         check(cf_write(c, "store", items, 1, "test", &err), err.message);
         check(g_list_writes == 1, "existing appended element is written once");
-        reloaded = list_write_build(rename, &err);
+        reloaded = list_write_build(rename, shared, &err);
         check(reloaded != NULL && cf_get_int(reloaded, "tags.count", -1) == 3 &&
                   strcmp(cf_get_text(reloaded, "tags.2", ""), "updated") == 0,
               "a final list index writes the target's local index and survives reload");
@@ -1082,29 +1133,32 @@ static void test_list_writes(void) {
               "ambiguous count changes refuse the entire batch before its callback");
         cf_config_free(c);
     }
-    g_list_rows_count = g_list_writes = 0;
-    list_store_put("tags.1", "patch");
-    c = list_write_build(CF_FALSE, &err);
-    check(c != NULL, err.message);
-    if (c != NULL) {
-        items[0].key = "tags.1";
-        items[0].op  = CF_WRITE_SET;
-        cf_value_text(&items[0].value, "updated", 7);
-        check(cf_write(c, "store", items, 1, "test", &err),
-              "a source without a count writes final-index patches");
-        reloaded = list_write_build(CF_FALSE, &err);
-        check(reloaded != NULL && cf_get_int(reloaded, "tags.count", -1) == 2 &&
-                  strcmp(cf_get_text(reloaded, "tags.1", ""), "updated") == 0,
-              "a final-index patch is not shifted or appended");
-        cf_config_free(reloaded);
-        items[0].op = CF_WRITE_DELETE;
-        check(cf_write(c, "store", items, 1, "test", &err), "a patch can be removed");
-        reloaded = list_write_build(CF_FALSE, &err);
-        check(reloaded != NULL &&
-                  strcmp(cf_get_text(reloaded, "tags.1", ""), "file") == 0,
-              "removing a patch reveals its original element");
-        cf_config_free(reloaded);
-        cf_config_free(c);
+    for (variant = 0; variant < 2; ++variant) {
+        g_list_rows_count = g_list_writes = 0;
+        list_store_put("tags.1", "patch");
+        c = list_write_build(CF_FALSE, variant, &err);
+        check(c != NULL, err.message);
+        if (c != NULL) {
+            items[0].key = "tags.1";
+            items[0].op  = CF_WRITE_SET;
+            cf_value_text(&items[0].value, "updated", 7);
+            check(cf_write(c, "store", items, 1, "test", &err),
+                  "a source without a count writes final-index patches");
+            reloaded = list_write_build(CF_FALSE, variant, &err);
+            check(reloaded != NULL && cf_get_int(reloaded, "tags.count", -1) == 2 &&
+                      strcmp(cf_get_text(reloaded, "tags.1", ""), "updated") == 0,
+                  "a final-index patch is not shifted or appended");
+            cf_config_free(reloaded);
+            items[0].op = CF_WRITE_DELETE;
+            check(cf_write(c, "store", items, 1, "test", &err),
+                  "a patch can be removed");
+            reloaded = list_write_build(CF_FALSE, variant, &err);
+            check(reloaded != NULL &&
+                      strcmp(cf_get_text(reloaded, "tags.1", ""), "file") == 0,
+                  "removing a patch reveals its original element");
+            cf_config_free(reloaded);
+            cf_config_free(c);
+        }
     }
 }
 
@@ -1174,6 +1228,7 @@ int main(void) {
         test_environment_spellings(ar);
         test_append(ar);
         test_append_policy_and_snapshots(ar);
+        test_append_shared_rank();
         test_list_renames();
         test_restart_lists();
         test_list_writes();

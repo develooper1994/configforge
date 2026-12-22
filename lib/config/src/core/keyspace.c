@@ -617,9 +617,17 @@ cf_bool cf_ks_rename_list(cf_keyspace* ks, const char* from, size_t fromlen,
 cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
                             const cf_candidate* c) {
     const char* written = NULL;
+    unsigned    flags;
 
     if (c == NULL || ks == NULL) {
         return CF_FALSE;
+    }
+    flags = c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
+                        CF_CAND_PINNED | CF_CAND_EXPR | CF_CAND_NUMBER_TEXT);
+    /* One refused for its references has not been read through: the copy
+       is read, and refused, again. */
+    if (CF_CAND_REFUSAL(c) == CF_REFUSAL_REFERENCE) {
+        flags |= CF_CAND_AUTHORED;
     }
     /* The text first: the candidate is added only once everything it
        carries has room, so a refusal leaves the key space as it was. */
@@ -630,8 +638,7 @@ cf_bool cf_ks_add_candidate(cf_keyspace* ks, const char* key, size_t keylen,
         }
     }
     if (!cf_ks_push(ks, key, keylen, c->source, &c->value, c->at, CF_OUT_PENDING, NULL,
-                    c->flags & (CF_CAND_TEXTUAL | CF_CAND_DEFAULT | CF_CAND_RESOLVED |
-                                CF_CAND_PINNED | CF_CAND_EXPR | CF_CAND_NUMBER_TEXT))) {
+                    flags)) {
         return CF_FALSE;
     }
     ks->cands[ks->ncand - 1].cand.written = written;
@@ -763,6 +770,11 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
             ks->number_text[ks->ncand - 1].p     = p;
             ks->number_text[ks->ncand - 1].typed = base->number_text[r->seq].typed;
         }
+        /* Replayed as a source, it is that source's; otherwise it keeps
+           the origin it had, for cfi_ks_map_origins to renumber. */
+        if (ks->loading == 0) {
+            ks->cands[ks->ncand - 1].cand.origin = r->cand.origin;
+        }
         /* A losing template was never expanded. Only resolved values
            are frozen; a template that becomes selected must still run. */
         if ((r->cand.flags & CF_CAND_TEMPLATE) != 0) {
@@ -770,6 +782,18 @@ cf_bool cf_ks_replay(cf_keyspace* ks, const cf_keyspace* base) {
         }
     }
     return CF_TRUE;
+}
+
+void cfi_ks_map_origins(cf_keyspace* ks, const int* map, size_t n) {
+    size_t i;
+
+    for (i = 0; i < ks->ncand; ++i) {
+        int origin = ks->cands[i].cand.origin;
+
+        if (origin > 0) {
+            ks->cands[i].cand.origin = ((size_t)origin <= n) ? map[origin - 1] : 0;
+        }
+    }
 }
 
 /* An error that names a key or a place, held to the sizing mode: MANUAL
@@ -812,7 +836,9 @@ cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen,
             !cf_is_digit((unsigned char)r->key[keylen + 1])) {
             continue;
         }
-        for (j = 0; j < count && parts[j].source != r->cand.source; ++j) {
+        for (j = 0; j < count && (parts[j].source != r->cand.source ||
+                                  parts[j].origin != r->cand.origin);
+             ++j) {
         }
         if (j == count) {
             continue; /* no local count: an explicit final-index patch */

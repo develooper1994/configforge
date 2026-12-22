@@ -28,6 +28,7 @@
 #include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #if CF_WITH_EMIT
@@ -36,26 +37,26 @@ typedef struct emit_filter {
     cf_emit_what       what;
     int                rank;
     const cf_defset*   defs; /* NULL: no definitions, nothing is transient */
-    const char* const* drop; /* keys left out, whatever they hold (F-2a)   */
+    const char* const* drop; /* keys left out, in strcmp order (F-2a)      */
     size_t             ndrop;
     /* The texts are a document's own, read and not resolved: a "${" in
        them is a reference or already "$${", and is written as it is. */
     cf_bool raw;
 } emit_filter;
 
+static int drop_order(const void* key, const void* at) {
+    return strcmp((const char*)key, *(const char* const*)at);
+}
+
 static cf_bool keep(const void* ctx, const cf_entry* e) {
     const emit_filter* f = (const emit_filter*)ctx;
-
-    size_t i;
 
     if (e->selected == NULL) {
         return CF_FALSE;
     }
-    for (i = 0; i < f->ndrop; ++i) {
-        if (strlen(f->drop[i]) == e->keylen &&
-            memcmp(f->drop[i], e->key, e->keylen) == 0) {
-            return CF_FALSE;
-        }
+    if (f->ndrop != 0 &&
+        bsearch(e->key, f->drop, f->ndrop, sizeof *f->drop, drop_order) != NULL) {
+        return CF_FALSE;
     }
     /* A command is never written out. --cf.explain asks a question; a
        file that records it would ask the question again on every run

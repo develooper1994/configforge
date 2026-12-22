@@ -121,18 +121,12 @@ typedef struct diff_text {
     const cf_config* b;
 } diff_text;
 
-/* The name of the source of rank `rank` in `c`, "?" when there is none.
+/* The name of the source `k` came from, "?" when there is none.
    cf_live's "key-changed" events name sources the same way. */
-const char* cfi_source_name(const cf_config* c, int rank) {
-    const cf_source_view* sv = cf_sources(c);
-    size_t                i;
+const char* cfi_source_name(const cf_config* c, const cf_candidate* k) {
+    const cf_source* s = cfi_cand_source(cf_sources(c), k);
 
-    for (i = 0; sv != NULL && i < sv->count; ++i) {
-        if (sv->items[i] != NULL && sv->items[i]->rank == rank) {
-            return sv->items[i]->name;
-        }
-    }
-    return "?";
+    return (s != NULL && s->name != NULL) ? s->name : "?";
 }
 
 /* As explain() shows a value, and redacted as explain() redacts it: a
@@ -159,7 +153,7 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
 }
 
 static void diff_put_origin(diff_text* t, const cf_config* c, const cf_candidate* k) {
-    t->at = cf_fmt_append(t->buf, t->cap, t->at, "%s", cfi_source_name(c, k->source));
+    t->at = cf_fmt_append(t->buf, t->cap, t->at, "%s", cfi_source_name(c, k));
     if (k->at != NULL) {
         t->at = cf_fmt_append(t->buf, t->cap, t->at, " %s", k->at);
     }
@@ -225,8 +219,7 @@ typedef struct diff_json {
 static void diff_json_origin(cf_sink* out, const char* name, const cf_config* c,
                              const cf_candidate* k) {
     cf_sink_fmt(out, ", \"%s\": {\"source\": ", name);
-    cf_sink_json_string(out, cfi_source_name(c, k->source),
-                        strlen(cfi_source_name(c, k->source)));
+    cf_sink_json_string(out, cfi_source_name(c, k), strlen(cfi_source_name(c, k)));
     if (k->at != NULL) {
         cf_sink_puts(out, ", \"at\": ");
         cf_sink_json_string(out, k->at, strlen(k->at));

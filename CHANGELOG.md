@@ -31,6 +31,12 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - On Windows `cf_cli_args` and `cf_app_builder` use the `argv` they are given when it is not the process's own, which they ignored: a binding's argument list is read, and a script's `explain` counts from the script (#319)
 - The Python binding refuses a text or a key that holds a NUL character with a `ValueError`; it was cut there (#317)
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
+- A key's policy, and the check of a write against it, name the source a value came from by its origin, not by the first source of its rank
+- `explain`, the report, `cf_diff_text` and the reload events name each value's own source when sources share a rank, and a derived configuration keeps it for what it inherits (#332)
+- A value refused for its `${` stays refused in a derived configuration and after a live reload that keeps a `CF_RESTART` key; it came back as selected (#329)
+- `CF_LIST_APPEND` lists of two sources that share a rank are appended, in the order the sources were added; only one of them was kept, the rest dropped as truncated (#330)
+- An environment variable whose name is 256 bytes or longer sets its key; it was skipped without a word, though the key itself was valid (#331)
+- `cf_live_reload` and `cf_live_poll` compare the values themselves, where two configurations whose digest text ran together were reported unchanged; unknown keys are compared with the secret definitions only, not every definition; and a `cf_write` of thousands of deletes to an overrides file takes time in proportion to the batch, not to its square (#333)
 
 ## 2.1.0 — 2026-12-15
 

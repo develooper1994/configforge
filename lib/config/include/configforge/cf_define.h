@@ -431,21 +431,26 @@ cf_bool       cfi_split_error(cf_error* err, const char* key);
 cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
                               const char** why);
 
+/* The number of CF_SENSITIVE definitions, and in *out a list of them
+   from `ar`: NULL when there are none, or `ar` has no room for it.
+   Internal. */
+size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out);
+
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
-   cf_defset_nearest uses, or NULL. Only the secrets are compared, so
-   an undefined key costs as many comparisons as there are secrets,
-   not keys. Internal (D-84). */
-const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
-                                        size_t keylen);
+   cf_defset_nearest uses, or NULL. With the `n` secrets listed in
+   `only`, a name costs `n` comparisons; with `only` NULL every
+   definition is walked. Internal (D-84). */
+const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
+                                        size_t n, const char* key, size_t keylen);
 
 /* Whether `e` is shown as a secret: its definition is CF_SENSITIVE,
    or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */
 cf_bool cfi_entry_secret(const cf_defset* ds, const cf_entry* e);
 
-/* The name of the source of precedence rank `rank` in `c`, or "?".
+/* The name of the source candidate `k` of `c` came from, or "?".
    Internal: the diff's lines and cf_live's "key-changed" events. */
 struct cf_config;
-const char* cfi_source_name(const struct cf_config* c, int rank);
+const char* cfi_source_name(const struct cf_config* c, const cf_candidate* k);
 
 /* The source of candidate `c` in `sv`: the one its origin names, else the
    first of its rank (two sources may share one), else NULL. Internal:
@@ -509,11 +514,21 @@ CF_NODISCARD CF_API cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds,
                                           cf_apply_report* report, cf_error* err);
 
 #if CF_INTERNAL_API
-/* Applies the contract for a predicted report only. Closed unknowns cannot
-   win under REJECT, and missing required keys are left unselected. */
-cf_bool cfi_defs_apply_predicted(cf_keyspace* ks, const cf_defset* ds,
-                                 const cf_rank_names* names, cf_unknown_policy unknown,
-                                 cf_apply_report* report, cf_error* err);
+/* How the pass names the source a candidate came from. Two sources may share
+   a rank, so a builder answers for the candidate (`of`); a caller with ranks
+   only (`ranks`, cf_defs_apply) answers for its rank. Either may be NULL. */
+typedef struct cfi_names {
+    const char* (*of)(const void* ctx, const cf_candidate* c);
+    const void*          ctx;
+    const cf_rank_names* ranks;
+} cfi_names;
+
+/* cf_defs_apply for a builder. `predicted` is for a predicted report only:
+   closed unknowns cannot win under REJECT, and missing required keys are
+   left unselected. */
+cf_bool cfi_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names* names,
+                       cf_unknown_policy unknown, cf_apply_report* report,
+                       cf_error* err, cf_bool predicted);
 #endif
 
 /* Definition defaults, as an ordinary source. Declared here because
