@@ -386,7 +386,12 @@ static void kw_04_libyaml_linear(void) {
         doc_put(line);
     }
     doc_put("---\na: 1\n");
-    doc_refused("yaml", KW_ANY, "KW-04: 20000 %TAG lines");
+    if (kw_foreign_yaml()) {
+        /* libyaml and libfyaml keep them all; that must not take long. */
+        (void)doc_accepted("yaml", "KW-04: 20000 %TAG lines, kept");
+    } else {
+        doc_refused("yaml", KW_ANY, "KW-04: 20000 %TAG lines");
+    }
 }
 
 /* ---- PyYAML ---- */

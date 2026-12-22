@@ -81,7 +81,8 @@ static void by_hand(char* out) {
     static const char hx[]     = "0123456789abcdef";
     static const char stream[] = "ConfigForge/fingerprint/sha256/v1"
                                  "\006a.name\004text\001x"
-                                 "\006a.port\003int\0048080";
+                                 "\006a.port\003int\004"
+                                 "8080";
     unsigned char     d[8];
     size_t            i;
 

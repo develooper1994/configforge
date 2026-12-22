@@ -19,6 +19,7 @@
 #elif defined(_WIN32)
 #include <fcntl.h>
 #include <io.h>
+#include <sys/stat.h>
 #include <windows.h>
 #endif
 
@@ -189,10 +190,32 @@ FILE* out_file_stage(int text) {
 #ifdef _WIN32
     /* tmpfile() is made in the drive's root, which needs rights there; "D"
        removes the file when it is closed. */
-    char* name = _tempnam(NULL, "cf");
-    FILE* f    = (name != NULL) ? fopen(name, "w+bTD") : NULL;
+    FILE* f = NULL;
+    int   attempt;
 
-    free(name);
+    /* The name is free when it is chosen, and only then: of two programs that
+       run at once and choose the same one, the first to make the file has it. */
+    for (attempt = 0; attempt < 100 && f == NULL; ++attempt) {
+        char* name = _tempnam(NULL, "cf");
+        int   fd   = -1;
+
+        if (name != NULL) {
+            fd = _open(name,
+                       _O_CREAT | _O_EXCL | _O_RDWR | _O_BINARY | _O_TEMPORARY |
+                           _O_SHORT_LIVED | _O_NOINHERIT,
+                       _S_IREAD | _S_IWRITE);
+        }
+        free(name);
+        if (fd >= 0) {
+            f = _fdopen(fd, "w+b");
+            if (f == NULL) {
+                (void)_close(fd);
+                break;
+            }
+        } else if (errno != EEXIST) {
+            break;
+        }
+    }
     if (f != NULL && text) {
         (void)_setmode(_fileno(f), _O_TEXT);
     }

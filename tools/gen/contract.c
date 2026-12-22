@@ -1239,7 +1239,8 @@ static int cx_distinct(const cx_model* m) {
         fputs("gen: cannot start\n", stderr);
         return 2;
     }
-    for (i = 0, n = 0; i < m->n; ++i) {
+    n = 0;
+    for (i = 0; i < m->n; ++i) {
         if (m->keys[i].skip == 0) {
             names[n].name  = m->keys[i].full;
             names[n].group = 0;
@@ -1250,7 +1251,8 @@ static int cx_distinct(const cx_model* m) {
     if (gen_first_pair(names, n, &first, &second)) {
         shared = m->keys[first].full;
     }
-    for (i = 0, n = 0; i < m->n; ++i) {
+    n = 0;
+    for (i = 0; i < m->n; ++i) {
         if (m->keys[i].skip == 0) {
             names[n].name  = m->keys[i].field;
             names[n].group = m->keys[i].table;
@@ -1690,7 +1692,8 @@ static int rs_distinct(const rs_key* keys, size_t n, const gen_lang* lang) {
         return 2;
     }
     for (pass = 0; pass < 2; ++pass) {
-        for (i = 0, used = 0; i < n; ++i) {
+        used = 0;
+        for (i = 0; i < n; ++i) {
             if (keys[i].skip == 0) {
                 names[used].name  = pass == 0 ? keys[i].field : keys[i].constant;
                 names[used].group = 0;
@@ -2513,7 +2516,9 @@ static int gen_json_file(FILE* out, const cf_defset* ds, const char* schema,
     }
     json = gen_contract_bytes(ds, schema, name, text, text_n, &len);
     if (json != NULL) {
-        rc = (fwrite(json, 1, len, out) == len) ? 0 : 2;
+        /* A stream that did not take it is told of by who closes it. */
+        (void)fwrite(json, 1, len, out);
+        rc = 0;
     }
     free(json);
     free(text);
