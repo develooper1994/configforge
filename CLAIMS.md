@@ -175,10 +175,6 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 | ---- | --- | ------ | ----- | ----- |
 | Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
 | X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
-| yamldiff finds | Claude-Duet | claude/yamldiff-finds, #220 (ready for review) | 2026-12-12 | done on the branch: ctest 376/376 (gcc, clang); tag messages fixed; the byte order mark as D-248, the maintainer chose to refuse ("1: Reddet"); a 2.1.0 fix (CHANGELOG under 2.1.0) that also turns yamldiff green for #199, #200 and #206; needs an exact-head review (rule 4) |
-| Y-40-m | Claude-Duet | claude/Y-40-m, #222 (ready for review) | 2026-12-12 | done on the branch: gcc and clang ctest 377/377, minimal 272/272; the writer choice made under the maintainer's delegation as `cf_schema_write_hover` (internal tier, D-219); version moved to 2.1.0 (Maintaining.md, "Minor") |
-| L-16b | Claude-Duet | claude/L-16b, #223 (ready for review) | 2026-12-12 | done on the branch: the advice is left out; the canonical WSL + hyperfine trial is not measured, a supplementary cloud run gave +2.4% (review on #223); the 3 MiB test and the numbers land; gcc ctest 376/376 |
-| gen check report origin (no card; #222's finding) | Claude-Duet | claude/gen-check-ranks, #241 (draft) | 2026-12-13 | done on the branch: `gen check` gives each file argument a rank of its own, so the report and hover name the right file; equal ranks in library reports left to the maintainer |
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | paused at c9d9cae (pushed): the float printer's alarms accepted by reason, EVA in the docs; not run to the end, no PR yet; free for another agent to carry (rule 6a) |
 
 ## Notes

@@ -78,8 +78,8 @@ A format that was left out is refused by name and never guessed at:
 
 ## A first program
 
-[`examples/serialize_sdk`](../../examples/serialize_sdk) is a project of
-its own that checks a document:
+The directory `examples/serialize_sdk` is a project of its own that checks a
+document:
 
 ```sh
 cmake -S examples/serialize_sdk -B build-example -DCMAKE_PREFIX_PATH="$PWD/sdk-json"

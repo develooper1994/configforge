@@ -553,7 +553,8 @@ static void test_if(void) {
 }
 
 int main(void) {
-    cf_error err = CF_ERROR_INIT;
+    /* not on the stack: a compiler that puts the tests into main adds theirs */
+    static cf_error err = CF_ERROR_INIT;
 
     if (cf_platform_write_steps() == 0) {
         printf("skipped: no files to write\n");

@@ -617,7 +617,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **id**: F-8
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (c79553de)
 * **target**: Experimental until the public API review
 * **goal**: `cf_write_new_file` shares the regular exporter, but a target that
   exists at publication is never overwritten. Ordinary export is unchanged.
