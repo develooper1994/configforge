@@ -639,6 +639,14 @@ int build_run(const build_args* a) {
     return rc;
 }
 
+static void build_done(build_args* a) {
+    int i;
+
+    for (i = 0; i < a->nsource; ++i) {
+        free(a->source[i].copy);
+    }
+}
+
 int gen_build(int argc, char** argv) {
     build_args      a;
     gen_diagnostics list;
@@ -660,8 +668,6 @@ int gen_build(int argc, char** argv) {
         rc = build_run(&a);
         cf_arena_free(list.arena);
     }
-    for (i = 0; i < a.nsource; ++i) {
-        free(a.source[i].copy);
-    }
+    build_done(&a);
     return rc;
 }

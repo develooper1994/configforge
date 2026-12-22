@@ -3178,7 +3178,8 @@
 - build_write 514-548
 - build_create 552-600
 - build_run 602-640
-- gen_build 642-667
+- build_done 642-648
+- gen_build 650-673
 `tools/gen/build.h`
 - struct build_rank 21-24
 - struct build_source 30-34
