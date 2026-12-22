@@ -1,18 +1,19 @@
-/* INI encoder and codec descriptor. Internal to the serialization component. */
-#include "ini_internal.h"
+/*
+ * ini_emit.c - the writer of INI, linked only where CF_WITH_EMIT is on
+ * (D-150); the codec's table is in ini.c with the reader. C89.
+ */
+
+#include "configforge/cf_serialize.h"
 #include "configforge/cf_build_options.h"
-#include "configforge/cf_error.h"
 #include "configforge/cf_platform_file.h"
 #include "configforge/cf_port.h"
-#include "configforge/cf_serialize.h"
 #include "configforge/cf_value.h"
+#include "ini_internal.h"
 
-#include <stddef.h>
 #include <string.h>
+#include <stddef.h>
 
-#if CF_WITH_INI
-
-#if CF_WITH_EMIT
+#if CF_WITH_INI && CF_WITH_EMIT
 
 /* ------------------------------------------------------------------ *
  * Encoding
@@ -21,23 +22,6 @@
  * comes first so it does not land inside the previous section - the
  * classic way a hand-written INI writer corrupts its own output.
  * ------------------------------------------------------------------ */
-
-typedef struct ini_enc {
-    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
-    cf_sink*        out;
-    char            path[CF_KEY_MAX];
-    size_t          plen;
-    cf_u16          stack[CF_MAX_DEPTH]; /* lengths within path */
-    int             depth;
-    cf_bool         header_pending;
-    /* Inside an array: its name is path[arr_from, plen), written before
-       each element's "[] = ". */
-    cf_bool arrays;
-    size_t  arr_from;
-} ini_enc;
-
-/* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
-typedef char ini_enc_fits[(sizeof(ini_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
 
 static cf_bool ini_enc_push(ini_enc* e, const char* name, size_t n) {
     if (e->depth >= (int)(sizeof e->stack / sizeof e->stack[0])) {
@@ -251,7 +235,7 @@ static cf_bool ini_enc_end(void* ctx) {
     return CF_TRUE;
 }
 
-static cf_bool ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
+cf_bool cfi_ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     ini_enc* e = (ini_enc*)state;
 
     if (e == NULL || sink == NULL) {
@@ -269,31 +253,4 @@ static cf_bool ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
     return CF_TRUE;
 }
 
-const cf_codec cf_codec_ini = {sizeof(cf_codec),
-                               "ini",
-                               ".ini;.cfg;.conf",
-                               CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_SCALAR_ARRAYS |
-                                   CF_CODEC_COMPACT,
-                               cfi_ini_decode,
-                               ini_encoder,
-                               sizeof(ini_enc),
-                               NULL,
-                               NULL,
-                               NULL};
-
-#else /* !CF_WITH_EMIT: read only */
-
-const cf_codec cf_codec_ini = {sizeof(cf_codec),
-                               "ini",
-                               ".ini;.cfg;.conf",
-                               CF_CODEC_READ | CF_CODEC_SCALAR_ARRAYS,
-                               cfi_ini_decode,
-                               NULL,
-                               0,
-                               NULL,
-                               NULL,
-                               NULL};
-
-#endif /* CF_WITH_EMIT */
-
-#endif /* CF_WITH_INI */
+#endif /* CF_WITH_INI && CF_WITH_EMIT */

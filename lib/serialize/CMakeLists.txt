@@ -33,7 +33,6 @@ set(cf_serialize_sources
 foreach(
   f
   INI:ini
-  INI:ini_writer
   JSON:json
   TOML:toml
   PROPERTIES:properties
@@ -44,6 +43,10 @@ foreach(
   list(GET parts 1 file)
   if(CF_WITH_${option})
     list(APPEND cf_serialize_sources src/${file}.c)
+    # The writer, a file of its own (D-150); .properties has none.
+    if(CF_WITH_EMIT AND EXISTS "${CMAKE_CURRENT_LIST_DIR}/src/${file}_emit.c")
+      list(APPEND cf_serialize_sources src/${file}_emit.c)
+    endif()
   endif()
 endforeach()
 list(APPEND cf_serialize_sources ${cf_serialize_files})

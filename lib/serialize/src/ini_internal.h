@@ -1,8 +1,37 @@
-#ifndef CF_INI_INTERNAL_H
-#define CF_INI_INTERNAL_H
+/*
+ * ini_internal.h - what ini.c and ini_emit.c share (D-150). Private to
+ * lib/serialize/src: not CF_API, not installed, not a promise. C89.
+ */
+
+#ifndef CONFIGFORGE_INI_INTERNAL_H
+#define CONFIGFORGE_INI_INTERNAL_H
 
 #include "configforge/cf_serialize.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_port.h"
 
-cf_bool cfi_ini_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err);
+#if CF_WITH_INI && CF_WITH_EMIT
 
-#endif /* CF_INI_INTERNAL_H */
+typedef struct ini_enc {
+    cf_encoder_head head; /* first: CF_ENCODE_COMPACT (D-243) */
+    cf_sink*        out;
+    char            path[CF_KEY_MAX];
+    size_t          plen;
+    cf_u16          stack[CF_MAX_DEPTH]; /* lengths within path */
+    int             depth;
+    cf_bool         header_pending;
+    /* Inside an array: its name is path[arr_from, plen), written before
+       each element's "[] = ". */
+    cf_bool arrays;
+    size_t  arr_from;
+} ini_enc;
+
+/* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
+typedef char ini_enc_fits[(sizeof(ini_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
+
+/* The encoder of cf_codec_ini: ini_emit.c. */
+cf_bool cfi_ini_encoder(cf_sink* out, void* state, cf_doc_sink* sink);
+
+#endif /* CF_WITH_INI && CF_WITH_EMIT */
+
+#endif /* CONFIGFORGE_INI_INTERNAL_H */

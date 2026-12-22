@@ -22,6 +22,7 @@
  */
 
 #include "doc_sink_internal.h"
+#include "json_internal.h"
 #include "configforge/cf_serialize.h"
 #include "configforge/cf_text.h"
 #include "configforge/cf_build_options.h"
@@ -62,8 +63,6 @@ typedef struct js_scan {
     const cf_projection_probe* probe;
 #endif
 } js_scan;
-
-#define JS_MAX_DEPTH CF_MAX_DEPTH
 
 static const cf_text_syntax js_syntax  = {CF_BLANK_INI, CF_NL_LF, 0};
 static const cf_text_syntax js5_syntax = {CF_BLANK_SPTAB, CF_NL_JSON5, CF_SYN_SLASH};
@@ -939,187 +938,13 @@ cf_bool cfi_json_decode_insitu(char* buf, size_t n, const char* name,
 
 #if CF_WITH_EMIT
 
-/* ================================================================== *
- * Encoding
- * ================================================================== */
-
-typedef struct js_enc {
-    cf_encoder_head head; /* first: the caller's flags (D-91, D-242) */
-    cf_sink*        out;
-    int             depth;
-    cf_u8           need_comma[JS_MAX_DEPTH + 2];
-    /* Which bracket opened each level. A table and an array close
-       differently and the event that closes them is the same, so the
-       encoder has to remember. */
-    char brace[JS_MAX_DEPTH + 2];
-} js_enc;
-
-/* cf_emit keeps this on its own frame, in CF_ENCODER_STATE_MAX bytes. */
-typedef char js_enc_fits[(sizeof(js_enc) <= CF_ENCODER_STATE_MAX) ? 1 : -1];
-
-/* Members sit one level inside their container, and a closing bracket
-   sits at the container's own level. Both are depth + 1 once the
-   bracket has been accounted for, which is why there is one function
-   and not two. */
-static void js_indent(js_enc* e) {
-    int i;
-    if ((e->head.flags & CF_ENCODE_COMPACT) != 0u) {
-        return;
-    }
-    cf_sink_putc(e->out, '\n');
-    for (i = 0; i <= e->depth; ++i) {
-        cf_sink_puts(e->out, "  ");
-    }
-}
-
-static void js_sep(js_enc* e) {
-    if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH && e->need_comma[e->depth]) {
-        cf_sink_putc(e->out, ',');
-    }
-    js_indent(e);
-    if (e->depth >= 0 && e->depth <= JS_MAX_DEPTH) {
-        e->need_comma[e->depth] = 1;
-    }
-}
-
-static void js_name(js_enc* e, const char* name, size_t n) {
-    if (name != NULL) {
-        cf_sink_json_string(e->out, name, n);
-        cf_sink_puts(e->out, ((e->head.flags & CF_ENCODE_COMPACT) != 0u) ? ":" : ": ");
-    }
-}
-
-static cf_bool js_enc_open(js_enc* e, const char* name, size_t n, char brace) {
-    int level;
-    /* The document and JS_MAX_DEPTH - 1 levels inside it: what the
-       decoder takes, so that nothing written is refused when read.
-       Compared without adding to it, so no depth overflows its type, and
-       a depth below the document's own (-1) is refused, not indexed; the
-       new level is fixed before anything else is written. */
-    if (e->depth < -1 || e->depth >= JS_MAX_DEPTH - 1) {
-        return CF_FALSE;
-    }
-    level = e->depth + 1;
-    if (e->depth >= 0) {
-        js_sep(e);
-    }
-    js_name(e, name, n);
-    cf_sink_putc(e->out, brace);
-    e->depth             = level;
-    e->need_comma[level] = 0;
-    e->brace[level]      = brace;
-    return CF_TRUE;
-}
-
-static cf_bool js_enc_table(void* ctx, const char* name, size_t n) {
-    js_enc* e = (js_enc*)ctx;
-    if (e->depth < 0) { /* the document itself */
-        e->depth         = 0;
-        e->need_comma[0] = 0;
-        e->brace[0]      = '{';
-        cf_sink_putc(e->out, '{');
-        return CF_TRUE;
-    }
-    return js_enc_open(e, name, n, '{');
-}
-
-static cf_bool js_enc_array(void* ctx, const char* name, size_t n) {
-    return js_enc_open((js_enc*)ctx, name, n, '[');
-}
-
-/* Only the JSON5 override writer may emit these decoder-marked numbers. */
-static cf_bool js5_native_number(const char* p, size_t n) {
-    if (n != 0 && (*p == '+' || *p == '-')) {
-        ++p;
-        --n;
-    }
-    return ((n == 8 && memcmp(p, "Infinity", 8) == 0) ||
-            (n == 3 && memcmp(p, "NaN", 3) == 0))
-               ? CF_TRUE
-               : CF_FALSE;
-}
-
-static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
-                             cf_bool textual, const cf_loc* at) {
-    js_enc* e = (js_enc*)ctx;
-    char    tmp[CF_VALUE_TEXT_MAX];
-    size_t  len;
-
-    (void)at;
-    js_sep(e);
-    js_name(e, name, n);
-
-    switch (v->type) {
-    case CF_TYPE_TEXT:
-        if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
-            js5_native_number(v->u.t.p, v->u.t.n)) {
-            cf_sink_write(e->out, v->u.t.p, v->u.t.n);
-        } else {
-            cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
-        }
-        break;
-    case CF_TYPE_NULL:
-        cf_sink_puts(e->out, "null");
-        break;
-    case CF_TYPE_BOOL:
-        cf_sink_puts(e->out, v->u.b ? "true" : "false");
-        break;
-    case CF_TYPE_INT:
-    case CF_TYPE_REAL:
-        len = cf_value_to_text(v, tmp, sizeof tmp);
-        cf_sink_write(e->out, tmp, len);
-        break;
-    }
-    return CF_TRUE;
-}
-
-static cf_bool js_enc_end(void* ctx) {
-    js_enc* e = (js_enc*)ctx;
-    cf_bool had_any;
-    char    open_brace;
-
-    if (e->depth < 0) {
-        return CF_FALSE;
-    }
-    had_any    = e->need_comma[e->depth];
-    open_brace = e->brace[e->depth];
-    --e->depth;
-    if (had_any) {
-        js_indent(e);
-    }
-    cf_sink_putc(e->out, (open_brace == '[') ? ']' : '}');
-    if (e->depth < 0 && (e->head.flags & CF_ENCODE_COMPACT) == 0u) {
-        cf_sink_putc(e->out, '\n');
-    }
-    return CF_TRUE;
-}
-
-static cf_bool json_encoder(cf_sink* out, void* state, cf_doc_sink* sink) {
-    js_enc* e = (js_enc*)state;
-
-    if (e == NULL || sink == NULL) {
-        return CF_FALSE;
-    }
-    memset(e, 0, sizeof *e);
-    e->out   = out;
-    e->depth = -1;
-
-    sink->size        = offsetof(cf_doc_sink, reserve_text);
-    sink->begin_table = js_enc_table;
-    sink->begin_array = js_enc_array;
-    sink->scalar      = js_enc_scalar;
-    sink->end         = js_enc_end;
-    sink->ctx         = e;
-    return CF_TRUE;
-}
-
 const cf_codec cf_codec_json = {sizeof(cf_codec),
                                 "json",
                                 ".json;.jsn",
                                 CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
                                     CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                 json_decode,
-                                json_encoder,
+                                cfi_json_encoder,
                                 sizeof(js_enc),
                                 NULL,
                                 NULL,
@@ -1132,7 +957,7 @@ const cf_codec cf_codec_json5 = {sizeof(cf_codec),
                                  CF_CODEC_READ | CF_CODEC_WRITE | CF_CODEC_TYPED |
                                      CF_CODEC_ARRAYS | CF_CODEC_COMPACT,
                                  json5_decode,
-                                 json_encoder,
+                                 cfi_json_encoder,
                                  sizeof(js_enc),
                                  NULL,
                                  NULL,
