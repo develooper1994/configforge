@@ -1788,7 +1788,7 @@ CF_EXPERIMENTAL(2, 2) const cf_baked_entry* cf_baked_find(const cf_baked* b, con
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_find` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L13).
+Implementation: [`cf_baked_find` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L17).
 
 The key's entry, or NULL when the configuration does not have it, or was
 written for another version of this header. A list is its elements,
@@ -1801,7 +1801,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_int(const cf_baked* b, const char* ke
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_int` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L45).
+Implementation: [`cf_baked_get_int` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L49).
 
 The value of a key of that type. CF_FALSE, and nothing written, for any
 other: a name misspelt and a type mistaken look the same.
@@ -1813,7 +1813,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_bool(const cf_baked* b, const char* k
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_bool` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L56).
+Implementation: [`cf_baked_get_bool` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L60).
 
 Guarantee: nothrow. As cf_baked_get_int.
 
@@ -1823,7 +1823,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_real(const cf_baked* b, const char* k
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_real` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L68).
+Implementation: [`cf_baked_get_real` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L72).
 
 Guarantee: nothrow. As cf_baked_get_int.
 
@@ -1833,7 +1833,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_text(const cf_baked* b, const char* k
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_get_text` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L80).
+Implementation: [`cf_baked_get_text` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L84).
 
 `out` lives as long as the program.
 Guarantee: nothrow. As cf_baked_get_int.
@@ -1844,7 +1844,7 @@ CF_EXPERIMENTAL(2, 2) size_t cf_baked_explain(const cf_baked* b, const char* key
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L130).
+Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L134).
 
 Where the key's value came from, the two lines cf_explain has for the
 source that won, ending "(baked at build time)". Measure-or-write: the

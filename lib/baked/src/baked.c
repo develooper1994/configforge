@@ -5,7 +5,11 @@
  */
 
 #include "configforge/cf_baked.h"
-#include "configforge/cf_build_options.h" /* IWYU pragma: keep */
+/* iwyu asks for this include and against it by turns (cf_port.h has it as
+   well): it is kept. */
+/* IWYU pragma: begin_keep */
+#include "configforge/cf_build_options.h"
+/* IWYU pragma: end_keep */
 #include "configforge/cf_port.h"
 
 #include <string.h>

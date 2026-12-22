@@ -7,18 +7,18 @@
 - #define CF_BAKED_VERSION 49
 - struct cf_baked 52-57
 `lib/baked/src/baked.c`
-- cf_baked_find 13-35
-- baked_of 38-43
-- cf_baked_get_int 45-54
-- cf_baked_get_bool 56-65
-- cf_baked_get_real 68-77
-- cf_baked_get_text 80-89
-- struct baked_out 92-96
-- baked_put 98-103
-- baked_puts 105-111
-- baked_pad 114-118
-- baked_value 120-128
-- cf_baked_explain 130-164
+- cf_baked_find 17-39
+- baked_of 42-47
+- cf_baked_get_int 49-58
+- cf_baked_get_bool 60-69
+- cf_baked_get_real 72-81
+- cf_baked_get_text 84-93
+- struct baked_out 96-100
+- baked_put 102-107
+- baked_puts 109-115
+- baked_pad 118-122
+- baked_value 124-132
+- cf_baked_explain 134-168
 `lib/base/include/configforge/cf_alloc.h`
 - #define CONFIGFORGE_CF_ALLOC_H 14
 - struct cf_allocator 22-26
