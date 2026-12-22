@@ -420,42 +420,43 @@
 - enum fl_toml_route 715-720
 - flatten_toml_route 722-747
 - cfi_flatten_read 750-782
-- flatten_decode_to 784-822
-- cf_flatten_decode 824-827
-- struct fl_empty_table 831-835
-- struct fl_override 837-845
-- fl_override_child 847-861
-- fl_override_table 863-866
-- fl_override_array 868-871
-- fl_override_scalar 873-879
-- fl_override_text 881-883
-- fl_override_work 885-887
-- fl_override_end 889-920
-- override_check_tables 922-945
-- cfi_flatten_decode_overrides 947-984
-- all_digits 1020-1031
-- seg_len 1034-1041
-- count_value 1048-1062
-- index_value 1068-1083
-- group_is_array 1112-1166
-- struct emit_ctx 1168-1172
-- included 1174-1182
-- override_array 1187-1203
-- emit_is_array 1205-1209
-- emit_textual 1211-1214
-- any_included 1219-1228
-- run_end 1232-1247
-- fl_key_fail 1259-1267
-- too_deep 1269-1272
-- emit_group 1286-1323
-- emit_table 1325-1398
-- emit_array 1403-1458
-- cf_doc_emit 1460-1462
-- doc_emit_where 1464-1485
-- cf_doc_emit_where 1487-1490
-- cfi_doc_emit_overrides 1492-1495
-- cf_doc_emit 1499-1501
-- cf_doc_emit_where 1503-1511
+- flatten_decode_as 787-807
+- flatten_decode_to 809-838
+- cf_flatten_decode 840-843
+- struct fl_empty_table 847-851
+- struct fl_override 853-861
+- fl_override_child 863-877
+- fl_override_table 879-882
+- fl_override_array 884-887
+- fl_override_scalar 889-895
+- fl_override_text 897-899
+- fl_override_work 901-903
+- fl_override_end 905-936
+- override_check_tables 938-961
+- cfi_flatten_decode_overrides 963-1000
+- all_digits 1036-1047
+- seg_len 1050-1057
+- count_value 1064-1078
+- index_value 1084-1099
+- group_is_array 1128-1182
+- struct emit_ctx 1184-1188
+- included 1190-1198
+- override_array 1203-1219
+- emit_is_array 1221-1225
+- emit_textual 1227-1230
+- any_included 1235-1244
+- run_end 1248-1263
+- fl_key_fail 1275-1283
+- too_deep 1285-1288
+- emit_group 1302-1339
+- emit_table 1341-1414
+- emit_array 1419-1474
+- cf_doc_emit 1476-1478
+- doc_emit_where 1480-1501
+- cf_doc_emit_where 1503-1506
+- cfi_doc_emit_overrides 1508-1511
+- cf_doc_emit 1515-1517
+- cf_doc_emit_where 1519-1527
 `lib/config/src/bridge/image.c`
 - put_u32 39-44
 - put_u64 46-49
@@ -1769,20 +1770,20 @@
 - struct cf_doc_sink 146-179
 - typedef cfi_toml_observer 186
 - typedef cfi_toml_position_fn 187
-- struct cf_codec 292-316
-- #define CF_ENCODER_STATE_MAX 322
-- struct cf_encoder_head 330-332
-- #define CFI_ENCODE_TEXT_WRITEBACK 335
-- typedef cfi_compose_leaf_fn 405
-- struct cf_tlv_tag 520-537
-- struct cf_tlv_layout 542-556
-- #define CF_TLV_LAYOUT_INIT 558
-- #define cf_tlv_codec 577
-- struct cf_compose 581-590
-- #define CF_COMPOSE_INIT 592
-- #define cf_codec_compose 604
-- enum cf_detect_how 623-629
-- struct cf_detect 634-638
+- struct cf_codec 299-323
+- #define CF_ENCODER_STATE_MAX 329
+- struct cf_encoder_head 337-339
+- #define CFI_ENCODE_TEXT_WRITEBACK 342
+- typedef cfi_compose_leaf_fn 412
+- struct cf_tlv_tag 527-544
+- struct cf_tlv_layout 549-563
+- #define CF_TLV_LAYOUT_INIT 565
+- #define cf_tlv_codec 584
+- struct cf_compose 588-597
+- #define CF_COMPOSE_INIT 599
+- #define cf_codec_compose 611
+- enum cf_detect_how 630-636
+- struct cf_detect 641-645
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2033,43 +2034,45 @@
 - js_enc_end 1069-1088
 - json_encoder 1090-1107
 `lib/serialize/src/msgpack.c`
-- struct mp_scan 40-49
-- mp_left 51-53
-- mp_at 55-57
-- mp_fail 60-65
-- mp_kind 69-101
-- mp_arg 105-119
-- mp_fits 123-133
-- mp_place 135-151
-- mp_refused 154-162
-- mp_emit 164-173
-- mp_str_bytes 177-189
-- mp_str_len 193-211
-- mp_float 215-237
-- mp_enter 243-252
-- mp_close 254-263
-- mp_key 267-288
-- mp_map 290-327
-- mp_array 329-349
-- mp_ext 353-372
-- mp_item 374-489
-- mp_decode 491-533
-- struct mp_open 544-547
-- struct mp_enc 549-554
-- typedef mp_enc_fits 557
-- mp_put 560-569
-- mp_put_str_head 572-585
-- mp_put_text 588-607
-- mp_put_int 610-640
-- typedef mp_float_is_32 644
-- mp_put_real 648-673
-- mp_enc_member 678-686
-- mp_enc_open 690-711
-- mp_enc_table 713-715
-- mp_enc_array 717-719
-- mp_enc_scalar 721-757
-- mp_enc_end 761-782
-- mp_encoder 784-801
+- struct mp_scan 40-50
+- mp_left 52-54
+- mp_at 56-58
+- mp_fail 61-66
+- mp_kind 70-102
+- mp_arg 106-120
+- mp_fits 124-134
+- mp_place 136-152
+- mp_refused 155-163
+- mp_emit 165-174
+- mp_str_bytes 178-190
+- mp_str_len 194-212
+- mp_float 216-246
+- mp_enter 252-261
+- mp_close 263-272
+- mp_key 276-297
+- mp_map 299-336
+- mp_array 338-358
+- mp_ext 362-381
+- mp_item 383-498
+- mp_decode_with 500-544
+- mp_decode 546-548
+- cfi_msgpack_decode_writeback 551-554
+- struct mp_open 566-569
+- struct mp_enc 571-576
+- typedef mp_enc_fits 579
+- mp_put 582-591
+- mp_put_str_head 594-607
+- mp_put_text 610-629
+- mp_put_int 632-662
+- typedef mp_float_is_32 666
+- mp_put_real 670-695
+- mp_enc_member 700-708
+- mp_enc_open 712-733
+- mp_enc_table 735-737
+- mp_enc_array 739-741
+- mp_enc_scalar 743-779
+- mp_enc_end 783-804
+- mp_encoder 806-823
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-7
 `lib/serialize/src/properties.c`
