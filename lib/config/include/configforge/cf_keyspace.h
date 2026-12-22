@@ -258,7 +258,8 @@ typedef struct cf_keyspace {
     int loading;
 } cf_keyspace;
 
-/* Internal append plan: source-local bounds and final offsets.
+/* Internal append plan: source-local bounds and final offsets, a part a
+   source, named by its rank and origin together.
    A negative length means the source's count was refused; included is
    false below a resolved snapshot's boundary. */
 typedef struct cf_list_part {
@@ -268,6 +269,7 @@ typedef struct cf_list_part {
     cf_bool  included;
     int      priority;
     unsigned flags;
+    int      origin; /* the source's, as its candidates carry it */
 } cf_list_part;
 
 #if CF_INTERNAL_API

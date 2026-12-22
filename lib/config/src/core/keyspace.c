@@ -710,7 +710,9 @@ cf_bool cf_ks_append_list(cf_keyspace* ks, const char* key, size_t keylen,
             !cf_is_digit((unsigned char)r->key[keylen + 1])) {
             continue;
         }
-        for (j = 0; j < count && parts[j].source != r->cand.source; ++j) {
+        for (j = 0; j < count && (parts[j].source != r->cand.source ||
+                                  parts[j].origin != r->cand.origin);
+             ++j) {
         }
         if (j == count) {
             continue; /* no local count: an explicit final-index patch */

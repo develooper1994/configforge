@@ -2889,8 +2889,8 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         length = cf_ks_find(&c->keys, physical, n);
         for (candidate = length != NULL ? length->chain : NULL; candidate != NULL;
              candidate = candidate->next) {
-            if (candidate->source == s->rank &&
-                (candidate->flags & CF_CAND_LIST_RESULT) == 0) {
+            if ((candidate->flags & CF_CAND_LIST_RESULT) == 0 &&
+                cfi_cand_source(&c->sv, candidate) == s) {
                 contributes = CF_TRUE;
                 break;
             }
@@ -2905,8 +2905,8 @@ static cf_bool write_local_keys(const cf_config* c, const cf_source* s,
         }
         for (candidate = element->chain; candidate != NULL;
              candidate = candidate->next) {
-            if (candidate->source == s->rank &&
-                cf_outcome_can_win(candidate->outcome)) {
+            if (cf_outcome_can_win(candidate->outcome) &&
+                cfi_cand_source(&c->sv, candidate) == s) {
                 break;
             }
         }

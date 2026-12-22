@@ -1142,8 +1142,14 @@ static cf_bool validate_part_later(const cf_list_part* a, const cf_list_part* b)
     if (((a->flags ^ b->flags) & CF_CAND_PINNED) != 0) {
         return (a->flags & CF_CAND_PINNED) != 0;
     }
-    return a->priority < b->priority ||
-           (a->priority == b->priority && a->source < b->source);
+    if (a->priority != b->priority) {
+        return a->priority < b->priority;
+    }
+    if (a->source != b->source) {
+        return a->source < b->source;
+    }
+    /* Within one rank the source added later is the higher. */
+    return a->origin > b->origin;
 }
 
 static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
@@ -1190,12 +1196,15 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
         }
         for (c = e->chain; c != NULL; c = c->next) {
             cf_list_part* part;
-            for (j = 0; j < p->count && p->parts[j].source != c->source; ++j) {
+            for (j = 0; j < p->count && (p->parts[j].source != c->source ||
+                                         p->parts[j].origin != c->origin);
+                 ++j) {
             }
             part = &p->parts[j];
             if (j == p->count) {
                 ++p->count;
                 part->source   = c->source;
+                part->origin   = c->origin;
                 part->length   = -1;
                 part->priority = c->source;
             }
