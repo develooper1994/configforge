@@ -8,6 +8,7 @@
  */
 
 #include "../out_file.h"
+#include "build.h"
 #include "gen.h"
 
 #include <configforge/cf_emit.h>
@@ -23,64 +24,29 @@
 #include <io.h>
 #endif
 
-/* The sources one builder takes, and one more for it to refuse. */
-#define BUILD_SOURCES 17
+const build_rank build_ranks[BUILD_RANKS] = {{"override", CF_RANK_OVERRIDE},
+                                             {"cli", CF_RANK_CLI},
+                                             {"env", CF_RANK_ENV},
+                                             {"user-profile", CF_RANK_USER_PROFILE},
+                                             {"user-file", CF_RANK_USER_FILE},
+                                             {"sys-dropin", CF_RANK_SYS_DROPIN},
+                                             {"sys-profile", CF_RANK_SYS_PROFILE},
+                                             {"sys-file", CF_RANK_SYS_FILE}};
 
-/* The ranks of cf_source.h, the strongest first. A definition's default is
-   the contract's, not a file's, so its rank is not one of them. A source has
-   its rank's name, which is what an x-sources names. */
-typedef struct build_rank {
-    const char* name;
-    int         rank;
-} build_rank;
-
-static const build_rank build_ranks[] = {{"override", CF_RANK_OVERRIDE},
-                                         {"cli", CF_RANK_CLI},
-                                         {"env", CF_RANK_ENV},
-                                         {"user-profile", CF_RANK_USER_PROFILE},
-                                         {"user-file", CF_RANK_USER_FILE},
-                                         {"sys-dropin", CF_RANK_SYS_DROPIN},
-                                         {"sys-profile", CF_RANK_SYS_PROFILE},
-                                         {"sys-file", CF_RANK_SYS_FILE}};
-
-#define BUILD_RANKS (sizeof build_ranks / sizeof build_ranks[0])
-
-typedef struct build_source {
-    char*             path; /* its own copy */
-    const build_rank* rank;
-} build_source;
-
-typedef struct build_args {
-    const char*       schema;
-    const char*       profile;
-    const char*       target;
-    const char*       out;
-    const char*       manifest;
-    cf_unknown_policy unknown;
-    build_source      source[BUILD_SOURCES];
-    int               nsource;
-    cf_bool           runtime_given;
-    cf_bool           runtime[BUILD_RANKS]; /* by build_ranks */
-    cf_bool           defaults;
-    cf_bool           secrets;
-    cf_bool           provenance;
-    cf_bool           manifest_in_image;
-    cf_bool           verbose;
-} build_args;
-
-static int build_usage(void) {
+int build_usage(void) {
     fputs("  configforge gen build --schema <schema> --source <file>=<rank> ... "
           "--target image|report|<format> [--out <file>|-]\n"
           "      [--runtime <rank>,...|none] [--include defaults|secrets|provenance] "
           "[--profile <name>] "
           "[--manifest <file>] [--manifest-in-image] [--unknown warn|reject] "
-          "[--verbose]\n",
+          "[--verbose]\n"
+          "  configforge gen build --file <build file>\n",
           stderr);
     return 2;
 }
 
 /* The rank `n` bytes at `s` name, or NULL with what is one on stderr. */
-static const build_rank* build_rank_of(const char* s, size_t n) {
+const build_rank* build_rank_of(const char* s, size_t n) {
     size_t i;
 
     for (i = 0; i < BUILD_RANKS; ++i) {
@@ -125,6 +91,7 @@ static cf_bool build_take_source(build_args* a, const char* arg) {
     memcpy(path, arg, n);
     path[n]                    = '\0';
     a->source[a->nsource].path = path;
+    a->source[a->nsource].copy = path;
     a->source[a->nsource].rank = rank;
     a->nsource += 1;
     return CF_TRUE;
@@ -197,8 +164,28 @@ static cf_bool build_take(build_args* a, const char* name, const char* value) {
     return CF_TRUE;
 }
 
+char* build_path(const build_args* a, const char* path, cf_arena* arena) {
+    const size_t nd = (a->dir != NULL) ? a->ndir : 0;
+    const size_t n  = strlen(path);
+    char*        out;
+
+#ifdef _WIN32
+    if (nd == 0 || path[0] == '/' || path[0] == '\\' || (n > 1 && path[1] == ':')) {
+#else
+    if (nd == 0 || path[0] == '/') {
+#endif
+        return cf_arena_dup(arena, path, n);
+    }
+    out = (char*)cf_arena_alloc(arena, nd + n + 1);
+    if (out != NULL) {
+        memcpy(out, a->dir, nd);
+        memcpy(out + nd, path, n + 1);
+    }
+    return out;
+}
+
 /* What --target names: an image, a report, or a codec that writes. */
-static cf_bool build_target_known(const char* target) {
+cf_bool build_target_known(const char* target) {
     const cf_codec* codec = cf_codec_by_name(target);
     size_t          i;
 
@@ -244,6 +231,10 @@ static cf_bool build_parse(build_args* a, int argc, char** argv) {
         (void)build_usage();
         return CF_FALSE;
     }
+    return build_target_sound(a);
+}
+
+cf_bool build_target_sound(const build_args* a) {
     if (!build_target_known(a->target)) {
         return CF_FALSE;
     }
@@ -253,7 +244,8 @@ static cf_bool build_parse(build_args* a, int argc, char** argv) {
         return CF_FALSE;
     }
     if (strcmp(a->target, "image") == 0 && a->out == NULL) {
-        fputs("gen: an image is binary; give --out\n", stderr);
+        fputs("gen: an image is binary; give --out, or `out` in the build file\n",
+              stderr);
         return CF_FALSE;
     }
     return CF_TRUE;
@@ -449,17 +441,19 @@ static cf_bool build_to_stdout(const build_args* a) {
 /* The manifest of `output`, or NULL with the reason on stderr. */
 static char* build_manifest(const build_args* a, const cf_config* c,
                             const unsigned char* state, const char* output, size_t size,
-                            size_t* n) {
+                            cf_arena* arena, size_t* n) {
     gen_input    input[BUILD_SOURCES];
     gen_manifest m;
     int          i;
 
     for (i = 0; i < a->nsource; ++i) {
         input[i].path = a->source[i].path;
+        input[i].file = build_path(a, a->source[i].path, arena);
         input[i].rank = a->source[i].rank->name;
     }
     m.profile = a->profile;
     m.schema  = a->schema;
+    m.file    = build_path(a, a->schema, arena);
     m.input   = input;
     m.ninput  = (size_t)a->nsource;
     m.defs    = cf_defs(c);
@@ -493,15 +487,24 @@ static int build_put(const char* path, const char* buf, size_t n) {
    that of the output without the manifest: an image that carries one is
    written again with it (D-213). */
 static int build_write(const build_args* a, const cf_config* c, const char* title,
-                       const unsigned char* state) {
+                       const unsigned char* state, cf_arena* arena) {
+    const char* out = build_to_stdout(a) ? NULL : build_path(a, a->out, arena);
+    const char* beside =
+        (a->manifest != NULL) ? build_path(a, a->manifest, arena) : NULL;
     size_t n         = 0;
     size_t nmanifest = 0;
     char*  manifest  = NULL;
     char*  buf       = build_make(a, c, title, NULL, 0, &n);
     int    rc        = 2;
 
+    if ((out == NULL && !build_to_stdout(a)) ||
+        (beside == NULL && a->manifest != NULL)) {
+        fputs("gen: cannot start\n", stderr);
+        free(buf);
+        return 2;
+    }
     if (buf != NULL && (a->manifest != NULL || a->manifest_in_image)) {
-        manifest = build_manifest(a, c, state, buf, n, &nmanifest);
+        manifest = build_manifest(a, c, state, buf, n, arena, &nmanifest);
         if (manifest == NULL || a->manifest_in_image) {
             free(buf);
             buf = (manifest != NULL) ? build_make(a, c, title, manifest, nmanifest, &n)
@@ -509,10 +512,10 @@ static int build_write(const build_args* a, const cf_config* c, const char* titl
         }
     }
     if (buf != NULL) {
-        rc = build_put(build_to_stdout(a) ? NULL : a->out, buf, n);
+        rc = build_put(out, buf, n);
     }
     if (rc == 0 && a->manifest != NULL) {
-        rc = build_put(a->manifest, manifest, nmanifest);
+        rc = build_put(beside, manifest, nmanifest);
     }
     free(manifest);
     free(buf);
@@ -524,12 +527,14 @@ static int build_write(const build_args* a, const cf_config* c, const char* titl
 static cf_config* build_create(const build_args* a, cf_arena* arena, const char** title,
                                int* rc) {
     cf_error    err = CF_ERROR_INIT;
-    cf_builder* b   = gen_builder(a->schema, arena, title, a->unknown, &err);
-    cf_config*  c;
-    int         i;
+    char*       at  = build_path(a, a->schema, arena);
+    cf_builder* b =
+        (at != NULL) ? gen_builder(at, arena, title, a->unknown, &err) : NULL;
+    cf_config* c;
+    int        i;
 
     if (b == NULL) {
-        fprintf(stderr, "gen: %s\n", err.message);
+        fprintf(stderr, "gen: %s\n", (at != NULL) ? err.message : "cannot start");
         *rc = 2;
         return NULL;
     }
@@ -541,7 +546,8 @@ static cf_config* build_create(const build_args* a, cf_arena* arena, const char*
     for (i = 0; i < a->nsource; ++i) {
         const build_rank* r = a->source[i].rank;
 
-        cf_builder_file(b, r->name, r->rank, a->source[i].path, NULL, 0);
+        at = build_path(a, a->source[i].path, arena);
+        cf_builder_file(b, r->name, r->rank, at, NULL, 0);
     }
     c = cf_builder_create(b, &err);
     if (c != NULL) {
@@ -558,21 +564,16 @@ static cf_config* build_create(const build_args* a, cf_arena* arena, const char*
     return NULL;
 }
 
-int gen_build(int argc, char** argv) {
-    build_args  a;
-    cf_arena*   arena = NULL;
+int build_run(const build_args* a) {
+    cf_arena*   arena = cf_arena_new(NULL, 0);
     cf_config*  c     = NULL;
     const char* title = NULL;
     int         rc    = 2;
-    int         i;
 
-    if (build_parse(&a, argc, argv)) {
-        arena = cf_arena_new(NULL, 0);
-        if (arena == NULL) {
-            fputs("gen: cannot start\n", stderr);
-        } else {
-            c = build_create(&a, arena, &title, &rc);
-        }
+    if (arena == NULL) {
+        fputs("gen: cannot start\n", stderr);
+    } else {
+        c = build_create(a, arena, &title, &rc);
     }
     if (c != NULL) {
         unsigned char* state =
@@ -582,20 +583,37 @@ int gen_build(int argc, char** argv) {
         if (state == NULL) {
             fputs("gen: cannot start\n", stderr);
         } else {
-            if (a.runtime_given) {
-                wrong = build_check_open(&a, c, state);
+            if (a->runtime_given) {
+                wrong = build_check_open(a, c, state);
             }
             /* A blind report holds no secret's value. */
-            if (strcmp(a.target, "report") != 0) {
-                wrong += build_check_secrets(&a, c);
+            if (strcmp(a->target, "report") != 0) {
+                wrong += build_check_secrets(a, c);
             }
-            rc = (wrong != 0) ? 1 : build_write(&a, c, title, state);
+            rc = (wrong != 0) ? 1 : build_write(a, c, title, state, arena);
         }
         cf_config_free(c);
     }
     cf_arena_free(arena);
+    return rc;
+}
+
+int gen_build(int argc, char** argv) {
+    build_args a;
+    int        rc = 2;
+    int        i;
+
+    for (i = 0; i < argc; ++i) {
+        if (strcmp(argv[i], "--file") == 0) {
+            /* The file is the whole description: no option is beside it. */
+            return (argc == 2 && i == 0) ? build_file(argv[1]) : build_usage();
+        }
+    }
+    if (build_parse(&a, argc, argv)) {
+        rc = build_run(&a);
+    }
     for (i = 0; i < a.nsource; ++i) {
-        free(a.source[i].path);
+        free(a.source[i].copy);
     }
     return rc;
 }

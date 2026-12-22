@@ -3106,28 +3106,40 @@
 - systemd_key 73-89
 - doctor_import_systemd 91-316
 `tools/gen/build.c`
-- struct build_rank 32-35
-- struct build_source 48-51
-- struct build_args 53-69
-- build_usage 71-80
-- build_rank_of 83-98
-- build_take_source 101-131
-- build_take_runtime 133-151
-- build_take 154-198
-- build_target_known 201-221
-- build_parse 223-260
-- build_open 268-285
-- build_has_value 287-299
-- build_check_open 305-340
-- build_check_secrets 344-380
-- build_render 387-420
-- build_make 424-443
-- build_to_stdout 445-447
-- build_manifest 450-470
-- build_put 472-490
-- build_write 495-520
-- build_create 524-559
-- gen_build 561-601
+- build_usage 36-46
+- build_rank_of 49-64
+- build_take_source 67-98
+- build_take_runtime 100-118
+- build_take 121-165
+- build_path 167-185
+- build_target_known 188-208
+- build_parse 210-235
+- build_target_sound 237-252
+- build_open 260-277
+- build_has_value 279-291
+- build_check_open 297-332
+- build_check_secrets 336-372
+- build_render 379-412
+- build_make 416-435
+- build_to_stdout 437-439
+- build_manifest 442-464
+- build_put 466-484
+- build_write 489-523
+- build_create 527-565
+- build_run 567-599
+- gen_build 601-619
+`tools/gen/build.h`
+- struct build_rank 19-22
+- struct build_source 28-32
+- struct build_args 34-52
+`tools/gen/buildfile.c`
+- file_key 25-29
+- file_define 31-39
+- file_contract 42-74
+- file_need 77-85
+- file_common 88-145
+- file_target 148-179
+- build_file 181-235
 `tools/gen/common.c`
 - struct title_walk 13-20
 - title_member 22-29
@@ -3266,9 +3278,9 @@
 - gen_command 57-82
 - main 84-86
 `tools/gen/gen.h`
-- struct gen_input 50-53
-- struct gen_manifest 55-64
-- typedef gen_lang 77
+- struct gen_input 50-54
+- struct gen_manifest 56-66
+- typedef gen_lang 79
 `tools/gen/helpfiles.c`
 `tools/gen/hover.c`
 - hover_usage 33-38

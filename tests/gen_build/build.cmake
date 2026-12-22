@@ -250,3 +250,71 @@ if(LOAD)
     message(FATAL_ERROR "image_secret: written though refused")
   endif()
 endif()
+
+# A build file (Y-32-m, D-212): the same outputs as the options give, every
+# path relative to the file, wherever the command is run.
+foreach(name app.schema.json defaults.toml site.toml build.toml)
+  file(COPY "${DIR}/${name}" DESTINATION "${WORK}/file")
+endforeach()
+function(run_file name expected needle)
+  execute_process(
+    COMMAND "${GEN}" build --file file/${name} ${ARGN}
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  if(NOT "${rc}" STREQUAL "${expected}")
+    message(
+      FATAL_ERROR "file ${name}: expected exit ${expected}, got ${rc}\n${o}${e}")
+  endif()
+  if(needle)
+    has("file ${name}" "${o}${e}" "${needle}")
+  endif()
+endfunction()
+
+set(run_ranks --runtime env,cli)
+run_file(build.toml 0 "")
+run(beside 0 ${base} ${site} ${run_ranks} --target json --out
+    "${WORK}/beside.json")
+same(file "${WORK}/beside.json" "${WORK}/file/app.json")
+if(NOT EXISTS "${WORK}/file/report.json")
+  message(FATAL_ERROR "file: the second target is not written")
+endif()
+file(READ "${WORK}/file/app.manifest.json" manifest)
+has(file "${manifest}" "\"path\": \"defaults.toml\"")
+has(file "${manifest}" "\"path\": \"app.json\"")
+
+# The file is the whole description, and a mistake in it has its place. No
+# target is written when one of them cannot be read.
+run_file(build.toml 2 "gen build" --verbose)
+file(READ "${DIR}/build.toml" good)
+function(run_bad name from to needle)
+  string(REPLACE "${from}" "${to}" text "${good}")
+  if(text STREQUAL good)
+    message(FATAL_ERROR "bad ${name}: '${from}' is not in build.toml")
+  endif()
+  file(WRITE "${WORK}/file/${name}.toml" "${text}")
+  file(REMOVE "${WORK}/file/app.json")
+  run_file(${name}.toml 2 "${needle}")
+  if(EXISTS "${WORK}/file/app.json")
+    message(FATAL_ERROR "bad ${name}: a target was written")
+  endif()
+endfunction()
+run_bad(rank "\"user-file\"" "\"user-fil\"" "rank.toml:11:8: source.1.rank")
+run_bad(key "kind = \"report\"" "kid = \"report\"" "key.toml:21:7: unknown key")
+run_bad(kind "kind = \"report\"" "kind = \"xxx\"" "target 1, 'the report'")
+run_bad(schema "schema = \"app.schema.json\"" "" "'schema' is required")
+run_bad(path "path = \"site.toml\"" "" "'source.1.path' is required")
+run_bad(twice "[\"env\"" "[\"envs\"" "runtime")
+
+# A target the contract refuses stops the run; those before it are written.
+file(WRITE "${WORK}/file/bad.toml" "server.port = \"x\"\n")
+string(REPLACE "\"site.toml\"" "\"bad.toml\"" text "${good}")
+file(WRITE "${WORK}/file/refused.toml" "${text}")
+run_file(refused.toml 1 "target 0, 'for people', failed")
+string(REPLACE "out = \"report.json\"" "out = \"no/such/report.json\"" text
+               "${good}")
+file(WRITE "${WORK}/file/second.toml" "${text}")
+file(REMOVE "${WORK}/file/app.json")
+run_file(second.toml 2 "target 1, 'the report', failed")
+same(second "${WORK}/beside.json" "${WORK}/file/app.json")

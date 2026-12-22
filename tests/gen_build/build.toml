@@ -1,0 +1,22 @@
+# What `gen build --file` reads: every path is relative to this file.
+schema = "app.schema.json"
+runtime = ["env", "cli"]
+
+[[source]]
+path = "defaults.toml"
+rank = "sys-file"
+
+[[source]]
+path = "site.toml"
+rank = "user-file"
+
+[[target]]
+name = "for people"
+kind = "json"
+out = "app.json"
+manifest = "app.manifest.json"
+
+[[target]]
+name = "the report"
+kind = "report"
+out = "report.json"

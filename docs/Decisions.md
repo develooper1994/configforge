@@ -214,6 +214,7 @@ gets reopened every six months.
 | [D-206](decisions/D-206.md) | The compiler proves what the contract can be met with | — | Built: Y-25. |
 | [D-207](decisions/D-207.md) | An image keeps only what was configured, unless asked | — | Built: Y-26. |
 | [D-210](decisions/D-210.md) | The manifest is a JSON file beside the artifact | — | Built: Y-29. |
+| [D-212](decisions/D-212.md) | A build file is a configuration read with the tool's own contract | — | Built: Y-32-m. |
 | [D-213](decisions/D-213.md) | The manifest may live in the image | — | Built: Y-33. |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |

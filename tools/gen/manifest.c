@@ -122,9 +122,9 @@ char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
         return NULL;
     }
     for (i = 0; i <= m->ninput; ++i) {
-        const char* path = (i < m->ninput) ? m->input[i].path : m->schema;
+        const char* path = (i < m->ninput) ? m->input[i].file : m->file;
 
-        if (!mf_file(path, hex[i])) {
+        if (path == NULL || !mf_file(path, hex[i])) {
             fprintf(stderr, "gen: cannot read '%s' again for the manifest\n", path);
             free(hex);
             return NULL;

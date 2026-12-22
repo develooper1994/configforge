@@ -18,6 +18,7 @@ add_executable(
   configforge_gen
   gen.c
   build.c
+  buildfile.c
   common.c
   contract.c
   hover.c

@@ -10,6 +10,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge gen build`: files of any format made one configuration by rank under a contract, and written as an image, a report or a file, the same bytes for the same inputs (Y-24, D-205)
 - `gen build --runtime`: a required key that no file gives and no source of the program's run may set is refused, a `${...}` that needs the run is refused, and the keys the run cannot change are listed (Y-25, D-206)
 - `gen build --manifest`: the inputs and the contract with their SHA-256, the open and the sealed keys and the output's digest, as JSON (Y-29, D-210); `--manifest-in-image` keeps it in the image, `cf_image_write_with` and `cf_image_manifest` are the calls (Y-33, D-213)
+- `gen build --file <build file>`: the sources, the ranks and any number of targets described in a file, in any format the library reads (Y-32-m, D-212)
 - `cf_image_verify`: an image read in place is held to the digest it was written with (#338)
 - `"x-sources"` in a JSON Schema: which sources may set a key, read as the definition's policy and written by `cf_schema` (Y-25, D-206)
 - `CF_IMAGE_CONFIGURED`: an image of only what a source set; `gen build` leaves defaults out and refuses a secret unless `--include defaults` or `--include secrets` asks (Y-26, D-207)

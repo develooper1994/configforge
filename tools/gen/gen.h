@@ -48,13 +48,15 @@ enum {
 };
 
 typedef struct gen_input {
-    const char* path;
+    const char* path; /* as it was given, which the manifest says */
+    const char* file; /* where it is */
     const char* rank;
 } gen_input;
 
 typedef struct gen_manifest {
     const char*          profile;
-    const char*          schema;
+    const char*          schema; /* as it was given */
+    const char*          file;   /* where it is */
     const gen_input*     input;
     size_t               ninput;
     const cf_defset*     defs;

@@ -475,6 +475,8 @@ configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reje
                                files against the contract
 configforge gen build --schema <schema> --source <file>=<rank> ... --target <target> [--out <file>]
                                the files made one image, report or file
+configforge gen build --file <build file>
+                               the same, for every target a file describes
 configforge gen schema --from <file> [--as <format>] [--title <t>] [--out <file>]
                                a draft contract from a sample file
 configforge gen hover --schema <schema> --report <report> [--out <file>]
@@ -556,9 +558,42 @@ configforge gen build --schema app.schema.json \
   image, where `cf_image_manifest` finds it; its digest is then that of the
   image without it (D-213).
 
+A repository with several targets keeps the description in a file and runs
+`configforge gen build --file build.toml` (D-212):
+
+```toml
+schema = "app.schema.json"
+runtime = ["env", "cli"]
+
+[[source]]
+path = "base.yaml"
+rank = "sys-file"
+
+[[source]]
+path = "prod.toml"
+rank = "user-file"
+
+[[target]]
+name = "device"
+kind = "image"
+out = "app.cfgb"
+manifest = "app.cfgb.json"
+include = ["defaults"]
+```
+
+The names are the options'. `profile` and `unknown` may stand beside
+`schema`, and `manifest_in_image` in a target; `runtime = []` is `none`. The
+file can be in any format the library reads. Its relative paths are relative
+to the file, and a manifest holds them as the file does. It takes at most 16
+sources and 64 targets. Every target is made in the file's order; one that
+fails stops the run and is named, and those before it are written. The file is
+the whole description, so no other option goes with `--file`. A mistake in it
+is exit 2, with its line and column.
+
 The same inputs give the same bytes: no clock, no host name and nothing of
-the environment but `SOURCE_DATE_EPOCH` is read. Exit codes: 0 written; 1 the contract refuses the result, with the
-reason on standard output and nothing written; 2 unusable input.
+the environment but `SOURCE_DATE_EPOCH` is read. Exit codes: 0 written; 1 the
+contract refuses the result, with the reason on standard output and nothing
+written; 2 unusable input.
 
 A property can say which sources may set it, in their order of precedence:
 `"x-sources": ["env", "user-file"]`. It is the definition's `policy`, and the
