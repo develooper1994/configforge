@@ -155,9 +155,9 @@ if(DEFINED ENV{CF_REQUIRE_BUILD_ID})
   add_test(NAME gen.version.id COMMAND configforge_gen --version)
   set_tests_properties(
     gen.version.id
-    PROPERTIES
-      PASS_REGULAR_EXPRESSION
-      "^ConfigForge gen ${PROJECT_VERSION} \\([0-9a-f]+(-dirty)?\\)\n$")
+    PROPERTIES PASS_REGULAR_EXPRESSION
+               "^ConfigForge gen ${PROJECT_VERSION} \\([0-9a-f]+(-dirty)?\\)\n$"
+  )
 endif()
 
 # The contract as Rust (`--lang rust`, D-95) against the golden file checked
@@ -247,6 +247,24 @@ if(NOT CMAKE_CROSSCOMPILING)
     endif()
     configforge_apply_analysis(gen_hpp_test)
     add_test(NAME gen.cpp COMMAND gen_hpp_test)
+
+    # Keys named like macros the header's includes define: the generated
+    # names must compile with the compiler's extensions on.
+    set(gen_reserved_cpp ${CMAKE_CURRENT_BINARY_DIR}/gen_reserved_keys.cpp)
+    add_custom_command(
+      OUTPUT ${gen_reserved_cpp}
+      COMMAND
+        configforge_gen --schema
+        ${CMAKE_CURRENT_SOURCE_DIR}/reserved.schema.json --lang cpp --name
+        gen_reserved_keys --out ${gen_reserved_cpp}
+      DEPENDS configforge_gen ${CMAKE_CURRENT_SOURCE_DIR}/reserved.schema.json
+      VERBATIM)
+    add_library(gen_reserved_keys OBJECT ${gen_reserved_cpp})
+    target_link_libraries(gen_reserved_keys PRIVATE configforge)
+    set_target_properties(gen_reserved_keys PROPERTIES CXX_EXTENSIONS ON)
+    if("cxx_std_11" IN_LIST CMAKE_CXX_COMPILE_FEATURES)
+      set_target_properties(gen_reserved_keys PROPERTIES CXX_STANDARD 11)
+    endif()
   endif()
 
   # The same contract as C++, and the contract of a schema the library reads

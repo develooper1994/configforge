@@ -34,6 +34,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - Every tool exits 2 when standard output did not take what it printed, and when standard input cannot be read, which was an empty input; `gen check` exits 2, not 1, for a file it cannot read and for a seventeenth file (#325).
 - Python: `define` without `type=` takes the type from the default, so `"007"` stays a text; an integer too wide for C raises `OverflowError` instead of wrapping; a `gen --lang python` field for a `__name__` key is `k__name__` (#326).
 - `diff`: a key written again replaces all that was under it, as `convert` reads it, so `{"a":{"x":1},"a":2}` holds no `a.x`; a document with many keys in a deep table is no longer refused for memory, and a refusal for memory says so (#327).
+- `gen`: a C++ key or `--name` that is a macro or type of the includes, and a `--name` that is a keyword, no longer make a file that does not compile; an option given twice is refused; `gen schema --from` and `--lang cpp`/`rust` take time that grows with the number of keys, not its square (#328).
 
 ## 2.1.0 — 2026-12-15
 

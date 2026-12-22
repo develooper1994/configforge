@@ -398,3 +398,145 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
      "\"$1\" schema --from - --as json <&- > printed; test $? = 2 && test ! -s printed"
   )
 endif()
+
+# A name the generated language keeps for itself is no --name, and an option
+# given twice is refused rather than one of the two dropped.
+file(WRITE ${WORK}/n.json "{\"type\":\"object\",\"properties\":{}}\n")
+foreach(
+  name
+  int
+  for
+  default
+  void
+  main
+  linux
+  errno
+  offsetof
+  va_start)
+  sc_run(
+    "--name ${name} for C"
+    2
+    --schema
+    n.json
+    --name
+    ${name})
+endforeach()
+foreach(
+  name
+  cf
+  default
+  class
+  int
+  linux
+  errno
+  cf_i64)
+  sc_run(
+    "--name ${name} for C++"
+    2
+    --schema
+    n.json
+    --lang
+    cpp
+    --name
+    ${name})
+endforeach()
+sc_run(
+  "--name class for C"
+  0
+  --schema
+  n.json
+  --name
+  class)
+foreach(
+  name
+  keys
+  bind
+  define
+  Contract
+  restrict)
+  sc_run(
+    "--name ${name} for C++"
+    0
+    --schema
+    n.json
+    --lang
+    cpp
+    --name
+    ${name})
+endforeach()
+foreach(option "--schema;n.json" "--lang;c" "--name;x" "--out;o.c")
+  sc_run(
+    "${option} twice"
+    2
+    --schema
+    n.json
+    --lang
+    c
+    --name
+    x
+    --out
+    o.c
+    ${option})
+  if(EXISTS ${WORK}/o.c)
+    message(FATAL_ERROR "${option} twice: a file was written")
+  endif()
+endforeach()
+file(
+  WRITE ${WORK}/order.json
+  "{\"a\":{\"x\":1},\"ab\":1,\"a_\":1,\"a-b-c\":{\"y\":1},\"a-b\":1,\"a-a\":{\"z\":1},"
+  "\"p\":{\"q\":{\"x\":1},\"q-r\":2}}\n")
+foreach(option "--from;order.json" "--title;t" "--out;o.json")
+  sc_run(
+    "schema ${option} twice"
+    2
+    schema
+    --from
+    order.json
+    --title
+    t
+    --out
+    o.json
+    ${option})
+endforeach()
+
+# A level's properties are in byte order of their names, where a name sorts
+# before the longer ones it starts, whatever is nested under it.
+sc_run(
+  "order"
+  0
+  schema
+  --from
+  order.json)
+string(REGEX MATCHALL "\"[^\"]+\": {" got "${sc_out}")
+string(REGEX REPLACE "\"properties\": {;?" "" got "${got}")
+string(REGEX REPLACE "[\": {]" "" got "${got}")
+string(REGEX REPLACE ";+" " " got "${got}")
+string(STRIP "${got}" got)
+if(NOT got STREQUAL "a x a-a z a-b a-b-c y a_ ab p q x q-r")
+  message(FATAL_ERROR "order: ${got}\n${sc_out}")
+endif()
+
+# The time both writers take grows with the number of keys, not its square.
+# cmake-lint does not know the one-number form of RANGE.
+# cmake-lint: disable=E1120
+set(keys "")
+foreach(i RANGE 199)
+  set(block "")
+  foreach(j RANGE 199)
+    string(APPEND block "\"k${i}-${j}\":1,")
+  endforeach()
+  string(APPEND keys "${block}\"t${i}\":{\"v\":1},")
+endforeach()
+file(WRITE ${WORK}/many.json "{${keys}\"z\":1}\n")
+foreach(args "schema;--from;many.json;--out;many.schema.json"
+             "--schema;many.schema.json;--lang;cpp;--out;many.hpp")
+  execute_process(
+    COMMAND ${GEN} ${args}
+    WORKING_DIRECTORY ${WORK}
+    RESULT_VARIABLE rc
+    ERROR_VARIABLE err
+    TIMEOUT 60)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "many keys, ${args}: ${rc}\n${err}")
+  endif()
+endforeach()
