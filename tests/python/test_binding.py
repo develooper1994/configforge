@@ -228,6 +228,34 @@ class Reading(unittest.TestCase):
         with self.assertRaises(TypeError):
             cf.Builder().define("k", [1])
 
+    def test_define_takes_its_type_from_the_default(self):
+        # The default decides, not its text: "007" stays a text.
+        cfg = (cf.Builder()
+               .define("code", "007").define("word", "true").define("version", "1.5")
+               .create())
+        self.assertEqual([cfg.get(k) for k in ("code", "word", "version")],
+                         ["007", "true", "1.5"])
+        for value in (float("nan"), float("inf")):
+            with self.assertRaises(cf.Error):
+                cf.Builder().define("x", value).create()
+
+    def test_an_integer_c_cannot_hold_is_refused(self):
+        for add in (lambda b: b.define_int("k", 2**64 + 5),
+                    lambda b: b.define_int("k", 2**63),
+                    lambda b: b.define_int("k", -(2**63) - 1),
+                    lambda b: b.define_int("k", 1, 0, 2**64),
+                    lambda b: b.define_int("k", 1, flags=2**32),
+                    lambda b: b.define_bool("k", flags=-1),
+                    lambda b: b.define("k", 1, flags=2**32),
+                    lambda b: b.define_list("k", int, flags=2**32),
+                    lambda b: b.memory("m", 2**32, {})):
+            with self.assertRaises(OverflowError):
+                add(cf.Builder())
+        cfg = cf.Builder().define_int("k", 2**63 - 1).define_int("j", -(2**63)).create()
+        self.assertEqual((cfg.k, cfg.j), (2**63 - 1, -(2**63)))
+        with self.assertRaises(OverflowError):
+            cf.edit(server_cfg(), "file").set("server.port", 2**64 + 5)
+
     def test_a_consumed_builder(self):
         b = cf.Builder()
         b.create()

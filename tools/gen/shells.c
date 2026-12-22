@@ -130,7 +130,7 @@ int gen_bash_file(FILE* out, const cf_defset* ds, const char* schema, const char
         sep = " ";
     }
     fprintf(out, "\" -- \"$cur\") )\n}\ncomplete -F _%s_complete %s\n", fn, name);
-    return ferror(out) ? 2 : 0;
+    return 0;
 }
 
 /* Guarantee: basic. Write a byte inside a single-quoted Zsh spec. */
@@ -199,7 +199,7 @@ int gen_zsh_file(FILE* out, const cf_defset* ds, const char* schema, const char*
         fputc('\'', out);
     }
     fputc('\n', out);
-    return ferror(out) ? 2 : 0;
+    return 0;
 }
 
 /* Guarantee: basic. Write a byte inside Fish's outer single-quoted string. */
@@ -263,7 +263,7 @@ int gen_fish_file(FILE* out, const cf_defset* ds, const char* schema, const char
         }
         fputc('\n', out);
     }
-    return ferror(out) ? 2 : 0;
+    return 0;
 }
 
 /* Guarantee: basic. Double ASCII and UTF-8 single-quote characters. */
@@ -308,5 +308,5 @@ int gen_powershell_file(FILE* out, const cf_defset* ds, const char* schema,
           "$_[0], $_[0], 'ParameterName', $_[1])\n"
           "    }\n}\n",
           out);
-    return ferror(out) ? 2 : 0;
+    return 0;
 }

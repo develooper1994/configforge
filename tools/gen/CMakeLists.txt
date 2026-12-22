@@ -21,6 +21,7 @@ add_executable(
   hover.c
   shells.c
   helpfiles.c
+  ../out_file.c
   ${gen_spawn})
 if(WIN32)
   target_link_libraries(configforge_gen PRIVATE shell32)

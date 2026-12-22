@@ -275,7 +275,7 @@ int gen_man(FILE* out, const cf_defset* ds, const char* name, const char* env_pr
         description(out, d->description, HELP_MAN, 0);
         man_details(out, d, env_prefix != NULL ? &map : NULL);
     }
-    return ferror(out) ? 2 : 0;
+    return 0;
 }
 
 static void placeholder(FILE* out, const cf_def* d) {
@@ -414,7 +414,7 @@ int gen_sample_toml(FILE* out, const cf_defset* ds, const char* schema,
             }
         }
     }
-    return ferror(out) ? 2 : 0;
+    return 0;
 }
 
 static void yaml_parent(FILE* out, const cf_defset* ds, size_t i, const char* key,
@@ -467,5 +467,5 @@ int gen_sample_yaml(FILE* out, const cf_defset* ds, const char* schema,
         sample_key(out, d, segment, HELP_YAML, depth);
         prior = d->key;
     }
-    return ferror(out) ? 2 : 0;
+    return 0;
 }

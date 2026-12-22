@@ -198,6 +198,11 @@ int doctor_import_git(int argc, char** argv) {
         }
         seen[scope] = CF_TRUE;
     }
+    if (ferror(stdin)) {
+        fprintf(stderr, "doctor: cannot read standard input\n");
+        cf_arena_free(ar);
+        return 2;
+    }
     if (!cf_ks_resolve(&ks)) {
         fprintf(stderr, "doctor: out of memory resolving\n");
         cf_arena_free(ar);

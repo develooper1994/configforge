@@ -2228,7 +2228,10 @@ settings = cf.read(cf.define(cf.Builder.app("myapp"), Settings).create(), Settin
 `define` is one spelling for every scalar type (D-74): the type is the
 default's, or the one named with `type=`, and the library checks the
 rest, through `cf_builder_key`: a default of another type is refused at
-`create`. `define_int`, `define_text`, `define_bool` and `define_real`
+`create`. A `str` default is a text whatever it reads like (`"007"`,
+`"true"`). An integer too wide for its C parameter - a default, a bound, a
+rank, flags, a value set in an edit - is an `OverflowError`, never cut.
+`define_int`, `define_text`, `define_bool` and `define_real`
 stay and mean the same.
 
 A contract that is already a JSON Schema is read by `Builder.schema(text,

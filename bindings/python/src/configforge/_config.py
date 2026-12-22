@@ -320,6 +320,9 @@ class Builder:
         type nor a default."""
         if not n.HAVE_KEY:
             raise RuntimeError("define needs libconfigforge 1.3 (cf_builder_key)")
+        if type is None and default is not None:
+            # bool before int, which a bool also is
+            type = next((t for t in (bool, int, float, str) if isinstance(default, t)), None)
         kinds = {None: n.TYPE_NULL, bool: n.TYPE_BOOL, int: n.TYPE_INT,
                  float: n.TYPE_REAL, str: n.TYPE_TEXT}
         if type not in kinds:
@@ -358,7 +361,7 @@ class Builder:
         d = n.cf_def()
         n.lib.cf_def_init_sized(ctypes.byref(d), ctypes.sizeof(d),
                                 kinds[element_type], self._keep.s(key))
-        d.flags = flags
+        d.flags = n.fit(flags, ctypes.c_uint)
         d.list_mode = n.LIST_APPEND if append else n.LIST_REPLACE
         d.list_separator = encoded_separator
         if min != max:

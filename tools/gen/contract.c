@@ -19,6 +19,7 @@
  * the schema it came from (tests/gen/test_gen.c).
  */
 
+#include "../out_file.h"
 #include "gen.h"
 #include "spawn.h"
 
@@ -287,6 +288,13 @@ int gen_check(int argc, char** argv) {
         if (report != NULL) {
             fprintf(stderr, "gen: %s\n", err.message);
             cf_arena_free(schema_arena);
+            return 2;
+        }
+        /* A file that cannot be read (the refusal names no line) and more
+           files than the builder's sixteen are unusable input, not a
+           finding about them. */
+        if ((err.code == CF_E_SOURCE && err.where.line == 0) || nfiles > 16) {
+            fprintf(stderr, "gen: %s\n", err.message);
             return 2;
         }
         printf("%s\n", err.message);
@@ -909,7 +917,8 @@ static cf_bool gen_reserved(const gen_lang* lang, const char* word) {
 }
 
 /* A key's identifier: its text with '.' and '-' as '_'; `k_` before a
-   digit; `_` after a word the language reserves. */
+   digit; `_` after a word the language reserves; in Python, `k` before a
+   name that begins and ends with "__". */
 static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) {
     size_t i;
     size_t o = 0;
@@ -929,6 +938,12 @@ static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) 
     if (gen_reserved(lang, dst)) {
         dst[o++] = '_';
         dst[o]   = '\0';
+    } else if (strcmp(lang->name, "python") == 0 && o >= 2 && dst[0] == '_' &&
+               dst[1] == '_' && dst[o - 1] == '_' && dst[o - 2] == '_') {
+        /* Python keeps the names __x__ for itself: a dataclass field of one
+           replaces a method the class needs. */
+        memmove(dst + 1, dst, o + 1);
+        dst[0] = 'k';
     }
 }
 
@@ -2548,6 +2563,7 @@ int gen_code(int argc, char** argv) {
     const gen_lang* gl;
     cf_arena*       ar;
     cf_defset       ds;
+    cf_error        err = CF_ERROR_INIT;
     FILE*           out = stdout;
     int             rc;
     int             i;
@@ -2589,8 +2605,10 @@ int gen_code(int argc, char** argv) {
         /* As with cf_usage: key order and inherited sensitivity. */
         cf_defset_seal(&ds);
     }
+    /* `path` is not touched until the whole of the output is made: the writers
+       read the schema again, and may fail. */
     if (path != NULL) {
-        out = fopen(path, "wb");
+        out = out_file_stage(0);
         if (out == NULL) {
             fprintf(stderr, "gen: cannot write %s\n", path);
             cf_arena_free(ar);
@@ -2609,9 +2627,13 @@ int gen_code(int argc, char** argv) {
 #endif
     rc = (env_prefix != NULL) ? gen_man(out, &ds, name, env_prefix)
                               : gl->write(out, &ds, schema, name, gl);
-    if (path != NULL && (fclose(out) != 0 || rc != 0)) {
-        (void)remove(path);
-        rc = (rc != 0) ? rc : 2;
+    if (path != NULL) {
+        if (rc != 0) {
+            (void)fclose(out);
+        } else if (out_file_commit(out, path, &err) != 0) {
+            fprintf(stderr, "gen: cannot write %s\n", path);
+            rc = 2;
+        }
     }
     cf_arena_free(ar);
     return rc;
@@ -2621,9 +2643,9 @@ int gen_code(int argc, char** argv) {
  * schema --from
  * ------------------------------------------------------------------ */
 
-/* The bytes of standard input, in memory the caller frees; NULL when
-   there is no room. On Windows a text stream would turn CR LF into LF,
-   so the stream is made binary. */
+/* The bytes of standard input, in memory the caller frees; NULL when it
+   cannot be read or there is no room. On Windows a text stream would turn CR LF into
+   LF, so the stream is made binary. */
 static char* sd_stdin(size_t* n) {
     size_t cap = 4096;
     size_t len = 0;
@@ -2651,6 +2673,10 @@ static char* sd_stdin(size_t* n) {
             break;
         }
         len += got;
+    }
+    if (ferror(stdin)) {
+        free(buf);
+        return NULL;
     }
     *n = len;
     return buf;
@@ -3004,8 +3030,7 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
                     cf_arena* ar, cf_error* err) {
     size_t need = cf_schema_write(ds, title, CF_TRUE, NULL, 0, err);
     char*  buf;
-    FILE*  out = stdout;
-    int    rc  = 0;
+    int    rc;
 
     if (need == 0) {
         fprintf(stderr, "gen: %s\n", err->message);
@@ -3017,19 +3042,16 @@ static int sd_write(const cf_defset* ds, const char* title, const char* path,
         fprintf(stderr, "gen: %s\n", (buf == NULL) ? "cannot start" : err->message);
         return 2;
     }
-    if (path != NULL) {
-        out = fopen(path, "w");
-        if (out == NULL) {
-            fprintf(stderr, "gen: cannot write %s\n", path);
-            return 2;
+    if (path == NULL) {
+        rc = (fwrite(buf, 1, need, stdout) != need) ? 2 : 0;
+    } else {
+        FILE* stage = out_file_stage(1);
+
+        if (stage != NULL && fwrite(buf, 1, need, stage) != need) {
+            (void)fclose(stage);
+            stage = NULL;
         }
-    }
-    if (fwrite(buf, 1, need, out) != need) {
-        rc = 2;
-    }
-    if (path != NULL && (fclose(out) != 0 || rc != 0)) {
-        (void)remove(path);
-        rc = 2;
+        rc = (stage == NULL || out_file_commit(stage, path, err) != 0) ? 2 : 0;
     }
     if (rc != 0) {
         fprintf(stderr, "gen: cannot write %s\n",

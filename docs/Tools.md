@@ -30,7 +30,11 @@ refused the command line, when there is no such program (`'x' is not a
 configforge command`), when it could not be started (`cannot run`), or
 on out of memory. 127 and 126, which shells use for these, are not used:
 Doctor and the other tools answer 2 to unusable input, so a CI step that
-runs `configforge doctor lint` has one meaning for "it did not run".
+runs `configforge doctor lint` has one meaning for "it did not run". For
+the same reason a program whose standard output did not take what it printed
+(a full disk) says `cannot write to standard output` or names what it was
+writing, and exits 2 whatever it found, and standard input that cannot be
+read is unusable input, not an empty document.
 
 **Where the programs are.** In a build tree every tool is in
 `tools/bin/` (below `Debug/` or `Release/` for a multi-config generator);
@@ -75,7 +79,10 @@ a format explicitly, place its option before the paths. Use `--`
 before paths beginning with a dash. Both paths name files, even `-`.
 
 Keys can include dots, quotes and the empty string. Where a reader
-accepts duplicate keys, the last value wins. Comparison preserves the
+accepts duplicate keys, a name met again is the same member, as for
+[`convert`](#converting-between-formats): a table reopened is one table,
+and anything else is replaced by the later one, with all that was under
+it. Comparison preserves the
 reader's scalar types, so the JSON string `"1"` differs from the number
 `1`. Empty mappings are supported, and an empty nested table equals a
 missing one. A scalar is named by its whole path, so `{"a.b":1}` and
@@ -143,7 +150,10 @@ status is unchanged.
 
 Exit 0 means equal (empty output), 1 means changes, and 2 means a usage,
 input or output error. An input error identifies only the side that
-failed and leaves stdout empty. Use `configforge diff --help` for usage.
+failed and leaves stdout empty. One input's comparison is allowed 1 MiB of
+memory and 64 bytes for each byte of it (D-82's bound); an input that needs
+more, which takes a binary format's one-byte containers, is refused saying
+so. Use `configforge diff --help` for usage.
 
 ### Many files
 
@@ -424,6 +434,14 @@ the later one. Comments are lost. Exit 0 converted; 1 `--strict` and a
 finding, or a format that cannot be told; 2 unusable input; 3 an encoder
 refused what the check let through (a bug).
 
+The file `--out` names is written whole or not at all (D-127): a run that
+fails leaves what was there, so a file may be formatted onto itself. A
+symbolic link stays a link and the file it names is replaced (on Windows it
+is written in place). What is not a regular file (a device, a FIFO,
+`/dev/stdout`) is written through, and nothing is removed. This holds for
+`--out` of `convert`, `format`, `recode`, `configforge gen`, `gen schema`
+and `gen hover`.
+
 ### Converting a file to UTF-8
 
 `configforge codec recode app.ini --from windows-1254 --out app.utf8.ini`
@@ -434,7 +452,7 @@ to be lenient (D-108). `--from` takes the names `cf_encoding_by_name` knows
 (`windows-1254`, `cp1254`, `latin5`...); without `--out` the result is
 standard output, binary on Windows too. A file that starts with a UTF-16
 byte-order mark needs no `--from`: the mark decides and is dropped. `--out`
-may not be the input, and a byte with no character in the encoding is
+may not be the input, by any name of it, and a byte with no character in the encoding is
 refused with its line and column and nothing is written.
 `recode <file> --check` says `'<file>' is UTF-8` (exit 0), or exit 1 with the
 refusal a reader would give, hint included, or `is UTF-16LE (by its
@@ -463,7 +481,8 @@ configforge gen --version
 ```
 
 Exit codes: 0 done, and for `check` every file holds to the contract; 1 a
-file does not; 2 unusable input. `doctor check` and `doctor gen` of earlier
+file does not; 2 unusable input, which is also a file that cannot be read
+and more than the sixteen files the builder takes. `doctor check` and `doctor gen` of earlier
 releases are these two commands; Doctor stopped answering them in 1.8.0
 (Doctor.md, section 7).
 
@@ -471,8 +490,8 @@ releases are these two commands; Doctor stopped answering them in 1.8.0
 reads the files as the program would - in that order, each overriding the
 ones before - against the contract, unknown keys refused outside a prefix
 the schema opens. It prints `ok` and exits 0, or prints the first refusal,
-with the key and the reason, and exits 1; a schema it cannot read is
-unusable input, exit 2. A required key is required of the files: check the
+with the key and the reason, and exits 1; a schema or a file it cannot read
+is unusable input, exit 2. A required key is required of the files: check the
 files that together make a complete configuration. In CI or a pre-commit
 hook it catches a misspelt key or a port out of range before a deploy does:
 
@@ -608,7 +627,9 @@ nothing reads those when the contract is the schema, but a `SENSITIVE` field
 stays out of the dataclass's `repr`. The program reads with `cf.read(cfg,
 Settings)` and does not also call `cf.define`: the keys are defined already.
 The identifier rule is Python's, with its reserved words, the module's own
-names and `bool`, `float`, `int` and `str`; the file is UTF-8.
+names and `bool`, `float`, `int` and `str`; a name that begins and ends with
+`__` is Python's own, so its field is `k__init__` for the key `__init__`. The
+file is UTF-8.
 
 ```python
 import app_contract                      # configforge gen --schema app.schema.json

@@ -37,6 +37,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `CF_LIST_APPEND` lists of two sources that share a rank are appended, in the order the sources were added; only one of them was kept, the rest dropped as truncated (#330)
 - An environment variable whose name is 256 bytes or longer sets its key; it was skipped without a word, though the key itself was valid (#331)
 - `cf_live_reload` and `cf_live_poll` compare the values themselves, where two configurations whose digest text ran together were reported unchanged; unknown keys are compared with the secret definitions only, not every definition; and a `cf_write` of thousands of deletes to an overrides file takes time in proportion to the batch, not to its square (#333)
+- `--out` of `codec convert`, `format`, `recode`, `gen`, `gen schema` and `gen hover` replaces the file whole or not at all and removes nothing, so a failed run keeps the old file and `gen` may write over its schema; `recode` refuses its input by any name (#324).
+- Every tool exits 2 when standard output did not take what it printed, and when standard input cannot be read, which was an empty input; `gen check` exits 2, not 1, for a file it cannot read and for a seventeenth file (#325).
+- Python: `define` without `type=` takes the type from the default, so `"007"` stays a text; an integer too wide for C raises `OverflowError` instead of wrapping; a `gen --lang python` field for a `__name__` key is `k__name__` (#326).
+- `diff`: a key written again replaces all that was under it, as `convert` reads it, so `{"a":{"x":1},"a":2}` holds no `a.x`; a document with many keys in a deep table is no longer refused for memory, and a refusal for memory says so (#327).
 
 ## 2.1.0 — 2026-12-15
 

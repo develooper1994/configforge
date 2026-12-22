@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import operator
 import os
 import sys
 from ctypes import (
@@ -161,6 +162,28 @@ def _load() -> ctypes.CDLL:
 lib = _load()
 
 
+def _bounds(t) -> tuple[int, int]:
+    bits = 8 * ctypes.sizeof(t)
+    signed = t(-1).value < 0
+    return (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
+
+
+_INTEGERS = {t: _bounds(t) for t in (c_int, c_uint, c_long, c_int64, c_uint64, c_size_t)}
+
+
+def fit(value, ctype):
+    """``value`` for a C integer of ``ctype``. ctypes cuts one that is too
+    wide without a word, so it is refused here."""
+    if hasattr(value, "__index__"):
+        low, high = _INTEGERS[ctype]
+        if not low <= operator.index(value) <= high:
+            raise OverflowError(
+                f"an integer does not fit a {'signed' if low else 'unsigned'} "
+                f"{8 * ctypes.sizeof(ctype)}-bit C value"
+            )
+    return value
+
+
 def _declare(name: str, restype, *argtypes, optional: bool = False) -> None:
     fn = getattr(lib, name, None)
     if fn is None:
@@ -169,6 +192,14 @@ def _declare(name: str, restype, *argtypes, optional: bool = False) -> None:
         raise ImportError(f"configforge: the library has no {name}")
     fn.restype = restype
     fn.argtypes = list(argtypes)
+    integers = [(i, t) for i, t in enumerate(argtypes) if t in _INTEGERS]
+    if integers:
+        def call(*args):
+            for i, t in integers:
+                fit(args[i], t)
+            return fn(*args)
+
+        setattr(lib, name, call)
 
 
 B, C, L = c_void_p, c_void_p, c_void_p  # builder, config, live: opaque

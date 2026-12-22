@@ -94,4 +94,47 @@ if(NOT rc EQUAL 2 OR NOT err MATCHES "stdin:1")
   message(FATAL_ERROR "unrecognised input should be refused with its line")
 endif()
 
+# sh(<name> <script>): the script among the reports, Doctor as $1; exit 0.
+function(sh name script)
+  execute_process(
+    COMMAND sh -c "${script}" sh "${DOCTOR}"
+    WORKING_DIRECTORY "${work}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE out
+    ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "0")
+    message(FATAL_ERROR "${name}: exit ${rc}\n${out}\n${err}")
+  endif()
+endfunction()
+
+# Standard output that takes nothing is exit 2, whatever the command found.
+if(CMAKE_HOST_UNIX AND EXISTS "/dev/full")
+  foreach(
+    args
+    "dump git_blind.json"
+    "explain git_blind.json user.name"
+    "diff git_blind.json git_full.json"
+    "history git_blind.json git_full.json"
+    "blame user.name git_blind.json git_full.json"
+    "drift git_blind.json git_full.json"
+    "lint git_blind.json"
+    "lint git_blind.json --format sarif"
+    "--version"
+    "import-git < git_list.txt")
+    sh("${args} > /dev/full"
+       "\"$1\" ${args} > /dev/full 2> git_said; test $? = 2 && grep -q 'standard output' git_said"
+    )
+  endforeach()
+  file(REMOVE "${work}/git_said")
+endif()
+
+# Input that cannot be read is not an empty one.
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+  foreach(adapter git spring dotnet systemd)
+    sh("import-${adapter} < a directory"
+       "out=$(\"$1\" import-${adapter} < . 2>&1); test $? = 2 && echo \"$out\" | grep -q 'cannot read standard input'"
+    )
+  endforeach()
+endif()
+
 message("doctor git adapter: clean")
