@@ -2,7 +2,7 @@
  * out_file.c - the file a tool's --out names (out_file.h). C89.
  */
 #if !defined(_WIN32) && !defined(CF_PLATFORM_NONE)
-#define _POSIX_C_SOURCE 200112L
+#define _POSIX_C_SOURCE 200112L /* NOLINT(bugprone-reserved-identifier) */
 #define OUT_POSIX 1
 #endif
 
@@ -26,6 +26,18 @@
 /* The room cf_file_replace's temporary name needs beside the path. */
 #define OUT_TEMP_ROOM (sizeof "..cf-tmp-99")
 
+/* `path` into the `room` bytes at `to`, when a temporary name has room beside
+   it too. */
+static int out_fits(const char* path, char* to, size_t room) {
+    const size_t n = strlen(path);
+
+    if (n + OUT_TEMP_ROOM > room) {
+        return 0;
+    }
+    memcpy(to, path, n + 1u);
+    return 1;
+}
+
 #if defined(OUT_POSIX)
 
 /* The file `path` stands for, in `to`: 1 to replace it, 0 to write through
@@ -36,10 +48,9 @@ static int out_target(const char* path, char* to) {
     struct stat st;
     int         hop;
 
-    if (strlen(path) + OUT_TEMP_ROOM > CF_PATH_MAX) {
+    if (!out_fits(path, to, CF_PATH_MAX)) {
         return 0;
     }
-    strcpy(to, path);
     for (hop = 0; hop < 40; ++hop) {
         const char* slash;
         size_t      dir;
@@ -54,18 +65,17 @@ static int out_target(const char* path, char* to) {
         if (!S_ISLNK(st.st_mode)) {
             return S_ISREG(st.st_mode) ? 1 : 0;
         }
-        got = readlink(to, link, sizeof link);
-        if (got <= 0 || (size_t)got >= sizeof link) {
+        got = readlink(to, link, sizeof link - 1u);
+        if (got <= 0 || (size_t)got >= sizeof link - 1u) {
             return 0;
         }
         /* a relative target starts in the link's directory */
-        slash = strrchr(to, '/');
-        dir   = (link[0] == '/' || slash == NULL) ? 0u : (size_t)(slash - to) + 1u;
-        if (dir + (size_t)got + OUT_TEMP_ROOM > CF_PATH_MAX) {
+        slash     = strrchr(to, '/');
+        dir       = (link[0] == '/' || slash == NULL) ? 0u : (size_t)(slash - to) + 1u;
+        link[got] = '\0';
+        if (!out_fits(link, to + dir, CF_PATH_MAX - dir)) {
             return 0;
         }
-        memcpy(to + dir, link, (size_t)got);
-        to[dir + (size_t)got] = '\0';
     }
     return 0; /* a loop, which opening it reports */
 }
@@ -97,11 +107,9 @@ static int out_target(const char* path, char* to) {
     HANDLE h;
     DWORD  type = FILE_TYPE_DISK;
 
-    if (strlen(path) + OUT_TEMP_ROOM > CF_PATH_MAX ||
-        strncmp(path, "\\\\.\\", 4) == 0) {
+    if (!out_fits(path, to, CF_PATH_MAX) || strncmp(path, "\\\\.\\", 4) == 0) {
         return 0;
     }
-    strcpy(to, path);
     attributes = GetFileAttributesA(path);
     if (attributes != INVALID_FILE_ATTRIBUTES &&
         (attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) != 0) {
@@ -140,10 +148,9 @@ int out_file_same(const char* a, const char* b) {
 #else /* no operating system: no links, and no files to compare */
 
 static int out_target(const char* path, char* to) {
-    if (strlen(path) + OUT_TEMP_ROOM > CF_PATH_MAX) {
+    if (!out_fits(path, to, CF_PATH_MAX)) {
         return 0;
     }
-    strcpy(to, path);
     return 1;
 }
 
@@ -228,7 +235,7 @@ FILE* out_file_stage(int text) {
 
 int out_file_commit(FILE* stage, const char* path, cf_error* err) {
     char* data = NULL;
-    long  size = 0;
+    long  size = -1;
     int   rc   = -1;
 
     cf_error_clear(err);
@@ -236,8 +243,10 @@ int out_file_commit(FILE* stage, const char* path, cf_error* err) {
 #ifdef _WIN32
         (void)_setmode(_fileno(stage), _O_BINARY);
 #endif
-        if (fseek(stage, 0L, SEEK_END) == 0 && (size = ftell(stage)) >= 0 &&
-            fseek(stage, 0L, SEEK_SET) == 0) {
+        if (fseek(stage, 0L, SEEK_END) == 0) {
+            size = ftell(stage);
+        }
+        if (size >= 0 && fseek(stage, 0L, SEEK_SET) == 0) {
             data = (char*)malloc((size_t)size + 1u);
         }
     }
