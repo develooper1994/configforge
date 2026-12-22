@@ -106,9 +106,9 @@ cf_bool cf_text_to_i64(const char* s, size_t len, cf_i64* out, size_t* end) {
  * Fixed-capacity big integer.
  *
  * The digit generator reaches about 2^1075 for subnormal inputs, which
- * is 34 limbs. The parser reaches further, to a 10^613 denominator of
- * 2037 bits, and CF_PARSE_DIGITS is chosen so that it stops there; 64
- * limbs keeps each value at 260 bytes.
+ * is 34 limbs. The parser's widest is the fraction it compares a long
+ * text with, and its own numerator of 290 digits times 5^309, 1681 bits;
+ * 64 limbs keeps each value at 260 bytes.
  * ------------------------------------------------------------------ */
 
 #define CF_BIG_LIMBS 64
@@ -270,18 +270,12 @@ static void big_sub(cf_big* a, const cf_big* b) {
     big_trim(a);
 }
 
-/* a *= m */
-static void big_mul_u32(cf_big* a, cf_u32 m) {
-    cf_u64 carry = 0;
+/* a = a * m + add */
+static void big_muladd_u32(cf_big* a, cf_u32 m, cf_u32 add) {
+    cf_u64 carry = (cf_u64)add;
     int    i;
 
     big_clamp(a);
-    if (m == 1 || a->n == 0) {
-        if (m == 0) {
-            big_zero(a);
-        }
-        return;
-    }
     for (i = 0; i < a->n; ++i) {
         cf_u64 prod = (cf_u64)a->d[i] * (cf_u64)m + carry;
         a->d[i]     = (cf_u32)(prod & (cf_u64)0xFFFFFFFF);
@@ -293,6 +287,13 @@ static void big_mul_u32(cf_big* a, cf_u32 m) {
     }
     big_clamp(a);
     big_trim(a);
+}
+
+/* a *= m */
+static void big_mul_u32(cf_big* a, cf_u32 m) {
+    if (m != 1u) {
+        big_muladd_u32(a, m, 0u);
+    }
 }
 
 /* a <<= bits */
@@ -339,24 +340,34 @@ static void big_shl(cf_big* a, int bits) {
     big_trim(a);
 }
 
+/* a *= m, a number of 64 bits */
+static void big_mul_u64(cf_big* a, cf_u64 m) {
+    cf_big high;
+
+    big_copy(&high, a);
+    big_mul_u32(&high, (cf_u32)(m >> 32));
+    big_shl(&high, 32);
+    big_mul_u32(a, (cf_u32)(m & (cf_u64)0xFFFFFFFF));
+    big_add(a, &high);
+}
+
 /* a *= 10 */
 static void big_mul10(cf_big* a) {
     big_mul_u32(a, 10);
 }
 
-/* a *= 10^k, nine digits a pass (P-7): 10^9 is the largest power of ten
-   in a limb, and the product is the one k passes of big_mul10 make, so
-   every result is the same. A subnormal's 10^340 was 340 passes over a
-   growing number, and is 38. */
-static void big_mul_pow10(cf_big* a, int k) {
+/* a *= 5^k, thirteen a pass: 5^13 is the largest power of five in a limb.
+   A power of ten is this and a shift, and the shift can wait: the two
+   sides of a fraction then have half the limbs. */
+static void big_mul_pow5(cf_big* a, int k) {
     cf_u32 p = 1;
 
-    while (k >= 9) {
-        big_mul_u32(a, (cf_u32)1000000000UL);
-        k -= 9;
+    while (k >= 13) {
+        big_mul_u32(a, (cf_u32)1220703125UL);
+        k -= 13;
     }
     while (k > 0) {
-        p *= 10u;
+        p *= 5u;
         --k;
     }
     if (p > 1u) {
@@ -369,18 +380,82 @@ static void big_mul_pow2(cf_big* a, int k) {
     big_shl(a, k);
 }
 
-/* q = floor(a / b), a = a mod b, with 0 <= q <= 9. Requires a < 10*b. */
-static int big_div_digit(cf_big* a, const cf_big* b) {
-    int q = 0;
-    while (big_cmp(a, b) >= 0) {
-        big_sub(a, b);
-        ++q;
-        if (q > 10) {
-            break; /* precondition violated; cannot happen */
+/* a -= q * b, requires a >= q * b */
+static void big_sub_mul(cf_big* a, const cf_big* b, cf_u32 q) {
+    cf_u64 carry  = 0;
+    cf_u32 borrow = 0;
+    int    bn     = big_count(b);
+    int    i;
+
+    big_clamp(a);
+    for (i = 0; i < a->n; ++i) {
+        cf_u64 take = carry;
+        cf_u32 low, had, left;
+
+        if (i < bn) {
+            take += (cf_u64)b->d[i] * (cf_u64)q;
+        }
+        low     = (cf_u32)(take & (cf_u64)0xFFFFFFFF);
+        carry   = take >> 32;
+        had     = a->d[i];
+        left    = (had - low) - borrow;
+        borrow  = ((had < low) || ((had == low) && (borrow != 0u))) ? 1u : 0u;
+        a->d[i] = left;
+    }
+    big_trim(a);
+}
+
+/* q = floor(a / b), a = a mod b. Requires b > 0 and a < 2^31 * b.
+   The quotient of the top limbs, b's rounded up, is never too large. It is
+   at most two short when b's top limb is full, and the rest is taken off
+   one b at a time whatever that limb is. */
+static cf_u32 big_div_small(cf_big* a, const cf_big* b) {
+    int    bn = big_count(b);
+    int    an = big_count(a);
+    cf_u32 q  = 0;
+
+    if (bn > 0 && an >= bn) {
+        cf_u64 top = (cf_u64)a->d[bn - 1];
+
+        if (an > bn) {
+            top |= (cf_u64)a->d[bn] << 32;
+        }
+        q = (cf_u32)(top / ((cf_u64)b->d[bn - 1] + (cf_u64)1));
+        if (q != 0u) {
+            big_sub_mul(a, b, q);
+        }
+        while (big_cmp(a, b) >= 0) {
+            big_sub(a, b);
+            ++q;
         }
     }
     return q;
 }
+
+/* How far b's top limb is from full. */
+static int big_slack(const cf_big* b) {
+    int bits = big_bitlen(b) % 32;
+    return (bits == 0) ? 0 : (32 - bits);
+}
+
+/* A store rounds an extended result to double, but cannot undo rounding
+   already done in a wider register. Use the exact integer path when the
+   evaluation format is wider than double or the compiler does not tell us.
+   GCC exposes its evaluation method even in C89 mode. */
+#if defined(FLT_EVAL_METHOD)
+#define CF_F64_EVAL_METHOD FLT_EVAL_METHOD
+#elif defined(__FLT_EVAL_METHOD__)
+#define CF_F64_EVAL_METHOD __FLT_EVAL_METHOD__
+#else
+#define CF_F64_EVAL_METHOD (-1)
+#endif
+#define CF_F64_EVAL_ONCE ((CF_F64_EVAL_METHOD == 0) || (CF_F64_EVAL_METHOD == 1))
+
+#if CF_F64_EVAL_ONCE
+static const double cf_pow10_exact[23] = {
+    1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
+#endif
 
 /* ------------------------------------------------------------------ *
  * Shortest round-trip digit generation.
@@ -396,14 +471,112 @@ typedef struct cf_digits {
     int  k;
 } cf_digits;
 
+#if CF_F64_EVAL_ONCE
+/* Most reals of a configuration are a few digits. The one text of at most
+   15 digits that can read back as v is v * 10^d rounded to a whole number,
+   and whether it does is one division, which is how it is read. Any
+   shorter text is the same one with its zeros off. */
+static cf_bool gen_digits_short(double v, cf_digits* out) {
+    cf_u64 m;
+    double whole;
+    int    d = 15;
+    int    n = 0;
+    int    i;
+
+    if (v < 1e-7 || v >= 1e15) {
+        return CF_FALSE;
+    }
+    if (v >= 1.0) {
+        while (v >= cf_pow10_exact[15 - d]) {
+            --d;
+        }
+    } else {
+        while (d < 22 && (v * cf_pow10_exact[d - 14]) < 1.0) {
+            ++d;
+        }
+    }
+    whole = (v * cf_pow10_exact[d]) + 0.5;
+    if (whole >= 1e15) {
+        return CF_FALSE;
+    }
+    m     = (cf_u64)whole;
+    whole = (double)m / cf_pow10_exact[d];
+    if (m == (cf_u64)0 || whole < v || whole > v) {
+        return CF_FALSE;
+    }
+    while ((m % (cf_u64)10) == (cf_u64)0) {
+        m /= (cf_u64)10;
+        --d;
+    }
+    while (n < 16 && m != (cf_u64)0) {
+        out->d[n++] = (char)('0' + (int)(m % (cf_u64)10));
+        m /= (cf_u64)10;
+    }
+    for (i = 0; i < n / 2; ++i) {
+        char c            = out->d[i];
+        out->d[i]         = out->d[n - 1 - i];
+        out->d[n - 1 - i] = c;
+    }
+    out->n = n;
+    out->k = n - d;
+    return CF_TRUE;
+}
+#endif
+
+/* Eight digits at a time, for as long as the number does not end inside
+   them, and how many that made. Once the digits so far read back as v, so
+   do more of them: when neither edge is reached after eight, neither was
+   on the way. For a v whose two gaps are one; next and gap are the
+   caller's to spare, its stack being bounded. */
+static int gen_digits_eight(cf_big* R, cf_big* mp, const cf_big* S, int even, char* out,
+                            cf_big* next, cf_big* gap) {
+    int n = 0;
+
+    while (n < 16) {
+        cf_u32 d;
+        int    i;
+
+        big_copy(next, R);
+        big_mul_u32(next, (cf_u32)100000000UL);
+        d = big_div_small(next, S);
+        big_copy(gap, mp);
+        big_mul_u32(gap, (cf_u32)100000000UL);
+        if (big_cmp(next, gap) < even) {
+            break;
+        }
+        big_add(next, gap);
+        if (big_cmp(next, S) > -even) {
+            break;
+        }
+        big_sub(next, gap);
+        big_copy(R, next);
+        big_copy(mp, gap);
+        for (i = 7; i >= 0; --i) {
+            out[n + i] = (char)('0' + (int)(d % 10u));
+            d /= 10u;
+        }
+        n += 8;
+    }
+    return n;
+}
+
+/* v = R / S, and half the gaps to v's neighbours are mp / S above and
+   mm / S below. */
 static void cf_gen_digits(double v, cf_digits* out) {
-    cf_big R, S, mp, mm, t;
-    cf_u64 f;
-    int    e, is_boundary, k, n, low, high, d, even;
-    int    e2;
+    cf_big        R, S, mp, mm, t;
+    const cf_big* below; /* mm, or mp when the two gaps are one */
+    cf_u64        f;
+    int           e, is_boundary, k, n, low, high, d, even;
+    int           e2, up, down, r5;
 
     out->n = 0;
     out->k = 0;
+
+#if CF_F64_EVAL_ONCE
+    if (gen_digits_short(v, out)) {
+        return;
+    }
+#endif
 
     if (v < DBL_MIN) {
         /* Subnormal: v = f * 2^-1074 exactly, and neighbours are
@@ -412,6 +585,7 @@ static void cf_gen_digits(double v, cf_digits* out) {
         f             = (cf_u64)scaled;
         e             = -1074;
         is_boundary   = 0;
+        (void)frexp(v, &e2);
     } else {
         double scaled;
         double m;
@@ -428,26 +602,32 @@ static void cf_gen_digits(double v, cf_digits* out) {
        as v when v's last bit is even: such an edge is inside. */
     even = (f & (cf_u64)1) == 0;
 
-    if (e >= 0) {
-        big_set_u64(&R, f);
-        big_mul_pow2(&R, e + (is_boundary ? 2 : 1));
-        big_set_u64(&S, is_boundary ? (cf_u64)4 : (cf_u64)2);
-        big_set_u64(&mp, (cf_u64)1);
-        big_mul_pow2(&mp, e + (is_boundary ? 1 : 0));
-        big_set_u64(&mm, (cf_u64)1);
-        big_mul_pow2(&mm, e);
-    } else {
-        big_set_u64(&R, f);
-        big_mul_pow2(&R, is_boundary ? 2 : 1);
-        big_set_u64(&S, (cf_u64)1);
-        big_mul_pow2(&S, (-e) + (is_boundary ? 2 : 1));
-        big_set_u64(&mp, is_boundary ? (cf_u64)2 : (cf_u64)1);
-        big_set_u64(&mm, (cf_u64)1);
+    /* The power of ten is guessed from the binary one (log10 of 2 is
+       0.30103) and put right below. Ten is five and two, and the twos of
+       the two sides cancel: up is what the numerators keep, down what S
+       does. */
+    k    = ((e2 - 1) * 30103) / 100000;
+    r5   = (k < 0) ? -k : 0;
+    up   = e - k;
+    down = 0;
+    if (up < 0) {
+        down = -up;
+        up   = 0;
     }
+    big_set_u64(&mm, (cf_u64)1);
+    big_mul_pow5(&mm, r5);
+    big_copy(&R, &mm);
+    big_mul_u64(&R, f);
+    big_mul_pow2(&R, up + (is_boundary ? 2 : 1));
+    big_mul_pow2(&mm, up);
+    big_copy(&mp, &mm);
+    big_mul_pow2(&mp, is_boundary ? 1 : 0);
+    big_set_u64(&S, (cf_u64)1);
+    big_mul_pow5(&S, (k > 0) ? k : 0);
+    big_mul_pow2(&S, down + (is_boundary ? 2 : 1));
 
     /* Scale so that 1/10 < (R + mp) / S <= 1, or 1/10 <= and < 1 when that
        edge is inside. */
-    k = 0;
     for (;;) {
         big_copy(&t, &R);
         big_add(&t, &mp);
@@ -456,8 +636,6 @@ static void cf_gen_digits(double v, cf_digits* out) {
             ++k;
             continue;
         }
-        big_copy(&t, &R);
-        big_add(&t, &mp);
         big_mul10(&t);
         if (big_cmp(&t, &S) <= -even) {
             big_mul10(&R);
@@ -468,16 +646,24 @@ static void cf_gen_digits(double v, cf_digits* out) {
         }
         break;
     }
+    e = big_slack(&S);
+    big_mul_pow2(&S, e);
+    big_mul_pow2(&R, e);
+    big_mul_pow2(&mp, e);
+    big_mul_pow2(&mm, e);
+    below = is_boundary ? &mm : &mp;
 
-    n = 0;
+    n = is_boundary ? 0 : gen_digits_eight(&R, &mp, &S, even, out->d, &mm, &t);
     for (;;) {
         big_mul10(&R);
         big_mul10(&mp);
-        big_mul10(&mm);
+        if (is_boundary) {
+            big_mul10(&mm);
+        }
 
-        d = big_div_digit(&R, &S);
+        d = (int)big_div_small(&R, &S);
 
-        low = (big_cmp(&R, &mm) < even);
+        low = (big_cmp(&R, below) < even);
         big_copy(&t, &R);
         big_add(&t, &mp);
         high = (big_cmp(&t, &S) > -even);
@@ -661,32 +847,12 @@ size_t cf_f64_to_text(double v, char* buf, size_t cap) {
  * rounded (Clinger). Slow path: exact big-integer long division.
  * ------------------------------------------------------------------ */
 
-/* A store rounds an extended result to double, but cannot undo rounding
-   already done in a wider register. Use the exact integer path when the
-   evaluation format is wider than double or the compiler does not tell us.
-   GCC exposes its evaluation method even in C89 mode. */
-#if defined(FLT_EVAL_METHOD)
-#define CF_F64_EVAL_METHOD FLT_EVAL_METHOD
-#elif defined(__FLT_EVAL_METHOD__)
-#define CF_F64_EVAL_METHOD __FLT_EVAL_METHOD__
-#else
-#define CF_F64_EVAL_METHOD (-1)
-#endif
-#define CF_F64_EVAL_ONCE ((CF_F64_EVAL_METHOD == 0) || (CF_F64_EVAL_METHOD == 1))
-
-#if CF_F64_EVAL_ONCE
-static const double cf_pow10_exact[23] = {
-    1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
-    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
-#endif
-
 /* At most this many significant digits go into the big integer; the rest
    only move the exponent and, when any is not zero, set a sticky flag.
    The bound is the big integer's width, not the 767 digits a double's
-   halfway points can need: a value cf_text_to_f64 lets through is at
-   least 10^-324, so its denominator is at most 10^(digits + 323), and
-   that has to fit in 2048 bits with one to spare for the long
-   division's shift: 10^613 is 2037 bits. The digits left out matter only
+   halfway points can need: a value cf_text_to_f64 lets through is under
+   10^309, so its numerator is at most 10^290 * 5^309, 1681 bits, and its
+   denominator 5^613, 1424. The digits left out matter only
    when the ones kept end just below a halfway point, and then the text is
    compared with that point digit by digit (cf_text_reaches). */
 #define CF_PARSE_DIGITS 290
@@ -701,20 +867,11 @@ static int cf_text_reaches(const char* s, size_t len, int mag, cf_u64 q, int e) 
     size_t i;
     int    begun = 0;
 
-    big_set_u64(&R, q);
-    big_mul_u32(&R, 2);
+    big_set_u64(&R, (q << 1) | (cf_u64)1);
     big_set_u64(&S, (cf_u64)1);
-    big_add(&R, &S);
-    if (e >= 0) {
-        big_mul_pow2(&R, e);
-    } else {
-        big_mul_pow2(&S, -e);
-    }
-    if (mag >= 0) {
-        big_mul_pow10(&S, mag);
-    } else {
-        big_mul_pow10(&R, -mag);
-    }
+    big_mul_pow5((mag >= 0) ? &S : &R, (mag >= 0) ? mag : -mag);
+    e -= mag; /* the twos of 10^mag */
+    big_mul_pow2((e >= 0) ? &R : &S, (e >= 0) ? e : -e);
     if (big_cmp(&R, &S) >= 0) {
         return -1; /* 10^mag or more, which the text is below */
     }
@@ -732,7 +889,7 @@ static int cf_text_reaches(const char* s, size_t len, int mag, cf_u64 q, int e) 
         want  = 0;
         if (!big_is_zero(&R)) {
             big_mul10(&R);
-            want = big_div_digit(&R, &S);
+            want = (int)big_div_small(&R, &S);
         }
         if (have != want) {
             return (have < want) ? -1 : 1;
@@ -749,46 +906,45 @@ typedef struct cf_long_text {
     int         mag;
 } cf_long_text;
 
+/* How many bits of the quotient one step of the division makes. */
+#define CF_QUOTIENT_BITS 26
+
 static double cf_slow_path(const cf_big* digits, int exp10, int neg,
                            const cf_long_text* lost) {
     cf_big N, D;
     cf_u64 q = 0;
-    int    i, bn, bd, shiftN, shiftD, exponent, bits, guard;
+    int    bn, bd, width, exponent, bits, left, guard;
     double r;
 
     big_copy(&N, digits);
     big_set_u64(&D, (cf_u64)1);
 
     if (exp10 > 0) {
-        big_mul_pow10(&N, exp10);
+        big_mul_pow5(&N, exp10);
     } else if (exp10 < 0) {
-        big_mul_pow10(&D, -exp10);
+        big_mul_pow5(&D, -exp10);
     }
 
     if (big_is_zero(&N)) {
         return neg ? -0.0 : 0.0;
     }
 
-    /* Align so that 1 <= N/D < 2. */
-    bn     = big_bitlen(&N);
-    bd     = big_bitlen(&D);
-    shiftN = 0;
-    shiftD = 0;
-    if (bn > bd) {
-        shiftD = bn - bd;
-    } else {
-        shiftN = bd - bn;
-    }
-    big_shl(&N, shiftN);
-    big_shl(&D, shiftD);
+    /* Align so that 1 <= N/D < 2, with D's top limb full, which
+       big_div_small is quick with. The twos of 10^exp10 are only an
+       exponent. */
+    bn    = big_bitlen(&N);
+    bd    = big_bitlen(&D);
+    width = ((((bn > bd) ? bn : bd) + 31) / 32) * 32;
+    big_shl(&N, width - bn);
+    big_shl(&D, width - bd);
+    exponent = exp10 + bn - bd;
     if (big_cmp(&N, &D) < 0) {
         big_shl(&N, 1);
-        shiftN += 1;
+        --exponent;
     }
 
     /* Round once at the destination precision. Subnormals have a fixed
        unit of 2^-1074; rounding to 53 bits first can manufacture a tie. */
-    exponent = shiftD - shiftN;
     if (exponent < -1075) {
         /* Under half the smallest subnormal; the digits left out may still
            reach it. */
@@ -796,12 +952,20 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg,
         big_zero(&N);
     }
     bits = exponent < -1022 ? exponent + 1075 : 53;
-    for (i = 0; i < bits; ++i) {
-        q <<= 1;
-        if (big_cmp(&N, &D) >= 0) {
-            big_sub(&N, &D);
-            q |= (cf_u64)1;
-        }
+    /* The first bit is the one, and the rest come up to 26 at a time. */
+    left = bits;
+    if (left > 0) {
+        q = (cf_u64)big_div_small(&N, &D);
+        --left;
+    }
+    while (left > 0) {
+        int step = (left < CF_QUOTIENT_BITS) ? left : CF_QUOTIENT_BITS;
+
+        big_shl(&N, step);
+        q = (q << step) | (cf_u64)big_div_small(&N, &D);
+        left -= step;
+    }
+    if (bits > 0) {
         big_shl(&N, 1);
     }
     /* N/D is twice the remaining fraction: over one rounds up, and at
@@ -819,6 +983,36 @@ static double cf_slow_path(const cf_big* digits, int exp10, int neg,
 
     r = ldexp((double)q, exponent - bits + 1);
     return neg ? -r : r;
+}
+
+/* The first CF_PARSE_DIGITS significant digits of a number's text, nine at
+   a time; its sign is gone. */
+static void big_read(cf_big* b, const char* s, size_t len) {
+    cf_u32 part  = 0;
+    cf_u32 scale = 1;
+    int    n     = 0;
+    size_t i;
+
+    big_zero(b);
+    for (i = 0; i < len && n < CF_PARSE_DIGITS; ++i) {
+        if (s[i] == '.' || (s[i] == '0' && n == 0)) {
+            continue;
+        }
+        if (!cf_is_digit((unsigned char)s[i])) {
+            break;
+        }
+        part = (part * 10u) + (cf_u32)(s[i] - '0');
+        scale *= 10u;
+        ++n;
+        if (scale == (cf_u32)1000000000UL) {
+            big_muladd_u32(b, scale, part);
+            part  = 0;
+            scale = 1;
+        }
+    }
+    if (scale > 1u) {
+        big_muladd_u32(b, scale, part);
+    }
 }
 
 /* Where the digit count and the power of ten stop counting. Each moves
@@ -839,10 +1033,9 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
 
 cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end,
                              unsigned* flags) {
-    cf_big digits;
     cf_u64 fast = 0;
     size_t i = 0, signs = 0;
-    int    neg = 0, any = 0, fast_ok = 1, ndig = 0, dropped = 0;
+    int    neg = 0, any = 0, ndig = 0, dropped = 0;
     int    exp10   = 0;
     int    mag     = 0;
     long   exppart = 0;
@@ -853,8 +1046,6 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
     if (s == NULL || out == NULL || len == 0) {
         return CF_FALSE;
     }
-    big_set_u64(&digits, (cf_u64)0);
-
     if (s[0] == '+' || s[0] == '-') {
         neg   = (s[0] == '-');
         signs = 1;
@@ -870,18 +1061,9 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
                 ++exp10;
             }
             dropped |= (dv != 0);
-        } else {
-            big_mul_u32(&digits, 10);
-            if (dv != 0) {
-                cf_big dd;
-                big_set_u64(&dd, (cf_u64)dv);
-                big_add(&digits, &dd);
-            }
         }
         if (ndig < 19) {
             fast = fast * (cf_u64)10 + (cf_u64)dv;
-        } else {
-            fast_ok = 0;
         }
         if ((ndig > 0 || dv != 0) && ndig < NUMERIC_NDIG_CLAMP) {
             ++ndig;
@@ -893,23 +1075,15 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
         ++i;
         while (i < len && cf_is_digit((unsigned char)s[i])) {
             cf_u32 dv = (cf_u32)(s[i] - '0');
-            cf_big dd;
-            any = 1;
+            any       = 1;
             if (ndig >= CF_PARSE_DIGITS) {
                 /* Past the digits kept: below them, so only sticky. */
                 dropped |= (dv != 0);
                 ++i;
                 continue;
             }
-            big_mul_u32(&digits, 10);
-            if (dv != 0) {
-                big_set_u64(&dd, (cf_u64)dv);
-                big_add(&digits, &dd);
-            }
             if (ndig < 19) {
                 fast = fast * (cf_u64)10 + (cf_u64)dv;
-            } else {
-                fast_ok = 0;
             }
             if (ndig > 0 || dv != 0) {
                 ++ndig;
@@ -953,7 +1127,7 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
         return CF_FALSE;
     }
 
-    if (fast_ok && ndig <= 19 && fast <= ((cf_u64)1 << 53)) {
+    if (ndig <= 19 && fast <= ((cf_u64)1 << 53)) {
         if (exp10 == 0) {
             *out = neg ? -(double)fast : (double)fast;
             return CF_TRUE;
@@ -972,7 +1146,7 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
 #endif
     }
 
-    if (big_is_zero(&digits)) {
+    if (ndig == 0) {
         /* Zero is zero at any scale, and 10^exp10 need not be built. */
         *out = neg ? -0.0 : 0.0;
         return CF_TRUE;
@@ -1000,12 +1174,18 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
        into the key space, where nothing could write it back. */
     {
         cf_long_text whole;
+        cf_big       digits;
         double       r;
 
         whole.s   = s + signs;
         whole.len = len - signs;
         whole.mag = mag;
-        r         = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
+        if (ndig <= 19) {
+            big_set_u64(&digits, fast);
+        } else {
+            big_read(&digits, whole.s, whole.len);
+        }
+        r = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {
             if (flags != NULL) {
                 *flags = CF_F64_OVERFLOW;
