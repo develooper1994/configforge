@@ -119,7 +119,7 @@ static void test_integers(void) {
     }
     check(cf_get_int(c, "a", 0) == 255, "uint 8");
     check(cf_get_int(c, "b", 0) == 65535, "uint 16");
-    check(cf_get_int(c, "c", 0) == 4294967295, "uint 32");
+    check(cf_get_int(c, "c", 0) == (cf_i64)4294967295u, "uint 32");
     check(cf_get_int(c, "d", 0) == CF_I64_MAX, "uint 64 at the signed maximum");
     check(cf_get_int(c, "e", 0) == -128, "int 8");
     check(cf_get_int(c, "f", 0) == -32768, "int 16");

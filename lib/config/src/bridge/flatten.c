@@ -781,6 +781,31 @@ cf_bool cfi_flatten_read(cf_keyspace* ks, const cf_codec* codec, const cf_blob* 
 #endif
 }
 
+/* The reader for one document. A file to be written back is read by the
+   binary formats' own strict readers, which refuse what their writers
+   cannot keep. */
+static cf_bool flatten_decode_as(cf_flatten* f, const cf_codec* codec,
+                                 const cf_blob* blob, const cf_doc_sink* sink,
+                                 cf_bool writeback, cf_error* err) {
+#if CF_WITH_EMIT
+    if (writeback && (codec != NULL)) {
+#if CF_WITH_CBOR
+        if (codec == cf_codec_by_name("cbor")) {
+            return cfi_cbor_decode_writeback(blob, sink, err);
+        }
+#endif
+#if CF_WITH_MSGPACK
+        if (codec == cf_codec_by_name("msgpack")) {
+            return cfi_msgpack_decode_writeback(blob, sink, err);
+        }
+#endif
+    }
+#else
+    (void)writeback;
+#endif
+    return cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
+}
+
 static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
                                  const cf_blob* blob, const cf_doc_sink* sink,
                                  const char* path, cf_bool writeback, cf_error* err) {
@@ -789,16 +814,7 @@ static cf_bool flatten_decode_to(cf_flatten* f, const cf_codec* codec,
     if (f->budget == 0) {
         cf_flatten_budget(f, cf_decode_budget(blob->n));
     }
-#if CF_WITH_CBOR && CF_WITH_EMIT
-    if (writeback && codec != NULL && codec == cf_codec_by_name("cbor")) {
-        ok = cfi_cbor_decode_writeback(blob, sink, err);
-    } else
-#else
-    (void)writeback;
-#endif
-    {
-        ok = cfi_flatten_read(f->ks, codec, blob, sink, err, NULL);
-    }
+    ok = flatten_decode_as(f, codec, blob, sink, writeback, err);
     if (f->over_key || f->over_text) {
         cf_error_set(err, CF_E_SOURCE, NULL, path,
                      "'%s': a %s is longer than the sizing cap", path,

@@ -204,6 +204,13 @@ cf_bool cfi_cbor_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
                                   cf_error* err);
 #endif
 
+#if CF_WITH_MSGPACK && CF_WITH_EMIT
+/* Decode an existing override file, refusing a number that is not finite,
+   which the reader gives as text and the writer would keep as text. */
+cf_bool cfi_msgpack_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                     cf_error* err);
+#endif
+
 /* What a reader may build a key of: the sink's key_limit when it reaches
    that member and lends workspace, otherwise CF_KEY_MAX - 1. */
 CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);

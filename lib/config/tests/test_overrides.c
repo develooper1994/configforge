@@ -873,6 +873,67 @@ static void test_writeback_toml_native(void) {
 }
 #endif
 
+#if CF_WITH_MSGPACK && CF_WITH_REAL
+static void test_writeback_msgpack_nonfinite(void) {
+    static const char path[] = "cf_ov_nonfinite.msgpack";
+    /* {"p": 1, "t": <value>}: float 32 +inf, float 64 -inf, a nan in an array. */
+    static const unsigned char pos[]     = {0x82, 0xa1, 'p',  1,    0xa1, 't',
+                                            0xca, 0x7f, 0x80, 0x00, 0x00};
+    static const unsigned char neg[]     = {0x82, 0xa1, 'p', 1, 0xa1, 't', 0xcb, 0xff,
+                                            0xf0, 0,    0,   0, 0,    0,   0};
+    static const unsigned char nan_in[]  = {0x82, 0xa1, 'p', 1, 0xa1, 't', 0x91, 0xcb,
+                                            0x7f, 0xf8, 0,   0, 0,    0,   0,    1};
+    static const unsigned char control[] = {0x83, 0xa1, 'p',  1,   0xa1, 't',
+                                            0xa3, 'i',  'n',  'f', 0xa1, 'v',
+                                            0xca, 0x3f, 0xc0, 0,   0};
+    static const struct {
+        const unsigned char* bytes;
+        size_t               n;
+    } cases[]         = {{pos, sizeof pos}, {neg, sizeof neg}, {nan_in, sizeof nan_in}};
+    cf_error      err = CF_ERROR_INIT;
+    cf_write_item edit;
+    cf_config*    c;
+    size_t        i;
+
+    set_int(&edit, "p", 2);
+    put_bytes(path, control, sizeof control);
+    c = build(path, CF_TRUE, &err);
+    check(c != NULL, "MessagePack with literal inf text and a finite number reads");
+    if (c != NULL) {
+        check(cf_write(c, "user", &edit, 1, "t", &err),
+              "literal inf text and finite floats permit a MessagePack save");
+        cf_config_free(c);
+        c = reread(path, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 2 &&
+                  strcmp(cf_get_text(c, "t", ""), "inf") == 0 &&
+                  cf_get_real(c, "v", 0) == 1.5,
+              "the MessagePack control reloads both expected types");
+        cf_config_free(c);
+    }
+    cf_error_clear(&err);
+
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        const char* after;
+        put_bytes(path, cases[i].bytes, cases[i].n);
+        c = build(path, CF_TRUE, &err);
+        check(c != NULL && cf_get_int(c, "p", 0) == 1,
+              "MessagePack non-finite floats read");
+        if (c != NULL) {
+            check(!cf_write(c, "user", &edit, 1, "t", &err) &&
+                      err.code == CF_E_CAPABILITY,
+                  "saving cannot turn a non-finite MessagePack number into text");
+            has(err.message, "non-finite MessagePack number", "the loss is named");
+            after = slurp(path);
+            check(memcmp(after, cases[i].bytes, cases[i].n) == 0,
+                  "refusal preserves the MessagePack bytes");
+            cf_config_free(c);
+        }
+        cf_error_clear(&err);
+    }
+    (void)remove(path);
+}
+#endif
+
 #if CF_WITH_CBOR
 #if CF_WITH_REAL
 static void test_writeback_cbor_nonfinite(void) {
@@ -1393,6 +1454,9 @@ int main(void) {
 #if CF_WITH_REAL
     test_writeback_cbor_nonfinite();
 #endif
+#endif
+#if CF_WITH_MSGPACK && CF_WITH_REAL
+    test_writeback_msgpack_nonfinite();
 #endif
     test_empty_tables();
 #if CF_WITH_TOML

@@ -45,6 +45,7 @@ typedef struct mp_scan {
     const cf_doc_sink*   out;
     cf_error*            err;
     int                  depth;
+    cf_bool              writeback;
     char                 where[CF_PATH_MAX + 32];
 } mp_scan;
 
@@ -226,6 +227,14 @@ static cf_bool mp_float(mp_scan* s, size_t start, unsigned b, const char* name,
     if (((bits >> 52) & 0x7FFu) == 0x7FFu) {
         const char* t = "nan";
 
+        if (s->writeback) {
+            cf_error_set(
+                s->err, CF_E_CAPABILITY, NULL, s->name,
+                "%s, byte %zu: cannot write back a non-finite MessagePack number",
+                s->name, start);
+            cf_error_place_at(s->err, CF_REASON_UNSUPPORTED, 0, 0, start);
+            return CF_FALSE;
+        }
         if ((bits & (((cf_u64)1 << 52) - 1u)) == 0) {
             t = ((bits >> 63) != 0) ? "-inf" : "inf";
         }
@@ -488,18 +497,20 @@ static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     return mp_ext(s, start, b); /* c7 to c9, d4 to d8: what is left */
 }
 
-static cf_bool mp_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+static cf_bool mp_decode_with(const cf_blob* in, const cf_doc_sink* out,
+                              cf_bool writeback, cf_error* err) {
     mp_scan  s;
     unsigned b;
     cf_u64   pairs;
 
-    s.base  = (const unsigned char*)in->p;
-    s.p     = s.base;
-    s.end   = s.base + ((in->p != NULL) ? in->n : 0);
-    s.name  = (in->name != NULL) ? in->name : "<msgpack>";
-    s.out   = out;
-    s.err   = err;
-    s.depth = 0;
+    s.base      = (const unsigned char*)in->p;
+    s.p         = s.base;
+    s.end       = s.base + ((in->p != NULL) ? in->n : 0);
+    s.name      = (in->name != NULL) ? in->name : "<msgpack>";
+    s.out       = out;
+    s.err       = err;
+    s.depth     = 0;
+    s.writeback = writeback;
 
     if (s.p == s.end) {
         cf_error_set(err, CF_E_SOURCE, NULL, s.name, "%s: the document is empty",
@@ -531,6 +542,17 @@ static cf_bool mp_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* er
     }
     return CF_TRUE;
 }
+
+static cf_bool mp_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+    return mp_decode_with(in, out, CF_FALSE, err);
+}
+
+#if CF_WITH_EMIT
+cf_bool cfi_msgpack_decode_writeback(const cf_blob* in, const cf_doc_sink* out,
+                                     cf_error* err) {
+    return mp_decode_with(in, out, CF_TRUE, err);
+}
+#endif
 
 #if CF_WITH_EMIT
 
