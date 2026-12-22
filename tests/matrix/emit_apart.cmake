@@ -34,6 +34,14 @@ function(emit_members emit out)
   if(NOT result EQUAL 0)
     message(FATAL_ERROR "emit_apart: could not build with CF_WITH_EMIT=${emit}")
   endif()
+  # Visual Studio's generator writes its own .lib, which ar does not list.
+  file(GLOB_RECURSE other "${dir}/configforge_serialize.lib")
+  if(other)
+    set(${out}
+        "not GNU"
+        PARENT_SCOPE)
+    return()
+  endif()
   execute_process(
     COMMAND "${ar_program}" t "${dir}/libconfigforge_serialize.a"
     RESULT_VARIABLE result
@@ -49,6 +57,11 @@ function(emit_members emit out)
 endfunction()
 
 emit_members(ON with)
+if("${with}" STREQUAL "not GNU")
+  message(STATUS "emit_apart: GNU ar is required; not checked")
+  file(REMOVE_RECURSE "${WORK}")
+  return()
+endif()
 set(want cbor_emit.c.o ini_emit.c.o json_emit.c.o msgpack_emit.c.o
          toml_emit.c.o yaml_emit.c.o)
 if(NOT "${with}" STREQUAL "${want}")

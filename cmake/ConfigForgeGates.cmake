@@ -300,6 +300,10 @@ function(configforge_add_gates tgt)
     if(CF_WITH_COMPRESS)
       list(APPEND trace_scopes compress)
     endif()
+    # gate.cwe, below.
+    if(UNIX)
+      list(APPEND trace_scopes unix)
+    endif()
     # tests/doctor searches CF_BASH during add_subdirectory(tests).
     if(CMAKE_HOST_UNIX AND CF_BASH)
       list(APPEND trace_scopes unix-bash)

@@ -245,7 +245,10 @@ int cf_value_cmp(const cf_value* a, const cf_value* b) {
             return (a->u.r < b->u.r) ? -1 : 1;
         }
         /* A NaN: the same as another, and after every number. */
-        return (a->u.r == a->u.r) ? -1 : ((b->u.r == b->u.r) ? 1 : 0);
+        if (a->u.r <= 0.0 || a->u.r > 0.0) {
+            return -1;
+        }
+        return (b->u.r <= 0.0 || b->u.r > 0.0) ? 1 : 0;
 #else
         return 0;
 #endif

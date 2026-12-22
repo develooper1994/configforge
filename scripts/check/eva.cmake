@@ -61,7 +61,7 @@ set(flags_arena_fixed)
 set(flags_port ${split_flags})
 set(flags_numeric)
 # the reader's loops (digit accumulation, limb shifts): D-154
-set(flags_numeric_float "-eva-slevel-function=cf_text_to_f64:200"
+set(flags_numeric_float "-eva-slevel-function=cf_text_to_f64_flags:200"
                         -eva-split-limit 200)
 set(flags_base ${split_flags})
 set(flags_alloc)
