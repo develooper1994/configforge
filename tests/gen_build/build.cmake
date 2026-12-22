@@ -187,6 +187,41 @@ run(image_stdout 2 ${site} --target image)
 has(image_stdout "${err}" "give --out")
 run(missing 2 --source none.toml=user-file --target json)
 run(no_source 2 --target json)
+# Two outputs that are one file, or an output that is an input, are refused
+# before anything is written; so is a path too long to be replaced whole.
+run(one_file 2 ${both} --target json --out "${WORK}/one" --manifest
+    "${WORK}/one")
+has(one_file "${err}" "would be written over")
+run(one_file 2 ${both} --target json --out "${WORK}/one" --manifest
+    "${WORK}/../gen_build_work/./one")
+if(EXISTS "${WORK}/one")
+  message(FATAL_ERROR "one_file: written though refused")
+endif()
+configure_file("${DIR}/site.toml" "${WORK}/in.toml" COPYONLY)
+run(over_input 2 --source "${WORK}/in.toml=user-file" --target json --out
+    "${WORK}/in.toml")
+same(over_input "${DIR}/site.toml" "${WORK}/in.toml")
+if(UNIX)
+  run(devices 0 ${both} --target json --out /dev/null --manifest /dev/null)
+  string(REPEAT "./" 300 dots)
+  file(WRITE "${WORK}/kept" "kept")
+  run(long 2 ${both} --target json --out "${WORK}/${dots}kept")
+  has(long "${err}" "too long")
+  file(READ "${WORK}/kept" kept)
+  if(NOT kept STREQUAL "kept")
+    message(FATAL_ERROR "long: the file was touched")
+  endif()
+endif()
+# A build that sets nothing is an empty document in the formats that have one.
+file(WRITE "${WORK}/nothing.toml" "# nothing\n")
+foreach(target json yaml toml ini)
+  run(nothing 0 --source "${WORK}/nothing.toml=user-file" --runtime cli --target
+      ${target} --out "${WORK}/nothing.out")
+  if(NOT EXISTS "${WORK}/nothing.out")
+    message(FATAL_ERROR "nothing: ${target} is not written")
+  endif()
+  file(REMOVE "${WORK}/nothing.out")
+endforeach()
 run(twice_target 2 ${site} --target json --target toml)
 execute_process(
   COMMAND "${GEN}" build --source site.toml=user-file --target json
@@ -386,6 +421,12 @@ endfunction()
 run_bad(rank "\"user-file\"" "\"user-fil\"" "rank.toml:11:8: source.1.rank")
 run_bad(key "kind = \"report\"" "kid = \"report\"" "key.toml:21:7: unknown key")
 run_bad(kind "kind = \"report\"" "kind = \"xxx\"" "target 1, 'the report'")
+run_bad(collide "out = \"report.json\"" "out = \"app.json\""
+        "would be written over")
+run_bad(collide_manifest "out = \"report.json\"" "out = \"./app.manifest.json\""
+        "would be written over")
+run_bad(itself "out = \"report.json\"" "out = \"itself.toml\""
+        "would be written over")
 run_bad(schema "schema = \"app.schema.json\"" "" "'schema' is required")
 run_bad(path "path = \"site.toml\"" "" "'source.1.path' is required")
 run_bad(twice "[\"env\"" "[\"envs\"" "runtime")

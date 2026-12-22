@@ -168,7 +168,9 @@ not `CF_MESSAGE_MAX`, which bounds an error's message.
 The TOML reader reports `malformed number: too many digits` when its
 decimal numeric text buffer fills. It budgets 39 characters with
 `CF_WITH_REAL` or 28 without it. Signs, decimal points and exponent markers
-count; digit separators do not. Binary, octal and hexadecimal integers
+count; digit separators do not. Under `CF_OVERFLOW_TEXT` a longer number is
+read too: an integer is its text, a real is that real or, past a double's
+range, its text; only a longer real with digit separators is refused. Binary, octal and hexadecimal integers
 do not use this buffer; their values must fit in signed 64 bits. Syntax errors
 and values outside the supported numeric range have separate diagnostics.
 

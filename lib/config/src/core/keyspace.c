@@ -1047,6 +1047,12 @@ cf_bool cfi_ks_finish_order(cf_keyspace* ks, size_t first, size_t end, cf_bool c
                 cf_cand_rec item = ks->cands[i];
                 ks->cands[i]     = ks->cands[dest];
                 ks->cands[dest]  = item;
+                /* A number's text is found by its candidate's place. */
+                if (ks->number_text != NULL) {
+                    const cf_number_lit lit = ks->number_text[i];
+                    ks->number_text[i]      = ks->number_text[dest];
+                    ks->number_text[dest]   = lit;
+                }
             }
         }
     }

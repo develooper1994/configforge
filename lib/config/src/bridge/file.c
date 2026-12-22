@@ -745,6 +745,15 @@ static cf_bool overrides_value(const cf_source* rd, const cf_codec* codec, cf_ar
 /* One attempt: the file read, the items applied, the document written if
    the file still holds what was read. 1 written, -1 the file changed, 0
    refused with `err` set. */
+/* What the configuration was read with, so that a document it took is one
+   the write reads too. */
+static void overrides_policy(cf_keyspace* ks, const cf_keyspace* from) {
+    cfi_ks_limits(ks, from->key_limit, from->text_limit);
+    ks->document_depth  = from->document_depth;
+    ks->document_budget = from->document_budget;
+    ks->numbers         = from->numbers;
+}
+
 /* The output must satisfy the actual reader, not just the input value
    checks: a typed value may become text on the wire, with a different
    size, or the encoder may choose a form the reader refuses. */
@@ -759,7 +768,7 @@ static cf_bool overrides_readback(const cf_source* rd, const cf_codec* codec,
         return cf_error_set(err, CF_E_MEMORY, NULL, path,
                             "no room to check the written document");
     }
-    cfi_ks_limits(reread, written->key_limit, written->text_limit);
+    overrides_policy(reread, written);
     cf_blob_mem(&blob, bytes, n, path);
     return source_read_with(rd, reread, codec, &blob, path, NULL, CF_TRUE, err);
 }
@@ -871,7 +880,7 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         return 0;
     }
     if (policy != NULL) {
-        cfi_ks_limits(ks, policy->key_limit, policy->text_limit);
+        overrides_policy(ks, policy);
     }
     /* The file as it is now; a missing one is an empty document. One the
        reader refuses is never replaced: the library cannot tell what in it

@@ -140,9 +140,10 @@ typedef struct toml_scan {
     size_t               nused;
     char*                closed; /* last array of tables left: closed_buf or a block */
     size_t               ccap;
-    cf_bool              closed_set; /* and whether there was one */
-    size_t               klimit;     /* the longest a key may be (cf_sink_key_limit) */
-    unsigned             numbers;    /* CF_NUMBERS_* the sink asked for */
+    cf_bool              closed_set;  /* and whether there was one */
+    size_t               klimit;      /* the longest a key may be (cf_sink_key_limit) */
+    unsigned             numbers;     /* CF_NUMBERS_* the sink asked for */
+    cf_bool              long_number; /* the number read is past its buffer */
     char                 names_buf[CF_KEY_MAX];
     char                 closed_buf[CF_KEY_MAX];
 
@@ -1021,6 +1022,23 @@ static cf_bool toml_define_header(toml_scan* s, const toml_dkey* k, const char* 
 
 #define TOML_NUMBER_CAPACITY "malformed number: too many digits"
 
+/* The character at s->p into `buf`. With no room for it `n` is `cap`, a
+   sentinel, and the number is refused - or, where a number past the range is
+   kept as its text, read on for its syntax alone. */
+static cf_bool toml_number_put(toml_scan* s, char* buf, size_t cap, size_t* n) {
+    if (*n + 1u < cap) {
+        buf[*n] = *s->p;
+        ++(*n);
+    } else if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
+        s->long_number = CF_TRUE;
+    } else {
+        *n = cap;
+        return CF_FALSE;
+    }
+    ++s->p;
+    return CF_TRUE;
+}
+
 /* One run of digits in `base`, as the TOML 1.0 ABNF writes it: a digit,
    then digits each optionally after one underscore - so an underscore
    only ever stands between two digits. Appended to buf without the
@@ -1032,12 +1050,10 @@ static cf_bool toml_digits(toml_scan* s, int base, char* buf, size_t cap, size_t
     for (;;) {
         int d = (s->p < s->end) ? cf_text_hex_value((unsigned char)*s->p) : -1;
         if (d >= 0 && d < base) {
-            if (*n + 1 >= cap) {
-                *n = cap; /* Sentinel: no byte was appended. */
+            if (!toml_number_put(s, buf, cap, n)) {
                 return CF_FALSE;
             }
-            buf[(*n)++] = *s->p++;
-            any         = CF_TRUE;
+            any = CF_TRUE;
             continue;
         }
         if (any && s->p + 1 < s->end && *s->p == '_') {
@@ -1167,30 +1183,13 @@ static cf_bool toml_datetime(toml_scan* s, cf_value* v) {
    same sentinel as toml_digits. The caller already checked the marker. */
 static cf_bool toml_number_part(toml_scan* s, char* buf, size_t cap, size_t* n,
                                 cf_bool exponent) {
-    size_t  room = cap - 1u;
-    cf_bool ok   = CF_FALSE;
+    cf_bool ok = toml_number_put(s, buf, cap, n);
 
-    if (*n < room) {
-        buf[*n] = *s->p;
-        ++(*n);
-        ++s->p;
-        if ((exponent == CF_TRUE) && (s->p < s->end) &&
-            ((*s->p == '+') || (*s->p == '-'))) {
-            if (*n < room) {
-                buf[*n] = *s->p;
-                ++(*n);
-                ++s->p;
-            } else {
-                *n = cap;
-            }
-        }
-        if (*n < cap) {
-            ok = toml_digits(s, 10, buf, cap, n);
-        }
-    } else {
-        *n = cap;
+    if ((ok == CF_TRUE) && (exponent == CF_TRUE) && (s->p < s->end) &&
+        ((*s->p == '+') || (*s->p == '-'))) {
+        ok = toml_number_put(s, buf, cap, n);
     }
-    return ok;
+    return ((ok == CF_TRUE) && toml_digits(s, 10, buf, cap, n)) ? CF_TRUE : CF_FALSE;
 }
 
 /* Known power-of-two radix: preserve syntax and
@@ -1262,7 +1261,8 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     size_t      n       = 0;
     cf_bool     is_real = CF_FALSE;
 
-    *textual = CF_FALSE;
+    *textual       = CF_FALSE;
+    s->long_number = CF_FALSE;
     /* Four digits and '-', or two and ':', begin a date or a time. */
     if ((toml_fixed(s->p, s->end, 4) >= 0 && s->end - s->p > 4 && s->p[4] == '-') ||
         (toml_fixed(s->p, s->end, 2) >= 0 && s->end - s->p > 2 && s->p[2] == ':')) {
@@ -1348,7 +1348,8 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     }
     if (!is_real) {
         cf_i64 i;
-        if (!cf_text_to_i64(buf, n, &i, NULL)) {
+        /* No leading zero, so one past the buffer is past the range. */
+        if (s->long_number || !cf_text_to_i64(buf, n, &i, NULL)) {
             if ((s->numbers & CF_NUMBERS_TEXT) != 0u) {
                 cf_value_text(v, start, (size_t)(s->p - start));
                 return CF_TRUE;
@@ -1363,7 +1364,14 @@ static cf_bool toml_number(toml_scan* s, cf_value* v, cf_bool* textual) {
     {
         double   d;
         unsigned flags = 0u;
-        cf_bool  ok    = cf_text_to_f64_flags(buf, n, &d, NULL, &flags);
+        cf_bool  ok;
+        if (s->long_number && memchr(start, '_', (size_t)(s->p - start)) != NULL) {
+            /* The document's own bytes are its digits only without one. */
+            return toml_fail(s, start, CF_REASON_NUMBER, TOML_NUMBER_CAPACITY);
+        }
+        ok = s->long_number
+                 ? cf_text_to_f64_flags(start, (size_t)(s->p - start), &d, NULL, &flags)
+                 : cf_text_to_f64_flags(buf, n, &d, NULL, &flags);
         if ((flags & CF_F64_UNDERFLOW) != 0u &&
             (s->numbers & CF_NUMBERS_NO_UNDERFLOW) != 0u) {
             return toml_fail(s, start, CF_REASON_NUMBER_RANGE, CFI_UNDERFLOW_TEXT);
