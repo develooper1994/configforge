@@ -981,13 +981,13 @@ cf_bool cf_text_to_f64(const char* s, size_t len, double* out, size_t* end) {
        which is infinity: refuse it rather than put a non-finite real
        into the key space, where nothing could write it back. */
     {
-        cf_long_text all;
+        cf_long_text whole;
         double       r;
 
-        all.s   = s;
-        all.len = len;
-        all.mag = mag;
-        r       = cf_slow_path(&digits, exp10, neg, dropped ? &all : NULL);
+        whole.s   = s;
+        whole.len = len;
+        whole.mag = mag;
+        r         = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {
             return CF_FALSE;
         }
