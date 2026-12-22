@@ -971,11 +971,89 @@ static void schema_object(schema_ctx* s, const char* p, size_t plen, cf_bool ope
     }
 }
 
+/* The schema that asks for `key`, and for its value where there is one: a
+   table for every segment before the last, each required, so that an absent
+   key does not pass (schema.c reads it back). */
+static void schema_term(cf_sink* out, const char* key, const cf_value* value) {
+    const size_t n     = strlen(key);
+    size_t       plen  = 0;
+    size_t       depth = 0;
+    size_t       len;
+    const char*  sg = schema_segment(key, n, plen, &len);
+
+    while ((size_t)(sg - key) + len < n) {
+        cf_sink_puts(out, "{ \"properties\": { ");
+        cf_sink_json_string(out, sg, len);
+        cf_sink_puts(out, ": ");
+        plen = (size_t)(sg - key) + len;
+        sg   = schema_segment(key, n, plen, &len);
+        ++depth;
+    }
+    cf_sink_puts(out, "{ ");
+    if (value != NULL) {
+        cf_sink_puts(out, "\"properties\": { ");
+        cf_sink_json_string(out, sg, len);
+        cf_sink_puts(out, ": { \"const\": ");
+        cf_sink_json_value(out, value);
+        cf_sink_puts(out, " } }, ");
+    }
+    cf_sink_puts(out, "\"required\": [");
+    cf_sink_json_string(out, sg, len);
+    cf_sink_puts(out, "] }");
+    /* back up the tables: the prefix ends before each segment closed */
+    for (; depth > 0; --depth) {
+        size_t start = plen;
+
+        while (start > 0 && key[start - 1] != '.') {
+            --start;
+        }
+        cf_sink_puts(out, " }, \"required\": [");
+        cf_sink_json_string(out, key + start, plen - start);
+        cf_sink_puts(out, "] }");
+        plen = (start > 0) ? start - 1 : 0;
+    }
+}
+
+/* A relation as a schema of its own, which stands in the root's allOf: its
+   keys may be in any tables. */
+static void schema_relation(cf_sink* out, const cf_rel* r) {
+    size_t i;
+
+    if (r->kind == CF_REL_AT_LEAST) {
+        report_z_field(out, "{ \"x-configforge-atleast\": { \"key\": ", r->key);
+        report_z_field(out, ", \"other\": ", r->others[0]);
+        cf_sink_puts(out, " } }");
+        return;
+    }
+    if (r->kind == CF_REL_ONE_OF) {
+        cf_sink_puts(out, "{ \"oneOf\": [");
+        schema_term(out, r->key, NULL);
+        for (i = 0; i < r->count; ++i) {
+            cf_sink_puts(out, ", ");
+            schema_term(out, r->others[i], NULL);
+        }
+        cf_sink_puts(out, "] }");
+        return;
+    }
+    cf_sink_puts(out, "{ \"if\": ");
+    schema_term(out, r->key, (r->kind == CF_REL_IF_EQUALS) ? &r->value : NULL);
+    cf_sink_puts(out, ", \"then\": ");
+    if (r->count > 1) {
+        cf_sink_puts(out, "{ \"allOf\": [");
+    }
+    for (i = 0; i < r->count; ++i) {
+        cf_sink_puts(out, (i == 0) ? "" : ", ");
+        schema_term(out, r->others[i], NULL);
+    }
+    cf_sink_puts(out, (r->count > 1) ? "] } }" : " }");
+}
+
 static size_t schema_write(const cf_defset* ds, const char* title, cf_bool closed,
                            const char* const* md, char* buf, size_t cap,
                            cf_error* err) {
-    cf_sink    out;
-    schema_ctx s;
+    cf_sink       out;
+    schema_ctx    s;
+    const cf_rel* r;
 
     cf_sink_init(&out, buf, cap);
     if (ds == NULL) {
@@ -997,6 +1075,12 @@ static size_t schema_write(const cf_defset* ds, const char* title, cf_bool close
         cf_sink_puts(&out, ",\n");
     }
     schema_object(&s, "", 0, CF_FALSE, 0);
+    for (r = ds->relations; r != NULL; r = r->next) {
+        cf_sink_puts(&out,
+                     (r == ds->relations) ? ",\n  \"allOf\": [\n    " : ",\n    ");
+        schema_relation(&out, r);
+        cf_sink_puts(&out, (r->next == NULL) ? "\n  ]" : "");
+    }
     cf_sink_puts(&out, "\n}\n");
     cf_sink_terminate(&out);
     if (s.failed) {

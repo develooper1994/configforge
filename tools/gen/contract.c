@@ -327,6 +327,23 @@ static void c_list_decl(FILE* out, const char* what, size_t i,
     fputs("NULL};\n", out);
 }
 
+/* The call that adds relation `i`, whose others c_list_decl declared. */
+static void c_relation(FILE* out, const cf_rel* r, size_t i) {
+    static const char* const kind[] = {"CF_REL_REQUIRES", "CF_REL_AT_LEAST",
+                                       "CF_REL_ONE_OF", "CF_REL_IF_EQUALS"};
+
+    fprintf(out, "\n    ok = ok && cf_builder_relation(b, %s, ",
+            kind[(int)r->kind - (int)CF_REL_REQUIRES]);
+    c_text(out, r->key);
+    fprintf(out, ", related_%lu, %lu, ", (unsigned long)i, (unsigned long)r->count);
+    if (r->text != NULL) {
+        c_text(out, r->text);
+    } else {
+        fputs("NULL", out);
+    }
+    fputs(", NULL);\n", out);
+}
+
 /* What the generated file defines to check each definition at compile
    time, by the language it is compiled as (D-75), one line each. */
 static const char* const gen_checks[] = {
@@ -637,8 +654,9 @@ static void c_comment_name(FILE* out, const char* path) {
    every line of it and ends it as a bool (`cxx`), the one line that
    differs. */
 static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
-    size_t n = cf_defset_count(ds);
-    size_t i;
+    size_t        n = cf_defset_count(ds);
+    size_t        i;
+    const cf_rel* r;
 
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
@@ -650,6 +668,9 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
             fprintf(out, "    cf_value list_%lu[%lu];\n", (unsigned long)i,
                     (unsigned long)d->list_default_count);
         }
+    }
+    for (i = 0, r = ds->relations; r != NULL; r = r->next, ++i) {
+        c_list_decl(out, "related", i, r->others);
     }
     if (n > 0) {
         fputs("    cf_def  d;\n", out);
@@ -670,6 +691,9 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
         fputs("    ok = ok && cf_builder_open(b, ", out);
         c_text(out, ds->open_prefixes[i]);
         fputs(");\n", out);
+    }
+    for (i = 0, r = ds->relations; r != NULL; r = r->next, ++i) {
+        c_relation(out, r, i);
     }
     if (n == 0 && ds->open_count == 0) {
         fputs("    (void)b;\n", out);
@@ -2425,6 +2449,32 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
     return CF_TRUE;
 }
 
+/* The rules across keys, a member that is there when the contract has some. */
+static void cj_relations(cf_sink* out, const cf_rel* r) {
+    static const char* const kind[] = {"requires", "at_least", "one_of", "if_equals"};
+
+    if (r == NULL) {
+        return;
+    }
+    cf_sink_puts(out, ",\n");
+    cj_member(out, 1, "relations");
+    cf_sink_puts(out, "[\n");
+    for (; r != NULL; r = r->next) {
+        cf_sink_puts(out, "    { \"kind\": ");
+        cj_string(out, kind[(int)r->kind - (int)CF_REL_REQUIRES]);
+        cf_sink_puts(out, ", \"key\": ");
+        cj_string(out, r->key);
+        cf_sink_puts(out, ", \"others\": ");
+        cj_text_list(out, r->others);
+        if (r->text != NULL) {
+            cf_sink_puts(out, ", \"value\": ");
+            cf_sink_json_value(out, &r->value);
+        }
+        cf_sink_puts(out, (r->next != NULL) ? " },\n" : " }\n");
+    }
+    cf_sink_puts(out, "  ]");
+}
+
 int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
                       const char* text, size_t n, cf_sink* out) {
     size_t i;
@@ -2456,6 +2506,7 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
         cj_text_list(out, open);
         free((void*)open);
     }
+    cj_relations(out, ds->relations);
     cf_sink_puts(out, ",\n");
     cj_member(out, 1, "definitions");
     cf_sink_puts(out, (count > 0) ? "[\n" : "[]");

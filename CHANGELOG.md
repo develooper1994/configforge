@@ -7,6 +7,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `cf_builder_relation` and the schema's `dependentRequired`, `if`/`then`, `oneOf` of `required` and `x-configforge-atleast`: relations between keys (Y-30-m, D-211)
 - A Guide section and `examples/frontends/` on putting CUE, Pkl, Jsonnet, Dhall, Nickel or KCL in front of `gen build` (Y-31)
 - `configforge gen build`: files of any format made one configuration by rank under a contract, and written as an image, a report or a file, the same bytes for the same inputs (Y-24, D-205)
 - `gen build --runtime`: a required key that no file gives and no source of the program's run may set is refused, a `${...}` that needs the run is refused, and the keys the run cannot change are listed (Y-25, D-206)

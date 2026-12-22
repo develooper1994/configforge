@@ -14,6 +14,10 @@
  *   object    type "object", properties, required, additionalProperties
  *             (true opens the prefix, as cf_defset_open does; false and
  *             absent leave the global unknown-key policy to decide)
+ *             and the relations between its keys (D-211): dependentRequired,
+ *             if and then over a key's presence, const or enum, oneOf of
+ *             schemas that each require one key, x-configforge-atleast, and
+ *             an allOf of these
  *   any       description, title (the description when there is none),
  *             deprecated, writeOnly (CF_SENSITIVE), default, $comment,
  *             examples, format, readOnly (annotations: kept or ignored,
@@ -717,18 +721,472 @@ static cf_bool sw_required(const snode* obj, const char* name, size_t n) {
     return CF_FALSE;
 }
 
+/* ------------------------------------------------------------------ *
+ * Relations between keys (D-211)
+ *
+ * A term is a key a small schema asks for: {"required": ["cert"]}, or, for
+ * a key further down, {"properties": {"tls": {"required": ["cert"]}},
+ * "required": ["tls"]}. Every name under "properties" is required too: to
+ * JSON Schema a property that is absent passes its schema, and a rule that
+ * an absent key fulfils is not the rule that was meant.
+ * ------------------------------------------------------------------ */
+
+typedef struct sw_term {
+    struct sw_term* next;
+    const snode*    at;
+    const char*     key;
+    const snode*    value; /* its const, or its enum, or NULL */
+} sw_term;
+
+typedef struct sw_terms {
+    sw_term* first;
+    sw_term* last;
+    size_t   count;
+} sw_terms;
+
+/* The whole key of the name `n` in the object `key`, in the arena. */
+static const char* sw_key(const swalk* w, const snode* at, const char* key, size_t klen,
+                          const char* name, size_t n) {
+    const size_t start = klen + ((klen > 0u) ? 1u : 0u);
+    char*        whole;
+
+    if ((start + n) >= (size_t)CF_KEY_MAX) {
+        (void)sw_fail(w, at, "makes a key longer than CF_KEY_MAX", name, n);
+        return NULL;
+    }
+    whole = (char*)cf_arena_alloc(w->ar, start + n + 1u);
+    if (whole == NULL) {
+        (void)cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                           "no room for a relation");
+        return NULL;
+    }
+    if (klen > 0u) {
+        (void)memcpy(whole, key, klen);
+        whole[klen] = '.';
+    }
+    (void)memcpy(&whole[start], name, n);
+    whole[start + n] = '\0';
+    return whole;
+}
+
+static cf_bool sw_term_add(const swalk* w, sw_terms* out, const snode* at,
+                           const char* key, const snode* value) {
+    sw_term* t = (sw_term*)cf_arena_alloc(w->ar, sizeof *t);
+
+    if (t == NULL) {
+        return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                            "no room for a relation");
+    }
+    t->next  = NULL;
+    t->at    = at;
+    t->key   = key;
+    t->value = value;
+    if (out->last != NULL) {
+        out->last->next = t;
+    } else {
+        out->first = t;
+    }
+    out->last = t;
+    ++out->count;
+    return CF_TRUE;
+}
+
+/* The property `name` of `s`, or NULL. */
+static const snode* sw_property(const snode* s, const char* name, size_t n) {
+    const snode* props = sn_child(s, "properties");
+    const snode* p     = (props != NULL) ? props->first : NULL;
+
+    while ((p != NULL) && ((p->nlen != n) || (memcmp(p->name, name, n) != 0))) {
+        p = p->next;
+    }
+    return p;
+}
+
+/* The terms of `s`, whose names are in the object `key`; a const or an enum
+   only where `values` lets one. The reader bounds the depth. */
+static cf_bool sw_term_list(const swalk* w, const snode* s, const char* key,
+                            size_t klen, cf_bool values, sw_terms* out) {
+    static const char* const k_term[]  = {"properties", "required", NULL};
+    static const char* const k_value[] = {"const", "enum", NULL};
+    const snode*             req       = sn_child(s, "required");
+    const snode*             props     = sn_child(s, "properties");
+    const snode*             e;
+
+    if ((s->kind != SN_OBJECT) || (req == NULL) || (req->kind != SN_ARRAY) ||
+        ((props != NULL) && (props->kind != SN_OBJECT))) {
+        return sw_fail(w, s,
+                       "a relation asks for keys as \"required\": [names], with the "
+                       "tables they are in under \"properties\"",
+                       NULL, 0);
+    }
+    if (!sw_known(w, s, k_term)) {
+        return CF_FALSE;
+    }
+    for (e = (props != NULL) ? props->first : NULL; e != NULL; e = e->next) {
+        if (!sw_required(s, e->name, e->nlen)) {
+            return sw_fail(w, e,
+                           "is asked about and not in \"required\", so that an absent "
+                           "key would pass",
+                           e->name, e->nlen);
+        }
+    }
+    for (e = req->first; e != NULL; e = e->next) {
+        const snode* p     = NULL;
+        const snode* value = NULL;
+        const char*  whole;
+
+        if ((e->kind != SN_SCALAR) || (e->value.type != CF_TYPE_TEXT)) {
+            return sw_fail(w, e, "required holds names", NULL, 0);
+        }
+        whole = sw_key(w, e, key, klen, e->value.u.t.p, e->value.u.t.n);
+        if (whole == NULL) {
+            return CF_FALSE;
+        }
+        p = sw_property(s, e->value.u.t.p, e->value.u.t.n);
+        if ((p != NULL) && (p->kind != SN_OBJECT)) {
+            return sw_fail(w, p, "is a property whose schema is not an object", p->name,
+                           p->nlen);
+        }
+        if ((p != NULL) && ((sn_child(p, "required") != NULL) ||
+                            (sn_child(p, "properties") != NULL))) {
+            if (!sw_term_list(w, p, whole, strlen(whole), values, out)) {
+                return CF_FALSE;
+            }
+            continue;
+        }
+        if (p != NULL) {
+            if (!sw_known(w, p, k_value)) {
+                return CF_FALSE;
+            }
+            value = sn_child(p, "const");
+            if (value == NULL) {
+                value = sn_child(p, "enum");
+            } else if (sn_child(p, "enum") != NULL) {
+                return sw_fail(w, p, "has a const and an enum; one says it", p->name,
+                               p->nlen);
+            } else {
+                /* the const */
+            }
+            if ((value != NULL) && !values) {
+                return sw_fail(w, value,
+                               "a value is asked about in \"if\" only; elsewhere a "
+                               "relation asks for keys",
+                               NULL, 0);
+            }
+        }
+        if (!sw_term_add(w, out, e, whole, value)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The relation, its refusal said at its place in the schema. */
+static cf_bool sw_relate(const swalk* w, const snode* at, cf_relation kind,
+                         const char* key, const char* const* others, size_t n,
+                         const char* value) {
+    if (!cfi_defset_relation(w->ds, kind, key, others, n, value, w->err)) {
+        char why[CF_MESSAGE_MAX];
+
+        if (w->err->code == CF_E_MEMORY) {
+            return CF_FALSE;
+        }
+        (void)cf_fmt(why, sizeof why, "%s", w->err->message);
+        return sw_fail(w, at, why, NULL, 0);
+    }
+    return CF_TRUE;
+}
+
+/* The keys of the terms after `from`, as a relation takes them. */
+static const char* const* sw_term_keys(const swalk* w, const sw_term* from, size_t n) {
+    const char** list = (const char**)cf_arena_alloc(w->ar, (n + 1u) * sizeof *list);
+    size_t       i    = 0u;
+
+    if (list == NULL) {
+        (void)cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                           "no room for a relation");
+        return NULL;
+    }
+    for (; from != NULL; from = from->next) {
+        list[i] = from->key;
+        ++i;
+    }
+    list[i] = NULL;
+    return list;
+}
+
+/* The text of a const, which the relation reads as the key's type. */
+static const char* sw_const(const swalk* w, const snode* v) {
+    char   text[CF_VALUE_TEXT_MAX];
+    size_t n    = 0u;
+    char*  kept = NULL;
+
+    if ((v->kind == SN_SCALAR) && (v->value.type == CF_TYPE_TEXT)) {
+        if (memchr(v->value.u.t.p, '\0', v->value.u.t.n) != NULL) {
+            (void)sw_fail(w, v, "a value a relation asks about has no NUL", NULL, 0);
+            return NULL;
+        }
+        kept = sw_dup(w, v);
+    } else if ((v->kind == SN_SCALAR) &&
+               ((v->value.type == CF_TYPE_BOOL) || (v->value.type == CF_TYPE_INT) ||
+                (v->value.type == CF_TYPE_REAL))) {
+        n    = cf_value_to_text(&v->value, text, sizeof text);
+        kept = cf_arena_dup(w->ar, text, n);
+    } else {
+        (void)sw_fail(w, v, "a relation asks about a text, a number or a boolean", NULL,
+                      0);
+        return NULL;
+    }
+    if (kept == NULL) {
+        (void)cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                           "no room for a relation");
+    }
+    return kept;
+}
+
+/* "if" one key, present or of one value or of several, "then" others. */
+static cf_bool sw_if(const swalk* w, const snode* cond, const snode* then,
+                     const char* key, size_t klen) {
+    const char* const* others;
+    const snode*       all;
+    const snode*       v;
+    sw_terms           test   = {NULL, NULL, 0u};
+    sw_terms           wanted = {NULL, NULL, 0u};
+
+    if ((cond == NULL) || (then == NULL)) {
+        return sw_fail(w, (cond != NULL) ? cond : then,
+                       "\"if\" and \"then\" are a relation together", NULL, 0);
+    }
+    if (!sw_term_list(w, cond, key, klen, CF_TRUE, &test)) {
+        return CF_FALSE;
+    }
+    if (test.count != 1u) {
+        return sw_fail(w, cond, "\"if\" asks about one key", NULL, 0);
+    }
+    all = (then->kind == SN_OBJECT) ? sn_child(then, "allOf") : NULL;
+    if (all != NULL) {
+        static const char* const k_all[] = {"allOf", NULL};
+
+        if (!sw_known(w, then, k_all)) {
+            return CF_FALSE;
+        }
+        if (all->kind != SN_ARRAY) {
+            return sw_fail(w, all, "allOf is an array of schemas", NULL, 0);
+        }
+        for (all = all->first; all != NULL; all = all->next) {
+            if (!sw_term_list(w, all, key, klen, CF_FALSE, &wanted)) {
+                return CF_FALSE;
+            }
+        }
+    } else if (!sw_term_list(w, then, key, klen, CF_FALSE, &wanted)) {
+        return CF_FALSE;
+    } else {
+        /* the one schema's terms */
+    }
+    others = sw_term_keys(w, wanted.first, wanted.count);
+    if (others == NULL) {
+        return CF_FALSE;
+    }
+    v = test.first->value;
+    if (v == NULL) {
+        return sw_relate(w, cond, CF_REL_REQUIRES, test.first->key, others,
+                         wanted.count, NULL);
+    }
+    if ((v->kind == SN_ARRAY) && (sn_is(v, "enum") != CF_FALSE)) {
+        v = v->first;
+        if (v == NULL) {
+            return sw_fail(w, cond, "an enum has at least one value", NULL, 0);
+        }
+    } else if (sn_is(v, "enum") != CF_FALSE) {
+        return sw_fail(w, v, "enum is an array", NULL, 0);
+    } else {
+        /* a const: one value, whatever follows it */
+    }
+    do {
+        const char* text = sw_const(w, v);
+
+        if ((text == NULL) || !sw_relate(w, v, CF_REL_IF_EQUALS, test.first->key,
+                                         others, wanted.count, text)) {
+            return CF_FALSE;
+        }
+        v = (test.first->value->kind == SN_ARRAY) ? v->next : NULL;
+    } while (v != NULL);
+    return CF_TRUE;
+}
+
+/* "dependentRequired": {"key": ["other", ...], ...} */
+static cf_bool sw_dependent(const swalk* w, const snode* dep, const char* key,
+                            size_t klen) {
+    const snode* p;
+
+    if (dep->kind != SN_OBJECT) {
+        return sw_fail(w, dep, "dependentRequired is an object of arrays of names",
+                       NULL, 0);
+    }
+    for (p = dep->first; p != NULL; p = p->next) {
+        const char*        whole = sw_key(w, p, key, klen, p->name, p->nlen);
+        const char* const* others;
+        const snode*       e;
+        sw_terms           wanted = {NULL, NULL, 0u};
+
+        if (whole == NULL) {
+            return CF_FALSE;
+        }
+        if (p->kind != SN_ARRAY) {
+            return sw_fail(w, p, "is given an array of names", p->name, p->nlen);
+        }
+        for (e = p->first; e != NULL; e = e->next) {
+            const char* other;
+
+            if ((e->kind != SN_SCALAR) || (e->value.type != CF_TYPE_TEXT)) {
+                return sw_fail(w, e, "dependentRequired holds names", NULL, 0);
+            }
+            other = sw_key(w, e, key, klen, e->value.u.t.p, e->value.u.t.n);
+            if ((other == NULL) || !sw_term_add(w, &wanted, e, other, NULL)) {
+                return CF_FALSE;
+            }
+        }
+        others = sw_term_keys(w, wanted.first, wanted.count);
+        /* An empty array asks for nothing. */
+        if ((others == NULL) ||
+            ((wanted.count > 0u) &&
+             !sw_relate(w, p, CF_REL_REQUIRES, whole, others, wanted.count, NULL))) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+}
+
+/* "oneOf" of schemas that each ask for one key. */
+static cf_bool sw_one_of(const swalk* w, const snode* one, const char* key,
+                         size_t klen) {
+    const char* const* others;
+    const snode*       e;
+    sw_terms           set = {NULL, NULL, 0u};
+
+    if (one->kind != SN_ARRAY) {
+        return sw_fail(w, one, "oneOf is an array of schemas", NULL, 0);
+    }
+    for (e = one->first; e != NULL; e = e->next) {
+        const size_t before = set.count;
+
+        if (!sw_term_list(w, e, key, klen, CF_FALSE, &set)) {
+            return CF_FALSE;
+        }
+        if (set.count != (before + 1u)) {
+            return sw_fail(w, e, "each schema of a oneOf asks for one key", NULL, 0);
+        }
+    }
+    if (set.count < 2u) {
+        return sw_fail(w, one, "a oneOf is of two keys or more", NULL, 0);
+    }
+    others = sw_term_keys(w, set.first->next, set.count - 1u);
+    return (others != NULL) ? sw_relate(w, one, CF_REL_ONE_OF, set.first->key, others,
+                                        set.count - 1u, NULL)
+                            : CF_FALSE;
+}
+
+/* "x-configforge-atleast": {"key": "pool.max", "other": "pool.min"} */
+static cf_bool sw_at_least(const swalk* w, const snode* x, const char* key,
+                           size_t klen) {
+    static const char* const k_pair[] = {"key", "other", NULL};
+    const snode*             a = (x->kind == SN_OBJECT) ? sn_child(x, "key") : NULL;
+    const snode*             b = (x->kind == SN_OBJECT) ? sn_child(x, "other") : NULL;
+    const char*              whole;
+    const char*              others[2] = {NULL, NULL};
+
+    if ((a == NULL) || (b == NULL) || (a->kind != SN_SCALAR) ||
+        (b->kind != SN_SCALAR) || (a->value.type != CF_TYPE_TEXT) ||
+        (b->value.type != CF_TYPE_TEXT)) {
+        return sw_fail(
+            w, x, "x-configforge-atleast is {\"key\": name, \"other\": name}", NULL, 0);
+    }
+    if (!sw_known(w, x, k_pair)) {
+        return CF_FALSE;
+    }
+    whole     = sw_key(w, a, key, klen, a->value.u.t.p, a->value.u.t.n);
+    others[0] = sw_key(w, b, key, klen, b->value.u.t.p, b->value.u.t.n);
+    return ((whole != NULL) && (others[0] != NULL))
+               ? sw_relate(w, x, CF_REL_AT_LEAST, whole, others, 1u, NULL)
+               : CF_FALSE;
+}
+
+/* The relations an object's schema states, its properties being defined:
+   the keywords of k_relation, and an allOf of schemas of nothing else. */
+static cf_bool sw_relations(const swalk* w, const snode* s, const char* key,
+                            size_t klen) {
+    const snode* cond = sn_child(s, "if");
+    const snode* then = sn_child(s, "then");
+    const snode* dep  = sn_child(s, "dependentRequired");
+    const snode* one  = sn_child(s, "oneOf");
+    const snode* x    = sn_child(s, "x-configforge-atleast");
+    const snode* all  = sn_child(s, "allOf");
+
+    if ((dep != NULL) && !sw_dependent(w, dep, key, klen)) {
+        return CF_FALSE;
+    }
+    if (((cond != NULL) || (then != NULL)) && !sw_if(w, cond, then, key, klen)) {
+        return CF_FALSE;
+    }
+    if ((one != NULL) && !sw_one_of(w, one, key, klen)) {
+        return CF_FALSE;
+    }
+    if ((x != NULL) && !sw_at_least(w, x, key, klen)) {
+        return CF_FALSE;
+    }
+    if (all != NULL) {
+        static const char* const k_relation[] = {
+            "dependentRequired",     "if",    "then", "oneOf",
+            "x-configforge-atleast", "allOf", NULL};
+        const snode* e;
+
+        if (all->kind != SN_ARRAY) {
+            return sw_fail(w, all, "allOf is an array of schemas", NULL, 0);
+        }
+        for (e = all->first; e != NULL; e = e->next) {
+            if (e->kind != SN_OBJECT) {
+                return sw_fail(w, e, "allOf holds schemas", NULL, 0);
+            }
+            if (!sw_known(w, e, k_relation) || !sw_relations(w, e, key, klen)) {
+                return CF_FALSE;
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
 static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
                          int depth) {
-    static const char* const k_root[] = {
-        "$schema", "$id", "type", "properties", "required", "additionalProperties",
-        NULL};
-    static const char* const k_obj[] = {
-        "type", "properties", "required", "additionalProperties", "deprecated", NULL};
-    const snode* props = sn_child(s, "properties");
-    const snode* extra = sn_child(s, "additionalProperties");
-    const snode* req   = sn_child(s, "required");
-    const snode* type  = sn_child(s, "type");
-    const snode* p;
+    static const char* const k_root[] = {"$schema",
+                                         "$id",
+                                         "type",
+                                         "properties",
+                                         "required",
+                                         "additionalProperties",
+                                         "dependentRequired",
+                                         "if",
+                                         "then",
+                                         "oneOf",
+                                         "allOf",
+                                         "x-configforge-atleast",
+                                         NULL};
+    static const char* const k_obj[]  = {"type",
+                                         "properties",
+                                         "required",
+                                         "additionalProperties",
+                                         "deprecated",
+                                         "dependentRequired",
+                                         "if",
+                                         "then",
+                                         "oneOf",
+                                         "allOf",
+                                         "x-configforge-atleast",
+                                         NULL};
+    const snode*             props    = sn_child(s, "properties");
+    const snode*             extra    = sn_child(s, "additionalProperties");
+    const snode*             req      = sn_child(s, "required");
+    const snode*             type     = sn_child(s, "type");
+    const snode*             p;
 
     if (depth >= CF_MAX_DEPTH) {
         return sw_fail(w, s, "the schema nests deeper than this build's CF_MAX_DEPTH",
@@ -764,7 +1222,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
         }
     }
     if (props == NULL) {
-        return CF_TRUE;
+        return sw_relations(w, s, key, klen);
     }
     if (props->kind != SN_OBJECT) {
         return sw_fail(w, props, "properties is an object", NULL, 0);
@@ -811,7 +1269,7 @@ static cf_bool sw_object(const swalk* w, const snode* s, char* key, size_t klen,
             }
         }
     }
-    return CF_TRUE;
+    return sw_relations(w, s, key, klen);
 }
 
 cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* name,

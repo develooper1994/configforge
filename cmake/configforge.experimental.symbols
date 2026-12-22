@@ -3,6 +3,7 @@
 # rewrite with cmake -DSRC=. -DWRITE=ON -P cmake/gates/GateAbi.cmake.
 # One line a name, "name major.minor": the release it came in, which the next minor makes promised or removes (D-89).
 cf_builder_overrides 2.3
+cf_builder_relation 2.2
 cf_check_file 2.2
 cf_codec_check 2.2
 cf_codec_decode_stream 2.4

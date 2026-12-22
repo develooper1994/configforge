@@ -1298,6 +1298,26 @@ cf_bool cf_builder_source(cf_builder* b, const cf_source* src) {
     return CF_TRUE;
 }
 
+cf_bool cf_builder_relation(cf_builder* b, cf_relation kind, const char* key,
+                            const char* const* others, size_t n, const char* value,
+                            cf_error* err) {
+    cf_error e  = CF_ERROR_INIT;
+    cf_bool  ok = CF_FALSE;
+
+    if ((b != NULL) && b->failed) {
+        cf_error_copy(err, &b->pending);
+    } else if (b != NULL) {
+        ok = cfi_defset_relation(&b->defs, kind, key, others, n, value, &e);
+        if (ok == CF_FALSE) {
+            cf_error_copy(err, &e);
+            builder_fail(b, &e);
+        }
+    } else {
+        (void)cf_error_set(err, CF_E_DEFINITION, NULL, NULL, "no builder to relate in");
+    }
+    return ok;
+}
+
 cf_bool cf_builder_open(cf_builder* b, const char* prefix) {
     cf_error e = CF_ERROR_INIT;
 
@@ -2696,9 +2716,10 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
 static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
                               const char* source_name, const cf_pair* pairs,
                               size_t count, const cf_source* overlay, cf_error* err) {
-    cf_builder* b;
-    size_t      i;
-    const char* name;
+    cf_builder*   b;
+    const cf_rel* rel;
+    size_t        i;
+    const char*   name;
 
     b = builder_on(ar, owns);
     if (b == NULL) {
@@ -2778,6 +2799,13 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
         if (!cf_builder_define(b, &base->defs.defs[i])) {
             cf_error_set(err, CF_E_MEMORY, base->defs.defs[i].key, NULL,
                          "no room for the inherited definitions");
+            cf_builder_abort(b);
+            return NULL;
+        }
+    }
+    for (rel = base->defs.relations; rel != NULL; rel = rel->next) {
+        if (!cf_builder_relation(b, rel->kind, rel->key, rel->others, rel->count,
+                                 rel->text, err)) {
             cf_builder_abort(b);
             return NULL;
         }

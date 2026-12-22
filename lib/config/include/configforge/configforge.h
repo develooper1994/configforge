@@ -491,6 +491,24 @@ CF_API cf_bool cf_builder_schema(cf_builder* b, const char* text, size_t n,
                                  const char* name);
 CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
 
+/* A rule across keys, checked when the configuration is made, after every
+   key's own (D-211): `key`, given, requires every one of the `n` `others`
+   (CF_REL_REQUIRES); its number is at least others[0]'s (CF_REL_AT_LEAST,
+   two integers or two reals); exactly one of `key` and `others` is given
+   (CF_REL_ONE_OF); or, when its value is `value`, read as the key's type,
+   every one of `others` is given (CF_REL_IF_EQUALS; `value` is NULL for the
+   other kinds). A source gives a key; its default does not, but is a value
+   that CF_REL_AT_LEAST and CF_REL_IF_EQUALS see. A configuration that breaks
+   one is refused with CF_E_VALIDATE, the keys and their places, no value. The
+   keys are defined first: an unknown one or kind, and a type the kind does not
+   take, is CF_E_DEFINITION here, in `err` (may be NULL). A write (cf_set) is
+   checked key by key, and a relation it breaks at the next load.
+   Guarantee: basic. the builder stays valid and holds its first failure, this
+   one too; cf_builder_create reports it. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_relation(
+    cf_builder* b, cf_relation kind, const char* key, const char* const* others,
+    size_t n, const char* value, cf_error* err);
+
 /* Exempt a prefix from unknown-key rejection, for a key space the
    program cannot know in advance: a plugin's settings are not in the
    contract because the plugin is not either.

@@ -73,6 +73,46 @@ has(equal "${out}" "\"port\": 9000")
 run(equal 0 ${site} --source defaults.toml=user-file --target json)
 has(equal "${out}" "\"port\": 8080")
 
+# A rule across keys (Y-30-m) is refused at build time as at start-up, with
+# both places, and is in the C and the JSON the generator writes.
+file(
+  WRITE "${WORK}/rules.schema.json"
+  [=[{"type": "object", "properties": {
+  "tls": {"properties": {"on": {"type": "boolean"}, "cert": {"type": "string"}}},
+  "pool": {"properties": {"min": {"type": "integer"}, "max": {"type": "integer"}},
+    "x-configforge-atleast": {"key": "max", "other": "min"}}},
+ "if": {"properties": {"tls": {"properties": {"on": {"const": true}},
+    "required": ["on"]}}, "required": ["tls"]},
+ "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}}
+]=])
+file(WRITE "${WORK}/pool.toml" "[pool]\nmin = 3\nmax = 2\n")
+file(WRITE "${WORK}/tls.toml" "tls.on = true\n")
+file(WRITE "${WORK}/cert.toml" "tls.cert = \"c.pem\"\n")
+function(run_rules name expected needle)
+  execute_process(
+    COMMAND "${GEN}" ${ARGN} --schema rules.schema.json
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  if(NOT "${rc}" STREQUAL "${expected}")
+    message(FATAL_ERROR "rules ${name}: exit ${rc}, not ${expected}\n${o}${e}")
+  endif()
+  has("rules ${name}" "${o}" "${needle}")
+endfunction()
+run_rules(pool 1 "'pool.max' (pool.toml:3:7) must be at least 'pool.min' (pool.toml:2:7)"
+          build --source pool.toml=user-file --target json)
+run_rules(tls 1 "'tls.on' (tls.toml:1:10) has a value that requires 'tls.cert'" build
+          --source tls.toml=user-file --target json)
+run_rules(held 0 "c.pem" build --source tls.toml=user-file --source
+          cert.toml=sys-file --target json)
+run_rules(open 0 "\"on\": true" build --source tls.toml=user-file --target json
+          --runtime cli)
+run_rules(c 0 "cf_builder_relation(b, CF_REL_AT_LEAST, \"pool.max\", related_0, 1, NULL"
+          --name app)
+run_rules(json 0 "\"kind\": \"if_equals\", \"key\": \"tls.on\"" --lang
+          contract-json)
+
 # A report names the source and the place, and is one Doctor reads.
 file(READ "${WORK}/a.report" report)
 has(report "${report}" "site.toml:2")

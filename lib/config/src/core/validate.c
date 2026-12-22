@@ -933,7 +933,7 @@ static cf_bool expand_all(cf_keyspace* ks, const cf_defset* ds, cf_apply_report*
  * rather than to refuse to run.
  * ------------------------------------------------------------------ */
 
-static const char* source_name(const cfi_names* names, const cf_candidate* c) {
+const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c) {
     if (names->of != NULL) {
         return names->of(names->ctx, c);
     }
@@ -986,7 +986,7 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
     cf_policy_text(d->policy, list, sizeof list);
 
     for (c = e->chain; c != NULL; c = c->next) {
-        const char* name = source_name(names, c);
+        const char* name = cfi_candidate_name(names, c);
         int         at;
 
         if (!cf_outcome_can_win(c->outcome)) {
@@ -1030,7 +1030,7 @@ static void apply_policy(cf_entry* e, const cf_def* d, const cfi_names* names,
             char msg[CF_MESSAGE_MAX];
             c->outcome = CF_OUT_SHADOWED;
             cf_fmt(msg, sizeof msg, "policy puts %s first for this key",
-                   (best != NULL) ? source_name(names, best) : "nothing");
+                   (best != NULL) ? cfi_candidate_name(names, best) : "nothing");
             c->reason = cf_arena_dup(arena, msg, cf_fmt(NULL, 0, "%s", msg));
         }
     }
@@ -1118,7 +1118,7 @@ static const char* cut_reason(const cf_keyspace* ks, const cf_entry* length,
     if ((w->flags & CF_CAND_DEFAULT) != 0) {
         from = "the default";
     } else {
-        from = source_name(names, w);
+        from = cfi_candidate_name(names, w);
     }
     sep = (from != NULL) ? ", from " : "";
     if (from == NULL) {
@@ -1319,9 +1319,10 @@ static cf_bool validate_append_lists(cf_keyspace* ks, const cf_defset* ds,
             if ((c->flags & CF_CAND_PINNED) != 0) {
                 part->priority = INT_MIN;
             } else if (d->policy != NULL) {
-                part->priority = (c->flags & CF_CAND_DEFAULT) != 0
-                                     ? INT_MAX
-                                     : policy_index(d->policy, source_name(names, c));
+                part->priority =
+                    (c->flags & CF_CAND_DEFAULT) != 0
+                        ? INT_MAX
+                        : policy_index(d->policy, cfi_candidate_name(names, c));
             }
         }
         for (j = 1; j < p->count; ++j) {
@@ -1602,7 +1603,13 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
             ++report->defaults_used;
         }
     }
-    return CF_TRUE;
+    /* A write has only the keys it writes; the rest of a relation is not
+       here to be asked. */
+    return (ds->partial != CF_FALSE)
+               ? CF_TRUE
+               : cfi_defs_relations(ks, ds, names,
+                                    (predicted || ds->open_run) ? CF_TRUE : CF_FALSE,
+                                    err);
 }
 
 cf_bool cf_defs_apply(cf_keyspace* ks, const cf_defset* ds, const cf_rank_names* names,

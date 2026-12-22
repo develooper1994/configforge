@@ -326,7 +326,7 @@ static void test_read_refusals(void) {
     schema_refused("{\"properties\": {\"a\": {\"$ref\": \"#/$defs/a\"}}}",
                    "'$ref' is a JSON Schema keyword this library does not read",
                    "a $ref");
-    schema_refused("{\"allOf\": [{}]}", "'allOf'", "a combinator");
+    schema_refused("{\"anyOf\": [{}]}", "'anyOf'", "a combinator");
     schema_refused(
         "{\"properties\": {\"a\": {\"type\": \"string\", \"pattern\": \"x\"}}}",
         "'pattern'", "a pattern");

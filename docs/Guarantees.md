@@ -220,6 +220,7 @@ allocation words (the default where its header says none).
 | `cf_builder_preferences` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_real` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_registry` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_relation` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_replay` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_response_files` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_schema` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -549,7 +550,7 @@ allocation words (the default where its header says none).
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 178, strong 126, basic 82, not yet 0
+nothrow 178, strong 126, basic 83, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

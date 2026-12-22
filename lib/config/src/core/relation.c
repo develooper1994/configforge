@@ -1,0 +1,379 @@
+/*
+ * relation.c - rules across keys (Y-30-m, D-211). C89.
+ *
+ * A fixed declarative set, without an expression language: a key requires
+ * others, is at least another, is one of several of which exactly one is
+ * given, or requires others when it has one value. A relation is held to
+ * the contract when it is added and checked when every winner is chosen,
+ * after the keys' own rules: what a program would read is what is related.
+ *
+ * "Given" is what CF_REQUIRED means by it: a source says it, a default does
+ * not. A message names keys and places and quotes no value, so a sensitive
+ * key needs no wording of its own.
+ */
+
+#include "configforge/cf_define.h"
+#include "configforge/cf_alloc.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_keyspace.h"
+#include "configforge/cf_numeric.h"
+#include "configforge/cf_port.h"
+#include "configforge/cf_value.h"
+
+#include <stddef.h>
+#include <string.h>
+
+/* ------------------------------------------------------------------ *
+ * Adding one
+ * ------------------------------------------------------------------ */
+
+/* The definition of exactly that key: a list's projections are not keys a
+   relation names. */
+static const cf_def* relation_def(const cf_defset* ds, const char* key) {
+    const cf_def* d = (key != NULL) ? cf_defset_find(ds, key, strlen(key)) : NULL;
+
+    return ((d != NULL) && (strcmp(d->key, key) == 0)) ? d : NULL;
+}
+
+/* What is wrong with the shape of a relation, or NULL. */
+static const char* relation_shape(cf_relation kind, size_t n, const char* value) {
+    const char* why = NULL;
+
+    if ((kind != CF_REL_REQUIRES) && (kind != CF_REL_AT_LEAST) &&
+        (kind != CF_REL_ONE_OF) && (kind != CF_REL_IF_EQUALS)) {
+        why = "a relation of an unknown kind";
+    } else if (n == 0u) {
+        why = "a relation names at least one other key";
+    } else if ((kind == CF_REL_AT_LEAST) && (n != 1u)) {
+        why = "at least is a relation to one other key";
+    } else if ((kind == CF_REL_IF_EQUALS) != (value != NULL)) {
+        why = "a relation has a value when its kind is CF_REL_IF_EQUALS, and only then";
+    } else {
+        /* its keys are looked at next */
+    }
+    return why;
+}
+
+/* What is wrong with the keys' types, or NULL. */
+static const char* relation_types(cf_relation kind, const cf_def* d,
+                                  const cf_def* other) {
+    const char* why = NULL;
+
+    if (kind == CF_REL_AT_LEAST) {
+        if ((d->list_mode != CF_LIST_NONE) || (other->list_mode != CF_LIST_NONE) ||
+            (d->type != other->type) ||
+            ((d->type != CF_TYPE_INT) && (d->type != CF_TYPE_REAL))) {
+            why = "at least relates two integers or two reals";
+        }
+    } else if ((kind == CF_REL_IF_EQUALS) && (d->list_mode != CF_LIST_NONE)) {
+        why = "a list is not compared with a value";
+    } else {
+        /* any key can be given or not */
+    }
+    return why;
+}
+
+/* The names, copied: the array ends in NULL and *ok says whether the arena
+   had the room. */
+static const char* const* relation_names(cf_arena* ar, const char* const* names,
+                                         size_t n) {
+    const char** list = NULL;
+    size_t       i;
+
+    if (n < (((size_t)-1) / sizeof *list)) {
+        list = (const char**)cf_arena_alloc(ar, (n + 1u) * sizeof *list);
+    }
+    for (i = 0u; (list != NULL) && (i < n); ++i) {
+        list[i] = cf_arena_dup(ar, names[i], strlen(names[i]));
+        if (list[i] == NULL) {
+            list = NULL;
+        }
+    }
+    if (list != NULL) {
+        list[n] = NULL;
+    }
+    return list;
+}
+
+/* The relation, in the arena and at the end of the set's list. */
+static cf_bool relation_keep(cf_defset* ds, const cf_rel* made, cf_error* err) {
+    cf_rel* r   = (cf_rel*)cf_arena_alloc(ds->arena, sizeof *r);
+    cf_bool ok  = CF_FALSE;
+    cf_rel* end = ds->relations;
+
+    if (r != NULL) {
+        *r        = *made;
+        r->next   = NULL;
+        r->key    = cf_arena_dup(ds->arena, made->key, strlen(made->key));
+        r->others = relation_names(ds->arena, made->others, made->count);
+        ok        = ((r->key != NULL) && (r->others != NULL)) ? CF_TRUE : CF_FALSE;
+    }
+    if ((ok == CF_TRUE) && (made->text != NULL)) {
+        const size_t n = strlen(made->text);
+
+        r->text = cf_arena_dup(ds->arena, made->text, n);
+        ok      = (r->text != NULL) ? CF_TRUE : CF_FALSE;
+        if (r->value.type == CF_TYPE_TEXT) {
+            r->value.u.t.p = r->text;
+            r->value.u.t.n = n;
+        }
+    }
+    if (ok == CF_FALSE) {
+        return cf_error_set(err, CF_E_MEMORY, made->key, NULL,
+                            "no room to keep the relation");
+    }
+    if (end == NULL) {
+        ds->relations = r;
+    } else {
+        while (end->next != NULL) {
+            end = end->next;
+        }
+        end->next = r;
+    }
+    return CF_TRUE;
+}
+
+cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
+                            const char* const* others, size_t n, const char* value,
+                            cf_error* err) {
+    const cf_def* d;
+    const char*   why;
+    cf_rel        made;
+    size_t        i;
+
+    if ((ds == NULL) || (key == NULL) || (others == NULL)) {
+        return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
+                            "a relation needs a key and others");
+    }
+    why = relation_shape(kind, n, value);
+    if (why != NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL, "'%s': %s", key, why);
+    }
+    d = relation_def(ds, key);
+    if (d == NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                            "a relation names '%s', which is no key of the contract",
+                            key);
+    }
+    for (i = 0u; i < n; ++i) {
+        const cf_def* other = relation_def(ds, others[i]);
+
+        if (other == NULL) {
+            return cf_error_set(
+                err, CF_E_DEFINITION, key, NULL,
+                "a relation of '%s' names '%s', which is no key of the contract", key,
+                (others[i] != NULL) ? others[i] : "(null)");
+        }
+        if (strcmp(key, others[i]) == 0) {
+            return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                                "'%s' is related to itself", key);
+        }
+        why = relation_types(kind, d, other);
+        if (why != NULL) {
+            return cf_error_set(err, CF_E_DEFINITION, key, NULL, "'%s' and '%s': %s",
+                                key, others[i], why);
+        }
+    }
+    (void)memset(&made, 0, sizeof made);
+    made.kind   = kind;
+    made.key    = key;
+    made.others = others;
+    made.count  = n;
+    made.text   = value;
+    if (value != NULL) {
+        cf_text text;
+
+        text.p = value;
+        text.n = strlen(value);
+        if (!cfi_read_defined_text(d, &text, &made.value, &why)) {
+            return cf_error_set(err, CF_E_DEFINITION, key, NULL,
+                                "'%s' cannot have the value its relation asks about",
+                                key);
+        }
+    }
+    return relation_keep(ds, &made, err);
+}
+
+/* ------------------------------------------------------------------ *
+ * Checking them
+ * ------------------------------------------------------------------ */
+
+/* What a check reads: the values, the contract, the sources' names. */
+typedef struct relation_view {
+    const cf_keyspace* ks;
+    const cf_defset*   ds;
+    const cfi_names*   names;
+} relation_view;
+
+/* The candidate that answers for a key, a list's being its count's; NULL
+   when it has none. */
+static const cf_candidate* relation_winner(const relation_view* w, const char* key) {
+    const cf_def*   d = cf_defset_find(w->ds, key, strlen(key));
+    const cf_entry* e;
+
+    if ((d != NULL) && (d->list_mode != CF_LIST_NONE)) {
+        char         count[CF_KEY_MAX];
+        const size_t n = cf_fmt(count, sizeof count, "%s.count", key);
+
+        e = cf_ks_find(w->ks, count, n);
+    } else {
+        e = cf_ks_find(w->ks, key, strlen(key));
+    }
+    return (e != NULL) ? e->selected : NULL;
+}
+
+/* A source gave it; a default did not. */
+static cf_bool relation_given(const cf_candidate* c) {
+    return ((c != NULL) && ((c->flags & (unsigned)CF_CAND_DEFAULT) == 0u)) ? CF_TRUE
+                                                                           : CF_FALSE;
+}
+
+static const char* relation_place(const relation_view* w, const cf_candidate* c) {
+    const char* at = c->at;
+
+    if ((at == NULL) && ((c->flags & (unsigned)CF_CAND_DEFAULT) != 0u)) {
+        at = "its default";
+    } else if (at == NULL) {
+        at = cfi_candidate_name(w->names, c);
+    } else {
+        /* the place it was read at */
+    }
+    return (at != NULL) ? at : "a source";
+}
+
+/* `key` asks for every other key; `because` is what it does. */
+static cf_bool relation_requires(const relation_view* w, const cf_rel* r,
+                                 const cf_candidate* c, const char* because,
+                                 cf_error* err) {
+    size_t i;
+
+    for (i = 0u; i < r->count; ++i) {
+        if (!relation_given(relation_winner(w, r->others[i]))) {
+            return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,
+                                "'%s' (%s) %s '%s', which no source sets", r->key,
+                                relation_place(w, c), because, r->others[i]);
+        }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool relation_at_least(const relation_view* w, const cf_rel* r,
+                                 cf_error* err) {
+    const cf_candidate* a  = relation_winner(w, r->key);
+    const cf_candidate* b  = relation_winner(w, r->others[0]);
+    cf_bool             ok = CF_TRUE;
+
+    if ((a != NULL) && (b != NULL) && (a->value.type == b->value.type)) {
+        if (a->value.type == CF_TYPE_INT) {
+            ok = (a->value.u.i >= b->value.u.i) ? CF_TRUE : CF_FALSE;
+        } else if (a->value.type == CF_TYPE_REAL) {
+            /* a NaN is not at least anything */
+            ok = (a->value.u.r >= b->value.u.r) ? CF_TRUE : CF_FALSE;
+        } else {
+            /* refused when it was added */
+        }
+    }
+    if (ok == CF_FALSE) {
+        (void)cf_error_set(err, CF_E_VALIDATE, r->key, a->at,
+                           "'%s' (%s) must be at least '%s' (%s)", r->key,
+                           relation_place(w, a), r->others[0], relation_place(w, b));
+    }
+    return ok;
+}
+
+/* `text` after the `*n` bytes of a message part, cut where it is full. */
+static void relation_append(char* part, size_t cap, size_t* n, const char* before,
+                            const char* text, const char* after) {
+    if (*n < (cap - 1u)) {
+        const size_t made = cf_fmt(&part[*n], cap - *n, "%s%s%s", before, text, after);
+
+        *n = (made < (cap - *n)) ? (*n + made) : (cap - 1u);
+    }
+}
+
+/* The key at `i` of the set a CF_REL_ONE_OF is over: the key, then the
+   others. */
+static const char* relation_member(const cf_rel* r, size_t i) {
+    return (i == 0u) ? r->key : r->others[i - 1u];
+}
+
+static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool open,
+                               cf_error* err) {
+    const cf_candidate* first = NULL;
+    char                names[CF_MESSAGE_MAX];
+    char                places[CF_MESSAGE_MAX];
+    size_t              names_n  = 0u;
+    size_t              places_n = 0u;
+    size_t              given    = 0u;
+    size_t              i;
+
+    names[0]  = '\0';
+    places[0] = '\0';
+    for (i = 0u; i <= r->count; ++i) {
+        const char*         key = relation_member(r, i);
+        const cf_candidate* c   = relation_winner(w, key);
+
+        relation_append(names, sizeof names, &names_n, (i == 0u) ? "'" : ", '", key,
+                        "'");
+        if (relation_given(c)) {
+            relation_append(places, sizeof places, &places_n, (given == 0u) ? "" : ", ",
+                            relation_place(w, c), "");
+            first = (first == NULL) ? c : first;
+            ++given;
+        }
+    }
+    if ((given == 1u) || ((given == 0u) && open)) {
+        return CF_TRUE;
+    }
+    if (given == 0u) {
+        return cf_error_set(err, CF_E_VALIDATE, r->key, NULL,
+                            "exactly one of %s must be set; none is", names);
+    }
+    if ((given == 2u) && (r->count == 1u)) {
+        return cf_error_set(err, CF_E_VALIDATE, r->key, first->at,
+                            "exactly one of %s must be set; both are (%s)", names,
+                            places);
+    }
+    return cf_error_set(err, CF_E_VALIDATE, r->key, first->at,
+                        "exactly one of %s must be set; %zu are (%s)", names, given,
+                        places);
+}
+
+cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
+                           const cfi_names* names, cf_bool open, cf_error* err) {
+    const cf_rel* r;
+    relation_view view;
+    cf_bool       ok = CF_TRUE;
+
+    view.ks    = ks;
+    view.ds    = ds;
+    view.names = names;
+
+    for (r = ds->relations; (r != NULL) && (ok == CF_TRUE); r = r->next) {
+        const cf_candidate* c = relation_winner(&view, r->key);
+
+        switch (r->kind) {
+        case CF_REL_REQUIRES:
+            if (relation_given(c) && !open) {
+                ok = relation_requires(&view, r, c, "requires", err);
+            }
+            break;
+        case CF_REL_AT_LEAST:
+            ok = relation_at_least(&view, r, err);
+            break;
+        case CF_REL_ONE_OF:
+            ok = relation_one_of(&view, r, open, err);
+            break;
+        case CF_REL_IF_EQUALS:
+            if ((c != NULL) && !open && cf_value_equal(&c->value, &r->value)) {
+                ok = relation_requires(&view, r, c, "has a value that requires", err);
+            }
+            break;
+        default:
+            /* refused when it was added */
+            break;
+        }
+    }
+    return ok;
+}

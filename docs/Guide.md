@@ -257,8 +257,53 @@ Each property is a key; its type, range, length, `enum`, `default`,
 makes it `CF_REQUIRED`, an array of scalars is a list, and
 `"additionalProperties": true` opens a prefix. It is the reverse of
 `cf_schema` (section 10), and what `cf_schema` writes reads back as the
-same contract. A keyword the library cannot enforce - `$ref`, `allOf`,
+same contract. A keyword the library cannot enforce - `$ref`, `anyOf`,
 `pattern` and the rest - is refused by name and place, never dropped.
+
+### Rules between keys
+
+A definition speaks of one key. Four rules speak of several, and there is no
+expression language behind them (D-211):
+
+```c
+static const char* const cert[]  = {"tls.cert", "tls.key"};
+static const char* const min[]   = {"pool.min"};
+static const char* const other[] = {"db.socket"};
+
+cf_builder_relation(b, CF_REL_IF_EQUALS, "tls.enabled", cert, 2, "true", &err);
+cf_builder_relation(b, CF_REL_AT_LEAST, "pool.max", min, 1, NULL, &err);
+cf_builder_relation(b, CF_REL_ONE_OF, "db.url", other, 1, NULL, &err);
+cf_builder_relation(b, CF_REL_REQUIRES, "tls.key", cert, 1, NULL, &err);
+```
+
+The keys are defined first. The rules are checked when the configuration is
+made, after every key's own, and the message has both places and no value:
+`'pool.max' (app.toml:7:7) must be at least 'pool.min' (site.toml:2:7)`. A key
+is *given* when a source sets it: a default does not satisfy
+`CF_REL_REQUIRES`, as it does not satisfy `CF_REQUIRED`. It is still a value,
+so `CF_REL_AT_LEAST` compares it and `CF_REL_IF_EQUALS` sees it.
+`cf_set` and an edit are checked key by key; a rule they break is refused at
+the next load.
+
+In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
+`oneOf` and one keyword of the library's own, which other validators ignore:
+
+```json
+"allOf": [
+  {"if": {"properties": {"tls": {"properties": {"enabled": {"const": true}},
+                                 "required": ["enabled"]}}, "required": ["tls"]},
+   "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}},
+  {"oneOf": [{"required": ["url"]}, {"required": ["socket"]}]},
+  {"x-configforge-atleast": {"key": "pool.max", "other": "pool.min"}}
+]
+```
+
+`if` asks for one key, present or with a `const` or an `enum`; `then` and each
+schema of a `oneOf` ask for keys by `required`. Under `if` the key is in
+`required` too: to JSON Schema an absent property passes any test. `else`, a
+pattern, and a `oneOf` of anything else are refused by name. `configforge gen
+build` and `gen check` hold files to the rules before the program starts.
+With `gen build --runtime`, a missing key is one the run may still give.
 
 ### Durations and sizes
 
