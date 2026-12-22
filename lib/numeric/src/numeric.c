@@ -1044,9 +1044,17 @@ static cf_bool cf_has_leading_zero(const char* s, size_t len) {
     if (len - i < 2) {
         return CF_FALSE;
     }
-    return (s[i] == '0' && s[i + 1] != '.' && s[i + 1] != 'e' && s[i + 1] != 'E')
-               ? CF_TRUE
-               : CF_FALSE;
+    if (s[i] != '0') {
+        return CF_FALSE;
+    }
+    switch (s[i + 1]) {
+    case '.':
+    case 'e':
+    case 'E':
+        return CF_FALSE;
+    default:
+        return CF_TRUE;
+    }
 }
 
 cf_scalar_kind cf_infer_scalar(const char* s, size_t len) {
