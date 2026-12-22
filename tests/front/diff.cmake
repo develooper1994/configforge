@@ -750,3 +750,75 @@ check(2 "" "diff: schema refused: cannot open 'missing.json'\n" --all --schema
 foreach(name IN LISTS s)
   file(REMOVE "${WORK}/${name}")
 endforeach()
+
+# A name met again: a table reopened is one table, and anything else is
+# replaced by the later one, with all that was under it.
+function(same_as written means)
+  file(WRITE "${WORK}/written.json" "${written}")
+  file(WRITE "${WORK}/means.json" "${means}")
+  check(
+    0
+    ""
+    ""
+    written.json
+    means.json)
+  check(
+    0
+    ""
+    ""
+    --all
+    written.json
+    means.json)
+endfunction()
+same_as([[{"a":{"x":1},"a":2}]] [[{"a":2}]])
+same_as([[{"a":2,"a":{"x":1}}]] [[{"a":{"x":1}}]])
+same_as([[{"a":{"x":1},"a":{"y":2}}]] [[{"a":{"x":1,"y":2}}]])
+same_as([[{"a":{"x":1},"a":2,"a":{"y":3}}]] [[{"a":{"y":3}}]])
+same_as([[{"a":{"b":{"c":1}},"a":{"b":2}}]] [[{"a":{"b":2}}]])
+same_as([[{"a":{"x":1},"a":{}}]] [[{"a":{"x":1}}]])
+same_as([[{"a":1,"a":{}}]] [[{}]])
+same_as([=[{"a":[1],"a":{"x":1}}]=] [[{"a":{"x":1}}]])
+same_as([=[{"a":{"x":1},"a":[1]}]=] [=[{"a":[1]}]=])
+same_as([=[{"h":[{"a":{"x":1},"a":2}]}]=] [=[{"h":[{"a":2}]}]=])
+file(WRITE "${WORK}/written.json" [[{"a":{"x":1},"a":2}]])
+file(WRITE "${WORK}/means.json" [[{"a":3}]])
+check(1 "changed\t$[\"a\"]\n" "" written.json means.json)
+# An array of tables is a name's one definition, whichever comes first.
+foreach(twice [=[{"a":{"x":1},"a":[{"y":1}]}]=]
+              [=[{"a":[{"y":1}],"a":{"x":1}}]=] [=[{"a":[[1]],"a":{}}]=])
+  file(WRITE "${WORK}/written.json" "${twice}")
+  check(2 "" "${lerr}" written.json means.json)
+endforeach()
+
+# Memory follows the input: entries of one deep table share its path.
+string(REPEAT "{\"a\":" 29 open)
+string(REPEAT "}" 29 close)
+string(REPEAT "\"k\":1," 20000 keys)
+file(WRITE "${WORK}/deep.json" "${open}{${keys}\"k\":1}${close}")
+check(
+  0
+  ""
+  ""
+  deep.json
+  deep.json)
+
+# An input that does need more is refused with the reason: in CBOR an empty
+# array is one byte.
+# A shell command is one string, however long.
+# cmake-lint: disable=C0301
+if(HAVE_CBOR AND CMAKE_HOST_UNIX)
+  execute_process(
+    COMMAND
+      sh -c
+      "{ printf '\\241\\141a\\232\\000\\001\\206\\240'; head -c 100000 /dev/zero | tr '\\000' '\\200'; } > empties.cbor"
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE rc)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "could not write empties.cbor")
+  endif()
+  set(why
+      "it needs more memory than 1 MiB and 64 bytes for each of its bytes\n")
+  check(2 "" "diff: left input refused: ${why}" empties.cbor means.json)
+  check(2 "" "diff: right input refused: ${why}" means.json empties.cbor)
+  check(2 "" "diff: input 2 refused: ${why}" --all means.json empties.cbor)
+endif()
