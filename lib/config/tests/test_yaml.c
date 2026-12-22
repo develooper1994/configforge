@@ -243,6 +243,32 @@ static void test_anchors(void) {
     cf_config_free(c);
 }
 
+/* Replay the longest accepted tag both directly and while recording
+   an enclosing anchor. The latter can grow the replay pool. */
+static void test_anchor_tags(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = load("value: &v !!float .inf\n"
+                          "direct: *v\n"
+                          "map: &m !!map\n"
+                          "  again: *v\n"
+                          "  items: !!seq [!!str 01234, *v]\n"
+                          "copy: *m\n",
+                          &err);
+
+    check(c != NULL, "tagged anchors replay");
+    if (c == NULL) {
+        printf("  %s\n", err.message);
+        return;
+    }
+    check(strcmp(cf_get_text(c, "direct", ""), ".inf") == 0,
+          "the longest core tag survives direct replay");
+    check(strcmp(cf_get_text(c, "copy.again", ""), ".inf") == 0 &&
+              strcmp(cf_get_text(c, "copy.items.1", ""), ".inf") == 0 &&
+              strcmp(cf_get_text(c, "copy.items.0", ""), "01234") == 0,
+          "nested replay keeps the scalar and collection tags");
+    cf_config_free(c);
+}
+
 /* The core schema's tags type a value as YAML 1.2 says. */
 static void test_tags(void) {
     cf_error   err = CF_ERROR_INIT;
@@ -967,6 +993,7 @@ int main(void) {
 #endif
     test_types();
     test_anchors();
+    test_anchor_tags();
     test_anchor_names();
     test_bom_start();
     test_tags();

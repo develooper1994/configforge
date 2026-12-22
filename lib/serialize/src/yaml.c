@@ -689,7 +689,10 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
            move it. */
         yaml_rec r = s->recs[a.first + k];
         yaml_ev  e;
-        char     tag[256];
+        /* Completed anchors have passed yaml_known_tag, whose longest
+           accepted core suffix is "float". Keep a copy: recording an
+           enclosing anchor can grow the pool. */
+        char tag[sizeof(YAML_CORE "float")];
         /* The copy below, alive until the event is handled. */
         char local[256];
         e.kind  = r.kind;
