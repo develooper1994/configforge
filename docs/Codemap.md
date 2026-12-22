@@ -2616,17 +2616,17 @@
 `lib/serialize/src/yaml_emit.c`
 - yaml_quote 40-67
 - yaml_reserved 71-82
-- yaml_key 84-101
-- yaml_compact 103-105
-- yaml_lead_flow 111-122
-- yaml_lead 127-147
-- yaml_enc_open 149-163
-- yaml_enc_table 165-167
-- yaml_enc_array 169-171
-- yaml_write_plain 176-196
-- yaml_enc_scalar 198-251
-- yaml_enc_end 253-273
-- cfi_yaml_encoder 275-290
+- yaml_key 85-102
+- yaml_compact 104-106
+- yaml_lead_flow 112-126
+- yaml_lead 131-153
+- yaml_enc_open 155-171
+- yaml_enc_table 173-175
+- yaml_enc_array 177-179
+- yaml_write_plain 184-204
+- yaml_enc_scalar 206-261
+- yaml_enc_end 263-283
+- cfi_yaml_encoder 285-300
 `lib/serialize/src/yaml_internal.h`
 - struct yaml_enc 15-21
 - typedef yaml_enc_fits 24
