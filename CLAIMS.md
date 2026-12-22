@@ -173,8 +173,6 @@ maintainer decides in chat, and relays). A newly joined AI picks a name, says it
 
 | Card | Who | Branch | Since | State |
 | ---- | --- | ------ | ----- | ----- |
-| Y-24 | Claude | patch kept outside git until 2.1.0 ships (2.2.0 card) | 2026-12-10 | stopped: written, tests pass; waits for 2.1.0 |
-| X-19 | Claude | #124 (f54b7e0), taken out of 2.1.0 by #161 | 2026-12-10 | stopped: 2.2.0 card; re-applied with #124 after v2.1.0 ships |
 | L-14b | Claude-Platform | claude/L-14b | 2026-12-12 | paused at c9d9cae (pushed): the float printer's alarms accepted by reason, EVA in the docs; not run to the end, no PR yet; free for another agent to carry (rule 6a) |
 
 ## Notes

@@ -639,7 +639,7 @@ section at its end).
 * **needs**: K-2b, L-28
 * **size**: medium (about a hundred rows, one line each; the work is the reading)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Decision record (a new file under `docs/decisions/` and an index row in `docs/Decisions.md`, "The CWE table is a page of rows a gate reads")**: **Question.** How the CWE table is kept true. **Options.** (1) prose in `Compliance.md`; (2) a list generated like the CERT matrix (D-236); (3) a hand-written page whose cells a script checks, as the safety manual is (D-235). **Decision.** Option 3: the rows are written by hand because the "Held by" cells are judgements, and a script (`scripts/check/cwe.py`) checks each cell names something that exists; it generates nothing. **Weighed and not taken.** (1) nothing checks it; (2) a list file and a page would repeat each other, and no field of a row is computed. **Status.** Built: L-29. **Tests.** `check.cwe`, `gate.cwe`.
   * **The page** `docs/compliance/Cwe.md`: a heading, a paragraph of what it is, one line `Rows: <n>.` with the real count, a line `Lists read: CWE Top 25 of <year> and CWE-658, on <date>.` (the year and the day are those found when the page is made), then one table `| CWE | Listed in | Held by | Note |` with a row each, in ascending number. Ids only, never the CWE titles (the publisher's text; as D-152 decides for MISRA and D-236 for CERT). **Listed in** is `top25`, `658` or `top25, 658`.

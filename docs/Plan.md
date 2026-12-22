@@ -347,25 +347,25 @@ of a card's CI.
 | 52 | [Y-41-m](plan/Y-asked.md#y-41-m) Simple expressions: `"${= 8000 + 80}"`, total, inside a string | 2.1.0 | medium | [Y-42](plan/Y-asked.md#y-42) | done (1928531) |
 | 53 | [C-12](plan/C-change-2.md#c-12) Drift against the contract: `configforge diff --all --schema` says which values are out of range and which keys are secret | 2.2.0 | small | [C-3a](plan/C-change.md#c-3a), [C-4b](plan/C-change.md#c-4b) | done (22fcd7512542c9481f5cb3935d6c4b539b8b4da1) |
 | 54 | [G-10](plan/G-guides.md#g-10) The market research's remainder: the rows marked "(unconfirmed)" read on the tools' own pages | 2.2.0 | medium | nothing | done (096877e9) |
-| 55 | [Y-31](plan/Y-asked.md#y-31) Guide recipes: CUE, Pkl, Jsonnet, Dhall, Nickel and KCL as front ends | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 56 | [Y-29](plan/Y-asked.md#y-29) The manifest: inputs and their digests, the contract's digest, version, profile, open keys, the output's digest | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24), [Y-25](plan/Y-asked.md#y-25), [M-34](plan/M-maintainer.md#m-34) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 55 | [Y-31](plan/Y-asked.md#y-31) Guide recipes: CUE, Pkl, Jsonnet, Dhall, Nickel and KCL as front ends | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | open |
+| 56 | [Y-29](plan/Y-asked.md#y-29) The manifest: inputs and their digests, the contract's digest, version, profile, open keys, the output's digest | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24), [Y-25](plan/Y-asked.md#y-25), [M-34](plan/M-maintainer.md#m-34) | done (603eda5a) |
 | 57 | [M-32](plan/M-maintainer.md#m-32) One digest a purpose: SHA-256 as the fingerprint's option | 2.2.0 | large | nothing | done (a733f66fb81b0e1ca2fab10e7133e6e77276d096) |
-| 58 | [M-33](plan/M-maintainer.md#m-33) A digest function the program gives | 2.2.0 | medium | [M-32](plan/M-maintainer.md#m-32) | open |
-| 59 | [M-34](plan/M-maintainer.md#m-34) A gate built on a SHA-256 fingerprint, in the Guide, with its test | 2.2.0 | small | [M-32](plan/M-maintainer.md#m-32), [M-33](plan/M-maintainer.md#m-33) | waits: [M-33](plan/M-maintainer.md#m-33) |
-| 60 | [Y-24](plan/Y-asked.md#y-24) `configforge gen build`: sources by rank, a contract, a target, deterministic output | 2.2.0 | medium | [Y-34](plan/Y-asked.md#y-34) | open |
-| 61 | [Y-25](plan/Y-asked.md#y-25) The open-key checks: what the compiler can prove about the keys left to run time | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 62 | [Y-26](plan/Y-asked.md#y-26) `CF_IMAGE_CONFIGURED`: an image that holds only what a source configured, and defaults and secrets out unless asked | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 63 | [Y-27](plan/Y-asked.md#y-27) The generated C: `gen build --target c` (plain typed code) and `--target c-baked` (the baked tables) | 2.2.0 | large | [Y-24](plan/Y-asked.md#y-24), [Y-26](plan/Y-asked.md#y-26) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 64 | [Y-28](plan/Y-asked.md#y-28) `cf_builder_errors`: every diagnostic with its place, and `gen build --json` and `gen check --all` | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), K-9c | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 65 | [Y-33](plan/Y-asked.md#y-33) The manifest inside the image (2.2.0, in the header M-12 reserves for it) | 2.2.0 | small | [Y-29](plan/Y-asked.md#y-29), [M-12](plan/M-maintainer.md#m-12) | waits: [Y-29](plan/Y-asked.md#y-29) |
-| 66 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | waits: [Y-24](plan/Y-asked.md#y-24) |
-| 67 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | waits: [Y-24](plan/Y-asked.md#y-24) |
+| 58 | [M-33](plan/M-maintainer.md#m-33) A digest function the program gives | 2.2.0 | medium | [M-32](plan/M-maintainer.md#m-32) | done (603eda5a) |
+| 59 | [M-34](plan/M-maintainer.md#m-34) A gate built on a SHA-256 fingerprint, in the Guide, with its test | 2.2.0 | small | [M-32](plan/M-maintainer.md#m-32), [M-33](plan/M-maintainer.md#m-33) | done (603eda5a) |
+| 60 | [Y-24](plan/Y-asked.md#y-24) `configforge gen build`: sources by rank, a contract, a target, deterministic output | 2.2.0 | medium | [Y-34](plan/Y-asked.md#y-34) | done (603eda5a) |
+| 61 | [Y-25](plan/Y-asked.md#y-25) The open-key checks: what the compiler can prove about the keys left to run time | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | done (603eda5a) |
+| 62 | [Y-26](plan/Y-asked.md#y-26) `CF_IMAGE_CONFIGURED`: an image that holds only what a source configured, and defaults and secrets out unless asked | 2.2.0 | small | [Y-24](plan/Y-asked.md#y-24) | done (603eda5a) |
+| 63 | [Y-27](plan/Y-asked.md#y-27) The generated C: `gen build --target c` (plain typed code) and `--target c-baked` (the baked tables) | 2.2.0 | large | [Y-24](plan/Y-asked.md#y-24), [Y-26](plan/Y-asked.md#y-26) | open |
+| 64 | [Y-28](plan/Y-asked.md#y-28) `cf_builder_errors`: every diagnostic with its place, and `gen build --json` and `gen check --all` | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), K-9c | open |
+| 65 | [Y-33](plan/Y-asked.md#y-33) The manifest inside the image (2.2.0, in the header M-12 reserves for it) | 2.2.0 | small | [Y-29](plan/Y-asked.md#y-29), [M-12](plan/M-maintainer.md#m-12) | done (603eda5a) |
+| 66 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | open |
+| 67 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | done (603eda5a) |
 | 68 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | waits: [Y-30-m](plan/Y-asked.md#y-30-m) |
 | 69 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.1.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | done (ec32606a800a42b8a58265e7530614c7488332ac) |
 | 70 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.1.0 | medium | nothing | done (18acbfc) |
-| 71 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | open |
-| 72 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
-| 73 | [X-21](plan/X-formats.md#x-21) Text and binary formats as two groups a build can take apart | 2.2.0 | medium | [X-19](plan/X-formats.md#x-19) | waits: [X-19](plan/X-formats.md#x-19) |
+| 71 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | done (603eda5a) |
+| 72 | [X-20](plan/X-formats.md#x-20) What repeats, once: the helpers X-18's table says move | 2.2.0 | large | [X-19](plan/X-formats.md#x-19) | open |
+| 73 | [X-21](plan/X-formats.md#x-21) Text and binary formats as two groups a build can take apart | 2.2.0 | medium | [X-19](plan/X-formats.md#x-19) | done (603eda5a) |
 | 74 | [K-7a](plan/K-correctness.md#k-7a) One table of formats: the lists that copy it read it | 2.1.0 | medium | nothing | done (18acbfc) |
 | 75 | [K-5a](plan/K-correctness.md#k-5a) TOML's joined path judged as one number | 2.1.0 | medium | nothing | done (9638708) |
 | 76 | [K-5b](plan/K-correctness.md#k-5b) INI's reader limits nesting as the others do | 2.1.0 | small | [K-5a](plan/K-correctness.md#k-5a) | done (d42f19f) |
@@ -373,15 +373,15 @@ of a card's CI.
 | 78 | [K-8b](plan/K-correctness.md#k-8b) An anchor whose name holds `?`, alone at the top: the built-in parser and libyaml differ | 2.1.0 | small | nothing | done (9638708) |
 | 79 | [K-1a](plan/K-correctness.md#k-1a) `.properties` read by Java's own `Properties`, and the two compared | 2.1.0 | medium | nothing | done (18acbfc) |
 | 80 | [K-1b](plan/K-correctness.md#k-1b) What the comparison with Java found, fixed | 2.1.0 | medium | [K-1a](plan/K-correctness.md#k-1a) | done (5a92089) |
-| 81 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | open |
-| 82 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | waits: [K-10a](plan/K-correctness.md#k-10a) |
-| 83 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | waits: [K-10a](plan/K-correctness.md#k-10a) |
+| 81 | [K-10a](plan/K-correctness.md#k-10a) A number's text, kept when the program asks | 2.2.0 | large | nothing | done (603eda5a) |
+| 82 | [K-10b](plan/K-correctness.md#k-10b) Underflow and infinity as options, the defaults as today | 2.2.0 | medium | [K-10a](plan/K-correctness.md#k-10a) | done (603eda5a) |
+| 83 | [K-10c-m](plan/K-correctness.md#k-10c-m) Numbers beyond 64 bits or `double`, accepted as text under an option | 2.2.0 | large | [K-10a](plan/K-correctness.md#k-10a), [K-10b](plan/K-correctness.md#k-10b) | done (603eda5a) |
 | 84 | [M-36](plan/M-maintainer.md#m-36) Document depth and decode budget as application options | 2.2.0 | small | [M-10](plan/M-maintainer.md#m-10), [M-11a](plan/M-maintainer.md#m-11a) | done (ddc7f658) |
 | 85 | [K-2a](plan/K-correctness.md#k-2a) The other libraries' known weaknesses, searched and counted, as a table | 2.2.0 | medium | nothing | done (a7c9f436) |
-| 86 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | open |
-| 87 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
-| 88 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | waits: [K-2b](plan/K-correctness.md#k-2b) |
-| 89 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | waits: [K-2c](plan/K-correctness.md#k-2c) |
+| 86 | [K-2b](plan/K-correctness.md#k-2b) `gate.weaknesses`: each row names a test that exists | 2.2.0 | medium | [K-2a](plan/K-correctness.md#k-2a) | done (603eda5a) |
+| 87 | [K-2c](plan/K-correctness.md#k-2c) The weaknesses of expansion, nesting, lengths and time, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | done (603eda5a) |
+| 88 | [K-2d](plan/K-correctness.md#k-2d) The weaknesses of truncation, NUL, UTF-8, numbers and duplicates, as tests | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b) | done (603eda5a) |
+| 89 | [K-2e](plan/K-correctness.md#k-2e) The last rows, the table closed, the Roadmap item done | 2.2.0 | small | [K-2c](plan/K-correctness.md#k-2c), [K-2d](plan/K-correctness.md#k-2d) | done (603eda5a) |
 | 90 | [K-3a](plan/K-correctness.md#k-3a) The blob's file reader proved up to a bound | 2.2.0 | large | nothing | done (9bc2e6a02cb48288350cb12c7473c0bbf3938c8a) |
 | 91 | [K-3b](plan/K-correctness.md#k-3b) The INI reader proved up to a bound | 2.2.0 | large | [K-3a](plan/K-correctness.md#k-3a) | open |
 | 92 | [K-4a](plan/K-correctness.md#k-4a) One harness for differential fuzzing, and JSON against yyjson | 2.1.0 | large | P-1b | done (b6ca563) |
@@ -520,7 +520,7 @@ of a card's CI.
 | 225 | [L-26a](plan/L-tools-2.md#l-26a) Each decision names the tests that hold it: the line, the table and `gate.trace` | 2.1.0 | medium | nothing | done (a05ad95558bc8a184afb2b1ec4a40fdd26f8d47f) |
 | 226 | [L-26b](plan/L-tools-2.md#l-26b) Every decision traced: the to-do list emptied | 2.1.0 | large | [L-26a](plan/L-tools-2.md#l-26a) | done (612a8e1) |
 | 227 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
-| 228 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | waits: [K-2b](plan/K-correctness.md#k-2b) |
+| 228 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | done (603eda5a) |
 | 229 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
 | 230 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
 | 231 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |

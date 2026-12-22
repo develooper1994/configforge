@@ -1036,7 +1036,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-34 (it shares the front half of `gen check`: the same function builds the configuration)
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Decided A (where the compiler lives)**, research section 5.3 A: (1). Options: **(1)** `configforge gen build`, a subcommand beside `gen check` and `gen schema`, with D-104's `gen --bake` spelled as its `--target c` (Y-27); **(2)** a fourth program `configforge build`, which reopens D-99's three programs; **(3)** only `gen --bake` as D-104 wrote it, the image left to C calls. **Rejected**: (2) a fourth program (it reopens D-99's three programs); (3) only `gen --bake` (the image left to C calls, and Y-25, Y-26 and Y-28 to Y-31 with it).
   * The research's other questions are decided where they belong: **E (the manifest's place)** is Y-29's; **F (defaults in the image)** is Y-26's; **B (a build file)** is Y-32-m's; **C (diagnostics)** is Y-28's; **D (rules across keys)** is Y-30-m's.
@@ -1073,7 +1073,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Where**: `tools/gen/build.c`, a function `gen_open_keys(const cf_defset*, const char* runtime_ranks, diag*)` after the build. The inputs: each definition's `policy` (`cf_def.policy`, `lib/config/include/configforge/cf_define.h:345-348`: which ranks may set the key) and the rank names Y-24 parsed from `--runtime`.
   * **The three checks** (research 4.2 E): (1) a key that is required, has no value from the build-time sources, and whose policy allows none of the `--runtime` ranks: error `'<key>' is required, no source gives it and no run-time source (<ranks>) may: <key> can never be set`; (2) a template (`${other.key}` interpolation, as the library's reference feature) whose referenced key is open (no build-time value and a run-time rank may set it): error naming both keys, `'<key>' refers to '<other>', which is set at run time; a template cannot be computed at build time`; (3) a key whose build-time value no run-time rank may change: sealed, listed by Y-29's manifest and by `--target report`'s note `sealed: <key>` (a `notes` member of the report? no: the list goes only to the manifest and, without it, to stderr as `sealed: <key>` lines when `--verbose` is given; the option `--verbose` is added here).
@@ -1104,7 +1104,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Decided F (defaults in a compiled image): (1), left out unless asked** (2026-11-26, see "Organiser's answers": the command's options are `--include defaults` and `--include secrets`, which the `--with-defaults` and `--allow-secrets` of this card's text mean); the C call keeps today's behaviour unless the new flag is given, so 1.x callers see no change. **Rejected:** (2) written, as today (an artifact would freeze defaults the next release changes).
   * **The flag**: `cf_image.h:44-49`: `CF_IMAGE_CONFIGURED = 1u << 1`, "only what a source set: no defaults". An added enum value; the version of the format does not change (the image carries fewer keys). `cf_image_write` (`lib/config/src/*/image.c`: find with `grep -n "cf_image_write" lib/config/src/*/*.c`) skips a key whose winning candidate's source is the contract's default (the `CF_TRANSIENT`-like test `emit.c:36`'s `keep` uses for `CF_EMIT_CONFIGURED`: copy its test, do not write a second one).
@@ -1239,7 +1239,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24, Y-25, and M-34 (SHA-256 as a digest, D-184: "one digest a purpose")
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Decided E (the manifest's place)**, research section 5.3 E. Options: **(1)** a JSON file beside the artifact; **(2)** a section of the image. **Decided: (1) now, (2) with Y-33 (2.2.0, in the header M-12 reserves).** The steps are (1)'s. **Rejected**: (2) before Y-33 (the image has no header to hold it yet).
   * **Shape**: `{"manifest_version": 1, "configforge": "<cf_version()>", "profile": "<p>"|null, "inputs": [{"path": "<as given>", "rank": "<name>", "sha256": "<hex>"}], "contract": {"path": "<schema>", "sha256": "<hex>"}, "open": ["<key>"], "sealed": ["<key>"], "output": {"target": "<t>", "path": "<out>", "sha256": "<hex>"}, "source_date_epoch": <n>|null}`, keys in this order, lists sorted (inputs in the order given, then none re-sorted; `open`, `sealed` sorted), two-space indentation, a final newline. Paths are written as given (no absolute path is added: a build in another directory differs only by what the user typed). `SOURCE_DATE_EPOCH` is read once from the environment, the only environment variable the command reads; no other clock.
@@ -1339,7 +1339,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24, Y-29
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Decided B (how the build is described): (3), both**: the command line (Y-24) and this card's build file, read by the library with the tool's own contract. **Rejected:** (1) the command line only (a repository with many targets repeats long command lines in scripts); (2) the file only (breaks Y-24's callers).
   * **The shape**: the tool's own contract, in `tools/gen/build.schema.json` (committed, and used by `gen build --file` to read its own input through `cf_builder_schema_file`): `schema` (path), `runtime` (list), `profile`, `[[source]]` (path, rank), `[[target]]` (name, kind, out, `include` (a list of `defaults` and `secrets`, Y-26's `--include`), `manifest`); one `gen build --file b.toml` builds every target, in the file's order; relative paths are relative to the file. Any format the library reads works for the build file. `--file` with any other build option is a usage error (exit 2): the file is the whole description. A target that fails stops the run with exit 1 and names the target; targets before it are written (each output is written whole or not at all).
@@ -1371,7 +1371,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-29, M-12
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Shape**: the manifest's JSON bytes as Y-29 writes them, placed after the last region (the strings), at an offset that is a multiple of 8 and ending at `total`; the header's `manifest_off` (byte 104) and `manifest_len` (byte 108), reserved zero by M-12 (`docs/ImageFormat.md`), say where. `minor` is 1 for an image that carries a manifest and 0 for one that does not, so Y-26's golden (an image of minor 0) is unchanged, and `CF_IMAGE_MINOR` (`lib/config/include/configforge/cf_image.h:42`) is the highest minor this build reads and writes, 1. There is no new section kind and no section table: the image has none, and a reader of minor 0 ignores bytes it does not know (M-12 tests it: "accept a higher one; fields only grow"), so no break is made. `cf_image_open` checks that a nonzero `manifest_off`/`manifest_len` lies inside `total` (a claim, like every number in an image).
   * **The digest rule**: the manifest's `output.sha256` is the SHA-256 of the image as written without the manifest, that is, the bytes up to `manifest_off` with `manifest_off` and `manifest_len` zeroed, `minor` 0 and `total` equal to `manifest_off`: a verifier can rebuild exactly that from a finished image, and `gen build` makes the same bytes first (writes the image without a manifest, hashes it, writes the manifest, writes the image again with it). The determinism digest in the header is of the key space and is the same in both. Written in `ImageFormat.md`.

@@ -120,7 +120,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-2a
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **The gate** is `cmake/gates/GateWeaknesses.cmake`, registered in `cmake/ConfigForgeGates.cmake` next to `gate.limits` (lines 111-115): `add_test(NAME gate.weaknesses COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -P ${CMAKE_SOURCE_DIR}/cmake/gates/GateWeaknesses.cmake)`. It reads the rows (`file(STRINGS ... REGEX "^\\| KW-")`) and fails with one line a fault: an id not `KW-` and digits; an id repeated or out of order; a rule not in R1-R11; a state not in {`held`, `open`, `n/a`, `todo`}; a state `held` or `open` whose *test* column is neither `test_weaknesses.c:kw_<nn>_<slug>` nor `fuzz:<seed file name>`; for the first, a function `static void kw_<nn>_<slug>(void)` absent from `lib/config/tests/test_weaknesses.c`, or, in a `held` row, never called from its `main` (an `open` row's function is there and is not called, K-2c); for the second, a seed file absent from `tests/fuzz/`; a state `n/a` whose *what happens* does not end in `Not applicable: <reason>.`; the counting line (the regular expression `^Searched [0-9-]+: [0-9]+ CVEs and [0-9]+ issues found in [0-9]+ libraries; ([0-9]+) are rows\.$`) missing or its `<k>` unequal to the number of rows. A state `todo` is allowed until K-2e switches the rule on.
   * **The test file** `lib/config/tests/test_weaknesses.c`, C89, added to `CF_UNIT_TESTS` (`lib/config/tests/CMakeLists.txt:10-`, after `test_properties`), has the includes and helpers of `test_properties.c:1-25` (`cf_test.h`, `spill`, `check`), one function a row `static void kw_<nn>_<slug>(void)` and a `main` calling each in order and returning nonzero on `g_failed`. This card writes the frame and one case as the form: the first row of rule R6 if there is one, else the first row. Its function reads the document the row describes through `cf_codec_by_name(...)->decode` with the capturing sink of `lib/serialize/tests/test_text_escape.c:717-760` copied, and checks the refusal or the value the row's rule says; the row becomes `held`.
@@ -148,7 +148,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-2b
 * **size**: medium (if the table has more than 25 such rows, the organiser cuts the rows after the 25th into K-2c2 before this card opens)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **A test a row**, the function named in the row's *test* column (the row is edited as the test is written), reading a document the test builds in memory (a loop writing `[` a thousand times, aliases nested, a CBOR count field of `0xFFFFFFFF`, ten thousand keys that collide under the other library's hash). It runs the real reader through `cf_codec_by_name(format)->decode` with the capturing sink and checks one of: *refused*, with `err.reason` equal to the reason the reader returns (R1 `CF_REASON_BUDGET`; R2 `CF_REASON_DEPTH`; R3 `CF_REASON_TOO_LONG` or `CF_REASON_NUMBER_RANGE`, found by running and then written in); or *read within a bound*: for R4, the document is read and its cost held by `cf_arena_used` after it (as `FUZZ_COST_EMPTY` does, `lib/config/tests/test_fuzz.c`) below ten times the cost of reading a document of the same size with distinct keys (the test reads both; no number is written in; never a wall-clock time).
   * **A format whose build is off** skips: `#if CF_WITH_<FORMAT>`, as `test_properties.c:25` does.
@@ -174,7 +174,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-2b
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**: as K-2c, with these checks. R5: a valid document cut at every byte offset (the loop is the test): refused with `CF_REASON_TRUNCATED` or `_SYNTAX`, never accepted with a value that is not in the whole document, under ASan. R6: a NUL byte in a string, in a key and in a comment, in each text format: refused (`CF_REASON_CONTROL`) or read with the NUL kept in the text's length, whichever the reader does (found by running and written in the row). R7: the sequences of `lib/text/tests/test_text.c:55-61` and `66-75` placed in a string of each text format and of CBOR: refused with `CF_REASON_UTF8` where D-108 says the format refuses (TOML, CBOR, TLV today), and where D-108 says it passes the bytes on (JSON, JSON5, YAML, INI, `.properties`, dotenv) the row is `held` with the pass-on named. R8: a number past `int64` and `uint64` and a real that does not fit, in each typed format: `CF_REASON_NUMBER_RANGE` or text, never a wrapped value. R9: a key twice in JSON, TOML, YAML and CBOR maps and an attribute twice in XML: refused with `CF_REASON_DUPLICATE_KEY`; where a format keeps the later one (INI and `.properties`: "a later line wins"), `held` with that said.
 * **files**: `lib/config/tests/test_weaknesses.c`, `docs/compliance/known-weaknesses.md`; last: `CHANGELOG.md`.
 * **steps**: as K-2c, with the pattern `R[5-9]` in step 2.
@@ -191,7 +191,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-2c, K-2d
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**: R10 rows are `n/a`, with the reason "the reader builds values of seven kinds and nothing else (`lib/base/include/configforge/cf_value.h`); a YAML tag of the writing application's is refused by name (D-39, D-63)", and one test row for the refusal itself (a `!!python/object` tag: `held`); R11 rows are tested as K-2c's. The gate's `todo` rule is switched on: `GateWeaknesses.cmake` fails any row `todo`.
 * **files**: `cmake/gates/GateWeaknesses.cmake`, `lib/config/tests/test_weaknesses.c`, `docs/compliance/known-weaknesses.md`, `docs/Compliance.md`, `docs/Limits.md`; last: `CHANGELOG.md`, `docs/Roadmap.md`.
 * **steps**:
@@ -924,7 +924,7 @@ feature is only a macro that is empty under C89.
 * **needs**: nothing
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **Options (D-220).** `typedef struct cf_number_options { size_t size; cf_bool keep_text; int underflow; int nonfinite; } cf_number_options;` in `configforge.h`; `CF_API void cf_number_options_init(cf_number_options* o)` sets `size` and the defaults (K-11a's convention), which are today's behaviour: `keep_text` `CF_FALSE` (default), `underflow` `CF_UNDERFLOW_ZERO` (default; K-10b), `nonfinite` `CF_NONFINITE_REFUSE` (default; K-10b). `cf_builder_numbers(b, const cf_number_options* o)`; NULL is the defaults. This card adds the struct with all three fields; K-10b gives the last two their effect.
   * **The text.** `CF_API const char* cf_get_number_text(const cf_config* c, const char* key, size_t* len);` returns the literal (sign, digits, point, exponent, as the document spelt it, underscores of TOML kept) for a value of type int or real, NUL-terminated; NULL when the key is absent, not a number, or `keep_text` was off. A number from a binary format (CBOR, MessagePack, TLV) or from a default has no literal: the text is the shortest form that reads back exactly (`cf_f64_to_text`, or the decimal integer).
@@ -960,7 +960,7 @@ feature is only a macro that is empty under C89.
 * **needs**: K-10a
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * `underflow`: `CF_UNDERFLOW_ZERO` (the default, today's behaviour) or `CF_UNDERFLOW_REFUSE` (refused with `CF_REASON_NUMBER_RANGE`, the error's text "a real too small for a double, read as zero"). Detected by an internal `cf_text_to_f64_flags(s, len, out, end, unsigned* flags)` beside `cf_text_to_f64` (internal API, `CF_INTERNAL_API`), setting `CF_F64_UNDERFLOW` when non-zero digits gave zero.
   * `nonfinite`: `CF_NONFINITE_REFUSE` (the default, today's behaviour) or `CF_NONFINITE_ACCEPT`: TOML's `inf`, `+inf`, `-inf`, `nan`, `+nan`, `-nan` and YAML 1.2's `.inf`, `-.inf`, `.nan` (and their case forms the spec lists) read as the IEEE values; other formats keep refusing. `cf_emit` writes them back in the same spellings for TOML and YAML; for a format with no spelling (JSON, INI, .properties) `cf_emit` fails with `CF_E_CONVERT`. A definition's bounds (`cf_def_real` min, max) still apply: NaN fails every bound.
@@ -984,7 +984,7 @@ feature is only a macro that is empty under C89.
 * **needs**: K-10a, K-10b
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (603eda5a)
 * **decided**:
   * **The option (D-220, K-11a).** One member appended to `cf_number_options` (K-10a's struct, `size` first; D-51: read only where `size` reaches it): `int overflow;` with the macros `CF_OVERFLOW_REFUSE` (0, the default and today's behaviour) and `CF_OVERFLOW_TEXT` (1). `cf_number_options_init` sets `CF_OVERFLOW_REFUSE`; a NULL options pointer is the default; `cf_builder_numbers` carries it as it carries K-10a's members. Nothing else about `cf_number_options` changes.
   * **What is read.** Under `CF_OVERFLOW_TEXT` an integer literal that does not fit `int64` (and, for a format that allows it, `uint64`) and a real literal whose value is outside `double` (it reads as infinity; underflow is K-10b's) is stored as a text value holding the literal exactly as the document spelt it, with the entry flag `CF_ENTRY_NUMBER_TEXT` (new, in `lib/config/include/configforge/cf_keyspace.h` beside the other candidate flags; the worker finds where the entry's flags are kept with `grep -n "CF_CAND_TEXTUAL" lib/config/src/core/keyspace.c`). A number that fits is untouched (K-10a's `keep_text` decides whether its text is kept).
