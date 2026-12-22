@@ -54,6 +54,7 @@ static dk_known g_known;
 /* The judged sides, named in the rule file with the key `-`: the harness
    decides from typed value locations whether the case is theirs. */
 static cf_bool g_leap_second;
+static cf_bool g_year_zero;
 static cf_bool g_float_underflow;
 
 static cf_bool td_judged_side(const char* side, const char* key, unsigned line) {
@@ -61,6 +62,8 @@ static cf_bool td_judged_side(const char* side, const char* key, unsigned line) 
 
     if (strcmp(side, "leap-second") == 0) {
         flag = &g_leap_second;
+    } else if (strcmp(side, "year-zero") == 0) {
+        flag = &g_year_zero;
     } else if (strcmp(side, "float-underflow") == 0) {
         flag = &g_float_underflow;
     } else {
@@ -74,10 +77,9 @@ static cf_bool td_judged_side(const char* side, const char* key, unsigned line) 
 }
 
 /* A judged side only applies when it is the whole reason for the refusal:
-   the input is rewritten without the feature (td_leap_second,
-   td_float_underflow) and must then parse in tomlc17, or be refused for a
-   reason that a lib-refuses rule documents: one input may hold two known
-   differences. A match inside a comment or a string alone cannot hide
+   the input is rewritten without the feature (td_rewrite_value) and must then parse in
+   tomlc17, or be refused for a reason that a lib-refuses rule documents: one input may
+   hold two known differences. A match inside a comment or a string alone cannot hide
    another refusal that way. */
 static cf_bool td_parses(const char* p, size_t n) {
     toml_result_t r = toml_parse(p, (int)n);
@@ -99,8 +101,10 @@ typedef struct td_rewrite {
     size_t      length;
     size_t      nlines;
     cf_bool     time_refusal;
+    cf_bool     date_refusal;
     cf_bool     float_refusal;
     cf_bool     time_changed;
+    cf_bool     date_changed;
     cf_bool     float_changed;
 } td_rewrite;
 
@@ -108,10 +112,12 @@ static void td_rewrite_begin(td_rewrite* r, const cf_blob* in, const char* msg) 
     size_t i;
 
     r->time_refusal  = g_leap_second && strstr(msg, "invalid time") != NULL;
+    r->date_refusal  = g_year_zero && strstr(msg, "invalid date") != NULL;
     r->float_refusal = g_float_underflow && strstr(msg, "error parsing float") != NULL;
     r->time_changed  = CF_FALSE;
+    r->date_changed  = CF_FALSE;
     r->float_changed = CF_FALSE;
-    if (!r->time_refusal && !r->float_refusal) {
+    if (!r->time_refusal && !r->date_refusal && !r->float_refusal) {
         return;
     }
     r->original = in->p;
@@ -137,8 +143,8 @@ static void td_rewrite_value(td_rewrite* r, const cf_value* v, cf_bool textual,
     const char* p;
     size_t      start, room;
 
-    if ((!r->time_refusal && !r->float_refusal) || at == NULL || at->line == 0 ||
-        at->line > r->nlines || at->col == 0) {
+    if ((!r->time_refusal && !r->date_refusal && !r->float_refusal) || at == NULL ||
+        at->line == 0 || at->line > r->nlines || at->col == 0) {
         return;
     }
     start = r->lines[at->line - 1] + (size_t)at->col - 1;
@@ -156,6 +162,11 @@ static void td_rewrite_value(td_rewrite* r, const cf_value* v, cf_bool textual,
             r->copy[start + i + 7] = '9';
             r->time_changed        = CF_TRUE;
         }
+    }
+    if (g_year_zero && textual && v->type == CF_TYPE_TEXT && room >= 10 &&
+        memcmp(p, "0000-", 5) == 0) {
+        r->copy[start]  = '2'; /* a leap year, as year 0 is */
+        r->date_changed = CF_TRUE;
     }
 #if CF_WITH_REAL
     if (g_float_underflow && v->type == CF_TYPE_REAL && fabs(v->u.r) <= DBL_MIN) {
@@ -882,6 +893,7 @@ int LLVMFuzzerTestOneInput(const unsigned char* data, size_t size) {
     if (side >= 0 &&
         !(side == TD_LIB_REFUSES &&
           ((rewrite.time_refusal && rewrite.time_changed) ||
+           (rewrite.date_refusal && rewrite.date_changed) ||
            (rewrite.float_refusal && rewrite.float_changed)) &&
           td_parses(rewrite.copy, rewrite.length)) &&
         !dk_covered(&g_known, side, in, size,

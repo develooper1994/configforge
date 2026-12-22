@@ -13,8 +13,8 @@
 # document, the lines differ) is a byte string, 3 bytes at least, that the
 # input contains. Escapes: \n \t \\ and \xHH.
 #
-# A rule whose side is leap-second or float-underflow has the key - and
-# is judged by the harness (tomldiff.c), because the refusal message is
+# A rule whose side is leap-second, year-zero or float-underflow has the
+# key - and is judged by the harness (tomldiff.c), because the refusal message is
 # shared with real errors: it covers a refusal of tomlc17 only when the
 # input holds the case it names.
 #
@@ -26,6 +26,7 @@ lib-refuses	timestamp too long	ConfigForge is right: TOML 1.1 sets no length on 
 cf-refuses	the key is too long	ConfigForge is right to refuse what its types cannot hold (D-82): TOML 1.1 sets no length on a key, and a key holds CF_KEY_MAX - 1 bytes at most (255 by default); tomlc17 takes any length. The message is the reader's for a key past that budget, wherever it stands. Found by the fuzzer, 2026-12-11, with a bare key of 300 bytes
 cf-refuses	too many digits	ConfigForge is right to refuse what its types cannot hold (D-82): TOML 1.1 sets no length on a number's digits, and the reader's number buffer holds 39 bytes of a number's text (CF_VALUE_TEXT_MAX + 7, docs/Limits.md); tomlc17 reads a longer float. Found by the fuzzer, 2026-12-12, with a float of 60 digits
 leap-second	-	ConfigForge is right: TOML allows second 60 (leap second, toml.abnf time-second); tomlc17 refuses it as `invalid time`, which every bad time shares, so the harness judges: the rule covers a refusal only when the normalized copy replaces the typed leap second and then parses. Found by the fuzzer, 2026-12-12, with `t = 08:08:60.4064`
+year-zero	-	ConfigForge is right: a TOML year is any four digits (toml.abnf date-fullyear = 4DIGIT; RFC 3339 has 0000 to 9999); tomlc17 takes 1 and up and refuses it as `invalid date`, which every bad date shares, so the harness judges: the rule covers a refusal only when the copy with the year 2000 parses. Found by the fuzzer, 2026-12-22, with `e =0000-10-28`
 float-underflow	-	ConfigForge is right: TOML floats are IEEE 754 binary64, whose conversion rounds a decimal below its range to a subnormal or zero (ConfigForge reads down to 10^-400); tomlc17 refuses it as `error parsing float` (strtod ERANGE, as glibc also does for DBL_MIN), which every bad float shares, so the harness rewrites only typed underflowing reals to 1.0; the copy must parse in tomlc17 after all approved value rewrites. Found by the fuzzer, 2026-12-12, with `t = 1e-331`
 cf-refuses	bare key holds only ASCII	ConfigForge is right: TOML 1.1 (Keys) says bare keys may only contain ASCII letters, ASCII digits, underscores and dashes (A-Za-z0-9_-), and a key with any other letter must be quoted; tomlc17 reads bytes past ASCII in a bare key. The reader refuses such a byte with its own message, not the shared "expected a key". Found by the fuzzer, 2026-12-12, with `[[u\xd8\x94p]]`
 lib-refuses	number too long	ConfigForge is right: TOML sets no limit on an integer's digits, and leading zeros are allowed after `0x`, `0o` and `0b` (Integer, "leading zeros are allowed" for the prefixed forms), so `0x` and a hundred zeros is 0. ConfigForge reads such a radix integer digit by digit and checks only the value's range (#261, #271); tomlc17 refuses a number past a length limit of its own. Found by the fuzzer, 2026-12-17, with `s=0x` and 123 zeros
