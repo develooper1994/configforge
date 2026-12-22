@@ -310,7 +310,10 @@ static void derive_prefix(const char* name, char* out, size_t cap) {
     out[n]   = '\0';
 }
 
-cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
+/* The Go binding's argv and environment are already UTF-8. Native
+   applications keep the platform command-line conversion. */
+static cf_builder* app_builder_inputs(const char* name, int argc, char* const* argv,
+                                      char* const* environment, cf_bool platform_args) {
     cf_builder* b = cf_build(NULL);
     int         n = argc;
 
@@ -326,14 +329,20 @@ cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
        argument here: expanding it is opt-in (D-79), because an
        untrusted positional would otherwise inject options and tell
        which files exist. */
-    argv = cf_cli_args(argc, argv, b->arena, &n);
+    if (platform_args) {
+        argv = cf_cli_args(argc, argv, b->arena, &n);
+    }
     if (cf_builder_cli(b, "cli", CF_RANK_CLI, n, argv)) {
         b->cli_argc = n;
         b->cli_argv = argv;
         b->cli_src  = &b->sources[b->nsources - 1];
     }
-    cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, cf_environ());
+    cf_builder_env(b, "env", CF_RANK_ENV, b->prefix, environment);
     return b;
+}
+
+cf_builder* cf_app_builder(const char* name, int argc, char* const* argv) {
+    return app_builder_inputs(name, argc, argv, cf_environ(), CF_TRUE);
 }
 
 const char* cf_profile(const cf_config* c) {

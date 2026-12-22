@@ -175,6 +175,10 @@ option(
   CF_RUST
   "Run the Rust binding's examples (needs cargo, which builds the crate itself)"
   OFF)
+option(
+  CF_GO
+  "Run the Go binding's tests (needs go, which compiles the library itself)"
+  OFF)
 option(CF_ENABLE_GATES "Run conformance and symbol gates in CI" ON)
 
 # The definitions as a list of -D flags, for the places that compile by
