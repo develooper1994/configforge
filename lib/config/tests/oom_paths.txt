@@ -28,6 +28,7 @@ cf_image_write|test_oom_paths.c:test_image
 cf_live_commit|test_oom_paths.c:test_live_commit
 cf_live_open|test_oom_paths.c:test_live_open
 cf_live_open_with|test_oom_paths.c:test_live_open
+cf_live_reader_open|test_oom_paths.c:test_live_reader
 cf_live_reload|test_oom.c:test_list_reload_sweep
 cf_platform_has_private_create|-|a query of the platform: allocates nothing
 cf_report_key_write|-|renders into the caller's buffer, and has no allocator argument

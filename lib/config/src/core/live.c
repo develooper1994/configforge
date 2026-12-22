@@ -36,9 +36,12 @@ struct cf_live {
     cf_refcount ticket_serving;
     cf_config*  current;
     cf_u64      generation;
-    cf_refcount gen32;    /* generation modulo 2^32, read without the lock (D-192) */
-    char*       restarts; /* the CF_RESTART keys kept, a line each */
-    size_t      restarts_len;
+    cf_refcount gen32; /* generation modulo 2^32, read without the lock (D-192) */
+    cf_refcount epoch; /* one more at every change of `current`, quiet
+                          swaps and rollbacks too: a cf_live_reader's
+                          test, read without the lock (D-193) */
+    char*  restarts;   /* the CF_RESTART keys kept, a line each */
+    size_t restarts_len;
 
     /* For cf_live_status_get, under the lock; `scratch` is where the
        driving thread assembles a rebuild's error, off the stack. */
@@ -363,6 +366,7 @@ static void live_swap(cf_live* l, cf_config* next, char* list, size_t list_len,
     if (!quiet) {
         (void)cf_ref_inc(&l->gen32);
     }
+    (void)cf_ref_inc(&l->epoch);
     if (keep) {
         l->status.probation = CF_TRUE;
     }
@@ -597,6 +601,7 @@ static cf_live_result live_rollback(cf_live* l, const char* reason, cf_error* er
     l->restarts_len = l->kept_restarts_len;
     l->generation += 1u;
     (void)cf_ref_inc(&l->gen32);
+    (void)cf_ref_inc(&l->epoch);
     l->status.probation = CF_FALSE;
     ++l->status.rollbacks;
     gen = l->generation;
@@ -759,6 +764,7 @@ cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err) {
     cf_ref_init(&l->ticket_next, 0);
     cf_ref_init(&l->ticket_serving, 0);
     cf_ref_init(&l->gen32, 1);
+    cf_ref_init(&l->epoch, 0);
     cf_ref_init(&l->driving, 0);
     l->current = live_build(l, NULL, &list, &list_len, err);
     if (l->current == NULL) {
@@ -814,6 +820,90 @@ cf_config* cf_live_get(cf_live* l) {
     cf_config_ref(c);
     live_unlock(l);
     return c;
+}
+
+/* cf_live_get, with the epoch and the generation of the same moment. */
+static cf_config* live_get_epoch(cf_live* l, cf_i32* epoch, cf_u64* gen) {
+    cf_config* c;
+
+    live_lock(l);
+    c = l->current;
+    cf_config_ref(c);
+    *epoch = cf_ref_get(&l->epoch);
+    *gen   = l->generation;
+    live_unlock(l);
+    return c;
+}
+
+/* A worker's cached snapshot (Y-11, D-193). `held` is a reference the
+   reader owns; `epoch` the live's epoch when it was taken. */
+struct cf_live_reader {
+    cf_live*   l;
+    cf_config* held;
+    cf_i32     epoch;
+    cf_u64     gen;
+};
+
+cf_live_reader* cf_live_reader_open(cf_live* l, cf_error* err) {
+    cf_live_reader* r;
+
+    if (l == NULL) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "no cf_live to read");
+        return NULL;
+    }
+    r = (cf_live_reader*)l->a->alloc(l->a->ctx, sizeof *r);
+    if (r == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL,
+                           "no room for a cf_live_reader");
+        return NULL;
+    }
+    r->l     = l;
+    r->held  = NULL;
+    r->epoch = 0;
+    r->gen   = 0;
+    return r;
+}
+
+const cf_config* cf_live_reader_get(cf_live_reader* r) {
+    cf_config* next;
+
+    if (r == NULL) {
+        return NULL;
+    }
+    /* The one shared access while nothing changed: a load. A change
+       after it leaves `held` valid (the reader owns it) and is seen at
+       the next call, which is all "borrowed until the next call" asks. */
+    if (r->held != NULL && cf_ref_get(&r->l->epoch) == r->epoch) {
+        return r->held;
+    }
+    next = live_get_epoch(r->l, &r->epoch, &r->gen);
+    cf_config_free(r->held);
+    r->held = next;
+    return next;
+}
+
+cf_u64 cf_live_reader_generation(const cf_live_reader* r) {
+    return (r == NULL || r->held == NULL) ? 0u : r->gen;
+}
+
+void cf_live_reader_release(cf_live_reader* r) {
+    if (r == NULL) {
+        return;
+    }
+    cf_config_free(r->held);
+    r->held = NULL;
+    r->gen  = 0;
+}
+
+void cf_live_reader_close(cf_live_reader* r) {
+    const cf_allocator* a;
+
+    if (r == NULL) {
+        return;
+    }
+    cf_live_reader_release(r);
+    a = r->l->a;
+    a->release(a->ctx, r);
 }
 
 /* Guarantee: strong. A failed rebuild keeps the snapshot serving. */

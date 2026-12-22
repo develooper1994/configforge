@@ -2301,6 +2301,32 @@ that needs the very snapshot it was told of takes its reference with
 `cf_live_get` inside the function and posts that; one taken later may be
 of a newer generation.
 
+### Give each worker a reader
+
+`cf_live_get` takes the lock and a reference on every call, and those
+shared writes stop scaling at two threads (`docs/Performance.md`,
+"Readers under threads"). A worker that reads the configuration on every
+request can open its own `cf_live_reader` instead (2.7, D-193):
+
+```c
+cf_live_reader* r = cf_live_reader_open(live, &err);  /* once, per worker */
+for (;;) {
+    const cf_config* cfg = cf_live_reader_get(r);      /* borrowed */
+    handle(next_request(), cf_get_int(cfg, "server.port", 8080));
+}
+cf_live_reader_close(r);                                /* before cf_live_close */
+```
+
+While nothing was swapped, `cf_live_reader_get` returns the snapshot it
+holds after one atomic load, and writes nothing shared. The pointer is
+borrowed until the reader's next call; do not free it, and do not hand
+it to another thread (take a reference with `cf_live_get` for that). One
+thread uses a reader at a time. An idle reader pins the snapshot it last
+saw, so call `cf_live_reader_release` when a worker goes idle. Close
+every reader before `cf_live_close`. C++ has `cf::LiveReader` (from
+C++11 `live.reader()`), Rust `Live::local_reader()` and
+`LiveReader::local()`.
+
 The application still owns when requests take snapshots, when to reload,
 which settings need a worker restart, and which files or handles reach a
 child. The library does not schedule those choices.
