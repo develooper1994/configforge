@@ -402,6 +402,53 @@ static void live_drop_pending(cf_live* l) {
     l->pending_restarts_len = 0;
 }
 
+/* The first entry at or after `i` that has a value, or the count. */
+static size_t live_next_value(const cf_keyspace* ks, size_t i) {
+    while (i < cf_ks_count(ks) && cf_ks_at(ks, i)->selected == NULL) {
+        ++i;
+    }
+    return i;
+}
+
+static cf_bool live_same_value(const cf_value* a, const cf_value* b) {
+    char   x[CF_VALUE_TEXT_MAX];
+    char   y[CF_VALUE_TEXT_MAX];
+    size_t n;
+
+    if (a->type != b->type) {
+        return CF_FALSE;
+    }
+    if (a->type == CF_TYPE_TEXT) {
+        return cf_value_equal(a, b);
+    }
+    n = cf_value_to_text(a, x, sizeof x);
+    return (cf_value_to_text(b, y, sizeof y) == n && memcmp(x, y, n) == 0) ? CF_TRUE
+                                                                           : CF_FALSE;
+}
+
+/* Whether two snapshots hold the same values: the same keys, each with the
+   same type and text. Compared one by one and not by cf_digest, which joins
+   the fields and so cannot tell where one of them ends. */
+static cf_bool live_same_values(const cf_config* a, const cf_config* b) {
+    const cf_keyspace* x = cf_keys(a);
+    const cf_keyspace* y = cf_keys(b);
+    size_t             i = live_next_value(x, 0);
+    size_t             j = live_next_value(y, 0);
+
+    while (i < cf_ks_count(x) && j < cf_ks_count(y)) {
+        const cf_entry* e = cf_ks_at(x, i);
+        const cf_entry* f = cf_ks_at(y, j);
+
+        if (cf_key_cmp(e->key, e->keylen, f->key, f->keylen) != 0 ||
+            !live_same_value(&e->selected->value, &f->selected->value)) {
+            return CF_FALSE;
+        }
+        i = live_next_value(x, i + 1);
+        j = live_next_value(y, j + 1);
+    }
+    return (i == cf_ks_count(x) && j == cf_ks_count(y)) ? CF_TRUE : CF_FALSE;
+}
+
 static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
     char*      list;
     size_t     list_len;
@@ -411,8 +458,7 @@ static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
         return CF_LIVE_FAILED;
     }
     if (l->rejected != NULL) {
-        cf_bool again =
-            (cf_digest(next) == cf_digest(l->rejected)) ? CF_TRUE : CF_FALSE;
+        cf_bool again = live_same_values(next, l->rejected);
         cf_config_free(l->rejected);
         l->rejected = NULL;
         if (again) {
@@ -423,7 +469,7 @@ static cf_live_result live_rebuild_once(cf_live* l, cf_error* err) {
             return CF_LIVE_UNCHANGED;
         }
     }
-    if (cf_digest(next) == cf_digest(l->current) && list_len == l->restarts_len &&
+    if (live_same_values(next, l->current) && list_len == l->restarts_len &&
         (list_len == 0 || memcmp(list, l->restarts, list_len) == 0)) {
         live_drop_pending(l);
         live_swap(l, next, list, list_len, CF_TRUE);

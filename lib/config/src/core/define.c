@@ -1031,8 +1031,31 @@ static size_t nearest_cutoff(size_t keylen) {
     return cutoff;
 }
 
-const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
-                                        size_t keylen) {
+size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out) {
+    size_t n = 0;
+    size_t i;
+
+    *out = NULL;
+    for (i = 0; i < ds->count; ++i) {
+        n += ((ds->defs[i].flags & CF_SENSITIVE) != 0) ? 1u : 0u;
+    }
+    if (n == 0) {
+        return 0;
+    }
+    *out = (const cf_def**)cf_arena_alloc(ar, n * sizeof **out);
+    if (*out != NULL) {
+        size_t k = 0;
+        for (i = 0; i < ds->count; ++i) {
+            if ((ds->defs[i].flags & CF_SENSITIVE) != 0) {
+                (*out)[k++] = &ds->defs[i];
+            }
+        }
+    }
+    return n;
+}
+
+const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
+                                        size_t n, const char* key, size_t keylen) {
     const cf_def* best = NULL;
     size_t        cutoff;
     size_t        best_d;
@@ -1044,16 +1067,19 @@ const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
     }
     cutoff = nearest_cutoff(keylen);
     best_d = cutoff + 1;
-    for (i = 0; i < ds->count; ++i) {
-        const char* k = ds->defs[i].key;
-        size_t      d;
-        if ((ds->defs[i].flags & CF_SENSITIVE) == 0) {
+    if (only == NULL) {
+        n = ds->count;
+    }
+    for (i = 0; i < n; ++i) {
+        const cf_def* def = (only != NULL) ? only[i] : &ds->defs[i];
+        size_t        d;
+        if ((def->flags & CF_SENSITIVE) == 0) {
             continue;
         }
-        d = edit_distance(key, keylen, k, strlen(k), cutoff);
+        d = edit_distance(key, keylen, def->key, strlen(def->key), cutoff);
         if (d < best_d) {
             best_d = d;
-            best   = &ds->defs[i];
+            best   = def;
         }
     }
     return best;

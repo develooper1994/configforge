@@ -35,6 +35,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A value refused for its `${` stays refused in a derived configuration and after a live reload that keeps a `CF_RESTART` key; it came back as selected (#329)
 - `CF_LIST_APPEND` lists of two sources that share a rank are appended, in the order the sources were added; only one of them was kept, the rest dropped as truncated (#330)
 - An environment variable whose name is 256 bytes or longer sets its key; it was skipped without a word, though the key itself was valid (#331)
+- `cf_live_reload` and `cf_live_poll` compare the values themselves, where two configurations whose digest text ran together were reported unchanged; unknown keys are compared with the secret definitions only, not every definition; and a `cf_write` of thousands of deletes to an overrides file takes time in proportion to the batch, not to its square (#333)
 
 ## 2.1.0 — 2026-12-15
 

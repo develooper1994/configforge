@@ -354,9 +354,87 @@ static void test_read_cost(void) {
     cf_config_free(c);
 }
 
+/* Apply a contract of `n` keys, one of them a secret, to `n` keys it does
+   not have, WORK / n times. An unknown name is compared with the secrets,
+   to keep a mistyped one hidden, and not with every definition. */
+static double time_unknown(size_t n) {
+    double best = 0.0;
+    int    r;
+
+    for (r = 0; r < REPEATS; ++r) {
+        double spent = 0.0;
+        size_t k, i;
+
+        for (k = 0; k < WORK / n; ++k) {
+            cf_arena*       ar = cf_arena_new(NULL, 0);
+            cf_defset       ds;
+            cf_keyspace     ks;
+            cf_apply_report rep;
+            cf_error        err = CF_ERROR_INIT;
+            cf_value        v;
+            double          t0;
+
+            cf_value_int(&v, 1);
+            if (ar == NULL || !cf_defset_init(&ds, ar, 8) || !cf_ks_init(&ks, ar, n) ||
+                !cf_def_int(&ds, "password", 0, 0, 0, CF_SENSITIVE, &err)) {
+                cf_arena_free(ar);
+                return -1.0;
+            }
+            for (i = 0; i < n; ++i) {
+                const char* name = key_of(i);
+                if (!cf_def_int(&ds, name, 0, 0, 0, 0, &err)) {
+                    cf_arena_free(ar);
+                    return -1.0;
+                }
+                g_key[0] = 'u';
+                if (!cf_ks_add(&ks, g_key, strlen(g_key), 0, &v, NULL)) {
+                    cf_arena_free(ar);
+                    return -1.0;
+                }
+            }
+            cf_defset_seal(&ds);
+            if (!cf_ks_resolve(&ks)) {
+                cf_arena_free(ar);
+                return -1.0;
+            }
+            t0 = now_ms();
+            if (!cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, &rep, &err) ||
+                rep.unknown != n) {
+                cf_arena_free(ar);
+                return -1.0;
+            }
+            spent += now_ms() - t0;
+            cf_arena_free(ar);
+        }
+        if (r == 0 || spent < best) {
+            best = spent;
+        }
+    }
+    return best;
+}
+
+static void test_unknown_keys_are_not_quadratic(void) {
+    double small = time_unknown(SMALL);
+    double large = time_unknown(LARGE);
+
+    check(small >= 0.0 && large >= 0.0, "both sizes apply");
+    if (small < 0.0 || large < 0.0) {
+        return;
+    }
+    printf("  %d unknown keys as %d x %d: %.1f ms, as %d x %d: %.1f ms\n", WORK,
+           WORK / SMALL, SMALL, small, WORK / LARGE, LARGE, large);
+    if (small < 2.0 || under_valgrind()) {
+        printf("  (too fast to compare; ratio not checked)\n");
+        return;
+    }
+    check(large < small * 2.5,
+          "an unknown key costs no more against four times the definitions");
+}
+
 int main(void) {
     test_resolution_is_not_quadratic();
     test_defining_is_not_quadratic();
+    test_unknown_keys_are_not_quadratic();
     test_lookup_is_a_binary_search();
     test_read_cost();
 

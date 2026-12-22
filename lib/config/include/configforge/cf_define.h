@@ -402,12 +402,17 @@ cf_bool       cfi_split_error(cf_error* err, const char* key);
 cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
                               const char** why);
 
+/* The number of CF_SENSITIVE definitions, and in *out a list of them
+   from `ar`: NULL when there are none, or `ar` has no room for it.
+   Internal. */
+size_t cfi_defset_secrets(const cf_defset* ds, cf_arena* ar, const cf_def*** out);
+
 /* The CF_SENSITIVE definition nearest `key` within the cutoff
-   cf_defset_nearest uses, or NULL. Only the secrets are compared, so
-   an undefined key costs as many comparisons as there are secrets,
-   not keys. Internal (D-84). */
-const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const char* key,
-                                        size_t keylen);
+   cf_defset_nearest uses, or NULL. With the `n` secrets listed in
+   `only`, a name costs `n` comparisons; with `only` NULL every
+   definition is walked. Internal (D-84). */
+const cf_def* cfi_defset_nearest_secret(const cf_defset* ds, const cf_def* const* only,
+                                        size_t n, const char* key, size_t keylen);
 
 /* Whether `e` is shown as a secret: its definition is CF_SENSITIVE,
    or it has none and is marked CF_CAND_SECRET_LIKE. Internal. */

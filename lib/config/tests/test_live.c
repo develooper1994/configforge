@@ -753,6 +753,39 @@ static void test_refused_reference_kept(void) {
     cf_live_close(live);
 }
 
+static size_t g_fields = 2;
+
+static cf_builder* live_fields_build(void* user) {
+    const cf_pair* const* pairs = (const cf_pair* const*)user;
+    cf_builder*           b     = cf_build(NULL);
+    cf_builder_memory(b, "mem", CF_RANK_USER_FILE, *pairs, g_fields);
+    return b;
+}
+
+/* A change is a change whatever bytes the values hold: here one value
+   spells the end of its field and the whole of the next. */
+static void test_change_across_fields(void) {
+    static const cf_pair before[] = {{"a", "x"}, {"b", "y"}};
+    static const cf_pair after[]  = {{"a", "x\036b\037text\037y"}};
+    const cf_pair*       pairs    = before;
+    cf_error             err      = CF_ERROR_INIT;
+    cf_live*             live;
+
+    g_fields = 2;
+    live = cf_live_open(CF_LIVE_MANUAL, live_fields_build, NULL, &pairs, NULL, &err);
+    check(live != NULL, "open two values");
+    if (live == NULL) {
+        return;
+    }
+    check(cf_live_reload(live, &err) == CF_LIVE_UNCHANGED, "the same two again");
+    pairs    = after;
+    g_fields = 1;
+    check(cf_live_reload(live, &err) == CF_LIVE_SWAPPED &&
+              cf_live_generation(live) == 2,
+          "one key fewer is a change");
+    cf_live_close(live);
+}
+
 /* Probation: what the program says about the snapshot it runs on. */
 static int     g_healthy = 1;
 static int     g_asked   = 0;
@@ -1242,6 +1275,7 @@ int main(void) {
     test_auto_and_manual();
     test_literal_pin();
     test_refused_reference_kept();
+    test_change_across_fields();
     test_approve();
     if (can_stamp()) {
         test_poll();

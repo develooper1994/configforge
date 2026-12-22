@@ -323,7 +323,7 @@ static void report_key(cf_sink* out, const cf_keyspace* ks, const cf_entry* e,
        (D-84): which one, a key name and not a value. An added field. */
     if (d == NULL && e != NULL && e->chain != NULL &&
         (e->chain->flags & CF_CAND_SECRET_LIKE) != 0) {
-        const cf_def* like = cfi_defset_nearest_secret(ds, e->key, e->keylen);
+        const cf_def* like = cfi_defset_nearest_secret(ds, NULL, 0, e->key, e->keylen);
         if (like != NULL) {
             cf_sink_puts(out, ",\n");
             cf_sink_puts(out, indent);

@@ -1320,6 +1320,8 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                           cf_error* err, cf_bool predicted) {
     cf_apply_report local;
     size_t          i;
+    const cf_def**  secrets  = NULL;
+    size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
 
     if (report == NULL) {
         report = &local;
@@ -1374,7 +1376,11 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
 
             ++report->unknown;
             /* A typo of a secret's name is kept as that secret (D-84). */
-            if (cfi_defset_nearest_secret(ds, e->key, e->keylen) != NULL) {
+            if (nsecrets == (size_t)-1) {
+                nsecrets = cfi_defset_secrets(ds, cf_ks_arena(ks), &secrets);
+            }
+            if (nsecrets != 0 && cfi_defset_nearest_secret(ds, secrets, nsecrets,
+                                                           e->key, e->keylen) != NULL) {
                 for (c = e->chain; c != NULL; c = c->next) {
                     c->flags |= CF_CAND_SECRET_LIKE;
                 }
