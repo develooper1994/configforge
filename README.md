@@ -354,6 +354,7 @@ What each profile sets:
 | `CF_WITH_DOTENV` | on | on | off | off | off | off | on |
 | `CF_WITH_EMIT` | on | on | off | off | off | off | on |
 | `CF_WITH_DOM` | on | on | off | on | on | on | on |
+| `CF_WITH_WRITEBACK` | on | on | off | off | off | off | on |
 | `CF_WITH_IMAGE` | on | on | off | off | off | off | on |
 | `CF_WITH_INSITU` | on | on | off | on | on | on | on |
 | `CF_WITH_IMAGE_SHARE` | on | off | off | off | off | off | on |
@@ -394,8 +395,9 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_WITH_IMAGE` `CF_WITH_IMAGE_SHARE` `CF_WITH_INI` `CF_WITH_INSITU`
 `CF_WITH_JSON` `CF_WITH_MSGPACK` `CF_WITH_PREFERENCES`
 `CF_WITH_PROPERTIES` `CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE`
-`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_XML` `CF_WITH_YAML`
-`CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
+`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_WRITEBACK` `CF_WITH_XML`
+`CF_WITH_YAML` `CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR`
+`CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 
@@ -427,6 +429,14 @@ drop-in directory a build cannot read never looks like an empty one
 
 Leaving out TOML, EMIT, REAL, REPORT, IMAGE, INI, DOTENV and DIR together takes the library from 352 KB to 273 KB.
 <!-- matrix:end parts -->
+
+For applications which read existing files and export snapshots but never
+save changes back to a writable source, configure with
+`-DCF_WITH_WRITEBACK=OFF`. This does not disable `cf_emit` or `cf_emit_file`.
+A program which never needs MessagePack can additionally configure with
+`-DCF_WITH_MSGPACK=OFF`. Setting the feature off in an application header
+cannot change a prebuilt library: configure the library itself. The default
+and full profiles keep both features.
 
 A static link with `--gc-sections` already drops functions a program never
 calls; the options are for what it cannot drop - a shared library, the

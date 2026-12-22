@@ -25,6 +25,7 @@ int main(int argc, char** argv) {
                     {"preferences", CF_WITH_PREFERENCES},
                     {"emit", CF_WITH_EMIT},
                     {"dom", CF_WITH_DOM},
+                    {"writeback", CF_WITH_WRITEBACK},
                     {"image", CF_WITH_IMAGE},
                     {"image-share", CF_WITH_IMAGE_SHARE},
                     {"insitu", CF_WITH_INSITU},
