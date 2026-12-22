@@ -917,7 +917,8 @@ static cf_bool gen_reserved(const gen_lang* lang, const char* word) {
 }
 
 /* A key's identifier: its text with '.' and '-' as '_'; `k_` before a
-   digit; `_` after a word the language reserves. */
+   digit; `_` after a word the language reserves; in Python, `k` before a
+   name that begins and ends with "__". */
 static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) {
     size_t i;
     size_t o = 0;
@@ -937,6 +938,12 @@ static void gen_ident(char* dst, const char* s, size_t n, const gen_lang* lang) 
     if (gen_reserved(lang, dst)) {
         dst[o++] = '_';
         dst[o]   = '\0';
+    } else if (strcmp(lang->name, "python") == 0 && o >= 2 && dst[0] == '_' &&
+               dst[1] == '_' && dst[o - 1] == '_' && dst[o - 2] == '_') {
+        /* Python keeps the names __x__ for itself: a dataclass field of one
+           replaces a method the class needs. */
+        memmove(dst + 1, dst, o + 1);
+        dst[0] = 'k';
     }
 }
 

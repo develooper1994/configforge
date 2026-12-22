@@ -32,6 +32,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A value without a definition that is written `0.25`, `-0.5`, `0.0` or `0e1` is a real, as `1.25` is; it was read as text. `08`, `0755` and `00.5` stay text (D-24, #316)
 - `--out` of `codec convert`, `format`, `recode`, `gen`, `gen schema` and `gen hover` replaces the file whole or not at all and removes nothing, so a failed run keeps the old file and `gen` may write over its schema; `recode` refuses its input by any name (#324).
 - Every tool exits 2 when standard output did not take what it printed, and when standard input cannot be read, which was an empty input; `gen check` exits 2, not 1, for a file it cannot read and for a seventeenth file (#325).
+- Python: `define` without `type=` takes the type from the default, so `"007"` stays a text; an integer too wide for C raises `OverflowError` instead of wrapping; a `gen --lang python` field for a `__name__` key is `k__name__` (#326).
 
 ## 2.1.0 — 2026-12-15
 
