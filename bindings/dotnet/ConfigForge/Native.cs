@@ -144,6 +144,13 @@ internal static partial class Native
                                                     nuint cap);
 
     internal static string Text(IntPtr p) => Marshal.PtrToStringUTF8(p) ?? "";
+
+    /// <summary><paramref name="s"/> itself. A C text ends at its first NUL,
+    /// so one that holds a NUL is refused here and never cut short.</summary>
+    internal static string Whole(string s) =>
+        s.Contains('\0')
+            ? throw new ArgumentException("configforge: a text holds a NUL character")
+            : s;
 }
 
 /// <summary>Where each member of a cf_error is, from the library's own
@@ -262,7 +269,7 @@ internal sealed class Pins
         {
             return IntPtr.Zero;
         }
-        IntPtr p = Marshal.StringToCoTaskMemUTF8(s);
+        IntPtr p = Marshal.StringToCoTaskMemUTF8(Native.Whole(s));
         items.Add(p);
         return p;
     }

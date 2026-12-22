@@ -2,8 +2,12 @@
 # builds the assembly and its tests, and the assembly loads the library from
 # CONFIGFORGE_NATIVE_DIR, the shared build's directory. Run where there is a
 # shared build and a .NET SDK; skipped otherwise, with CI as the proof (M-4).
+# The binding refuses a single-threaded library, and one of its tests reads a
+# JSON file.
 find_program(DOTNET_EXE dotnet)
-if(DOTNET_EXE)
+if(DOTNET_EXE
+   AND CF_WITH_JSON
+   AND NOT CF_SINGLE_THREADED)
   add_test(
     NAME dotnet.test
     COMMAND
