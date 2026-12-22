@@ -1435,7 +1435,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     cf_bool         whole;
     const cf_def**  secrets  = NULL;
     size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
-    cfi_errors*     errors   = (names != NULL) ? names->errors : NULL;
+    cfi_errors*     errors   = names->errors;
 
     if (report == NULL) {
         report = &local;

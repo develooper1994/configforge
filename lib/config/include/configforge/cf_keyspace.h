@@ -142,7 +142,7 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
 
 #if CF_INTERNAL_API
 /* Writeback-only provenance on a synthesized array count. */
-#define CFI_CAND_ARRAY_COUNT 2048u
+#define CFI_CAND_ARRAY_COUNT 8192u
 #endif
 
 typedef struct cf_candidate {

@@ -705,8 +705,10 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
                     (unsigned long)d->list_default_count);
         }
     }
-    for (i = 0, r = ds->relations; r != NULL; r = r->next, ++i) {
+    i = 0;
+    for (r = ds->relations; r != NULL; r = r->next) {
         c_list_decl(out, "related", i, r->others);
+        ++i;
     }
     if (n > 0) {
         fputs("    cf_def  d;\n", out);
@@ -728,8 +730,10 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
         c_text(out, ds->open_prefixes[i]);
         fputs(");\n", out);
     }
-    for (i = 0, r = ds->relations; r != NULL; r = r->next, ++i) {
+    i = 0;
+    for (r = ds->relations; r != NULL; r = r->next) {
         c_relation(out, r, i);
+        ++i;
     }
     if (n == 0 && ds->open_count == 0) {
         fputs("    (void)b;\n", out);
