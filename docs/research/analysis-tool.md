@@ -610,6 +610,6 @@ hovers").
 29. Xu et al., "Do Not Blame Users for Misconfigurations", SOSP 2013: https://www.eecg.utoronto.ca/~yuan/papers/sosp13-misconfig.pdf
 30. Xu et al., "Early Detection of Configuration Errors to Reduce Failure Damage", OSDI 2016: https://www.usenix.org/conference/osdi16/technical-sessions/presentation/xu
 31. Sun et al., "Testing Configuration Changes in Context to Prevent Production Failures", OSDI 2020: https://www.usenix.org/conference/osdi20/presentation/sun
-32. Xu et al., "Hey, You Have Given Me Too Many Knobs!", ESEC/FSE 2015: https://cs.unibg.it/esecfse_proceedings/fse15/p307-xu.pdf
+32. Xu et al., "Hey, You Have Given Me Too Many Knobs!", ESEC/FSE 2015: https://doi.org/10.1145/2786805.2786852
 33. OASIS, SARIF 2.1.0: https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html
 34. GitHub, SARIF support for code scanning: https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning

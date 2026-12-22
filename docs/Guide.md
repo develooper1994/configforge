@@ -1683,7 +1683,7 @@ configforge gen check --schema app.schema.json app.toml
 configforge gen check --schema app.schema.json app.yaml
 ```
 
-Open these files with the [YAML language server](https://github.com/redhat-developer/yaml-language-server#readme)
+Open these files with the [YAML language server](https://github.com/redhat-developer/yaml-language-server)
 or [Taplo](https://taplo.tamasfe.dev/configuration/using-schemas.html).
 Their respective comments, `# yaml-language-server: $schema=app.schema.json`
 and `#:schema ./app.schema.json`, resolve the schema beside the file.

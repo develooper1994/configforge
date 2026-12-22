@@ -762,14 +762,14 @@ docs/Maintaining.md "Versions" (lines 99-114).
 13. Pkl, language reference: https://pkl-lang.org/main/current/language-reference/index.html
 14. Pkl, Go code generation: https://pkl-lang.org/go/current/codegen.html
 15. Pkl, message passing API: https://pkl-lang.org/main/latest/bindings-specification/message-passing-api.html
-16. pkl-go, the evaluator API: https://pkl-lang.org/go/0.8.0/evaluation.html
+16. pkl-go, the evaluator API: https://pkl-lang.org/go/current/evaluation.html
 17. KCL, introduction: https://www.kcl-lang.io/docs/user_docs/getting-started/intro
 18. KCL, schema and `check:` blocks: https://kcl-lang.io/docs/reference/lang/spec/schema
 19. Starlark, the specification: https://github.com/bazelbuild/starlark/blob/master/spec.md
 20. HCL, the specification: https://github.com/hashicorp/hcl/blob/main/spec.md
 21. Terraform, `terraform plan`: https://developer.hashicorp.com/terraform/cli/commands/plan
 22. Terraform, `terraform validate`: https://developer.hashicorp.com/terraform/cli/commands/validate
-23. terraform-compliance issue 417, values known after apply cannot be tested: https://github.com/eerkunt/terraform-compliance/issues/417
+23. terraform-compliance pull request 417 (closed unmerged), values known after apply cannot be tested: https://github.com/terraform-compliance/cli/pull/417
 24. Nix, derivations: https://nix.dev/manual/nix/2.24/language/derivations
 25. NixOS manual, option definitions and priorities: https://nixos.org/manual/nixos/stable/#sec-option-definitions-setting-priorities
 26. nixpkgs, `lib/modules.nix` (`mkOverride`, `filterOverrides`): https://github.com/NixOS/nixpkgs/blob/master/lib/modules.nix

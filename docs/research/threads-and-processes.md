@@ -745,7 +745,7 @@ Envoy, PostgreSQL and systemd each made these choices differently [12]
     https://www.microsoft.com/en-us/research/publication/a-fork-in-the-road/
 25. Instagram Engineering, "Copy-on-write friendly Python garbage
     collection":
-    https://instagram-engineering.com/copy-on-write-friendly-python-garbage-collection-ad6ed5233ddf
+    https://web.archive.org/web/20210112114335/https://instagram-engineering.com/copy-on-write-friendly-python-garbage-collection-ad6ed5233ddf
 26. Microsoft, "Creating Named Shared Memory":
     https://learn.microsoft.com/en-us/windows/win32/memory/creating-named-shared-memory
 27. R. Chen, "Programmatically controlling which handles are inherited

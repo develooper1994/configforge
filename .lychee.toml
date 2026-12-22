@@ -19,4 +19,12 @@ exclude = [
   "ideals\\.illinois\\.edu/items/31156",
   # refuses automated clients (403); checked by hand 2026-11-23
   "netapp\\.com/atg/publications",
+  # ACM's sites refuse automated clients (403), a DOI too once it lands
+  # there (run 50734638617, 2026-12-21); not opened by hand
+  "doi\\.org/10\\.1145/",
+  "dl\\.acm\\.org",
+  "queue\\.acm\\.org",
+  # a long thread loads its later comments on demand, so the anchor is not
+  # in the page lychee reads; the comments exist (checked through the API)
+  "github\\.com/develooper1994/configforge/issues/[0-9]+#issuecomment-",
 ]

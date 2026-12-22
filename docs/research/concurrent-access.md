@@ -699,7 +699,7 @@ be brought into line when it is read cold).
     change anything", 2017:
     https://eclecticlight.co/2017/07/06/sticky-preferences-why-trashing-or-editing-them-may-not-change-anything/ ;
     and the Cocoa-dev thread on cross-process settings:
-    https://lists.apple.com/archives/cocoa-dev/2009/Aug/msg01603.html
+    https://web.archive.org/web/20140116154938/http://lists.apple.com/archives/cocoa-dev/2009/Aug/msg01603.html
 22. Apple, "Preferences Best Practices" (archived):
     https://developer.apple.com/library/archive/documentation/CoreFoundation/Conceptual/CFPreferences/Concepts/BestPractices.html
 23. etcd, "etcd API" (revisions, transactions):

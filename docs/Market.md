@@ -61,7 +61,7 @@ remains says why it could not be read.
   MySQL 221 (only the parameters common to the versions studied), and
   leaves Hadoop out because its dataset "is not large enough to be
   statistically significant".
-  [Paper (ESEC/FSE 2015 proceedings)](https://cs.unibg.it/esecfse_proceedings/fse15/p307-xu.pdf),
+  [Paper (ESEC/FSE 2015 proceedings)](https://doi.org/10.1145/2786805.2786852),
   [summary](https://neverworkintheory.org/2016/06/09/too-many-knobs.html),
   which quotes the paper: "Only a small percentage (6.1%-16.7%) of
   configuration parameters are set by the majority of users".
