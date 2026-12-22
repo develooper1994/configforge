@@ -426,6 +426,9 @@ static double bulk_delete(size_t n) {
     double               ms = -1.0;
     size_t               i;
 
+    if (n == 0 || n > BULK) {
+        return -1.0;
+    }
     f = fopen(path, "wb");
     if (f == NULL) {
         return -1.0;
