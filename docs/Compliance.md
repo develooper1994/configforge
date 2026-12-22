@@ -28,7 +28,7 @@ asks for.
 | -------- | ---- | ---------- | ------ |
 | **MISRA C:2012** (with Amendments 1-4; MISRA C:2023 consolidates them) | coding, C | the library: `lib/` | partly: `gate.misra` runs the addon over the library's sources and every report is recorded (`docs/compliance/deviations.txt`); the public headers hold no backlog (D-151); `docs/compliance/Matrix.md` lists every rule and directive with its status, held by `gate.misramatrix` (D-152) |
 | **SEI CERT C** | coding, C, security | the library, Doctor | partly: clang-tidy's `cert-*` checks run as errors on every build (`.clang-tidy`); `docs/compliance/Cert.md` lists every rule with how it is checked or read, held by `gate.cert` |
-| **CWE** (Top 25, and CWE-658, weaknesses of C) | weakness catalogue | everything that reads untrusted bytes | planned (L-29): a table from each weakness to the design rule, test, fuzzer or proof that holds it |
+| **CWE** (Top 25, and CWE-658, weaknesses of C) | weakness catalogue | everything that reads untrusted bytes | partly: `docs/compliance/Cwe.md` lists each weakness with what holds it, held by `gate.cwe` |
 | **MISRA C++:2023** (absorbs AUTOSAR C++14) | coding, C++ | the C++ wrapper, `configforge.hpp` | later (L-30-m): the wrapper is a thin header over the C API |
 | **ISO 26262, IEC 61508, IEC 62304, DO-178C, EN 50128** | process | none by itself | not claimed; what the library can give a user's process is listed at the end |
 
@@ -163,7 +163,7 @@ What runs, and where. A row is "planned" until its gate is in the tree.
 | Records and suppressions agree | `gate.misra` reads `deviations.txt` and scans `lib/` | there are no suppressions: one fails the gate, and a record no report uses fails as stale | every commit | done (N-19) |
 | The compliance report | the same run, written as Markdown | uploaded as a CI artifact and attached to each release: every rule, its status, its count, its record | each release | done (L-12c) |
 | Known weaknesses of other readers | the table `docs/compliance/known-weaknesses.md`, each row's test existing and run | `gate.weaknesses` | every commit | done (K-2b to K-2e) |
-| CWE coverage | the CWE table, checked to name only tests, fuzzers and proofs that exist | `gate.cwe` | every commit | planned (L-29) |
+| CWE coverage | the CWE table, checked to name only tests, fuzzers and proofs that exist | `gate.cwe` | every commit | done (L-29) |
 | Rules no tool checks (MISRA's "undecidable" and the directives) | a review checklist, one line per rule, kept with the matrix | read at each release; the report says when it was last read | each release | planned |
 | A qualified tool's run | Polyspace, Helix QAC or PC-lint Plus | none in CI (licensed); a run's report is attached when one is made | when available | not done |
 
@@ -253,7 +253,7 @@ CERT C matrix, `gate.cert`), written 2026-11-28.
    in `include/` directories, all `backlog`; the four deviations above are
    recorded, 17.3 is the addon's.
 4. The CERT matrix of rules clang-tidy does not see. Done (L-28): `docs/compliance/Cert.md`, generated from `docs/compliance/cert.txt`, held by `gate.cert`.
-5. The CWE table and `gate.cwe` (L-29).
+5. The CWE table and `gate.cwe`. Done (L-29): `docs/compliance/Cwe.md`, held by `gate.cwe` (D-253).
 6. The compliance report as a release artifact, and the safety manual. The report is done (L-12c, D-153) and so is the manual (L-27, D-235).
 7. MISRA C++:2023 for the wrapper (L-30-m).
 8. A qualified tool's run, when one can be had.

@@ -669,7 +669,12 @@ section at its end).
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS, ACCEPT-CI; `ctest --preset default -R "gate.cwe|check.cwe|gate.decisions"` exit 0; no row has an empty cell.
 * **stop if**: the two CWE pages cannot be read (an error or a block: write what was reached under notes and stop; never fill the list from memory); K-2b's `known-weaknesses.md` has no `| KW-` rows yet (then no row may use `weakness`, which is allowed: say so in notes); a CWE-658 member the library might have and no one can say (write it `review` with `open:` and go on); three failures of the same step; 60 turns.
 * **docs**: `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release), "### Added": "The CWE table (docs/compliance/Cwe.md): each weakness with what holds it, held by gate.cwe" (cite the assigned decision ID); `docs/Compliance.md` and `docs/plan/K-correctness.md` as step 6; `docs/Decisions.md`: add the decision row from step 6.
-* **notes**: empty.
+* **notes**:
+  * Built as D-253. The two lists were read on 2026-12-22: 123 ids.
+  * `weakness_of` prints six ids, not the five of **why**: CWE-176, 400, 409, 674, 694 and 770. None is in either list, so **Listed in** has a fourth value, `library`, which the checker takes only for an id of `lib/base/src/error.c` (D-253). The table has 129 rows.
+  * Nine rows are `open:`: CWE-89, 478, 482, 483, 484, 685, 688, 768 and 783. CWE-89 is in a build with `CF_WITH_SQLITE`; CWE-685 and 688 are about the calls of `cf_fmt` and `cf_error_set`; the other six are held by a compiler warning or by reading only.
+  * Cards for the missing tests, not written here: (1) a store test that writes keys and values holding quotes and SQL words and reads them back (CWE-89); (2) a check of the arguments of each `cf_fmt` and `cf_error_set` call against its format (CWE-134, 685, 688); (3) a test of the temporary's mode while a file that exists is written (CWE-689, the `open` in lib/platform/src/posix/file.c); (4) a check that an optimised build keeps the wipe (CWE-14, 733).
+  * Two notes of `docs/compliance/cert.txt` met while reading say more than the tree does: EXP37-C says `CF_PRINTFLIKE` checks the format calls, and no function carries it; the `grep` of ENV33-C matches `appf_system` in lib/config/src/sources/appfiles.c, which is not a call of `system`.
 
 <a id="l-30-m"></a>
 ## L-30-m - MISRA C++:2023 for the C++ wrapper (parked)
