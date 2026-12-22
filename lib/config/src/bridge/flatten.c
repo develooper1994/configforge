@@ -646,12 +646,12 @@ static cf_bool order_scalar(void* ctx, const char* name, size_t n, const cf_valu
 static cf_bool order_number(void* ctx, const char* name, size_t n, const cf_value* v,
                             const char* text, size_t len, const cf_loc* at) {
     cfi_toml_observer* o     = (cfi_toml_observer*)ctx;
-    size_t             begin = o->ks->ncand;
-    cf_bool            ok    = cf_sink_number(o->next, name, n, v, text, len, at);
-    if (ok == CF_TRUE) {
-        ok = order_record(o, begin, o->offset);
+    const size_t       begin = o->ks->ncand;
+
+    if (cf_sink_number(o->next, name, n, v, text, len, at) == CF_FALSE) {
+        return CF_FALSE;
     }
-    return ok;
+    return order_record(o, begin, o->offset);
 }
 
 static cf_bool order_end(void* ctx) {
