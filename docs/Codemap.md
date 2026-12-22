@@ -91,18 +91,18 @@
 - struct cf_unpacker 66-77
 - struct cf_packer 80-89
 `lib/compress/src/compress.c`
-- member 22-31
-- unpack_resolve 34-46
-- pack_resolve 48-61
-- limit_of 64-79
-- cf_unpack_options_init 81-90
-- cf_pack_options_init 92-100
-- cf_unpack_limit 102-110
-- name_of 113-115
-- cf_unpack 117-162
-- cf_pack 164-202
-- ext_among 206-235
-- cf_unpack_detect 237-271
+- member 25-34
+- unpack_resolve 37-49
+- pack_resolve 51-64
+- limit_of 67-82
+- cf_unpack_options_init 84-93
+- cf_pack_options_init 95-103
+- cf_unpack_limit 105-113
+- name_of 116-118
+- cf_unpack 120-165
+- cf_pack 167-205
+- ext_among 209-238
+- cf_unpack_detect 240-274
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -2301,20 +2301,20 @@
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
 `lib/serialize/src/window.c`
-- utf8_len 31-45
-- utf8_could_finish 50-68
-- window_place_of 71-84
-- window_check 89-119
-- cfi_window_open 125-141
-- cfi_window_utf8 143-145
-- window_make_room 151-178
-- cfi_window_peek 180-213
-- cfi_window_take 215-228
-- cfi_window_mark 230-232
-- cfi_window_rewind 234-248
-- cfi_window_failed 250-252
-- cfi_window_place 254-257
-- cfi_window_too_long 259-269
+- utf8_len 30-44
+- utf8_could_finish 49-67
+- window_place_of 70-83
+- window_check 88-118
+- cfi_window_open 124-140
+- cfi_window_utf8 142-144
+- window_make_room 150-177
+- cfi_window_peek 179-212
+- cfi_window_take 214-227
+- cfi_window_mark 229-231
+- cfi_window_rewind 233-247
+- cfi_window_failed 249-251
+- cfi_window_place 253-256
+- cfi_window_too_long 258-268
 `lib/serialize/src/xml.c`
 - struct xml_name 70-75
 - struct xml_slot 85-89

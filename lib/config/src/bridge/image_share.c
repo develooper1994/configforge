@@ -7,20 +7,20 @@
 
 #include "configforge/cf_image_share.h"
 #include "configforge/configforge.h"
-#include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
-#include "configforge/cf_edit.h"
 #include "configforge/cf_error.h"
-#include "configforge/cf_image.h"
-#include "configforge/cf_platform.h"
 #include "configforge/cf_port.h"
 
 #include <string.h>
 
 #if CF_WITH_IMAGE_SHARE && CF_WITH_IMAGE
 
-cf_bool cf_image_share_create(const struct cf_config* c, unsigned flags,
-                              cf_image_share* out, cf_error* err) {
+#include "configforge/cf_alloc.h"
+#include "configforge/cf_edit.h"
+#include "configforge/cf_platform.h"
+
+cf_bool cf_image_share_create(const cf_config* c, unsigned flags, cf_image_share* out,
+                              cf_error* err) {
     cf_arena* ar;
     char*     buf;
     size_t    n;
@@ -125,8 +125,8 @@ static const char share_off[] =
     "CF_WITH_IMAGE_SHARE";
 #endif
 
-cf_bool cf_image_share_create(const struct cf_config* c, unsigned flags,
-                              cf_image_share* out, cf_error* err) {
+cf_bool cf_image_share_create(const cf_config* c, unsigned flags, cf_image_share* out,
+                              cf_error* err) {
     (void)c;
     (void)flags;
     (void)out;
