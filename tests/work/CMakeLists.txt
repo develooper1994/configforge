@@ -44,6 +44,12 @@ if(Python3_Interpreter_FOUND)
       "${CMAKE_SOURCE_DIR}/scripts/check/guarantees.py"
       "${CMAKE_CURRENT_BINARY_DIR}")
   add_test(
+    NAME work.start
+    COMMAND
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_start.py"
+      "${CMAKE_SOURCE_DIR}/scripts/check/start.py"
+      "${CMAKE_CURRENT_BINARY_DIR}")
+  add_test(
     NAME work.decisions
     COMMAND
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_decisions.py"
