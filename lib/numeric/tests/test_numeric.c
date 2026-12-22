@@ -98,6 +98,21 @@ static void test_f64_format(void) {
        this one, whose last bit is even: 17 digits are one too many. */
     fmt_is(56546073803800384.0, "5.654607380380038e+16", "shortest at an edge");
     fmt_is(60057455496201584.0, "6.005745549620158e+16", "and at another");
+
+    /* A zero keeps its sign (#337). */
+    fmt_is(-0.0, "-0.0", "minus zero");
+    /* Halfway between two shortest texts, the even digit, as Python's
+       repr and other shortest printers write it (#337). */
+    fmt_is(ldexp(1.0, -25), "2.9802322387695312e-08", "a tie at a power of two");
+    fmt_is(1125899906842624.25, "1125899906842624.2", "a tie, down to even");
+    fmt_is(1125899906842624.75, "1125899906842624.8", "a tie, up to even");
+    {
+        char buf[CF_F64_DIGITS];
+
+        check(cf_f64_to_text(-0.0, buf, 4) == 0 && buf[0] == '\0',
+              "minus zero needs five bytes");
+        check(cf_f64_to_text(-0.0, buf, 5) == 4, "and has them");
+    }
 }
 
 static void test_f64_parse(void) {

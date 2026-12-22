@@ -62,9 +62,10 @@ CF_NODISCARD CF_API cf_bool cf_text_to_u64(const char* s, size_t len, cf_u64* ou
    digits, terminator. */
 #define CF_F64_DIGITS 32
 
-/* Write the shortest decimal string that reads back as exactly v.
-   Output is identical on every platform. Returns the length written,
-   or 0 when cap is too small or v is not finite.
+/* Write the shortest decimal string that reads back as exactly v, the sign
+   of a zero included; of two shortest strings as near to v, the one whose
+   last digit is even. Output is identical on every platform. Returns the
+   length written, or 0 when cap is too small or v is not finite.
 
    NaN and infinity are deliberately not representable: a configuration
    value cannot be either, and rejecting them here keeps every codec

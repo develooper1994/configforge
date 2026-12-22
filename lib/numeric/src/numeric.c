@@ -495,10 +495,14 @@ static void cf_gen_digits(double v, cf_digits* out) {
     } else if (high && !low) {
         ++d;
     } else {
+        /* Both read back: the nearer, and of two as near, the even one. */
         cf_big r2;
+        int    half;
+
         big_copy(&r2, &R);
         big_mul_u32(&r2, 2);
-        if (big_cmp(&r2, &S) >= 0) {
+        half = big_cmp(&r2, &S);
+        if (half > 0 || (half == 0 && (d & 1) != 0)) {
             ++d;
         }
     }
@@ -569,12 +573,16 @@ size_t cf_f64_to_text(double v, char* buf, size_t cap) {
         return 0;
     }
     if (v == 0.0) {
-        if (cap < 4) {
+        /* The sign of a zero is part of the value: -0.0 reads back as it. */
+        const char*  zero = ((cf_f64_bits(v) >> 63) != 0) ? "-0.0" : "0.0";
+        const size_t len  = strlen(zero);
+
+        if (cap <= len) {
             buf[0] = '\0';
             return 0;
         }
-        memcpy(buf, "0.0", 4);
-        return 3;
+        memcpy(buf, zero, len + 1);
+        return len;
     }
     if (v < 0.0) {
         at = put(buf, cap, at, '-');
