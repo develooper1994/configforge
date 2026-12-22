@@ -339,8 +339,8 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `cf_live_get` writes three shared counters and the snapshot's count on every call, and a shared write does not scale with cores (`docs/research/threads-and-processes.md:413-450`, option A2; arc-swap's `Cache`, Envoy's slot). Y-10 measures whether this matters; this card is for the case where it does or a binding asks.
 * **needs**: Y-10 (its numbers and its lock-free generation), Y-9
 * **size**: medium (about 120 lines of C, two wrappers, a test)
-* **version**: 2.7.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (43ebaf18b543963b9d4f2ff74003c41c3de41af1)
 * **decided**:
   * **Decided 1c (a new public interface for the read path): (c).** `cf_live_reader` as sketched below, with Y-10's lock-free generation inside it; it is a borrowed pointer, bounded by the worker's own next call, which D-03 did not weigh and which is accepted (2026-11-26). `cf_live_get` stays the safe default, unchanged. The card is carried out when Y-10's page shows a knee with the number of cores or a binding asks for it; until then Y-10's generation read without the lock is all that exists. **Rejected**: (a) none, Y-10's measurement alone; (b) the lock-free generation alone as the end (it is the first stage, not the end).
   * **The interface** (`lib/config/include/configforge/cf_live.h`, after `cf_live_generation`, line 234; names and comments as the research sketches them):
