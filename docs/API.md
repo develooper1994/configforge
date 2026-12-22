@@ -7587,7 +7587,7 @@ length is 0.
 CF_API int cf_value_cmp(const cf_value* a, const cf_value* b);
 ```
 
-Implementation: [`cf_value_cmp` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L222).
+Implementation: [`cf_value_cmp` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L238).
 
 Guarantee: nothrow.
 
@@ -7595,7 +7595,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_value_equal(const cf_value* a, const cf_value* b);
 ```
 
-Implementation: [`cf_value_equal` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L262).
+Implementation: [`cf_value_equal` (lib/base/src/value.c)](https://github.com/develooper1994/configforge/blob/main/lib/base/src/value.c#L278).
 
 Guarantee: strong. A pure comparison; it changes nothing.
 
