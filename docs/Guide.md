@@ -806,7 +806,9 @@ layout out of date says so the first time the file outgrows it; with
 `CF_TLV_UNKNOWN_SKIP` it is passed over; with `CF_TLV_UNKNOWN_KEEP` it is
 kept under `tag-` and its digits, as hex. A nest is a table, a tag
 flagged `CF_TLV_LIST` an array, and `CF_TLV_BER` reads BER-TLV as ISO/IEC
-7816-4 and EMV write it. The layout, its tables and the codec are yours
+7816-4 and EMV write it; `CF_TLV_DER` on it reads only DER's shortest
+forms, and `kind = CF_TLV_SIMPLE` reads ISO/IEC 7816-4's SIMPLE-TLV
+(D-147). The layout, its tables and the codec are yours
 and must outlive the configurations read with them; `static` is the usual
 way. A TLV codec is chosen by its name or its extensions, never from
 content.
@@ -819,6 +821,35 @@ itself at the line it was written (D-63); the core schema's tags -
 `!!str`, `!!int`, `!!float`, `!!bool`, `!!null` - type a value as YAML
 says. A tag of the writing application's, a second document and a key
 that is not a scalar are refused by name.
+
+#### EMV
+
+EMV's records are BER-TLV with `00` and `FF` allowed between elements,
+so a layout for them is `CF_TLV_BER` with `CF_TLV_PADDING` and needs no
+code of its own. The file-control information of the payment system
+directory, `6F` holding the DF name and a proprietary template:
+
+```c
+static const cf_tlv_tag pt_tags[] = {
+    {0x88, "sfi", CF_TLV_UINT, 1, 0, 0, NULL, 0, NULL},
+    {0x5F2D, "lang", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL}};
+static const cf_tlv_tag fci_tags[] = {
+    {0x84, "df_name", CF_TLV_TEXT, 0, 0, 0, NULL, 0, NULL},
+    {0xA5, "pt", CF_TLV_NEST, 0, 0, 0, pt_tags, 2, NULL}};
+static const cf_tlv_tag emv_tags[] = {
+    {0x6F, "fci", CF_TLV_NEST, 0, 0, 0, fci_tags, 2, NULL}};
+
+static cf_tlv_layout emv = CF_TLV_LAYOUT_INIT;
+emv.name  = "emv";
+emv.kind  = CF_TLV_BER;
+emv.flags = CF_TLV_PADDING;
+emv.tags  = emv_tags;
+emv.ntags = 1;
+```
+
+The keys are `fci.df_name`, `fci.pt.sfi` and `fci.pt.lang`. Leave
+`CF_TLV_DER` off for EMV: its two-byte tags such as `9F02` are BER's
+long form for a number below 31, which DER refuses.
 
 ### Reading what is almost a format
 

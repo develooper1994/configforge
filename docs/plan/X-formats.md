@@ -377,6 +377,15 @@ Common to the codec cards (so a card need not say it again):
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "test_tlv|fuzz.seeds"` exit 0; `gate.abi` unchanged (no new symbol: if it moves, a function was added by mistake).
 * **stop if**: the KLV choice is wanted inside this card (it is X-12b); a standard's example does not read as the card says (the card is wrong: note the bytes); three failures on the same thing.
 * **docs**: `CHANGELOG.md` under `## 2.1.0 — unreleased`, `### Added`: "TLV layouts: `CF_TLV_DER` and `CF_TLV_SIMPLE` (D-147); EMV shown in the Guide"; `docs/Roadmap.md` the item "TLV as it is met": "standards done (X-12)", the mark stays until X-13; D-147 and its index row; `docs/Formats.md`; `docs/Guide.md`.
+* **notes**: Claude-Duet, 2026-12-12, under the maintainer's delegation ("Ben yokum, en iyi kararları ver"):
+  * **Stacked on X-1** (#231): the branch is `claude/X-12` from X-1's head, so the fuzz numbers follow msgpack (15). Rule 7: a 2.5.0 draft until its version opens.
+  * **Fuzz targets 16 and 17**, not the card's 26: a number is the reader's place in `all_readers`, and the readers the card counted before it (X-2 to X-11) are not in the tree. Two targets, not one: `der` (a DER layout of X.690's universal tags and `9F20`) as well as `simple`, because a DER seed under `fz_ber`'s non-DER layout would never reach DER's refusals. `test_fuzz` now checks that each new seed reads (`seed_reads`); that check found the first DER seed refused.
+  * **EMV is not DER.** EMV's `9F02` and `BF0C` are long-form tags for numbers below 31, which X.690 section 8.1.2.4 and DER's shortest form refuse; the card's DER rule is right and EMV layouts leave the flag off. The Guide says so.
+  * **DER's bool** is `00` false, `FF` true (X.690 section 11.1); without the flag a bool stays `00` or `01` as before.
+  * **CF_TLV_PADDING** is now refused only on a fixed layout ("CF_TLV_PADDING is BER-TLV's and SIMPLE-TLV's"), as the card's SIMPLE-TLV padding needs.
+  * **Negative proofs** (run-time-false conditions): DER's length check off, 6 failures; DER's tag check off, 2; DER's bool check off, 4; SIMPLE's 00/FF tag refusal off, 2; SIMPLE's table check widened, 4; SIMPLE's FF length form read as one byte, 1 (and a cascade). Each put back.
+  * **KLV** is X-12b, as decided; no field and no function were added, and `gate.abi` is unchanged.
+  * **CHANGELOG**: dev has no 2.5.0 section, so the line is in the PR's description.
 
 <a id="x-13"></a>
 ## X-13 - TLV as devices write it: field order, widths, an implied length, a packed head

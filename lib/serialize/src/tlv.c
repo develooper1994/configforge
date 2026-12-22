@@ -80,6 +80,9 @@ static unsigned tlv_ber_bytes(cf_u32 tag) {
 }
 
 static unsigned tlv_tag_bytes(const cf_tlv_layout* l, cf_u32 tag) {
+    if (l->kind == CF_TLV_SIMPLE) {
+        return 1u;
+    }
     return (l->kind == CF_TLV_BER) ? tlv_ber_bytes(tag) : l->tag_width;
 }
 
@@ -120,8 +123,12 @@ static cf_bool tlv_ber_ident(cf_u32 tag) {
     return CF_TRUE;
 }
 
-/* Whether `tag` fits a FIXED layout's tag width. */
+/* Whether `tag` fits a FIXED layout's tag width, or is a SIMPLE-TLV tag:
+   one byte, 01 to FE. */
 static cf_bool tlv_fits(const cf_tlv_layout* l, cf_u32 tag) {
+    if (l->kind == CF_TLV_SIMPLE) {
+        return (tag >= 0x01u && tag <= 0xFEu) ? CF_TRUE : CF_FALSE;
+    }
     if (l->kind != CF_TLV_FIXED || l->tag_width >= 4u) {
         return CF_TRUE;
     }
@@ -198,6 +205,12 @@ static cf_bool tlv_check_tag(const cf_tlv_layout* l, const cf_tlv_tag* t,
     }
     if (!tlv_fits(l, t->tag)) {
         tlv_hex(hex, t->tag, 4u);
+        if (l->kind == CF_TLV_SIMPLE) {
+            return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
+                                "layout '%s': tag 0x%s is not a SIMPLE-TLV tag, one "
+                                "byte from 01 to FE",
+                                tlv_name(l), hex);
+        }
         return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
                             "layout '%s': tag 0x%s is wider than a tag", tlv_name(l),
                             hex);
@@ -316,7 +329,7 @@ static cf_bool tlv_check_table(const cf_tlv_layout* l, const cf_tlv_tag* tags, s
 
 /* The layout's own fields, then its tables. */
 static cf_bool tlv_check(const cf_tlv_layout* l, cf_error* err) {
-    unsigned          known = CF_TLV_END | CF_TLV_END_LENGTH | CF_TLV_PADDING;
+    unsigned known = CF_TLV_END | CF_TLV_END_LENGTH | CF_TLV_PADDING | CF_TLV_DER;
     const cf_tlv_tag* path[CF_MAX_DEPTH];
 
     if (!tlv_name_ok(l->name)) {
@@ -326,11 +339,18 @@ static cf_bool tlv_check(const cf_tlv_layout* l, cf_error* err) {
             "digits, '_' and '-'",
             tlv_name(l), tlv_name(l));
     }
-    if (l->kind != CF_TLV_FIXED && l->kind != CF_TLV_BER) {
-        return cf_error_set(
-            err, CF_E_DEFINITION, NULL, l->name,
-            "layout '%s': kind %d is neither CF_TLV_FIXED nor CF_TLV_BER", tlv_name(l),
-            l->kind);
+    if (l->kind != CF_TLV_FIXED && l->kind != CF_TLV_BER && l->kind != CF_TLV_SIMPLE) {
+        return cf_error_set(err, CF_E_DEFINITION, NULL, l->name,
+                            "layout '%s': kind %d is not CF_TLV_FIXED, CF_TLV_BER or "
+                            "CF_TLV_SIMPLE",
+                            tlv_name(l), l->kind);
+    }
+    if (l->kind == CF_TLV_SIMPLE &&
+        (l->tag_width != 0 || l->length_width != 0 || l->order != 0)) {
+        return tlv_bad(err, l,
+                       "SIMPLE-TLV has no widths to set: its tag is one byte and its "
+                       "length one, or FF and two more; leave tag_width, length_width "
+                       "and order 0");
     }
     if (l->kind == CF_TLV_FIXED) {
         if (l->tag_width != 1 && l->tag_width != 2 && l->tag_width != 4) {
@@ -355,8 +375,11 @@ static cf_bool tlv_check(const cf_tlv_layout* l, cf_error* err) {
     if ((l->flags & CF_TLV_END_LENGTH) != 0 && (l->flags & CF_TLV_END) == 0) {
         return tlv_bad(err, l, "CF_TLV_END_LENGTH is for an end tag: set CF_TLV_END");
     }
-    if ((l->flags & CF_TLV_PADDING) != 0 && l->kind != CF_TLV_BER) {
-        return tlv_bad(err, l, "CF_TLV_PADDING is BER-TLV's");
+    if ((l->flags & CF_TLV_PADDING) != 0 && l->kind == CF_TLV_FIXED) {
+        return tlv_bad(err, l, "CF_TLV_PADDING is BER-TLV's and SIMPLE-TLV's");
+    }
+    if ((l->flags & CF_TLV_DER) != 0 && l->kind != CF_TLV_BER) {
+        return tlv_bad(err, l, "CF_TLV_DER is BER-TLV's: its shortest forms");
     }
     if ((l->flags & CF_TLV_END) != 0 && !tlv_fits(l, l->end_tag)) {
         char hex[9];
@@ -439,7 +462,15 @@ static cf_bool tlv_ber_tag(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
         if (*at - start >= 4u) {
             return tlv_fail(s, start, CF_REASON_SYNTAX, "a tag longer than 4 bytes");
         }
-        b    = s->base[(*at)++];
+        b = s->base[(*at)++];
+        /* DER (X.690 section 10.1): the number in the fewest bytes, so no
+           leading 80, and the long form only for 31 and more. */
+        if ((s->l->flags & CF_TLV_DER) != 0 &&
+            ((*at - start == 2u && (b == 0x80u || b < 0x1Fu)))) {
+            return tlv_fail(s, start, CF_REASON_SYNTAX,
+                            "a tag that is not the shortest form, which DER does not "
+                            "allow");
+        }
         *tag = (*tag << 8) | b;
     } while ((b & 0x80u) != 0);
     return CF_TRUE;
@@ -484,7 +515,60 @@ static cf_bool tlv_ber_len(tlv_scan* s, size_t start, size_t* at, size_t end,
         return CF_FALSE;
     }
     *len = tlv_number(s->base + *at, k, CF_TLV_BIG);
+    /* DER (X.690 section 10.1): the short form when it holds the length,
+       and no leading zero byte in the long one. */
+    if ((s->l->flags & CF_TLV_DER) != 0 && (*len < 0x80u || s->base[*at] == 0)) {
+        return tlv_fail(s, start, CF_REASON_SYNTAX,
+                        "a length that is not the shortest form, which DER does not "
+                        "allow");
+    }
     *at += k;
+    return CF_TRUE;
+}
+
+/* A SIMPLE-TLV tag (ISO/IEC 7816-4 section 5.4.2): one byte, 01 to FE. */
+static cf_bool tlv_simple_tag(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
+    if (*at >= end) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                     "%s, byte %zu: a tag cut short: 0 bytes are left", s->name, *at);
+        cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, *at);
+        return CF_FALSE;
+    }
+    if (s->base[*at] == 0x00u || s->base[*at] == 0xFFu) {
+        return tlv_fail(s, *at, CF_REASON_SYNTAX, "a SIMPLE-TLV tag of 00 or FF");
+    }
+    *tag = s->base[(*at)++];
+    return CF_TRUE;
+}
+
+/* A SIMPLE-TLV length: 00 to FE, or FF and two bytes, big-endian, read
+   whatever they say (a length below FF in the long form included: the
+   standard has no strict form). */
+static cf_bool tlv_simple_len(tlv_scan* s, size_t start, size_t* at, size_t end,
+                              cf_u64* len) {
+    unsigned b;
+
+    if (*at >= end) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                     "%s, byte %zu: a length cut short: 0 bytes are left", s->name,
+                     start);
+        cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
+        return CF_FALSE;
+    }
+    b = s->base[(*at)++];
+    if (b != 0xFFu) {
+        *len = b;
+        return CF_TRUE;
+    }
+    if (end - *at < 2u) {
+        cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                     "%s, byte %zu: a length cut short: %zu bytes are left", s->name,
+                     start, end - *at);
+        cf_error_place_at(s->err, CF_REASON_TRUNCATED, 0, 0, start);
+        return CF_FALSE;
+    }
+    *len = tlv_number(s->base + *at, 2u, CF_TLV_BIG);
+    *at += 2u;
     return CF_TRUE;
 }
 
@@ -506,6 +590,9 @@ static cf_bool tlv_tag_read(tlv_scan* s, size_t* at, size_t end, cf_u32* tag) {
     if (s->l->kind == CF_TLV_BER) {
         return tlv_ber_tag(s, at, end, tag);
     }
+    if (s->l->kind == CF_TLV_SIMPLE) {
+        return tlv_simple_tag(s, at, end, tag);
+    }
     if (end - *at < w) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                      "%s, byte %zu: a tag cut short: %zu bytes are left", s->name, *at,
@@ -525,6 +612,9 @@ static cf_bool tlv_len_read(tlv_scan* s, size_t start, size_t* at, size_t end,
 
     if (s->l->kind == CF_TLV_BER) {
         return tlv_ber_len(s, start, at, end, len);
+    }
+    if (s->l->kind == CF_TLV_SIMPLE) {
+        return tlv_simple_len(s, start, at, end, len);
     }
     if (end - *at < w) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
@@ -853,7 +943,14 @@ static cf_bool tlv_element(tlv_scan* s, const cf_tlv_tag* e, const char* key,
             cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, start);
             return CF_FALSE;
         }
-        if (p[0] > 1u) {
+        if ((s->l->flags & CF_TLV_DER) != 0) {
+            /* DER's BOOLEAN (X.690 section 11.1): FALSE 00, TRUE FF. */
+            if (p[0] != 0x00u && p[0] != 0xFFu) {
+                return tlv_fail(s, start, CF_REASON_SYNTAX,
+                                "a boolean that is not 00 and not FF, which DER does "
+                                "not allow");
+            }
+        } else if (p[0] > 1u) {
             cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                          "%s, byte %zu: tag 0x%s holds %u, and a bool is 0 or 1",
                          s->name, start, hex, (unsigned)p[0]);
