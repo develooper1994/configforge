@@ -77,9 +77,10 @@ int main(int argc, char** argv) {
         cf_i64                n;
         cf_bool               b;
         double                d;
-        static char           buf[4096];
 
         if (argc > 1) {
+            static char buf[4096];
+
             (void)cf_baked_explain(&baked_config, keys[i], buf, sizeof buf);
             fputs(buf, stdout);
         } else if (cf_baked_get_text(&baked_config, keys[i], &s)) {
