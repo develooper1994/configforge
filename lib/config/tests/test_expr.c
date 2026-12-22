@@ -331,9 +331,9 @@ static void test_bounds(void) {
     cf_fmt(big + n, sizeof big - n, "}\"\n");
     refused(big, "too long", "joins past their bound");
 
-    check(spill(D "nul.toml", "k = \"K\"\na = \"x-${k}\\u0000tail\"\n"), "wrote");
+    check(spill(D "zero.toml", "k = \"K\"\na = \"x-${k}\\u0000tail\"\n"), "wrote");
     b = cf_build(NULL);
-    cf_builder_file(b, "app", CF_RANK_USER_FILE, D "nul.toml", NULL, 0);
+    cf_builder_file(b, "app", CF_RANK_USER_FILE, D "zero.toml", NULL, 0);
     c = cf_builder_create(b, NULL);
     n = 0;
     check(c != NULL && memcmp(cf_get_text_n(c, "a", &n, ""), "x-K\0tail", 8) == 0 &&
