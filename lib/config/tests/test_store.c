@@ -89,6 +89,38 @@ static void test_replace(void) {
     cf_config_free(c);
 }
 
+/* Texts and a writer's name that are SQL: bound, so they are data. */
+static void test_sql_is_data(void) {
+    static const char* const text[] = {
+        "'; DROP TABLE configforge; --",
+        "\" OR \"1\"=\"1",
+        "x'); DELETE FROM configforge; --",
+        "?1 :key @key $key",
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof text / sizeof text[0]; ++i) {
+        cf_write_item one;
+        cf_error      err = CF_ERROR_INIT;
+        cf_config*    c;
+
+        one.key = "sql.text";
+        one.op  = CF_WRITE_SET;
+        cf_value_text(&one.value, text[i], strlen(text[i]));
+        check(cf_store_set(DB, &one, 1, text[i], &err), text[i]);
+        c = load(0, &err);
+        check(c != NULL && strcmp(cf_get_text(c, "sql.text", ""), text[i]) == 0,
+              "comes back as it was written");
+        check(c != NULL && cf_get_int(c, "server.port", 0) == 8000 &&
+                  cf_get_bool(c, "tls.enabled", CF_FALSE),
+              "and the rest is as it was");
+        cf_config_free(c);
+        one.key = text[i];
+        check(!cf_store_set(DB, &one, 1, NULL, &err), "no key is SQL");
+        cf_error_clear(&err);
+    }
+}
+
 /* One bad item refuses the whole change. */
 static void test_atomic(void) {
     cf_write_item two[2];
@@ -294,6 +326,7 @@ int main(void) {
     check(cf_has_feature("sqlite"), "the build says it has a store");
     test_write_and_read();
     test_replace();
+    test_sql_is_data();
     test_atomic();
     test_contract();
     test_write_granted();
