@@ -813,7 +813,8 @@ static void kw_43_simdjson_odd(void) {
 static void kw_44_simdjson_stream(void) {
     KW_REFUSED("json", "{\"a\":1}  {\"key\":\"value}  ", CF_REASON_TRAILING,
                "KW-44: a second document with no end");
-    KW_REFUSED("json", "{\"a\":1}[1,23]", CF_REASON_TRAILING, "KW-44: a second document");
+    KW_REFUSED("json", "{\"a\":1}[1,23]", CF_REASON_TRAILING,
+               "KW-44: a second document");
 }
 
 /* ---- Expat, libxml2 ---- */
