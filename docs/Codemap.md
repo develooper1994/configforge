@@ -1496,18 +1496,21 @@
 - cf_platform_fopen 45-59
 - cf_platform_has_files 61-63
 - cf_platform_now_ms 65-67
-- cfi_file_sync 69-73
-- cfi_file_why 75-78
-- cf_platform_write_steps 80-82
-- struct replace_state 85-95
-- file_injected 98-101
-- file_failed 104-107
-- file_failed_stdio 110-113
-- file_unchanged 116-131
-- file_steps 136-260
-- file_core 264-340
-- cf_platform_write_file_with 342-347
-- cf_platform_write_file_if_with 349-361
+- cfi_file_sync 69-72
+- cfi_file_why 74-77
+- cf_platform_write_steps 79-81
+- struct replace_state 84-93
+- file_injected 96-99
+- file_failed 102-105
+- file_failed_stdio 108-111
+- file_unchanged 114-129
+- file_open_temp 133-177
+- file_commit 181-233
+- file_steps 238-290
+- file_check_target 293-323
+- file_core 327-379
+- cf_platform_write_file_with 381-386
+- cf_platform_write_file_if_with 388-400
 `lib/platform/src/win32/win32.c`
 - cf_platform_name 39-41
 - cf_platform_has_environ 43-45
@@ -1518,51 +1521,51 @@
 - win32_wide 106-113
 - win32_pattern 116-127
 - win32_join 132-135
-- win32_stamp_dir 139-164
-- cf_platform_lock_take 171-230
-- cf_platform_lock_give 232-237
-- cf_platform_stamp 239-262
-- cf_platform_world_readable 264-267
-- cf_platform_has_private_create 269-271
-- cf_platform_create_private 273-314
-- win32_name_error 319-334
-- cf_platform_dir_list 336-384
-- cf_platform_has_trusted_dir 389-391
-- cf_platform_dir_list_trusted 393-396
-- struct win32_target 417-424
-- struct cf_platform_wake 426-431
-- win32_is_sep 433-435
-- win32_up 441-467
-- win32_dir_of 470-489
-- win32_open_dir 491-502
-- win32_disarm 511-526
-- win32_issue 528-535
-- win32_arm 538-566
-- cf_platform_has_wake 568-570
-- cf_platform_wake_open 572-619
-- cf_platform_wake_fd 621-624
-- cf_platform_wake_handle 626-628
-- cf_platform_wake_drain 630-660
-- cf_platform_wake_wait 662-680
-- cf_platform_wake_close 682-695
-- cf_platform_has_registry 706-708
-- struct win32_reg 710-718
-- win32_reg_hive 721-742
-- win32_reg_utf8 747-762
-- win32_reg_fail 764-768
-- win32_reg_value 771-818
-- win32_reg_key 820-888
-- cf_platform_registry_walk 890-937
-- win32_socket 944-946
-- win32_poll_ms 950-955
-- win32_wait_ms 958-963
-- cf_platform_has_fd_io 965-967
-- cf_platform_fd_is_socket 969-978
-- cf_platform_fd_nonblock 983-987
-- cf_platform_fd_read 991-1017
-- cf_platform_fd_write 1030-1080
-- cf_platform_has_preferences 1084-1086
-- cf_platform_preferences_walk 1088-1103
+- win32_stamp_dir 139-169
+- cf_platform_lock_take 176-235
+- cf_platform_lock_give 237-242
+- cf_platform_stamp 244-267
+- cf_platform_world_readable 269-272
+- cf_platform_has_private_create 274-276
+- cf_platform_create_private 278-319
+- win32_name_error 324-339
+- cf_platform_dir_list 341-389
+- cf_platform_has_trusted_dir 394-396
+- cf_platform_dir_list_trusted 398-401
+- struct win32_target 422-429
+- struct cf_platform_wake 431-436
+- win32_is_sep 438-440
+- win32_up 446-472
+- win32_dir_of 475-494
+- win32_open_dir 496-507
+- win32_disarm 516-531
+- win32_issue 533-540
+- win32_arm 543-571
+- cf_platform_has_wake 573-575
+- cf_platform_wake_open 577-624
+- cf_platform_wake_fd 626-629
+- cf_platform_wake_handle 631-633
+- cf_platform_wake_drain 635-665
+- cf_platform_wake_wait 667-685
+- cf_platform_wake_close 687-700
+- cf_platform_has_registry 711-713
+- struct win32_reg 715-723
+- win32_reg_hive 726-747
+- win32_reg_utf8 752-767
+- win32_reg_fail 769-773
+- win32_reg_value 776-823
+- win32_reg_key 825-893
+- cf_platform_registry_walk 895-942
+- win32_socket 949-951
+- win32_poll_ms 955-960
+- win32_wait_ms 963-968
+- cf_platform_has_fd_io 970-972
+- cf_platform_fd_is_socket 974-983
+- cf_platform_fd_nonblock 988-992
+- cf_platform_fd_read 996-1022
+- cf_platform_fd_write 1035-1085
+- cf_platform_has_preferences 1089-1091
+- cf_platform_preferences_walk 1093-1108
 `lib/port/include/configforge/cf_build_options.h`
 - #define CONFIGFORGE_CF_BUILD_OPTIONS_H 27
 - #define CF_WITH_REAL 30
@@ -1736,19 +1739,19 @@
 - cf_text_is_utf8 38-40
 - cf_blob_arena 42-47
 - cf_blob_arena_done 51-55
-- cf_blob_file 73-155
-- cf_blob_file 159-164
-- cf_sink_init 172-176
-- cf_sink_write 178-188
-- cf_sink_putc 190-195
-- cf_sink_puts 197-201
-- cf_sink_fmt 203-221
-- cf_sink_terminate 223-227
-- cf_sink_overflowed 229-231
-- json_escape_byte 236-269
-- cf_sink_json_string 271-297
-- cf_sink_json_value 299-319
-- cf_loc_text 325-336
+- cf_blob_file 73-159
+- cf_blob_file 163-168
+- cf_sink_init 176-180
+- cf_sink_write 182-192
+- cf_sink_putc 194-199
+- cf_sink_puts 201-205
+- cf_sink_fmt 207-225
+- cf_sink_terminate 227-231
+- cf_sink_overflowed 233-235
+- json_escape_byte 240-273
+- cf_sink_json_string 275-301
+- cf_sink_json_value 303-323
+- cf_loc_text 329-340
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
@@ -2663,23 +2666,24 @@
 - pull_receive 233-283
 - pull_report 285-295
 - pull_number 297-306
-- pull_parse_options 308-332
-- pull_valid_host 334-338
-- pull_valid_path 340-348
-- pull_network_target 350-416
-- pull_parse_target 418-441
-- pull_private_ipv4 443-447
-- pull_private 450-467
-- pull_open 470-484
-- pull_connection_refused 487-490
-- pull_connected 492-511
-- pull_wsa_text 515-526
-- pull_unix 529-556
-- pull_connect_within 561-604
-- pull_network 607-666
-- pull_unix 668-689
-- pull_network 691-738
-- doctor_pull 743-785
+- pull_limit 310-317
+- pull_parse_options 319-341
+- pull_valid_host 343-347
+- pull_valid_path 349-357
+- pull_network_target 359-425
+- pull_parse_target 427-450
+- pull_private_ipv4 452-456
+- pull_private 459-476
+- pull_open 479-493
+- pull_connection_refused 496-499
+- pull_connected 501-520
+- pull_wsa_text 524-535
+- pull_unix 538-565
+- pull_connect_within 570-613
+- pull_network 616-675
+- pull_unix 677-698
+- pull_network 700-747
+- doctor_pull 752-794
 `tools/doctor/spring.c`
 - struct spring_scan 39-60
 - spring_note_skip 62-68

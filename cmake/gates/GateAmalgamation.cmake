@@ -36,6 +36,13 @@ if(NO_STDLIB)
   list(APPEND THREAD_DEFS "-DCF_NO_STDLIB=1")
 endif()
 
+# These compiler invocations do not inherit the configured target's
+# Winsock dependency.
+set(platform_libs "")
+if(WINDOWS AND NOT "${PLATFORM}" STREQUAL "none")
+  list(APPEND platform_libs -lws2_32)
+endif()
+
 find_package(
   Python3
   COMPONENTS Interpreter
@@ -80,6 +87,7 @@ execute_process(
     ${CC} ${sysroot_flag} -std=c89 -pedantic ${werror} -Wall -Wextra -Wshadow
     ${THREAD_DEFS} -I "${BIN}/amalgamation" -o "${BIN}/amalgamation/smoke"
     "${BIN}/amalgamation/smoke.c" "${BIN}/amalgamation/configforge.c"
+    ${platform_libs}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -105,7 +113,7 @@ if(NOT rc EQUAL 0 AND CC MATCHES "pcc")
         ${CC} ${sysroot_flag} -std=c89 -pedantic ${werror} -Wall -Wextra
         -Wshadow ${THREAD_DEFS} -I "${BIN}/amalgamation" -o
         "${BIN}/amalgamation/smoke" "${BIN}/amalgamation/smoke.c"
-        "${BIN}/amalgamation/configforge.c"
+        "${BIN}/amalgamation/configforge.c" ${platform_libs}
       RESULT_VARIABLE rc
       OUTPUT_VARIABLE out
       ERROR_VARIABLE out)
@@ -240,7 +248,7 @@ execute_process(
     ${CC} ${sysroot_flag} ${amalg_std} ${DEFS} ${DEP_INC} -I
     "${BIN}/amalgamation" -o "${BIN}/amalgamation/digest_amalg"
     "${SRC}/tests/consumer/digest.c" "${BIN}/amalgamation/configforge.c"
-    ${DEP_LIB} ${dep_rpath}
+    ${DEP_LIB} ${platform_libs} ${dep_rpath}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
@@ -261,7 +269,7 @@ execute_process(
   COMMAND
     ${CC} ${sysroot_flag} -std=c89 -I "${BIN}/generated" -I
     "${BIN}/staged/include" -o "${BIN}/amalgamation/digest_lib"
-    "${SRC}/tests/consumer/digest.c" "${LIB}" ${DEP_LIB} ${rpath} ${dep_rpath}
+    "${SRC}/tests/consumer/digest.c" "${LIB}" ${DEP_LIB} ${platform_libs} ${rpath} ${dep_rpath}
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE out)
