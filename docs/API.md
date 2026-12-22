@@ -1344,7 +1344,7 @@ Guarantee: strong. The configuration is untouched; the size needed is returned a
 CF_API size_t cf_usage(const cf_config* c, const char* program, const char* env_prefix, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_usage` (lib/config/src/diag/usage.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/usage.c#L160).
+Implementation: [`cf_usage` (lib/config/src/diag/usage.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/diag/usage.c#L159).
 
 The --help text of a program, from its contract: for each definition
 its flags (its aliases, then --key), value, description, and one line

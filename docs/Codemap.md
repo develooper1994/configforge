@@ -1317,14 +1317,14 @@
 - cf_serve_options_init 232-239
 - cf_serve_report 241-295
 `lib/config/src/diag/usage.c`
-- struct usage_items 30-33
-- item 35-39
-- put_value 43-55
-- put_range 57-64
-- put_flags 66-95
-- put_description 97-109
-- put_details 111-158
-- cf_usage 160-195
+- struct usage_items 29-32
+- item 34-38
+- put_value 42-54
+- put_range 56-63
+- put_flags 65-94
+- put_description 96-108
+- put_details 110-157
+- cf_usage 159-194
 `lib/config/src/sources/appfiles.c`
 - enum appf_kind 28-40
 - appf_lower 42-44

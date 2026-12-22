@@ -14,7 +14,6 @@
  */
 
 #include "configforge/configforge.h"
-#include "configforge/cf_build_options.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_entry.h"
 #include "configforge/cf_port.h"
