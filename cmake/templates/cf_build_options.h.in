@@ -34,6 +34,7 @@
 #define CF_WITH_DOM    @CF_OPT_DOM@
 #define CF_WITH_IMAGE  @CF_OPT_IMAGE@
 #define CF_WITH_INSITU @CF_OPT_INSITU@
+#define CF_WITH_IMAGE_SHARE @CF_OPT_IMAGE_SHARE@
 #define CF_WITH_REPORT @CF_OPT_REPORT@
 
 /* The limits this build was compiled with; see the source tree's copy

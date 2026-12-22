@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
                     {"toml", CF_WITH_TOML},
                     {"properties", CF_WITH_PROPERTIES},
                     {"cbor", CF_WITH_CBOR},
-                    {"msgpack", CF_WITH_MSGPACK},
+    } features[] = {{"msgpack", CF_WITH_MSGPACK}};
                     {"tlv", CF_WITH_TLV},
                     {"compose", CF_WITH_COMPOSE},
                     {"xml", CF_WITH_XML},
@@ -24,9 +24,9 @@ int main(int argc, char** argv) {
                     {"dotenv", CF_WITH_DOTENV},
                     {"preferences", CF_WITH_PREFERENCES},
                     {"emit", CF_WITH_EMIT},
-                    {"dom", CF_WITH_DOM},
-                    {"image", CF_WITH_IMAGE},
-                    {"insitu", CF_WITH_INSITU},
+    } features[] = {{"dom", CF_WITH_DOM},
+{"image", CF_WITH_IMAGE},
+{"insitu", CF_WITH_INSITU}};
                     {"report", CF_WITH_REPORT}};
     static const struct {
         const char* name;

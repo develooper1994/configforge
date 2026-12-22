@@ -103,6 +103,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_INSITU
                                           "insitu",
 #endif
+#if CF_WITH_IMAGE_SHARE
+                                          "image-share",
+#endif
 #if CF_WITH_REPORT
                                           "report",
 #endif

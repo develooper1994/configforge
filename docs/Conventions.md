@@ -274,6 +274,25 @@ the analyze build treats as an error (M-14, `test_dom.c`). A small loop
 that copies a word, checks the room left by subtraction and writes the
 end itself keeps every write in view of the analyser.
 
+**A test asks for POSIX, never for GNU.** A test that needs `fork`,
+`waitpid` or `mmap` defines `_POSIX_C_SOURCE 200112L` (and
+`_DEFAULT_SOURCE` for `syscall`), as `test_fork.c` and `posix.c` do.
+`_GNU_SOURCE` also turns on glibc's C23 names, and glibc 2.43 makes
+`strstr` a `_Generic` macro there; `-pedantic` in C89 then refused
+`has()` inside `cf_test.h` on the ubuntu-26.04 runners while the local
+glibc 2.39 built it clean (Y-13-m, `test_share.c`). A GNU-only call,
+such as `memfd_create`, goes through `syscall` instead.
+
+**A compiled-out function still answers through its out-parameters.**
+A stub that only casts an out-parameter to void leaves it untouched, and
+clang-tidy's readability-non-const-parameter then asks for a const
+pointer, which would change the declaration the real function needs
+(Y-13-m, `cf_platform_share_create` without CF_WITH_IMAGE_SHARE). The
+stub writes the empty answer instead (`*handle = -1`, `*base = NULL`,
+`*n = 0`), so a refusal never leaves the caller reading stale values.
+Run the CF_CLANG_TIDY build with the option at its default, too: the
+stub is only compiled when the option is off.
+
 **A script's tests run on Windows too.** `check.mutation` runs in the
 Windows matrix even though Mull runs only on Linux. `os.killpg` and
 `signal.SIGKILL` are POSIX only: #208's first push called them
