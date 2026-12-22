@@ -41,6 +41,7 @@ typedef struct build_args {
     const char*       target;
     const char*       out;
     const char*       manifest;
+    const char*       symbol; /* what the names of a C target begin with */
     cf_unknown_policy unknown;
     build_source      source[BUILD_SOURCES];
     int               nsource;
@@ -50,6 +51,7 @@ typedef struct build_args {
     cf_bool           secrets;
     cf_bool           provenance;
     cf_bool           manifest_in_image;
+    cf_bool           int64; /* C's integers are long long */
     cf_bool           verbose;
     gen_diagnostics*  list; /* --json: every error goes here, or NULL */
 } build_args;

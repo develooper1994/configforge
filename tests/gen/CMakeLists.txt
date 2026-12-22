@@ -376,6 +376,55 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
       -DDOCTOR=$<TARGET_FILE:doctor>
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_work ${load_image} -P
       ${CMAKE_SOURCE_DIR}/tests/gen_build/build.cmake)
+
+  # The two C targets (Y-27, D-208), compiled as a program compiles them and
+  # held against the library's own reading of the file. The plain one links
+  # nothing and the baked one only configforge_baked.
+  if(CF_WITH_REAL)
+    set(c_dir ${CMAKE_CURRENT_BINARY_DIR}/gen_build_c)
+    set(c_in ${CMAKE_SOURCE_DIR}/tests/gen_build)
+    file(MAKE_DIRECTORY ${c_dir})
+    foreach(target c c-baked)
+      set(c_out app_config.h)
+      set(c_made ${c_dir}/app_config.h ${c_dir}/app_config.c)
+      if(target STREQUAL "c-baked")
+        set(c_out baked_config.c)
+        set(c_made ${c_dir}/baked_config.c)
+      endif()
+      add_custom_command(
+        OUTPUT ${c_made}
+        COMMAND
+          configforge_gen build --schema c.schema.json --source
+          c.toml=user-file --target ${target} --out ${c_dir}/${c_out}
+        WORKING_DIRECTORY ${c_in}
+        DEPENDS configforge_gen ${c_in}/c.schema.json ${c_in}/c.toml
+        VERBATIM)
+    endforeach()
+    add_executable(gen_c_library ${c_in}/c_values.c)
+    target_link_libraries(gen_c_library PRIVATE configforge)
+    add_executable(gen_c_plain ${c_in}/c_values.c ${c_dir}/app_config.c)
+    target_compile_definitions(gen_c_plain PRIVATE FROM_PLAIN=1)
+    target_include_directories(gen_c_plain PRIVATE ${c_dir})
+    add_executable(gen_c_baked ${c_in}/c_values.c ${c_dir}/baked_config.c)
+    target_compile_definitions(gen_c_baked PRIVATE FROM_BAKED=1)
+    target_link_libraries(gen_c_baked PRIVATE configforge_baked)
+    foreach(t gen_c_library gen_c_plain gen_c_baked)
+      set_target_properties(
+        ${t}
+        PROPERTIES C_STANDARD 90
+                   C_STANDARD_REQUIRED ON
+                   C_EXTENSIONS OFF)
+      configforge_apply_warnings(${t})
+    endforeach()
+    add_test(
+      NAME gen_build.c
+      COMMAND
+        ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
+        -DLIBRARY=$<TARGET_FILE:gen_c_library>
+        -DPLAIN=$<TARGET_FILE:gen_c_plain> -DBAKED=$<TARGET_FILE:gen_c_baked>
+        -DNM=${CMAKE_NM} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_c_work -P
+        ${c_in}/c.cmake)
+  endif()
 endif()
 
 # The schema with a report's origins in its hover text (`gen hover`,

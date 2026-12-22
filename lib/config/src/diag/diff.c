@@ -142,11 +142,14 @@ static void diff_put_value(diff_text* t, const cf_value* v, cf_bool secret) {
                     : cf_fmt_append(t->buf, t->cap, t->at, "<sensitive>");
         return;
     }
+    if (v->type == CF_TYPE_TEXT) {
+        t->at = cf_fmt_append(t->buf, t->cap, t->at, "\"%s\"",
+                              (v->u.t.n != 0) ? v->u.t.p : "");
+        return;
+    }
     n = cf_value_to_text(v, tmp, sizeof tmp);
-    if (n == 0 && v->type != CF_TYPE_TEXT) {
+    if (n == 0) {
         t->at = cf_fmt_append(t->buf, t->cap, t->at, "<unprintable>");
-    } else if (v->type == CF_TYPE_TEXT) {
-        t->at = cf_fmt_append(t->buf, t->cap, t->at, "\"%s\"", tmp);
     } else {
         t->at = cf_fmt_append(t->buf, t->cap, t->at, "%s", tmp);
     }

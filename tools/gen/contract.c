@@ -957,6 +957,24 @@ static const char* const gen_cxx_reserved[] = {"Contract",
    it, `Table` or `_` after. */
 #define GEN_NAME_MAX (CF_KEY_MAX + 8)
 
+cf_bool gen_c_reserved_word(const char* s) {
+    return (bsearch(s, (const void*)gen_c_reserved,
+                    sizeof gen_c_reserved / sizeof gen_c_reserved[0],
+                    sizeof gen_c_reserved[0], gen_word_cmp) != NULL ||
+            bsearch(s, (const void*)gen_cxx_reserved,
+                    sizeof gen_cxx_reserved / sizeof gen_cxx_reserved[0],
+                    sizeof gen_cxx_reserved[0], gen_word_cmp) != NULL)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+cf_bool gen_c_symbol(const char* s) {
+    return (c_word(s) && s[0] != '_' && strlen(s) <= GEN_SYMBOL_MAX &&
+            !gen_c_reserved_word(s))
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* A namespace's name: an identifier C++ does not reserve. The names the
    header makes inside the namespace may name it too. */
 static cf_bool cxx_identifier(const char* s) {

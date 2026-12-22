@@ -144,11 +144,36 @@ static void test_a_reload(void) {
     cf_config_free(before);
     cf_config_free(after);
 }
+/* A text longer than a key's bound is shown whole; it was shown as "". */
+static void test_a_long_text(void) {
+    char        ini[700];
+    static char text[4096];
+    cf_config*  before = load("[a]\nt = x\n");
+    cf_config*  after;
+    size_t      n;
+
+    strcpy(ini, "[a]\nt = ");
+    n = strlen(ini);
+    memset(ini + n, 'y', 600);
+    strcpy(ini + n + 600, "\n");
+    after = load(ini);
+    check(before != NULL && after != NULL, "both configurations build");
+    if (before != NULL && after != NULL) {
+        ini[n + 600] = '\0';
+        cf_diff_text(before, after, text, sizeof text);
+        has(text, ini + n, "the diff has the whole text");
+        cf_explain(after, "a.t", text, sizeof text);
+        has(text, ini + n, "and explain has it");
+    }
+    cf_config_free(before);
+    cf_config_free(after);
+}
 #endif
 
 int main(void) {
 #if CF_WITH_INI
     test_a_reload();
+    test_a_long_text();
     remove("cf_diff.ini");
 #else
     puts("skipped: ini is not in this build");

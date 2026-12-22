@@ -121,4 +121,27 @@ cf_bool gen_schema_title(const cf_blob* blob, cf_arena* arena, const char** titl
    --out. */
 int gen_hover(int argc, char** argv);
 
+/* A configuration as C (cgen.c, D-208): the header and the source of plain
+   typed code, and the tables cf_baked.h reads. */
+typedef enum gen_c_part { GEN_C_HEADER, GEN_C_SOURCE, GEN_C_BAKED } gen_c_part;
+
+#define GEN_SYMBOL_MAX 63
+
+typedef struct gen_c_options {
+    const char* symbol; /* a C identifier, what the names begin with */
+    const char* schema; /* as it was given, for the comment */
+    const char* header; /* the header's path, for the source */
+    cf_bool     int64;
+    cf_bool     defaults;
+} gen_c_options;
+
+/* `*n` bytes the caller frees, or NULL with `err` set. */
+char* gen_c_make(const cf_config* c, const gen_c_options* o, gen_c_part part, size_t* n,
+                 cf_error* err);
+
+/* Whether C or C++ keeps the word (contract.c), and whether `s` can name
+   something of the program's in both. */
+cf_bool gen_c_reserved_word(const char* s);
+cf_bool gen_c_symbol(const char* s);
+
 #endif /* CONFIGFORGE_GEN_H */

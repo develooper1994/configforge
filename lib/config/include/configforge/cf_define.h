@@ -486,7 +486,7 @@ const char* cfi_source_name(const struct cf_config* c, const cf_candidate* k);
    explain(), the report. */
 struct cf_source;
 struct cf_source_view;
-const struct cf_source* cfi_cand_source(const struct cf_source_view* sv,
+CF_API const struct cf_source* cfi_cand_source(const struct cf_source_view* sv,
                                         const cf_candidate*          c);
 
 /* ------------------------------------------------------------------ *

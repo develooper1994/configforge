@@ -35,11 +35,11 @@ const build_rank build_ranks[BUILD_RANKS] = {{"override", CF_RANK_OVERRIDE},
 
 int build_usage(void) {
     fputs("  configforge gen build --schema <schema> --source <file>=<rank> ... "
-          "--target image|report|<format> [--out <file>|-]\n"
+          "--target image|report|c|c-baked|<format> [--out <file>|-]\n"
           "      [--runtime <rank>,...|none] [--include defaults|secrets|provenance] "
           "[--profile <name>] "
           "[--manifest <file>] [--manifest-in-image] [--unknown warn|reject] "
-          "[--verbose] [--json]\n"
+          "[--symbol <name>] [--int64] [--verbose] [--json]\n"
           "  configforge gen build --file <build file>\n",
           stderr);
     return 2;
@@ -155,6 +155,8 @@ static cf_bool build_take(build_args* a, const char* name, const char* value) {
         once = &a->out;
     } else if (strcmp(name, "--manifest") == 0) {
         once = &a->manifest;
+    } else if (strcmp(name, "--symbol") == 0) {
+        once = &a->symbol;
     }
     if (once == NULL || *once != NULL) {
         (void)build_usage();
@@ -190,12 +192,13 @@ cf_bool build_target_known(const char* target) {
     size_t          i;
 
     if (strcmp(target, "image") == 0 || strcmp(target, "report") == 0 ||
+        strcmp(target, "c") == 0 || strcmp(target, "c-baked") == 0 ||
         (codec != NULL && (codec->caps & CF_CODEC_WRITE) != 0)) {
         return CF_TRUE;
     }
     fprintf(stderr,
-            "gen: unknown target '%s'; targets are image, report and the formats that "
-            "can be written:",
+            "gen: unknown target '%s'; targets are image, report, c, c-baked and the "
+            "formats that can be written:",
             target);
     for (i = 0; i < cf_codec_count(); ++i) {
         codec = cf_codec_at(i);
@@ -217,6 +220,8 @@ static cf_bool build_parse(build_args* a, gen_diagnostics* list, int argc,
             a->verbose = CF_TRUE;
         } else if (strcmp(argv[i], "--json") == 0) {
             a->list = list;
+        } else if (strcmp(argv[i], "--int64") == 0) {
+            a->int64 = CF_TRUE;
         } else if (strcmp(argv[i], "--manifest-in-image") == 0) {
             a->manifest_in_image = CF_TRUE;
         } else if (i + 1 == argc) {
@@ -241,6 +246,38 @@ static cf_bool build_parse(build_args* a, gen_diagnostics* list, int argc,
     return build_target_sound(a);
 }
 
+static cf_bool build_is_plain(const build_args* a) {
+    return (strcmp(a->target, "c") == 0) ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool build_is_baked(const build_args* a) {
+    return (strcmp(a->target, "c-baked") == 0) ? CF_TRUE : CF_FALSE;
+}
+
+static cf_bool build_c_sound(const build_args* a) {
+    const size_t n = (a->out != NULL) ? strlen(a->out) : 0;
+
+    if (a->symbol != NULL && !build_is_plain(a) && !build_is_baked(a)) {
+        fputs("gen: a symbol is for the targets c and c-baked\n", stderr);
+        return CF_FALSE;
+    }
+    if (a->symbol != NULL && !gen_c_symbol(a->symbol)) {
+        fprintf(stderr, "gen: '%s' cannot name something in C\n", a->symbol);
+        return CF_FALSE;
+    }
+    if (a->int64 && !build_is_plain(a)) {
+        fputs("gen: --int64 is for the target c\n", stderr);
+        return CF_FALSE;
+    }
+    if (build_is_plain(a) && (n < 3 || strcmp(a->out + n - 2, ".h") != 0)) {
+        fputs("gen: the target c is two files: name the header with --out, <name>.h, "
+              "and <name>.c is written beside it\n",
+              stderr);
+        return CF_FALSE;
+    }
+    return CF_TRUE;
+}
+
 cf_bool build_target_sound(const build_args* a) {
     if (!build_target_known(a->target)) {
         return CF_FALSE;
@@ -255,7 +292,7 @@ cf_bool build_target_sound(const build_args* a) {
               stderr);
         return CF_FALSE;
     }
-    return CF_TRUE;
+    return build_c_sound(a);
 }
 
 /* ------------------------------------------------------------------ *
@@ -436,13 +473,36 @@ static size_t build_render(const build_args* a, const cf_config* c, const char* 
                    cap, err);
 }
 
+/* One file of a C target, as build_make makes the others. */
+static char* build_make_c(const build_args* a, const cf_config* c, gen_c_part part,
+                          size_t* n) {
+    cf_error      err = CF_ERROR_INIT;
+    gen_c_options o;
+    char*         buf;
+
+    o.symbol   = (a->symbol != NULL) ? a->symbol
+                                     : ((part == GEN_C_BAKED) ? "baked_config" : "app");
+    o.schema   = a->schema;
+    o.header   = a->out;
+    o.int64    = a->int64;
+    o.defaults = a->defaults;
+    buf        = gen_c_make(c, &o, part, n, &err);
+    if (buf == NULL) {
+        fprintf(stderr, "gen: %s\n", err.message);
+    }
+    return buf;
+}
+
 /* The whole output in a block the caller frees, or NULL with the reason on
-   stderr. */
+   stderr. For plain C it is the source, which has the values. */
 static char* build_make(const build_args* a, const cf_config* c, const char* title,
                         const char* manifest, size_t nmanifest, size_t* n) {
     cf_error err = CF_ERROR_INIT;
     char*    buf;
 
+    if (build_is_plain(a) || build_is_baked(a)) {
+        return build_make_c(a, c, build_is_plain(a) ? GEN_C_SOURCE : GEN_C_BAKED, n);
+    }
     *n = build_render(a, c, title, manifest, nmanifest, NULL, 0, &err);
     if (*n == 0) {
         fprintf(stderr, "gen: %s\n",
@@ -513,7 +573,7 @@ static int build_put(const char* path, const char* buf, size_t n) {
    written again with it (D-213). */
 static int build_write(const build_args* a, const cf_config* c, const char* title,
                        const unsigned char* state, cf_arena* arena) {
-    const char* out = build_to_stdout(a) ? NULL : build_path(a, a->out, arena);
+    char*       out = build_to_stdout(a) ? NULL : build_path(a, a->out, arena);
     const char* beside =
         (a->manifest != NULL) ? build_path(a, a->manifest, arena) : NULL;
     size_t n         = 0;
@@ -536,7 +596,17 @@ static int build_write(const build_args* a, const cf_config* c, const char* titl
                                      : NULL;
         }
     }
-    if (buf != NULL) {
+    if (buf != NULL && build_is_plain(a)) {
+        size_t nheader = 0;
+        char*  header  = build_make_c(a, c, GEN_C_HEADER, &nheader);
+
+        rc = (header != NULL) ? build_put(out, header, nheader) : 2;
+        free(header);
+        out[strlen(out) - 1] = 'c'; /* build_c_sound saw the .h */
+        if (rc == 0) {
+            rc = build_put(out, buf, n);
+        }
+    } else if (buf != NULL) {
         rc = build_put(out, buf, n);
     }
     if (rc == 0 && a->manifest != NULL) {

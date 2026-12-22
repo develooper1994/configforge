@@ -26,6 +26,7 @@ foreach(
   platform
   text
   serialize
+  baked
   config
   cxx)
   add_subdirectory(${CMAKE_SOURCE_DIR}/lib/${c}/tests
