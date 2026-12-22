@@ -449,8 +449,8 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: the image was designed to be used in place (`docs/ImageFormat.md`, "Why it exists"; `lib/config/include/configforge/cf_image.h:58-63`) and a child can only read it from a private file today (a copy). Sharing pages is the zero-copy form (`docs/research/threads-and-processes.md:607-640`, section 5, "Later"); behind a build option that is OFF by default, its platform code costs nothing to a build that does not ask for it.
 * **needs**: Y-7 (recipe 4 is the portable floor this card falls back to), Y-8
 * **size**: large (a platform capability in three files, a public type, a source, a build option; split by the organiser into Y-13a, the platform capability and its tests, and Y-13b, the public type, the source and the Guide, if the first alone passes ~600 lines)
-* **version**: 2.4.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (ccff2a2f)
 * **decided**:
   * **Decided 3 (what the library gives for a shared image): (b)**, the platform capability and the public type below, behind a build option `option(CF_WITH_IMAGE_SHARE "a configuration's image in a sealed read-only shared object" OFF)` in `cmake/ConfigForgeOptions.cmake` (OFF by default; off in `minimal`, `misra` and the embedded profiles; ON in `server`); listed for profiles in `cmake/ConfigForgeProfile.cmake` as the other `CF_WITH_*` are. Without the option nothing below is compiled and Y-7's recipes 3 and 4 stay the way. **Rejected:** (a) documentation only (C2 copies once; the image was designed to be used in place, and the option keeps the cost off every build that does not ask).
   * **Decided 4 (does an image carry the contract): no.** The child's own contract decides; a child must be built with the same definitions, as today. **Rejected:** a contract section in the image (a new section and a minor format version, `docs/ImageFormat.md` "fields only grow"; the configuration compiler's business, not this card's).
@@ -536,8 +536,8 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/compression.md` section 5, "First: reading gzip and zstd, as a byte layer" (option B): one bound against bombs instead of one per program, every reader unchanged, and (D-221) a component that is usable alone and optional. Sections 4.1 (placement) and 4.3 (bounds) hold the reasons; D-220 and D-221 (docs/plan/Y-asked.md, "Approved by the maintainer") the shape.
 * **needs**: Y-14, K-9b
 * **size**: large
-* **version**: 2.3.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (3e57a0a3)
 * **decided**:
   * **The component (D-221 points 1 and 6b).** `lib/compress/` as D-100 lays components out: `include/configforge/cf_compress.h`, `src/compress.c`, `tests/`, and `CMakeLists.txt` with one `cf_component(compress DEPENDS port numeric base SOURCES src/compress.c)` as `lib/text/CMakeLists.txt` writes its own (no `SERIALIZE_SOURCES`: the serialization library does not carry it). It uses only `cf_port.h`, `cf_alloc.h` (the arena and the allocator) and `cf_error.h`; it knows nothing of serialization, codecs or configuration, and `cmake -S lib/compress` builds it alone as the static library `cf_compress`. `option(CF_WITH_COMPRESS "the compression component: the packer and unpacker interfaces and their bounds (backends are options of their own)" OFF)` in `cmake/ConfigForgeOptions.cmake` after `CF_WITH_COMPOSE`; `lib/CMakeLists.txt` adds the directory after `serialize` only when it is ON. The places that name `CF_WITH_COMPOSE` are the places that learn `CF_WITH_COMPRESS` (the worker lists them with `grep -rn "CF_WITH_COMPOSE" cmake lib scripts CMakeLists.txt`; more than 8 files is a "stop if"). With the option OFF no byte of the component is compiled and `cf_has_feature("compress")` is false.
   * **The shapes.** All in `cf_compress.h`; `size` first in every struct (D-51: a member appended later is read only where `size` reaches it, and a caller's older struct gets the default for the rest).
@@ -956,8 +956,8 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/compression.md` section 8.5 item 1: "the sources above have no numbers for zstd on small configuration files and none for dictionaries on them; this would give the library's own", before Y-17 sets defaults; the maintainer's questions on the default method (Y-20), the floor (Y-17) and the dictionary tooling (Y-49, Y-23-m) are easier with the numbers in front of them.
 * **needs**: nothing
 * **size**: small
-* **version**: 2.3.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (cb220d1c)
 * **decided**:
   * **The script** `scripts/bench/compress_sizes.py`: Python 3, standard library only (as its neighbours in `scripts/bench`), arguments `--codec <path of configforge-codec>` (required: it makes the CBOR; the tool built by `cmake --build build --target configforge_codec` is `build/tools/bin/configforge-codec`), `--zstd <path>` (default: `zstd` on the path), `--root <dir>` (default the repository root). The output is a Markdown table.
   * **The corpus**: `git ls-files` in the root, the names ending `.toml`, `.yaml`, `.yml`, `.json`, `.ini`, `.properties` or `.xml`, from 1 byte to 64 KiB, taken in path order. Nothing else: no build output, no generated file, no file the repository does not track. At the time of writing that is 82 files from 9 bytes to 53 KiB with a median of 577 bytes (`.github/workflows`, `tests/`, `examples/recipes`, `bindings/rust/Cargo.toml` and the like). The script prints how many files and how many bytes at the top of its output.

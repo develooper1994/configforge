@@ -253,8 +253,8 @@ section at its end).
 * **why**: D-76 ("Predict sizes and measure the result") and Roadmap item "D-76, sizes and work predicted, then checked" (`docs/Roadmap.md:357-363`) still list "an emitter's output (dump mode) sized from the key space it walks, so one pass writes it" as open; the key space from the bytes and from the generation before are done (`cfi_ks_expect_lines`, `lib/config/src/core/keyspace.c:243-267`, called at `lib/config/src/bridge/file.c:62`; `cfi_builder_expect_like`, `lib/config/src/core/config.c:1556-1558`) and so is the file buffer.
 * **needs**: nothing
 * **size**: small (read cold 2026-11-26: it is a reading and a document change; it was medium while the change below was thought open)
-* **version**: 2.7.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (d9dbfdff)
 * **decided**:
   * **The reading is already done, and the card is closed as "already done"** (the case the card first allowed). `cf_emit` takes the caller's `buf` and `cap`, allocates nothing, and writes in one pass through `cf_sink_init(&out, buf, cap)` (`emit.c:315`) and `cf_doc_emit_where` (`:333`), terminating and returning `out.len` (`:343`): a call whose `cap` is too small returns the length that was needed, so a caller sizes with one call and fills with a second, and that is the only pair of passes. `docs/Maintaining.md:229` ("the emitter's output sized from the key space, one pass (D-76)") holds the measurement (`cf_bench emit`, INI, 100 to 100,000 keys: measuring call and writing call cost the same) and the verdict "Not kept: a predictor would walk the same entries with the same filter for little under a pass, and would be a new function on the C, C++ and Rust surfaces". Nothing in `lib/` or `bench/` changes.
   * **What the card does**: confirms the reading by looking at the three lines above (the line numbers may have moved: `grep -n "cf_sink_init\|cf_doc_emit_where\|out.len" lib/config/src/bridge/emit.c`); if they no longer say this, the card stops (below) and nothing else is done. Otherwise it only strikes the item from the Roadmap's open list and cites this card in the `docs/Maintaining.md` row.

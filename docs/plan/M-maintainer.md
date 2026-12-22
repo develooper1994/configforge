@@ -25,8 +25,8 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: a Go program gets the same answer to "why is this value what it is" as a C, Rust or Python one, because the C library does the work (D-104's rule for every binding; `docs/Roadmap.md:147-148`).
 * **needs**: nothing. Not registry publishing: the module is used from the repository (`replace` or a `go.work`) until the registry card.
 * **size**: large (a new binding)
-* **version**: 2.6.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (0f27e727)
 * **decided**:
   * **Decided: how Go finds the library.** (a) cgo links `-lconfigforge` from `CF_GO_LIB`/`CGO_LDFLAGS` that the caller sets: nothing compiled by `go build`, the caller builds the shared library first (as `bindings/python` loads one, `bindings/python/src/configforge/_native.py`). (b) cgo compiles the C sources into the package (a copy of the amalgamation, `scripts/generate/amalgamate.py`, committed under `bindings/go/native/`), so `go get` needs only a C compiler, as the Rust crate does (`bindings/rust/build.rs`, `Cargo.toml:10-20`). **Chosen: ()**; it is the one that works from `go get`, and the amalgamation is already built and tested by the release (`release.yml:63`). The cards below are written for (b); under (a) step 3 of M-1 drops the copy and the `#cgo LDFLAGS` line names `-lconfigforge`. Rejected: (a) a caller-built shared library, because `go get` would then not work without a prior build.
   * **Module** `github.com/develooper1994/configforge/bindings/go`, package `configforge`, Go 1.21 or later, no dependencies outside the standard library.
@@ -141,8 +141,8 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: D-61 part 3 leaves "a few kilobytes at a time" for 2.0: the peak, not the steady footprint, is what a device without room for the whole file needs (`docs/decisions/D-61.md`). This card makes the interface and proves it with the fallback; M-6 to M-9 make the readers native, one card each.
 * **needs**: nothing
 * **size**: large (a public interface)
-* **version**: 2.4.0
-* **status**: open
+* **version**: 2.2.0
+* **status**: done (cfc44895)
 * **decided**:
   * **Decided: the shape of the chunk source.** (a) **Pull**: the library calls `read(ctx, buf, cap, err)` when its window is empty; the caller's code stays a plain function. (b) **Push**: the caller calls `cf_stream_feed(state, chunk, n)` and each reader is a resumable state machine: no look-back to manage, but all of `lib/serialize/src` (6,300 lines) is rewritten, and a TOML string measured and read again (D-61) is not expressible. **Recommendation: (a).** The cards are written for it; under (b) M-6 to M-9 are not written. Rejected: (b) push, because it rewrites all of `lib/serialize/src` and cannot express a string measured and read again (D-61).
   * **Names** (in `lib/serialize/include/configforge/cf_serialize.h`, after `cf_blob`, lines 43-47; not `cf_source`, which is a builder's source, `lib/config/include/configforge/configforge.h:277`):
@@ -1027,7 +1027,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-10, M-11a
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (ddc7f658)
 * **decided**:
   * **Interface**: `cf_builder_document_limits` sets separate depth and byte ceilings. Zero preserves each default. Depth includes the root, and a depth beyond the build limit is rejected with both fields unchanged.
   * **Accounting**: the application byte ceiling tightens D-82 only. A refusal is reported with `CF_REASON_BUDGET` and names the ceiling. Key and value sizing is unchanged.
