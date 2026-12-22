@@ -28,6 +28,7 @@
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
+#include "configforge/cf_value.h"
 
 #include <string.h>
 /* iwyu asks for this include and against it by turns (cf_keyspace.h
@@ -801,13 +802,11 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
     const char**        drop;
     size_t              ndrop = 0;
     size_t              i;
-    size_t              n;
     cf_blob             blob;
     cf_stamp            st;
     const void*         expect   = NULL;
     size_t              expect_n = 0;
-    char*               buf;
-    int                 r = 0;
+    int                 r        = 0;
 
     ks   = (ar != NULL) ? (cf_keyspace*)cf_arena_calloc(ar, sizeof *ks) : NULL;
     drop = (ar != NULL) ? (const char**)cf_arena_calloc(ar, (count + 1u) * sizeof *drop)
@@ -896,6 +895,7 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
        the encoder's status even when the caller does not want diagnostics. */
     {
         cf_error* emit_err = err;
+        size_t    n;
 
         if (emit_err == NULL) {
             emit_err = (cf_error*)cf_arena_calloc(ar, sizeof *emit_err);
@@ -908,7 +908,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
         cf_error_clear(emit_err);
         n = cfi_emit_keyspace(ks, codec, drop, ndrop, NULL, 0, emit_err);
         if (emit_err->code == CF_OK) {
-            buf = n != (size_t)-1 ? (char*)cf_arena_alloc(ar, n + 1u) : NULL;
+            char* buf = n != (size_t)-1 ? (char*)cf_arena_alloc(ar, n + 1u) : NULL;
+
             if (buf == NULL) {
                 cf_error_set(emit_err, CF_E_MEMORY, NULL, rd->name,
                              "no room to write '%s'", path);

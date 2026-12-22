@@ -1,28 +1,25 @@
 # Written by scripts/check/sizes.cmake -DWRITE=ON; retained except as documented below.
-tool|x86_64|GNU 15.2.0|MinSizeRel|93cd5b6|2026-12-13
-# SHA-256 fingerprint (M-32): hosted fe3a585, 2026-12-19; see size-history/2.2.0-sha256.md.
-base|default|327780
-# INI only: hosted 43f2b82, 2026-12-17; see size-history/2.2.0-ini.md.
-off|CF_WITH_INI|6215
-off|CF_WITH_JSON|16588
-# TOML only: hosted 49a3542, 2026-12-15; see size-history/2.1.0-toml.md.
-off|CF_WITH_TOML|21517
+tool|x86_64|GNU 15.2.0|MinSizeRel|662a2dc|2026-12-22
+# Batches 2 and 3 (#314): hosted 662a2dc, 2026-12-22; see size-history/2.2.0-overrides-msgpack.md.
+base|default|347139
+off|CF_WITH_INI|6224
+off|CF_WITH_JSON|16847
+off|CF_WITH_TOML|21916
 off|CF_WITH_PROPERTIES|1862
-off|CF_WITH_CBOR|8617
-off|CF_WITH_TLV|12276
-off|CF_WITH_YAML|26228
+off|CF_WITH_CBOR|8959
+off|CF_WITH_TLV|13295
+off|CF_WITH_YAML|26683
 off|CF_WITH_DIR|3594
 off|CF_WITH_DOTENV|1533
-off|CF_WITH_EMIT|13178
+off|CF_WITH_EMIT|24002
 off|CF_WITH_IMAGE|5005
-off|CF_WITH_REPORT|10986
-off|CF_WITH_REAL|8747
-all|parts|255267
-# SHA-256 fingerprint (M-32): hosted fe3a585, 2026-12-19; see size-history/2.2.0-sha256.md.
-profile|full|336989
-profile|default|327780
-profile|minimal|279447
-profile|misra|278741
-profile|embedded-json|205767
-profile|embedded-cbor|197838
-profile|server|333855
+off|CF_WITH_REPORT|11094
+off|CF_WITH_REAL|9412
+all|parts|268469
+profile|full|356348
+profile|default|347139
+profile|minimal|282396
+profile|misra|287184
+profile|embedded-json|211742
+profile|embedded-cbor|203822
+profile|server|353214
