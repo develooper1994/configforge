@@ -50,11 +50,12 @@ static size_t hash_word(const char* s) {
     return word;
 }
 
+/* Half a word's bytes; the others are zero. */
 static size_t hash_half(const char* s) {
-    cf_u32 half;
+    size_t word = 0u;
 
-    (void)memcpy((void*)&half, (const void*)s, sizeof half);
-    return (size_t)half;
+    (void)memcpy((void*)&word, (const void*)s, sizeof word / 2u);
+    return word;
 }
 
 /* A word at a time; the last word of a longer name overlaps the one before
@@ -70,9 +71,9 @@ size_t cf_text_hash(size_t seed, const char* s, size_t n) {
             h = hash_step(h, hash_word(&s[i]));
         }
         word = hash_word(&s[n - sizeof word]);
-    } else if (n >= sizeof(cf_u32)) {
+    } else if (n >= (sizeof word / 2u)) {
         h    = hash_step(h, hash_half(s));
-        word = hash_half(&s[n - sizeof(cf_u32)]);
+        word = hash_half(&s[n - (sizeof word / 2u)]);
     } else {
         word = 0u;
         for (i = 0u; i < n; ++i) {

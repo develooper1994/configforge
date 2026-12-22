@@ -7560,7 +7560,7 @@ CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_text_hash` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L63).
+Implementation: [`cf_text_hash` (lib/text/src/hash.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/hash.c#L64).
 
 The hash of n bytes from seed, for a table in memory: a bucket is its low
 bits. It differs with the size and the byte order of a word, so it is never

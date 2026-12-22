@@ -2739,8 +2739,8 @@
 - cf_text_seed 24-33
 - hash_step 37-43
 - hash_word 46-51
-- hash_half 53-58
-- cf_text_hash 63-83
+- hash_half 54-59
+- cf_text_hash 64-84
 `lib/text/src/hex.c`
 - cf_text_hex_value 7-18
 `lib/text/src/place.c`

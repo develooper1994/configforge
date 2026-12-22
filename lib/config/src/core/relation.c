@@ -323,10 +323,10 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
             ++given;
         }
     }
-    if ((given == 1u) || ((given == 0u) && open)) {
+    if ((given == 1u) || ((first == NULL) && open)) {
         return CF_TRUE;
     }
-    if (given == 0u) {
+    if (first == NULL) {
         return cf_error_set(err, CF_E_VALIDATE, r->key, NULL,
                             "exactly one of %s must be set; none is", names);
     }
