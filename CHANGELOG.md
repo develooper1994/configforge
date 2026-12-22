@@ -17,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - The TOML reader refuses a bare key with a byte past ASCII by saying so ("a bare key holds only ASCII letters, digits, '_' and '-'; quote it") rather than "expected a key", and a quoted key too long to hold as "the key is too long" rather than in the string scanner's words (K-4b)
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
 - The unit table reader is `cf_unit_table_read`, and `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; a table whose `size` does not reach its last member is refused, so the table can grow in a later 2.x. 2.1's experimental `cf_unit_table_parse` is removed: a program built against 2.1 that calls it fails to load, rather than having its table read at the new offsets. Its source renames the call and sets `t.size = sizeof t;` (D-252)

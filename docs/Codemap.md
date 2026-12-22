@@ -1981,49 +1981,51 @@
 - cfi_cbor_projection_pilot 771-775
 - cfi_cbor_decode_insitu 779-785
 - cfi_cbor_decode_writeback 790-793
-- struct cbor_enc 806-810
-- typedef cbor_enc_fits 813
-- cbor_put 816-825
-- cbor_put_head 829-843
-- cbor_put_text 846-862
-- cbor_put_int 864-870
-- typedef cbor_float_is_32 875
-- cbor_half 880-907
-- cbor_put_real 911-941
-- cbor_put_byte 945-947
-- cbor_enc_open 952-962
-- cbor_enc_table 964-966
-- cbor_enc_array 968-970
-- cbor_enc_scalar 972-1006
-- cbor_enc_end 1008-1017
-- cbor_encoder 1019-1036
+`lib/serialize/src/cbor_emit.c`
+- cbor_put 32-41
+- cbor_put_head 45-59
+- cbor_put_text 62-78
+- cbor_put_int 80-86
+- typedef cbor_float_is_32 91
+- cbor_half 96-123
+- cbor_put_real 127-157
+- cbor_put_byte 161-163
+- cbor_enc_open 168-178
+- cbor_enc_table 180-182
+- cbor_enc_array 184-186
+- cbor_enc_scalar 188-222
+- cbor_enc_end 224-233
+- cfi_cbor_encoder 235-252
+`lib/serialize/src/cbor_internal.h`
+- struct cbor_enc 15-19
+- typedef cbor_enc_fits 22
 `lib/serialize/src/codec.c`
-- cf_codec_count 73-79
-- cf_codec_at 81-83
-- cf_codec_select 85-101
-- kind_add 105-113
-- cf_codec_kind 115-152
-- cf_codec_by_name 154-167
-- path_ext 179-194
-- ext_matches 196-212
-- cf_codec_by_path 214-227
-- cf_codec_among 229-246
-- codec_has_self 257-262
-- cf_codec_can_read 264-269
-- cfi_codec_decode_raw 271-284
-- cf_codec_decode 286-297
-- cf_codec_decode_insitu 299-329
-- codec_has_stream 336-341
-- cf_codec_decode_stream 347-405
-- struct cf_format_info 415-422
-- cf_format_of_path 455-468
-- cf_format_at 470-477
-- cf_format_holds 479-495
-- cf_format_limits 497-511
-- cf_format_option 513-525
-- cf_sink_key_limit 531-538
-- cf_sink_number 540-548
-- cf_sink_grow 550-575
+- cf_codec_count 74-80
+- cf_codec_at 82-84
+- cf_codec_select 86-102
+- kind_add 106-114
+- cf_codec_kind 116-153
+- cf_codec_by_name 155-168
+- path_ext 180-195
+- ext_matches 197-213
+- cf_codec_by_path 215-228
+- cf_codec_among 230-247
+- codec_has_self 258-263
+- cf_codec_can_read 265-270
+- cfi_codec_decode_raw 272-285
+- cf_codec_decode 287-298
+- cf_codec_decode_insitu 300-330
+- codec_has_stream 337-342
+- cf_codec_decode_stream 348-406
+- struct cf_format_info 416-423
+- cf_format_of_path 456-469
+- cf_format_at 471-478
+- cf_format_holds 480-496
+- cf_format_limits 498-512
+- cf_format_option 514-526
+- cf_sink_key_limit 532-539
+- cf_sink_number 541-549
+- cf_sink_grow 551-576
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -2124,64 +2126,66 @@
 - ini_names_grow 255-277
 - ini_names_add 279-297
 - ini_names_seen 303-311
-- cfi_ini_decode 313-549
+- ini_decode 313-549
+`lib/serialize/src/ini_emit.c`
+- ini_enc_push 26-43
+- ini_compact 45-47
+- ini_enc_header 49-56
+- ini_enc_table 61-67
+- ini_enc_array 72-88
+- ini_text_form 98-115
+- ini_text_form_long 118-144
+- ini_name_eq 148-176
+- ini_enc_scalar 178-224
+- ini_enc_end 226-236
+- cfi_ini_encoder 238-254
 `lib/serialize/src/ini_internal.h`
-`lib/serialize/src/ini_writer.c`
-- struct ini_enc 25-37
-- typedef ini_enc_fits 40
-- ini_enc_push 42-59
-- ini_compact 61-63
-- ini_enc_header 65-72
-- ini_enc_table 77-83
-- ini_enc_array 88-104
-- ini_text_form 114-131
-- ini_text_form_long 134-160
-- ini_name_eq 164-192
-- ini_enc_scalar 194-240
-- ini_enc_end 242-252
-- ini_encoder 254-270
+- struct ini_enc 15-27
+- typedef ini_enc_fits 30
 `lib/serialize/src/json.c`
-- struct js_scan 46-64
-- js_loc 71-75
-- js_fail 77-82
-- js_space 85-93
-- js_hex 96-109
-- js_too_long 116-118
-- js_put 120-130
-- js_put_cp 132-137
-- js_escape 157-201
-- js_string 206-260
-- js5_is_id 265-274
-- js5_name 277-318
-- js_number_value 325-351
-- js_number 353-407
-- js5_hex 411-451
-- js5_number 457-520
-- js_between 527-563
-- js_member_name 569-599
-- js_object 601-652
-- js_array 654-681
-- js_text_scalar 683-696
-- js_text_insitu 703-713
-- js_text 717-773
-- js_value 775-847
-- js_decode 849-895
-- json_decode 897-904
-- cfi_json_projection_probe 907-913
-- json5_decode 916-923
-- cfi_json_decode_insitu 926-937
-- struct js_enc 946-955
-- typedef js_enc_fits 958
-- js_indent 964-973
-- js_sep 975-983
-- js_name 985-990
-- js_enc_open 992-1012
-- js_enc_table 1014-1024
-- js_enc_array 1026-1028
-- js5_native_number 1031-1040
-- js_enc_scalar 1042-1074
-- js_enc_end 1076-1095
-- json_encoder 1097-1114
+- struct js_scan 47-65
+- js_loc 70-74
+- js_fail 76-81
+- js_space 84-92
+- js_hex 95-108
+- js_too_long 115-117
+- js_put 119-129
+- js_put_cp 131-136
+- js_escape 156-200
+- js_string 205-259
+- js5_is_id 264-273
+- js5_name 276-317
+- js_number_value 324-350
+- js_number 352-406
+- js5_hex 410-450
+- js5_number 456-519
+- js_between 526-562
+- js_member_name 568-598
+- js_object 600-651
+- js_array 653-680
+- js_text_scalar 682-695
+- js_text_insitu 702-712
+- js_text 716-772
+- js_value 774-846
+- js_decode 848-894
+- json_decode 896-903
+- cfi_json_projection_probe 906-912
+- json5_decode 915-922
+- cfi_json_decode_insitu 925-936
+`lib/serialize/src/json_emit.c`
+- js_indent 25-34
+- js_sep 36-44
+- js_name 46-51
+- js_enc_open 53-73
+- js_enc_table 75-85
+- js_enc_array 87-89
+- js5_native_number 92-101
+- js_enc_scalar 103-135
+- js_enc_end 137-156
+- cfi_json_encoder 158-175
+`lib/serialize/src/json_internal.h`
+- struct js_enc 17-26
+- typedef js_enc_fits 29
 `lib/serialize/src/msgpack.c`
 - struct mp_scan 40-50
 - mp_left 52-54
@@ -2206,22 +2210,24 @@
 - mp_decode_with 500-544
 - mp_decode 546-548
 - cfi_msgpack_decode_writeback 551-554
-- struct mp_open 566-569
-- struct mp_enc 571-576
-- typedef mp_enc_fits 579
-- mp_put 582-591
-- mp_put_str_head 594-607
-- mp_put_text 610-629
-- mp_put_int 632-662
-- typedef mp_float_is_32 666
-- mp_put_real 670-695
-- mp_enc_member 700-708
-- mp_enc_open 712-733
-- mp_enc_table 735-737
-- mp_enc_array 739-741
-- mp_enc_scalar 743-779
-- mp_enc_end 783-804
-- mp_encoder 806-823
+`lib/serialize/src/msgpack_emit.c`
+- mp_put 25-34
+- mp_put_str_head 37-50
+- mp_put_text 53-72
+- mp_put_int 75-105
+- typedef mp_float_is_32 109
+- mp_put_real 113-138
+- mp_enc_member 143-151
+- mp_enc_open 155-176
+- mp_enc_table 178-180
+- mp_enc_array 182-184
+- mp_enc_scalar 186-222
+- mp_enc_end 226-247
+- cfi_msgpack_encoder 249-266
+`lib/serialize/src/msgpack_internal.h`
+- struct mp_open 18-21
+- struct mp_enc 23-28
+- typedef mp_enc_fits 31
 `lib/serialize/src/projection-pilot.h`
 - struct cf_projection_probe 4-8
 `lib/serialize/src/properties.c`
@@ -2282,85 +2288,87 @@
 - cf_tlv_codec_sized 1184-1212
 - cf_tlv_codec_sized 1216-1229
 `lib/serialize/src/toml.c`
-- typedef toml_len 65
-- enum toml_kind 84-94
-- enum toml_def 102-110
-- struct toml_node 112-122
-- struct toml_scan 124-174
-- struct toml_section 178-181
-- struct toml_item 190-193
-- struct toml_dkey 201-208
-- toml_source_offset 215-219
-- toml_position 221-241
-- toml_emit_begin 243-254
-- toml_emit_scalar 256-270
-- toml_emit_end 272-278
-- toml_loc 280-284
-- toml_fail 286-291
-- toml_blank 293-295
-- toml_comment_result 297-306
-- toml_comment 308-313
-- toml_space_lines 315-320
-- toml_end_of_line 323-332
-- toml_put 336-346
-- toml_newline 350-358
-- toml_string 365-526
-- toml_bare 532-534
-- toml_key_segment 539-571
-- toml_key_measure 577-591
-- toml_key_grow 596-613
-- toml_key 616-659
-- toml_fail_named 671-694
-- toml_no_room 696-701
-- toml_hash 705-722
-- toml_find 726-740
-- toml_room 745-794
-- toml_add 799-828
-- toml_track_init 833-860
-- toml_define_key 865-909
-- toml_define_header 917-1011
-- toml_digits 1020-1043
-- toml_fixed 1054-1066
-- toml_time 1070-1098
-- toml_datetime 1106-1155
-- toml_number_part 1159-1185
-- toml_radix_int 1189-1244
-- toml_number 1246-1353
-- toml_keyval 1359-1398
-- toml_array 1403-1456
-- toml_inline_table 1461-1517
-- toml_value 1519-1597
-- cfi_toml_has_tables 1622-1647
-- toml_plan_room 1650-1684
-- toml_plan_append 1688-1701
-- toml_plan_add 1709-1750
-- toml_plan_init 1753-1772
-- toml_plan_order 1776-1821
-- toml_track_reset 1824-1831
-- toml_close_to 1843-1877
-- toml_push 1879-1919
-- toml_header 1921-2013
-- toml_lines 2016-2035
-- toml_read 2039-2082
-- toml_dry_open 2085-2090
-- toml_dry_scalar 2092-2101
-- toml_dry_end 2103-2106
-- toml_plan 2114-2145
-- toml_decode_scan 2147-2193
-- cfi_toml_decode_ordered 2195-2201
-- cfi_toml_decode_include 2206-2218
-- toml_decode 2220-2222
-- struct toml_enc 2242-2254
-- typedef toml_enc_fits 2257
-- toml_quote 2270-2285
-- toml_compact 2287-2289
-- toml_enc_lead 2294-2321
-- toml_enc_open_inline 2323-2336
-- toml_enc_table 2338-2366
-- toml_enc_array 2368-2370
-- toml_enc_scalar 2372-2425
-- toml_enc_end 2427-2448
-- toml_encoder 2450-2465
+- typedef toml_len 64
+- enum toml_kind 83-93
+- enum toml_def 101-109
+- struct toml_node 111-121
+- struct toml_scan 123-173
+- struct toml_section 177-180
+- struct toml_item 189-192
+- struct toml_dkey 200-207
+- toml_source_offset 214-218
+- toml_position 220-240
+- toml_emit_begin 242-253
+- toml_emit_scalar 255-269
+- toml_emit_end 271-277
+- toml_loc 279-283
+- toml_fail 285-290
+- toml_blank 292-294
+- toml_comment_result 296-305
+- toml_comment 307-312
+- toml_space_lines 314-319
+- toml_end_of_line 322-331
+- toml_put 335-345
+- toml_newline 349-357
+- toml_string 364-525
+- toml_bare 531-533
+- toml_key_segment 538-570
+- toml_key_measure 576-590
+- toml_key_grow 595-612
+- toml_key 615-658
+- toml_fail_named 670-693
+- toml_no_room 695-700
+- toml_hash 704-721
+- toml_find 725-739
+- toml_room 744-793
+- toml_add 798-827
+- toml_track_init 832-859
+- toml_define_key 864-908
+- toml_define_header 916-1010
+- toml_digits 1019-1042
+- toml_fixed 1053-1065
+- toml_time 1069-1097
+- toml_datetime 1105-1154
+- toml_number_part 1158-1184
+- toml_radix_int 1188-1243
+- toml_number 1245-1352
+- toml_keyval 1358-1397
+- toml_array 1402-1455
+- toml_inline_table 1460-1516
+- toml_value 1518-1596
+- cfi_toml_has_tables 1621-1646
+- toml_plan_room 1649-1683
+- toml_plan_append 1687-1700
+- toml_plan_add 1708-1749
+- toml_plan_init 1752-1771
+- toml_plan_order 1775-1820
+- toml_track_reset 1823-1830
+- toml_close_to 1842-1876
+- toml_push 1878-1918
+- toml_header 1920-2012
+- toml_lines 2015-2034
+- toml_read 2038-2081
+- toml_dry_open 2084-2089
+- toml_dry_scalar 2091-2100
+- toml_dry_end 2102-2105
+- toml_plan 2113-2144
+- toml_decode_scan 2146-2192
+- cfi_toml_decode_ordered 2194-2200
+- cfi_toml_decode_include 2205-2217
+- toml_decode 2219-2221
+`lib/serialize/src/toml_emit.c`
+- toml_quote 45-60
+- toml_compact 62-64
+- toml_enc_lead 69-96
+- toml_enc_open_inline 98-111
+- toml_enc_table 113-141
+- toml_enc_array 143-145
+- toml_enc_scalar 147-200
+- toml_enc_end 202-223
+- cfi_toml_encoder 225-240
+`lib/serialize/src/toml_internal.h`
+- struct toml_enc 17-29
+- typedef toml_enc_fits 32
 `lib/serialize/src/version.c`
 - cf_serialize_version 15-18
 - cf_serialize_version_number 20-22
@@ -2409,70 +2417,72 @@
 - xml_run 629-677
 - xml_decode 679-741
 `lib/serialize/src/yaml.c`
-- struct yaml_level 78-81
-- struct yaml_ev 88-96
-- struct yaml_rec 99-105
-- struct yaml_anchor 109-119
-- struct yaml_scan 139-170
-- yaml_fail_off 172-176
-- yaml_fail_at 178-181
-- yaml_no_room 183-186
-- yaml_grow 190-208
-- yaml_keep 210-225
-- yaml_record 228-254
-- yaml_find 258-272
-- yaml_open_at 275-278
-- yaml_anchor_open 281-358
-- yaml_anchor_close 361-372
-- yaml_name 376-394
-- yaml_known_tag 401-420
-- yaml_open 422-460
-- yaml_is_null 463-469
-- yaml_tagged 473-537
-- yaml_scalar 539-619
-- yaml_handle 623-648
-- yaml_alias 653-742
-- yaml_node 745-751
-- yaml_document 753-759
-- yaml_stream_end 763-771
-- yaml_scan_init 773-794
-- yaml_ev_init 797-807
-- yaml_header_hash 814-825
-- yaml_header_candidate 827-847
-- yaml_header_error 850-863
-- yaml_fy_text 875-882
-- yaml_fy_tag 886-898
-- yaml_fy_event 900-959
-- yaml_fy_fail 962-979
-- yaml_fy_version_ok 993-1020
-- yaml_fy_headers 1025-1075
-- yaml_decode 1077-1142
-- yaml_line 1150-1152
-- yaml_col 1153-1155
-- yaml_header_check 1157-1196
-- yaml_event 1201-1251
-- yaml_decode 1253-1300
-- yaml_b_document 1309-1311
-- yaml_b_stream_end 1313-1315
-- yaml_b_alias 1317-1320
-- yaml_b_node 1322-1338
-- yaml_b_work 1342-1345
-- yaml_decode 1347-1359
-- struct yaml_enc 1380-1386
-- typedef yaml_enc_fits 1389
-- yaml_quote 1409-1434
-- yaml_reserved 1438-1449
-- yaml_key 1451-1468
-- yaml_compact 1470-1472
-- yaml_lead_flow 1478-1489
-- yaml_lead 1494-1514
-- yaml_enc_open 1516-1530
-- yaml_enc_table 1532-1534
-- yaml_enc_array 1536-1538
-- yaml_write_plain 1543-1563
-- yaml_enc_scalar 1565-1609
-- yaml_enc_end 1611-1631
-- yaml_encoder 1633-1648
+- struct yaml_level 79-82
+- struct yaml_ev 89-97
+- struct yaml_rec 100-106
+- struct yaml_anchor 110-120
+- struct yaml_scan 140-171
+- yaml_fail_off 173-177
+- yaml_fail_at 179-182
+- yaml_no_room 184-187
+- yaml_grow 191-209
+- yaml_keep 211-226
+- yaml_record 229-255
+- yaml_find 259-273
+- yaml_open_at 276-279
+- yaml_anchor_open 282-359
+- yaml_anchor_close 362-373
+- yaml_name 377-395
+- yaml_known_tag 402-421
+- yaml_open 423-461
+- yaml_is_null 464-470
+- yaml_tagged 474-538
+- yaml_scalar 540-620
+- yaml_handle 624-649
+- yaml_alias 654-743
+- yaml_node 746-752
+- yaml_document 754-760
+- yaml_stream_end 764-772
+- yaml_scan_init 774-795
+- yaml_ev_init 798-808
+- yaml_header_hash 815-826
+- yaml_header_candidate 828-848
+- yaml_header_error 851-864
+- yaml_fy_text 876-883
+- yaml_fy_tag 887-899
+- yaml_fy_event 901-960
+- yaml_fy_fail 963-980
+- yaml_fy_version_ok 994-1021
+- yaml_fy_headers 1026-1076
+- yaml_decode 1078-1143
+- yaml_line 1151-1153
+- yaml_col 1154-1156
+- yaml_header_check 1158-1197
+- yaml_event 1202-1252
+- yaml_decode 1254-1301
+- yaml_b_document 1310-1312
+- yaml_b_stream_end 1314-1316
+- yaml_b_alias 1318-1321
+- yaml_b_node 1323-1339
+- yaml_b_work 1343-1346
+- yaml_decode 1348-1360
+`lib/serialize/src/yaml_emit.c`
+- yaml_quote 36-61
+- yaml_reserved 65-76
+- yaml_key 78-95
+- yaml_compact 97-99
+- yaml_lead_flow 105-116
+- yaml_lead 121-141
+- yaml_enc_open 143-157
+- yaml_enc_table 159-161
+- yaml_enc_array 163-165
+- yaml_write_plain 170-190
+- yaml_enc_scalar 192-236
+- yaml_enc_end 238-258
+- cfi_yaml_encoder 260-275
+`lib/serialize/src/yaml_internal.h`
+- struct yaml_enc 15-21
+- typedef yaml_enc_fits 24
 `lib/serialize/src/yamlparse.c`
 - struct yp_tagdef 36-41
 - struct yp 43-61

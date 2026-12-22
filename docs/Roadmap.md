@@ -865,7 +865,8 @@ first user meets. In the order proposed:
   * **Split by stage**: each large format as its lexer, its parser and
     its printer (`toml_lex.c`, `toml_parse.c`, `toml_emit.c`), so a
     read-only build links no printer, a review reads one stage, and the
-    MISRA matrix and coverage count per stage.
+    MISRA matrix and coverage count per stage. The printers are apart
+    ([X-19](plan/X-formats.md#x-19)); the lexer/parser split was weighed and not taken (D-150).
   * **Merge what repeats**: UTF-8 validation, escape decoding, number
     text to value (integer and real), whitespace and comment skips, and
     the line/column count are likely written once per format; one
