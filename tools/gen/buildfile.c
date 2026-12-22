@@ -222,7 +222,9 @@ int build_file(const char* path) {
         rc = 2;
     } else {
         taken->path[taken->n++] = path;
+        taken->nread            = 1;
         rc                      = file_common(c, path, &a) ? 0 : 2;
+        a.outputs               = taken;
     }
     if (rc == 0 && n == 0) {
         fprintf(stderr, "gen: %s: a [[target]] is required\n", path);

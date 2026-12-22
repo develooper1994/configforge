@@ -3205,18 +3205,21 @@
 - build_to_stdout 520-522
 - build_apart 525-538
 - build_outputs_apart 540-582
-- build_manifest 585-607
-- build_put 609-627
-- build_write_pair 630-646
-- build_write 651-687
-- build_create 691-739
-- build_run 741-779
-- gen_build 781-817
+- build_included 586-592
+- build_includes_apart 596-612
+- build_inputs 616-655
+- build_manifest 658-676
+- build_put 678-696
+- build_write_pair 699-715
+- build_write 720-756
+- build_create 760-808
+- build_run 810-848
+- gen_build 850-887
 `tools/gen/build.h`
 - struct build_rank 21-24
 - struct build_source 30-33
-- struct build_args 35-56
-- struct build_outputs 62-65
+- struct build_outputs 39-43
+- struct build_args 45-67
 `tools/gen/buildfile.c`
 - file_key 24-28
 - file_define 30-38
@@ -3224,7 +3227,7 @@
 - file_need 80-88
 - file_common 91-148
 - file_target 151-185
-- build_file 187-252
+- build_file 187-254
 `tools/gen/cgen.c`
 - struct cg_ctx 23-31
 - cg_refuse 33-39

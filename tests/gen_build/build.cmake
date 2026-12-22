@@ -402,6 +402,29 @@ file(READ "${WORK}/file/app.manifest.json" manifest)
 has(file "${manifest}" "\"path\": \"defaults.toml\"")
 has(file "${manifest}" "\"path\": \"app.json\"")
 
+# What a source includes is an input: the manifest names it, and no output of
+# the build goes over it, whichever target it is of.
+file(WRITE "${WORK}/file/more.toml" "[server]\nport = 7001\n")
+file(WRITE "${WORK}/file/site.cfx.toml" "\"$include\" = \"more.toml\"\n")
+file(READ "${DIR}/build.toml" text)
+string(REPLACE "\"site.toml\"" "\"site.cfx.toml\"" text "${text}")
+file(WRITE "${WORK}/file/includes.toml" "${text}")
+run_file(includes.toml 0 "")
+file(READ "${WORK}/file/app.manifest.json" manifest)
+file(SHA256 "${WORK}/file/more.toml" sum)
+has(includes "${manifest}"
+    "\"path\": \"more.toml\", \"rank\": \"user-file\", \"sha256\": \"${sum}\"")
+foreach(out app.json app.manifest.json report.json)
+  string(REPLACE "\"${out}\"" "\"./more.toml\"" over "${text}")
+  file(WRITE "${WORK}/file/over.toml" "${over}")
+  file(REMOVE "${WORK}/file/app.json")
+  run_file(over.toml 2 "would be written over")
+  file(SHA256 "${WORK}/file/more.toml" left)
+  if(NOT left STREQUAL sum OR EXISTS "${WORK}/file/app.json")
+    message(FATAL_ERROR "includes: ${out} was written over an included file")
+  endif()
+endforeach()
+
 # The file is the whole description, and a mistake in it has its place. No
 # target is written when one of them cannot be read.
 run_file(build.toml 2 "gen build" --verbose)

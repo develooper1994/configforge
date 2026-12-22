@@ -581,24 +581,93 @@ cf_bool build_outputs_apart(const build_args* a, build_outputs* taken,
     return CF_TRUE;
 }
 
-/* The manifest of `output`, or NULL with the reason on stderr. */
-static char* build_manifest(const build_args* a, const cf_config* c,
-                            const unsigned char* state, const char* output, size_t size,
-                            cf_arena* arena, size_t* n) {
-    gen_input    input[BUILD_SOURCES];
-    gen_manifest m;
-    int          i;
+/* The files the source `s` read besides its own path, by an include or an
+   import: how many, and in `*list` where they are. */
+static size_t build_included(const cf_source* s, const char* const** list) {
+    *list = NULL;
+    return (s->vt != NULL && s->vt->size >= sizeof(cf_source_vtable) &&
+            s->vt->extra_paths != NULL)
+               ? s->vt->extra_paths(s, list)
+               : 0;
+}
 
-    for (i = 0; i < a->nsource; ++i) {
+/* Whether no file the sources included is one this run writes. The targets of
+   a build file have the same sources, so the first asks for all of them. */
+static cf_bool build_includes_apart(const build_args* a, const cf_config* c) {
+    const cf_source_view* v = cf_sources(c);
+    size_t                i;
+    size_t                k;
+
+    for (i = 0; i < v->count; ++i) {
+        const char* const* list;
+        const size_t       n = build_included(v->items[i], &list);
+
+        for (k = a->outputs->nread; n != 0 && k < a->outputs->n; ++k) {
+            if (!build_apart(a->outputs->path[k], list, n)) {
+                return CF_FALSE;
+            }
+        }
+    }
+    return CF_TRUE;
+}
+
+/* The inputs the manifest names: the sources, as they were given, and after
+   them the files those included, without the build file's directory. */
+static gen_input* build_inputs(const build_args* a, const cf_config* c, cf_arena* arena,
+                               size_t* count) {
+    const cf_source_view* v = cf_sources(c);
+    const char* const*    list;
+    gen_input*            input;
+    size_t                n = (size_t)a->nsource;
+    size_t                i;
+    size_t                k;
+
+    for (i = 0; i < v->count; ++i) {
+        n += build_included(v->items[i], &list);
+    }
+    input = (gen_input*)cf_arena_calloc(arena, (n + 1u) * sizeof *input);
+    if (input == NULL) {
+        return NULL;
+    }
+    n = (size_t)a->nsource;
+    for (i = 0; i < n; ++i) {
         input[i].path = a->source[i].path;
         input[i].file = build_path(a, a->source[i].path, arena);
         input[i].rank = a->source[i].rank->name;
     }
+    for (i = 0; i < v->count; ++i) {
+        const size_t more = build_included(v->items[i], &list);
+
+        for (k = 0; k < more; ++k) {
+            const char* path = list[k];
+
+            input[n].file = path;
+            if (a->dir != NULL && strncmp(path, a->dir, a->ndir) == 0) {
+                path += a->ndir;
+            }
+            input[n].path = path;
+            input[n].rank = v->items[i]->name; /* build_create named it so */
+            ++n;
+        }
+    }
+    *count = n;
+    return input;
+}
+
+/* The manifest of `output`, or NULL with the reason on stderr. */
+static char* build_manifest(const build_args* a, const cf_config* c,
+                            const unsigned char* state, const char* output, size_t size,
+                            cf_arena* arena, size_t* n) {
+    gen_manifest m;
+
+    m.input = build_inputs(a, c, arena, &m.ninput);
+    if (m.input == NULL) {
+        fputs("gen: no room for the manifest\n", stderr);
+        return NULL;
+    }
     m.profile = a->profile;
     m.schema  = a->schema;
     m.file    = build_path(a, a->schema, arena);
-    m.input   = input;
-    m.ninput  = (size_t)a->nsource;
     m.defs    = cf_defs(c);
     m.state   = a->runtime_given ? state : NULL;
     m.target  = a->target;
@@ -755,7 +824,7 @@ int build_run(const build_args* a) {
 
         if (state == NULL) {
             fputs("gen: cannot start\n", stderr);
-        } else {
+        } else if (build_includes_apart(a, c)) {
             int wrong = 0;
 
             if (a->runtime_given) {
@@ -804,14 +873,15 @@ int gen_build(int argc, char** argv) {
         } else {
             apart = build_outputs_apart(&a, taken, arena);
         }
-        cf_arena_free(arena);
         if (apart) {
+            a.outputs = taken;
             if (a.list != NULL) {
                 list.arena = cf_arena_new(NULL, 0);
             }
             rc = build_run(&a);
             cf_arena_free(list.arena);
         }
+        cf_arena_free(arena);
     }
     return rc;
 }

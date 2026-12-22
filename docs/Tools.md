@@ -583,7 +583,7 @@ configforge gen build --schema app.schema.json \
 - `--json` prints every error and warning as `gen check --json` does. The
   target then needs `--out`.
 - `--manifest <file>` writes what the output was made from (D-210): the
-  library's version, the profile, each input and the contract with their
+  library's version, the profile, each input, what an input includes, and the contract with their
   SHA-256, the open and the sealed keys (null without `--runtime`), the output
   with its SHA-256, and `SOURCE_DATE_EPOCH` when the environment has it. Paths
   are as they were given. `--manifest-in-image` puts the same text into the
