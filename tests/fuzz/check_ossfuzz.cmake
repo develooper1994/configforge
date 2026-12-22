@@ -18,6 +18,7 @@ foreach(
   line
   "homepage: \"${repo}\""
   "language: c"
+  "base_os_version: ubuntu-24-04"
   "primary_contact:"
   "main_repo: \"${repo}\""
   "sanitizers: [address, undefined]"
@@ -36,7 +37,7 @@ endif()
 
 foreach(
   line
-  "FROM gcr.io/oss-fuzz-base/base-builder"
+  "FROM gcr.io/oss-fuzz-base/base-builder:ubuntu-24-04@sha256:"
   "RUN apt-get update && apt-get install -y cmake"
   "RUN git clone --depth 1 ${repo} $SRC/configforge"
   "WORKDIR $SRC/configforge"
@@ -59,3 +60,13 @@ if(NOT EXISTS "${SRC}/scripts/fuzz/build_harnesses.sh")
   message(
     FATAL_ERROR "ossfuzz gate: scripts/fuzz/build_harnesses.sh is missing")
 endif()
+# The engine and the seeds OSS-Fuzz's AFL++, honggfuzz and coverage builds
+# need: $LIB_FUZZING_ENGINE linked, not -fsanitize=fuzzer, and each
+# harness's seed files zipped (the corpora are files, not directories).
+file(READ "${SRC}/scripts/fuzz/build_harnesses.sh" harness)
+foreach(line "-DCF_FUZZ_ENGINE=\${LIB_FUZZING_ENGINE" "_seed_corpus.zip")
+  string(FIND "${harness}" "${line}" at)
+  if(at EQUAL -1)
+    message(FATAL_ERROR "ossfuzz gate: build_harnesses.sh lacks `${line}`")
+  endif()
+endforeach()

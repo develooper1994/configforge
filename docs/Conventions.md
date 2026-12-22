@@ -346,6 +346,27 @@ its second of build time.
 had before the formatter touched it silently matches nothing. Two edits
 were lost that way. Assert that the patch target was found.
 
+**A script run as `bash <file>` ignores its `#!` options.**
+`scripts/fuzz/build_harnesses.sh` began `#!/bin/bash -eu`, and both
+builders ran it as `exec bash <file>`, so neither `-e` nor `-u` was ever
+on: a failed configure was followed by the copy loop and a zero exit, and
+OSS-Fuzz's coverage, AFL++ and honggfuzz builds reported nothing of
+their own. Put `set -eu` in the body of a script that another script runs.
+
+**Gather files with a glob, not `ls | grep`.** A seed list built with
+`ls -d ... | grep -v /` failed `gate.shellcheck` (SC2010) on every CI job,
+because the machine it was written on had no shellcheck to run first. In a
+bash script collect matches into an array with a `for` over the glob and
+an `[ -f ]` test, and run `ctest -R gate.shellcheck` where shellcheck is.
+
+**A fuzzing build links the engine it is given, not libFuzzer.**
+The harnesses were compiled and linked with `-fsanitize=fuzzer` and every
+target with `-fsanitize=fuzzer-no-link`, which is right for libFuzzer
+and wrong for OSS-Fuzz's other builds: AFL++'s and honggfuzz's drivers
+bring their own `main`, and the coverage build has no runtime for the
+`__sanitizer_cov_*` hooks. Take the engine from `$LIB_FUZZING_ENGINE`
+(`CF_FUZZ_ENGINE`) and leave the instrumentation to the builder's flags.
+
 **Commit each verified unit.** Not each file and not each day: each
 thing that is true on its own. Stage it and run
 `cmake -DSOURCE=index -P scripts/verify.cmake` first, always: that
