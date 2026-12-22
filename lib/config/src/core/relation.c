@@ -341,6 +341,17 @@ static cf_bool relation_one_of(const relation_view* w, const cf_rel* r, cf_bool 
                         places);
 }
 
+static cf_bool relation_failed(const relation_view* w, const cf_rel* r) {
+    cf_bool failed = cfi_entry_failed(cf_ks_find(w->ks, r->key, strlen(r->key)));
+    size_t  i;
+
+    for (i = 0u; (i < r->count) && (failed == CF_FALSE); ++i) {
+        failed =
+            cfi_entry_failed(cf_ks_find(w->ks, r->others[i], strlen(r->others[i])));
+    }
+    return failed;
+}
+
 cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
                            const cfi_names* names, cf_bool open, cf_error* err) {
     const cf_rel* r;
@@ -354,6 +365,9 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
     for (r = ds->relations; (r != NULL) && (ok == CF_TRUE); r = r->next) {
         const cf_candidate* c = relation_winner(&view, r->key);
 
+        if (relation_failed(&view, r)) {
+            continue; /* a key of it has an error of its own */
+        }
         switch (r->kind) {
         case CF_REL_REQUIRES:
             if (relation_given(c) && !open) {
@@ -374,6 +388,9 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
         default:
             /* refused when it was added */
             break;
+        }
+        if (ok == CF_FALSE) {
+            ok = cfi_errors_keep(names->errors, err);
         }
     }
     return ok;

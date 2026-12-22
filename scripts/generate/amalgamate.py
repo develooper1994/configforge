@@ -85,6 +85,7 @@ SOURCES = [
     "config/src/core/config.c", "config/src/core/iterate.c", "config/src/core/live.c",
     "config/src/core/edit.c",
     "config/src/core/misread.c",
+    "config/src/core/errors.c",
     "config/src/core/relation.c",
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/window.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_emit.c",

@@ -21,6 +21,7 @@ add_executable(
   buildfile.c
   common.c
   contract.c
+  diagnostics.c
   hover.c
   manifest.c
   shells.c

@@ -814,6 +814,37 @@ Everything else stays strict, which is the default for a reason: a
 production database address that quietly became a development default
 is worse than a program that refuses to start.
 
+### Every error, not the first
+
+`cf_builder_create` stops at the first error. A program that would rather tell
+its user everything at once asks for the others (D-209, experimental in 2.2):
+
+```c
+static void say(const cf_error* e, int severity, void* user) {
+    (void)user;
+    fprintf(stderr, "%s: %s: %s\n", e->source,
+            (severity >= CF_LOG_ERROR) ? "error" : "warning", e->message);
+}
+
+cf_error_options o;
+
+cf_error_options_init(&o);
+o.collect = CF_TRUE;
+o.handler = say;
+(void)cf_builder_errors(b, &o);
+c = cf_builder_create(b, &err);
+```
+
+The build still fails when there was an error, and `err` is the first. The
+handler is called for each error of one key or one source, and for each
+warning a log would get. A check whose answer depends on something that was
+refused is left out, so that one mistake is one line. The list is therefore
+every mistake that can be told now; with those put right a reference or a list
+may still have one. What makes the rest meaningless ends the build at once: no
+memory, a contract that is itself wrong, a migration that fails. Without
+`collect` the handler hears the one error that stopped the build, which suits
+a log.
+
 ## 8. Formats
 
 | Format | Option | Notes |

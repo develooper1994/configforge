@@ -20,6 +20,7 @@
  */
 
 #include "../out_file.h"
+#include "diagnostics.h"
 #include "gen.h"
 #include "spawn.h"
 
@@ -40,7 +41,7 @@ static int contract_usage(void) {
           "<name>] "
           "[--out <file>] [--env-prefix <prefix> (man only)]\n"
           "  configforge gen check --schema <schema> [--report <path>|-] "
-          "[--unknown warn|reject] <file>...\n",
+          "[--unknown warn|reject] [--all] [--json] <file>...\n",
           stderr);
     return 2;
 }
@@ -80,6 +81,32 @@ static int check_report(const cf_config* c, const char* path, const char* applic
     return rc;
 }
 
+/* `check --all`: every error of the files, not the first (D-209). `b` and
+   `arena` end here. */
+static int check_all(cf_builder* b, cf_arena* arena, const char* schema, int nfiles,
+                     cf_bool json) {
+    gen_diagnostics list;
+    cf_config*      c;
+    int             rc;
+
+    memset(&list, 0, sizeof list);
+    list.arena = arena;
+    if (!gen_diagnostics_ask(&list, b)) {
+        list.lost = CF_TRUE;
+    }
+    c = cf_builder_create(b, NULL);
+    if (c == NULL && nfiles > 16) {
+        list.unusable = CF_TRUE; /* more files than a builder takes */
+    }
+    rc = gen_diagnostics_print(&list, json);
+    if (c != NULL && !json && rc == 0) {
+        printf("ok: %d file(s) hold to %s\n", nfiles, schema);
+    }
+    cf_config_free(c);
+    cf_arena_free(arena);
+    return rc;
+}
+
 int gen_check(int argc, char** argv) {
     const char*       schema        = NULL;
     const char*       report        = NULL;
@@ -87,6 +114,8 @@ int gen_check(int argc, char** argv) {
     cf_arena*         schema_arena  = NULL;
     cf_unknown_policy unknown       = CF_UNKNOWN_REJECT;
     cf_bool           unknown_given = CF_FALSE;
+    cf_bool           all           = CF_FALSE;
+    cf_bool           json          = CF_FALSE;
     cf_builder*       b;
     cf_config*        c;
     cf_error          err    = CF_ERROR_INIT;
@@ -114,16 +143,20 @@ int gen_check(int argc, char** argv) {
                 return contract_usage();
             }
             unknown_given = CF_TRUE;
+        } else if (strcmp(arg, "--all") == 0) {
+            all = CF_TRUE;
+        } else if (strcmp(arg, "--json") == 0) {
+            json = CF_TRUE;
         } else if (strncmp(arg, "--", 2) == 0) {
             return contract_usage();
         } else {
             ++nfiles;
         }
     }
-    if (schema == NULL || nfiles == 0) {
-        return contract_usage();
+    if (schema == NULL || nfiles == 0 || (report != NULL && (all || json))) {
+        return contract_usage(); /* a report has every refusal already */
     }
-    if (report != NULL) {
+    if (report != NULL || all || json) {
         schema_arena = cf_arena_new(NULL, 0);
         if (schema_arena == NULL) {
             fprintf(stderr, "gen: cannot start\n");
@@ -156,10 +189,13 @@ int gen_check(int argc, char** argv) {
         if (strcmp(arg, "--schema") == 0 || strcmp(arg, "--report") == 0 ||
             strcmp(arg, "--unknown") == 0) {
             ++i;
-        } else {
+        } else if (strncmp(arg, "--", 2) != 0) {
             cf_builder_file(b, arg, rank, arg, NULL, 0);
             --rank;
         }
+    }
+    if (all || json) {
+        return check_all(b, schema_arena, schema, nfiles, json);
     }
     c = (report != NULL) ? cfi_builder_create_predicted(b, &err)
                          : cf_builder_create(b, &err);

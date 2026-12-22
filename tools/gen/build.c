@@ -39,7 +39,7 @@ int build_usage(void) {
           "      [--runtime <rank>,...|none] [--include defaults|secrets|provenance] "
           "[--profile <name>] "
           "[--manifest <file>] [--manifest-in-image] [--unknown warn|reject] "
-          "[--verbose]\n"
+          "[--verbose] [--json]\n"
           "  configforge gen build --file <build file>\n",
           stderr);
     return 2;
@@ -207,7 +207,8 @@ cf_bool build_target_known(const char* target) {
     return CF_FALSE;
 }
 
-static cf_bool build_parse(build_args* a, int argc, char** argv) {
+static cf_bool build_parse(build_args* a, gen_diagnostics* list, int argc,
+                           char** argv) {
     int i;
 
     memset(a, 0, sizeof *a);
@@ -215,6 +216,8 @@ static cf_bool build_parse(build_args* a, int argc, char** argv) {
     for (i = 0; i < argc; ++i) {
         if (strcmp(argv[i], "--verbose") == 0) {
             a->verbose = CF_TRUE;
+        } else if (strcmp(argv[i], "--json") == 0) {
+            a->list = list;
         } else if (strcmp(argv[i], "--manifest-in-image") == 0) {
             a->manifest_in_image = CF_TRUE;
         } else if (i + 1 == argc) {
@@ -229,6 +232,11 @@ static cf_bool build_parse(build_args* a, int argc, char** argv) {
     }
     if (a->schema == NULL || a->target == NULL || a->nsource == 0) {
         (void)build_usage();
+        return CF_FALSE;
+    }
+    if (a->list != NULL && (a->out == NULL || strcmp(a->out, "-") == 0 ||
+                            (a->manifest != NULL && strcmp(a->manifest, "-") == 0))) {
+        fputs("gen: --json writes to standard output; give the target --out\n", stderr);
         return CF_FALSE;
     }
     return build_target_sound(a);
@@ -290,6 +298,16 @@ static cf_bool build_has_value(const cf_config* c, const cf_def* d) {
     return (e != NULL && e->selected != NULL) ? CF_TRUE : CF_FALSE;
 }
 
+/* One thing the contract refuses: on stdout, or in the list. */
+static void build_refuse(const build_args* a, cf_code code, const char* key,
+                         const char* text) {
+    if (a->list != NULL) {
+        gen_diagnostics_say(a->list, code, key, text);
+    } else {
+        printf("%s\n", text);
+    }
+}
+
 /* The keys the build leaves to the run (D-206), one GEN_KEY_* in `state` for
    each definition: a required key nothing here sets and nothing there may, is
    one that can never be set. Returns how many of those there are, each on
@@ -314,17 +332,21 @@ static int build_check_open(const build_args* a, const cf_config* c,
             }
         }
         if (!open && !has && (d->flags & CF_REQUIRED) != 0) {
-            const char* sep = "";
+            char   names[128] = "none"; /* all eight take 74 */
+            char   text[CF_MESSAGE_MAX];
+            size_t n = 0;
 
-            printf("'%s' is required, no source gives it and no source of the run (",
-                   d->key);
             for (k = 0; k < BUILD_RANKS; ++k) {
                 if (a->runtime[k]) {
-                    printf("%s%s", sep, build_ranks[k].name);
-                    sep = ", ";
+                    n = cf_fmt_append(names, sizeof names, n, "%s%s",
+                                      (n == 0) ? "" : ", ", build_ranks[k].name);
                 }
             }
-            printf("%s) may: it can never be set\n", (*sep == '\0') ? "none" : "");
+            (void)cf_fmt(text, sizeof text,
+                         "'%s' is required, no source gives it and no source of the "
+                         "run (%s) may: it can never be set",
+                         d->key, names);
+            build_refuse(a, CF_E_REQUIRED, d->key, text);
             ++wrong;
         }
     }
@@ -362,9 +384,13 @@ static int build_check_secrets(const build_args* a, const cf_config* c) {
             fprintf(stderr, "gen: warning: '%s' is sensitive and is in the output\n",
                     e->key);
         } else {
-            printf("'%s' is sensitive and would be written to the output; pass "
-                   "--include secrets to write it\n",
-                   e->key);
+            char text[CF_MESSAGE_MAX];
+
+            (void)cf_fmt(text, sizeof text,
+                         "'%s' is sensitive and would be written to the output; pass "
+                         "--include secrets to write it",
+                         e->key);
+            build_refuse(a, CF_E_POLICY, e->key, text);
             ++refused;
         }
     }
@@ -534,6 +560,9 @@ static cf_config* build_create(const build_args* a, cf_arena* arena, const char*
     int        i;
 
     if (b == NULL) {
+        if (a->list != NULL && at != NULL) {
+            gen_diagnostics_take(&err, (int)CF_LOG_ERROR, a->list);
+        }
         fprintf(stderr, "gen: %s\n", (at != NULL) ? err.message : "cannot start");
         *rc = 2;
         return NULL;
@@ -549,9 +578,16 @@ static cf_config* build_create(const build_args* a, cf_arena* arena, const char*
         at = build_path(a, a->source[i].path, arena);
         cf_builder_file(b, r->name, r->rank, at, NULL, 0);
     }
+    if (a->list != NULL) {
+        (void)gen_diagnostics_ask(a->list, b);
+    }
     c = cf_builder_create(b, &err);
     if (c != NULL) {
         return c;
+    }
+    if (a->list != NULL) {
+        *rc = a->list->unusable ? 2 : 1;
+        return NULL; /* the list says it */
     }
     if ((err.code == CF_E_SOURCE && err.where.line == 0) || err.code == CF_E_MEMORY ||
         err.code == CF_E_CAPABILITY || a->nsource == BUILD_SOURCES) {
@@ -595,23 +631,34 @@ int build_run(const build_args* a) {
         }
         cf_config_free(c);
     }
+    if (a->list != NULL) {
+        int said = gen_diagnostics_print(a->list, CF_TRUE);
+
+        rc = (said > rc) ? said : rc;
+    }
     cf_arena_free(arena);
     return rc;
 }
 
 int gen_build(int argc, char** argv) {
-    build_args a;
-    int        rc = 2;
-    int        i;
+    build_args      a;
+    gen_diagnostics list;
+    int             rc = 2;
+    int             i;
 
+    memset(&list, 0, sizeof list);
     for (i = 0; i < argc; ++i) {
         if (strcmp(argv[i], "--file") == 0) {
             /* The file is the whole description: no option is beside it. */
             return (argc == 2 && i == 0) ? build_file(argv[1]) : build_usage();
         }
     }
-    if (build_parse(&a, argc, argv)) {
+    if (build_parse(&a, &list, argc, argv)) {
+        if (a.list != NULL) {
+            list.arena = cf_arena_new(NULL, 0);
+        }
         rc = build_run(&a);
+        cf_arena_free(list.arena);
     }
     for (i = 0; i < a.nsource; ++i) {
         free(a.source[i].copy);

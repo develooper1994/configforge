@@ -136,6 +136,10 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
    CF_OVERFLOW_TEXT: the value is its literal. */
 #define CF_CAND_NUMBER_TEXT 2048u
 
+/* On every candidate of a key the build has an error for already, where it
+   goes on after one (cf_builder_errors): nothing more is asked of the key. */
+#define CF_CAND_FAILED 4096u
+
 #if CF_INTERNAL_API
 /* Writeback-only provenance on a synthesized array count. */
 #define CFI_CAND_ARRAY_COUNT 2048u

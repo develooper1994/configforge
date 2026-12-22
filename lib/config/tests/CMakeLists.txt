@@ -59,6 +59,7 @@ set(CF_UNIT_TESTS
     test_number_text
     test_secretlike
     test_diff
+    test_diag
     test_relation
     test_schema
     test_yaml

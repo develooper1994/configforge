@@ -213,6 +213,7 @@ gets reopened every six months.
 | [D-205](decisions/D-205.md) | The compiler is `gen build`, and it is deterministic | — | Built: Y-24. |
 | [D-206](decisions/D-206.md) | The compiler proves what the contract can be met with | — | Built: Y-25. |
 | [D-207](decisions/D-207.md) | An image keeps only what was configured, unless asked | — | Built: Y-26. |
+| [D-209](decisions/D-209.md) | Every diagnostic, as the one error model, by an option | — | Built: Y-28. |
 | [D-210](decisions/D-210.md) | The manifest is a JSON file beside the artifact | — | Built: Y-29. |
 | [D-211](decisions/D-211.md) | Relations between keys are a fixed declarative set | — | Built: Y-30-m. |
 | [D-212](decisions/D-212.md) | A build file is a configuration read with the tool's own contract | — | Built: Y-32-m. |

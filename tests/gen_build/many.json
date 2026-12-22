@@ -1,0 +1,11 @@
+{
+  "valid": false,
+  "error_count": 4,
+  "warning_count": 0,
+  "diagnostics": [
+    {"severity": "error", "summary": "db.password: wrong type", "detail": null, "key": "db.password", "source": "many.toml", "range": {"filename": "many.toml", "start": {"line": 7, "column": 12}}},
+    {"severity": "error", "summary": "pool.min: source supplied text where int was declared", "detail": null, "key": "pool.min", "source": "many.toml", "range": {"filename": "many.toml", "start": {"line": 5, "column": 7}}},
+    {"severity": "error", "summary": "server.port: 70000 is outside -9223372036854775808..65535", "detail": null, "key": "server.port", "source": "many.toml", "range": {"filename": "many.toml", "start": {"line": 2, "column": 8}}},
+    {"severity": "error", "summary": "unknown key 'server.prot'; did you mean 'server.port'?", "detail": null, "key": "server.prot", "source": "many.toml", "range": {"filename": "many.toml", "start": {"line": 3, "column": 8}}}
+  ]
+}

@@ -471,7 +471,7 @@ It is built wherever Doctor is, and not where tools are off (WASI,
 ```text
 configforge gen --schema <schema> [--lang <lang>] [--name <name>] [--out <file>]
                                the contract as code, C by default
-configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] <file>...
+configforge gen check --schema <schema> [--report <path>|-] [--unknown warn|reject] [--all] [--json] <file>...
                                files against the contract
 configforge gen build --schema <schema> --source <file>=<rank> ... --target <target> [--out <file>]
                                the files made one image, report or file
@@ -503,6 +503,35 @@ hook it catches a misspelt key or a port out of range before a deploy does:
 $ configforge gen check --schema app.schema.json app.json
 unknown key 'server.prot'; did you mean 'server.port'?
 ```
+
+`--all` prints every error and every warning (a deprecated key in use), not
+the first error only (D-209), one a line, with its place:
+
+```text
+$ configforge gen check --schema app.schema.json --all app.toml
+app.toml:2:8: error: server.port: 70000 is outside 1..65535
+app.toml:3:8: error: unknown key 'server.prot'; did you mean 'server.port'?
+```
+
+`--json` prints the same list as JSON, in the shape of `terraform validate
+-json`, also when it is empty:
+
+```json
+{
+  "valid": false,
+  "error_count": 1,
+  "warning_count": 0,
+  "diagnostics": [
+    {"severity": "error", "summary": "server.port: 70000 is outside 1..65535", "detail": null, "key": "server.port", "source": "app.toml", "range": {"filename": "app.toml", "start": {"line": 2, "column": 8}}}
+  ]
+}
+```
+
+`key`, `source` and `range` are null when there is none. An error that only
+follows from another is not in the list: a key that was refused is not also
+missing, and while a file cannot be read nothing is called missing. Exit codes
+are the same as without the option. Neither goes with `--report`, which has
+every refusal already.
 
 With `--report <path>` (or `-` for standard output) the command writes the
 report of what the files would configure, marked `"predicted": true`, instead
@@ -550,6 +579,8 @@ configforge gen build --schema app.schema.json \
   value came from, for `explain` on the device; it is larger.
 - `--unknown warn` keeps a key the contract does not have; the default is
   `reject`.
+- `--json` prints every error and warning as `gen check --json` does. The
+  target then needs `--out`.
 - `--manifest <file>` writes what the output was made from (D-210): the
   library's version, the profile, each input and the contract with their
   SHA-256, the open and the sealed keys (null without `--runtime`), the output

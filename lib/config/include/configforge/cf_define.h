@@ -550,7 +550,27 @@ typedef struct cfi_names {
     const char* (*of)(const void* ctx, const cf_candidate* c);
     const void*          ctx;
     const cf_rank_names* ranks;
+    struct cfi_errors*   errors; /* cf_builder_errors, or NULL */
 } cfi_names;
+
+/* What cf_builder_errors asked of a build, and its errors so far. */
+typedef struct cfi_errors {
+    cf_bool collect;
+    void (*handler)(const cf_error* e, int severity, void* user);
+    void*    user;
+    size_t   count;
+    cf_bool  unread; /* a source could not be read: a key it has is not known */
+    cf_error first;
+} cfi_errors;
+
+/* After an error in `e`: CF_TRUE when the build goes on, with `e` handed over
+   and cleared; CF_FALSE when it stops with `e` (`s` may be NULL). */
+cf_bool cfi_errors_keep(cfi_errors* s, cf_error* e);
+/* Hands the error that stops the build over. */
+void cfi_errors_hand(cfi_errors* s, const cf_error* e);
+/* The key has an error, and whether it has one. */
+void    cfi_entry_fail(cf_entry* e);
+cf_bool cfi_entry_failed(const cf_entry* e);
 
 /* The name of the source of `c`, or NULL. */
 const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);

@@ -93,6 +93,10 @@ struct cf_builder {
     void*        log_user;
     cf_log_level log_min;
 
+    /* What cf_builder_errors asked for (D-209); NULL for a build that stops
+       at its first error and only returns it. */
+    cfi_errors* errors;
+
     /* The program's own codecs (cf_builder_codec, D-68), borrowed. */
     const cf_codec* codecs[CF_BUILDER_CODECS];
     size_t          ncodecs;
@@ -1831,6 +1835,48 @@ cf_bool cf_config_sizing(const cf_config* c, cf_sizing_options* o) {
     return CF_TRUE;
 }
 
+void cf_error_options_init(cf_error_options* o) {
+    if (o != NULL) {
+        o->size    = sizeof *o;
+        o->collect = CF_FALSE;
+        o->handler = NULL;
+        o->user    = NULL;
+    }
+}
+
+cf_bool cf_builder_errors(cf_builder* b, const cf_error_options* o) {
+    cf_bool ok = CF_FALSE;
+
+    if (b != NULL && o == NULL) {
+        b->errors = NULL;
+        ok        = CF_TRUE;
+    } else if (b != NULL &&
+               o->size >= (offsetof(cf_error_options, user) + sizeof(void*))) {
+        cfi_errors* s = b->errors;
+
+        if (s == NULL) {
+            s = (cfi_errors*)cf_arena_calloc(b->arena, sizeof *s);
+        }
+        if (s == NULL) {
+            cf_error e = CF_ERROR_INIT;
+
+            cf_error_set(&e, CF_E_MEMORY, NULL, NULL,
+                         "no room for the errors' options");
+            builder_fail(b, &e);
+        } else {
+            s->collect    = o->collect;
+            s->handler    = o->handler;
+            s->user       = o->user;
+            s->first.size = sizeof s->first;
+            b->errors     = s;
+            ok            = CF_TRUE;
+        }
+    } else {
+        /* no builder, or options of another layout */
+    }
+    return ok;
+}
+
 void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min) {
     if (b != NULL) {
         b->log      = fn;
@@ -1854,11 +1900,21 @@ static const char* config_name_of(const void* ctx, const cf_candidate* c) {
 
 /* One event to the configuration's log, if it has one and the level
    reaches the floor it asked for. */
-static void config_log(const cf_config* c, cf_log_level level, const char* event,
-                       cf_code code, const char* key, const char* source,
-                       const char* message) {
+static void config_log(const cf_config* c, const cfi_errors* errors, cf_log_level level,
+                       const char* event, cf_code code, const char* key,
+                       const char* source, const char* message) {
     cf_log_event e;
 
+    if (errors != NULL && errors->handler != NULL) {
+        cf_error warning = CF_ERROR_INIT;
+
+        cf_error_set(&warning, code, key, source, "%s", message);
+        errors->handler(&warning, (int)level, errors->user);
+        cf_error_clear(&warning);
+        if (errors->count != 0u) {
+            return; /* the build fails: only the handler hears of it */
+        }
+    }
     if (c->log == NULL || level < c->log_min) {
         return;
     }
@@ -1878,11 +1934,12 @@ static void config_log(const cf_config* c, cf_log_level level, const char* event
    nobody defined (under CF_UNKNOWN_WARN), deprecated keys in use, and
    values refused and fallen back from. Read from the resolved key space
    after the fact, so the resolver itself stays free of side effects. */
-static void config_log_events(const cf_config* c) {
+static void config_log_events(const cf_config* c, const cfi_errors* errors) {
     size_t i;
     char   msg[CF_MESSAGE_MAX];
 
-    if (c->log == NULL || c->log_min > CF_LOG_WARN) {
+    if ((c->log == NULL || c->log_min > CF_LOG_WARN) &&
+        (errors == NULL || errors->handler == NULL)) {
         return;
     }
     for (i = 0; i < cf_ks_count(&c->keys); ++i) {
@@ -1901,7 +1958,7 @@ static void config_log_events(const cf_config* c) {
                 !cf_defset_is_open(&c->defs, e->key, e->keylen)) {
                 cf_fmt(msg, sizeof msg, "unknown key '%s', set by %s", e->key,
                        (from != NULL) ? from : "?");
-                config_log(c, CF_LOG_WARN, "unknown-key", CF_E_KEY, e->key,
+                config_log(c, errors, CF_LOG_WARN, "unknown-key", CF_E_KEY, e->key,
                            (e->selected->at != NULL) ? e->selected->at : from, msg);
             }
             continue;
@@ -1913,7 +1970,7 @@ static void config_log_events(const cf_config* c) {
             } else {
                 cf_fmt(msg, sizeof msg, "'%s' is deprecated", e->key);
             }
-            config_log(c, CF_LOG_WARN, "deprecated-key", CF_OK, e->key,
+            config_log(c, errors, CF_LOG_WARN, "deprecated-key", CF_OK, e->key,
                        (e->selected->at != NULL) ? e->selected->at : from, msg);
         }
         for (k = e->chain; k != NULL; k = k->next) {
@@ -1925,7 +1982,7 @@ static void config_log_events(const cf_config* c) {
                           (cf_refusal_text), never the value. */
                        (k->reason == NULL) ? "invalid" : k->reason,
                        (from != NULL) ? from : "?");
-                config_log(c, CF_LOG_WARN, "fallback", CF_E_VALIDATE, e->key,
+                config_log(c, errors, CF_LOG_WARN, "fallback", CF_E_VALIDATE, e->key,
                            (k->at != NULL) ? k->at : by, msg);
             }
         }
@@ -1994,8 +2051,21 @@ static void config_inherit_origins(cf_config* c, const cf_config* base) {
    long text it held. */
 static cf_config* create_failed(cf_builder* b, cf_error* err, const cf_error* what,
                                 cf_error* own) {
+    cfi_errors* s = b->errors;
+
+    if (s != NULL) {
+        cf_bool collected = (s->count != 0u) ? CF_TRUE : CF_FALSE;
+
+        cfi_errors_hand(s, what);
+        if (collected && what->code != CF_E_MEMORY) {
+            what = &s->first;
+        }
+    }
     cf_error_copy(err, what);
     cf_error_clear(own);
+    if (s != NULL) {
+        cf_error_clear(&s->first);
+    }
     if (b->owns_arena) {
         cf_arena_free(b->arena);
     }
@@ -2464,7 +2534,16 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                 detail = cfi_source_preferences_error(&c->sources[i]);
             }
             if (detail != NULL) {
-                return create_failed(b, err, detail, NULL);
+                if (b->errors == NULL || !b->errors->collect) {
+                    return create_failed(b, err, detail, NULL);
+                }
+                cf_error_copy(e, detail);
+                if (!cfi_errors_keep(b->errors, e)) {
+                    return create_failed(b, err, e, e);
+                }
+                b->errors->unread = CF_TRUE;
+                c->keys.refusal   = NULL; /* handed over: not the next one's */
+                continue;
             }
             if (cfi_arena_refused(c->arena)) {
                 /* The source had no reason of its own: it ran out of room. */
@@ -2474,7 +2553,10 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
             }
             cf_error_set(e, CF_E_SOURCE, NULL, c->sources[i].name,
                          "source '%s' could not be read", c->sources[i].name);
-            return create_failed(b, err, e, e);
+            if (!cfi_errors_keep(b->errors, e)) {
+                return create_failed(b, err, e, e);
+            }
+            b->errors->unread = CF_TRUE;
         }
     }
 
@@ -2582,20 +2664,35 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
                          "the policy for '%s' names only %s, and this build "
                          "has none of them, so nothing could ever set it",
                          d->key, list);
-            return create_failed(b, err, e, e);
+            if (!cfi_errors_keep(b->errors, e)) {
+                return create_failed(b, err, e, e);
+            }
+            k = cf_ks_lower_bound(&c->keys, d->key, strlen(d->key));
+            if (k < cf_ks_count(&c->keys) &&
+                strcmp(cf_ks_at(&c->keys, k)->key, d->key) == 0) {
+                cfi_entry_fail(cf_ks_at_mut(&c->keys, k)); /* the policy's error */
+            }
         }
     }
 
     {
         cfi_names names;
 
-        names.of    = config_name_of;
-        names.ctx   = &c->sv;
-        names.ranks = NULL;
+        names.of     = config_name_of;
+        names.ctx    = &c->sv;
+        names.ranks  = NULL;
+        names.errors = b->errors;
         if (!cfi_defs_apply(&c->keys, &c->defs, &names, b->unknown, &c->report, e,
                             b->predicted)) {
             return create_failed(b, err, e, e);
         }
+    }
+    if (b->errors != NULL && b->errors->count != 0u) {
+        config_log_events(c, b->errors);
+        cf_error_copy(e, &b->errors->first);
+        cf_error_clear(&b->errors->first);
+        b->errors = NULL; /* every one was handed over */
+        return create_failed(b, err, e, e);
     }
     if (!config_number_texts(c)) {
         cf_error_set(e, CF_E_MEMORY, NULL, NULL, "no room for the numbers' texts");
@@ -2624,7 +2721,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
         }
     }
     cf_error_clear(e);
-    config_log_events(c);
+    config_log_events(c, b->errors);
     return c;
 }
 
@@ -3058,10 +3155,11 @@ static cf_bool write_authorized(const cf_config* c, const cf_source* s,
         ok = cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to check a write");
     }
     if (ok) {
-        names.of    = config_name_of;
-        names.ctx   = &c->sv;
-        names.ranks = NULL;
-        ok          = cfi_defs_apply(ks, ds, &names, c->unknown, NULL, err, CF_FALSE);
+        names.of     = config_name_of;
+        names.ctx    = &c->sv;
+        names.ranks  = NULL;
+        names.errors = NULL;
+        ok           = cfi_defs_apply(ks, ds, &names, c->unknown, NULL, err, CF_FALSE);
     }
     for (i = 0; ok && i < cf_ks_count(ks); ++i) {
         const cf_entry*     e = cf_ks_at(ks, i);

@@ -1,0 +1,8 @@
+{
+  "valid": true,
+  "error_count": 0,
+  "warning_count": 1,
+  "diagnostics": [
+    {"severity": "warning", "summary": "'server.old' is deprecated", "detail": null, "key": "server.old", "source": "old.toml", "range": {"filename": "old.toml", "start": {"line": 1, "column": 14}}}
+  ]
+}

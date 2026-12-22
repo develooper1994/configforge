@@ -113,6 +113,49 @@ run_rules(c 0 "cf_builder_relation(b, CF_REL_AT_LEAST, \"pool.max\", related_0, 
 run_rules(json 0 "\"kind\": \"if_equals\", \"key\": \"tls.on\"" --lang
           contract-json)
 
+# Every error of the files with its place (Y-28), as lines and as JSON.
+file(WRITE "${WORK}/many.toml"
+     "[server]\nport = 70000\nprot = 1\n[pool]\nmin = \"x\"\n[db]\npassword = 5\n")
+file(
+  WRITE "${WORK}/many.schema.json"
+  [=[{"type": "object", "additionalProperties": false, "properties": {
+  "server": {"additionalProperties": false, "properties":
+    {"port": {"type": "integer", "maximum": 65535},
+     "old": {"type": "string", "deprecated": true}}},
+  "pool": {"properties": {"min": {"type": "integer"}}},
+  "db": {"properties": {"password": {"type": "string", "writeOnly": true}}}}}
+]=])
+function(run_many name expected file)
+  execute_process(
+    COMMAND "${GEN}" ${ARGN} --schema many.schema.json
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  file(READ "${DIR}/${file}" want)
+  string(REPLACE "\r\n" "\n" want "${want}")
+  string(REPLACE "\r\n" "\n" o "${o}")
+  if(NOT "${rc}" STREQUAL "${expected}" OR NOT o STREQUAL want)
+    message(FATAL_ERROR "many ${name}: exit ${rc}, not ${expected}\n${o}${e}")
+  endif()
+endfunction()
+run_many(lines 1 many.txt check --all many.toml)
+run_many(json 1 many.json check --json many.toml)
+run_many(build 1 many.json build --json --source many.toml=user-file --target
+         json --out many.out.json)
+if(EXISTS "${WORK}/many.out.json")
+  message(FATAL_ERROR "many: a refused build wrote its target")
+endif()
+file(WRITE "${WORK}/old.toml" "server.old = \"x\"\n")
+run_many(warned 0 many_warned.json check --json old.toml)
+run_many(written 0 many_warned.json build --json --source old.toml=user-file
+         --target json --out many.out.json --runtime none)
+if(NOT EXISTS "${WORK}/many.out.json")
+  message(FATAL_ERROR "many: a warning kept the target from being written")
+endif()
+run(json_stdout 2 ${site} --target json --json)
+has(json_stdout "${err}" "give the target --out")
+
 # A report names the source and the place, and is one Doctor reads.
 file(READ "${WORK}/a.report" report)
 has(report "${report}" "site.toml:2")

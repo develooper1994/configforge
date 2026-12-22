@@ -707,6 +707,37 @@ CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
    Guarantee: nothrow. */
 CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min);
 
+/* Takes an error of cf_builder_create, or with severity CF_LOG_WARN what a
+   log would be told (cf_builder_log). `e` is valid during the call only. */
+typedef void (*cf_error_handler)(const cf_error* e, int severity, void* user);
+
+/* What cf_builder_create does with its errors (D-51: `size` first, set by the
+   init, which writes the defaults). */
+typedef struct cf_error_options {
+    size_t  size;
+    cf_bool collect;          /* CF_FALSE (default): stop at the first error.
+                                 CF_TRUE: go on after an error of one key or one
+                                 source, to find the others */
+    cf_error_handler handler; /* called for each error and each warning; NULL
+                                 (default) for none */
+    void* user;               /* given to it */
+} cf_error_options;
+
+/* Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 2) void cf_error_options_init(cf_error_options* o);
+
+/* How this build treats its errors (D-209). The options are copied; NULL takes
+   them back. With `collect` the build still fails when there was an error, and
+   returns the first; a check is left out when what it reads was itself refused,
+   or may be in a source that could not be read, so no error is only another's
+   echo. No message has a sensitive key's value. The handler must not touch the
+   builder. A derived configuration does not have it. CF_FALSE for a NULL `b`,
+   options of another layout, or no memory, which cf_builder_create then says.
+   Guarantee: basic. the builder stays valid and is destroyed only by create or abort.
+ */
+CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_errors(cf_builder*             b,
+                                                             const cf_error_options* o);
+
 /* Record which keys the program reads, for finding configuration
    nothing uses. Off by default, and nothing changes for a read when it
    is off. On, a key counts as read the first time cf_get_*, cf_try_*,

@@ -6,6 +6,8 @@
 #ifndef CONFIGFORGE_GEN_BUILD_H
 #define CONFIGFORGE_GEN_BUILD_H
 
+#include "diagnostics.h"
+
 #include <configforge/configforge.h>
 
 #include <stddef.h>
@@ -49,6 +51,7 @@ typedef struct build_args {
     cf_bool           provenance;
     cf_bool           manifest_in_image;
     cf_bool           verbose;
+    gen_diagnostics*  list; /* --json: every error goes here, or NULL */
 } build_args;
 
 /* The usage on stderr, and 2. */

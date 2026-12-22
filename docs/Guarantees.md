@@ -204,6 +204,7 @@ allocation words (the default where its header says none).
 | `cf_builder_dotenv` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_env` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_env_document` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_errors` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file_codec` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_file_with` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -300,6 +301,7 @@ allocation words (the default where its header says none).
 | `cf_environ` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_error_clear` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_error_copy` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
+| `cf_error_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_error_place` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_error_place_at` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
 | `cf_error_set` | `cf_error.h` | nothrow | distinct objects | unsafe | may |
@@ -550,7 +552,7 @@ allocation words (the default where its header says none).
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 178, strong 126, basic 83, not yet 0
+nothrow 179, strong 126, basic 84, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 
