@@ -219,6 +219,22 @@ size_t cf_value_to_text(const cf_value* v, char* buf, size_t cap) {
     }
 }
 
+#if CF_WITH_REAL
+/* Two tests rather than one: compilers and checkers take v != v, or the two
+   joined, for a mistake. */
+static cf_bool is_nan(double v) {
+    cf_bool nan = CF_TRUE;
+
+    if (v <= 0.0) {
+        nan = CF_FALSE;
+    }
+    if (v > 0.0) {
+        nan = CF_FALSE;
+    }
+    return nan;
+}
+#endif
+
 int cf_value_cmp(const cf_value* a, const cf_value* b) {
     if (a->type != b->type) {
         return (a->type < b->type) ? -1 : 1;
@@ -245,10 +261,10 @@ int cf_value_cmp(const cf_value* a, const cf_value* b) {
             return (a->u.r < b->u.r) ? -1 : 1;
         }
         /* A NaN: the same as another, and after every number. */
-        if (a->u.r <= 0.0 || a->u.r > 0.0) {
+        if (!is_nan(a->u.r)) {
             return -1;
         }
-        return (b->u.r <= 0.0 || b->u.r > 0.0) ? 1 : 0;
+        return is_nan(b->u.r) ? 0 : 1;
 #else
         return 0;
 #endif

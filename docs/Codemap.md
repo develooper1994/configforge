@@ -77,8 +77,9 @@
 - cf_value_from_text 77-129
 - cf_value_infer 131-150
 - cf_value_to_text 152-220
-- cf_value_cmp 222-260
-- cf_value_equal 262-264
+- is_nan 225-235
+- cf_value_cmp 238-276
+- cf_value_equal 278-280
 `lib/compress/include/configforge/cf_compress.h`
 - #define CONFIGFORGE_CF_COMPRESS_H 17
 - #define CF_COMPRESS_DEFAULT 28
