@@ -19,12 +19,25 @@ import re
 import sys
 
 TOKEN = re.compile(
-    r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\w+|\s+|.""", re.S
+    r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\w+|\s+|.""", re.DOTALL
 )
-TAKES = {"s": 1, "c": 1, "d": 1, "i": 1, "u": 1, "zu": 1, "x": 1, "I": 1, "U": 1,
-         "S": 2, "%": 0}
+TAKES = {
+    "s": 1,
+    "c": 1,
+    "d": 1,
+    "i": 1,
+    "u": 1,
+    "zu": 1,
+    "x": 1,
+    "I": 1,
+    "U": 1,
+    "S": 2,
+    "%": 0,
+}
 # printf's own: not this library's text, and the compiler checks them.
-DECLARED = re.compile(r"\b(\w+)\s*\(([^()]*?)\bconst\s+char\s*\*\s*fmt\s*,\s*\.\.\.\s*\)")
+DECLARED = re.compile(
+    r"\b(\w+)\s*\(([^()]*?)\bconst\s+char\s*\*\s*fmt\s*,\s*\.\.\.\s*\)"
+)
 
 
 def sources(root):
@@ -94,7 +107,7 @@ def texts(arg):
 def taken(text):
     """How many arguments the text takes, or the conversion it may not have."""
     n = 0
-    for m in re.finditer(r"%(zu|.|$)", text, re.S):
+    for m in re.finditer(r"%(zu|.|$)", text, re.DOTALL):
         c = m.group(1)
         if c not in TAKES:
             return "%" + c
@@ -134,8 +147,10 @@ def main():
                         else f"the text takes {want} arguments, the call gives {have}"
                     )
                     print(f"VIOLATION: {path}:{line}: {t}: {said}")
-    print(f"formats_args: {len(where)} formatters, {calls} calls read, "
-          f"{passed} with a text of their caller's")
+    print(
+        f"formats_args: {len(where)} formatters, {calls} calls read, "
+        f"{passed} with a text of their caller's"
+    )
     if calls == 0:
         print("VIOLATION: no call was found; has cf_fmt's parameter another name?")
         bad = 1
