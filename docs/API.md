@@ -99,7 +99,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_image.h`](#cf_imageh) - 10
 - [`cf_iterate.h`](#cf_iterateh) - 5
 - [`cf_keyspace.h`](#cf_keyspaceh) - 41
-- [`cf_live.h`](#cf_liveh) - 18
+- [`cf_live.h`](#cf_liveh) - 23
 - [`cf_lock.h`](#cf_lockh) - 2
 - [`cf_log.h`](#cf_logh) - 1
 - [`cf_numeric.h`](#cf_numerich) - 15
@@ -107,7 +107,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_platform_file.h`](#cf_platform_fileh) - 10
 - [`cf_port.h`](#cf_porth) - 12
 - [`cf_report.h`](#cf_reporth) - 7
-- [`cf_serialize.h`](#cf_serializeh) - 35
+- [`cf_serialize.h`](#cf_serializeh) - 36
 - [`cf_serialize_version.h`](#cf_serialize_versionh) - 2
 - [`cf_source.h`](#cf_sourceh) - 43
 - [`cf_text.h`](#cf_texth) - 25
@@ -2328,7 +2328,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out, cf_error* err);
 ```
 
-Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L344).
+Implementation: [`cf_dom_write` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L342).
 
 The tree through `c`'s encoder into `out`, the events in the tree's
 order: the bytes are those the encoder writes when the decoder's events
@@ -4008,7 +4008,7 @@ nothing.
 CF_API void cf_live_options_init(cf_live_options* o);
 ```
 
-Implementation: [`cf_live_options_init` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L782).
+Implementation: [`cf_live_options_init` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L788).
 
 The same, as a call a binding can make: `size`, and every member at
 its default - what the macro sets. A NULL `o` does nothing.
@@ -4018,7 +4018,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_live* cf_live_open_with(const cf_live_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_live_open_with` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L702).
+Implementation: [`cf_live_open_with` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L707).
 
 Builds and checks the first snapshot, and fails as that does. A size
 below 1.0's is refused; NULL options are refused too, since `build` is
@@ -4030,7 +4030,7 @@ or a failed first build leaves nothing behind but `err`.
 CF_NODISCARD CF_API cf_live* cf_live_open(cf_live_mode mode, cf_live_build_fn build, cf_live_check_fn check, void* user, const cf_allocator* a, cf_error* err);
 ```
 
-Implementation: [`cf_live_open` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L669).
+Implementation: [`cf_live_open` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L674).
 
 The shorthand: one `user` for both functions. `check` may be NULL; `a`
 NULL is the default allocator.
@@ -4040,7 +4040,7 @@ Guarantee: strong. As cf_live_open_with.
 CF_API void cf_live_close(cf_live* l);
 ```
 
-Implementation: [`cf_live_close` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L791).
+Implementation: [`cf_live_close` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L797).
 
 Stops the reloads and frees them with the snapshots they hold; a reader's own
 reference to a snapshot outlives it.
@@ -4050,7 +4050,7 @@ Guarantee: nothrow. A NULL `l` is accepted; `l` is consumed.
 CF_API struct cf_config* cf_live_get(cf_live* l);
 ```
 
-Implementation: [`cf_live_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L806).
+Implementation: [`cf_live_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L812).
 
 The current snapshot, with a reference the caller releases with
 cf_config_free. Any thread. A reader keeps the snapshot it got for as
@@ -4061,7 +4061,7 @@ Guarantee: nothrow. NULL for a NULL `l`; the reference is the caller's.
 CF_API cf_live_result cf_live_poll(cf_live* l, cf_error* err);
 ```
 
-Implementation: [`cf_live_poll` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L986).
+Implementation: [`cf_live_poll` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1076).
 
 Under APPROVE and AUTO: if a file of the running snapshot (or of the
 one pending) has changed, rebuild. MANUAL: CF_LIVE_UNCHANGED.
@@ -4072,7 +4072,7 @@ CF_LIVE_FAILED, `err` set, the failure counted in the status.
 CF_API cf_live_result cf_live_reload(cf_live* l, cf_error* err);
 ```
 
-Implementation: [`cf_live_reload` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L990).
+Implementation: [`cf_live_reload` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1080).
 
 Rebuild now, in any mode, as if a file had changed: SWAPPED, PENDING
 under APPROVE, or UNCHANGED when the rebuild found the same values
@@ -4084,7 +4084,7 @@ had.
 CF_API cf_live_result cf_live_wait(cf_live* l, long timeout_ms, cf_error* err);
 ```
 
-Implementation: [`cf_live_wait` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L994).
+Implementation: [`cf_live_wait` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1084).
 
 cf_live_poll after waiting up to `timeout_ms` for a file to change,
 on a watcher cf_live keeps open on the running snapshot's files. For
@@ -4099,7 +4099,7 @@ Guarantee: strong. As cf_live_poll.
 CF_NODISCARD CF_API cf_live_result cf_live_commit(cf_live* l, struct cf_edit* e, const char* note, cf_error* err);
 ```
 
-Implementation: [`cf_live_commit` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1020).
+Implementation: [`cf_live_commit` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1110).
 
 Commit `e` (cf_edit.h) and reload, in one step: the change an
 administrator made reaches readers the way an edit to a file does,
@@ -4117,7 +4117,7 @@ readers had, as cf_live_reload.
 CF_API const struct cf_config* cf_live_pending(const cf_live* l);
 ```
 
-Implementation: [`cf_live_pending` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L863).
+Implementation: [`cf_live_pending` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L953).
 
 The snapshot waiting for approval, or NULL; it stays the cf_live's.
 Guarantee: nothrow. NULL for a NULL `l`.
@@ -4126,7 +4126,7 @@ Guarantee: nothrow. NULL for a NULL `l`.
 CF_API cf_live_result cf_live_approve(cf_live* l, cf_error* err);
 ```
 
-Implementation: [`cf_live_approve` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L998).
+Implementation: [`cf_live_approve` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1088).
 
 Makes the pending snapshot the one readers get; CF_LIVE_UNCHANGED when none waits.
 Guarantee: strong. Nothing waiting, or a NULL `l` (FAILED, `err` set), changes
@@ -4136,7 +4136,7 @@ nothing; otherwise the swap is whole.
 CF_API void cf_live_reject(cf_live* l);
 ```
 
-Implementation: [`cf_live_reject` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1002).
+Implementation: [`cf_live_reject` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1092).
 
 Drops the pending snapshot; the running one is untouched.
 Refused while another call drives: does nothing.
@@ -4146,7 +4146,7 @@ Guarantee: nothrow. A NULL `l` is accepted.
 CF_API cf_live_result cf_live_rollback(cf_live* l, const char* reason, cf_error* err);
 ```
 
-Implementation: [`cf_live_rollback` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1006).
+Implementation: [`cf_live_rollback` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1096).
 
 Readers get the snapshot the probationary swap replaced, and the
 probation ends: CF_LIVE_ROLLED_BACK, the generation one more, a
@@ -4160,7 +4160,7 @@ old snapshot is back whole.
 CF_NODISCARD CF_API cf_bool cf_live_confirm(cf_live* l);
 ```
 
-Implementation: [`cf_live_confirm` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1010).
+Implementation: [`cf_live_confirm` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1100).
 
 Ends the probation: the snapshot readers have is the one to keep, and
 the one before it is released. False when none was on probation. A
@@ -4172,7 +4172,7 @@ Guarantee: strong. False changes nothing.
 CF_API cf_u64 cf_live_generation(cf_live* l);
 ```
 
-Implementation: [`cf_live_generation` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1065).
+Implementation: [`cf_live_generation` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1155).
 
 How many snapshots readers have been given: 1 after open, one more a
 swap. A reader can tell that what it holds is no longer current.
@@ -4181,10 +4181,68 @@ swaps modulo 2^32.
 Guarantee: nothrow. 0 for a NULL `l`.
 
 ```c
+CF_NODISCARD CF_EXPERIMENTAL(2, 7) cf_live_reader* cf_live_reader_open(cf_live* l, cf_error* err);
+```
+
+Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_live_reader_open` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L847).
+
+```c
+CF_EXPERIMENTAL(2, 7) void cf_live_reader_close(cf_live_reader* r);
+```
+
+Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_live_reader_close` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L898).
+
+Releases the held snapshot and frees the reader.
+Guarantee: nothrow. A NULL `r` is accepted.
+
+```c
+CF_EXPERIMENTAL(2, 7) const struct cf_config* cf_live_reader_get(cf_live_reader* r);
+```
+
+Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_live_reader_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L867).
+
+The current snapshot, borrowed: valid until the next call on this
+reader, cf_live_reader_release or cf_live_reader_close; do not free it.
+When no swap or rollback happened since the last call it is the same
+pointer, read with one atomic load and no write.
+Guarantee: nothrow. NULL for a NULL `r`.
+
+```c
+CF_EXPERIMENTAL(2, 7) cf_u64 cf_live_reader_generation(const cf_live_reader* r);
+```
+
+Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_live_reader_generation` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L885).
+
+The generation of the snapshot the reader holds, as cf_live_status
+counts it; 0 before the first get and after a release.
+Guarantee: nothrow. 0 for a NULL `r`.
+
+```c
+CF_EXPERIMENTAL(2, 7) void cf_live_reader_release(cf_live_reader* r);
+```
+
+Experimental since 2.7: outside the 1.x promise until the next minor release makes it promised or removes it.
+
+Implementation: [`cf_live_reader_release` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L889).
+
+Drops the held snapshot, for a worker going idle: a reader that is not
+called pins the snapshot it last saw, however many swaps come after.
+The next get takes the current one.
+Guarantee: nothrow. A NULL `r` is accepted.
+
+```c
 CF_API size_t cf_live_restarts(const cf_live* l, char* buf, size_t cap);
 ```
 
-Implementation: [`cf_live_restarts` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1072).
+Implementation: [`cf_live_restarts` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1162).
 
 The CF_RESTART keys whose new value waits for a restart, one a line,
 in `buf` as far as `cap` allows; the length it needs, 0 for none.
@@ -4195,7 +4253,7 @@ terminated; a NULL `buf` stores nothing.
 CF_NODISCARD CF_API cf_bool cf_live_status_get(cf_live* l, cf_live_status* out);
 ```
 
-Implementation: [`cf_live_status_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1032).
+Implementation: [`cf_live_status_get` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1122).
 
 Copies the status into `out`, whose `size` the caller sets, as far as
 it reaches (D-51): a caller built against a later, larger struct gets
@@ -4207,7 +4265,7 @@ Guarantee: strong. False writes nothing to `out`; the live is only read.
 CF_NODISCARD CF_API cf_bool cf_live_last_error(cf_live* l, cf_error* err);
 ```
 
-Implementation: [`cf_live_last_error` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1047).
+Implementation: [`cf_live_last_error` (lib/config/src/core/live.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/live.c#L1137).
 
 The last failure's error, copied into `err` (cf_error_copy); false,
 and `err` cleared, when no reload has failed. Any thread.
@@ -5196,7 +5254,7 @@ CF_API cf_i32 cf_ref_get(const cf_refcount* rc);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_ref_init` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L23), [`cf_ref_inc` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L27), [`cf_ref_dec` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L43), [`cf_ref_get` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L61).
+Implementation: [`cf_ref_init` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L24), [`cf_ref_inc` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L28), [`cf_ref_dec` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L44), [`cf_ref_get` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L62).
 
 Sets the initial count. Not a plain assignment at the call site:
 the member is volatile on some builds and its spelling is this
@@ -5216,7 +5274,7 @@ CF_API int cf_cmp_ascii_ci(const char* a, size_t alen, const char* b, size_t ble
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_cmp_bytes` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L85), [`cf_cmp_ascii_ci` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L102).
+Implementation: [`cf_cmp_bytes` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L86), [`cf_cmp_ascii_ci` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L103).
 
 Byte-wise comparison. Never strcoll: ordering must be reproducible.
 
@@ -5229,7 +5287,7 @@ CF_API size_t cf_u64_to_text(cf_u64 v, char* buf, size_t cap);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L147), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L123).
+Implementation: [`cf_i64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L148), [`cf_u64_to_text` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L124).
 
 Write the decimal form of v. Returns the length written, or 0 when
 cap is too small. Always terminates when cap > 0.
@@ -5255,7 +5313,7 @@ when cap > 0.
 CF_API size_t cf_fmt(char* buf, size_t cap, const char* fmt, ...);
 ```
 
-Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L312).
+Implementation: [`cf_fmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L314).
 
 Guarantee: nothrow. The text is cut to `cap`, NUL-terminated; the return is the full
 length.
@@ -5264,7 +5322,7 @@ length.
 CF_API size_t cf_fmt_append(char* buf, size_t cap, size_t at, const char* fmt, ...);
 ```
 
-Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L327).
+Implementation: [`cf_fmt_append` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L329).
 
 Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
 
@@ -5272,7 +5330,7 @@ Guarantee: nothrow. As cf_fmt; an `at` past the end of `buf` writes nothing.
 CF_API size_t cf_vfmt(char* buf, size_t cap, const char* fmt, va_list ap);
 ```
 
-Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L303).
+Implementation: [`cf_vfmt` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L305).
 
 Guarantee: nothrow. As cf_fmt.
 
@@ -5284,7 +5342,7 @@ report so that a restricted build is distinguishable from a full one.
 CF_API const char* cf_port_description(void);
 ```
 
-Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L355).
+Implementation: [`cf_port_description` (lib/port/src/port.c)](https://github.com/develooper1994/configforge/blob/main/lib/port/src/port.c#L357).
 
 Guarantee: nothrow.
 
@@ -5608,7 +5666,7 @@ CF_API size_t cf_sink_key_limit(const cf_doc_sink* out);
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L423).
+Implementation: [`cf_sink_key_limit` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L455).
 
 What a reader may build a key of: the sink's key_limit when it reaches
 that member and lends workspace, otherwise CF_KEY_MAX - 1.
@@ -5619,7 +5677,7 @@ CF_NODISCARD CF_API cf_bool cf_sink_grow(const cf_doc_sink* out, char** buf, siz
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L432).
+Implementation: [`cf_sink_grow` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L464).
 
 Room for `need` bytes in *buf, which holds `cap` and whose first `keep`
    bytes stay: when it is short, a block of twice the size (or `need`, if
@@ -5675,6 +5733,28 @@ Guarantee: basic. `in` is not changed; `out` may have been given the events befo
 the refusal.
 
 ```c
+CF_NODISCARD CF_API cf_bool cf_codec_decode_insitu(const cf_codec* c, char* buf, size_t n, const char* name, const cf_doc_sink* out, cf_error*          err);
+```
+
+Implementation: [`cf_codec_decode_insitu` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L299).
+
+A JSON or CBOR document read in a buffer the caller gives up (M-16,
+D-181): no copy and no sink storage for its strings. JSON strings are
+unescaped over their own bytes (an escape only shrinks), each ended by a
+NUL written where its closing quote was, and the sink's scalar is handed
+a pointer into `buf`, valid while the caller keeps the buffer as it is;
+reserve_text is never called. CBOR's text strings are pointers into
+`buf` too, length-delimited and not ended by a NUL; a string of chunks
+(indefinite length) is gathered over its own bytes. A member name is
+read as cf_codec_decode reads it. Any other codec, JSON5 included, is
+refused with CF_E_CAPABILITY, "in-situ reading is for JSON and CBOR";
+so is every call in a build without CF_WITH_INSITU, naming the option.
+After the call, read or refused, the bytes of `buf` are no longer the
+document: copy it first to keep it.
+Guarantee: basic. `buf` is changed; `out` may have been given the
+events before the refusal.
+
+```c
 CF_NODISCARD CF_API cf_bool cf_codec_can_read(const cf_codec* c);
 ```
 
@@ -5687,7 +5767,7 @@ Guarantee: strong. A pure check; it changes nothing.
 CF_API const char* cf_format_of_path(const char* path);
 ```
 
-Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L347).
+Implementation: [`cf_format_of_path` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L379).
 
 Names a format this library knows about whether or not it was
 compiled in, so the error can say which option to turn on.
@@ -5697,7 +5777,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_option(const char* format);
 ```
 
-Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L405).
+Implementation: [`cf_format_option` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L437).
 
 Guarantee: nothrow.
 
@@ -5705,7 +5785,7 @@ Guarantee: nothrow.
 CF_API const char* cf_format_at(size_t i);
 ```
 
-Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L362).
+Implementation: [`cf_format_at` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L394).
 
 The name of the i-th format of the table, in table order, or NULL past
 the end: every format this library knows about, whether or not this
@@ -5717,7 +5797,7 @@ Guarantee: nothrow.
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
 ```
 
-Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L371).
+Implementation: [`cf_format_holds` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L403).
 
 CF_TRUE and *holds the bits of the format called `format`, whether
 or not this build has its codec; CF_FALSE, *holds untouched, for a
@@ -5729,7 +5809,7 @@ Guarantee: strong. `holds` is written only on success.
 CF_NODISCARD CF_API cf_bool cf_format_limits(const char* format, size_t* max_path, size_t* max_depth);
 ```
 
-Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L389).
+Implementation: [`cf_format_limits` (lib/serialize/src/codec.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/codec.c#L421).
 
 CF_TRUE and the limits of the reader of the format called `format`:
 max_path the longest joined path of names (dots counted) to a table,
@@ -6939,7 +7019,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L119), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L123), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L150).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L125), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L129), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L156).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -6954,7 +7034,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L131).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L137).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

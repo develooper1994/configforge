@@ -206,7 +206,7 @@ cf_dom* cf_dom_read(const cf_codec* c, const cf_blob* in, const cf_allocator* al
         return NULL;
     }
     d->ar = ar;
-    memset(&sink, 0, sizeof sink);
+    (void)memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = dom_table;
     sink.begin_array  = dom_array;
@@ -299,13 +299,11 @@ cf_loc cf_dom_at(const cf_dom_node* n) {
 
 /* One node's opening event, or its value. */
 static cf_bool dom_put(cf_doc_sink* s, const cf_dom_node* n) {
-    switch (n->kind) {
-    case CF_DOM_TABLE:
+    if (n->kind == CF_DOM_TABLE) {
         return s->begin_table(s->ctx, n->name, n->nlen);
-    case CF_DOM_ARRAY:
+    }
+    if (n->kind == CF_DOM_ARRAY) {
         return s->begin_array(s->ctx, n->name, n->nlen);
-    case CF_DOM_SCALAR:
-        break;
     }
     return s->scalar(s->ctx, n->name, n->nlen, &n->value, n->textual, &n->at);
 }
@@ -365,7 +363,7 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
         return cf_error_set(err, CF_E_MEMORY, NULL, c->name,
                             "no room for the '%s' encoder", c->name);
     }
-    memset(&sink, 0, sizeof sink);
+    (void)memset(&sink, 0, sizeof sink);
     if (!c->encoder(out, state.b, &sink)) {
         return cf_error_set(err, CF_E_MEMORY, NULL, c->name, "the '%s' encoder refused",
                             c->name);

@@ -79,7 +79,7 @@ static void test_hex(void) {
     check(strtoul(buf, &end, 16) == (unsigned long)UINT_MAX && end == buf + n,
           "hex maximum round trips");
     buf[2] = '!';
-    n = cf_fmt(buf, 2, "%x", UINT_MAX);
+    n      = cf_fmt(buf, 2, "%x", UINT_MAX);
     check(n > 1, "hex truncate reports full length");
     check(buf[0] != '\0' && buf[1] == '\0' && buf[2] == '!',
           "hex truncate terminates and preserves the next byte");
