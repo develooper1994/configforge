@@ -54,11 +54,9 @@ typedef struct ini_scan {
 
 /* INI treats only LF as a line break: retain CR for the existing trim. */
 static const char* ini_lf_end(const char* p, const char* end) {
-    const char* q = p;
-    while ((q < end) && (*q != '\n')) {
-        ++q;
-    }
-    return q;
+    const char* q = (p < end) ? (const char*)memchr(p, '\n', (size_t)(end - p)) : NULL;
+
+    return (q != NULL) ? q : end;
 }
 
 /* A section header becomes a key prefix, so its segments must be legal

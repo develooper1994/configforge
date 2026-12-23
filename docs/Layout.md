@@ -20,7 +20,7 @@ hand.
 | --- | --- | --- | ---: | --- | --- |
 | utf8 | `blob.c` | `cf_text_is_utf8` | 3 | `cf_text_utf8_valid` | shared (public name over the one validator) |
 | utf8 | `json.c` | `js_put_cp` | 6 | `cf_text_utf8_encode` | shared |
-| utf8 | `toml.c` | `toml_string` | 162 | `cf_text_utf8_decode` | shared (inline) |
+| utf8 | `toml.c` | `toml_string` | 185 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yaml_emit.c` | `yaml_quote` | 28 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yamlparse.c` | `yp_put_cp` | 12 | `cf_text_utf8_encode` | shared |
 | escape | `json.c` | `js_escape` | 45 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
@@ -31,7 +31,7 @@ hand.
 | number | `toml.c` | `toml_fixed` | 13 | - | keep (fixed-width date and time digits) |
 | number | `toml.c` | `toml_number` | 137 | `cf_text_to_i64` | keep (TOML's number grammar; converts with cf_text_to_f64) |
 | number | `yaml.c` | `yaml_fy_version_ok` | 28 | - | keep (a library version, not a configuration number; inline) |
-| space | `json.c` | `js_space` | 9 | `cf_text_skip` | shared |
+| space | `json.c` | `js_space` | 15 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_blank` | 3 | `cf_text_blanks` | shared |
 | space | `toml.c` | `toml_comment` | 6 | `cf_text_comment` | shared |
 | space | `toml.c` | `toml_space_lines` | 6 | `cf_text_skip` | shared |
@@ -49,9 +49,9 @@ hand.
 
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
-| utf8 | 5 | 211 | 0 |
+| utf8 | 5 | 234 | 0 |
 | escape | 2 | 66 | 0 |
 | number | 6 | 297 | 0 |
-| space | 12 | 113 | 0 |
+| space | 12 | 119 | 0 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->

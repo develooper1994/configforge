@@ -54,7 +54,8 @@ typedef struct cbor_scan {
     cf_cbor_ignore_chunked_text ignore_chunked_text;
     size_t                      text_cap;
 #endif
-    char where[CF_PATH_MAX + 32];
+    char   where[CF_PATH_MAX + 32];
+    size_t placed; /* how much of `where` every place has, 0 before the first */
 } cbor_scan;
 
 /* One data item's head: its major type, the argument it carries, and
@@ -175,18 +176,20 @@ static cf_bool cbor_head_read(cbor_scan* s, cbor_head* h) {
 
 /* The place a scalar is explained by. */
 static void cbor_place(cbor_scan* s, size_t off, cf_loc* at) {
-    static const char tail[] = ", byte ";
-    size_t            room   = sizeof s->where - 1u - (sizeof tail - 1u) - 20u;
-    size_t            n      = strlen(s->name);
-    size_t            k;
+    if (s->placed == 0) {
+        /* What every place begins with, written once. */
+        static const char tail[] = ", byte ";
+        size_t            room   = sizeof s->where - 1u - (sizeof tail - 1u) - 20u;
+        size_t            n      = strlen(s->name);
 
-    if (n > room) {
-        n = room;
+        if (n > room) {
+            n = room;
+        }
+        memcpy(s->where, s->name, n);
+        memcpy(s->where + n, tail, sizeof tail - 1u);
+        s->placed = n + sizeof tail - 1u;
     }
-    memcpy(s->where, s->name, n);
-    memcpy(s->where + n, tail, sizeof tail - 1u);
-    k = n + sizeof tail - 1u;
-    cf_u64_to_text((cf_u64)off, s->where + k, sizeof s->where - k);
+    cf_u64_to_text((cf_u64)off, s->where + s->placed, sizeof s->where - s->placed);
     at->file = s->where;
     at->line = 0;
     at->col  = 0;
@@ -702,6 +705,7 @@ static cf_bool cbor_decode_with(const cf_blob* in, const cf_doc_sink* out,
     s.p         = s.base;
     s.end       = s.base + ((in->p != NULL) ? in->n : 0);
     s.name      = (in->name != NULL) ? in->name : "<cbor>";
+    s.placed    = 0;
     s.out       = out;
     s.err       = err;
     s.depth     = 0;

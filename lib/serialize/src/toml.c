@@ -323,9 +323,15 @@ static cf_bool toml_comment(toml_scan* s) {
 }
 
 static cf_bool toml_space_lines(toml_scan* s) {
-    const char* bad    = NULL;
-    int         result = cf_text_skip(&toml_syntax, &s->tr, &s->p, s->end, &bad);
+    const char* bad = NULL;
+    int         result;
 
+    /* Most often there is nothing to skip: a blank, a break and a comment
+       are all below '$'. */
+    if (s->p < s->end && (unsigned char)*s->p >= (unsigned char)'$') {
+        return CF_TRUE;
+    }
+    result = cf_text_skip(&toml_syntax, &s->tr, &s->p, s->end, &bad);
     return toml_comment_result(s, result, bad);
 }
 

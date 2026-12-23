@@ -2018,17 +2018,17 @@
 - cf_ref_get 62-80
 - cf_cmp_bytes 86-101
 - cf_cmp_ascii_ci 103-118
-- cf_u64_to_text 124-146
-- cf_i64_to_text 148-171
-- struct cf_fmt_out 180-184
-- cf_put 186-191
-- cf_puts_n 193-198
-- cf_put_hex 200-214
-- cf_vformat 216-303
-- cf_vfmt 305-312
-- cf_fmt 314-327
-- cf_fmt_append 329-351
-- cf_port_description 357-367
+- cf_u64_to_text 124-162
+- cf_i64_to_text 164-187
+- struct cf_fmt_out 196-200
+- cf_put 202-207
+- cf_puts_n 209-214
+- cf_put_hex 216-230
+- cf_vformat 232-319
+- cf_vfmt 321-328
+- cf_fmt 330-343
+- cf_fmt_append 345-367
+- cf_port_description 373-383
 `lib/serialize/include/configforge/cf_dom.h`
 - #define CONFIGFORGE_CF_DOM_H 25
 - typedef cf_dom 33
@@ -2102,34 +2102,34 @@
 `lib/serialize/src/cbor-projection-pilot.h`
 - typedef cf_cbor_ignore_chunked_text 6
 `lib/serialize/src/cbor.c`
-- struct cbor_scan 43-58
-- struct cbor_head 63-70
-- cbor_left 76-78
-- cbor_at 80-82
-- cbor_fail 85-90
-- cbor_kind 93-113
-- cbor_head_read 117-174
-- cbor_place 177-193
-- cbor_refused 196-204
-- cbor_emit 206-215
-- cbor_definite 219-235
-- cbor_chunks 241-272
-- cbor_string 277-329
-- cbor_text_value 331-360
-- cbor_float 366-398
-- cbor_enter 406-415
-- cbor_close 417-426
-- cbor_key 430-450
-- cbor_map 452-508
-- cbor_array 510-548
-- cbor_value 551-609
-- cbor_item 615-687
-- cbor_decode_with 690-753
-- cbor_decode_in 756-763
-- cbor_decode 765-767
-- cfi_cbor_projection_pilot 770-774
-- cfi_cbor_decode_insitu 778-784
-- cfi_cbor_decode_writeback 789-792
+- struct cbor_scan 43-59
+- struct cbor_head 64-71
+- cbor_left 77-79
+- cbor_at 81-83
+- cbor_fail 86-91
+- cbor_kind 94-114
+- cbor_head_read 118-175
+- cbor_place 178-196
+- cbor_refused 199-207
+- cbor_emit 209-218
+- cbor_definite 222-238
+- cbor_chunks 244-275
+- cbor_string 280-332
+- cbor_text_value 334-363
+- cbor_float 369-401
+- cbor_enter 409-418
+- cbor_close 420-429
+- cbor_key 433-453
+- cbor_map 455-511
+- cbor_array 513-551
+- cbor_value 554-612
+- cbor_item 618-690
+- cbor_decode_with 693-757
+- cbor_decode_in 760-767
+- cbor_decode 769-771
+- cfi_cbor_projection_pilot 774-778
+- cfi_cbor_decode_insitu 782-788
+- cfi_cbor_decode_writeback 793-796
 `lib/serialize/src/cbor_emit.c`
 - cbor_put 33-42
 - cbor_put_head 46-60
@@ -2257,21 +2257,21 @@
 - dom_put 447-455
 `lib/serialize/src/ini.c`
 - struct ini_scan 48-53
-- ini_lf_end 56-62
-- ini_emit_path 67-104
-- cfi_ini_bracket 108-134
-- struct ini_run 137-143
-- ini_run_close 145-151
-- ini_earlier_run 157-184
-- struct ini_name 194-199
-- struct ini_names 201-210
-- ini_names_init 212-224
-- ini_names_slot 229-240
-- ini_names_line 243-251
-- ini_names_grow 255-277
-- ini_names_add 279-297
-- ini_names_seen 303-311
-- ini_decode 313-549
+- ini_lf_end 56-60
+- ini_emit_path 65-102
+- cfi_ini_bracket 106-132
+- struct ini_run 135-141
+- ini_run_close 143-149
+- ini_earlier_run 155-182
+- struct ini_name 192-197
+- struct ini_names 199-208
+- ini_names_init 210-222
+- ini_names_slot 227-238
+- ini_names_line 241-249
+- ini_names_grow 253-275
+- ini_names_add 277-295
+- ini_names_seen 301-309
+- ini_decode 311-547
 `lib/serialize/src/ini_emit.c`
 - ini_blank 33-35
 - ini_name_bytes 39-52
@@ -2335,29 +2335,29 @@
 - struct js_enc 17-26
 - typedef js_enc_fits 29
 `lib/serialize/src/msgpack.c`
-- struct mp_scan 39-49
-- mp_left 51-53
-- mp_at 55-57
-- mp_fail 60-65
-- mp_kind 69-101
-- mp_arg 105-119
-- mp_fits 123-133
-- mp_place 135-151
-- mp_refused 154-162
-- mp_emit 164-173
-- mp_str_bytes 177-189
-- mp_str_len 193-211
-- mp_float 215-245
-- mp_enter 251-260
-- mp_close 262-271
-- mp_key 275-296
-- mp_map 298-335
-- mp_array 337-357
-- mp_ext 361-380
-- mp_item 382-497
-- mp_decode_with 499-543
-- mp_decode 545-547
-- cfi_msgpack_decode_writeback 550-553
+- struct mp_scan 39-50
+- mp_left 52-54
+- mp_at 56-58
+- mp_fail 61-66
+- mp_kind 70-102
+- mp_arg 106-120
+- mp_fits 124-134
+- mp_place 136-154
+- mp_refused 157-165
+- mp_emit 167-176
+- mp_str_bytes 180-192
+- mp_str_len 196-214
+- mp_float 218-248
+- mp_enter 254-263
+- mp_close 265-274
+- mp_key 278-299
+- mp_map 301-338
+- mp_array 340-360
+- mp_ext 364-383
+- mp_item 385-500
+- mp_decode_with 502-547
+- mp_decode 549-551
+- cfi_msgpack_decode_writeback 554-557
 `lib/serialize/src/msgpack_emit.c`
 - mp_put 26-35
 - mp_put_str_head 38-51
@@ -2457,57 +2457,57 @@
 - toml_blank 303-305
 - toml_comment_result 307-316
 - toml_comment 318-323
-- toml_space_lines 325-330
-- toml_end_of_line 333-342
-- toml_put 346-356
-- toml_newline 360-368
-- toml_string 375-559
-- toml_bare 565-567
-- toml_key_segment 572-604
-- toml_key_measure 610-624
-- toml_key_grow 629-646
-- toml_key 649-692
-- toml_fail_named 704-727
-- toml_no_room 729-734
-- toml_hash 737-743
-- toml_find 747-761
-- toml_room 766-815
-- toml_add 820-849
-- toml_track_init 854-881
-- toml_define_key 886-930
-- toml_define_header 938-1032
-- toml_number_put 1039-1051
-- toml_digits 1058-1079
-- toml_fixed 1090-1102
-- toml_time 1106-1134
-- toml_datetime 1142-1191
-- toml_number_part 1195-1204
-- toml_radix_int 1208-1267
-- toml_number 1269-1405
-- toml_keyval 1411-1450
-- toml_array 1455-1508
-- toml_inline_table 1513-1569
-- toml_value 1571-1650
-- cfi_toml_has_tables 1675-1691
-- toml_plan_room 1694-1728
-- toml_plan_append 1732-1745
-- toml_plan_add 1753-1794
-- toml_plan_init 1797-1816
-- toml_plan_order 1820-1865
-- toml_track_reset 1868-1875
-- toml_close_to 1887-1921
-- toml_push 1923-1963
-- toml_header 1965-2057
-- toml_lines 2060-2079
-- toml_read 2083-2126
-- toml_dry_open 2129-2134
-- toml_dry_scalar 2136-2145
-- toml_dry_end 2147-2150
-- toml_plan 2158-2189
-- toml_decode_scan 2191-2238
-- cfi_toml_decode_ordered 2240-2246
-- cfi_toml_decode_include 2251-2263
-- toml_decode 2265-2267
+- toml_space_lines 325-336
+- toml_end_of_line 339-348
+- toml_put 352-362
+- toml_newline 366-374
+- toml_string 381-565
+- toml_bare 571-573
+- toml_key_segment 578-610
+- toml_key_measure 616-630
+- toml_key_grow 635-652
+- toml_key 655-698
+- toml_fail_named 710-733
+- toml_no_room 735-740
+- toml_hash 743-749
+- toml_find 753-767
+- toml_room 772-821
+- toml_add 826-855
+- toml_track_init 860-887
+- toml_define_key 892-936
+- toml_define_header 944-1038
+- toml_number_put 1045-1057
+- toml_digits 1064-1085
+- toml_fixed 1096-1108
+- toml_time 1112-1140
+- toml_datetime 1148-1197
+- toml_number_part 1201-1210
+- toml_radix_int 1214-1273
+- toml_number 1275-1411
+- toml_keyval 1417-1456
+- toml_array 1461-1514
+- toml_inline_table 1519-1575
+- toml_value 1577-1656
+- cfi_toml_has_tables 1681-1697
+- toml_plan_room 1700-1734
+- toml_plan_append 1738-1751
+- toml_plan_add 1759-1800
+- toml_plan_init 1803-1822
+- toml_plan_order 1826-1871
+- toml_track_reset 1874-1881
+- toml_close_to 1893-1927
+- toml_push 1929-1969
+- toml_header 1971-2063
+- toml_lines 2066-2085
+- toml_read 2089-2132
+- toml_dry_open 2135-2140
+- toml_dry_scalar 2142-2151
+- toml_dry_end 2153-2156
+- toml_plan 2164-2195
+- toml_decode_scan 2197-2244
+- cfi_toml_decode_ordered 2246-2252
+- cfi_toml_decode_include 2257-2269
+- toml_decode 2271-2273
 `lib/serialize/src/toml_emit.c`
 - toml_quote 48-63
 - toml_name_ok 67-69
