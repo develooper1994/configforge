@@ -199,7 +199,8 @@ cv_case(
 cv_lacks("${cv_out}" "[s]")
 cv_has("${cv_out}" "k = v")
 
-# A name TOML would write unquoted; JSON writes any name as a string.
+# A name INI would write unquoted; TOML quotes it, JSON writes any name as a
+# string.
 file(WRITE ${WORK}/names.json "{\"Name\": 1, \"a b\": 2}")
 cv_case(
   names
@@ -208,8 +209,17 @@ cv_case(
   convert
   names.json
   --to
-  toml)
+  ini)
 cv_has("${cv_out}" "Name = 1")
+cv_case(
+  names_toml
+  0
+  "^$"
+  convert
+  names.json
+  --to
+  toml)
+cv_has("${cv_out}" "\"a b\" = 2")
 cv_case(
   names_json
   0
@@ -251,17 +261,17 @@ cv_case(
   --to
   yaml)
 cv_has("${cv_out}" "a: null")
-# ...an empty name, which TOML would otherwise call a name it would write
+# ...an empty name, which YAML would otherwise call a name it would write
 # unquoted...
 file(WRITE ${WORK}/en.json "{\"\": 1, \"k\": 2}")
 cv_case(
   empty_name
   0
-  "an empty name, which toml cannot hold"
+  "an empty name, which yaml cannot hold"
   convert
   en.json
   --to
-  toml)
+  yaml)
 cv_lacks("${cv_err}" "a name it would write unquoted")
 # D-243: --compact is the shortest text the target's grammar allows, and a
 # target without one is refused before the input is read.

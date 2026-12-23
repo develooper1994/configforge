@@ -125,9 +125,11 @@ static int yp_comment_here(const yp* y) {
 /* Past the bytes that mean nothing to a plain scalar wherever they stand in
    it: ASCII letters and digits and - . / _, which most of one is. */
 static int yp_wordly(int ch) {
-    const unsigned c = (unsigned char)ch;
+    const unsigned c     = (unsigned char)ch;
+    const unsigned lower = c | 0x20u;
 
-    return ((((c | 0x20u) - 'a') < 26u) || ((c - '-') < 13u) || (c == '_')) ? 1 : 0;
+    return ((lower >= 'a' && lower <= 'z') || (c >= '-' && c <= '9') || c == '_') ? 1
+                                                                                  : 0;
 }
 
 static const char* yp_word(const char* p, const char* end) {

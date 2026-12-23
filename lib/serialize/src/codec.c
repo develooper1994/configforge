@@ -439,8 +439,8 @@ static const cf_format_info cf_formats[] = {
     {"json", ".json;.jsn", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {"json5", ".json5;.jsonc", "CF_WITH_JSON", CF_HOLDS_ALL, NO_LIMIT, DEPTH_MAX},
     {"toml", ".toml", "CF_WITH_TOML",
-     HOLDS_SCALARS | HOLDS_ARRAYS | CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL |
-         CF_REFUSES_NULL,
+     HOLDS_SCALARS | HOLDS_ARRAYS | CF_HOLDS_ANY_NAME | CF_HOLDS_EMPTY_NAME |
+         CF_HOLDS_LINE_BREAK | CF_HOLDS_NUL | CF_REFUSES_NULL,
      (size_t)CF_KEY_MAX - 2u, (size_t)CF_MAX_DEPTH},
     /* XML: the leaf is an element too, so one table fewer than the others */
     {"xml", ".xml", "CF_WITH_XML", 0u, NO_LIMIT, DEPTH_MAX - 1},

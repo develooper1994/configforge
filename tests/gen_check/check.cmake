@@ -284,6 +284,10 @@ expect_ref(origin_sixteen_selected "${gen_out}" server.port
 gen_run(origin_seventeen 2 --schema "${SCHEMA}" ${many} "${WORK}/many17.toml")
 expect(origin_seventeen_why "${gen_err}" "^gen: more than 16 sources")
 
+# A refused value is named with its place, as a file's own refusal is.
+gen_run(placed 1 --schema "${SCHEMA}" --unknown warn bad.toml)
+expect(placed_why "${gen_out}" "bad.toml:3:13: log.level: ")
+
 # A file that cannot be read is unusable input, not a finding.
 gen_run(no_file 2 --schema "${SCHEMA}" good.toml "${WORK}/none.toml")
 expect(no_file_why "${gen_err}" "^gen: cannot open ")

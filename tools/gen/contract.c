@@ -212,7 +212,7 @@ int gen_check(int argc, char** argv) {
             fprintf(stderr, "gen: %s\n", err.message);
             return 2;
         }
-        printf("%s\n", err.message);
+        gen_error_print(&err);
         return 1;
     }
     if (report != NULL) {
