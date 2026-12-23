@@ -273,6 +273,22 @@ cv_case(
   --to
   yaml)
 cv_lacks("${cv_err}" "a name it would write unquoted")
+# ...and a path through empty names counts their dots: the one too long is
+# left out by its length, and the table beside it, at the limit, stays.
+string(REPEAT "n" 254 en_long)
+string(REPEAT "m" 252 en_fits)
+file(
+  WRITE ${WORK}/ep.json
+  "{\"\": {\"\": {\"${en_long}\": {\"v\": 1}}}, \"${en_fits}\": {\"v\": 2}}")
+cv_case(
+  empty_name_path
+  0
+  "a table path too long"
+  convert
+  ep.json
+  --to
+  toml)
+cv_has("${cv_out}" "[${en_fits}]")
 # D-243: --compact is the shortest text the target's grammar allows, and a
 # target without one is refused before the input is read.
 file(WRITE ${WORK}/c.json "{\"a\": 1, \"t\": {\"b\": [1, 2]}}")

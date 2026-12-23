@@ -371,14 +371,17 @@ static void test_f64_halfway(void) {
 /* With `end`, the value is that of the text up to it and nothing after. */
 static void test_f64_prefix(void) {
     char   text[1200];
-    double v   = 0.0;
+    double v = 0.0;
+    double want;
     size_t end = 0;
     size_t n;
 
     strcpy(text, "12345678901234567890..5");
     check(cf_text_to_f64(text, strlen(text), &v, &end) && end == 21,
           "a number ends before a second point");
-    check(v == 12345678901234567890.0, "and what follows is no digit of it");
+    /* As a double: the x87 compares a constant in its own precision. */
+    want = 12345678901234567890.0;
+    check(memcmp(&v, &want, sizeof v) == 0, "and what follows is no digit of it");
 
     /* 2^53 + 1, halfway between two doubles: one more digit rounds it up. */
     strcpy(text, "9007199254740993.");
