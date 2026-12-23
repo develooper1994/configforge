@@ -533,7 +533,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-9, M-14, M-15, M-16, K-7b
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (a57d449e; the table is `codec formats`' own, D-139)
 * **decided**:
   * The table is generated, like `docs/Limits.md` and the feature matrix (`scripts/generate/matrix.cmake`, `limits.cmake`): `scripts/generate/readmodes.cmake` writes the part of `docs/Formats.md` between `<!-- readmodes:begin -->` and `<!-- readmodes:end -->`, from the table of formats in `lib/serialize/src/codec.c` through `cf_format_reads` (K-7b: the bits `CF_READS_EVENTS`, `CF_READS_STREAM`, `CF_READS_DOM`, `CF_READS_LAZY` and `CF_READS_IN_SITU`; no second array) printed by `configforge codec modes` (a one-line addition to `tools/codec`: `grep -n "\"list\"" tools/codec/*.c` for where the sub-commands are), so the document cannot drift from the code; a `gate.readmodes` test fails when the generated part is stale (as `gate.apiref` does).
   * Benchmark cells: in `bench/bench.c` (cells at `bench/bench.c:1448-1455` show the pattern) four new `mode` values for `json` and `cbor` at 4 MiB: `dom`, `stream`, `lazy3` (three keys), `insitu`, counted under callgrind like the others (`scripts/bench/run.py:157-174`); they are not in the quick scope's gated set until their first baseline is written from CI's artifact (never a laptop, `scripts/bench/gate.py`'s docstring).
