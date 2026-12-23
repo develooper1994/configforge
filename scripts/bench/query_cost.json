@@ -1,0 +1,431 @@
+{
+ "schema": 1,
+ "machine": {
+  "uname": "Linux 6.18.44-fc-v5705",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpus": 4,
+  "libc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.13) 2.39",
+  "image_os": "unknown",
+  "image_version": "unknown",
+  "governor": "unknown"
+ },
+ "commit": "3808304c0170931b4045ea055bcd2cd784e3e734",
+ "sqlite3": "3.45.1",
+ "runs": 5,
+ "cells": [
+  {
+   "services": 1000,
+   "format": "yaml",
+   "rows": 30,
+   "document_bytes": 39010,
+   "inventory_bytes": 61440,
+   "native": {
+    "seconds": 0.0087,
+    "peak_kib": 9516,
+    "staged_bytes": 54640,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.002,
+      "peak_kib": 9488
+     },
+     "staging": {
+      "seconds": 0.001,
+      "peak_kib": 9516
+     },
+     "operators": {
+      "seconds": 0.001,
+      "peak_kib": 9392
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0166,
+    "peak_kib": 4500,
+    "staged_bytes": 71782,
+    "phases": {
+     "convert": {
+      "seconds": 0.0051,
+      "peak_kib": 2636
+     },
+     "import": {
+      "seconds": 0.007,
+      "peak_kib": 4468
+     },
+     "query": {
+      "seconds": 0.0042,
+      "peak_kib": 4500
+     }
+    }
+   }
+  },
+  {
+   "services": 1000,
+   "format": "toml",
+   "rows": 30,
+   "document_bytes": 48000,
+   "inventory_bytes": 61440,
+   "native": {
+    "seconds": 0.009,
+    "peak_kib": 9736,
+    "staged_bytes": 54640,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.001,
+      "peak_kib": 9736
+     },
+     "staging": {
+      "seconds": 0.001,
+      "peak_kib": 9736
+     },
+     "operators": {
+      "seconds": 0.001,
+      "peak_kib": 9612
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0157,
+    "peak_kib": 4616,
+    "staged_bytes": 69782,
+    "phases": {
+     "convert": {
+      "seconds": 0.0055,
+      "peak_kib": 2956
+     },
+     "import": {
+      "seconds": 0.0063,
+      "peak_kib": 4592
+     },
+     "query": {
+      "seconds": 0.0041,
+      "peak_kib": 4572
+     }
+    }
+   }
+  },
+  {
+   "services": 1000,
+   "format": "cbor",
+   "rows": 30,
+   "document_bytes": 30013,
+   "inventory_bytes": 61440,
+   "native": {
+    "seconds": 0.0088,
+    "peak_kib": 9380,
+    "staged_bytes": 54640,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.0,
+      "peak_kib": 9360
+     },
+     "staging": {
+      "seconds": 0.001,
+      "peak_kib": 9380
+     },
+     "operators": {
+      "seconds": 0.001,
+      "peak_kib": 9352
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0172,
+    "peak_kib": 4592,
+    "staged_bytes": 69782,
+    "phases": {
+     "convert": {
+      "seconds": 0.0054,
+      "peak_kib": 2508
+     },
+     "import": {
+      "seconds": 0.0076,
+      "peak_kib": 4580
+     },
+     "query": {
+      "seconds": 0.0042,
+      "peak_kib": 4504
+     }
+    }
+   }
+  },
+  {
+   "services": 10000,
+   "format": "yaml",
+   "rows": 300,
+   "document_bytes": 390010,
+   "inventory_bytes": 503808,
+   "native": {
+    "seconds": 0.0294,
+    "peak_kib": 12828,
+    "staged_bytes": 546400,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.009,
+      "peak_kib": 12828
+     },
+     "staging": {
+      "seconds": 0.008,
+      "peak_kib": 12216
+     },
+     "operators": {
+      "seconds": 0.006,
+      "peak_kib": 10404
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0427,
+    "peak_kib": 7948,
+    "staged_bytes": 639870,
+    "phases": {
+     "convert": {
+      "seconds": 0.0187,
+      "peak_kib": 7948
+     },
+     "import": {
+      "seconds": 0.0154,
+      "peak_kib": 4976
+     },
+     "query": {
+      "seconds": 0.0075,
+      "peak_kib": 5048
+     }
+    }
+   }
+  },
+  {
+   "services": 10000,
+   "format": "toml",
+   "rows": 300,
+   "document_bytes": 480000,
+   "inventory_bytes": 503808,
+   "native": {
+    "seconds": 0.0328,
+    "peak_kib": 15940,
+    "staged_bytes": 546400,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.012,
+      "peak_kib": 15940
+     },
+     "staging": {
+      "seconds": 0.008,
+      "peak_kib": 13168
+     },
+     "operators": {
+      "seconds": 0.006,
+      "peak_kib": 11360
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0447,
+    "peak_kib": 11084,
+    "staged_bytes": 619870,
+    "phases": {
+     "convert": {
+      "seconds": 0.0221,
+      "peak_kib": 11084
+     },
+     "import": {
+      "seconds": 0.0151,
+      "peak_kib": 5056
+     },
+     "query": {
+      "seconds": 0.0074,
+      "peak_kib": 4920
+     }
+    }
+   }
+  },
+  {
+   "services": 10000,
+   "format": "cbor",
+   "rows": 300,
+   "document_bytes": 300013,
+   "inventory_bytes": 503808,
+   "native": {
+    "seconds": 0.0243,
+    "peak_kib": 12116,
+    "staged_bytes": 546400,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.005,
+      "peak_kib": 12104
+     },
+     "staging": {
+      "seconds": 0.007,
+      "peak_kib": 12116
+     },
+     "operators": {
+      "seconds": 0.005,
+      "peak_kib": 10304
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0339,
+    "peak_kib": 7092,
+    "staged_bytes": 619870,
+    "phases": {
+     "convert": {
+      "seconds": 0.0131,
+      "peak_kib": 7092
+     },
+     "import": {
+      "seconds": 0.0144,
+      "peak_kib": 5056
+     },
+     "query": {
+      "seconds": 0.0071,
+      "peak_kib": 4972
+     }
+    }
+   }
+  },
+  {
+   "services": 33000,
+   "format": "yaml",
+   "rows": 990,
+   "document_bytes": 1287010,
+   "inventory_bytes": 1646592,
+   "native": {
+    "seconds": 0.0831,
+    "peak_kib": 21472,
+    "staged_bytes": 1803120,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.028,
+      "peak_kib": 21472
+     },
+     "staging": {
+      "seconds": 0.026,
+      "peak_kib": 19292
+     },
+     "operators": {
+      "seconds": 0.02,
+      "peak_kib": 13164
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.1035,
+    "peak_kib": 21900,
+    "staged_bytes": 2110310,
+    "phases": {
+     "convert": {
+      "seconds": 0.0525,
+      "peak_kib": 21900
+     },
+     "import": {
+      "seconds": 0.0334,
+      "peak_kib": 7328
+     },
+     "query": {
+      "seconds": 0.0163,
+      "peak_kib": 7004
+     }
+    }
+   }
+  },
+  {
+   "services": 33000,
+   "format": "toml",
+   "rows": 990,
+   "document_bytes": 1584000,
+   "inventory_bytes": 1646592,
+   "native": {
+    "seconds": 0.098,
+    "peak_kib": 34360,
+    "staged_bytes": 1803120,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.044,
+      "peak_kib": 34360
+     },
+     "staging": {
+      "seconds": 0.025,
+      "peak_kib": 19724
+     },
+     "operators": {
+      "seconds": 0.019,
+      "peak_kib": 13604
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.1224,
+    "peak_kib": 34380,
+    "staged_bytes": 2044310,
+    "phases": {
+     "convert": {
+      "seconds": 0.0738,
+      "peak_kib": 34380
+     },
+     "import": {
+      "seconds": 0.0328,
+      "peak_kib": 7296
+     },
+     "query": {
+      "seconds": 0.0163,
+      "peak_kib": 7060
+     }
+    }
+   }
+  },
+  {
+   "services": 33000,
+   "format": "cbor",
+   "rows": 990,
+   "document_bytes": 990013,
+   "inventory_bytes": 1646592,
+   "native": {
+    "seconds": 0.0679,
+    "peak_kib": 19192,
+    "staged_bytes": 1803120,
+    "peaks_apart": true,
+    "phases": {
+     "decode": {
+      "seconds": 0.014,
+      "peak_kib": 19076
+     },
+     "staging": {
+      "seconds": 0.025,
+      "peak_kib": 19192
+     },
+     "operators": {
+      "seconds": 0.02,
+      "peak_kib": 13068
+     }
+    }
+   },
+   "baseline": {
+    "seconds": 0.0854,
+    "peak_kib": 19148,
+    "staged_bytes": 2044310,
+    "phases": {
+     "convert": {
+      "seconds": 0.0367,
+      "peak_kib": 19148
+     },
+     "import": {
+      "seconds": 0.0321,
+      "peak_kib": 7284
+     },
+     "query": {
+      "seconds": 0.0169,
+      "peak_kib": 6992
+     }
+    }
+   }
+  }
+ ]
+}

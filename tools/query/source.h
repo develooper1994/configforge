@@ -38,6 +38,7 @@ typedef struct q_entries {
 /* What the run has staged, against its budget. */
 typedef struct q_budget {
     size_t          staged;
+    size_t          rows; /* put in the coordinator, of every source */
     const q_limits* lim;
     int             late; /* the deadline passed while a source was staged */
 } q_budget;

@@ -184,6 +184,7 @@ These are prospective work slices, with no release assigned.
    baseline using the same accepted results. Record peak memory by phase,
    elapsed time and bytes transferred. Retain a simpler bounded staging
    reference until any virtual-table optimization proves equivalent.
+   Measured: [query-cost.md](query-cost.md).
 
 The prototype is useful if it can answer a real cross-source question
 without format-specific SQL or intermediate files. Do not count a passing

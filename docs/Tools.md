@@ -981,7 +981,7 @@ it. PostgreSQL needs `CF_WITH_PQ` as well ([below](#postgresql)).
 configforge query <sql-or-file> [--source <entry>[,<entry>...]]...
                   [--format table|json|csv] [--emit-sql standard]
                   [--max-rows <n>] [--max-input-bytes <n>] [--timeout-ms <n>]
-                  [--pushdown on|off] [--explain]
+                  [--pushdown on|off] [--explain] [--stats]
 ```
 
 The first argument is a file of SQL when a file of that name exists, and
@@ -1213,6 +1213,12 @@ is an array of objects with each value in its JSON type, `csv` is RFC 4180
 (records end in CRLF). A BLOB is written losslessly as `{"$blob":"<hex>"}`
 in JSON and as `x'<hex>'` in table and CSV output. Exit 0 with rows or
 without; 2 for any error, which prints nothing on standard output.
+
+`--stats` prints three lines on standard error after the result: the time
+and the peak memory of reading the sources, of putting their rows in the
+coordinator, and of the statement itself. On Linux each peak is that
+phase's own; elsewhere it is the process's so far, and says so.
+[The cost](research/query-cost.md) compares them with importing first.
 
 ```text
 $ configforge query 'SELECT s.name, s.port AS configured_port, r.port AS registered_port

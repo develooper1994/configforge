@@ -176,6 +176,21 @@ if(YAML)
   q_refused(big "past 64 bits at 'services\\[0\\]\\.port'" "SELECT * FROM big"
             --source "${DATA}/big.yaml")
 
+  # --stats: a line a phase on standard error, and the same result.
+  set(stats "SELECT name FROM services ORDER BY name")
+  q_run(plain 0 "${stats}" --source "${DATA}/services.yaml#services,${INV}")
+  set(rows "${q_out}")
+  q_run(stats 0 "${stats}" --source "${DATA}/services.yaml#services,${INV}"
+        --stats)
+  if(NOT "${q_out}" STREQUAL "${rows}")
+    message(FATAL_ERROR "stats: --stats changed the result:\n${q_out}")
+  endif()
+  set(phase "[0-9]+ ms, peak [0-9]+ KiB( so far)?")
+  string(CONCAT phases "^query: stats: decode: ${phase}\n"
+         "query: stats: staging: ${phase}, 7 rows, [1-9][0-9]* bytes\n"
+         "query: stats: operators: ${phase}, 4 rows\n$")
+  expect(stats "${q_err}" "${phases}")
+
   # The limits: a source past its rows, a result past its rows.
   set(MANY "${WORK}/many.yaml")
   execute_process(COMMAND "${MAKE_DB}" --members 100001 "${MANY}"

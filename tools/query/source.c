@@ -493,6 +493,7 @@ int q_fill(sqlite3* db, q_staged* s, const q_scan* want, q_budget* b, char* err,
                 (void)cf_fmt(err, cap, "%s: %s", e->locator, sqlite3_errmsg(db));
                 rc = 2;
             }
+            ++b->rows;
         }
     }
     (void)sqlite3_finalize(st);

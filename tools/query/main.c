@@ -6,7 +6,7 @@
  *                       [--source ...] [--format table|json|csv]
  *                       [--emit-sql standard] [--max-rows <n>]
  *                       [--max-input-bytes <n>] [--timeout-ms <n>]
- *                       [--pushdown on|off] [--explain]
+ *                       [--pushdown on|off] [--explain] [--stats]
  *
  * The statement is read by the parser of the portable subset (subset.c).
  * Each source is staged into an in-memory SQLite, the coordinator, as a
@@ -20,6 +20,7 @@
 
 #include "../args.h"
 #include "provider.h"
+#include "stats.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -419,7 +420,7 @@ static int usage(void) {
     fputs("                    [--max-rows <n>] [--max-input-bytes <n>] "
           "[--timeout-ms <n>]\n",
           stderr);
-    fputs("                    [--pushdown on|off] [--explain]\n\n", stderr);
+    fputs("                    [--pushdown on|off] [--explain] [--stats]\n\n", stderr);
     fputs("An entry is [name=|schema.name=]<file>[#<selector>] or "
           "[name=|schema.name=]sqlite:<db>/<table>\n"
           "or [name=|schema.name=]postgres:<profile>/<schema>.<table>.\n",
@@ -479,6 +480,7 @@ typedef struct q_options {
     int      emit;  /* --emit-sql standard */
     cf_bool  whole; /* --pushdown off */
     cf_bool  explain;
+    cf_bool  stats;
     q_limits lim;
 } q_options;
 
@@ -752,12 +754,15 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
     q_guard          g;
     q_budget         b;
     q_result         r;
+    q_stats          st;
     size_t           i;
     int              rc = 0;
 
     memset(&g, 0, sizeof g);
     memset(&b, 0, sizeof b);
     memset(&r, 0, sizeof r);
+    memset(&st, 0, sizeof st);
+    st.on = opt->stats;
     g.lim = &opt->lim;
     b.lim = &opt->lim;
 #if SQLITE_VERSION_NUMBER >= 3031000
@@ -772,11 +777,15 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         return 2;
     }
     for (i = 0; i < list->count && rc == 0; ++i) {
+        q_stats_begin(&st);
         rc = q_relate(db, &list->e[i], &b, &staged[i], err, cap);
+        q_stats_end(&st, Q_DECODE);
         if (rc == 0 && !staged[i].p->pushes) {
             /* Its rows do not depend on the statement. */
             memset(&want, 0, sizeof want);
+            q_stats_begin(&st);
             rc = q_fill(db, &staged[i], &want, &b, err, cap);
+            q_stats_end(&st, Q_STAGING);
             q_staged_free(&staged[i]);
         }
         if (rc == 0 && q_late(&g)) {
@@ -799,9 +808,13 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         text = q_emit(plan, err, cap);
         rc   = (text == NULL) ? 2 : 0;
     } else if (rc == 0) {
+        q_stats_begin(&st);
         rc = fill_rest(db, ar, plan, &c, staged, opt, &b, err, cap);
+        q_stats_end(&st, Q_STAGING);
         if (rc == 0) {
+            q_stats_begin(&st);
             rc = execute(db, plan, &r, &g, err, cap);
+            q_stats_end(&st, Q_OPERATORS);
         }
     }
     for (i = 0; i < Q_MAX_SOURCES; ++i) {
@@ -825,6 +838,8 @@ static int run(cf_arena* ar, q_plan* plan, const q_entries* list, const q_option
         if (fflush(stdout) != 0) {
             (void)cf_fmt(err, cap, "cannot write the result");
             rc = 2;
+        } else {
+            q_stats_print(&st, &b, (size_t)r.rows);
         }
     }
     free(text);
@@ -968,6 +983,8 @@ int tool_main(int argc, char** argv) {
     for (i = 1; i < argc && rc == 0; ++i) {
         if (strcmp(argv[i], "--explain") == 0) {
             opt.explain = CF_TRUE;
+        } else if (strcmp(argv[i], "--stats") == 0) {
+            opt.stats = CF_TRUE;
         } else if (strncmp(argv[i], "--", 2) == 0) {
             rc = (i + 1 < argc)
                      ? option(argv[i], argv[i + 1], &opt, &list, err, sizeof err)

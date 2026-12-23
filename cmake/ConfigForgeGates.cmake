@@ -210,6 +210,12 @@ function(configforge_add_gates tgt)
       NAME bench.scaling
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_scaling.py
       WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    # The query comparison refuses a figure whose rows differ (Y-46).
+    add_test(
+      NAME bench.query_cost
+      COMMAND ${Python3_EXECUTABLE} -m unittest
+              scripts/bench/test_query_cost.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     # The survey table in docs/Performance.md keeps its form: eight cells, a
     # baseline cell or "-", one verdict from D-166's list (P-10).
     add_test(

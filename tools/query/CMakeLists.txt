@@ -9,6 +9,7 @@ add_executable(
   documents.c
   lite.c
   push.c
+  stats.c
   source_fn.c
   subset.c
   emit.c
