@@ -16,6 +16,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - `cf_file_source_options_init_sized`, `cf_builder_overrides` and `cf_builder_pattern_budget`, experimental in 2.3, are promised unchanged (D-255)
 
+### Fixed
+
+- TOML read by a program's own sink that lends no workspace (`cf_doc_sink.reserve_work`): a table or an array added to an array of tables that is already closed is refused, whatever came between. It was noticed only for the array closed last; otherwise the sink was told of a second array or table of the same name. Two arrays whose last names are the same (`[[a]]`, `[[x.a]]`) are no longer taken for one. More closed arrays than the reader can remember without workspace are refused. A configuration always lends workspace and was not affected.
+
 ## 2.3.0 — unreleased
 
 ### Added

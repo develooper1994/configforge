@@ -1,0 +1,4 @@
+271 documents matched: independent expected values and original C diagnostics
+small 33644.5 0.081 0.065 2.0 64.0
+plain 7836950.0 13.862 13.383 2.0 64.0
+escaped 6142255.0 43.925 45.38 2.0 64.0

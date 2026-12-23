@@ -1,0 +1,63 @@
+diff --git a/lib/config/src/core/config.c b/lib/config/src/core/config.c
+index 41bb4ed..4febd90 100644
+--- a/lib/config/src/core/config.c
++++ b/lib/config/src/core/config.c
+@@ -172,2 +172,7 @@ struct cf_config {
+     size_t          ncodecs;
++#ifdef CF_HYBRID_LIVE_PILOT
++    /* Built before publication and immutable for this object's lifetime. */
++    cf_i64   pilot_value[3];
++    unsigned pilot_valid;
++#endif
+ };
+@@ -2916,2 +2921,31 @@ void cf_config_free(cf_config* c) {
+
++#ifdef CF_HYBRID_LIVE_PILOT
++void    cfi_hybrid_live_prepare(cf_config* c);
++cf_bool cfi_hybrid_live_get(const cf_config* c, unsigned slot, cf_i64* out);
++
++void cfi_hybrid_live_prepare(cf_config* c) {
++    static const char* const names[] = {"server.port", "server.workers",
++                                        "server.timeout_ms"};
++    unsigned                 i;
++
++    c->pilot_valid = 0u;
++    for (i = 0u; i < 3u; ++i) {
++        const cf_value* v = cf_ks_get(&c->keys, names[i], strlen(names[i]));
++        if (v != NULL && v->type == CF_TYPE_INT) {
++            c->pilot_value[i] = v->u.i;
++            c->pilot_valid |= 1u << i;
++        }
++    }
++}
++
++cf_bool cfi_hybrid_live_get(const cf_config* c, unsigned slot, cf_i64* out) {
++    if (c == NULL || out == NULL || slot >= 3u ||
++        (c->pilot_valid & (1u << slot)) == 0u) {
++        return CF_FALSE;
++    }
++    *out = c->pilot_value[slot];
++    return CF_TRUE;
++}
++#endif
++
+ /* Was this typed read one the contract does not have (D-121)? Called
+diff --git a/lib/config/src/core/live.c b/lib/config/src/core/live.c
+index 7702756..16a6327 100644
+--- a/lib/config/src/core/live.c
++++ b/lib/config/src/core/live.c
+@@ -276,2 +276,6 @@ static cf_config* live_keep(cf_live* l, const cf_config* running, cf_config* nex
+ /* The next snapshot, built, kept and checked, or NULL with `err` set. */
++#ifdef CF_HYBRID_LIVE_PILOT
++void cfi_hybrid_live_prepare(cf_config* c);
++#endif
++
+ static cf_config* live_build(cf_live* l, const cf_config* running, char** list,
+@@ -319,2 +323,7 @@ static cf_config* live_build(cf_live* l, const cf_config* running, char** list,
+     }
++#ifdef CF_HYBRID_LIVE_PILOT
++    /* Only the final, checked effective snapshot contributes its values.
++       Neither this hook nor lookups parse text or reopen any source. */
++    cfi_hybrid_live_prepare(next);
++#endif
+     return next;
