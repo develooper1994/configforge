@@ -424,7 +424,7 @@ of a card's CI.
 | 119 | [F-3f](plan/F-files.md#f-3f) Wave 6, YAML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | done (950aaf71) |
 | 120 | [F-3g](plan/F-files.md#f-3g) Wave 6, YAML: a key added | 2.4.0 | medium | [F-3f](plan/F-files.md#f-3f) | done (950aaf71) |
 | 121 | [F-3h](plan/F-files.md#f-3h) Wave 6, TLV: a value changed, an entry added or removed, the bytes a layout skips kept | 2.4.0 | large | [F-3a](plan/F-files.md#f-3a) | done (e7f3d1ac) |
-| 122 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.4.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | waits: [F-3i](plan/F-files.md#f-3i) |
+| 122 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.4.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | open |
 | 123 | [F-3i](plan/F-files.md#f-3i) Wave 6, `configforge codec get`, `set` and `unset` | 2.4.0 | medium | F-1a, [F-3b](plan/F-files.md#f-3b), [F-3c](plan/F-files.md#f-3c), [F-3d](plan/F-files.md#f-3d), [F-3e](plan/F-files.md#f-3e), [F-3f](plan/F-files.md#f-3f), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | done (040137e8) |
 | 124 | [L-34](plan/L-tools-2.md#l-34) Build options for the parts a program can do without: document edit, schema, include, live reload | 2.4.0 | medium | [L-33](plan/L-tools-2.md#l-33), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | waits: [L-33](plan/L-tools-2.md#l-33) |
 | 125 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.2.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | done (1e0d7a5e) |
