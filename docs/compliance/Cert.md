@@ -50,7 +50,7 @@ A rule with several kinds counts under each.
 | EXP34-C | `clang-tidy clang-analyzer-core.NullDereference`; `compiler -Wnull-dereference`; `cppcheck nullPointer` | GCC's -fanalyzer in the analyze preset reads the same paths |
 | EXP35-C | `review` | read each function that returns a struct holding an array for a use of the array after the full expression |
 | EXP36-C | `compiler -Wcast-align` | a cast to a more strictly aligned pointer is an error; the arena aligns to the strictest scalar (lib/base/src/alloc.c) |
-| EXP37-C | `compiler -Wstrict-prototypes`; `compiler -Wformat=2` | every call has a prototype; CF_PRINTFLIKE checks the format calls |
+| EXP37-C | `compiler -Wstrict-prototypes`; `compiler -Wformat=2` | every call has a prototype; gate.fmt counts the arguments of cf_fmt and of what is built on it |
 | EXP39-C | `review` | read each cast between object pointer types and each union (alloc.c cf_align, bridge/emit.c) for an access through another type |
 | EXP40-C | `compiler -Wcast-qual`; `compiler -Wwrite-strings` | no cast drops const, and a string literal is const |
 | EXP42-C | `clang-tidy cert-exp42-c`; `clang-tidy bugprone-suspicious-memory-comparison` | memcmp compares text and keys, never a struct with padding |
@@ -141,7 +141,7 @@ A rule with several kinds counts under each.
 | ENV30-C | `review` | strerror is the one library call of this kind and its result is only read, into the caller's buffer (file_layer.c, posix/posix.c) |
 | ENV31-C | `review` | posix.c reads environ once, in one function, and keeps no pointer into it; the library calls no putenv, setenv or unsetenv |
 | ENV32-C | `n/a` | `grep -rn -e "atexit(" -e "at_quick_exit(" -e "[^_a-z]exit(" lib/*/src lib/*/include` prints nothing |
-| ENV33-C | `clang-tidy cert-env33-c`; `n/a` | `grep -rn "system(" lib/*/src lib/*/include` prints nothing |
+| ENV33-C | `clang-tidy cert-env33-c`; `n/a` | `grep -rn "\bsystem(" lib/*/src lib/*/include` prints nothing |
 | ENV34-C | `review` | strerror's pointer is copied at once and never stored; no getenv in the library |
 
 ## SIG

@@ -41,9 +41,8 @@ fun:swar_digits8
 fun:cut_arrays
 # The table's hash: FNV-style multiplication modulo 2^32 (or the word size).
 fun:toml_hash
-fun:dom_hash
+fun:hash_step
 fun:cf_text_seed
-fun:cf_text_hash
 # Two's complement magnitude: 0 - (unsigned)v, defined for the minimum.
 fun:gen_decimal
 # Tests' own generators: a xorshift multiply and an FNV fold, both modular.

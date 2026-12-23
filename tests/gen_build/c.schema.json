@@ -1,0 +1,15 @@
+{"type": "object", "additionalProperties": false, "properties": {
+  "class": {"type": "string"},
+  "log-level": {"type": "string"},
+  "server": {"additionalProperties": false, "properties": {
+    "port": {"type": "integer"}, "low": {"type": "integer"},
+    "tls": {"additionalProperties": false, "properties": {"on": {"type": "boolean"}}},
+    "weights": {"type": "array", "items": {"type": "number"}},
+    "ports": {"type": "array", "items": {"type": "integer"}},
+    "none": {"type": "array", "items": {"type": "string"}}}},
+  "ratio": {"type": "number"},
+  "text": {"type": "string"},
+  "long": {"type": "string"},
+  "unset": {"type": "integer", "default": 5},
+  "secret": {"type": "string", "writeOnly": true},
+  "wide": {"type": "integer"}}}

@@ -2,10 +2,19 @@
 # Checked by gate.abi against the headers and the built library;
 # rewrite with cmake -DSRC=. -DWRITE=ON -P cmake/gates/GateAbi.cmake.
 # One line a name, "name major.minor": the release it came in, which the next minor makes promised or removes (D-89).
+cf_baked_explain 2.2
+cf_baked_find 2.2
+cf_baked_get_bool 2.2
+cf_baked_get_int 2.2
+cf_baked_get_real 2.2 real
+cf_baked_get_text 2.2
+cf_builder_errors 2.2
 cf_builder_overrides 2.3
+cf_builder_relation 2.2
 cf_check_file 2.2
 cf_codec_check 2.2
 cf_codec_decode_stream 2.4
+cf_error_options_init 2.2
 cf_feed_file 2.4
 cf_feed_mem 2.4
 cf_file_replace_deferred 2.7

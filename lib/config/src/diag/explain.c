@@ -86,13 +86,13 @@ static size_t explain_value(char* buf, size_t cap, size_t at, const cf_value* v,
                    ? cf_fmt_append(buf, cap, at, "<sensitive, %zu bytes>", v->u.t.n)
                    : cf_fmt_append(buf, cap, at, "<sensitive>");
     }
-    n = cf_value_to_text(v, tmp, sizeof tmp);
-
-    if (n == 0 && v->type != CF_TYPE_TEXT) {
-        return cf_fmt_append(buf, cap, at, "<unprintable>");
-    }
     if (v->type == CF_TYPE_TEXT) {
-        return cf_fmt_append(buf, cap, at, "\"%s\"", tmp);
+        /* From the value itself: a text may be longer than any room here. */
+        return cf_fmt_append(buf, cap, at, "\"%s\"", (v->u.t.n != 0) ? v->u.t.p : "");
+    }
+    n = cf_value_to_text(v, tmp, sizeof tmp);
+    if (n == 0) {
+        return cf_fmt_append(buf, cap, at, "<unprintable>");
     }
     return cf_fmt_append(buf, cap, at, "%s", tmp);
 }

@@ -6,6 +6,8 @@
 #ifndef CONFIGFORGE_GEN_BUILD_H
 #define CONFIGFORGE_GEN_BUILD_H
 
+#include "diagnostics.h"
+
 #include <configforge/configforge.h>
 
 #include <stddef.h>
@@ -30,33 +32,39 @@ typedef struct build_source {
     const build_rank* rank;
 } build_source;
 
-typedef struct build_args {
-    const char*       dir; /* what a relative path is under, with its separator */
-    size_t            ndir;
-    const char*       schema;
-    const char*       profile;
-    const char*       target;
-    const char*       out;
-    const char*       manifest;
-    cf_unknown_policy unknown;
-    build_source      source[BUILD_SOURCES];
-    int               nsource;
-    cf_bool           runtime_given;
-    cf_bool           runtime[BUILD_RANKS]; /* by build_ranks */
-    cf_bool           defaults;
-    cf_bool           secrets;
-    cf_bool           provenance;
-    cf_bool           manifest_in_image;
-    cf_bool           verbose;
-} build_args;
-
-/* The files a run may not write over, found so far: two of each target. */
+/* The files a run may not write over, found so far: the build file, which it
+   only reads, and at most three of each target. */
 #define BUILD_TARGETS 64
 
 typedef struct build_outputs {
-    const char* path[(2 * BUILD_TARGETS) + 1]; /* and the build file */
+    const char* path[(3 * BUILD_TARGETS) + 1];
     size_t      n;
+    size_t      nread; /* how many of the first are only read */
 } build_outputs;
+
+typedef struct build_args {
+    const char*          dir; /* what a relative path is under, with its separator */
+    size_t               ndir;
+    const char*          schema;
+    const char*          profile;
+    const char*          target;
+    const char*          out;
+    const char*          manifest;
+    const char*          symbol; /* what the names of a C target begin with */
+    cf_unknown_policy    unknown;
+    build_source         source[BUILD_SOURCES];
+    int                  nsource;
+    cf_bool              runtime_given;
+    cf_bool              runtime[BUILD_RANKS]; /* by build_ranks */
+    cf_bool              defaults;
+    cf_bool              secrets;
+    cf_bool              provenance;
+    cf_bool              manifest_in_image;
+    cf_bool              int64; /* C's integers are long long */
+    cf_bool              verbose;
+    gen_diagnostics*     list;    /* --json: every error goes here, or NULL */
+    const build_outputs* outputs; /* what the whole run writes */
+} build_args;
 
 /* The usage on stderr, and 2. */
 int build_usage(void);
@@ -74,7 +82,8 @@ cf_bool build_target_sound(const build_args* a);
 
 /* Whether what `a` writes is apart from what it reads, from each other and
    from `taken`, to which it is added; the reason on stderr. Asked before the
-   first write. */
+   first write. What a source includes is known once it is
+   loaded: build_run holds that to `a->outputs`. */
 cf_bool build_outputs_apart(const build_args* a, build_outputs* taken, cf_arena* arena);
 
 /* One target made and written: the exit code. */

@@ -491,6 +491,24 @@ CF_API cf_bool cf_builder_schema(cf_builder* b, const char* text, size_t n,
                                  const char* name);
 CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
 
+/* A rule across keys, checked when the configuration is made, after every
+   key's own (D-211): `key`, given, requires every one of the `n` `others`
+   (CF_REL_REQUIRES); its number is at least others[0]'s (CF_REL_AT_LEAST,
+   two integers or two reals); exactly one of `key` and `others` is given
+   (CF_REL_ONE_OF); or, when its value is `value`, read as the key's type,
+   every one of `others` is given (CF_REL_IF_EQUALS; `value` is NULL for the
+   other kinds). A source gives a key; its default does not, but is a value
+   that CF_REL_AT_LEAST and CF_REL_IF_EQUALS see. A configuration that breaks
+   one is refused with CF_E_VALIDATE, the keys and their places, no value. The
+   keys are defined first: an unknown one or kind, and a type the kind does not
+   take, is CF_E_DEFINITION here, in `err` (may be NULL). A write (cf_set) is
+   checked key by key, and a relation it breaks at the next load.
+   Guarantee: basic. the builder stays valid and holds its first failure, this
+   one too; cf_builder_create reports it. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_relation(
+    cf_builder* b, cf_relation kind, const char* key, const char* const* others,
+    size_t n, const char* value, cf_error* err);
+
 /* Exempt a prefix from unknown-key rejection, for a key space the
    program cannot know in advance: a plugin's settings are not in the
    contract because the plugin is not either.
@@ -688,6 +706,37 @@ CF_API void cf_builder_on_invalid(cf_builder* b, cf_on_invalid mode);
    configuration derived from this one logs to the same place.
    Guarantee: nothrow. */
 CF_API void cf_builder_log(cf_builder* b, cf_log_fn fn, void* user, cf_log_level min);
+
+/* Takes an error of cf_builder_create, or with severity CF_LOG_WARN what a
+   log would be told (cf_builder_log). `e` is valid during the call only. */
+typedef void (*cf_error_handler)(const cf_error* e, int severity, void* user);
+
+/* What cf_builder_create does with its errors (D-51: `size` first, set by the
+   init, which writes the defaults). */
+typedef struct cf_error_options {
+    size_t  size;
+    cf_bool collect;          /* CF_FALSE (default): stop at the first error.
+                                 CF_TRUE: go on after an error of one key or one
+                                 source, to find the others */
+    cf_error_handler handler; /* called for each error and each warning; NULL
+                                 (default) for none */
+    void* user;               /* given to it */
+} cf_error_options;
+
+/* Guarantee: nothrow. */
+CF_EXPERIMENTAL(2, 2) void cf_error_options_init(cf_error_options* o);
+
+/* How this build treats its errors (D-209). The options are copied; NULL takes
+   them back. With `collect` the build still fails when there was an error, and
+   returns the first; a check is left out when what it reads was itself refused,
+   or may be in a source that could not be read, so no error is only another's
+   echo. No message has a sensitive key's value. The handler must not touch the
+   builder. A derived configuration does not have it. CF_FALSE for a NULL `b`,
+   options of another layout, or no memory, which cf_builder_create then says.
+   Guarantee: basic. the builder stays valid and is destroyed only by create or abort.
+ */
+CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_errors(cf_builder*             b,
+                                                             const cf_error_options* o);
 
 /* Record which keys the program reads, for finding configuration
    nothing uses. Off by default, and nothing changes for a read when it

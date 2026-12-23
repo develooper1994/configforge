@@ -226,11 +226,12 @@ typedef int cf_bool;
  *
  * CF_SHARED comes from cf_build_options.h, which states the build's
  * facts: a consumer of an installed DLL gets dllimport without being
- * told. CF_BUILDING_LIBRARY is defined only while the library's own
- * sources compile.
+ * told, unless it links configforge_baked, which is always static and
+ * whose target defines CF_LINKS_STATIC. CF_BUILDING_LIBRARY is defined
+ * only while the library's own sources compile.
  * ------------------------------------------------------------------ */
 
-#if CF_SHARED
+#if CF_SHARED && !defined(CF_LINKS_STATIC)
 #if defined(_WIN32) || defined(__CYGWIN__)
 #ifdef CF_BUILDING_LIBRARY
 #define CF_API __declspec(dllexport)

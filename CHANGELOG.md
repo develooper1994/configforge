@@ -7,6 +7,10 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Added
 
+- `gen build --target c`: a configuration as plain typed C89, with no library to link; `--target c-baked`: as constant tables with their origins, read by `cf_baked.h` (experimental) from `configforge_baked`, a library of its own with no parser (Y-27, D-208)
+- `cf_builder_errors` (experimental): every error of a build with its place, as `cf_error`; `gen build --json` and `gen check --all` print them (Y-28, D-209)
+- `cf_builder_relation` and the schema's `dependentRequired`, `if`/`then`, `oneOf` of `required` and `x-configforge-atleast`: relations between keys (Y-30-m, D-211)
+- A Guide section and `examples/frontends/` on putting CUE, Pkl, Jsonnet, Dhall, Nickel or KCL in front of `gen build` (Y-31)
 - `configforge gen build`: files of any format made one configuration by rank under a contract, and written as an image, a report or a file, the same bytes for the same inputs (Y-24, D-205)
 - `gen build --runtime`: a required key that no file gives and no source of the program's run may set is refused, a `${...}` that needs the run is refused, and the keys the run cannot change are listed (Y-25, D-206)
 - `gen build --manifest`: the inputs and the contract with their SHA-256, the open and the sealed keys and the output's digest, as JSON (Y-29, D-210); `--manifest-in-image` keeps it in the image, `cf_image_write_with` and `cf_image_manifest` are the calls (Y-33, D-213)
@@ -15,17 +19,22 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `"x-sources"` in a JSON Schema: which sources may set a key, read as the definition's policy and written by `cf_schema` (Y-25, D-206)
 - `CF_IMAGE_CONFIGURED`: an image of only what a source set; `gen build` leaves defaults out and refuses a secret unless `--include defaults` or `--include secrets` asks (Y-26, D-207)
 - The blob's file reader proved up to a bound: `tests/proofs/proof_blob_file.c`, a CBMC harness that `verify -DEXTRA=proofs` runs, shows that for every file of up to 8 bytes, whatever size from -1 to 24 bytes the system reports for it and however it is read in pieces, `cf_blob_file` reads and writes nothing outside its buffers and returns a blob whose `p[n]` is a NUL. The first buffer's size is `CF_BLOB_FIRST_CAP` (4096 by default), so the harness can set it small (K-3a; docs/Safety.md).
+- The INI reader proved up to a bound: `tests/proofs/proof_ini.c` shows it for every document of up to 6 bytes and a sink that may refuse any call (K-3b, D-136; docs/Safety.md)
 - 81 known weaknesses of 18 other parsers, each a test here: `docs/compliance/known-weaknesses.md` names the CVEs and issues, and `gate.weaknesses` fails a row whose test is missing or not run (K-2, D-135)
 - `configforge diff --all --schema`: a drift line says which files hold a value the contract refuses and whether the key is secret (C-12, D-247)
 - SHA-256 as an option of the fingerprint: `cf_builder_fingerprint(b, CF_FP_SHA256)` makes `cf_fingerprint_text` and the report's `"fingerprint"` `sha256:` and 64 hex digits over the same entries as FNV-1a, with explicit field lengths; `cf_fingerprint` stays FNV-1a, and Doctor names two reports of different kinds with CFD020 (M-32, D-184)
 - `fuzz_tomldiff` (an exploratory test target, run by hand and nightly in the `diffs` job, no change to a library): the same bytes to ConfigForge's TOML reader and to tomlc17, which aborts on a difference that `tests/fuzz/tomldiff.known` does not document (K-4b, D-137).
 - `configforge query`: a read-only SQL query over documents and a SQLite table, built with `CF_WITH_SQLITE` (Y-43, D-246)
+- `configforge query --emit-sql standard`, the binding manifest and `source()` (D-246). The statement is held to a documented subset of standard SQL, which the tool now parses itself: `coalesce`, `length`, `lower`, `upper`, `abs` and other constructs outside it are refused, and `LIKE` compares case. `--max-rows`, `--max-input-bytes` and `--timeout-ms` lower the limits (Y-44)
 - A guide to the serialization SDK, linked from the README: what it needs, the formats to choose, a first program (`examples/serialize_sdk`), sizes and common errors. CI builds, moves and uses a JSON-only SDK, static and shared, and a static one with XML (#266)
+- `docs/Tools.md`, "From C": the calls behind each command, and `examples/c/documents.c`, a program that does with them what `configforge codec` and `configforge diff` do, held to their output by a test (L-32)
 - The CWE table (docs/compliance/Cwe.md): each weakness with what holds it, held by gate.cwe (D-253)
 
 ### Changed
 
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
+- Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)
+- The TOML reader takes up to a third fewer instructions on a document of many keys: the names it has seen are hashed a word at a time
 - The TOML reader refuses a bare key with a byte past ASCII by saying so ("a bare key holds only ASCII letters, digits, '_' and '-'; quote it") rather than "expected a key", and a quoted key too long to hold as "the key is too long" rather than in the string scanner's words (K-4b)
 - Seventeen of the eighteen functions that were experimental in 2.1 are promised (`CF_API`) under their names: `cf_builder_app_files`, `cf_profile`, `cf_builder_file_with`, `cf_file_source_options_init`, `cf_extensions_parse`, `cf_builder_track_misreads`, `cf_tracks_misreads`, `cf_misreads`, `cf_misread_at`, `cf_serve_report`, `cf_serve_options_init`, `cf_format_at`, `cf_unit_options_init`, `cf_unit_duration_get`, `cf_unit_size_get`, `cf_unit_parse` and `cf_unit_format` (D-252)
 - The unit table reader is `cf_unit_table_read`, and `cf_unit_table` has `size` as its first member, set to `sizeof(cf_unit_table)`; a table whose `size` does not reach its last member is refused, so the table can grow in a later 2.x. 2.1's experimental `cf_unit_table_parse` is removed: a program built against 2.1 that calls it fails to load, rather than having its table read at the new offsets. Its source renames the call and sets `t.size = sizeof t;` (D-252)
@@ -33,6 +42,13 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- `cf_defs_apply` with no error to write to no longer reads one after a reference that names nothing
+- A schema's `if` refuses a `const` or an `enum` value of another JSON type than the key's: `"1"` was taken for the integer 1
+- `gen build --target c` tells a table with a `count` and index members from a list as every writer does, and refuses a list with a null, which it had shortened; its manifest names the header and the source, each with its own SHA-256; with `--json` the list has the reason a target could not be written
+- `configforge query`: an aggregate only in `HAVING` or `ORDER BY`, without a `GROUP BY`, makes one group; a document's bytes and its reader's memory are given back once `source()` has its rows; two tables of one name in two schemas need no alias, and the export keeps them apart
+- A range with one end shows that end alone, `..65535` or `3..`, in a refusal, the help, the man page and the hover text; the other was the smallest or largest number there is (#341)
+- `cf_dom_write` to TOML writes the tables of one name as one wherever they are, and refuses a value whose name came before; it wrote both, which no TOML reader takes (#340)
+- `cf_explain` and `cf_diff_text` show a text longer than a key may be whole; they showed it as `""`
 - `expr`: a `${` in an expression that opens no reference is refused with its column, and what an expression makes on the way counts toward `CF_EXPAND_TOTAL_MAX`; each is evaluated once
 - A value with a reference keeps what follows a NUL byte
 - `cf_emit_file` wipes its copy of the document before releasing it
@@ -72,6 +88,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `fuzz_xmldiff`: ConfigForge's XML reader against libxml2's SAX2 parser under libFuzzer, well-formedness only (accept or refuse), each difference covered by a rule with its reason in `tests/fuzz/xmldiff.known`; libxml2 is optional, off by default, fetched at a pinned commit for the `diffs` job only and linked into that one target (K-4d, D-137).
 - libconfig joins the library comparison, in the benchmark only (LGPL-2.1-or-later, never linked into anything shipped): it reads the `mixed` document converted to its own syntax by `scripts/bench/json_to_libconfig.py` (L-15b).
 - Frama-C EVA covers the float readers of lib/numeric: `cf_text_to_f64` and the bit conversions, each accepted alarm with its reason (L-14a, D-154).
+- Frama-C EVA covers the float printer of lib/numeric: `cf_f64_to_text` and `cf_gen_digits` for every finite double and every buffer capacity, each accepted alarm with its reason (L-14b, D-154).
 - `swapped` in `cf_live_options`: a function called on the driving thread after every swap and rollback, for posting to a program's own workers (Y-12, D-194).
 - A Guide section and `examples/c/inflate.c` on reading a gzip file through a composed codec with the program's own zlib (Y-14).
 - The safety manual (docs/compliance/safety-manual.md), its citations held by gate.manual (D-235).

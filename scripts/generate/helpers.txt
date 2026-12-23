@@ -19,7 +19,6 @@ utf8 | lib/serialize/src/json.c | js_put_cp | cf_text_utf8_encode | shared
 utf8 | lib/serialize/src/toml.c | toml_string | cf_text_utf8_decode | shared | inline
 utf8 | lib/serialize/src/yaml_emit.c | yaml_quote | cf_text_utf8_decode | shared | inline
 utf8 | lib/serialize/src/yamlparse.c | yp_put_cp | cf_text_utf8_encode | shared
-escape | lib/serialize/src/json.c | js_hex | cf_text_hex_value | move | a loop of k hex digits
 escape | lib/serialize/src/json.c | js_escape | cf_text_esc_decode | shared | the reader's own error mapping
 escape | lib/serialize/src/yamlparse.c | yp_escape | cf_text_esc_decode | shared | the reader's own error mapping
 number | lib/serialize/src/json.c | js_number_value | cf_text_to_i64 | shared | with cf_text_to_f64
@@ -33,7 +32,7 @@ space | lib/serialize/src/toml.c | toml_blank | cf_text_blanks | shared
 space | lib/serialize/src/toml.c | toml_comment | cf_text_comment | shared
 space | lib/serialize/src/toml.c | toml_space_lines | cf_text_skip | shared
 space | lib/serialize/src/toml.c | toml_end_of_line | cf_text_blanks | keep | TOML's rule: only a comment may follow
-space | lib/serialize/src/yamlparse.c | yp_blank | cf_text_blanks | move | one-byte test, CF_BLANK_SPTAB
+space | lib/serialize/src/yamlparse.c | yp_blank | cf_text_blanks | keep | one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions
 space | lib/serialize/src/yamlparse.c | yp_blanks | cf_text_blanks | shared
 space | lib/serialize/src/yamlparse.c | yp_comment | cf_text_comment | keep | a word at a time: the library's per-byte search costs far more
 space | lib/serialize/src/yamlparse.c | yp_skip | cf_text_skip | keep | YAML's comment rule (a '#' after white space)

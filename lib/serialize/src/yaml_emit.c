@@ -81,7 +81,8 @@ static cf_bool yaml_reserved(const char* p, size_t n) {
     return CF_FALSE;
 }
 
-static void yaml_key(cf_sink* out, const char* p, size_t n) {
+/* False for a name that is not UTF-8, as yaml_quote says it. */
+static cf_bool yaml_key(cf_sink* out, const char* p, size_t n) {
     size_t  i;
     cf_bool bare = (n > 0 && !yaml_reserved(p, n) && cf_is_alpha((unsigned char)p[0]))
                        ? CF_TRUE
@@ -95,9 +96,9 @@ static void yaml_key(cf_sink* out, const char* p, size_t n) {
     }
     if (bare) {
         cf_sink_write(out, p, n);
-    } else {
-        (void)yaml_quote(out, p, n); /* a key is ASCII, and ASCII is UTF-8 */
+        return CF_TRUE;
     }
+    return yaml_quote(out, p, n);
 }
 
 static cf_bool yaml_compact(const yaml_enc* e) {
@@ -108,7 +109,7 @@ static cf_bool yaml_compact(const yaml_enc* e) {
    document's own bracket is written before its first member, so that an
    empty document stays nothing at all. A member: a comma unless it is
    the first, then its key and ": " in a mapping. */
-static void yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
+static cf_bool yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
     if (e->depth == 1 && e->empty[1]) {
         cf_sink_putc(e->out, e->is_seq[1] ? '[' : '{');
     } else if (!e->empty[e->depth]) {
@@ -116,20 +117,22 @@ static void yaml_lead_flow(yaml_enc* e, const char* name, size_t n) {
     }
     e->empty[e->depth] = 0;
     if (!e->is_seq[e->depth]) {
-        yaml_key(e->out, name, n);
+        if (!yaml_key(e->out, name, n)) {
+            return CF_FALSE;
+        }
         cf_sink_puts(e->out, ": ");
     }
+    return CF_TRUE;
 }
 
 /* Where a member starts: its indentation, its name or its dash. A
    container that had nothing in it yet is given its line break first,
    since until now it might have been written as {} or []. */
-static void yaml_lead(yaml_enc* e, const char* name, size_t n) {
+static cf_bool yaml_lead(yaml_enc* e, const char* name, size_t n) {
     int i;
 
     if (yaml_compact(e)) {
-        yaml_lead_flow(e, name, n);
-        return;
+        return yaml_lead_flow(e, name, n);
     }
     if (e->depth > 1 && e->empty[e->depth]) {
         cf_sink_putc(e->out, '\n');
@@ -141,9 +144,12 @@ static void yaml_lead(yaml_enc* e, const char* name, size_t n) {
     if (e->is_seq[e->depth]) {
         cf_sink_putc(e->out, '-');
     } else {
-        yaml_key(e->out, name, n);
+        if (!yaml_key(e->out, name, n)) {
+            return CF_FALSE;
+        }
         cf_sink_putc(e->out, ':');
     }
+    return CF_TRUE;
 }
 
 static cf_bool yaml_enc_open(yaml_enc* e, const char* name, size_t n, cf_bool seq) {
@@ -151,7 +157,9 @@ static cf_bool yaml_enc_open(yaml_enc* e, const char* name, size_t n, cf_bool se
         return CF_FALSE;
     }
     if (e->depth > 0) {
-        yaml_lead(e, name, n);
+        if (!yaml_lead(e, name, n)) {
+            return CF_FALSE;
+        }
         if (yaml_compact(e)) {
             cf_sink_putc(e->out, seq ? '[' : '{');
         }
@@ -203,7 +211,9 @@ static cf_bool yaml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
     const cf_bool writeback = (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0;
 
     (void)at;
-    yaml_lead(e, name, n);
+    if (!yaml_lead(e, name, n)) {
+        return CF_FALSE;
+    }
     if (!yaml_compact(e)) {
         cf_sink_putc(e->out, ' ');
     }

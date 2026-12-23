@@ -73,6 +73,89 @@ has(equal "${out}" "\"port\": 9000")
 run(equal 0 ${site} --source defaults.toml=user-file --target json)
 has(equal "${out}" "\"port\": 8080")
 
+# A rule across keys (Y-30-m) is refused at build time as at start-up, with
+# both places, and is in the C and the JSON the generator writes.
+file(
+  WRITE "${WORK}/rules.schema.json"
+  [=[{"type": "object", "properties": {
+  "tls": {"properties": {"on": {"type": "boolean"}, "cert": {"type": "string"}}},
+  "pool": {"properties": {"min": {"type": "integer"}, "max": {"type": "integer"}},
+    "x-configforge-atleast": {"key": "max", "other": "min"}}},
+ "if": {"properties": {"tls": {"properties": {"on": {"const": true}},
+    "required": ["on"]}}, "required": ["tls"]},
+ "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}}
+]=])
+file(WRITE "${WORK}/pool.toml" "[pool]\nmin = 3\nmax = 2\n")
+file(WRITE "${WORK}/tls.toml" "tls.on = true\n")
+file(WRITE "${WORK}/cert.toml" "tls.cert = \"c.pem\"\n")
+function(run_rules name expected needle)
+  execute_process(
+    COMMAND "${GEN}" ${ARGN} --schema rules.schema.json
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  if(NOT "${rc}" STREQUAL "${expected}")
+    message(FATAL_ERROR "rules ${name}: exit ${rc}, not ${expected}\n${o}${e}")
+  endif()
+  has("rules ${name}" "${o}" "${needle}")
+endfunction()
+run_rules(pool 1 "'pool.max' (pool.toml:3:7) must be at least 'pool.min' (pool.toml:2:7)"
+          build --source pool.toml=user-file --target json)
+run_rules(tls 1 "'tls.on' (tls.toml:1:10) has a value that requires 'tls.cert'" build
+          --source tls.toml=user-file --target json)
+run_rules(held 0 "c.pem" build --source tls.toml=user-file --source
+          cert.toml=sys-file --target json)
+run_rules(open 0 "\"on\": true" build --source tls.toml=user-file --target json
+          --runtime cli)
+run_rules(c 0 "cf_builder_relation(b, CF_REL_AT_LEAST, \"pool.max\", related_0, 1, NULL"
+          --name app)
+run_rules(json 0 "\"kind\": \"if_equals\", \"key\": \"tls.on\"" --lang
+          contract-json)
+
+# Every error of the files with its place (Y-28), as lines and as JSON.
+file(WRITE "${WORK}/many.toml"
+     "[server]\nport = 70000\nprot = 1\n[pool]\nmin = \"x\"\n[db]\npassword = 5\n")
+file(
+  WRITE "${WORK}/many.schema.json"
+  [=[{"type": "object", "additionalProperties": false, "properties": {
+  "server": {"additionalProperties": false, "properties":
+    {"port": {"type": "integer", "maximum": 65535},
+     "old": {"type": "string", "deprecated": true}}},
+  "pool": {"properties": {"min": {"type": "integer"}}},
+  "db": {"properties": {"password": {"type": "string", "writeOnly": true}}}}}
+]=])
+function(run_many name expected file)
+  execute_process(
+    COMMAND "${GEN}" ${ARGN} --schema many.schema.json
+    WORKING_DIRECTORY "${WORK}"
+    RESULT_VARIABLE rc
+    OUTPUT_VARIABLE o
+    ERROR_VARIABLE e)
+  file(READ "${DIR}/${file}" want)
+  string(REPLACE "\r\n" "\n" want "${want}")
+  string(REPLACE "\r\n" "\n" o "${o}")
+  if(NOT "${rc}" STREQUAL "${expected}" OR NOT o STREQUAL want)
+    message(FATAL_ERROR "many ${name}: exit ${rc}, not ${expected}\n${o}${e}")
+  endif()
+endfunction()
+run_many(lines 1 many.txt check --all many.toml)
+run_many(json 1 many.json check --json many.toml)
+run_many(build 1 many.json build --json --source many.toml=user-file --target
+         json --out many.out.json)
+if(EXISTS "${WORK}/many.out.json")
+  message(FATAL_ERROR "many: a refused build wrote its target")
+endif()
+file(WRITE "${WORK}/old.toml" "server.old = \"x\"\n")
+run_many(warned 0 many_warned.json check --json old.toml)
+run_many(written 0 many_warned.json build --json --source old.toml=user-file
+         --target json --out many.out.json --runtime none)
+if(NOT EXISTS "${WORK}/many.out.json")
+  message(FATAL_ERROR "many: a warning kept the target from being written")
+endif()
+run(json_stdout 2 ${site} --target json --json)
+has(json_stdout "${err}" "give the target --out")
+
 # A report names the source and the place, and is one Doctor reads.
 file(READ "${WORK}/a.report" report)
 has(report "${report}" "site.toml:2")
@@ -318,6 +401,29 @@ endif()
 file(READ "${WORK}/file/app.manifest.json" manifest)
 has(file "${manifest}" "\"path\": \"defaults.toml\"")
 has(file "${manifest}" "\"path\": \"app.json\"")
+
+# What a source includes is an input: the manifest names it, and no output of
+# the build goes over it, whichever target it is of.
+file(WRITE "${WORK}/file/more.toml" "[server]\nport = 7001\n")
+file(WRITE "${WORK}/file/site.cfx.toml" "\"$include\" = \"more.toml\"\n")
+file(READ "${DIR}/build.toml" text)
+string(REPLACE "\"site.toml\"" "\"site.cfx.toml\"" text "${text}")
+file(WRITE "${WORK}/file/includes.toml" "${text}")
+run_file(includes.toml 0 "")
+file(READ "${WORK}/file/app.manifest.json" manifest)
+file(SHA256 "${WORK}/file/more.toml" sum)
+has(includes "${manifest}"
+    "\"path\": \"more.toml\", \"rank\": \"user-file\", \"sha256\": \"${sum}\"")
+foreach(out app.json app.manifest.json report.json)
+  string(REPLACE "\"${out}\"" "\"./more.toml\"" over "${text}")
+  file(WRITE "${WORK}/file/over.toml" "${over}")
+  file(REMOVE "${WORK}/file/app.json")
+  run_file(over.toml 2 "would be written over")
+  file(SHA256 "${WORK}/file/more.toml" left)
+  if(NOT left STREQUAL sum OR EXISTS "${WORK}/file/app.json")
+    message(FATAL_ERROR "includes: ${out} was written over an included file")
+  endif()
+endforeach()
 
 # The file is the whole description, and a mistake in it has its place. No
 # target is written when one of them cannot be read.

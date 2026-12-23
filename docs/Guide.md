@@ -257,8 +257,54 @@ Each property is a key; its type, range, length, `enum`, `default`,
 makes it `CF_REQUIRED`, an array of scalars is a list, and
 `"additionalProperties": true` opens a prefix. It is the reverse of
 `cf_schema` (section 10), and what `cf_schema` writes reads back as the
-same contract. A keyword the library cannot enforce - `$ref`, `allOf`,
+same contract. A keyword the library cannot enforce - `$ref`, `anyOf`,
 `pattern` and the rest - is refused by name and place, never dropped.
+
+### Rules between keys
+
+A definition speaks of one key. Four rules speak of several, and there is no
+expression language behind them (D-211):
+
+```c
+static const char* const cert[]  = {"tls.cert", "tls.key"};
+static const char* const min[]   = {"pool.min"};
+static const char* const other[] = {"db.socket"};
+
+cf_builder_relation(b, CF_REL_IF_EQUALS, "tls.enabled", cert, 2, "true", &err);
+cf_builder_relation(b, CF_REL_AT_LEAST, "pool.max", min, 1, NULL, &err);
+cf_builder_relation(b, CF_REL_ONE_OF, "db.url", other, 1, NULL, &err);
+cf_builder_relation(b, CF_REL_REQUIRES, "tls.key", cert, 1, NULL, &err);
+```
+
+The keys are defined first. The rules are checked when the configuration is
+made, after every key's own, and the message has both places and no value:
+`'pool.max' (app.toml:7:7) must be at least 'pool.min' (site.toml:2:7)`. A key
+is *given* when a source sets it: a default does not satisfy
+`CF_REL_REQUIRES`, as it does not satisfy `CF_REQUIRED`. It is still a value,
+so `CF_REL_AT_LEAST` compares it and `CF_REL_IF_EQUALS` sees it.
+`cf_set` and an edit are checked key by key; a rule they break is refused at
+the next load.
+
+In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
+`oneOf` and one keyword of the library's own, which other validators ignore:
+
+```json
+"allOf": [
+  {"if": {"properties": {"tls": {"properties": {"enabled": {"const": true}},
+                                 "required": ["enabled"]}}, "required": ["tls"]},
+   "then": {"properties": {"tls": {"required": ["cert"]}}, "required": ["tls"]}},
+  {"oneOf": [{"required": ["url"]}, {"required": ["socket"]}]},
+  {"x-configforge-atleast": {"key": "pool.max", "other": "pool.min"}}
+]
+```
+
+`if` asks for one key, present or with a `const` or an `enum` of the key's own
+type; `then` and each
+schema of a `oneOf` ask for keys by `required`. Under `if` the key is in
+`required` too: to JSON Schema an absent property passes any test. `else`, a
+pattern, and a `oneOf` of anything else are refused by name. `configforge gen
+build` and `gen check` hold files to the rules before the program starts.
+With `gen build --runtime`, a missing key is one the run may still give.
 
 ### Durations and sizes
 
@@ -768,6 +814,37 @@ cache.size = 64  (int)
 Everything else stays strict, which is the default for a reason: a
 production database address that quietly became a development default
 is worse than a program that refuses to start.
+
+### Every error, not the first
+
+`cf_builder_create` stops at the first error. A program that would rather tell
+its user everything at once asks for the others (D-209, experimental in 2.2):
+
+```c
+static void say(const cf_error* e, int severity, void* user) {
+    (void)user;
+    fprintf(stderr, "%s: %s: %s\n", e->source,
+            (severity >= CF_LOG_ERROR) ? "error" : "warning", e->message);
+}
+
+cf_error_options o;
+
+cf_error_options_init(&o);
+o.collect = CF_TRUE;
+o.handler = say;
+(void)cf_builder_errors(b, &o);
+c = cf_builder_create(b, &err);
+```
+
+The build still fails when there was an error, and `err` is the first. The
+handler is called for each error of one key or one source, and for each
+warning a log would get. A check whose answer depends on something that was
+refused is left out, so that one mistake is one line. The list is therefore
+every mistake that can be told now; with those put right a reference or a list
+may still have one. What makes the rest meaningless ends the build at once: no
+memory, a contract that is itself wrong, a migration that fails. Without
+`collect` the handler hears the one error that stopped the build, which suits
+a log.
 
 ## 8. Formats
 
@@ -1968,6 +2045,77 @@ examples. External checks use the YAML language server, Taplo, jq and
 [Conftest](https://www.conftest.dev/) when installed; absent tools are
 reported as skipped.
 
+### A language in front of ConfigForge
+
+CUE, Pkl, Jsonnet, Dhall, Nickel and KCL compute a configuration and write
+it as JSON. ConfigForge reads JSON, so each of them can stand in front of
+`gen build`: the language exports one file, and that file is a source like
+any other. `examples/frontends/` has one small file in each language, all
+with the same three keys (`server.port`, `log.level` and `db.host`), and a
+contract for them in `app.schema.json`. Export one of them:
+
+```sh
+cd examples/frontends
+cue export app.cue > out.json                    # CUE
+pkl eval -f json app.pkl > out.json              # Pkl
+jsonnet app.jsonnet > out.json                   # Jsonnet
+dhall-to-json --file app.dhall > out.json        # Dhall
+nickel export app.ncl > out.json                 # Nickel
+kcl run app.k --format json > out.json           # KCL
+```
+
+Then take it from there:
+
+```sh
+configforge gen build --schema app.schema.json \
+  --source out.json=user-file --target toml
+```
+
+All six give the same TOML:
+
+```toml
+[db]
+host = "db.example.com"
+
+[log]
+level = "info"
+
+[server]
+port = 8080
+```
+
+The other targets, `image` for one, work the same way
+([Tools](Tools.md#configforge-gen)). The export can stand beside other files:
+with `--source site.toml=sys-file` added, a key that both files give is taken
+from `out.json`, because `user-file` is the stronger rank.
+
+What ConfigForge does not do:
+
+- It has no templates.
+- It has no configuration language of its own, and it does not run these
+  tools. Run the export before `gen build`, in your build or CI step.
+- What these languages call unification, merging or overriding happens
+  inside the tool, before the export. It is not a rank of ConfigForge's: the
+  whole export is one source, at the one rank `--source` gives it.
+- A place that ConfigForge records for a value is in the exported file, not
+  in the `.cue`, `.pkl` or other file it was made from.
+
+The contract is still checked: an export with `server.port` at 99999 is
+refused with `server.port: 99999 is outside 1..65535`.
+
+The commands above were run with CUE 0.18.1, Pkl 0.33.2, go-jsonnet 0.22.0,
+dhall-to-json 1.7.11, Nickel 1.18.0 and KCL 0.13.3. For the languages see
+[CUE](https://cuelang.org/docs/reference/command/cue-help-export/),
+[Pkl](https://pkl-lang.org/main/current/language-reference/index.html),
+[Jsonnet](https://jsonnet.org/),
+[Dhall](https://github.com/dhall-lang/dhall-lang/blob/master/README.md),
+[Nickel](https://nickel-lang.org/user-manual/merging) and
+[KCL](https://www.kcl-lang.io/docs/user_docs/getting-started/intro).
+
+`ctest --preset default -R frontends -V` runs each tool that is on the PATH
+through `gen build` and compares the result with `golden.toml`; a tool that
+is not found is reported as skipped.
+
 ### Query across sources
 
 A question about a document and a database together - which of the
@@ -1983,8 +2131,20 @@ configforge query query.sql \
 ```
 
 `#services` makes each member of the `services` array a row with its
-keys as columns. The statement may only read, and every limit is finite;
-[Tools](Tools.md#configforge-query) has the rest.
+keys as columns. The statement may only read, and every limit is finite.
+
+A statement can also name a document itself, as the table of its nodes:
+
+```sh
+configforge query "SELECT d.path, d.value
+    FROM source('services.yaml#services') AS d ORDER BY d.path"
+```
+
+`source()` reads only inside the directory the tool runs in. To take a
+question to another engine, `--emit-sql standard` writes it as portable
+SQL with a manifest that says which file, table and columns each name
+stands for. [Tools](Tools.md#configforge-query) has the rest, and the
+subset of SQL the tool takes.
 
 ## 12. Small targets
 
@@ -2010,6 +2170,31 @@ radio.channel = 11  (int)
 ```
 
 `examples/c/embedded.c` is both halves.
+
+### A configuration baked into the program
+
+When nothing is to be decided on the device, the configuration can be code.
+`configforge gen build` ([Tools](Tools.md#configforge-gen)) writes it in two
+ways. As plain C, which needs no library at all:
+
+```sh
+configforge gen build --schema app.schema.json --source base.yaml=sys-file \
+  --source release.toml=user-file --target c --out app_config.h
+```
+
+After `#include "app_config.h"` a value is a member, `APP_CONFIG.server.port`,
+and a misspelt name does not compile.
+
+Or as tables, with `--target c-baked`, for a program that looks keys up by
+name or has to say where a value came from. It links `configforge_baked`,
+which has no parser and allocates nothing (experimental in 2.2). The file
+defines `const cf_baked baked_config`; `cf_baked_get_int(&baked_config,
+"server.port", &port)` reads a key, and `cf_baked_explain` answers for it:
+
+```text
+server.port = 9000  (int)
+  user-file   9000                  selected   release.toml:2:8 (baked at build time)
+```
 
 For such a target:
 

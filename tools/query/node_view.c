@@ -6,9 +6,10 @@
 
 #include "query.h"
 
+#include <configforge/cf_platform_file.h>
+
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 const char* q_type_name(q_type t) {
     switch (t) {
@@ -30,6 +31,19 @@ const char* q_type_name(q_type t) {
         return "binary";
     }
     return "?";
+}
+
+void q_limits_init(q_limits* lim) {
+    lim->rows        = Q_RESULT_ROWS;
+    lim->doc_bytes   = Q_MAX_SOURCE_BYTES;
+    lim->table_bytes = (size_t)-1;
+    lim->timeout_ms  = Q_DEADLINE_MS;
+    lim->start_ms    = cf_platform_now_ms();
+}
+
+cf_bool q_expired(const q_limits* lim) {
+    return (cf_platform_now_ms() - lim->start_ms >= lim->timeout_ms) ? CF_TRUE
+                                                                     : CF_FALSE;
 }
 
 /* ------------------------------------------------------------------ *
@@ -220,19 +234,20 @@ int q_path_parse(const char* path, q_seg* segs, size_t max, size_t* n, char* buf
 #define QV_DEPTH (CF_MAX_DEPTH + 2)
 
 typedef struct qv_ctx {
-    q_view*     v;
-    const char* file;
-    long        stack[QV_DEPTH]; /* the open containers' rows */
-    size_t      next[QV_DEPTH];  /* the next position of an open array */
-    size_t      depth;
-    char*       text; /* reserve_text's buffer, grown */
-    size_t      text_cap;
-    size_t      scratch; /* bytes lent to the reader, charged to its budget */
-    size_t      held;    /* the view's bytes: rows, paths, keys and texts */
-    size_t      budget;  /* what the view may hold, the run's staging budget left */
-    time_t      start;   /* the run's start, for its deadline */
-    cf_bool     failed;
-    char        why[512];
+    q_view*         v;
+    cf_arena*       work; /* the document and the reader's; gone once it is read */
+    const char*     file;
+    long            stack[QV_DEPTH]; /* the open containers' rows */
+    size_t          next[QV_DEPTH];  /* the next position of an open array */
+    size_t          depth;
+    char*           text; /* reserve_text's buffer, grown */
+    size_t          text_cap;
+    size_t          scratch; /* bytes lent to the reader, charged to its budget */
+    size_t          held;    /* the view's bytes: rows, paths, keys and texts */
+    size_t          budget;  /* what the view may hold, the run's staging budget left */
+    const q_limits* lim;     /* the run's, for its deadline */
+    cf_bool         failed;
+    char            why[512];
 } qv_ctx;
 
 static cf_bool qv_fail(qv_ctx* c, const char* what, const char* path) {
@@ -273,11 +288,10 @@ static cf_bool qv_add(qv_ctx* c, const char* name, size_t n, q_type type,
     if ((long)v->count >= Q_MAX_ROWS) {
         return qv_fail(c, "more than 100000 rows, the limit of a source", NULL);
     }
-    if ((v->count % 1024u) == 0u &&
-        difftime(time(NULL), c->start) > (double)Q_DEADLINE_SECONDS) {
+    if ((v->count % 1024u) == 0u && q_expired(c->lim)) {
         char what[64];
-        (void)cf_fmt(what, sizeof what, "staging ran past %d seconds, the limit",
-                     (int)Q_DEADLINE_SECONDS);
+        (void)cf_fmt(what, sizeof what, "staging ran past %zu ms, the limit",
+                     (size_t)c->lim->timeout_ms);
         return qv_fail(c, what, NULL);
     }
     if (v->count == v->cap) {
@@ -491,13 +505,14 @@ static void* qv_work(void* ctx, size_t n) {
         return NULL;
     }
     c->scratch += n;
-    return cf_arena_alloc(c->v->ar, n);
+    return cf_arena_alloc(c->work, n);
 }
 
-/* The file's bytes, refused past the source limit before they are read. */
-static int read_bytes(const char* file, cf_arena* ar, cf_blob* blob, char* err,
-                      size_t cap) {
-    FILE*    f = fopen(file, "rb");
+/* The file's bytes, read from `from`, refused past the source limit before
+   they are read. */
+static int read_bytes(const char* file, const char* from, size_t most, cf_arena* ar,
+                      cf_blob* blob, char* err, size_t cap) {
+    FILE*    f = (FILE*)cf_platform_fopen(from, "rb");
     long     size;
     cf_error e = CF_ERROR_INIT;
 
@@ -512,50 +527,30 @@ static int read_bytes(const char* file, cf_arena* ar, cf_blob* blob, char* err,
         return 2;
     }
     (void)fclose(f);
-    if ((unsigned long)size > (unsigned long)Q_MAX_SOURCE_BYTES) {
+    if ((unsigned long)size > (unsigned long)most) {
         (void)cf_fmt(err, cap, "%s: %zu bytes, over the limit of a source (%zu)", file,
-                     (size_t)size, Q_MAX_SOURCE_BYTES);
+                     (size_t)size, most);
         return 2;
     }
-    if (!cf_blob_file(blob, ar, file, &e)) {
+    if (!cf_blob_file(blob, ar, from, &e)) {
         (void)cf_fmt(err, cap, "%s", e.message);
         return 2;
     }
     return 0;
 }
 
-int q_view_read(q_view* v, const char* file, size_t budget, time_t start, char* err,
-                size_t cap) {
-    const cf_codec* codec = cf_codec_by_path(file);
-    cf_doc_sink     sink;
-    cf_blob         blob;
-    cf_error        e = CF_ERROR_INIT;
-    qv_ctx*         c;
-    int             rc;
+/* The document at `from` through its reader into the view. Every text a row
+   has is the view's own, so nothing of the document is kept. */
+static int qv_read(qv_ctx* c, const cf_codec* codec, const char* from, char* err,
+                   size_t cap) {
+    cf_doc_sink sink;
+    cf_blob     blob;
+    cf_error    e = CF_ERROR_INIT;
+    int rc = read_bytes(c->file, from, c->lim->doc_bytes, c->work, &blob, err, cap);
 
-    memset(v, 0, sizeof *v);
-    v->ar = cf_arena_new(NULL, 0);
-    if (v->ar == NULL) {
-        (void)cf_fmt(err, cap, "no room to read '%s'", file);
-        return 2;
-    }
-    if (codec == NULL) {
-        (void)cf_fmt(err, cap, "no reader in this build reads '%s'", file);
-        return 2;
-    }
-    rc = read_bytes(file, v->ar, &blob, err, cap);
     if (rc != 0) {
         return rc;
     }
-    c = (qv_ctx*)calloc(1, sizeof *c);
-    if (c == NULL) {
-        (void)cf_fmt(err, cap, "no room to read '%s'", file);
-        return 2;
-    }
-    c->v      = v;
-    c->file   = file;
-    c->budget = budget;
-    c->start  = start;
     memset(&sink, 0, sizeof sink);
     sink.size         = sizeof sink;
     sink.begin_table  = qv_table;
@@ -565,24 +560,55 @@ int q_view_read(q_view* v, const char* file, size_t budget, time_t start, char* 
     sink.ctx          = c;
     sink.reserve_text = qv_text;
     sink.reserve_work = qv_work;
-    if (!cf_codec_decode(codec, &blob, &sink, &e)) {
-        if (c->failed) {
-            (void)cf_fmt(err, cap, "%s", c->why);
-        } else {
-            (void)cf_fmt(err, cap, "%s", e.message);
-            if (e.where.line != 0) {
-                size_t len = strlen(err);
-                (void)cf_fmt(err + len, cap - len, " (%s:%u:%u)", file, e.where.line,
-                             e.where.col);
-            }
-        }
-        free(c->text);
-        free(c);
+    if (cf_codec_decode(codec, &blob, &sink, &e)) {
+        return 0;
+    }
+    if (c->failed) {
+        (void)cf_fmt(err, cap, "%s", c->why);
         return 2;
     }
-    free(c->text);
-    free(c);
-    return 0;
+    (void)cf_fmt(err, cap, "%s", e.message);
+    if (e.where.line != 0) {
+        size_t len = strlen(err);
+        (void)cf_fmt(err + len, cap - len, " (%s:%u:%u)", c->file, e.where.line,
+                     e.where.col);
+    }
+    return 2;
+}
+
+int q_view_read(q_view* v, const char* file, const char* open_as, size_t budget,
+                const q_limits* lim, char* err, size_t cap) {
+    const cf_codec* codec = cf_codec_by_path(file);
+    qv_ctx*         c;
+    int             rc;
+
+    memset(v, 0, sizeof *v);
+    if (codec == NULL) {
+        (void)cf_fmt(err, cap, "no reader in this build reads '%s'", file);
+        return 2;
+    }
+    v->ar = cf_arena_new(NULL, 0);
+    c     = (qv_ctx*)calloc(1, sizeof *c);
+    if (c != NULL) {
+        c->work = cf_arena_new(NULL, 0);
+    }
+    if (v->ar == NULL || c == NULL || c->work == NULL) {
+        (void)cf_fmt(err, cap, "no room to read '%s'", file);
+        rc = 2;
+    } else {
+        c->v      = v;
+        c->file   = file;
+        c->budget = budget;
+        c->lim    = lim;
+        rc        = qv_read(c, codec, (open_as != NULL) ? open_as : file, err, cap);
+        v->held   = c->held;
+    }
+    if (c != NULL) {
+        cf_arena_free(c->work);
+        free(c->text);
+        free(c);
+    }
+    return rc;
 }
 
 void q_view_free(q_view* v) {

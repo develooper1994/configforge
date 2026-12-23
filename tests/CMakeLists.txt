@@ -26,6 +26,7 @@ foreach(
   platform
   text
   serialize
+  baked
   config
   cxx)
   add_subdirectory(${CMAKE_SOURCE_DIR}/lib/${c}/tests
@@ -49,6 +50,31 @@ if(CF_BUILD_TOOLS
    AND CF_WITH_REPORT)
   add_subdirectory(doctor)
   add_subdirectory(gen)
+endif()
+
+# The Guide's front ends (examples/frontends/): each tool that is on the PATH
+# exports its example and `gen build` takes it from there.
+if(CF_WITH_EMIT
+   AND CF_WITH_TOML
+   AND TARGET configforge_gen)
+  foreach(
+    tool
+    cue
+    pkl
+    jsonnet
+    dhall-to-json
+    nickel
+    kcl)
+    add_test(
+      NAME frontends.${tool}
+      COMMAND
+        ${CMAKE_COMMAND} -DTOOL=${tool} -DGEN=$<TARGET_FILE:configforge_gen>
+        "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/frontends/${tool}" -P
+        "${CMAKE_SOURCE_DIR}/examples/frontends/check.cmake")
+    set_tests_properties(
+      frontends.${tool} PROPERTIES SKIP_REGULAR_EXPRESSION
+                                   "skipped: ${tool} not found" TIMEOUT 120)
+  endforeach()
 endif()
 
 # The serialization library's program: it needs neither the report nor

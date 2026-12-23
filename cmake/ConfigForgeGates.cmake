@@ -155,6 +155,12 @@ function(configforge_add_gates tgt)
                                          scripts/work/test_scorecard.py)
     set_tests_properties(gate.scorecard PROPERTIES WORKING_DIRECTORY
                                                    "${CMAKE_SOURCE_DIR}")
+    # Each call of cf_fmt and of what is built on it gives as many arguments as
+    # its text takes: %S and %I are this library's, so no compiler looks.
+    add_test(
+      NAME gate.fmt
+      COMMAND ${Python3_EXECUTABLE} scripts/check/formats_args.py
+      WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     add_test(
       NAME bench.page
       COMMAND ${Python3_EXECUTABLE} -m unittest scripts/bench/test_page.py

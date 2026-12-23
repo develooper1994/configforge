@@ -134,32 +134,42 @@ static void test_hex(void) {
 static void test_hash(void) {
     static const char fb[] = "foobar";
     size_t            seed = cf_text_seed("a");
-    size_t            h, i;
+    char              name[24];
+    unsigned          worst = 0;
+    size_t            n, i;
 
     check(seed != 0, "seed: never 0");
 
-    /* FNV-1a: over nothing, the hash is the seed it started from. */
-    check(cf_text_hash(seed, "", 0) == seed, "hash: the empty string is the seed");
-    check(cf_text_hash(2166136261u, "", 0) == (size_t)2166136261u,
-          "hash: empty, from the offset basis");
+    check(cf_text_hash(seed, "foobar", 6) == cf_text_hash(seed, fb, 6),
+          "hash: the same bytes elsewhere");
+    check(cf_text_hash(seed, "foobar", 6) != cf_text_hash(seed ^ 1u, "foobar", 6),
+          "hash: another seed");
+    check(cf_text_hash(seed, "a", 1) != cf_text_hash(seed, "a\0", 2),
+          "hash: a NUL counts");
 
-    /* The published 32-bit FNV-1a of "a" and "foobar"; the low 32 bits of
-       this one agree. */
-    check((cf_u32)cf_text_hash(2166136261u, "a", 1) == 0xE40C292Cu,
-          "hash: FNV-1a of a");
-    check((cf_u32)cf_text_hash(2166136261u, "foobar", 6) == 0xBF9CF968u,
-          "hash: FNV-1a of foobar");
+    /* Whatever the length and wherever two names differ, the 256 names of
+       one byte's values spread over 256 buckets: at random the fullest has
+       about six. */
+    for (n = 1; n <= sizeof name; ++n) {
+        for (i = 0; i < n; ++i) {
+            unsigned char bucket[256];
+            unsigned      full = 0;
+            int           c;
 
-    /* One byte at a time is the same as all at once. */
-    h = seed;
-    for (i = 0; i < 6; ++i) {
-        h = cf_text_hash(h, &fb[i], 1);
+            memset(bucket, 0, sizeof bucket);
+            memset(name, 'k', sizeof name);
+            for (c = 0; c < 256; ++c) {
+                size_t at;
+
+                name[i] = (char)c;
+                at      = cf_text_hash(seed, name, n) & 255u;
+                ++bucket[at];
+                full = (bucket[at] > full) ? bucket[at] : full;
+            }
+            worst = (full > worst) ? full : worst;
+        }
     }
-    check(h == cf_text_hash(seed, "foobar", 6), "hash: byte by byte equals the whole");
-    check(cf_text_hash(seed, "foobar", 6) != cf_text_hash(seed, "foobaz", 6),
-          "hash: a different name");
-    check(cf_text_hash(seed, "\xFF", 1) == cf_text_hash(seed, "\xFF", 1),
-          "hash: a high byte is the same every time");
+    check(worst <= 24u, "hash: one byte's difference reaches the low bits");
 }
 
 static void test_encoding_mark(void) {

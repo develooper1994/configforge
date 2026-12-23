@@ -168,23 +168,13 @@ static void fact(FILE* out, cf_bool* any, const char* label) {
 }
 
 static void range(FILE* out, const cf_def* d, cf_bool* any) {
-    cf_value lo, hi;
+    char text[CF_RANGE_TEXT_MAX];
 
-    if (d->type == CF_TYPE_INT) {
-        cf_value_int(&lo, d->imin);
-        cf_value_int(&hi, d->imax);
-#if CF_WITH_REAL
-    } else if (d->type == CF_TYPE_REAL) {
-        cf_value_real(&lo, d->rmin);
-        cf_value_real(&hi, d->rmax);
-#endif
-    } else {
-        return;
+    if (d->type == CF_TYPE_INT || d->type == CF_TYPE_REAL) {
+        fact(out, any, "Range ");
+        (void)cf_def_range_text(d, text, sizeof text);
+        roff(out, text, strlen(text), CF_FALSE, CF_FALSE);
     }
-    fact(out, any, "Range ");
-    value(out, &lo, HELP_MAN);
-    fputs("..", out);
-    value(out, &hi, HELP_MAN);
 }
 
 static void man_details(FILE* out, const cf_def* d, const cf_keymap* map) {

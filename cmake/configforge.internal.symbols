@@ -7,6 +7,7 @@ cf_cmp_bytes
 cf_decode_budget
 cf_def_bool
 cf_def_int
+cf_def_range_text
 cf_def_real real
 cf_def_refusal
 cf_def_text
@@ -154,7 +155,9 @@ cfi_app_profile
 cfi_builder_app_files
 cfi_builder_create_predicted
 cfi_builder_open_run
+cfi_cand_source
 cfi_emit_keyspace
+cfi_ks_is_array
 cfi_overrides_write
 cfi_sha256_final
 cfi_sha256_init

@@ -1,0 +1,4 @@
+many.toml:7:12: error: db.password: wrong type
+many.toml:5:7: error: pool.min: source supplied text where int was declared
+many.toml:2:8: error: server.port: 70000 is outside ..65535
+many.toml:3:8: error: unknown key 'server.prot'; did you mean 'server.port'?

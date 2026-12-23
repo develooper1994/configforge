@@ -223,11 +223,30 @@ struct cf_list_projection;
    the key at which the total was passed is refused, by name. */
 #define CF_EXPAND_TOTAL_MAX (16ul * CF_EXPAND_MAX)
 
+/* A rule across keys (2.2, D-211): what cf_builder_relation adds. "Given"
+   is given by a source, as CF_REQUIRED has it; a default does not count. */
+typedef enum cf_relation {
+    CF_REL_REQUIRES  = 1, /* with the key given, every other is            */
+    CF_REL_AT_LEAST  = 2, /* the key's number is not below the one other's */
+    CF_REL_ONE_OF    = 3, /* of the key and the others, exactly one is     */
+    CF_REL_IF_EQUALS = 4  /* when the key has the value, every other is    */
+} cf_relation;
+
 /* INTERNAL (D-51): the definition set the builder keeps. Its members and
    the cf_defset_ and cf_def_ functions over it are exported for
    ConfigForge Doctor and the tests, and outside the 1.x promise, and
    declared only under CF_INTERNAL_API (D-51, D-88); a program defines
    keys through cf_builder_define and the cf_builder_ shorthands. */
+typedef struct cf_rel {
+    struct cf_rel*     next;
+    cf_relation        kind;
+    const char*        key;
+    const char* const* others; /* `count` of them, then NULL */
+    size_t             count;
+    const char*        text;  /* CF_REL_IF_EQUALS: the value as given, else NULL */
+    cf_value           value; /* and read as the key's type */
+} cf_rel;
+
 typedef struct cf_defset {
     cf_arena* arena;
     cf_def*   defs;
@@ -267,6 +286,7 @@ typedef struct cf_defset {
     int    sizing_mode; /* a cf_sizing: 0 manual, the zeroed default (D-175) */
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
     struct cf_schema_unit* schema_units;
+    cf_rel*                relations; /* in the order they were added, or NULL */
 } cf_defset;
 
 #if CF_INTERNAL_API
@@ -309,10 +329,12 @@ CF_NODISCARD CF_API cf_bool cf_defset_unit(cf_defset* ds, const struct cf_unit* 
    of cf_schema_write: an object's properties are keys, a leaf's type,
    range, length, enum, default, x-unit, x-sources (its policy, 2.2), deprecated
    and writeOnly (sensitive) its definition, "required" CF_REQUIRED, an array of scalars
-   a list, and additionalProperties true an open prefix. A keyword this library does not
-   read - $ref, allOf, pattern and the rest - is refused by name and place rather than
-   dropped: a constraint the program believes in and the library does not enforce is
-   worse than an error. Read by the JSON reader, so CF_E_CAPABILITY in a build without
+   a list, and additionalProperties true an open prefix. An object's dependentRequired,
+   `if` and `then`, `oneOf` of required names, x-configforge-atleast and an allOf of
+   these are relations between keys (D-211). A keyword this library does not read -
+   $ref, anyOf, pattern and the rest - is refused by name and place rather than dropped:
+   a constraint the program believes in and the library does not enforce is worse than
+   an error. Read by the JSON reader, so CF_E_CAPABILITY in a build without
    CF_WITH_JSON. `name` is what errors call the text. (1.2) */
 CF_NODISCARD CF_API cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n,
                                              const char* name, cf_error* err);
@@ -423,6 +445,12 @@ CF_API const cf_def* cf_defset_nearest(const cf_defset* ds, const char* key,
    spelling, length). A value of another type is CF_REFUSAL_NONE. The
    library's own test, with no message and no bound (D-115). */
 CF_API cf_refusal cf_def_refusal(const cf_def* d, const cf_value* v);
+
+/* The range as the messages, the help and the man page show it, `1..65535`;
+   an end nobody set, held as the type's smallest or largest number, is left
+   out: `3..`, `..65535`. Returns `buf`. */
+#define CF_RANGE_TEXT_MAX (2 * CF_VALUE_TEXT_MAX + 2)
+CF_API const char* cf_def_range_text(const cf_def* d, char* buf, size_t cap);
 #endif /* CF_INTERNAL_API */
 
 /* An existing deprecated scalar that may feed a split. Internal (D-122). */
@@ -432,6 +460,11 @@ cf_bool       cfi_split_error(cf_error* err, const char* key);
 /* Read textual input as declared, including an integer's optional unit. */
 cf_bool cfi_read_defined_text(const cf_def* d, const cf_text* text, cf_value* out,
                               const char** why);
+
+/* cf_builder_relation over a definition set. Internal (D-211). */
+cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
+                            const char* const* others, size_t n, const char* value,
+                            cf_error* err);
 
 /* The number of CF_SENSITIVE definitions, and in *out a list of them
    from `ar`: NULL when there are none, or `ar` has no room for it.
@@ -456,11 +489,13 @@ const char* cfi_source_name(const struct cf_config* c, const cf_candidate* k);
 
 /* The source of candidate `c` in `sv`: the one its origin names, else the
    first of its rank (two sources may share one), else NULL. Internal:
-   explain(), the report. */
+   explain(), the report, `gen build`. */
+#if CF_INTERNAL_API
 struct cf_source;
 struct cf_source_view;
-const struct cf_source* cfi_cand_source(const struct cf_source_view* sv,
-                                        const cf_candidate*          c);
+CF_API const struct cf_source* cfi_cand_source(const struct cf_source_view* sv,
+                                               const cf_candidate*          c);
+#endif
 
 /* ------------------------------------------------------------------ *
  * Applying the contract
@@ -523,7 +558,36 @@ typedef struct cfi_names {
     const char* (*of)(const void* ctx, const cf_candidate* c);
     const void*          ctx;
     const cf_rank_names* ranks;
+    struct cfi_errors*   errors; /* cf_builder_errors, or NULL */
 } cfi_names;
+
+/* What cf_builder_errors asked of a build, and its errors so far. */
+typedef struct cfi_errors {
+    cf_bool collect;
+    void (*handler)(const cf_error* e, int severity, void* user);
+    void*    user;
+    size_t   count;
+    cf_bool  unread; /* a source could not be read: a key it has is not known */
+    cf_error first;
+} cfi_errors;
+
+/* After an error in `e`: CF_TRUE when the build goes on, with `e` handed over
+   and cleared; CF_FALSE when it stops with `e` (`s` may be NULL). */
+cf_bool cfi_errors_keep(cfi_errors* s, cf_error* e);
+/* Hands the error that stops the build over. */
+void cfi_errors_hand(cfi_errors* s, const cf_error* e);
+/* The key has an error, and whether it has one. */
+void    cfi_entry_fail(cf_entry* e);
+cf_bool cfi_entry_failed(const cf_entry* e);
+
+/* The name of the source of `c`, or NULL. */
+const char* cfi_candidate_name(const cfi_names* names, const cf_candidate* c);
+
+/* The relations' check, once every winner is chosen: with `open`, a key
+   without a value is one that a later source may give, as in a build before
+   the run (D-211). */
+cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
+                           const cfi_names* names, cf_bool open, cf_error* err);
 
 /* cf_defs_apply for a builder. `predicted` is for a predicted report only:
    closed unknowns cannot win under REJECT, and missing required keys are

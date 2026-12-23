@@ -1323,6 +1323,10 @@ answer under "Organiser's answers"). Both are copied into
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R frontends` exit 0 (skips count).
 * **stop if**: none of the six tools can be run on any machine at hand (the recipes would be unrun: write which are unrun under notes and mark them so in the Guide); three failures of the same step.
 * **docs**: `CHANGELOG.md`, "## 1.10.0 — unreleased", "### Added": "A Guide page and `examples/frontends/` on putting CUE, Pkl, Jsonnet, Dhall, Nickel or KCL in front of `gen build` (Y-31)." `docs/Roadmap.md`: "A configuration compiler" 🟩 when Y-27 to Y-29 are done.
+* **notes**:
+  * All six tools were run on Linux x86_64: CUE 0.18.1 and go-jsonnet 0.22.0 (built from the Go module proxy), KCL 0.13.3 (Go module proxy), Nickel 1.18.0 (crates.io), Pkl 0.33.2 (Maven Central), dhall-to-json 1.7.11 (Hackage source, built with Ubuntu's GHC and `dhall` 1.41.2). Not run on Windows or macOS.
+  * The harness is `examples/frontends/check.cmake`, one test a tool (`frontends.<tool>`), with `app.schema.json` and `golden.toml` beside it. An absent tool is shown by ctest as skipped, as for `recipes.*`.
+  * The CHANGELOG entry is under 2.2.0, the card's version, not the 1.10.0 its **docs** line names. `docs/Roadmap.md` is not changed: Y-27 is open.
 
 ---
 
@@ -1817,7 +1821,13 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **accept**: the standard ACCEPT; `ctest --preset full -R "query.pilot|query.replay"` exit 0; ACCEPT-WINDOWS.
 * **stop if**: D-246 is still marked "Proposed"; Y-43 has not landed; a lowering cannot be proved equal for nulls, types, collation and order with a test (report the case; the tool refuses it, and the card does not claim it); the binder and the provider cannot tell a permitted `source()` locator from a forbidden one without a rule the card does not give (report the case); the plan cannot be regenerated as SQL that the coordinator reads back as the same plan (report the construct; the parser refuses it).
 * **docs**: `CHANGELOG.md`, "## 2.2.0 — unreleased", "### Added": "`configforge query --emit-sql standard`, the binding manifest and `source()` (D-246)". `docs/Tools.md`, `docs/Guide.md`.
-* **notes**: empty. The Python and Rust bindings follow this card; none is opened now.
+* **notes**: built. Choices the card left open:
+  * The "bound directory" of `source()` is the directory the tool runs in. The binder's check is on the spelling (no `..`, no scheme, an absolute path inside); the open path resolves every link and checks again. `--source` entries are not held to it.
+  * The tool has no way to bind a parameter, so a parameter is refused and `parameters` in the manifest is `[]`.
+  * The pilot's `coalesce`, `length`, `lower`, `upper` and `abs` are not in the declared subset and are refused. `LIKE` compares case. Comma joins, `*`, `relation.*`, `NULLS FIRST|LAST`, `X'..'` and a `SELECT` without `FROM` (run, not exported) are accepted.
+  * `--max-input-bytes` also bounds, only when given, the bytes of the values read from each database table.
+  * Not compared equal on another engine: text against a number, and the collation of text. Only SQLite is tested; `docs/Tools.md` says so.
+  * The Python and Rust bindings follow this card; none is opened now.
 
 <a id="y-45"></a>
 ## Y-45 - `configforge query`, remote proof: a PostgreSQL provider, pushdown on and off, failures as errors (D-246)

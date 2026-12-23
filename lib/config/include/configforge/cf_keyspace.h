@@ -136,9 +136,13 @@ CF_NODISCARD CF_API cf_bool cf_outcome_can_win(cf_outcome o);
    CF_OVERFLOW_TEXT: the value is its literal. */
 #define CF_CAND_NUMBER_TEXT 2048u
 
+/* On every candidate of a key the build has an error for already, where it
+   goes on after one (cf_builder_errors): nothing more is asked of the key. */
+#define CF_CAND_FAILED 4096u
+
 #if CF_INTERNAL_API
 /* Writeback-only provenance on a synthesized array count. */
-#define CFI_CAND_ARRAY_COUNT 2048u
+#define CFI_CAND_ARRAY_COUNT 8192u
 #endif
 
 typedef struct cf_candidate {
@@ -515,6 +519,15 @@ CF_API const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key,
    costs O(log n) plus the matches rather than a walk. */
 #if CF_INTERNAL_API
 CF_API size_t cf_ks_lower_bound(const cf_keyspace* ks, const char* key, size_t keylen);
+#endif /* CF_INTERNAL_API */
+
+/* Whether the keys below the first `glen` bytes of `group`, whose next byte is
+   the '.', are an array, as every writer decides it: 0 to n-1, a `count` of n
+   and nothing else. A table that only has a `count` is none. Internal:
+   `gen build`. */
+#if CF_INTERNAL_API
+CF_NODISCARD CF_API cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* group,
+                                            size_t glen);
 #endif /* CF_INTERNAL_API */
 
 /* The selected value, or NULL when the key is absent or every

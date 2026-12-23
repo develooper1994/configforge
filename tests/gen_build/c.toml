@@ -1,0 +1,17 @@
+# Every shape a C target writes (Y-27).
+class = "a word C++ keeps"
+log-level = "x\ty \"quoted\" \\ ??/ */ 7é"
+ratio = 1.0
+secret = "not for a log"
+text = "ünicode"
+long = '!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt!(/6=DKRY`gnu")07>ELSZahov#*18?FMT[bipw$+29@GNU/cjqx%,3:AHOV]dkry&-4;BIPW^elsz`.5<CJQX_fmt'
+
+[server]
+port = 9000
+low = -2147483647
+ports = [1, 22, 333]
+weights = [0.1, 1e30]
+none = []
+
+[server.tls]
+on = true

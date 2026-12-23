@@ -20,6 +20,7 @@
  */
 
 #include "../out_file.h"
+#include "diagnostics.h"
 #include "gen.h"
 #include "spawn.h"
 
@@ -40,7 +41,7 @@ static int contract_usage(void) {
           "<name>] "
           "[--out <file>] [--env-prefix <prefix> (man only)]\n"
           "  configforge gen check --schema <schema> [--report <path>|-] "
-          "[--unknown warn|reject] <file>...\n",
+          "[--unknown warn|reject] [--all] [--json] <file>...\n",
           stderr);
     return 2;
 }
@@ -80,6 +81,32 @@ static int check_report(const cf_config* c, const char* path, const char* applic
     return rc;
 }
 
+/* `check --all`: every error of the files, not the first (D-209). `b` and
+   `arena` end here. */
+static int check_all(cf_builder* b, cf_arena* arena, const char* schema, int nfiles,
+                     cf_bool json) {
+    gen_diagnostics list;
+    cf_config*      c;
+    int             rc;
+
+    memset(&list, 0, sizeof list);
+    list.arena = arena;
+    if (!gen_diagnostics_ask(&list, b)) {
+        list.lost = CF_TRUE;
+    }
+    c = cf_builder_create(b, NULL);
+    if (c == NULL && nfiles > 16) {
+        list.unusable = CF_TRUE; /* more files than a builder takes */
+    }
+    rc = gen_diagnostics_print(&list, json);
+    if (c != NULL && !json && rc == 0) {
+        printf("ok: %d file(s) hold to %s\n", nfiles, schema);
+    }
+    cf_config_free(c);
+    cf_arena_free(arena);
+    return rc;
+}
+
 int gen_check(int argc, char** argv) {
     const char*       schema        = NULL;
     const char*       report        = NULL;
@@ -87,6 +114,8 @@ int gen_check(int argc, char** argv) {
     cf_arena*         schema_arena  = NULL;
     cf_unknown_policy unknown       = CF_UNKNOWN_REJECT;
     cf_bool           unknown_given = CF_FALSE;
+    cf_bool           all           = CF_FALSE;
+    cf_bool           json          = CF_FALSE;
     cf_builder*       b;
     cf_config*        c;
     cf_error          err    = CF_ERROR_INIT;
@@ -114,16 +143,20 @@ int gen_check(int argc, char** argv) {
                 return contract_usage();
             }
             unknown_given = CF_TRUE;
+        } else if (strcmp(arg, "--all") == 0) {
+            all = CF_TRUE;
+        } else if (strcmp(arg, "--json") == 0) {
+            json = CF_TRUE;
         } else if (strncmp(arg, "--", 2) == 0) {
             return contract_usage();
         } else {
             ++nfiles;
         }
     }
-    if (schema == NULL || nfiles == 0) {
-        return contract_usage();
+    if (schema == NULL || nfiles == 0 || (report != NULL && (all || json))) {
+        return contract_usage(); /* a report has every refusal already */
     }
-    if (report != NULL) {
+    if (report != NULL || all || json) {
         schema_arena = cf_arena_new(NULL, 0);
         if (schema_arena == NULL) {
             fprintf(stderr, "gen: cannot start\n");
@@ -156,10 +189,13 @@ int gen_check(int argc, char** argv) {
         if (strcmp(arg, "--schema") == 0 || strcmp(arg, "--report") == 0 ||
             strcmp(arg, "--unknown") == 0) {
             ++i;
-        } else {
+        } else if (strncmp(arg, "--", 2) != 0) {
             cf_builder_file(b, arg, rank, arg, NULL, 0);
             --rank;
         }
+    }
+    if (all || json) {
+        return check_all(b, schema_arena, schema, nfiles, json);
     }
     c = (report != NULL) ? cfi_builder_create_predicted(b, &err)
                          : cf_builder_create(b, &err);
@@ -325,6 +361,23 @@ static void c_list_decl(FILE* out, const char* what, size_t i,
         fputs(", ", out);
     }
     fputs("NULL};\n", out);
+}
+
+/* The call that adds relation `i`, whose others c_list_decl declared. */
+static void c_relation(FILE* out, const cf_rel* r, size_t i) {
+    static const char* const kind[] = {"CF_REL_REQUIRES", "CF_REL_AT_LEAST",
+                                       "CF_REL_ONE_OF", "CF_REL_IF_EQUALS"};
+
+    fprintf(out, "\n    ok = ok && cf_builder_relation(b, %s, ",
+            kind[(int)r->kind - (int)CF_REL_REQUIRES]);
+    c_text(out, r->key);
+    fprintf(out, ", related_%lu, %lu, ", (unsigned long)i, (unsigned long)r->count);
+    if (r->text != NULL) {
+        c_text(out, r->text);
+    } else {
+        fputs("NULL", out);
+    }
+    fputs(", NULL);\n", out);
 }
 
 /* What the generated file defines to check each definition at compile
@@ -637,8 +690,9 @@ static void c_comment_name(FILE* out, const char* path) {
    every line of it and ends it as a bool (`cxx`), the one line that
    differs. */
 static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
-    size_t n = cf_defset_count(ds);
-    size_t i;
+    size_t        n = cf_defset_count(ds);
+    size_t        i;
+    const cf_rel* r;
 
     for (i = 0; i < n; ++i) {
         const cf_def* d = cf_defset_at(ds, i);
@@ -650,6 +704,11 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
             fprintf(out, "    cf_value list_%lu[%lu];\n", (unsigned long)i,
                     (unsigned long)d->list_default_count);
         }
+    }
+    i = 0;
+    for (r = ds->relations; r != NULL; r = r->next) {
+        c_list_decl(out, "related", i, r->others);
+        ++i;
     }
     if (n > 0) {
         fputs("    cf_def  d;\n", out);
@@ -670,6 +729,11 @@ static int gen_c_body(FILE* out, const cf_defset* ds, cf_bool cxx) {
         fputs("    ok = ok && cf_builder_open(b, ", out);
         c_text(out, ds->open_prefixes[i]);
         fputs(");\n", out);
+    }
+    i = 0;
+    for (r = ds->relations; r != NULL; r = r->next) {
+        c_relation(out, r, i);
+        ++i;
     }
     if (n == 0 && ds->open_count == 0) {
         fputs("    (void)b;\n", out);
@@ -892,6 +956,24 @@ static const char* const gen_cxx_reserved[] = {"Contract",
 /* The room a name made from a key takes: the key, a `k_` or a `K` before
    it, `Table` or `_` after. */
 #define GEN_NAME_MAX (CF_KEY_MAX + 8)
+
+cf_bool gen_c_reserved_word(const char* s) {
+    return (bsearch(s, (const void*)gen_c_reserved,
+                    sizeof gen_c_reserved / sizeof gen_c_reserved[0],
+                    sizeof gen_c_reserved[0], gen_word_cmp) != NULL ||
+            bsearch(s, (const void*)gen_cxx_reserved,
+                    sizeof gen_cxx_reserved / sizeof gen_cxx_reserved[0],
+                    sizeof gen_cxx_reserved[0], gen_word_cmp) != NULL)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+cf_bool gen_c_symbol(const char* s) {
+    return (c_word(s) && s[0] != '_' && strlen(s) <= GEN_SYMBOL_MAX &&
+            !gen_c_reserved_word(s))
+               ? CF_TRUE
+               : CF_FALSE;
+}
 
 /* A namespace's name: an identifier C++ does not reserve. The names the
    header makes inside the namespace may name it too. */
@@ -2425,6 +2507,32 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
     return CF_TRUE;
 }
 
+/* The rules across keys, a member that is there when the contract has some. */
+static void cj_relations(cf_sink* out, const cf_rel* r) {
+    static const char* const kind[] = {"requires", "at_least", "one_of", "if_equals"};
+
+    if (r == NULL) {
+        return;
+    }
+    cf_sink_puts(out, ",\n");
+    cj_member(out, 1, "relations");
+    cf_sink_puts(out, "[\n");
+    for (; r != NULL; r = r->next) {
+        cf_sink_puts(out, "    { \"kind\": ");
+        cj_string(out, kind[(int)r->kind - (int)CF_REL_REQUIRES]);
+        cf_sink_puts(out, ", \"key\": ");
+        cj_string(out, r->key);
+        cf_sink_puts(out, ", \"others\": ");
+        cj_text_list(out, r->others);
+        if (r->text != NULL) {
+            cf_sink_puts(out, ", \"value\": ");
+            cf_sink_json_value(out, &r->value);
+        }
+        cf_sink_puts(out, (r->next != NULL) ? " },\n" : " }\n");
+    }
+    cf_sink_puts(out, "  ]");
+}
+
 int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
                       const char* text, size_t n, cf_sink* out) {
     size_t i;
@@ -2456,6 +2564,7 @@ int gen_contract_json(const cf_defset* ds, const char* schema, const char* name,
         cj_text_list(out, open);
         free((void*)open);
     }
+    cj_relations(out, ds->relations);
     cf_sink_puts(out, ",\n");
     cj_member(out, 1, "definitions");
     cf_sink_puts(out, (count > 0) ? "[\n" : "[]");

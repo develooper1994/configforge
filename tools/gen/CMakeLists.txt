@@ -19,8 +19,10 @@ add_executable(
   gen.c
   build.c
   buildfile.c
+  cgen.c
   common.c
   contract.c
+  diagnostics.c
   hover.c
   manifest.c
   shells.c

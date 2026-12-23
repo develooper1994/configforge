@@ -1,0 +1,2 @@
+cf_component_tests(baked configforge_baked)
+cf_unit_tests(test_baked)

@@ -180,6 +180,7 @@ gets reopened every six months.
 | [D-128](decisions/D-128.md) | An override file is a file source that cf_write commits to | — | **Decided** (D-225); built in F-2a. |
 | [D-134](decisions/D-134.md) | `.properties` is held to Java's `Properties.load(Reader)` (K-1a) | — | **Decided** |
 | [D-135](decisions/D-135.md) | Other parsers' weaknesses are rows, each with a test (K-2) | — | Built: K-2b. |
+| [D-136](decisions/D-136.md) | A proof names its bound, and stands on the library's own code (K-3) | — | Built: K-3a, K-3b. |
 | [D-137](decisions/D-137.md) | What a difference between two readers means (K-4a) | — | **Decided** |
 | [D-138](decisions/D-138.md) | A refusal's byte offset (K-6a) | — | **Decided**; built in K-6a. |
 | [D-139](decisions/D-139.md) | One list of the formats, and who reads it (K-7a) | — | **Decided**; `cf_format_at` is recorded in the changelog. K-7a acceptance remains open. |
@@ -213,7 +214,10 @@ gets reopened every six months.
 | [D-205](decisions/D-205.md) | The compiler is `gen build`, and it is deterministic | — | Built: Y-24. |
 | [D-206](decisions/D-206.md) | The compiler proves what the contract can be met with | — | Built: Y-25. |
 | [D-207](decisions/D-207.md) | An image keeps only what was configured, unless asked | — | Built: Y-26. |
+| [D-208](decisions/D-208.md) | Two C targets: plain typed code, and tables with a small reader | — | Built: Y-27. |
+| [D-209](decisions/D-209.md) | Every diagnostic, as the one error model, by an option | — | Built: Y-28. |
 | [D-210](decisions/D-210.md) | The manifest is a JSON file beside the artifact | — | Built: Y-29. |
+| [D-211](decisions/D-211.md) | Relations between keys are a fixed declarative set | — | Built: Y-30-m. |
 | [D-212](decisions/D-212.md) | A build file is a configuration read with the tool's own contract | — | Built: Y-32-m. |
 | [D-213](decisions/D-213.md) | The manifest may live in the image | — | Built: Y-33. |
 | [D-214](decisions/D-214.md) | A predicted report is the contract's program's, and Doctor judges it | — | Built: Y-34. |
@@ -236,7 +240,7 @@ gets reopened every six months.
 | [D-243](decisions/D-243.md) | Compact output in every text format that has layout to drop, and `codec convert --compact` | — | Built: P-11c. |
 | [D-244](decisions/D-244.md) | Expressions are total and small: concatenation and four operators, bounded by an option | — | Built: Y-41-m. |
 | [D-245](decisions/D-245.md) | Applications can choose tighter document limits | Maintainer request | Decided; M-36 acceptance pending. |
-| [D-246](decisions/D-246.md) | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | — | **Decided** (2026-12-12); the pilot built in Y-43; Y-44 to Y-46 remain. |
+| [D-246](decisions/D-246.md) | A read-only SQL query across native configuration sources and databases: `configforge query`, in the tools | — | **Decided** (2026-12-12); the pilot built in Y-43, the portable subset, export and `source()` in Y-44; Y-45 and Y-46 remain. |
 | [D-247](decisions/D-247.md) | Drift over files can say which values break the contract | — | Built: C-12. |
 | [D-248](decisions/D-248.md) | A byte order mark in YAML: kept in a quoted scalar, refused in plain, block and comment text, a document boundary before `---` | — | Built: #220. |
 | [D-249](decisions/D-249.md) | A candidate records the source that gave it, apart from its rank | — | Built: no card (#222's report finding). |

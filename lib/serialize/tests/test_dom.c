@@ -486,6 +486,57 @@ static void test_repeated_names(void) {
     cf_dom_free(dom);
 }
 
+/* TOML has a name once (#340): the tables of one name are written as one,
+   wherever they are, and a value whose name came before is refused by name. */
+static void test_names_once(void) {
+    static const char* const text[][2] = {
+        {"{\"a\": 1, \"b\": 0, \"a\": 2}", NULL},
+        {"{\"a\": {\"x\": 1}, \"a\": {\"x\": 2}}", NULL},
+        {"{\"a\": {\"x\": 1}, \"a\": 2}", NULL},
+        {"{\"a\": [1], \"a\": {\"x\": 2}}", NULL},
+        {"{\"s\": [{\"a\": 1, \"a\": 2}]}", NULL},
+        {"{\"b0\":0,\"b1\":0,\"b2\":0,\"b3\":0,\"b4\":0,\"b5\":0,\"b6\":0,"
+         "\"b7\":0,\"a\":0,\"b9\":0,\"a\":1}",
+         NULL},
+        {"{\"s\": [{\"k\": {\"a\": 1}, \"j\": 0, \"k\": {\"b\": 2}}]}",
+         "s = [{ k = { a = 1, b = 2 }, j = 0 }]\n"},
+        {"{\"s\": [{\"k\": {}, \"k\": {}, \"k\": {\"b\": 2}, \"z\": 3}]}",
+         "s = [{ k = { b = 2 }, z = 3 }]\n"},
+        {"{\"s\": [{\"k\": {\"m\": {\"p\": 1}}, \"k\": {\"m\": {\"q\": 2}, \"r\": "
+         "3}}]}",
+         "s = [{ k = { m = { p = 1, q = 2 }, r = 3 } }]\n"},
+        {"{\"t\": {\"m\": {\"p\": 1}}, \"v\": 0, \"t\": {\"m\": {\"q\": 2}}}",
+         "v = 0\n\n[t]\nm.p = 1\nm.q = 2\n"},
+    };
+    size_t i;
+
+    if (cf_codec_by_name("json") == NULL || cf_codec_by_name("toml") == NULL ||
+        !can_write(cf_codec_by_name("toml"))) {
+        return;
+    }
+    for (i = 0; i < sizeof text / sizeof text[0]; ++i) {
+        cf_error err = CF_ERROR_INIT;
+        cf_dom*  dom = read_text("json", text[i][0], "once.json");
+        char     buf[256];
+        cf_sink  out;
+        cf_bool  ok;
+
+        cf_sink_init(&out, buf, sizeof buf);
+        ok = cf_dom_write(dom, cf_codec_by_name("toml"), &out, &err);
+        if (text[i][1] == NULL) {
+            check(!ok && strstr(err.message, "is given twice") != NULL &&
+                      err.message[1] == ((i == 1) ? 'x' : 'a'),
+                  text[i][0]);
+        } else {
+            check(ok && out.len == strlen(text[i][1]) &&
+                      memcmp(buf, text[i][1], out.len) == 0,
+                  text[i][0]);
+        }
+        cf_error_clear(&err);
+        cf_dom_free(dom);
+    }
+}
+
 /* The places of the scalar events, in order. */
 typedef struct places {
     cf_loc at[64];
@@ -1021,6 +1072,7 @@ int main(void) {
     test_after_a_header();
     test_header_again();
     test_repeated_names();
+    test_names_once();
     test_locations();
     test_accessors();
     test_refusals();

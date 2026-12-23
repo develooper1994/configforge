@@ -71,7 +71,7 @@ stays here, marked, so what is finished is seen beside what is not.
 | 🟩 | A page of the project's limits; every pair of formats and what each can hold | A-13, W5-V2, D-109 ([done](Done.md#suggestions-of-2026-11-17-not-yet-cards)) |
 | 🟩 | The other libraries measured beside ours; allocation measured | P-1b, P-4 |
 | 🟩 | Static analysis, run-time tools and supply-chain checks in CI; cppcheck on both libraries | L-2, L-3, N-9, N-10 |
-| ⬜ | EVA over `numeric`'s float half (bignum limbs, `cf_gen_digits`, `cf_f64_to_text`, `cf_text_to_f64`, `cf_f64_from_*bits`): a harness and precision work of its own, after L-3b | L-3b |
+| 🟩 | EVA over `numeric`'s float half (bignum limbs, `cf_gen_digits`, `cf_f64_to_text`, `cf_text_to_f64`, `cf_f64_from_*bits`): a harness and precision work of its own, after L-3b | L-3b |
 | 🟩 | The Linux musl release archive built twice, the bytes compared | N-2 ([done](Done.md#tools-distribution-and-digests-2026-11-14)) |
 | 🟩 | A reload names the keys it changed; `cf_usage` writes `--help` | N-7, N-6 ([done](Done.md#from-a-review-of-the-whole-2026-11-14)) |
 | 🟩 | `configforge diff` by value: flat, nested and scalar-array; the Git difftool for JSON | N-1, N-5, N-8, N-3 |
@@ -642,7 +642,7 @@ accepted.
 
 ### From the security pass of 2026-11-11
 
-* 🟨 **The readers proved, not only tested** (card N-11: the BOM skip, 765de40; the BOM skip, `cf_fmt` and the integer conversions are proved, the blob and an INI reader are not yet). The aim is the safety a
+* 🟩 **The readers proved, not only tested** (N-11, [K-3a](plan/K-correctness.md#k-3a), [K-3b](plan/K-correctness.md#k-3b): the blob, the BOM skip, `cf_fmt`, the integer conversions and the INI reader are proved, each to its bound; the other readers' tokenizers are under "Not yet proven" in Safety.md). The aim is the safety a
   language such as Rust or Go gives by construction, shown here by
   evidence: sanitizers, fuzzing and three analyzers find what an input
   happens to reach, and a bounded model checker (CBMC) shows that no
@@ -872,6 +872,8 @@ first user meets. In the order proposed:
     the line/column count are likely written once per format; one
     internal `scan.c`/`text.c` holds each once, tested once, and is the
     one place [P-3](plan/P-word-at-a-time.md#p-3)'s word-at-a-time scans go.
+    Done ([X-20](plan/X-formats.md#x-20)): what is left in a reader differs on
+    purpose, or costs more than 1% as a call (`docs/Layout.md`).
   * **Group by family**: the text formats (JSON, YAML, TOML, INI,
     properties, XML) and the binary ones (CBOR, TLV, blob) as two
     groups a build can take apart (`CF_WITH_TEXT_FORMATS`,
@@ -1309,8 +1311,8 @@ Go or .NET binding (a new binding).
   ([Y-48](plan/Y-asked.md#y-48)); a zstd dictionary from a directory of files ([Y-49](plan/Y-asked.md#y-49)); OpenZL as
   an optional backend, when asked ([Y-50-m](plan/Y-asked.md#y-50-m), parked).
 * 🟨 **A configuration compiler** (`gen build`, D-205 to D-207: ranks, an image, a
-  report or a written file, the open keys, defaults and secrets out; the C targets,
-  the manifest and the rules remain, [Y-27](plan/Y-asked.md#y-27) to [Y-31](plan/Y-asked.md#y-31)). Not only merge, parse and convert,
+  report, a written file or C, the open keys, defaults and secrets out, the manifest,
+  every diagnostic at once, relations between keys). Not only merge, parse and convert,
   but compile: sources, contract and rules in, one checked artifact out,
   with what a compiler gives (a front end, an intermediate form, passes
   that check and fold, diagnostics with places, a target chosen). Not yet

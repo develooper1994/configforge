@@ -14,7 +14,6 @@
  */
 
 #include "configforge/configforge.h"
-#include "configforge/cf_build_options.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_entry.h"
 #include "configforge/cf_port.h"
@@ -55,26 +54,12 @@ static void put_value(cf_sink* out, const cf_value* v) {
 }
 
 static void put_range(usage_items* u, const cf_def* d) {
-    cf_value lo, hi;
+    char text[CF_RANGE_TEXT_MAX];
 
-    if (!d->has_range) {
-        return;
+    if (d->has_range && ((d->type == CF_TYPE_INT) || (d->type == CF_TYPE_REAL))) {
+        item(u, "range ");
+        cf_sink_puts(u->out, cf_def_range_text(d, text, sizeof text));
     }
-    if (d->type == CF_TYPE_INT) {
-        cf_value_int(&lo, d->imin);
-        cf_value_int(&hi, d->imax);
-#if CF_WITH_REAL
-    } else if (d->type == CF_TYPE_REAL) {
-        cf_value_real(&lo, d->rmin);
-        cf_value_real(&hi, d->rmax);
-#endif
-    } else {
-        return;
-    }
-    item(u, "range ");
-    put_value(u->out, &lo);
-    cf_sink_puts(u->out, "..");
-    put_value(u->out, &hi);
 }
 
 static void put_flags(cf_sink* out, const cf_def* d) {

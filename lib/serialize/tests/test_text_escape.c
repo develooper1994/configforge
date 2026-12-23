@@ -960,6 +960,13 @@ static void test_yaml_breaks(void) {
     cf_sink_terminate(&s);
     check_text(out, "\"a\\u2028b\": \"x  \\u2028  y\\u2029\"\n",
                "U+2028 and U+2029 are escaped");
+
+    /* Every text inside is UTF-8 (D-108); a caller of the sink that breaks
+       that is told so, for a name as for a text. */
+    cf_sink_init(&s, out, sizeof out);
+    check(yaml->encoder(&s, state.b, &enc) && enc.begin_table(enc.ctx, NULL, 0u) &&
+              !enc.scalar(enc.ctx, "a\xFF", 2u, &v, CF_FALSE, &none),
+          "a name that is not UTF-8 is refused");
 }
 
 int main(void) {

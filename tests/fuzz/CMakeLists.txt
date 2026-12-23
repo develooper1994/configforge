@@ -386,6 +386,9 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
          "t = 2.2250738585072012e-308\n")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap" "t = 12:34:60\n")
+    # the year 0, whose February has 29 days
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_year"
+         "a = 0000-02-29\nb = 0000-10-28T12:34:60Z\n")
     # Both documented differences in one document; preserve the bare key,
     # the quoted time-like text and CRLF source coordinates.
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
@@ -417,6 +420,7 @@ if(CF_WITH_TOML AND CF_WITH_REAL)
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_min"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_leap"
+        "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_year"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_compose"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_cr"
         "${CMAKE_CURRENT_BINARY_DIR}/seed_tomldiff_parts")

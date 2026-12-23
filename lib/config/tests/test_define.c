@@ -5,6 +5,7 @@
 #include "configforge/cf_define.h"
 #include "configforge/cf_source.h"
 
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -246,6 +247,24 @@ static void test_required_and_unknown(cf_arena* ar) {
     has(err.message, "server.port", "the suggestion is the right key");
 }
 
+/* A caller who does not want the reason says so with NULL. */
+static void test_no_error_wanted(cf_arena* ar) {
+    cf_defset    ds;
+    cf_keyspace  ks;
+    cf_error     err   = CF_ERROR_INIT;
+    static char  e0[]  = "MYAPP_DIR=${no.such.key}";
+    static char* env[] = {e0, NULL};
+
+    cf_defset_init(&ds, ar, 4);
+    cf_def_text(&ds, "dir", "x", 0, &err);
+    cf_defset_seal(&ds);
+    load(&ks, ar, env, 0, NULL);
+    seed_defaults(&ks, &ds);
+    cf_ks_resolve(&ks);
+    check(!cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, NULL, NULL),
+          "a reference to nothing fails with no error to write");
+}
+
 static void test_typed_source_mismatch(cf_arena* ar) {
     cf_defset   ds;
     cf_keyspace ks;
@@ -375,6 +394,32 @@ static void test_dotted_list_ownership(cf_arena* ar) {
     has(err.message, "a list owns", "old descendant diagnostic is unchanged");
 }
 
+/* An end nobody set is not shown as the smallest or the largest number. */
+static void test_open_range_text(void) {
+    char   buf[CF_RANGE_TEXT_MAX];
+    cf_def d;
+
+    cf_def_init(&d, CF_TYPE_INT, "n");
+    d.has_range = CF_TRUE;
+    d.imin      = CF_I64_MIN;
+    d.imax      = 65535;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf), "..65535") == 0, "no minimum");
+    d.imin = 3;
+    d.imax = CF_I64_MAX;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf), "3..") == 0, "no maximum");
+    d.imin = CF_I64_MIN + 1;
+    d.imax = CF_I64_MAX - 1;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf),
+                 "-9223372036854775807..9223372036854775806") == 0,
+          "both ends, at their longest");
+#if CF_WITH_REAL
+    d.type = CF_TYPE_REAL;
+    d.rmin = 0.5;
+    d.rmax = DBL_MAX;
+    check(strcmp(cf_def_range_text(&d, buf, sizeof buf), "0.5..") == 0, "a real's");
+#endif
+}
+
 int main(void) {
     cf_arena* ar = cf_arena_new(NULL, 0);
 
@@ -384,11 +429,13 @@ int main(void) {
     test_definition_decides_the_type(ar);
     test_range_rejection_is_strict(ar);
     test_fallback_is_opt_in(ar);
+    test_no_error_wanted(ar);
     test_required_and_unknown(ar);
     test_typed_source_mismatch(ar);
     test_allowed_values(ar);
     test_defaults_are_ordinary_candidates(ar);
     test_null_text_is_empty();
+    test_open_range_text();
 
     cf_arena_free(ar);
     return cf_test_done();

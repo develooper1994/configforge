@@ -229,6 +229,13 @@ static int try_builder_document(void* ctx, const cf_allocator* a, cf_u64* digest
         return no_room(err, "a builder");
     }
     (void)cf_builder_open(b, "open.");
+    {
+        static const char* const other[] = {"rel.other"};
+
+        cf_builder_text(b, "rel.key", NULL, 0);
+        cf_builder_text(b, "rel.other", NULL, 0);
+        (void)cf_builder_relation(b, CF_REL_IF_EQUALS, "rel.key", other, 1, "on", NULL);
+    }
     (void)cf_builder_document(b, "doc", CF_RANK_USER_FILE, lc->text, strlen(lc->text),
                               lc->format, 0);
     return finish_create(b, digest, err);

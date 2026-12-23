@@ -27,6 +27,7 @@
 #include <configforge/cf_report.h>
 #include <configforge/configforge.h>
 
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -146,6 +147,27 @@ static void hv_who(cf_sink* o, const cand* c, cf_bool md) {
     }
 }
 
+/* A range by its ends; NULL for one nobody set. */
+static void hv_range(cf_sink* o, const cf_value* lo, const cf_value* hi, cf_bool after,
+                     cf_bool md) {
+    cf_sink_puts(o, after ? " " : "");
+    if (lo != NULL && hi != NULL) {
+        cf_sink_puts(o, "From ");
+        hv_value(o, lo, md);
+        cf_sink_puts(o, " to ");
+        hv_value(o, hi, md);
+    } else if (lo != NULL) {
+        cf_sink_puts(o, "At least ");
+        hv_value(o, lo, md);
+    } else if (hi != NULL) {
+        cf_sink_puts(o, "At most ");
+        hv_value(o, hi, md);
+    } else {
+        cf_sink_puts(o, "Any number");
+    }
+    cf_sink_puts(o, ".");
+}
+
 /* What the contract says: default, range or enum, length, sensitivity,
    deprecation; nothing when it says none of them. */
 static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
@@ -161,11 +183,8 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
         cf_value lo, hi;
         cf_value_int(&lo, d->imin);
         cf_value_int(&hi, d->imax);
-        cf_sink_puts(o, any ? " From " : "From ");
-        hv_value(o, &lo, md);
-        cf_sink_puts(o, " to ");
-        hv_value(o, &hi, md);
-        cf_sink_puts(o, ".");
+        hv_range(o, (d->imin != CF_I64_MIN) ? &lo : NULL,
+                 (d->imax != CF_I64_MAX) ? &hi : NULL, any, md);
         any = CF_TRUE;
     }
 #if CF_WITH_REAL
@@ -173,11 +192,8 @@ static void hv_contract(cf_sink* o, const cf_def* d, cf_bool md) {
         cf_value lo, hi;
         cf_value_real(&lo, d->rmin);
         cf_value_real(&hi, d->rmax);
-        cf_sink_puts(o, any ? " From " : "From ");
-        hv_value(o, &lo, md);
-        cf_sink_puts(o, " to ");
-        hv_value(o, &hi, md);
-        cf_sink_puts(o, ".");
+        hv_range(o, (d->rmin > -DBL_MAX) ? &lo : NULL, (d->rmax < DBL_MAX) ? &hi : NULL,
+                 any, md);
         any = CF_TRUE;
     }
 #endif

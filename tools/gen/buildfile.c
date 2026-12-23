@@ -69,6 +69,10 @@ static void file_contract(cf_builder* b, const char* const* ranks) {
                     CF_FALSE, NULL);
         file_define(b, file_key(key, sizeof key, "target", i, "manifest_in_image"),
                     CF_TYPE_BOOL, CF_FALSE, NULL);
+        file_define(b, file_key(key, sizeof key, "target", i, "symbol"), CF_TYPE_TEXT,
+                    CF_FALSE, NULL);
+        file_define(b, file_key(key, sizeof key, "target", i, "int64"), CF_TYPE_BOOL,
+                    CF_FALSE, NULL);
     }
 }
 
@@ -159,6 +163,9 @@ static cf_bool file_target(const cf_config* c, const char* path, size_t i,
         cf_get_text(c, file_key(key, sizeof key, "target", i, "manifest"), NULL);
     a->manifest_in_image = cf_get_bool(
         c, file_key(key, sizeof key, "target", i, "manifest_in_image"), CF_FALSE);
+    a->symbol = cf_get_text(c, file_key(key, sizeof key, "target", i, "symbol"), NULL);
+    a->int64 =
+        cf_get_bool(c, file_key(key, sizeof key, "target", i, "int64"), CF_FALSE);
     a->defaults = a->secrets = a->provenance = CF_FALSE;
     n = cf_array_count(c, file_key(key, sizeof key, "target", i, "include"));
     for (k = 0; k < n; ++k) {
@@ -215,7 +222,9 @@ int build_file(const char* path) {
         rc = 2;
     } else {
         taken->path[taken->n++] = path;
+        taken->nread            = 1;
         rc                      = file_common(c, path, &a) ? 0 : 2;
+        a.outputs               = taken;
     }
     if (rc == 0 && n == 0) {
         fprintf(stderr, "gen: %s: a [[target]] is required\n", path);

@@ -34,6 +34,11 @@ int gen_check(int argc, char** argv);
 cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
                         cf_unknown_policy unknown, cf_error* err);
 
+/* Whether a key's value is one a report or an explanation does not show:
+   the contract says it, or, where the contract has no such key, its name
+   does (build.c). */
+cf_bool gen_is_secret(const cf_config* c, const cf_entry* e);
+
 /* Files made one configuration by rank under a contract, and that written
    as an image, a report or a file (build.c, D-205). argv is what follows
    `build`. */
@@ -63,12 +68,21 @@ typedef struct gen_manifest {
     const unsigned char* state;
     const char*          target;
     const char*          out;
+    const char*          beside; /* the second file's path, or NULL */
 } gen_manifest;
 
-/* The manifest of a build whose output is the `size` bytes at `output`: `*n`
-   bytes the caller frees, or NULL with the reason on stderr. */
-char* gen_manifest_make(const gen_manifest* m, const void* output, size_t size,
-                        size_t* n);
+/* What a build writes: one file, and for plain C the source beside its
+   header; `beside` is NULL for the others. */
+typedef struct gen_output {
+    char*  text;
+    size_t n;
+    char*  beside;
+    size_t nbeside;
+} gen_output;
+
+/* The manifest of a build whose output is `o`: `*n` bytes the caller frees, or
+   NULL with the reason on stderr. */
+char* gen_manifest_make(const gen_manifest* m, const gen_output* o, size_t* n);
 
 /* The contract as code (contract.c), in the language `--lang` names, C
    by default. argv is the program's own: argv[0], then --schema, --lang,
@@ -120,5 +134,28 @@ cf_bool gen_schema_title(const cf_blob* blob, cf_arena* arena, const char** titl
    (hover.c, D-219). argv is what follows `hover`: --schema, --report,
    --out. */
 int gen_hover(int argc, char** argv);
+
+/* A configuration as C (cgen.c, D-208): the header and the source of plain
+   typed code, and the tables cf_baked.h reads. */
+typedef enum gen_c_part { GEN_C_HEADER, GEN_C_SOURCE, GEN_C_BAKED } gen_c_part;
+
+#define GEN_SYMBOL_MAX 63
+
+typedef struct gen_c_options {
+    const char* symbol; /* a C identifier, what the names begin with */
+    const char* schema; /* as it was given, for the comment */
+    const char* header; /* the header's path, for the source */
+    cf_bool     int64;
+    cf_bool     defaults;
+} gen_c_options;
+
+/* `*n` bytes the caller frees, or NULL with `err` set. */
+char* gen_c_make(const cf_config* c, const gen_c_options* o, gen_c_part part, size_t* n,
+                 cf_error* err);
+
+/* Whether C or C++ keeps the word (contract.c), and whether `s` can name
+   something of the program's in both. */
+cf_bool gen_c_reserved_word(const char* s);
+cf_bool gen_c_symbol(const char* s);
 
 #endif /* CONFIGFORGE_GEN_H */

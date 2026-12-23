@@ -21,7 +21,7 @@ if(SKBUILD)
 endif()
 
 install(
-  TARGETS configforge configforge_serialize
+  TARGETS configforge configforge_serialize configforge_baked
   EXPORT ConfigForgeTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -53,6 +53,7 @@ foreach(
   lib/platform/include/
   lib/serialize/include/
   lib/compress/include/
+  lib/baked/include/
   lib/config/include/
   lib/cxx/include/
   tools/doctor/include/)

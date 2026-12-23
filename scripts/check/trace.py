@@ -31,6 +31,7 @@ SCOPED_TESTS = {
     "platform.freestanding": "none-bare",
     "query.pilot": "sqlite",
     "query.path": "sqlite",
+    "query.replay": "sqlite",
     "unit.test_compress": "compress",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())

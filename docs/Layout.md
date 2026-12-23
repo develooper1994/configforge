@@ -23,7 +23,6 @@ hand.
 | utf8 | `toml.c` | `toml_string` | 162 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yaml_emit.c` | `yaml_quote` | 28 | `cf_text_utf8_decode` | shared (inline) |
 | utf8 | `yamlparse.c` | `yp_put_cp` | 12 | `cf_text_utf8_encode` | shared |
-| escape | `json.c` | `js_hex` | 14 | `cf_text_hex_value` | move (a loop of k hex digits) |
 | escape | `json.c` | `js_escape` | 45 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | escape | `yamlparse.c` | `yp_escape` | 21 | `cf_text_esc_decode` | shared (the reader's own error mapping) |
 | number | `json.c` | `js_number_value` | 42 | `cf_text_to_i64` | shared (with cf_text_to_f64) |
@@ -37,7 +36,7 @@ hand.
 | space | `toml.c` | `toml_comment` | 6 | `cf_text_comment` | shared |
 | space | `toml.c` | `toml_space_lines` | 6 | `cf_text_skip` | shared |
 | space | `toml.c` | `toml_end_of_line` | 10 | `cf_text_blanks` | keep (TOML's rule: only a comment may follow) |
-| space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | move (one-byte test, CF_BLANK_SPTAB) |
+| space | `yamlparse.c` | `yp_blank` | 3 | `cf_text_blanks` | keep (one byte, inline: with calls 8 of 14 YAML documents take 1.4 to 1.8% more instructions) |
 | space | `yamlparse.c` | `yp_blanks` | 3 | `cf_text_blanks` | shared |
 | space | `yamlparse.c` | `yp_comment` | 29 | `cf_text_comment` | keep (a word at a time: the library's per-byte search costs far more) |
 | space | `yamlparse.c` | `yp_skip` | 25 | `cf_text_skip` | keep (YAML's comment rule (a '#' after white space)) |
@@ -51,8 +50,8 @@ hand.
 | Kind | Copies | Lines in readers | Still to move |
 | --- | ---: | ---: | ---: |
 | utf8 | 5 | 211 | 0 |
-| escape | 3 | 80 | 1 |
+| escape | 2 | 66 | 0 |
 | number | 6 | 297 | 0 |
-| space | 12 | 113 | 1 |
+| space | 12 | 113 | 0 |
 | line | 3 | 250 | 0 |
 <!-- helpers:end -->

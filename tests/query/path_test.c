@@ -44,12 +44,14 @@ static int has_path(const q_view* v, const char* path, const char* type) {
 }
 
 static void test_fixture(const char* file) {
-    q_view v;
-    char   err[512];
-    size_t i, j;
-    int    unique = 1, all = 1;
+    q_view   v;
+    q_limits lim;
+    char     err[512];
+    size_t   i, j;
+    int      unique = 1, all = 1;
 
-    if (q_view_read(&v, file, Q_STAGING_BYTES, time(NULL), err, sizeof err) != 0) {
+    q_limits_init(&lim);
+    if (q_view_read(&v, file, NULL, Q_STAGING_BYTES, &lim, err, sizeof err) != 0) {
         printf("  %s\n", err);
         check(0, "the fixture is read");
         q_view_free(&v);
