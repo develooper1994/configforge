@@ -254,7 +254,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (b28e8331)
 * **decided**:
   * Two editors in `lib/serialize/src/ini_edit.c` and `properties_edit.c` (new). Both are untyped: every value is text; `cf_value` of any type is written as its text (`cf_value_text`'s forms), and a null as the text `null` (INI's encoder already does, `CF_HOLDS_NULL` absent, `cf_serialize.h:304`).
   * **INI set existing**: the value token is from the first byte after the `=` and its blanks (the reader's own, `ini_decode`, `ini.c:300-470`: the value is the rest of the line trimmed with `cf_text_trim`, a pair of double quotes wrapping the whole of it is stripped, there is no inline comment, and a whole-line comment starts with `#` or `;`, line 334) to the end of the line, trailing blanks excluded, the wrapping quotes inside the token; replaced by `cfi_ini_put_value` (factored from `ini_enc_scalar`, `ini.c:640`). A value with a line break is refused as the encoder refuses it (`docs/Formats.md`, INI row). **Add** `a.b` = v: INI's naming (the encoder's: `ini.c:56-132`, a path's last segment is the key, the rest the section, `[a]`): after the last key line of section `a` (before the next `[`, so a blank or comment line that belongs to the next section stays after it); a missing section is appended at the end of the file as a blank line, `[a]`, `b = v`; a key with no section goes before the first `[` of the file. **Unset**: the line, whole. An array member `name[] = x` is set through its place and not added or removed.
