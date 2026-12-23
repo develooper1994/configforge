@@ -531,9 +531,10 @@ of a card's CI.
 | 236 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
 | 237 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
 | 238 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
-| 239 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | done (0470a21c) |
-| 240 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
-| 241 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
+| 239 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
+| 240 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | done (0470a21c) |
+| 241 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
+| 242 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
@@ -557,6 +558,7 @@ release gate.
 | [G-9-m](plan/G-guides.md#g-9-m) | 2.3.0 | completed port, licence clearance and an approved public location | parked |
 | [P-15-m](plan/P-measured.md#p-15-m) | 2.2.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
 | [M-19-m](plan/M-maintainer.md#m-19-m) | 2.2.0 | M-18, approved contact and authorization to submit | parked |
+| [M-38-m](plan/M-maintainer.md#m-38-m) | 2.2.0 | v2.2.0 published | parked |
 | [M-23-m](plan/M-maintainer.md#m-23-m) | 2.6.0 | M-22 and an explicit end to the registry publishing deferral | parked |
 | [M-25-m](plan/M-maintainer.md#m-25-m) | 2.6.0 | tested recipes, a tagged artifact and upstream submission authorization | parked |
 | [M-29-m](plan/M-maintainer.md#m-29-m) | 2.3.0 | staged packages, a tagged release and chosen registry channels | parked |

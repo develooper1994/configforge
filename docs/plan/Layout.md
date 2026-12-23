@@ -84,7 +84,7 @@ last column; the "not now" section's cards are `not now`.
 Each card named here has the status `parked: not now`; its version is the
 one of an earlier mention above, or else the one it had. They need the
 maintainer's own accounts, repository settings or hardware: L-17-m, L-19-m,
-P-15-m, M-19-m, M-23-m, M-25-m, M-29-m, M-30-m, G-9-m, G-12-m (the posting), M-37-m (the repository). Everything else that
+P-15-m, M-19-m, M-23-m, M-25-m, M-29-m, M-30-m, G-9-m, G-12-m (the posting), M-37-m (the repository), M-38-m (the release day of 2.2.0). Everything else that
 was parked opened on 2026-11-27 (the maintainer: no TO DECIDE and no parked
 may remain). The SIMD backend as a library of its own and the GPU are not
 cards.

@@ -1041,3 +1041,20 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **accept**: ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI; `unit.test_budget`, `unit.test_limits`, the ABI gate and generated documentation checks pass. Focused fixed-limits evidence is recorded separately.
 * **stop if**: the change replaces the built-in document ceiling, grows a public options layout, alters fixed-arena allocation semantics, or raises decoder stack usage past the configured budget.
 * **docs**: [Limits](../Limits.md), [D-245](../decisions/D-245.md), and generated API reference. Add the release note at integration, not in 2.1.0.
+
+<a id="m-38-m"></a>
+## M-38-m - Release day of 2.2.0: what `SECURITY.md` promises (parked)
+
+* **id**: M-38-m
+* **goal**: on the day v2.2.0 is published, the maintainer publishes any security advisory that is due with it, and the release notes agree with it.
+* **why**: `SECURITY.md` promises a fix "with an advisory published when it is released": the same day, not later.
+* **needs**: v2.2.0 published; the maintainer's own access
+* **size**: small (the maintainer's)
+* **version**: 2.2.0
+* **status**: parked: not now
+* **decided**: the same day as the final release and after it, never with a release candidate: an advisory names the version to move to, so that version must exist.
+* **files**: `CHANGELOG.md`, only if a "### Security" section is due, and only with the release itself.
+* **steps**: the maintainer publishes v2.2.0; then any advisory due, on GitHub, with 2.2.0 as the patched version; then checks that the release notes say the same.
+* **accept**: any advisory that was due is public on the day of the release and names 2.2.0; with none due, the card closes with that said.
+* **stop if**: the release is a candidate, or was not published: nothing is made public. Nothing about an unpublished advisory goes into an issue, a pull request, a commit or this file (`SECURITY.md`).
+* **docs**: none before the release.
