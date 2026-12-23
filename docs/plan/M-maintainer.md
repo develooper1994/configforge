@@ -276,7 +276,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5, M-7, M-8
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (aae922e5)
 * **decided**:
   * YAML: `yp` (`lib/serialize/src/yamlparse.c:43-58`) looks ahead in `yp_is_key` and `yp_peek_node`; in stream mode the look-ahead is a window mark at the node's start, rewound once; a node whose line is longer than the window is refused (M-5's reason). The libyaml and libfyaml builds (`CF_YAML_LIBYAML`, `CF_YAML_LIBFYAML`) have no stream: their `decode_stream` is NULL and the fallback serves (said in `docs/Formats.md`'s YAML row).
   * `CF_STREAM` is a new `cf_builder_file` flag, the next free bit of the flags enum (`grep -n "CF_OPTIONAL" lib/config/include/configforge/*.h`); it applies to a file read by path (not `document`, not an environment variable). With it `file.c` makes a `cf_feed` by `cf_feed_file` and calls `cf_codec_decode_stream`, never `cf_blob_file`; the window buffer is wiped before it is freed, as the arena's bytes are (D-61, `cf_blob_arena_done`, `file.c:421`). A codec with no native stream reads the whole file as now: the flag is never refused. `cf_live` and Doctor use the same call and need no change.
