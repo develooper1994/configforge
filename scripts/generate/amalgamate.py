@@ -323,7 +323,7 @@ def main():
         "/* What glibc hides in strict C89 and the POSIX platform asks\n"
         "   for: lstat, getpwuid_r, struct timespec. */\n"
         "#if defined(__linux__) && !defined(_POSIX_C_SOURCE)\n"
-        "#define _POSIX_C_SOURCE 200112L\n"
+        "#define _POSIX_C_SOURCE 200809L\n"
         "#endif\n\n"
         "/* The library's own code sees its internal tier (D-51). */\n"
         "#define CF_INTERNAL_API 1\n\n"

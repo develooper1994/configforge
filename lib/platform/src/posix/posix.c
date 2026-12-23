@@ -18,7 +18,7 @@
 #if defined(__linux__) && !defined(_POSIX_C_SOURCE)
 /* A feature-test macro is the one reserved name a program is meant to
    define, which bugprone-reserved-identifier cannot know. */
-#define _POSIX_C_SOURCE 200112L /* NOLINT(bugprone-reserved-identifier) */
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier) */
 /* flock (the sidecar lock, D-227) is what glibc hides under a strict
    _POSIX_C_SOURCE: its default feature set shows it. */
 #define _DEFAULT_SOURCE 1 /* NOLINT(bugprone-reserved-identifier) */
@@ -1012,6 +1012,72 @@ static int posix_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
 int cf_platform_dir_list(const char* path, char (*names)[CF_PLATFORM_NAME_MAX], int max,
                          cf_error* err) {
     return posix_dir_list(path, names, max, CF_FALSE, err);
+}
+
+#if !defined(__wasi__)
+/* D-83's rules on one entry `full` of the directory `up` describes: rule 2
+   when others may write there, then what it names. */
+static cf_bool posix_entry_trusted(const char* full, struct stat* up, cf_error* err) {
+    const uid_t me = geteuid();
+    struct stat st;
+
+    if ((up->st_mode & S_IWOTH) != 0 || posix_group_writes(up)) {
+        if (lstat(full, &st) != 0) {
+            return cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
+        }
+        if (st.st_uid != 0 && st.st_uid != up->st_uid && st.st_uid != me) {
+            return cf_error_set(err, CF_E_SOURCE, NULL, full, posix_stranger, full,
+                                (cf_u64)st.st_uid, (cf_u64)me);
+        }
+    }
+    if (stat(full, &st) != 0) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, full, "cannot read '%s'", full);
+    }
+    if (((st.st_mode & S_IWOTH) != 0 || posix_group_writes(&st)) &&
+        !(S_ISDIR(st.st_mode) && (st.st_mode & S_ISVTX) != 0)) {
+        (void)posix_refuse(full, &st, S_ISDIR(st.st_mode) ? "directory" : "file", err);
+        return CF_FALSE;
+    }
+    *up = st;
+    return CF_TRUE;
+}
+#endif
+
+cf_bool cf_platform_file_trusted(const char* dir, const char* path, cf_error* err) {
+#if defined(__wasi__)
+    (void)dir;
+    (void)path;
+    (void)err;
+    return CF_TRUE;
+#else
+    const char* top = (dir[0] == '\0') ? "." : dir;
+    size_t      at  = strlen(dir);
+    size_t      n   = strlen(path);
+    char        full[CF_PLATFORM_NAME_MAX];
+    struct stat up;
+
+    if (n >= sizeof full) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is too long a path",
+                            path);
+    }
+    if (stat(top, &up) != 0) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, top, "cannot read '%s'", top);
+    }
+    while (at < n) {
+        while (path[at] == '/') {
+            ++at;
+        }
+        while (at < n && path[at] != '/') {
+            ++at;
+        }
+        memcpy(full, path, at);
+        full[at] = '\0';
+        if (!posix_entry_trusted(full, &up, err)) {
+            return CF_FALSE;
+        }
+    }
+    return CF_TRUE;
+#endif
 }
 
 cf_bool cf_platform_has_trusted_dir(void) {

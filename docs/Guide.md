@@ -1162,6 +1162,8 @@ binding and `gen build --extensions` use.
 * **What it may reach.** The file's own directory and below (`root` moves it), a
   depth of 16 (`max_depth`; 0 is unlimited), and never itself: a cycle is refused
   whatever the depth. An absolute path or a `..` that leaves `root` is refused.
+  In a drop-in directory read with `CF_TRUSTED_DIR` the included file and the
+  directories on the way to it are held to its rules.
 * **Provenance.** `explain()` names the included file and line. A change in an
   included file is seen by `cf_changed`, the watchers and `cf_live`.
 * **Another place to read from.** `cf_include_loader` replaces the file loader: a
@@ -1526,6 +1528,11 @@ come. One writer is the case it is made for: another process writing the
 same file between the read and the replace makes the write start again, up
 to three times, and only then is it refused. And `meta` is not kept, since
 a file has no place for it; a store keeps it (D-128).
+
+The first write makes the file with the mode the program's umask leaves, and
+every later one keeps the mode it has. A file that will hold a sensitive key is
+to be made beforehand, empty of keys (`{}` for JSON) and with mode 0600, or the
+umask set to 077 for the first write.
 
 A writable source cannot use include, import or expression extensions; a
 whole-document rewrite cannot preserve their origin. Removing only part of

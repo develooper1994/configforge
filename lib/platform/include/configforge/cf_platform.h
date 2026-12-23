@@ -175,6 +175,12 @@ CF_NODISCARD CF_API cf_bool cf_platform_has_trusted_dir(void);
 CF_API int cf_platform_dir_list_trusted(const char* path,
                                         char (*names)[CF_PLATFORM_NAME_MAX], int max,
                                         cf_error* err);
+
+/* The same rules on one file, `path`, that a document of the listed directory
+   `dir` includes: the file and every directory between the two. Both are
+   normalised, and `path` lies below `dir` ("": the current directory). */
+CF_API cf_bool cf_platform_file_trusted(const char* dir, const char* path,
+                                        cf_error* err);
 #endif /* CF_INTERNAL_API */
 
 /* ------------------------------------------------------------------ *

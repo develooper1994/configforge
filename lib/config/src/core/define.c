@@ -214,6 +214,10 @@ static cf_bool def_check_default(const cf_def* d, const cf_value* v, cf_error* e
     }
     if (d->has_range && d->type == CF_TYPE_INT &&
         (v->u.i < d->imin || v->u.i > d->imax)) {
+        if ((d->flags & CF_SENSITIVE) != 0) {
+            return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                                "default is outside its own range");
+        }
         return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
                             "default %I is outside its own range %s", v->u.i,
                             cf_def_range_text(d, range, sizeof range));

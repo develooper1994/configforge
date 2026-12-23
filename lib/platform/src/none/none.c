@@ -110,6 +110,13 @@ cf_bool cf_platform_has_trusted_dir(void) {
     return CF_FALSE;
 }
 
+cf_bool cf_platform_file_trusted(const char* dir, const char* path, cf_error* err) {
+    (void)dir;
+    (void)path;
+    (void)err;
+    return CF_TRUE; /* cf_platform_has_trusted_dir is false: nobody asks */
+}
+
 int cf_platform_dir_list_trusted(const char* path, char (*names)[CF_PLATFORM_NAME_MAX],
                                  int max, cf_error* err) {
     return cf_platform_dir_list(path, names, max, err);

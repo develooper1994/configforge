@@ -10,11 +10,11 @@
  */
 
 /* Before any header, because it decides what the headers declare: lstat,
-   fdopen, fileno, fchmod and clock_gettime are what glibc hides in strict
+   fdopen, fileno, fchmod, fchown and clock_gettime are what glibc hides in strict
    C89 (the reason is posix.c's). O_CLOEXEC is not among them, and
    file_core asks FD_CLOEXEC of the descriptor when it is missing. */
 #if defined(__linux__) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200112L /* NOLINT(bugprone-reserved-identifier) */
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier) */
 #endif
 
 #include "configforge/cf_platform_file.h"
@@ -242,6 +242,49 @@ static int file_publish(replace_state* x, const char* path, unsigned fail_at) {
     return (rename(x->tmp, path) == 0) ? 1 : file_failed(x);
 }
 
+/* fchown: WASI has none, and glibc hides it when the program that compiles
+   this file asked for a POSIX before 2008. */
+#if !defined(__wasi__) &&                                                              \
+    (!defined(__linux__) || (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200809L))
+#define FILE_GIVES 1
+#else
+#define FILE_GIVES 0
+#endif
+
+static cf_bool file_give(int fd, uid_t uid, gid_t gid) {
+#if FILE_GIVES
+    return (fchown(fd, uid, gid) == 0) ? CF_TRUE : CF_FALSE;
+#else
+    (void)fd;
+    (void)uid;
+    (void)gid;
+    return CF_FALSE;
+#endif
+}
+
+/* The temporary given the original's owner, group and mode. A program that may
+   not give the file away keeps it as its own, and then the bits that were
+   someone else's are not passed on: the group's when the group differs, and
+   set-user-ID when the owner does. */
+static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
+    mode_t      mode = old->st_mode & 07777;
+    struct stat now;
+
+    if (fstat(fd, &now) != 0) {
+        return -1;
+    }
+    if ((now.st_uid != old->st_uid || now.st_gid != old->st_gid) &&
+        !file_give(fd, old->st_uid, old->st_gid)) {
+        if (now.st_gid != old->st_gid && !file_give(fd, (uid_t)-1, old->st_gid)) {
+            mode &= ~(mode_t)(S_IRWXG | S_ISGID);
+        }
+        if (now.st_uid != old->st_uid) {
+            mode &= ~(mode_t)S_ISUID;
+        }
+    }
+    return fchmod(fd, mode);
+}
+
 /* The temporary made, written, synced, given the original's mode and put in
    place: 1, or 0 with x->why set and whatever it holds still to be undone.
    Steps 1 to 6 are numbered as `fail_at` counts them. */
@@ -308,11 +351,11 @@ static int file_steps(replace_state* x, const char* path, const void* data, size
         return file_failed(x);
     }
 
-    /* 4: the original's mode (trivially done when there is no original) */
+    /* 4: the original's owner and mode (trivially done when there is no original) */
     if (fail_at == 4u) {
         return file_injected(x, 4u);
     }
-    if (exists && fchmod(fileno(x->fp), old->st_mode & 07777) != 0) {
+    if (exists && file_as_original(fileno(x->fp), old) != 0) {
         return file_failed(x);
     }
 

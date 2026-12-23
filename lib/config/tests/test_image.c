@@ -553,6 +553,65 @@ static void test_manifest(void) {
 /* The digest is compared (#338): a byte of a value changed inside the bounds
    is found by cf_image_verify and refused by a load, whichever type it is,
    and a key that had only refused candidates is no change and no value. */
+/* An image whose parts overlap costs more to read than it is long, and a
+   string that does not end is not one. */
+static void test_overlap(void) {
+    static char  a0[]    = "prog";
+    static char  a1[300] = "--long=";
+    static char  a2[]    = "--short=x";
+    static char* argv[]  = {a0, a1, a2, NULL};
+    cf_error     err     = CF_ERROR_INIT;
+    cf_builder*  b       = cf_build(NULL);
+    cf_config*   cfg;
+    cf_image     img;
+    cf_value     v;
+    const char*  key;
+    char*        index;
+    char*        values;
+    size_t       n, klen;
+    char         save[16];
+
+    memset(a1 + 7, 'y', sizeof a1 - 8);
+    cf_builder_cli(b, "cli", CF_RANK_CLI, 3, argv);
+    cfg = cf_builder_create(b, &err);
+    check(cfg != NULL, "builds");
+    if (cfg == NULL) {
+        return;
+    }
+    n = cf_image_write(cf_keys(cfg), NULL, 0, g_img2.b, sizeof g_img2.b);
+    check(cf_image_open(&img, g_img2.b, n, &err) && cf_image_verify(&img, &err),
+          "an image of two keys");
+    values = g_img2.b + (img.values - img.base);
+    memcpy(values + 16, values, 16);
+    check(!cf_image_verify(&img, &err), "two keys that share one text");
+    has(err.message, "overlap", "are refused for it");
+
+    n = cf_image_write(cf_keys(cfg), NULL, CF_IMAGE_PROVENANCE, g_img.b,
+                       sizeof g_img.b);
+    cf_config_free(cfg);
+    check(cf_image_open(&img, g_img.b, n, &err) && cf_image_verify(&img, &err) &&
+              cf_image_count(&img) == 2,
+          "and with its provenance");
+    index = g_img.b + (img.index - img.base);
+
+    memcpy(save, index + 12, 4);
+    memcpy(index + 12, index + 16 + 12, 4);
+    memcpy(index + 16 + 12, save, 4);
+    check(!cf_image_verify(&img, &err), "candidates that go back");
+    has(err.message, "overlap", "are refused for it, too");
+    memcpy(index + 16 + 12, index + 12, 4);
+    memcpy(index + 12, save, 4);
+    check(cf_image_verify(&img, &err), "put back, it is whole");
+
+    check(cf_image_get(&img, "short", 5, &v) && v.u.t.n == 1, "the text");
+    g_img.b[(v.u.t.p - img.base) + 1] = 'A';
+    check(!cf_image_get(&img, "short", 5, &v), "a text that does not end is refused");
+    g_img.b[(v.u.t.p - img.base) + 1] = '\0';
+    check(cf_image_at(&img, 0, &key, &klen, NULL) && klen == 4, "the key");
+    g_img.b[(key - img.base) + 4] = 'A';
+    check(!cf_image_at(&img, 0, &key, &klen, NULL), "and a key that does not");
+}
+
 static void test_verify(void) {
     static char  a0[]   = "prog";
     static char  a1[]   = "--t=text";
@@ -612,6 +671,7 @@ static void test_verify(void) {
 int main(void) {
     test_round_trip();
     test_verify();
+    test_overlap();
     test_manifest();
     test_configured();
     test_as_a_source();

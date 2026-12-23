@@ -301,7 +301,35 @@ static void test_old_name(void) {
     cf_config_free(c);
 }
 
+/* A name one letter from a secret's is kept as that secret, and what refers to
+   it would show it as what refers to the secret does. */
+static void test_mistyped_name(void) {
+    static const cf_pair pairs[] = {{"db.pasword", "M4RK3R"},
+                                    {"db.url", "pg://u:${db.pasword}@h"}};
+    int                  sensitive;
+
+    for (sensitive = 0; sensitive < 2; ++sensitive) {
+        cf_error    err = CF_ERROR_INIT;
+        cf_builder* b   = cf_build(NULL);
+        cf_config*  c;
+
+        cf_builder_memory(b, "memory", CF_RANK_USER_FILE, pairs, 2);
+        cf_builder_text(b, "db.password", NULL, CF_SENSITIVE);
+        cf_builder_text(b, "db.url", NULL, sensitive ? CF_SENSITIVE : 0);
+        c = cf_builder_create(b, &err);
+        if (sensitive) {
+            check(c != NULL, "a sensitive key may refer to it");
+        } else {
+            check(c == NULL, "a key that is not sensitive may not");
+            has(err.message, "db.url refers to db.pasword", "named");
+            no_marker(err.message, "without the value");
+        }
+        cf_config_free(c);
+    }
+}
+
 int main(void) {
+    test_mistyped_name();
     test_explain_and_inspect();
     test_refusals();
     test_kinds();

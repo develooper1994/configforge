@@ -39,6 +39,9 @@ static void test_self_consistency(cf_arena* ar) {
     cf_value_int(&d.default_value, 99);
     check(!cf_define(&ds, &d, &err), "default outside its own range refused");
     has(err.message, "outside its own range", "explained");
+    d.flags = CF_SENSITIVE;
+    check(!cf_define(&ds, &d, &err), "and a sensitive one");
+    check_text(err.message, "default is outside its own range", "without its numbers");
 
     cf_def_init(&d, CF_TYPE_INT, "a.d");
     d.flags       = CF_REQUIRED;

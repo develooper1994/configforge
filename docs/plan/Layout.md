@@ -96,3 +96,5 @@ cards.
 re-cut by those numbers after module 1.
 
 **C entry points for file tools** {2.2.0}: L-31 (inspection and validation), F-8 (new-file export), then L-32 (remaining library operations).
+
+**After the round before 2.2.0** {2.3.0}: F-9 (a managed file made 0600 when it takes a sensitive key), L-33 (the size 2.2.0 added, taken back where nobody uses it).

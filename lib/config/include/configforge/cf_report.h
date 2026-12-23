@@ -131,7 +131,8 @@ CF_API size_t cf_report_key_write(const cf_keyspace* ks, const cf_defset* ds,
    key the way CF_UNKNOWN_REJECT does and cf_defset_schema reads the
    schema back as the same definitions. "required" is never
    written - a required key may come from the environment, so a file
-   without it is not wrong - and neither is a sensitive key's default.
+   without it is not wrong - and neither is a sensitive key's default, nor
+   a CF_REL_IF_EQUALS relation on one, which would show its value.
    Measure-or-write; 0 with `err` set when the keys nest deeper than
    CF_MAX_DEPTH, or in a build without CF_WITH_REPORT.
    Guarantee: strong. The definitions are read, never written; a refusal sets `err`
