@@ -1,0 +1,25 @@
+name: 2.1.0 strict preset evidence
+on:
+  push:
+    branches: [work/release-2.1.0-strict-preset]
+    paths: ['.github/workflows/release-strict-preset-evidence.yml']
+permissions:
+  contents: read
+jobs:
+  strict-preset:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 06f4471440db35c9a9f24a499cc4faae3ae0b46d
+          persist-credentials: false
+      - name: Verify the exact product tree
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = '06f4471440db35c9a9f24a499cc4faae3ae0b46d'
+          test "$(git rev-parse HEAD^{tree})" = '472c019792e1169b7bc09a736c55e8dd4a83a7cb'
+          test -z "$(git status --porcelain)"
+      - run: sudo apt-get update; sudo apt-get install -y clang llvm libclang-rt-21-dev
+      - run: cmake --preset ubsan-strict && cmake --build --preset ubsan-strict
+      - run: ctest --preset ubsan-strict --no-tests=error

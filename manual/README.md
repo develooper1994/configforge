@@ -22,3 +22,6 @@ Automated CI continues to own `runs/`. This archive does not enable or copy any 
 | [yaml-mode-rival-evidence](yaml-mode-rival-evidence/) | [e9e3364f](https://github.com/develooper1994/configforge/commit/e9e3364ff5edfadcbae17e9cb5784262faedd0c0) | 1 | 6 |
 
 [Historical 2.1.0 release rehearsal recipes](release-rehearsals/2.1.0/README.md) are archived separately from benchmark measurements.
+
+- [v2.1.0 strict-preset rehearsal](release-rehearsals/2.1.0/strict-preset/README.md)
+- [MinGW stack diagnosis](mingw-stack-diagnosis/README.md)
