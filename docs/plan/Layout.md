@@ -63,6 +63,13 @@ last column; the "not now" section's cards are `not now`.
 
 **Running beside the modules** {2.1.0} (no design shape; a worker takes one when a module waits on CI; a beside-card ships in whichever release is open when it lands, and a release never waits for one: at each tag the beside-cards still open move to the next version, 2026-11-27 after 1.9.0 and 2026-11-28 after 2.0.0): L-11, L-11b (the long mutation runs and the diff tier, after L-11; written 2026-12-11), L-12a, L-12b, L-12c, L-13, L-15a, L-15b (libconfig in the benchmark; opened 2026-11-27), L-17, L-19a, L-19b, L-18b, P-5, P-6, P-11, P-11b, P-11c, P-12, P-14, M-18, M-20, M-21, M-35 (card ids as links, 2026-11-28), K-12 (x87 rounds a decimal twice; found by L-17's i386 run, 2026-11-28), K-9h, K-9i (the safety inventory, 2026-11-27); F-6, F-7 (IO, 2026-11-27); the safety-critical cards (written 2026-11-28, docs/Compliance.md "Order of work"), taken in this order after K-9b: L-28 (CERT matrix), K-9k (CERT CON33-C, found by L-28's matrix), L-25 (MC/DC), L-26a, L-26b (traces), then L-27 (the safety manual, after L-12c), then L-29 (the CWE table and `gate.cwe`, after K-2b; written 2026-12-11) and L-30-m (MISRA C++:2023 for the C++ wrapper; parked).
 
+**Document Edit (proposed, after 2.2.0):** the [design](../research/codec-edit-commands.md) is separate from the release gates below.
+
+- {2.3.0 candidate} [C-40](C-edit.md#c-40) preview, [C-41](C-edit.md#c-41) Combine, [C-42](C-edit.md#c-42) Split.
+- {2.4.0 candidate} [C-43](C-edit.md#c-43) measure the Edit slice if shipped.
+- {2.5.0 candidate} [C-44](C-edit.md#c-44) Patch, [C-45](C-edit.md#c-45) aliases; [C-46](C-edit.md#c-46) Select and [C-47](C-edit.md#c-47) Redact remain conditional.
+- {2.6.0 or later} [C-48](C-edit.md#c-48) explicit embedded documents, only with a confirmed workflow.
+
 ## Interim releases (tags stay the maintainer's)
 
 2.0.0's breaks come early (the maintainer, 2026-11-26): later cards are written on the new shapes.

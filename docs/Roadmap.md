@@ -225,6 +225,10 @@ binary and depends only on the report's schema), and so do the Rust and
 Python bindings, tested with the C they wrap. The platform layer, the
 sources and diag are not split: without the core they mean nothing.
 
+## Document Edit commands (proposed)
+
+See the [design](research/codec-edit-commands.md) and [implementation cards](plan/C-edit.md). Flat Combine and Split commands are an optional post-2.2.0 slice; no current release requirement changes. The first slice handles outer documents only.
+
 ## Release follow-up
 
 1.0.0 was published with three known round-trip defects, before the
