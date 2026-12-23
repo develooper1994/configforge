@@ -373,7 +373,10 @@ typedef struct cf_codec {
        Both the state and the sink are supplied by the caller, so a
        codec holds no state of its own and two encodings can run at
        once. Returning a pointer to a static sink would have been
-       shorter and would have been global mutable state. */
+       shorter and would have been global mutable state.
+       An encoder writes the names it is given and remembers none: each
+       name comes once in its table, and for TOML and INI a table's
+       values before its tables. cf_dom_write sees to both. */
     cf_bool (*encoder)(cf_sink* out, void* state, cf_doc_sink* sink);
     size_t encoder_state_size;
 
