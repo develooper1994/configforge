@@ -165,10 +165,12 @@ static void test_zstd_window(const unsigned char* in) {
               cf_unpack(cf_zstd_unpacker(), &r, out, n, ar, &got, &m, &err) &&
               m == 3000000u,
           "and one packed for it");
-    o.window = 2;
-    check(ar != NULL && !cf_pack(cf_zstd_packer(), &o, in, 10, ar, &out, &n, &err) &&
-              err.code == CF_E_SOURCE,
-          "a window zstd does not have");
+    for (o.window = 1; o.window <= 2u; ++o.window) {
+        check(ar != NULL &&
+                  !cf_pack(cf_zstd_packer(), &o, in, 10, ar, &out, &n, &err) &&
+                  err.code == CF_E_SOURCE,
+              "a window zstd does not have");
+    }
     cf_arena_free(ar);
 }
 #endif

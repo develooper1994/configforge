@@ -616,6 +616,10 @@ static void test_chain(void) {
               cf_unpack(&outer.as_unpacker, NULL, twice, n, ar, &got, &m, &err) &&
               m == rl_plain,
           "a chain of one, itself a chain");
+    check(cf_unpack_limit(&outer.as_unpacker, NULL, 10) ==
+                  cf_unpack_limit(&steps, NULL, 10) &&
+              cf_unpack_limit(&steps, NULL, 10) < 2000000u,
+          "a chain's bound is its first layer's");
     check(!cf_unpack_chain_init(&c, two, 0, &err) && err.code == CF_E_DEFINITION,
           "a chain of none");
     check_text(err.message, "a chain needs at least one method", "in those words");

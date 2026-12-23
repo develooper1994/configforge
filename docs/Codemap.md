@@ -247,7 +247,8 @@
 - chain_close 677-685
 - chain_open 687-723
 - chain_read 726-730
-- cf_unpack_chain_init 732-754
+- cfi_unpack_first 734-741
+- cf_unpack_chain_init 743-765
 `lib/compress/src/xz.c`
 - struct xz_run 48-55
 - xz_alloc 65-80
@@ -276,12 +277,12 @@
 - dictionary 257-274
 - context 277-294
 - zstd_unpack 296-343
-- window_log 346-354
-- zstd_pack 356-398
-- zstd_unpack 402-416
-- zstd_pack 418-430
-- cf_zstd_unpacker 434-451
-- cf_zstd_packer 453-466
+- window_log 348-356
+- zstd_pack 358-400
+- zstd_unpack 404-418
+- zstd_pack 420-432
+- cf_zstd_unpacker 436-453
+- cf_zstd_packer 455-468
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -3938,36 +3939,36 @@
 - q_view_free 614-621
 - q_view_find 623-632
 `tools/query/pg.c`
-- struct pg_state 36-52
-- struct pg_type 56-62
-- type_of 77-86
-- env_dir 95-126
-- profile_path 131-154
-- profile_read 156-184
-- local_host 187-192
-- left_ms 198-202
-- wait_for 206-236
-- late 238-242
-- said 246-257
-- no_notice 260-263
-- addresses 268-300
-- pg_connect 302-370
-- pg_result 373-408
-- column_type 439-445
-- describe 447-500
-- pg_open 502-528
-- scan_sql 534-570
-- explain 572-580
-- oid_of 583-592
-- pg_scan 594-644
-- big_endian 648-658
-- is_nan 662-667
-- width_of 671-684
-- pg_datum 688-730
-- same_types 734-748
-- count_input 751-766
-- pg_next 768-808
-- pg_close 810-823
+- struct pg_state 36-55
+- struct pg_type 59-65
+- type_of 80-89
+- env_text 98-129
+- profile_path 134-157
+- profile_read 159-187
+- local_host 190-195
+- left_ms 201-205
+- wait_for 209-239
+- late 241-245
+- said 249-260
+- no_notice 263-266
+- addresses 271-303
+- pg_connect 305-385
+- pg_result 388-423
+- column_type 454-460
+- describe 462-515
+- pg_open 517-543
+- scan_sql 549-585
+- explain 587-595
+- oid_of 598-607
+- pg_scan 609-659
+- big_endian 663-673
+- is_nan 677-682
+- width_of 686-699
+- pg_datum 703-745
+- same_types 749-763
+- count_input 766-781
+- pg_next 783-823
+- pg_close 825-841
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36

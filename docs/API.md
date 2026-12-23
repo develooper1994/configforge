@@ -1923,8 +1923,8 @@ The most `u` may make of `n` input bytes under `o`, each member the
 caller's where `o` reaches it and it is not CF_COMPRESS_DEFAULT, else the
 method's: max_size and max_ratio both 0 is SIZE_MAX; max_ratio 0 is
 max_size; max_size 0 is max_ratio * n + min_floor; else the smaller of
-the two. The arithmetic saturates at SIZE_MAX. For a chain it is what one
-layer may make of `n` bytes, not what all of them may.
+the two. The arithmetic saturates at SIZE_MAX. For a chain it is what the
+first layer, which reads them, may make, not what all of them may.
 Guarantee: nothrow. A NULL `u` is 0.
 
 ```c
@@ -2038,7 +2038,7 @@ Guarantee: nothrow. NULL is ignored.
 CF_NODISCARD CF_API cf_bool cf_unpack_chain_init(cf_unpack_chain* c, const cf_unpacker* const* list, size_t count, cf_error* err);
 ```
 
-Implementation: [`cf_unpack_chain_init` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L732).
+Implementation: [`cf_unpack_chain_init` (lib/compress/src/stream.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/stream.c#L743).
 
 `list[0]` reads the outer bytes and each next one what the one before it
 makes. Each layer enforces its own options against its own input: the ratio
@@ -2077,7 +2077,7 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_unpacker* cf_zstd_unpacker(void);
 ```
 
-Implementation: [`cf_zstd_unpacker` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L434).
+Implementation: [`cf_zstd_unpacker` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L436).
 
 zstd, through libzstd 1.5.0 or later: every frame of the input, the
 skippable ones passed over, and bytes after the last one refused. The
@@ -2132,7 +2132,7 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_packer* cf_zstd_packer(void);
 ```
 
-Implementation: [`cf_zstd_packer` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L453).
+Implementation: [`cf_zstd_packer` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L455).
 
 zstd, written through libzstd: one frame that says its content's size and
 ends with its checksum, at a level of 1 to 19 (3 when none is given), with no

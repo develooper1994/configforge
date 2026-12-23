@@ -729,6 +729,17 @@ static long chain_read(void* state, unsigned char* buf, size_t cap, cf_error* er
     return cf_unpack_read(st->layer[st->n - 1], buf, cap, err);
 }
 
+/* A chain's own defaults are CF_COMPRESS_DEFAULT, for its layers to resolve:
+   they bound nothing by themselves. */
+const cf_unpacker* cfi_unpack_first(const cf_unpacker* u) {
+    const cf_unpacker* first = u;
+
+    while (cfi_unpack_streams(first) && first->open == chain_open) {
+        first = ((const cf_unpack_chain*)first->data)->list[0];
+    }
+    return first;
+}
+
 cf_bool cf_unpack_chain_init(cf_unpack_chain* c, const cf_unpacker* const* list,
                              size_t count, cf_error* err) {
     size_t i = 0;

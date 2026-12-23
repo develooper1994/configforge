@@ -49,6 +49,9 @@ typedef struct pg_state {
     size_t         input;
     char           hosts[Q_ADDRESSES * (PG_HOST + 1u)]; /* what is connected to */
     char           addrs[Q_ADDRESSES_MAX];
+#if defined(_WIN32)
+    char secret[3u * PG_PATH]; /* `password`, as UTF-8 */
+#endif
 } pg_state;
 
 /* What a type is read as, and how it is asked for. A type that is not here
@@ -89,22 +92,20 @@ static const pg_type* type_of(const char* name) {
  * The profile
  * ------------------------------------------------------------------ */
 
-/* A directory the environment names, as UTF-8, into `out`; 0 when it names none,
-   and `cap` when it does not fit. Windows' getenv gives the process's code page,
-   which the library does not take for a path. */
-static size_t env_dir(const char* name, char* out, size_t cap) {
+/* What the environment gives `name`, as UTF-8, into `out`; 0 when it gives
+   nothing, and `cap` when it does not fit. Windows' getenv gives the process's
+   code page, which neither the library's paths nor the server take. */
+static size_t env_text(const char* name, char* out, size_t cap) {
 #if defined(_WIN32)
-    wchar_t  wname[32];
-    wchar_t  wide[PG_PATH];
-    unsigned i = 0u;
-    DWORD    n;
-    int      len;
+    wchar_t wname[256];
+    wchar_t wide[PG_PATH];
+    DWORD   n;
+    int     len;
 
-    for (; name[i] != '\0' && i < (sizeof wname / sizeof wname[0]) - 1u; ++i) {
-        wname[i] = (wchar_t)name[i]; /* ASCII */
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name, -1, wname, 256) == 0) {
+        return 0u;
     }
-    wname[i] = L'\0';
-    n        = GetEnvironmentVariableW(wname, wide, PG_PATH);
+    n = GetEnvironmentVariableW(wname, wide, PG_PATH);
     if (n == 0u) {
         return 0u;
     }
@@ -114,8 +115,10 @@ static size_t env_dir(const char* name, char* out, size_t cap) {
     len = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, (int)n, out,
                               (int)cap - 1, NULL, NULL);
     if (len <= 0) {
+        SecureZeroMemory(wide, sizeof wide);
         return cap;
     }
+    SecureZeroMemory(wide, sizeof wide);
     out[len] = '\0';
     return (size_t)len;
 #else
@@ -130,17 +133,17 @@ static size_t env_dir(const char* name, char* out, size_t cap) {
    directory. */
 static int profile_path(const char* profile, char* out, size_t cap) {
     const char* tail = "";
-    size_t      n    = env_dir("CONFIGFORGE_CONFIG_DIR", out, cap);
+    size_t      n    = env_text("CONFIGFORGE_CONFIG_DIR", out, cap);
 
     if (n == 0u) {
 #if defined(_WIN32)
-        n    = env_dir("APPDATA", out, cap);
+        n    = env_text("APPDATA", out, cap);
         tail = "/configforge";
 #else
-        n    = env_dir("XDG_CONFIG_HOME", out, cap);
+        n    = env_text("XDG_CONFIG_HOME", out, cap);
         tail = "/configforge";
         if (n == 0u || out[0] != '/') {
-            n    = env_dir("HOME", out, cap);
+            n    = env_text("HOME", out, cap);
             tail = "/.config/configforge";
         }
 #endif
@@ -320,7 +323,19 @@ static int pg_connect(pg_state* s, const cf_config* c, char* err, size_t cap) {
     PostgresPollingStatusType on = PGRES_POLLING_WRITING;
 
     if (var != NULL) {
+#if defined(_WIN32)
+        const size_t n = env_text(var, s->secret, sizeof s->secret);
+
+        if (n >= sizeof s->secret) {
+            (void)cf_fmt(err, cap,
+                         "%s: what '%s' holds is too long for a password, or not text",
+                         s->e->locator, var);
+            return 2;
+        }
+        s->password = (n != 0u) ? s->secret : NULL;
+#else
         s->password = getenv(var);
+#endif
         if (s->password == NULL) {
             (void)cf_fmt(err, cap,
                          "%s: the profile's password_env names '%s', which is not set",
@@ -818,6 +833,9 @@ static void pg_close(void* state) {
         free(s->row);
         free(s->from);
         free(s->sql);
+#if defined(_WIN32)
+        SecureZeroMemory(s->secret, sizeof s->secret);
+#endif
         free(s);
     }
 }
