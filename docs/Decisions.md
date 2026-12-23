@@ -241,6 +241,7 @@ gets reopened every six months.
 | [D-221](decisions/D-221.md) | Compression, its own component (the maintainer, 2026-11-26) | — | **Decided**; built in part in Y-15a. |
 | [D-223](decisions/D-223.md) | One error model | — | **Decided**; approved by the maintainer on 2026-11-26. |
 | [D-224](decisions/D-224.md) | The file layer: options, a writer, a replace, and an emit on top | — | Built: F-1a (the layer); F-1b (`cf_emit_file`). |
+| [D-226](decisions/D-226.md) | A program edits a document through one call on bytes, and a file through a layer on it | — | Built: F-3j. |
 | [D-228](decisions/D-228.md) | Extensions keep the formats standard (the maintainer, 2026-11-26) | — | Built: include/import in Y-42 (D-240); expressions in Y-41-m (D-244). |
 | [D-233](decisions/D-233.md) | MC/DC is measured with GCC and held by a floor | — | Built: L-25. |
 | [D-235](decisions/D-235.md) | The safety manual is a checked document, and claims nothing it does not cite | — | Built: L-27. |

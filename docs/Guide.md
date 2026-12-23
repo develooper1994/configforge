@@ -1858,6 +1858,47 @@ whole change, and writes it in one transaction or not at all. Under
 one step, so the change reaches readers through the same build, check
 and mode an edited file does (D-54).
 
+### Editing a user's file
+
+A file a person wrote, with their comments and their order, is changed in its
+own bytes. `cf_docedit` reads the file, gathers the changes and replaces it
+whole or not at all:
+
+```c
+cf_docedit* e = cf_docedit_open("app.toml", NULL, NULL, &err);
+
+cf_docedit_set_int(e, "server.port", 9090);
+cf_docedit_set_text(e, "server.host", "web");   /* added at the table's end */
+cf_docedit_unset(e, "server.debug");
+if (!cf_docedit_commit(e, &err)) {
+    /* the file is as it was; err names the key and why */
+}
+```
+
+A NULL `e` is refused by every call, so one test at commit is enough. JSON,
+JSON5, TOML, YAML, INI, `.properties`, CBOR and MessagePack are edited, and a
+TLV document through its layout's codec. This is a file and not a
+configuration: no contract types the value and no policy is asked; what is held
+to one is `cf_edit`'s. `cf_docedit_bytes` does the same on bytes in memory, for
+a program that keeps its documents elsewhere.
+
+Before anything is written the new document is read back: it must be the old one
+with those changes and no other.
+
+Some readers refuse a comment. `CF_COMMENTS_DROP` in the options cuts them out,
+and nothing else:
+
+```c
+cf_docedit_options o;
+
+cf_docedit_options_init(&o);
+o.comments = CF_COMMENTS_DROP;
+e = cf_docedit_open("app.json5", NULL, &o, &err);
+```
+
+From a shell the same is `configforge codec set`, `unset` and `uncomment`
+([Tools.md](Tools.md)).
+
 ### Reloading, in the mode the operators chose
 
 The loop `reload.c` writes - notice, rebuild, check, swap without a

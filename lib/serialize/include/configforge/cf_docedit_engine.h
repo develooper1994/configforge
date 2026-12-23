@@ -17,6 +17,7 @@
 #ifndef CONFIGFORGE_CF_DOCEDIT_ENGINE_H
 #define CONFIGFORGE_CF_DOCEDIT_ENGINE_H
 
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_dom.h"
 #include "configforge/cf_serialize.h"
 
@@ -25,16 +26,6 @@ extern "C" {
 #endif
 
 #if CF_INTERNAL_API
-
-typedef enum cf_doc_op { CF_DOC_SET = 0, CF_DOC_UNSET = 1 } cf_doc_op;
-
-/* One change. `key` is a value's path as `configforge codec dump` prints it:
-   names joined by '.', an array's elements by their index from 0. */
-typedef struct cf_doc_change {
-    const char* key;
-    cf_value    value; /* for CF_DOC_SET */
-    cf_doc_op   op;
-} cf_doc_change;
 
 /* One node of the document as it is now, in document order. The first is the
    document's own table, with the empty path. */
@@ -140,6 +131,15 @@ CF_NODISCARD CF_API cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_edit
                                         const cf_blob* in, const cf_doc_change* ch,
                                         size_t count, const cf_allocator* alloc,
                                         char** out, size_t* n, cf_error* err);
+
+/* cfi_docedit, and every comment cut out of the result (CF_COMMENTS_DROP), which
+   is held against the document before the cut: nothing but comments is gone.
+   Guarantee: strong. As cfi_docedit. */
+CF_NODISCARD CF_API cf_bool cfi_docedit_bare(const cf_codec*      codec,
+                                             const cf_doc_editor* ed, const cf_blob* in,
+                                             const cf_doc_change* ch, size_t count,
+                                             const cf_allocator* alloc, char** out,
+                                             size_t* n, cf_error* err);
 
 #endif /* CF_INTERNAL_API */
 

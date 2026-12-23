@@ -122,7 +122,16 @@ if(COMPRESS AND JSON AND EMIT)
   ed(0 "" "-" detect a.json.gz)
 endif()
 
+# The comments cut, and a format that has none left as it is.
+if(TOML)
+  file(WRITE ${WORK}/c.toml "# top\na = 1 # one\nb = '# no'\n")
+  ed(0 "a = 1\nb = '# no'\n" "^$" uncomment c.toml --out -)
+  ed(0 "" "^$" uncomment c.toml)
+  is(c.toml "a = 1\nb = '# no'\n")
+endif()
+
 # The usage of each.
+ed(2 "" "codec: uncomment <file>" uncomment)
 ed(2 "" "codec: get <file> <key>" get)
 ed(2 "" "codec: set <file> <key> <value>" set a b)
 ed(2 "" "codec: unset <file> <key>" unset a b c)

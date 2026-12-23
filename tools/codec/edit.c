@@ -1,6 +1,7 @@
 /*
- * edit.c - `configforge codec get`, `set` and `unset` (F-3i): one value of a
- * document read, changed or removed, every other byte as it was (D-129). C89.
+ * edit.c - `configforge codec get`, `set`, `unset` (F-3i) and `uncomment`
+ * (F-3j): one value of a document read, changed or removed, or its comments cut,
+ * every other byte as it was (D-129, D-226). C89.
  *
  * This file alone of the program sees the library's internal tier, for the
  * engine of cf_docedit_engine.h: see CMakeLists.txt.
@@ -17,7 +18,10 @@
 
 #include "codec_output.h"
 
-typedef enum ed_op { ED_GET, ED_SET, ED_UNSET } ed_op;
+typedef enum ed_op { ED_GET, ED_SET, ED_UNSET, ED_UNCOMMENT } ed_op;
+
+/* How many arguments each takes. */
+static const int ed_takes[] = {2, 3, 2, 1};
 
 typedef struct ed_args {
     const char* at[3]; /* the file, the key, the value */
@@ -31,7 +35,8 @@ static const char* const ed_usage[] = {
     "codec: get <file> <key> [--as <format>]\n",
     "codec: set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] "
     "[--out <file>]\n",
-    "codec: unset <file> <key> [--as <format>] [--out <file>]\n"};
+    "codec: unset <file> <key> [--as <format>] [--out <file>]\n",
+    "codec: uncomment <file> [--as <format>] [--out <file>]\n"};
 
 /* The options once each, before or after the rest; past `--` all is the rest. */
 static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
@@ -53,7 +58,7 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
         } else if (options && op == ED_SET && strcmp(argv[i], "--type") == 0) {
             slot = &a->type;
         } else if ((options && strncmp(argv[i], "--", 2) == 0) ||
-                   a->n >= ((op == ED_SET) ? 3 : 2)) {
+                   a->n >= ed_takes[op]) {
             return CF_FALSE;
         } else {
             a->at[a->n++] = argv[i];
@@ -65,7 +70,7 @@ static cf_bool ed_parse(int argc, char** argv, ed_op op, ed_args* a) {
             *slot = argv[++i];
         }
     }
-    return (a->n == ((op == ED_SET) ? 3 : 2)) ? CF_TRUE : CF_FALSE;
+    return (a->n == ed_takes[op]) ? CF_TRUE : CF_FALSE;
 }
 
 /* The node at `key` under `n`: names joined by '.', elements by their index. */
@@ -229,14 +234,16 @@ static int ed_value(const ed_args* a, const cf_codec* c, const cf_dom* dom,
 /* The document with the change, written: the exit code. */
 static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blob* in,
                      const cf_dom* dom, const char* method, cf_arena* ar) {
-    const char*   cmd = (op == ED_SET) ? "codec set" : "codec unset";
-    const char*   to  = (a->out != NULL) ? a->out : a->at[0];
-    const char*   bytes;
-    cf_error      err = CF_ERROR_INIT;
-    cf_doc_change ch;
-    char*         out;
-    size_t        n;
-    int           rc = 0;
+    static const char* const cmds[] = {"codec get", "codec set", "codec unset",
+                                       "codec uncomment"};
+    const cf_doc_editor*     ed     = cfi_doc_editor_for(c);
+    const char*              to     = (a->out != NULL) ? a->out : a->at[0];
+    const char*              bytes;
+    cf_error                 err = CF_ERROR_INIT;
+    cf_doc_change            ch;
+    char*                    out;
+    size_t                   n;
+    int                      rc = 0;
 
     memset(&ch, 0, sizeof ch);
     ch.key = a->at[1];
@@ -247,8 +254,10 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
             return rc;
         }
     }
-    if (!cfi_docedit(c, cfi_doc_editor_for(c), in, &ch, 1u, NULL, &out, &n, &err)) {
-        fprintf(stderr, "%s: %s\n", cmd, err.message);
+    if (!((op == ED_UNCOMMENT)
+              ? cfi_docedit_bare(c, ed, in, NULL, 0u, NULL, &out, &n, &err)
+              : cfi_docedit(c, ed, in, &ch, 1u, NULL, &out, &n, &err))) {
+        fprintf(stderr, "%s: %s\n", cmds[op], err.message);
         /* The document reads, so a source's error is the check's. */
         return (err.code == (int)CF_E_MEMORY)   ? 2
                : (err.code == (int)CF_E_SOURCE) ? 3
@@ -325,4 +334,8 @@ int codec_set(int argc, char** argv) {
 
 int codec_unset(int argc, char** argv) {
     return ed_run(argc, argv, ED_UNSET);
+}
+
+int codec_uncomment(int argc, char** argv) {
+    return ed_run(argc, argv, ED_UNCOMMENT);
 }

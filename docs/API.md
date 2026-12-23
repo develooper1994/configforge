@@ -91,7 +91,8 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_baked.h`](#cf_bakedh) - 6
 - [`cf_compress.h`](#cf_compressh) - 20
 - [`cf_define.h`](#cf_defineh) - 35
-- [`cf_docedit_engine.h`](#cf_docedit_engineh) - 6
+- [`cf_docedit.h`](#cf_docedith) - 12
+- [`cf_docedit_engine.h`](#cf_docedit_engineh) - 7
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_dom.h`](#cf_domh) - 12
 - [`cf_edit.h`](#cf_edith) - 9
@@ -2490,6 +2491,124 @@ Give the command-line source the key list, which is what unlocks
 a value, because nothing else can be parsed correctly.
 Guarantee: nothrow. As cf_source_env_defs.
 
+## cf_docedit.h
+
+cf_docedit.h - a value of a document set or removed in the document's own
+bytes (D-129, D-130, D-226): every comment, blank line, quote and line
+ending around it stays as it was.
+
+    cf_docedit* e = cf_docedit_open("app.toml", NULL, NULL, &err);
+
+    cf_docedit_set_int(e, "server.port", 9090);
+    cf_docedit_set_text(e, "server.host", "web");
+    cf_docedit_unset(e, "server.debug");
+    if (!cf_docedit_commit(e, &err)) { ... }
+
+This is a file and not a configuration: no contract, no policy and no
+layers. A change that is held to a contract is cf_edit's (cf_edit.h).
+
+JSON, JSON5, TOML, YAML, INI, .properties, CBOR and MessagePack are edited,
+and TLV through its layout's codec. A key is the names joined by '.', and an
+array's element is its index from 0 (`ports.0`).
+
+Refused, and nothing changed: a key that is a table or an array, one inside a
+value, one the document has twice (CF_E_KEY); an array made longer or
+shorter, a value the format cannot hold, a format with no editor
+(CF_E_CAPABILITY); a document that does not read, and a result that does not
+read back as the document with those changes and no other (CF_E_SOURCE).
+
+```c
+CF_API void cf_docedit_options_init(cf_docedit_options* o);
+```
+
+Implementation: [`cf_docedit_options_init` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L29).
+
+Every member's default, and `size`. NULL options in the calls below are these.
+Guarantee: nothrow. A NULL `o` does nothing.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_docedit_bytes(const char* format, const char* in, size_t n, const cf_doc_change* ch, size_t count, char** out, size_t* outn, const cf_docedit_options* o, cf_error*                 err);
+```
+
+Implementation: [`cf_docedit_bytes` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L79).
+
+`count` changes made one after another in the `n` bytes at `in`, a document in
+the format called `format` ("toml"); the new bytes in *out, a NUL after them,
+and their number in *outn. Free them with cf_docedit_free. No file is touched,
+and `in` is not. With no change and CF_COMMENTS_DROP only the comments go.
+Guarantee: strong. *out is NULL and nothing is allocated on failure.
+
+```c
+CF_API void cf_docedit_free(char* out);
+```
+
+Implementation: [`cf_docedit_free` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L114).
+
+What cf_docedit_bytes gave, released.
+Guarantee: nothrow. NULL does nothing.
+
+```c
+CF_NODISCARD CF_API cf_docedit* cf_docedit_open(const char* path, const char* format, const cf_docedit_options* o, cf_error*                 err);
+```
+
+Implementation: [`cf_docedit_open` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L122).
+
+`path` read, and read through its codec, so that a file that is no document is
+refused here. `format` NULL: told by the name and then by the content.
+Guarantee: strong. NULL with `err` set, and nothing is left.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_docedit_set_text(cf_docedit* e, const char* key, const char* value);
+CF_NODISCARD CF_API cf_bool cf_docedit_set_int(cf_docedit* e, const char* key, cf_i64 value);
+CF_NODISCARD CF_API cf_bool cf_docedit_set_bool(cf_docedit* e, const char* key, cf_bool value);
+CF_NODISCARD CF_API cf_bool cf_docedit_set_real(cf_docedit* e, const char* key, double value);
+```
+
+Implementation: [`cf_docedit_set_text` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L234), [`cf_docedit_set_int` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L245), [`cf_docedit_set_bool` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L252), [`cf_docedit_set_real` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L260).
+
+A value of that type set, whatever type was there. Strings are copied. CF_FALSE
+for a NULL argument or no memory, which commit reports.
+Guarantee: basic. The changes before it stay.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_docedit_unset(cf_docedit* e, const char* key);
+```
+
+Implementation: [`cf_docedit_unset` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L268).
+
+The key removed.
+Guarantee: basic. As cf_docedit_set_text.
+
+```c
+CF_API size_t cf_docedit_count(const cf_docedit* e);
+```
+
+Implementation: [`cf_docedit_count` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L272).
+
+How many changes are gathered.
+Guarantee: nothrow. 0 for NULL.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err);
+```
+
+Implementation: [`cf_docedit_commit` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L276).
+
+Every change made and the file replaced whole (cf_file_replace, with what it
+refuses: a symbolic link is one). A document that comes out as it was is not
+written. What another program wrote since cf_docedit_open is replaced too:
+hold a lock (cf_lock.h) where that can be. `e` is freed either way.
+Guarantee: strong. The file is as it was on failure.
+
+```c
+CF_API void cf_docedit_abort(cf_docedit* e);
+```
+
+Implementation: [`cf_docedit_abort` (lib/serialize/src/docedit_api.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit_api.c#L299).
+
+The changes dropped and `e` freed; nothing is written.
+Guarantee: nothrow. NULL does nothing.
+
 ## cf_docedit_engine.h
 
 cf_docedit_engine.h - a document changed in its own bytes (wave 6, F-3a,
@@ -2571,7 +2690,7 @@ CF_NODISCARD CF_API cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_edit
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1073).
+Implementation: [`cfi_docedit` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1177).
 
 `count` changes made one after another in the document `in`, read through
 `codec`: the new bytes in *out, from `alloc` (NULL: cf_default_allocator())
@@ -2583,6 +2702,18 @@ one given more than once. CF_E_CAPABILITY: a format that cannot be edited
 or cannot hold the value, and an array's length changed. CF_E_SOURCE: a
 document the reader refuses, and an edit the check refuses.
 Guarantee: strong. *out is NULL and nothing is allocated on CF_FALSE.
+
+```c
+CF_NODISCARD CF_API cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed, const cf_blob* in, const cf_doc_change* ch, size_t count, const cf_allocator* alloc, char** out, size_t* n, cf_error* err);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_docedit_bare` (lib/serialize/src/docedit.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/docedit.c#L1183).
+
+cfi_docedit, and every comment cut out of the result (CF_COMMENTS_DROP), which
+is held against the document before the cut: nothing but comments is gone.
+Guarantee: strong. As cfi_docedit.
 
 ## cf_doctor.h
 

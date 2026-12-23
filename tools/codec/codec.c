@@ -15,6 +15,7 @@
  *     configforge codec set <file> <key> <value> [--type <type>]
  *         [--as <format>] [--out F]
  *     configforge codec unset <file> <key> [--as <format>] [--out F]
+ *     configforge codec uncomment <file> [--as <format>] [--out F]
  *     configforge codec recode <file> --from <encoding> [--out F]
  *     configforge codec recode <file> --check
  *     configforge codec --version
@@ -78,6 +79,8 @@ static int usage(void) {
         "                                 byte as it was\n",
         "  configforge codec unset <file> <key> [--as <format>] [--out <file>]\n",
         "                                 the file without that key\n",
+        "  configforge codec uncomment <file> [--as <format>] [--out <file>]\n",
+        "                                 the file without its comments\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
@@ -130,6 +133,9 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "unset") == 0) {
         return codec_unset(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "uncomment") == 0) {
+        return codec_uncomment(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);

@@ -32,6 +32,9 @@ size_t cfi_doc_tail(const cf_doc_text* t, size_t at, char comment);
    that comment and what is before it. */
 size_t cfi_doc_top(const cf_doc_text* t, size_t header);
 
+/* The comments of `t` cut out, for a format that has any (doc_comments.c). */
+cf_bool cfi_doc_uncomment(cf_doc_text* t, cf_error* err);
+
 /* A member of a table written in braces: its name's first byte, the end of its
    value, the commas beside it or CF_DOC_NOWHERE, and the table's '{'. */
 typedef struct cf_doc_member {

@@ -451,58 +451,58 @@
 - #define CF_VERSION_NUMBER 46
 `lib/config/include/configforge/configforge.h`
 - #define CONFIGFORGE_H 18
-- typedef cf_builder 55
-- typedef cf_config 56
-- cf_builder_read 210-212
-- #define CF_EXT_REF 221
-- #define CF_EXT_INCLUDE 222
-- #define CF_EXT_IMPORT 223
-- #define CF_EXT_EXPR 224
-- struct cf_include_loader 233-238
-- struct cf_file_source_options 279-293
-- #define cf_file_source_options_init 304
-- #define CF_BUILDER_CODECS 394
-- struct cf_limit_options 569-573
-- cf_define_b_ 639-641
-- cf_define_i_ 642-644
-- cf_define_t_ 645-647
-- cf_define_r_ 649-651
-- #define CF_DEFINE_REAL_ 652
-- #define CF_DEFINE_REAL_ 654
-- #define CF_DEFINE 656
-- cf_define_tl_ 679-689
-- #define CF_C11_KEY_ 698
-- #define CF_C11_RANGE_ 701
-- #define CF_C11_LEN_ 707
-- #define CF_C11_DEFAULTED_ 714
-- #define CF_C11_CHECKED_ 717
-- #define CF_DEFINE_INT 724
-- #define CF_DEFINE_TEXT 729
-- typedef cf_error_handler 759
-- struct cf_error_options 763-771
-- enum cf_sizing 831-835
-- struct cf_sizing_options 837-842
-- #define CF_UNDERFLOW_ZERO 868
-- #define CF_UNDERFLOW_REFUSE 869
-- #define CF_NONFINITE_REFUSE 870
-- #define CF_NONFINITE_ACCEPT 871
-- #define CF_OVERFLOW_REFUSE 874
-- #define CF_OVERFLOW_TEXT 875
-- struct cf_number_options 881-888
-- cf_get_int_ 1006-1016
-- cf_get_long_ 1017-1027
-- cf_get_llong_ 1028-1035
-- cf_get_bool_ 1036-1043
-- cf_get_text_ 1044-1047
-- #define CF_GET_REAL_ 1049
-- #define CF_GET_REAL_ 1051
-- #define cf_get 1053
-- enum cf_misread_kind 1080-1083
-- enum cf_change 1135-1140
-- typedef cf_diff_fn 1147
-- struct cf_serve_options 1257-1261
-- #define CF_SERVE_OPTIONS_INIT 1264
-- typedef cf_watcher 1505
+- typedef cf_builder 56
+- typedef cf_config 57
+- cf_builder_read 211-213
+- #define CF_EXT_REF 222
+- #define CF_EXT_INCLUDE 223
+- #define CF_EXT_IMPORT 224
+- #define CF_EXT_EXPR 225
+- struct cf_include_loader 234-239
+- struct cf_file_source_options 280-294
+- #define cf_file_source_options_init 305
+- #define CF_BUILDER_CODECS 395
+- struct cf_limit_options 570-574
+- cf_define_b_ 640-642
+- cf_define_i_ 643-645
+- cf_define_t_ 646-648
+- cf_define_r_ 650-652
+- #define CF_DEFINE_REAL_ 653
+- #define CF_DEFINE_REAL_ 655
+- #define CF_DEFINE 657
+- cf_define_tl_ 680-690
+- #define CF_C11_KEY_ 699
+- #define CF_C11_RANGE_ 702
+- #define CF_C11_LEN_ 708
+- #define CF_C11_DEFAULTED_ 715
+- #define CF_C11_CHECKED_ 718
+- #define CF_DEFINE_INT 725
+- #define CF_DEFINE_TEXT 730
+- typedef cf_error_handler 760
+- struct cf_error_options 764-772
+- enum cf_sizing 832-836
+- struct cf_sizing_options 838-843
+- #define CF_UNDERFLOW_ZERO 869
+- #define CF_UNDERFLOW_REFUSE 870
+- #define CF_NONFINITE_REFUSE 871
+- #define CF_NONFINITE_ACCEPT 872
+- #define CF_OVERFLOW_REFUSE 875
+- #define CF_OVERFLOW_TEXT 876
+- struct cf_number_options 882-889
+- cf_get_int_ 1007-1017
+- cf_get_long_ 1018-1028
+- cf_get_llong_ 1029-1036
+- cf_get_bool_ 1037-1044
+- cf_get_text_ 1045-1048
+- #define CF_GET_REAL_ 1050
+- #define CF_GET_REAL_ 1052
+- #define cf_get 1054
+- enum cf_misread_kind 1081-1084
+- enum cf_change 1136-1141
+- typedef cf_diff_fn 1148
+- struct cf_serve_options 1258-1262
+- #define CF_SERVE_OPTIONS_INIT 1265
+- typedef cf_watcher 1506
 `lib/config/src/bridge/dir.c`
 - struct dir_state 37-49
 - typedef dir_name 62
@@ -2257,13 +2257,18 @@
 - cf_fmt 326-339
 - cf_fmt_append 341-363
 - cf_port_description 369-379
+`lib/serialize/include/configforge/cf_docedit.h`
+- #define CONFIGFORGE_CF_DOCEDIT_H 28
+- enum cf_doc_op 42-50
+- enum cf_comments 53-57
+- struct cf_docedit_options 59-65
+- typedef cf_docedit 87
 `lib/serialize/include/configforge/cf_docedit_engine.h`
 - #define CONFIGFORGE_CF_DOCEDIT_ENGINE_H 18
-- enum cf_doc_op 29-37
-- struct cf_doc_pos 41-52
-- #define CF_DOC_NOWHERE 54
-- struct cf_doc_text 57-64
-- struct cf_doc_editor 70-76
+- struct cf_doc_pos 32-43
+- #define CF_DOC_NOWHERE 45
+- struct cf_doc_text 48-55
+- struct cf_doc_editor 61-67
 `lib/serialize/include/configforge/cf_dom.h`
 - #define CONFIGFORGE_CF_DOM_H 25
 - typedef cf_dom 33
@@ -2457,6 +2462,27 @@
 - cf_inspect_file 459-462
 - cf_check_file 464-468
 `lib/serialize/src/detect_orders.h`
+`lib/serialize/src/doc_comments.c`
+- struct dc_cut 27-34
+- dc_blank 36-38
+- dc_line_end 41-46
+- dc_keep 48-54
+- dc_cut_out 58-92
+- dc_bom 94-99
+- dc_string 105-122
+- dc_json5 127-153
+- dc_toml 157-179
+- dc_line 186-203
+- dc_lines 206-240
+- dc_gap 248-262
+- struct dc_yaml 264-267
+- dc_node 269-282
+- dc_alias 284-292
+- dc_place 294-299
+- dc_work 301-303
+- dc_yaml_cut 305-324
+- cfi_doc_uncomment 328-375
+- typedef cfi_doc_comments_unused 379
 `lib/serialize/src/doc_sink_internal.h`
 - cfi_doc_sink_has_text 9-15
 - cfi_doc_sink_has_work 17-23
@@ -2513,10 +2539,33 @@
 - rewritten 1011-1015
 - change_make 1020-1054
 - give 1057-1071
-- cfi_docedit 1073-1122
-- cfi_docedit 1126-1140
+- comments_cut 1075-1120
+- docedit 1122-1175
+- cfi_docedit 1177-1181
+- cfi_docedit_bare 1183-1188
+- cfi_docedit 1192-1206
+- cfi_docedit_bare 1208-1213
+`lib/serialize/src/docedit_api.c`
+- struct cf_docedit 16-27
+- cf_docedit_options_init 29-35
+- docedit_options 37-50
+- docedit_codec 53-66
+- docedit_make 69-77
+- cf_docedit_bytes 79-112
+- cf_docedit_free 114-120
+- cf_docedit_open 122-175
+- docedit_refuse 177-184
+- docedit_put 187-232
+- cf_docedit_set_text 234-243
+- cf_docedit_set_int 245-250
+- cf_docedit_set_bool 252-257
+- cf_docedit_set_real 260-265
+- cf_docedit_unset 268-270
+- cf_docedit_count 272-274
+- cf_docedit_commit 276-297
+- cf_docedit_abort 299-304
 `lib/serialize/src/docedit_internal.h`
-- struct cf_doc_member 37-43
+- struct cf_doc_member 40-46
 `lib/serialize/src/dom.c`
 - struct dom_names 30-34
 - struct cf_dom_node 36-52
@@ -3273,12 +3322,12 @@
 - main 70-72
 `tools/args.h`
 `tools/codec/codec.c`
-- codec_report 35-43
-- usage 45-97
-- codec_command 99-142
-- tool_main 144-146
+- codec_report 36-44
+- usage 46-100
+- codec_command 102-148
+- tool_main 150-152
 `tools/codec/codec.h`
-- enum codec_packing 58-62
+- enum codec_packing 60-64
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/convert.c`
@@ -3370,19 +3419,20 @@
 - dp_raw 352-359
 - codec_textconv 361-416
 `tools/codec/edit.c`
-- enum ed_op 20-28
-- ed_parse 37-69
-- ed_find 72-101
-- ed_get 103-126
-- ed_as 129-163
-- ed_reads_as 166-183
-- ed_type 188-202
-- ed_value 205-227
-- ed_change 230-274
-- ed_run 276-316
-- codec_get 318-320
-- codec_set 322-324
-- codec_unset 326-328
+- enum ed_op 21-32
+- ed_parse 42-74
+- ed_find 77-106
+- ed_get 108-131
+- ed_as 134-168
+- ed_reads_as 171-188
+- ed_type 193-207
+- ed_value 210-232
+- ed_change 235-283
+- ed_run 285-325
+- codec_get 327-329
+- codec_set 331-333
+- codec_unset 335-337
+- codec_uncomment 339-341
 `tools/codec/formats.c`
 - ext_list 16-28
 - tag_bit 70-78

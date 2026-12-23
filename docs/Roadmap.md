@@ -57,7 +57,7 @@ stays here, marked, so what is finished is seen beside what is not.
 | 🟩 | Native OS sources: systemd's credentials (D-80) and macOS's user defaults (D-87), in C, C++, Rust and Python | plan item 9 |
 | 🟨 | Go and .NET bindings, when asked: the .NET assembly is built (`bindings/dotnet`, D-172); its CI job ([M-4](plan/M-maintainer.md#m-4)) and Go wait | plan item 9 |
 | 🟩 | Binary configuration: a layout-driven TLV codec, BER-TLV, CBOR | D-91, D-93 |
-| ⬜ | Every operation on a file's data, written back in its format | assessment |
+| 🟩 | Every operation on a file's data, written back in its format | [F-3a](plan/F-files.md#f-3a) to [F-3j](plan/F-files.md#f-3j) |
 | 🟩 | Converting between formats | D-94 |
 | 🟩 | Code for each binding from a contract | D-95, D-96 |
 | 🟩 | 2.0: what the sizing modes break, once | plan item 10 |
@@ -146,9 +146,11 @@ short keeps its branch, unmerged, and says so here.
    D-94); code for each binding from a contract (`configforge gen --lang
    c|cpp|rust|python`, D-95) and a contract drafted from a sample
    (`configforge gen schema --from`, D-96).
-6. ⬜ **Wave 6**: every operation on a file's data through its codec -
+6. 🟩 **Wave 6**: every operation on a file's data through its codec -
    read, add, change, remove, written back in its own format, keeping
-   the layout where the format can. **2.2.0.**
+   the layout where the format can: the editors ([F-3b](plan/F-files.md#f-3b) to [F-3h](plan/F-files.md#f-3h)),
+   `configforge codec get`, `set`, `unset` and `uncomment` ([F-3i](plan/F-files.md#f-3i)) and
+   `cf_docedit.h` ([F-3j](plan/F-files.md#f-3j)). **2.4.0.**
 7. 🟨 **Wave 7**: Go (cgo) and .NET (P/Invoke) bindings, each with its
    tests, an example and a CI job. The .NET assembly and its tests are in
    `bindings/dotnet` ([M-3](plan/M-maintainer.md#m-3), D-172). **2.3.0.**
@@ -671,8 +673,8 @@ under a key, as H-8a has it, is a keyed pseudorandom function, which is
 what a digest that cannot be tested against guesses needs; an HMAC over
 SHA-256 would add a hash to the library for no gain here. What was new:
 
-* ⬜ **A file written whole or not at all.** The library writes no file
-  today, but wave 6 will, and `examples/c/settings.c` already writes its
+* 🟩 **A file written whole or not at all** (F-1a, [F-1b](plan/F-files.md#f-1b), [F-2b](plan/F-files.md#f-2b), [F-3j](plan/F-files.md#f-3j)). The library wrote no file
+  then, but wave 6 will, and `examples/c/settings.c` already writes its
   settings with `fopen(..., "wb")` over the old ones: a crash or a full
   disk halfway leaves a file that is neither, and the next start reads
   it. One function in the platform layer: a temporary file in the same

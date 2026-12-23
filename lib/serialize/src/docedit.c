@@ -1070,9 +1070,59 @@ static cf_bool give(const cf_doc_text* t, const cf_allocator* alloc, char** out,
     return CF_TRUE;
 }
 
-cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blob* in,
-                    const cf_doc_change* ch, size_t count, const cf_allocator* alloc,
-                    char** out, size_t* n, cf_error* err) {
+/* The comments cut out of `t`, and what is left held against `v`: the same nodes
+   in the same order. */
+static cf_bool comments_cut(const doc_format* f, cf_doc_text* t, const doc_view* v,
+                            const char* name, const cf_allocator* alloc,
+                            cf_error* err) {
+#if CF_WITH_EMIT
+    const size_t was = t->n;
+    doc_view     now;
+    cf_blob      in;
+    cf_bool      same;
+    size_t       i;
+
+    if (!cfi_doc_uncomment(t, err)) {
+        return CF_FALSE;
+    }
+    if (t->failed) {
+        return no_room(err);
+    }
+    if (t->n == was) {
+        return CF_TRUE;
+    }
+    cf_blob_mem(&in, t->p, t->n, name);
+    if (!view_read(&now, f->codec, &in, alloc, err)) {
+        return CF_FALSE;
+    }
+    same = (now.n == v->n) ? CF_TRUE : CF_FALSE;
+    for (i = 1u; same && i < v->n; ++i) {
+        same = (now.pos[i].up == v->pos[i].up && same_node(&now.pos[i], &v->pos[i]))
+                   ? CF_TRUE
+                   : CF_FALSE;
+    }
+    view_free(&now);
+    if (!same) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, f->codec->name,
+                            "cutting the comments would change the document; nothing "
+                            "was written");
+    }
+    return CF_TRUE;
+#else
+    (void)f;
+    (void)t;
+    (void)v;
+    (void)name;
+    (void)alloc;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "this build was compiled without CF_WITH_EMIT");
+#endif
+}
+
+static cf_bool docedit(const cf_codec* codec, const cf_doc_editor* ed,
+                       const cf_blob* in, const cf_doc_change* ch, size_t count,
+                       cf_bool bare, const cf_allocator* alloc, char** out, size_t* n,
+                       cf_error* err) {
     const cf_allocator* a = (alloc != NULL) ? alloc : cf_default_allocator();
     doc_format          f;
     cf_codec            own;
@@ -1113,12 +1163,28 @@ cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blo
     for (i = 0u; ok && i < count; ++i) {
         ok = change_make(&f, &t, &v, in->name, &ch[i], a, err);
     }
+    if (ok && bare) {
+        ok = comments_cut(&f, &t, &v, in->name, a, err);
+    }
     if (ok) {
         ok = give(&t, a, out, n, err);
     }
     cf_arena_free(t.ar);
     view_free(&v);
     return ok;
+}
+
+cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blob* in,
+                    const cf_doc_change* ch, size_t count, const cf_allocator* alloc,
+                    char** out, size_t* n, cf_error* err) {
+    return docedit(codec, ed, in, ch, count, CF_FALSE, alloc, out, n, err);
+}
+
+cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed,
+                         const cf_blob* in, const cf_doc_change* ch, size_t count,
+                         const cf_allocator* alloc, char** out, size_t* n,
+                         cf_error* err) {
+    return docedit(codec, ed, in, ch, count, CF_TRUE, alloc, out, n, err);
 }
 
 #else /* !CF_WITH_DOM */
@@ -1137,6 +1203,13 @@ cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blo
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                         "a document's edit, and this build was compiled without "
                         "CF_WITH_DOM");
+}
+
+cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed,
+                         const cf_blob* in, const cf_doc_change* ch, size_t count,
+                         const cf_allocator* alloc, char** out, size_t* n,
+                         cf_error* err) {
+    return cfi_docedit(codec, ed, in, ch, count, alloc, out, n, err);
 }
 
 #endif /* CF_WITH_DOM */

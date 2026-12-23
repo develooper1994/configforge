@@ -46,6 +46,7 @@
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
 #include "configforge/cf_lock.h"
+#include "configforge/cf_docedit.h"
 #include "configforge/cf_edit.h"
 
 #ifdef __cplusplus

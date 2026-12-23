@@ -320,6 +320,8 @@ configforge codec set <file> <key> <value> [--type text|int|real|bool|null] [--a
                                the file with that value and every other byte as it was
 configforge codec unset <file> <key> [--as <format>] [--out <file>]
                                the file without that key
+configforge codec uncomment <file> [--as <format>] [--out <file>]
+                               the file without its comments
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
@@ -471,7 +473,8 @@ and `gen hover`.
 `configforge codec set app.toml server.port 9090` changes one value in the
 file's own bytes: every comment, blank line, quote style and line ending
 around it stays as it was. `get` prints a value and a line break, `unset`
-removes a key. JSON, JSON5, TOML, YAML, INI, `.properties`, CBOR and
+removes a key, and `uncomment` cuts every comment out for a reader that
+refuses them. JSON, JSON5, TOML, YAML, INI, `.properties`, CBOR and
 MessagePack are edited so.
 
 ```text

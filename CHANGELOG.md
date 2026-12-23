@@ -14,6 +14,8 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - YAML has its editor, with the built-in parser: a value changed, a member removed or added, in block and flow collections, with anchors, comments, tags that still fit and every other line kept. A value read through an alias is refused by name (F-3f, F-3g)
 - TLV documents are edited by their bytes through their layout: the lengths of the nests around a changed entry are written again, and what the layout skips stays as it was (F-3h, D-131)
 - `configforge codec get`, `set` and `unset`: one value of a document read, changed or removed from the command line, with every comment and byte around it kept (F-3i)
+- `cf_docedit.h`: a program changes a document in its own bytes, `cf_docedit_bytes` in memory and `cf_docedit_open` ... `cf_docedit_commit` a file, with every comment and line around the change kept, or the comments cut on request (F-3j, D-226)
+- `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
 
 ### Changed
 

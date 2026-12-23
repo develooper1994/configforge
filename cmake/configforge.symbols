@@ -118,6 +118,18 @@ cf_diff
 cf_diff_json
 cf_diff_text
 cf_digest
+cf_docedit_abort
+cf_docedit_bytes
+cf_docedit_commit
+cf_docedit_count
+cf_docedit_free
+cf_docedit_open
+cf_docedit_options_init
+cf_docedit_set_bool
+cf_docedit_set_int
+cf_docedit_set_real real
+cf_docedit_set_text
+cf_docedit_unset
 cf_dom_at
 cf_dom_find
 cf_dom_first

@@ -40,6 +40,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format);
 int codec_get(int argc, char** argv);
 int codec_set(int argc, char** argv);
 int codec_unset(int argc, char** argv);
+/* Its comments cut out and nothing else (F-3j). */
+int codec_uncomment(int argc, char** argv);
 
 /* The built-in codec called `name`: 0 with *out set, else 2 with the
    reason on stderr (no such format, or one this build left out). */
