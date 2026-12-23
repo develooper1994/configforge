@@ -444,7 +444,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-1a, F-3b, F-3c, F-3d, F-3e, F-3f, F-3g (F-3h by its row: a TLV file needs a layout and is not reachable from the tool, as for `dump`)
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (040137e8)
 * **decided**:
   * **Decided (the internal tier in the codec tool): A.** `tools/codec/CMakeLists.txt:1-6` says the tool is compiled without the internal tier (D-51, D-88) as the proof that the serialization library is enough, and the engine (F-3a) and `cf_platform_write_file` (F-1a) are declared only under `CF_INTERNAL_API`. So `edit.c` alone is compiled with `CF_INTERNAL_API=1` (`set_source_files_properties(edit.c PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)`; Doctor's and gen's directories define it for all their files, `bench/CMakeLists.txt:15`); the rest of the tool, and its link line (`configforge_serialize` only), stay as they are. The promise the comment protects is that the tool links `configforge_serialize` and nothing else, which A keeps; the define is scoped to the one file that needs the engine, and the symbols are in `configforge_serialize`'s library already. Rejected: **B** wait for F-3j's public call and make `edit.c` use it (it reorders F-3i after F-3j, and `cf_docedit` lives in `lib/config`, which `configforge_codec` does not link, so the tool would link the library: against D-51's comment); **C** `get` only, no `set`/`unset` (the wave would have no command a person can run to change a file).
   * Usage, added to `tools/codec/codec.c:80-92`'s dispatch and its usage text, and to `docs/Tools.md:218-236`:
