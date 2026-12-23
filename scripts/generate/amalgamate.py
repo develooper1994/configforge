@@ -116,7 +116,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|docedit_internal|json_internal|toml_internal|yaml_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|docedit_internal|json_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

@@ -93,7 +93,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_define.h`](#cf_defineh) - 35
 - [`cf_docedit_engine.h`](#cf_docedit_engineh) - 6
 - [`cf_doctor.h`](#cf_doctorh) - 28
-- [`cf_dom.h`](#cf_domh) - 11
+- [`cf_dom.h`](#cf_domh) - 12
 - [`cf_edit.h`](#cf_edith) - 9
 - [`cf_emit.h`](#cf_emith) - 4
 - [`cf_encoding.h`](#cf_encodingh) - 4
@@ -2963,6 +2963,17 @@ room, as cf_sink does, so a call with no room measures. CF_FALSE with
 refuses an event (CF_E_SOURCE): `out` may then hold part of the
 document.
 Guarantee: basic. The tree is not changed; `out` may hold a part.
+
+```c
+CF_API cf_bool cfi_dom_textual(const cf_dom_node* n);
+```
+
+Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
+
+Implementation: [`cfi_dom_textual` (lib/serialize/src/dom.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/dom.c#L446).
+
+The reader's flag of a value, as it gave it: the document has no types, or
+this one is spelt as text. CF_FALSE for a table, an array and NULL.
 
 ## cf_edit.h
 

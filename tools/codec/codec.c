@@ -11,6 +11,10 @@
  *         [--strict] [--compact] [--compress gzip|zstd]
  *     configforge codec format <file> [--as <format>] [--out F] [--strict]
  *         [--compact] [--compress gzip|zstd]
+ *     configforge codec get <file> <key> [--as <format>]
+ *     configforge codec set <file> <key> <value> [--type <type>]
+ *         [--as <format>] [--out F]
+ *     configforge codec unset <file> <key> [--as <format>] [--out F]
  *     configforge codec recode <file> --from <encoding> [--out F]
  *     configforge codec recode <file> --check
  *     configforge codec --version
@@ -66,6 +70,14 @@ static int usage(void) {
         "  configforge codec format <file> [--as <format>] [--out <file>] [--strict]\n",
         "                                 [--compact] [--compress gzip|zstd]\n",
         "                                 the document rewritten in its own format\n",
+        "  configforge codec get <file> <key> [--as <format>]\n",
+        "                                 the value of one key\n",
+        "  configforge codec set <file> <key> <value> [--as <format>] [--out <file>]\n",
+        "                                 [--type text|int|real|bool|null]\n",
+        "                                 the file with that value and every other\n",
+        "                                 byte as it was\n",
+        "  configforge codec unset <file> <key> [--as <format>] [--out <file>]\n",
+        "                                 the file without that key\n",
         "  configforge codec recode <file> --from <encoding> [--out <file>]\n",
         "                                 the file's bytes in UTF-8, nothing else\n",
         "                                 changed\n",
@@ -109,6 +121,15 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "format") == 0) {
         return codec_convert(argc - 2, argv + 2, CF_TRUE);
+    }
+    if (argc >= 2 && strcmp(argv[1], "get") == 0) {
+        return codec_get(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "set") == 0) {
+        return codec_set(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "unset") == 0) {
+        return codec_unset(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);

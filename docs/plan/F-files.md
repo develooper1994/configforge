@@ -470,6 +470,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **accept**: ACCEPT-LINUX; ACCEPT-WINDOWS; ACCEPT-CI; `ctest --preset default -R "codec"` exit 0 and `codec.usage` includes the three new commands.
 * **stop if**: `configforge_serialize` alone cannot give `cf_infer_scalar` (it is in `lib/numeric`: if the tool does not link it, take the default type as text and say so); an editor is missing for a format the card lists.
 * **docs**: `CHANGELOG.md`, "## 2.2.0 — unreleased", "### Added": `configforge codec get`, `set` and `unset` (F-3i). `docs/Tools.md`: the commands.
+* **notes**: text over a text stays text without `--type`; in YAML a plain scalar that read as a number, a boolean or null takes what the new value reads as. A compressed file is packed again by its own method. `cfi_dom_textual` is exported with the internal tier for it.
 
 ---
 * **Organiser's answers** (2026-11-26, the maintainer, relayed from a side session: "apply the best recommendations wherever a recommendation will do"): the card's recommendation, adapted to D-220: a number the recommendation fixes as a hard limit is an option whose default is that number.

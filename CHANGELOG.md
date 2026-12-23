@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - TOML has its editor: a value changed or removed in a table, a dotted key, an inline table or an array, and a key added after its table's last one, dotted where the table is written dotted, or under a new header (F-3d, F-3e)
 - YAML has its editor, with the built-in parser: a value changed, a member removed or added, in block and flow collections, with anchors, comments, tags that still fit and every other line kept. A value read through an alias is refused by name (F-3f, F-3g)
 - TLV documents are edited by their bytes through their layout: the lengths of the nests around a changed entry are written again, and what the layout skips stays as it was (F-3h, D-131)
+- `configforge codec get`, `set` and `unset`: one value of a document read, changed or removed from the command line, with every comment and byte around it kept (F-3i)
 
 ### Changed
 

@@ -314,6 +314,12 @@ configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [-
                                the document in another format, and what it cannot hold
 configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
+configforge codec get <file> <key> [--as <format>]
+                               the value of one key
+configforge codec set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] [--out <file>]
+                               the file with that value and every other byte as it was
+configforge codec unset <file> <key> [--as <format>] [--out <file>]
+                               the file without that key
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
@@ -459,6 +465,40 @@ is written in place). What is not a regular file (a device, a FIFO,
 `/dev/stdout`) is written through, and nothing is removed. This holds for
 `--out` of `convert`, `format`, `recode`, `configforge gen`, `gen schema`
 and `gen hover`.
+
+### Editing a document
+
+`configforge codec set app.toml server.port 9090` changes one value in the
+file's own bytes: every comment, blank line, quote style and line ending
+around it stays as it was. `get` prints a value and a line break, `unset`
+removes a key. JSON, JSON5, TOML, YAML, INI, `.properties`, CBOR and
+MessagePack are edited so.
+
+```text
+$ configforge codec get app.toml server.port
+8080
+$ configforge codec set app.toml server.port 9090
+$ configforge codec unset app.toml server.debug
+```
+
+* A key is the names joined by `.`; an array's element is its index
+  (`ports.0`). A key that is not there is added at the end of its table, and a
+  missing table is made.
+* The value's type is text where a text was, or in a format without types; else
+  what it reads as: `true`, `false`, `null`, a number, or text. `--type` says
+  another. After `--` nothing is an option, for a value that starts with `--`.
+* The file is replaced whole or not at all (D-127). `--out` writes elsewhere,
+  and `--out -` to standard output; `-` as the file is standard input and needs
+  `--out`. A compressed file is packed again by its own method, and one that
+  can only be read is refused.
+* Before anything is written, the new document is read back and held against
+  the old one: the change is there and nothing else differs.
+
+What cannot be done is refused with its reason, exit 1, and the file is not
+touched: an array made longer or shorter, a table or array as the value, a key
+the document has twice, a value the format cannot hold (D-130). Exit 0 done; 1
+refused, or `get` of a key that is not there; 2 unusable input; 3 the check
+refused what the editor wrote (a bug; nothing is written).
 
 ### Converting a file to UTF-8
 

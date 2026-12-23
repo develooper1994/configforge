@@ -167,6 +167,7 @@ cfi_doc_find
 cfi_doc_home
 cfi_doc_splice
 cfi_docedit
+cfi_dom_textual
 cfi_emit_keyspace
 cfi_file_write_how
 cfi_ks_is_array

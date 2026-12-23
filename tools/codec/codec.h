@@ -35,6 +35,12 @@ int codec_recode(int argc, char** argv);
    document's own format. */
 int codec_convert(int argc, char** argv, cf_bool same_format);
 
+/* One value of a document printed, changed or removed in its bytes (edit.c,
+   F-3i). */
+int codec_get(int argc, char** argv);
+int codec_set(int argc, char** argv);
+int codec_unset(int argc, char** argv);
+
 /* The built-in codec called `name`: 0 with *out set, else 2 with the
    reason on stderr (no such format, or one this build left out). */
 int codec_named(const char* name, const cf_codec** out);

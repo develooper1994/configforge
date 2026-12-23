@@ -3273,12 +3273,12 @@
 - main 70-72
 `tools/args.h`
 `tools/codec/codec.c`
-- codec_report 31-39
-- usage 41-85
-- codec_command 87-121
-- tool_main 123-125
+- codec_report 35-43
+- usage 45-97
+- codec_command 99-142
+- tool_main 144-146
 `tools/codec/codec.h`
-- enum codec_packing 52-56
+- enum codec_packing 58-62
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/convert.c`
@@ -3369,6 +3369,20 @@
 - codec_dump 308-348
 - dp_raw 352-359
 - codec_textconv 361-416
+`tools/codec/edit.c`
+- enum ed_op 20-28
+- ed_parse 37-69
+- ed_find 72-101
+- ed_get 103-126
+- ed_as 129-163
+- ed_reads_as 166-183
+- ed_type 188-202
+- ed_value 205-227
+- ed_change 230-274
+- ed_run 276-316
+- codec_get 318-320
+- codec_set 322-324
+- codec_unset 326-328
 `tools/codec/formats.c`
 - ext_list 16-28
 - tag_bit 70-78

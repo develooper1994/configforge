@@ -40,7 +40,7 @@ set(cf_codec_scripts
     recode
     textconv)
 if(CF_WITH_EMIT)
-  list(APPEND cf_codec_scripts convert)
+  list(APPEND cf_codec_scripts convert edit)
   if(CF_WITH_JSON)
     list(APPEND cf_codec_scripts write_output)
   endif()
