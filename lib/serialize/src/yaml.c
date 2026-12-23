@@ -755,6 +755,8 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
     cf_u32      i = yaml_find(s, name, n), k;
     yaml_anchor a;
     size_t      bytes = 0;
+    size_t      left  = s->max_bytes - s->bytes;
+    cf_bool     fits  = CF_TRUE;
 
     ++s->read;
     if (i == 0) {
@@ -771,22 +773,29 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
                             "aliases expand to far more than the document holds");
     }
     /* The text the replay hands over, keys included, counted before any of
-       it is: an anchor's recordings sit in a pool of at most 4 GiB, so the
-       sum does not wrap, and the comparison is written not to. */
+       it is. Recordings share their text, so its sum has no bound but the
+       budget: each part is held to what is left, and nothing wraps. */
     if (a.state == YAML_ANCHOR_COUNTED) {
         bytes = a.phase;
+        fits  = (bytes <= left) ? CF_TRUE : CF_FALSE;
     } else {
-        for (k = 0; k < a.count; ++k) {
-            bytes += s->recs[a.first + k].n;
+        for (k = 0; (k < a.count) && (fits == CF_TRUE); ++k) {
+            const size_t part = s->recs[a.first + k].n;
+
+            if (part > (left - bytes)) {
+                fits = CF_FALSE;
+            } else {
+                bytes += part;
+            }
         }
         /* A closed recording cannot change. Cache its total, not the
            remaining budget, which must still be checked on every alias. */
-        if ((size_t)(cf_u32)bytes == bytes) {
+        if ((fits == CF_TRUE) && ((size_t)(cf_u32)bytes == bytes)) {
             s->anchors[i - 1u].phase = (cf_u32)bytes;
             s->anchors[i - 1u].state = YAML_ANCHOR_COUNTED;
         }
     }
-    if (bytes > s->max_bytes - s->bytes) {
+    if (fits == CF_FALSE) {
         return yaml_fail_at(s, line, col, CF_REASON_BUDGET,
                             "aliases expand to far more than the document holds");
     }
