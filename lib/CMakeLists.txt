@@ -43,6 +43,9 @@ add_subdirectory(platform)
 add_subdirectory(serialize)
 # Optional, and off by default (D-221 point 6b): nothing of it is compiled
 # unless a build asks for it.
+if(CF_WITH_ZLIB AND NOT CF_WITH_COMPRESS)
+  message(FATAL_ERROR "CF_WITH_ZLIB needs CF_WITH_COMPRESS")
+endif()
 if(CF_WITH_COMPRESS)
   add_subdirectory(compress)
 endif()

@@ -67,6 +67,9 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_COMPRESS
                                           "compress",
 #endif
+#if CF_WITH_ZLIB
+                                          "zlib",
+#endif
 #if CF_WITH_XML
                                           "xml",
 #endif

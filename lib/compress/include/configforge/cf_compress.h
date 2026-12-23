@@ -61,7 +61,8 @@ typedef struct cf_pack_options {
    CF_COMPRESS_DEFAULT and `limit`, the most it may make: it may stop once it
    has made more than `limit` (cf_unpack refuses whatever is over it), and
    it allocates its output in `ar`. A refusal of its own sets `err` in its
-   words (CF_E_MEMORY when `ar` has no room); cf_unpack says which method it
+   words (CF_E_MEMORY when `ar` has no room, CF_E_CAPABILITY when it cannot
+   work at all, whatever the bytes); cf_unpack says which method it
    was. `data` is the method's: a dictionary, a program's state. */
 typedef struct cf_unpacker {
     size_t               size;       /* sizeof(cf_unpacker) */
@@ -109,7 +110,8 @@ CF_API size_t cf_unpack_limit(const cf_unpacker* u, const cf_unpack_options* o,
    result. Refused, with CF_REASON_UNPACK_BOMB, when the method makes more
    than cf_unpack_limit allows (a method is not trusted to count); with
    CF_REASON_UNPACK_CORRUPT when the method refuses the bytes; CF_E_MEMORY
-   when `ar` has no room; CF_E_CAPABILITY when `u` cannot unpack.
+   when `ar` has no room; CF_E_CAPABILITY when `u` cannot unpack, or says
+   itself that this build or machine cannot.
    Guarantee: strong. `*out` and `*out_n` are unspecified on failure; what
    the method allocated stays in `ar` until the arena goes. */
 CF_NODISCARD CF_API cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_options* o,
@@ -135,6 +137,14 @@ CF_NODISCARD CF_API cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o
 CF_API const cf_unpacker* cf_unpack_detect(const cf_unpacker* const* list, size_t count,
                                            const unsigned char* in, size_t n,
                                            const char* path);
+
+/* gzip, through zlib 1.2.13 or later: every member of the input, its CRC-32
+   and its length checked, and bytes after the last one refused. The bounds
+   are CF_UNPACK_DEFAULT_*, over all the members together. Always there: in a
+   build without CF_WITH_ZLIB it is still detected, and unpacking with it is
+   CF_E_CAPABILITY, saying so (Y-16, D-198).
+   Guarantee: nothrow. A constant, never NULL. */
+CF_API const cf_unpacker* cf_gzip_unpacker(void);
 
 #ifdef __cplusplus
 }

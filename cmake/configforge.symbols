@@ -171,6 +171,7 @@ cf_get_real real
 cf_get_text
 cf_get_text_n
 cf_has
+cf_gzip_unpacker compress
 cf_has_feature
 cf_image_at
 cf_image_count

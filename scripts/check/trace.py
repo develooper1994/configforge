@@ -33,6 +33,7 @@ SCOPED_TESTS = {
     "query.path": "sqlite",
     "query.replay": "sqlite",
     "unit.test_compress": "compress",
+    "unit.test_gzip": "compress",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())
 TEST_RECORD = re.compile(r"^ *Test\s+#\d+:\s+(\S+)", re.MULTILINE)

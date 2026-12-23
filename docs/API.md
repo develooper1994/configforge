@@ -88,7 +88,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`configforge.h`](#configforgeh) - 115
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_baked.h`](#cf_bakedh) - 6
-- [`cf_compress.h`](#cf_compressh) - 6
+- [`cf_compress.h`](#cf_compressh) - 7
 - [`cf_define.h`](#cf_defineh) - 35
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_dom.h`](#cf_domh) - 11
@@ -1909,7 +1909,8 @@ Implementation: [`cf_unpack` (lib/compress/src/compress.c)](https://github.com/d
 result. Refused, with CF_REASON_UNPACK_BOMB, when the method makes more
 than cf_unpack_limit allows (a method is not trusted to count); with
 CF_REASON_UNPACK_CORRUPT when the method refuses the bytes; CF_E_MEMORY
-when `ar` has no room; CF_E_CAPABILITY when `u` cannot unpack.
+when `ar` has no room; CF_E_CAPABILITY when `u` cannot unpack, or says
+itself that this build or machine cannot.
 Guarantee: strong. `*out` and `*out_n` are unspecified on failure; what
 the method allocated stays in `ar` until the arena goes.
 
@@ -1917,7 +1918,7 @@ the method allocated stays in `ar` until the arena goes.
 CF_NODISCARD CF_API cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o, const unsigned char* in, size_t n, cf_arena* ar, unsigned char** out, size_t* out_n, cf_error* err);
 ```
 
-Implementation: [`cf_pack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L167).
+Implementation: [`cf_pack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L174).
 
 `n` bytes at `in` packed by `p` into `ar`, its options resolved as
 cf_unpack resolves its own. CF_E_VALIDATE when the output is longer
@@ -1929,7 +1930,7 @@ Guarantee: strong. As cf_unpack.
 CF_API const cf_unpacker* cf_unpack_detect(const cf_unpacker* const* list, size_t count, const unsigned char* in, size_t n, const char* path);
 ```
 
-Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L240).
+Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L247).
 
 The method of `list` that `path` or the bytes name: first the last
 '.'-suffix of `path` against each method's extensions (';' between them,
@@ -1937,6 +1938,19 @@ ASCII case ignored; a NULL `path` skips this), then each method's magic
 against the first bytes. The first of `list` that matches wins; NULL when
 none does. No registry: a program that wants one keeps its own array.
 Guarantee: nothrow. A query; NULL entries of `list` are skipped.
+
+```c
+CF_API const cf_unpacker* cf_gzip_unpacker(void);
+```
+
+Implementation: [`cf_gzip_unpacker` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L361).
+
+gzip, through zlib 1.2.13 or later: every member of the input, its CRC-32
+and its length checked, and bytes after the last one refused. The bounds
+are CF_UNPACK_DEFAULT_*, over all the members together. Always there: in a
+build without CF_WITH_ZLIB it is still detected, and unpacking with it is
+CF_E_CAPABILITY, saying so (Y-16, D-198).
+Guarantee: nothrow. A constant, never NULL.
 
 ## cf_define.h
 
@@ -7793,7 +7807,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L134), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L138), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L165).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L137), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L141), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L168).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -7808,7 +7822,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L146).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L149).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

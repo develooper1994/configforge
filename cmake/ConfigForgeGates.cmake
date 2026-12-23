@@ -70,6 +70,10 @@ function(configforge_add_gates tgt)
     list(APPEND options "-DXML_INC=${CF_EXPAT_INCLUDE_DIR}"
          "-DXML_LIB=${CF_EXPAT_LIBRARY}")
   endif()
+  if(CF_WITH_ZLIB)
+    list(APPEND options "-DZLIB_INC=${CF_ZLIB_INCLUDE_DIR}"
+         "-DZLIB_LIB=${CF_ZLIB_LIBRARY}")
+  endif()
   if(CF_WITH_SQLITE)
     list(APPEND options "-DSQLITE_INC=${CF_SQLITE_INCLUDE_DIR}"
          "-DSQLITE_LIB=${CF_SQLITE_LIBRARY}")
@@ -455,6 +459,7 @@ function(configforge_add_gates tgt)
         -DSANITIZE=${CF_INSTRUMENTED} -DEXPECT_REAL=$<BOOL:${CF_WITH_REAL}>
         -DEXPECT_JSON=$<BOOL:${CF_WITH_JSON}> -DYAML_LIB=${CF_YAML_LIBRARY}
         -DXML_LIB=${CF_EXPAT_LIBRARY} -DSQLITE_LIB=${CF_SQLITE_LIBRARY}
+        -DZLIB_LIB=${CF_ZLIB_LIBRARY}
         -DPREFS_LIB=${prefs_lib} -DWERROR=$<BOOL:${CF_WERROR}> -P
         ${CMAKE_SOURCE_DIR}/cmake/gates/GateInstall.cmake)
 

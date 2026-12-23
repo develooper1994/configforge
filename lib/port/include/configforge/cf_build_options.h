@@ -60,6 +60,9 @@
 #ifndef CF_WITH_COMPRESS
 #define CF_WITH_COMPRESS 0
 #endif
+#ifndef CF_WITH_ZLIB
+#define CF_WITH_ZLIB 0
+#endif
 #ifndef CF_WITH_XML
 #define CF_WITH_XML 0
 #endif

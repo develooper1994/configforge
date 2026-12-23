@@ -30,6 +30,9 @@ option(
   CF_WITH_COMPRESS
   "the compression component: the packer and unpacker interfaces and their bounds (backends are options of their own)"
   OFF)
+option(CF_WITH_ZLIB
+       "gzip through zlib (requires zlib 1.2.13 or later and CF_WITH_COMPRESS)"
+       OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
@@ -178,6 +181,7 @@ set(CF_FEATURES
     TLV
     COMPOSE
     COMPRESS
+    ZLIB
     XML
     YAML
     SQLITE

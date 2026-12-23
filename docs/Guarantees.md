@@ -348,6 +348,7 @@ allocation words (the default where its header says none).
 | `cf_get_real` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_text` | `configforge.h` | nothrow | safe | safe | none |
 | `cf_get_text_n` | `configforge.h` | nothrow | safe | safe | none |
+| `cf_gzip_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_has` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_has_feature` | `cf_version.h` | nothrow | distinct objects | unsafe | may |
 | `cf_image_at` | `cf_image.h` | strong | distinct objects | unsafe | may |
@@ -558,7 +559,7 @@ allocation words (the default where its header says none).
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 
-nothrow 185, strong 126, basic 84, not yet 0
+nothrow 186, strong 126, basic 84, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

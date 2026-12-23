@@ -21,6 +21,10 @@
     "sqlite": {
       "description": "The SQLite store, through sqlite3 (CF_WITH_SQLITE)",
       "dependencies": ["sqlite3"]
+    },
+    "gzip": {
+      "description": "The compression interfaces, and gzip through zlib (CF_WITH_COMPRESS, CF_WITH_ZLIB)",
+      "dependencies": ["zlib"]
     }
   }
 }

@@ -111,8 +111,8 @@
 - #define CF_UNPACK_DEFAULT_MAX 40
 - struct cf_unpack_options 44-50
 - struct cf_pack_options 53-58
-- struct cf_unpacker 66-77
-- struct cf_packer 80-89
+- struct cf_unpacker 67-78
+- struct cf_packer 81-90
 `lib/compress/src/compress.c`
 - member 25-34
 - unpack_resolve 37-49
@@ -122,10 +122,28 @@
 - cf_pack_options_init 95-103
 - cf_unpack_limit 105-113
 - name_of 116-118
-- cf_unpack 120-165
-- cf_pack 167-205
-- ext_among 209-238
-- cf_unpack_detect 240-274
+- cf_unpack 120-172
+- cf_pack 174-212
+- ext_among 216-245
+- cf_unpack_detect 247-281
+`lib/compress/src/gzip.c`
+- struct gz_run 51-61
+- corrupt 63-65
+- no_room 67-69
+- gz_alloc 72-77
+- gz_free 79-82
+- version_ok 86-104
+- le32 106-109
+- skip_text 112-125
+- member_header 128-171
+- first_room 175-185
+- grow 188-205
+- member_body 209-247
+- member_trailer 250-273
+- members 276-299
+- gzip_unpack 303-339
+- gzip_unpack 343-357
+- cf_gzip_unpacker 361-375
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -1230,11 +1248,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 120-126
-- cf_feature_count 134-136
-- cf_feature_at 138-144
-- cf_build_limit 146-163
-- cf_has_feature 165-178
+- compiled_count 123-129
+- cf_feature_count 137-139
+- cf_feature_at 141-147
+- cf_build_limit 149-166
+- cf_has_feature 168-181
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -1902,26 +1920,27 @@
 - #define CF_WITH_TLV 55
 - #define CF_WITH_COMPOSE 58
 - #define CF_WITH_COMPRESS 61
-- #define CF_WITH_XML 64
-- #define CF_WITH_YAML 69
-- #define CF_WITH_SQLITE 72
-- #define CF_WITH_DIR 78
-- #define CF_WITH_DOTENV 81
-- #define CF_WITH_PREFERENCES 84
-- #define CF_WITH_EMIT 87
-- #define CF_WITH_DOM 90
-- #define CF_WITH_WRITEBACK 93
-- #define CF_WITH_IMAGE 96
-- #define CF_WITH_INSITU 99
-- #define CF_WITH_IMAGE_SHARE 104
-- #define CF_WITH_REPORT 107
-- #define CF_KEY_MAX 135
-- #define CF_MESSAGE_MAX 138
-- #define CF_PATH_MAX 141
-- #define CF_MAX_DEPTH 144
-- #define CF_STREAM_WINDOW 147
-- #define CF_FIXED_LIMITS 150
-- #define CF_BUILD_PROFILE 153
+- #define CF_WITH_ZLIB 64
+- #define CF_WITH_XML 67
+- #define CF_WITH_YAML 72
+- #define CF_WITH_SQLITE 75
+- #define CF_WITH_DIR 81
+- #define CF_WITH_DOTENV 84
+- #define CF_WITH_PREFERENCES 87
+- #define CF_WITH_EMIT 90
+- #define CF_WITH_DOM 93
+- #define CF_WITH_WRITEBACK 96
+- #define CF_WITH_IMAGE 99
+- #define CF_WITH_INSITU 102
+- #define CF_WITH_IMAGE_SHARE 107
+- #define CF_WITH_REPORT 110
+- #define CF_KEY_MAX 138
+- #define CF_MESSAGE_MAX 141
+- #define CF_PATH_MAX 144
+- #define CF_MAX_DEPTH 147
+- #define CF_STREAM_WINDOW 150
+- #define CF_FIXED_LIMITS 153
+- #define CF_BUILD_PROFILE 156
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -3818,26 +3837,26 @@
 - What is deliberately not here 449-466
 `scripts/verify.cmake`
 - sizes 498-510
-- profiles 511-543
-- kqueue 544-572
-- tidy 573-587
-- clang 588-605
-- abi 606-725
-- wasm 726-755
-- proofs 756-770
-- eva 771-786
-- mutation 787-831
-- valgrind 832-867
-- shared 868-878
-- components 879-902
-- compilers 903-954
-- yaml 955-982
-- fuzz 983-1005
-- coverage 1006-1043
-- mcdc 1044-1096
-- tsan 1097-1131
-- msan 1132-1165
-- ubsan-strict 1166-1180
-- afl 1181-1208
-- infer 1209-1287
-- conformance 1288-1519
+- profiles 511-549
+- kqueue 550-578
+- tidy 579-593
+- clang 594-611
+- abi 612-731
+- wasm 732-761
+- proofs 762-776
+- eva 777-792
+- mutation 793-837
+- valgrind 838-873
+- shared 874-884
+- components 885-908
+- compilers 909-960
+- yaml 961-988
+- fuzz 989-1021
+- coverage 1022-1059
+- mcdc 1060-1112
+- tsan 1113-1147
+- msan 1148-1181
+- ubsan-strict 1182-1196
+- afl 1197-1224
+- infer 1225-1303
+- conformance 1304-1535

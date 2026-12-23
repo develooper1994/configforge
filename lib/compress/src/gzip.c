@@ -1,0 +1,377 @@
+/*
+ * gzip.c - gzip read through zlib (Y-16, D-198). RFC 1952's framing is read
+ * here, never by zlib's own header parser: the fields are the untrusted
+ * part, and a raw inflate needs none of them. zlib does the deflate bodies
+ * and the CRC-32, takes its memory from the caller's arena, and is refused
+ * below 1.2.13 (CVE-2022-37434).
+ *
+ * Without CF_WITH_ZLIB the method is still there, so a program links and
+ * detects a .gz file by name, and unpacking says which option it needs.
+ */
+
+#include "configforge/cf_compress.h"
+#include "configforge/cf_alloc.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_port.h"
+
+#include <stddef.h>
+#include <string.h>
+
+#if CF_WITH_COMPRESS
+
+#if CF_WITH_ZLIB
+
+#define ZLIB_CONST /* next_in points to const bytes */
+#include <zlib.h>
+
+#if ZLIB_VERNUM < 0x12d0
+#error "CF_WITH_ZLIB needs zlib 1.2.13 or later"
+#endif
+
+#define GZ_SIZE_MAX ((size_t)-1)
+/* What one call gives zlib, whose counts are an unsigned int. */
+#define GZ_CHUNK ((size_t)1 << 30)
+/* The first buffer when the trailer does not say more. */
+#define GZ_FIRST 4096u
+/* The longest name or comment skipped. */
+#define GZ_TEXT_MAX 4096u
+/* Deflate makes at most 1032 bytes of one: a trailer that claims more
+   lies, and is not believed for the first buffer. */
+#define GZ_RATIO 1032u
+
+/* A member's flags (RFC 1952, 2.3.1). */
+#define GZ_FHCRC 0x02u
+#define GZ_FEXTRA 0x04u
+#define GZ_FNAME 0x08u
+#define GZ_FCOMMENT 0x10u
+#define GZ_RESERVED 0xe0u
+
+/* One unpacking: the input and how far it is read, the output and its room. */
+typedef struct gz_run {
+    const unsigned char* in;
+    size_t               n;
+    size_t               at;
+    cf_arena*            ar;
+    unsigned char*       out;
+    size_t               used;
+    size_t               room;
+    size_t               most; /* one byte past the limit: enough to refuse */
+    z_stream             zs;
+} gz_run;
+
+static cf_bool corrupt(cf_error* err, const char* what) {
+    return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "%s", what);
+}
+
+static cf_bool no_room(cf_error* err) {
+    return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the output");
+}
+
+/* zlib's memory is the arena's, freed with it. */
+static voidpf gz_alloc(voidpf ctx, uInt items, uInt size) {
+    if (size != 0 && items > GZ_SIZE_MAX / size) {
+        return Z_NULL;
+    }
+    return cf_arena_alloc((cf_arena*)ctx, (size_t)items * size);
+}
+
+static void gz_free(voidpf ctx, voidpf p) {
+    (void)ctx;
+    (void)p;
+}
+
+/* Is a zlib version text 1.2.13 or later? zlib-ng's compatible build says
+   "1.3.1.zlib-ng" and is read the same way. */
+static cf_bool version_ok(const char* v) {
+    static const unsigned long least[3] = {1, 2, 13};
+    int                        i;
+
+    for (i = 0; i < 3; ++i) {
+        unsigned long part = 0;
+        while (*v >= '0' && *v <= '9' && part < 100000ul) {
+            part = part * 10u + (unsigned long)(*v - '0');
+            ++v;
+        }
+        if (part != least[i]) {
+            return part > least[i] ? CF_TRUE : CF_FALSE;
+        }
+        if (*v == '.') {
+            ++v;
+        }
+    }
+    return CF_TRUE;
+}
+
+static unsigned long le32(const unsigned char* p) {
+    return (unsigned long)p[0] | ((unsigned long)p[1] << 8) |
+           ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+}
+
+/* A NUL-ended field of the header, skipped. */
+static cf_bool skip_text(gz_run* g, cf_error* err) {
+    const size_t         left = g->n - g->at;
+    const size_t         look = (left > GZ_TEXT_MAX + 1u) ? GZ_TEXT_MAX + 1u : left;
+    const unsigned char* end =
+        (look == 0) ? NULL : (const unsigned char*)memchr(g->in + g->at, 0, look);
+
+    if (end == NULL) {
+        return corrupt(err, (left > GZ_TEXT_MAX)
+                                ? "a gzip header's name or comment is over 4096 bytes"
+                                : "a gzip header is cut short");
+    }
+    g->at = (size_t)(end - g->in) + 1u;
+    return CF_TRUE;
+}
+
+/* A member's header, read up to its deflate body. */
+static cf_bool member_header(gz_run* g, cf_error* err) {
+    const unsigned char* h = g->in + g->at;
+    unsigned             flags;
+
+    if (g->n - g->at < 10u) {
+        return corrupt(err, "a gzip header is cut short");
+    }
+    if (h[0] != 0x1fu || h[1] != 0x8bu) {
+        return corrupt(err, "no gzip mark");
+    }
+    if (h[2] != 8u) {
+        return corrupt(err, "a gzip member's method is not deflate");
+    }
+    flags = h[3];
+    if ((flags & GZ_RESERVED) != 0) {
+        return corrupt(err, "a gzip header sets a reserved flag");
+    }
+    g->at += 10u; /* the time, the level and the system tell nothing here */
+    if ((flags & GZ_FEXTRA) != 0) {
+        size_t len;
+        if (g->n - g->at < 2u) {
+            return corrupt(err, "a gzip header is cut short");
+        }
+        len = (size_t)g->in[g->at] | ((size_t)g->in[g->at + 1u] << 8);
+        g->at += 2u;
+        if (g->n - g->at < len) {
+            return corrupt(err, "a gzip header is cut short");
+        }
+        g->at += len;
+    }
+    if ((flags & GZ_FNAME) != 0 && !skip_text(g, err)) {
+        return CF_FALSE;
+    }
+    if ((flags & GZ_FCOMMENT) != 0 && !skip_text(g, err)) {
+        return CF_FALSE;
+    }
+    if ((flags & GZ_FHCRC) != 0) {
+        if (g->n - g->at < 2u) {
+            return corrupt(err, "a gzip header is cut short");
+        }
+        g->at += 2u;
+    }
+    return CF_TRUE;
+}
+
+/* The first buffer: what the last member's trailer says it holds, when the
+   input could hold it, so that a sound file is unpacked without a copy. */
+static size_t first_room(const gz_run* g) {
+    size_t room = GZ_FIRST;
+
+    if (g->n >= 18u) {
+        const unsigned long says = le32(g->in + g->n - 4u);
+        if (says / GZ_RATIO <= g->n && says < GZ_SIZE_MAX && says + 1u > room) {
+            room = (size_t)says + 1u;
+        }
+    }
+    return (room > g->most) ? g->most : room;
+}
+
+/* More room, doubled up to the most the caller allows. */
+static cf_bool grow(gz_run* g, cf_error* err) {
+    size_t         want = (g->room > g->most / 2u) ? g->most : g->room * 2u;
+    unsigned char* p;
+
+    if (g->out == NULL) {
+        want = first_room(g);
+    }
+    p = (unsigned char*)cf_arena_alloc(g->ar, want);
+    if (p == NULL) {
+        return no_room(err);
+    }
+    if (g->used != 0) {
+        memcpy(p, g->out, g->used);
+    }
+    g->out  = p;
+    g->room = want;
+    return CF_TRUE;
+}
+
+/* A deflate body inflated after what is there. The output may stop one byte
+   past the limit: the caller sees it and refuses. */
+static cf_bool member_body(gz_run* g, cf_bool* over, cf_error* err) {
+    int rc = Z_OK;
+
+    *over = CF_FALSE;
+    while (rc != Z_STREAM_END) {
+        size_t give = g->n - g->at;
+        size_t take;
+
+        if (g->used == g->room) {
+            if (g->room == g->most) {
+                *over = CF_TRUE;
+                return CF_TRUE;
+            }
+            if (!grow(g, err)) {
+                return CF_FALSE;
+            }
+        }
+        take            = g->room - g->used;
+        give            = (give > GZ_CHUNK) ? GZ_CHUNK : give;
+        take            = (take > GZ_CHUNK) ? GZ_CHUNK : take;
+        g->zs.next_in   = g->in + g->at;
+        g->zs.avail_in  = (uInt)give;
+        g->zs.next_out  = g->out + g->used;
+        g->zs.avail_out = (uInt)take;
+        rc              = inflate(&g->zs, Z_NO_FLUSH);
+        g->at += give - g->zs.avail_in;
+        g->used += take - g->zs.avail_out;
+        if (rc == Z_MEM_ERROR) {
+            return no_room(err);
+        }
+        if (rc == Z_BUF_ERROR || (rc == Z_OK && g->at == g->n && g->used < g->room)) {
+            return corrupt(err, "the compressed data is cut short");
+        }
+        if (rc != Z_OK && rc != Z_STREAM_END) {
+            return corrupt(err, "the compressed data is not deflate");
+        }
+    }
+    return CF_TRUE;
+}
+
+/* A member's trailer: its CRC-32 and its length, against what was made. */
+static cf_bool member_trailer(gz_run* g, size_t from, cf_error* err) {
+    const unsigned char* t    = g->in + g->at;
+    unsigned long        crc  = crc32(0ul, Z_NULL, 0);
+    const size_t         made = g->used - from;
+    size_t               at   = from;
+
+    if (g->n - g->at < 8u) {
+        return corrupt(err, "a gzip trailer is cut short");
+    }
+    while (at < g->used) {
+        size_t len = g->used - at;
+        len        = (len > GZ_CHUNK) ? GZ_CHUNK : len;
+        crc        = crc32(crc, g->out + at, (uInt)len);
+        at += len;
+    }
+    if (crc != le32(t)) {
+        return corrupt(err, "a gzip member's CRC-32 does not match its data");
+    }
+    if (((unsigned long)made & 0xfffffffful) != le32(t + 4)) {
+        return corrupt(err, "a gzip member's length does not match its data");
+    }
+    g->at += 8u;
+    return CF_TRUE;
+}
+
+/* Every member, one after another, into one output. */
+static cf_bool members(gz_run* g, cf_error* err) {
+    do {
+        const size_t from = g->used;
+        cf_bool      over;
+
+        if (!member_header(g, err) || !member_body(g, &over, err)) {
+            return CF_FALSE;
+        }
+        if (over) {
+            return CF_TRUE;
+        }
+        if (!member_trailer(g, from, err)) {
+            return CF_FALSE;
+        }
+        if (g->at < g->n && (g->n - g->at < 2u || g->in[g->at] != 0x1fu ||
+                             g->in[g->at + 1u] != 0x8bu)) {
+            return corrupt(err, "trailing bytes after the last gzip member");
+        }
+        if (inflateReset(&g->zs) != Z_OK) {
+            return corrupt(err, "zlib refused to start again");
+        }
+    } while (g->at < g->n);
+    return CF_TRUE;
+}
+
+/* `data` of a copy of the method may hold a version text, which is checked in
+   place of zlib's own: how the tests reach the refusal. */
+static cf_bool gzip_unpack(const cf_unpacker* self, const cf_unpack_options* o,
+                           const unsigned char* in, size_t n, size_t limit,
+                           cf_arena* ar, unsigned char** out, size_t* out_n,
+                           cf_error* err) {
+    const char* version =
+        (self->data != NULL) ? (const char*)self->data : zlibVersion();
+    gz_run  g;
+    cf_bool ok;
+
+    (void)o; /* the window is deflate's: 32 KB at most */
+    if (!version_ok(version)) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                            "the zlib in use is %s; ConfigForge needs 1.2.13 or later",
+                            version);
+    }
+    memset(&g, 0, sizeof g);
+    g.in        = in;
+    g.n         = n;
+    g.ar        = ar;
+    g.most      = (limit == GZ_SIZE_MAX) ? limit : limit + 1u;
+    g.zs.zalloc = gz_alloc;
+    g.zs.zfree  = gz_free;
+    g.zs.opaque = ar;
+    if (!grow(&g, err)) {
+        return CF_FALSE;
+    }
+    if (inflateInit2(&g.zs, -MAX_WBITS) != Z_OK) {
+        return no_room(err);
+    }
+    ok = members(&g, err);
+    (void)inflateEnd(&g.zs);
+    if (ok) {
+        *out   = g.out;
+        *out_n = g.used;
+    }
+    return ok;
+}
+
+#else
+
+static cf_bool gzip_unpack(const cf_unpacker* self, const cf_unpack_options* o,
+                           const unsigned char* in, size_t n, size_t limit,
+                           cf_arena* ar, unsigned char** out, size_t* out_n,
+                           cf_error* err) {
+    (void)self;
+    (void)o;
+    (void)in;
+    (void)n;
+    (void)limit;
+    (void)ar;
+    (void)out;
+    (void)out_n;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "this build has no gzip: it needs CF_WITH_ZLIB");
+}
+
+#endif /* CF_WITH_ZLIB */
+
+const cf_unpacker* cf_gzip_unpacker(void) {
+    static const unsigned char magic[] = {0x1fu, 0x8bu, 0x08u};
+    static const cf_unpacker method = {sizeof(cf_unpacker),
+                                       "gzip",
+                                       ".gz",
+                                       magic,
+                                       sizeof magic,
+                                       {sizeof(cf_unpack_options),
+                                        CF_UNPACK_DEFAULT_MAX, CF_UNPACK_DEFAULT_RATIO,
+                                        CF_UNPACK_DEFAULT_FLOOR, 0},
+                                       gzip_unpack,
+                                       NULL};
+
+    return &method;
+}
+
+#endif /* CF_WITH_COMPRESS */

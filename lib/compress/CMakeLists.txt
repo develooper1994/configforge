@@ -20,4 +20,34 @@ cf_component(
   numeric
   base
   SOURCES
-  src/compress.c)
+  src/compress.c
+  src/gzip.c)
+
+# gzip through zlib (D-198), found as a header and a library like the other
+# dependencies. Without it the method still exists and refuses by name.
+if(CF_WITH_ZLIB)
+  find_path(CF_ZLIB_INCLUDE_DIR zlib.h)
+  find_library(CF_ZLIB_LIBRARY NAMES z zlib zlibstatic zs)
+  if(NOT CF_ZLIB_INCLUDE_DIR OR NOT CF_ZLIB_LIBRARY)
+    message(
+      FATAL_ERROR
+        "CF_WITH_ZLIB needs zlib: install it (zlib1g-dev, brew install "
+        "zlib, vcpkg install zlib) or point CMAKE_PREFIX_PATH at it")
+  endif()
+  # The first line that says it: zlib's own is '#define ZLIB_VERSION "1.3.1"'.
+  file(STRINGS "${CF_ZLIB_INCLUDE_DIR}/zlib.h" zlib_version
+       REGEX "^#[ \t]*define[ \t]+ZLIB_VERSION[ \t]+\"")
+  string(REGEX MATCH "[0-9]+(\\.[0-9]+)+" zlib_version "${zlib_version}")
+  if(zlib_version VERSION_LESS 1.2.13)
+    message(FATAL_ERROR "CF_WITH_ZLIB needs zlib 1.2.13 or later (CVE-2022-"
+                        "37434); ${CF_ZLIB_INCLUDE_DIR} has ${zlib_version}")
+  endif()
+  foreach(t ${CF_TARGETS})
+    target_include_directories(${t} PRIVATE ${CF_ZLIB_INCLUDE_DIR})
+  endforeach()
+  # Linked where the target is made: here alone, the top-level
+  # CMakeLists.txt in the whole project.
+  if(NOT CF_WHOLE_PROJECT)
+    target_link_libraries(cf_compress PRIVATE ${CF_ZLIB_LIBRARY})
+  endif()
+endif()

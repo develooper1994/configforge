@@ -1321,7 +1321,23 @@ every profile but `minimal` (M-16, D-181).
 
 ### Compressed input
 
-ConfigForge links no compressor. A program that has zlib reads a `.toml.gz`
+With `CF_WITH_COMPRESS` and `CF_WITH_ZLIB` the library unpacks gzip itself:
+every member, its CRC-32 and its length checked, under a bound that refuses
+a bomb: 64 bytes out for one in, past the first 1 MiB, and 256 MiB at most,
+each a member of `cf_unpack_options`. The result is a buffer for any reader:
+
+```c
+cf_arena*      ar = cf_arena_new(NULL, 0);
+unsigned char* text;
+size_t         n;
+
+if (!cf_unpack(cf_gzip_unpacker(), NULL, gz, gz_n, ar, &text, &n, &err)) {
+    fprintf(stderr, "%s\n", err.message); /* damaged, a bomb, or no zlib */
+}
+```
+
+A source does not unpack by itself. A build without the two options links no
+compressor, and a program that has zlib of its own reads a `.toml.gz`
 with the recipe above: a composition whose repair inflates. The repair
 receives the compressed bytes in `in`, which are not text, and lends the
 inflated text in `out` until the decode returns; the TOML codec reads it.
@@ -1347,8 +1363,7 @@ name to `cf_builder_document` with the file's bytes.
 The limit on the inflated size is your program's: the example uses 1 MiB
 because it is the program's bound, not the library's. The composed codec
 is named only, so it is never chosen from content, and read only. It
-shares no bound with anything else. `lib/compress` (Y-15a) is planned as
-the layer that detects compressed input and bounds it.
+shares no bound with anything else.
 
 ### A document as a tree
 

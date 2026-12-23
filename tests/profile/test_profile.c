@@ -30,7 +30,8 @@ int main(int argc, char** argv) {
                     {"image-share", CF_WITH_IMAGE_SHARE},
                     {"insitu", CF_WITH_INSITU},
                     {"report", CF_WITH_REPORT},
-                    {"compress", CF_WITH_COMPRESS}};
+                    {"compress", CF_WITH_COMPRESS},
+                    {"zlib", CF_WITH_ZLIB}};
     static const struct {
         const char* name;
         size_t      limit;

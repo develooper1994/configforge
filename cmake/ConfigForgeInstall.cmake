@@ -128,6 +128,9 @@ endif()
 # The serialization library's list is that one less SQLite: the store is
 # not in it.
 set(CF_PC_SERIALIZE_LIBS_PRIVATE "${CF_PC_LIBS_PRIVATE}")
+if(CF_WITH_ZLIB)
+  string(APPEND CF_PC_LIBS_PRIVATE " -lz")
+endif()
 if(CF_WITH_SQLITE)
   string(APPEND CF_PC_LIBS_PRIVATE " -lsqlite3")
 endif()

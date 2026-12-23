@@ -42,6 +42,7 @@ not, and has to be asked for:
 | libyaml | MIT | `CF_YAML_BACKEND=libyaml` | reading YAML 1.1, everywhere, MSVC included; writing YAML is done here, by hand, for either. Found as `yaml.h` and a library named `yaml`, which every packager agrees on |
 | sqlite3 | public domain | `CF_WITH_SQLITE=ON`, off by default | the store: a source that reads typed values with their writer's note, and `cf_store_set`, which writes them in one transaction. Found as `sqlite3.h` and a library named `sqlite3` |
 | expat | MIT | `CF_WITH_XML=ON`, off by default | reading XML, which is read only (D-23). Found as `expat.h` and a library named `expat`; its memory is expat's own, so the library still allocates nothing outside its arenas |
+| zlib 1.2.13 or later | Zlib | `CF_WITH_ZLIB=ON`, with `CF_WITH_COMPRESS`; off by default | gzip: the deflate bodies and the CRC-32, the framing being read here (D-198). Found as `zlib.h` and a library named `z`; an older one (CVE-2022-37434) is refused when the build is configured, when it is compiled and when it runs. zlib-ng in its compatible build does as well. Its memory is the arena's |
 
 The formats the design names and the build does not yet have - XML and
 SQLite (D-23) - would each add a row here when they arrive.
@@ -57,7 +58,7 @@ system, no generated header, no options.
 | ------- | ------- | -------- |
 | libkqueue (`pkg-config: libkqueue`) | BSD-2-Clause | `CF_WAKE_KQUEUE=ON` on Linux: building and testing the macOS and BSD wait handle on a machine that is neither. Ubuntu 24.04 only (it left the archive in 26.04): CI's kqueue job runs there, and `EXTRA=kqueue` is skipped on 26.04 |
 | Threads (pthreads, through CMake's `Threads`) | the platform's | `test_threads`, the threading contract (D-14) under real threads |
-| zlib (CMake's `ZLIB`) | Zlib | the compressed-input example (`examples/c/inflate.c`, Y-14); skipped when absent. Never linked into the library: the program's own zlib inflates in its repair |
+| zlib (CMake's `ZLIB`) | Zlib | the compressed-input example (`examples/c/inflate.c`, Y-14); skipped when absent. The example does not use the library's own method: the program's zlib inflates in its repair |
 
 ### 2b. Binary tools, run and never linked
 

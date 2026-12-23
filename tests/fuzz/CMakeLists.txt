@@ -172,6 +172,23 @@ if(CF_WITH_EMIT
   set_tests_properties(fuzz.chain PROPERTIES LABELS fuzz TIMEOUT ${limit})
 endif()
 
+# Y-16: any bytes to the gzip method. Its seeds are files: a member, one with
+# every optional field, two members and one of zeros.
+if(CF_WITH_ZLIB)
+  add_executable(fuzz_unpack_gzip unpack_gzip.c)
+  target_link_libraries(fuzz_unpack_gzip PRIVATE configforge)
+  configforge_apply_analysis(fuzz_unpack_gzip)
+  cf_fuzz_engine(fuzz_unpack_gzip)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_unpack_gzip")
+  add_test(
+    NAME fuzz.unpack_gzip
+    COMMAND
+      fuzz_unpack_gzip corpus_unpack_gzip "${CMAKE_CURRENT_SOURCE_DIR}/gzip"
+      -max_total_time=${CF_FUZZ_SECONDS} -max_len=8192 -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.unpack_gzip PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
 # N-12: the same bytes to the YAML codec read through the built-in parser
 # and to the one read through libyaml, in one process; a difference that
 # yamldiff.known does not document aborts. Built where libyaml is found,

@@ -147,7 +147,7 @@
     },
     {
       "name": "full",
-      "displayName": "Every part that builds on a host with expat and sqlite3.",
+      "displayName": "Every part that builds on a host with expat, sqlite3 and zlib.",
       "binaryDir": "${sourceDir}/build-full",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",

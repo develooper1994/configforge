@@ -143,6 +143,13 @@ cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_options* o,
             cf_error_clear(&inner);
             return CF_FALSE;
         }
+        if (inner.code == CF_E_CAPABILITY) {
+            (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                               "'%s' cannot unpack: %s", name_of(u->name),
+                               inner.message);
+            cf_error_clear(&inner);
+            return CF_FALSE;
+        }
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' is damaged: %s",
                            name_of(u->name), inner.message);
         cf_error_clear(&inner);
