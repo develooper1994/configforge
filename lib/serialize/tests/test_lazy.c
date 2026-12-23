@@ -19,11 +19,13 @@
 #include <string.h>
 
 #include "cf_test.h"
-#include "cf_oom.h"
 
 #if CF_WITH_LAZY && CF_WITH_DOM && (CF_WITH_JSON || CF_WITH_CBOR)
 
 #include "lazy_same.h"
+#if CF_WITH_JSON
+#include "cf_oom.h"
+#endif
 
 typedef struct doc {
     const char* p;

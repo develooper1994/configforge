@@ -4970,7 +4970,7 @@ Implementation: [`cf_lazy_member` (lib/serialize/src/lazy.c)](https://github.com
 The first member of `table` called `name` (n bytes), as cf_dom_find: *out,
 or CF_FALSE with *out untouched when there is none and when `table` is not
 a table. Linear in the table's members; what is in them is stepped over.
-Guarantee: nothrow.
+Guarantee: strong. *out is written only on success.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out);
@@ -4980,7 +4980,7 @@ Implementation: [`cf_lazy_element` (lib/serialize/src/lazy.c)](https://github.co
 
 Element `i`, from 0, of an array, or member `i` of a table; CF_FALSE with
 out untouched past the last. Linear in `i`: cf_lazy_next walks.
-   Guarantee: nothrow.
+   Guarantee: strong. *out is written only on success.
 
 ```c
 CF_NODISCARD CF_API cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out);
@@ -4990,7 +4990,7 @@ Implementation: [`cf_lazy_next` (lib/serialize/src/lazy.c)](https://github.com/d
 
 The element or member after `r` in its array or table; `out` may be `r`'s.
 CF_FALSE with *out untouched after the last.
-Guarantee: nothrow.
+Guarantee: strong. *out is written only on success.
 
 ```c
 CF_API size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap);

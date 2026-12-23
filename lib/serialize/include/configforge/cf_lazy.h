@@ -73,18 +73,18 @@ CF_API cf_dom_node_kind cf_lazy_kind(cf_lazy_ref r);
 /* The first member of `table` called `name` (n bytes), as cf_dom_find: *out,
    or CF_FALSE with *out untouched when there is none and when `table` is not
    a table. Linear in the table's members; what is in them is stepped over.
-   Guarantee: nothrow. */
+   Guarantee: strong. *out is written only on success.*/
 CF_NODISCARD CF_API cf_bool cf_lazy_member(cf_lazy_ref table, const char* name,
                                            size_t n, cf_lazy_ref* out);
 
 /* Element `i`, from 0, of an array, or member `i` of a table; CF_FALSE with
    *out untouched past the last. Linear in `i`: cf_lazy_next walks.
-   Guarantee: nothrow. */
+   Guarantee: strong. *out is written only on success.*/
 CF_NODISCARD CF_API cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out);
 
 /* The element or member after `r` in its array or table; `out` may be `r`'s.
    CF_FALSE with *out untouched after the last.
-   Guarantee: nothrow. */
+   Guarantee: strong. *out is written only on success.*/
 CF_NODISCARD CF_API cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out);
 
 /* The name of the member `r`, decoded into `buf` with a NUL when its length,

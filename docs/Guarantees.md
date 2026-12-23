@@ -402,6 +402,16 @@ allocation words (the default where its header says none).
 | `cf_ks_add_resolved` | `cf_keyspace.h` | basic | distinct objects | unsafe | may |
 | `cf_ks_add_text` | `cf_keyspace.h` | basic | distinct objects | unsafe | may |
 | `cf_ks_arena` | `cf_keyspace.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_count` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_element` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_free` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_kind` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_member` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_name` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_next` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_open` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
+| `cf_lazy_root` | `cf_lazy.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lazy_value` | `cf_lazy.h` | strong | distinct objects | unsafe | may |
 | `cf_lex_cli` | `cf_entry.h` | basic | distinct objects | unsafe | may |
 | `cf_lex_dotenv` | `cf_entry.h` | basic | distinct objects | unsafe | may |
 | `cf_lex_env` | `cf_entry.h` | basic | distinct objects | unsafe | may |
@@ -591,7 +601,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 197, strong 138, basic 93, not yet 0
+nothrow 202, strong 143, basic 93, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 
