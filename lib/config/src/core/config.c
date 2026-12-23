@@ -834,6 +834,7 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
     if (own != NULL) {
         cf_bool ok = cf_builder_file_codec(b, name, rank, path, own, flags);
         if (ok) {
+            cfi_source_file_attempts(&b->sources[b->nsources - 1u], o->read_attempts);
             builder_include(b, o, extensions);
         }
         return ok;

@@ -81,10 +81,11 @@ The text of diagnostic messages remains outside that promise.
   planned number was later. Only a card that is not ready waits; no
   release waits for one (rule 6b). The heading's date is the tag's day.
 * **The order at the end of a version** (the maintainer, 2026-12-23).
-  When every card of the version is done, and before its tag, one round of
-  optimization and security: measured against the last release, attacked
-  with the fuzzers, and what it finds fixed. When its problems are solved
-  the version is released, and the next version goes on without a pause.
+  When every card of the version is done, and before its tag, always these
+  three, last: a search for bugs (edge cases and the fuzzers), the CWE table
+  read against what the version changed, and optimization, measured against
+  the last release. What they find is fixed. Then the version is released,
+  and the next one is begun without a pause and without being asked for.
   The round looks for problems; it opens no feature, and a gain that is
   not ready does not hold the release. A parked card (one that waits on
   hardware, an account or the maintainer) does not count as open.

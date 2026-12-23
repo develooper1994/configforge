@@ -126,6 +126,15 @@ static const cf_unpacker* up_named(const cfi_unpackers* own, unsigned flag) {
     return u;
 }
 
+/* A zstd document may begin with a skippable frame (RFC 8878, 3.1.2), whose
+   mark is not a frame's: sixteen of them, 0x184D2A50 and on. */
+static cf_bool up_skippable(const cf_blob* raw) {
+    return (raw->n >= 4u && ((unsigned char)raw->p[0] & 0xF0u) == 0x50u &&
+            memcmp(raw->p + 1, "\x2a\x4d\x18", 3u) == 0)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* "path (method)", in `ar`. */
 static const char* up_shown(const char* path, const char* method, cf_arena* ar) {
     const size_t n = strlen(path) + strlen(method) + 4u;
@@ -153,7 +162,8 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
     if (flag == CF_COMPRESSED_GZIP || flag == CF_COMPRESSED_ZSTD) {
         u = up_named(own, flag);
         if (u->magic != NULL &&
-            (raw->n < u->magic_len || memcmp(raw->p, u->magic, u->magic_len) != 0)) {
+            (raw->n < u->magic_len || memcmp(raw->p, u->magic, u->magic_len) != 0) &&
+            !(flag == CF_COMPRESSED_ZSTD && up_skippable(raw))) {
             (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is not %s", path,
                                u->name);
             cf_error_place(err, CF_REASON_UNPACK_CORRUPT, 0, 0);

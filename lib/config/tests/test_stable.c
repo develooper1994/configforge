@@ -47,6 +47,73 @@ static cf_bool read_it(unsigned attempts, cf_bool use_between, cf_error* err,
     return ok;
 }
 
+#if CF_WITH_JSON
+
+/* An allocator that changes the file: the read asks for the file's own size,
+   past an arena's block, between the two stamps. */
+#define BIG ((size_t)200000)
+
+static size_t reads;
+
+static void* moving_alloc(void* ctx, size_t n) {
+    (void)ctx;
+    if (n >= BIG && n < 2u * BIG) {
+        FILE* f = fopen("cf_st.big", "ab");
+
+        ++reads;
+        if (f != NULL) {
+            (void)fputs("  ", f);
+            (void)fclose(f);
+        }
+    }
+    return malloc(n);
+}
+
+static void moving_release(void* ctx, void* p) {
+    (void)ctx;
+    free(p);
+}
+
+/* `read_attempts` holds for a file of a registered codec as for another. */
+static void test_attempts(const cf_codec* registered, const char* format,
+                          const char* what) {
+    static const cf_allocator moving = {moving_alloc, moving_release, NULL};
+    cf_file_source_options    o;
+    cf_error                  err  = CF_ERROR_INIT;
+    char*                     text = (char*)malloc(BIG + 1u);
+    cf_builder*               b;
+    cf_config*                c;
+
+    check(text != NULL, "room for the document");
+    if (text == NULL) {
+        return;
+    }
+    memset(text, ' ', BIG);
+    memcpy(text, "{}", 2u);
+    text[BIG] = '\0';
+    check(spill("cf_st.big", text), "wrote the fixture");
+    free(text);
+    reads = 0;
+    b     = cf_build(&moving);
+    if (registered != NULL) {
+        (void)cf_builder_codec(b, registered);
+    }
+    cf_file_source_options_init(&o);
+    o.format        = format;
+    o.read_attempts = 5;
+    (void)cf_builder_file_with(b, "f", CF_RANK_USER_FILE, "cf_st.big", &o);
+    c = cf_builder_create(b, &err);
+    check(c == NULL && strstr(err.message, "changed while it was read") != NULL, what);
+    if (reads != 5u) {
+        printf("%lu reads\n", (unsigned long)reads);
+    }
+    check(reads == 5u, "after the five reads asked for");
+    cf_config_free(c);
+    cf_error_clear(&err);
+    remove("cf_st.big");
+}
+#endif
+
 int main(void) {
     char     got[128];
     cf_error err = CF_ERROR_INIT;
@@ -112,6 +179,14 @@ int main(void) {
         if (cfg != NULL) {
             cf_config_free(cfg);
         }
+    }
+    {
+        cf_codec mine = *cf_codec_by_name("json");
+
+        test_attempts(NULL, "json", "a file that never settles");
+        mine.name       = "mine";
+        mine.extensions = ".mine";
+        test_attempts(&mine, "mine", "the same through a registered codec");
     }
 #endif
     return cf_test_done();

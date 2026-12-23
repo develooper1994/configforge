@@ -190,6 +190,16 @@ static void test_refused(void) {
             "'cf_ct_plain.toml' is not gzip", "bytes that are not what a flag says");
     refused("cf_ct_plain.toml", NULL, CF_COMPRESSED_ZSTD, CF_REASON_UNPACK_CORRUPT,
             "'cf_ct_plain.toml' is not zstd", "the same of zstd");
+    /* A zstd document may begin with a skippable frame: zstd's reader has it,
+       and says which bytes are none. */
+    put("cf_ct_bad.toml", "\x5f\x2a\x4d\x18\1\0\0\0-tail", 13u);
+#if CF_WITH_ZSTD
+    refused("cf_ct_bad.toml", NULL, CF_COMPRESSED_ZSTD, CF_REASON_UNPACK_CORRUPT,
+            "after the last zstd frame", "a skippable frame first");
+#else
+    refused("cf_ct_bad.toml", NULL, CF_COMPRESSED_ZSTD, CF_REASON_NONE, "CF_WITH_ZSTD",
+            "a skippable frame first");
+#endif
     put("cf_ct_bad.toml.rl", TEXT, strlen(TEXT));
     refused("cf_ct_bad.toml.rl", NULL, 0, CF_REASON_UNPACK_CORRUPT, "'rle' is damaged",
             "bytes that are not what the extension says");
