@@ -176,7 +176,7 @@ static void refused(const cf_codec* c, const cf_doc_editor* ed, const char* doc,
     cf_error_clear(&err);
 }
 
-#if CF_WITH_DOM
+#if CF_WITH_DOCEDIT
 
 #define KV "# c\nport: 8080\nhost: a\n"
 
@@ -301,7 +301,7 @@ static void test_refused(void) {
 #endif
 }
 
-#if CF_WITH_EMIT && CF_WITH_JSON && (CF_WITH_CBOR || CF_WITH_MSGPACK)
+#if CF_WITH_JSON && (CF_WITH_CBOR || CF_WITH_MSGPACK)
 
 /* `json` as a document of the format `to`, or from it, in `ar`. */
 static cf_blob turned(const char* from, const char* to, const cf_blob* in,
@@ -1277,11 +1277,14 @@ static int try_edit(void* ctx, const cf_allocator* a, cf_u64* digest, cf_error* 
 static void test_without(void) {
     cf_doc_change ch = unset("port");
 
-    refused(&kv_codec, &kv_editor, "port: 2\n", &ch, CF_E_CAPABILITY, "CF_WITH_DOM");
+    refused(&kv_codec, &kv_editor, "port: 2\n", &ch, CF_E_CAPABILITY,
+            "CF_WITH_DOCEDIT");
     ch = set_int("port", 1);
-    refused(&kv_codec, &kv_editor, "port: 2\n", &ch, CF_E_CAPABILITY, "CF_WITH_DOM");
+    refused(&kv_codec, &kv_editor, "port: 2\n", &ch, CF_E_CAPABILITY,
+            "CF_WITH_DOCEDIT");
     ch = set_text("port", "x");
-    refused(&kv_codec, &kv_editor, "port: 2\n", &ch, CF_E_CAPABILITY, "CF_WITH_DOM");
+    refused(&kv_codec, &kv_editor, "port: 2\n", &ch, CF_E_CAPABILITY,
+            "CF_WITH_DOCEDIT");
     check(reached == 0 && seen_at == 0u, "and no editor is asked");
     (void)&edits;
     (void)&cf_oom_sweep;
@@ -1290,35 +1293,35 @@ static void test_without(void) {
 #endif
 
 int main(void) {
-#if CF_WITH_DOM
+#if CF_WITH_DOCEDIT
     test_splice();
     test_right();
     test_wrong();
     test_refused();
-#if CF_WITH_EMIT && CF_WITH_JSON && CF_WITH_CBOR
+#if CF_WITH_JSON && CF_WITH_CBOR
     test_rewritten("cbor");
 #endif
-#if CF_WITH_EMIT && CF_WITH_JSON && CF_WITH_MSGPACK
+#if CF_WITH_JSON && CF_WITH_MSGPACK
     test_rewritten("msgpack");
 #endif
-#if CF_WITH_EMIT && CF_WITH_JSON
+#if CF_WITH_JSON
     test_json();
 #endif
-#if CF_WITH_EMIT && CF_WITH_INI
+#if CF_WITH_INI
     test_ini();
 #endif
-#if CF_WITH_EMIT && CF_WITH_TOML
+#if CF_WITH_TOML
     test_toml();
     test_toml_add();
 #endif
-#if CF_WITH_EMIT && CF_WITH_YAML && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
+#if CF_WITH_YAML && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
     test_yaml();
     test_yaml_add();
 #endif
-#if CF_WITH_EMIT && CF_WITH_TLV
+#if CF_WITH_TLV
     test_tlv();
 #endif
-#if CF_WITH_EMIT && CF_WITH_PROPERTIES
+#if CF_WITH_PROPERTIES
     test_properties();
 #endif
     (void)cf_oom_sweep("cfi_docedit", try_edit, NULL);

@@ -1443,11 +1443,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 138-144
-- cf_feature_count 152-154
-- cf_feature_at 156-162
-- cf_build_limit 164-181
-- cf_has_feature 183-196
+- compiled_count 141-147
+- cf_feature_count 155-157
+- cf_feature_at 159-165
+- cf_build_limit 167-184
+- cf_has_feature 186-199
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2137,17 +2137,18 @@
 - #define CF_WITH_EMIT 105
 - #define CF_WITH_DOM 108
 - #define CF_WITH_WRITEBACK 111
-- #define CF_WITH_IMAGE 114
-- #define CF_WITH_INSITU 117
-- #define CF_WITH_IMAGE_SHARE 122
-- #define CF_WITH_REPORT 125
-- #define CF_KEY_MAX 153
-- #define CF_MESSAGE_MAX 156
-- #define CF_PATH_MAX 159
-- #define CF_MAX_DEPTH 162
-- #define CF_STREAM_WINDOW 165
-- #define CF_FIXED_LIMITS 168
-- #define CF_BUILD_PROFILE 171
+- #define CF_WITH_DOCEDIT 114
+- #define CF_WITH_IMAGE 120
+- #define CF_WITH_INSITU 123
+- #define CF_WITH_IMAGE_SHARE 128
+- #define CF_WITH_REPORT 131
+- #define CF_KEY_MAX 159
+- #define CF_MESSAGE_MAX 162
+- #define CF_PATH_MAX 165
+- #define CF_MAX_DEPTH 168
+- #define CF_STREAM_WINDOW 171
+- #define CF_FIXED_LIMITS 174
+- #define CF_BUILD_PROFILE 177
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -2539,12 +2540,12 @@
 - rewritten 1011-1015
 - change_make 1020-1054
 - give 1057-1071
-- comments_cut 1075-1120
-- docedit 1122-1175
-- cfi_docedit 1177-1181
-- cfi_docedit_bare 1183-1188
-- cfi_docedit 1192-1206
-- cfi_docedit_bare 1208-1213
+- comments_cut 1075-1110
+- docedit 1112-1165
+- cfi_docedit 1167-1171
+- cfi_docedit_bare 1173-1178
+- cfi_docedit 1182-1196
+- cfi_docedit_bare 1198-1203
 `lib/serialize/src/docedit_api.c`
 - struct cf_docedit 16-27
 - cf_docedit_options_init 29-35

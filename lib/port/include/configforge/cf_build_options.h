@@ -110,6 +110,12 @@
 #ifndef CF_WITH_WRITEBACK
 #define CF_WITH_WRITEBACK CF_WITH_EMIT
 #endif
+#ifndef CF_WITH_DOCEDIT
+#define CF_WITH_DOCEDIT (CF_WITH_EMIT && CF_WITH_DOM)
+#endif
+#if CF_WITH_DOCEDIT && !(CF_WITH_EMIT && CF_WITH_DOM)
+#error "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM"
+#endif
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif

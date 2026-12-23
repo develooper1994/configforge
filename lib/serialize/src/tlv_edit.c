@@ -24,7 +24,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#if CF_WITH_TLV && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_TLV && CF_WITH_DOCEDIT
 
 /* One entry of the document. */
 typedef struct tl_entry {
@@ -720,4 +720,4 @@ cf_bool cfi_tlv_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                : CF_FALSE;
 }
 
-#endif /* CF_WITH_TLV && CF_WITH_EMIT && CF_WITH_DOM */
+#endif /* CF_WITH_TLV && CF_WITH_DOCEDIT */

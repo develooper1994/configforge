@@ -28,20 +28,20 @@
 const cf_doc_editor* cfi_doc_editor(const char* format) {
     /* A format's `apply`, by the name of its codec. */
     static const cf_doc_editor doc_editors[] = {
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_JSON && CF_WITH_DOCEDIT
         {"json", cfi_json_edit, CF_FALSE},
         {"json5", cfi_json_edit, CF_FALSE},
 #endif
-#if CF_WITH_INI && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_INI && CF_WITH_DOCEDIT
         {"ini", cfi_ini_edit, CF_TRUE},
 #endif
-#if CF_WITH_TOML && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_TOML && CF_WITH_DOCEDIT
         {"toml", cfi_toml_edit, CF_TRUE},
 #endif
-#if CF_WITH_PROPERTIES && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_PROPERTIES && CF_WITH_DOCEDIT
         {"properties", cfi_properties_edit, CF_FALSE},
 #endif
-#if CF_WITH_YAML && CF_WITH_EMIT && CF_WITH_DOM && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
+#if CF_WITH_YAML && CF_WITH_DOCEDIT && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
         {"yaml", cfi_yaml_edit, CF_FALSE},
 #endif
         {NULL, NULL, CF_FALSE}};
@@ -54,7 +54,7 @@ const cf_doc_editor* cfi_doc_editor(const char* format) {
 }
 
 const cf_doc_editor* cfi_doc_editor_for(const cf_codec* codec) {
-#if CF_WITH_TLV && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_TLV && CF_WITH_DOCEDIT
     static const cf_doc_editor tlv = {"tlv", cfi_tlv_edit, CF_FALSE};
 
     if (cfi_tlv_layout_of(codec) != NULL) {
@@ -309,7 +309,7 @@ cf_bool cfi_doc_drop(cf_doc_text* t, const cf_doc_member* m, char comment) {
     return CF_TRUE;
 }
 
-#if CF_WITH_DOM
+#if CF_WITH_DOCEDIT
 
 /* The document read once: its tree, and its nodes in one list. */
 typedef struct doc_view {
@@ -867,7 +867,7 @@ static cf_bool change_check(const doc_format* f, const doc_view* was,
  * A format with no layout, written again
  * ------------------------------------------------------------------ */
 
-#if CF_WITH_EMIT && (CF_WITH_CBOR || CF_WITH_MSGPACK)
+#if (CF_WITH_CBOR || CF_WITH_MSGPACK)
 
 /* The tables of `rest`, but for its last name, and the value in them. */
 static cf_bool put_added(const cf_doc_sink* s, const char* rest, const cf_value* v) {
@@ -1075,7 +1075,6 @@ static cf_bool give(const cf_doc_text* t, const cf_allocator* alloc, char** out,
 static cf_bool comments_cut(const doc_format* f, cf_doc_text* t, const doc_view* v,
                             const char* name, const cf_allocator* alloc,
                             cf_error* err) {
-#if CF_WITH_EMIT
     const size_t was = t->n;
     doc_view     now;
     cf_blob      in;
@@ -1108,15 +1107,6 @@ static cf_bool comments_cut(const doc_format* f, cf_doc_text* t, const doc_view*
                             "was written");
     }
     return CF_TRUE;
-#else
-    (void)f;
-    (void)t;
-    (void)v;
-    (void)name;
-    (void)alloc;
-    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
-                        "this build was compiled without CF_WITH_EMIT");
-#endif
 }
 
 static cf_bool docedit(const cf_codec* codec, const cf_doc_editor* ed,
@@ -1187,7 +1177,7 @@ cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed,
     return docedit(codec, ed, in, ch, count, CF_TRUE, alloc, out, n, err);
 }
 
-#else /* !CF_WITH_DOM */
+#else /* !CF_WITH_DOCEDIT */
 
 cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blob* in,
                     const cf_doc_change* ch, size_t count, const cf_allocator* alloc,
@@ -1202,7 +1192,7 @@ cf_bool cfi_docedit(const cf_codec* codec, const cf_doc_editor* ed, const cf_blo
     *n   = 0u;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
                         "a document's edit, and this build was compiled without "
-                        "CF_WITH_DOM");
+                        "CF_WITH_DOCEDIT");
 }
 
 cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed,
@@ -1212,4 +1202,4 @@ cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed,
     return cfi_docedit(codec, ed, in, ch, count, alloc, out, n, err);
 }
 
-#endif /* CF_WITH_DOM */
+#endif /* CF_WITH_DOCEDIT */

@@ -24,7 +24,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#if CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_JSON && CF_WITH_DOCEDIT
 
 #define JE_NONE ((size_t)-1)
 
@@ -382,4 +382,4 @@ cf_bool cfi_json_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
                                  : je_add_after(t, &w, &put);
 }
 
-#endif /* CF_WITH_JSON && CF_WITH_EMIT && CF_WITH_DOM */
+#endif /* CF_WITH_JSON && CF_WITH_DOCEDIT */

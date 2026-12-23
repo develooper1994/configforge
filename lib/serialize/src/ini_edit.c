@@ -22,7 +22,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#if CF_WITH_INI && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_INI && CF_WITH_DOCEDIT
 
 #define IE_NONE ((size_t)-1)
 
@@ -314,4 +314,4 @@ cf_bool cfi_ini_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     return ie_add(t, &w, &put);
 }
 
-#endif /* CF_WITH_INI && CF_WITH_EMIT && CF_WITH_DOM */
+#endif /* CF_WITH_INI && CF_WITH_DOCEDIT */

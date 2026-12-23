@@ -22,7 +22,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#if CF_WITH_TOML && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_TOML && CF_WITH_DOCEDIT
 
 #define TE_NONE CF_DOC_NOWHERE
 
@@ -605,4 +605,4 @@ cf_bool cfi_toml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     return te_add(t, ch, &put, err);
 }
 
-#endif /* CF_WITH_TOML && CF_WITH_EMIT && CF_WITH_DOM */
+#endif /* CF_WITH_TOML && CF_WITH_DOCEDIT */

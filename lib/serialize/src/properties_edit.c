@@ -19,7 +19,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#if CF_WITH_PROPERTIES && CF_WITH_EMIT && CF_WITH_DOM
+#if CF_WITH_PROPERTIES && CF_WITH_DOCEDIT
 
 /* A logical line, as offsets. */
 typedef struct pe_line {
@@ -226,4 +226,4 @@ cf_bool cfi_properties_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     return cfi_doc_write(t, t->n, t->n, pe_put, &put);
 }
 
-#endif /* CF_WITH_PROPERTIES && CF_WITH_EMIT && CF_WITH_DOM */
+#endif /* CF_WITH_PROPERTIES && CF_WITH_DOCEDIT */

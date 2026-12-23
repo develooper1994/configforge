@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
                     {"emit", CF_WITH_EMIT},
                     {"dom", CF_WITH_DOM},
                     {"writeback", CF_WITH_WRITEBACK},
+                    {"docedit", CF_WITH_DOCEDIT},
                     {"image", CF_WITH_IMAGE},
                     {"image-share", CF_WITH_IMAGE_SHARE},
                     {"insitu", CF_WITH_INSITU},

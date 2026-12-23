@@ -25,7 +25,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#if CF_WITH_YAML && CF_WITH_EMIT && CF_WITH_DOM && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
+#if CF_WITH_YAML && CF_WITH_DOCEDIT && !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML
 
 #define YE_NONE CF_YP_NOWHERE
 
@@ -753,4 +753,4 @@ cf_bool cfi_yaml_edit(cf_doc_text* t, const cf_doc_pos* pos, size_t npos,
     return ye_set(t, w, &put);
 }
 
-#endif /* CF_WITH_YAML && CF_WITH_EMIT && CF_WITH_DOM, and the built-in parser */
+#endif /* CF_WITH_YAML && CF_WITH_DOCEDIT, and the built-in parser */

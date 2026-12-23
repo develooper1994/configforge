@@ -79,6 +79,8 @@ static void test_listed(void) {
     check(cf_has_feature("emit") == (CF_WITH_EMIT ? CF_TRUE : CF_FALSE), "an emitter");
     check(cf_has_feature("dom") == (CF_WITH_DOM ? CF_TRUE : CF_FALSE),
           "a document tree");
+    check(cf_has_feature("docedit") == (CF_WITH_DOCEDIT ? CF_TRUE : CF_FALSE),
+          "a document's edit");
     check(cf_has_feature("image") == (CF_WITH_IMAGE ? CF_TRUE : CF_FALSE), "an image");
     check(cf_has_feature("insitu") == (CF_WITH_INSITU ? CF_TRUE : CF_FALSE),
           "in-situ reading");

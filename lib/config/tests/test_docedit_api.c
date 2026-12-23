@@ -53,6 +53,8 @@ static cf_bool run(const char* format, const char* in, const cf_doc_change* ch,
     return ok;
 }
 
+#if CF_WITH_DOCEDIT
+
 /* `in` with its comments cut is `want`. */
 static void bare(const char* format, const char* in, const char* want) {
     if (cf_codec_by_name(format) == NULL) {
@@ -95,6 +97,8 @@ static void test_comments(void) {
     bare("json", "{ \"a\" : \"// no\" }", "{ \"a\" : \"// no\" }");
 }
 
+#endif /* CF_WITH_DOCEDIT */
+
 static void test_bytes(void) {
     static const char doc[] = "# c\n[s]\nport = 80 # http\nhost = 'a'\n";
     cf_doc_change     ch[2];
@@ -107,7 +111,7 @@ static void test_bytes(void) {
     cf_value_int(&ch[0].value, 81);
     ch[1].key = "s.host";
     ch[1].op  = CF_DOC_UNSET;
-    if (cf_codec_by_name("toml") != NULL) {
+    if (cf_codec_by_name("toml") != NULL && CF_WITH_DOCEDIT) {
         say(run("toml", doc, ch, 2u, CF_COMMENTS_KEEP), "%s", got);
         check_text(got, "# c\n[s]\nport = 81 # http\n", "kept");
         say(run("toml", doc, ch, 2u, CF_COMMENTS_DROP), "%s", got);
@@ -138,7 +142,7 @@ static void test_bytes(void) {
     cf_error_clear(&err);
 }
 
-#if CF_WITH_TLV
+#if CF_WITH_DOCEDIT && CF_WITH_TLV
 /* A codec with no name in the build: a layout's. */
 static void test_codec(void) {
     static const cf_tlv_tag tags[] = {
@@ -172,8 +176,7 @@ static void test_codec(void) {
 }
 #endif
 
-#if CF_WITH_TOML && CF_WITH_EMIT && CF_WITH_DOM &&                                     \
-    !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
+#if CF_WITH_TOML && CF_WITH_DOCEDIT && !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
 
 static void file_is(const char* what, const char* want) {
     char   buf[512];
@@ -306,17 +309,35 @@ static void test_null(void) {
     cf_error_clear(&err);
 }
 
+#if !CF_WITH_DOCEDIT
+/* The calls are there and say which option is off. */
+static void test_without(void) {
+    cf_doc_change ch;
+
+    ch.key = "a";
+    ch.op  = CF_DOC_UNSET;
+    check(!run("json", "{}", &ch, 1u, CF_COMMENTS_KEEP), "an edit without the engine");
+    has(got, "CF_WITH_DOCEDIT", "the option is named");
+    check(!run("json", "{}", &ch, 1u, CF_COMMENTS_DROP), "a cut without the engine");
+    has(got, "CF_WITH_DOCEDIT", "the option is named");
+}
+#endif
+
 int main(void) {
     test_null();
+#if !CF_WITH_DOCEDIT
+    if (cf_codec_by_name("json") != NULL) {
+        test_without();
+    }
+#endif
     test_bytes();
-#if CF_WITH_DOM && CF_WITH_EMIT
+#if CF_WITH_DOCEDIT
     test_comments();
 #if CF_WITH_TLV
     test_codec();
 #endif
 #endif
-#if CF_WITH_TOML && CF_WITH_EMIT && CF_WITH_DOM &&                                     \
-    !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
+#if CF_WITH_TOML && CF_WITH_DOCEDIT && !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
     test_file();
 #endif
     (void)&cf_oom_sweep;

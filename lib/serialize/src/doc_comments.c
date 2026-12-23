@@ -13,7 +13,7 @@
 
 #include <string.h>
 
-#if CF_WITH_DOM && CF_WITH_EMIT
+#if CF_WITH_DOCEDIT
 
 #include "configforge/cf_yamlparse.h"
 
@@ -387,4 +387,4 @@ cf_bool cfi_doc_uncomment(cf_doc_text* t, cf_error* err) {
 
 typedef int cfi_doc_comments_unused;
 
-#endif /* CF_WITH_DOM && CF_WITH_EMIT */
+#endif /* CF_WITH_DOCEDIT */

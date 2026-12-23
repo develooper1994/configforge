@@ -74,6 +74,12 @@ option(CF_WITH_WRITEBACK "Save changes to writable document sources" ON)
 if(NOT CF_WITH_EMIT)
   set(CF_WITH_WRITEBACK OFF)
 endif()
+option(CF_WITH_DOCEDIT "a document changed in its own bytes, cf_docedit" ON)
+# It reads a tree and writes a value: with either part off it is off, and says so.
+if(CF_WITH_DOCEDIT AND NOT (CF_WITH_EMIT AND CF_WITH_DOM))
+  message(STATUS "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM: it is off")
+  set(CF_WITH_DOCEDIT OFF)
+endif()
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
 option(CF_WITH_INSITU "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
 option(CF_WITH_IMAGE_SHARE
@@ -212,6 +218,7 @@ set(CF_FEATURES
     EMIT
     DOM
     WRITEBACK
+    DOCEDIT
     IMAGE
     INSITU
     IMAGE_SHARE
