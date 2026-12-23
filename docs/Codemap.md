@@ -615,50 +615,50 @@
 - cf_image_share_close 142-144
 - cf_image_share_source 146-155
 `lib/config/src/bridge/include.c`
-- struct inc_frame 42-45
-- struct inc_seg 47-50
-- struct cfi_include 52-68
-- inc_sep 74-80
-- inc_alpha 82-84
-- inc_scheme 88-101
-- inc_absolute 105-115
-- inc_prefix 118-127
-- inc_norm 132-194
-- inc_dir 197-211
-- inc_same 213-235
-- inc_up 238-241
-- inc_under 246-267
-- cfi_path_is_cfx 269-293
-- inc_fail 300-315
-- inc_adopt 318-330
-- inc_chain 334-342
-- inc_outside 348-353
-- inc_file_load 355-420
-- struct inc_level 426-429
-- struct inc_adapter 435-455
-- inc_pointer 457-520
-- ad_step 524-535
-- ad_index 538-542
-- ad_open 544-591
-- ad_table 593-595
-- ad_array 597-599
-- ad_scalar 601-625
-- ad_number 630-642
-- ad_end 644-675
-- ad_text 677-704
-- ad_work 706-710
-- inc_codec 717-739
-- inc_decode 742-800
-- inc_note 802-826
-- inc_check 829-844
-- inc_one 846-901
-- inc_depth_ok 903-918
-- inc_member 921-954
-- cfi_include_open 960-1000
-- cfi_include_done 1002-1009
-- void 1016-1018
-- cf_file_source_options_init_sized 1020-1030
-- cf_extensions_parse 1032-1074
+- struct inc_frame 43-46
+- struct inc_seg 48-51
+- struct cfi_include 53-69
+- inc_sep 75-81
+- inc_alpha 83-85
+- inc_scheme 89-102
+- inc_absolute 106-116
+- inc_prefix 119-128
+- inc_norm 133-195
+- inc_dir 198-212
+- inc_same 214-236
+- inc_up 239-242
+- inc_under 247-268
+- cfi_path_is_cfx 270-294
+- inc_fail 301-316
+- inc_adopt 319-331
+- inc_chain 335-343
+- inc_outside 349-354
+- inc_file_load 356-421
+- struct inc_level 427-430
+- struct inc_adapter 436-456
+- inc_pointer 458-521
+- ad_step 525-536
+- ad_index 539-543
+- ad_open 545-592
+- ad_table 594-596
+- ad_array 598-600
+- ad_scalar 602-626
+- ad_number 631-643
+- ad_end 645-676
+- ad_text 678-705
+- ad_work 707-711
+- inc_codec 718-740
+- inc_decode 743-801
+- inc_note 803-827
+- inc_check 830-845
+- inc_one 847-902
+- inc_depth_ok 904-919
+- inc_member 922-955
+- cfi_include_open 961-1001
+- cfi_include_done 1003-1010
+- void 1017-1019
+- cf_file_source_options_init_sized 1021-1031
+- cf_extensions_parse 1033-1075
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73

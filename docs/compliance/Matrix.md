@@ -107,7 +107,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | ---- | ------ | ------- | ----- | ---- |
 | R.7.1 | backlog | 9 | 2 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.7.2 | clean | - | - | - |
-| R.7.3 | backlog | 128 | 12 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.7.3 | backlog | 143 | 12 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.7.4 | backlog | 2 | 1 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.7.5 | not checked | - | - | review |
 | R.7.6 | not checked | - | - | review |
@@ -124,7 +124,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.8.6 | clean | - | - | - |
 | R.8.7 | ignored | - | - | the rules about a whole program: unused macros, types and tags, and an external name used in one file, are judged where the program is whole, by the integrator (docs/Compliance.md) |
 | R.8.8 | clean | - | - | - |
-| R.8.9 | backlog | 41 | 18 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.8.9 | backlog | 40 | 18 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.8.10 | clean | - | - | - |
 | R.8.11 | clean | - | - | - |
 | R.8.12 | clean | - | - | - |
@@ -153,7 +153,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.10.1 | backlog | 14 | 3 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.2 | backlog | 5 | 3 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.3 | backlog | 27 | 14 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.10.4 | backlog | 1285 | 62 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.10.4 | backlog | 1287 | 62 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.5 | clean | - | - | - |
 | R.10.6 | backlog | 3 | 3 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.10.7 | clean | - | - | - |
@@ -178,7 +178,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 
 | Rule | Status | Reports | Files | Note |
 | ---- | ------ | ------- | ----- | ---- |
-| R.12.1 | backlog | 2136 | 72 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.12.1 | backlog | 2144 | 72 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.2 | backlog | 13 | 8 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.3 | backlog | 142 | 31 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.12.4 | clean | - | - | - |
@@ -203,7 +203,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.14.1 | clean | - | - | - |
 | R.14.2 | backlog | 7 | 5 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.14.3 | not checked | - | - | review |
-| R.14.4 | backlog | 182 | 39 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.14.4 | backlog | 181 | 39 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 
 ## Rule 15
 
@@ -213,7 +213,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.15.2 | clean | - | - | - |
 | R.15.3 | clean | - | - | - |
 | R.15.4 | backlog | 17 | 9 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.15.5 | backlog | 2344 | 72 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.15.5 | backlog | 2359 | 72 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.15.6 | clean | - | - | - |
 | R.15.7 | backlog | 48 | 25 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 
@@ -235,11 +235,11 @@ Directives and rules: 221 (21 directives, 200 rules).
 | ---- | ------ | ------- | ----- | ---- |
 | R.17.1 | backlog | 39 | 6 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.17.2 | deviation | 55 | 11 | docs/Compliance.md, 'Recursion': the depth is bounded by the depth limit and D-82's budget |
-| R.17.3 | tool | 56 | 2 | cppcheck reads no system header, so a POSIX function is undeclared to it: the file includes <dirent.h> and <sys/stat.h> and the build's -Werror refuses an implicit declaration |
+| R.17.3 | tool | 64 | 2 | cppcheck reads no system header, so a POSIX function is undeclared to it: the file includes <dirent.h> and <sys/stat.h> and the build's -Werror refuses an implicit declaration |
 | R.17.4 | not checked | - | - | review |
 | R.17.5 | not checked | - | - | review |
 | R.17.6 | clean | - | - | - |
-| R.17.7 | backlog | 461 | 47 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.17.7 | backlog | 462 | 47 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.17.8 | backlog | 131 | 29 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.17.9 | not checked | - | - | review |
 | R.17.10 | not checked | - | - | review |
@@ -254,7 +254,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.18.1 | not checked | - | - | review |
 | R.18.2 | not checked | - | - | review |
 | R.18.3 | not checked | - | - | review |
-| R.18.4 | backlog | 449 | 42 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.18.4 | backlog | 450 | 42 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.18.5 | backlog | 9 | 8 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.18.6 | not checked | - | - | review |
 | R.18.7 | clean | - | - | - |
@@ -307,7 +307,7 @@ Directives and rules: 221 (21 directives, 200 rules).
 | R.21.13 | not checked | - | - | review |
 | R.21.14 | backlog | 44 | 13 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.21.15 | backlog | 1 | 1 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
-| R.21.16 | backlog | 75 | 21 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
+| R.21.16 | backlog | 76 | 22 | not yet examined: the first run of gate.misra (N-19), the card that takes this rule turns the lines into a fix or a deviation |
 | R.21.17 | not checked | - | - | review |
 | R.21.18 | not checked | - | - | review |
 | R.21.19 | clean | - | - | - |
