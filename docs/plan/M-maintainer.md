@@ -215,7 +215,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5; M-6 lands first so the source pattern is settled
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (0257980d)
 * **decided**:
   * JSON: `js_scan` (`lib/serialize/src/json.c:41-51`) holds `p` and `end` into the blob; the stream form keeps them into the window's buffer, refilled by `cfi_window_peek(w, &s->p, 1)` when `p == end`. Every function that reads more than one byte ahead (`true`, `false`, `null`, a number's end, `\uXXXX` and a surrogate pair's second half, up to 12 bytes) peeks the bytes it needs first. A string longer than the window is copied piecewise into the `reserve_text` buffer. Positions go through the window's counters (`js_fail`, `json.c:103-105`).
   * `.properties` (`lib/serialize/src/properties.c`, 235 lines): a line with its continuation lines is one value that must fit `reserve_text`; the line end is `cf_text_eol` (`lib/text/src/space.c:31-36`) over the window's bytes, a longer line read in several peeks and copied as it goes.
