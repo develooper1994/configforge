@@ -332,7 +332,7 @@ reason's name, its severity, and its weakness when it defends one). It is
 printed whenever the refusal has a reason, and standard output is unchanged.
 
 **Compressed files.** In a build with `CF_WITH_COMPRESS`, `detect`, `check` and
-`dump` unpack a gzip or zstd file first, as a configuration's sources do
+`dump` unpack a gzip, zstd, xz or lz4 file first, as a configuration's sources do
 (D-200): the method is told by the extension, then by the first bytes, the
 format by the name without that extension, and one layer is taken. `detect`
 then says `gzip, then toml (extension)`, and `dump` names the place in
@@ -346,7 +346,8 @@ the bytes as they are.
 say on stderr (`packing as gzip by the extension`). There is no default
 method: gzip is what every tool opens, zstd is smaller and faster where the
 reader knows it. The same document, method and compression library make the
-same bytes (D-201).
+same bytes (D-201). An `--out` named `.xz` or `.lz4` is refused, exit 2: those
+two are read and not written (D-203).
 
 **formats.** Every built-in codec: its name, its extensions and what kind
 of format it is (text or binary, self-describing or schema-bound, typed,

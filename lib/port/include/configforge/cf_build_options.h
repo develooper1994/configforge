@@ -66,6 +66,12 @@
 #ifndef CF_WITH_ZSTD
 #define CF_WITH_ZSTD 0
 #endif
+#ifndef CF_WITH_LZMA
+#define CF_WITH_LZMA 0
+#endif
+#ifndef CF_WITH_LZ4
+#define CF_WITH_LZ4 0
+#endif
 #ifndef CF_WITH_PATTERN
 #define CF_WITH_PATTERN 0
 #endif

@@ -1,6 +1,7 @@
 /*
  * unpack.c - any bytes through a method, CF_FUZZ_METHOD (cf_gzip_unpacker,
- * Y-16, or cf_zstd_unpacker, Y-17): never a crash,
+ * Y-16, cf_zstd_unpacker, Y-17, cf_xz_unpacker or cf_lz4_unpacker, Y-22-m):
+ * never a crash,
  * never more than the bound, and no memory for a length that is only
  * claimed. The bound is small, so that a run spends its time in the framing
  * and not in making zeros.

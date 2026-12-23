@@ -54,6 +54,12 @@ packed_case(0 "-" "cannot tell the format of app.toml.gz" textconv app.toml.gz)
 if(EMIT)
 packed_case(2 "^$" "no compression called 'lz4'; gzip or zstd" format utf8.toml
             --compress lz4)
+# xz and lz4 are read and not written: never plain bytes under their names.
+packed_case(2 "^$" "app.toml.xz: xz is read and not written; gzip or zstd"
+            format utf8.toml --out "${WORK}/app.toml.xz")
+if(EXISTS "${WORK}/app.toml.xz")
+  message(FATAL_ERROR "a file was written under a name that is only read")
+endif()
 endif()
 
 if(NOT ZLIB)

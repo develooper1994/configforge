@@ -34,11 +34,21 @@ unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
 
 #if CF_WITH_COMPRESS
 
-#define UP_BUILTIN 2u
+#define UP_BUILTIN 4u
 
 static void up_builtin(const cf_unpacker** list) {
     list[0] = cf_gzip_unpacker();
     list[1] = cf_zstd_unpacker();
+    list[2] = cf_xz_unpacker();
+    list[3] = cf_lz4_unpacker();
+}
+
+/* The packer of a built-in method; NULL: it is only read. */
+static const cf_packer* up_packer(const cf_unpacker* u) {
+    if (u == cf_gzip_unpacker()) {
+        return cf_gzip_packer();
+    }
+    return (u == cf_zstd_unpacker()) ? cf_zstd_packer() : NULL;
 }
 
 /* The method a name's last extension says, or the first bytes: one of the
@@ -85,8 +95,12 @@ cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
     if (u == NULL) {
         return CF_TRUE;
     }
-    if (!cf_pack((u == cf_gzip_unpacker()) ? cf_gzip_packer() : cf_zstd_packer(), NULL,
-                 (const unsigned char*)*p, *n, ar, &made, n, &inner)) {
+    if (up_packer(u) == NULL) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s': %s is read and not written", path, u->name);
+    }
+    if (!cf_pack(up_packer(u), NULL, (const unsigned char*)*p, *n, ar, &made, n,
+                 &inner)) {
         (void)cf_error_set(err, (cf_code)inner.code, NULL, path, "'%s': %s", path,
                            inner.message);
         cf_error_clear(&inner);

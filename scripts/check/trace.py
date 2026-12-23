@@ -38,6 +38,9 @@ SCOPED_TESTS = {
     "unit.test_gzip": "compress",
     "unit.test_zstd": "compress",
     "unit.test_zstd_version": "compress",
+    "unit.test_xz": "compress",
+    "unit.test_xz_version": "compress",
+    "unit.test_lz4": "compress",
     "unit.test_pack": "compress",
 }
 SCOPES = frozenset(SCOPED_TESTS.values())

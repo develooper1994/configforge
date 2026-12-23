@@ -287,7 +287,7 @@ enum {
 /* Compressed bytes (D-200): one value beside the others in a source's
    flags. By default the last extension of a file's name says (app.toml.gz:
    gzip, and the format is toml's), else its first bytes; the program's own
-   methods (cf_builder_unpacker) come before gzip and zstd. Everything here
+   methods (cf_builder_unpacker) come before gzip, zstd, xz and lz4. Everything here
    needs CF_WITH_COMPRESS, and nothing is unpacked without it. */
 #define CF_COMPRESSED_SHIFT 28
 #define CF_COMPRESSED_MASK (3u << CF_COMPRESSED_SHIFT)
@@ -603,7 +603,7 @@ CF_API const char* cf_source_file_encoding(const cf_source* s);
 CF_API const char* cf_source_file_compression(const cf_source* s);
 
 /* The program's own methods for a file, document, directory or image file
-   source, looked at before gzip and zstd (cf_builder_unpacker). The list
+   source, looked at before the built-in ones (cf_builder_unpacker). The list
    is borrowed and must outlive the source; without CF_WITH_COMPRESS it is
    not looked at. (2.3, D-200)
    Guarantee: nothrow. A NULL source, or one of another kind, is ignored. */

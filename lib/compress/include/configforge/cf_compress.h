@@ -277,6 +277,24 @@ typedef struct cf_zstd_dictionary {
     size_t               max_size; /* `n` at most, as CF_UNPACK_DICT_MAX; 0: any */
 } cf_zstd_dictionary;
 
+/* xz, through liblzma 5.2.0 or later, never 5.6.0 or 5.6.1 (CVE-2024-3094):
+   every stream of the input, its check verified, and bytes after the last one
+   refused. The bounds are CF_UNPACK_DEFAULT_* and a `window` of 16 MiB, which
+   is what liblzma may use: enough for `xz -6`, the default, and not for -7 and
+   up. A file that needs more is refused as a bomb, saying how much. That memory
+   comes from the arena's allocator and is given back before cf_unpack returns.
+   Read only. Without CF_WITH_LZMA as cf_gzip_unpacker (Y-22-m, D-203).
+   Guarantee: nothrow. A constant, never NULL. */
+CF_API const cf_unpacker* cf_xz_unpacker(void);
+
+/* lz4, through liblz4 1.9.4 or later: every frame of the input, the skippable
+   ones passed over, their hashes verified, and bytes after the last one
+   refused. The bounds are CF_UNPACK_DEFAULT_* and a `window` of 4 MiB, the
+   largest block there is. No dictionary, and no frame of the format before
+   1.4. Read only. Without CF_WITH_LZ4 as cf_gzip_unpacker (Y-22-m, D-203).
+   Guarantee: nothrow. A constant, never NULL. */
+CF_API const cf_unpacker* cf_lz4_unpacker(void);
+
 /* gzip, written through zlib: one member with no name, no time and OS 255, at
    a level of 1 to 9 (6 when none is given), so that the same bytes, level and
    zlib make the same output on every run and machine; another zlib, zlib-ng for

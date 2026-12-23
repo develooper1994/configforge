@@ -33,6 +33,8 @@ int main(int argc, char** argv) {
                     {"compress", CF_WITH_COMPRESS},
                     {"zlib", CF_WITH_ZLIB},
                     {"zstd", CF_WITH_ZSTD},
+                    {"lzma", CF_WITH_LZMA},
+                    {"lz4", CF_WITH_LZ4},
                     {"pattern", CF_WITH_PATTERN}};
     static const struct {
         const char* name;

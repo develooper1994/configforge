@@ -424,6 +424,7 @@ allocation words (the default where its header says none).
 | `cf_lock_none` | `cf_lock.h` | nothrow | distinct objects | unsafe | may |
 | `cf_lock_sidecar` | `cf_lock.h` | nothrow | distinct objects | unsafe | may |
 | `cf_log_level_name` | `cf_log.h` | nothrow | distinct objects | unsafe | may |
+| `cf_lz4_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_misread_at` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_misreads` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_number_options_init` | `configforge.h` | nothrow | distinct objects | unsafe | may |
@@ -574,10 +575,11 @@ allocation words (the default where its header says none).
 | `cf_watcher_wait` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_write` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
+| `cf_xz_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 195, strong 131, basic 88, not yet 0
+nothrow 197, strong 131, basic 88, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

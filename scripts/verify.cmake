@@ -518,6 +518,9 @@ foreach(x ${EXTRA})
               PATHS ${profile_include_paths})
     find_path(CF_PROFILE_ZLIB_INCLUDE_DIR zlib.h PATHS ${profile_include_paths})
     find_path(CF_PROFILE_ZSTD_INCLUDE_DIR zstd.h PATHS ${profile_include_paths})
+    find_path(CF_PROFILE_LZMA_INCLUDE_DIR lzma.h PATHS ${profile_include_paths})
+    find_path(CF_PROFILE_LZ4_INCLUDE_DIR lz4frame.h
+              PATHS ${profile_include_paths})
     foreach(
       p
       full
@@ -535,8 +538,11 @@ foreach(x ${EXTRA})
         message("${p} skipped: zlib.h and zstd.h are required")
         continue()
       endif()
-      if(p STREQUAL "full" AND NOT CF_PROFILE_SQLITE_INCLUDE_DIR)
-        message("${p} skipped: sqlite3.h is required")
+      if(p STREQUAL "full"
+         AND (NOT CF_PROFILE_SQLITE_INCLUDE_DIR
+              OR NOT CF_PROFILE_LZMA_INCLUDE_DIR
+              OR NOT CF_PROFILE_LZ4_INCLUDE_DIR))
+        message("${p} skipped: sqlite3.h, lzma.h and lz4frame.h are required")
         continue()
       endif()
       step("${p} configure" ${CMAKE_COMMAND} --preset ${p})
@@ -996,10 +1002,10 @@ foreach(x ${EXTRA})
     if(NOT DEFINED FUZZ_SECONDS)
       set(FUZZ_SECONDS 10)
     endif()
-    # The targets of gzip and zstd, where their libraries are. Script mode
+    # The targets of the unpacking methods, where their libraries are. Script mode
     # has no platform search path (see the yaml step).
     set(fuzz_methods "")
-    foreach(method ZLIB ZSTD)
+    foreach(method ZLIB ZSTD LZMA LZ4)
       string(TOLOWER ${method} header)
       find_path(CF_FUZZ_${method}_INCLUDE_DIR ${header}.h
                 PATHS /usr/include /usr/local/include /opt/homebrew/include

@@ -323,7 +323,7 @@ was configured with. `cmake/profiles/` has the files, and
 <!-- matrix:begin profiles -->
 | Profile | Library code | What it is for |
 | ------- | -----------: | -------------- |
-| `full` | 411.3 KB | Every part that builds on a host with expat, sqlite3, zlib and zstd. |
+| `full` | 411.3 KB | Every part that builds on a host with expat, sqlite3, zlib, zstd, liblzma and lz4. |
 | `default` | 397.0 KB | What a plain build gives: the formats that need nothing, reals, threads. |
 | `minimal` | 316.5 KB | Codecs only, short limits, a 1 KB stack budget, unreached code dropped. |
 | `misra` | 326.0 KB | The build a MISRA C checker runs against: minimal, one thread, no reals. |
@@ -348,6 +348,8 @@ What each profile sets:
 | `CF_WITH_COMPRESS` | on | off | off | off | off | off | on |
 | `CF_WITH_ZLIB` | on | off | off | off | off | off | on |
 | `CF_WITH_ZSTD` | on | off | off | off | off | off | on |
+| `CF_WITH_LZMA` | on | off | off | off | off | off | off |
+| `CF_WITH_LZ4` | on | off | off | off | off | off | off |
 | `CF_WITH_PATTERN` | on | off | off | off | off | off | on |
 | `CF_WITH_XML` | on | off | off | off | off | off | on |
 | `CF_WITH_YAML` | on | on | on | on | off | off | on |
@@ -396,12 +398,12 @@ Options: `CF_ANALYZER` `CF_BUILD_BENCH` `CF_BUILD_EXAMPLES`
 `CF_WITH_BINARY_FORMATS` `CF_WITH_CBOR` `CF_WITH_COMPOSE`
 `CF_WITH_COMPRESS` `CF_WITH_CXX` `CF_WITH_DIR` `CF_WITH_DOM`
 `CF_WITH_DOTENV` `CF_WITH_EMIT` `CF_WITH_IMAGE` `CF_WITH_IMAGE_SHARE`
-`CF_WITH_INI` `CF_WITH_INSITU` `CF_WITH_JSON` `CF_WITH_MSGPACK`
-`CF_WITH_PATTERN` `CF_WITH_PREFERENCES` `CF_WITH_PROPERTIES`
-`CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE` `CF_WITH_TEXT_FORMATS`
-`CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_WRITEBACK` `CF_WITH_XML`
-`CF_WITH_YAML` `CF_WITH_ZLIB` `CF_WITH_ZSTD` `CF_YAML_BACKEND`
-`CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
+`CF_WITH_INI` `CF_WITH_INSITU` `CF_WITH_JSON` `CF_WITH_LZ4`
+`CF_WITH_LZMA` `CF_WITH_MSGPACK` `CF_WITH_PATTERN` `CF_WITH_PREFERENCES`
+`CF_WITH_PROPERTIES` `CF_WITH_REAL` `CF_WITH_REPORT` `CF_WITH_SQLITE`
+`CF_WITH_TEXT_FORMATS` `CF_WITH_TLV` `CF_WITH_TOML` `CF_WITH_WRITEBACK`
+`CF_WITH_XML` `CF_WITH_YAML` `CF_WITH_ZLIB` `CF_WITH_ZSTD`
+`CF_YAML_BACKEND` `CF_YAML_INCLUDE_DIR` `CF_YAML_LIBRARY`.
 The limits are in the table below.
 <!-- matrix:end options -->
 

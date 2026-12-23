@@ -73,6 +73,12 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_ZSTD
                                           "zstd",
 #endif
+#if CF_WITH_LZMA
+                                          "lzma",
+#endif
+#if CF_WITH_LZ4
+                                          "lz4",
+#endif
 #if CF_WITH_PATTERN
                                           "pattern",
 #endif

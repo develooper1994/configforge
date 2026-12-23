@@ -22,7 +22,7 @@ apt-get install -y --no-install-recommends \
   binutils cppcheck gcovr cmake-format valgrind cbmc \
   lld wasi-libc libclang-rt-21-dev-wasm32 nodejs abigail-tools \
   musl-tools tcc pcc afl++ \
-  libyaml-dev libfyaml-dev libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev \
+  libyaml-dev libfyaml-dev libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev \
   qemu-system-x86 qemu-utils openssh-client \
   default-jdk-headless podman uidmap fuse-overlayfs
 

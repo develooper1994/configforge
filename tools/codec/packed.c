@@ -18,10 +18,12 @@
 
 /* The built-in method that `path`, or the `n` bytes at `p`, name. */
 static const cf_unpacker* pk_find(const char* p, size_t n, const char* path) {
-    const cf_unpacker* list[2];
+    const cf_unpacker* list[4];
 
     list[0] = cf_gzip_unpacker();
     list[1] = cf_zstd_unpacker();
+    list[2] = cf_xz_unpacker();
+    list[3] = cf_lz4_unpacker();
     return cf_unpack_detect(list, sizeof list / sizeof list[0], (const unsigned char*)p,
                             n, path);
 }
@@ -106,6 +108,11 @@ int codec_pack_method(const char* named, const char* out, const char** method) {
         return 0;
     }
     u = (out != NULL) ? pk_find(NULL, 0, out) : NULL;
+    if (u != NULL && pk_packer(u->name) == NULL) {
+        fprintf(stderr, "codec: %s: %s is read and not written; gzip or zstd\n", out,
+                u->name);
+        return 2;
+    }
     if (u != NULL) {
         *method = u->name;
         fprintf(stderr, "codec: packing as %s by the extension\n", u->name);

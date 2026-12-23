@@ -216,6 +216,7 @@ gets reopened every six months.
 | [D-199](decisions/D-199.md) | zstd is read with a window bound and a loop of frames | — | Built: Y-17. |
 | [D-200](decisions/D-200.md) | A compressed file is read through the layer, by name, extension or magic | — | Built: Y-18. |
 | [D-201](decisions/D-201.md) | Compressed output is the same for one library and level | — | Built: Y-20. |
+| [D-203](decisions/D-203.md) | xz and lz4 frames are read, each OFF by default; the backdoored liblzma refused | — | Built: Y-22-m. |
 | [D-204](decisions/D-204.md) | A zstd dictionary is the descriptor's `data` | — | Built: Y-23-m. |
 | [D-205](decisions/D-205.md) | The compiler is `gen build`, and it is deterministic | — | Built: Y-24. |
 | [D-206](decisions/D-206.md) | The compiler proves what the contract can be met with | — | Built: Y-25. |

@@ -410,14 +410,22 @@ static void emitted(const char* path, const char* method, cf_bool built) {
 }
 
 static void test_emitted(void) {
-    cf_error   err = CF_ERROR_INIT;
-    cf_config* c   = cf_builder_create(begin(), &err);
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = begin();
+    cf_config*  c;
 
+    cf_builder_document(b, "doc", CF_RANK_USER_FILE, TEXT, sizeof TEXT - 1, "toml", 0);
+    c = cf_builder_create(b, &err);
     emitted("cf_ct_out.toml.gz", "gzip", CF_WITH_ZLIB);
     emitted("cf_ct_out.toml.zst", "zstd", CF_WITH_ZSTD);
     check(!cf_write_file(c, "cf_ct_out.gz", NULL, &err) && err.code == CF_E_CAPABILITY,
           "a name with a method and no format");
     has(err.message, "cannot tell the format of 'cf_ct_out.gz'", "says so");
+    check(!cf_write_file(c, "cf_ct_out.toml.xz", NULL, &err) &&
+              err.code == CF_E_CAPABILITY,
+          "a method that is only read");
+    has(err.message, "'cf_ct_out.toml.xz': xz is read and not written", "says so");
+    check(remove("cf_ct_out.toml.xz") != 0, "and nothing is there");
     cf_config_free(c);
 }
 #endif

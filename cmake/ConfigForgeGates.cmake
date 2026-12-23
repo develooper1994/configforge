@@ -78,6 +78,12 @@ function(configforge_add_gates tgt)
     list(APPEND options "-DZSTD_INC=${CF_ZSTD_INCLUDE_DIR}"
          "-DZSTD_LIB=${CF_ZSTD_LIBRARY}")
   endif()
+  foreach(method LZMA LZ4)
+    if(CF_WITH_${method})
+      list(APPEND options "-D${method}_INC=${CF_${method}_INCLUDE_DIR}"
+           "-D${method}_LIB=${CF_${method}_LIBRARY}")
+    endif()
+  endforeach()
   if(CF_WITH_SQLITE)
     list(APPEND options "-DSQLITE_INC=${CF_SQLITE_INCLUDE_DIR}"
          "-DSQLITE_LIB=${CF_SQLITE_LIBRARY}")
@@ -473,6 +479,7 @@ function(configforge_add_gates tgt)
         -DEXPECT_JSON=$<BOOL:${CF_WITH_JSON}> -DYAML_LIB=${CF_YAML_LIBRARY}
         -DXML_LIB=${CF_EXPAT_LIBRARY} -DSQLITE_LIB=${CF_SQLITE_LIBRARY}
         -DZLIB_LIB=${CF_ZLIB_LIBRARY} -DZSTD_LIB=${CF_ZSTD_LIBRARY}
+        -DLZMA_LIB=${CF_LZMA_LIBRARY} -DLZ4_LIB=${CF_LZ4_LIBRARY}
         -DPREFS_LIB=${prefs_lib} -DWERROR=$<BOOL:${CF_WERROR}> -P
         ${CMAKE_SOURCE_DIR}/cmake/gates/GateInstall.cmake)
 

@@ -36,6 +36,13 @@ option(CF_WITH_ZLIB
 option(CF_WITH_ZSTD
        "zstd through libzstd (requires zstd 1.5.0 or later and CF_WITH_COMPRESS)"
        OFF)
+option(
+  CF_WITH_LZMA
+  "xz through liblzma (requires liblzma 5.2.0 or later, not 5.6.0 or 5.6.1, and CF_WITH_COMPRESS)"
+  OFF)
+option(CF_WITH_LZ4
+       "lz4 through liblz4 (requires lz4 1.9.4 or later and CF_WITH_COMPRESS)"
+       OFF)
 option(CF_WITH_PATTERN
        "the schema's pattern, by a bounded regular-expression engine" OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
@@ -188,6 +195,8 @@ set(CF_FEATURES
     COMPRESS
     ZLIB
     ZSTD
+    LZMA
+    LZ4
     PATTERN
     XML
     YAML

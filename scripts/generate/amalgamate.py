@@ -95,6 +95,8 @@ SOURCES = [
     "compress/src/stream.c",
     "compress/src/gzip.c",
     "compress/src/zstd.c",
+    "compress/src/xz.c",
+    "compress/src/lz4.c",
     "baked/src/baked.c",
     "config/src/sources/entry.c", "config/src/sources/memory.c", "config/src/sources/defaults.c", "config/src/sources/env.c",
     "config/src/sources/cli.c", "config/src/sources/compat.c", "config/src/sources/snapshot.c", "config/src/sources/appfiles.c",

@@ -160,6 +160,18 @@
 - gzip_pack 442-454
 - cf_gzip_unpacker 458-475
 - cf_gzip_packer 477-490
+`lib/compress/src/lz4.c`
+- struct l4_walk 42-48
+- l4_corrupt 50-52
+- l4_le32 54-57
+- l4_take 60-66
+- l4_skippable 69-74
+- l4_blocks 77-102
+- l4_frame 105-146
+- l4_decode 150-181
+- lz4_unpack 183-230
+- lz4_unpack 234-247
+- cf_lz4_unpacker 251-268
 `lib/compress/src/stream.c`
 - struct flow_end 28-34
 - struct flow_bytes 37-42
@@ -201,6 +213,17 @@
 - chain_open 682-718
 - chain_read 721-725
 - cf_unpack_chain_init 727-749
+`lib/compress/src/xz.c`
+- struct xz_run 47-54
+- xz_alloc 56-61
+- xz_free 63-66
+- xz_version_ok 69-85
+- xz_grow 88-106
+- xz_refuse 109-132
+- xz_streams 136-160
+- xz_unpack 162-202
+- xz_unpack 206-219
+- cf_xz_unpacker 223-240
 `lib/compress/src/zstd.c`
 - struct zs_walk 43-51
 - zs_corrupt 53-55
@@ -878,17 +901,18 @@
 - cf_source_store_error 405-413
 `lib/config/src/bridge/unpack.c`
 - cfi_unpack_flags 25-33
-- up_builtin 39-42
-- up_find 46-58
-- cfi_unpack_inner 60-76
-- cfi_pack_for 78-97
-- up_named 100-113
-- up_shown 116-124
-- cfi_unpack 126-185
-- cfi_pack_for 189-197
-- cfi_unpack_inner 199-206
-- cfi_unpack 208-223
-- cfi_path_is_cfx_in 227-236
+- up_builtin 39-44
+- up_packer 47-52
+- up_find 56-68
+- cfi_unpack_inner 70-86
+- cfi_pack_for 88-111
+- up_named 114-127
+- up_shown 130-138
+- cfi_unpack 140-199
+- cfi_pack_for 203-211
+- cfi_unpack_inner 213-220
+- cfi_unpack 222-237
+- cfi_path_is_cfx_in 241-250
 `lib/config/src/bridge/unpack.h`
 - struct cfi_unpackers 13-16
 `lib/config/src/core/config.c`
@@ -1376,11 +1400,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 129-135
-- cf_feature_count 143-145
-- cf_feature_at 147-153
-- cf_build_limit 155-172
-- cf_has_feature 174-187
+- compiled_count 135-141
+- cf_feature_count 149-151
+- cf_feature_at 153-159
+- cf_build_limit 161-178
+- cf_has_feature 180-193
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2051,27 +2075,29 @@
 - #define CF_WITH_COMPRESS 61
 - #define CF_WITH_ZLIB 64
 - #define CF_WITH_ZSTD 67
-- #define CF_WITH_PATTERN 70
-- #define CF_WITH_XML 73
-- #define CF_WITH_YAML 78
-- #define CF_WITH_SQLITE 81
-- #define CF_WITH_DIR 87
-- #define CF_WITH_DOTENV 90
-- #define CF_WITH_PREFERENCES 93
-- #define CF_WITH_EMIT 96
-- #define CF_WITH_DOM 99
-- #define CF_WITH_WRITEBACK 102
-- #define CF_WITH_IMAGE 105
-- #define CF_WITH_INSITU 108
-- #define CF_WITH_IMAGE_SHARE 113
-- #define CF_WITH_REPORT 116
-- #define CF_KEY_MAX 144
-- #define CF_MESSAGE_MAX 147
-- #define CF_PATH_MAX 150
-- #define CF_MAX_DEPTH 153
-- #define CF_STREAM_WINDOW 156
-- #define CF_FIXED_LIMITS 159
-- #define CF_BUILD_PROFILE 162
+- #define CF_WITH_LZMA 70
+- #define CF_WITH_LZ4 73
+- #define CF_WITH_PATTERN 76
+- #define CF_WITH_XML 79
+- #define CF_WITH_YAML 84
+- #define CF_WITH_SQLITE 87
+- #define CF_WITH_DIR 93
+- #define CF_WITH_DOTENV 96
+- #define CF_WITH_PREFERENCES 99
+- #define CF_WITH_EMIT 102
+- #define CF_WITH_DOM 105
+- #define CF_WITH_WRITEBACK 108
+- #define CF_WITH_IMAGE 111
+- #define CF_WITH_INSITU 114
+- #define CF_WITH_IMAGE_SHARE 119
+- #define CF_WITH_REPORT 122
+- #define CF_KEY_MAX 150
+- #define CF_MESSAGE_MAX 153
+- #define CF_PATH_MAX 156
+- #define CF_MAX_DEPTH 159
+- #define CF_STREAM_WINDOW 162
+- #define CF_FIXED_LIMITS 165
+- #define CF_BUILD_PROFILE 168
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30
@@ -3094,15 +3120,15 @@
 - formats_usage 119-124
 - codec_formats 126-214
 `tools/codec/packed.c`
-- pk_find 20-27
-- pk_shown 30-37
-- codec_unpack 39-88
-- pk_packer 90-95
-- codec_pack_method 97-114
-- codec_pack 116-130
-- codec_pack_method 134-143
-- codec_pack 145-151
-- codec_unpack 153-161
+- pk_find 20-29
+- pk_shown 32-39
+- codec_unpack 41-90
+- pk_packer 92-97
+- codec_pack_method 99-121
+- codec_pack 123-137
+- codec_pack_method 141-150
+- codec_pack 152-158
+- codec_unpack 160-168
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58
@@ -4091,26 +4117,26 @@
 - What is deliberately not here 449-466
 `scripts/verify.cmake`
 - sizes 498-510
-- profiles 511-550
-- kqueue 551-579
-- tidy 580-594
-- clang 595-612
-- abi 613-732
-- wasm 733-762
-- proofs 763-777
-- eva 778-793
-- mutation 794-838
-- valgrind 839-874
-- shared 875-885
-- components 886-909
-- compilers 910-961
-- yaml 962-989
-- fuzz 990-1028
-- coverage 1029-1066
-- mcdc 1067-1119
-- tsan 1120-1154
-- msan 1155-1188
-- ubsan-strict 1189-1203
-- afl 1204-1231
-- infer 1232-1310
-- conformance 1311-1542
+- profiles 511-556
+- kqueue 557-585
+- tidy 586-600
+- clang 601-618
+- abi 619-738
+- wasm 739-768
+- proofs 769-783
+- eva 784-799
+- mutation 800-844
+- valgrind 845-880
+- shared 881-891
+- components 892-915
+- compilers 916-967
+- yaml 968-995
+- fuzz 996-1034
+- coverage 1035-1072
+- mcdc 1073-1125
+- tsan 1126-1160
+- msan 1161-1194
+- ubsan-strict 1195-1209
+- afl 1210-1237
+- infer 1238-1316
+- conformance 1317-1548

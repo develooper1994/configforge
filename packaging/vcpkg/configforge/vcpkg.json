@@ -38,6 +38,20 @@
         { "name": "configforge", "default-features": false, "features": ["compress"] },
         "zstd"
       ]
+    },
+    "xz": {
+      "description": "xz, through liblzma (CF_WITH_LZMA)",
+      "dependencies": [
+        { "name": "configforge", "default-features": false, "features": ["compress"] },
+        "liblzma"
+      ]
+    },
+    "lz4": {
+      "description": "lz4 frames, through liblz4 (CF_WITH_LZ4)",
+      "dependencies": [
+        { "name": "configforge", "default-features": false, "features": ["compress"] },
+        "lz4"
+      ]
     }
   }
 }

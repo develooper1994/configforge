@@ -1035,6 +1035,7 @@ first.
    the whole-buffer call is affected too. Touches Y-17 (floor, `ZSTD_versionNumber()` check), Y-15b
    (streaming), Y-22-m (the same question for xz: a floor 5.8.5 or the
    refusal of 5.6.0 and 5.6.1 only). Size S, a few lines of a card.
+   Answered for xz in D-203: 5.2.0, and 5.6.0 and 5.6.1 refused.
 
 3. **Keep Y-23-m, and add tooling to it.** The sources support a
    dictionary card as written (decided in D-204: `data` is the

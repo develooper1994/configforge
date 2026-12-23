@@ -24,7 +24,11 @@ vcpkg_check_features(
   gzip
   CF_WITH_ZLIB
   zstd
-  CF_WITH_ZSTD)
+  CF_WITH_ZSTD
+  xz
+  CF_WITH_LZMA
+  lz4
+  CF_WITH_LZ4)
 
 vcpkg_cmake_configure(
   SOURCE_PATH

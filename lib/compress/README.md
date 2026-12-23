@@ -4,7 +4,7 @@ Compression's two interfaces, `cf_unpacker` and `cf_packer`, their options
 with each method's own defaults, the one-call `cf_unpack` and `cf_pack`, and
 one bound against a compressed document that makes too much (D-196, D-197,
 D-221). Bytes in and bytes out: it knows nothing of serialization, codecs or
-configuration. A method (gzip, zstd, a program's own) is a value that fills
+configuration. A method (gzip, zstd, xz, lz4, a program's own) is a value that fills
 an interface; the backends are build options of their own.
 
 Optional and off by default: `-DCF_WITH_COMPRESS=ON` builds it into the

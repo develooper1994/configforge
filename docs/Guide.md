@@ -1398,6 +1398,12 @@ cf_builder_unpacker(b, &mine);
 A file that names another dictionary is refused with both ids, and one that
 names none is read all the same.
 
+xz and lz4 frames are read too, with `CF_WITH_LZMA` and `CF_WITH_LZ4`, by
+`cf_xz_unpacker()` and `cf_lz4_unpacker()`; neither has a flag of its own, and
+neither is written: a path that ends in `.xz` is refused. liblzma may take
+16 MiB while it works, which `xz -6` (its default) and below fit; for a file
+made at `-7` and up, register a copy with a larger `defaults.window`.
+
 gzip needs `CF_WITH_ZLIB` and zstd `CF_WITH_ZSTD`. Every member or frame is
 read, its check values held to, under a bound that refuses a bomb: 64 bytes
 out for one in, past the first 1 MiB, and 256 MiB at most, each a member of

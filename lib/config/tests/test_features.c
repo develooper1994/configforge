@@ -54,6 +54,10 @@ static void test_listed(void) {
           "gzip through zlib as built");
     check(cf_has_feature("zstd") == (CF_WITH_ZSTD ? CF_TRUE : CF_FALSE),
           "zstd through libzstd as built");
+    check(cf_has_feature("lzma") == (CF_WITH_LZMA ? CF_TRUE : CF_FALSE),
+          "xz through liblzma as built");
+    check(cf_has_feature("lz4") == (CF_WITH_LZ4 ? CF_TRUE : CF_FALSE),
+          "lz4 through liblz4 as built");
     check(cf_has_feature("pattern") == (CF_WITH_PATTERN ? CF_TRUE : CF_FALSE),
           "the schema's pattern as built");
     check(cf_has_feature("properties") == (CF_WITH_PROPERTIES ? CF_TRUE : CF_FALSE),
