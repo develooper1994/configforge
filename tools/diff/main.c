@@ -947,7 +947,7 @@ static int run_all(int argc, char** argv) {
     return rc;
 }
 
-static int diff_command(int argc, char** argv) {
+int tool_main(int argc, char** argv) {
     const char* formats[2] = {NULL, NULL};
     const char* schema     = NULL;
     side        left, right;
@@ -1026,8 +1026,4 @@ static int diff_command(int argc, char** argv) {
     cf_arena_free(left.arena);
     cf_arena_free(schema_arena);
     return rc;
-}
-
-int main(int argc, char** argv) {
-    return tool_run(argc, argv, diff_command);
 }

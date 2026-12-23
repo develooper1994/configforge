@@ -609,8 +609,8 @@ static int doctor_command(int argc, char** argv) {
     return rc;
 }
 
-int main(int argc, char** argv) {
-    return tool_stdout_done("doctor", tool_run(argc, argv, doctor_command));
+int tool_main(int argc, char** argv) {
+    return tool_stdout_done("doctor", doctor_command(argc, argv));
 }
 
 static int run(cf_doctor* D, int argc, char** argv) {

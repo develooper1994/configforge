@@ -45,7 +45,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
-- On Windows every program takes a path its code page cannot spell: `codec`, `diff`, `doctor`, `gen` and `query` read their arguments from the wide command line and open the files they name by them, as the front door and the library do
+- On Windows every program takes a path its code page cannot spell: `codec`, `diff`, `doctor`, `gen` and `query` take their arguments as the C runtime has them in UTF-16 and open the files they name by them, as the front door and the library do
 - `configforge query`: a schema's and a table's name have no case, as in SQLite: `Cfg.x` and `cfg.y` are of one schema, and `MAIN.t` is `t`
 - `cf_defs_apply` with no error to write to no longer reads one after a reference that names nothing
 - A schema's `if` refuses a `const` or an `enum` value of another JSON type than the key's: `"1"` was taken for the integer 1

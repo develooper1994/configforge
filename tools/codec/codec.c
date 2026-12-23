@@ -119,6 +119,6 @@ static int codec_command(int argc, char** argv) {
     return usage();
 }
 
-int main(int argc, char** argv) {
-    return tool_stdout_done("codec", tool_run(argc, argv, codec_command));
+int tool_main(int argc, char** argv) {
+    return tool_stdout_done("codec", codec_command(argc, argv));
 }

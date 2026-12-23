@@ -16,8 +16,8 @@ add_executable(
   ../args.c
   ../out_file.c)
 target_link_libraries(configforge_codec PRIVATE configforge_serialize)
-if(WIN32)
-  target_link_libraries(configforge_codec PRIVATE shell32)
+if(MINGW)
+  target_link_libraries(configforge_codec PRIVATE -municode) # args.c has wmain
 endif()
 target_include_directories(
   configforge_codec PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/text/src")

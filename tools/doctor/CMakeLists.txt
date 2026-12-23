@@ -34,8 +34,8 @@ add_executable(
   pull.c
   ../args.c)
 target_link_libraries(doctor PRIVATE configforge_doctor)
-if(WIN32)
-  target_link_libraries(doctor PRIVATE shell32)
+if(MINGW)
+  target_link_libraries(doctor PRIVATE -municode) # args.c has wmain
 endif()
 set_target_properties(
   doctor

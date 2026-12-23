@@ -19,7 +19,7 @@ file(WRITE "${dir}/${name}.report" "${report}")
 file(WRITE "${dir}/${name}.txt" "CFD010 error\n")
 file(WRITE "${dir}/${name}.base" "CFD010 user-file\n")
 
-# utf8(<name> <text its output holds> <command>...)
+# utf8(<name> <text its output holds, or ""> <command>...)
 function(utf8 what needle)
   execute_process(
     COMMAND ${ARGN}
@@ -28,7 +28,7 @@ function(utf8 what needle)
     OUTPUT_VARIABLE out
     ERROR_VARIABLE err)
   string(FIND "${out}" "${needle}" at)
-  if(NOT rc EQUAL 0 OR at EQUAL -1)
+  if(NOT rc EQUAL 0 OR (at EQUAL -1 AND NOT needle STREQUAL ""))
     message(FATAL_ERROR "${what}: exit ${rc}\n${out}${err}")
   endif()
   message("${what}: read")

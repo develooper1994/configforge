@@ -5,9 +5,9 @@
 #ifndef CONFIGFORGE_TOOLS_ARGS_H
 #define CONFIGFORGE_TOOLS_ARGS_H
 
-/* What `command` returns for main's arguments. On Windows main has them in the
-   active code page, which cannot spell every path, so they are read again from
-   the wide command line; elsewhere they are given as they are. */
-int tool_run(int argc, char** argv, int (*command)(int argc, char** argv));
+/* What a program writes in place of main, which args.c has. On Windows main is
+   given its arguments in the active code page, which cannot spell every path,
+   so args.c has wmain there and gives them on in UTF-8. */
+int tool_main(int argc, char** argv);
 
 #endif

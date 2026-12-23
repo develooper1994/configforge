@@ -14,8 +14,8 @@ add_executable(
 target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
 target_link_libraries(configforge_query PRIVATE configforge
                                                 ${CF_SQLITE_LIBRARY})
-if(WIN32)
-  target_link_libraries(configforge_query PRIVATE shell32)
+if(MINGW)
+  target_link_libraries(configforge_query PRIVATE -municode) # args.c has wmain
 endif()
 target_include_directories(configforge_query PRIVATE ${CF_SQLITE_INCLUDE_DIR})
 set_target_properties(

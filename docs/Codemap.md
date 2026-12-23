@@ -2792,15 +2792,15 @@
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
 `tools/args.c`
-- args_utf8 13-46
-- tool_run 48-54
-- tool_run 58-60
+- args_utf8 17-41
+- wmain 45-56
+- main 60-62
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 31-39
 - usage 41-84
 - codec_command 86-120
-- main 122-124
+- tool_main 122-124
 `tools/codec/codec.h`
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
@@ -2986,8 +2986,7 @@
 - write_drift 730-787
 - drift 791-905
 - run_all 907-948
-- diff_command 950-1029
-- main 1031-1033
+- tool_main 950-1029
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
 - text_field 49-74
@@ -3009,7 +3008,7 @@
 - load 484-491
 - read_list 500-568
 - doctor_command 570-610
-- main 612-614
+- tool_main 612-614
 - run 616-858
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
@@ -3449,7 +3448,7 @@
 `tools/gen/gen.c`
 - usage 24-56
 - gen_command 58-83
-- main 85-87
+- tool_main 85-87
 `tools/gen/gen.h`
 - struct gen_input 55-59
 - struct gen_manifest 61-72
@@ -3604,8 +3603,7 @@
 - option 810-857
 - uses_source 860-869
 - answer 872-899
-- query_command 901-948
-- main 950-952
+- tool_main 901-948
 `tools/query/node_view.c`
 - q_type_name 14-34
 - q_limits_init 36-42

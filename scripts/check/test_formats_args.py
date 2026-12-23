@@ -84,10 +84,10 @@ class Formats(unittest.TestCase):
 
     @NEEDS_COMPILER
     def test_types(self):
-        self.refused("s, n, n);", "s, 5, n);", "lib/x/src/x.c:9:")
+        self.refused("s, n, n);", "s, i, n);", "lib/x/src/x.c:9:")
         self.refused('"no %I", i)', '"no %u", i)', "lib/x/src/x.c:10:")
         self.refused("kept, u, i", "kept, u, n != 0", "lib/x/src/x.c:11:")
-        self.refused("s, 5u", "s, n", "lib/x/src/x.c:12:")
+        self.refused("s, 5u", "s, i", "lib/x/src/x.c:12:")
 
     @NEEDS_COMPILER
     def test_does_not_compile(self):

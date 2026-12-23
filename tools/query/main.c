@@ -898,7 +898,7 @@ static int answer(const char* what, const q_entries* list, const q_options* opt,
     return rc;
 }
 
-static int query_command(int argc, char** argv) {
+int tool_main(int argc, char** argv) {
     static q_entries list;
     static q_options opt;
     const char*      what      = NULL;
@@ -945,8 +945,4 @@ static int query_command(int argc, char** argv) {
         fprintf(stderr, "query: %s\n", err);
     }
     return rc;
-}
-
-int main(int argc, char** argv) {
-    return tool_run(argc, argv, query_command);
 }

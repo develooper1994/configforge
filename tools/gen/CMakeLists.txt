@@ -33,6 +33,9 @@ add_executable(
 if(WIN32)
   target_link_libraries(configforge_gen PRIVATE shell32)
 endif()
+if(MINGW)
+  target_link_libraries(configforge_gen PRIVATE -municode) # args.c has wmain
+endif()
 # `gen hover` reads a report as Doctor does (D-219): its engine, static.
 target_link_libraries(configforge_gen PRIVATE configforge_doctor)
 set_target_properties(

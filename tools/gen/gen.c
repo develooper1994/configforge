@@ -82,6 +82,6 @@ static int gen_command(int argc, char** argv) {
     return usage();
 }
 
-int main(int argc, char** argv) {
-    return tool_stdout_done("gen", tool_run(argc, argv, gen_command));
+int tool_main(int argc, char** argv) {
+    return tool_stdout_done("gen", gen_command(argc, argv));
 }

@@ -188,9 +188,8 @@ def commands_of(build, root):
         entries = json.load(f)
     out = {}
     for entry in entries:
-        path = os.path.relpath(
-            os.path.join(entry["directory"], entry["file"]), root
-        ).replace(os.sep, "/")
+        file = os.path.realpath(os.path.join(entry["directory"], entry["file"]))
+        path = os.path.relpath(file, root).replace(os.sep, "/")
         if path.endswith(".c") and re.match(r"(lib/\w+/src|tools)/", path):
             words = entry.get("arguments") or shlex.split(entry["command"])
             out.setdefault(path, (path, words, entry["directory"]))
@@ -199,6 +198,8 @@ def commands_of(build, root):
 
 def types(root, build, files, where):
     """The calls the compiler refuses, and how many sources it read."""
+    # The build's commands may name the tree through a link.
+    names = sorted({os.path.abspath(root), os.path.realpath(root)}, reverse=True)
     root = os.path.realpath(root)
     commands = commands_of(os.path.realpath(build), root)
     if not commands:
@@ -224,9 +225,12 @@ def types(root, build, files, where):
                 if skip or word in ("-o", "-c"):
                     skip = word == "-o"
                 elif not word.startswith(("-W", "-pedantic", "-O", "-M", "-f")):
-                    for top in ("lib", "tools"):
-                        word = word.replace(f"{root}/{top}/", f"{scratch}/{top}/")
+                    for name in names:
+                        for top in ("lib", "tools"):
+                            word = word.replace(f"{name}/{top}/", f"{scratch}/{top}/")
                     line.append(word)
+            if f"{scratch}/{path}" not in line:
+                return [f"{path}: its command does not name it by {root}"]
             done = subprocess.run(
                 [*line, "-fsyntax-only", "-Wformat"],
                 cwd=directory,
