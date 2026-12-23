@@ -381,7 +381,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3f
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (950aaf71)
 * **decided**:
   * **Where.** After the last line of the parent mapping's last entry (its children included), at the indentation of the mapping's first key; a top-level key after the last top-level entry and before a `...` end marker. A missing parent: the new mapping is written as nested block mappings, each level two spaces deeper than the one before, from the last existing parent. The line ending is the file's first.
   * **Written** `name: value` with the value as `cfi_yaml_put_value` writes it; a key that needs quoting (`:` , `#`, a leading special character, or reads as a non-text scalar) is written as a double-quoted string.
