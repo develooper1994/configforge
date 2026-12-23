@@ -84,6 +84,16 @@ cf_format_of_path
 cf_format_option
 cf_inspect_file
 cf_key_valid
+cf_lazy_count
+cf_lazy_element
+cf_lazy_free
+cf_lazy_kind
+cf_lazy_member
+cf_lazy_name
+cf_lazy_next
+cf_lazy_open
+cf_lazy_root
+cf_lazy_value
 cf_loc_text
 cf_port_description
 cf_reason_description

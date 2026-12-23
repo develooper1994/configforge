@@ -23,6 +23,8 @@
 static char   got[4096];
 static size_t got_n;
 
+static void say(int ok, const char* fmt, ...) CF_PRINTFLIKE(2, 3);
+
 static void say(int ok, const char* fmt, ...) {
     static char what[9000];
     va_list     ap;

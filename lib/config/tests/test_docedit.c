@@ -562,8 +562,8 @@ static void sweep_doc(const char* format, const char* doc, const char* text) {
    NOLINTBEGIN(bugprone-suspicious-missing-comma) */
 static const char* const js_docs[] = {
     "{\"a\":1,\"b\":{\"x\":true,\"y\":\"t\"},\"c\":[1,2]}",
-    "{\n  \"a\": 1,\n  \"b\": {\n    \"x\": -2.5e3,\n    \"y\": null\n  },\n"
-    "  \"c\": [\n    1,\n    {\"z\": false}\n  ]\n}\n",
+    ("{\n  \"a\": 1,\n  \"b\": {\n    \"x\": -2.5e3,\n    \"y\": null\n  },\n"
+     "  \"c\": [\n    1,\n    {\"z\": false}\n  ]\n}\n"),
     "{\n    \"a\" : 1 ,\n    \"b\" : { \"x\" : 2 , \"y\" : 3 }\n}",
     "{\n\t\"a\": \"}\",\n\t\"b\": {\n\t\t\"x\": \"a\\\"b,\\\\\"\n\t}\n}\n",
     "{\r\n  \"a\": 1,\r\n  \"b\": {\r\n    \"x\": 2\r\n  }\r\n}\r\n",
@@ -661,8 +661,8 @@ static const char* const ini_docs[] = {
     "a = 1\nb = 2\n",
     "; top\n\n# of a\na=1\n\n; of b\n[b]\nx = 2\ny=\n\n# of c\n[c.d]\nz = \"q \"\n",
     "a = 1\r\n\r\n[b]\r\n  x = 2  \r\n  y = a = b ; not a comment\r\n",
-    "\xEF\xBB\xBF"
-    "a = 1\n[ b ]\nx\t=\t2\n[c]\n[b]\ny = 3",
+    ("\xEF\xBB\xBF"
+     "a = 1\n[ b ]\nx\t=\t2\n[c]\n[b]\ny = 3"),
     "p[] = 1\np[] = 2\nq[1] = x\nq[0] = y\na.b = 5\n[b]\nr[] = 1\nr[] = \n",
     "[b.x]\nk = 1\n[b]\nm = 'z'\n[e]\n"};
 /* NOLINTEND(bugprone-suspicious-missing-comma) */
@@ -715,8 +715,8 @@ static void test_ini(void) {
 /* NOLINTBEGIN(bugprone-suspicious-missing-comma) */
 static const char* const toml_docs[] = {
     "a = 1\nb = \"x\" # of b\n\n# of t\n[t]\nc = 'lit'\n  d.e = 2\n  d.f = 3.5\n",
-    "# only\r\na = true\r\n\r\n[ \"q k\" . b ] # h\r\n\"x y\" = 1\r\n'z' = [1,\r\n "
-    "2]\r\n",
+    ("# only\r\na = true\r\n\r\n[ \"q k\" . b ] # h\r\n\"x y\" = 1\r\n'z' = [1,\r\n "
+     "2]\r\n"),
     "p = {x = 1, y = 2, z = {w = 3}}\nq = { }\nr = [ { a = 1 }, {a = 2, b = '}'} ]\n",
     "s = \"\"\"a # not\n\"quoted\"\\\n  b\"\"\"\"\nu = '''\n[no]\n'' '''''\nv = 1",
     "[[x]]\nn = 1\n[x.in]\nk = 1\n[y]\n[[x]]\nn = 2\n",

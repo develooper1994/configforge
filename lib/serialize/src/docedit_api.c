@@ -297,7 +297,7 @@ cf_bool cf_docedit_commit(cf_docedit* e, cf_error* err) {
     } else {
         ok = docedit_make(e->codec, &e->in, e->ch, e->count, &out, &n, &e->o, err);
     }
-    if (ok && (n != e->in.n || memcmp(out, e->in.p, n) != 0)) {
+    if (ok && out != NULL && (n != e->in.n || memcmp(out, e->in.p, n) != 0)) {
         ok = (cf_platform_write_file_if(e->path, out, n, e->in.p, e->in.n, NULL, err) ==
               1)
                  ? CF_TRUE

@@ -3,7 +3,7 @@
 cf_component_tests(serialize configforge_serialize)
 
 # D-109: what each format can hold, held to what its codec says.
-cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu
+cf_unit_tests(test_holds test_text_escape test_oom_decode test_dom test_insitu test_lazy
               test_stream
               test_stream_native)
 # M-14: it reads tests/codec/pairs.manifest and its documents from the root.

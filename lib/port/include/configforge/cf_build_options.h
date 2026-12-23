@@ -137,6 +137,9 @@
 #ifndef CF_WITH_INSITU
 #define CF_WITH_INSITU 1
 #endif
+#ifndef CF_WITH_LAZY
+#define CF_WITH_LAZY 1
+#endif
 /* Off by default: the platform code that shares an image with a child
    process (D-195) is for a program that asks for it. */
 #ifndef CF_WITH_IMAGE_SHARE

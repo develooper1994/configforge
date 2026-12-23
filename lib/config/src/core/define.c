@@ -996,7 +996,7 @@ static const cf_def* defset_projected(const cf_defset* ds, const char* key,
     size_t                           i;
     cf_u64                           index = 0;
 
-    p = defset_list_projection(ds, key, keylen);
+    p = (key != NULL) ? defset_list_projection(ds, key, keylen) : NULL;
     if (p == NULL || keylen <= p->keylen + 1) {
         return NULL;
     }

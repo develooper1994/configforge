@@ -201,6 +201,7 @@ gets reopened every six months.
 | [D-177](decisions/D-177.md) | Image major 2: a 128-byte header with the build's limits and id | — | **Decided**; built in M-12. |
 | [D-178](decisions/D-178.md) | 2.0 breaks once, and says so | — | **Decided**; built in M-13. |
 | [D-179](decisions/D-179.md) | A DOM is a read-only node tree built from the events | — | Built: M-14. |
+| [D-180](decisions/D-180.md) | Lazy reading indexes the structure and reads a value when it is asked for | — | Built: M-15. |
 | [D-181](decisions/D-181.md) | In-situ reading gives the buffer up | — | Built: M-16. |
 | [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
 | [D-185](decisions/D-185.md) | The program's own digest is a streaming triple with a name | — | Built: M-33. |

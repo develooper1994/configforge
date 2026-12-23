@@ -21,6 +21,7 @@ cf_emit_file|-|its one buffer comes from cf_default_allocator(), which a sweep c
 cf_docedit_commit|test_docedit_api.c:test_file
 cf_docedit_open|test_docedit_api.c:test_file
 cf_dom_write|-|allocates nothing: the encoder's state is on its own frame and the bytes go to the caller's cf_sink; the tree it walks is cf_dom_read's, swept in lib/serialize/tests/test_dom.c (test_sweep)
+cf_lazy_open|test_lazy.c:test_sweep
 cf_file_replace|-|allocates nothing: it takes no allocator and names its temporary on the stack
 cf_file_replace_deferred|-|allocates nothing: cf_file_replace without its last directory sync
 cf_file_writer_close|test_oom_file.c:test_file_writer

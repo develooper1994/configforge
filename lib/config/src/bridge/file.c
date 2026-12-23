@@ -1137,8 +1137,8 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
     const char**        drop;
     size_t              ndrop = 0;
     size_t              i;
-    cf_blob             blob;
-    source_in           in = source_whole(&blob, CF_TRUE);
+    cf_blob             blob = {NULL, 0, NULL};
+    source_in           in   = source_whole(&blob, CF_TRUE);
     cf_stamp            st;
     const void*         expect   = NULL;
     size_t              expect_n = 0;

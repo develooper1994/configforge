@@ -1549,6 +1549,32 @@ partial. Each value keeps its place (`cf_dom_at`); a table or an array
 has none, because no reader gives one for opening it. To edit a file
 and keep its comments, use `cf_edit`; the tree has no setters (D-179).
 
+### A few values of a large document
+
+A program that wants three keys of a five-megabyte JSON or CBOR document need
+not read the rest. `cf_lazy_open` (`configforge/cf_lazy.h`, `CF_WITH_LAZY`, off
+only in the minimal profile) finds where every value is and reads none;
+`cf_lazy_value` reads the one it is given:
+
+```c
+cf_lazy* z = cf_lazy_open(cf_codec_by_name("json"), &blob, NULL, &err);
+cf_lazy_ref at;
+cf_value    v;
+if (z != NULL && cf_lazy_member(cf_lazy_root(z), "server", 6, &at) &&
+    cf_lazy_member(at, "port", 4, &at) && cf_lazy_value(at, &v, &err)) {
+    /* v.u.i */
+}
+cf_lazy_free(z);   /* the blob is borrowed until here */
+```
+
+Three keys of a 5 MiB document take 21 ms, and the whole tree 64. What is
+found out is found out when it is needed: brackets, commas, names and the ends
+of strings when the document is opened, and whether a number is a number when
+it is asked for. A malformed value nobody asks for is therefore never
+reported: to validate a document, read it whole. A refusal is the reader's own,
+with its line and column. JSON5 is read this way too; TOML, YAML, INI and the
+others refuse, since their structure is only known by reading them (D-180).
+
 ## 9. Secrets
 
 Define a key `CF_SENSITIVE` and its value never appears in a diagnostic:

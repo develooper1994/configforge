@@ -16,6 +16,7 @@ set(CF_SERIALIZE_HEADERS
     cf_serialize_version.h
     cf_serialize.h
     cf_dom.h
+    cf_lazy.h
     cf_docedit.h
     cf_docedit_engine.h
     cf_yamlparse.h)

@@ -446,7 +446,7 @@ static cf_bool mp_ext(mp_scan* s, size_t start, unsigned b) {
 static cf_bool mp_item(mp_scan* s, const char* name, size_t nlen) {
     size_t   start = mp_at(s);
     unsigned b;
-    cf_u64   arg;
+    cf_u64   arg = 0;
     cf_value v;
     cf_bool  failed;
 

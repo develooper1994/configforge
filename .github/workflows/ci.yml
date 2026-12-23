@@ -458,7 +458,7 @@ jobs:
       - name: The default profile without the optional parts
         if: matrix.profile == 'default'
         run: |
-          cmake -B build/no-parts -DCF_WITH_DOCEDIT=OFF -DCF_WITH_SCHEMA=OFF -DCF_WITH_INCLUDE=OFF -DCF_WITH_LIVE=OFF -DCF_WITH_STREAM=OFF
+          cmake -B build/no-parts -DCF_WITH_DOCEDIT=OFF -DCF_WITH_SCHEMA=OFF -DCF_WITH_INCLUDE=OFF -DCF_WITH_LIVE=OFF -DCF_WITH_STREAM=OFF -DCF_WITH_LAZY=OFF
           cmake --build build/no-parts -j 4
           ctest --test-dir build/no-parts -E '^(gate|matrix)' -j 4 --output-on-failure
 

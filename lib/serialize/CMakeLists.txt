@@ -29,6 +29,7 @@ set(cf_serialize_sources
     src/tlv.c
     src/compose.c
     src/dom.c
+    src/lazy.c
     src/doc_comments.c
     src/docedit.c
     src/docedit_api.c

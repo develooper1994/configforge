@@ -30,6 +30,7 @@
  */
 
 #include "doc_sink_internal.h"
+#include "lazy_internal.h"
 #include "window_internal.h"
 #include "configforge/cf_numeric.h"
 #include "cbor_internal.h"
@@ -569,21 +570,26 @@ static cf_bool cbor_close(cbor_scan* s) {
     return CF_TRUE;
 }
 
-/* A map key: a text string, read as a slice of the document or gathered
-   from chunks. Anything else is refused by what it is. */
-static cf_bool cbor_key(cbor_scan* s, const char** key, size_t* klen) {
+static cf_bool cbor_stray(cbor_scan* s, const cbor_head* h) {
+    return cbor_fail(s, h->off, CF_REASON_SYNTAX,
+                     "not well-formed: a break outside an "
+                     "indefinite-length item");
+}
+
+/* A map key's head: a text string's. Anything else is refused by what it is. */
+static cf_bool cbor_key_head(cbor_scan* s, cbor_head* k) {
     cbor_head h;
 
+    memset(&h, 0, sizeof h);
     if (!cbor_head_read(s, &h)) {
         return CF_FALSE;
     }
     if (h.brk) {
-        return cbor_fail(s, h.off, CF_REASON_SYNTAX,
-                         "not well-formed: a break outside an "
-                         "indefinite-length item");
+        return cbor_stray(s, &h);
     }
     if (h.major == 3) {
-        return cbor_string(s, &h, CBOR_KEY, NULL, 0, key, klen);
+        *k = h;
+        return CF_TRUE;
     }
     cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                  "%s, byte %zu: a map key that is %s, which a configuration "
@@ -591,6 +597,22 @@ static cf_bool cbor_key(cbor_scan* s, const char** key, size_t* klen) {
                  s->name, h.off, cbor_kind(h.major, h.info));
     cf_error_place_at(s->err, CF_REASON_KEY, 0, 0, h.off);
     return CF_FALSE;
+}
+
+/* A map key, a slice of the document or gathered from chunks. */
+static cf_bool cbor_key(cbor_scan* s, const char** key, size_t* klen) {
+    cbor_head h;
+
+    memset(&h, 0, sizeof h);
+    return (cf_bool)(cbor_key_head(s, &h) &&
+                     cbor_string(s, &h, CBOR_KEY, NULL, 0, key, klen));
+}
+
+/* A key that nothing follows. */
+static cf_bool cbor_key_alone(cbor_scan* s) {
+    return cbor_fail(s, cbor_at(s), CF_REASON_SYNTAX,
+                     "not well-formed: a key with no value "
+                     "before the break");
 }
 
 static cf_bool cbor_map(cbor_scan* s, const cbor_head* h, size_t start,
@@ -632,9 +654,7 @@ static cf_bool cbor_map(cbor_scan* s, const cbor_head* h, size_t start,
             return CF_FALSE;
         }
         if (h->indef && cfi_view_has(&s->v, 1u) && *s->v.p == 0xFFu) {
-            return cbor_fail(s, cbor_at(s), CF_REASON_SYNTAX,
-                             "not well-formed: a key with no value "
-                             "before the break");
+            return cbor_key_alone(s);
         }
         if (!cbor_item(s, key, klen)) {
             return CF_FALSE;
@@ -737,12 +757,11 @@ static cf_bool cbor_value(cbor_scan* s, const cbor_head* h, size_t start,
     return CF_FALSE;
 }
 
-/* One data item: its tags, then what they tag. A run of tags is a loop,
+/* One data item's head, past its tags. A run of tags is a loop,
    not recursion. 55799 is read past; 0, 1 and 32 are read as their
    content, which is checked against the tag; any other tag is refused by
    its number before its content is read. */
-static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
-    size_t    start = cbor_at(s);
+static cf_bool cbor_tagged(cbor_scan* s, cbor_head* item) {
     cbor_head h;
     cf_u64    tag    = 0;
     cf_bool   tagged = CF_FALSE;
@@ -788,9 +807,7 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
         tag    = h.arg;
     }
     if (h.brk) {
-        return cbor_fail(s, h.off, CF_REASON_SYNTAX,
-                         "not well-formed: a break outside an "
-                         "indefinite-length item");
+        return cbor_stray(s, &h);
     }
     if (tagged) {
         cf_bool ok;
@@ -812,13 +829,22 @@ static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
             return CF_FALSE;
         }
     }
-    return cbor_value(s, &h, start, name, nlen);
+    *item = h;
+    return CF_TRUE;
 }
 
-/* The document, its bytes at s->v.p. */
-static cf_bool cbor_document(cbor_scan* s) {
+/* One data item. */
+static cf_bool cbor_item(cbor_scan* s, const char* name, size_t nlen) {
+    const size_t start = cbor_at(s);
+    cbor_head    h;
+
+    memset(&h, 0, sizeof h);
+    return (cf_bool)(cbor_tagged(s, &h) && cbor_value(s, &h, start, name, nlen));
+}
+
+/* The document's map: its head. */
+static cf_bool cbor_top(cbor_scan* s, cbor_head* top) {
     cbor_head h;
-    size_t    at;
 
     if (!cfi_view_has(&s->v, 1u)) {
         if (!cfi_view_ended(&s->v)) {
@@ -841,9 +867,7 @@ static cf_bool cbor_document(cbor_scan* s) {
         break;
     }
     if (h.brk) {
-        return cbor_fail(s, h.off, CF_REASON_SYNTAX,
-                         "not well-formed: a break outside an "
-                         "indefinite-length item");
+        return cbor_stray(s, &h);
     }
     if (h.major != 5) {
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
@@ -851,6 +875,19 @@ static cf_bool cbor_document(cbor_scan* s) {
                      "this is %s",
                      s->name, h.off, cbor_kind(h.major, h.info));
         cf_error_place_at(s->err, CF_REASON_TOP_LEVEL, 0, 0, h.off);
+        return CF_FALSE;
+    }
+    *top = h;
+    return CF_TRUE;
+}
+
+/* The document, its bytes at s->v.p. */
+static cf_bool cbor_document(cbor_scan* s) {
+    cbor_head h;
+    size_t    at;
+
+    memset(&h, 0, sizeof h);
+    if (!cbor_top(s, &h)) {
         return CF_FALSE;
     }
     at = cbor_at(s);
@@ -949,6 +986,257 @@ cf_bool cfi_cbor_decode_insitu(char* buf, size_t n, const char* name,
     return cbor_decode_in(&b, out, (unsigned char*)buf, CF_FALSE, err);
 }
 #endif
+
+#if CF_WITH_LAZY
+/* ------------------------------------------------------------------ *
+ * A lazy read (D-180): the heads by the same steps as above, with what a
+ * value's head begins stepped over where cbor_item reads it.
+ * ------------------------------------------------------------------ */
+
+static void cbor_lazy_scan(cbor_scan* s, const cf_blob* in, size_t at, cf_error* err) {
+    memset(s, 0, offsetof(cbor_scan, where));
+    s->v.base = (const unsigned char*)in->p;
+    s->v.end  = s->v.base + ((in->p != NULL) ? in->n : 0);
+    s->v.p    = s->v.base + at;
+    s->name   = (in->name != NULL) ? in->name : "<cbor>";
+    s->placed = 0;
+    s->err    = err;
+}
+
+/* Past a string's bytes. */
+static cf_bool cbor_lazy_bytes(cbor_scan* s, const cbor_head* h) {
+    if (h->arg > (cf_u64)cbor_left(s)) {
+        return cbor_long(s, h, cbor_left(s));
+    }
+    s->v.p += (size_t)h->arg;
+    return CF_TRUE;
+}
+
+/* Past a string of text or bytes. */
+static cf_bool cbor_lazy_string(cbor_scan* s, const cbor_head* h) {
+    cbor_head c = *h;
+
+    if (!h->indef) {
+        return cbor_lazy_bytes(s, h);
+    }
+    for (;;) {
+        if (!cbor_head_read(s, &c)) {
+            return CF_FALSE;
+        }
+        if (c.brk) {
+            return CF_TRUE;
+        }
+        if (c.major != h->major || c.indef) {
+            c.major = 0; /* not a chunk of this string's type */
+            return cbor_chunk_ok(s, &c);
+        }
+        if (!cbor_lazy_bytes(s, &c)) {
+            return CF_FALSE;
+        }
+    }
+}
+
+/* Past a member's name, which is read as any text string is. */
+static cf_bool cbor_lazy_name(cbor_scan* s) {
+    cbor_head   h;
+    const char* p = NULL;
+    size_t      n = 0;
+
+    memset(&h, 0, sizeof h);
+    if (!cbor_key_head(s, &h)) {
+        return CF_FALSE;
+    }
+    return h.indef ? cbor_chunks(s, &n, NULL) : cbor_definite(s, &h, &p, &n);
+}
+
+/* The entry the open container has next, or *done past its last. */
+static cf_bool cbor_lazy_next(cbor_scan* s, cfi_lazy_level* l, cf_bool* done) {
+    *done = CF_FALSE;
+    if (!l->indef) {
+        if (l->left == 0u) {
+            *done = CF_TRUE;
+        } else {
+            --l->left;
+        }
+        return CF_TRUE;
+    }
+    if (cbor_left(s) == 0u) {
+        return cbor_short(s, cbor_at(s));
+    }
+    if (*s->v.p == 0xFFu) {
+        ++s->v.p;
+        *done = CF_TRUE;
+    }
+    return CF_TRUE;
+}
+
+/* A map or an array whose head is read, open. */
+static cf_bool cbor_lazy_enter(cbor_scan* s, cfi_lazy_index* ix, const cbor_head* h,
+                               size_t start) {
+    cfi_lazy_level* l;
+
+    if (!cbor_counted(s, h) || !cbor_enter(s, start) ||
+        !cfi_lazy_add(ix, (unsigned)((h->major == 5) ? CFI_LAZY_TABLE : CFI_LAZY_ARRAY),
+                      start)) {
+        return CF_FALSE;
+    }
+    l        = &ix->level[ix->depth];
+    l->left  = h->arg;
+    l->indef = h->indef;
+    l->table = (h->major == 5) ? CF_TRUE : CF_FALSE;
+    return CF_TRUE;
+}
+
+/* One item: a container is left open, anything else is stepped over. */
+static cf_bool cbor_lazy_item(cbor_scan* s, cfi_lazy_index* ix) {
+    const size_t start = cbor_at(s);
+    cbor_head    h;
+
+    memset(&h, 0, sizeof h);
+    do {
+        if (!cbor_head_read(s, &h)) {
+            return CF_FALSE;
+        }
+    } while (h.major == 6);
+    if (h.brk) {
+        return cbor_stray(s, &h);
+    }
+    if (h.major == 4 || h.major == 5) {
+        /* No one asks for a container's value, so what a tag says of it is
+           looked at here. */
+        s->v.p = s->v.base + start;
+        return (cf_bool)(cbor_tagged(s, &h) && cbor_lazy_enter(s, ix, &h, start));
+    }
+    if (!cfi_lazy_add(ix, (unsigned)CFI_LAZY_SCALAR, start)) {
+        return CF_FALSE;
+    }
+    return (h.major == 2 || h.major == 3) ? cbor_lazy_string(s, &h) : CF_TRUE;
+}
+
+cf_bool cfi_cbor_lazy_index(const cf_blob* in, cfi_lazy_index* ix, cf_error* err) {
+    cbor_scan s;
+    cbor_head h;
+
+    memset(&h, 0, sizeof h);
+    cbor_lazy_scan(&s, in, 0, err);
+    if (!cbor_top(&s, &h) || !cbor_lazy_enter(&s, ix, &h, 0)) {
+        return CF_FALSE;
+    }
+    while (ix->depth != 0) {
+        cfi_lazy_level* l    = &ix->level[ix->depth];
+        cf_bool         done = CF_FALSE;
+
+        if (!cbor_lazy_next(&s, l, &done)) {
+            return CF_FALSE;
+        }
+        if (done) {
+            cfi_lazy_close(ix);
+            --s.depth;
+            continue;
+        }
+        if (l->table) {
+            if (!cfi_lazy_add(ix, (unsigned)CFI_LAZY_NAME, cbor_at(&s)) ||
+                !cbor_lazy_name(&s)) {
+                return CF_FALSE;
+            }
+            if (l->indef && cbor_left(&s) != 0u && *s.v.p == 0xFFu) {
+                return cbor_key_alone(&s);
+            }
+        }
+        if (!cbor_lazy_item(&s, ix)) {
+            return CF_FALSE;
+        }
+    }
+    return (cbor_left(&s) == 0u) ? CF_TRUE
+                                 : cbor_fail(&s, cbor_at(&s), CF_REASON_TRAILING,
+                                             "bytes after the document");
+}
+
+cf_bool cfi_cbor_lazy_named(const cf_blob* in, size_t at, const char* name, size_t n) {
+    cbor_scan   s;
+    cbor_head   h;
+    const char* p    = NULL;
+    size_t      k    = 0;
+    size_t      done = 0;
+
+    memset(&h, 0, sizeof h);
+    cbor_lazy_scan(&s, in, at, NULL);
+    /* The name was read when the document was opened: nothing is refused. */
+    if (!cbor_head_read(&s, &h)) {
+        return CF_FALSE;
+    }
+    if (!h.indef) {
+        return (cf_bool)(h.arg == (cf_u64)n && memcmp(s.v.p, name, n) == 0);
+    }
+    for (;;) {
+        if (!cbor_head_read(&s, &h)) {
+            return CF_FALSE;
+        }
+        if (h.brk) {
+            break;
+        }
+        if (!cbor_definite(&s, &h, &p, &k) || k > n - done ||
+            memcmp(name + done, p, k) != 0) {
+            return CF_FALSE;
+        }
+        done += k;
+    }
+    return (cf_bool)(done == n);
+}
+
+size_t cfi_cbor_lazy_name(const cf_blob* in, size_t at, char* buf, size_t cap) {
+    cbor_scan   s;
+    cbor_head   h;
+    const char* p = NULL;
+    size_t      n = 0;
+
+    memset(&h, 0, sizeof h);
+    cbor_lazy_scan(&s, in, at, NULL);
+    /* As above, nothing is refused. */
+    if (!cbor_head_read(&s, &h) ||
+        !(h.indef ? cbor_chunks(&s, &n, NULL) : cbor_definite(&s, &h, &p, &n))) {
+        return 0;
+    }
+    if (n < cap) {
+        if (h.indef) {
+            cbor_lazy_scan(&s, in, at + 1u, NULL); /* past the string's head */
+            (void)cbor_chunks(&s, &n, buf);
+        } else {
+            memcpy(buf, p, n);
+        }
+        buf[n] = '\0';
+    }
+    return n;
+}
+
+cf_bool cfi_cbor_lazy_value(const cf_blob* in, size_t at, cf_arena* ar, cf_value* v,
+                            cf_error* err) {
+    cbor_scan    s;
+    cbor_head    h;
+    cfi_lazy_got got;
+    cf_doc_sink  sink;
+
+    memset(&h, 0, sizeof h);
+    cfi_lazy_sink(&got, ar, &sink);
+    cbor_lazy_scan(&s, in, at, NULL);
+    do {
+        if (!cbor_head_read(&s, &h)) {
+            break;
+        }
+    } while (h.major == 6);
+    got.slice = (h.major == 3 && !h.indef) ? CF_TRUE : CF_FALSE;
+    s.v.p     = s.v.base + at;
+    s.err     = err;
+    s.out     = &sink;
+    if (!cbor_item(&s, NULL, 0)) {
+        return got.full ? cf_error_set(err, CF_E_MEMORY, NULL, s.name,
+                                       "no room to decode a CBOR text string")
+                        : CF_FALSE;
+    }
+    *v = got.v;
+    return CF_TRUE;
+}
+#endif /* CF_WITH_LAZY */
 
 #if CF_WITH_EMIT
 

@@ -1120,6 +1120,13 @@ static size_t tlv_ran_before(tlv_scan* s, size_t from, size_t upto, cf_u32 tag) 
     return ended;
 }
 
+/* The gathered bytes as what they are: a place a slot. */
+static size_t* tlv_ran_at(const tlv_scan* s) {
+    void* at = s->ran.p;
+
+    return (size_t*)at;
+}
+
 /* The element of a list tag `e`, at `start`: the array opens at its first
    element, and a second run of it is refused, as INI's name[] lines are
    (D-60) - it would restart the count. `*open` is the list open here; `slot`
@@ -1131,7 +1138,7 @@ static cf_bool tlv_list(tlv_scan* s, const cf_tlv_tag* e, const cf_tlv_tag** ope
     if (*open == e) {
         return CF_TRUE;
     }
-    ended = (cfi_streamed(s->w)) ? ((const size_t*)(const void*)s->ran.p)[slot]
+    ended = (cfi_streamed(s->w)) ? tlv_ran_at(s)[slot]
                                  : tlv_ran_before(s, level, start, e->tag);
     if (ended != 0) {
         char hex[9];
@@ -1302,7 +1309,7 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
         }
         at += (size_t)len;
         if (cfi_streamed(s->w) && tlv_is_list(e)) {
-            ((size_t*)(void*)s->ran.p)[slot] = at;
+            tlv_ran_at(s)[slot] = at;
         }
     }
     s->nran = slots;

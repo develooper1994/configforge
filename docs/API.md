@@ -107,6 +107,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`cf_image_share.h`](#cf_image_shareh) - 4
 - [`cf_iterate.h`](#cf_iterateh) - 5
 - [`cf_keyspace.h`](#cf_keyspaceh) - 43
+- [`cf_lazy.h`](#cf_lazyh) - 10
 - [`cf_live.h`](#cf_liveh) - 23
 - [`cf_lock.h`](#cf_lockh) - 2
 - [`cf_log.h`](#cf_logh) - 1
@@ -4890,6 +4891,140 @@ cf_ks_digest_text(cf_ks_value_digest(v)) when `key` is NULL, else
 "sip24:&lt;id>:&lt;16 hex digits>" (D-85). Into `buf` as far as `cap`
 allows; the length it needs, at most 31.
 
+## cf_lazy.h
+
+cf_lazy.h - a few values of a large document, without reading the others
+(M-15, D-180).
+
+cf_lazy_open finds where every table, array, name and value of a JSON,
+JSON5 or CBOR document begins and ends, and reads no value; cf_lazy_value
+reads the one it is asked for. For a program that wants three keys of a
+five-megabyte document: cf_dom reads all of it, and the configuration
+loader is for documents that are wanted whole.
+
+What the index needs is checked when the document is opened, and refused
+in the reader's own words and place: brackets, commas and colons, names,
+where a string ends, nesting, the bytes being UTF-8. A value is checked
+when it is asked for. So a lazy read accepts a document that the reader
+refuses, as long as the malformed value is not asked for: cf_codec_decode
+is the validator, not this.
+
+The document is borrowed: its bytes must stay as they are until
+cf_lazy_free. A text without escapes is a slice of them, with no NUL after
+it; one with escapes, or in CBOR's chunks, is decoded into memory that
+cf_lazy_free gives back, each time it is asked for. For that a cf_lazy is
+one thread's at a time.
+
+The other formats refuse with CF_E_CAPABILITY: where their structure is,
+is only found by reading them. Compiled out by CF_WITH_LAZY (off in the
+minimal profile): cf_lazy_open then refuses and names the option.
+
+```c
+CF_NODISCARD CF_API cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* alloc, cf_error* err);
+```
+
+Implementation: [`cf_lazy_open` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L177).
+
+The structure of the document `in`, which is borrowed. `c` is the built-in
+codec of JSON, JSON5 or CBOR. The index takes 8 bytes for each table, array,
+name and value, from `alloc` (NULL: cf_default_allocator()), and as much
+again while it grows. NULL with `err` set when the structure is refused,
+for another codec (CF_E_CAPABILITY), for a document of 4 GiB or more and for
+no room (CF_E_MEMORY).
+Guarantee: strong. NULL and nothing allocated on failure.
+
+```c
+CF_API void cf_lazy_free(cf_lazy* z);
+```
+
+Implementation: [`cf_lazy_free` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L233).
+
+The index and the decoded texts given back, the texts zeroed. NULL does
+nothing.
+Guarantee: nothrow.
+
+```c
+CF_API cf_lazy_ref cf_lazy_root(const cf_lazy* z);
+```
+
+Implementation: [`cf_lazy_root` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L259).
+
+The document's table; no place for NULL.
+Guarantee: nothrow.
+
+```c
+CF_API cf_dom_node_kind cf_lazy_kind(cf_lazy_ref r);
+```
+
+Implementation: [`cf_lazy_kind` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L268).
+
+What is at `r`: CF_DOM_SCALAR for no place, as cf_dom_kind.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_lazy_member(cf_lazy_ref table, const char* name, size_t n, cf_lazy_ref* out);
+```
+
+Implementation: [`cf_lazy_member` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L306).
+
+The first member of `table` called `name` (n bytes), as cf_dom_find: *out,
+or CF_FALSE with *out untouched when there is none and when `table` is not
+a table. Linear in the table's members; what is in them is stepped over.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_lazy_element(cf_lazy_ref r, size_t i, cf_lazy_ref* out);
+```
+
+Implementation: [`cf_lazy_element` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L323).
+
+Element `i`, from 0, of an array, or member `i` of a table; CF_FALSE with
+out untouched past the last. Linear in `i`: cf_lazy_next walks.
+   Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_lazy_next(cf_lazy_ref r, cf_lazy_ref* out);
+```
+
+Implementation: [`cf_lazy_next` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L342).
+
+The element or member after `r` in its array or table; `out` may be `r`'s.
+CF_FALSE with *out untouched after the last.
+Guarantee: nothrow.
+
+```c
+CF_API size_t cf_lazy_name(cf_lazy_ref r, char* buf, size_t cap);
+```
+
+Implementation: [`cf_lazy_name` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L347).
+
+The name of the member `r`, decoded into `buf` with a NUL when its length,
+which is what is returned, is below `cap`; else `buf` is untouched. 0 for
+what has no name: the root, an element, no place.
+Guarantee: nothrow.
+
+```c
+CF_API size_t cf_lazy_count(cf_lazy_ref r);
+```
+
+Implementation: [`cf_lazy_count` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L373).
+
+How many members or elements `r` has; 0 for a value. Linear in them.
+Guarantee: nothrow.
+
+```c
+CF_NODISCARD CF_API cf_bool cf_lazy_value(cf_lazy_ref r, cf_value* v, cf_error* err);
+```
+
+Implementation: [`cf_lazy_value` (lib/serialize/src/lazy.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/lazy.c#L389).
+
+The value at `r` read into *v, as the reader reads it: a malformed one is
+refused here, in the reader's words and with its line and column (which are
+counted from the document's start, on a refusal alone). A text is `n` bytes
+that may have no NUL after them; see above for whose they are. CF_FALSE
+with `err` set for a table, an array and no place (CF_E_CONVERT).
+Guarantee: strong. *v is written only on success.
+
 ## cf_live.h
 
 cf_live.h - a configuration that reloads, under a mode the program
@@ -7073,7 +7208,7 @@ is wave 6's.
 CF_NODISCARD CF_API cf_bool cf_tlv_codec_sized(cf_codec* out, size_t out_size, const cf_tlv_layout* layout, cf_error*            err);
 ```
 
-Implementation: [`cf_tlv_codec_sized` (lib/serialize/src/tlv.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/tlv.c#L1404).
+Implementation: [`cf_tlv_codec_sized` (lib/serialize/src/tlv.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/tlv.c#L1411).
 
 A codec that reads `layout`, made in `out`: the program owns `out`,
 the layout, and every table and key it points to, and each must
@@ -8324,7 +8459,7 @@ CF_API const char* cf_feature_at(size_t i);
 CF_API cf_bool cf_has_feature(const char* name);
 ```
 
-Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L167), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L171), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L198).
+Implementation: [`cf_feature_count` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L170), [`cf_feature_at` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L174), [`cf_has_feature` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L201).
 
 What this build can do, as a NUL-terminated list: "ini", "json",
 "real", and so on. Recorded in the provenance report as well, so a
@@ -8339,7 +8474,7 @@ end and cf_has_feature false for a NULL name.
 CF_API size_t cf_build_limit(const char* name);
 ```
 
-Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L179).
+Implementation: [`cf_build_limit` (lib/config/src/core/version.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/version.c#L182).
 
 A build limit, by name: "key" (CF_KEY_MAX), "source" (CF_SOURCE_MAX),
 "message" (CF_MESSAGE_MAX), "path" (CF_PATH_MAX) and "depth"

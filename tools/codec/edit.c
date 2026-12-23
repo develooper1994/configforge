@@ -33,8 +33,8 @@ typedef struct ed_args {
 
 static const char* const ed_usage[] = {
     "codec: get <file> <key> [--as <format>]\n",
-    "codec: set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] "
-    "[--out <file>]\n",
+    ("codec: set <file> <key> <value> [--type text|int|real|bool|null] [--as <format>] "
+     "[--out <file>]\n"),
     "codec: unset <file> <key> [--as <format>] [--out <file>]\n",
     "codec: uncomment <file> [--as <format>] [--out <file>]\n"};
 
@@ -239,7 +239,7 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
     const cf_doc_editor*     ed     = cfi_doc_editor_for(c);
     const char*              to     = (a->out != NULL) ? a->out : a->at[0];
     const char*              bytes;
-    cf_error                 err = CF_ERROR_INIT;
+    static cf_error          err = CF_ERROR_INIT; /* the frames stay under 2 KB */
     cf_doc_change            ch;
     char*                    out;
     size_t                   n;
@@ -284,7 +284,7 @@ static int ed_change(const ed_args* a, ed_op op, const cf_codec* c, const cf_blo
 
 static int ed_run(int argc, char** argv, ed_op op) {
     ed_args         a;
-    cf_error        err    = CF_ERROR_INIT;
+    static cf_error err    = CF_ERROR_INIT;
     const cf_codec* c      = NULL;
     const char*     method = NULL;
     cf_dom*         dom    = NULL;

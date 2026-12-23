@@ -38,6 +38,7 @@ HEADERS = [
     "cf_serialize_version.h",
     "cf_serialize.h",
     "cf_dom.h",
+    "cf_lazy.h",
     "cf_docedit.h",
     "cf_docedit_engine.h",
     "cf_compress.h",
@@ -92,7 +93,7 @@ SOURCES = [
     "config/src/core/relation.c",
     "serialize/src/blob.c", "serialize/src/codec.c", "serialize/src/window.c", "serialize/src/detect.c", "serialize/src/ini.c",
     "serialize/src/ini_emit.c",
-    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/doc_comments.c", "serialize/src/docedit.c", "serialize/src/docedit_api.c", "serialize/src/json_edit.c", "serialize/src/ini_edit.c", "serialize/src/toml_edit.c", "serialize/src/yaml_edit.c", "serialize/src/tlv_edit.c", "serialize/src/properties_edit.c", "serialize/src/version.c",
+    "serialize/src/json.c", "serialize/src/json_emit.c", "serialize/src/toml.c", "serialize/src/toml_emit.c", "serialize/src/yamlparse.c", "serialize/src/yaml.c", "serialize/src/yaml_emit.c", "serialize/src/xml.c", "serialize/src/properties.c", "serialize/src/cbor.c", "serialize/src/cbor_emit.c", "serialize/src/msgpack.c", "serialize/src/msgpack_emit.c", "serialize/src/tlv.c", "serialize/src/compose.c", "serialize/src/dom.c", "serialize/src/lazy.c", "serialize/src/doc_comments.c", "serialize/src/docedit.c", "serialize/src/docedit_api.c", "serialize/src/json_edit.c", "serialize/src/ini_edit.c", "serialize/src/toml_edit.c", "serialize/src/yaml_edit.c", "serialize/src/tlv_edit.c", "serialize/src/properties_edit.c", "serialize/src/version.c",
     "compress/src/compress.c",
     "compress/src/stream.c",
     "compress/src/inflate.c",
@@ -117,7 +118,7 @@ COMPONENTS = ["port", "numeric", "base", "text", "platform", "serialize", "compr
 # its sources are among SOURCES.
 LOCAL_INCLUDE = re.compile(
     r'^\s*#\s*include\s*(?:"configforge/([^"]+)"|["<]lanes/([^">]+)[">]'
-    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|window_internal|docedit_internal|json_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
+    r'|"(?:\.\./)?((?:file_prim|detect_orders|number_internal|ini_internal|window_internal|docedit_internal|json_internal|lazy_internal|toml_internal|yaml_internal|tlv_internal|cbor_internal|msgpack_internal|doc_sink_internal|encoding_mark|format_choice|unpack|compress_internal|inflate)\.h)")\s*$')
 GUARD_OPEN = re.compile(r'^\s*#\s*ifndef\s+CONFIGFORGE\w*\s*$')
 GUARD_DEF = re.compile(r'^\s*#\s*define\s+CONFIGFORGE\w*\s*$')
 

@@ -329,7 +329,8 @@ static cf_bool ini_names_seen(const char* after, const char* eq) {
     return CF_TRUE;
 }
 
-/* A line ends before its LF. */
+/* A line ends before its LF. The parameters are cfi_text_ends'.
+   NOLINTNEXTLINE(readability-non-const-parameter) */
 static cf_bool ini_line_ends(const char* p, size_t n, size_t* i, unsigned* state) {
     (void)state;
     *i = (size_t)(ini_lf_end(p + *i, p + n) - p);

@@ -24,6 +24,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `CF_WITH_STREAM` (on; off in `minimal`, `embedded-json` and `embedded-cbor`, whose program is 7 KB smaller for it): the window readers left out of the build, and a stream read whole (L-34)
 - `configforge codec train`: a zstd dictionary from files of one kind, and what it is worth on them (Y-49)
 - `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
+- `cf_lazy.h`: a few values of a large JSON, JSON5 or CBOR document, read when they are asked for and the rest stepped over (`CF_WITH_LAZY`, off in `minimal`; M-15, D-180)
 
 ### Changed
 

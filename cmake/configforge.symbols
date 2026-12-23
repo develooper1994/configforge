@@ -237,6 +237,16 @@ cf_ks_add_default
 cf_ks_add_resolved
 cf_ks_add_text
 cf_ks_arena
+cf_lazy_count
+cf_lazy_element
+cf_lazy_free
+cf_lazy_kind
+cf_lazy_member
+cf_lazy_name
+cf_lazy_next
+cf_lazy_open
+cf_lazy_root
+cf_lazy_value
 cf_lex_cli
 cf_lex_dotenv
 cf_lex_env

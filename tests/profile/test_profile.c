@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
                     {"image", CF_WITH_IMAGE},
                     {"image-share", CF_WITH_IMAGE_SHARE},
                     {"insitu", CF_WITH_INSITU},
+                    {"lazy", CF_WITH_LAZY},
                     {"report", CF_WITH_REPORT},
                     {"compress", CF_WITH_COMPRESS},
                     {"zlib", CF_WITH_ZLIB},

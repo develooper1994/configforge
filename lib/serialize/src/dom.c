@@ -713,4 +713,9 @@ cf_bool cf_dom_write(const cf_dom* dom, const cf_codec* c, cf_sink* out,
                         "CF_WITH_DOM");
 }
 
+cf_bool cfi_dom_textual(const cf_dom_node* n) {
+    (void)n;
+    return CF_FALSE;
+}
+
 #endif /* CF_WITH_DOM */

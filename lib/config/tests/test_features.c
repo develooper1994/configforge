@@ -91,6 +91,8 @@ static void test_listed(void) {
     check(cf_has_feature("image") == (CF_WITH_IMAGE ? CF_TRUE : CF_FALSE), "an image");
     check(cf_has_feature("insitu") == (CF_WITH_INSITU ? CF_TRUE : CF_FALSE),
           "in-situ reading");
+    check(cf_has_feature("lazy") == (CF_WITH_LAZY ? CF_TRUE : CF_FALSE),
+          "lazy reading");
     check(cf_has_feature("image-share") == (CF_WITH_IMAGE_SHARE ? CF_TRUE : CF_FALSE),
           "an image shared with a child");
     check(cf_has_feature("report") == (CF_WITH_REPORT ? CF_TRUE : CF_FALSE),
