@@ -34,6 +34,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)
+- Keys are compared many bytes at a time: a program of 100 to 1,000 keys is defined in about a quarter less time
 - The TOML reader takes up to a third fewer instructions on a document of many keys: the names it has seen are hashed a word at a time
 - The readers are faster: JSON of tables and short values at 295 MiB/s where it was 197, CBOR at 318 where it was 162, a document of long strings in a fifth of the instructions in JSON, YAML and TOML and a tenth in INI. Strings are taken eight bytes at a time, and integers are written two digits a division. A YAML document of aliases inside anchors takes 44% fewer instructions and does not copy a repeated text again. Loading a file into a configuration takes a tenth to a sixth fewer instructions for the places and the order of its keys. A document of nothing but escapes takes 1 to 3% more
 - Reals are read and written with a fraction of the work, to the same digits: `3.25` in 8 ns where it took 28, a 17-digit real in 82 ns where it took 470, and the smallest and largest written in under 1 us where they took over 20

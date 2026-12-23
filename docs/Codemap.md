@@ -2018,19 +2018,19 @@
 - cf_ref_inc 28-42
 - cf_ref_dec 44-58
 - cf_ref_get 62-80
-- cf_cmp_bytes 86-101
-- cf_cmp_ascii_ci 103-118
-- cf_u64_to_text 124-162
-- cf_i64_to_text 164-187
-- struct cf_fmt_out 196-200
-- cf_put 202-207
-- cf_puts_n 209-214
-- cf_put_hex 216-230
-- cf_vformat 232-319
-- cf_vfmt 321-328
-- cf_fmt 330-343
-- cf_fmt_append 345-367
-- cf_port_description 373-383
+- cf_cmp_bytes 86-97
+- cf_cmp_ascii_ci 99-114
+- cf_u64_to_text 120-158
+- cf_i64_to_text 160-183
+- struct cf_fmt_out 192-196
+- cf_put 198-203
+- cf_puts_n 205-210
+- cf_put_hex 212-226
+- cf_vformat 228-315
+- cf_vfmt 317-324
+- cf_fmt 326-339
+- cf_fmt_append 341-363
+- cf_port_description 369-379
 `lib/serialize/include/configforge/cf_dom.h`
 - #define CONFIGFORGE_CF_DOM_H 25
 - typedef cf_dom 33

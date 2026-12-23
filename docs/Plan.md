@@ -522,10 +522,10 @@ of a card's CI.
 | 227 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
 | 228 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | done (603eda5a) |
 | 229 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
-| 230 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.2.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
-| 231 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.2.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
-| 232 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.2.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
-| 233 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.2.0 | small | M-18 | parked: not now |
+| 230 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.3.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
+| 231 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.3.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
+| 232 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.3.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
+| 233 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.3.0 | small | M-18 | parked: not now |
 | 234 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
 | 235 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
 | 236 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
@@ -553,11 +553,11 @@ release gate.
 
 | Card | Version | Waits on | Status |
 | ---- | ------- | -------- | ------ |
-| [L-17-m](plan/L-tools-2.md#l-17-m) | 2.2.0 | maintainer ruleset decision and evidence from active target checks | parked |
-| [L-19-m](plan/L-tools-2.md#l-19-m) | 2.2.0 | approved pilot hardware, toolchain and a test window | parked |
+| [L-17-m](plan/L-tools-2.md#l-17-m) | 2.3.0 | maintainer ruleset decision and evidence from active target checks | parked |
+| [L-19-m](plan/L-tools-2.md#l-19-m) | 2.3.0 | approved pilot hardware, toolchain and a test window | parked |
 | [G-9-m](plan/G-guides.md#g-9-m) | 2.3.0 | completed port, licence clearance and an approved public location | parked |
-| [P-15-m](plan/P-measured.md#p-15-m) | 2.2.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
-| [M-19-m](plan/M-maintainer.md#m-19-m) | 2.2.0 | M-18, approved contact and authorization to submit | parked |
+| [P-15-m](plan/P-measured.md#p-15-m) | 2.3.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
+| [M-19-m](plan/M-maintainer.md#m-19-m) | 2.3.0 | M-18, approved contact and authorization to submit | parked |
 | [M-38-m](plan/M-maintainer.md#m-38-m) | 2.2.0 | v2.2.0 published | parked |
 | [M-23-m](plan/M-maintainer.md#m-23-m) | 2.6.0 | M-22 and an explicit end to the registry publishing deferral | parked |
 | [M-25-m](plan/M-maintainer.md#m-25-m) | 2.6.0 | tested recipes, a tagged artifact and upstream submission authorization | parked |
