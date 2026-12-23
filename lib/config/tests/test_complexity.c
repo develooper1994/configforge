@@ -354,57 +354,78 @@ static void test_read_cost(void) {
     cf_config_free(c);
 }
 
-/* Apply a contract of `n` keys, one of them a secret, to `n` keys it does
-   not have, WORK / n times. An unknown name is compared with the secrets,
-   to keep a mistyped one hidden, and not with every definition. */
+/* A contract of `n` keys, one of them a secret, and `n` keys it does not have. */
+typedef struct unknown_case {
+    cf_arena*   ar;
+    cf_defset   ds;
+    cf_keyspace ks;
+} unknown_case;
+
+static unknown_case g_unknown[WORK / SMALL];
+
+static cf_bool make_unknown(unknown_case* u, size_t n) {
+    cf_error err = CF_ERROR_INIT;
+    cf_value v;
+    size_t   i;
+
+    cf_value_int(&v, 1);
+    u->ar = cf_arena_new(NULL, 0);
+    if (u->ar == NULL || !cf_defset_init(&u->ds, u->ar, 8) ||
+        !cf_ks_init(&u->ks, u->ar, n) ||
+        !cf_def_int(&u->ds, "password", 0, 0, 0, CF_SENSITIVE, &err)) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        const char* name = key_of(i);
+        if (!cf_def_int(&u->ds, name, 0, 0, 0, 0, &err)) {
+            return CF_FALSE;
+        }
+        g_key[0] = 'u';
+        if (!cf_ks_add(&u->ks, g_key, strlen(g_key), 0, &v, NULL)) {
+            return CF_FALSE;
+        }
+    }
+    cf_defset_seal(&u->ds);
+    return cf_ks_resolve(&u->ks);
+}
+
+/* Apply WORK / n such contracts. An unknown name is compared with the secrets,
+   to keep a mistyped one hidden, and not with every definition. All are made
+   first and applied in one interval: each apply takes less than a step of
+   Windows' clock(), and a sum of such readings is where the steps fell. */
 static double time_unknown(size_t n) {
-    double best = 0.0;
-    int    r;
+    const size_t cases = WORK / n;
+    double       best  = 0.0;
+    int          r;
 
     for (r = 0; r < REPEATS; ++r) {
-        double spent = 0.0;
-        size_t k, i;
+        cf_bool ok    = CF_TRUE;
+        double  spent = -1.0;
+        size_t  k;
 
-        for (k = 0; k < WORK / n; ++k) {
-            cf_arena*       ar = cf_arena_new(NULL, 0);
-            cf_defset       ds;
-            cf_keyspace     ks;
-            cf_apply_report rep;
-            cf_error        err = CF_ERROR_INIT;
-            cf_value        v;
-            double          t0;
+        for (k = 0; k < cases; ++k) {
+            ok = (make_unknown(&g_unknown[k], n) && ok) ? CF_TRUE : CF_FALSE;
+        }
+        if (ok) {
+            double t0 = now_ms();
 
-            cf_value_int(&v, 1);
-            if (ar == NULL || !cf_defset_init(&ds, ar, 8) || !cf_ks_init(&ks, ar, n) ||
-                !cf_def_int(&ds, "password", 0, 0, 0, CF_SENSITIVE, &err)) {
-                cf_arena_free(ar);
-                return -1.0;
+            for (k = 0; k < cases && ok; ++k) {
+                cf_apply_report rep;
+                cf_error        err = CF_ERROR_INIT;
+
+                ok = (cf_defs_apply(&g_unknown[k].ks, &g_unknown[k].ds, NULL,
+                                    CF_UNKNOWN_IGNORE, &rep, &err) &&
+                      rep.unknown == n)
+                         ? CF_TRUE
+                         : CF_FALSE;
             }
-            for (i = 0; i < n; ++i) {
-                const char* name = key_of(i);
-                if (!cf_def_int(&ds, name, 0, 0, 0, 0, &err)) {
-                    cf_arena_free(ar);
-                    return -1.0;
-                }
-                g_key[0] = 'u';
-                if (!cf_ks_add(&ks, g_key, strlen(g_key), 0, &v, NULL)) {
-                    cf_arena_free(ar);
-                    return -1.0;
-                }
-            }
-            cf_defset_seal(&ds);
-            if (!cf_ks_resolve(&ks)) {
-                cf_arena_free(ar);
-                return -1.0;
-            }
-            t0 = now_ms();
-            if (!cf_defs_apply(&ks, &ds, NULL, CF_UNKNOWN_IGNORE, &rep, &err) ||
-                rep.unknown != n) {
-                cf_arena_free(ar);
-                return -1.0;
-            }
-            spent += now_ms() - t0;
-            cf_arena_free(ar);
+            spent = now_ms() - t0;
+        }
+        for (k = 0; k < cases; ++k) {
+            cf_arena_free(g_unknown[k].ar);
+        }
+        if (!ok) {
+            return -1.0;
         }
         if (r == 0 || spent < best) {
             best = spent;
