@@ -294,12 +294,14 @@ static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
 /* Whether the owner may read and write the file, made so where it is not: a file
    system that has no modes says it is, and is not asked to change one. */
 static int file_owner_rw(int fd) {
-    struct stat st;
+    const mode_t own = S_IRUSR | S_IWUSR;
+    struct stat  st;
+    int          ok = (fstat(fd, &st) == 0) ? 1 : 0;
 
-    if (fstat(fd, &st) != 0) {
-        return 0;
+    if (ok != 0 && (st.st_mode & own) != own) {
+        ok = (fchmod(fd, own) == 0) ? 1 : 0;
     }
-    return ((st.st_mode & 0600) == 0600 || fchmod(fd, 0600) == 0) ? 1 : 0;
+    return ok;
 }
 
 /* The temporary made, written, synced, given the original's mode and put in
