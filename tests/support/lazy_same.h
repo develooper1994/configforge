@@ -36,8 +36,8 @@ static int lazy_same_value(const cf_value* a, const cf_value* b) {
         return a->u.b == b->u.b;
     case CF_TYPE_INT:
         return a->u.i == b->u.i;
-#if CF_WITH_REAL
     case CF_TYPE_REAL:
+#if CF_WITH_REAL
         return memcmp(&a->u.r, &b->u.r, sizeof a->u.r) == 0;
 #endif
     case CF_TYPE_TEXT:

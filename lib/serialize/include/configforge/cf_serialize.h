@@ -326,6 +326,19 @@ enum {
     CF_CODEC_COMPACT = 0x0200u
 };
 
+/* The ways a format's reader is used, the words `reads` of cf_format_reads
+   is made of. A build may leave a way out by its option (CF_WITH_DOM,
+   CF_WITH_STREAM, CF_WITH_LAZY, CF_WITH_INSITU): its call then says so. */
+enum {
+    CF_READS_EVENTS = 1u << 0, /* cf_codec_decode into a cf_doc_sink */
+    /* cf_codec_decode_stream holds a window of the document and not all of
+       it: a format without this bit is read whole by that call */
+    CF_READS_STREAM  = 1u << 1,
+    CF_READS_DOM     = 1u << 2, /* cf_dom_read */
+    CF_READS_LAZY    = 1u << 3, /* cf_lazy_open */
+    CF_READS_IN_SITU = 1u << 4  /* cf_codec_decode_insitu */
+};
+
 /* What a format's syntax can carry, the words `holds` of
    cf_format_holds is made of. A format that lacks a bit does not
    fail to write: a type it lacks is written as the value's text
@@ -598,6 +611,13 @@ CF_API const char* cf_format_at(size_t i);
    name it does not know. (1.8)
    Guarantee: strong. `holds` is written only on success. */
 CF_NODISCARD CF_API cf_bool cf_format_holds(const char* format, unsigned* holds);
+
+/* CF_TRUE and *reads the CF_READS_* bits of the format called `format`,
+   whether or not this build has its codec; CF_FALSE, *reads untouched, for
+   a name this library does not know. (2.4)
+   Guarantee: strong. `reads` is written only on success. */
+CF_NODISCARD CF_EXPERIMENTAL(2, 4) cf_bool cf_format_reads(const char* format,
+                                                           unsigned*   reads);
 
 /* CF_TRUE and the limits of the reader of the format called `format`:
    *max_path the longest joined path of names (dots counted) to a table,

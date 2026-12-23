@@ -137,10 +137,10 @@ static void ye_value(ye_walk* w) {
     ye_frame* f = &w->in[w->depth];
 
     if (f->seq) {
-        char digits[CF_VALUE_TEXT_MAX];
+        char         digits[CF_VALUE_TEXT_MAX];
+        const size_t n = cf_fmt(digits, sizeof digits, "%zu", f->index);
 
-        ye_begin(w, digits, cf_fmt(digits, sizeof digits, "%zu", f->index), YE_NONE,
-                 YE_NONE);
+        ye_begin(w, digits, n, YE_NONE, YE_NONE);
         ++f->index;
     }
     f->named = CF_FALSE;

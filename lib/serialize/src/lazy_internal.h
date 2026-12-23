@@ -33,6 +33,7 @@ typedef struct cfi_lazy_level {
 typedef struct cfi_lazy_index {
     cfi_lazy_entry*     e;
     size_t              n;
+    size_t              len; /* the document's bytes */
     size_t              cap;
     const cf_allocator* alloc;
     const char*         name;

@@ -1059,7 +1059,7 @@ first user meets. In the order proposed:
   state, and `gate.cwe` ([L-29](plan/L-tools-2.md#l-29)) checks that each named test exists. First
   step: the NVD and each project's tracker searched, and the list
   counted.
-* ⬜ **Ways to read: DOM, SAX, lazy, in-situ.** Corrected on
+* 🟩 **Ways to read: DOM, SAX, lazy, in-situ.** Done in 2.4.0 ([M-14](plan/M-maintainer.md#m-14) to [M-17](plan/M-maintainer.md#m-17), and [M-6](plan/M-maintainer.md#m-6) to [M-9](plan/M-maintainer.md#m-9) for streams): `docs/Formats.md` has which format is read in which way, `docs/Performance.md` what each costs. Corrected on
   2026-11-19 against the code: the readers today give **events**, and
   that interface is already public (`cf_doc_sink` in `cf_serialize.h`,
   a callback per table, array and value); the configuration library
@@ -1097,7 +1097,7 @@ first user meets. In the order proposed:
   commit it ran ([L-19b](plan/L-tools-2.md#l-19b), D-158). Built-only
   targets are still built in CI so they do not rot. Its per-target list is
   `docs/targets.txt`.
-* 🟨 **Formats registered, with what each can do.** What each writer can hold is done, as one table the converter, the tests and the page read (D-109); the ways to read it are left. `docs/Limits.md` links the pair table and does not copy it (A-13). The codecs already
+* 🟩 **Formats registered, with what each can do.** What each writer can hold is one table the converter, the tests and the page read (D-109), and `cf_format_reads` gives the ways each is read ([K-7b](plan/K-correctness.md#k-7b)). `docs/Limits.md` links the pair table and does not copy it (A-13). The codecs already
   are a table (`cf_codecs[]` and `cf_formats[]` in
   `lib/serialize/src/codec.c`, read through `cf_codec_by_name` and
   `cf_codec_at`). What is left is the capabilities beside each entry:

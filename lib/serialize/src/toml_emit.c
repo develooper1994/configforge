@@ -262,7 +262,6 @@ void cfi_toml_put_value(cf_sink* out, const cf_value* v) {
 static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_value* v,
                                cf_bool textual, const cf_loc* at) {
     toml_enc* e = (toml_enc*)ctx;
-    size_t    k;
 
     (void)at;
     if (v->type == CF_TYPE_NULL) {
@@ -280,6 +279,8 @@ static cf_bool toml_enc_scalar(void* ctx, const char* name, size_t n, const cf_v
                 return CF_FALSE;
             }
         } else if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual) {
+            size_t k;
+
             /* Only raw date/time and non-finite numeric tokens come
                from the TOML reader as textual. Keep their native
                type; reject framing bytes before writing raw text. */

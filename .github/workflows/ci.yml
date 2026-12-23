@@ -1159,6 +1159,7 @@ jobs:
           cmake -S . -B bbench -DCMAKE_BUILD_TYPE=Release -DCF_BUILD_BENCH=ON
           cmake --build bbench --target cf_bench
           bbench/bench/cf_bench docs
+          bbench/bench/cf_bench ways
 
   # The gate on instructions (P-1b, D-111): ConfigForge's own readers on the
   # documents of bench/compare/, 4 MiB each, one parse under callgrind. It

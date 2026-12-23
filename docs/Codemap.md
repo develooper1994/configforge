@@ -1210,10 +1210,10 @@
 - cf_fp_begin 1301-1311
 - cf_fp_entry 1314-1325
 - cf_fp_text 1330-1367
-- fp_walk 1370-1399
-- cf_defset_fingerprint 1401-1406
-- cf_defset_fingerprint_text 1408-1424
-- cfi_defset_fingerprint_store 1426-1441
+- fp_walk 1370-1398
+- cf_defset_fingerprint 1400-1405
+- cf_defset_fingerprint_text 1407-1423
+- cfi_defset_fingerprint_store 1425-1440
 `lib/config/src/core/edit.c`
 - struct cf_edit 21-30
 - cf_edit_begin 32-62
@@ -2346,23 +2346,23 @@
 - struct cf_doc_sink 186-234
 - typedef cfi_toml_observer 241
 - typedef cfi_toml_position_fn 242
-- struct cf_codec 364-399
-- #define CF_ENCODER_STATE_MAX 405
-- struct cf_encoder_head 413-415
-- #define CFI_ENCODE_TEXT_WRITEBACK 418
-- #define CFI_ENCODE_LONG_KEYS 421
-- #define CFI_TEXTUAL_NUMBER 426
-- struct cfi_window 509-525
-- typedef cfi_compose_leaf_fn 572
-- struct cf_tlv_tag 687-704
-- struct cf_tlv_layout 709-723
-- #define CF_TLV_LAYOUT_INIT 725
-- #define cf_tlv_codec 744
-- struct cf_compose 748-757
-- #define CF_COMPOSE_INIT 759
-- #define cf_codec_compose 771
-- enum cf_detect_how 790-796
-- struct cf_detect 801-805
+- struct cf_codec 377-412
+- #define CF_ENCODER_STATE_MAX 418
+- struct cf_encoder_head 426-428
+- #define CFI_ENCODE_TEXT_WRITEBACK 431
+- #define CFI_ENCODE_LONG_KEYS 434
+- #define CFI_TEXTUAL_NUMBER 439
+- struct cfi_window 522-538
+- typedef cfi_compose_leaf_fn 585
+- struct cf_tlv_tag 707-724
+- struct cf_tlv_layout 729-743
+- #define CF_TLV_LAYOUT_INIT 745
+- #define cf_tlv_codec 764
+- struct cf_compose 768-777
+- #define CF_COMPOSE_INIT 779
+- #define cf_codec_compose 791
+- enum cf_detect_how 810-816
+- struct cf_detect 821-825
 `lib/serialize/include/configforge/cf_serialize_version.h`
 - #define CONFIGFORGE_CF_SERIALIZE_VERSION_H 11
 - #define CF_SERIALIZE_VERSION_MAJOR 23
@@ -2432,38 +2432,38 @@
 - cbor_float 467-499
 - cbor_count 507-518
 - cbor_counted 522-537
-- cbor_recount 542-547
-- cbor_enter 551-560
-- cbor_close 562-571
-- cbor_stray 573-577
-- cbor_key_head 580-600
-- cbor_key 603-609
-- cbor_key_alone 612-616
-- cbor_map 618-664
-- cbor_array 666-696
-- cbor_value 699-758
-- cbor_tagged 764-834
-- cbor_item 837-843
-- cbor_top 846-882
-- cbor_document 885-901
-- cbor_decode_with 904-930
-- cbor_decode_in 933-940
-- cbor_decode 942-944
-- cbor_decode_stream 948-966
-- cfi_cbor_projection_pilot 973-977
-- cfi_cbor_decode_insitu 981-987
-- cbor_lazy_scan 996-1004
-- cbor_lazy_bytes 1007-1013
-- cbor_lazy_string 1016-1037
-- cbor_lazy_name 1040-1050
-- cbor_lazy_next 1053-1071
-- cbor_lazy_enter 1074-1088
-- cbor_lazy_item 1091-1114
-- cfi_cbor_lazy_index 1116-1153
-- cfi_cbor_lazy_named 1155-1185
-- cfi_cbor_lazy_name 1187-1210
-- cfi_cbor_lazy_value 1212-1238
-- cfi_cbor_decode_writeback 1243-1246
+- cbor_recount 542-546
+- cbor_enter 550-559
+- cbor_close 561-570
+- cbor_stray 572-576
+- cbor_key_head 579-599
+- cbor_key 602-608
+- cbor_key_alone 611-615
+- cbor_map 617-663
+- cbor_array 665-695
+- cbor_value 698-765
+- cbor_tagged 771-841
+- cbor_item 844-850
+- cbor_top 853-889
+- cbor_document 892-909
+- cbor_decode_with 912-938
+- cbor_decode_in 941-948
+- cbor_decode 950-952
+- cbor_decode_stream 956-974
+- cfi_cbor_projection_pilot 981-985
+- cfi_cbor_decode_insitu 989-995
+- cbor_lazy_scan 1004-1012
+- cbor_lazy_bytes 1015-1021
+- cbor_lazy_string 1024-1045
+- cbor_lazy_name 1048-1058
+- cbor_lazy_next 1061-1079
+- cbor_lazy_enter 1082-1096
+- cbor_lazy_item 1099-1122
+- cfi_cbor_lazy_index 1124-1161
+- cfi_cbor_lazy_named 1163-1193
+- cfi_cbor_lazy_name 1195-1218
+- cfi_cbor_lazy_value 1220-1246
+- cfi_cbor_decode_writeback 1251-1254
 `lib/serialize/src/cbor_emit.c`
 - cbor_put 33-42
 - cbor_put_head 46-60
@@ -2500,16 +2500,17 @@
 - cf_codec_decode_insitu 300-330
 - codec_has_stream 337-342
 - cf_codec_decode_stream 348-407
-- struct cf_format_info 417-424
-- cf_format_of_path 457-470
-- cf_format_at 472-479
-- cf_format_holds 481-497
-- cf_format_limits 499-513
-- cf_format_option 515-527
-- cf_sink_key_limit 533-540
-- cfi_sink_numbers 542-547
-- cf_sink_number 549-557
-- cf_sink_grow 559-584
+- struct cf_format_info 417-425
+- cf_format_of_path 466-479
+- cf_format_at 481-488
+- cf_format_holds 490-506
+- cf_format_reads 508-521
+- cf_format_limits 523-537
+- cf_format_option 539-551
+- cf_sink_key_limit 557-564
+- cfi_sink_numbers 566-571
+- cf_sink_number 573-581
+- cf_sink_grow 583-608
 `lib/serialize/src/compose.c`
 - struct compose_frame 19-22
 - compose_table 26-30
@@ -2638,6 +2639,9 @@
 - cfi_docedit_bare 1173-1178
 - cfi_docedit 1182-1196
 - cfi_docedit_bare 1198-1203
+- cfi_doc_find 1206-1211
+- cfi_doc_home 1213-1219
+- cfi_doc_splice 1221-1229
 `lib/serialize/src/docedit_api.c`
 - cf_docedit_options_init 14-20
 - struct cf_docedit 27-38
@@ -2809,7 +2813,7 @@
 - js_lazy_same 1349-1355
 - cfi_json_lazy_named 1357-1411
 - js_lazy_read 1414-1456
-- cfi_json_lazy_value 1458-1472
+- cfi_json_lazy_value 1458-1473
 `lib/serialize/src/json_edit.c`
 - struct je_member 32-39
 - struct je_walk 41-54
@@ -2842,43 +2846,44 @@
 `lib/serialize/src/lazy.c`
 - struct cf_lazy 31-37
 - lazy_no_room 39-42
-- lazy_grow 45-62
-- cfi_lazy_add 64-85
-- cfi_lazy_close 87-94
-- lazy_got 97-116
-- lazy_text 118-124
-- cfi_lazy_sink 126-134
-- lazy_format 138-153
-- lazy_index 155-175
-- cf_lazy_open 177-231
-- cf_lazy_free 233-238
-- lazy_what 240-242
-- lazy_after 244-246
-- lazy_ref 249-257
-- cf_lazy_root 259-266
-- cf_lazy_kind 268-283
-- lazy_named 285-304
-- cf_lazy_member 306-321
-- cf_lazy_element 323-340
-- cf_lazy_next 342-345
-- cf_lazy_name 347-371
-- cf_lazy_count 373-387
-- cf_lazy_value 389-420
-- cf_lazy_open 424-433
-- cf_lazy_free 435-437
-- cf_lazy_root 439-445
-- cf_lazy_kind 447-450
-- cf_lazy_member 452-459
-- cf_lazy_element 461-466
-- cf_lazy_next 468-472
-- cf_lazy_name 474-479
-- cf_lazy_count 481-484
-- cf_lazy_value 486-490
+- lazy_room 49-62
+- lazy_grow 64-81
+- cfi_lazy_add 83-104
+- cfi_lazy_close 106-113
+- lazy_got 116-135
+- lazy_text 137-143
+- cfi_lazy_sink 145-153
+- lazy_format 157-172
+- lazy_index 174-194
+- cf_lazy_open 196-251
+- cf_lazy_free 253-258
+- lazy_what 260-262
+- lazy_after 264-266
+- lazy_ref 269-277
+- cf_lazy_root 279-286
+- cf_lazy_kind 288-303
+- lazy_named 305-324
+- cf_lazy_member 326-341
+- cf_lazy_element 343-360
+- cf_lazy_next 362-365
+- cf_lazy_name 367-391
+- cf_lazy_count 393-407
+- cf_lazy_value 409-440
+- cf_lazy_open 444-453
+- cf_lazy_free 455-457
+- cf_lazy_root 459-465
+- cf_lazy_kind 467-470
+- cf_lazy_member 472-479
+- cf_lazy_element 481-486
+- cf_lazy_next 488-492
+- cf_lazy_name 494-499
+- cf_lazy_count 501-504
+- cf_lazy_value 506-510
 `lib/serialize/src/lazy_internal.h`
 - struct cfi_lazy_entry 21-24
 - struct cfi_lazy_level 27-31
-- struct cfi_lazy_index 33-43
-- struct cfi_lazy_got 52-58
+- struct cfi_lazy_index 33-44
+- struct cfi_lazy_got 53-59
 `lib/serialize/src/msgpack.c`
 - struct mp_scan 45-56
 - mp_left 58-60
@@ -2951,8 +2956,8 @@
 - pe_find 92-118
 - pe_put_text 122-143
 - struct pe_new 145-152
-- pe_put 154-170
-- cfi_properties_edit 172-227
+- pe_put 154-171
+- cfi_properties_edit 173-228
 `lib/serialize/src/tlv.c`
 - tlv_hex 48-56
 - cfi_tlv_type_word 63-68
@@ -3007,14 +3012,14 @@
 - tlv_lists 1181-1193
 - tlv_over 1196-1206
 - tlv_done 1209-1226
-- tlv_seq 1230-1328
-- tlv_document 1331-1356
-- tlv_decode 1358-1370
-- tlv_decode_stream 1374-1391
-- cfi_tlv_layout_of 1397-1400
-- tlv_sized 1403-1409
-- cf_tlv_codec_sized 1411-1442
-- cf_tlv_codec_sized 1446-1459
+- tlv_seq 1230-1329
+- tlv_document 1332-1357
+- tlv_decode 1359-1371
+- tlv_decode_stream 1375-1392
+- cfi_tlv_layout_of 1398-1401
+- tlv_sized 1404-1410
+- cf_tlv_codec_sized 1412-1443
+- cf_tlv_codec_sized 1447-1460
 `lib/serialize/src/tlv_edit.c`
 - struct tl_entry 30-37
 - struct tl_nest 40-48
@@ -3026,26 +3031,26 @@
 - tl_next 110-145
 - tl_past 148-153
 - tl_find 155-162
-- tl_match 166-195
-- tl_seek 199-251
-- tl_put 258-266
-- tl_length 271-306
-- tl_too_long 308-312
-- tl_lengths 316-338
-- struct tl_value 345-348
-- tl_unfit 350-355
-- tl_int_fits 358-369
-- tl_int 372-392
-- tl_bcd 395-421
-- tl_hex 423-452
-- tl_text 456-484
-- tl_real 487-511
-- tl_encode 516-556
-- tl_set 562-580
-- tl_route 584-636
-- tl_tag_put 639-651
-- tl_add 653-688
-- cfi_tlv_edit 690-721
+- tl_match 166-196
+- tl_seek 200-252
+- tl_put 259-267
+- tl_length 272-307
+- tl_too_long 309-313
+- tl_lengths 317-339
+- struct tl_value 346-349
+- tl_unfit 351-356
+- tl_int_fits 359-370
+- tl_int 373-393
+- tl_bcd 396-422
+- tl_hex 424-453
+- tl_text 457-485
+- tl_real 488-512
+- tl_encode 517-557
+- tl_set 563-582
+- tl_route 586-638
+- tl_tag_put 641-653
+- tl_add 655-691
+- cfi_tlv_edit 693-724
 `lib/serialize/src/tlv_internal.h`
 `lib/serialize/src/toml.c`
 - typedef toml_len 72
@@ -3163,9 +3168,9 @@
 - toml_enc_array 209-211
 - toml_radix 216-242
 - cfi_toml_put_value 244-260
-- toml_enc_scalar 262-309
-- toml_enc_end 311-332
-- cfi_toml_encoder 334-349
+- toml_enc_scalar 262-310
+- toml_enc_end 312-333
+- cfi_toml_encoder 335-350
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 23-36
 - typedef toml_enc_fits 39
@@ -3200,8 +3205,8 @@
 - text_gather 444-477
 - cfi_text_hold 479-503
 - text_skip_comment 506-534
-- cfi_text_comment 536-556
-- cfi_text_skip_more 558-607
+- cfi_text_comment 536-555
+- cfi_text_skip_more 557-606
 `lib/serialize/src/window_internal.h`
 - cfi_streamed 16-23
 - struct cfi_gather 26-29
@@ -3677,9 +3682,10 @@
 - tag_bit 70-78
 - codec_tags 80-90
 - tags_match 92-96
-- print_row 98-117
-- formats_usage 119-124
-- codec_formats 126-214
+- reads_list 99-126
+- print_row 128-153
+- formats_usage 155-160
+- codec_formats 162-251
 `tools/codec/packed.c`
 - pk_find 20-29
 - pk_shown 32-39

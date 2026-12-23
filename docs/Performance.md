@@ -347,6 +347,37 @@ Its timings are for the conversion primitive, not for a complete parser,
 and do not establish speedups on other targets. A backend that falls
 back to scalar is comparing two scalar paths.
 
+## The ways to read
+
+`cf_bench ways` reads one 4 MiB document in each way the reader has (M-17):
+the "mixed" document of `bench/compare/`, JSON and CBOR. `lazy` opens it and
+reads three values, one of its first record, one of its middle and one of its
+last. Instructions are callgrind's for one read, GCC 13.3.0, Release,
+2026-12-23; memory is what the library's allocator held at most, beside the
+document.
+
+| Way | JSON, instructions | of events | JSON, memory | CBOR, instructions | of events | CBOR, memory |
+| --- | -----------------: | --------: | -----------: | -----------------: | --------: | -----------: |
+| events (`cf_codec_decode`) | 287.7 M | 1.00 | none | 257.9 M | 1.00 | none |
+| tree (`cf_dom_read`) | 439.2 M | 1.53 | 46.8 MB | 448.6 M | 1.74 | 59.5 MB |
+| stream (`cf_codec_decode_stream`) | 484.9 M | 1.69 | the window | 400.5 M | 1.55 | the window |
+| lazy (`cf_lazy_open`), three values | 216.6 M | 0.75 | 5.6 MB | 149.3 M | 0.58 | 6.7 MB |
+| in situ (`cf_codec_decode_insitu`) | 285.7 M | 0.99 | none | 257.9 M | 1.00 | none |
+
+What the table says of each. The stream costs half as much again: it asks at
+each token whether the window holds it, which is the price of never holding
+the document. In situ saves no instructions on a document whose strings are
+mostly free of escapes, because the ordinary read already hands such a string
+out as a slice; what it saves is the caller's room for the decoded ones. Lazy
+is the one to take for a few values, and the tree for a document that is walked
+more than once.
+
+The index of a lazy read is one allocation that grows. It grew by doubling at
+first, and on this document the copies and the memory touched for the first
+time made it slower than the events, 19.9 ms against 14.9 ms, with a quarter
+fewer instructions. It now takes its room from how many bytes an entry
+has taken so far, and is copied once or twice.
+
 ## Against the other libraries
 
 A reader that is faster than itself last month is not shown to be fast;

@@ -162,9 +162,10 @@ static void pe_put(cf_sink* s, const void* what) {
     if (w->value->type == CF_TYPE_TEXT) {
         pe_put_text(s, w->value->u.t.p, w->value->u.t.n, CF_FALSE);
     } else {
-        char tmp[CF_VALUE_TEXT_MAX];
+        char         tmp[CF_VALUE_TEXT_MAX];
+        const size_t n = cf_value_to_text(w->value, tmp, sizeof tmp);
 
-        cf_sink_write(s, tmp, cf_value_to_text(w->value, tmp, sizeof tmp));
+        cf_sink_write(s, tmp, n);
     }
     cf_sink_puts(s, w->after);
 }

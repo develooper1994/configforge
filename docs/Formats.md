@@ -27,20 +27,23 @@ or bound to a schema, typed or not, with arrays or without, read, written or
 both - is its capability flags (`cf_codec.caps`), which a program asks with
 `cf_codec_kind` and searches with `cf_codec_select` (D-97). This table is
 generated from them by `configforge codec formats --format markdown`, and a test fails
-when the page and the codecs differ:
+when the page and the codecs differ. "Read as" is `cf_format_reads`' answer
+(2.4): events are `cf_codec_decode`, a tree `cf_dom_read`, a stream
+`cf_codec_decode_stream` in a fixed window, lazily `cf_lazy_open`, in situ
+`cf_codec_decode_insitu`, and a build may leave any but the first out:
 
 <!-- formats:begin -->
-| Format | Extensions | Kind |
-| ------ | ---------- | ---- |
-| ini | .ini, .cfg, .conf | text, self-describing, untyped, arrays of values, read and written |
-| json | .json, .jsn | text, self-describing, typed, arrays, read and written |
-| json5 | .json5, .jsonc | text, self-describing, typed, arrays, read and written |
-| toml | .toml | text, self-describing, typed, arrays, read and written |
-| yaml | .yaml, .yml | text, self-describing, untyped, arrays, read and written |
-| xml | .xml | text, self-describing, untyped, arrays, read |
-| properties | .properties | text, self-describing, untyped, no arrays, read |
-| cbor | .cbor | binary, self-describing, typed, arrays, read and written |
-| msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written |
+| Format | Extensions | Kind | Read as |
+| ------ | ---------- | ---- | ------- |
+| ini | .ini, .cfg, .conf | text, self-describing, untyped, arrays of values, read and written | events, tree, stream |
+| json | .json, .jsn | text, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
+| json5 | .json5, .jsonc | text, self-describing, typed, arrays, read and written | events, tree, stream, lazily |
+| toml | .toml | text, self-describing, typed, arrays, read and written | events, tree, stream |
+| yaml | .yaml, .yml | text, self-describing, untyped, arrays, read and written | events, tree, stream |
+| xml | .xml | text, self-describing, untyped, arrays, read | events, tree |
+| properties | .properties | text, self-describing, untyped, no arrays, read | events, tree, stream |
+| cbor | .cbor | binary, self-describing, typed, arrays, read and written | events, tree, stream, lazily, in situ |
+| msgpack | .msgpack, .mpk | binary, self-describing, typed, arrays, read and written | events, tree, stream |
 <!-- formats:end -->
 
 `CF_WITH_TEXT_FORMATS=OFF` and `CF_WITH_BINARY_FORMATS=OFF` leave out all

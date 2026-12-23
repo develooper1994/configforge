@@ -41,9 +41,28 @@ static cf_bool lazy_no_room(cf_error* err, const char* name) {
                         "no room for the document's index");
 }
 
-/* Twice the entries. */
-static cf_bool lazy_grow(cfi_lazy_index* ix) {
-    const size_t    cap = (ix->cap != 0u) ? (ix->cap * 2u) : 64u;
+/* How many entries to make room for when the one at `at` finds none: twice
+   as many near the document's start, and from there what the rest holds at the
+   bytes an entry has taken so far. A large index is then copied once or twice
+   and not twenty times, each into memory not touched before. Never more than
+   an entry a byte. */
+static size_t lazy_room(const cfi_lazy_index* ix, size_t at) {
+    const size_t rest = (at < ix->len) ? (ix->len - at) : 1u;
+    size_t       more = (ix->n != 0u) ? ix->n : 64u;
+
+    if (at >= 4096u && ix->n != 0u) {
+        const size_t each = at / ix->n;
+
+        more = (rest / ((each != 0u) ? each : 1u)) + (ix->n / 8u);
+        if (more < (ix->n / 2u)) {
+            more = ix->n / 2u; /* denser than it was: still a share of it */
+        }
+    }
+    return ix->n + ((more < rest) ? more : rest);
+}
+
+static cf_bool lazy_grow(cfi_lazy_index* ix, size_t at) {
+    const size_t    cap = lazy_room(ix, at);
     cfi_lazy_entry* e   = NULL;
 
     if (cap <= (((size_t)-1) / sizeof *e)) {
@@ -71,7 +90,7 @@ cf_bool cfi_lazy_add(cfi_lazy_index* ix, unsigned kind, size_t at) {
         cf_error_place_at(ix->err, CF_REASON_BUDGET, 0, 0, at);
         return CF_FALSE;
     }
-    if (ix->n == ix->cap && !lazy_grow(ix)) {
+    if (ix->n == ix->cap && !lazy_grow(ix, at)) {
         return CF_FALSE;
     }
     if (kind < (unsigned)CFI_LAZY_SCALAR) {
@@ -212,6 +231,7 @@ cf_lazy* cf_lazy_open(const cf_codec* c, const cf_blob* in, const cf_allocator* 
         }
         ix->alloc = &z->alloc;
         ix->name  = in->name;
+        ix->len   = in->n;
         ix->err   = err;
     }
     if (z == NULL || ix == NULL || (in->name != NULL && z->in.name == NULL)) {

@@ -227,6 +227,47 @@ static void test_names(void) {
     cf_lazy_free(z);
 }
 
+/* The room for the index is taken from how dense the document has been: one
+   that starts with nothing, and one that is sparse and then dense. */
+static void test_density(void) {
+    const size_t n = 60000u;
+    char*        p = (char*)malloc(n + 64u);
+    size_t       k;
+    int          sparse;
+
+    if (p == NULL) {
+        return;
+    }
+    for (sparse = 0; sparse < 2; ++sparse) {
+        cf_blob     in;
+        cf_error    err = CF_ERROR_INIT;
+        cf_lazy*    z;
+        cf_lazy_ref list;
+        cf_lazy_ref at;
+        size_t      count = 1;
+
+        (void)memset(p, ' ', n);
+        (void)memcpy(p + ((sparse != 0) ? 0u : 19000u), "{\"a\":[", 6);
+        p[20001u] = '1';
+        for (k = 20002u; k + 2u < n; k += 2u) {
+            p[k]      = ',';
+            p[k + 1u] = '1';
+            ++count;
+        }
+        (void)memcpy(p + k, "]}", 2);
+        cf_blob_mem(&in, p, k + 2u, "dense.json");
+        z = cf_lazy_open(cf_codec_by_name("json"), &in, NULL, &err);
+        check(cf_lazy_member(cf_lazy_root(z), "a", 1, &list) &&
+                  cf_lazy_count(list) == count,
+              "every element is there");
+        check(cf_lazy_element(list, count - 1u, &at) &&
+                  !cf_lazy_element(list, count, &at),
+              "and the last is the last");
+        cf_lazy_free(z);
+    }
+    free(p);
+}
+
 /* Past the index's first room. */
 static void test_large(void) {
     const size_t n = 200000u;
@@ -370,6 +411,7 @@ int main(void) {
     test_depth();
     test_only_what_is_asked();
     test_names();
+    test_density();
     test_large();
     test_sweep();
 #endif

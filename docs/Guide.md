@@ -1567,7 +1567,8 @@ if (z != NULL && cf_lazy_member(cf_lazy_root(z), "server", 6, &at) &&
 cf_lazy_free(z);   /* the blob is borrowed until here */
 ```
 
-Three keys of a 5 MiB document take 21 ms, and the whole tree 64. What is
+Three keys of a large document cost half or less of what its whole tree
+costs, and an eighth of the memory (`docs/Performance.md`, "The ways to read"). What is
 found out is found out when it is needed: brackets, commas, names and the ends
 of strings when the document is opened, and whether a number is a number when
 it is asked for. A malformed value nobody asks for is therefore never

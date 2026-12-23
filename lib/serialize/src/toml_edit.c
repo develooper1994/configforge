@@ -208,7 +208,7 @@ static void te_name(const cf_doc_text* t, te_match* m, size_t from, size_t to) {
 
 /* Past the key at `at`: its end, with no blanks after it. */
 static size_t te_key(const cf_doc_text* t, size_t at, te_match* m) {
-    size_t end = at;
+    size_t end;
 
     for (;;) {
         const size_t from = at + cfi_doc_blanks(t, at);

@@ -851,9 +851,10 @@ static void test_cbor_short(bytes* b) {
     put(b, more, sizeof more - 1u);
 #if CF_WITH_REAL
     same(c, b, NULL, "cbor: every kind of item");
+    /* Without CF_WITH_REAL the document's real is refused first. */
+    every_failure(c, b, "cbor: a read that fails at each byte");
 #endif
     every_change(c, b, "cbor: each byte changed, and a cut at each");
-    every_failure(c, b, "cbor: a read that fails at each byte");
     byte(b, 0u);
 #if CF_WITH_REAL
     same(c, b, "bytes after the document", "cbor: a byte more");
@@ -974,9 +975,10 @@ static void test_msgpack_short(bytes* b) {
     put(b, doc, sizeof doc - 1u);
 #if CF_WITH_REAL
     same(c, b, NULL, "msgpack: every kind of item");
+    /* Without CF_WITH_REAL the document's real is refused first. */
+    every_failure(c, b, "msgpack: a read that fails at each byte");
 #endif
     every_change(c, b, "msgpack: each byte changed, and a cut at each");
-    every_failure(c, b, "msgpack: a read that fails at each byte");
     byte(b, 0u);
 #if CF_WITH_REAL
     same(c, b, "data after the document", "msgpack: a byte more");

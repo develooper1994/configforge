@@ -1233,7 +1233,6 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
     const cf_tlv_tag*    open  = NULL;
     const size_t         level = at;
     const size_t         slots = s->nran;
-    char                 hex[9];
 
     if (!tlv_lists(s, n)) {
         return CF_FALSE;
@@ -1317,6 +1316,8 @@ static cf_bool tlv_seq(tlv_scan* s, size_t at, size_t end, const cf_tlv_tag* tag
         return CF_FALSE;
     }
     if (top && (l->flags & CF_TLV_END) != 0) {
+        char hex[9];
+
         tlv_hex(hex, l->end_tag, tlv_tag_bytes(l, l->end_tag));
         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
                      "%s: the document ends at byte %zu without the end tag 0x%s",

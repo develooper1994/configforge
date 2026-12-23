@@ -1254,10 +1254,10 @@ static cf_bool js_lazy_name(js_scan* s, cfi_lazy_index* ix) {
 /* The whole structure into `ix`; or, without one, to the value at `stop`, which
    leaves s->t.tr at its line. */
 static cf_bool js_lazy_walk(js_scan* s, cfi_lazy_index* ix, const char* stop) {
-    char    close[JS_MAX_DEPTH + 1];
-    int     depth = 0;
-    cf_bool first = CF_TRUE;
-    cf_bool done  = CF_FALSE;
+    char    close[JS_MAX_DEPTH + 1] = {0};
+    int     depth                   = 0;
+    cf_bool first                   = CF_TRUE;
+    cf_bool done                    = CF_FALSE;
 
     if (!js_top(s)) {
         return CF_FALSE;
@@ -1411,10 +1411,10 @@ cf_bool cfi_json_lazy_named(const cf_blob* in, cf_bool json5, size_t at,
 }
 
 /* The value at s->t.p. */
-static cf_bool js_lazy_read(js_scan* s, cf_bool in_table, cf_arena* ar, cf_value* v) {
+static cf_bool js_lazy_read(js_scan* s, cf_bool in_table, cf_arena* ar, cf_value* v,
+                            cf_doc_sink* sink) {
     const char*  start = s->t.p;
     cfi_lazy_got got;
-    cf_doc_sink  sink;
 
     if (*start == '"' || (s->json5 && *start == '\'')) {
         const cf_text_track saved = s->t.tr;
@@ -1441,9 +1441,9 @@ static cf_bool js_lazy_read(js_scan* s, cf_bool in_table, cf_arena* ar, cf_value
         cf_value_text(v, text, n);
         return CF_TRUE;
     }
-    cfi_lazy_sink(&got, ar, &sink);
+    cfi_lazy_sink(&got, ar, sink);
     got.slice = CF_TRUE; /* JSON5's Infinity and NaN */
-    s->out    = &sink;
+    s->out    = sink;
     if (!js_value(s, NULL, 0)) {
         return CF_FALSE;
     }
@@ -1458,17 +1458,18 @@ static cf_bool js_lazy_read(js_scan* s, cf_bool in_table, cf_arena* ar, cf_value
 cf_bool cfi_json_lazy_value(const cf_blob* in, cf_bool json5, size_t at,
                             cf_bool in_table, cf_arena* ar, cf_value* v,
                             cf_error* err) {
-    js_scan s;
+    js_scan     s;
+    cf_doc_sink sink;
 
     js_lazy_scan(&s, in, json5, NULL);
     s.t.p = in->p + at;
-    if (js_lazy_read(&s, in_table, ar, v)) {
+    if (js_lazy_read(&s, in_table, ar, v, &sink)) {
         return CF_TRUE;
     }
     /* Again, from the document's start, for the line. */
     js_lazy_scan(&s, in, json5, err);
     return (cf_bool)(js_lazy_walk(&s, NULL, in->p + at) &&
-                     js_lazy_read(&s, in_table, ar, v));
+                     js_lazy_read(&s, in_table, ar, v, &sink));
 }
 #endif /* CF_WITH_LAZY */
 

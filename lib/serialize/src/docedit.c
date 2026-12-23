@@ -1202,4 +1202,30 @@ cf_bool cfi_docedit_bare(const cf_codec* codec, const cf_doc_editor* ed,
     return cfi_docedit(codec, ed, in, ch, count, alloc, out, n, err);
 }
 
+/* What the editors are made of: exported for the library's own tests. */
+size_t cfi_doc_find(const cf_doc_pos* pos, size_t npos, const char* key) {
+    (void)pos;
+    (void)npos;
+    (void)key;
+    return 0u;
+}
+
+size_t cfi_doc_home(const cf_doc_pos* pos, size_t npos, const char* key,
+                    const char** rest) {
+    (void)pos;
+    (void)npos;
+    *rest = key;
+    return 0u;
+}
+
+cf_bool cfi_doc_splice(cf_doc_text* t, size_t from, size_t to, const char* bytes,
+                       size_t n) {
+    (void)from;
+    (void)to;
+    (void)bytes;
+    (void)n;
+    t->failed = CF_TRUE;
+    return CF_FALSE;
+}
+
 #endif /* CF_WITH_DOCEDIT */

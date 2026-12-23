@@ -534,11 +534,10 @@ static int text_skip_comment(cfi_text* t, unsigned rule) {
 }
 
 int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy) {
-    int result;
-
     for (;;) {
         const char* bad = NULL;
         const char* to  = t->end;
+        int         result;
 
         if (cfi_text_short(t)) {
             cfi_text_more(t, (size_t)CFI_TEXT_AHEAD);

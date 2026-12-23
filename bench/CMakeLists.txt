@@ -4,6 +4,9 @@
 #   cmake --build build-bench --target cf_bench && build-bench/bench/cf_bench
 #
 #   build-bench/bench/cf_bench docs [--large]     large documents (P-1)
+#   build-bench/bench/cf_bench ways               events, tree, stream, lazy
+#                                                 and in situ, over JSON and
+#                                                 CBOR (M-17)
 #   build-bench/bench/cf_bench lanes              the word backend of lanes
 #                                                 against its scalar loops (P-2)
 #   build-bench/bench/cf_bench --emit-docs <dir>  the documents as files, which

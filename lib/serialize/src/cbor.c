@@ -539,11 +539,10 @@ static cf_bool cbor_counted(cbor_scan* s, const cbor_head* h) {
 /* A container that was refused, its entries beginning at `body`: when a stream
    ended inside it and it counted more than there was, that is the refusal, as
    the whole read has it. */
-static cf_bool cbor_recount(cbor_scan* s, const cbor_head* h, size_t body) {
+static void cbor_recount(cbor_scan* s, const cbor_head* h, size_t body) {
     if (s->v.cut && !h->indef) {
         (void)cbor_count(s, h, s->v.total - body);
     }
-    return CF_FALSE;
 }
 
 /* A map or an array's entry: one level deeper, as the flattener and every
@@ -717,9 +716,17 @@ static cf_bool cbor_value(cbor_scan* s, const cbor_head* h, size_t start,
     case 3:
         return cbor_text_value(s, h, start, name, nlen);
     case 4:
-        return cbor_array(s, h, start, name, nlen) || cbor_recount(s, h, body);
+        if (cbor_array(s, h, start, name, nlen)) {
+            return CF_TRUE;
+        }
+        cbor_recount(s, h, body);
+        return CF_FALSE;
     case 5:
-        return cbor_map(s, h, start, name, nlen) || cbor_recount(s, h, body);
+        if (cbor_map(s, h, start, name, nlen)) {
+            return CF_TRUE;
+        }
+        cbor_recount(s, h, body);
+        return CF_FALSE;
     default:
         break;
     }
@@ -892,7 +899,8 @@ static cf_bool cbor_document(cbor_scan* s) {
     }
     at = cbor_at(s);
     if (!cbor_map(s, &h, 0, NULL, 0)) {
-        return cbor_recount(s, &h, at);
+        cbor_recount(s, &h, at);
+        return CF_FALSE;
     }
     if (cfi_view_has(&s->v, 1u)) {
         return cbor_fail(s, cbor_at(s), CF_REASON_TRAILING, "bytes after the document");

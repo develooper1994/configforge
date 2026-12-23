@@ -177,6 +177,7 @@ static const char* tl_match(const tl_walk* w, const tl_nest* in, const cf_tlv_ta
         if (w->l->unknown != CF_TLV_UNKNOWN_KEEP) {
             return NULL;
         }
+        /* NOLINTNEXTLINE(bugprone-not-null-terminated-result): the length is n */
         (void)memcpy(name, "tag-", 4u);
         for (i = 2u * (x->len_at - x->start); i > 0u; --i) {
             name[n] = digits[(x->tag >> (4u * (i - 1u))) & 0xFu];
@@ -565,6 +566,7 @@ static cf_bool tl_set(tl_walk* w, const tl_entry* x, const cf_tlv_tag* e,
     tl_value      v;
     size_t        n;
 
+    (void)memset(&v, 0, sizeof v);
     if (!tl_encode(w, e, ch, w->t->p + x->value, x->n, &v, err)) {
         return CF_FALSE;
     }
@@ -660,6 +662,7 @@ static cf_bool tl_add(tl_walk* w, const char* rest, const cf_doc_change* ch,
     tl_entry          x;
     tl_value          v;
 
+    (void)memset(&v, 0, sizeof v);
     if (count == 0u || !tl_encode(w, via[count - 1u], ch, "", 0u, &v, err)) {
         return CF_FALSE;
     }

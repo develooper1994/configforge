@@ -1382,8 +1382,7 @@ static void fp_walk(const cf_defset* ds, const cf_keyspace* ks, cf_fp_state* st)
         }
         if (ds != NULL &&
             entry_secret_as(cfi_defset_near(ds, e->key, e->keylen, &walk), e)) {
-            n    = cf_ks_secret_digest_text(&e->selected->value,
-                                            (ds != NULL) ? ds->digest_key : NULL, buf,
+            n    = cf_ks_secret_digest_text(&e->selected->value, ds->digest_key, buf,
                                             sizeof buf);
             text = buf;
         } else if (e->selected->value.type == CF_TYPE_TEXT) {

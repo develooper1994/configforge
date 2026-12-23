@@ -1994,7 +1994,7 @@ static cf_bool yp_directive(yp* y, int* seen_yaml) {
             char*  own = NULL;
             size_t cap = 0;
 
-            if (!yp_grow(y, &own, &cap, 0u, d.hn + d.pn)) {
+            if (!yp_grow(y, &own, &cap, 0u, d.hn + d.pn) || own == NULL) {
                 return CF_FALSE;
             }
             memcpy(own, d.h, d.hn);

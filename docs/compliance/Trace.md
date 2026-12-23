@@ -139,7 +139,7 @@
 | D-136 | A proof names its bound, and stands on the library's own code (K-3) | none: CBMC runs the harnesses under verify with EXTRA=proofs, not in the suite. |
 | D-137 | What a difference between two readers means (K-4a) | none: the differential targets are built only by the fuzz preset, with the other library present; fuzz.jsondiff.seed and fuzz.yamldiff.rules hold them there. |
 | D-138 | A refusal's byte offset (K-6a) | `unit.test_reason`. |
-| D-139 | One list of the formats, and who reads it (K-7a) | `unit.test_detect`, `codec.pairs_page`. |
+| D-139 | One list of the formats, and who reads it (K-7a) | `unit.test_detect`, `unit.test_holds`, `codec.formats`, `codec.pairs_page`. |
 | D-140 | The YAML reader's three differences from libyaml, judged by YAML 1.2.2 (K-8) | `unit.test_yaml`, `unit.test_reader_corpus`. |
 | D-141 | MessagePack, and what a binary codec after CBOR follows | `unit.test_msgpack`, `unit.test_detect`, `codec.convert`, `codec.pairs`. |
 | D-147 | TLV as it is met | `unit.test_tlv`, `unit.test_fuzz`. |
