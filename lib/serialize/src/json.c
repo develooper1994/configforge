@@ -245,7 +245,7 @@ static size_t js_string(js_scan* s, char* dst, size_t cap) {
             return (size_t)-1;
         }
         if (c != '\\') {
-            /* A control byte, which JSON5 takes. */
+            /* DEL, or another control byte in JSON5. */
             if (1u >= cap - n) {
                 js_too_long(s);
                 return (size_t)-1;

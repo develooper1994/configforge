@@ -7510,8 +7510,8 @@ Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and 
 Implementation: [`cf_text_plain` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L37), [`cf_text_plain_ascii` (lib/text/src/plain.c)](https://github.com/develooper1994/configforge/blob/main/lib/text/src/plain.c#L52).
 
 How many bytes from p a quoted string takes as they are: up to the first
-that is a control byte (below 0x20), `quote` or a backslash, n when there
-is none. The second stops at DEL and at any byte past ASCII as well.
+that is a control byte (below 0x20, or DEL), `quote` or a backslash, n when
+there is none. The second stops at any byte past ASCII as well.
 
 ```c
 CF_API int cf_text_skip(const cf_text_syntax* sy, cf_text_track* t, const char** pp, const char* end, const char** bad);

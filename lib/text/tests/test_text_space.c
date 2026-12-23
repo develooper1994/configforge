@@ -254,7 +254,7 @@ static size_t plain_bytewise(const char* p, size_t n, char quote, cf_bool ascii)
     size_t i = 0;
 
     while (i < n && (unsigned char)p[i] >= 0x20u && p[i] != quote && p[i] != '\\' &&
-           !(ascii && (unsigned char)p[i] >= 0x7Fu)) {
+           p[i] != '\x7F' && !(ascii && (unsigned char)p[i] >= 0x80u)) {
         ++i;
     }
     return i;

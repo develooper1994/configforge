@@ -31,7 +31,7 @@ static cf_u64 plain_load(const char* p) {
 /* The top bit of each byte that a string takes as it is, high ones too. */
 static cf_u64 plain_bytes(cf_u64 w, cf_u64 quotes) {
     return (((w & PLAIN_LOW) + PLAIN_ALL(0x60u)) | w) & plain_nonzero(w ^ quotes) &
-           plain_nonzero(w ^ PLAIN_ALL(0x5Cu));
+           plain_nonzero(w ^ PLAIN_ALL(0x5Cu)) & plain_nonzero(w ^ PLAIN_ALL(0x7Fu));
 }
 
 size_t cf_text_plain(const char* p, size_t n, char quote) {
@@ -43,7 +43,7 @@ size_t cf_text_plain(const char* p, size_t n, char quote) {
         i += PLAIN_WORD;
     }
     while ((i < n) && ((unsigned char)p[i] >= 0x20u) && (p[i] != quote) &&
-           (p[i] != '\\')) {
+           (p[i] != '\\') && (p[i] != '\x7F')) {
         ++i;
     }
     return i;
@@ -56,9 +56,7 @@ size_t cf_text_plain_ascii(const char* p, size_t n, char quote) {
     while ((n - i) >= PLAIN_WORD) {
         const cf_u64 w = plain_load(&p[i]);
 
-        /* DEL and one is past ASCII, as every byte past it is. */
-        if ((plain_bytes(w, quotes) & ~(w | ((w & PLAIN_LOW) + PLAIN_ALL(1u))) &
-             PLAIN_TOP) != PLAIN_TOP) {
+        if ((plain_bytes(w, quotes) & ~w & PLAIN_TOP) != PLAIN_TOP) {
             break;
         }
         i += PLAIN_WORD;

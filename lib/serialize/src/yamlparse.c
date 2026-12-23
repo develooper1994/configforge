@@ -122,6 +122,21 @@ static int yp_comment_here(const yp* y) {
 
 /* A byte a scalar may hold: YAML's printable set, by its single bytes
    (a multi-byte character's bytes are all 0x80 and up). */
+/* Past the bytes that mean nothing to a plain scalar wherever they stand in
+   it: ASCII letters and digits and - . / _, which most of one is. */
+static int yp_wordly(int ch) {
+    const unsigned c = (unsigned char)ch;
+
+    return ((((c | 0x20u) - 'a') < 26u) || ((c - '-') < 13u) || (c == '_')) ? 1 : 0;
+}
+
+static const char* yp_word(const char* p, const char* end) {
+    while (p < end && yp_wordly(*p)) {
+        ++p;
+    }
+    return p;
+}
+
 static int yp_printable(int c) {
     return c == '\t' || (c >= 0x20 && c != 0x7F);
 }
@@ -614,10 +629,32 @@ static int yp_plain_stop(const yp* y) {
     return 0;
 }
 
+/* k bytes that stand for themselves, moved to the value in one piece. False
+   where they do not fit: the reader then takes them one at a time and refuses
+   the first that does not. */
+static int yp_take(yp* y, size_t* n, size_t k) {
+    if (k == 0 || k >= y->cap - *n) {
+        return 0;
+    }
+    memcpy(y->buf + *n, y->p, k);
+    *n += k;
+    y->p += k;
+    return 1;
+}
+
 /* One line of a plain scalar, decoded; white space at its end dropped. */
 static cf_bool yp_plain_line(yp* y, size_t* n) {
-    while (!yp_plain_stop(y)) {
-        int c = yp_c(y, 0);
+    for (;;) {
+        int c;
+
+        /* Most of it, without asking of each byte where the line stops. */
+        while (y->p < y->end && *n + 1 < y->cap && yp_wordly(*y->p)) {
+            y->buf[(*n)++] = *y->p++;
+        }
+        if (yp_plain_stop(y)) {
+            break;
+        }
+        c = yp_c(y, 0);
         if (yp_blank(c)) {
             const char* q = y->p;
             while (q < y->end && yp_blank(*q)) {
@@ -656,6 +693,23 @@ static cf_bool yp_plain_line(yp* y, size_t* n) {
     return CF_TRUE;
 }
 
+/* Whether the line after the break here plainly ends a plain scalar of a block
+   inside n: its text begins no further right. An empty line, or one a tab
+   begins, is yp_plain's own to read. */
+static int yp_plain_ends(const yp* y, int n) {
+    const char* q = y->p + cf_text_break(CF_NL_ANY, y->p, y->end);
+    int         k = 0;
+
+    if (y->flow != 0) {
+        return 0;
+    }
+    while (q < y->end && *q == ' ' && k <= n) {
+        ++q;
+        ++k;
+    }
+    return q < y->end && k <= n && !yp_blankz((unsigned char)*q);
+}
+
 /* A plain scalar, perhaps over several lines more indented than n, each
    line break folded to a space and each empty line kept as one. */
 static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
@@ -672,7 +726,7 @@ static cf_bool yp_plain(yp* y, int n, cf_bool key, const yp_props* pr) {
     if (!yp_plain_line(y, &k)) {
         return CF_FALSE;
     }
-    while (!key && y->p < y->end && yp_brk(*y->p)) {
+    while (!key && y->p < y->end && yp_brk(*y->p) && !yp_plain_ends(y, n)) {
         const char* save_p    = y->p;
         const char* save_ls   = y->tr.line_start;
         unsigned    save_line = y->tr.line;
@@ -804,6 +858,21 @@ static cf_bool yp_escape(yp* y, size_t* k, int n) {
 }
 
 /* A single- or double-quoted scalar. */
+/* The bytes of a quoted scalar that stand for themselves. The spaces at their
+   end are left where a break may follow, which would drop them. */
+static size_t yp_quoted_run(const yp* y, int quote) {
+    const size_t left = (size_t)(y->end - y->p);
+    size_t       k;
+
+    k = cf_text_plain(y->p, left, (char)quote);
+    if (k == left || (unsigned char)y->p[k] < 0x20u) {
+        while (k > 0 && y->p[k - 1] == ' ') {
+            --k;
+        }
+    }
+    return k;
+}
+
 static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
     const char*   at    = y->p;
     int           quote = (unsigned char)*y->p;
@@ -813,7 +882,12 @@ static cf_bool yp_quoted(yp* y, int n, cf_bool key, const yp_props* pr) {
 
     ++y->p;
     for (;;) {
-        int c = yp_c(y, 0);
+        int c;
+
+        c = yp_c(y, 0);
+        if (c != quote && c != '\\' && yp_take(y, &k, yp_quoted_run(y, quote))) {
+            continue;
+        }
         if (c < 0) {
             return yp_fail(y, CF_REASON_TRUNCATED, "a quoted value is not closed");
         }
@@ -1019,6 +1093,12 @@ static cf_bool yp_block_scalar(yp* y, int n, const yp_props* pr) {
         }
         leading_blank = yp_blank((unsigned char)*y->p);
         while (y->p < y->end && !yp_brk(*y->p)) {
+            /* A backslash means nothing here and goes one at a time. */
+            if (((unsigned char)*y->p < 0x80u) &&
+                yp_take(y, &k,
+                        cf_text_plain_ascii(y->p, (size_t)(y->end - y->p), '\\'))) {
+                continue;
+            }
             if (!yp_printable((unsigned char)*y->p)) {
                 return yp_fail(y, CF_REASON_CONTROL,
                                "a value holds a character YAML does not print");
@@ -1102,10 +1182,16 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
     if (c == '"' || c == '\'') {
         ++q;
         while (q < e && !yp_brk(*q)) {
+            if (*q != '\\' && *q != c) {
+                q += cf_text_plain(q, (size_t)(e - q), (char)c);
+                if (q >= e || yp_brk(*q)) {
+                    break;
+                }
+            }
             if (c == '"' && *q == '\\' && q + 1 < e && !yp_brk(q[1])) {
                 /* an escaped line break ends the line all the same: an
                    implicit key is on one line (YAML 1.2.2 7.4.2) */
-                q += 2;
+                q = yp_word(q + 2, e);
                 continue;
             }
             if (*q == c) {
@@ -1176,7 +1262,7 @@ static const char* yp_peek_node(const yp* y, const char* q, int* json) {
         if (*q == '#' && yp_blank(q[-1])) {
             break;
         }
-        ++q;
+        q = yp_word(q + 1, e);
     }
     while (q > y->p && yp_blank(q[-1])) {
         --q;
