@@ -534,6 +534,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
 
     {
         size_t missing = 0;
+        size_t walk    = 0;
         size_t nkeys   = cf_ks_count(ks);
         for (i = 0;; ++i) {
             const cf_entry* e;
@@ -546,7 +547,7 @@ size_t cfi_report_reads(const cf_keyspace* ks, const cf_defset* ds,
                 e   = cf_ks_at(ks, i);
                 key = e->key;
                 n   = e->keylen;
-                d   = (ds != NULL) ? cf_defset_find(ds, key, n) : NULL;
+                d   = cfi_defset_near(ds, key, n, &walk);
                 if (reads != NULL) {
                     read = (cf_ref_get(&reads[i]) != 0) ? 1 : 0;
                 }

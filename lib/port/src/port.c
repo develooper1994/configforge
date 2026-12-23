@@ -202,11 +202,14 @@ static void cf_put(cf_fmt_out* o, char c) {
     o->len += 1;
 }
 
+/* The bytes that fit before the terminator; all of them are counted. */
 static void cf_puts_n(cf_fmt_out* o, const char* s, size_t n) {
-    size_t i;
-    for (i = 0; i < n; ++i) {
-        cf_put(o, s[i]);
+    if (o->buf != NULL && o->cap > 0 && o->len + 1 < o->cap) {
+        const size_t room = o->cap - 1 - o->len;
+
+        (void)memmove(o->buf + o->len, s, (n < room) ? n : room);
     }
+    o->len += n;
 }
 
 static void cf_put_hex(cf_fmt_out* o, unsigned int v) {
@@ -232,7 +235,12 @@ static size_t cf_vformat(cf_fmt_out* o, const char* fmt, va_list ap) {
 
     while (*p != '\0') {
         if (*p != '%') {
-            cf_put(o, *p++);
+            const char* text = p;
+
+            while (*p != '\0' && *p != '%') {
+                ++p;
+            }
+            cf_puts_n(o, text, (size_t)(p - text));
             continue;
         }
         ++p;

@@ -226,7 +226,8 @@ static cf_bool prop_document(prop_scan* s, const cf_doc_sink* out, cf_error* err
             }
             continue;
         }
-        if (!cfi_text_hold(&s->t, out, prop_line_ends, 0u, err)) {
+        if (cfi_streamed(s->t.w) &&
+            !cfi_text_hold(&s->t, out, prop_line_ends, 0u, err)) {
             return CF_FALSE;
         }
         line   = s->t.tr.line;

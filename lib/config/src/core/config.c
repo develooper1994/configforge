@@ -2074,6 +2074,7 @@ static void config_log(const cf_config* c, const cfi_errors* errors, cf_log_leve
    after the fact, so the resolver itself stays free of side effects. */
 static void config_log_events(const cf_config* c, const cfi_errors* errors) {
     size_t i;
+    size_t walk = 0;
     char   msg[CF_MESSAGE_MAX];
 
     if ((c->log == NULL || c->log_min > CF_LOG_WARN) &&
@@ -2090,7 +2091,7 @@ static void config_log_events(const cf_config* c, const cfi_errors* errors) {
             continue;
         }
         from = config_name_of(&c->sv, e->selected);
-        d    = cf_defset_find(&c->defs, e->key, e->keylen);
+        d    = cfi_defset_near(&c->defs, e->key, e->keylen, &walk);
         if (d == NULL) {
             if (c->unknown == CF_UNKNOWN_WARN &&
                 !cf_defset_is_open(&c->defs, e->key, e->keylen)) {

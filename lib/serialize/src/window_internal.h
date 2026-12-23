@@ -141,7 +141,14 @@ CF_NODISCARD cf_bool cfi_text_hold(cfi_text* t, const cf_doc_sink* out,
    space and comments, as cf_text_skip has them. Refused, t->p is at the byte, or at
    the end of the input for a comment that is not closed. */
 int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy);
-int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy);
+int cfi_text_skip_more(cfi_text* t, const cf_text_syntax* sy);
+
+CF_INLINE int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy) {
+    const char* bad = NULL;
+
+    return cfi_streamed(t->w) ? cfi_text_skip_more(t, sy)
+                              : cf_text_skip(sy, &t->tr, &t->p, t->end, &bad);
+}
 
 /* Past the next `n` bytes, none kept: how many there were. */
 size_t cfi_window_skip(cfi_window* w, cf_u64 n);

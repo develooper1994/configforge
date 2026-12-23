@@ -513,6 +513,24 @@ CF_API const cf_entry* cf_ks_find(const cf_keyspace* ks, const char* key,
                                   size_t keylen);
 #endif /* CF_INTERNAL_API */
 
+/* An item of a sorted table against the key looked for: below 0 when the item
+   sorts first, 0 when it is the key. */
+#if CF_INTERNAL_API
+typedef int (*cfi_near_cmp)(const void* table, size_t i, const char* key,
+                            size_t keylen);
+
+/* The key among `n` sorted items, asked first where the last one was: a walk
+   over two sorted tables then costs a comparison a key and not a search. Any
+   order of keys is answered right. *walk is the walk's, 0 at first. */
+CF_NODISCARD cf_bool cfi_near(const void* table, size_t n, cfi_near_cmp cmp,
+                              const char* key, size_t keylen, size_t* walk,
+                              size_t* found);
+
+/* cf_ks_find by that. */
+CF_API const cf_entry* cfi_ks_near(const cf_keyspace* ks, const char* key, size_t keylen,
+                            size_t* walk);
+#endif /* CF_INTERNAL_API */
+
 /* Index of the first key that is not less than `key`, which is where a
    prefix scan starts. Returns cf_ks_count when every key sorts before
    it. The space is sorted, so this is a binary search and a prefix scan

@@ -824,11 +824,17 @@ static int yp_take(yp* y, size_t* n, size_t k) {
 /* One line of a plain scalar, decoded; white space at its end dropped. */
 static cf_bool yp_plain_line(yp* y, size_t* n) {
     for (;;) {
+        /* Most of it, without asking of each byte where the line stops. */
+        const size_t left = (size_t)(y->end - y->p);
+        const size_t room = (*n + 1u < y->cap) ? (y->cap - *n - 1u) : 0u;
+        const size_t word =
+            (size_t)(yp_word(y->p, y->p + ((left < room) ? left : room)) - y->p);
         int c;
 
-        /* Most of it, without asking of each byte where the line stops. */
-        while (y->p < y->end && *n + 1 < y->cap && yp_wordly(*y->p)) {
-            y->buf[(*n)++] = *y->p++;
+        if (word != 0u) {
+            memcpy(y->buf + *n, y->p, word);
+            *n += word;
+            y->p += word;
         }
         if (yp_plain_stop(y)) {
             break;

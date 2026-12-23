@@ -555,14 +555,9 @@ int cfi_text_comment(cfi_text* t, const cf_text_syntax* sy) {
     }
 }
 
-int cfi_text_skip(cfi_text* t, const cf_text_syntax* sy) {
+int cfi_text_skip_more(cfi_text* t, const cf_text_syntax* sy) {
     const char* bad = NULL;
 
-    if (!cfi_streamed(t->w)) {
-        const int r = cf_text_skip(sy, &t->tr, &t->p, t->end, &bad);
-
-        return r;
-    }
     for (;;) {
         const char* from;
         const char* to;

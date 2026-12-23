@@ -16,7 +16,6 @@ cf_bool cf_key_valid(const char* key, size_t len) {
 
 cf_bool cfi_key_valid_n(const char* key, size_t len, size_t limit) {
     size_t i;
-    int    seg = 0;
 
     if (key == NULL || len == 0 || len > limit) {
         return CF_FALSE;
@@ -25,22 +24,28 @@ cf_bool cfi_key_valid_n(const char* key, size_t len, size_t limit) {
         return CF_FALSE;
     }
     for (i = 0; i < len; ++i) {
-        char c = key[i];
-        if (c == '.') {
-            if (seg == 0) {
-                return CF_FALSE; /* empty segment */
-            }
-            seg = 0;
-            continue;
+        char c;
+
+        while (i < len && (cf_is_lower((unsigned char)key[i]) ||
+                           cf_is_digit((unsigned char)key[i]))) {
+            ++i; /* most of a key */
         }
+        if (i == len) {
+            break;
+        }
+        c = key[i];
+
         /* Canonical form is lowercase ASCII. Uppercase is rejected
            rather than folded, because folding is where two distinct
            keys quietly become one. */
-        if (!cf_is_lower((unsigned char)c) && !cf_is_digit((unsigned char)c) &&
-            c != '_' && c != '-') {
+        if (c == '_' || c == '-') {
+            continue;
+        }
+        /* A dot is not the last byte, so the next one is the key's: another dot
+           there would be an empty segment. */
+        if (c != '.' || key[i + 1u] == '.') {
             return CF_FALSE;
         }
-        ++seg;
     }
-    return (seg > 0) ? CF_TRUE : CF_FALSE;
+    return CF_TRUE;
 }

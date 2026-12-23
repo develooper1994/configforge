@@ -1588,7 +1588,8 @@ static cf_bool toml_keyval(toml_scan* s) {
     cf_u32      node = 0;
 
     toml_blank_on(s);
-    if (!cfi_text_hold(&s->t, s->out, toml_key_ends, 0u, s->err)) {
+    if (cfi_streamed(s->t.w) &&
+        !cfi_text_hold(&s->t, s->out, toml_key_ends, 0u, s->err)) {
         return CF_FALSE;
     }
     at = s->t.p;
@@ -2223,7 +2224,8 @@ static cf_bool toml_header(toml_scan* s) {
     int           through = -1;
     int           n, i, o, keep;
 
-    if (!cfi_text_hold(&s->t, s->out, toml_key_ends, 0u, s->err)) {
+    if (cfi_streamed(s->t.w) &&
+        !cfi_text_hold(&s->t, s->out, toml_key_ends, 0u, s->err)) {
         return CF_FALSE;
     }
     at = s->t.p;

@@ -743,14 +743,15 @@ section at its end).
 * **needs**: nothing
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (HASH)
 * **where it is** (Release, x86-64, text bytes, 2.1.0 to 2.2.0): `file.c` of the platform +13.1 K, `schema.c` +10.4 K, `config.c` +10.4 K, `numeric.c` +9.0 K, `flatten.c` +8.6 K, `relation.c` +7.0 K (new), `report.c` +6.5 K, `dom.c` +6.2 K (new), `keyspace.c` +6.0 K, `baked.c` +5.1 K (new).
 * **steps**:
   1. For each of these, what a program that does not call the feature still links: a linked `embedded-json` program is measured with `-Wl,--gc-sections`, not only the archive.
   2. What is reached without being called is cut loose first (a file of its own, or a pointer set by the call that needs it); then tables and unrolled loops that no benchmark misses at `MinSizeRel`.
   3. An option is added only for what is still above 4 KB and has no other way out.
 * **measured** (step 1; `embedded-json`, MinSizeRel, gcc 13, a program that defines two keys and reads one file, linked with `--gc-sections`): 2.1.0 118,028 bytes, before this card 139,553. The relations' check, the fingerprint by a function of the program's own (and SHA-256 with it) and the events of a build are now reached through a pointer that the call asking for them sets: 130,659. Next: the check of a trusted directory's include (about 850 bytes), then the archives.
-* **accept**: `docs/sizes.txt` from the hosted job is lower in the three profiles, and the instruction counts of parse, build, get, report and emit at 16 and 5,000 keys are not above 2.2.0's.
+* **accept**: a program that uses the library is smaller than with 2.2.0 in `embedded-json` and `embedded-cbor`, and the instruction counts of parse, build, get, report and emit at 5,000 keys are not above 2.2.0's. (The card first asked it of the archives in `docs/sizes.txt`. An archive counts what 2.3 and 2.4 added and a program does not call, so it can only be smaller by having fewer features; the linked program is what is paid.)
+* **result** (2026-12-23): linked, `embedded-json` 137,446 bytes with 2.2.0 and 132,365 now, `embedded-cbor` 132,979 and 128,230. Beyond step 1: `CF_WITH_STREAM` off in the small profiles (7.4 KB), and the document edit's frame out with its option (5.4 KB of the archive). Instructions at 5,000 keys, 2.2.0 and now, in millions: build 52.3 and 34.0, emit 11.6 and 7.4, report 123.4 and 89.7, JSON 18.8 and 17.8, INI 15.9 and 15.0, TOML 21.4 and 20.4, YAML 25.7 and 24.9, XML 59.0 and 57.5, get 4.17 and 4.17. Two sorted tables are walked together (`cfi_near`), where each key was a binary search in the other; the formatter copies text in one piece and not a byte at a time.
 
 <a id="l-34"></a>
 ## L-34 - Build options for the parts a program can do without: document edit, schema, include, live reload

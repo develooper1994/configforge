@@ -28,6 +28,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 ### Changed
 
 - `cf_file_source_options_init_sized`, `cf_builder_overrides` and `cf_builder_pattern_budget`, experimental in 2.3, are promised unchanged (D-255)
+- Fewer instructions than 2.2.0 at 5,000 keys: building from definitions -35%, `cf_emit` -37%, the report -27%, reading JSON, INI, TOML, YAML and XML -3 to -6%, and a small program of the embedded profiles is 4% smaller (L-33)
 
 ### Fixed
 

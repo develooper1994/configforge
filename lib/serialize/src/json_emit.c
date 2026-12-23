@@ -135,14 +135,18 @@ static cf_bool js_enc_scalar(void* ctx, const char* name, size_t n, const cf_val
     js_sep(e);
     js_name(e, name, n);
 
-    if (v->type == CF_TYPE_TEXT && textual == CFI_TEXTUAL_NUMBER) {
+    if (v->type != CF_TYPE_TEXT) {
+        cfi_json_put_value(e->out, v);
+        return CF_TRUE;
+    }
+    if (textual == CFI_TEXTUAL_NUMBER) {
         return cfi_sink_literal(e->out, v->u.t.p, v->u.t.n);
     }
-    if (v->type == CF_TYPE_TEXT && (e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 &&
-        textual && js5_native_number(v->u.t.p, v->u.t.n)) {
+    if ((e->head.flags & CFI_ENCODE_TEXT_WRITEBACK) != 0 && textual &&
+        js5_native_number(v->u.t.p, v->u.t.n)) {
         cf_sink_write(e->out, v->u.t.p, v->u.t.n);
     } else {
-        cfi_json_put_value(e->out, v);
+        cf_sink_json_string(e->out, v->u.t.p, v->u.t.n);
     }
     return CF_TRUE;
 }

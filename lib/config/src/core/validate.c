@@ -783,8 +783,12 @@ static void expand_next(cf_entry* e, const cf_candidate* rejected) {
    contract refuses hands over to the next candidate, as any refused
    value does under fallback. */
 static cf_bool expand_entry(expand_ctx* x, cf_entry* e, int depth) {
-    const cf_def* d = cf_defset_find(x->ds, e->key, e->keylen);
+    const cf_def* d;
 
+    if (e->selected == NULL || (e->selected->flags & CF_CAND_TEMPLATE) == 0) {
+        return CF_TRUE; /* most keys */
+    }
+    d = cf_defset_find(x->ds, e->key, e->keylen);
     for (;;) {
         cf_candidate* c = e->selected;
         const char*   name;
@@ -1273,9 +1277,11 @@ struct validate_list_plan {
 static void validate_policies(cf_keyspace* ks, const cf_defset* ds,
                               const cfi_names* names) {
     size_t i;
+    size_t walk = 0;
+
     for (i = 0; i < cf_ks_count(ks); ++i) {
         cf_entry*     e = cf_ks_at_mut(ks, i);
-        const cf_def* d = cf_defset_find(ds, e->key, e->keylen);
+        const cf_def* d = cfi_defset_near(ds, e->key, e->keylen, &walk);
         if (d != NULL && d->policy != NULL) {
             apply_policy(e, d, names, cf_ks_arena(ks));
         }
@@ -1466,6 +1472,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
                           cf_error* err, cf_bool predicted) {
     cf_apply_report local;
     size_t          i;
+    size_t          walk = 0;
     cf_bool         whole;
     const cf_def**  secrets  = NULL;
     size_t          nsecrets = (size_t)-1; /* gathered at the first unknown key */
@@ -1504,7 +1511,7 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
         if (e == NULL) {
             continue;
         }
-        d = cf_defset_find(ds, e->key, e->keylen);
+        d = cfi_defset_near(ds, e->key, e->keylen, &walk);
 
         if ((d != NULL && d->list_mode != CF_LIST_NONE) ||
             (d == NULL && cf_defset_list(ds, e->key, e->keylen) != NULL)) {
@@ -1647,9 +1654,10 @@ static cf_bool defs_apply(cf_keyspace* ks, const cf_defset* ds, const cfi_names*
     /* Required parameters, and defaults that ended up being the
        answer. Both are counted after reselection, because a rejected
        winner can hand over to a default. */
+    walk = 0;
     for (i = 0; i < ds->count; ++i) {
         const cf_def*   d            = &ds->defs[i];
-        const cf_entry* e            = cf_ks_find(ks, d->key, strlen(d->key));
+        const cf_entry* e            = cfi_ks_near(ks, d->key, strlen(d->key), &walk);
         cf_bool         list_default = CF_FALSE;
         if (d->list_mode != CF_LIST_NONE) {
             char   key[CF_KEY_MAX];
