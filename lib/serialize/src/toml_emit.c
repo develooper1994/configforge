@@ -183,12 +183,14 @@ static cf_bool toml_enc_table(void* ctx, const char* name, size_t n) {
     if (e->depth >= TOML_MAX_DEPTH) {
         return CF_FALSE;
     }
+    /* Before anything is opened: a caller that leaves the table out goes on
+       where it was. */
+    if (name != NULL && (!toml_name_ok(name, n) || e->plen + n + 2 > sizeof e->path)) {
+        return CF_FALSE;
+    }
     e->stack[e->depth++] = (cf_u16)e->plen;
     if (name == NULL) {
         return CF_TRUE; /* the document itself */
-    }
-    if (!toml_name_ok(name, n) || e->plen + n + 2 > sizeof e->path) {
-        return CF_FALSE;
     }
     if (e->depth > 2) { /* a table's name is before it, empty or not */
         e->path[e->plen++] = '.';

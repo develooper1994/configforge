@@ -2518,12 +2518,12 @@
 - toml_key_fits 107-119
 - toml_enc_lead 124-158
 - toml_enc_open_inline 160-175
-- toml_enc_table 177-205
-- toml_enc_array 207-209
-- toml_radix 214-240
-- toml_enc_scalar 242-302
-- toml_enc_end 304-325
-- cfi_toml_encoder 327-342
+- toml_enc_table 177-207
+- toml_enc_array 209-211
+- toml_radix 216-242
+- toml_enc_scalar 244-304
+- toml_enc_end 306-327
+- cfi_toml_encoder 329-344
 `lib/serialize/src/toml_internal.h`
 - struct toml_enc 17-30
 - typedef toml_enc_fits 33
@@ -2836,17 +2836,17 @@
 - cv_pass_names 476-489
 - cv_pass_arrays 493-524
 - cv_array_kind 529-549
-- cv_pass_bits 559-617
-- cv_as_text 628-649
-- cv_refused 652-666
-- cv_emit_members 671-689
-- cv_emit 691-717
-- cv_run 721-747
-- cv_record 754-781
-- cv_drop_empty 787-807
-- cv_find 810-835
-- cv_bytes 838-866
-- cv_convert 868-906
+- cv_pass_bits 559-618
+- cv_as_text 629-650
+- cv_refused 653-667
+- cv_emit_members 672-690
+- cv_emit 692-718
+- cv_run 722-748
+- cv_record 755-782
+- cv_drop_empty 788-808
+- cv_find 811-836
+- cv_bytes 839-867
+- cv_convert 869-907
 `tools/codec/convert_core.h`
 - enum cv_kind 13-29
 - struct cv_finding 31-35

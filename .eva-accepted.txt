@@ -81,9 +81,6 @@ lib/numeric/src/numeric.c big_muladd_u32 initialization
 lib/numeric/src/numeric.c big_sub_mul initialization
 lib/numeric/src/numeric.c big_div_small initialization
 lib/numeric/src/numeric.c big_shl initialization
-# big_shl first cuts n so that n + limbs is at most CF_BIG_LIMBS: every index
-# i + limbs is below it. The two are not tied for EVA, as with n above.
-lib/numeric/src/numeric.c big_shl index_bound
 
 # The digit loops of cf_text_to_f64_flags test each byte with cf_is_digit, an
 # inline function: EVA does not carry its result back to the byte, so it

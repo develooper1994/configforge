@@ -584,7 +584,7 @@ static void cv_pass_bits(cv_check* k, cv_node* n, size_t plen, cf_bool inline_,
             continue;
         }
         if (in_table && !inline_ && c->kind != CVN_TABLE &&
-            ((plen == 0) ? c->nlen : plen + 1u + c->nlen) > k->max_path) {
+            ((depth == 0) ? c->nlen : plen + 1u + c->nlen) > k->max_path) {
             cv_note(k, c, CV_LONG_PATH, CF_FALSE);
             continue;
         }
@@ -600,7 +600,8 @@ static void cv_pass_bits(cv_check* k, cv_node* n, size_t plen, cf_bool inline_,
             size_t sub = plen;
 
             if (in_table && !inline_) {
-                sub = (plen == 0) ? c->nlen : plen + 1u + c->nlen;
+                /* a dot below the document, though the table's name be empty */
+                sub = (depth == 0) ? c->nlen : plen + 1u + c->nlen;
                 if (sub > k->max_path) {
                     cv_note(k, c, CV_LONG_PATH, CF_FALSE);
                     continue;
