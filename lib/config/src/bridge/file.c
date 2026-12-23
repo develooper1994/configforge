@@ -533,12 +533,14 @@ static void file_hint(file_state* st, const cf_codec* tried, const cf_blob* blob
 
 cf_bool cfi_source_excused(unsigned flags, const char* path, cf_error* err) {
     cf_stamp st;
+    cf_bool  excused = CF_FALSE;
 
-    if ((flags & (unsigned)CF_OPTIONAL) == 0 || cf_platform_stamp(path, &st)) {
-        return CF_FALSE;
+    if (((flags & (unsigned)CF_OPTIONAL) != 0u) &&
+        (cf_platform_stamp(path, &st) == CF_FALSE)) {
+        cf_error_clear(err);
+        excused = CF_TRUE;
     }
-    cf_error_clear(err);
-    return CF_TRUE;
+    return excused;
 }
 
 /* The bytes to read, into `bytes` or borrowed: the variable's, the
