@@ -360,7 +360,7 @@ of a card's CI.
 | 65 | [Y-33](plan/Y-asked.md#y-33) The manifest inside the image (2.2.0, in the header M-12 reserves for it) | 2.2.0 | small | [Y-29](plan/Y-asked.md#y-29), [M-12](plan/M-maintainer.md#m-12) | done (603eda5a) |
 | 66 | [Y-30-m](plan/Y-asked.md#y-30-m) Rules across keys in the contract: a fixed declarative set | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24) | done (04d05275) |
 | 67 | [Y-32-m](plan/Y-asked.md#y-32-m) A build file read with the tool's own contract | 2.2.0 | medium | [Y-24](plan/Y-asked.md#y-24), [Y-29](plan/Y-asked.md#y-29) | done (603eda5a) |
-| 68 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | open |
+| 68 | [Y-39-m](plan/Y-asked.md#y-39-m) Relations in the contract: `pattern`, beside Y-30-m's `if`/`then` and `dependentRequired` | 2.3.0 | large | [Y-30-m](plan/Y-asked.md#y-30-m), [Y-36](plan/Y-asked.md#y-36) | done (87a27c4a) |
 | 69 | [Y-40-m](plan/Y-asked.md#y-40-m) The editor's hover: the report's origins through the schema, with no server of ours | 2.1.0 | medium | [Y-34](plan/Y-asked.md#y-34), [Y-36](plan/Y-asked.md#y-36) | done (ec32606a800a42b8a58265e7530614c7488332ac) |
 | 70 | [X-18](plan/X-formats.md#x-18) The helpers each reader writes again: a table, kept true by a gate | 2.1.0 | medium | nothing | done (18acbfc) |
 | 71 | [X-19](plan/X-formats.md#x-19) The printers apart: one file a format's writer | 2.2.0 | medium | [X-18](plan/X-formats.md#x-18) | done (603eda5a) |

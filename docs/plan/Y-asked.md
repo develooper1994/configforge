@@ -1573,7 +1573,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-30-m (the C call `cf_builder_relation`), Y-36
 * **size**: large
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (87a27c4a)
 * **decided**:
   * **Decided 2 (relations between keys): (b), split with Y-30-m**: the relations are Y-30-m's fixed set (decided once with that card's question D); this card adds `pattern` and its engine, behind `option(CF_WITH_PATTERN "the schema's pattern, by a bounded regular-expression engine" OFF)`, OFF by default, ON in the `full` and `server` profiles. Without the option a schema's `pattern` is refused by name, as today, and `CF_REL_MATCHES` is `CF_E_CAPABILITY`. Rego or CUE over the report (Y-36) stay the recipe for anything more. **Rejected:** (a) none in the library (a pattern is the commonest rule a schema states, and refusing the keyword makes such schemas unusable); a dependency (PCRE2, RE2: not C89, not `misra`); a backtracking engine (unbounded time on a hostile pattern).
   * **Decided (where the engine lives): `lib/text/src/regex.c`**, internal (`CF_INTERNAL_API`, names `cf_regex_*` in `cmake/configforge.internal.symbols`), not a new component: it is a text utility of the same kind as `lib/text/src/escape.c`, and a component of one file would be all directory. **Rejected:** a new `lib/regex/` (D-100 asks a directory per component, not a component per file).
