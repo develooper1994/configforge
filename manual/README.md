@@ -29,3 +29,5 @@ Automated CI continues to own `runs/`. This archive does not enable or copy any 
 [Consolidated codec and performance experiments](codec-experiments/README.md): full, pinned original source snapshots.
 
 [Compact writing, numeric and CBOR snapshots](compact-numeric-cbor/README.md): original tips of superseded branches and current dev lineage.
+
+[Historical verification and release studies](verification-history/README.md): original snapshots and their landed counterparts.
