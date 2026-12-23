@@ -245,7 +245,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5; M-7
 * **size**: large
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (483ce470)
 * **decided**:
   * TOML: `toml_scan` (`lib/serialize/src/toml.c:115-142`) holds pointers; `toml_string` measures then reads again. In stream mode a single-line string is copied piecewise into `reserve_text` once, with no measure pass; multi-line strings, arrays and inline tables go through the window. A key path and a table header must fit the window: the option's check (M-5) adds `CF_STREAM_WINDOW >= CF_KEY_MAX + 8`. TOML's record of what the document defined lives in `reserve_work` (`cf_serialize.h:142-149`), not in the window; its growth is part of the peak and is said in the `docs/Limits.md` row.
   * INI (`lib/serialize/src/ini.c`): the array run looks back one line; a `cfi_window_mark` is taken at each line start and rewound at most once per line. A line longer than the window is refused (M-5's reason).
