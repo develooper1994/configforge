@@ -135,7 +135,8 @@ static void test_missing_file(void) {
     /* There, and not to be read as what it was given for: never excused. */
 #if !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
     b = cf_build(NULL);
-    cf_builder_file(b, "file", CF_RANK_USER_FILE, ".", "ini", CF_OPTIONAL);
+    cf_builder_file(b, "file", CF_RANK_USER_FILE, ".", cf_codec_at(0)->name,
+                    CF_OPTIONAL);
     cfg = cf_builder_create(b, &err);
     check(cfg == NULL && err.code == CF_E_SOURCE,
           "an optional file that is a directory");
