@@ -1,0 +1,203 @@
+/*
+ * unpack.c - compressed bytes before a reader sees them (Y-18, D-200).
+ *
+ * A file, a directory's file, an included one and an image all come through
+ * here with the bytes read and nothing yet parsed. What is found is unpacked
+ * once: a document compressed twice is refused.
+ */
+
+#include "unpack.h"
+
+#include "configforge/cf_alloc.h"
+#include "configforge/cf_build_options.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_port.h"
+#include "configforge/cf_serialize.h"
+#include "configforge/cf_source.h"
+
+#include <stddef.h>
+#include <string.h>
+
+unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
+                          const cf_codec* const* codecs, size_t ncodecs,
+                          const char* format, const char* path) {
+    if ((flags & CF_COMPRESSED_MASK) == CF_COMPRESSED_AUTO &&
+        (handed != NULL || cf_codec_among(codecs, ncodecs, format, path) != NULL)) {
+        return CFI_UNPACK_LEAVE;
+    }
+    return flags & CF_COMPRESSED_MASK;
+}
+
+#if CF_WITH_COMPRESS
+
+#include "configforge/cf_compress.h"
+
+#define UP_BUILTIN 2u
+
+static void up_builtin(const cf_unpacker** list) {
+    list[0] = cf_gzip_unpacker();
+    list[1] = cf_zstd_unpacker();
+}
+
+/* The method a name's last extension says, or the first bytes: one of the
+   two is given. The program's own first. */
+static const cf_unpacker* up_find(const cfi_unpackers* own, const cf_blob* bytes,
+                                  const char* path) {
+    const unsigned char* in = (bytes != NULL) ? (const unsigned char*)bytes->p : NULL;
+    const size_t         n  = (bytes != NULL) ? bytes->n : 0;
+    const cf_unpacker*   list[UP_BUILTIN];
+    const cf_unpacker*   u = cf_unpack_detect(own->list, own->n, in, n, path);
+
+    if (u == NULL) {
+        up_builtin(list);
+        u = cf_unpack_detect(list, UP_BUILTIN, in, n, path);
+    }
+    return u;
+}
+
+const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,
+                             cf_bool* packed, cf_arena* ar) {
+    const char* dot;
+
+    *packed = CF_FALSE;
+    if (path == NULL || flags == CFI_UNPACK_LEAVE ||
+        (flags & CF_COMPRESSED_MASK) == CF_COMPRESSED_NONE ||
+        up_find(own, NULL, path) == NULL) {
+        return path;
+    }
+    dot = strrchr(path, '.');
+    if (dot == NULL) {
+        return path;
+    }
+    *packed = CF_TRUE;
+    return cf_arena_dup(ar, path, (size_t)(dot - path));
+}
+
+/* The method the program named with a flag: its own of that name first. */
+static const cf_unpacker* up_named(const cfi_unpackers* own, unsigned flag) {
+    const cf_unpacker* list[UP_BUILTIN];
+    const cf_unpacker* u;
+    size_t             i;
+
+    up_builtin(list);
+    u = list[(flag == CF_COMPRESSED_GZIP) ? 0 : 1];
+    for (i = 0; i < own->n; ++i) {
+        if (strcmp(own->list[i]->name, u->name) == 0) {
+            return own->list[i];
+        }
+    }
+    return u;
+}
+
+/* "path (method)", in `ar`. */
+static const char* up_shown(const char* path, const char* method, cf_arena* ar) {
+    const size_t n = strlen(path) + strlen(method) + 4u;
+    char*        p = (char*)cf_arena_alloc(ar, n);
+
+    if (p != NULL) {
+        (void)cf_fmt(p, n, "%s (%s)", path, method);
+    }
+    return p;
+}
+
+cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
+                   cf_blob* out, const char** used, cf_arena* ar, cf_error* err) {
+    const unsigned     flag  = flags & CF_COMPRESSED_MASK;
+    const char*        path  = (raw->name != NULL) ? raw->name : "";
+    cf_error           inner = CF_ERROR_INIT;
+    const cf_unpacker* u;
+    unsigned char*     made = NULL;
+
+    *out  = *raw;
+    *used = NULL;
+    if (flags == CFI_UNPACK_LEAVE) {
+        return CF_TRUE;
+    }
+    if (flag == CF_COMPRESSED_GZIP || flag == CF_COMPRESSED_ZSTD) {
+        u = up_named(own, flag);
+        if (u->magic != NULL &&
+            (raw->n < u->magic_len || memcmp(raw->p, u->magic, u->magic_len) != 0)) {
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is not %s", path,
+                               u->name);
+            cf_error_place(err, CF_REASON_UNPACK_CORRUPT, 0, 0);
+            return CF_FALSE;
+        }
+    } else {
+        u = (flag == CF_COMPRESSED_NONE) ? NULL : up_find(own, NULL, path);
+        if (u == NULL) {
+            u = up_find(own, raw, NULL);
+        }
+    }
+    if (u == NULL) {
+        return CF_TRUE;
+    }
+    if (flag == CF_COMPRESSED_NONE) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, path,
+                            "'%s' is compressed and this source takes none", path);
+    }
+    out->n    = 0;
+    out->name = up_shown(path, u->name, ar);
+    if (out->name == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, path, "no room to read '%s'", path);
+    }
+    if (!cf_unpack(u, NULL, (const unsigned char*)raw->p, raw->n, ar, &made, &out->n,
+                   &inner)) {
+        (void)cf_error_set(err, inner.code, NULL, path, "'%s': %s", path,
+                           inner.message);
+        cf_error_place(err, inner.reason, 0, 0);
+        cf_error_clear(&inner);
+        return CF_FALSE;
+    }
+    cf_error_clear(&inner);
+    out->p = (made != NULL) ? (const char*)made : "";
+    if (up_find(own, out, NULL) != NULL) {
+        (void)cf_error_set(err, CF_E_SOURCE, NULL, path,
+                           "'%s' unpacks to compressed bytes again; one layer only",
+                           path);
+        cf_error_place(err, CF_REASON_NESTED, 0, 0);
+        return CF_FALSE;
+    }
+    *used = u->name;
+    return CF_TRUE;
+}
+
+#else
+
+const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,
+                             cf_bool* packed, cf_arena* ar) {
+    (void)flags;
+    (void)own;
+    (void)ar;
+    *packed = CF_FALSE;
+    return path;
+}
+
+cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
+                   cf_blob* out, const char** used, cf_arena* ar, cf_error* err) {
+    const unsigned flag = flags & CF_COMPRESSED_MASK;
+
+    (void)own;
+    (void)ar;
+    *out  = *raw;
+    *used = NULL;
+    if (flag == CF_COMPRESSED_GZIP || flag == CF_COMPRESSED_ZSTD) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
+                            "'%s' cannot be unpacked: this build was compiled without "
+                            "CF_WITH_COMPRESS",
+                            (raw->name != NULL) ? raw->name : "");
+    }
+    return CF_TRUE;
+}
+
+#endif /* CF_WITH_COMPRESS */
+
+cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
+                           const struct cf_unpacker* const* list, size_t n,
+                           cf_arena* ar) {
+    cfi_unpackers own;
+    cf_bool       packed;
+
+    own.list = list;
+    own.n    = n;
+    return cfi_path_is_cfx(cfi_unpack_inner(flags, &own, path, &packed, ar));
+}

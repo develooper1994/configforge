@@ -1304,7 +1304,7 @@ Go or .NET binding (a new binding).
   nothing write, a lock taken by a reload, and what the library does when
   the lock is held (wait with a bound, or refuse).
 * 🟨 **Compression** (the interfaces and their bound done: `lib/compress`,
-  [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; gzip and zstd read, [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), D-198, D-199; the stream, writing and the binding remain). A document or an image read from, and written to,
+  [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; gzip and zstd read, [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), D-198, D-199, and through the file, directory and image sources, [Y-18](plan/Y-asked.md#y-18), D-200; the stream, writing and the binding remain). A document or an image read from, and written to,
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a
   byte layer under the codecs (D-221) so no reader changes; a new optional dependency
   each, behind its own build option. The library's own numbers first

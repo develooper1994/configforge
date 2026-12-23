@@ -240,6 +240,7 @@ allocation words (the default where its header says none).
 | `cf_builder_track_misreads` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_builder_track_reads` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_builder_unknown` | `configforge.h` | nothrow | distinct objects | unsafe | may |
+| `cf_builder_unpacker` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_writable` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_changed` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_check_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
@@ -474,6 +475,7 @@ allocation words (the default where its header says none).
 | `cf_source_dir_codecs` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_dir_error` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_dir_state_size` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
+| `cf_source_dir_unpackers` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_document` | `cf_source.h` | strong | distinct objects | unsafe | may |
 | `cf_source_dotenv` | `cf_source.h` | strong | distinct objects | unsafe | may |
 | `cf_source_dotenv_defs` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
@@ -485,15 +487,18 @@ allocation words (the default where its header says none).
 | `cf_source_file` | `cf_source.h` | strong | distinct objects | unsafe | may |
 | `cf_source_file_codec` | `cf_source.h` | strong | distinct objects | unsafe | may |
 | `cf_source_file_codecs` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
+| `cf_source_file_compression` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_file_defs` | `cf_define.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_file_encoding` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_file_error` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_file_format` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_file_state_size` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
+| `cf_source_file_unpackers` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_image_error` | `cf_image.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_image_file` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_source_image_mem` | `cf_image.h` | strong | distinct objects | unsafe | may |
 | `cf_source_image_state_size` | `cf_image.h` | nothrow | distinct objects | unsafe | may |
+| `cf_source_image_unpackers` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
 | `cf_source_load` | `cf_source.h` | basic | distinct objects | unsafe | may |
 | `cf_source_memory` | `cf_source.h` | strong | distinct objects | unsafe | may |
 | `cf_source_path` | `cf_source.h` | nothrow | distinct objects | unsafe | may |
@@ -560,7 +565,7 @@ allocation words (the default where its header says none).
 | `cf_write_new_file` | `cf_emit.h` | basic | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 187, strong 126, basic 84, not yet 0
+nothrow 191, strong 126, basic 85, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

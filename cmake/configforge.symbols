@@ -71,6 +71,7 @@ cf_builder_text
 cf_builder_track_misreads
 cf_builder_track_reads
 cf_builder_unknown
+cf_builder_unpacker
 cf_builder_writable
 cf_changed
 cf_cli_args
@@ -170,8 +171,8 @@ cf_get_number_text
 cf_get_real real
 cf_get_text
 cf_get_text_n
-cf_has
 cf_gzip_unpacker compress
+cf_has
 cf_has_feature
 cf_image_at
 cf_image_count
@@ -287,6 +288,7 @@ cf_source_dir
 cf_source_dir_codecs
 cf_source_dir_error
 cf_source_dir_state_size
+cf_source_dir_unpackers
 cf_source_document
 cf_source_dotenv
 cf_source_dotenv_defs
@@ -298,15 +300,18 @@ cf_source_env_document
 cf_source_file
 cf_source_file_codec
 cf_source_file_codecs
+cf_source_file_compression
 cf_source_file_defs
 cf_source_file_encoding
 cf_source_file_error
 cf_source_file_format
 cf_source_file_state_size
+cf_source_file_unpackers
 cf_source_image_error
 cf_source_image_file
 cf_source_image_mem
 cf_source_image_state_size
+cf_source_image_unpackers
 cf_source_load
 cf_source_memory
 cf_source_path

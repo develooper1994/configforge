@@ -179,6 +179,7 @@ static void report_format(cf_sink* out, const cf_source* s) {
     cf_detect_how            how         = CF_DETECT_NONE;
     const char*              format      = cf_source_file_format(s, &how);
     const char*              encoding    = cf_source_file_encoding(s);
+    const char*              compression = cf_source_file_compression(s);
 
     if (format == NULL || (int)how < 1 || (int)how > 3) {
         return;
@@ -189,6 +190,9 @@ static void report_format(cf_sink* out, const cf_source* s) {
        was (D-108). */
     if (encoding != NULL && strcmp(encoding, "utf-8") != 0) {
         report_z_field(out, ", \"encoding\": ", encoding);
+    }
+    if (compression != NULL) {
+        report_z_field(out, ", \"compression\": ", compression);
     }
 }
 
@@ -260,9 +264,18 @@ static void report_candidate(cf_sink* out, const cf_candidate* c,
         (strcmp(s->vt->kind, "file") == 0 || strcmp(s->vt->kind, "dir") == 0 ||
          strcmp(s->vt->kind, "dotenv") == 0)) {
         char path[CF_PLATFORM_NAME_MAX];
-        int  wr = report_file_of(c->at, path, sizeof path)
-                      ? cf_platform_world_readable(path)
-                      : -1;
+        int  wr = -1;
+
+        if (report_file_of(c->at, path, sizeof path)) {
+            char* shown = strrchr(path, '(');
+
+            wr = cf_platform_world_readable(path);
+            /* "app.toml.gz (gzip)" is app.toml.gz (D-200). */
+            if (wr < 0 && shown != NULL && shown > path + 1 && shown[-1] == ' ') {
+                shown[-1] = '\0';
+                wr        = cf_platform_world_readable(path);
+            }
+        }
         if (wr >= 0) {
             cf_sink_fmt(out, ", \"world_readable\": %s", (wr > 0) ? "true" : "false");
         }

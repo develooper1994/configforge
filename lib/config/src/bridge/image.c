@@ -6,6 +6,8 @@
  * and loading it is validation followed by pointer arithmetic.
  */
 
+#include "unpack.h"
+
 #include "configforge/cf_image.h"
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
@@ -879,11 +881,12 @@ cf_bool cf_image_load(const cf_image* img, cf_keyspace* ks, int rank, cf_error* 
  * ================================================================== */
 
 typedef struct image_state {
-    const char* path; /* NULL when the image is already in memory */
-    const char* buf;
-    size_t      n;
-    cf_error    err;
-    cf_bool     failed;
+    const char*   path; /* NULL when the image is already in memory */
+    const char*   buf;
+    size_t        n;
+    cf_error      err;
+    cf_bool       failed;
+    cfi_unpackers unpackers; /* the program's own methods, borrowed */
 } image_state;
 
 static cf_bool image_load_src(const cf_source* s, cf_keyspace* ks) {
@@ -894,8 +897,13 @@ static cf_bool image_load_src(const cf_source* s, cf_keyspace* ks) {
     cf_error_clear(&st->err);
 
     if (st->path != NULL) {
-        cf_blob blob;
-        if (!cf_blob_file(&blob, cf_ks_arena(ks), st->path, &st->err)) {
+        cf_blob     raw;
+        cf_blob     blob;
+        const char* method;
+
+        if (!cf_blob_file(&raw, cf_ks_arena(ks), st->path, &st->err) ||
+            !cfi_unpack(CF_COMPRESSED_AUTO, &st->unpackers, &raw, &blob, &method,
+                        cf_ks_arena(ks), &st->err)) {
             st->failed = CF_TRUE;
             return CF_FALSE;
         }
@@ -970,4 +978,16 @@ const cf_error* cf_source_image_error(const cf_source* s) {
     }
     st = (const image_state*)s->ext;
     return st->failed ? &st->err : NULL;
+}
+
+void cf_source_image_unpackers(cf_source* s, const struct cf_unpacker* const* list,
+                               size_t n) {
+    image_state* st;
+
+    if (s == NULL || s->vt != &cf_image_vt || s->ext == NULL) {
+        return;
+    }
+    st                 = (image_state*)s->ext;
+    st->unpackers.list = list;
+    st->unpackers.n    = (list != NULL) ? n : 0;
 }

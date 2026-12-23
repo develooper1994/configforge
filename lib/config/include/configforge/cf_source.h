@@ -277,18 +277,34 @@ enum {
     /* Every flag a source that is not a directory knows. */
     CF_SOURCE_FLAGS = CF_OPTIONAL,
 
-    /* A file, a document, an environment document or a .env file: those,
-       and the encoding of its bytes, one CF_ENCODING_* value (cf_encoding.h,
-       D-108). The other sources read no file of their own, and refuse an
-       encoding as they refuse any flag they do not know. */
-    CF_FILE_SOURCE_FLAGS = CF_OPTIONAL | CF_ENCODING_MASK,
-
-    /* A drop-in directory: its own flags, and the encoding of every file
-       in it that has one to name. A secrets or credentials directory
-       keeps CF_DIR_SOURCE_FLAGS: its bytes are opaque (D-108). */
-    CF_DROPIN_SOURCE_FLAGS =
-        CF_OPTIONAL | CF_TRUSTED_DIR | CF_ANY_WRITER | CF_ENCODING_MASK
+    /* An environment document or a .env file: those, and the encoding of
+       its bytes, one CF_ENCODING_* value (cf_encoding.h, D-108). The other
+       sources read no file of their own, and refuse an encoding as they
+       refuse any flag they do not know. */
+    CF_TEXT_SOURCE_FLAGS = CF_OPTIONAL | CF_ENCODING_MASK
 };
+
+/* Compressed bytes (D-200): one value beside the others in a source's
+   flags. By default the last extension of a file's name says (app.toml.gz:
+   gzip, and the format is toml's), else its first bytes; the program's own
+   methods (cf_builder_unpacker) come before gzip and zstd. Everything here
+   needs CF_WITH_COMPRESS, and nothing is unpacked without it. */
+#define CF_COMPRESSED_SHIFT 28
+#define CF_COMPRESSED_MASK (3u << CF_COMPRESSED_SHIFT)
+#define CF_COMPRESSED_AUTO 0u          /* the name, then the bytes */
+#define CF_COMPRESSED_NONE 0x10000000u /* compressed bytes are refused */
+#define CF_COMPRESSED_GZIP 0x20000000u /* the bytes are gzip, or refused */
+#define CF_COMPRESSED_ZSTD 0x30000000u /* the bytes are zstd, or refused */
+
+/* Every flag a file or a document knows. */
+#define CF_FILE_SOURCE_FLAGS ((unsigned)CF_TEXT_SOURCE_FLAGS | CF_COMPRESSED_MASK)
+
+/* A drop-in directory: its own flags, the encoding of every file in it that
+   has one to name, and the compression of every file. A secrets or
+   credentials directory keeps CF_DIR_SOURCE_FLAGS: its bytes are opaque
+   (D-108). */
+#define CF_DROPIN_SOURCE_FLAGS                                                         \
+    ((unsigned)CF_DIR_SOURCE_FLAGS | CF_ENCODING_MASK | CF_COMPRESSED_MASK)
 
 /* Internal, as cfi_defset_nearest_secret is: the bytes of a file, a
    document or a .env file as UTF-8 (D-108). `in` is what was read and
@@ -316,6 +332,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
 
 struct cf_include_loader;
 struct cf_flatten;
+struct cf_unpacker;
 
 /* Internal (Y-42, D-228): what a file or directory source keeps of
    cf_file_source_options, what one read of a document needs of its
@@ -323,17 +340,19 @@ struct cf_flatten;
    neither CF_EXT_INCLUDE nor CF_EXT_IMPORT set reads no member as
    anything but a member. */
 typedef struct cfi_include_opts {
-    unsigned                        extensions; /* CF_EXT_* */
-    size_t                          max_depth;
-    size_t                          expr_max_ops; /* with CF_EXT_EXPR; 0: unlimited */
-    const char*                     root;
-    const struct cf_include_loader* loader;
-    unsigned                        flags; /* the source's: the encoding bits */
-    const cf_codec* const*          own;   /* the program's codecs */
-    size_t                          nown;
-    cf_bool                         in_memory; /* a document with no directory */
-    const char* const*              files;     /* out: the files the last read took */
-    size_t                          nfiles;
+    unsigned                         extensions; /* CF_EXT_* */
+    size_t                           max_depth;
+    size_t                           expr_max_ops; /* with CF_EXT_EXPR; 0: unlimited */
+    const char*                      root;
+    const struct cf_include_loader*  loader;
+    unsigned                         flags; /* the source's: the encoding bits */
+    const cf_codec* const*           own;   /* the program's codecs */
+    size_t                           nown;
+    cf_bool                          in_memory; /* a document with no directory */
+    const char* const*               files;     /* out: the files the last read took */
+    size_t                           nfiles;
+    const struct cf_unpacker* const* unpackers; /* the program's own (D-200) */
+    size_t                           nunpackers;
 } cfi_include_opts;
 
 typedef struct cfi_include cfi_include;
@@ -357,6 +376,13 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
 /* Internal: whether the last two extensions of `path` are `.cfx.` and a
    format's: app.cfx.toml. */
 cf_bool cfi_path_is_cfx(const char* path);
+
+/* Internal: the same of a path that may end in a compression's extension
+   (app.cfx.toml.gz): one of the `n` methods of `list` or a built-in one,
+   unless `flags` say CF_COMPRESSED_NONE. `ar` is for a copy. */
+cf_bool cfi_path_is_cfx_in(const char* path, unsigned flags,
+                           const struct cf_unpacker* const* list, size_t n,
+                           cf_arena* ar);
 
 /* Internal: turns include and import on for a file or document source made
    with cf_source_file or cf_source_document: the CF_EXT_* bits, the depth
@@ -551,6 +577,24 @@ CF_API const char* cf_source_file_format(const cf_source* s, cf_detect_how* how)
    (1.8, D-108)
    Guarantee: nothrow. NULL for a NULL source or one of another kind. */
 CF_API const char* cf_source_file_encoding(const cf_source* s);
+
+/* The method that unpacked what the last load of a file or document source
+   read, by its name ("gzip"); NULL when the bytes were not compressed,
+   before a load and for any other kind of source. (2.3, D-200)
+   Guarantee: nothrow. NULL for a NULL source or one of another kind. */
+CF_API const char* cf_source_file_compression(const cf_source* s);
+
+/* The program's own methods for a file, document, directory or image file
+   source, looked at before gzip and zstd (cf_builder_unpacker). The list
+   is borrowed and must outlive the source; without CF_WITH_COMPRESS it is
+   not looked at. (2.3, D-200)
+   Guarantee: nothrow. A NULL source, or one of another kind, is ignored. */
+CF_API void cf_source_file_unpackers(cf_source*                       s,
+                                     const struct cf_unpacker* const* list, size_t n);
+CF_API void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list,
+                                    size_t n);
+CF_API void cf_source_image_unpackers(cf_source*                       s,
+                                      const struct cf_unpacker* const* list, size_t n);
 
 /* A .env file: the same key mapping as the environment, because a .env
    file is an environment written down. Unlike the environment it

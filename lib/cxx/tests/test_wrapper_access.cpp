@@ -339,6 +339,12 @@ static void test_encoding() {
             .define(cf::Key<std::string>("ad", ""))
             .create();
     check(!bad.valid(), "and refuses a name it does not know");
+    /* A compression's flag reaches the source (D-200). */
+    cf::Config packed = cf::Builder()
+                            .file("file", CF_RANK_USER_FILE, "cf_wrapper_enc.ini", 0,
+                                  CF_COMPRESSED_GZIP)
+                            .create();
+    check(!packed.valid(), "bytes that are not gzip are refused when asked for");
     std::remove("cf_wrapper_enc.ini");
 }
 

@@ -18,6 +18,7 @@
  */
 
 #include "format_choice.h"
+#include "unpack.h"
 
 #include "configforge/cf_encoding.h"
 #include "configforge/configforge.h"
@@ -41,6 +42,7 @@ typedef struct dir_state {
     cf_bool                failed;
     const cf_codec* const* codecs; /* the program's own, looked at first */
     size_t                 ncodecs;
+    cfi_unpackers          unpackers; /* the program's own methods, borrowed */
     const char**           files; /* what the includes of the last load read (Y-42) */
     size_t                 nfiles;
     size_t                 cap;
@@ -160,9 +162,14 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
 
     for (i = 0; i < n; ++i) {
         const cf_codec*  codec;
+        const char*      inner;  /* full, without a compression's extension */
+        const char*      method; /* what unpacked it: its name shows it */
+        cf_bool          packed;
+        cf_blob          raw;
         cf_blob          blob;
         cf_blob          text;
         unsigned         enc;
+        unsigned         packing;
         cf_bool          by_content;
         cfi_include_opts io;
 
@@ -172,12 +179,19 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
             return cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,
                                 "a path in '%s' is too long: '%s'", st->path, names[i]);
         }
-        codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, full);
+        packing = cfi_unpack_flags(st->flags, NULL, st->codecs, st->ncodecs, st->format,
+                                   full);
+        inner   = cfi_unpack_inner(packing, &st->unpackers, full, &packed, scratch);
+        if (inner == NULL) {
+            return cf_error_set(&st->err, CF_E_MEMORY, NULL, full,
+                                "no room to read '%s'", full);
+        }
+        codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, inner);
         if (codec == NULL) {
             /* A file the build cannot read is named, not skipped: a
                directory that silently ignores half its contents is the
                worst possible place for a build option to hide. */
-            const char* fmt = cfi_bridge_format(NULL, full);
+            const char* fmt = cfi_bridge_format(NULL, inner);
             if (fmt != NULL) {
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, full,
                                     "'%s' requires %s support; this build "
@@ -194,14 +208,16 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
                refused, as before: `app.toml~` or `app.toml.bak` is an
                editor's or a package manager's copy, and read by its
                content it would win over the file it was copied from. */
-            if (strchr(names[i] + 1, '.') != NULL) {
+            if (strchr(inner + strlen(st->path) + 2, '.') != NULL) {
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, full,
                                     "cannot tell the format of '%s' from its "
                                     "name; set one for the whole directory",
                                     full);
             }
         }
-        if (!cf_blob_file(&blob, scratch, full, &st->err)) {
+        if (!cf_blob_file(&raw, scratch, full, &st->err) ||
+            !cfi_unpack(packing, &st->unpackers, &raw, &blob, &method, scratch,
+                        &st->err)) {
             return CF_FALSE;
         }
         /* A name with no extension is for the content to decide (D-73),
@@ -218,13 +234,15 @@ static cf_bool dir_read(dir_state* st, const cf_source* s, cf_keyspace* ks,
            own directory, which is this one, and below. */
         memset(&io, 0, sizeof io);
         io.extensions = CF_EXT_REF;
-        if (cfi_path_is_cfx(full)) {
+        if (cfi_path_is_cfx(inner)) {
             io.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
             io.max_depth    = 16;
             io.expr_max_ops = 256;
             io.flags        = st->flags;
             io.own          = st->codecs;
             io.nown         = st->ncodecs;
+            io.unpackers    = st->unpackers.list;
+            io.nunpackers   = st->unpackers.n;
         }
         if (!cfi_source_read(s, ks, codec, &text, full, &io, &st->err)) {
             return CF_FALSE;
@@ -345,4 +363,16 @@ void cf_source_dir_codecs(cf_source* s, const struct cf_codec* const* codecs,
     st          = (dir_state*)s->ext;
     st->codecs  = codecs;
     st->ncodecs = (codecs != NULL) ? n : 0;
+}
+
+void cf_source_dir_unpackers(cf_source* s, const struct cf_unpacker* const* list,
+                             size_t n) {
+    dir_state* st;
+
+    if (s == NULL || s->vt != &cf_dir_vt || s->ext == NULL) {
+        return;
+    }
+    st                 = (dir_state*)s->ext;
+    st->unpackers.list = list;
+    st->unpackers.n    = (list != NULL) ? n : 0;
 }

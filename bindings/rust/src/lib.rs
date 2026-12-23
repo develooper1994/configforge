@@ -72,6 +72,15 @@ pub const TRUSTED_DIR: u32 = sys::CF_TRUSTED_DIR;
 /// same (D-83).
 pub const ANY_WRITER: u32 = sys::CF_ANY_WRITER;
 
+/// A file or drop-in directory that refuses compressed bytes (D-200).
+pub const COMPRESSED_NONE: u32 = sys::CF_COMPRESSED_NONE;
+
+/// One whose bytes are gzip, whatever it is called (D-200).
+pub const COMPRESSED_GZIP: u32 = sys::CF_COMPRESSED_GZIP;
+
+/// One whose bytes are zstd, whatever it is called (D-200).
+pub const COMPRESSED_ZSTD: u32 = sys::CF_COMPRESSED_ZSTD;
+
 /// What to do with a key nobody defined.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -1550,7 +1559,24 @@ mod schema_tests {
 
 #[cfg(test)]
 mod encoding_tests {
-    use super::{rank, Builder};
+    use super::{rank, Builder, COMPRESSED_GZIP};
+
+    #[test]
+    fn a_compression_flag_reaches_the_library() {
+        let path = std::env::temp_dir().join(format!("cf_rust_gz_{}.ini", std::process::id()));
+        std::fs::write(&path, b"port=1\n").unwrap();
+        let result = Builder::new()
+            .file("f", rank::USER_FILE, path.to_str().unwrap(), COMPRESSED_GZIP, None)
+            .create();
+        let _ = std::fs::remove_file(&path);
+        // "is not gzip", or a build that names the option it needs.
+        let err = result.err().expect("plain text is not gzip");
+        assert!(
+            err.message.contains("not gzip") || err.message.contains("CF_WITH_COMPRESS"),
+            "{}",
+            err.message
+        );
+    }
 
     #[test]
     fn malformed_json_reports_its_reason_and_place() {

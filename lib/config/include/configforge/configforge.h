@@ -380,6 +380,20 @@ CF_API cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank,
  * cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_codec(cf_builder* b, const struct cf_codec* codec);
 
+struct cf_unpacker;
+
+/* A decompression method of one's own for the whole builder (cf_compress.h;
+   D-200): its extensions and its first bytes find it in the files,
+   documents and directories added after this call, ahead of gzip and zstd.
+   A copy of cf_gzip_unpacker() with other `defaults` is also how a program
+   sets its own bounds. Borrowed: the method must outlive the
+   configuration. As many as there is memory for. Refused, the reason held
+   for create: a method with no size, name or way to unpack, a second one
+   of the same name, and any in a build without CF_WITH_COMPRESS. (2.3)
+   Guarantee: basic. the builder stays valid and holds its first failure;
+   cf_builder_create reports it (nowhere to hold it for a NULL builder). */
+CF_API cf_bool cf_builder_unpacker(cf_builder* b, const struct cf_unpacker* u);
+
 /* The codec a configuration reads and writes `format` with: one its
    builder was given, else the built-in one, else NULL.
    Guarantee: nothrow. NULL when no codec of that name is known. */

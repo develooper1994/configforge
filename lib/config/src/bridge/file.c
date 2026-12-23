@@ -16,6 +16,7 @@
 
 #include "encoding_mark.h"
 #include "format_choice.h"
+#include "unpack.h"
 
 #include "configforge/configforge.h"
 #include "configforge/cf_define.h"
@@ -57,6 +58,8 @@ typedef struct file_state {
     const cf_codec*        used;          /* what the last load read with */
     cf_detect_how          how;           /* and how it was chosen */
     const char*            encoding;      /* the encoding it read, or NULL */
+    const char*            unpacked;      /* the method that unpacked it, or NULL */
+    cfi_unpackers          unpackers;     /* the program's own, borrowed */
     cfi_include_opts       inc; /* include and import (Y-42); none by default */
 } file_state;
 
@@ -95,9 +98,14 @@ cf_bool cf_file_read_stable(cf_blob* b, cf_arena* ar, const char* path,
    source's rank. Shared with the drop-in directory (dir.c). */
 cf_bool cf_source_read_blob(const cf_source* s, cf_keyspace* ks, const cf_codec* codec,
                             const cf_blob* blob, const char* path, cf_error* err) {
-    return cfi_source_read(s, ks, codec, blob, path, NULL, err);
+    cf_blob named = *blob;
+
+    named.name = path;
+    return cfi_source_read(s, ks, codec, &named, path, NULL, err);
 }
 
+/* `path` is the file; blob->name is what a location calls it, which says how
+   its bytes were unpacked (D-200). */
 static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                                 const cf_codec* codec, const cf_blob* blob,
                                 const char* path, cfi_include_opts* io,
@@ -127,13 +135,13 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     }
 #if CF_WITH_WRITEBACK
     if (writeback != CF_FALSE) {
-        ok = cfi_flatten_decode_overrides(&flat, codec, blob, path, err);
+        ok = cfi_flatten_decode_overrides(&flat, codec, blob, blob->name, err);
     } else {
-        ok = cf_flatten_decode(&flat, codec, blob, path, err);
+        ok = cf_flatten_decode(&flat, codec, blob, blob->name, err);
     }
 #else
     (void)writeback;
-    ok = cf_flatten_decode(&flat, codec, blob, path, err);
+    ok = cf_flatten_decode(&flat, codec, blob, blob->name, err);
 #endif
     if (inc != NULL) {
         /* A budget or a key refused by the key space says so itself, naming
@@ -180,14 +188,15 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
    over, the format named, or the extension's - the program's own first
    in each. CF_TRUE with *codec NULL when the name gives none, which is
    for the content to decide; CF_FALSE with the error set when it names a
-   format this build lacks. */
-static cf_bool file_named(file_state* st, const cf_codec** codec) {
+   format this build lacks. `path` is the name without a compression's
+   extension. */
+static cf_bool file_named(file_state* st, const char* path, const cf_codec** codec) {
     *codec = NULL;
     if (st->codec != NULL) {
         *codec  = st->codec;
         st->how = CF_DETECT_NAMED;
     } else {
-        *codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, st->path);
+        *codec = cfi_bridge_codec(st->codecs, st->ncodecs, st->format, path);
         if (st->format != NULL) {
             if (*codec == NULL) {
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
@@ -198,7 +207,7 @@ static cf_bool file_named(file_state* st, const cf_codec** codec) {
         } else if (*codec != NULL) {
             st->how = CF_DETECT_EXTENSION;
         } else {
-            const char* fmt = cfi_bridge_format(NULL, st->path);
+            const char* fmt = cfi_bridge_format(NULL, path);
             if (fmt != NULL) {
                 return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
                                     "source '%s' requires %s support; this "
@@ -465,39 +474,10 @@ static void file_hint(file_state* st, const cf_codec* tried, const cf_blob* blob
     cf_error_place_at(&st->err, reason, where.line, where.col, offset);
 }
 
-static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writable) {
-    file_state*     st = (file_state*)s->ext;
-    const cf_codec* codec;
-    cf_blob         blob;
-    cf_blob         text; /* the same bytes as UTF-8 */
-    cf_arena*       ar = cf_ks_arena(ks);
-    cf_arena*       bytes;
-    unsigned        enc;
-    cf_bool         by_content;
-    cf_bool         ok;
-
-    st->failed     = CF_TRUE; /* until it is read */
-    st->inc.files  = NULL;
-    st->inc.nfiles = 0;
-    st->used       = NULL;
-    st->encoding   = NULL;
-    st->how        = CF_DETECT_NONE;
-    cf_error_clear(&st->err);
-
-    if (!file_named(st, &codec)) {
-        return CF_FALSE;
-    }
-    if (codec != NULL && (codec->caps & CF_CODEC_READ) == 0) {
-        return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
-                            "format '%s' can be written but not read", codec->name);
-    }
-
-    /* The file's bytes only while it is read (D-61). */
-    bytes = cf_blob_arena(ar);
-    if (bytes == NULL) {
-        return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->path,
-                            "no room to read '%s'", st->path);
-    }
+/* The bytes to read, into `bytes` or borrowed: the variable's, the
+   document's or the file's. CF_FALSE with no error set for one that is
+   optional and not there. */
+static cf_bool file_bytes(file_state* st, cf_blob* blob, cf_arena* bytes) {
     if (st->envvar != NULL) {
         /* Looked up at every load: a reload sees what the variable holds
            now. The value is the process's own, and only read here. */
@@ -505,53 +485,128 @@ static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writabl
         const char* value = cf_env_value(cf_platform_environ(), st->envvar, &n);
 
         if (value == NULL) {
-            cf_blob_arena_done(bytes, ar);
             if ((st->flags & CF_OPTIONAL) != 0) {
-                st->failed = CF_FALSE; /* not set, and allowed not to be */
-                return CF_TRUE;
+                return CF_FALSE; /* not set, and allowed not to be */
             }
             return cf_error_set(&st->err, CF_E_SOURCE, NULL, st->path,
                                 "the environment variable '%s' is not set", st->path);
         }
-        cf_blob_mem(&blob, value, n, st->path);
+        cf_blob_mem(blob, value, n, st->path);
     } else if (st->document) {
-        cf_blob_mem(&blob, st->bytes, st->nbytes, st->path);
-    } else if (!cf_file_read_stable(&blob, bytes, st->path, st->read_attempts, NULL,
+        cf_blob_mem(blob, st->bytes, st->nbytes, st->path);
+    } else if (!cf_file_read_stable(blob, bytes, st->path, st->read_attempts, NULL,
                                     NULL, &st->err)) {
-        cf_blob_arena_done(bytes, ar);
         if ((st->flags & CF_OPTIONAL) != 0) {
             /* A missing optional file is not an error, and it is also
                not silence: it shows up in explain() as a source that
                supplied nothing. */
             cf_error_clear(&st->err);
-            st->failed = CF_FALSE;
-            return CF_TRUE;
         }
         return CF_FALSE;
     }
-    /* The bytes as UTF-8, and the format when the name gave none (D-108). */
-    if ((writable && !overrides_utf8(codec, &blob, &st->err)) ||
+    return CF_TRUE;
+}
+
+/* The codec and the compression the name says, before anything is read. */
+static cf_bool file_choose(file_state* st, cf_bool writable, unsigned packing,
+                           const cf_codec** codec, cf_arena* bytes) {
+    cf_bool     packed;
+    const char* path =
+        cfi_unpack_inner(packing, &st->unpackers, st->path, &packed, bytes);
+
+    if (path == NULL) {
+        return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->path,
+                            "no room to read '%s'", st->path);
+    }
+    if (writable && (packed || (st->flags & CF_COMPRESSED_MASK) > CF_COMPRESSED_NONE)) {
+        return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
+                            "'%s' cannot be an overrides file: compressed bytes are "
+                            "not written back",
+                            st->path);
+    }
+    if (!file_named(st, path, codec)) {
+        return CF_FALSE;
+    }
+    if (*codec != NULL && ((*codec)->caps & CF_CODEC_READ) == 0) {
+        return cf_error_set(&st->err, CF_E_CAPABILITY, NULL, st->path,
+                            "format '%s' can be written but not read", (*codec)->name);
+    }
+    return CF_TRUE;
+}
+
+/* One load, with `bytes` for what is needed only while it is read (D-61). */
+static cf_bool file_load_in(file_state* st, const cf_source* s, cf_keyspace* ks,
+                            cf_bool writable, cf_arena* bytes) {
+    const cf_codec* codec;
+    cf_blob         raw;
+    cf_blob         blob; /* raw, unpacked */
+    cf_blob         text; /* the same bytes as UTF-8 */
+    unsigned        enc;
+    unsigned packing = cfi_unpack_flags(st->flags, st->codec, st->codecs, st->ncodecs,
+                                        st->format, st->path);
+    cf_bool  by_content;
+    cf_bool  ok;
+
+    if (!file_choose(st, writable, packing, &codec, bytes)) {
+        return CF_FALSE;
+    }
+    if (!file_bytes(st, &raw, bytes)) {
+        return (st->err.code == CF_OK) ? CF_TRUE : CF_FALSE;
+    }
+    if (writable) {
+        packing = CF_COMPRESSED_NONE; /* it could not be written back */
+    }
+    /* Unpacked, then as UTF-8, and the format when the name gave none
+       (D-200, D-108). */
+    if (!cfi_unpack(packing, &st->unpackers, &raw, &blob, &st->unpacked, bytes,
+                    &st->err) ||
+        (writable && !overrides_utf8(codec, &blob, &st->err)) ||
         !cfi_source_text(st->flags, st->codecs, st->ncodecs, &codec, &blob, &text, &enc,
                          &by_content, bytes, &st->err)) {
-        cf_blob_arena_done(bytes, ar);
         return CF_FALSE;
     }
     if (by_content) {
         st->how = CF_DETECT_CONTENT;
     }
-    st->used          = codec;
-    st->encoding      = cf_encoding_name(enc);
-    st->inc.flags     = st->flags;
-    st->inc.own       = st->codecs;
-    st->inc.nown      = st->ncodecs;
-    st->inc.in_memory = (st->document || st->envvar != NULL) ? CF_TRUE : CF_FALSE;
+    st->used           = codec;
+    st->encoding       = cf_encoding_name(enc);
+    st->inc.flags      = st->flags;
+    st->inc.own        = st->codecs;
+    st->inc.nown       = st->ncodecs;
+    st->inc.unpackers  = st->unpackers.list;
+    st->inc.nunpackers = st->unpackers.n;
+    st->inc.in_memory  = (st->document || st->envvar != NULL) ? CF_TRUE : CF_FALSE;
     ok = cfi_source_read(s, ks, codec, &text, st->path, &st->inc, &st->err);
     if (!ok && st->how != CF_DETECT_CONTENT) {
         file_hint(st, codec, &text, bytes);
     }
-    cf_blob_arena_done(bytes, ar);
-    st->failed = ok ? CF_FALSE : CF_TRUE;
     return ok;
+}
+
+static cf_bool file_load_as(const cf_source* s, cf_keyspace* ks, cf_bool writable) {
+    file_state* st = (file_state*)s->ext;
+    cf_arena*   ar = cf_ks_arena(ks);
+    cf_arena*   bytes;
+
+    st->failed     = CF_TRUE; /* until it is read */
+    st->inc.files  = NULL;
+    st->inc.nfiles = 0;
+    st->used       = NULL;
+    st->encoding   = NULL;
+    st->unpacked   = NULL;
+    st->how        = CF_DETECT_NONE;
+    cf_error_clear(&st->err);
+
+    bytes = cf_blob_arena(ar);
+    if (bytes == NULL) {
+        return cf_error_set(&st->err, CF_E_MEMORY, NULL, st->path,
+                            "no room to read '%s'", st->path);
+    }
+    if (file_load_in(st, s, ks, writable, bytes)) {
+        st->failed = CF_FALSE;
+    }
+    cf_blob_arena_done(bytes, ar);
+    return st->failed ? CF_FALSE : CF_TRUE;
 }
 
 static cf_bool file_load(const cf_source* s, cf_keyspace* ks) {
@@ -1180,6 +1235,24 @@ void cfi_source_file_include(const cf_source* s, unsigned extensions, size_t max
         st->inc.expr_max_ops = expr_max_ops;
         st->inc.root         = root;
         st->inc.loader       = loader;
+    }
+}
+
+const char* cf_source_file_compression(const cf_source* s) {
+    const file_state* st = file_state_of(s);
+
+    return (st != NULL) ? st->unpacked : NULL;
+}
+
+/* public signature */
+/* cppcheck-suppress constParameterPointer */
+void cf_source_file_unpackers(cf_source* s, const struct cf_unpacker* const* list,
+                              size_t n) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->unpackers.list = list;
+        st->unpackers.n    = (list != NULL) ? n : 0;
     }
 }
 

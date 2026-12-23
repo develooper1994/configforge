@@ -762,6 +762,11 @@ class Encoding(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "klingon"):
             cf.Builder().file("f", rank.USER_FILE, self.path, encoding="klingon")
 
+    def test_a_compression_flag_reaches_the_library(self):
+        """Plain text is not gzip, or the build names the option it needs (D-200)."""
+        with self.assertRaisesRegex(cf.Error, "is not gzip|CF_WITH_COMPRESS"):
+            cf.Builder().file("f", rank.USER_FILE, self.path, flags=cf.COMPRESSED_GZIP).create()
+
     def test_a_library_without_the_calls(self):
         patched = mock.patch("configforge._native.HAVE_ENCODING", False)
         raised = self.assertRaisesRegex(RuntimeError, "cf_encoding_by_name")

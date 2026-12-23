@@ -17,6 +17,9 @@ refuse and explain identically. Standard library only.
 
 from ._config import (
     ANY_WRITER,
+    COMPRESSED_GZIP,
+    COMPRESSED_NONE,
+    COMPRESSED_ZSTD,
     OPTIONAL,
     TRUSTED_DIR,
     UNKNOWN_IGNORE,
@@ -35,6 +38,9 @@ from ._settings import define, read, section, setting
 
 __all__ = [
     "ANY_WRITER",
+    "COMPRESSED_GZIP",
+    "COMPRESSED_NONE",
+    "COMPRESSED_ZSTD",
     "OPTIONAL",
     "TRUSTED_DIR",
     "UNKNOWN_IGNORE",

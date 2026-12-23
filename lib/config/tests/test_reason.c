@@ -24,7 +24,7 @@ static const reason_class classes[] = {
     {"error", ""},          {"error", ""},          {"warning", ""},
     {"error", "CWE-694"},   {"error", ""},          {"error", ""},
     {"warning", ""},        {"warning", ""},        {"error", ""},
-    {"error", "CWE-409"},   {"error", ""}};
+    {"error", "CWE-409"},   {"error", ""},          {"error", ""}};
 
 static const char* const names[] = {"none",
                                     "syntax",
@@ -48,7 +48,8 @@ static const char* const names[] = {"none",
                                     "storage",
                                     "expression",
                                     "unpack-bomb",
-                                    "unpack-corrupt"};
+                                    "unpack-corrupt",
+                                    "nested-compression"};
 
 static void check_place(const cf_error* e, int reason, unsigned line, unsigned col) {
     check(e->reason == reason, "the refusal's reason");
@@ -74,7 +75,7 @@ static void test_size(void) {
     cf_error*      e     = &buffer.error;
     cf_error       copy  = CF_ERROR_INIT;
     size_t         i;
-    int            last = CF_REASON_UNPACK_CORRUPT;
+    int            last = CF_REASON_NESTED;
 
     memset(bytes, 0xAB, sizeof buffer);
     e->size = old_size;
@@ -118,8 +119,8 @@ static void test_size(void) {
     check_tail(bytes, old_size, sizeof buffer);
     cf_error_place(NULL, reason, 3, 4);
 
-    check(last == 22, "the last reason is the twenty-third");
-    check(COUNT(names) == (size_t)(last + 1), "twenty-one reasons");
+    check(last == 23, "the last reason is the twenty-fourth");
+    check(COUNT(names) == (size_t)(last + 1), "a name for every reason");
     for (i = 0; i < COUNT(names); ++i) {
         check_text(cf_reason_name((int)i), names[i], "reason name");
     }

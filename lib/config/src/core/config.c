@@ -11,6 +11,7 @@
 #include "configforge/cf_platform.h"
 #include "configforge/cf_alloc.h"
 #include "configforge/cf_build_options.h"
+#include "configforge/cf_compress.h"
 #include "configforge/cf_define.h"
 #include "configforge/cf_edit.h"
 #include "configforge/cf_entry.h"
@@ -100,6 +101,12 @@ struct cf_builder {
     /* The program's own codecs (cf_builder_codec, D-68), borrowed. */
     const cf_codec* codecs[CF_BUILDER_CODECS];
     size_t          ncodecs;
+
+    /* Its own decompression methods (cf_builder_unpacker, D-200), borrowed;
+       the list is the arena's, and a source keeps the list it was made
+       with: one more method makes a new one. */
+    const struct cf_unpacker* const* unpackers;
+    size_t                           nunpackers;
 
     /* The command line cf_app_builder was given (after the UTF-8 step)
        and the source that reads it, kept so cf_builder_response_files
@@ -559,6 +566,35 @@ static cf_source* builder_slot(cf_builder* b) {
     return &b->sources[b->nsources];
 }
 
+#if CF_WITH_COMPRESS
+/* One more method: a new list in the arena, since the sources already made
+   keep the old one. */
+static cf_bool builder_unpackers_add(cf_builder* b, const struct cf_unpacker* u) {
+    const size_t               n = b->nunpackers;
+    const struct cf_unpacker** own =
+        (const struct cf_unpacker**)cf_arena_alloc(b->arena, (n + 1u) * sizeof *own);
+    size_t i;
+
+    if (own == NULL) {
+        return CF_FALSE;
+    }
+    for (i = 0; i < n; ++i) {
+        own[i] = b->unpackers[i];
+    }
+    own[n]        = u;
+    b->unpackers  = own;
+    b->nunpackers = n + 1u;
+    return CF_TRUE;
+}
+#endif
+
+/* Whether `path` is a .cfx. file, compressed (app.cfx.toml.gz) or not. */
+static cf_bool builder_is_cfx(const cf_builder* b, const char* path, unsigned flags) {
+    return (b != NULL)
+               ? cfi_path_is_cfx_in(path, flags, b->unpackers, b->nunpackers, b->arena)
+               : CF_FALSE;
+}
+
 /* The codecs registered so far, copied into the arena: the builder goes
    when it creates, and a file, a document or a directory is read again
    on every reload. *out is the copy, or NULL when there are none; false,
@@ -613,11 +649,15 @@ static cf_source* builder_slot_flags(cf_builder* b, const char* name, unsigned f
     return builder_slot_mask(b, name, flags, (unsigned)CF_SOURCE_FLAGS);
 }
 
-/* The slot of a source that reads one file's bytes - a file, a document,
-   an environment document, a .env file -, which may name their encoding
-   (D-108). */
+/* The slot of a file or a document, which may name its encoding (D-108) and
+   its compression (D-200). */
 static cf_source* builder_slot_file(cf_builder* b, const char* name, unsigned flags) {
-    return builder_slot_mask(b, name, flags, (unsigned)CF_FILE_SOURCE_FLAGS);
+    return builder_slot_mask(b, name, flags, CF_FILE_SOURCE_FLAGS);
+}
+
+/* The slot of an environment document or a .env file: text, never compressed. */
+static cf_source* builder_slot_text(cf_builder* b, const char* name, unsigned flags) {
+    return builder_slot_mask(b, name, flags, (unsigned)CF_TEXT_SOURCE_FLAGS);
 }
 
 cf_bool cf_builder_memory(cf_builder* b, const char* name, int rank,
@@ -809,6 +849,7 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
         return CF_FALSE;
     }
     cf_source_file_codecs(s, list, b->ncodecs);
+    cf_source_file_unpackers(s, b->unpackers, b->nunpackers);
     if (o->writable != CF_FALSE) {
         (void)cf_source_file_overrides(s); /* a file source: never refused */
     }
@@ -823,9 +864,9 @@ cf_bool cf_builder_file(cf_builder* b, const char* name, int rank, const char* p
 
     cf_file_source_options_init(&o);
     return builder_file(b, name, rank, path, format, flags, &o,
-                        cfi_path_is_cfx(path) ? (CF_EXT_REF | CF_EXT_INCLUDE |
-                                                 CF_EXT_IMPORT | CF_EXT_EXPR)
-                                              : CF_EXT_REF);
+                        builder_is_cfx(b, path, flags) ? (CF_EXT_REF | CF_EXT_INCLUDE |
+                                                          CF_EXT_IMPORT | CF_EXT_EXPR)
+                                                       : CF_EXT_REF);
 }
 
 /* The options a caller's struct holds, member by member as far as its size
@@ -901,7 +942,7 @@ cf_bool cf_builder_file_with(cf_builder* b, const char* name, int rank,
     if (!builder_options(b, path, o, &use)) {
         return CF_FALSE;
     }
-    if (cfi_path_is_cfx(path)) {
+    if (builder_is_cfx(b, path, use.flags)) {
         use.extensions |= CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR;
     }
     return builder_file(b, name, rank, path, use.format, use.flags, &use,
@@ -924,7 +965,8 @@ cf_bool cf_builder_overrides(cf_builder* b, const char* name, int rank,
 static cf_bool builder_document(cf_builder* b, const char* name, int rank,
                                 const char* bytes, size_t n, const char* variable,
                                 const char* format, unsigned flags) {
-    cf_source*             s = builder_slot_file(b, name, flags);
+    cf_source*             s = (variable != NULL) ? builder_slot_text(b, name, flags)
+                                                  : builder_slot_file(b, name, flags);
     void*                  st;
     const char*            copy;
     const cf_codec* const* list;
@@ -972,8 +1014,9 @@ static cf_bool builder_document(cf_builder* b, const char* name, int rank,
         return CF_FALSE;
     }
     cf_source_file_codecs(s, list, b->ncodecs);
+    cf_source_file_unpackers(s, b->unpackers, b->nunpackers);
     ++b->nsources;
-    if (variable == NULL && cfi_path_is_cfx(name)) {
+    if (variable == NULL && builder_is_cfx(b, name, flags)) {
         /* app.cfx.toml as a name: include and import on, with no directory
            to include from unless the program's loader serves them. */
         cf_file_source_options o;
@@ -1027,13 +1070,14 @@ cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank,
                               codec, flags, st, cf_source_file_state_size())) {
         return CF_FALSE;
     }
+    cf_source_file_unpackers(s, b->unpackers, b->nunpackers);
     ++b->nsources;
     return CF_TRUE;
 }
 
 cf_bool cf_builder_dotenv(cf_builder* b, const char* name, int rank, const char* path,
                           const char* prefix, unsigned flags) {
-    cf_source* s = builder_slot_file(b, name, flags);
+    cf_source* s = builder_slot_text(b, name, flags);
     void*      st;
 
     if (s == NULL) {
@@ -1168,7 +1212,7 @@ cf_bool cf_builder_dir(cf_builder* b, const char* name, int rank, const char* pa
     void*                  st;
     const cf_codec* const* own = NULL;
 
-    s = builder_slot_mask(b, name, flags, (unsigned)CF_DROPIN_SOURCE_FLAGS);
+    s = builder_slot_mask(b, name, flags, CF_DROPIN_SOURCE_FLAGS);
     if (s == NULL) {
         return CF_FALSE;
     }
@@ -1194,6 +1238,7 @@ cf_bool cf_builder_dir(cf_builder* b, const char* name, int rank, const char* pa
     if (own != NULL) {
         cf_source_dir_codecs(s, own, b->ncodecs);
     }
+    cf_source_dir_unpackers(s, b->unpackers, b->nunpackers);
     ++b->nsources;
     return CF_TRUE;
 }
@@ -1239,6 +1284,45 @@ cf_bool cf_builder_codec(cf_builder* b, const struct cf_codec* codec) {
         b->codecs[b->ncodecs++] = codec;
         return CF_TRUE;
     }
+    builder_fail(b, &e);
+    return CF_FALSE;
+}
+
+cf_bool cf_builder_unpacker(cf_builder* b, const struct cf_unpacker* u) {
+    cf_error e = CF_ERROR_INIT;
+
+    if (b == NULL || b->failed) {
+        return CF_FALSE;
+    }
+#if CF_WITH_COMPRESS
+    if (u == NULL || u->size < sizeof(cf_unpacker) || u->name == NULL ||
+        u->name[0] == '\0' || u->unpack == NULL) {
+        (void)cf_error_set(&e, CF_E_SOURCE, NULL, NULL,
+                           "an unpacker needs its size, a name and a way to unpack "
+                           "(D-200)");
+    } else {
+        size_t i = 0;
+
+        while (i < b->nunpackers && strcmp(b->unpackers[i]->name, u->name) != 0) {
+            ++i;
+        }
+        if (i < b->nunpackers) {
+            (void)cf_error_set(&e, CF_E_SOURCE, NULL, u->name,
+                               "this builder already has an unpacker called '%s'",
+                               u->name);
+        } else if (builder_unpackers_add(b, u)) {
+            return CF_TRUE;
+        } else {
+            (void)cf_error_set(&e, CF_E_MEMORY, NULL, u->name,
+                               "no room for the unpacker '%s'", u->name);
+        }
+    }
+#else
+    (void)u;
+    (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, NULL,
+                       "an unpacker needs CF_WITH_COMPRESS, and this build was "
+                       "compiled without it");
+#endif
     builder_fail(b, &e);
     return CF_FALSE;
 }

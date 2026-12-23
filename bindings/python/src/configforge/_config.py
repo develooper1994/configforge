@@ -75,6 +75,15 @@ TRUSTED_DIR = 1 << 17
 ANY_WRITER = 1 << 18
 """A secrets or credentials directory others may write to, read all the same (D-83)."""
 
+COMPRESSED_NONE = 1 << 28
+"""A file or drop-in directory that refuses compressed bytes (D-200)."""
+
+COMPRESSED_GZIP = 2 << 28
+"""One whose bytes are gzip, whatever it is called (D-200)."""
+
+COMPRESSED_ZSTD = 3 << 28
+"""One whose bytes are zstd, whatever it is called (D-200)."""
+
 UNKNOWN_IGNORE, UNKNOWN_WARN, UNKNOWN_REJECT = 0, 1, 2
 
 

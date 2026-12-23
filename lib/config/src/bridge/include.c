@@ -18,6 +18,7 @@
  */
 
 #include "format_choice.h"
+#include "unpack.h"
 
 #include "configforge/configforge.h"
 #include "configforge/cf_alloc.h"
@@ -703,11 +704,30 @@ static cf_bool inc_codec(const cfi_include* inc, const cf_blob* raw,
                          cf_error* err) {
     const cfi_include_opts* io = inc->io;
     unsigned                enc;
+    unsigned                packing = io->flags & CF_COMPRESSED_MASK;
     cf_bool                 by_content;
+    cf_bool                 packed;
     const char*             fmt;
+    const char*             path;
+    const char*             method;
+    cfi_unpackers           own;
+    cf_blob                 blob;
 
-    *codec = cfi_bridge_codec(io->own, io->nown, NULL, raw->name);
-    fmt    = (*codec == NULL) ? cfi_bridge_format(NULL, raw->name) : NULL;
+    /* A method named for the source is its file's own: an included one says
+       for itself, unless the source takes none (D-200). */
+    if (packing != CF_COMPRESSED_NONE) {
+        packing = cfi_unpack_flags(CF_COMPRESSED_AUTO, NULL, io->own, io->nown, NULL,
+                                   raw->name);
+    }
+    own.list = io->unpackers;
+    own.n    = io->nunpackers;
+    path     = cfi_unpack_inner(packing, &own, raw->name, &packed, bytes);
+    if (path == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, raw->name, "no room to read '%s'",
+                            raw->name);
+    }
+    *codec = cfi_bridge_codec(io->own, io->nown, NULL, path);
+    fmt    = (*codec == NULL) ? cfi_bridge_format(NULL, path) : NULL;
     if (fmt != NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
                             "source '%s' requires %s support; this build was compiled "
@@ -718,8 +738,11 @@ static cf_bool inc_codec(const cfi_include* inc, const cf_blob* raw,
         return cf_error_set(err, CF_E_CAPABILITY, NULL, raw->name,
                             "format '%s' can be written but not read", (*codec)->name);
     }
-    return cfi_source_text(io->flags, io->own, io->nown, codec, raw, text, &enc,
-                           &by_content, bytes, err);
+    return (cfi_unpack(packing, &own, raw, &blob, &method, bytes, err) &&
+            cfi_source_text(io->flags, io->own, io->nown, codec, &blob, text, &enc,
+                            &by_content, bytes, err))
+               ? CF_TRUE
+               : CF_FALSE;
 }
 
 /* The reader's events through the adapter into the flattener. */

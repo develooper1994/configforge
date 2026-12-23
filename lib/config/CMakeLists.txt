@@ -24,6 +24,7 @@ cf_component(
   lanes
   platform
   serialize
+  compress
   SOURCES
   src/core/version.c
   src/core/keyspace.c
@@ -55,6 +56,7 @@ cf_component(
   src/bridge/expr.c
   src/bridge/image.c
   src/bridge/image_share.c
+  src/bridge/unpack.c
   src/bridge/file.c
   src/bridge/dotenv.c
   src/bridge/dir.c

@@ -1321,10 +1321,41 @@ every profile but `minimal` (M-16, D-181).
 
 ### Compressed input
 
-With `CF_WITH_COMPRESS` the library unpacks gzip itself (`CF_WITH_ZLIB`) and
-zstd (`CF_WITH_ZSTD`): every member or frame, its check values held to, under
-a bound that refuses a bomb: 64 bytes out for one in, past the first 1 MiB, and 256 MiB at most,
-each a member of `cf_unpack_options`. The result is a buffer for any reader:
+With `CF_WITH_COMPRESS` a file, a document, a drop-in directory, an included
+file and an image file are read compressed as they are plain:
+
+```c
+cf_builder_file(b, "app", CF_RANK_USER_FILE, "app.toml.gz", NULL, 0);
+```
+
+The last extension names the method and the one before it the format; a file
+whose name says nothing is known by its first bytes. Every place in it, in an
+error or in `cf_explain`, reads `app.toml.gz (gzip):3:5`, lines counted in
+the unpacked text, and the report adds `"compression": "gzip"`
+(`cf_source_file_compression`). A source's flags can say more:
+`CF_COMPRESSED_GZIP` and `CF_COMPRESSED_ZSTD` ask for that method and refuse
+other bytes, `CF_COMPRESSED_NONE` refuses compressed ones. One layer is
+unpacked; a document compressed twice is refused. An overrides file is never
+compressed, and neither is a `.env` file or a variable.
+
+A codec of the program's own gets the bytes as they are, and may unpack them
+itself, unless a flag names the method.
+
+A method of the program's own, or a built-in one with other bounds, goes to
+`cf_builder_unpacker` before the files it is for:
+
+```c
+static cf_unpacker small; /* outlives the configuration */
+
+small                   = *cf_gzip_unpacker();
+small.defaults.max_size = 65536;
+cf_builder_unpacker(b, &small);
+```
+
+gzip needs `CF_WITH_ZLIB` and zstd `CF_WITH_ZSTD`. Every member or frame is
+read, its check values held to, under a bound that refuses a bomb: 64 bytes
+out for one in, past the first 1 MiB, and 256 MiB at most, each a member of
+`cf_unpack_options`. Without a source, the result is a buffer for any reader:
 
 ```c
 const cf_unpacker* known[2];
@@ -1341,7 +1372,7 @@ if (u != NULL && !cf_unpack(u, NULL, in, in_n, ar, &text, &n, &err)) {
 }
 ```
 
-A source does not unpack by itself. A build without these options links no
+A build without these options links no
 compressor, and a program that has zlib of its own reads a `.toml.gz`
 with the recipe above: a composition whose repair inflates. The repair
 receives the compressed bytes in `in`, which are not text, and lends the
