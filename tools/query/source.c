@@ -195,13 +195,14 @@ static const char* schema_of(const q_entry* e) {
     return (e->schema != NULL) ? e->schema : "main";
 }
 
+/* SQLite compares the names of schemas and tables without case. */
 int q_entries_check(const q_entries* list, char* err, size_t cap) {
     size_t i, j;
 
     for (i = 0; i < list->count; ++i) {
         for (j = 0; j < i; ++j) {
-            if (strcmp(schema_of(&list->e[i]), schema_of(&list->e[j])) == 0 &&
-                strcmp(list->e[i].name, list->e[j].name) == 0) {
+            if (sqlite3_stricmp(schema_of(&list->e[i]), schema_of(&list->e[j])) == 0 &&
+                sqlite3_stricmp(list->e[i].name, list->e[j].name) == 0) {
                 (void)cf_fmt(err, cap, "two sources are named %s.%s: '%s' and '%s'",
                              schema_of(&list->e[i]), list->e[i].name,
                              list->e[j].locator, list->e[i].locator);
@@ -273,12 +274,12 @@ int q_schema(sqlite3* db, const q_entry* e, char* err, size_t cap) {
     int   rc;
     int   i;
 
-    if (e->schema == NULL || strcmp(e->schema, "main") == 0 ||
-        strcmp(e->schema, "temp") == 0) {
+    if (e->schema == NULL || sqlite3_stricmp(e->schema, "main") == 0 ||
+        sqlite3_stricmp(e->schema, "temp") == 0) {
         return 0;
     }
     for (i = 0; sqlite3_db_name(db, i) != NULL; ++i) {
-        if (strcmp(sqlite3_db_name(db, i), e->schema) == 0) {
+        if (sqlite3_stricmp(sqlite3_db_name(db, i), e->schema) == 0) {
             return 0;
         }
     }

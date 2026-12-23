@@ -13,8 +13,12 @@ add_executable(
   formats.c
   pairs.c
   recode.c
+  ../args.c
   ../out_file.c)
 target_link_libraries(configforge_codec PRIVATE configforge_serialize)
+if(WIN32)
+  target_link_libraries(configforge_codec PRIVATE shell32)
+endif()
 target_include_directories(
   configforge_codec PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../lib/text/src")
 option(CF_CODEC_VALIDATION_ONLY_EXPERIMENT

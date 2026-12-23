@@ -8,15 +8,25 @@ before "..." is `const char* fmt` is a formatter, and each call of one with
 its text written in place must have the conversions cf_fmt knows
 (cf_port.h) and as many arguments as they take.
 
-  scripts/check/formats_args.py [<repository>]
+  scripts/check/formats_args.py [<repository>] [--types <build directory>]
 
-Exit 0, or 1 with each call that does not agree. Without a compiler the
-arguments' types are not known: what is checked is how many there are.
+Exit 0, or 1 with each call that does not agree. That is how many arguments
+there are. With --types their types are checked too: lib/ and tools/ are
+copied with each text written in printf's conversions and each formatter
+declared as one (__attribute__((format))), and the compiler of the build's
+compile_commands.json reads the copies, one by one, for -Wformat alone.
 """
 
+import argparse
+import concurrent.futures
+import json
 import os
 import re
+import shlex
+import shutil
+import subprocess
 import sys
+import tempfile
 
 TOKEN = re.compile(
     r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\w+|\s+|.""", re.DOTALL
@@ -115,8 +125,137 @@ def taken(text):
     return n
 
 
+def printf_text(literal):
+    """A literal of a formatter's text in the conversions of printf; a slice is
+    its pointer and its size, one after the other."""
+    said = {"S": "%s%zu", "I": "%lld", "U": "%llu"}
+    return re.sub(
+        r"%(zu|.)", lambda m: said.get(m.group(1), m.group()), literal, flags=re.DOTALL
+    )
+
+
+def as_printf(text, where):
+    """A source whose formatters are printf's own, line for line; cf_i64 is
+    one type under every standard."""
+    text = text.replace("typedef int64_t ", "typedef long long ").replace(
+        "typedef uint64_t ", "typedef unsigned long long "
+    )
+    spans = [m for m in TOKEN.finditer(text)]
+    code = [
+        m
+        for m in spans
+        if not (m.group().isspace() or m.group().startswith(("//", "/*")))
+    ]
+    toks = [(m.group(), 0) for m in code]
+    edits = []
+    named = set()  # texts that are arrays, such as `static const char x[] = "..."`
+    for i, (t, _) in enumerate(toks[:-1]):
+        if t not in where or toks[i + 1][0] != "(":
+            continue
+        args, end = arguments(toks, i + 1)
+        at = where[t]
+        if args is None or len(args) <= at:
+            continue
+        if args[at][:2] == ["const", "char"]:
+            attribute = f"__attribute__((format(printf, {at + 1}, {at + 2}))) "
+            edits.append((code[i].start(), code[i].start(), attribute))
+            continue
+        if len(args[at]) == 1:
+            named.add(args[at][0])
+        depth = commas = 0
+        for m in code[i + 1 : end]:
+            c = m.group()
+            depth += (c in "([{") - (c in ")]}") if len(c) == 1 else 0
+            commas += c == "," and depth == 1
+            if commas == at and c.startswith('"'):
+                edits.append((m.start(), m.end(), printf_text(c)))
+    for i, (t, _) in enumerate(toks):
+        if t in named and [c for c, _ in toks[i + 1 : i + 4]] == ["[", "]", "="]:
+            for m in code[i + 4 :]:
+                if m.group() == ";":
+                    break
+                if m.group().startswith('"'):
+                    edits.append((m.start(), m.end(), printf_text(m.group())))
+    # A formatter's argument may be a call of another: each place once.
+    for start, end, new in sorted(set(edits), reverse=True):
+        text = text[:start] + new + text[end:]
+    return text
+
+
+def commands_of(build, root):
+    """(source, command) of each file of lib/ and tools/ the build compiles."""
+    with open(os.path.join(build, "compile_commands.json"), encoding="utf-8") as f:
+        entries = json.load(f)
+    out = {}
+    for entry in entries:
+        path = os.path.relpath(
+            os.path.join(entry["directory"], entry["file"]), root
+        ).replace(os.sep, "/")
+        if path.endswith(".c") and re.match(r"(lib/\w+/src|tools)/", path):
+            words = entry.get("arguments") or shlex.split(entry["command"])
+            out.setdefault(path, (path, words, entry["directory"]))
+    return [out[path] for path in sorted(out)]
+
+
+def types(root, build, files, where):
+    """The calls the compiler refuses, and how many sources it read."""
+    root = os.path.realpath(root)
+    commands = commands_of(os.path.realpath(build), root)
+    if not commands:
+        return ["no source of lib/ or tools/ is in compile_commands.json"], 0
+    scratch = tempfile.mkdtemp(prefix="formats-", dir=build)
+    try:
+        for top in ("lib", "tools"):
+            shutil.copytree(
+                os.path.join(root, top),
+                os.path.join(scratch, top),
+                ignore=shutil.ignore_patterns("tests"),
+            )
+        for path, _, text in files:
+            if os.path.exists(os.path.join(scratch, path)):
+                with open(os.path.join(scratch, path), "w", encoding="utf-8") as f:
+                    f.write(as_printf(text, where))
+
+        def read(command):
+            path, words, directory = command
+            line = []
+            skip = False
+            for word in words:
+                if skip or word in ("-o", "-c"):
+                    skip = word == "-o"
+                elif not word.startswith(("-W", "-pedantic", "-O", "-M", "-f")):
+                    for top in ("lib", "tools"):
+                        word = word.replace(f"{root}/{top}/", f"{scratch}/{top}/")
+                    line.append(word)
+            done = subprocess.run(
+                [*line, "-fsyntax-only", "-Wformat"],
+                cwd=directory,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            said = [
+                row.replace(scratch + "/", "")
+                for row in done.stderr.splitlines()
+                if "error:" in row or "[-Wformat" in row
+            ]
+            if done.returncode != 0 and not said:
+                said = [f"{path}: the compiler gave up: {done.stderr[-400:]}"]
+            return said
+
+        with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
+            said = [row for rows in pool.map(read, commands) for row in rows]
+        return sorted(set(said)), len(commands)
+    finally:
+        shutil.rmtree(scratch)
+
+
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else "."
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("root", nargs="?", default=".")
+    parser.add_argument("--types", metavar="<build directory>")
+    options = parser.parse_args()
+    root = options.root
     files = [(p, tokens(t), t) for p, t in sources(root)]
     where = {}
     for _, _, text in files:
@@ -154,6 +293,12 @@ def main():
     if calls == 0:
         print("VIOLATION: no call was found; has cf_fmt's parameter another name?")
         bad = 1
+    if options.types:
+        said, read = types(root, options.types, files, where)
+        for row in said:
+            print(f"VIOLATION: {row}")
+        print(f"formats_args: the types of the arguments in {read} sources read")
+        bad += len(said)
     return 1 if bad else 0
 
 

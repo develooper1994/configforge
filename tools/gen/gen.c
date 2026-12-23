@@ -12,6 +12,7 @@
  * The work is contract.c's; this file reads the first argument.
  */
 
+#include "../args.h"
 #include "../stdout_done.h"
 #include "gen.h"
 
@@ -82,5 +83,5 @@ static int gen_command(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
-    return tool_stdout_done("gen", gen_command(argc, argv));
+    return tool_stdout_done("gen", tool_run(argc, argv, gen_command));
 }

@@ -1038,7 +1038,7 @@ key        a column, a result column's name, or an aggregate
   tie on every key come in no promised order.
 * `LIKE` compares case, as the standard's does (SQLite's own does not).
 * Text is compared by its bytes, whatever collation a source's column
-  declares.
+  declares, such as `COLLATE NOCASE`.
 * Text against a number follows SQLite's affinity: a column declared
   `INTEGER` compared with `'443'` compares as a number, a `TEXT` column
   compared with `443` as text, and a column with no declared type, such as
@@ -1109,7 +1109,8 @@ manifest says, under the same access policy, and run the statement. On
 SQLite, write `FETCH FIRST n ROWS ONLY` as `LIMIT n` and set
 `PRAGMA case_sensitive_like = ON`. The rows are tested to be the same on
 SQLite (`query.replay`); another engine may refuse a comparison of text
-with a number, or order text by its own collation. A `SELECT` without
+with a number, or order text by its own collation, and so does SQLite where
+a relation is bound to a column that declares one. A `SELECT` without
 `FROM` has no standard spelling and is not exported.
 
 ### Running and limits

@@ -107,8 +107,18 @@ static int out_regular(const char* path) {
 
 #elif defined(_WIN32)
 
+/* fopen takes the active code page: `path` is UTF-8. */
+static FILE* out_create(const char* path) {
+    wchar_t wide[CF_PATH_MAX];
+
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, CF_PATH_MAX) == 0) {
+        return NULL;
+    }
+    return _wfopen(wide, L"wb");
+}
+
 /* A handle on what `path` (UTF-8, D-15) names, for asking about it only. */
-static HANDLE out_open(const char* path) {
+static CF_NOINLINE HANDLE out_open(const char* path) {
     wchar_t wide[CF_PATH_MAX];
 
     if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, CF_PATH_MAX) == 0) {
@@ -116,6 +126,15 @@ static HANDLE out_open(const char* path) {
     }
     return CreateFileW(wide, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                        NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+}
+
+static CF_NOINLINE DWORD out_attributes(const char* path) {
+    wchar_t wide[CF_PATH_MAX];
+
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wide, CF_PATH_MAX) == 0) {
+        return INVALID_FILE_ATTRIBUTES;
+    }
+    return GetFileAttributesW(wide);
 }
 
 /* A link, a device and a pipe are written through: a link stays a link. */
@@ -130,7 +149,7 @@ static int out_target(const char* path, char* to) {
     if (!out_fits(path, to, CF_PATH_MAX)) {
         return -1;
     }
-    attributes = GetFileAttributesA(path);
+    attributes = out_attributes(path);
     if (attributes != INVALID_FILE_ATTRIBUTES &&
         (attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) != 0) {
         return 0;
@@ -186,6 +205,12 @@ static int out_regular(const char* path) {
     return 1;
 }
 
+#endif
+
+#if !defined(_WIN32)
+static FILE* out_create(const char* path) {
+    return fopen(path, "wb");
+}
 #endif
 
 /* The name in `path`, after its directory, which is cut to end before it. */
@@ -245,7 +270,7 @@ int out_file_collide(const char* a, const char* b) {
 
 /* The bytes into what is there, which is never removed. */
 static int out_through(const char* path, const void* data, size_t size, cf_error* err) {
-    FILE* f  = fopen(path, "wb");
+    FILE* f  = out_create(path);
     int   ok = 0;
 
     if (f != NULL) {

@@ -443,6 +443,21 @@ if(NOT "${q_export}" MATCHES "JOIN \"r\"\\.\"c\" AS \"c_2\"")
   message(FATAL_ERROR "two_schemas: the second is not c_2:\n${q_export}")
 endif()
 
+# A schema's name has no case, as SQLite's has none: one schema for two
+# spellings, one table for two of its names, and main is main.
+set(CASES --source "Cfg.x=services.yaml" --source "cfg.y=shapes.yaml")
+replay(two_spellings "SELECT count(*) AS n FROM cfg.x AS x JOIN Cfg.y AS y \
+ON x.path = '' AND y.path = ''" ${CASES})
+rows(two_spellings "\"n\": 1")
+replay(main_upper "SELECT count(*) AS n FROM c WHERE path = ''" --source
+       "MAIN.c=services.yaml")
+rows(main_upper "\"n\": 1")
+q_run(one_twice 2 "SELECT 1 FROM cfg.x" --source "Cfg.x=services.yaml" --source
+      "cfg.X=shapes.yaml")
+if(NOT "${q_err}" MATCHES "two sources are named cfg.X")
+  message(FATAL_ERROR "one_twice: not refused by name:\n${q_err}")
+endif()
+
 # ---- absent and null; text and number ------------------------------------
 # The first host's note is null: a row. The second has none: no row.
 replay(absent "SELECT d.path, d.type, d.value, d.present FROM \

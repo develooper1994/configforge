@@ -15,7 +15,8 @@ that is in neither list.
 **Held by**: `design` a decision; `test` a ctest name; `fuzz` a reader of
 `tests/fuzz/libfuzzer.c`; `proof` a file of `tests/proofs`; `weakness` a row of
 [known-weaknesses.md](known-weaknesses.md); `cert` a rule of
-[Cert.md](Cert.md); `review` a person reads for it at a release, and the note
+[Cert.md](Cert.md); `misra` a rule [Matrix.md](Matrix.md) has as clean, which
+`gate.misra` keeps so; `review` a person reads for it at a release, and the note
 says what; `n/a` the library has no such facility, and the note starts with the
 `grep` that shows it.
 
@@ -97,13 +98,13 @@ Lists read: CWE Top 25 of 2026 and CWE-658, on 2026-12-22.
 | CWE-469 | 658 | `cert ARR36-C` | a difference of two pointers is taken inside one buffer |
 | CWE-474 | 658 | `design D-25`; `test gate.symbols`; `test unit.test_numeric.de_DE.UTF-8`; `test unit.test_numeric.tr_TR.UTF-8` | numbers, classes of bytes and formatting are the library's own, so no locale or C library changes what is read |
 | CWE-476 | 658 | `weakness KW-64`; `test unit.test_null`; `test unit.test_oom`; `test unit.test_fuzz`; `cert EXP34-C`; `review` | held for what the public calls and the readers are given and for a failed allocation; read each lookup that may find nothing for a test of its answer |
-| CWE-478 | 658 | `review` | open: no test, fuzzer or proof is for this; `-Wswitch-enum` is an error where a `switch` over an enum misses a value and has no default |
+| CWE-478 | 658 | `test check.weaknesses`; `review` | `-Wswitch-enum` is an error where a `switch` over an enum misses a value, with a default or without; read a `switch` over anything else that has no default |
 | CWE-479 | 658 | `n/a` | `grep -rn -e "signal(" -e "sigaction(" lib/*/src lib/*/include` prints nothing: the library installs no signal handler |
 | CWE-480 | 658 | `cert EXP45-C`; `cert EXP46-C` | `-Wlogical-op` and `bugprone-assignment-in-if-condition` are errors |
 | CWE-481 | 658 | `cert EXP45-C` | an assignment in a condition is an error |
-| CWE-482 | 658 | `review` | open: no test, fuzzer or proof is for this; `-Wunused-value` of `-Wall` is an error for a comparison whose result is not used |
-| CWE-483 | 658 | `review` | open: no test, fuzzer or proof is for this; `-Wmisleading-indentation` of `-Wall` is an error and `gate.format.c` holds the layout |
-| CWE-484 | 658 | `review` | open: no test, fuzzer or proof is for this; `-Wimplicit-fallthrough` is an error on a compiler that has it |
+| CWE-482 | 658 | `test check.weaknesses` | `-Wunused-value` of `-Wall` is an error for a comparison whose result is not used |
+| CWE-483 | 658 | `test check.weaknesses`; `misra 15.6` | `-Wmisleading-indentation` of `-Wall` is an error, every body has its braces, and `gate.format.c` holds the layout |
+| CWE-484 | 658 | `test check.weaknesses` | `-Wimplicit-fallthrough` is an error on a compiler that has it, as those of CI do |
 | CWE-495 | 658 | `design D-03`; `design D-14`; `cert EXP40-C` | what a read returns is `const` and borrowed from a snapshot; a caller who casts that away is outside the contract |
 | CWE-496 | 658 | `test unit.test_lifetime` | a builder copies the names, paths and definitions it is given |
 | CWE-502 | top25 | `weakness KW-05`; `weakness KW-11`; `test unit.test_weaknesses`; `test unit.test_fuzz` | no format makes an object or calls code: a tag names no type, and the image is data checked as it is read |
@@ -120,7 +121,7 @@ Lists read: CWE Top 25 of 2026 and CWE-658, on 2026-12-22.
 | CWE-680 | 658 | `weakness KW-34`; `weakness KW-59`; `weakness KW-81`; `test unit.test_weaknesses`; `test unit.test_interpolate`; `cert INT30-C` | `test_interpolate` has the doubling chain that would wrap a 32-bit size |
 | CWE-681 | 658 | `cert FLP34-C`; `cert INT31-C`; `test unit.test_c11`; `test unit.test_numeric` | a conversion that would lose the value is refused |
 | CWE-685 | 658 | `test gate.fmt`; `cert EXP37-C` | every call has a prototype, and `gate.fmt` holds the number of arguments of each call of `cf_fmt`, `cf_error_set` and what is built on them to the conversions of its text |
-| CWE-688 | 658 | `test gate.fmt`; `cert EXP37-C`; `review` | open: `gate.fmt` counts the arguments a format takes and does not know their types, and the compiler checks those of fixed arguments only; read the arguments of each new call of `cf_fmt` and `cf_error_set` |
+| CWE-688 | 658 | `test gate.fmt`; `test check.fmt`; `cert EXP37-C` | the compiler checks fixed arguments; `gate.fmt` counts those a format takes and has GCC or Clang check their types |
 | CWE-689 | 658 | `test unit.test_writefile`; `review` | `test_writefile` checks the mode a replaced file keeps, not the mode while it is written: the temporary of a file that exists is made 0600 (the `open` with `exists ? 0600 : 0666` in lib/platform/src/posix/file.c) |
 | CWE-690 | 658 | `design D-237`; `test unit.test_oom`; `test unit.test_oom_paths`; `test unit.test_oom_decode`; `review` | held for the allocator's answer, made to fail at each call; read each other call that may answer NULL |
 | CWE-693 | top25 | `test unit.test_marker`; `test unit.test_budget`; `test unit.test_trusted`; `test unit.test_include` | the protections the library has are redaction, the budget, trusted directories and the include root, and each has its test |
@@ -130,11 +131,11 @@ Lists read: CWE Top 25 of 2026 and CWE-658, on 2026-12-22.
 | CWE-761 | 658 | `test unit.test_oom_paths`; `cert MEM34-C` | only what the allocator returned is released, as it was returned |
 | CWE-762 | 658 | `test gate.symbols`; `cert MEM34-C` | only lib/base/src/alloc.c calls `malloc` and `free` |
 | CWE-763 | 658 | `test unit.test_oom_paths`; `test unit.test_alloc`; `cert MEM34-C` | as CWE-761; the sanitizers of the `sanitize` preset report a release of anything else |
-| CWE-768 | 658 | `review` | open: no test, fuzzer or proof is for this; read each condition whose right side changes something |
+| CWE-768 | 658 | `misra 13.5` | no right side of a logical "and" or "or" has a side effect |
 | CWE-770 | library | `design D-82`; `design D-245`; `weakness KW-53`; `weakness KW-82`; `test unit.test_budget`; `test unit.test_limits` | keys, names, depth and the whole document have limits, and a program may make them tighter (`cf_reason_weakness` of `CF_REASON_TOO_LONG`) |
 | CWE-781 | 658 | `n/a` | `grep -rn -e "ioctl(" -e "DeviceIoControl" lib/*/src lib/*/include` prints nothing: the library has no driver and no I/O control code |
 | CWE-782 | 658 | `n/a` | `grep -rn -e "ioctl(" -e "DeviceIoControl" lib/*/src lib/*/include` prints nothing: the library exposes no I/O control |
-| CWE-783 | 658 | `review` | open: no test, fuzzer or proof is for this; `-Wparentheses` of `-Wall` is an error for the mixes it knows |
+| CWE-783 | 658 | `test check.weaknesses`; `review` | `-Wparentheses` of `-Wall` is an error for the mixes it knows; read a new expression that mixes others (MISRA 12.1 is not clean) |
 | CWE-785 | 658 | `n/a` | `grep -rn -e "realpath(" -e "getwd(" -e "getcwd(" -e "PathCanonicalize" -e "PathAppend" -e "PathCombine" -e "_fullpath(" -e "GetFullPathName" lib/*/src lib/*/include` prints nothing: no such function is called; a path is joined by the library's own bounded code |
 | CWE-786 | 658 | `weakness KW-73`; `test unit.test_weaknesses`; `test unit.test_fuzz`; `cert ARR30-C` | see CWE-124 and CWE-127 |
 | CWE-787 | top25, 658 | `weakness KW-01`; `weakness KW-17`; `weakness KW-34`; `test unit.test_weaknesses`; `test unit.test_fuzz`; `proof proof_fmt.c`; `proof proof_int_to_text.c`; `fuzz json`; `fuzz toml`; `fuzz ini`; `fuzz yaml`; `fuzz xml`; `fuzz properties`; `fuzz json5`; `fuzz cbor`; `fuzz msgpack` | a write outside its buffer on crafted input |

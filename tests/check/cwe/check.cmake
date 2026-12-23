@@ -47,6 +47,8 @@ cwe_cleanup()
 file(WRITE "${root}/docs/decisions/D-1.md" "# D-1\n")
 file(WRITE "${root}/docs/compliance/known-weaknesses.md" "| KW-01 | a row |\n")
 file(WRITE "${root}/docs/compliance/cert.txt" "ARR30-C | review | a note\n")
+file(WRITE "${root}/docs/compliance/Matrix.md"
+     "| R.13.5 | clean | - |\n| R.16.4 | backlog | 4 |\n")
 file(WRITE "${root}/tests/proofs/proof_example.c" "\n")
 file(WRITE "${root}/tests/fuzz/libfuzzer.c" "    feed_codec(\"json\", &v);\n")
 file(WRITE "${root}/lib/base/src/error.c" "\"\", \"CWE-20\",\n")
@@ -59,7 +61,7 @@ cwe(0 "" "${fixture}")
 string(
   REPLACE
     "`design D-1`"
-    "`design D-1`; `fuzz json`; `proof proof_example.c`; `weakness KW-01`; `cert ARR30-C`; `review`"
+    "`design D-1`; `fuzz json`; `proof proof_example.c`; `weakness KW-01`; `cert ARR30-C`; `misra 13.5`; `review`"
     every "${fixture}")
 cwe(0 "" "${every}")
 
@@ -78,6 +80,8 @@ cwe_fault(
 )
 cwe_fault("design D-1" "cert STR30-C"
           "Cwe.md:8: cert STR30-C: no such rule in docs/compliance/cert.txt")
+cwe_fault("design D-1" "misra 16.4"
+          "Cwe.md:8: misra 16.4: not a clean rule in docs/compliance/Matrix.md")
 cwe_fault("design D-1" "hope" "Cwe.md:8: unknown kind: hope")
 cwe_fault("design D-1" "review twice"
           "Cwe.md:8: review takes no argument: review twice")

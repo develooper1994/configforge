@@ -9,10 +9,14 @@ add_executable(
   source_fn.c
   subset.c
   emit.c
-  node_view.c)
+  node_view.c
+  ../args.c)
 target_compile_definitions(configforge_query PRIVATE CF_INTERNAL_API=1)
 target_link_libraries(configforge_query PRIVATE configforge
                                                 ${CF_SQLITE_LIBRARY})
+if(WIN32)
+  target_link_libraries(configforge_query PRIVATE shell32)
+endif()
 target_include_directories(configforge_query PRIVATE ${CF_SQLITE_INCLUDE_DIR})
 set_target_properties(
   configforge_query

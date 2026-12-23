@@ -21,6 +21,7 @@
  * library is enough. C89.
  */
 
+#include "../args.h"
 #include "../stdout_done.h"
 #include "codec.h"
 
@@ -119,5 +120,5 @@ static int codec_command(int argc, char** argv) {
 }
 
 int main(int argc, char** argv) {
-    return tool_stdout_done("codec", codec_command(argc, argv));
+    return tool_stdout_done("codec", tool_run(argc, argv, codec_command));
 }

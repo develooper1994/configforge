@@ -31,8 +31,12 @@ add_executable(
   spring.c
   dotnet.c
   systemd.c
-  pull.c)
+  pull.c
+  ../args.c)
 target_link_libraries(doctor PRIVATE configforge_doctor)
+if(WIN32)
+  target_link_libraries(doctor PRIVATE shell32)
+endif()
 set_target_properties(
   doctor
   PROPERTIES C_STANDARD 90

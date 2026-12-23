@@ -1185,46 +1185,46 @@
 - sealed 35-38
 - validate_value 40-117
 - cf_def_refusal 122-131
-- expr_extent 162-184
-- ref_next 190-215
-- unescape 218-229
-- reference_syntax 235-280
-- cfi_read_defined_text 286-298
-- underflowed 302-321
-- underflow_refused 324-330
-- apply_candidate 334-411
-- reject 415-434
-- apply_entry 436-462
-- find_mut 469-474
-- ref_text 477-486
-- expand_fits 492-494
-- struct expand_result 506-510
-- struct expand_ctx 512-522
-- expand_bad 525-529
-- expand_key 533-545
-- expand_expr 554-637
-- expand_build 645-746
-- expand_no_value 751-763
-- expand_next 766-776
-- expand_entry 782-919
-- expand_all 921-948
-- cfi_candidate_name 971-979
-- policy_index 982-994
-- cf_policy_text 996-1009
-- apply_policy 1014-1073
-- array_member 1108-1123
-- index_reaches 1129-1138
-- cut_reason 1145-1169
-- cut_array 1173-1223
-- cut_arrays 1229-1251
-- struct validate_list_plan 1253-1260
-- validate_policies 1262-1272
-- validate_part_later 1274-1287
-- validate_append_lists 1289-1410
-- validate_list_shape 1412-1451
-- defs_apply 1453-1683
-- cf_defs_apply 1685-1695
-- cfi_defs_apply 1697-1701
+- expr_extent 162-187
+- ref_next 193-218
+- unescape 221-232
+- reference_syntax 238-283
+- cfi_read_defined_text 289-301
+- underflowed 305-324
+- underflow_refused 327-333
+- apply_candidate 337-414
+- reject 418-437
+- apply_entry 439-465
+- find_mut 472-477
+- ref_text 480-489
+- expand_fits 495-497
+- struct expand_result 509-513
+- struct expand_ctx 515-525
+- expand_bad 528-532
+- expand_key 536-548
+- expand_expr 557-640
+- expand_build 648-749
+- expand_no_value 754-766
+- expand_next 769-779
+- expand_entry 785-922
+- expand_all 924-951
+- cfi_candidate_name 974-982
+- policy_index 985-997
+- cf_policy_text 999-1012
+- apply_policy 1017-1076
+- array_member 1111-1126
+- index_reaches 1132-1141
+- cut_reason 1148-1172
+- cut_array 1176-1226
+- cut_arrays 1232-1254
+- struct validate_list_plan 1256-1263
+- validate_policies 1265-1275
+- validate_part_later 1277-1290
+- validate_append_lists 1292-1413
+- validate_list_shape 1415-1454
+- defs_apply 1456-1686
+- cf_defs_apply 1688-1698
+- cfi_defs_apply 1700-1704
 `lib/config/src/core/version.c`
 - cf_version 13-15
 - cf_version_number 17-19
@@ -2791,11 +2791,16 @@
 - cf_text_utf8_decode 15-56
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
+`tools/args.c`
+- args_utf8 13-46
+- tool_run 48-54
+- tool_run 58-60
+`tools/args.h`
 `tools/codec/codec.c`
-- codec_report 30-38
-- usage 40-83
-- codec_command 85-119
-- main 121-123
+- codec_report 31-39
+- usage 41-84
+- codec_command 86-120
+- main 122-124
 `tools/codec/codec.h`
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
@@ -2939,72 +2944,73 @@
 - front_run 347-370
 - typedef front_run_win32_unused 374
 `tools/diff/main.c`
-- struct seg 18-21
-- struct node 24-28
-- struct array_item 33-36
-- struct entry 38-47
-- struct side 49-67
-- reserve_work 69-80
-- reserve_text 82-84
-- copy_span 86-92
-- make_node 94-103
-- make_name 106-113
-- append_entry 116-132
-- begin_table 134-181
-- record_indexed 184-189
-- begin_array 191-226
-- end_container 228-257
-- copy_value 259-266
-- scalar 268-296
-- seg_order 299-311
-- path_order 316-334
-- key_order 336-338
-- entry_order 340-348
-- next_key 350-356
-- no_repeated_tables 360-376
-- keep_last 382-421
-- read_side 423-480
-- refused_input 484-489
-- write_segment 491-517
-- path_segments 520-524
-- entry_def 528-550
-- unit_value 554-561
-- write_head 568-581
-- write_change 583-595
-- value_equal 597-605
-- entry_equal 607-633
-- value_refused 638-647
-- flags_for_def 651-675
-- entry_flags 677-679
-- compare 681-712
-- usage 714-720
-- write_drift 729-786
-- drift 790-904
-- run_all 906-947
-- main 949-1028
+- struct seg 19-22
+- struct node 25-29
+- struct array_item 34-37
+- struct entry 39-48
+- struct side 50-68
+- reserve_work 70-81
+- reserve_text 83-85
+- copy_span 87-93
+- make_node 95-104
+- make_name 107-114
+- append_entry 117-133
+- begin_table 135-182
+- record_indexed 185-190
+- begin_array 192-227
+- end_container 229-258
+- copy_value 260-267
+- scalar 269-297
+- seg_order 300-312
+- path_order 317-335
+- key_order 337-339
+- entry_order 341-349
+- next_key 351-357
+- no_repeated_tables 361-377
+- keep_last 383-422
+- read_side 424-481
+- refused_input 485-490
+- write_segment 492-518
+- path_segments 521-525
+- entry_def 529-551
+- unit_value 555-562
+- write_head 569-582
+- write_change 584-596
+- value_equal 598-606
+- entry_equal 608-634
+- value_refused 639-648
+- flags_for_def 652-676
+- entry_flags 678-680
+- compare 682-713
+- usage 715-721
+- write_drift 730-787
+- drift 791-905
+- run_all 907-948
+- diff_command 950-1029
+- main 1031-1033
 `tools/doctor/adapters.h`
 `tools/doctor/doctor.c`
-- text_field 48-73
-- baseline_stale 75-89
-- sarif_text 91-103
-- sarif_quote 105-109
-- sarif_level 111-115
-- predicted_note 117-121
-- print_predicted_notes 123-132
-- print_sarif 134-216
-- md_cell 227-250
-- print_markdown 255-314
-- print_text 316-325
-- cand_line 333-344
-- type_field 348-354
-- cmd_dump 356-389
-- cmd_explain 391-421
-- usage 423-480
-- load 483-490
-- read_list 499-566
-- doctor_command 568-608
-- main 610-612
-- run 614-856
+- text_field 49-74
+- baseline_stale 76-90
+- sarif_text 92-104
+- sarif_quote 106-110
+- sarif_level 112-116
+- predicted_note 118-122
+- print_predicted_notes 124-133
+- print_sarif 135-217
+- md_cell 228-251
+- print_markdown 256-315
+- print_text 317-326
+- cand_line 334-345
+- type_field 349-355
+- cmd_dump 357-390
+- cmd_explain 392-422
+- usage 424-481
+- load 484-491
+- read_list 500-568
+- doctor_command 570-610
+- main 612-614
+- run 616-858
 `tools/doctor/dotnet.c`
 - dotnet_usage 49-58
 - dotnet_kind 61-80
@@ -3441,9 +3447,9 @@
 `tools/gen/diagnostics.h`
 - struct gen_diagnostics 14-22
 `tools/gen/gen.c`
-- usage 23-55
-- gen_command 57-82
-- main 84-86
+- usage 24-56
+- gen_command 58-83
+- main 85-87
 `tools/gen/gen.h`
 - struct gen_input 55-59
 - struct gen_manifest 61-72
@@ -3529,20 +3535,23 @@
 - out_target 57-92
 - out_file_same 94-100
 - out_regular 102-106
-- out_open 111-119
-- out_target 122-144
-- out_file_same 146-166
-- out_regular 169-172
-- out_target 176-178
-- out_file_same 180-182
-- out_regular 184-187
-- out_split 192-210
-- out_name_is 213-224
-- out_file_collide 226-244
-- out_through 247-262
-- out_file_write 264-284
-- out_file_stage 286-324
-- out_file_commit 326-351
+- out_create 111-118
+- out_open 121-129
+- out_attributes 131-138
+- out_target 141-163
+- out_file_same 165-185
+- out_regular 188-191
+- out_target 195-197
+- out_file_same 199-201
+- out_regular 203-206
+- out_create 211-213
+- out_split 217-235
+- out_name_is 238-249
+- out_file_collide 251-269
+- out_through 272-287
+- out_file_write 289-309
+- out_file_stage 311-349
+- out_file_commit 351-376
 `tools/out_file.h`
 `tools/query/emit.c`
 - quote 20-29
@@ -3555,47 +3564,48 @@
 - group_unseen 181-199
 - q_plan_sql 201-252
 - member 258-266
-- relation 270-298
-- export_text 303-323
-- q_emit 325-350
+- relation 270-299
+- export_text 304-324
+- q_emit 326-351
 `tools/query/main.c`
-- struct q_guard 36-40
-- q_authorize 47-67
-- q_late 69-74
-- q_progress 76-78
-- struct q_cell 84-88
-- struct q_result 90-97
-- result_free 99-114
-- dup_bytes 116-125
-- collect 128-214
-- shown 220-222
-- shown_len 224-229
-- print_blob 231-242
-- pad 244-250
-- print_table 253-292
-- json_text 294-313
-- json_number 316-326
-- print_json 329-355
-- csv_field 359-379
-- print_csv 381-402
-- usage 408-427
-- statement_of 431-468
-- enum q_format 470-477
-- struct q_catalog 481-486
-- adapter_of 489-499
-- kept 501-509
-- table_info_sql 511-526
-- columns_of 530-583
-- catalog_sources 586-610
-- open_views 617-653
-- standard_like 657-671
-- execute 674-710
-- run 712-787
-- budget 791-806
-- option 809-856
-- uses_source 859-868
-- answer 871-898
-- main 900-947
+- struct q_guard 37-41
+- q_authorize 48-68
+- q_late 70-75
+- q_progress 77-79
+- struct q_cell 85-89
+- struct q_result 91-98
+- result_free 100-115
+- dup_bytes 117-126
+- collect 129-215
+- shown 221-223
+- shown_len 225-230
+- print_blob 232-243
+- pad 245-251
+- print_table 254-293
+- json_text 295-314
+- json_number 317-327
+- print_json 330-356
+- csv_field 360-380
+- print_csv 382-403
+- usage 409-428
+- statement_of 432-469
+- enum q_format 471-478
+- struct q_catalog 482-487
+- adapter_of 490-500
+- kept 502-510
+- table_info_sql 512-527
+- columns_of 531-584
+- catalog_sources 587-611
+- open_views 618-654
+- standard_like 658-672
+- execute 675-711
+- run 713-788
+- budget 792-807
+- option 810-857
+- uses_source 860-869
+- answer 872-899
+- query_command 901-948
+- main 950-952
 `tools/query/node_view.c`
 - q_type_name 14-34
 - q_limits_init 36-42
@@ -3645,35 +3655,35 @@
 - q_entries_add 135-183
 - q_entries_free 185-192
 - schema_of 194-196
-- q_entries_check 198-213
-- quote_ident 220-229
-- typedef sql_writer 232
-- sql_of 234-248
-- exec 250-263
-- attach_sql 266-269
-- q_schema 271-289
-- table_name 292-296
-- charge 299-307
-- bind_node_value 309-332
-- node_bytes 334-336
-- sql_type 338-355
-- nodes_create 358-362
-- nodes_insert 364-368
-- stage_nodes 370-403
-- struct rec_cols 408-413
-- recs_create 415-431
-- recs_insert 433-444
-- col_of 446-455
-- stage_records 457-590
-- struct copy_ctx 596-601
-- plain_type 605-615
-- copy_create 617-637
-- copy_insert 639-650
-- copy_select 652-655
-- copy_strict 659-683
-- source_progress 687-694
-- stage_sqlite 696-797
-- q_stage 799-817
+- q_entries_check 199-214
+- quote_ident 221-230
+- typedef sql_writer 233
+- sql_of 235-249
+- exec 251-264
+- attach_sql 267-270
+- q_schema 272-290
+- table_name 293-297
+- charge 300-308
+- bind_node_value 310-333
+- node_bytes 335-337
+- sql_type 339-356
+- nodes_create 359-363
+- nodes_insert 365-369
+- stage_nodes 371-404
+- struct rec_cols 409-414
+- recs_create 416-432
+- recs_insert 434-445
+- col_of 447-456
+- stage_records 458-591
+- struct copy_ctx 597-602
+- plain_type 606-616
+- copy_create 618-638
+- copy_insert 640-651
+- copy_select 653-656
+- copy_strict 660-684
+- source_progress 688-695
+- stage_sqlite 697-798
+- q_stage 800-818
 `tools/query/source.h`
 - struct q_entry 17-25
 - struct q_entries 27-30

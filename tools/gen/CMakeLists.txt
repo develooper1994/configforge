@@ -27,6 +27,7 @@ add_executable(
   manifest.c
   shells.c
   helpfiles.c
+  ../args.c
   ../out_file.c
   ${gen_spawn})
 if(WIN32)
