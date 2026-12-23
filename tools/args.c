@@ -12,45 +12,55 @@
 #include <stdlib.h>
 #include <windows.h>
 
-/* The arguments in UTF-8, in one block to free; NULL when one does not convert
-   or there is no memory. */
-static char** args_utf8(int argc, wchar_t** wide) {
-    char** out;
-    char*  at;
-    size_t room = 0;
-    int    i;
+/* The arguments in UTF-8: a table, whose first text begins the block of them
+   all. NULL when one does not convert or there is no memory. Two blocks: MSVC's
+   analyzer does not follow a table and its texts in one. */
+static char** args_utf8(size_t n, wchar_t** wide) {
+    char** out  = (char**)calloc(n + 1u, sizeof(char*));
+    char*  text = NULL;
+    int    room = 0;
+    int    at   = 0;
+    size_t i;
 
-    for (i = 0; i < argc; ++i) {
-        int need = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, NULL, 0, NULL, NULL);
+    for (i = 0; i < n; ++i) {
+        const int need =
+            WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, NULL, 0, NULL, NULL);
         if (need <= 0) {
+            free(out);
             return NULL;
         }
-        room += (size_t)need;
+        room += need;
     }
-    out = (char**)malloc(((size_t)argc + 1u) * sizeof(char*) + room);
-    if (out == NULL) {
+    if (room > 0) {
+        text = (char*)malloc((size_t)room);
+    }
+    if (out == NULL || text == NULL) {
+        free(text);
+        free(out);
         return NULL;
     }
-    at = (char*)(out + argc + 1);
-    for (i = 0; i < argc; ++i) {
-        out[i] = at;
-        at += WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, at, (int)room, NULL, NULL);
+    for (i = 0; i < n; ++i) {
+        out[i] = text + at;
+        at += WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text + at, room - at, NULL,
+                                  NULL);
     }
-    out[argc] = NULL;
     return out;
 }
 
 int wmain(int argc, wchar_t** argv);
 
 int wmain(int argc, wchar_t** argv) {
-    char** utf8 = args_utf8(argc, argv);
+    char** utf8 = args_utf8((size_t)argc, argv);
+    char*  text;
     int    rc;
 
     if (utf8 == NULL) {
         (void)fputs("the command line cannot be read\n", stderr);
         return 2;
     }
-    rc = tool_main(argc, utf8);
+    text = utf8[0]; /* a command may move the table's entries */
+    rc   = tool_main(argc, utf8);
+    free(text);
     free(utf8);
     return rc;
 }

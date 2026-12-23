@@ -2792,9 +2792,9 @@
 - cf_text_utf8_valid 58-60
 - cf_text_utf8_encode 62-83
 `tools/args.c`
-- args_utf8 17-41
-- wmain 45-56
-- main 60-62
+- args_utf8 18-48
+- wmain 52-66
+- main 70-72
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 31-39
