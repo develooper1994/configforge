@@ -1295,7 +1295,7 @@ Go or .NET binding (a new binding).
 
 ### From the maintainer, 2026-11-26 (not yet cards)
 
-* ✅ **Reads and writes at the same time, guarded by choice** (D-186 to D-188,
+* 🟩 **Reads and writes at the same time, guarded by choice** (D-186 to D-188,
   D-227: Y-2 to Y-5). A write checks that the file is what it read and
   is applied again when it is not; a read that a writer crossed is made again;
   and, as options the program asks for, an advisory lock on the file written

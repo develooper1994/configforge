@@ -1059,7 +1059,7 @@ static cf_bool overrides_apply(const cf_source* s, const cf_keyspace* policy,
     unsigned             left;
     int                  r = -1;
 
-    if (path == NULL) {
+    if (path == NULL || how == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, s->name,
                             "'%s' has no file to write", s->name);
     }
