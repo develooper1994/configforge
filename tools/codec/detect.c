@@ -139,9 +139,11 @@ int codec_named(const char* name, const cf_codec** out) {
     return 0;
 }
 
-int codec_read(const char* path, const char* as, cf_arena* ar, cf_blob* out,
-               const cf_codec** codec, cf_detect* how) {
+int codec_read(const char* path, const char* as, codec_packing packing, cf_arena* ar,
+               cf_blob* out, const cf_codec** codec, cf_detect* how,
+               const char** method) {
     const cf_codec* c;
+    const char*     inner = path;
 
     memset(how, 0, sizeof *how);
     *codec = NULL;
@@ -159,6 +161,14 @@ int codec_read(const char* path, const char* as, cf_arena* ar, cf_blob* out,
         }
     }
 
+    if (packing != CODEC_AS_IS) {
+        int rc = codec_unpack(path, (cf_bool)(packing == CODEC_REFUSE), ar, out, &inner,
+                              method);
+
+        if (rc != 0) {
+            return rc;
+        }
+    }
     if (as != NULL) {
         int rc = codec_named(as, &c);
 
@@ -167,7 +177,7 @@ int codec_read(const char* path, const char* as, cf_arena* ar, cf_blob* out,
         }
         how->how = CF_DETECT_NAMED;
     } else {
-        c = cf_codec_detect(NULL, 0, out, (strcmp(path, "-") == 0) ? NULL : path, NULL,
+        c = cf_codec_detect(NULL, 0, out, (strcmp(path, "-") == 0) ? NULL : inner, NULL,
                             how);
         if (c == NULL) {
             if (how->first != NULL && how->second != NULL) {
@@ -194,10 +204,23 @@ int codec_detect(int argc, char** argv) {
     cf_blob         blob;
     const cf_codec* c;
     cf_detect       how;
+    codec_packing   packing = CODEC_UNPACK;
+    const char*     file    = NULL;
+    const char*     method  = NULL;
+    int             files   = 0;
     int             rc;
+    int             a;
 
-    if (argc != 1) {
-        fprintf(stderr, "codec: detect <file>\n");
+    for (a = 0; a < argc; ++a) {
+        if (strcmp(argv[a], "--no-unpack") == 0) {
+            packing = CODEC_REFUSE;
+        } else {
+            file = argv[a];
+            ++files;
+        }
+    }
+    if (files != 1) {
+        fprintf(stderr, "codec: detect <file> [--no-unpack]\n");
         return 2;
     }
     ar = cf_arena_new(NULL, 0);
@@ -205,8 +228,11 @@ int codec_detect(int argc, char** argv) {
         fprintf(stderr, "codec: out of memory\n");
         return 2;
     }
-    rc = codec_read(argv[0], NULL, ar, &blob, &c, &how);
+    rc = codec_read(file, NULL, packing, ar, &blob, &c, &how, &method);
     if (rc == 0) {
+        if (method != NULL) {
+            printf("%s, then ", method);
+        }
         printf("%s (%s)\n", c->name,
                (how.how == CF_DETECT_EXTENSION) ? "extension" : "content");
     }
@@ -215,10 +241,11 @@ int codec_detect(int argc, char** argv) {
 }
 
 int codec_check(int argc, char** argv) {
-    const char* as    = NULL;
-    int         worst = 0;
-    int         files = 0;
-    int         a;
+    const char*   as      = NULL;
+    codec_packing packing = CODEC_UNPACK;
+    int           worst   = 0;
+    int           files   = 0;
+    int           a;
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
     const cf_codec* strict_json;
 #endif
@@ -226,16 +253,19 @@ int codec_check(int argc, char** argv) {
     for (a = 0; a < argc; ++a) {
         if (strcmp(argv[a], "--as") == 0) {
             if (a + 1 >= argc) {
-                fprintf(stderr, "codec: check <file>... [--as <format>]\n");
+                fprintf(stderr,
+                        "codec: check <file>... [--as <format>] [--no-unpack]\n");
                 return 2;
             }
             as = argv[++a];
+        } else if (strcmp(argv[a], "--no-unpack") == 0) {
+            packing = CODEC_REFUSE;
         } else {
             ++files;
         }
     }
     if (files == 0) {
-        fprintf(stderr, "codec: check <file>... [--as <format>]\n");
+        fprintf(stderr, "codec: check <file>... [--as <format>] [--no-unpack]\n");
         return 2;
     }
 
@@ -249,11 +279,15 @@ int codec_check(int argc, char** argv) {
         cf_blob         blob;
         const cf_codec* c;
         cf_detect       how;
-        cf_error        err = CF_ERROR_INIT;
+        const char*     method = NULL;
+        cf_error        err    = CF_ERROR_INIT;
         int             rc;
 
         if (strcmp(argv[a], "--as") == 0) {
             ++a;
+            continue;
+        }
+        if (strcmp(argv[a], "--no-unpack") == 0) {
             continue;
         }
         ar = cf_arena_new(NULL, 0);
@@ -261,7 +295,7 @@ int codec_check(int argc, char** argv) {
             fprintf(stderr, "codec: out of memory\n");
             return 2;
         }
-        rc = codec_read(argv[a], as, ar, &blob, &c, &how);
+        rc = codec_read(argv[a], as, packing, ar, &blob, &c, &how, &method);
         if (rc == 0) {
 #ifdef CF_CODEC_VALIDATION_ONLY_EXPERIMENT
             cf_bool ok = (c == strict_json) ? check_strict_json(&blob, ar, &err)

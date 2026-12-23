@@ -254,7 +254,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         fprintf(stderr, "codec: out of memory\n");
         return 2;
     }
-    rc = codec_read(a.in, a.as, ar, &blob, &from, &how);
+    rc = codec_read(a.in, a.as, CODEC_AS_IS, ar, &blob, &from, &how, NULL);
     if (rc == 0 && same_format) {
         k.target = from;
         rc       = cv_target(from);

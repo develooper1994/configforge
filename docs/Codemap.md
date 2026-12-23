@@ -2870,6 +2870,7 @@
 - codec_command 86-120
 - tool_main 122-124
 `tools/codec/codec.h`
+- enum codec_packing 52-56
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/convert.c`
@@ -2935,9 +2936,9 @@
 - check_strict_json 59-73
 - read_stdin 86-121
 - codec_named 123-140
-- codec_read 142-190
-- codec_detect 192-215
-- codec_check 217-287
+- codec_read 142-200
+- codec_detect 202-241
+- codec_check 243-321
 `tools/codec/dump.c`
 - struct dp_frame 30-35
 - struct dp_ctx 37-46
@@ -2955,11 +2956,11 @@
 - dp_end 235-244
 - dp_text 247-249
 - dp_work 251-253
-- dp_args 256-276
-- dp_run 281-302
-- codec_dump 304-342
-- dp_raw 346-353
-- codec_textconv 355-410
+- dp_args 257-280
+- dp_run 285-306
+- codec_dump 308-348
+- dp_raw 352-359
+- codec_textconv 361-416
 `tools/codec/formats.c`
 - ext_list 16-28
 - tag_bit 70-78
@@ -2968,6 +2969,11 @@
 - print_row 98-117
 - formats_usage 119-124
 - codec_formats 126-214
+`tools/codec/packed.c`
+- pk_find 20-28
+- pk_shown 31-38
+- codec_unpack 40-88
+- codec_unpack 92-100
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58

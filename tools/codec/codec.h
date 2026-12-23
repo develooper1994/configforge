@@ -46,8 +46,25 @@ void codec_report(const cf_error* err);
 /* `path` read whole ("-" is standard input, binary) into `ar`, and
    its codec: `as` by name when not NULL, else from its name and then
    its content (cf_codec_detect, D-73). 0 when read, with *out and
-   *how set; else the exit code (1 or 2) with the reason on stderr. */
-int codec_read(const char* path, const char* as, cf_arena* ar, cf_blob* out,
-               const cf_codec** codec, cf_detect* how);
+   *how set; else the exit code (1 or 2) with the reason on stderr.
+   `packing` is what to do with compressed bytes; *method (which may be NULL
+   with CODEC_AS_IS) is the method they were unpacked by, or NULL. */
+typedef enum codec_packing {
+    CODEC_AS_IS,  /* they are not looked for: the writing commands */
+    CODEC_UNPACK, /* unpacked, once */
+    CODEC_REFUSE  /* --no-unpack */
+} codec_packing;
+
+int codec_read(const char* path, const char* as, codec_packing packing, cf_arena* ar,
+               cf_blob* out, const cf_codec** codec, cf_detect* how,
+               const char** method);
+
+/* `blob`, read from `path`, unpacked into `ar` when it is compressed: its
+   name is then "path (method)", *method the method and *inner the path
+   without the method's extension. `refuse`: exit code 1 instead. Else 0
+   with *method NULL, or the exit code with the reason on stderr
+   (packed.c). */
+int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
+                 const char** inner, const char** method);
 
 #endif /* CONFIGFORGE_CODEC_H */

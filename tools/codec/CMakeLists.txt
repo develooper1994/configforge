@@ -15,7 +15,39 @@ add_executable(
   recode.c
   ../args.c
   ../out_file.c)
-target_link_libraries(configforge_codec PRIVATE configforge_serialize)
+# Compressed input (Y-19). The serialization library knows no compression, so
+# the program carries lib/compress itself, in a static library of its own: its
+# functions are then no imports of a DLL (CF_LINKS_STATIC).
+set(codec_compress ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress)
+add_library(configforge_codec_packed STATIC packed.c)
+target_link_libraries(configforge_codec_packed PUBLIC configforge_serialize)
+target_compile_definitions(configforge_codec_packed PRIVATE CF_LINKS_STATIC=1)
+target_include_directories(configforge_codec_packed
+                           PRIVATE ${codec_compress}/include)
+if(CF_WITH_COMPRESS)
+  target_sources(
+    configforge_codec_packed
+    PRIVATE ${codec_compress}/src/compress.c ${codec_compress}/src/gzip.c
+            ${codec_compress}/src/zstd.c)
+  foreach(method ZLIB ZSTD)
+    if(CF_WITH_${method})
+      target_include_directories(configforge_codec_packed
+                                 PRIVATE ${CF_${method}_INCLUDE_DIR})
+      target_link_libraries(configforge_codec_packed
+                            PRIVATE ${CF_${method}_LIBRARY})
+    endif()
+  endforeach()
+endif()
+set_target_properties(
+  configforge_codec_packed
+  PROPERTIES C_STANDARD 90
+             C_STANDARD_REQUIRED ON
+             C_EXTENSIONS OFF)
+configforge_apply_warnings(configforge_codec_packed)
+configforge_apply_hardening(configforge_codec_packed)
+configforge_apply_analysis(configforge_codec_packed)
+target_link_libraries(configforge_codec PRIVATE configforge_codec_packed
+                                                configforge_serialize)
 if(MINGW)
   target_link_libraries(configforge_codec PRIVATE -municode) # args.c has wmain
 endif()
@@ -68,5 +100,6 @@ endif()
 # Everything clang-tidy checks, less cert-err33-c, as Doctor's.
 if(CMAKE_C_CLANG_TIDY)
   set(codec_tidy ${CMAKE_C_CLANG_TIDY} --checks=-cert-err33-c)
-  set_property(TARGET configforge_codec PROPERTY C_CLANG_TIDY "${codec_tidy}")
+  set_property(TARGET configforge_codec configforge_codec_packed
+               PROPERTY C_CLANG_TIDY "${codec_tidy}")
 endif()

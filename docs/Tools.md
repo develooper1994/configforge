@@ -302,11 +302,11 @@ wherever tools are, with no option of its own.
 ```text
 configforge codec formats [--format text|markdown]
                                the built-in codecs and their kind
-configforge codec detect <file>
+configforge codec detect <file> [--no-unpack]
                                the format of a file, and how it was told
-configforge codec check <file>... [--as <format>]
+configforge codec check <file>... [--as <format>] [--no-unpack]
                                whether each file is well formed
-configforge codec dump <file> [--as <format>]
+configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
@@ -330,6 +330,17 @@ message on standard error, so that a person or a script filters by the reason
 and not by the words of a message: `  reason: depth (warning, CWE-674)` (the
 reason's name, its severity, and its weakness when it defends one). It is
 printed whenever the refusal has a reason, and standard output is unchanged.
+
+**Compressed files.** In a build with `CF_WITH_COMPRESS`, `detect`, `check` and
+`dump` unpack a gzip or zstd file first, as a configuration's sources do
+(D-200): the method is told by the extension, then by the first bytes, the
+format by the name without that extension, and one layer is taken. `detect`
+then says `gzip, then toml (extension)`, and `dump` names the place in
+`app.toml.gz (gzip)`. A file past the bounds, or damaged, is exit 1 with its
+reason; a method this build left out is exit 2 and names its option.
+`--no-unpack` refuses a compressed file, exit 1. `textconv` and the commands
+that write (`convert`, `format`, `recode`) take the bytes as they are, so that
+none of them writes an unpacked document over a compressed one.
 
 **formats.** Every built-in codec: its name, its extensions and what kind
 of format it is (text or binary, self-describing or schema-bound, typed,

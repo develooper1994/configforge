@@ -12,6 +12,16 @@ set_target_properties(
 configforge_apply_warnings(conform)
 configforge_apply_analysis(conform)
 
+# The corpus of compressed documents that ask for too much or are damaged
+# (Y-19). It reads one as a TOML configuration, and the build must have both.
+if(CF_WITH_COMPRESS AND CF_WITH_TOML)
+  cf_unit_test_executable(test_bombs configforge)
+  target_include_directories(test_bombs
+                             PRIVATE ${CMAKE_SOURCE_DIR}/tests/support)
+  add_test(NAME conformance.bombs
+           COMMAND test_bombs ${CMAKE_CURRENT_SOURCE_DIR}/bombs)
+endif()
+
 # D-134 runs a Java source file, which a runtime-only image cannot compile.
 if(CF_WITH_PROPERTIES AND NOT CMAKE_CROSSCOMPILING)
   find_package(Java 11 QUIET COMPONENTS Runtime)
