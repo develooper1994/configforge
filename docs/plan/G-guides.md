@@ -433,7 +433,7 @@ index (the index of `docs/Decisions.md`).
 * **needs**: Y-20, Y-48
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (edf0e700)
 * **decided**:
   * **Where**: a subsection `### Small files` in `docs/Guide.md`, after "### Compressed input" and before `## 9. Secrets` (find them with `grep -n "^### Compressed input\|^## 9" docs/Guide.md`).
   * **What it says**, in this order, in the house style (short sentences, no table of options):
