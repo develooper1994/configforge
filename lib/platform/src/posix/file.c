@@ -298,7 +298,7 @@ static int file_owner_rw(int fd) {
     struct stat  st;
     int          ok = (fstat(fd, &st) == 0) ? 1 : 0;
 
-    if (ok != 0 && (st.st_mode & own) != own) {
+    if ((ok != 0) && ((st.st_mode & own) != own)) {
         ok = (fchmod(fd, own) == 0) ? 1 : 0;
     }
     return ok;
