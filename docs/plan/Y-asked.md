@@ -927,7 +927,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-18, Y-20
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (f0cc5467)
 * **decided**:
   * **Decided (the interface): the program's own `cf_unpacker` whose `data` is the dictionary**: no new public name; the program copies the built-in `cf_zstd_unpacker` and sets its `data` to the dictionary's bytes. **Rejected:** a builder call `cf_builder_dictionary(b, source, bytes, n)` (a new public name for what the descriptor already carries); never (small files compressed with a dictionary stay unreadable).
   * **The shape**: `lib/compress/src/zstd.c` reads `self->data` as a dictionary (`ZSTD_DCtx_loadDictionary`), refuses a dictionary above 1 MiB (`CF_UNPACK_DICT_MAX`), and the frame's dictionary id is checked against the dictionary's (`'%s' needs dictionary <id>`); a frame that names a dictionary with none given is refused. The 1 MiB is a default (D-220): a member of the zstd backend's `defaults`, 0 unlimited. Errors (D-223): `unpack-corrupt` with the source and the message above.
