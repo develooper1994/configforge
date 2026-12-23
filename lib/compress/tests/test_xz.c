@@ -8,6 +8,7 @@
 #include <configforge/cf_compress.h>
 
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "unpack_test.h"
@@ -149,6 +150,65 @@ static void test_bounds(void) {
     check(with(&o, zeros, sizeof zeros, &used, &err), "xz: to the byte");
 }
 
+/* malloc and free, with what is held and the most that was. */
+typedef struct held {
+    size_t now;
+    size_t most;
+} held;
+
+static void* held_alloc(void* ctx, size_t n) {
+    held*   h = (held*)ctx;
+    size_t* p = (size_t*)malloc(n + 16u);
+
+    if (p == NULL) {
+        return NULL;
+    }
+    *p = n;
+    h->now += n;
+    h->most = (h->now > h->most) ? h->now : h->most;
+    return (unsigned char*)p + 16;
+}
+
+static void held_release(void* ctx, void* p) {
+    if (p != NULL) {
+        size_t* block = (size_t*)(void*)((unsigned char*)p - 16);
+
+        ((held*)ctx)->now -= *block;
+        free(block);
+    }
+}
+
+/* Streams whose dictionaries differ: liblzma gives one back before it asks for
+   the next, and so does this. */
+static void test_memory(void) {
+    unsigned char     b[6 * sizeof good];
+    held              h = {0, 0};
+    cf_allocator      a;
+    cf_arena*         ar;
+    cf_unpack_options o;
+    cf_error          err   = CF_ERROR_INIT;
+    unsigned char*    out   = NULL;
+    size_t            out_n = 0;
+    size_t            i;
+
+    for (i = 0; i < 6; ++i) {
+        memcpy(b + i * sizeof good, (i % 2u == 0) ? good : level7, sizeof good);
+    }
+    a.alloc   = held_alloc;
+    a.release = held_release;
+    a.ctx     = &h;
+    cf_unpack_options_init(&o);
+    o.window = 0;
+    ar       = cf_arena_new(&a, 0);
+    check(ar != NULL &&
+              cf_unpack(cf_xz_unpacker(), &o, b, sizeof b, ar, &out, &out_n, &err) &&
+              out_n == 6u * strlen(LINE),
+          "xz: dictionaries of 8 and 16 MiB in turn");
+    check(h.most < ((size_t)18u << 20), "xz: one is held at a time");
+    cf_arena_free(ar);
+    check(h.now == 0, "xz: all of it goes back");
+}
+
 int main(void) {
     unpack_case c;
 
@@ -156,6 +216,7 @@ int main(void) {
     test_streams();
     test_damaged();
     test_bounds();
+    test_memory();
     c.u  = cf_xz_unpacker();
     c.in = zeros;
     c.n  = sizeof zeros;

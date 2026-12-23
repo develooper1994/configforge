@@ -249,16 +249,16 @@
 - chain_read 726-730
 - cf_unpack_chain_init 732-754
 `lib/compress/src/xz.c`
-- struct xz_run 47-54
-- xz_alloc 56-61
-- xz_free 63-66
-- xz_version_ok 69-85
-- xz_grow 88-106
-- xz_refuse 109-132
-- xz_streams 136-160
-- xz_unpack 162-202
-- xz_unpack 206-219
-- cf_xz_unpacker 223-240
+- struct xz_run 48-55
+- xz_alloc 65-80
+- xz_free 82-94
+- xz_version_ok 97-113
+- xz_grow 116-134
+- xz_refuse 137-160
+- xz_streams 164-188
+- xz_unpack 190-233
+- xz_unpack 237-250
+- cf_xz_unpacker 254-271
 `lib/compress/src/zstd.c`
 - struct zs_walk 43-51
 - zs_corrupt 53-55
@@ -4288,30 +4288,33 @@
 `tools/query/pg.c`
 - struct pg_state 34-48
 - struct pg_type 52-58
-- type_of 74-83
-- env_dir 92-123
-- profile_path 128-151
-- profile_read 153-181
-- local_host 184-189
-- left_ms 195-199
-- wait_for 203-233
-- late 235-239
-- said 243-254
-- no_notice 257-260
-- pg_connect 262-325
-- pg_result 328-363
-- column_type 394-400
-- describe 402-455
-- pg_open 457-483
-- scan_sql 489-526
-- explain 528-536
-- oid_of 539-548
-- pg_scan 550-600
-- big_endian 604-614
-- is_nan 618-623
-- pg_datum 628-665
-- pg_next 667-708
-- pg_close 710-723
+- type_of 73-82
+- env_dir 91-122
+- profile_path 127-150
+- profile_read 152-180
+- local_host 183-188
+- left_ms 194-198
+- wait_for 202-232
+- late 234-238
+- said 242-253
+- no_notice 256-259
+- pg_connect 261-324
+- pg_result 327-362
+- column_type 393-399
+- describe 401-454
+- pg_open 456-482
+- scan_sql 488-524
+- explain 526-534
+- oid_of 537-546
+- pg_scan 548-598
+- big_endian 602-612
+- is_nan 616-621
+- width_of 625-638
+- pg_datum 642-684
+- same_types 688-702
+- count_input 705-720
+- pg_next 722-762
+- pg_close 764-777
 `tools/query/provider.h`
 - enum q_dkind 16-26
 - enum q_push 30-36

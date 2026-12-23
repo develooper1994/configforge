@@ -125,12 +125,12 @@ endif()
 q_same(
   pushed
   "[\n  {\"name\": \"changed\", \"port\": 444}\n]\n"
-  "SELECT name, port::int8 FROM inventory.registrations WHERE port = .1 \\[.1 = 444\\]"
+  "SELECT name, port FROM inventory.registrations WHERE port = .1 \\[.1 = 444\\]"
   "SELECT r.name, r.port FROM inventory.registrations AS r WHERE r.port = 444 ORDER BY r.name;"
   --source "${PG}.registrations")
 q_same(
   turned "[\n  {\"name\": \"same\"}\n]\n"
-  "SELECT name, port::int8 FROM inventory.registrations WHERE port < .1 AND port IS NOT NULL \\[.1 = 444\\]"
+  "SELECT name, port FROM inventory.registrations WHERE port < .1 AND port IS NOT NULL \\[.1 = 444\\]"
   "SELECT name FROM registrations WHERE 444 > port AND port IS NOT NULL"
   --source "${PG}.registrations")
 
@@ -175,6 +175,12 @@ q_run(unread_off 0 "SELECT id FROM amounts" --source "${PG}.amounts" --pushdown
       off)
 q_run(unread_first 0 "SELECT id AS item FROM spent ORDER BY item" --source
       "${PG}.spent")
+# The limit is on what the server sends, which without the pushdown is every
+# column: 16 bytes of `id` here, and 23 more beside them.
+q_run(sent 0 "SELECT id FROM kinds" --source "${PG}.kinds" --max-input-bytes 20)
+q_refused(sent_unread "more than 20 bytes, the limit of a source"
+          "SELECT id FROM kinds" --source "${PG}.kinds" --max-input-bytes 20
+          --pushdown off)
 q_refused(numeric "'amount' is of the type numeric" "SELECT amount FROM amounts"
           --source "${PG}.amounts")
 q_refused(nan "'ratio' has a value the tool cannot hold"
