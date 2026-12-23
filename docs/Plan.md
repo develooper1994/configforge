@@ -440,7 +440,7 @@ of a card's CI.
 | 135 | [M-15](plan/M-maintainer.md#m-15) Ways to read: lazy, a structural index first | 2.4.0 | large | [M-14](plan/M-maintainer.md#m-14) | open |
 | 136 | [M-16](plan/M-maintainer.md#m-16) Ways to read: in-situ strings | 2.2.0 | medium | nothing | done (b682fe2e0cb044e5367dcabac43d57e7a0140f51) |
 | 137 | [K-7b](plan/K-correctness.md#k-7b) The ways a format can be read, in its table entry | 2.4.0 | small | [K-7a](plan/K-correctness.md#k-7a), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16) | waits: [M-15](plan/M-maintainer.md#m-15) |
-| 138 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-9](plan/M-maintainer.md#m-9) |
+| 138 | [M-17](plan/M-maintainer.md#m-17) Ways to read: the table, and each mode measured | 2.4.0 | medium | [M-9](plan/M-maintainer.md#m-9), [M-14](plan/M-maintainer.md#m-14), [M-15](plan/M-maintainer.md#m-15), [M-16](plan/M-maintainer.md#m-16), [K-7b](plan/K-correctness.md#k-7b) | waits: [M-15](plan/M-maintainer.md#m-15) |
 | 139 | [Y-13-m](plan/Y-asked.md#y-13-m) A shared image across processes: memfd and seals, `shm_open`, a read-only section, the source | 2.2.0 | large | [Y-7](plan/Y-asked.md#y-7), Y-8 | done (ccff2a2f) |
 | 140 | [Y-51](plan/Y-asked.md#y-51) Python: `load(Settings)` from a plain dataclass (D-256) | 2.5.0 | medium | nothing | open |
 | 141 | [Y-52](plan/Y-asked.md#y-52) Rust: `load::<Settings>`, nested structs and serde as a feature (D-256) | 2.5.0 | large | nothing | open |
