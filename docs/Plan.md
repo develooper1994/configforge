@@ -432,7 +432,7 @@ of a card's CI.
 | 127 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | done (47afb4e9) |
 | 128 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.1.0 | small | [Y-9](plan/Y-asked.md#y-9) | done (bbf5bd1) |
 | 129 | [M-5](plan/M-maintainer.md#m-5) The stream: one interface for reading in pieces, with a fallback every codec has | 2.2.0 | large | nothing | done (cfc44895) |
-| 130 | [M-6](plan/M-maintainer.md#m-6) The stream, native: CBOR and TLV (the length-prefixed formats first) | 2.4.0 | medium | [M-5](plan/M-maintainer.md#m-5) | open |
+| 130 | [M-6](plan/M-maintainer.md#m-6) The stream, native: CBOR and TLV (the length-prefixed formats first) | 2.4.0 | medium | [M-5](plan/M-maintainer.md#m-5) | done (637edd8a) |
 | 131 | [M-7](plan/M-maintainer.md#m-7) The stream, native: JSON, JSON5 and `.properties` | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-6](plan/M-maintainer.md#m-6) | waits: [M-6](plan/M-maintainer.md#m-6) |
 | 132 | [M-8](plan/M-maintainer.md#m-8) The stream, native: INI and TOML (the readers that look back) | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7) | waits: [M-7](plan/M-maintainer.md#m-7) |
 | 133 | [M-9](plan/M-maintainer.md#m-9) The stream, native: YAML, and the file source that uses it | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-7](plan/M-maintainer.md#m-7), [M-8](plan/M-maintainer.md#m-8) | waits: [M-7](plan/M-maintainer.md#m-7) |

@@ -183,7 +183,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **needs**: M-5
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (637edd8a)
 * **decided**:
   * `cbor.c` (969 lines) and `tlv.c` get a `decode_stream`. Each reads an item's head with `cfi_window_peek(w, &p, 9)` (the longest CBOR head). A text or byte string longer than the window goes whole to the sink's `reserve_text` buffer (`cf_serialize.h:135-140`), copied chunk by chunk from the feed and UTF-8-checked as copied (`cfi_window_utf8`).
   * One parse, not two: a local `struct cbor_src` with `peek`/`take` function pointers; the whole-blob `decode` points them at a `memcpy` over the blob, `decode_stream` at the window. The depth, count and size refusals are the whole read's (`grep -n "CF_REASON_" lib/serialize/src/cbor.c`), at the same bytes with the same messages.
