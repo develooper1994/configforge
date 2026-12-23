@@ -1838,7 +1838,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: Y-43
 * **size**: medium
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (6117ab02)
 * **decided**:
   * **The provider contract** is introduced here in `tools/query/provider.h`: a provider resolves an entry to a relation descriptor (column names and types, capabilities, a diagnostic identity with no secret) and opens a bounded scan that yields typed rows in batches. The documents and SQLite sources of Y-43 are moved behind it without a change of output (`query.pilot` and `query.replay` pass unchanged); the PostgreSQL provider is the second implementation.
   * **PostgreSQL** is `tools/query/pg.c`, through libpq (`PQconnectdb`, `PQexecParams`), under its own option `CF_WITH_PQ` of the tool (off by default, found with `find_package(PostgreSQL)`, `FATAL_ERROR` when asked for and missing, like `CF_WITH_SQLITE` in `lib/config/CMakeLists.txt`). The core and the profiles gain nothing. An entry is `postgres:<profile>/<schema>.<table>`; a profile is a file `profiles/<profile>.conf` of the tool's configuration directory holding the connection (host, port, database, user and the name of an environment variable that holds the password): the password and the connection string are never on the command line, in the SQL or in an export, and an error names the profile, never the secret. The connection is read-only (`default_transaction_read_only=on`) with the least privilege the profile's user has.
