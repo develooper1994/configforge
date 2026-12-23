@@ -24,6 +24,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- The sixteen functions that were experimental in 2.2 are promised for the rest of 2.x, unchanged: `cf_baked_*`, `cf_builder_relation`, `cf_builder_errors` and `cf_error_options_init`, `cf_image_write_with`, `cf_image_verify` and `cf_image_manifest`, `cf_write_new_file`, `cf_codec_check`, `cf_inspect_file` and `cf_check_file` (D-254)
 - A program linked with `--gc-sections` no longer carries the check of relations, SHA-256 or the build's events unless it asks for them: 8.9 KB less in an `embedded-json` program (L-33)
 - An overrides file that `cf_write` makes to hold a sensitive key is made with mode 0600 (POSIX), whatever the umask; a file that is there keeps its mode (F-9)
 - `configforge query` puts a source's rows in the coordinator in one transaction: a third of the time it took for 66,000 rows, and a third off the whole run.

@@ -256,6 +256,7 @@ gets reopened every six months.
 | [D-250](decisions/D-250.md) | P-3's scans live in `lib/text/` and use the program's table | P-3 | Decided: card P-3; not built. |
 | [D-252](decisions/D-252.md) | 2.2.0 promises the eighteen functions that were experimental in 2.1, and the unit table reader takes a sized table under a new name | — | Built: no card (the version that opens 2.2.0). |
 | [D-253](decisions/D-253.md) | The CWE table is a page of rows a gate reads | — | Built: L-29. |
+| [D-254](decisions/D-254.md) | 2.3.0 promises the sixteen functions that were experimental in 2.2 | — | Built: no card (the version that opens 2.3.0). |
 
 **D-19 is closed.** It was the only decision that changed the shape of all the others,
 and closing it settled D-01, D-02 and D-22 with it. The remaining entries can now be

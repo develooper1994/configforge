@@ -401,25 +401,25 @@ of a card's CI.
 | 106 | [Y-22-m](plan/Y-asked.md#y-22-m) xz and lz4 frames | 2.3.0 | medium | [Y-17](plan/Y-asked.md#y-17) | done (cb292483) |
 | 107 | [Y-23-m](plan/Y-asked.md#y-23-m) zstd dictionaries on a source | 2.3.0 | medium | [Y-18](plan/Y-asked.md#y-18), [Y-20](plan/Y-asked.md#y-20) | done (f0cc5467) |
 | 108 | [Y-19](plan/Y-asked.md#y-19) `configforge codec` through the layer, and a bomb corpus | 2.3.0 | small | [Y-18](plan/Y-asked.md#y-18) | done (519ff530) |
-| 109 | [Y-49](plan/Y-asked.md#y-49) `configforge codec train`: a zstd dictionary from a directory of files | 2.3.0 | small | [Y-23-m](plan/Y-asked.md#y-23-m), [Y-19](plan/Y-asked.md#y-19), [Y-17](plan/Y-asked.md#y-17) | parked: steps are written when the card opens |
+| 109 | [Y-49](plan/Y-asked.md#y-49) `configforge codec train`: a zstd dictionary from a directory of files | 2.4.0 | small | [Y-23-m](plan/Y-asked.md#y-23-m), [Y-19](plan/Y-asked.md#y-19), [Y-17](plan/Y-asked.md#y-17) | parked: steps are written when the card opens |
 | 110 | [Y-14](plan/Y-asked.md#y-14) Compressed input by the program's own zlib: the D-103 recipe, a Guide section and an example | 2.1.0 | small | nothing | done (5362869) |
 | 111 | [G-11](plan/G-guides.md#g-11) A Guide section "Small files", and what the CBOR writer does and does not promise | 2.3.0 | small | [Y-20](plan/Y-asked.md#y-20), [Y-48](plan/Y-asked.md#y-48) | done (edf0e700) |
 | 112 | [Y-20](plan/Y-asked.md#y-20) Writing: cf_pack, deterministic gzip and zstd, `convert --compress`, a compressed image | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), [Y-19](plan/Y-asked.md#y-19), [F-1b](plan/F-files.md#f-1b) | done (7d1142fe) |
-| 113 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.3.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | parked: when asked |
-| 114 | [F-3a](plan/F-files.md#f-3a) Wave 6, the core: a change spliced into a document and checked by reading it back | 2.3.0 | large | F-1a, [F-3i](plan/F-files.md#f-3i), [F-3j](plan/F-files.md#f-3j) | waits: [F-3i](plan/F-files.md#f-3i) |
-| 115 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 116 | [F-3c](plan/F-files.md#f-3c) Wave 6, INI and .properties: a value changed, a line added or removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 117 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 118 | [F-3e](plan/F-files.md#f-3e) Wave 6, TOML: a key added | 2.3.0 | medium | [F-3d](plan/F-files.md#f-3d) | waits: [F-3d](plan/F-files.md#f-3d) |
-| 119 | [F-3f](plan/F-files.md#f-3f) Wave 6, YAML: a value changed, a key removed | 2.3.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 120 | [F-3g](plan/F-files.md#f-3g) Wave 6, YAML: a key added | 2.3.0 | medium | [F-3f](plan/F-files.md#f-3f) | waits: [F-3f](plan/F-files.md#f-3f) |
-| 121 | [F-3h](plan/F-files.md#f-3h) Wave 6, TLV: a value changed, an entry added or removed, the bytes a layout skips kept | 2.3.0 | large | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
-| 122 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.3.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | waits: [F-3i](plan/F-files.md#f-3i) |
-| 123 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.2.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | done (1e0d7a5e) |
-| 124 | [F-2b](plan/F-files.md#f-2b) settings.c is the override source's example | 2.2.0 | small | [F-2a](plan/F-files.md#f-2a), [F-1b](plan/F-files.md#f-1b), [F-1b](plan/F-files.md#f-1b) | done (8cbd8de0c720cfd0967aa5e5e5cac562515abc5a) |
-| 125 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | done (47afb4e9) |
-| 126 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.1.0 | small | [Y-9](plan/Y-asked.md#y-9) | done (bbf5bd1) |
-| 127 | [F-3i](plan/F-files.md#f-3i) Wave 6, `configforge codec get`, `set` and `unset` | 2.3.0 | medium | F-1a, [F-3b](plan/F-files.md#f-3b), [F-3c](plan/F-files.md#f-3c), [F-3d](plan/F-files.md#f-3d), [F-3e](plan/F-files.md#f-3e), [F-3f](plan/F-files.md#f-3f), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | waits: [F-3b](plan/F-files.md#f-3b) |
+| 113 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | parked: when asked |
+| 114 | [F-3a](plan/F-files.md#f-3a) Wave 6, the core: a change spliced into a document and checked by reading it back | 2.4.0 | large | F-1a, [F-3i](plan/F-files.md#f-3i), [F-3j](plan/F-files.md#f-3j) | waits: [F-3i](plan/F-files.md#f-3i) |
+| 115 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 116 | [F-3c](plan/F-files.md#f-3c) Wave 6, INI and .properties: a value changed, a line added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 117 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 118 | [F-3e](plan/F-files.md#f-3e) Wave 6, TOML: a key added | 2.4.0 | medium | [F-3d](plan/F-files.md#f-3d) | waits: [F-3d](plan/F-files.md#f-3d) |
+| 119 | [F-3f](plan/F-files.md#f-3f) Wave 6, YAML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 120 | [F-3g](plan/F-files.md#f-3g) Wave 6, YAML: a key added | 2.4.0 | medium | [F-3f](plan/F-files.md#f-3f) | waits: [F-3f](plan/F-files.md#f-3f) |
+| 121 | [F-3h](plan/F-files.md#f-3h) Wave 6, TLV: a value changed, an entry added or removed, the bytes a layout skips kept | 2.4.0 | large | [F-3a](plan/F-files.md#f-3a) | waits: [F-3a](plan/F-files.md#f-3a) |
+| 122 | [F-3j](plan/F-files.md#f-3j) Wave 6, the document edit as a public interface | 2.4.0 | medium | [F-3i](plan/F-files.md#f-3i), [F-1b](plan/F-files.md#f-1b) | waits: [F-3i](plan/F-files.md#f-3i) |
+| 123 | [F-3i](plan/F-files.md#f-3i) Wave 6, `configforge codec get`, `set` and `unset` | 2.4.0 | medium | F-1a, [F-3b](plan/F-files.md#f-3b), [F-3c](plan/F-files.md#f-3c), [F-3d](plan/F-files.md#f-3d), [F-3e](plan/F-files.md#f-3e), [F-3f](plan/F-files.md#f-3f), [F-3g](plan/F-files.md#f-3g), [F-3h](plan/F-files.md#f-3h) | waits: [F-3b](plan/F-files.md#f-3b) |
+| 124 | [F-2a](plan/F-files.md#f-2a) An override file the library owns: a file source that cf_write can commit to | 2.2.0 | large | F-1a, Y-2, [Y-42](plan/Y-asked.md#y-42) | done (1e0d7a5e) |
+| 125 | [F-2b](plan/F-files.md#f-2b) settings.c is the override source's example | 2.2.0 | small | [F-2a](plan/F-files.md#f-2a), [F-1b](plan/F-files.md#f-1b), [F-1b](plan/F-files.md#f-1b) | done (8cbd8de0c720cfd0967aa5e5e5cac562515abc5a) |
+| 126 | [Y-4](plan/Y-asked.md#y-4) `cf_file_source_options.lock`, `.wait_ms` and `.write_attempts`, `.read_attempts`, `cf_builder_write_wait`: the lock around `overrides_write`, and the store's wait (F-5b in the research) | 2.3.0 | medium | Y-3, [F-2a](plan/F-files.md#f-2a) | done (47afb4e9) |
+| 127 | [Y-12](plan/Y-asked.md#y-12) `swapped` in `cf_live_options`: workers told of a swap | 2.1.0 | small | [Y-9](plan/Y-asked.md#y-9) | done (bbf5bd1) |
 | 128 | [M-5](plan/M-maintainer.md#m-5) The stream: one interface for reading in pieces, with a fallback every codec has | 2.2.0 | large | nothing | done (cfc44895) |
 | 129 | [M-6](plan/M-maintainer.md#m-6) The stream, native: CBOR and TLV (the length-prefixed formats first) | 2.4.0 | medium | [M-5](plan/M-maintainer.md#m-5) | open |
 | 130 | [M-7](plan/M-maintainer.md#m-7) The stream, native: JSON, JSON5 and `.properties` | 2.4.0 | large | [M-5](plan/M-maintainer.md#m-5), [M-6](plan/M-maintainer.md#m-6) | waits: [M-6](plan/M-maintainer.md#m-6) |
@@ -462,7 +462,7 @@ of a card's CI.
 | 167 | [G-6](plan/G-guides.md#g-6) "Start here" in Python | 2.2.0 | small | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3), [G-4](plan/G-guides.md#g-4), [G-5](plan/G-guides.md#g-5) | done (9c39ac6f83879f9ab9bc3ae66c3b2798671aef6d) |
 | 168 | [G-7](plan/G-guides.md#g-7) Recipes: reload events as log records, a report in OPA and CUE | 2.6.0 | medium | [G-2](plan/G-guides.md#g-2), [G-3](plan/G-guides.md#g-3) | open |
 | 169 | [G-8](plan/G-guides.md#g-8) A playground on the documentation site | 2.6.0 | large | [G-1b](plan/G-guides.md#g-1b), [G-3](plan/G-guides.md#g-3) | open |
-| 170 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.3.0 | large | [G-3](plan/G-guides.md#g-3) | open |
+| 170 | [G-9](plan/G-guides.md#g-9) A program not written for the library, moved onto it in a fork | 2.4.0 | large | [G-3](plan/G-guides.md#g-3) | open |
 | 171 | [M-22](plan/M-maintainer.md#m-22) Publishing by trusted publishing: the release workflow's registry jobs | 2.6.0 | large | nothing | open |
 | 172 | [M-24](plan/M-maintainer.md#m-24) The clean-machine install, in CI | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22), [M-23-m](plan/M-maintainer.md#m-23-m), [M-25-m](plan/M-maintainer.md#m-25-m) | waits: [M-22](plan/M-maintainer.md#m-22) |
 | 173 | [M-26](plan/M-maintainer.md#m-26) Wheels for each platform | 2.6.0 | medium | [M-22](plan/M-maintainer.md#m-22) | waits: [M-22](plan/M-maintainer.md#m-22) |
@@ -522,21 +522,30 @@ of a card's CI.
 | 227 | [L-27](plan/L-tools-2.md#l-27) The safety manual: the assumptions a user's program must hold, each pointing at its evidence | 2.1.0 | medium | [L-12c](plan/L-tools-2.md#l-12c), [L-25](plan/L-tools-2.md#l-25), [L-26a](plan/L-tools-2.md#l-26a) | done (887ab91) |
 | 228 | [L-29](plan/L-tools-2.md#l-29) The CWE table: each weakness, what holds it, and `gate.cwe` | 2.2.0 | medium | [K-2b](plan/K-correctness.md#k-2b), [L-28](plan/L-tools-2.md#l-28) | done (603eda5a) |
 | 229 | [L-30-m](plan/L-tools-2.md#l-30-m) MISRA C++:2023 for the C++ wrapper (parked) | 2.4.0 | large | [L-12b](plan/L-tools-2.md#l-12b), [L-12c](plan/L-tools-2.md#l-12c) | parked: not now |
-| 230 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.3.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
-| 231 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.3.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
-| 232 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.3.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
-| 233 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.3.0 | small | M-18 | parked: not now |
-| 234 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 235 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
-| 236 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.3.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
-| 237 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.3.0 | small | nothing | parked: not now |
-| 238 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.3.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
-| 239 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
-| 240 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | done (0470a21c) |
-| 241 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
-| 242 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
-| 243 | [F-9](plan/F-files.md#f-9) A managed file made 0600 when it takes a sensitive key | 2.3.0 | small | nothing | done (cb1a85a5) |
-| 244 | [L-33](plan/L-tools-2.md#l-33) The size that 2.2.0 added, taken back where nobody uses it | 2.3.0 | medium | nothing | open |
+| 230 | [C-40](plan/C-edit.md#c-40) Shared outer-document paths and Edit plans | 2.4.0 | medium | nothing | parked: open after the 2.2.0 tag when the optional Edit slice is scheduled |
+| 231 | [C-41](plan/C-edit.md#c-41) Combine typed documents with explicit conflict policy | 2.4.0 | medium | [C-40](plan/C-edit.md#c-40) | waits: [C-40](plan/C-edit.md#c-40) |
+| 232 | [C-42](plan/C-edit.md#c-42) Split outer documents by typed path and destination format | 2.4.0 | medium | [C-41](plan/C-edit.md#c-41) | waits: [C-41](plan/C-edit.md#c-41) |
+| 233 | [C-43](plan/C-edit.md#c-43) Measure Edit round trips without changing release semantics | 2.4.0 | small | [C-42](plan/C-edit.md#c-42) | waits: [C-42](plan/C-edit.md#c-42) |
+| 234 | [C-44](plan/C-edit.md#c-44) Patch typed values using a previewable ordered change list | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | waits: [C-42](plan/C-edit.md#c-42) |
+| 235 | [C-45](plan/C-edit.md#c-45) Save explicit user aliases without a shell | 2.5.0 | medium | [C-42](plan/C-edit.md#c-42) | waits: [C-42](plan/C-edit.md#c-42) |
+| 236 | [C-46](plan/C-edit.md#c-46) Reuse split paths for selecting one document | 2.5.0 | small | [C-42](plan/C-edit.md#c-42) | parked: promote only with a distinct user workflow |
+| 237 | [C-47](plan/C-edit.md#c-47) Reuse patch operations for explicit redaction | 2.5.0 | small | [C-44](plan/C-edit.md#c-44) | parked: promote only with a distinct user workflow |
+| 238 | [C-48](plan/C-edit.md#c-48) Explore explicit embedded documents with bounded depth | 2.6.0 | large | [C-42](plan/C-edit.md#c-42) | parked: needs a confirmed embedded-document workflow |
+| 239 | [L-17-m](plan/L-tools-2.md#l-17-m) The `targets` jobs required | 2.4.0 | small | [L-17](plan/L-tools-2.md#l-17) | parked: not now |
+| 240 | [L-19-m](plan/L-tools-2.md#l-19-m) Arm devices run, recorded with their commit | 2.4.0 | small | [L-19b](plan/L-tools-2.md#l-19b) | parked: not now |
+| 241 | [P-15-m](plan/P-measured.md#p-15-m) The repository settings the Scorecard waits on (the maintainer's) | 2.4.0 | small | [P-14](plan/P-measured.md#p-14) | parked: not now |
+| 242 | [M-19-m](plan/M-maintainer.md#m-19-m) OSS-Fuzz: the application (parked) | 2.4.0 | small | M-18 | parked: not now |
+| 243 | [M-23-m](plan/M-maintainer.md#m-23-m) Registry set-up (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 244 | [M-25-m](plan/M-maintainer.md#m-25-m) Upstream submissions: vcpkg and ConanCenter (parked) | 2.6.0 | small | [M-22](plan/M-maintainer.md#m-22) | parked: not now |
+| 245 | [M-29-m](plan/M-maintainer.md#m-29-m) Submissions and registry accounts (parked) | 2.4.0 | small | [M-27](plan/M-maintainer.md#m-27), [M-28](plan/M-maintainer.md#m-28) | parked: not now |
+| 246 | [M-30-m](plan/M-maintainer.md#m-30-m) The GitHub Action in a repository of its own (parked) | 2.4.0 | small | nothing | parked: not now |
+| 247 | [G-9-m](plan/G-guides.md#g-9-m) Publishing the fork and what it found | 2.4.0 | small | [G-9](plan/G-guides.md#g-9) | parked: not now |
+| 248 | [M-38-m](plan/M-maintainer.md#m-38-m) Release day of 2.2.0: what `SECURITY.md` promises (parked) | 2.2.0 | small | nothing | parked: not now |
+| 249 | [L-31](plan/L-tools-2.md#l-31) Inspect and check documents directly from C | 2.2.0 | small | nothing | done (0470a21c) |
+| 250 | [F-8](plan/F-files.md#f-8) Export to a new file without overwriting | 2.2.0 | small | nothing | done (c79553de) |
+| 251 | [L-32](plan/L-tools-2.md#l-32) C library coverage for the tool commands | 2.2.0 | large | [L-31](plan/L-tools-2.md#l-31), [F-8](plan/F-files.md#f-8) | done (04d05275) |
+| 252 | [F-9](plan/F-files.md#f-9) A managed file made 0600 when it takes a sensitive key | 2.3.0 | small | nothing | done (cb1a85a5) |
+| 253 | [L-33](plan/L-tools-2.md#l-33) The size that 2.2.0 added, taken back where nobody uses it | 2.4.0 | medium | nothing | open |
 <!-- index end -->
 
 ### Waits on the maintainer (skipped by the loop)
@@ -555,16 +564,16 @@ release gate.
 
 | Card | Version | Waits on | Status |
 | ---- | ------- | -------- | ------ |
-| [L-17-m](plan/L-tools-2.md#l-17-m) | 2.3.0 | maintainer ruleset decision and evidence from active target checks | parked |
-| [L-19-m](plan/L-tools-2.md#l-19-m) | 2.3.0 | approved pilot hardware, toolchain and a test window | parked |
-| [G-9-m](plan/G-guides.md#g-9-m) | 2.3.0 | completed port, licence clearance and an approved public location | parked |
-| [P-15-m](plan/P-measured.md#p-15-m) | 2.3.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
-| [M-19-m](plan/M-maintainer.md#m-19-m) | 2.3.0 | M-18, approved contact and authorization to submit | parked |
+| [L-17-m](plan/L-tools-2.md#l-17-m) | 2.4.0 | maintainer ruleset decision and evidence from active target checks | parked |
+| [L-19-m](plan/L-tools-2.md#l-19-m) | 2.4.0 | approved pilot hardware, toolchain and a test window | parked |
+| [G-9-m](plan/G-guides.md#g-9-m) | 2.4.0 | completed port, licence clearance and an approved public location | parked |
+| [P-15-m](plan/P-measured.md#p-15-m) | 2.4.0 | maintainer decisions on the Scorecard baseline and repository policies | parked |
+| [M-19-m](plan/M-maintainer.md#m-19-m) | 2.4.0 | M-18, approved contact and authorization to submit | parked |
 | [M-38-m](plan/M-maintainer.md#m-38-m) | 2.2.0 | v2.2.0 published | parked |
 | [M-23-m](plan/M-maintainer.md#m-23-m) | 2.6.0 | M-22 and an explicit end to the registry publishing deferral | parked |
 | [M-25-m](plan/M-maintainer.md#m-25-m) | 2.6.0 | tested recipes, a tagged artifact and upstream submission authorization | parked |
-| [M-29-m](plan/M-maintainer.md#m-29-m) | 2.3.0 | staged packages, a tagged release and chosen registry channels | parked |
-| [M-30-m](plan/M-maintainer.md#m-30-m) | 2.3.0 | maintainer repository and Marketplace decisions | parked |
+| [M-29-m](plan/M-maintainer.md#m-29-m) | 2.4.0 | staged packages, a tagged release and chosen registry channels | parked |
+| [M-30-m](plan/M-maintainer.md#m-30-m) | 2.4.0 | maintainer repository and Marketplace decisions | parked |
 
 ## Done, their cards removed
 

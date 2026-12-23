@@ -834,7 +834,7 @@ is worse than a program that refuses to start.
 ### Every error, not the first
 
 `cf_builder_create` stops at the first error. A program that would rather tell
-its user everything at once asks for the others (D-209, experimental in 2.2):
+its user everything at once asks for the others (D-209, since 2.2):
 
 ```c
 static void say(const cf_error* e, int severity, void* user) {
@@ -2337,7 +2337,7 @@ and a misspelt name does not compile.
 
 Or as tables, with `--target c-baked`, for a program that looks keys up by
 name or has to say where a value came from. It links `configforge_baked`,
-which has no parser and allocates nothing (experimental in 2.2). The file
+which has no parser and allocates nothing (since 2.2). The file
 defines `const cf_baked baked_config`; `cf_baked_get_int(&baked_config,
 "server.port", &port)` reads a key, and `cf_baked_explain` answers for it:
 

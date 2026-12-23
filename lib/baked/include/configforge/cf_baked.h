@@ -4,7 +4,7 @@
  * `configforge gen build --target c-baked` writes a file of constant tables;
  * these functions read them. They allocate nothing and call no other part of
  * the library: a program links the generated file and configforge_baked, and
- * holds no parser. Experimental in 2.2.
+ * holds no parser. (2.2)
  */
 
 #ifndef CONFIGFORGE_CF_BAKED_H
@@ -61,34 +61,33 @@ typedef struct cf_baked {
    written for another version of this header. A list is its elements,
    `ports.0`, and their number, `ports.count`.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 2) const cf_baked_entry* cf_baked_find(const cf_baked* b,
-                                                          const char*     key);
+CF_API const cf_baked_entry* cf_baked_find(const cf_baked* b, const char* key);
 
 /* The value of a key of that type. CF_FALSE, and nothing written, for any
    other: a name misspelt and a type mistaken look the same.
-   Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_int(const cf_baked* b, const char* key,
-                                               cf_i64* out);
-/* Guarantee: nothrow. As cf_baked_get_int. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_bool(const cf_baked* b, const char* key,
-                                                cf_bool* out);
+   Guarantee: strong. The tables are only read; `out` is written on CF_TRUE. */
+CF_NODISCARD CF_API cf_bool cf_baked_get_int(const cf_baked* b, const char* key,
+                                             cf_i64* out);
+/* Guarantee: strong. As cf_baked_get_int. */
+CF_NODISCARD CF_API cf_bool cf_baked_get_bool(const cf_baked* b, const char* key,
+                                              cf_bool* out);
 #if CF_WITH_REAL
-/* Guarantee: nothrow. As cf_baked_get_int. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_real(const cf_baked* b, const char* key,
-                                                double* out);
+/* Guarantee: strong. As cf_baked_get_int. */
+CF_NODISCARD CF_API cf_bool cf_baked_get_real(const cf_baked* b, const char* key,
+                                              double* out);
 #endif
 /* `out` lives as long as the program.
-   Guarantee: nothrow. As cf_baked_get_int. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_text(const cf_baked* b, const char* key,
-                                                const char** out);
+   Guarantee: strong. As cf_baked_get_int. */
+CF_NODISCARD CF_API cf_bool cf_baked_get_text(const cf_baked* b, const char* key,
+                                              const char** out);
 
 /* Where the key's value came from, the two lines cf_explain has for the
    source that won, ending "(baked at build time)"; a sensitive key's value
    is "<sensitive>" there, as in cf_explain. Measure-or-write: the
    length is returned, and what fits is written with a NUL; 0 for no key.
    Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 2) size_t cf_baked_explain(const cf_baked* b, const char* key,
-                                              char* buf, size_t cap);
+CF_API size_t cf_baked_explain(const cf_baked* b, const char* key, char* buf,
+                               size_t cap);
 
 #ifdef __cplusplus
 }

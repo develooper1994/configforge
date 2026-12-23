@@ -180,10 +180,10 @@ allocation words (the default where its header says none).
 | `cf_array_key` | `cf_iterate.h` | nothrow | distinct objects | unsafe | may |
 | `cf_baked_explain` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
 | `cf_baked_find` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
-| `cf_baked_get_bool` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
-| `cf_baked_get_int` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
-| `cf_baked_get_real` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
-| `cf_baked_get_text` | `cf_baked.h` | nothrow | distinct objects | unsafe | may |
+| `cf_baked_get_bool` | `cf_baked.h` | strong | distinct objects | unsafe | may |
+| `cf_baked_get_int` | `cf_baked.h` | strong | distinct objects | unsafe | may |
+| `cf_baked_get_real` | `cf_baked.h` | strong | distinct objects | unsafe | may |
+| `cf_baked_get_text` | `cf_baked.h` | strong | distinct objects | unsafe | may |
 | `cf_blob_arena` | `cf_serialize.h` | strong | distinct objects | unsafe | may |
 | `cf_blob_arena_done` | `cf_serialize.h` | nothrow | distinct objects | unsafe | may |
 | `cf_blob_file` | `cf_serialize.h` | basic | distinct objects | unsafe | may |
@@ -579,7 +579,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 197, strong 131, basic 88, not yet 0
+nothrow 193, strong 135, basic 88, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

@@ -547,9 +547,10 @@ CF_API cf_bool cf_builder_schema_file(cf_builder* b, const char* path);
 
    Guarantee: basic. the builder stays valid and holds its first failure, this one too;
    cf_builder_create reports it. */
-CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_relation(
-    cf_builder* b, cf_relation kind, const char* key, const char* const* others,
-    size_t n, const char* value, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_builder_relation(cf_builder* b, cf_relation kind,
+                                                const char*        key,
+                                                const char* const* others, size_t n,
+                                                const char* value, cf_error* err);
 
 /* The most steps one match of a CF_REL_MATCHES pattern may take before the value
    is refused with CF_E_VALIDATE: 1,000,000 by default, 0 is unlimited. The steps
@@ -773,7 +774,7 @@ typedef struct cf_error_options {
 } cf_error_options;
 
 /* Guarantee: nothrow. */
-CF_EXPERIMENTAL(2, 2) void cf_error_options_init(cf_error_options* o);
+CF_API void cf_error_options_init(cf_error_options* o);
 
 /* How this build treats its errors (D-209). The options are copied; NULL takes
    them back. With `collect` the build still fails when there was an error, and
@@ -784,8 +785,7 @@ CF_EXPERIMENTAL(2, 2) void cf_error_options_init(cf_error_options* o);
    options of another layout, or no memory, which cf_builder_create then says.
    Guarantee: basic. the builder stays valid and is destroyed only by create or abort.
  */
-CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_errors(cf_builder*             b,
-                                                             const cf_error_options* o);
+CF_NODISCARD CF_API cf_bool cf_builder_errors(cf_builder* b, const cf_error_options* o);
 
 /* Record which keys the program reads, for finding configuration
    nothing uses. Off by default, and nothing changes for a read when it

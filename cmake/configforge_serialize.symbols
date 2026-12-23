@@ -18,6 +18,7 @@ cf_blob_arena_done
 cf_blob_file
 cf_blob_mem
 cf_blob_skip_bom
+cf_check_file
 cf_code_description
 cf_code_name
 cf_codec_among
@@ -25,6 +26,7 @@ cf_codec_at
 cf_codec_by_name
 cf_codec_by_path
 cf_codec_can_read
+cf_codec_check
 cf_codec_compose_sized
 cf_codec_count
 cf_codec_decode
@@ -68,6 +70,7 @@ cf_format_holds
 cf_format_limits
 cf_format_of_path
 cf_format_option
+cf_inspect_file
 cf_key_valid
 cf_loc_text
 cf_port_description

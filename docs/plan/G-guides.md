@@ -332,7 +332,7 @@ index (the index of `docs/Decisions.md`).
 * **why**: every example here was written for the library (docs/Roadmap.md:689-694); a real program shows what the Guide does not.
 * **needs**: nothing (G-3 helps: its page is the first thing the port follows)
 * **size**: large (a port of unfamiliar code; the card stops at ~60 turns and splits)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Decided: tinyproxy** (the maintainer's standing approval, 2026-11-27). Criteria, so the options are comparable: a C daemon of under 20,000 lines; its configuration read from one file of key-value or INI-like text by its own parser in one or two source files; a licence that lets a fork carry a library under MIT or Apache (GPL-2 or later, BSD, MIT, ISC); builds with `make` or CMake on Linux without a package the machine lacks; has a test or a way to start and check it. tinyproxy (HTTP proxy, upstream `https://github.com/tinyproxy/tinyproxy`, GPL-2.0-or-later) meets all of them: its directives (Port, Listen, Allow, Timeout, LogLevel) are the plain keys, ranges and defaults a contract expresses and its parser is one file, `src/conf.c`. Rejected: **inadyn** (DDNS client, GPL-2.0: its configuration is read by libConfuse, so the port would replace a library, not a parser of its own); **darkhttpd** (ISC: no configuration file, its flags would be the contract, which shows only the flag side). What to adopt is decided here; publishing the fork stays the maintainer's (G-9-m).
@@ -363,7 +363,7 @@ index (the index of `docs/Decisions.md`).
 * **why**: the Roadmap's "done" is "the change is published with what it found" (docs/Roadmap.md:693-694); publishing is the maintainer's.
 * **needs**: G-9
 * **size**: small (the maintainer's own steps)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** G-9's evidence is complete, the upstream licence and attribution

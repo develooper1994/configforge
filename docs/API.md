@@ -642,10 +642,8 @@ Guarantee: basic. the builder stays valid and holds its first failure;
 cf_builder_create reports it (nowhere to hold it for a NULL builder).
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_relation( cf_builder* b, cf_relation kind, const char* key, const char* const* others, size_t n, const char* value, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_builder_relation(cf_builder* b, cf_relation kind, const char*        key, const char* const* others, size_t n, const char* value, cf_error* err);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_relation` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1429).
 
@@ -813,20 +811,16 @@ configuration derived from this one logs to the same place.
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 2) void cf_error_options_init(cf_error_options* o);
+CF_API void cf_error_options_init(cf_error_options* o);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_error_options_init` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1971).
 
 Guarantee: nothrow.
 
 ```c
-CF_NODISCARD CF_EXPERIMENTAL(2, 2) cf_bool cf_builder_errors(cf_builder* b, const cf_error_options* o);
+CF_NODISCARD CF_API cf_bool cf_builder_errors(cf_builder* b, const cf_error_options* o);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_builder_errors` (lib/config/src/core/config.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/core/config.c#L1982).
 
@@ -1825,13 +1819,11 @@ cf_baked.h - a configuration resolved when the program was built (D-208).
 `configforge gen build --target c-baked` writes a file of constant tables;
 these functions read them. They allocate nothing and call no other part of
 the library: a program links the generated file and configforge_baked, and
-holds no parser. Experimental in 2.2.
+holds no parser. (2.2)
 
 ```c
-CF_EXPERIMENTAL(2, 2) const cf_baked_entry* cf_baked_find(const cf_baked* b, const char*     key);
+CF_API const cf_baked_entry* cf_baked_find(const cf_baked* b, const char* key);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_baked_find` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L17).
 
@@ -1841,53 +1833,43 @@ written for another version of this header. A list is its elements,
 Guarantee: nothrow.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_int(const cf_baked* b, const char* key, cf_i64* out);
+CF_NODISCARD CF_API cf_bool cf_baked_get_int(const cf_baked* b, const char* key, cf_i64* out);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_baked_get_int` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L49).
 
 The value of a key of that type. CF_FALSE, and nothing written, for any
 other: a name misspelt and a type mistaken look the same.
-Guarantee: nothrow.
+Guarantee: strong. The tables are only read; `out` is written on CF_TRUE.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_bool(const cf_baked* b, const char* key, cf_bool* out);
+CF_NODISCARD CF_API cf_bool cf_baked_get_bool(const cf_baked* b, const char* key, cf_bool* out);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_baked_get_bool` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L60).
 
-Guarantee: nothrow. As cf_baked_get_int.
+Guarantee: strong. As cf_baked_get_int.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_real(const cf_baked* b, const char* key, double* out);
+CF_NODISCARD CF_API cf_bool cf_baked_get_real(const cf_baked* b, const char* key, double* out);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_baked_get_real` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L72).
 
-Guarantee: nothrow. As cf_baked_get_int.
+Guarantee: strong. As cf_baked_get_int.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_text(const cf_baked* b, const char* key, const char** out);
+CF_NODISCARD CF_API cf_bool cf_baked_get_text(const cf_baked* b, const char* key, const char** out);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_baked_get_text` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L84).
 
 `out` lives as long as the program.
-Guarantee: nothrow. As cf_baked_get_int.
+Guarantee: strong. As cf_baked_get_int.
 
 ```c
-CF_EXPERIMENTAL(2, 2) size_t cf_baked_explain(const cf_baked* b, const char* key, char* buf, size_t cap);
+CF_API size_t cf_baked_explain(const cf_baked* b, const char* key, char* buf, size_t cap);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_baked_explain` (lib/baked/src/baked.c)](https://github.com/develooper1994/configforge/blob/main/lib/baked/src/baked.c#L154).
 
@@ -3047,10 +3029,8 @@ Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
 returns CF_FALSE with `err` set.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c, const char* path, const char* format, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_write_new_file(const struct cf_config* c, const char* path, const char* format, cf_error* err);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L504).
 
@@ -3948,10 +3928,8 @@ Implementation: [`cf_image_options_init` (lib/config/src/bridge/image.c)](https:
 Guarantee: nothrow. No flags and no manifest.
 
 ```c
-CF_EXPERIMENTAL(2, 2) size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view*   sv, const cf_image_options* o, char* buf, size_t cap);
+CF_API size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view* sv, const cf_image_options* o, char* buf, size_t cap);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_image_write_with` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L227).
 
@@ -3981,10 +3959,8 @@ Guarantee: basic. `img` is always valid: a refusal leaves it zeroed, an empty
 image, so a caller that ignores the result iterates nothing; `err` says why.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_image_verify(const cf_image* img, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_image_verify(const cf_image* img, cf_error* err);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_image_verify` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L769).
 
@@ -3997,10 +3973,8 @@ text of a real, which the digest is over, may differ between builds.
 Guarantee: strong. The image is only read; CF_FALSE with `err` set.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_image_manifest(const cf_image* img, const char** json, size_t* n);
+CF_NODISCARD CF_API cf_bool cf_image_manifest(const cf_image* img, const char** json, size_t* n);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_image_manifest` (lib/config/src/bridge/image.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/image.c#L550).
 
@@ -6905,10 +6879,8 @@ Guarantee: basic. `ar`, when lent, keeps what the trial readers took and stays v
 nothing leaks.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_codec_check(const cf_codec* codec, const cf_blob* in, cf_arena* scratch, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_codec_check(const cf_codec* codec, const cf_blob* in, cf_arena* scratch, cf_error* err);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_codec_check` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L369).
 
@@ -6918,10 +6890,8 @@ reader's reason and position.
 Guarantee: basic. The scratch arena and error may be updated on failure.
 
 ```c
-CF_EXPERIMENTAL(2, 2) const cf_codec* cf_inspect_file( const char* path, const char* format, cf_detect* how, cf_error* err);
+CF_API const cf_codec* cf_inspect_file( const char* path, const char* format, cf_detect* how, cf_error* err);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_inspect_file` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L459).
 
@@ -6931,10 +6901,8 @@ how may be NULL. No tree is built and no file is written.
 Guarantee: basic. The selection and error outputs remain valid.
 
 ```c
-CF_EXPERIMENTAL(2, 2) cf_bool cf_check_file(const char* path, const char* format, cf_detect* how, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_check_file(const char* path, const char* format, cf_detect* how, cf_error* err);
 ```
-
-Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
 Implementation: [`cf_check_file` (lib/serialize/src/detect.c)](https://github.com/develooper1994/configforge/blob/main/lib/serialize/src/detect.c#L464).
 

@@ -990,7 +990,7 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/compression.md` section 8.5 item 3: Y-23-m lets a source name a dictionary (D-204: the descriptor's `data`), and nothing in the library makes one; options (a) the subcommand, (b) a Guide sentence that a raw file is also a dictionary and the previous version of a file is the best one, (c) the 20-file fixture called a test of the mechanism, not of the gain.
 * **needs**: Y-23-m, Y-19, Y-17
 * **size**: small
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: steps are written when the card opens
 * **decided**:
   * Only under `CF_WITH_ZSTD` (the command uses libzstd's `ZDICT_trainFromBuffer`, declared in `zdict.h`): a build without it answers `codec: train needs CF_WITH_ZSTD` and exits 2. `tools/codec/CMakeLists.txt` says today that the tool is linked to `configforge_serialize` alone, "the proof that the serialization library is enough"; Y-19 already puts the compress layer under it, so the command is behind the option and the proof is kept for the default build.
@@ -1012,7 +1012,7 @@ answer under "Organiser's answers"). Both are copied into
 * **why**: `docs/research/compression.md` section 8.1 and section 8.5 item 7: format-aware compression for large binary payloads, behind an OFF option, "revisit when it tags a 1.0 or states a format guarantee, and when a user has such data. No card now".
 * **needs**: Y-15a
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: when asked
 * **decided**:
   * Not before a user has such data and OpenZL has a stable release or a written format guarantee (the research's condition). Never the format of a file the library promises to keep readable. OFF by default and in every profile.

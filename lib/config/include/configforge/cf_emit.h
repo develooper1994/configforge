@@ -87,9 +87,9 @@ CF_INLINE cf_bool cf_write_file(const struct cf_config* c, const char* path,
    than fall back to an overwriting save.
    Guarantee: basic. An existing entry is never replaced; a post-publication
    sync failure may leave the new file in place. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c,
-                                                const char* path, const char* format,
-                                                cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_write_new_file(const struct cf_config* c,
+                                              const char* path, const char* format,
+                                              cf_error* err);
 
 #if CF_INTERNAL_API
 /* cf_emit over a key space of one's own: every key it selects (CF_EMIT_ALL),

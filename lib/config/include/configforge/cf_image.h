@@ -87,10 +87,8 @@ CF_API void cf_image_options_init(cf_image_options* o);
    whose size is not cf_image_options_init's or later, and for a manifest with
    CF_IMAGE_V1, whose header has no place for one.
    Guarantee: strong. As cf_image_write's. */
-CF_EXPERIMENTAL(2, 2) size_t cf_image_write_with(const cf_keyspace*      ks,
-                                                 const cf_source_view*   sv,
-                                                 const cf_image_options* o, char* buf,
-                                                 size_t cap);
+CF_API size_t cf_image_write_with(const cf_keyspace* ks, const cf_source_view* sv,
+                                  const cf_image_options* o, char* buf, size_t cap);
 
 /* ------------------------------------------------------------------ *
  * Reading
@@ -141,13 +139,13 @@ CF_NODISCARD CF_API cf_bool cf_image_open(cf_image* img, const char* buf, size_t
    holds a real and was made by another build is taken without it, since the
    text of a real, which the digest is over, may differ between builds.
    Guarantee: strong. The image is only read; CF_FALSE with `err` set. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_image_verify(const cf_image* img, cf_error* err);
+CF_NODISCARD CF_API cf_bool cf_image_verify(const cf_image* img, cf_error* err);
 
 /* The manifest the image carries: `*json` points at its `*n` bytes inside the
    image, with no NUL after them. CF_FALSE when it carries none.
    Guarantee: strong. The image is only read; the outputs are written on CF_TRUE. */
-CF_EXPERIMENTAL(2, 2) cf_bool cf_image_manifest(const cf_image* img, const char** json,
-                                                size_t* n);
+CF_NODISCARD CF_API cf_bool cf_image_manifest(const cf_image* img, const char** json,
+                                              size_t* n);
 
 /* Guarantee: nothrow. 0 for a NULL image. */
 CF_API size_t cf_image_count(const cf_image* img);

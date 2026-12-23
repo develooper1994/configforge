@@ -543,7 +543,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: `docs/Roadmap.md:1077-1081`; a public, checkable claim.
 * **needs**: M-18; the maintainer's own access
 * **size**: small (the maintainer's)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** M-18 is complete, and the maintainer chooses a contact and
@@ -816,7 +816,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: M-27 and M-28 prepare; the submissions are other projects' and need the maintainer's accounts (`docs/Done.md:170-176`).
 * **needs**: M-27, M-28, a tagged release; the maintainer's own access
 * **size**: small (the maintainer's)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** M-27 and M-28 produce clean staging trees, a stable release
@@ -843,7 +843,7 @@ ACCEPT-LINUX, ACCEPT-WINDOWS and ACCEPT-CI, plus the card's own check.
 * **why**: "the GitHub Action in a repository of its own with `action.yml` at its root, as the Marketplace requires" (`docs/Done.md:176-178`); today it is `actions/doctor` inside this repository (`ls actions/doctor`).
 * **needs**: a decision to rename (the repository's name is the maintainer's); the maintainer's own access (creating a repository and accepting the Marketplace's terms)
 * **size**: small (the maintainer's)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** The maintainer chooses the repository and distribution model, and

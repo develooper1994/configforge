@@ -362,7 +362,7 @@ section at its end).
 * **why**: the Roadmap item says "Done when the three jobs are green and required"; a required check is a repository setting that only the maintainer's rights change.
 * **needs**: L-17 (landed, the jobs green on `main`)
 * **size**: small
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** The current `main` ruleset and its promotion path have been
@@ -472,7 +472,7 @@ section at its end).
 * **why**: the Roadmap item says a target "moves up the list as a device or an emulator run becomes available, and a test run on hardware is recorded with the commit it ran"; no agent has a board.
 * **needs**: L-19b (the gate that checks the line)
 * **size**: small
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: parked: not now
 * **Resume plan** (preparation only until the maintainer opens the card):
   * **Start when.** One maintainer-approved pilot board, SDK/toolchain and non-
@@ -742,7 +742,7 @@ section at its end).
 * **why**: from 2.1.0 to 2.2.0 every operation takes the same or fewer instructions at each batch that landed, and the archives grew: default 316,771 to 396,977 bytes, `embedded-json` 205,767 to 248,609, `embedded-cbor` 197,838 to 234,347 (`docs/sizes.txt`). 7.6 KB of the default is MessagePack, on by default; most of the rest has no option.
 * **needs**: nothing
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **where it is** (Release, x86-64, text bytes, 2.1.0 to 2.2.0): `file.c` of the platform +13.1 K, `schema.c` +10.4 K, `config.c` +10.4 K, `numeric.c` +9.0 K, `flatten.c` +8.6 K, `relation.c` +7.0 K (new), `report.c` +6.5 K, `dom.c` +6.2 K (new), `keyspace.c` +6.0 K, `baked.c` +5.1 K (new).
 * **steps**:

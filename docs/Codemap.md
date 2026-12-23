@@ -349,7 +349,7 @@
 - #define CF_IMAGE_MAJOR 43
 - #define CF_IMAGE_MINOR 46
 - struct cf_image_options 76-81
-- struct cf_image 103-125
+- struct cf_image 101-123
 `lib/config/include/configforge/cf_image_share.h`
 - #define CONFIGFORGE_CF_IMAGE_SHARE_H 30
 - struct cf_image_share 44-50
@@ -462,24 +462,24 @@
 - struct cf_file_source_options 279-293
 - #define cf_file_source_options_init 305
 - #define CF_BUILDER_CODECS 397
-- struct cf_limit_options 571-575
-- cf_define_b_ 641-643
-- cf_define_i_ 644-646
-- cf_define_t_ 647-649
-- cf_define_r_ 651-653
-- #define CF_DEFINE_REAL_ 654
-- #define CF_DEFINE_REAL_ 656
-- #define CF_DEFINE 658
-- cf_define_tl_ 681-691
-- #define CF_C11_KEY_ 700
-- #define CF_C11_RANGE_ 703
-- #define CF_C11_LEN_ 709
-- #define CF_C11_DEFAULTED_ 716
-- #define CF_C11_CHECKED_ 719
-- #define CF_DEFINE_INT 726
-- #define CF_DEFINE_TEXT 731
-- typedef cf_error_handler 761
-- struct cf_error_options 765-773
+- struct cf_limit_options 572-576
+- cf_define_b_ 642-644
+- cf_define_i_ 645-647
+- cf_define_t_ 648-650
+- cf_define_r_ 652-654
+- #define CF_DEFINE_REAL_ 655
+- #define CF_DEFINE_REAL_ 657
+- #define CF_DEFINE 659
+- cf_define_tl_ 682-692
+- #define CF_C11_KEY_ 701
+- #define CF_C11_RANGE_ 704
+- #define CF_C11_LEN_ 710
+- #define CF_C11_DEFAULTED_ 717
+- #define CF_C11_CHECKED_ 720
+- #define CF_DEFINE_INT 727
+- #define CF_DEFINE_TEXT 732
+- typedef cf_error_handler 762
+- struct cf_error_options 766-774
 - enum cf_sizing 834-838
 - struct cf_sizing_options 840-845
 - #define CF_UNDERFLOW_ZERO 871

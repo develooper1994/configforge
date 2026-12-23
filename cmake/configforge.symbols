@@ -18,6 +18,12 @@ cf_arena_used
 cf_arena_wipe
 cf_array_count
 cf_array_key
+cf_baked_explain
+cf_baked_find
+cf_baked_get_bool
+cf_baked_get_int
+cf_baked_get_real real
+cf_baked_get_text
 cf_blob_arena
 cf_blob_arena_done
 cf_blob_file
@@ -44,6 +50,7 @@ cf_builder_document_limits
 cf_builder_dotenv
 cf_builder_env
 cf_builder_env_document
+cf_builder_errors
 cf_builder_file
 cf_builder_file_codec
 cf_builder_file_with
@@ -59,6 +66,7 @@ cf_builder_open
 cf_builder_preferences
 cf_builder_real real
 cf_builder_registry
+cf_builder_relation
 cf_builder_replay
 cf_builder_response_files
 cf_builder_schema
@@ -75,6 +83,7 @@ cf_builder_unpacker
 cf_builder_writable
 cf_builder_write_wait
 cf_changed
+cf_check_file
 cf_cli_args
 cf_cli_expand
 cf_code_description
@@ -84,6 +93,7 @@ cf_codec_at
 cf_codec_by_name
 cf_codec_by_path
 cf_codec_can_read
+cf_codec_check
 cf_codec_compose_sized
 cf_codec_count
 cf_codec_decode
@@ -137,6 +147,7 @@ cf_env_value
 cf_environ
 cf_error_clear
 cf_error_copy
+cf_error_options_init
 cf_error_place
 cf_error_place_at
 cf_error_set
@@ -180,14 +191,18 @@ cf_image_at
 cf_image_count
 cf_image_get
 cf_image_load
+cf_image_manifest
 cf_image_open
 cf_image_options_init
 cf_image_share_close
 cf_image_share_create
 cf_image_share_map
 cf_image_share_source
+cf_image_verify
 cf_image_write
+cf_image_write_with
 cf_inspect
+cf_inspect_file
 cf_iter_children
 cf_iter_keys
 cf_iter_next
@@ -386,6 +401,7 @@ cf_watcher_handle
 cf_watcher_open
 cf_watcher_wait
 cf_write
+cf_write_new_file
 cf_xz_unpacker compress
 cf_zstd_packer compress
 cf_zstd_unpacker compress

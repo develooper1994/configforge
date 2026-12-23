@@ -166,7 +166,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: wave 6 is "every operation on a file's data through its codec - read, add, change, remove, written back in its own format, keeping the layout where the format can" (`docs/Roadmap.md:144-146`, and the assessment's item, `docs/Roadmap.md:437-440`). `cf_emit.h:1-13` and `docs/Design.md:1943-1969` give the reason it was never attempted: a writer that gets the layout slightly wrong destroys what a person wrote. This card makes that impossible to do silently: nothing is returned that the reader does not read back as the old document plus the change.
 * **needs**: nothing (the writes through F-1a are F-3i's and F-3j's)
 * **size**: large (the engine, its checker, the editor interface, a toy editor for the tests, the decisions)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Not in the readers.** A reader already gives each scalar's place: `cf_doc_sink.scalar`'s `at` (`cf_serialize.h:126-150`, line and column in bytes from 1, after a byte order mark, `docs/Formats.md`), as the readers emit it (`json.c:663`, `725`; `toml.c:1285`, `1310`; `ini.c:469`, `494`; `properties.c:216`; `yaml.c:570`); a binary reader gives `byte N`. The engine uses that place to start; each editor finds where its own token ends by lexing that one token. No reader changes (the hot loops are P-3's), and a mistake of an editor's lexing is caught by the check below, not trusted.
@@ -221,7 +221,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: JSON is what `settings.c` writes and what most programs' files are; it is the first editor so that the engine meets a real format.
 * **needs**: F-3a
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * One editor, `lib/serialize/src/json_edit.c` (new), registered for `json` and `json5`, with `js_` helpers for the token it must skip: a string (escapes, JSON5's single quotes and line continuations), a number (JSON5's hex, `+`, `.5`, `Infinity`, `NaN`), `true`, `false`, `null`, an object or array (balanced, strings and comments skipped), a JSON5 comment (`//`, `/* */`). It does not use the reader's `js_scan` (`json.c:41-51`, static): the checker is what guards it.
@@ -252,7 +252,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: both are line formats whose files people keep by hand; `.properties` has no writer at all today (`docs/Formats.md`, "Java `.properties`": "no") and this is the first.
 * **needs**: F-3a
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * Two editors in `lib/serialize/src/ini_edit.c` and `properties_edit.c` (new). Both are untyped: every value is text; `cf_value` of any type is written as its text (`cf_value_text`'s forms), and a null as the text `null` (INI's encoder already does, `CF_HOLDS_NULL` absent, `cf_serialize.h:304`).
@@ -282,7 +282,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: TOML is "the recommended hand-written format" (`docs/Design.md:1876`) and the one `docs/Design.md:1966` calls a separate project; changing what is there is the common edit, adding is F-3e.
 * **needs**: F-3a
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * `lib/serialize/src/toml_edit.c` (new), registered for `toml`; its token lexer covers basic and literal strings (and their `"""`/`'''` forms, which span lines), integers (`_`, hex, octal, binary), floats, booleans, dates and times, inline tables and arrays (balanced), and a comment. The reader's `toml_scan` (`toml.c:115-142`) is static and is not reused.
@@ -312,7 +312,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the rest of "add" for the format whose layout rules (a root key must precede every header; a table defined once) make adding the delicate operation.
 * **needs**: F-3d
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Where.** Root key: after the last root entry line (a key line before the first header), else at the top of the file after the leading comment lines. Into `[a.b]`: after the last line of that table's last entry (a multi-line value included), before the next header and before the blank and comment lines that lead to it. A parent defined only by dotted keys (`a.x = 1` at the root, no `[a]`): the new key is `a.c = v` after the last dotted key of `a`. A missing parent: at the end of the file, a blank line if the file does not end with one, `[a.b]`, `c = v`; for a key whose first segments exist as tables and the last parent does not, the header is the whole path.
@@ -341,7 +341,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: YAML is the format in which "a rewrite" loses most (anchors, comments, styles); `docs/Formats.md` says the writer is "yes, block style" only for a whole document.
 * **needs**: F-3a
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * `lib/serialize/src/yaml_edit.c` (new), registered for `yaml`; one reading of the document, by the built-in parser's events (`cf_yaml_parse`, `cf_yamlparse.h:57-60`, whose `cf_yp_node` has `style` (`':'` plain, a quote, `'|'` or `'>'` block, `'['` or `'{'` flow), `anchor`, `line`, `col`): the editor takes the style of the node at the position and finds the token's end by it. It works in the default build only: `#if !CF_YAML_LIBYAML && !CF_YAML_LIBFYAML` (the guard `test_text_escape.c:811` uses); in a libyaml or libfyaml build `cfi_doc_editor("yaml")` is NULL and the engine says `cannot be edited in place: it has no editor`.
@@ -370,7 +370,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the rest of "add" for YAML, where indentation is the structure.
 * **needs**: F-3f
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Where.** After the last line of the parent mapping's last entry (its children included), at the indentation of the mapping's first key; a top-level key after the last top-level entry and before a `...` end marker. A missing parent: the new mapping is written as nested block mappings, each level two spaces deeper than the one before, from the last existing parent. The line ending is the file's first.
@@ -399,7 +399,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: `docs/Formats.md` says "no (wave 6)" for TLV writing and D-93 says "what a layout skips must be kept to write the file back" (`docs/decisions/D-93.md`). A rewrite through an encoder would lose the skipped; a splice cannot.
 * **needs**: F-3a
 * **size**: large (a length that changes in every enclosing nest, three value kinds, a layout)
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Editor from the layout.** TLV editing needs the layout, which a codec made by `cf_tlv_codec_sized` carries in `cf_codec.data` (`cf_serialize.h:243`, read by `decode_self`). `cf_doc_editor.apply` therefore takes the codec: add `const cf_codec* codec` to `cf_doc_text` (F-3a's struct; set by the engine; NULL changes nothing for the other editors). `cfi_doc_editor` returns the TLV editor for a codec that has `CF_CODEC_SCHEMA` and a TLV layout (`cf_tlv_layout`, `cf_serialize.h:401`), keyed by the codec's pointer rather than by name: `cfi_doc_editor_for(const cf_codec* c)` (new, replaces the call by name in the engine; the name call stays for the other formats).
@@ -431,7 +431,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the whole wave as a tool, and the first thing of wave 6 a person can run; "read" is `get`, the rest are the engine.
 * **needs**: F-1a, F-3b, F-3c, F-3d, F-3e, F-3f, F-3g (F-3h by its row: a TLV file needs a layout and is not reachable from the tool, as for `dump`)
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Decided (the internal tier in the codec tool): A.** `tools/codec/CMakeLists.txt:1-6` says the tool is compiled without the internal tier (D-51, D-88) as the proof that the serialization library is enough, and the engine (F-3a) and `cf_platform_write_file` (F-1a) are declared only under `CF_INTERNAL_API`. So `edit.c` alone is compiled with `CF_INTERNAL_API=1` (`set_source_files_properties(edit.c PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_API=1)`; Doctor's and gen's directories define it for all their files, `bench/CMakeLists.txt:15`); the rest of the tool, and its link line (`configforge_serialize` only), stay as they are. The promise the comment protects is that the tool links `configforge_serialize` and nothing else, which A keeps; the define is scoped to the one file that needs the engine, and the symbols are in `configforge_serialize`'s library already. Rejected: **B** wait for F-3j's public call and make `edit.c` use it (it reorders F-3i after F-3j, and `cf_docedit` lives in `lib/config`, which `configforge_codec` does not link, so the tool would link the library: against D-51's comment); **C** `get` only, no `set`/`unset` (the wave would have no command a person can run to change a file).
@@ -471,7 +471,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **why**: the tool is a program; the Roadmap says "every operation on a file's data" and a program is the other caller. `cf_edit` and `cf_write` do it for a configuration and its stores today (`docs/Roadmap.md:437-440`).
 * **needs**: F-3i, F-1b
 * **size**: medium
-* **version**: 2.3.0
+* **version**: 2.4.0
 * **status**: open
 * **decided**:
   * **Decided (the shape of the public interface), D-226: the brick is B, A is a thin layer on it.** In a new public header `lib/config/include/configforge/cf_docedit.h`:

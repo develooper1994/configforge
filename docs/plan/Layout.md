@@ -45,16 +45,17 @@ last column; the "not now" section's cards are `not now`.
    - module: X-18, X-19, X-20, X-21, K-7a, K-5a, K-5b, K-8, K-8b (written 2026-11-28 from a yamldiff finding), K-1a, K-1b, K-10a, K-10b (a number's text kept; underflow and infinity as options, defaults unchanged), K-10c-m (numbers beyond 64 bits or `double` accepted as text; opened 2026-11-27), M-36 (per-application document ceilings)
    - proofs: K-2a, K-2b, K-2c, K-2d, K-2e, K-3a, K-3b, K-4a, K-4b, K-4c, K-4d, K-4e, L-14a, L-14b
 4. {2.3.0} **compress** (lib/compress, D-221; optional, OFF by default)
-   - module: Y-48 (measured first: gzip, zstd, a dictionary and CBOR on this repository's own files; written 2026-12-11), Y-15a (`lib/compress`: the two interfaces, their options, the one-call shortcuts), Y-15b (streams and the chain), Y-16, Y-17, Y-18, Y-21-m (built-in inflate), Y-22-m (xz, lz4), Y-23-m (zstd dictionaries; opened 2026-11-27); tool: Y-19, Y-49 (`codec train`, a zstd dictionary from a directory); documents: Y-14, G-11 ("Small files" and what the CBOR writer promises; after Y-20); parked: Y-50-m (OpenZL, when asked); all four written 2026-12-11
-5. {2.3.0} **serialize: written back** (wave 6) and **config: written back**
-   - module: F-3a, F-3b, F-3c, F-3d, F-3e, F-3f, F-3g, F-3h, F-3j, Y-20; config: F-2a, F-2b, Y-4, Y-12; tool: F-3i
+   - module: Y-48 (measured first: gzip, zstd, a dictionary and CBOR on this repository's own files; written 2026-12-11), Y-15a (`lib/compress`: the two interfaces, their options, the one-call shortcuts), Y-15b (streams and the chain), Y-16, Y-17, Y-18, Y-21-m (built-in inflate), Y-22-m (xz, lz4), Y-23-m (zstd dictionaries; opened 2026-11-27); tool: Y-19, Y-49 (`codec train`, a zstd dictionary from a directory; moved to 2.4.0); documents: Y-14, G-11 ("Small files" and what the CBOR writer promises; after Y-20); parked: Y-50-m (OpenZL, when asked); all four written 2026-12-11
+5. {2.4.0} **serialize: written back** (wave 6) and **config: written back**
+   - module: F-3a, F-3b, F-3c, F-3d, F-3e, F-3f, F-3g, F-3h, F-3j; tool: F-3i
+   - {2.3.0} done with compress: Y-20; config: F-2a, F-2b, Y-4, Y-12
 6. **serialize: ways to read** (the stream and its modes)
    - the breaks moved to stage 0, row 0.9 (2.0.0)
    - {2.4.0} the additions: M-5, M-6, M-7, M-8, M-9, M-14, M-15, M-16, K-7b (the ways in the formats' table), M-17, Y-13-m (a shared image across processes; opened 2026-11-27)
 7. {2.5.0} **serialize: more formats** - X-1, X-2, X-3, X-4, X-5, X-6, X-7, X-8, X-9, X-10, X-11, X-12, X-13, X-14, X-15, X-16, X-17, X-22 (`cf_schema_codec` and Protobuf; written 2026-12-11)
    - {2.6.0} X-23 (Thrift), X-24 (FlatBuffers), X-25 (Cap'n Proto): each after X-22; steps written when the card opens
 8. {2.6.0} **bindings and documents across the library** - M-1, M-2, M-3, M-4 (Go, .NET), G-3, G-4, G-5, G-6, G-7, G-8
-   - {2.3.0} G-9 (a fork moved onto the library; opened 2026-11-27)
+   - {2.4.0} G-9 (a fork moved onto the library; opened 2026-11-27)
    - {2.6.0} distribution: M-22, M-24, M-26, M-27, M-28, M-31
    - {2.6.0} G-12-m (being found: a comparison page, a recording, two articles; posting is the maintainer's), M-37-m (the serialization library in a repository of its own, with its own amalgamation; parked): written 2026-12-11
 9. {2.7.0} **speed** (lib/text, lib/lanes, lib/numeric) - P-3, P-7, P-8, P-9, P-10, P-13, P-16, L-16a, L-16b, L-16c, Y-11, P-17 (SIMD behind `CF_WITH_SIMD`, if P-13's numbers allow it; after P-13 and P-3; written 2026-12-11)
@@ -62,6 +63,13 @@ last column; the "not now" section's cards are `not now`.
 **Added 2026-12-11 (D-246, `docs/research/query.md`; proposed):** a read-only SQL query across native sources and databases, in the tools, not part of the 2.1.0 gate: {2.2.0} Y-43 (the pilot), Y-44 (portable replay); {2.3.0} Y-45 (remote proof), Y-46 (cost). Each opens when its record is agreed; the bindings follow Y-44 and have no card yet.
 
 **Running beside the modules** {2.1.0} (no design shape; a worker takes one when a module waits on CI; a beside-card ships in whichever release is open when it lands, and a release never waits for one: at each tag the beside-cards still open move to the next version, 2026-11-27 after 1.9.0 and 2026-11-28 after 2.0.0): L-11, L-11b (the long mutation runs and the diff tier, after L-11; written 2026-12-11), L-12a, L-12b, L-12c, L-13, L-15a, L-15b (libconfig in the benchmark; opened 2026-11-27), L-17, L-19a, L-19b, L-18b, P-5, P-6, P-11, P-11b, P-11c, P-12, P-14, M-18, M-20, M-21, M-35 (card ids as links, 2026-11-28), K-12 (x87 rounds a decimal twice; found by L-17's i386 run, 2026-11-28), K-9h, K-9i (the safety inventory, 2026-11-27); F-6, F-7 (IO, 2026-11-27); the safety-critical cards (written 2026-11-28, docs/Compliance.md "Order of work"), taken in this order after K-9b: L-28 (CERT matrix), K-9k (CERT CON33-C, found by L-28's matrix), L-25 (MC/DC), L-26a, L-26b (traces), then L-27 (the safety manual, after L-12c), then L-29 (the CWE table and `gate.cwe`, after K-2b; written 2026-12-11) and L-30-m (MISRA C++:2023 for the C++ wrapper; parked).
+
+**Document Edit (proposed, after 2.2.0):** the [design](../research/codec-edit-commands.md) is separate from the release gates below.
+
+- {2.4.0 candidate} [C-40](C-edit.md#c-40) preview, [C-41](C-edit.md#c-41) Combine, [C-42](C-edit.md#c-42) Split.
+- {2.4.0 candidate} [C-43](C-edit.md#c-43) measure the Edit slice if shipped.
+- {2.5.0 candidate} [C-44](C-edit.md#c-44) Patch, [C-45](C-edit.md#c-45) aliases; [C-46](C-edit.md#c-46) Select and [C-47](C-edit.md#c-47) Redact remain conditional.
+- {2.6.0 or later} [C-48](C-edit.md#c-48) explicit embedded documents, only with a confirmed workflow.
 
 ## Interim releases (tags stay the maintainer's)
 
@@ -73,8 +81,8 @@ last column; the "not now" section's cards are `not now`.
 | 2.0.0 | stage 0.4-0.6 (the error model), module 6's breaks only: M-10, M-11a, M-11b, M-12, M-13 |
 | 2.1.0 | module 1 (config for the people who change it) |
 | 2.2.0 | module 2 (`gen build`) and module 3 (serialize, one table, correct) |
-| 2.3.0 | module 4 (compress) and module 5 (written back) |
-| 2.4.0 | module 6's additions (the stream, ways to read) |
+| 2.3.0 | module 4 (compress) |
+| 2.4.0 | module 5 (written back) and module 6's additions (the stream, ways to read); module 5 moved from 2.3.0 on 2026-12-23, so that compress did not wait for it |
 | 2.5.0 | module 7 (formats) |
 | 2.6.0 | module 8 (Go, .NET, "Start here", distribution) |
 | 2.7.0 | module 9 (speed) |
