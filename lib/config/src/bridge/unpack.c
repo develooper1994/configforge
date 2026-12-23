@@ -16,11 +16,10 @@
 #include "configforge/cf_source.h"
 #if CF_WITH_COMPRESS
 #include "configforge/cf_compress.h"
-
-#include <string.h>
 #endif
 
 #include <stddef.h>
+#include <string.h>
 
 unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
                           const cf_codec* const* codecs, size_t ncodecs,
@@ -126,6 +125,15 @@ static const cf_unpacker* up_named(const cfi_unpackers* own, unsigned flag) {
     return u;
 }
 
+/* A zstd document may begin with a skippable frame (RFC 8878, 3.1.2), whose
+   mark is not a frame's: sixteen of them, 0x184D2A50 and on. */
+static cf_bool up_skippable(const cf_blob* raw) {
+    return (raw->n >= 4u && ((unsigned char)raw->p[0] & 0xF0u) == 0x50u &&
+            memcmp(raw->p + 1, "\x2a\x4d\x18", 3u) == 0)
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
 /* "path (method)", in `ar`. */
 static const char* up_shown(const char* path, const char* method, cf_arena* ar) {
     const size_t n = strlen(path) + strlen(method) + 4u;
@@ -153,7 +161,8 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
     if (flag == CF_COMPRESSED_GZIP || flag == CF_COMPRESSED_ZSTD) {
         u = up_named(own, flag);
         if (u->magic != NULL &&
-            (raw->n < u->magic_len || memcmp(raw->p, u->magic, u->magic_len) != 0)) {
+            (raw->n < u->magic_len || memcmp(raw->p, u->magic, u->magic_len) != 0) &&
+            !(flag == CF_COMPRESSED_ZSTD && up_skippable(raw))) {
             (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "'%s' is not %s", path,
                                u->name);
             cf_error_place(err, CF_REASON_UNPACK_CORRUPT, 0, 0);
@@ -200,15 +209,40 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
 
 #else
 
-/* The other build writes to it. NOLINTNEXTLINE(readability-non-const-parameter) */
+/* Whether `path` ends in `ext`, which is in small letters, in any case. */
+static cf_bool up_ends(const char* path, const char* ext) {
+    const size_t n   = strlen(path);
+    const size_t len = strlen(ext);
+    size_t       i   = 0u;
+
+    if (n >= len) {
+        while ((i < len) && (cf_to_lower((int)path[(n - len) + i]) == (int)ext[i])) {
+            ++i;
+        }
+    }
+    return ((n >= len) && (i == len)) ? CF_TRUE : CF_FALSE;
+}
+
+/* A name that says "compressed" gets no plain document (D-201). The other build
+   writes to `p`. NOLINTNEXTLINE(readability-non-const-parameter) */
 cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
                      cf_error* err) {
-    (void)path;
+    static const char known[][6] = {".gz", ".zst", ".zstd", ".xz", ".lz4"};
+    cf_bool           plain      = CF_TRUE;
+    size_t            i;
+
     (void)p;
     (void)n;
     (void)ar;
-    (void)err;
-    return CF_TRUE;
+    for (i = 0; (path != NULL) && (i < (sizeof(known) / sizeof(known[0]))); ++i) {
+        if (up_ends(path, known[i]) == CF_TRUE) {
+            plain = cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                                 "'%s' names a compressed file: this build was "
+                                 "compiled without CF_WITH_COMPRESS",
+                                 path);
+        }
+    }
+    return plain;
 }
 
 const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,

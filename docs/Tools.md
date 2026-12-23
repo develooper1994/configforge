@@ -355,7 +355,8 @@ say on stderr (`packing as gzip by the extension`). There is no default
 method: gzip is what every tool opens, zstd is smaller and faster where the
 reader knows it. The same document, method and compression library make the
 same bytes (D-201). An `--out` named `.xz` or `.lz4` is refused, exit 2: those
-two are read and not written (D-203).
+two are read and not written (D-203). A build without `CF_WITH_COMPRESS`
+refuses an `--out` named for any of the four, exit 2.
 
 **formats.** Every built-in codec: its name, its extensions and what kind
 of format it is (text or binary, self-describing or schema-bound, typed,
@@ -1060,7 +1061,8 @@ SQLite STRICT `ANY` columns keep their stored value types.
 
 ### PostgreSQL
 
-A build with `CF_WITH_PQ` (off by default; it needs libpq) also reads a
+A build with `CF_WITH_PQ` (off by default; it needs libpq and
+`CF_WITH_INI`) also reads a
 table, a view or a foreign table of a PostgreSQL server:
 
 ```sh

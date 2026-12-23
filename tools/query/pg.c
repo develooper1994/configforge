@@ -86,32 +86,68 @@ static const pg_type* type_of(const char* name) {
  * The profile
  * ------------------------------------------------------------------ */
 
+/* A directory the environment names, as UTF-8, into `out`; 0 when it names none,
+   and `cap` when it does not fit. Windows' getenv gives the process's code page,
+   which the library does not take for a path. */
+static size_t env_dir(const char* name, char* out, size_t cap) {
+#if defined(_WIN32)
+    wchar_t  wname[32];
+    wchar_t  wide[PG_PATH];
+    unsigned i = 0u;
+    DWORD    n;
+    int      len;
+
+    for (; name[i] != '\0' && i < (sizeof wname / sizeof wname[0]) - 1u; ++i) {
+        wname[i] = (wchar_t)name[i]; /* ASCII */
+    }
+    wname[i] = L'\0';
+    n        = GetEnvironmentVariableW(wname, wide, PG_PATH);
+    if (n == 0u) {
+        return 0u;
+    }
+    if (n >= PG_PATH) {
+        return cap;
+    }
+    len = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, (int)n, out,
+                              (int)cap - 1, NULL, NULL);
+    if (len <= 0) {
+        return cap;
+    }
+    out[len] = '\0';
+    return (size_t)len;
+#else
+    const char* dir = getenv(name);
+
+    return (dir != NULL) ? cf_fmt(out, cap, "%s", dir) : 0u;
+#endif
+}
+
 /* The profile's file: <dir>/profiles/<profile>.conf, <dir> being
    CONFIGFORGE_CONFIG_DIR, or configforge in the user's configuration
    directory. */
 static int profile_path(const char* profile, char* out, size_t cap) {
-    const char* dir  = getenv("CONFIGFORGE_CONFIG_DIR");
     const char* tail = "";
-    size_t      n;
+    size_t      n    = env_dir("CONFIGFORGE_CONFIG_DIR", out, cap);
 
-    if (dir == NULL || dir[0] == '\0') {
+    if (n == 0u) {
 #if defined(_WIN32)
-        dir  = getenv("APPDATA");
+        n    = env_dir("APPDATA", out, cap);
         tail = "/configforge";
 #else
-        dir  = getenv("XDG_CONFIG_HOME");
+        n    = env_dir("XDG_CONFIG_HOME", out, cap);
         tail = "/configforge";
-        if (dir == NULL || dir[0] != '/') {
-            dir  = getenv("HOME");
+        if (n == 0u || out[0] != '/') {
+            n    = env_dir("HOME", out, cap);
             tail = "/.config/configforge";
         }
 #endif
     }
-    if (dir == NULL || dir[0] == '\0') {
+    if (n == 0u || n >= cap) {
         return 2;
     }
-    n = cf_fmt(out, cap, "%s%s/profiles/%s.conf", dir, tail, profile);
-    return (n < cap) ? 0 : 2;
+    return (cf_fmt(out + n, cap - n, "%s/profiles/%s.conf", tail, profile) < (cap - n))
+               ? 0
+               : 2;
 }
 
 static cf_config* profile_read(const q_entry* e, char* err, size_t cap) {
@@ -456,16 +492,21 @@ static void scan_sql(cf_sink* out, pg_state* s, const q_scan* want) {
 
     cf_sink_puts(out, "SELECT ");
     for (i = 0; i < s->count; ++i) {
-        const pg_type* t = column_type(s, i);
+        const pg_type* t    = column_type(s, i);
+        const int      read = want->want == NULL || want->want[i];
 
         s->from[i] = -1;
-        if (t == NULL || (want->project && want->want != NULL && !want->want[i])) {
+        if (t == NULL || (want->project && !read)) {
             continue;
         }
         cf_sink_puts(out, (n == 0) ? "" : ", ");
         cf_sink_puts(out, PQgetvalue(s->desc, (int)i, 1));
         cf_sink_puts(out, t->as);
-        s->from[i] = n++;
+        /* Sent and not read: its values are nobody's to refuse. */
+        if (read) {
+            s->from[i] = n;
+        }
+        ++n;
     }
     /* count(*) reads no column. */
     cf_sink_puts(out, (n == 0) ? "NULL FROM " : " FROM ");

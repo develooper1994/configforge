@@ -26,7 +26,7 @@ unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
 
 /* `n` bytes at `*p` packed into `ar` by the built-in method the last extension
    of `path` names, with *p and *n set to the result; as they are when it names
-   none (Y-20). */
+   none (Y-20). A build without CF_WITH_COMPRESS refuses such a name. */
 cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
                      cf_error* err);
 

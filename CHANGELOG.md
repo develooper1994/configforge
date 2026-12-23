@@ -28,7 +28,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - A YAML block scalar made of blank lines alone, with a line after it that is not indented more than its key, is read by the built-in parser; it was refused ("an empty line before the content is indented more than the content")
 - TOML read by a program's own sink that lends no workspace (`cf_doc_sink.reserve_work`): a table or an array added to an array of tables that is already closed is refused, whatever came between. It was noticed only for the array closed last; otherwise the sink was told of a second array or table of the same name. Two arrays whose last names are the same (`[[a]]`, `[[x.a]]`) are no longer taken for one. More closed arrays than the reader can remember without workspace are refused. A configuration always lends workspace and was not affected.
 
-## 2.3.0 — unreleased
+## 2.3.0 — 2026-12-23
 
 ### Added
 
@@ -49,6 +49,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- A build without `CF_WITH_COMPRESS` refuses a `cf_write_file`, `cf_write_new_file` or `cf_emit_file` whose path ends in `.gz`, `.zst`, `.zstd`, `.xz` or `.lz4` (`CF_E_CAPABILITY`); it wrote a plain document under that name.
 - The sixteen functions that were experimental in 2.2 are promised for the rest of 2.x, unchanged: `cf_baked_*`, `cf_builder_relation`, `cf_builder_errors` and `cf_error_options_init`, `cf_image_write_with`, `cf_image_verify` and `cf_image_manifest`, `cf_write_new_file`, `cf_codec_check`, `cf_inspect_file` and `cf_check_file` (D-254)
 - A program linked with `--gc-sections` no longer carries the check of relations, SHA-256 or the build's events unless it asks for them: 8.9 KB less in an `embedded-json` program (L-33)
 - An overrides file that `cf_write` makes to hold a sensitive key is made with mode 0600 (POSIX), whatever the umask; a file that is there keeps its mode (F-9)

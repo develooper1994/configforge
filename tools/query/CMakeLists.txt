@@ -22,6 +22,10 @@ target_link_libraries(configforge_query PRIVATE configforge
 # and its profiles gain nothing from it.
 option(CF_WITH_PQ "configforge query reads PostgreSQL (requires libpq)" OFF)
 if(CF_WITH_PQ)
+  if(NOT CF_WITH_INI)
+    message(FATAL_ERROR "CF_WITH_PQ needs CF_WITH_INI: a connection's "
+                        "profile is an INI file")
+  endif()
   find_package(PostgreSQL)
   if(NOT PostgreSQL_FOUND)
     message(FATAL_ERROR "CF_WITH_PQ needs libpq: install it (libpq-dev, "

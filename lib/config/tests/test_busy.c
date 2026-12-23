@@ -8,6 +8,7 @@
 
 #include <configforge/configforge.h>
 #include <configforge/cf_lock.h>
+#include <configforge/cf_platform_file.h>
 
 #include <stddef.h>
 #include <stdio.h>
@@ -16,7 +17,16 @@
 
 #include "cf_test.h"
 
-#if CF_WITH_SQLITE || (CF_WITH_WRITEBACK && CF_WITH_JSON)
+/* CF_PLATFORM_NONE is 0 or 1 (cf_platform_file.h): a build with no files
+   refuses the write before it asks for a lock (test_writefile.c). */
+#if CF_WITH_WRITEBACK && CF_WITH_JSON &&                                               \
+    !(defined(CF_PLATFORM_NONE) && CF_PLATFORM_NONE)
+#define FILE_TESTS 1
+#else
+#define FILE_TESTS 0
+#endif
+
+#if CF_WITH_SQLITE || FILE_TESTS
 /* "port" as `port` into `source`. */
 static cf_bool write_port(const cf_config* c, const char* source, cf_i64 port,
                           cf_error* err) {
@@ -31,7 +41,7 @@ static cf_bool write_port(const cf_config* c, const char* source, cf_i64 port,
 
 #endif
 
-#if CF_WITH_WRITEBACK && CF_WITH_JSON
+#if FILE_TESTS
 
 #define FILE_NAME "cf_bz.json"
 
@@ -65,13 +75,15 @@ static void seen_give(const cf_locker* self, cf_lock* held) {
 
 static void put(const char* path, const char* text) {
     FILE* f = fopen(path, "wb");
+    int   closed;
 
     if (f == NULL) {
         check(0, "the file is opened");
         return;
     }
     check(fputs(text, f) >= 0, "the file is written");
-    check(fclose(f) == 0, "and closed");
+    closed = fclose(f);
+    check(closed == 0, "and closed");
 }
 
 static cf_bool holds(const char* path, const char* text) {
@@ -275,7 +287,7 @@ static void test_store(void) {
 #endif
 
 int main(void) {
-#if CF_WITH_WRITEBACK && CF_WITH_JSON
+#if FILE_TESTS
     test_sidecar();
     test_wait();
     test_options();

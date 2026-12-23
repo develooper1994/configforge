@@ -1,0 +1,20 @@
+# Written by scripts/check/sizes.cmake -DWRITE=ON; do not edit.
+tool|arm|GNU 14.2.1|MinSizeRel|58ee321|2026-12-23
+base|default|256479
+off|CF_WITH_INI|4170
+off|CF_WITH_JSON|16575
+off|CF_WITH_TOML|15794
+off|CF_WITH_PROPERTIES|1240
+off|CF_WITH_CBOR|6486
+off|CF_WITH_MSGPACK|5057
+off|CF_WITH_TLV|9482
+off|CF_WITH_YAML|19126
+off|CF_WITH_DIR|2355
+off|CF_WITH_DOTENV|898
+off|CF_WITH_EMIT|17020
+off|CF_WITH_IMAGE|4122
+off|CF_WITH_REPORT|9389
+off|CF_WITH_REAL|9763
+all|parts|197173
+profile|minimal|201669
+##[group]Run cmake -DCHECK=ON -DBASELINE=docs/sizes-cortexm.txt -DMEASURED="$RUNNER_TEMP/sizes-cortexm.txt" -P scripts/check/sizes.cmake

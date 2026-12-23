@@ -190,6 +190,16 @@ static void test_refused(void) {
             "'cf_ct_plain.toml' is not gzip", "bytes that are not what a flag says");
     refused("cf_ct_plain.toml", NULL, CF_COMPRESSED_ZSTD, CF_REASON_UNPACK_CORRUPT,
             "'cf_ct_plain.toml' is not zstd", "the same of zstd");
+    /* A zstd document may begin with a skippable frame: zstd's reader has it,
+       and says which bytes are none. */
+    put("cf_ct_bad.toml", "\x5f\x2a\x4d\x18\1\0\0\0-tail", 13u);
+#if CF_WITH_ZSTD
+    refused("cf_ct_bad.toml", NULL, CF_COMPRESSED_ZSTD, CF_REASON_UNPACK_CORRUPT,
+            "after the last zstd frame", "a skippable frame first");
+#else
+    refused("cf_ct_bad.toml", NULL, CF_COMPRESSED_ZSTD, CF_REASON_NONE, "CF_WITH_ZSTD",
+            "a skippable frame first");
+#endif
     put("cf_ct_bad.toml.rl", TEXT, strlen(TEXT));
     refused("cf_ct_bad.toml.rl", NULL, 0, CF_REASON_UNPACK_CORRUPT, "'rle' is damaged",
             "bytes that are not what the extension says");
@@ -499,12 +509,57 @@ int main(void) {
 
 #else
 
+#if !CF_WITH_COMPRESS && CF_WITH_EMIT && CF_WITH_JSON
+/* Whether the file is the four bytes that were there. */
+static cf_bool untouched(const char* path) {
+    char    got[8] = "";
+    FILE*   f      = fopen(path, "rb");
+    cf_bool same   = (cf_bool)(f != NULL && fread(got, 1, sizeof got, f) == 4u &&
+                               memcmp(got, "kept", 4) == 0);
+
+    if (f != NULL && fclose(f) != 0) {
+        same = CF_FALSE;
+    }
+    return same;
+}
+
+/* No plain document under a compressed file's name. */
+static void test_named_packed(void) {
+    static const char* const paths[] = {"cf_ct_o.json.gz", "cf_ct_o.json.ZST",
+                                        "cf_ct_o.json.zstd", "cf_ct_o.xz",
+                                        "cf_ct_o.json.lz4"};
+    cf_error                 err     = CF_ERROR_INIT;
+    cf_config*               c       = cf_builder_create(begin(), &err);
+    size_t                   i;
+
+    check(c != NULL, "an empty configuration");
+    for (i = 0; i < sizeof paths / sizeof paths[0]; ++i) {
+        put(paths[i], "kept", 4);
+        check(!cf_write_file(c, paths[i], "json", &err) && err.code == CF_E_CAPABILITY,
+              paths[i]);
+        has(err.message, "CF_WITH_COMPRESS", "naming the option");
+        check(untouched(paths[i]), "the file there is kept");
+        (void)remove(paths[i]);
+        check(!cf_write_new_file(c, paths[i], "json", &err) &&
+                  err.code == CF_E_CAPABILITY,
+              "nor a new one");
+        check(remove(paths[i]) != 0, "nothing is written");
+    }
+    check(cf_write_file(c, "cf_ct_gz", "json", &err), "a name with no extension");
+    check(remove("cf_ct_gz") == 0, "is written");
+    cf_config_free(c);
+}
+#endif
+
 /* Nothing is unpacked, and what asks for it is refused. */
 int main(void) {
     cf_error    err = CF_ERROR_INIT;
     cf_builder* b   = begin();
     cf_config*  c;
 
+#if !CF_WITH_COMPRESS && CF_WITH_EMIT && CF_WITH_JSON
+    test_named_packed();
+#endif
 #if !CF_WITH_COMPRESS
     cf_builder_unpacker(b, NULL);
     c = cf_builder_create(b, &err);

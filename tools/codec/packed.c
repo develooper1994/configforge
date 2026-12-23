@@ -138,12 +138,42 @@ int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n) {
 
 #else
 
+/* Whether `path` has the extension of a method a build with the component
+   knows. */
+static cf_bool pk_named(const char* path) {
+    static const char known[][6] = {".gz", ".zst", ".zstd", ".xz", ".lz4"};
+    const size_t      n          = strlen(path);
+    size_t            i, k;
+
+    for (i = 0; i < sizeof known / sizeof known[0]; ++i) {
+        const size_t len = strlen(known[i]);
+
+        for (k = 0; n > len && k < len; ++k) {
+            const char c = path[n - len + k];
+
+            if (((c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c) != known[i][k]) {
+                break;
+            }
+        }
+        if (k == len) {
+            return CF_TRUE;
+        }
+    }
+    return CF_FALSE;
+}
+
 int codec_pack_method(const char* named, const char* out, const char** method) {
-    (void)out;
     *method = NULL;
     if (named != NULL) {
         fprintf(stderr, "codec: this build has no compression; turn on "
                         "CF_WITH_COMPRESS\n");
+        return 2;
+    }
+    if (out != NULL && pk_named(out)) {
+        fprintf(stderr,
+                "codec: %s: this build has no compression; turn on "
+                "CF_WITH_COMPRESS\n",
+                out);
         return 2;
     }
     return 0;

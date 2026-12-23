@@ -1565,6 +1565,10 @@ static void test_new_secret_mode(void) {
     (void)remove(path);
     umask(0);
     check(mode_after(path, "db.password") == 0600, "whatever the umask");
+    (void)remove(path);
+    umask(0700);
+    check(mode_after(path, "db.password") == 0600,
+          "one that takes the owner's bits too");
     umask(old);
     (void)remove(path);
 }

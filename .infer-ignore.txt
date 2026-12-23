@@ -66,6 +66,7 @@ BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_schema_file
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_sizing
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_source
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_text
+BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_unpacker
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cf_builder_writable
 BUFFER_OVERRUN_L2 lib/config/src/core/config.c cfi_config_keep_values
 BUFFER_OVERRUN_L2 lib/config/src/core/live.c live_build
