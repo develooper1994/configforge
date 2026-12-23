@@ -316,7 +316,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3d
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (03c96b05)
 * **decided**:
   * **Where.** Root key: after the last root entry line (a key line before the first header), else at the top of the file after the leading comment lines. Into `[a.b]`: after the last line of that table's last entry (a multi-line value included), before the next header and before the blank and comment lines that lead to it. A parent defined only by dotted keys (`a.x = 1` at the root, no `[a]`): the new key is `a.c = v` after the last dotted key of `a`. A missing parent: at the end of the file, a blank line if the file does not end with one, `[a.b]`, `c = v`; for a key whose first segments exist as tables and the last parent does not, the header is the whole path.
   * **Written** as `name = value` (key bare when it is `A-Za-z0-9_-` only, else a basic string), with the table's own habit of spacing around `=` (taken from the line before it; ` = ` when none) and the file's line ending (the first one found).

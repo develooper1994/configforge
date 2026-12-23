@@ -2468,51 +2468,51 @@
 - cfi_doc_newline 138-148
 - doc_blank 154-156
 - doc_break 158-160
-- cfi_doc_line 163-168
-- cfi_doc_own_line 171-176
-- cfi_doc_blanks 179-186
-- cfi_doc_break 189-194
-- cfi_doc_tail 198-222
-- cfi_doc_top 227-247
-- cfi_doc_drop 249-286
-- struct doc_view 291-297
-- view_free 299-304
-- no_room 306-308
-- view_path 311-341
-- view_add 343-381
-- view_list 384-410
-- view_bytes 415-441
-- view_read 443-460
-- same_path 462-464
-- path_holds 467-471
-- struct doc_format 474-479
-- same_value 481-507
-- has_type 510-528
-- set_as 531-543
-- struct doc_place 546-551
-- place_of 553-574
-- value_fits 577-603
-- change_look 606-647
-- same_node 653-665
-- is_added 669-692
-- would_change 694-699
-- struct doc_index 702-707
-- index_slot 710-717
-- index_make 719-743
-- tables_check 748-776
-- next_placed 779-785
-- change_check 789-838
-- put_added 847-865
-- put_events 868-907
-- rewrite_pass 909-917
-- rewrite 919-947
-- rewritten 951-971
-- rewrite 975-983
-- rewritten 985-989
-- change_make 994-1028
-- give 1031-1045
-- cfi_docedit 1047-1095
-- cfi_docedit 1099-1113
+- cfi_doc_line 163-170
+- cfi_doc_own_line 173-180
+- cfi_doc_blanks 183-190
+- cfi_doc_break 193-198
+- cfi_doc_tail 202-226
+- cfi_doc_top 231-251
+- cfi_doc_drop 253-290
+- struct doc_view 295-301
+- view_free 303-308
+- no_room 310-312
+- view_path 315-345
+- view_add 347-385
+- view_list 388-414
+- view_bytes 419-445
+- view_read 447-464
+- same_path 466-468
+- path_holds 471-475
+- struct doc_format 478-483
+- same_value 485-511
+- has_type 514-532
+- set_as 535-547
+- struct doc_place 550-555
+- place_of 557-578
+- value_fits 581-607
+- change_look 610-651
+- same_node 657-669
+- is_added 673-696
+- would_change 698-703
+- struct doc_index 706-711
+- index_slot 714-721
+- index_make 723-747
+- tables_check 752-780
+- next_placed 783-791
+- change_check 795-844
+- put_added 853-871
+- put_events 874-913
+- rewrite_pass 915-923
+- rewrite 925-953
+- rewritten 957-977
+- rewrite 981-989
+- rewritten 991-995
+- change_make 1000-1034
+- give 1037-1051
+- cfi_docedit 1053-1101
+- cfi_docedit 1105-1119
 `lib/serialize/src/docedit_internal.h`
 - struct cf_doc_member 37-43
 `lib/serialize/src/dom.c`

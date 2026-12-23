@@ -161,18 +161,22 @@ static cf_bool doc_break(char c) {
 
 /* Where the line `at` is in starts. */
 size_t cfi_doc_line(const cf_doc_text* t, size_t at) {
-    while (at > 0u && !doc_break(t->p[at - 1u])) {
-        --at;
+    size_t line = at;
+
+    while (line > 0u && !doc_break(t->p[line - 1u])) {
+        --line;
     }
-    return at;
+    return line;
 }
 
 /* Whether only blanks are before `at` on its line, and a line is before it. */
 cf_bool cfi_doc_own_line(const cf_doc_text* t, size_t at) {
-    while (at > 0u && doc_blank(t->p[at - 1u])) {
-        --at;
+    size_t i = at;
+
+    while (i > 0u && doc_blank(t->p[i - 1u])) {
+        --i;
     }
-    return (at > 0u && doc_break(t->p[at - 1u])) ? CF_TRUE : CF_FALSE;
+    return (i > 0u && doc_break(t->p[i - 1u])) ? CF_TRUE : CF_FALSE;
 }
 
 /* How many bytes the blanks at `at` are. */
@@ -776,7 +780,9 @@ static cf_bool tables_check(const doc_format* f, const doc_view* was,
 }
 
 /* The next entry from `i` that is held against the other list's by its place. */
-static size_t next_placed(const doc_format* f, const doc_view* v, size_t i) {
+static size_t next_placed(const doc_format* f, const doc_view* v, size_t from) {
+    size_t i = from;
+
     while (f->ed != NULL && f->ed->again && i < v->n &&
            v->pos[i].kind == CF_DOM_TABLE) {
         ++i;
