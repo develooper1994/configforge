@@ -46,7 +46,6 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
-- The release's static Linux archive takes musl's licence text from the repository, not from musl's server at build time
 - A program linked with `--gc-sections` no longer carries the check of relations, SHA-256 or the build's events unless it asks for them: 8.9 KB less in an `embedded-json` program (L-33)
 - An overrides file that `cf_write` makes to hold a sensitive key is made with mode 0600 (POSIX), whatever the umask; a file that is there keeps its mode (F-9)
 - `configforge query` puts a source's rows in the coordinator in one transaction: a third of the time it took for 66,000 rows, and a third off the whole run.
@@ -65,6 +64,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Fixed
 
+- The release's static Linux archive takes musl's licence text from the repository, not from musl's server at build time
 - An included path is held to its root when the root is above the working directory, too; under `CF_TRUSTED_DIR` an included file and the directories on the way to it are held to the rules of the drop-ins
 - `${...}` of a key that is not defined and is named almost as a sensitive one is refused from a key that is not sensitive, as one of the sensitive key itself is
 - A schema's `writeOnly` and `deprecated` that are not true or false are refused; `cf_schema` leaves out a relation that compares a sensitive key with a value, as it leaves out its default; a default outside its range is refused without the number when the key is sensitive
