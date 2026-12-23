@@ -25,6 +25,28 @@
 
 #include "cf_test.h"
 
+/* Whether a process that may give files away but not change those of others
+   can be made: CAP_FOWNER (3) out of the effective set, and back. */
+#if defined(__linux__)
+#include <sys/syscall.h>
+#if defined(SYS_capget) && defined(SYS_capset)
+extern long syscall(long number, ...);
+#define DROPS_FOWNER 1
+
+static unsigned g_caps[2][3]; /* effective, permitted, inheritable; twice */
+
+static cf_bool set_fowner(cf_bool on) {
+    unsigned head[2] = {0x20080522u, 0u}; /* version 3, this process */
+
+    if (syscall(SYS_capget, head, g_caps) != 0) {
+        return CF_FALSE;
+    }
+    g_caps[0][0] = on ? (g_caps[0][0] | 8u) : (g_caps[0][0] & ~8u);
+    return (syscall(SYS_capset, head, g_caps) == 0) ? CF_TRUE : CF_FALSE;
+}
+#endif
+#endif
+
 #define BIG (3u * 1024u * 1024u)
 
 static char g_big[BIG + 8];
@@ -124,6 +146,15 @@ static void test_replace(void) {
                       stat("cf_wf.txt", &st) == 0 && st.st_uid == 1234 &&
                       st.st_gid == 2345 && (st.st_mode & 07777) == 0640,
                   "and so are its owner and group, for who may give a file away");
+#if defined(DROPS_FOWNER)
+            if (set_fowner(CF_FALSE)) {
+                cf_bool wrote = cf_file_replace("cf_wf.txt", "more\n", 5, NULL, &err);
+                check(set_fowner(CF_TRUE), "the capability back");
+                check(wrote && stat("cf_wf.txt", &st) == 0 && st.st_uid == 1234 &&
+                          st.st_gid == 2345 && (st.st_mode & 07777) == 0640,
+                      "also without the right to change others' files");
+            }
+#endif
         }
     }
 #endif
