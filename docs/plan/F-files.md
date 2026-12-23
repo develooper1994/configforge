@@ -485,7 +485,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3i, F-1b
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (b67cfb33)
 * **decided**:
   * **Decided (the shape of the public interface), D-226: the brick is B, A is a thin layer on it.** In a new public header `lib/config/include/configforge/cf_docedit.h`:
     ```c
