@@ -13,7 +13,7 @@
 static const char cb_cmd[] = "combine";
 
 typedef struct cb_args {
-    int     nin; /* the first arguments, moved to the front */
+    int     inputs; /* the first arguments, moved to the front */
     eo_file out;
     et_rule rule;
     cf_bool dry_run;
@@ -44,7 +44,7 @@ static cf_bool cb_parse(int argc, char** argv, cb_args* a) {
         const char** slot = NULL;
 
         if (!options || strncmp(argv[i], "--", 2) != 0) {
-            argv[a->nin++] = argv[i];
+            argv[a->inputs++] = argv[i];
         } else if (argv[i][2] == '\0') {
             options = CF_FALSE;
         } else if (strcmp(argv[i], "--out") == 0) {
@@ -70,7 +70,7 @@ static cf_bool cb_parse(int argc, char** argv, cb_args* a) {
     if (a->out.path != NULL && strcmp(a->out.path, "-") == 0) {
         a->out.path = NULL;
     }
-    return a->nin >= 2 && (rule == NULL || cb_rule(rule, &a->rule));
+    return a->inputs >= 2 && (rule == NULL || cb_rule(rule, &a->rule));
 }
 
 /* One input's tree in `t`, beside `with` when there is one before it. */
@@ -179,7 +179,7 @@ int codec_combine(int argc, char** argv) {
         return 2;
     }
     eo_depth(cb_cmd);
-    rc = cb_merge(argv, a.nin, &a, ar);
+    rc = cb_merge(argv, a.inputs, &a, ar);
     cf_arena_free(ar);
     return rc;
 }

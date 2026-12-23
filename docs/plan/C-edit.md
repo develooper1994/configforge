@@ -30,7 +30,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-40
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (12923f5f)
 * **decided**: Merge tables recursively in input order; identical typed values deduplicate, arrays compare as ordered values, and unlike types conflict. Default --on-conflict error; first and last apply only to conflicts. Format comes from --to then output extension. Refuse output loss, malformed input and implicit overwrite. Report N=0 on stderr once. No inner scanning.
 * **files**: tools/codec/codec.c, tools/codec/CMakeLists.txt, tools/codec/combine.c, tools/configforge, codec tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: First fail a mixed-format case and a conflict-preserves-destination case. Add handler and shared plan preview, then expose flat dispatch and Edit help. Keep codec convert unchanged.
@@ -47,7 +47,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-41
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (12923f5f)
 * **decided**: Use repeated --part with a path and destination; explicit per-part format wins, then destination extension, then source format when there is no extension. Preserve selected root paths and require --rest for unselected data. Reject path overlap, duplicate destination, source collision and unrepresentable output during preflight. Stage outputs before publishing; no multi-file atomic guarantee. Show N=0 once on stderr.
 * **files**: tools/codec/codec.c, tools/codec/CMakeLists.txt, tools/codec/split.c, tools/configforge, codec tests, CHANGELOG.md, docs/Roadmap.md
 * **steps**: First fail round-trip, remainder and invalid destination fixtures. Add selection and staging to the shared plan. Give dry-run the same validation and no writes.
@@ -64,7 +64,7 @@ For implementation, run the repository's ACCEPT workflow, including a failure-be
 * **needs**: C-42
 * **size**: small
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (12923f5f)
 * **decided**: Compare same input and exact output, including stderr and exit status; record version, compiler, hardware, seeds, CPU, wall time, peak RSS, temporary disk and final size. Use repeated small, many-small, and large inputs with a control pair. Do not add a release blocker.
 * **files**: scripts/bench, evidence, docs/Performance.md
 * **steps**: Run correctness before timing. Record both costs and wins against the first shipped Edit implementation and legacy convert where the operation is equivalent.
