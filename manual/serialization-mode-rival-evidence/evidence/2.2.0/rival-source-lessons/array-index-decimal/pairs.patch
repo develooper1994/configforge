@@ -1,0 +1,66 @@
+diff --git a/lib/config/src/bridge/flatten.c b/lib/config/src/bridge/flatten.c
+index 06c6667..b048647 100644
+--- a/lib/config/src/bridge/flatten.c
++++ b/lib/config/src/bridge/flatten.c
+@@ -118,6 +118,33 @@ static cf_bool fl_push(cf_flatten* f, const char* name, size_t n, cf_bool is_arr
+     return CF_TRUE;
+ }
+ 
++/* Render an array frame's 32-bit index backwards as decimal pairs. */
++static const char* fl_index_text(cf_u32 v, char* end) {
++    static const char pairs[] =
++        "0001020304050607080910111213141516171819"
++        "2021222324252627282930313233343536373839"
++        "4041424344454647484950515253545556575859"
++        "6061626364656667686970717273747576777879"
++        "8081828384858687888990919293949596979899";
++    char* p = end;
++    while (v >= 100u) {
++        const char* pair = pairs + 2u * (v % 100u);
++        p -= 2;
++        p[0] = pair[0];
++        p[1] = pair[1];
++        v /= 100u;
++    }
++    if (v >= 10u) {
++        const char* pair = pairs + 2u * v;
++        p -= 2;
++        p[0] = pair[0];
++        p[1] = pair[1];
++    } else {
++        *--p = (char)('0' + (int)v);
++    }
++    return p;
++}
++
+ /* Inside an array the position is the name, so the flattener supplies
+    it. Every parser would otherwise have to, and they would disagree
+    about whether the first element is 0 or 1. */
+@@ -126,13 +153,15 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
+     *saved = f->plen;
+ 
+     if (f->depth >= 0 && f->stack[f->depth].is_array) {
+-        char   idx[CF_I64_DIGITS];
+-        size_t k;
++        char        idx[10];
++        const char* digits;
++        size_t      k;
+         if (f->stack[f->depth].index == 0xFFFFFFFFu) {
+             f->overflow = CF_TRUE;
+             return CF_FALSE;
+         }
+-        k = cf_u64_to_text((cf_u64)f->stack[f->depth].index, idx, sizeof idx);
++        digits = fl_index_text(f->stack[f->depth].index, idx + sizeof idx);
++        k = (size_t)(idx + sizeof idx - digits);
+         ++f->stack[f->depth].index;
+         if (!fl_room(f, k)) {
+             f->overflow = CF_TRUE;
+@@ -141,7 +170,7 @@ static cf_bool fl_enter_member(cf_flatten* f, const char* name, size_t n,
+         if (f->plen > 0) {
+             f->path[f->plen++] = '.';
+         }
+-        memcpy(f->path + f->plen, idx, k);
++        memcpy(f->path + f->plen, digits, k);
+         f->plen += k;
+         return CF_TRUE;
+     }

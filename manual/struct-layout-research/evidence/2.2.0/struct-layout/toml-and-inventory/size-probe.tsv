@@ -1,0 +1,16 @@
+variant	type	bytes
+base	toml_item	12
+base	toml_node	28
+base	toml_open	8
+base	yaml_ev	56
+base	cbor_head	32
+base	ini_names	64
+tagged	toml_item	8
+tagged	toml_node	28
+tagged	toml_open	8
+secondary	toml_item	12
+secondary	toml_node	28
+secondary	toml_open	6
+secondary	yaml_ev	48
+secondary	cbor_head	24
+secondary	ini_names	64

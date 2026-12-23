@@ -1,0 +1,21 @@
+48 clipped/count-only exact transcripts
+1 read 32 0 orig=2.984 aa=2.862 fused=2.847 split=2.979 inline=2.870 release=2.784
+1 write 32 0 orig=1.053 aa=1.019 fused=0.814 split=1.020 inline=0.795 release=1.047
+1 check 32 0 orig=1436.000 aa=1487.000 fused=1412.000 split=1494.000 inline=1393.000 release=1513.000
+1 convert 32 0 orig=1410.000 aa=1411.000 fused=1417.000 split=1518.000 inline=1551.000 release=1482.000
+1 read 4096 0 orig=578.727 aa=581.861 fused=580.915 split=561.347 inline=595.211 release=614.699
+1 write 4096 0 orig=133.399 aa=135.162 fused=122.884 split=137.128 inline=119.956 release=137.696
+1 check 4096 0 orig=1690.000 aa=1653.000 fused=1820.000 split=1664.000 inline=1739.000 release=1727.000
+1 convert 4096 0 orig=3292.000 aa=3387.000 fused=3417.000 split=3319.000 inline=3268.000 release=3198.000
+1 read 16000 1 orig=3924.979 aa=3886.903 fused=3934.011 split=4026.708 inline=4061.968 release=3993.350
+1 write 16000 1 orig=1309.445 aa=1281.209 fused=560.836 split=1279.476 inline=570.095 release=1262.418
+1 check 16000 1 orig=3729.000 aa=3678.000 fused=3675.000 split=3679.000 inline=3745.000 release=3746.000
+1 convert 16000 1 orig=12769.000 aa=12635.000 fused=11854.000 split=12355.000 inline=11956.000 release=12389.000
+2 read 4096 0 orig=607.347 aa=604.293 fused=591.830 split=604.485 inline=604.665 release=588.705
+2 write 4096 0 orig=141.742 aa=136.193 fused=118.833 split=142.841 inline=122.409 release=140.871
+2 check 4096 0 orig=1763.000 aa=1689.000 fused=1758.000 split=1678.000 inline=1790.000 release=1683.000
+2 convert 4096 0 orig=3343.000 aa=3286.000 fused=3263.000 split=3227.000 inline=3308.000 release=3269.000
+2 read 16000 1 orig=3945.364 aa=3972.580 fused=3885.316 split=3891.018 inline=4001.187 release=3929.230
+2 write 16000 1 orig=1283.914 aa=1353.533 fused=542.716 split=1307.795 inline=553.951 release=1287.085
+2 check 16000 1 orig=3634.000 aa=3641.000 fused=3697.000 split=3746.000 inline=3834.000 release=3702.000
+2 convert 16000 1 orig=12261.000 aa=12579.000 fused=11822.000 split=12623.000 inline=11676.000 release=12544.000

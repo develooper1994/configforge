@@ -1,0 +1,50 @@
+--- a/lib/serialize/src/cbor.c
++++ b/lib/serialize/src/cbor.c
+@@ -51,12 +51,12 @@
+    whether it is a break (major 7, additional information 31) or has an
+    indefinite length (the same information on major 2 to 5). */
+ typedef struct cbor_head {
+-    unsigned major;
+-    unsigned info;
+-    cf_u64   arg;
+-    cf_bool  indef;
+-    cf_bool  brk;
+-    size_t   off;
++    cf_u64 arg;
++    size_t off;
++    cf_u8  major;
++    cf_u8  info;
++    cf_u8  indef;
++    cf_u8  brk;
+ } cbor_head;
+
+ /* Where a text string's bytes go: the caller's local buffer or the
+@@ -132,8 +132,8 @@
+                          "the document ends inside a data item");
+     }
+     b        = *s->p++;
+-    h->major = b >> 5;
+-    h->info  = b & 31u;
++    h->major = (cf_u8)(b >> 5);
++    h->info  = (cf_u8)(b & 31u);
+     if (h->info < 24u) {
+         h->arg = h->info;
+         return CF_TRUE;
+@@ -159,7 +159,7 @@
+         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                      "%s, byte %zu: not well-formed: additional information %u "
+                      "is reserved",
+-                     s->name, h->off, h->info);
++                     s->name, h->off, (unsigned)h->info);
+         cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h->off);
+         return CF_FALSE;
+     }
+@@ -171,7 +171,7 @@
+         cf_error_set(s->err, CF_E_SOURCE, NULL, s->name,
+                      "%s, byte %zu: not well-formed: major type %u has no "
+                      "indefinite length",
+-                     s->name, h->off, h->major);
++                     s->name, h->off, (unsigned)h->major);
+         cf_error_place_at(s->err, CF_REASON_SYNTAX, 0, 0, h->off);
+         return CF_FALSE;
+     }

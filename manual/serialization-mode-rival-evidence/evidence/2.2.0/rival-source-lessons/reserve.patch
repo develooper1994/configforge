@@ -1,0 +1,52 @@
+diff --git a/lib/serialize/src/blob.c b/lib/serialize/src/blob.c
+index ac9f3db..fe2d8fa 100644
+--- a/lib/serialize/src/blob.c
++++ b/lib/serialize/src/blob.c
+@@ -254,10 +254,47 @@ static size_t json_escape_byte(unsigned char c, char esc[6]) {
+     return 2u;
+ }
+ 
++/* Experiment: prove the entire quoted string fits before writing it. */
++static cf_bool json_try_reserve(cf_sink* out, const char* p, size_t n) {
++    size_t available;
++    char* dst;
++    size_t i, used = 0;
++
++    if (out->buf == NULL || out->len >= out->cap) {
++        return CF_FALSE;
++    }
++    available = out->cap - out->len - 1u;
++    if (available < 2u || n > (available - 2u) / 6u) {
++        return CF_FALSE;
++    }
++    dst = out->buf + out->len;
++    dst[used++] = '"';
++    for (i = 0; i < n; ++i) {
++        unsigned char c = (unsigned char)p[i];
++        if (c < 0x20u || c == '"' || c == '\\' || c == '\b' || c == '\f' ||
++            c == '\n' || c == '\r' || c == '\t') {
++            char esc[6];
++            size_t k;
++            size_t count = json_escape_byte(c, esc);
++            for (k = 0; k < count; ++k) {
++                dst[used++] = esc[k];
++            }
++        } else {
++            dst[used++] = (char)c;
++        }
++    }
++    dst[used++] = '"';
++    out->len += used;
++    return CF_TRUE;
++}
++
+ void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
+     size_t i;
+     size_t first = 0;
+ 
++    if (json_try_reserve(out, p, n)) {
++        return;
++    }
+     cf_sink_putc(out, '"');
+     for (i = 0; i < n; ++i) {
+         unsigned char c = (unsigned char)p[i];

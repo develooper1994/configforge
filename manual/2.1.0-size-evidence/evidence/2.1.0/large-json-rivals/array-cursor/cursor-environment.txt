@@ -1,0 +1,17 @@
+GCC/G++ 16.2.0 Compiler Explorer build (binutils 2.44), checksum in predecessor receipt.
+GNU gprof (GNU Binutils for Debian) 2.44
+model name	: AMD EPYC 9V74 80-Core Processor
+Linux x86_64
+cmake version 4.5.1
+
+Exact rival pins and local source digests:
+yyjson 0.13.0 6447536015f3d600f3d65323b10976103b337ca7
+simdjson v5.4.1 e1aec421bdbb6c0c177ba2c7c8ebb353faa11f5b
+RapidJSON v1.1.0 f54b0e47a08782a6131cc3d60f94d038fa6e0a51
+d2d58ef0a3b2267862dc363832c4f3185fd375aea933d5d3419d1a940d6ece2e  rival/yyjson.c
+ef803cda5c06b8962face6dfa39c3284b3bcf3e73f4d7317664690cc779679ca  rival/yyjson.h
+f22871a7a0205bceb721620015e616bfad571f110f1b35e4bc1c65d459c55302  rival/simd/simdjson.cpp
+c2bd73e053456b3095dfa583c599ae223c17a5c980932ba3ab9b2ff8ddf48560  rival/simd/simdjson.h
+0368d948e82c5cc7dc1e93c539d49fff2e5d5ab5a1572ae1e6daf3a32dc4a5f4  profile-pretty.json
+59cc46e0ae06d3cf951400ba5f0e6f0bea588a0fd2c896169fed104d9ad238a9  profile-compact.json
+e8b74335cbe0608fdcbc56414bcbe58441d1c31232757ff93035dcf8b646da75  prof-mem

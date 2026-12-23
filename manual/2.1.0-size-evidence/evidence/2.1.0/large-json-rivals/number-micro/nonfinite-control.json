@@ -1,0 +1,1 @@
+{"case": "overflow", "tokens": 10, "sha256": "918e4a4823a33e7aa747a99dff031b2e1a3705f64a24b725f14ec9e09f7b8262", "rejections": {"lazy": 10, "wide": 10, "prefix": 10, "digits": 10, "simd": 10, "simdswar": 10, "yy": 10, "rapid": 10}}

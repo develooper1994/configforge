@@ -1,0 +1,29 @@
+--- a/lib/serialize/src/toml.c
++++ b/lib/serialize/src/toml.c
+@@ -132,7 +132,6 @@
+     const char**         last_append;   /* by depth, only in the ordered second pass */
+     const char*          section_close; /* source end of the last replayed section */
+     int                  depth;         /* nesting inside one value */
+-    toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
+     int                  nopen;
+     char*                names; /* names_buf, or a block the sink lent (D-176) */
+     size_t               ncap;
+@@ -141,8 +140,6 @@
+     size_t               ccap;
+     cf_bool              closed_set; /* and whether there was one */
+     size_t               klimit;     /* the longest a key may be (cf_sink_key_limit) */
+-    char                 names_buf[CF_KEY_MAX];
+-    char                 closed_buf[CF_KEY_MAX];
+
+     /* The definitions, when the sink lends workspace; node 0 is the root,
+        and a bucket or a chain of 0 is empty, since the root is no one's
+@@ -170,6 +167,9 @@
+     size_t               nitems;
+     size_t               citems;
+     cf_u32*              order; /* NULL: the document's own order */
++    toml_open            open[TOML_MAX_DEPTH]; /* the header path currently open */
++    char                 names_buf[CF_KEY_MAX];
++    char                 closed_buf[CF_KEY_MAX];
+ } toml_scan;
+
+ /* A section: where its header starts (the document's start for the

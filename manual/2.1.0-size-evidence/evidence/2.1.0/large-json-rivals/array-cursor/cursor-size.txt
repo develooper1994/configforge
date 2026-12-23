@@ -1,0 +1,9 @@
+305224 shared-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 293303	    936	    224	 294463	  47e3f	shared-stripped
+305224 combined-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 292767	    936	    224	 293927	  47c27	combined-stripped
+305224 cursor-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 293471	    936	    224	 294631	  47ee7	cursor-stripped

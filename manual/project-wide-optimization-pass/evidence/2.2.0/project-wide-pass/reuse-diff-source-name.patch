@@ -1,0 +1,15 @@
+--- a/lib/config/src/diag/diff.c
++++ b/lib/config/src/diag/diff.c
+@@ -224,9 +224,10 @@
+
+ static void diff_json_origin(cf_sink* out, const char* name, const cf_config* c,
+                              const cf_candidate* k) {
++    const char* source = cfi_source_name(c, k->source);
++
+     cf_sink_fmt(out, ", \"%s\": {\"source\": ", name);
+-    cf_sink_json_string(out, cfi_source_name(c, k->source),
+-                        strlen(cfi_source_name(c, k->source)));
++    cf_sink_json_string(out, source, strlen(source));
+     if (k->at != NULL) {
+         cf_sink_puts(out, ", \"at\": ");
+         cf_sink_json_string(out, k->at, strlen(k->at));

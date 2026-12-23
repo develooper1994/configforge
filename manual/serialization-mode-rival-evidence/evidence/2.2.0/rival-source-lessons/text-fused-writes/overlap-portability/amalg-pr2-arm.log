@@ -1,0 +1,4 @@
+  Class:                             ELF32
+  Data:                              2's complement, little endian
+  Machine:                           ARM
+serialize_alone: ok

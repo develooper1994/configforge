@@ -1,0 +1,16 @@
+diff --git a/lib/serialize/src/yaml.c b/lib/serialize/src/yaml.c
+index fece1d2..8d20c08 100644
+--- a/lib/serialize/src/yaml.c
++++ b/lib/serialize/src/yaml.c
+@@ -681,7 +681,10 @@ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned lin
+            move it. */
+         yaml_rec r = s->recs[a.first + k];
+         yaml_ev  e;
+-        char     tag[256];
++        /* A replay only sees a completed anchor: yaml_handle has accepted
++           its tags, and "float" is the longest accepted core suffix.
++           Keep a copy because recording can grow the pool. */
++        char     tag[sizeof YAML_CORE + sizeof "float" - 1u];
+         /* The copy below, alive until the event is handled. */
+         char local[256];
+         e.kind  = r.kind;

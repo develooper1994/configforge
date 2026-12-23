@@ -1,0 +1,30 @@
+--- a/lib/serialize/src/cbor.c
++++ b/lib/serialize/src/cbor.c
+@@ -730,14 +730,24 @@
+ 
+ /* An initial byte and the n bytes of `arg` after it, big-endian. */
+ static void cbor_put(cf_sink* out, unsigned first, cf_u64 arg, size_t n) {
+-    unsigned char b[9];
+-    size_t        i;
++    unsigned char  local[9];
++    unsigned char* b = local;
++    size_t         i;
+ 
++    /* The sink leaves one trailing byte free. A full head may go directly
++       to the destination; counting and clipped writes use the usual sink. */
++    if (out->buf != NULL && out->len < out->cap && n + 1u < out->cap - out->len) {
++        b = (unsigned char*)out->buf + out->len;
++    }
+     b[0] = (unsigned char)first;
+     for (i = 0; i < n; ++i) {
+         b[1 + i] = (unsigned char)((arg >> (8u * (unsigned)(n - 1 - i))) & 0xFFu);
+     }
+-    cf_sink_write(out, (const char*)b, n + 1);
++    if (b == local) {
++        cf_sink_write(out, (const char*)local, n + 1u);
++    } else {
++        out->len += n + 1u;
++    }
+ }
+ 
+ /* A head in its shortest form: the argument in the initial byte below

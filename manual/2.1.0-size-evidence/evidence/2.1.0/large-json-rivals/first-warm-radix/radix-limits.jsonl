@@ -1,0 +1,5 @@
+{"binary_digits": 38, "value": 274877906943, "returncode": 0, "stdout": "limit.toml: ok", "stderr": ""}
+{"binary_digits": 39, "value": 549755813887, "returncode": 0, "stdout": "limit.toml: ok", "stderr": ""}
+{"binary_digits": 40, "value": 1099511627775, "returncode": 1, "stdout": "limit.toml: limit.toml:1:3: malformed integer", "stderr": "reason: number (error)"}
+{"binary_digits": 41, "value": 2199023255551, "returncode": 1, "stdout": "limit.toml: limit.toml:1:3: malformed integer", "stderr": "reason: number (error)"}
+{"binary_digits": 63, "value": 9223372036854775807, "returncode": 1, "stdout": "limit.toml: limit.toml:1:3: malformed integer", "stderr": "reason: number (error)"}

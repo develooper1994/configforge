@@ -1,0 +1,36 @@
+ini parse 32 0 base=1.9 aa=1.9 candidate=1.9 release=2.0 rival=10.4
+ini parse 4096 0 base=475.4 aa=485.9 candidate=502.3 release=463.1 rival=3654.3
+ini parse 4096 1 base=731.7 aa=739.1 candidate=765.8 release=732.2 rival=5039.9
+ini parse 16000 1 base=3245.6 aa=3334.4 candidate=3515.5 release=3391.7 rival=22283.8
+ini cli-check 32 0 base=1375.0 aa=1313.0 candidate=1365.0 release=1346.0
+ini cli-check 4096 0 base=1402.0 aa=1326.0 candidate=1522.0 release=1359.0
+ini cli-check 4096 1 base=1609.0 aa=1705.0 candidate=1857.0 release=1658.0
+ini cli-check 16000 1 base=3970.0 aa=3656.0 candidate=3874.0 release=3043.0
+ini cli-convert 32 0 base=1312.0 aa=1189.0 candidate=1226.0 release=1327.0
+ini cli-convert 4096 0 base=2958.0 aa=3303.0 candidate=2917.0 release=2712.0
+ini cli-convert 4096 1 base=3199.0 aa=3171.0 candidate=3035.0 release=3218.0
+ini cli-convert 16000 1 base=13353.0 aa=11037.0 candidate=11376.0 release=12182.0
+toml parse 32 0 base=3.7 aa=3.6 candidate=4.4 release=4.0 rival=16.6
+toml parse 4096 0 base=944.3 aa=881.7 candidate=836.7 release=975.7 rival=2726.7
+toml parse 4096 1 base=2348.7 aa=2547.8 candidate=2742.4 release=2428.1 rival=8650.7
+toml parse 16000 1 base=9887.0 aa=10088.9 candidate=9842.6 release=9612.2 rival=42551.5
+toml cli-check 32 0 base=1194.0 aa=1230.0 candidate=1319.0 release=1167.0
+toml cli-check 4096 0 base=2052.0 aa=1953.0 candidate=2044.0 release=2078.0
+toml cli-check 4096 1 base=3354.0 aa=3412.0 candidate=3258.0 release=3248.0
+toml cli-check 16000 1 base=9839.0 aa=9642.0 candidate=9085.0 release=9739.0
+toml cli-convert 32 0 base=1208.0 aa=1206.0 candidate=1122.0 release=1182.0
+toml cli-convert 4096 0 base=2802.0 aa=2789.0 candidate=2877.0 release=2957.0
+toml cli-convert 4096 1 base=4966.0 aa=5049.0 candidate=4921.0 release=4970.0
+toml cli-convert 16000 1 base=19053.0 aa=17703.0 candidate=16885.0 release=17610.0
+json parse 32 0 base=3.0 aa=2.8 candidate=2.8 release=2.7 rival=2.3
+json parse 4096 0 base=609.7 aa=582.3 candidate=599.4 release=614.4 rival=533.4
+json parse 4096 1 base=1225.1 aa=1128.4 candidate=1211.2 release=1207.9 rival=858.4
+json parse 16000 1 base=4913.2 aa=4958.4 candidate=5080.6 release=4916.8 rival=3898.2
+json cli-check 32 0 base=1254.0 aa=1339.0 candidate=1379.0 release=1453.0
+json cli-check 4096 0 base=1390.0 aa=1454.0 candidate=1574.0 release=1528.0
+json cli-check 4096 1 base=2056.0 aa=1977.0 candidate=2079.0 release=2017.0
+json cli-check 16000 1 base=4784.0 aa=4807.0 candidate=5169.0 release=4627.0
+json cli-convert 32 0 base=1440.0 aa=1251.0 candidate=1394.0 release=1485.0
+json cli-convert 4096 0 base=3832.0 aa=4452.0 candidate=3434.0 release=4512.0
+json cli-convert 4096 1 base=6184.0 aa=6153.0 candidate=6999.0 release=11231.0
+json cli-convert 16000 1 base=18900.0 aa=18604.0 candidate=17005.0 release=29307.0

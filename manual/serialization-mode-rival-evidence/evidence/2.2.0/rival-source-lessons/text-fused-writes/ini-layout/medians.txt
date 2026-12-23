@@ -1,0 +1,16 @@
+64 clipped/count-only transcript pairs
+1 read 32 0 base=2.299 aa=2.189 inline=2.295 noinline=2.277 split=2.623 layout=2.214 release=2.605
+1 write 32 0 base=0.953 aa=0.904 inline=0.632 noinline=0.734 split=0.702 layout=0.739 release=0.924
+1 convert 32 0 base=1403.000 aa=1356.000 inline=1325.000 noinline=1271.000 split=1343.000 layout=1225.000 release=1328.000
+1 read 4096 0 base=586.330 aa=568.069 inline=627.651 noinline=582.972 split=585.402 layout=558.284 release=713.540
+1 write 4096 0 base=154.639 aa=137.510 inline=108.461 noinline=113.731 split=110.266 layout=105.190 release=177.021
+1 convert 4096 0 base=3364.000 aa=3741.000 inline=3638.000 noinline=4026.000 split=3063.000 layout=3979.000 release=3533.000
+1 read 16000 1 base=3518.153 aa=3640.924 inline=3557.659 noinline=3490.133 split=3904.680 layout=3438.033 release=3457.769
+1 write 16000 1 base=1177.369 aa=1231.691 inline=463.863 noinline=455.830 split=491.092 layout=481.760 release=1250.389
+1 convert 16000 1 base=12599.000 aa=12997.000 inline=11934.000 noinline=11816.000 split=10361.000 layout=12501.000 release=14116.000
+2 read 4096 0 base=489.931 aa=504.713 inline=510.595 noinline=500.317 split=518.402 layout=477.519 release=500.087
+2 write 4096 0 base=129.333 aa=134.529 inline=107.811 noinline=119.702 split=111.802 layout=102.978 release=145.380
+2 convert 4096 0 base=2837.000 aa=3391.000 inline=3033.000 noinline=3006.000 split=3005.000 layout=3057.000 release=3232.000
+2 read 16000 1 base=3184.961 aa=3358.952 inline=3519.048 noinline=3186.675 split=3450.845 layout=3416.147 release=3101.633
+2 write 16000 1 base=1223.985 aa=1168.645 inline=502.504 noinline=488.517 split=498.550 layout=532.141 release=1258.701
+2 convert 16000 1 base=15862.000 aa=13320.000 inline=12457.000 noinline=13688.000 split=12550.000 layout=13157.000 release=14516.000

@@ -1,0 +1,13 @@
+--- a/lib/serialize/src/yaml.c
++++ b/lib/serialize/src/yaml.c
+@@ -634,6 +634,10 @@
+ /* An alias: its anchor's events again, where the alias stands. Each value
+    keeps the place it was written at, which is the anchor's: explain()
+    names the one line the value came from. */
++/* Keep replay scratch out of the libyaml decoder's ordinary event frame. */
++#if CF_YAML_LIBYAML
++CF_NOINLINE
++#endif
+ static cf_bool yaml_alias(yaml_scan* s, const char* name, size_t n, unsigned line,
+                           unsigned col) {
+     cf_u32      i = yaml_find(s, name, n), k;

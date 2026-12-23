@@ -1,0 +1,8 @@
+hybrid-stripped 301128
+ 292032	    936	    224	 293192	  47948	hybrid-codec
+fused-stripped 305224
+ 293967	    936	    224	 295127	  480d7	fused-codec
+shared-stripped 305224
+ 293303	    936	    224	 294463	  47e3f	shared-codec
+shared-swar8-stripped 305224
+ 294127	    936	    224	 295287	  48177	shared-swar8-codec

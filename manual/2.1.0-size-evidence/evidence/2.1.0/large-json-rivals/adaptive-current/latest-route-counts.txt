@@ -1,0 +1,9 @@
+short hybrid ['ec077e8ccd93c422', '0'] short=1579 word_blocks=0
+short simd ['ec077e8ccd93c422', '0'] digit8_hits=236
+short simdswar ['ec077e8ccd93c422', '0'] digit8_hits=236
+long hybrid ['15efbf01b94c6a97', '0'] short=0 word_blocks=10740
+long simd ['15efbf01b94c6a97', '0'] digit8_hits=7465
+long simdswar ['15efbf01b94c6a97', '0'] digit8_hits=7465
+mixed hybrid ['ce5f168df0377994', '0'] short=40 word_blocks=3456
+mixed simd ['ce5f168df0377994', '0'] digit8_hits=3004
+mixed simdswar ['ce5f168df0377994', '0'] digit8_hits=3004

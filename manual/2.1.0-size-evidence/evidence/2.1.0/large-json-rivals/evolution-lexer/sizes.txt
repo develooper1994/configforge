@@ -1,0 +1,12 @@
+shared-stripped 305224
+ 293303	    936	    224	 294463	  47e3f	shared-codec
+ready-stripped 305224
+ 293711	    936	    224	 294871	  47fd7	ready-codec
+strictspace-stripped 305224
+ 293007	    936	    224	 294167	  47d17	strictspace-codec
+combined-stripped 305224
+ 292767	    936	    224	 293927	  47c27	combined-codec
+localcolumn-stripped 305224
+ 292695	    936	    224	 293855	  47bdf	localcolumn-codec
+selective-stripped 305224
+ 292695	    936	    224	 293855	  47bdf	selective-codec

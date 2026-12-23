@@ -1,0 +1,9 @@
+248616 original-toml-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 237659	   1504	      8	 239171	  3a643	original-toml-stripped
+248616 shift-toml-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 237651	   1504	      8	 239163	  3a63b	shift-toml-stripped
+248616 radix-toml-stripped
+   text	   data	    bss	    dec	    hex	filename
+ 237371	   1504	      8	 238883	  3a523	radix-toml-stripped

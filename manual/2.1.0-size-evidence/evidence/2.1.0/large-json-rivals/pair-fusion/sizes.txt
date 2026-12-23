@@ -1,0 +1,12 @@
+hybrid-stripped 301128
+ 292032	    936	    224	 293192	  47948	hybrid-codec
+pair-arithmetic-stripped 305224
+ 292608	    936	    224	 293768	  47b88	pair-arithmetic-codec
+pair-lut-stripped 305224
+ 292864	    936	    224	 294024	  47c88	pair-lut-codec
+swar4-stripped 301128
+ 291808	    936	    224	 292968	  47868	swar4-codec
+fused-stripped 305224
+ 293967	    936	    224	 295127	  480d7	fused-codec
+fused-cooldown-stripped 305224
+ 294015	    936	    224	 295175	  48107	fused-cooldown-codec

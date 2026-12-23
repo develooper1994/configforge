@@ -1,0 +1,4 @@
+  Class:                             ELF64
+  Data:                              2's complement, big endian
+  Machine:                           PowerPC64
+serialize_alone: ok

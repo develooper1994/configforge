@@ -1,0 +1,9 @@
+108 exact outputs and 3 late-invalid rejections
+toml dom large escaped warm cf 6.973 6.972 5118.0
+toml dom large escaped warm cf2 7.061 7.062 5120.0
+toml dom large escaped warm tomlc17 153.012 153.012 5102.0
+toml dom large escaped warm tomlpp 8.073 8.071 6532.0
+toml dom large plain warm cf 6.049 6.047 5036.0
+toml dom large plain warm cf2 6.023 6.022 5024.0
+toml dom large plain warm tomlc17 144.761 144.76 4830.0
+toml dom large plain warm tomlpp 7.075 7.084 6348.0

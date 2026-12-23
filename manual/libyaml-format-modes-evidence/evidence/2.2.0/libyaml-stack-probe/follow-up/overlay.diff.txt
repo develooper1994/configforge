@@ -1,0 +1,94 @@
+--- a/lib/serialize/src/yaml.c
++++ b/lib/serialize/src/yaml.c
+@@ -1135,23 +1135,22 @@
+     return (unsigned)m->column + 1u;
+ }
+ 
+-static cf_bool yaml_header_check(yaml_scan* s, const cf_blob* in,
+-                                 yaml_parser_t* parser) {
+-    yaml_token_t token;
+-    size_t       byte  = cf_blob_skip_bom(in);
+-    size_t       index = 0;
+-    cf_bool      ok    = CF_TRUE;
+-
+-    while (ok && yaml_parser_scan(parser, &token)) {
+-        cf_bool done = (token.type == YAML_STREAM_END_TOKEN) ? CF_TRUE : CF_FALSE;
+-
+-        if (token.type == YAML_SCALAR_TOKEN &&
+-            (token.data.scalar.style == YAML_LITERAL_SCALAR_STYLE ||
+-             token.data.scalar.style == YAML_FOLDED_SCALAR_STYLE)) {
++static cf_bool yaml_header_check(yaml_scan* s, const cf_blob* in, yaml_parser_t* parser,
++                                 yaml_token_t* token) {
++    size_t  byte  = cf_blob_skip_bom(in);
++    size_t  index = 0;
++    cf_bool ok    = CF_TRUE;
++
++    while (ok && yaml_parser_scan(parser, token)) {
++        cf_bool done = (token->type == YAML_STREAM_END_TOKEN) ? CF_TRUE : CF_FALSE;
++
++        if (token->type == YAML_SCALAR_TOKEN &&
++            (token->data.scalar.style == YAML_LITERAL_SCALAR_STYLE ||
++             token->data.scalar.style == YAML_FOLDED_SCALAR_STYLE)) {
+             size_t hash;
+ 
+             /* Libyaml counts decoded characters, not UTF-8 bytes. */
+-            while (index < token.start_mark.index && byte < in->n) {
++            while (index < token->start_mark.index && byte < in->n) {
+                 ++byte;
+                 while (byte < in->n && ((unsigned char)in->p[byte] & 0xc0u) == 0x80u) {
+                     ++byte;
+@@ -1163,7 +1162,7 @@
+                 ok = yaml_header_error(s, in, byte + hash);
+             }
+         }
+-        yaml_token_delete(&token);
++        yaml_token_delete(token);
+         if (done) {
+             break;
+         }
+@@ -1233,10 +1232,14 @@
+ 
+ static cf_bool yaml_decode(const cf_blob* in, const cf_doc_sink* out, cf_error* err) {
+     yaml_parser_t parser;
+-    yaml_event_t  ev;
+-    yaml_scan     s;
+-    cf_bool       ok   = CF_TRUE;
+-    cf_bool       done = CF_FALSE;
++    /* The header scan deletes its tokens before event parsing starts. */
++    union {
++        yaml_token_t token;
++        yaml_event_t event;
++    } cursor;
++    yaml_scan s;
++    cf_bool   ok   = CF_TRUE;
++    cf_bool   done = CF_FALSE;
+ 
+     yaml_scan_init(&s, in, out, err);
+     if (yaml_header_candidate(in)) {
+@@ -1246,7 +1249,7 @@
+         }
+         yaml_parser_set_input_string(&parser, (const unsigned char*)in->p, in->n);
+         yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING);
+-        ok = yaml_header_check(&s, in, &parser);
++        ok = yaml_header_check(&s, in, &parser, &cursor.token);
+         yaml_parser_delete(&parser);
+         if (!ok) {
+             return CF_FALSE;
+@@ -1259,14 +1262,14 @@
+     yaml_parser_set_input_string(&parser, (const unsigned char*)in->p, in->n);
+     yaml_parser_set_encoding(&parser, YAML_UTF8_ENCODING);
+     while (ok && !done) {
+-        if (!yaml_parser_parse(&parser, &ev)) {
++        if (!yaml_parser_parse(&parser, &cursor.event)) {
+             ok = yaml_fail_at(&s, yaml_line(&parser.problem_mark),
+                               yaml_col(&parser.problem_mark), CF_REASON_SYNTAX,
+                               (parser.problem != NULL) ? parser.problem : "not YAML");
+             break;
+         }
+-        ok = yaml_event(&s, &ev, &done);
+-        yaml_event_delete(&ev);
++        ok = yaml_event(&s, &cursor.event, &done);
++        yaml_event_delete(&cursor.event);
+     }
+     yaml_parser_delete(&parser);
+     return ok;

@@ -1,0 +1,20 @@
+import csv, math, os, random, statistics, subprocess, sys
+d=sys.argv[1]
+os.sched_setaffinity(0,{min(os.sched_getaffinity(0))})
+r=random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 86161)
+with open(d+"/timing.csv","w") as f:
+ w=csv.writer(f,lineterminator="\n"); w.writerow(("cohort","trial","seed","order","base_s","other_s","delta_pct"))
+ for name,l,n,rep in [('dense',0,96,1900),('short',8,16,11000),('medium',48,32,2600),('long',512,32,620),('very-long',4096,8,350)]:
+  for trial in range(28):
+   seed=r.randrange(1,2147483647)
+   args=list(map(str,(l,n,rep*3,seed)))
+   aa=trial % 3 == 0
+   bins=['base','base' if aa else 'try']
+   order=[0,1]; r.shuffle(order)
+   m=[None,None]
+   for i in order:
+    m[i]=subprocess.check_output([d+'/check-'+bins[i],*args],text=True).split()
+   assert m[0][:2]==m[1][:2]
+   x,y=map(lambda o:float(o[2]),m)
+   w.writerow((name,trial,seed,('AA' if aa else 'AB')+str(order),x,y,100*(y/x-1)))
+   f.flush()

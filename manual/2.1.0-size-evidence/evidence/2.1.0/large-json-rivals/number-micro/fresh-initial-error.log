@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/tmp/cfnum/fresh.py", line 43, in <module>
+    assert n in ('simd','simdswar','yy','rapid'),(case,n,cohort_seed,diffs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('mixed', 'prefix', 914345146656164711, 10)

@@ -1,0 +1,20 @@
+--- a/lib/serialize/src/toml.c
++++ b/lib/serialize/src/toml.c
+@@ -89,7 +89,7 @@
+ typedef struct toml_open {
+     toml_len  at; /* the name, in toml_scan.names */
+     toml_len  n;
+-    toml_kind kind;
++    cf_u8     kind; /* a toml_kind */
+ } toml_open;
+
+ /* What the document has defined, for TOML's rule that a key or a table is
+@@ -1883,7 +1883,7 @@
+     if (!ok) {
+         return toml_fail(s, s->p, CF_REASON_KEY, "not a valid key");
+     }
+-    o->kind = kind;
++    o->kind = (cf_u8)kind;
+     ++s->nopen;
+     return CF_TRUE;
+ }

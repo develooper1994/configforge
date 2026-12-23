@@ -1,0 +1,2 @@
+base digest_calls=4
+git digest_calls=3

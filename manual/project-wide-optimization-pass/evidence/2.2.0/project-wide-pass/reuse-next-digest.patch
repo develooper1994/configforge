@@ -1,0 +1,28 @@
+--- a/lib/config/src/core/live.c
++++ b/lib/config/src/core/live.c
+@@ -402,13 +402,15 @@
+     char*      list;
+     size_t     list_len;
+     cf_config* next = live_build(l, l->current, &list, &list_len, err);
++    cf_u64     next_digest;
+
+     if (next == NULL) {
+         return CF_LIVE_FAILED;
+     }
++    next_digest = cf_digest(next);
+     if (l->rejected != NULL) {
+         cf_bool again =
+-            (cf_digest(next) == cf_digest(l->rejected)) ? CF_TRUE : CF_FALSE;
++            (next_digest == cf_digest(l->rejected)) ? CF_TRUE : CF_FALSE;
+         cf_config_free(l->rejected);
+         l->rejected = NULL;
+         if (again) {
+@@ -419,7 +421,7 @@
+             return CF_LIVE_UNCHANGED;
+         }
+     }
+-    if (cf_digest(next) == cf_digest(l->current) && list_len == l->restarts_len &&
++    if (next_digest == cf_digest(l->current) && list_len == l->restarts_len &&
+         (list_len == 0 || memcmp(list, l->restarts, list_len) == 0)) {
+         live_drop_pending(l);
+         live_swap(l, next, list, list_len, CF_TRUE);

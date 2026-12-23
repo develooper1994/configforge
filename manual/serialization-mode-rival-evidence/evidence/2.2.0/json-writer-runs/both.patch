@@ -1,0 +1,55 @@
+--- a/lib/serialize/src/blob.c
++++ b/lib/serialize/src/blob.c
+@@ -162,12 +162,14 @@
+ }
+ 
+ void cf_sink_write(cf_sink* s, const char* p, size_t n) {
+-    if (s->buf != NULL) {
++    if (s->buf != NULL && s->len < s->cap) {
++        size_t room = s->cap - s->len - 1u;
++        size_t count = room < n ? room : n;
++        char* dst = s->buf + s->len;
+         size_t i;
+-        for (i = 0; i < n; ++i) {
+-            if (s->len + i + 1 < s->cap) {
+-                s->buf[s->len + i] = p[i];
+-            }
++
++        for (i = 0; i < count; ++i) {
++            dst[i] = p[i];
+         }
+     }
+     s->len += n;
+@@ -230,18 +232,27 @@
+ 
+ void cf_sink_json_string(cf_sink* out, const char* p, size_t n) {
+     size_t i;
++    size_t first = 0;
+ 
+     cf_sink_putc(out, '"');
+     for (i = 0; i < n; ++i) {
+-        char   esc[8];
+-        size_t len = cf_text_escape(&json_escaper, (unsigned char)p[i], esc);
++        unsigned char c = (unsigned char)p[i];
++
++        if (c < 0x20u || c == '"' || c == '\\') {
++            char   esc[8];
++            size_t len;
+ 
+-        if (len == 0) {
+-            cf_sink_putc(out, p[i]);
+-        } else {
++            if (i > first) {
++                cf_sink_write(out, p + first, i - first);
++            }
++            len = cf_text_escape(&json_escaper, c, esc);
+             cf_sink_write(out, esc, len);
++            first = i + 1u;
+         }
+     }
++    if (n > first) {
++        cf_sink_write(out, p + first, n - first);
++    }
+     cf_sink_putc(out, '"');
+ }
+ 
