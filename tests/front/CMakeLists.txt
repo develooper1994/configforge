@@ -10,9 +10,11 @@ if(TARGET configforge_codec)
 endif()
 if(TARGET doctor)
   set(have_doctor ON)
-  set(have_gen ON)
   # Where Doctor's fixtures are written.
   set(front_cwd ${CMAKE_BINARY_DIR}/tests/doctor)
+endif()
+if(TARGET configforge_gen)
+  set(have_gen ON)
 endif()
 add_test(
   NAME front.run
@@ -50,13 +52,16 @@ if(TARGET configforge_front AND CF_WITH_JSON)
           ${CMAKE_CURRENT_SOURCE_DIR}/git_textconv.cmake)
     endif()
   endif()
-  add_test(
-    NAME front.diff
-    COMMAND
-      ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
-      -DHAVE_YAML=${CF_WITH_YAML} -DHAVE_CBOR=${CF_WITH_CBOR}
-      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/diff -P
-      ${CMAKE_CURRENT_SOURCE_DIR}/diff.cmake)
+  # Half of its cases are --schema's.
+  if(CF_WITH_SCHEMA)
+    add_test(
+      NAME front.diff
+      COMMAND
+        ${CMAKE_COMMAND} -DFRONT=$<TARGET_FILE:configforge_front>
+        -DHAVE_YAML=${CF_WITH_YAML} -DHAVE_CBOR=${CF_WITH_CBOR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/diff -P
+        ${CMAKE_CURRENT_SOURCE_DIR}/diff.cmake)
+  endif()
 endif()
 
 # Release validation on native static builds: run the copies that will ship,

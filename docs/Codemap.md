@@ -560,88 +560,89 @@
 - cf_write_new_file 533-536
 - cfi_emit_keyspace 541-560
 `lib/config/src/bridge/expr.c`
-- enum expr_kind 36-44
-- struct expr_state 46-58
-- kind_name 60-62
-- fail 65-69
-- fail_pair 71-76
-- skip_space 78-83
-- count_op 86-95
-- is_digit 97-99
-- magnitude 107-109
-- int_add 111-117
-- int_sub 119-125
-- int_signed 128-141
-- int_mul 143-155
-- real_finite 160-162
-- as_real 164-166
-- apply 173-252
-- parse_number 262-323
-- parse_text 326-361
-- parse_unary 363-418
-- parse_product 420-444
-- parse_sum 446-470
-- cfi_expr_eval 479-534
+- enum expr_kind 38-46
+- struct expr_state 48-60
+- kind_name 62-64
+- fail 67-71
+- fail_pair 73-78
+- skip_space 80-85
+- count_op 88-97
+- is_digit 99-101
+- magnitude 109-111
+- int_add 113-119
+- int_sub 121-127
+- int_signed 130-143
+- int_mul 145-157
+- real_finite 162-164
+- as_real 166-168
+- apply 175-254
+- parse_number 264-325
+- parse_text 328-363
+- parse_unary 365-420
+- parse_product 422-446
+- parse_sum 448-472
+- cfi_expr_eval 481-536
+- typedef cfi_expr_unused 540
 `lib/config/src/bridge/file.c`
 - struct file_state 45-66
 - cf_file_read_stable 72-97
 - cf_source_read_blob 101-107
-- source_read_with 111-167
-- cfi_source_read 169-187
-- file_named 195-222
-- cf_source_by_content 228-253
-- file_declares 261-266
-- file_hex 269-277
-- file_refuse_at 281-312
-- overrides_utf8 317-337
-- cfi_source_recode 339-396
-- cfi_source_text 398-446
-- file_hint 451-477
-- file_bytes 482-510
-- file_choose 513-537
-- file_load_in 540-586
-- file_load_as 588-612
-- file_load 614-616
-- overrides_load 618-620
-- file_destroy 622-624
-- file_path 626-629
-- file_extra_paths 633-638
-- file_state_of 676-683
-- cf_source_file_overrides 685-692
-- cfi_source_file_attempts 694-700
-- cfi_source_overrides_format 702-711
-- overrides_codec 718-725
-- overrides_literal 729-754
-- overrides_value 759-808
-- overrides_policy 815-820
-- overrides_readback 825-839
-- struct overrides_edit 842-845
-- overrides_edit_order 848-857
-- overrides_key_order 859-861
-- overrides_dropped 866-895
-- overrides_keep_candidates 900-920
-- overrides_secret 924-933
-- overrides_once 935-1059
-- overrides_apply 1065-1109
-- overrides_write 1113-1117
-- cfi_overrides_write 1119-1129
-- cfi_source_is_overrides_write 1131-1134
-- cfi_overrides_write 1138-1154
-- cfi_source_is_overrides_write 1156-1159
-- cfi_file_write_how 1163-1170
-- cf_source_file 1172-1194
-- cf_source_file_codec 1196-1207
-- cf_source_document 1209-1223
-- cf_source_env_document 1225-1238
-- cf_source_file_codecs 1242-1250
-- cf_source_file_format 1252-1259
-- cf_source_file_defs 1264-1268
-- cfi_source_file_include 1270-1282
-- cf_source_file_compression 1284-1288
-- cf_source_file_unpackers 1292-1300
-- cf_source_file_state_size 1302-1304
-- cf_source_file_error 1306-1310
-- cf_source_file_encoding 1312-1316
+- source_read_with 111-173
+- cfi_source_read 175-204
+- file_named 212-239
+- cf_source_by_content 245-270
+- file_declares 278-283
+- file_hex 286-294
+- file_refuse_at 298-329
+- overrides_utf8 334-354
+- cfi_source_recode 356-413
+- cfi_source_text 415-463
+- file_hint 468-494
+- file_bytes 499-527
+- file_choose 530-554
+- file_load_in 557-603
+- file_load_as 605-629
+- file_load 631-633
+- overrides_load 635-637
+- file_destroy 639-641
+- file_path 643-646
+- file_extra_paths 650-655
+- file_state_of 693-700
+- cf_source_file_overrides 702-709
+- cfi_source_file_attempts 711-717
+- cfi_source_overrides_format 719-728
+- overrides_codec 735-742
+- overrides_literal 746-771
+- overrides_value 776-825
+- overrides_policy 832-837
+- overrides_readback 842-856
+- struct overrides_edit 859-862
+- overrides_edit_order 865-874
+- overrides_key_order 876-878
+- overrides_dropped 883-912
+- overrides_keep_candidates 917-937
+- overrides_secret 941-950
+- overrides_once 952-1076
+- overrides_apply 1082-1126
+- overrides_write 1130-1134
+- cfi_overrides_write 1136-1146
+- cfi_source_is_overrides_write 1148-1151
+- cfi_overrides_write 1155-1171
+- cfi_source_is_overrides_write 1173-1176
+- cfi_file_write_how 1180-1187
+- cf_source_file 1189-1211
+- cf_source_file_codec 1213-1224
+- cf_source_document 1226-1240
+- cf_source_env_document 1242-1255
+- cf_source_file_codecs 1259-1267
+- cf_source_file_format 1269-1276
+- cf_source_file_defs 1281-1285
+- cfi_source_file_include 1287-1299
+- cf_source_file_compression 1301-1305
+- cf_source_file_unpackers 1309-1317
+- cf_source_file_state_size 1319-1321
+- cf_source_file_error 1323-1327
+- cf_source_file_encoding 1329-1333
 `lib/config/src/bridge/flatten.c`
 - fl_fit 37-67
 - fl_name_valid 71-81
@@ -793,50 +794,50 @@
 - cf_image_share_close 142-144
 - cf_image_share_source 146-155
 `lib/config/src/bridge/include.c`
-- struct inc_frame 44-47
-- struct inc_seg 49-52
-- struct cfi_include 54-70
-- inc_sep 76-82
-- inc_alpha 84-86
-- inc_scheme 90-103
-- inc_absolute 107-117
-- inc_prefix 120-129
-- inc_norm 134-196
-- inc_dir 199-213
-- inc_same 215-237
-- inc_up 240-243
-- inc_under 248-269
-- cfi_path_is_cfx 271-295
-- inc_fail 302-317
-- inc_adopt 320-332
-- inc_chain 336-344
-- inc_outside 350-355
-- inc_file_load 357-422
-- struct inc_level 428-431
-- struct inc_adapter 437-457
-- inc_pointer 459-522
-- ad_step 526-537
-- ad_index 540-544
-- ad_open 546-593
-- ad_table 595-597
-- ad_array 599-601
-- ad_scalar 603-627
-- ad_number 632-644
-- ad_end 646-677
-- ad_text 679-706
-- ad_work 708-712
-- inc_codec 719-763
-- inc_decode 766-824
-- inc_note 826-850
-- inc_check 853-868
-- inc_one 870-925
-- inc_depth_ok 927-942
-- inc_member 945-978
-- cfi_include_open 984-1024
-- cfi_include_done 1026-1033
-- void 1040-1042
-- cf_file_source_options_init_sized 1044-1054
-- cf_extensions_parse 1056-1098
+- inc_sep 37-43
+- cfi_path_is_cfx 45-69
+- struct inc_frame 80-83
+- struct inc_seg 85-88
+- struct cfi_include 90-106
+- inc_alpha 112-114
+- inc_scheme 118-131
+- inc_absolute 135-145
+- inc_prefix 148-157
+- inc_norm 162-224
+- inc_dir 227-241
+- inc_same 243-265
+- inc_up 268-271
+- inc_under 276-297
+- inc_fail 304-319
+- inc_adopt 322-334
+- inc_chain 338-346
+- inc_outside 352-357
+- inc_file_load 359-424
+- struct inc_level 430-433
+- struct inc_adapter 439-459
+- inc_pointer 461-524
+- ad_step 528-539
+- ad_index 542-546
+- ad_open 548-595
+- ad_table 597-599
+- ad_array 601-603
+- ad_scalar 605-629
+- ad_number 634-646
+- ad_end 648-679
+- ad_text 681-708
+- ad_work 710-714
+- inc_codec 721-765
+- inc_decode 768-826
+- inc_note 828-852
+- inc_check 855-870
+- inc_one 872-927
+- inc_depth_ok 929-944
+- inc_member 947-980
+- cfi_include_open 986-1026
+- cfi_include_done 1028-1035
+- void 1044-1046
+- cf_file_source_options_init_sized 1048-1058
+- cf_extensions_parse 1060-1102
 `lib/config/src/bridge/preferences.c`
 - struct prefs_state 57-62
 - struct prefs_walk 67-73
@@ -906,8 +907,8 @@
 - sw_object 1228-1343
 - cf_defset_schema 1345-1389
 - cf_defset_schema_file 1394-1414
-- cf_defset_schema 1418-1426
-- cf_defset_schema_file 1428-1430
+- cf_defset_schema 1418-1431
+- cf_defset_schema_file 1433-1435
 `lib/config/src/bridge/secrets.c`
 - struct secrets_state 55-66
 - typedef secrets_name 70
@@ -1294,71 +1295,94 @@
 - cf_ks_digest 1525-1527
 - cfi_ks_digest_except 1529-1531
 `lib/config/src/core/live.c`
-- struct cf_live 22-85
-- live_lock 95-99
-- live_unlock 101-103
-- live_enter 106-124
-- live_leave 127-129
-- live_release 131-135
-- live_member 141-144
-- live_pins 148-205
-- live_list 208-234
-- live_keep 238-273
-- live_build 280-324
-- live_watch 328-331
-- live_drop_kept 333-340
-- live_swap 350-395
-- live_drop_pending 397-403
-- live_next_value 406-411
-- live_same_value 413-427
-- live_same_values 432-450
-- live_rebuild_once 452-487
-- live_event 490-508
-- live_log 510-513
-- struct live_changed 518-521
-- live_key_changed 525-555
-- live_log_changes 558-568
-- live_log_restarts 572-592
-- live_record 596-632
-- live_rollback 636-673
-- live_confirm 675-682
-- live_probation 685-708
-- live_rebuild 710-714
-- cf_live_open 720-731
-- struct live_options_1_0 736-747
-- cf_live_open_with 753-832
-- cf_live_options_init 834-841
-- cf_live_close 843-856
-- cf_live_get 858-869
-- live_get_epoch 872-882
-- struct cf_live_reader 886-891
-- cf_live_reader_open 893-911
-- cf_live_reader_get 913-929
-- cf_live_reader_generation 931-933
-- cf_live_reader_release 935-942
-- cf_live_reader_close 944-953
-- live_poll_body 956-989
-- live_reload_body 992-997
-- cf_live_pending 999-1001
-- live_approve_body 1004-1013
-- live_reject_body 1016-1022
-- live_rollback_body 1025-1033
-- live_confirm_body 1036-1042
-- enum live_operation 1046-1055
-- live_edit 1057-1070
-- live_drive 1072-1120
-- cf_live_poll 1122-1124
-- cf_live_reload 1126-1128
-- cf_live_wait 1130-1132
-- cf_live_approve 1134-1136
-- cf_live_reject 1138-1140
-- cf_live_rollback 1142-1144
-- cf_live_confirm 1146-1150
-- cf_live_commit 1156-1166
-- cf_live_status_get 1168-1181
-- cf_live_last_error 1183-1199
-- cf_live_generation 1201-1206
-- cf_live_restarts 1208-1224
+- cf_live_options_init 22-29
+- struct cf_live 33-96
+- live_lock 106-110
+- live_unlock 112-114
+- live_enter 117-135
+- live_leave 138-140
+- live_release 142-146
+- live_member 152-155
+- live_pins 159-216
+- live_list 219-245
+- live_keep 249-284
+- live_build 291-335
+- live_watch 339-342
+- live_drop_kept 344-351
+- live_swap 361-406
+- live_drop_pending 408-414
+- live_next_value 417-422
+- live_same_value 424-438
+- live_same_values 443-461
+- live_rebuild_once 463-498
+- live_event 501-519
+- live_log 521-524
+- struct live_changed 529-532
+- live_key_changed 536-566
+- live_log_changes 569-579
+- live_log_restarts 583-603
+- live_record 607-643
+- live_rollback 647-684
+- live_confirm 686-693
+- live_probation 696-719
+- live_rebuild 721-725
+- cf_live_open 731-742
+- struct live_options_1_0 747-758
+- cf_live_open_with 764-843
+- cf_live_close 845-858
+- cf_live_get 860-871
+- live_get_epoch 874-884
+- struct cf_live_reader 888-893
+- cf_live_reader_open 895-913
+- cf_live_reader_get 915-931
+- cf_live_reader_generation 933-935
+- cf_live_reader_release 937-944
+- cf_live_reader_close 946-955
+- live_poll_body 958-991
+- live_reload_body 994-999
+- cf_live_pending 1001-1003
+- live_approve_body 1006-1015
+- live_reject_body 1018-1024
+- live_rollback_body 1027-1035
+- live_confirm_body 1038-1044
+- enum live_operation 1048-1057
+- live_edit 1059-1072
+- live_drive 1074-1122
+- cf_live_poll 1124-1126
+- cf_live_reload 1128-1130
+- cf_live_wait 1132-1134
+- cf_live_approve 1136-1138
+- cf_live_reject 1140-1142
+- cf_live_rollback 1144-1146
+- cf_live_confirm 1148-1152
+- cf_live_commit 1158-1168
+- cf_live_status_get 1170-1183
+- cf_live_last_error 1185-1201
+- cf_live_generation 1203-1208
+- cf_live_restarts 1210-1226
+- live_without 1233-1238
+- cf_live_open 1240-1249
+- cf_live_open_with 1251-1255
+- cf_live_close 1257-1259
+- cf_live_get 1261-1264
+- cf_live_reader_open 1266-1270
+- cf_live_reader_get 1272-1275
+- cf_live_reader_generation 1277-1280
+- cf_live_reader_release 1282-1284
+- cf_live_reader_close 1286-1288
+- cf_live_pending 1290-1293
+- cf_live_poll 1295-1298
+- cf_live_reload 1300-1303
+- cf_live_wait 1305-1309
+- cf_live_approve 1311-1314
+- cf_live_reject 1316-1318
+- cf_live_rollback 1320-1324
+- cf_live_confirm 1326-1329
+- cf_live_commit 1331-1336
+- cf_live_status_get 1338-1342
+- cf_live_last_error 1344-1348
+- cf_live_generation 1350-1353
+- cf_live_restarts 1355-1361
 `lib/config/src/core/misread.c`
 - claimed 19-26
 - slot_ready 28-30
@@ -1443,11 +1467,11 @@
 - cf_version_number 17-19
 - cf_build_id 31-33
 - cf_build_profile 35-37
-- compiled_count 141-147
-- cf_feature_count 155-157
-- cf_feature_at 159-165
-- cf_build_limit 167-184
-- cf_has_feature 186-199
+- compiled_count 150-156
+- cf_feature_count 164-166
+- cf_feature_at 168-174
+- cf_build_limit 176-193
+- cf_has_feature 195-208
 `lib/config/src/diag/diff.c`
 - diff_same_origin 25-33
 - cf_diff 35-103
@@ -2138,17 +2162,20 @@
 - #define CF_WITH_DOM 108
 - #define CF_WITH_WRITEBACK 111
 - #define CF_WITH_DOCEDIT 114
-- #define CF_WITH_IMAGE 120
-- #define CF_WITH_INSITU 123
-- #define CF_WITH_IMAGE_SHARE 128
-- #define CF_WITH_REPORT 131
-- #define CF_KEY_MAX 159
-- #define CF_MESSAGE_MAX 162
-- #define CF_PATH_MAX 165
-- #define CF_MAX_DEPTH 168
-- #define CF_STREAM_WINDOW 171
-- #define CF_FIXED_LIMITS 174
-- #define CF_BUILD_PROFILE 177
+- #define CF_WITH_SCHEMA 120
+- #define CF_WITH_INCLUDE 126
+- #define CF_WITH_LIVE 129
+- #define CF_WITH_IMAGE 132
+- #define CF_WITH_INSITU 135
+- #define CF_WITH_IMAGE_SHARE 140
+- #define CF_WITH_REPORT 143
+- #define CF_KEY_MAX 171
+- #define CF_MESSAGE_MAX 174
+- #define CF_PATH_MAX 177
+- #define CF_MAX_DEPTH 180
+- #define CF_STREAM_WINDOW 183
+- #define CF_FIXED_LIMITS 186
+- #define CF_BUILD_PROFILE 189
 `lib/port/include/configforge/cf_port.h`
 - #define CONFIGFORGE_CF_PORT_H 16
 - #define CF_HAVE_C99 30

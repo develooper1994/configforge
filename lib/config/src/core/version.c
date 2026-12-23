@@ -124,6 +124,15 @@ static const char* const cf_features[] = {"lists",
 #if CF_WITH_DOCEDIT
                                           "docedit",
 #endif
+#if CF_WITH_SCHEMA
+                                          "schema",
+#endif
+#if CF_WITH_INCLUDE
+                                          "include",
+#endif
+#if CF_WITH_LIVE
+                                          "live",
+#endif
 #if CF_WITH_IMAGE
                                           "image",
 #endif

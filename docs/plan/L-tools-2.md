@@ -777,4 +777,4 @@ section at its end).
 * **accept**: the standard ACCEPT; the suite green with each option OFF alone and with all four OFF; `docs/sizes.txt` shows what each saves.
 * **stop if**: a part cannot be taken out without changing what a build with it ON does.
 * **docs**: `CHANGELOG.md`, the open version's "### Added"; the options' table in the Guide.
-* **notes**: empty.
+* **notes**: built 2026-12-23. `CF_WITH_DOCEDIT` without `CF_WITH_EMIT` or `CF_WITH_DOM` is off with a status line, not an error: the option is on by default, and an error would stop every existing `-DCF_WITH_EMIT=OFF` from configuring. A header given by hand that asks for the pair wrongly is an `#error`. The library with the whole default profile is 752 KB (gcc, no `-Os`), without the four 628 KB: the editors 64, the include layer 23, the schema 21, the reloads 16. A `.cfx.` file in a build without the include layer is refused, not read as a plain one. The profiles keep all of them on where they had them. The size rows come from the hosted job at the next landing. Suite green with each off and with all four off; CI's `profiles (default)` runs the last.

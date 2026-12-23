@@ -116,6 +116,18 @@
 #if CF_WITH_DOCEDIT && !(CF_WITH_EMIT && CF_WITH_DOM)
 #error "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM"
 #endif
+#ifndef CF_WITH_SCHEMA
+#define CF_WITH_SCHEMA CF_WITH_JSON
+#endif
+#if CF_WITH_SCHEMA && !CF_WITH_JSON
+#error "CF_WITH_SCHEMA needs CF_WITH_JSON"
+#endif
+#ifndef CF_WITH_INCLUDE
+#define CF_WITH_INCLUDE 1
+#endif
+#ifndef CF_WITH_LIVE
+#define CF_WITH_LIVE 1
+#endif
 #ifndef CF_WITH_IMAGE
 #define CF_WITH_IMAGE 1
 #endif

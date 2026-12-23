@@ -81,6 +81,11 @@ static void test_listed(void) {
           "a document tree");
     check(cf_has_feature("docedit") == (CF_WITH_DOCEDIT ? CF_TRUE : CF_FALSE),
           "a document's edit");
+    check(cf_has_feature("schema") == (CF_WITH_SCHEMA ? CF_TRUE : CF_FALSE),
+          "a schema as the contract");
+    check(cf_has_feature("include") == (CF_WITH_INCLUDE ? CF_TRUE : CF_FALSE),
+          "documents that include others");
+    check(cf_has_feature("live") == (CF_WITH_LIVE ? CF_TRUE : CF_FALSE), "reloading");
     check(cf_has_feature("image") == (CF_WITH_IMAGE ? CF_TRUE : CF_FALSE), "an image");
     check(cf_has_feature("insitu") == (CF_WITH_INSITU ? CF_TRUE : CF_FALSE),
           "in-situ reading");

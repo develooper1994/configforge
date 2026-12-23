@@ -454,6 +454,13 @@ jobs:
       - run: bash scripts/buildenv/ubuntu-ci-apt.sh libexpat1-dev libsqlite3-dev zlib1g-dev libzstd-dev liblzma-dev liblz4-dev cppcheck
       - run: cmake --preset ${{ matrix.profile }} && cmake --build --preset ${{ matrix.profile }}
       - run: ctest --preset ${{ matrix.profile }}
+      # The parts a program can do without, all out at once (L-34).
+      - name: The default profile without the optional parts
+        if: matrix.profile == 'default'
+        run: |
+          cmake -B build/no-parts -DCF_WITH_DOCEDIT=OFF -DCF_WITH_SCHEMA=OFF -DCF_WITH_INCLUDE=OFF -DCF_WITH_LIVE=OFF
+          cmake --build build/no-parts -j 4
+          ctest --test-dir build/no-parts -E '^(gate|matrix)' -j 4 --output-on-failure
 
   # configforge query against a real PostgreSQL (Y-45, D-246). The password
   # is the container's, which ends with the job.

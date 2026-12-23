@@ -403,7 +403,7 @@ static void test_own_unit(void) {
     cf_config_free(c);
 }
 
-#if CF_WITH_JSON
+#if CF_WITH_SCHEMA
 static void test_schema_custom_unit(void) {
     static const char schema[] =
         "{\"type\":\"object\",\"properties\":{"
@@ -623,7 +623,7 @@ int main(void) {
     test_definition();
     test_old_layout();
     test_own_unit();
-#if CF_WITH_JSON
+#if CF_WITH_SCHEMA
     test_schema_custom_unit();
     test_schema_readers();
 #if CF_WITH_EMIT || CF_WITH_REPORT

@@ -103,7 +103,7 @@ cf_bool cf_defset_unit(cf_defset* ds, const cf_unit* unit) {
     return added;
 }
 
-#if CF_WITH_JSON
+#if CF_WITH_SCHEMA
 
 /* ------------------------------------------------------------------ *
  * The document as a tree
@@ -1413,7 +1413,7 @@ cf_bool cf_defset_schema_file(cf_defset* ds, const char* path, cf_error* err) {
     return ok;
 }
 
-#else /* !CF_WITH_JSON */
+#else /* !CF_WITH_SCHEMA */
 
 cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* name,
                          cf_error* err) {
@@ -1421,12 +1421,17 @@ cf_bool cf_defset_schema(cf_defset* ds, const char* text, size_t n, const char* 
     (void)text;
     (void)n;
     return cf_error_set(err, CF_E_CAPABILITY, NULL, name,
+#if CF_WITH_JSON
+                        "a JSON Schema, and this build was compiled without "
+                        "CF_WITH_SCHEMA");
+#else
                         "a JSON Schema is read by the JSON reader, and this build has "
                         "none (CF_WITH_JSON=OFF)");
+#endif
 }
 
 cf_bool cf_defset_schema_file(cf_defset* ds, const char* path, cf_error* err) {
     return cf_defset_schema(ds, NULL, 0, path, err);
 }
 
-#endif /* CF_WITH_JSON */
+#endif /* CF_WITH_SCHEMA */

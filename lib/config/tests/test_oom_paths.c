@@ -870,9 +870,11 @@ int main(void) {
 #if CF_WITH_IMAGE
     test_image();
 #endif
-    test_live_open();
-    test_live_commit();
-    test_live_reader();
+    if (cf_has_feature("live")) {
+        test_live_open();
+        test_live_commit();
+        test_live_reader();
+    }
 #if CF_WITH_EMIT
     test_emit();
 #endif

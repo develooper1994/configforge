@@ -8,6 +8,7 @@
 
 #include <configforge/cf_docedit.h>
 #include <configforge/cf_file.h>
+#include <configforge/configforge.h>
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -111,7 +112,7 @@ static void test_bytes(void) {
     cf_value_int(&ch[0].value, 81);
     ch[1].key = "s.host";
     ch[1].op  = CF_DOC_UNSET;
-    if (cf_codec_by_name("toml") != NULL && CF_WITH_DOCEDIT) {
+    if (cf_codec_by_name("toml") != NULL && cf_has_feature("docedit")) {
         say(run("toml", doc, ch, 2u, CF_COMMENTS_KEEP), "%s", got);
         check_text(got, "# c\n[s]\nport = 81 # http\n", "kept");
         say(run("toml", doc, ch, 2u, CF_COMMENTS_DROP), "%s", got);

@@ -80,6 +80,14 @@ if(CF_WITH_DOCEDIT AND NOT (CF_WITH_EMIT AND CF_WITH_DOM))
   message(STATUS "CF_WITH_DOCEDIT needs CF_WITH_EMIT and CF_WITH_DOM: it is off")
   set(CF_WITH_DOCEDIT OFF)
 endif()
+option(CF_WITH_SCHEMA "a JSON Schema read as the contract, cf_defset_schema" ON)
+if(CF_WITH_SCHEMA AND NOT CF_WITH_JSON)
+  set(CF_WITH_SCHEMA OFF) # the JSON reader reads it
+endif()
+option(CF_WITH_INCLUDE
+       "include, import and expressions in a document (CF_EXT_*, .cfx. files)"
+       ON)
+option(CF_WITH_LIVE "reloading a configuration, cf_live" ON)
 option(CF_WITH_IMAGE "the binary snapshot image" ON)
 option(CF_WITH_INSITU "cf_codec_decode_insitu, JSON and CBOR read in the caller's buffer" ON)
 option(CF_WITH_IMAGE_SHARE
@@ -219,6 +227,9 @@ set(CF_FEATURES
     DOM
     WRITEBACK
     DOCEDIT
+    SCHEMA
+    INCLUDE
+    LIVE
     IMAGE
     INSITU
     IMAGE_SHARE

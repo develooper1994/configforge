@@ -30,6 +30,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#if CF_WITH_INCLUDE
+
 /* How deep parentheses and unary minus signs nest. */
 #define EXPR_DEPTH 32
 
@@ -532,3 +534,9 @@ cf_bool cfi_expr_eval(cf_arena* ar, const char* expr, size_t n, size_t max_ops,
     *outn     = len;
     return CF_TRUE;
 }
+
+#else
+
+typedef int cfi_expr_unused;
+
+#endif /* CF_WITH_INCLUDE */

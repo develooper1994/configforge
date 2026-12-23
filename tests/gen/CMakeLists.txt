@@ -374,6 +374,7 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
     COMMAND
       ${CMAKE_COMMAND} -DGEN=$<TARGET_FILE:configforge_gen>
       -DDOCTOR=$<TARGET_FILE:doctor>
+      -DINCLUDE=${CF_WITH_INCLUDE}
       -DWORK=${CMAKE_CURRENT_BINARY_DIR}/gen_build_work ${load_image} -P
       ${CMAKE_SOURCE_DIR}/tests/gen_build/build.cmake)
 

@@ -328,7 +328,9 @@ int main(void) {
     test_own_group();
     test_dropin();
 #if CF_WITH_TOML
-    test_dropin_include();
+    if (cf_has_feature("include")) {
+        test_dropin_include();
+    }
 #endif
     test_stranger();
 #else

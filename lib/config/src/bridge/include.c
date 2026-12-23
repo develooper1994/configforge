@@ -34,6 +34,42 @@
 #include <stddef.h>
 #include <string.h>
 
+static cf_bool inc_sep(char c) {
+#if CF_PLATFORM_WIN32
+    return (c == '/' || c == '\\') ? CF_TRUE : CF_FALSE;
+#else
+    return (c == '/') ? CF_TRUE : CF_FALSE;
+#endif
+}
+
+cf_bool cfi_path_is_cfx(const char* path) {
+    const char* base;
+    const char* p;
+    const char* last = NULL;
+    const char* prev = NULL;
+
+    if (path == NULL) {
+        return CF_FALSE;
+    }
+    base = path;
+    for (p = path; *p != '\0'; ++p) {
+        if (inc_sep(*p)) {
+            base = p + 1;
+            last = NULL;
+            prev = NULL;
+        } else if (*p == '.') {
+            prev = last;
+            last = p;
+        }
+    }
+    return (last != NULL && prev != NULL && prev > base && (size_t)(last - prev) == 4 &&
+            memcmp(prev, ".cfx", 4) == 0 && last[1] != '\0')
+               ? CF_TRUE
+               : CF_FALSE;
+}
+
+#if CF_WITH_INCLUDE
+
 /* The deepest a chain of documents goes whatever the option says (0 is
    "unlimited", and a chain is C recursion: this keeps it off the end of the
    stack). */
@@ -72,14 +108,6 @@ struct cfi_include {
 /* ------------------------------------------------------------------ *
  * Names
  * ------------------------------------------------------------------ */
-
-static cf_bool inc_sep(char c) {
-#if CF_PLATFORM_WIN32
-    return (c == '/' || c == '\\') ? CF_TRUE : CF_FALSE;
-#else
-    return (c == '/') ? CF_TRUE : CF_FALSE;
-#endif
-}
 
 static cf_bool inc_alpha(char c) {
     return ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ? CF_TRUE : CF_FALSE;
@@ -266,32 +294,6 @@ static cf_bool inc_under(const char* root, const char* p) {
     }
     /* A root of ".." is where "../../x" starts, too, and that is above it. */
     return inc_up(p + rl) ? CF_FALSE : CF_TRUE;
-}
-
-cf_bool cfi_path_is_cfx(const char* path) {
-    const char* base;
-    const char* p;
-    const char* last = NULL;
-    const char* prev = NULL;
-
-    if (path == NULL) {
-        return CF_FALSE;
-    }
-    base = path;
-    for (p = path; *p != '\0'; ++p) {
-        if (inc_sep(*p)) {
-            base = p + 1;
-            last = NULL;
-            prev = NULL;
-        } else if (*p == '.') {
-            prev = last;
-            last = p;
-        }
-    }
-    return (last != NULL && prev != NULL && prev > base && (size_t)(last - prev) == 4 &&
-            memcmp(prev, ".cfx", 4) == 0 && last[1] != '\0')
-               ? CF_TRUE
-               : CF_FALSE;
 }
 
 /* ------------------------------------------------------------------ *
@@ -1031,6 +1033,8 @@ void cfi_include_done(cfi_include* inc, cf_bool ok, cf_error* err) {
         cf_error_copy(err, &inc->err);
     }
 }
+
+#endif /* CF_WITH_INCLUDE */
 
 /* ------------------------------------------------------------------ *
  * The options

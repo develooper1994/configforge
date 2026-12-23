@@ -1257,7 +1257,36 @@ static void test_generation_lockfree(void) {
 }
 #endif
 
+/* A build without the driver says so, and its calls do nothing. */
+static int without_live(void) {
+    cf_error        err = CF_ERROR_INIT;
+    cf_live_options o   = CF_LIVE_OPTIONS_INIT;
+    cf_live_status  st;
+    char            buf[4] = "x";
+
+    check(cf_live_open_with(&o, &err) == NULL && err.code == CF_E_CAPABILITY,
+          "no driver in this build");
+    has(err.message, "CF_WITH_LIVE", "the option is named");
+    check(cf_live_poll(NULL, &err) == CF_LIVE_FAILED &&
+              cf_live_commit(NULL, NULL, NULL, &err) == CF_LIVE_FAILED &&
+              cf_live_reader_open(NULL, &err) == NULL,
+          "nothing to drive");
+    memset(&st, 0, sizeof st);
+    st.size = sizeof st;
+    check(cf_live_get(NULL) == NULL && cf_live_generation(NULL) == 0u &&
+              !cf_live_status_get(NULL, &st) &&
+              cf_live_restarts(NULL, buf, sizeof buf) == 0u && buf[0] == '\0',
+          "and nothing to read");
+    cf_live_reject(NULL);
+    cf_live_reader_close(NULL);
+    cf_live_close(NULL);
+    return cf_test_done();
+}
+
 int main(void) {
+    if (!cf_has_feature("live")) {
+        return without_live();
+    }
     test_swapped();
     if (can_stamp()) {
         test_settle();

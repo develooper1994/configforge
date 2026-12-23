@@ -390,7 +390,7 @@ endif()
 
 # A service that reloads itself (cf_live): applied, waiting for a
 # restart, approved, refused. The C++ program says the same lines.
-if(CF_WITH_INI)
+if(CF_WITH_INI AND CF_WITH_LIVE)
   example_expect(
     live
     ${CMAKE_CURRENT_BINARY_DIR}/live-run
@@ -427,12 +427,16 @@ endforeach()
 if(UNIX)
   add_test(NAME example.fork_child COMMAND fork_child)
   find_package(Threads QUIET)
-  if(CMAKE_USE_PTHREADS_INIT AND NOT CF_SINGLE_THREADED)
+  if(CMAKE_USE_PTHREADS_INIT
+     AND NOT CF_SINGLE_THREADED
+     AND CF_WITH_LIVE)
     target_compile_definitions(threads_requests PRIVATE CF_EXAMPLE_PTHREADS=1)
     target_link_libraries(threads_requests PRIVATE Threads::Threads)
     add_test(NAME example.threads_requests COMMAND threads_requests)
   endif()
-  if(CF_WITH_INI AND NOT CF_PLATFORM STREQUAL "none")
+  if(CF_WITH_INI
+     AND CF_WITH_LIVE
+     AND NOT CF_PLATFORM STREQUAL "none")
     target_compile_definitions(sighup_reload PRIVATE CF_EXAMPLE_INI=1)
     add_test(NAME example.sighup_reload COMMAND sighup_reload)
   endif()

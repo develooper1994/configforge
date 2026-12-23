@@ -21,8 +21,10 @@ endif()
 
 # The contract's program reads the contract with the JSON reader and
 # writes it through cf_schema_write: built where Doctor is.
-if(CF_WITH_JSON AND CF_WITH_REPORT)
+if(CF_WITH_SCHEMA AND CF_WITH_REPORT)
   add_subdirectory(gen)
+else()
+  message(STATUS "gen needs CF_WITH_SCHEMA and CF_WITH_REPORT; not built")
 endif()
 
 # One SQL statement over documents and SQLite tables (D-246): only where the

@@ -2392,7 +2392,10 @@ For such a target:
 
 * turn off what it does not use - `CF_WITH_DIR`, `CF_WITH_DOTENV`,
   `CF_WITH_EMIT`, `CF_WITH_REPORT`, even `CF_WITH_REAL` - and each part
-  you leave out refuses by name if something still asks for it;
+  you leave out refuses by name if something still asks for it. Four
+  options take out whole parts: `CF_WITH_DOCEDIT` (`cf_docedit`),
+  `CF_WITH_SCHEMA` (a JSON Schema as the contract), `CF_WITH_INCLUDE`
+  (`$include`, `$import` and expressions) and `CF_WITH_LIVE` (`cf_live`);
 * shorten the limits (`CF_KEY_MAX`, `CF_MESSAGE_MAX`, `CF_PATH_MAX`,
   `CF_MAX_DEPTH`) and set `CF_STACK_BUDGET`: the build measures every
   function's frame and says which ones do not fit and what to turn off;

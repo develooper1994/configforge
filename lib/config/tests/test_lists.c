@@ -1230,7 +1230,9 @@ int main(void) {
         test_append_policy_and_snapshots(ar);
         test_append_shared_rank();
         test_list_renames();
-        test_restart_lists();
+        if (cf_has_feature("live")) {
+            test_restart_lists();
+        }
         test_list_writes();
         test_empty_list_inputs();
         test_list_capacity();

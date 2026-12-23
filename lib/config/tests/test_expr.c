@@ -401,6 +401,10 @@ int main(void) {
         puts("skipped: no files to write here");
         return 0;
     }
+    if (!cf_has_feature("include")) {
+        puts("skipped: no expressions in this build");
+        return 0;
+    }
     test_values();
     test_in_text();
     test_refusals();

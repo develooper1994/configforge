@@ -13,6 +13,10 @@
 
 #if CF_WITH_TOML
 int main() {
+    if (!cf_has_feature("include")) {
+        std::puts("skipped: no includes in this build");
+        return 0;
+    }
     if (!cf_platform_has_files()) {
         std::puts("skipped: no files to write here");
         return 0;

@@ -112,9 +112,11 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                                 const cf_codec* codec, const cf_blob* blob,
                                 const char* path, cfi_include_opts* io,
                                 cf_bool writeback, cf_error* err) {
-    cf_flatten   flat;
+    cf_flatten flat;
+#if CF_WITH_INCLUDE
     cfi_include* inc = NULL;
-    cf_bool      ok;
+#endif
+    cf_bool ok;
 
     cfi_ks_expect_lines(ks, blob->p, blob->n); /* sizes the key space once; a guess */
     if (!cf_flatten_init(&flat, ks, s->rank)) {
@@ -127,6 +129,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     if (io != NULL) {
         io->files  = NULL;
         io->nfiles = 0;
+#if CF_WITH_INCLUDE
         if ((io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT)) != 0) {
             inc = cfi_include_open(cf_ks_arena(ks), &flat, path, io);
             if (inc == NULL) {
@@ -134,6 +137,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                                     "no room to read '%s'", path);
             }
         }
+#endif
     }
 #if CF_WITH_WRITEBACK
     if (writeback != CF_FALSE) {
@@ -145,6 +149,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
     (void)writeback;
     ok = cf_flatten_decode(&flat, codec, blob, blob->name, err);
 #endif
+#if CF_WITH_INCLUDE
     if (inc != NULL) {
         /* A budget or a key refused by the key space says so itself, naming
            this document; every other refusal is the include's own. */
@@ -154,6 +159,7 @@ static cf_bool source_read_with(const cf_source* s, cf_keyspace* ks,
                 ? NULL
                 : err);
     }
+#endif
     if (!ok) {
         return CF_FALSE;
     }
@@ -172,15 +178,26 @@ cf_bool cfi_source_read(const cf_source* s, cf_keyspace* ks, const cf_codec* cod
     cf_bool was = ks->expr_on;
     cf_bool ok;
 
+#if !CF_WITH_INCLUDE
+    if (io != NULL &&
+        (io->extensions & (CF_EXT_INCLUDE | CF_EXT_IMPORT | CF_EXT_EXPR)) != 0u) {
+        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                            "'%s' asks for include, import or expr, and this build was "
+                            "compiled without CF_WITH_INCLUDE",
+                            path);
+    }
+#endif
     /* The candidates of a source that has `expr` on say so (Y-41-m): its
        "${= ...}" is read, by the evaluator handed over here, after the
        references are in. Another source's are not marked. */
     ks->expr_on = CF_FALSE;
+#if CF_WITH_INCLUDE
     if (io != NULL && (io->extensions & CF_EXT_EXPR) != 0) {
         ks->expr_eval    = cfi_expr_eval;
         ks->expr_max_ops = io->expr_max_ops;
         ks->expr_on      = CF_TRUE;
     }
+#endif
     ok          = source_read_with(s, ks, codec, blob, path, io, CF_FALSE, err);
     ks->expr_on = was;
     return ok;
