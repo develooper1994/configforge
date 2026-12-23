@@ -761,7 +761,7 @@ section at its end).
 * **needs**: L-33, F-3g, F-3h
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (7beb45f9)
 * **decided**:
   * **What earns an option**: a part of 4 KB or more that a program can do without and that has a clear edge (functions of its own). Below that, or where the linker already drops it from a program that does not call it (L-33), no option: every option doubles what must be tested.
   * **The defaults change nothing**: ON in `default`, `server` and `full`. The `minimal`, `misra` and embedded profiles have them OFF only where the profile does not have the part's use today; a profile whose user can call the part now keeps it until a major version.
