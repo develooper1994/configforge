@@ -407,7 +407,7 @@ of a card's CI.
 | 112 | [Y-20](plan/Y-asked.md#y-20) Writing: cf_pack, deterministic gzip and zstd, `convert --compress`, a compressed image | 2.3.0 | medium | [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), [Y-19](plan/Y-asked.md#y-19), [F-1b](plan/F-files.md#f-1b) | done (7d1142fe) |
 | 113 | [Y-50-m](plan/Y-asked.md#y-50-m) OpenZL as an optional backend, `CF_WITH_OPENZL` (parked) | 2.4.0 | medium | [Y-15a](plan/Y-asked.md#y-15a) | parked: when asked |
 | 114 | [F-3a](plan/F-files.md#f-3a) Wave 6, the core: a change spliced into a document and checked by reading it back | 2.4.0 | large | nothing | done (2137d2c9) |
-| 115 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | open |
+| 115 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | done (e86ad517) |
 | 116 | [F-3c](plan/F-files.md#f-3c) Wave 6, INI and .properties: a value changed, a line added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | open |
 | 117 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | open |
 | 118 | [F-3e](plan/F-files.md#f-3e) Wave 6, TOML: a key added | 2.4.0 | medium | [F-3d](plan/F-files.md#f-3d) | waits: [F-3d](plan/F-files.md#f-3d) |

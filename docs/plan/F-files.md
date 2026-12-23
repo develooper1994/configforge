@@ -223,7 +223,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (e86ad517)
 * **decided**:
   * One editor, `lib/serialize/src/json_edit.c` (new), registered for `json` and `json5`, with `js_` helpers for the token it must skip: a string (escapes, JSON5's single quotes and line continuations), a number (JSON5's hex, `+`, `.5`, `Infinity`, `NaN`), `true`, `false`, `null`, an object or array (balanced, strings and comments skipped), a JSON5 comment (`//`, `/* */`). It does not use the reader's `js_scan` (`json.c:41-51`, static): the checker is what guards it.
   * **Set existing**: from `at` (the first byte of the value) to the end of that one token, replaced by `cfi_json_put_value` (factored out of `js_enc_scalar`, `json.c:859`, which writes through `cf_sink_json_value`, `cf_serialize.h:98`).
