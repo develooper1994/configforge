@@ -1295,14 +1295,12 @@ Go or .NET binding (a new binding).
 
 ### From the maintainer, 2026-11-26 (not yet cards)
 
-* ⬜ **Reads and writes at the same time, guarded by choice.** Today reads
-  of a built configuration are safe at once from many threads; a mutation
-  or a reload needs the program's own lock (Decisions.md, "Reads are safe
-  concurrently"), and nothing guards a file two processes write at once.
-  To weigh, as an option the program asks for: an advisory lock on the
-  file written (`flock`/`fcntl`, `LockFileEx`) around F-1a's whole-or-
-  nothing write, a lock taken by a reload, and what the library does when
-  the lock is held (wait with a bound, or refuse).
+* ✅ **Reads and writes at the same time, guarded by choice** (D-186 to D-188,
+  D-227: Y-2 to Y-5). A write checks that the file is what it read and
+  is applied again when it is not; a read that a writer crossed is made again;
+  and, as options the program asks for, an advisory lock on the file written
+  (`flock`/`fcntl`, `LockFileEx`, or the program's own) and how long a write
+  waits before it is `CF_E_BUSY`. A reload takes no lock.
 * 🟨 **Compression** (the interfaces and their bound done: `lib/compress`,
   [Y-15a](plan/Y-asked.md#y-15a), D-196, D-197; gzip and zstd read, [Y-16](plan/Y-asked.md#y-16), [Y-17](plan/Y-asked.md#y-17), D-198, D-199, and through the file, directory and image sources, [Y-18](plan/Y-asked.md#y-18), D-200, and in `configforge codec`, [Y-19](plan/Y-asked.md#y-19); the stream and the chain, [Y-15b](plan/Y-asked.md#y-15b); written, [Y-20](plan/Y-asked.md#y-20), D-201; the binding remains). A document or an image read from, and written to,
   a compressed file (gzip, zstd), chosen by name or by magic bytes, as a

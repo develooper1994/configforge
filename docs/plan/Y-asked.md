@@ -190,7 +190,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-3, F-2a
 * **size**: medium (a public function, four members of an options struct, three call sites, one test)
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (47afb4e9)
 * **decided**:
   * **The options (D-227, D-220).** F-2a (D-225) defines `cf_file_source_options` (in `configforge.h`) and its init function and `cf_builder_file_with`; this card appends four members to the struct, each with its default set by that init function (find both by `grep -n cf_file_source_options lib/config/include/configforge/configforge.h`):
     ```c
