@@ -16,6 +16,13 @@
 #include <string.h>
 #include <locale.h>
 #include <math.h>
+/* C99; every C library with one of these has it, whatever -std says. */
+#if defined(__GLIBC__) || defined(__APPLE__) || defined(_WIN32)
+#include <fenv.h>
+#define HAS_ROUNDING_MODES 1
+#else
+#define HAS_ROUNDING_MODES 0
+#endif
 
 #include "cf_test.h"
 
@@ -360,6 +367,63 @@ static void test_f64_halfway(void) {
         free(text);
     }
 }
+
+/* With `end`, the value is that of the text up to it and nothing after. */
+static void test_f64_prefix(void) {
+    char   text[1200];
+    double v   = 0.0;
+    size_t end = 0;
+    size_t n;
+
+    strcpy(text, "12345678901234567890..5");
+    check(cf_text_to_f64(text, strlen(text), &v, &end) && end == 21,
+          "a number ends before a second point");
+    check(v == 12345678901234567890.0, "and what follows is no digit of it");
+
+    /* 2^53 + 1, halfway between two doubles: one more digit rounds it up. */
+    strcpy(text, "9007199254740993.");
+    n = strlen(text);
+    memset(text + n, '0', 1000);
+    strcpy(text + n + 1000, ".1");
+    check(cf_text_to_f64(text, strlen(text), &v, &end) && end == n + 1000,
+          "a long number ends there, too");
+    check(v == 9007199254740992.0, "and a tie stays a tie");
+}
+
+#if HAS_ROUNDING_MODES
+/* A program's rounding mode changes neither the text nor the value. */
+static void test_f64_rounding_modes(void) {
+    static const int         modes[] = {FE_DOWNWARD, FE_UPWARD, FE_TOWARDZERO};
+    static const char* const texts[] = {"0.2",    "0.19999999999999998",
+                                        "0.1",    "0.30000000000000004",
+                                        "123.45", "1.1e22",
+                                        "3.3e-5", "1000000.0000000001"};
+    size_t                   m;
+    size_t                   i;
+
+    for (m = 0; m < sizeof modes / sizeof modes[0]; ++m) {
+        for (i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
+            char   near_to[CF_F64_DIGITS];
+            char   other[CF_F64_DIGITS];
+            double want = 0.0;
+            double got  = 0.0;
+            int    read;
+
+            check(cf_text_to_f64(texts[i], strlen(texts[i]), &want, NULL), texts[i]);
+            cf_f64_to_text(want, near_to, sizeof near_to);
+            if (fesetround(modes[m]) != 0) {
+                break; /* a machine without this mode */
+            }
+            read = cf_text_to_f64(texts[i], strlen(texts[i]), &got, NULL);
+            cf_f64_to_text(want, other, sizeof other);
+            (void)fesetround(FE_TONEAREST);
+            check(read && memcmp(&want, &got, sizeof want) == 0,
+                  "read the same in every rounding mode");
+            check_text(other, near_to, "written the same in every rounding mode");
+        }
+    }
+}
+#endif
 
 static void test_f64_rejects_nonfinite(void) {
     char   buf[CF_F64_DIGITS];
@@ -747,6 +811,10 @@ int main(int argc, char** argv) {
     test_f64_roundtrip();
     test_f64_halfway();
     test_f64_rejects_nonfinite();
+    test_f64_prefix();
+#if HAS_ROUNDING_MODES
+    test_f64_rounding_modes();
+#endif
 #endif
 
     return cf_test_done();

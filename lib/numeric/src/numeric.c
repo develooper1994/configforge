@@ -472,6 +472,18 @@ typedef struct cf_digits {
 } cf_digits;
 
 #if CF_F64_EVAL_ONCE
+/* Whether what is added to v, or taken from it, far below its last bit is
+   rounded off: so it is to the nearest and in no other mode a program may
+   have set (fesetround). One operation proves what the text reads as, or
+   reads it, only then. */
+static cf_bool rounds_to_nearest(double v) {
+    const double tiny = v * 8.6736173798840355e-19; /* 2^-60 */
+    const double up   = v + tiny;
+    const double down = v - tiny;
+
+    return (up > v || down < v) ? CF_FALSE : CF_TRUE;
+}
+
 /* Most reals of a configuration are a few digits. The one text of at most
    15 digits that can read back as v is v * 10^d rounded to a whole number,
    and whether it does is one division, which is how it is read. Any
@@ -483,7 +495,7 @@ static cf_bool gen_digits_short(double v, cf_digits* out) {
     int    n = 0;
     int    i;
 
-    if (v < 1e-7 || v >= 1e15) {
+    if (v < 1e-7 || v >= 1e15 || !rounds_to_nearest(v)) {
         return CF_FALSE;
     }
     if (v >= 1.0) {
@@ -1133,12 +1145,12 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
             return CF_TRUE;
         }
 #if CF_F64_EVAL_ONCE
-        if (exp10 > 0 && exp10 <= 22) {
+        if (exp10 > 0 && exp10 <= 22 && rounds_to_nearest((double)fast)) {
             double r = (double)fast * cf_pow10_exact[exp10];
             *out     = neg ? -r : r;
             return CF_TRUE;
         }
-        if (exp10 < 0 && exp10 >= -22) {
+        if (exp10 < 0 && exp10 >= -22 && rounds_to_nearest((double)fast)) {
             double r = (double)fast / cf_pow10_exact[-exp10];
             *out     = neg ? -r : r;
             return CF_TRUE;
@@ -1178,12 +1190,12 @@ cf_bool cf_text_to_f64_flags(const char* s, size_t len, double* out, size_t* end
         double       r;
 
         whole.s   = s + signs;
-        whole.len = len - signs;
+        whole.len = i - signs; /* what was read as the number, not all there is */
         whole.mag = mag;
         if (ndig <= 19) {
             big_set_u64(&digits, fast);
         } else {
-            big_read(&digits, s, signs, len);
+            big_read(&digits, s, signs, i);
         }
         r = cf_slow_path(&digits, exp10, neg, dropped ? &whole : NULL);
         if (!(r <= DBL_MAX && r >= -DBL_MAX)) {
