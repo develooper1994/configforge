@@ -2094,13 +2094,14 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_unpacker* cf_zstd_unpacker(void);
 ```
 
-Implementation: [`cf_zstd_unpacker` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L373).
+Implementation: [`cf_zstd_unpacker` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L434).
 
 zstd, through libzstd 1.5.0 or later: every frame of the input, the
 skippable ones passed over, and bytes after the last one refused. The
 bounds are CF_UNPACK_DEFAULT_* and a window of 8 MiB, past which a frame
-is refused as a bomb; a frame that is one segment has no window. No
-dictionary. Without CF_WITH_ZSTD as cf_gzip_unpacker (Y-17, D-199).
+is refused as a bomb; a frame that is one segment has no window. A frame
+that names a dictionary is refused with its id: give a cf_zstd_dictionary.
+Without CF_WITH_ZSTD as cf_gzip_unpacker (Y-17, D-199).
 Guarantee: nothrow. A constant, never NULL.
 
 ```c
@@ -2120,7 +2121,7 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_packer* cf_zstd_packer(void);
 ```
 
-Implementation: [`cf_zstd_packer` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L392).
+Implementation: [`cf_zstd_packer` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L453).
 
 zstd, written through libzstd: one frame that says its content's size and
 ends with its checksum, at a level of 1 to 19 (3 when none is given), with no

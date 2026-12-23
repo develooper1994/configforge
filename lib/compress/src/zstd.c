@@ -1,8 +1,9 @@
 /*
  * zstd.c - zstd frames through libzstd, read (Y-17, D-199) and written (Y-20,
- * D-201). The frames read are walked here first (RFC 8878, 3.1): their windows are held
- * to the bound, and how much they can make is added up, so that the output is one
- * buffer that libzstd decodes straight into, with no window of its own and no copy.
+ * D-201), with a dictionary where one is given (Y-23-m, D-204). The frames read are
+ * walked here first (RFC 8878, 3.1): their windows are held to the bound, and how much
+ * they can make is added up, so that the output is one buffer that libzstd decodes
+ * straight into, with no window of its own and no copy.
  *
  * Only libzstd's whole-buffer call is used, and only functions its shared
  * library promises. The streaming decoder before 1.6.0 could show stale
@@ -40,11 +41,13 @@
 
 /* What a walk over the frames learns. */
 typedef struct zs_walk {
-    const unsigned char* in;
-    size_t               n;
-    size_t               at;
-    size_t               most;   /* output bytes at most, saturated */
-    size_t               window; /* the bound on a window; 0: none */
+    const unsigned char*      in;
+    size_t                    n;
+    size_t                    at;
+    size_t                    most;   /* output bytes at most, saturated */
+    size_t                    window; /* the bound on a window; 0: none */
+    const cf_zstd_dictionary* dict;   /* or NULL */
+    unsigned                  dict_id;
 } zs_walk;
 
 static cf_bool zs_corrupt(cf_error* err, const char* what) {
@@ -108,6 +111,19 @@ static size_t window_of(unsigned char b) {
     return add(base, (base >> 3) * (b & 7u));
 }
 
+/* The dictionary a frame names, 0 none, is the one given. */
+static cf_bool dictionary_held(const zs_walk* w, unsigned id, cf_error* err) {
+    if (id == 0 || (w->dict != NULL && id == w->dict_id)) {
+        return CF_TRUE;
+    }
+    if (w->dict == NULL) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "it needs dictionary %u, and none is given", id);
+    }
+    return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "it needs dictionary %u, not %u",
+                        id, w->dict_id);
+}
+
 /* A frame's header: its window held to the bound, `*says` the length it
    gives, or ZS_SIZE_MAX, `*sum` whether a checksum ends it. */
 static cf_bool frame_header(zs_walk* w, size_t* says, cf_bool* sum, cf_error* err) {
@@ -138,7 +154,9 @@ static cf_bool frame_header(zs_walk* w, size_t* says, cf_bool* sum, cf_error* er
             return CF_FALSE;
         }
     }
-    if (!take(w, dict_len[d & 3u], err)) {
+    len = dict_len[d & 3u];
+    if (!take(w, len, err) ||
+        !dictionary_held(w, (unsigned)le(w->in + w->at - len, len), err)) {
         return CF_FALSE;
     }
     /* One segment and no other size means one byte of it. */
@@ -234,15 +252,52 @@ static cf_bool decode(ZSTD_DCtx* d, zs_walk* w, unsigned char* p, size_t room,
     return CF_TRUE;
 }
 
-/* `data` of a copy of the method may point to an unsigned version number,
-   which is checked in place of libzstd's own: how the tests reach the
-   refusal. */
+/* The dictionary held to its bound, and its id: what `data` of a copy of the
+   method points to. */
+static cf_bool dictionary(zs_walk* w, const void* data, cf_error* err) {
+    w->dict    = (const cf_zstd_dictionary*)data;
+    w->dict_id = 0;
+    if (w->dict == NULL) {
+        return CF_TRUE;
+    }
+    if (w->dict->size < sizeof *w->dict ||
+        (w->dict->bytes == NULL && w->dict->n != 0)) {
+        return zs_corrupt(err, "the dictionary given is not a cf_zstd_dictionary");
+    }
+    if (w->dict->max_size != 0 && w->dict->n > w->dict->max_size) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL,
+                            "it is given a dictionary of %zu bytes; the bound is %zu",
+                            w->dict->n, w->dict->max_size);
+    }
+    w->dict_id = ZSTD_getDictID_fromDict(w->dict->bytes, w->dict->n);
+    return CF_TRUE;
+}
+
+/* A context, with the dictionary in it. */
+static ZSTD_DCtx* context(const zs_walk* w, cf_error* err) {
+    ZSTD_DCtx* d = ZSTD_createDCtx();
+    size_t     r = 0;
+
+    if (d != NULL && w->dict != NULL) {
+        r = ZSTD_DCtx_loadDictionary(d, w->dict->bytes, w->dict->n);
+    }
+    if (d == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the output");
+    } else if (ZSTD_isError(r)) {
+        /* libzstd calls a damaged one a want of memory. */
+        (void)zs_corrupt(err, "the dictionary given cannot be loaded");
+    } else {
+        return d;
+    }
+    (void)ZSTD_freeDCtx(d);
+    return NULL;
+}
+
 static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
                            const unsigned char* in, size_t n, size_t limit,
                            cf_arena* ar, unsigned char** out, size_t* out_n,
                            cf_error* err) {
-    const unsigned version =
-        (self->data != NULL) ? *(const unsigned*)self->data : ZSTD_versionNumber();
+    const unsigned version = ZSTD_versionNumber();
     zs_walk        w;
     ZSTD_DCtx*     d;
     unsigned char* p;
@@ -260,6 +315,9 @@ static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     w.at     = 0;
     w.most   = 0;
     w.window = o->window;
+    if (!dictionary(&w, self->data, err)) {
+        return CF_FALSE;
+    }
     if (n == 0) {
         return zs_corrupt(err, "no zstd mark");
     }
@@ -271,9 +329,12 @@ static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     /* One byte past the limit is enough to know that it is passed. */
     room = (w.most > limit) ? limit + 1u : w.most;
     p    = (unsigned char*)cf_arena_alloc(ar, (room == 0) ? 1u : room);
-    d    = (p != NULL) ? ZSTD_createDCtx() : NULL;
-    if (d == NULL) {
+    if (p == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the output");
+    }
+    d = context(&w, err);
+    if (d == NULL) {
+        return CF_FALSE;
     }
     ok = decode(d, &w, p, room, limit, out_n, err);
     (void)ZSTD_freeDCtx(d);

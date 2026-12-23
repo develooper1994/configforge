@@ -38,6 +38,8 @@ extern "C" {
 #define CF_UNPACK_DEFAULT_RATIO 64u
 #define CF_UNPACK_DEFAULT_FLOOR 1048576u
 #define CF_UNPACK_DEFAULT_MAX 268435456u
+/* A bound for a cf_zstd_dictionary: `zstd --train` makes 112 KiB. */
+#define CF_UNPACK_DICT_MAX 1048576u
 
 /* How much one unpacking may make. `size` first (D-51): a member past
    the caller's `size` takes the method's default. */
@@ -256,10 +258,24 @@ CF_API const cf_unpacker* cf_gzip_unpacker(void);
 /* zstd, through libzstd 1.5.0 or later: every frame of the input, the
    skippable ones passed over, and bytes after the last one refused. The
    bounds are CF_UNPACK_DEFAULT_* and a window of 8 MiB, past which a frame
-   is refused as a bomb; a frame that is one segment has no window. No
-   dictionary. Without CF_WITH_ZSTD as cf_gzip_unpacker (Y-17, D-199).
+   is refused as a bomb; a frame that is one segment has no window. A frame
+   that names a dictionary is refused with its id: give a cf_zstd_dictionary.
+   Without CF_WITH_ZSTD as cf_gzip_unpacker (Y-17, D-199).
    Guarantee: nothrow. A constant, never NULL. */
 CF_API const cf_unpacker* cf_zstd_unpacker(void);
+
+/* The dictionary that files were compressed with, for a copy of
+   cf_zstd_unpacker() whose `data` points to it: one from `zstd --train`, or
+   any bytes, which have no id. A frame that names another dictionary is
+   refused with both ids. A frame that names none is read all the same. It is
+   read at every unpacking, and must stay while the copy is used (Y-23-m,
+   D-204). */
+typedef struct cf_zstd_dictionary {
+    size_t               size; /* sizeof(cf_zstd_dictionary) */
+    const unsigned char* bytes;
+    size_t               n;
+    size_t               max_size; /* `n` at most, as CF_UNPACK_DICT_MAX; 0: any */
+} cf_zstd_dictionary;
 
 /* gzip, written through zlib: one member with no name, no time and OS 255, at
    a level of 1 to 9 (6 when none is given), so that the same bytes, level and

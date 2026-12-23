@@ -109,15 +109,17 @@
 - #define CF_UNPACK_DEFAULT_RATIO 38
 - #define CF_UNPACK_DEFAULT_FLOOR 39
 - #define CF_UNPACK_DEFAULT_MAX 40
-- struct cf_unpack_options 44-50
-- struct cf_pack_options 53-58
-- typedef cf_read_fn 62
-- typedef cf_write_fn 65
-- struct cf_unpacker 87-102
-- struct cf_packer 107-121
-- typedef cf_unpack_stream 167
-- typedef cf_pack_stream 168
-- struct cf_unpack_chain 222-226
+- #define CF_UNPACK_DICT_MAX 42
+- struct cf_unpack_options 46-52
+- struct cf_pack_options 55-60
+- typedef cf_read_fn 64
+- typedef cf_write_fn 67
+- struct cf_unpacker 89-104
+- struct cf_packer 109-123
+- typedef cf_unpack_stream 169
+- typedef cf_pack_stream 170
+- struct cf_unpack_chain 224-228
+- struct cf_zstd_dictionary 273-278
 `lib/compress/src/compress.c`
 - member 25-34
 - cfi_unpack_resolve 37-49
@@ -200,25 +202,28 @@
 - chain_read 721-725
 - cf_unpack_chain_init 727-749
 `lib/compress/src/zstd.c`
-- struct zs_walk 42-48
-- zs_corrupt 50-52
-- le 55-66
-- add 68-70
-- is_skippable 73-80
-- is_frame 82-89
-- take 92-98
-- window_of 101-109
-- frame_header 113-155
-- frame_blocks 158-183
-- walk_frame 186-207
-- decode 210-235
-- zstd_unpack 240-282
-- window_log 285-293
-- zstd_pack 295-337
-- zstd_unpack 341-355
-- zstd_pack 357-369
-- cf_zstd_unpacker 373-390
-- cf_zstd_packer 392-405
+- struct zs_walk 43-51
+- zs_corrupt 53-55
+- le 58-69
+- add 71-73
+- is_skippable 76-83
+- is_frame 85-92
+- take 95-101
+- window_of 104-112
+- dictionary_held 115-125
+- frame_header 129-173
+- frame_blocks 176-201
+- walk_frame 204-225
+- decode 228-253
+- dictionary 257-274
+- context 277-294
+- zstd_unpack 296-343
+- window_log 346-354
+- zstd_pack 356-398
+- zstd_unpack 402-416
+- zstd_pack 418-430
+- cf_zstd_unpacker 434-451
+- cf_zstd_packer 453-466
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
