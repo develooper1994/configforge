@@ -229,6 +229,7 @@ gets reopened every six months.
 | [D-215](decisions/D-215.md) | A predicted report switches off what only a running program can say | — | Built: Y-35. |
 | [D-216](decisions/D-216.md) | A sensitive value in a checked file has its own finding | — | **Decided**; built in Y-37. |
 | [D-217](decisions/D-217.md) | Defined but never read needs a set of reports | — | Built: Y-38. |
+| [D-218](decisions/D-218.md) | A pattern is checked by a bounded engine of our own, OFF by default | — | Built: Y-39-m. |
 | [D-219](decisions/D-219.md) | The editor's hover comes from the schema, written with the report's origins | — | Built: Y-40-m. |
 | [D-220](decisions/D-220.md) | Parts that compose, options with defaults (the maintainer, 2026-11-26) | — | **Decided**; first built in Y-15a. |
 | [D-221](decisions/D-221.md) | Compression, its own component (the maintainer, 2026-11-26) | — | **Decided**; built in part in Y-15a. |

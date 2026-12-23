@@ -200,6 +200,22 @@ foreach(method ${unpack_methods})
                                                         ${limit})
 endforeach()
 
+# Y-39-m: a pattern and a text, with a NUL between them.
+if(CF_WITH_PATTERN)
+  add_executable(fuzz_regex regex.c)
+  target_link_libraries(fuzz_regex PRIVATE configforge)
+  configforge_apply_analysis(fuzz_regex)
+  cf_fuzz_engine(fuzz_regex)
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/corpus_regex")
+  add_test(
+    NAME fuzz.regex
+    COMMAND
+      fuzz_regex corpus_regex "${CMAKE_CURRENT_SOURCE_DIR}/regex"
+      -max_total_time=${CF_FUZZ_SECONDS} -max_len=1024 -print_final_stats=1)
+  math(EXPR limit "${CF_FUZZ_SECONDS} * 3 + 60")
+  set_tests_properties(fuzz.regex PROPERTIES LABELS fuzz TIMEOUT ${limit})
+endif()
+
 # N-12: the same bytes to the YAML codec read through the built-in parser
 # and to the one read through libyaml, in one process; a difference that
 # yamldiff.known does not document aborts. Built where libyaml is found,

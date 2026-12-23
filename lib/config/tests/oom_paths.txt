@@ -10,6 +10,7 @@
 cf_builder_create|test_oom_paths.c:test_builder_document
 cf_builder_open|test_oom_paths.c:test_builder_document
 cf_builder_relation|test_oom_paths.c:test_builder_document
+cf_builder_pattern_budget|-|it allocates nothing
 cf_codec_decode|test_oom_decode.c:sweep_codec
 cf_codec_decode_insitu|-|allocates nothing: it calls no allocator and lends the sink no storage; the strings are the caller's own buffer, checked in lib/serialize/tests/test_insitu.c
 cf_derive|test_oom_paths.c:test_derive

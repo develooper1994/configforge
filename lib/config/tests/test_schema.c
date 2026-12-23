@@ -330,9 +330,11 @@ static void test_read_refusals(void) {
                    "'$ref' is a JSON Schema keyword this library does not read",
                    "a $ref");
     schema_refused("{\"anyOf\": [{}]}", "'anyOf'", "a combinator");
+#if !CF_WITH_PATTERN
     schema_refused(
         "{\"properties\": {\"a\": {\"type\": \"string\", \"pattern\": \"x\"}}}",
         "'pattern'", "a pattern");
+#endif
     schema_refused("{\"properties\": {\"a\": {\"type\": [\"string\", \"null\"]}}}",
                    "not a type this library reads", "a type that is a list");
     schema_refused("{\"required\": [\"b\"], \"properties\": {\"a\": {\"type\": "

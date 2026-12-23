@@ -3,7 +3,8 @@
  *
  * A fixed declarative set, without an expression language: a key requires
  * others, is at least another, is one of several of which exactly one is
- * given, or requires others when it has one value. A relation is held to
+ * given, requires others when it has one value, or has a text a pattern
+ * matches (Y-39-m, D-218). A relation is held to
  * the contract when it is added and checked when every winner is chosen,
  * after the keys' own rules: what a program would read is what is related.
  *
@@ -18,6 +19,7 @@
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
 #include "configforge/cf_port.h"
+#include "configforge/cf_text.h"
 #include "configforge/cf_value.h"
 
 #include <stddef.h>
@@ -40,8 +42,13 @@ static const char* relation_shape(cf_relation kind, size_t n, const char* value)
     const char* why = NULL;
 
     if ((kind != CF_REL_REQUIRES) && (kind != CF_REL_AT_LEAST) &&
-        (kind != CF_REL_ONE_OF) && (kind != CF_REL_IF_EQUALS)) {
+        (kind != CF_REL_ONE_OF) && (kind != CF_REL_IF_EQUALS) &&
+        (kind != CF_REL_MATCHES)) {
         why = "a relation of an unknown kind";
+    } else if (kind == CF_REL_MATCHES) {
+        if ((n != 0u) || (value == NULL)) {
+            why = "a key matches a pattern, and has no other key";
+        }
     } else if (n == 0u) {
         why = "a relation names at least one other key";
     } else if ((kind == CF_REL_AT_LEAST) && (n != 1u)) {
@@ -71,6 +78,31 @@ static const char* relation_types(cf_relation kind, const cf_def* d,
         /* any key can be given or not */
     }
     return why;
+}
+
+/* A pattern of a key: the key's type, and one pattern for a key, as a schema
+   has room for one. The pattern is compiled for `made`. */
+static cf_bool relation_pattern(const cf_defset* ds, const cf_def* d, cf_rel* made,
+                                cf_error* err) {
+    const cf_rel* r = ds->relations;
+
+    if ((d->list_mode != CF_LIST_NONE) || (d->type != CF_TYPE_TEXT)) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s': a pattern is for a key of one text", d->key);
+    }
+    while ((r != NULL) &&
+           ((r->kind != CF_REL_MATCHES) || (strcmp(r->key, d->key) != 0))) {
+        r = r->next;
+    }
+    if (r != NULL) {
+        return cf_error_set(err, CF_E_DEFINITION, d->key, NULL,
+                            "'%s' has a pattern already", d->key);
+    }
+    made->value.type  = CF_TYPE_TEXT;
+    made->value.u.t.p = made->text;
+    made->value.u.t.n = strlen(made->text);
+    made->regex       = cf_regex_compile(ds->arena, made->text, err);
+    return (made->regex != NULL) ? CF_TRUE : CF_FALSE;
 }
 
 /* The names, copied: the array ends in NULL and *ok says whether the arena
@@ -140,7 +172,7 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
     cf_rel        made;
     size_t        i;
 
-    if ((ds == NULL) || (key == NULL) || (others == NULL)) {
+    if ((ds == NULL) || (key == NULL) || ((others == NULL) && (n != 0u))) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,
                             "a relation needs a key and others");
     }
@@ -179,7 +211,11 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
     made.others = others;
     made.count  = n;
     made.text   = value;
-    if (value != NULL) {
+    if (kind == CF_REL_MATCHES) {
+        if (!relation_pattern(ds, d, &made, err)) {
+            return CF_FALSE;
+        }
+    } else if (value != NULL) {
         cf_text text;
 
         text.p = value;
@@ -189,6 +225,8 @@ cf_bool cfi_defset_relation(cf_defset* ds, cf_relation kind, const char* key,
                                 "'%s' cannot have the value its relation asks about",
                                 key);
         }
+    } else {
+        /* no other kind has a value */
     }
     return relation_keep(ds, &made, err);
 }
@@ -279,6 +317,40 @@ static cf_bool relation_at_least(const relation_view* w, const cf_rel* r,
                            relation_place(w, a), r->others[0], relation_place(w, b));
     }
     return ok;
+}
+
+/* The text of the winner, a default's too, against the pattern. */
+static cf_bool relation_matches(const relation_view* w, const cf_rel* r,
+                                const cf_candidate* c, cf_error* err) {
+    int got = CF_REGEX_MATCH;
+
+    if ((c != NULL) && (c->value.type == CF_TYPE_TEXT)) {
+        /* What a match needs goes with it, unless the arena is all there is. */
+        const cf_allocator* heap = cf_arena_allocator(cf_ks_arena(w->ks));
+        cf_arena*           tmp  = (heap != NULL) ? cf_arena_new(heap, 0u) : NULL;
+
+        got = ((heap != NULL) && (tmp == NULL))
+                  ? CF_REGEX_MEMORY
+                  : cf_regex_match(r->regex, c->value.u.t.p, c->value.u.t.n,
+                                   w->ds->pattern_steps,
+                                   (tmp != NULL) ? tmp : cf_ks_arena(w->ks));
+        cf_arena_free(tmp);
+    }
+    if (got == CF_REGEX_NONE) {
+        return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,
+                            "'%s' (%s) does not match the pattern '%s'", r->key,
+                            relation_place(w, c), r->text);
+    }
+    if (got == CF_REGEX_STEPS) {
+        return cf_error_set(err, CF_E_VALIDATE, r->key, c->at,
+                            "'%s' (%s): the pattern needs more than %zu steps", r->key,
+                            relation_place(w, c), (size_t)w->ds->pattern_steps);
+    }
+    if (got == CF_REGEX_MEMORY) {
+        return cf_error_set(err, CF_E_MEMORY, r->key, NULL,
+                            "no room to match '%s' with its pattern", r->key);
+    }
+    return CF_TRUE;
 }
 
 /* `text` after the `*n` bytes of a message part, cut where it is full. */
@@ -382,6 +454,9 @@ cf_bool cfi_defs_relations(const cf_keyspace* ks, const cf_defset* ds,
             if ((c != NULL) && !open && cf_value_equal(&c->value, &r->value)) {
                 ok = relation_requires(&view, r, c, "has a value that requires", err);
             }
+            break;
+        case CF_REL_MATCHES:
+            ok = relation_matches(&view, r, c, err);
             break;
         default:
             /* refused when it was added */

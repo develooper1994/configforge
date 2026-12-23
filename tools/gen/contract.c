@@ -366,7 +366,8 @@ static void c_list_decl(FILE* out, const char* what, size_t i,
 /* The call that adds relation `i`, whose others c_list_decl declared. */
 static void c_relation(FILE* out, const cf_rel* r, size_t i) {
     static const char* const kind[] = {"CF_REL_REQUIRES", "CF_REL_AT_LEAST",
-                                       "CF_REL_ONE_OF", "CF_REL_IF_EQUALS"};
+                                       "CF_REL_ONE_OF", "CF_REL_IF_EQUALS",
+                                       "CF_REL_MATCHES"};
 
     fprintf(out, "\n    ok = ok && cf_builder_relation(b, %s, ",
             kind[(int)r->kind - (int)CF_REL_REQUIRES]);
@@ -2509,7 +2510,8 @@ static cf_bool cj_definition(cf_sink* s, const cf_def* d) {
 
 /* The rules across keys, a member that is there when the contract has some. */
 static void cj_relations(cf_sink* out, const cf_rel* r) {
-    static const char* const kind[] = {"requires", "at_least", "one_of", "if_equals"};
+    static const char* const kind[] = {"requires", "at_least", "one_of", "if_equals",
+                                       "matches"};
 
     if (r == NULL) {
         return;

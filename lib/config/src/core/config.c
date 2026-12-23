@@ -1441,6 +1441,14 @@ cf_bool cf_builder_relation(cf_builder* b, cf_relation kind, const char* key,
     return ok;
 }
 
+cf_bool cf_builder_pattern_budget(cf_builder* b, unsigned long steps) {
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    b->defs.pattern_steps = steps;
+    return CF_TRUE;
+}
+
 cf_bool cf_builder_open(cf_builder* b, const char* prefix) {
     cf_error e = CF_ERROR_INIT;
 
@@ -3059,7 +3067,8 @@ static cf_config* derive_onto(const cf_config* base, cf_arena* ar, cf_bool owns,
             return NULL;
         }
     }
-    b->defs.open_limit = base->defs.open_limit;
+    b->defs.open_limit    = base->defs.open_limit;
+    b->defs.pattern_steps = base->defs.pattern_steps;
     for (i = 0; i < base->defs.open_count; ++i) {
         cf_builder_open(b, base->defs.open_prefixes[i]);
     }

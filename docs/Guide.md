@@ -258,7 +258,8 @@ makes it `CF_REQUIRED`, an array of scalars is a list, and
 `"additionalProperties": true` opens a prefix. It is the reverse of
 `cf_schema` (section 10), and what `cf_schema` writes reads back as the
 same contract. A keyword the library cannot enforce - `$ref`, `anyOf`,
-`pattern` and the rest - is refused by name and place, never dropped.
+`patternProperties` and the rest - is refused by name and place, never
+dropped. `pattern` is read by a build with `CF_WITH_PATTERN` (below).
 
 ### Rules between keys
 
@@ -284,6 +285,21 @@ is *given* when a source sets it: a default does not satisfy
 so `CF_REL_AT_LEAST` compares it and `CF_REL_IF_EQUALS` sees it.
 `cf_set` and an edit are checked key by key; a rule they break is refused at
 the next load.
+
+A build with `CF_WITH_PATTERN` (off by default) has a fifth, of one key: its
+text matches a regular expression, the schema's `pattern` (D-218):
+
+```c
+cf_builder_relation(b, CF_REL_MATCHES, "db.host", NULL, 0, "^[a-z.-]+$", &err);
+```
+
+It matches anywhere in the text unless `^` and `$` say otherwise, as JSON
+Schema has it. Literals, classes, `.`, `* + ?`, `{m,n}`, `|`, groups, `\d`,
+`\w`, `\s` and `\u` are read; a back-reference, look-around, `\b` and `\p` are
+refused where the pattern is given, with the column. A match never goes back,
+so its time grows with the text times the pattern and no faster, and takes
+1,000,000 steps at most, or what `cf_builder_pattern_budget` allows. The
+message has the pattern and the place, never the value.
 
 In a JSON Schema the same rules are `dependentRequired`, `if` and `then`,
 `oneOf` and one keyword of the library's own, which other validators ignore:

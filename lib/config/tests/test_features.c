@@ -54,6 +54,8 @@ static void test_listed(void) {
           "gzip through zlib as built");
     check(cf_has_feature("zstd") == (CF_WITH_ZSTD ? CF_TRUE : CF_FALSE),
           "zstd through libzstd as built");
+    check(cf_has_feature("pattern") == (CF_WITH_PATTERN ? CF_TRUE : CF_FALSE),
+          "the schema's pattern as built");
     check(cf_has_feature("properties") == (CF_WITH_PROPERTIES ? CF_TRUE : CF_FALSE),
           "the .properties reader, as the build says");
     check(cf_has_feature("json5") == (CF_WITH_JSON ? CF_TRUE : CF_FALSE),

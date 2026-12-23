@@ -61,12 +61,13 @@ cf_bool cf_defset_init(cf_defset* ds, cf_arena* arena, size_t hint) {
        built a defset on the stack, and the next field added would do
        the same. */
     memset(ds, 0, sizeof *ds);
-    ds->arena      = arena;
-    ds->count      = 0;
-    ds->capacity   = hint;
-    ds->sealed     = CF_FALSE;
-    ds->open_limit = CF_MAX_OPEN_PREFIXES;
-    ds->defs       = (cf_def*)cf_arena_alloc(arena, hint * sizeof(cf_def));
+    ds->arena         = arena;
+    ds->count         = 0;
+    ds->capacity      = hint;
+    ds->sealed        = CF_FALSE;
+    ds->open_limit    = CF_MAX_OPEN_PREFIXES;
+    ds->pattern_steps = CF_PATTERN_STEPS;
+    ds->defs          = (cf_def*)cf_arena_alloc(arena, hint * sizeof(cf_def));
     return (ds->defs != NULL) ? CF_TRUE : CF_FALSE;
 }
 

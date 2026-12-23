@@ -223,13 +223,18 @@ struct cf_list_projection;
    the key at which the total was passed is refused, by name. */
 #define CF_EXPAND_TOTAL_MAX (16ul * CF_EXPAND_MAX)
 
+/* The steps one match of a pattern may take, by default (D-218):
+   cf_builder_pattern_budget has another. */
+#define CF_PATTERN_STEPS 1000000ul
+
 /* A rule across keys (2.2, D-211): what cf_builder_relation adds. "Given"
    is given by a source, as CF_REQUIRED has it; a default does not count. */
 typedef enum cf_relation {
     CF_REL_REQUIRES  = 1, /* with the key given, every other is            */
     CF_REL_AT_LEAST  = 2, /* the key's number is not below the one other's */
     CF_REL_ONE_OF    = 3, /* of the key and the others, exactly one is     */
-    CF_REL_IF_EQUALS = 4  /* when the key has the value, every other is    */
+    CF_REL_IF_EQUALS = 4, /* when the key has the value, every other is    */
+    CF_REL_MATCHES   = 5  /* the key's text matches a pattern (2.3)        */
 } cf_relation;
 
 /* INTERNAL (D-51): the definition set the builder keeps. Its members and
@@ -237,14 +242,18 @@ typedef enum cf_relation {
    ConfigForge Doctor and the tests, and outside the 1.x promise, and
    declared only under CF_INTERNAL_API (D-51, D-88); a program defines
    keys through cf_builder_define and the cf_builder_ shorthands. */
+struct cf_regex;
+
 typedef struct cf_rel {
     struct cf_rel*     next;
     cf_relation        kind;
     const char*        key;
     const char* const* others; /* `count` of them, then NULL */
     size_t             count;
-    const char*        text;  /* CF_REL_IF_EQUALS: the value as given, else NULL */
-    cf_value           value; /* and read as the key's type */
+    const char*        text;      /* CF_REL_IF_EQUALS: the value as given;
+                                     CF_REL_MATCHES: the pattern; else NULL */
+    cf_value               value; /* and read as the key's type */
+    const struct cf_regex* regex; /* CF_REL_MATCHES: the pattern, compiled */
 } cf_rel;
 
 typedef struct cf_defset {
@@ -287,6 +296,7 @@ typedef struct cf_defset {
     size_t sizing_cap;  /* its cap in bytes, 0 for none */
     struct cf_schema_unit* schema_units;
     cf_rel*                relations; /* in the order they were added, or NULL */
+    unsigned long pattern_steps; /* most steps of one match; 0: unlimited (D-218) */
 } cf_defset;
 
 #if CF_INTERNAL_API

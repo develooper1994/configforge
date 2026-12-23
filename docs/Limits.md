@@ -66,6 +66,10 @@ These are not build options: each is a constant in the file named, read from it.
 | `CF_EXPAND_TOTAL_MAX` | 16777216 (16 MiB) | `lib/config/include/configforge/cf_define.h` | the expansion of a whole configuration | - |
 | `CF_DIR_MAX_FILES` | 256 | `lib/config/src/bridge/dir.c` | files in a drop-in directory | `unit.test_dirlimits` |
 | `CF_SECRETS_MAX_FILES` | 256 | `lib/config/src/bridge/secrets.c` | files in a secrets directory | `unit.test_dirlimits` |
+| `CF_PATTERN_STEPS` | 1000000 | `lib/config/include/configforge/cf_define.h` | the steps one match of a schema's `pattern` may take, by default; `cf_builder_pattern_budget` sets another (D-218) | `unit.test_relation` |
+| `RX_COUNT_MAX` | 1000 | `lib/text/src/regex.c` | the count in a pattern's `{m,n}` | `unit.test_regex` |
+| `RX_CODE_MAX` | 20000 | `lib/text/src/regex.c` | the instructions one pattern compiles to | `unit.test_regex` |
+| `RX_GROUPS_MAX` | 32 | `lib/text/src/regex.c` | groups inside one another, the whole pattern one of them | `unit.test_regex` |
 | `YP_KEY_MAX` | 1024 | `lib/serialize/src/yamlparse.c` | an implicit YAML key (spec 7.4.2) | - |
 | `CF_XML_INPUT_MAX` | 2147483647 | `lib/serialize/src/xml.c` | the bytes of one XML document (2 GiB less one) | - |
 

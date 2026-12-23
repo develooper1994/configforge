@@ -24,7 +24,8 @@
  *             never enforced by a schema reader either)
  *   integer   minimum, maximum, exclusiveMinimum, exclusiveMaximum, x-unit
  *   number    minimum, maximum
- *   string    minLength, maxLength, enum (of strings)
+ *   string    minLength, maxLength, enum (of strings), pattern (D-218, in a
+ *             build with CF_WITH_PATTERN)
  *   boolean   -
  *   array     items, one schema, of the scalar types above: a list
  *   root      $schema (2020-12 or 2019-09), $id, title
@@ -414,12 +415,16 @@ static cf_bool sw_scalar(const swalk* w, const snode* s, cf_def* d) {
         "type",   "minimum", "exclusiveMinimum", "maximum",   "exclusiveMaximum",
         "x-unit", "default", "deprecated",       "writeOnly", "x-sources",
         NULL};
-    static const char* const k_num[]  = {"type",      "minimum",    "maximum",
-                                         "default",   "deprecated", "writeOnly",
-                                         "x-sources", NULL};
-    static const char* const k_str[]  = {"type",      "minLength", "maxLength",
-                                         "enum",      "default",   "deprecated",
-                                         "writeOnly", "x-sources", NULL};
+    static const char* const k_num[] = {"type",      "minimum",    "maximum",
+                                        "default",   "deprecated", "writeOnly",
+                                        "x-sources", NULL};
+    static const char* const k_str[] = {"type",      "minLength", "maxLength",
+                                        "enum",      "default",   "deprecated",
+                                        "writeOnly", "x-sources",
+#if CF_WITH_PATTERN
+                                        "pattern",
+#endif
+                                        NULL};
     static const char* const k_bool[] = {"type",      "default",   "deprecated",
                                          "writeOnly", "x-sources", NULL};
     const snode*             type     = sn_child(s, "type");
@@ -583,6 +588,12 @@ static cf_bool sw_value(const swalk* w, const snode* s, cf_type type, cf_value* 
     return sw_fail(w, s, "the default is not a value of its type", NULL, 0);
 }
 
+#if CF_WITH_PATTERN
+static cf_bool sw_relate(const swalk* w, const snode* at, cf_relation kind,
+                         const char* key, const char* const* others, size_t n,
+                         const char* value);
+#endif
+
 /* A property that is a value or a list of values. */
 static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                        cf_bool required) {
@@ -605,11 +616,14 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
                                         "minLength",
                                         "maxLength",
                                         "enum",
+#if CF_WITH_PATTERN
+                                        "pattern",
+#endif
                                         NULL};
-    cf_def                   d;
-    const snode*             c;
-    const snode*             desc = sn_child(s, "description");
-    const snode*             body = s;
+    cf_def       d;
+    const snode* c;
+    const snode* desc = sn_child(s, "description");
+    const snode* body = s;
 
     if (!sw_known(w, s, k_any)) {
         return CF_FALSE;
@@ -706,6 +720,23 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
         cf_fmt(why, sizeof why, "%s", w->err->message);
         return sw_fail(w, s, why, NULL, 0);
     }
+#if CF_WITH_PATTERN
+    c = sn_child(body, "pattern");
+    if (c != NULL) {
+        const char* pattern;
+
+        if (c->kind != SN_SCALAR || c->value.type != CF_TYPE_TEXT ||
+            memchr(c->value.u.t.p, 0, c->value.u.t.n) != NULL) {
+            return sw_fail(w, c, "a pattern is a text without a NUL", NULL, 0);
+        }
+        pattern = sw_dup(w, c);
+        if (pattern == NULL) {
+            return cf_error_set(w->err, CF_E_MEMORY, NULL, w->file,
+                                "no room for a pattern");
+        }
+        return sw_relate(w, c, CF_REL_MATCHES, key, NULL, 0u, pattern);
+    }
+#endif
     return CF_TRUE;
 }
 

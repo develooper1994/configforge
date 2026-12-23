@@ -224,6 +224,7 @@ allocation words (the default where its header says none).
 | `cf_builder_on_invalid` | `configforge.h` | nothrow | distinct objects | unsafe | may |
 | `cf_builder_open` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_overrides` | `configforge.h` | basic | distinct objects | unsafe | may |
+| `cf_builder_pattern_budget` | `configforge.h` | strong | distinct objects | unsafe | may |
 | `cf_builder_preferences` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_real` | `configforge.h` | basic | distinct objects | unsafe | may |
 | `cf_builder_registry` | `configforge.h` | basic | distinct objects | unsafe | may |
@@ -576,7 +577,7 @@ allocation words (the default where its header says none).
 | `cf_zstd_packer` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 | `cf_zstd_unpacker` | `cf_compress.h` | nothrow | distinct objects | unsafe | may |
 
-nothrow 195, strong 130, basic 88, not yet 0
+nothrow 195, strong 131, basic 88, not yet 0
 
 thread safe 12, signal safe 11, alloc none 11
 

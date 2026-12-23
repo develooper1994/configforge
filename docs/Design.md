@@ -2095,6 +2095,7 @@ CF_WITH_YAML       OFF    links libyaml; the subset and its typing are D-39
 CF_WITH_SQLITE     OFF    links libsqlite3
 CF_WITH_ZLIB       OFF    links zlib; needs CF_WITH_COMPRESS
 CF_WITH_ZSTD       OFF    links libzstd; needs CF_WITH_COMPRESS
+CF_WITH_PATTERN    OFF    the schema's pattern, by an engine of our own
 CF_WITH_REAL       ON     the floating-point value type and its exact formatter
 CF_WITH_DIR        ON     the drop-in directory source (conf.d)
 CF_WITH_DOTENV     ON     the .env source and its lexer

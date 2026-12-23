@@ -46,9 +46,12 @@ foreach(input IN LISTS component_lists test_lists)
     string(REGEX MATCH "[A-Za-z0-9_.-]+$" name "${call}")
     list(APPEND registered "${name}")
   endforeach()
-  string(REGEX MATCHALL
-               "(set\\(|list\\(APPEND[ \t\n]+)CF_UNIT_TESTS[ \t\n]+[^)]*\\)"
-               groups "${declarations}")
+  string(
+    REGEX
+      MATCHALL
+      "(cf_unit_tests\\(|(set\\(|list\\(APPEND[ \t\n]+)CF_UNIT_TESTS[ \t\n]+)[^)]*\\)"
+      groups
+      "${declarations}")
   foreach(group IN LISTS groups)
     string(REGEX MATCHALL "test_[A-Za-z0-9_]+" names "${group}")
     foreach(name IN LISTS names)

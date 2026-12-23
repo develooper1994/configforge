@@ -66,6 +66,9 @@
 #ifndef CF_WITH_ZSTD
 #define CF_WITH_ZSTD 0
 #endif
+#ifndef CF_WITH_PATTERN
+#define CF_WITH_PATTERN 0
+#endif
 #ifndef CF_WITH_XML
 #define CF_WITH_XML 0
 #endif

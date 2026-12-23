@@ -12,6 +12,7 @@
 #ifndef CONFIGFORGE_CF_TEXT_H
 #define CONFIGFORGE_CF_TEXT_H
 
+#include "configforge/cf_alloc.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_port.h"
 
@@ -226,6 +227,26 @@ CF_API size_t cf_text_hash(size_t seed, const char* s, size_t n);
    no character in the encoding named (A-4). */
 CF_API void cf_text_place(const char* p, size_t at, unsigned unit, cf_u32* line,
                           cf_u32* col);
+
+/* A regular expression (Y-39-m, D-218): ECMA-262's, as JSON Schema's `pattern`
+   is, without back-references, look-around, \b, \p and named groups. */
+typedef struct cf_regex cf_regex;
+
+/* `pattern` compiled into `ar`; NULL with `err` set: CF_E_DEFINITION with the
+   column of what is refused, CF_E_MEMORY, or CF_E_CAPABILITY in a build
+   without CF_WITH_PATTERN. */
+CF_NODISCARD CF_API const cf_regex* cf_regex_compile(cf_arena* ar, const char* pattern,
+                                                     cf_error* err);
+
+/* Whether the pattern matches anywhere in the `n` bytes at `text`, in `steps`
+   at most (0: as many as it takes, which grow with the text times the
+   pattern). What the walk needs is taken from `ar`. */
+#define CF_REGEX_MATCH 1
+#define CF_REGEX_NONE 0
+#define CF_REGEX_STEPS (-1)  /* more steps than allowed */
+#define CF_REGEX_MEMORY (-2) /* no room */
+CF_NODISCARD CF_API int cf_regex_match(const cf_regex* r, const char* text, size_t n,
+                                       unsigned long steps, cf_arena* ar);
 
 #endif /* CF_INTERNAL_API */
 

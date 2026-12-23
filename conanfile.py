@@ -29,6 +29,7 @@ FEATURES = {
     "compress": False,
     "zlib": False,
     "zstd": False,
+    "pattern": False,
     "real": True,
     "dir": True,
     "dotenv": True,

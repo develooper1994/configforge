@@ -805,6 +805,18 @@ static void schema_annotations(cf_sink* out, const cf_def* d, const char* md) {
     }
 }
 
+/* The key's CF_REL_MATCHES, which is a keyword of its own place. */
+static void schema_pattern(schema_ctx* s, const cf_def* d) {
+    const cf_rel* r = s->ds->relations;
+
+    while (r != NULL && (r->kind != CF_REL_MATCHES || strcmp(r->key, d->key) != 0)) {
+        r = r->next;
+    }
+    if (r != NULL) {
+        report_z_field(s->out, ", \"pattern\": ", r->text);
+    }
+}
+
 static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
     cf_sink* out = s->out;
     cf_sink_fmt(out, "{ \"type\": \"%s\"", cf_type_json_name(d->type));
@@ -830,6 +842,7 @@ static void schema_scalar(schema_ctx* s, const cf_def* d, const char* md) {
         if (d->max_len != 0) {
             cf_sink_fmt(out, ", \"maxLength\": %zu", d->max_len);
         }
+        schema_pattern(s, d);
         if (d->allowed != NULL) {
             size_t i;
             cf_sink_puts(out, ", \"enum\": [");
@@ -1067,6 +1080,7 @@ static size_t schema_write(const cf_defset* ds, const char* title, cf_bool close
     cf_sink       out;
     schema_ctx    s;
     const cf_rel* r;
+    cf_bool       any = CF_FALSE;
 
     cf_sink_init(&out, buf, cap);
     if (ds == NULL) {
@@ -1089,11 +1103,13 @@ static size_t schema_write(const cf_defset* ds, const char* title, cf_bool close
     }
     schema_object(&s, "", 0, CF_FALSE, 0);
     for (r = ds->relations; r != NULL; r = r->next) {
-        cf_sink_puts(&out,
-                     (r == ds->relations) ? ",\n  \"allOf\": [\n    " : ",\n    ");
-        schema_relation(&out, r);
-        cf_sink_puts(&out, (r->next == NULL) ? "\n  ]" : "");
+        if (r->kind != CF_REL_MATCHES) { /* written with its key */
+            cf_sink_puts(&out, any ? ",\n    " : ",\n  \"allOf\": [\n    ");
+            schema_relation(&out, r);
+            any = CF_TRUE;
+        }
     }
+    cf_sink_puts(&out, any ? "\n  ]" : "");
     cf_sink_puts(&out, "\n}\n");
     cf_sink_terminate(&out);
     if (s.failed) {

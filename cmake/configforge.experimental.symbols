@@ -10,6 +10,7 @@ cf_baked_get_real 2.2 real
 cf_baked_get_text 2.2
 cf_builder_errors 2.2
 cf_builder_overrides 2.3
+cf_builder_pattern_budget 2.3
 cf_builder_relation 2.2
 cf_check_file 2.2
 cf_codec_check 2.2

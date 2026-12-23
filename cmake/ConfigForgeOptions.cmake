@@ -36,6 +36,8 @@ option(CF_WITH_ZLIB
 option(CF_WITH_ZSTD
        "zstd through libzstd (requires zstd 1.5.0 or later and CF_WITH_COMPRESS)"
        OFF)
+option(CF_WITH_PATTERN
+       "the schema's pattern, by a bounded regular-expression engine" OFF)
 option(CF_WITH_XML "XML codec (requires expat)" OFF)
 option(CF_WITH_YAML "the YAML codec" ON)
 if(NOT CF_WITH_TEXT_FORMATS)
@@ -186,6 +188,7 @@ set(CF_FEATURES
     COMPRESS
     ZLIB
     ZSTD
+    PATTERN
     XML
     YAML
     SQLITE

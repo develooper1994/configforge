@@ -278,6 +278,10 @@ function(cf_limits_fixed_rows)
       "CF_EXPAND_TOTAL_MAX|${config}/cf_define.h|(16ul * CF_EXPAND_MAX)"
       "CF_DIR_MAX_FILES|lib/config/src/bridge/dir.c|256"
       "CF_SECRETS_MAX_FILES|lib/config/src/bridge/secrets.c|256"
+      "CF_PATTERN_STEPS|${config}/cf_define.h|1000000ul"
+      "RX_COUNT_MAX|lib/text/src/regex.c|1000u"
+      "RX_CODE_MAX|lib/text/src/regex.c|20000u"
+      "RX_GROUPS_MAX|lib/text/src/regex.c|32u"
       "YP_KEY_MAX|${serialize}/yamlparse.c|1024"
       "CF_XML_INPUT_MAX|${serialize}/xml.c|0x7FFFFFFFu"
       "CF_DECODE_FACTOR|${config}/cf_flatten.h|64u"
@@ -322,10 +326,21 @@ function(cf_limits_section3 out)
   set(bounds_CF_EXPAND_TOTAL_MAX "the expansion of a whole configuration")
   set(bounds_CF_DIR_MAX_FILES "files in a drop-in directory")
   set(bounds_CF_SECRETS_MAX_FILES "files in a secrets directory")
+  set(bounds_CF_PATTERN_STEPS
+      "the steps one match of a schema's `pattern` may take, by default; `cf_builder_pattern_budget` sets another (D-218)"
+  )
+  set(bounds_RX_COUNT_MAX "the count in a pattern's `{m,n}`")
+  set(bounds_RX_CODE_MAX "the instructions one pattern compiles to")
+  set(bounds_RX_GROUPS_MAX
+      "groups inside one another, the whole pattern one of them")
   set(bounds_YP_KEY_MAX "an implicit YAML key (spec 7.4.2)")
   set(bounds_CF_XML_INPUT_MAX "the bytes of one XML document (2 GiB less one)")
   set(held_CF_DIR_MAX_FILES "`unit.test_dirlimits`")
   set(held_CF_SECRETS_MAX_FILES "`unit.test_dirlimits`")
+  set(held_CF_PATTERN_STEPS "`unit.test_relation`")
+  set(held_RX_COUNT_MAX "`unit.test_regex`")
+  set(held_RX_CODE_MAX "`unit.test_regex`")
+  set(held_RX_GROUPS_MAX "`unit.test_regex`")
   string(CONCAT table "| Name | Value | Read from | What it bounds | Held by "
                 "|\n| ---- | ----: | "
                 "--------- | -------------- | ------- |\n")
@@ -338,6 +353,10 @@ function(cf_limits_section3 out)
     CF_EXPAND_TOTAL_MAX
     CF_DIR_MAX_FILES
     CF_SECRETS_MAX_FILES
+    CF_PATTERN_STEPS
+    RX_COUNT_MAX
+    RX_CODE_MAX
+    RX_GROUPS_MAX
     YP_KEY_MAX
     CF_XML_INPUT_MAX)
     cf_limits_show("${LIM_${name}}" shown)

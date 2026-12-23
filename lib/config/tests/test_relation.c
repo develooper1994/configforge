@@ -251,6 +251,88 @@ static void test_derive(void) {
     cf_config_free(c);
 }
 
+/* A pattern (Y-39-m, D-218): one key's text, whose value is never quoted. */
+#if CF_WITH_PATTERN
+static cf_builder* patterned(const char* key, const char* pattern) {
+    cf_builder* b = contract();
+
+    cf_error_clear(&err);
+    check(cf_builder_relation(b, CF_REL_MATCHES, key, NULL, 0, pattern, &err),
+          "the pattern is taken");
+    return b;
+}
+
+static void test_matches(void) {
+    static const cf_pair     good[] = {{"db.host", "abc"}};
+    static const cf_pair     bad[]  = {{"db.host", "aB1"}};
+    static const cf_pair     key[]  = {{"a.password", "s3cr3t"}};
+    static const cf_pair     none[] = {{"pool.min", "2"}};
+    static const char* const says[] = {"'db.host' (memory",
+                                       ") does not match the pattern '^[a-z]+$'", NULL};
+    static const char* const dflt[] = {"'tls.mode' (its default)", NULL};
+    static const char* const steps[] = {"needs more than 3 steps", NULL};
+    const char*              other[] = {"db.url"};
+    cf_builder*              b;
+    cf_config*               c;
+    cf_config*               d;
+
+    holds(patterned("db.host", "^[a-z]+$"), good, 1, "matches: held");
+    holds(patterned("db.host", "^[a-z]+$"), none, 1, "matches: a key with no value");
+    breaks(patterned("db.host", "^[a-z]+$"), bad, 1, says, "matches: broken");
+    breaks(patterned("a.password", "^[a-z]+$"), key, 1, says + 1, "matches: a secret");
+    check(strstr(err_text, "s3cr3t") == NULL, "matches: no value in the message");
+    breaks(patterned("tls.mode", "^strict$"), none, 1, dflt, "matches: a default");
+
+    b = patterned("db.host", "^[a-z]+$");
+    check(cf_builder_pattern_budget(b, 3ul), "matches: a budget");
+    breaks(b, good, 1, steps, "matches: over the budget");
+    b = patterned("db.host", "^[a-z]+$");
+    check(cf_builder_pattern_budget(b, 0ul), "matches: no budget");
+    holds(b, good, 1, "matches: unlimited");
+    check(!cf_builder_pattern_budget(NULL, 0ul), "matches: no builder");
+
+    c = made(patterned("db.host", "^[a-z]+$"), good, 1);
+    cf_error_clear(&err);
+    d = cf_derive(c, "override", bad, 1, &err);
+    check(d == NULL && err.code == CF_E_VALIDATE, "matches: derived");
+    cf_config_free(d);
+    cf_config_free(c);
+
+    refused(CF_REL_MATCHES, "db.host", "db.url", NULL, "a", "no other key",
+            "refused: a pattern of two keys");
+    b = contract();
+    check(!cf_builder_relation(b, CF_REL_MATCHES, "db.host", other, 0, NULL, &err),
+          "refused: no pattern");
+    cf_builder_abort(b);
+    b = contract();
+    check(!cf_builder_relation(b, CF_REL_MATCHES, "pool.min", NULL, 0, "1", &err) &&
+              strstr(err.message, "one text") != NULL,
+          "refused: a pattern of a number");
+    cf_builder_abort(b);
+    cf_error_clear(&err);
+    b = contract();
+    check(!cf_builder_relation(b, CF_REL_MATCHES, "db.host", NULL, 0, "a(b", &err) &&
+              err.code == CF_E_DEFINITION && strstr(err.message, "column 2") != NULL,
+          "refused: a bad pattern, at its column");
+    cf_builder_abort(b);
+    b = patterned("db.host", "a");
+    check(!cf_builder_relation(b, CF_REL_MATCHES, "db.host", NULL, 0, "b", &err) &&
+              strstr(err.message, "already") != NULL,
+          "refused: a second pattern");
+    cf_builder_abort(b);
+}
+#else
+static void test_matches(void) {
+    cf_builder* b = contract();
+
+    cf_error_clear(&err);
+    check(!cf_builder_relation(b, CF_REL_MATCHES, "db.host", NULL, 0, "a", &err) &&
+              err.code == CF_E_CAPABILITY,
+          "matches: not in this build");
+    cf_builder_abort(b);
+}
+#endif
+
 #if CF_WITH_JSON
 #define PROPS                                                                          \
     "\"properties\": {\"mode\": {\"type\": \"string\"},"                               \
@@ -390,6 +472,64 @@ static void test_schema_refused(void) {
     }
 }
 
+/* The keyword, refused by name in a build without the engine. */
+static void test_schema_pattern(void) {
+    static const char text[] = "{\"properties\": {\"name\": {\"type\": \"string\", "
+                               "\"pattern\": \"^[a-z]+$\"}}}";
+#if CF_WITH_PATTERN
+    static const cf_pair     good[] = {{"name", "abc"}};
+    static const cf_pair     bad[]  = {{"name", "aB1"}};
+    static const char* const says[] = {"'name' (memory", "'^[a-z]+$'", NULL};
+    static const struct {
+        const char* text;
+        const char* says;
+    } wrong[] = {{"{\"type\": \"string\", \"pattern\": 1}", "a text"},
+                 {"{\"type\": \"string\", \"pattern\": \"a\\u0000b\"}", "a NUL"},
+                 {"{\"type\": \"string\", \"pattern\": \"(?=a)\"}", "look-around"},
+                 {"{\"type\": \"integer\", \"pattern\": \"a\"}", "'pattern'"},
+                 {"{\"type\": \"array\", \"items\": {\"type\": \"string\", "
+                  "\"pattern\": \"a\"}}",
+                  "one text"}};
+    size_t i;
+#if CF_WITH_REPORT
+    static char written[2048];
+    cf_config*  c = made(from_schema(text), good, 1);
+
+    check(cf_schema(c, NULL, written, sizeof written) > 0 &&
+              strstr(written, "\"pattern\": \"^[a-z]+$\"") != NULL &&
+              strstr(written, "allOf") == NULL,
+          "schema: the pattern written back, with its key");
+    cf_config_free(c);
+    breaks(from_schema(written), bad, 1, says, "schema: and read again");
+#endif
+    holds(from_schema(text), good, 1, "schema: a pattern, held");
+    breaks(from_schema(text), bad, 1, says, "schema: a pattern, broken");
+    for (i = 0; i < sizeof wrong / sizeof wrong[0]; ++i) {
+        char       whole[256];
+        cf_config* none;
+
+        (void)cf_fmt(whole, sizeof whole, "{\"properties\": {\"k\": %s}}",
+                     wrong[i].text);
+        cf_error_clear(&err);
+        none = cf_builder_create(from_schema(whole), &err);
+        check(none == NULL && strstr(err.message, wrong[i].says) != NULL,
+              wrong[i].text);
+        if (none == NULL && strstr(err.message, wrong[i].says) == NULL) {
+            printf("  %s\n", err.message);
+        }
+        cf_config_free(none);
+    }
+#else
+    cf_config* c;
+
+    cf_error_clear(&err);
+    c = cf_builder_create(from_schema(text), &err);
+    check(c == NULL && strstr(err.message, "'pattern'") != NULL,
+          "schema: a pattern, refused by name");
+    cf_config_free(c);
+#endif
+}
+
 #if CF_WITH_REPORT
 /* Written, read and written again: the same text, and the same rules. */
 static void test_written(void) {
@@ -443,7 +583,9 @@ int main(void) {
     test_if_equals();
     test_refused();
     test_derive();
+    test_matches();
 #if CF_WITH_JSON
+    test_schema_pattern();
     test_schema();
     test_schema_refused();
 #if CF_WITH_REPORT

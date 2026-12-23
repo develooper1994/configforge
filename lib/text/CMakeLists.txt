@@ -25,6 +25,7 @@ cf_component(
   src/space.c
   src/track.c
   src/fail.c
+  src/regex.c
   SERIALIZE_SOURCES
   src/utf8.c
   src/hex.c
@@ -36,4 +37,5 @@ cf_component(
   src/refs.c
   src/space.c
   src/track.c
-  src/fail.c)
+  src/fail.c
+  src/regex.c)
