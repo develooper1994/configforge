@@ -25,3 +25,5 @@ Automated CI continues to own `runs/`. This archive does not enable or copy any 
 
 - [v2.1.0 strict-preset rehearsal](release-rehearsals/2.1.0/strict-preset/README.md)
 - [MinGW stack diagnosis](mingw-stack-diagnosis/README.md)
+
+[Consolidated codec and performance experiments](codec-experiments/README.md): full, pinned original source snapshots.
