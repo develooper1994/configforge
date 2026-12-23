@@ -332,7 +332,7 @@ cf_bool cfi_source_text(unsigned flags, const cf_codec* const* own, size_t nown,
 
 struct cf_include_loader;
 struct cf_flatten;
-struct cf_unpacker;
+struct cf_unpacker; /* IWYU pragma: export */
 
 /* Internal (Y-42, D-228): what a file or directory source keeps of
    cf_file_source_options, what one read of a document needs of its

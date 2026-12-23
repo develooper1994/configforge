@@ -24,6 +24,12 @@ unsigned cfi_unpack_flags(unsigned flags, const cf_codec* handed,
                           const cf_codec* const* codecs, size_t ncodecs,
                           const char* format, const char* path);
 
+/* `n` bytes at `*p` packed into `ar` by the built-in method the last extension
+   of `path` names, with *p and *n set to the result; as they are when it names
+   none (Y-20). */
+cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
+                     cf_error* err);
+
 /* `path` as the format is chosen by it: without its last extension when that
    is a method's and `flags` do not say CF_COMPRESSED_NONE, a copy from `ar`;
    else `path` itself. `*packed` says which. NULL when `ar` is full. */

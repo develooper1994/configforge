@@ -27,12 +27,14 @@ typedef struct cv_args {
     const char* to;
     const char* as;
     const char* out;
+    const char* compress; /* --compress: a method's name */
     cf_bool     strict;
     cf_bool     compact;
 } cv_args;
 
-/* The input once, `--to` once and only for `convert`, `--as` and `--out`
-   once, `--strict` and `--compact` as flags; anything else is the usage. */
+/* The input once, `--to` once and only for `convert`, `--as`, `--out` and
+   `--compress` once, `--strict` and `--compact` as flags; anything else is the usage.
+ */
 static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a) {
     int i;
 
@@ -46,6 +48,8 @@ static cf_bool cv_parse(int argc, char** argv, cf_bool same, cv_args* a) {
             slot = &a->as;
         } else if (strcmp(argv[i], "--out") == 0) {
             slot = &a->out;
+        } else if (strcmp(argv[i], "--compress") == 0) {
+            slot = &a->compress;
         } else if (strcmp(argv[i], "--strict") == 0) {
             a->strict = CF_TRUE;
         } else if (strcmp(argv[i], "--compact") == 0) {
@@ -220,6 +224,8 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     cf_blob         blob;
     const cf_codec* from = NULL;
     cf_detect       how;
+    const char*     method = NULL;
+    const char*     bytes  = NULL;
     int             rc;
 
     memset(&res, 0, sizeof res);
@@ -227,12 +233,12 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
     if (!cv_parse(argc, argv, same_format, &a)) {
         if (same_format) {
             fprintf(stderr, "codec: format <file> [--as <format>] [--out <file>] "
-                            "[--strict] [--compact]\n");
+                            "[--strict] [--compact] [--compress gzip|zstd]\n");
         } else {
             fprintf(
                 stderr,
                 "codec: convert <file> --to <format> [--as <format>] [--out <file>] "
-                "[--strict] [--compact]\n");
+                "[--strict] [--compact] [--compress gzip|zstd]\n");
         }
         return 2;
     }
@@ -254,7 +260,7 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         fprintf(stderr, "codec: out of memory\n");
         return 2;
     }
-    rc = codec_read(a.in, a.as, CODEC_AS_IS, ar, &blob, &from, &how, NULL);
+    rc = codec_read(a.in, a.as, CODEC_UNPACK, ar, &blob, &from, &how, &method);
     if (rc == 0 && same_format) {
         k.target = from;
         rc       = cv_target(from);
@@ -268,7 +274,14 @@ int codec_convert(int argc, char** argv, cf_bool same_format) {
         rc = cv_report(&k, &a, from, rc, &res, &err);
     }
     if (rc == 0) {
-        rc = codec_write_bytes(a.out, res.out.p, res.out.n);
+        rc = codec_pack_method(a.compress, a.out, &method);
+    }
+    if (rc == 0) {
+        bytes = res.out.p;
+        rc    = codec_pack(method, ar, &bytes, &res.out.n);
+    }
+    if (rc == 0) {
+        rc = codec_write_bytes(a.out, bytes, res.out.n);
     }
     cf_arena_free(ar);
     return rc;

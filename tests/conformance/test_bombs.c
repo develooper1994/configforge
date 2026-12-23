@@ -57,6 +57,7 @@ static void one(const char* dir, const char* file, const cf_unpacker* u) {
     cf_config*     cfg;
     const int      failed = g_fail;
 
+    memset(&blob, 0, sizeof blob);
     (void)cf_fmt(path, sizeof path, "%s/%s", dir, file);
     (void)cf_fmt(want, sizeof want, "%s.expect", path);
     check(expected(want, by_unpack, by_source), "the file has its two reasons");

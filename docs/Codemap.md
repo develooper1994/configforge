@@ -129,11 +129,11 @@
 - cfi_method_name 115-117
 - cfi_unpack_bomb 119-125
 - cfi_unpack_refused 127-144
-- cfi_pack_refused 146-155
-- cf_unpack 157-194
-- cf_pack 196-231
-- ext_among 235-264
-- cf_unpack_detect 266-300
+- cfi_pack_refused 146-158
+- cf_unpack 160-197
+- cf_pack 199-234
+- ext_among 238-267
+- cf_unpack_detect 269-303
 `lib/compress/src/compress_internal.h`
 `lib/compress/src/gzip.c`
 - struct gz_run 51-61
@@ -151,8 +151,13 @@
 - member_trailer 251-274
 - members 277-300
 - gzip_unpack 304-340
-- gzip_unpack 344-358
-- cf_gzip_unpacker 362-379
+- gz_put 342-347
+- gz_deflate 350-380
+- gzip_pack 382-422
+- gzip_unpack 426-440
+- gzip_pack 442-454
+- cf_gzip_unpacker 458-475
+- cf_gzip_packer 477-490
 `lib/compress/src/stream.c`
 - struct flow_end 28-34
 - struct flow_bytes 37-42
@@ -208,8 +213,12 @@
 - walk_frame 186-207
 - decode 210-235
 - zstd_unpack 240-282
-- zstd_unpack 286-300
-- cf_zstd_unpacker 304-321
+- window_log 285-293
+- zstd_pack 295-337
+- zstd_unpack 341-355
+- zstd_pack 357-369
+- cf_zstd_unpacker 373-390
+- cf_zstd_packer 392-405
 `lib/config/include/configforge/cf_define.h`
 - #define CONFIGFORGE_CF_DEFINE_H 16
 - enum cf_on_invalid 45-53
@@ -239,7 +248,7 @@
 `lib/config/include/configforge/cf_emit.h`
 - #define CONFIGFORGE_CF_EMIT_H 15
 - enum cf_emit_what 27-38
-- cf_write_file 77-80
+- cf_write_file 80-83
 `lib/config/include/configforge/cf_entry.h`
 - #define CONFIGFORGE_CF_ENTRY_H 26
 - enum cf_keymap_kind 45-53
@@ -457,33 +466,34 @@
 - cf_source_dotenv_error 163-171
 - cf_source_dotenv_defs 173-177
 `lib/config/src/bridge/emit.c`
-- struct emit_filter 36-45
-- drop_order 47-49
-- keep 51-85
-- struct emit_probe 96-106
-- probe_open 108-122
-- probe_table 124-128
-- probe_array 130-134
-- probe_scalar 136-148
-- probe_end 150-163
-- emit_document 166-174
-- find_array 177-190
-- struct emit_literals 192-199
-- literal_table 201-204
-- literal_array 206-209
-- literal_end 211-214
-- escape_written 220-232
-- literal_scalar 234-259
-- emit_run 264-357
-- cf_emit 359-393
-- cfi_emit_keyspace 396-415
-- emit_file_mode 418-463
-- cf_emit_file 465-469
-- cf_write_new_file 471-474
-- cf_emit 478-490
-- cf_emit_file 492-498
-- cf_write_new_file 500-503
-- cfi_emit_keyspace 508-527
+- struct emit_filter 37-46
+- drop_order 48-50
+- keep 52-86
+- struct emit_probe 97-107
+- probe_open 109-123
+- probe_table 125-129
+- probe_array 131-135
+- probe_scalar 137-149
+- probe_end 151-164
+- emit_document 167-175
+- find_array 178-191
+- struct emit_literals 193-200
+- literal_table 202-205
+- literal_array 207-210
+- literal_end 212-215
+- escape_written 221-233
+- literal_scalar 235-260
+- emit_run 265-358
+- cf_emit 360-394
+- cfi_emit_keyspace 397-416
+- emit_packed 421-466
+- emit_file_mode 468-496
+- cf_emit_file 498-502
+- cf_write_new_file 504-507
+- cf_emit 511-523
+- cf_emit_file 525-531
+- cf_write_new_file 533-536
+- cfi_emit_keyspace 541-560
 `lib/config/src/bridge/expr.c`
 - enum expr_kind 36-44
 - struct expr_state 46-58
@@ -859,14 +869,16 @@
 - up_builtin 39-42
 - up_find 46-58
 - cfi_unpack_inner 60-76
-- up_named 79-92
-- up_shown 95-103
-- cfi_unpack 105-164
-- cfi_unpack_inner 168-175
-- cfi_unpack 177-192
-- cfi_path_is_cfx_in 196-205
+- cfi_pack_for 78-97
+- up_named 100-113
+- up_shown 116-124
+- cfi_unpack 126-185
+- cfi_pack_for 189-197
+- cfi_unpack_inner 199-206
+- cfi_unpack 208-223
+- cfi_path_is_cfx_in 227-236
 `lib/config/src/bridge/unpack.h`
-- struct cfi_unpackers 11-14
+- struct cfi_unpackers 13-16
 `lib/config/src/core/config.c`
 - struct cf_builder 55-131
 - struct cf_config 133-192
@@ -2916,25 +2928,25 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 31-39
-- usage 41-84
-- codec_command 86-120
-- tool_main 122-124
+- usage 41-85
+- codec_command 87-121
+- tool_main 123-125
 `tools/codec/codec.h`
 - enum codec_packing 52-56
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/convert.c`
 - struct cv_say 20-23
-- struct cv_args 25-32
-- cv_parse 36-66
-- cv_has_comments 69-80
-- cv_compact_ok 83-89
-- cv_notes 93-107
-- cv_what 110-143
-- cv_print 146-156
-- cv_target 159-169
-- cv_report 173-212
-- codec_convert 214-275
+- struct cv_args 25-33
+- cv_parse 38-70
+- cv_has_comments 73-84
+- cv_compact_ok 87-93
+- cv_notes 97-111
+- cv_what 114-147
+- cv_print 150-160
+- cv_target 163-173
+- cv_report 177-216
+- codec_convert 218-288
 `tools/codec/convert_core.c`
 - enum cv_nkind 38-55
 - struct cv_tree 58-70
@@ -3020,10 +3032,15 @@
 - formats_usage 119-124
 - codec_formats 126-214
 `tools/codec/packed.c`
-- pk_find 20-28
-- pk_shown 31-38
-- codec_unpack 40-88
-- codec_unpack 92-100
+- pk_find 20-27
+- pk_shown 30-37
+- codec_unpack 39-88
+- pk_packer 90-95
+- codec_pack_method 97-114
+- codec_pack 116-130
+- codec_pack_method 134-143
+- codec_pack 145-151
+- codec_unpack 153-161
 `tools/codec/pairs.c`
 - struct pr_row 25-28
 - pr_missing 50-58

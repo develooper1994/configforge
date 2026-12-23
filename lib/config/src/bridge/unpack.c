@@ -75,6 +75,27 @@ const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const cha
     return cf_arena_dup(ar, path, (size_t)(dot - path));
 }
 
+cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
+                     cf_error* err) {
+    static const cfi_unpackers none  = {NULL, 0};
+    cf_error                   inner = CF_ERROR_INIT;
+    unsigned char*             made  = NULL;
+    const cf_unpacker*         u = (path != NULL) ? up_find(&none, NULL, path) : NULL;
+
+    if (u == NULL) {
+        return CF_TRUE;
+    }
+    if (!cf_pack((u == cf_gzip_unpacker()) ? cf_gzip_packer() : cf_zstd_packer(), NULL,
+                 (const unsigned char*)*p, *n, ar, &made, n, &inner)) {
+        (void)cf_error_set(err, (cf_code)inner.code, NULL, path, "'%s': %s", path,
+                           inner.message);
+        cf_error_clear(&inner);
+        return CF_FALSE;
+    }
+    *p = (const char*)made;
+    return CF_TRUE;
+}
+
 /* The method the program named with a flag: its own of that name first. */
 static const cf_unpacker* up_named(const cfi_unpackers* own, unsigned flag) {
     const cf_unpacker* list[UP_BUILTIN];
@@ -144,7 +165,7 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
     }
     if (!cf_unpack(u, NULL, (const unsigned char*)raw->p, raw->n, ar, &made, &out->n,
                    &inner)) {
-        (void)cf_error_set(err, inner.code, NULL, path, "'%s': %s", path,
+        (void)cf_error_set(err, (cf_code)inner.code, NULL, path, "'%s': %s", path,
                            inner.message);
         cf_error_place(err, inner.reason, 0, 0);
         cf_error_clear(&inner);
@@ -164,6 +185,16 @@ cf_bool cfi_unpack(unsigned flags, const cfi_unpackers* own, const cf_blob* raw,
 }
 
 #else
+
+cf_bool cfi_pack_for(const char* path, const char** p, size_t* n, cf_arena* ar,
+                     cf_error* err) {
+    (void)path;
+    (void)p;
+    (void)n;
+    (void)ar;
+    (void)err;
+    return CF_TRUE;
+}
 
 const char* cfi_unpack_inner(unsigned flags, const cfi_unpackers* own, const char* path,
                              cf_bool* packed, cf_arena* ar) {

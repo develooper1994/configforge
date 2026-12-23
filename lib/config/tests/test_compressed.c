@@ -11,6 +11,7 @@
 #include <configforge/cf_report.h>
 #if CF_WITH_COMPRESS
 #include <configforge/cf_compress.h>
+#include <configforge/cf_emit.h>
 #endif
 
 #include <stdio.h>
@@ -373,6 +374,54 @@ static void test_gzip(void) {
 }
 #endif
 
+#if CF_WITH_EMIT
+/* What cf_emit_file writes to a name of `method`'s, it reads back; a build
+   without the method writes nothing. */
+static void emitted(const char* path, const char* method, cf_bool built) {
+    cf_error    err = CF_ERROR_INIT;
+    cf_builder* b   = begin();
+    cf_config*  c;
+    cf_config*  back;
+
+    cf_builder_document(b, "doc", CF_RANK_USER_FILE, TEXT, sizeof TEXT - 1, "toml", 0);
+    c = cf_builder_create(b, &err);
+    check(c != NULL, "a configuration to write");
+    if (!built) {
+        check(!cf_write_file(c, path, NULL, &err) && err.code == CF_E_CAPABILITY,
+              "a method that is not built");
+        has(err.message, path, "with the file's name");
+        cf_config_free(c);
+        return;
+    }
+    check(cf_write_file(c, path, NULL, &err), "written packed, its format by its name");
+    check(!cf_write_new_file(c, path, NULL, &err), "a file that is there is kept");
+    b = begin();
+    cf_builder_file(b, "f", CF_RANK_USER_FILE, path, NULL,
+                    (strcmp(method, "gzip") == 0) ? CF_COMPRESSED_GZIP
+                                                  : CF_COMPRESSED_ZSTD);
+    back = cf_builder_create(b, &err);
+    check(back != NULL && cf_get_int(back, "port", -1) == 8080,
+          "and read back, by a flag that takes nothing else");
+    check(back != NULL && cf_fingerprint(back) == cf_fingerprint(c),
+          "with the fingerprint of what was written");
+    cf_config_free(back);
+    cf_config_free(c);
+    (void)remove(path);
+}
+
+static void test_emitted(void) {
+    cf_error   err = CF_ERROR_INIT;
+    cf_config* c   = cf_builder_create(begin(), &err);
+
+    emitted("cf_ct_out.toml.gz", "gzip", CF_WITH_ZLIB);
+    emitted("cf_ct_out.toml.zst", "zstd", CF_WITH_ZSTD);
+    check(!cf_write_file(c, "cf_ct_out.gz", NULL, &err) && err.code == CF_E_CAPABILITY,
+          "a name with a method and no format");
+    has(err.message, "cannot tell the format of 'cf_ct_out.gz'", "says so");
+    cf_config_free(c);
+}
+#endif
+
 int main(void) {
     test_found();
     test_refused();
@@ -389,6 +438,9 @@ int main(void) {
 #endif
 #if CF_WITH_ZLIB
     test_gzip();
+#endif
+#if CF_WITH_EMIT
+    test_emitted();
 #endif
     (void)remove("cf_ct.toml.rl");
     (void)remove("cf_ct.toml");

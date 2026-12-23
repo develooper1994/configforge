@@ -64,6 +64,9 @@ CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_wha
    is CF_E_CAPABILITY. `o` NULL: the defaults of cf_file_replace (CF_SYNC_COMMIT,
    one sync a save). A refusal of cf_emit keeps its own message and writes
    nothing; a failed write is cf_file_replace's `cannot write '%s': <reason>`.
+   With CF_WITH_COMPRESS a path whose last extension is gzip's or zstd's
+   (`app.toml.gz`) is written packed, its format told by the name without it
+   (D-201); a method this build left out is refused.
    Returns CF_TRUE when the file holds the document.
    Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
    returns CF_FALSE with `err` set. */

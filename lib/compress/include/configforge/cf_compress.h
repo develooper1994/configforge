@@ -261,6 +261,22 @@ CF_API const cf_unpacker* cf_gzip_unpacker(void);
    Guarantee: nothrow. A constant, never NULL. */
 CF_API const cf_unpacker* cf_zstd_unpacker(void);
 
+/* gzip, written through zlib: one member with no name, no time and OS 255, at
+   a level of 1 to 9 (6 when none is given), so that the same bytes, level and
+   zlib make the same output on every run and machine; another zlib, zlib-ng for
+   one, may make other bytes of the same content. Without CF_WITH_ZLIB as
+   cf_gzip_unpacker (Y-20, D-201).
+   Guarantee: nothrow. A constant, never NULL. */
+CF_API const cf_packer* cf_gzip_packer(void);
+
+/* zstd, written through libzstd: one frame that says its content's size and
+   ends with its checksum, at a level of 1 to 19 (3 when none is given), with no
+   dictionary and no threads. `window`, where it is given, is the largest window
+   in bytes. The same bytes, options and libzstd make the same output. Without
+   CF_WITH_ZSTD as cf_zstd_unpacker (Y-20, D-201).
+   Guarantee: nothrow. A constant, never NULL. */
+CF_API const cf_packer* cf_zstd_packer(void);
+
 #ifdef __cplusplus
 }
 #endif

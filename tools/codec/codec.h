@@ -50,7 +50,7 @@ void codec_report(const cf_error* err);
    `packing` is what to do with compressed bytes; *method (which may be NULL
    with CODEC_AS_IS) is the method they were unpacked by, or NULL. */
 typedef enum codec_packing {
-    CODEC_AS_IS,  /* they are not looked for: the writing commands */
+    CODEC_AS_IS,  /* they are not looked for: textconv */
     CODEC_UNPACK, /* unpacked, once */
     CODEC_REFUSE  /* --no-unpack */
 } codec_packing;
@@ -66,5 +66,13 @@ int codec_read(const char* path, const char* as, codec_packing packing, cf_arena
    (packed.c). */
 int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
                  const char** inner, const char** method);
+
+/* The method the output is packed with: `named` (--compress), else what the
+   last extension of `out` names, said on stderr; NULL is none. 2 with the
+   reason on stderr for a name no method of this program has (packed.c). */
+int codec_pack_method(const char* named, const char* out, const char** method);
+/* `*n` bytes at `*p` packed by `method` into `ar`; NULL leaves them. Else the
+   exit code with the reason on stderr. */
+int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n);
 
 #endif /* CONFIGFORGE_CODEC_H */

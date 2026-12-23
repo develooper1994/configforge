@@ -310,9 +310,9 @@ configforge codec dump <file> [--as <format>] [--no-unpack]
                                every value and table, with its place
 configforge codec textconv <file> [--as <format>]
                                one line a key, for Git's textconv driver
-configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact]
+configforge codec convert <file> --to <format> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document in another format, and what it cannot hold
-configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact]
+configforge codec format <file> [--as <format>] [--out <file>] [--strict] [--compact] [--compress gzip|zstd]
                                the document rewritten in its own format
 configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
@@ -338,9 +338,15 @@ format by the name without that extension, and one layer is taken. `detect`
 then says `gzip, then toml (extension)`, and `dump` names the place in
 `app.toml.gz (gzip)`. A file past the bounds, or damaged, is exit 1 with its
 reason; a method this build left out is exit 2 and names its option.
-`--no-unpack` refuses a compressed file, exit 1. `textconv` and the commands
-that write (`convert`, `format`, `recode`) take the bytes as they are, so that
-none of them writes an unpacked document over a compressed one.
+`--no-unpack` refuses a compressed file, exit 1. `textconv` and `recode` take
+the bytes as they are.
+
+`convert` and `format` read a compressed file too, and write one with
+`--compress gzip|zstd`, or when `--out` has the method's extension, which they
+say on stderr (`packing as gzip by the extension`). There is no default
+method: gzip is what every tool opens, zstd is smaller and faster where the
+reader knows it. The same document, method and compression library make the
+same bytes (D-201).
 
 **formats.** Every built-in codec: its name, its extensions and what kind
 of format it is (text or binary, self-describing or schema-bound, typed,

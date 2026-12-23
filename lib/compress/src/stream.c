@@ -131,7 +131,7 @@ static void flow_end_error(cf_error* err, const char* name, const flow_end* end)
         cf_error_copy(err, &end->err);
         return;
     }
-    (void)cf_error_set(err, end->err.code, NULL, NULL, "'%s': %s",
+    (void)cf_error_set(err, (cf_code)end->err.code, NULL, NULL, "'%s': %s",
                        cfi_method_name(name), end->err.message);
     cf_error_place(err, end->err.reason, end->err.where.line, end->err.where.col);
 }
@@ -725,10 +725,10 @@ static long chain_read(void* state, unsigned char* buf, size_t cap, cf_error* er
 
 cf_bool cf_unpack_chain_init(cf_unpack_chain* c, const cf_unpacker* const* list,
                              size_t count, cf_error* err) {
-    size_t i;
+    size_t i = 0;
 
-    for (i = 0; list != NULL && i < count && list[i] != NULL; ++i) {
-        continue;
+    while (list != NULL && i < count && list[i] != NULL) {
+        ++i;
     }
     if (c == NULL || count == 0 || i < count) {
         return cf_error_set(err, CF_E_DEFINITION, NULL, NULL,

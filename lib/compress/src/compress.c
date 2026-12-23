@@ -148,6 +148,9 @@ void cfi_pack_refused(cf_error* err, const char* name, const cf_error* inner) {
 
     if (inner->code == CF_E_MEMORY) {
         (void)cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room to pack '%s'", who);
+    } else if (inner->code == CF_E_CAPABILITY) {
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, NULL, "'%s' cannot pack: %s",
+                           who, inner->message);
     } else {
         (void)cf_error_set(err, CF_E_SOURCE, NULL, NULL, "'%s' cannot pack this: %s",
                            who, inner->message);
@@ -238,9 +241,10 @@ static cf_bool ext_among(const char* list, const char* ext, size_t n) {
     while (p != NULL && *p != '\0') {
         const char* end = strchr(p, ';');
         size_t      len = (end != NULL) ? (size_t)(end - p) : strlen(p);
-        size_t      i;
 
         if (len == n) {
+            size_t i;
+
             for (i = 0; i < n; ++i) {
                 unsigned char a = (unsigned char)p[i];
                 unsigned char b = (unsigned char)ext[i];

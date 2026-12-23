@@ -1,6 +1,6 @@
 /*
- * packed.c - compressed input to `configforge codec detect`, `check` and
- * `dump` (Y-19). The document is unpacked once, as a configuration's sources
+ * packed.c - compressed files read and written by `configforge codec` (Y-19,
+ * Y-20). The document is unpacked once, as a configuration's sources
  * do it (D-200): the extension names the method, then the first bytes. The
  * serialization library knows no compression, so this file and lib/compress
  * are a static library of the program's own. C89.
@@ -16,15 +16,14 @@
 #if CF_WITH_COMPRESS
 #include "configforge/cf_compress.h"
 
-/* The built-in method that `path` or the bytes name. */
-static const cf_unpacker* pk_find(const cf_blob* bytes, const char* path) {
+/* The built-in method that `path`, or the `n` bytes at `p`, name. */
+static const cf_unpacker* pk_find(const char* p, size_t n, const char* path) {
     const cf_unpacker* list[2];
 
     list[0] = cf_gzip_unpacker();
     list[1] = cf_zstd_unpacker();
-    return cf_unpack_detect(list, sizeof list / sizeof list[0],
-                            (bytes != NULL) ? (const unsigned char*)bytes->p : NULL,
-                            (bytes != NULL) ? bytes->n : 0, path);
+    return cf_unpack_detect(list, sizeof list / sizeof list[0], (const unsigned char*)p,
+                            n, path);
 }
 
 /* "path (method)", in `ar`. */
@@ -39,11 +38,12 @@ static const char* pk_shown(const char* path, const char* method, cf_arena* ar) 
 
 int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
                  const char** inner, const char** method) {
-    const cf_unpacker* by_name = pk_find(NULL, path);
-    const cf_unpacker* u       = (by_name != NULL) ? by_name : pk_find(blob, NULL);
-    unsigned char*     made    = NULL;
-    const char*        shown;
-    cf_error           err = CF_ERROR_INIT;
+    const cf_unpacker* by_name = pk_find(NULL, 0, path);
+    const cf_unpacker* u =
+        (by_name != NULL) ? by_name : pk_find(blob->p, blob->n, NULL);
+    unsigned char* made = NULL;
+    const char*    shown;
+    cf_error       err = CF_ERROR_INIT;
 
     *inner  = path;
     *method = NULL;
@@ -78,7 +78,7 @@ int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
     }
     blob->p    = (made != NULL) ? (const char*)made : "";
     blob->name = shown;
-    if (pk_find(blob, NULL) != NULL) {
+    if (pk_find(blob->p, blob->n, NULL) != NULL) {
         fprintf(stderr, "codec: %s unpacks to compressed bytes again; one layer only\n",
                 path);
         return 1;
@@ -87,7 +87,68 @@ int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
     return 0;
 }
 
+static const cf_packer* pk_packer(const char* name) {
+    if (strcmp(name, cf_gzip_packer()->name) == 0) {
+        return cf_gzip_packer();
+    }
+    return (strcmp(name, cf_zstd_packer()->name) == 0) ? cf_zstd_packer() : NULL;
+}
+
+int codec_pack_method(const char* named, const char* out, const char** method) {
+    const cf_unpacker* u;
+
+    *method = named;
+    if (named != NULL) {
+        if (pk_packer(named) == NULL) {
+            fprintf(stderr, "codec: no compression called '%s'; gzip or zstd\n", named);
+            return 2;
+        }
+        return 0;
+    }
+    u = (out != NULL) ? pk_find(NULL, 0, out) : NULL;
+    if (u != NULL) {
+        *method = u->name;
+        fprintf(stderr, "codec: packing as %s by the extension\n", u->name);
+    }
+    return 0;
+}
+
+int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n) {
+    const unsigned char* in   = (const unsigned char*)*p;
+    unsigned char*       made = NULL;
+    cf_error             err  = CF_ERROR_INIT;
+
+    if (method == NULL) {
+        return 0;
+    }
+    if (!cf_pack(pk_packer(method), NULL, in, *n, ar, &made, n, &err)) {
+        fprintf(stderr, "codec: %s\n", err.message);
+        return 2;
+    }
+    *p = (const char*)made;
+    return 0;
+}
+
 #else
+
+int codec_pack_method(const char* named, const char* out, const char** method) {
+    (void)out;
+    *method = NULL;
+    if (named != NULL) {
+        fprintf(stderr, "codec: this build has no compression; turn on "
+                        "CF_WITH_COMPRESS\n");
+        return 2;
+    }
+    return 0;
+}
+
+int codec_pack(const char* method, cf_arena* ar, const char** p, size_t* n) {
+    (void)method;
+    (void)ar;
+    (void)p;
+    (void)n;
+    return 0;
+}
 
 int codec_unpack(const char* path, cf_bool refuse, cf_arena* ar, cf_blob* blob,
                  const char** inner, const char** method) {

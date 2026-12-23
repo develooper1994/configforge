@@ -132,6 +132,12 @@ every target that cares and silence on the ones that do not.
 in-memory model, so the convenience accessor stays free and an embedded
 NUL is caught when the image is written rather than much later.
 
+**A compressed image is an image inside.** The header, the sections and
+the digest are those of the uncompressed bytes; the format has no
+compression of its own. A program packs the buffer `cf_image_write` filled
+with `cf_pack`, and an image file source unpacks it (D-200, D-201). An image
+used in place, from flash, is not compressed.
+
 **The digest travels with the image and is verified on load.** It costs
 one pass and it catches a partial write and a corrupted flash page, which
 otherwise produce a configuration that looks fine. `cf_image_load`, and so a

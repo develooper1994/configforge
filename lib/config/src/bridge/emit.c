@@ -14,6 +14,7 @@
  */
 
 #include "format_choice.h"
+#include "unpack.h"
 
 #include "configforge/configforge.h"
 #include "configforge/cf_alloc.h"
@@ -415,30 +416,65 @@ size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec,
 }
 #endif
 
-static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
-                              cf_emit_what what, int rank, const cf_file_options* o,
-                              cf_bool new_only, cf_error* err) {
-    cf_arena* ar;
-    char*     buf;
-    size_t    n;
-    cf_bool   ok;
+/* The document as the file holds it, in `ar`: emitted, and packed when the
+   name's last extension is a method's (D-201). NULL with `err` set. */
+static const char* emit_packed(const cf_config* c, const char* path, const char* format,
+                               cf_emit_what what, int rank, cf_arena* ar, size_t* size,
+                               cf_error* err) {
+    static const cfi_unpackers none  = {NULL, 0};
+    const char*                shown = (path != NULL) ? path : "";
+    const char*                bytes;
+    char*                      buf;
+    cf_bool                    packed;
+    size_t                     n;
 
-    if (err != NULL) {
-        cf_error_clear(err);
+    if (format == NULL && path != NULL) {
+        const char* inner =
+            cfi_unpack_inner(CF_COMPRESSED_AUTO, &none, path, &packed, ar);
+
+        if (inner == NULL) {
+            (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
+            return NULL;
+        }
+        format = cfi_bridge_format(NULL, inner);
     }
-    format = cfi_bridge_format(format, path);
     if (format == NULL) {
-        return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
-                            "cannot tell the format of '%s' from its name; name it",
-                            path != NULL ? path : "");
+        (void)cf_error_set(err, CF_E_CAPABILITY, NULL, path,
+                           "cannot tell the format of '%s' from its name; name it",
+                           shown);
+        return NULL;
     }
     n = cf_emit(c, format, what, rank, NULL, 0, err);
     if (n == 0) {
         if (err != NULL && err->code == CF_OK) {
-            return cf_error_set(err, CF_E_SOURCE, NULL, path,
-                                "nothing to write to '%s'", path != NULL ? path : "");
+            (void)cf_error_set(err, CF_E_SOURCE, NULL, path, "nothing to write to '%s'",
+                               shown);
         }
-        return CF_FALSE;
+        return NULL;
+    }
+    buf = (char*)cf_arena_alloc(ar, n + 1);
+    if (buf == NULL) {
+        (void)cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
+        return NULL;
+    }
+    if (cf_emit(c, format, what, rank, buf, n + 1, err) != n) {
+        return NULL;
+    }
+    bytes = buf;
+    *size = n;
+    return cfi_pack_for(path, &bytes, size, ar, err) ? bytes : NULL;
+}
+
+static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* format,
+                              cf_emit_what what, int rank, const cf_file_options* o,
+                              cf_bool new_only, cf_error* err) {
+    cf_arena*   ar;
+    const char* buf;
+    size_t      n  = 0;
+    cf_bool     ok = CF_FALSE;
+
+    if (err != NULL) {
+        cf_error_clear(err);
     }
     if (cf_default_allocator() == NULL) {
         return cf_error_set(err, CF_E_CAPABILITY, NULL, path,
@@ -446,18 +482,15 @@ static cf_bool emit_file_mode(const cf_config* c, const char* path, const char* 
     }
     /* An arena, which is wiped before its release: the document holds what the
        configuration does, its secrets too when they are asked for. */
-    ar  = cf_arena_new(NULL, n + 1);
-    buf = (char*)cf_arena_alloc(ar, n + 1);
-    if (buf == NULL) {
-        cf_arena_free(ar);
+    ar = cf_arena_new(NULL, 0);
+    if (ar == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, path, "out of memory");
     }
-    if (cf_emit(c, format, what, rank, buf, n + 1, err) != n) {
-        cf_arena_free(ar);
-        return CF_FALSE;
+    buf = emit_packed(c, path, format, what, rank, ar, &n, err);
+    if (buf != NULL) {
+        ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
+                      : cf_file_replace(path, buf, n, o, err);
     }
-    ok = new_only ? (cf_platform_write_file_new(path, buf, n, o, 0u, err) == 1)
-                  : cf_file_replace(path, buf, n, o, err);
     cf_arena_free(ar);
     return ok;
 }

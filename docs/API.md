@@ -89,7 +89,7 @@ Document refusals also carry a reason and, where known, a line and column.
 - [`configforge.h`](#configforgeh) - 116
 - [`cf_alloc.h`](#cf_alloch) - 12
 - [`cf_baked.h`](#cf_bakedh) - 6
-- [`cf_compress.h`](#cf_compressh) - 16
+- [`cf_compress.h`](#cf_compressh) - 18
 - [`cf_define.h`](#cf_defineh) - 35
 - [`cf_doctor.h`](#cf_doctorh) - 28
 - [`cf_dom.h`](#cf_domh) - 11
@@ -1921,7 +1921,7 @@ Guarantee: nothrow. A NULL `u` is 0.
 CF_NODISCARD CF_API cf_bool cf_unpack(const cf_unpacker* u, const cf_unpack_options* o, const unsigned char* in, size_t n, cf_arena* ar, unsigned char** out, size_t* out_n, cf_error* err);
 ```
 
-Implementation: [`cf_unpack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L157).
+Implementation: [`cf_unpack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L160).
 
 `n` bytes at `in` unpacked by `u` into `ar`: `*out` and `*out_n` the
 result. Refused, with CF_REASON_UNPACK_BOMB, when the method makes more
@@ -1936,7 +1936,7 @@ the method allocated stays in `ar` until the arena goes.
 CF_NODISCARD CF_API cf_bool cf_pack(const cf_packer* p, const cf_pack_options* o, const unsigned char* in, size_t n, cf_arena* ar, unsigned char** out, size_t* out_n, cf_error* err);
 ```
 
-Implementation: [`cf_pack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L196).
+Implementation: [`cf_pack` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L199).
 
 `n` bytes at `in` packed by `p` into `ar`, its options resolved as
 cf_unpack resolves its own. CF_E_VALIDATE when the output is longer
@@ -2041,7 +2041,7 @@ Guarantee: strong. CF_E_DEFINITION for no method, or a NULL one.
 CF_API const cf_unpacker* cf_unpack_detect(const cf_unpacker* const* list, size_t count, const unsigned char* in, size_t n, const char* path);
 ```
 
-Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L266).
+Implementation: [`cf_unpack_detect` (lib/compress/src/compress.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/compress.c#L269).
 
 The method of `list` that `path` or the bytes name: first the last
 '.'-suffix of `path` against each method's extensions (';' between them,
@@ -2054,7 +2054,7 @@ Guarantee: nothrow. A query; NULL entries of `list` are skipped.
 CF_API const cf_unpacker* cf_gzip_unpacker(void);
 ```
 
-Implementation: [`cf_gzip_unpacker` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L362).
+Implementation: [`cf_gzip_unpacker` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L458).
 
 gzip, through zlib 1.2.13 or later: every member of the input, its CRC-32
 and its length checked, and bytes after the last one refused. The bounds
@@ -2067,13 +2067,39 @@ Guarantee: nothrow. A constant, never NULL.
 CF_API const cf_unpacker* cf_zstd_unpacker(void);
 ```
 
-Implementation: [`cf_zstd_unpacker` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L304).
+Implementation: [`cf_zstd_unpacker` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L373).
 
 zstd, through libzstd 1.5.0 or later: every frame of the input, the
 skippable ones passed over, and bytes after the last one refused. The
 bounds are CF_UNPACK_DEFAULT_* and a window of 8 MiB, past which a frame
 is refused as a bomb; a frame that is one segment has no window. No
 dictionary. Without CF_WITH_ZSTD as cf_gzip_unpacker (Y-17, D-199).
+Guarantee: nothrow. A constant, never NULL.
+
+```c
+CF_API const cf_packer* cf_gzip_packer(void);
+```
+
+Implementation: [`cf_gzip_packer` (lib/compress/src/gzip.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/gzip.c#L477).
+
+gzip, written through zlib: one member with no name, no time and OS 255, at
+a level of 1 to 9 (6 when none is given), so that the same bytes, level and
+zlib make the same output on every run and machine; another zlib, zlib-ng for
+one, may make other bytes of the same content. Without CF_WITH_ZLIB as
+cf_gzip_unpacker (Y-20, D-201).
+Guarantee: nothrow. A constant, never NULL.
+
+```c
+CF_API const cf_packer* cf_zstd_packer(void);
+```
+
+Implementation: [`cf_zstd_packer` (lib/compress/src/zstd.c)](https://github.com/develooper1994/configforge/blob/main/lib/compress/src/zstd.c#L392).
+
+zstd, written through libzstd: one frame that says its content's size and
+ends with its checksum, at a level of 1 to 19 (3 when none is given), with no
+dictionary and no threads. `window`, where it is given, is the largest window
+in bytes. The same bytes, options and libzstd make the same output. Without
+CF_WITH_ZSTD as cf_zstd_unpacker (Y-20, D-201).
 Guarantee: nothrow. A constant, never NULL.
 
 ## cf_define.h
@@ -2924,7 +2950,7 @@ what git config, systemd drop-ins and sudoers.d all are.
 CF_API size_t cf_emit(const struct cf_config* c, const char* format, cf_emit_what what, int rank, char* buf, size_t cap, cf_error* err);
 ```
 
-Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L359).
+Implementation: [`cf_emit` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L360).
 
 Measure-or-write, like everything else that renders: with a NULL
 buffer nothing is stored and the length still accumulates.
@@ -2950,13 +2976,16 @@ Guarantee: strong. The configuration is untouched; a refusal returns 0 with
 CF_NODISCARD CF_API cf_bool cf_emit_file(const struct cf_config* c, const char* path, const char* format, cf_emit_what what, int rank, const cf_file_options* o, cf_error* err);
 ```
 
-Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L465).
+Implementation: [`cf_emit_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L498).
 
 cf_emit, then cf_file_replace: `path` holds the whole document or keeps its
 old bytes. `format` NULL: cf_format_of_path(path), and a name it cannot tell
 is CF_E_CAPABILITY. `o` NULL: the defaults of cf_file_replace (CF_SYNC_COMMIT,
 one sync a save). A refusal of cf_emit keeps its own message and writes
 nothing; a failed write is cf_file_replace's `cannot write '%s': &lt;reason>`.
+With CF_WITH_COMPRESS a path whose last extension is gzip's or zstd's
+(`app.toml.gz`) is written packed, its format told by the name without it
+(D-201); a method this build left out is refused.
 Returns CF_TRUE when the file holds the document.
 Guarantee: strong. A failure leaves `path` as it was and `c` untouched; it
 returns CF_FALSE with `err` set.
@@ -2967,7 +2996,7 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_write_new_file(const struct cf_config* c, const
 
 Experimental since 2.2: outside the 1.x promise until the next minor release makes it promised or removes it.
 
-Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L471).
+Implementation: [`cf_write_new_file` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L504).
 
 As cf_write_file, but atomically refuses to replace any existing entry.
 When the filesystem cannot publish without replacement, fail rather
@@ -2981,7 +3010,7 @@ CF_API size_t cfi_emit_keyspace(const cf_keyspace* ks, const cf_codec* codec, co
 
 Internal (`CF_INTERNAL_API`): exported for the library's own layers, Doctor and the tests, outside the 1.x promise; a program does not see it.
 
-Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L396).
+Implementation: [`cfi_emit_keyspace` (lib/config/src/bridge/emit.c)](https://github.com/develooper1994/configforge/blob/main/lib/config/src/bridge/emit.c#L397).
 
 cf_emit over a key space of one's own: every key it selects (CF_EMIT_ALL),
 no definitions, and the `ndrop` keys of `drop`, which are in strcmp order,

@@ -214,6 +214,7 @@ gets reopened every six months.
 | [D-198](decisions/D-198.md) | gzip is read by our header code over raw inflate | — | Built: Y-16. |
 | [D-199](decisions/D-199.md) | zstd is read with a window bound and a loop of frames | — | Built: Y-17. |
 | [D-200](decisions/D-200.md) | A compressed file is read through the layer, by name, extension or magic | — | Built: Y-18. |
+| [D-201](decisions/D-201.md) | Compressed output is the same for one library and level | — | Built: Y-20. |
 | [D-205](decisions/D-205.md) | The compiler is `gen build`, and it is deterministic | — | Built: Y-24. |
 | [D-206](decisions/D-206.md) | The compiler proves what the contract can be met with | — | Built: Y-25. |
 | [D-207](decisions/D-207.md) | An image keeps only what was configured, unless asked | — | Built: Y-26. |

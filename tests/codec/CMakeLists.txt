@@ -54,7 +54,7 @@ foreach(script ${cf_codec_scripts})
       -DMSGPACK=${CF_WITH_MSGPACK}
       -DJSON=${CF_WITH_JSON} -DTOML=${CF_WITH_TOML} -DINI=${CF_WITH_INI}
       -DYAML=${CF_WITH_YAML} -DZLIB=${CF_WITH_ZLIB}
-      -DCOMPRESS=${CF_WITH_COMPRESS} -DKEY_MAX=${CF_KEY_MAX}
+      -DCOMPRESS=${CF_WITH_COMPRESS} -DEMIT=${CF_WITH_EMIT} -DKEY_MAX=${CF_KEY_MAX}
       -DDATA=${CMAKE_CURRENT_SOURCE_DIR}/data -P
       ${CMAKE_CURRENT_SOURCE_DIR}/${script}.cmake)
 endforeach()

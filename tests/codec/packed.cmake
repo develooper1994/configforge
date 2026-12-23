@@ -1,7 +1,9 @@
-# `detect`, `check` and `dump` of a compressed file, and --no-unpack (Y-19).
+# Compressed files through the tool: read, and refused by --no-unpack (Y-19),
+# and written, by --compress or the extension of --out (Y-20).
 #
 #   -DCODEC=<the program>  -DDATA=<the fixtures>  -DTOML=ON|OFF
-#   -DCOMPRESS=ON|OFF  -DZLIB=ON|OFF
+#   -DCOMPRESS=ON|OFF  -DZLIB=ON|OFF  -DEMIT=ON|OFF
+#   -DWORK=<a directory to write in>
 
 cmake_minimum_required(VERSION 3.10)
 
@@ -34,6 +36,9 @@ endfunction()
 # is a file of no format.
 if(NOT COMPRESS)
   packed_case(1 - "cannot tell the format of app.toml.gz" detect app.toml.gz)
+  if(EMIT)
+    packed_case(2 "^$" "CF_WITH_COMPRESS" format utf8.toml --compress gzip)
+  endif()
   return()
 endif()
 
@@ -44,8 +49,12 @@ foreach(command detect check dump)
 endforeach()
 # The flag says nothing of a file that is not compressed.
 packed_case(0 "^toml \\(extension\\)\n$" "^$" detect utf8.toml --no-unpack)
-# The writing commands and textconv take the bytes as they are.
-packed_case(1 "^$" "cannot tell the format" format app.toml.gz)
+# textconv and recode take the bytes as they are.
+packed_case(0 "-" "cannot tell the format of app.toml.gz" textconv app.toml.gz)
+if(EMIT)
+packed_case(2 "^$" "no compression called 'lz4'; gzip or zstd" format utf8.toml
+            --compress lz4)
+endif()
 
 if(NOT ZLIB)
   packed_case(2 "^$" "CF_WITH_ZLIB" detect app.toml.gz)
@@ -66,3 +75,42 @@ packed_case(1 "^$" "reason: unpack-corrupt" check
             ../../conformance/bombs/gzip-truncated.gz)
 packed_case(1 "^$" "reason: unpack-bomb" check
             ../../conformance/bombs/gzip-1000x.gz)
+
+if(NOT EMIT OR NOT JSON)
+  return()
+endif()
+file(MAKE_DIRECTORY "${WORK}")
+
+# Written: named, or told by the extension, and then said. The same bytes each
+# time, which read back as what was converted.
+packed_case(0 "port = 8080\n" "-" format app.toml.gz)
+packed_case(
+  0
+  "^$"
+  "codec: packing as gzip by the extension\n$"
+  convert
+  app.toml.gz
+  --to
+  json
+  --out
+  "${WORK}/packed.json.gz")
+packed_case(
+  0
+  "^$"
+  "-"
+  convert
+  app.toml.gz
+  --to
+  json
+  --compress
+  gzip
+  --out
+  "${WORK}/named.json")
+packed_case(0 "^gzip, then json" "^$" detect "${WORK}/packed.json.gz")
+packed_case(0 "\tint\t8080\n" "^$" dump "${WORK}/named.json")
+file(SHA256 "${WORK}/packed.json.gz" first)
+file(SHA256 "${WORK}/named.json" second)
+if(NOT first STREQUAL second)
+  message(FATAL_ERROR "the same document packed twice is not the same bytes")
+endif()
+file(REMOVE "${WORK}/packed.json.gz" "${WORK}/named.json")

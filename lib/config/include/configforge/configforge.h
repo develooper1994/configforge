@@ -380,7 +380,7 @@ CF_API cf_bool cf_builder_file_codec(cf_builder* b, const char* name, int rank,
  * cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_codec(cf_builder* b, const struct cf_codec* codec);
 
-struct cf_unpacker;
+struct cf_unpacker; /* IWYU pragma: export */
 
 /* A decompression method of one's own for the whole builder (cf_compress.h;
    D-200): its extensions and its first bytes find it in the files,

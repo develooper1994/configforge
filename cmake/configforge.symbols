@@ -171,6 +171,7 @@ cf_get_number_text
 cf_get_real real
 cf_get_text
 cf_get_text_n
+cf_gzip_packer compress
 cf_gzip_unpacker compress
 cf_has
 cf_has_feature
@@ -383,4 +384,5 @@ cf_watcher_handle
 cf_watcher_open
 cf_watcher_wait
 cf_write
+cf_zstd_packer compress
 cf_zstd_unpacker compress

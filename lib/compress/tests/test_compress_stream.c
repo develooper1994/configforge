@@ -183,7 +183,8 @@ static cf_bool one_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     if (p == NULL) {
         return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room");
     }
-    for (i = 2, w = 0; i < n && w <= limit; i += 2) {
+    w = 0;
+    for (i = 2; i < n && w <= limit; i += 2) {
         memset(p + w, in[i], in[i + 1]);
         w += in[i + 1];
     }

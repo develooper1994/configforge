@@ -1,8 +1,8 @@
 /*
- * zstd.c - zstd frames read through libzstd (Y-17, D-199). The frames are
- * walked here first (RFC 8878, 3.1): their windows are held to the bound,
- * and how much they can make is added up, so that the output is one buffer
- * that libzstd decodes straight into, with no window of its own and no copy.
+ * zstd.c - zstd frames through libzstd, read (Y-17, D-199) and written (Y-20,
+ * D-201). The frames read are walked here first (RFC 8878, 3.1): their windows are held
+ * to the bound, and how much they can make is added up, so that the output is one
+ * buffer that libzstd decodes straight into, with no window of its own and no copy.
  *
  * Only libzstd's whole-buffer call is used, and only functions its shared
  * library promises. The streaming decoder before 1.6.0 could show stale
@@ -30,7 +30,7 @@
 #include <zstd.h>
 #include <zstd_errors.h>
 
-#if ZSTD_VERSION_NUMBER < 10500
+#if defined(ZSTD_VERSION_NUMBER) && ZSTD_VERSION_NUMBER < 10500
 #error "CF_WITH_ZSTD needs zstd 1.5.0 or later"
 #endif
 #define ZS_LEAST 10500u
@@ -281,6 +281,61 @@ static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     return ok;
 }
 
+/* The largest power of two that is at most `window`, as its exponent. */
+static int window_log(size_t window) {
+    int log = 0;
+
+    while (window > 1u) {
+        window >>= 1;
+        ++log;
+    }
+    return log;
+}
+
+static cf_bool zstd_pack(const cf_packer* self, const cf_pack_options* o,
+                         const unsigned char* in, size_t n, cf_arena* ar,
+                         unsigned char** out, size_t* out_n, cf_error* err) {
+    const size_t   room = ZSTD_compressBound(n);
+    ZSTD_CCtx*     c;
+    unsigned char* p;
+    size_t         r;
+
+    (void)self;
+    if (o->level < 1 || o->level > 19) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "a level is 1 to 19, not %d",
+                            o->level);
+    }
+    if (ZSTD_isError(room)) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "it is too long for zstd");
+    }
+    p = (unsigned char*)cf_arena_alloc(ar, room);
+    c = (p != NULL) ? ZSTD_createCCtx() : NULL;
+    if (c == NULL) {
+        return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for the output");
+    }
+    /* The content's size is written, and no thread started, by default. */
+    r = ZSTD_CCtx_setParameter(c, ZSTD_c_compressionLevel, o->level);
+    if (!ZSTD_isError(r)) {
+        r = ZSTD_CCtx_setParameter(c, ZSTD_c_checksumFlag, 1);
+    }
+    if (!ZSTD_isError(r) && o->window != 0) {
+        r = ZSTD_CCtx_setParameter(c, ZSTD_c_windowLog, window_log(o->window));
+    }
+    if (!ZSTD_isError(r)) {
+        r = ZSTD_compress2(c, p, room, in, n);
+    }
+    (void)ZSTD_freeCCtx(c);
+    if (ZSTD_isError(r)) {
+        if (ZSTD_getErrorCode(r) == ZSTD_error_memory_allocation) {
+            return cf_error_set(err, CF_E_MEMORY, NULL, NULL, "no room for zstd");
+        }
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "%s", ZSTD_getErrorName(r));
+    }
+    *out   = p;
+    *out_n = r;
+    return CF_TRUE;
+}
+
 #else
 
 static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
@@ -292,6 +347,20 @@ static cf_bool zstd_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     (void)in;
     (void)n;
     (void)limit;
+    (void)ar;
+    (void)out;
+    (void)out_n;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "this build has no zstd: it needs CF_WITH_ZSTD");
+}
+
+static cf_bool zstd_pack(const cf_packer* self, const cf_pack_options* o,
+                         const unsigned char* in, size_t n, cf_arena* ar,
+                         unsigned char** out, size_t* out_n, cf_error* err) {
+    (void)self;
+    (void)o;
+    (void)in;
+    (void)n;
     (void)ar;
     (void)out;
     (void)out_n;
@@ -316,6 +385,21 @@ const cf_unpacker* cf_zstd_unpacker(void) {
                                        NULL,
                                        NULL,
                                        NULL};
+
+    return &method;
+}
+
+const cf_packer* cf_zstd_packer(void) {
+    static const cf_packer method = {sizeof(cf_packer),
+                                     "zstd",
+                                     ".zst;.zstd",
+                                     {sizeof(cf_pack_options), 3, 0, 0},
+                                     zstd_pack,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL};
 
     return &method;
 }

@@ -1,6 +1,6 @@
 /*
- * gzip.c - gzip read through zlib (Y-16, D-198). RFC 1952's framing is read
- * here, never by zlib's own header parser: the fields are the untrusted
+ * gzip.c - gzip through zlib, read (Y-16, D-198) and written (Y-20, D-201). RFC 1952's
+ * framing is read here, never by zlib's own header parser: the fields are the untrusted
  * part, and a raw inflate needs none of them. zlib does the deflate bodies
  * and the CRC-32, takes its memory from the caller's arena, and is refused
  * below 1.2.13 (CVE-2022-37434).
@@ -25,7 +25,7 @@
 #define ZLIB_CONST /* next_in points to const bytes */
 #include <zlib.h>
 
-#if ZLIB_VERNUM < 0x12d0
+#if defined(ZLIB_VERNUM) && ZLIB_VERNUM < 0x12d0
 #error "CF_WITH_ZLIB needs zlib 1.2.13 or later"
 #endif
 
@@ -197,7 +197,7 @@ static cf_bool grow(gz_run* g, cf_error* err) {
     if (p == NULL) {
         return no_room(err);
     }
-    if (g->used != 0) {
+    if (g->out != NULL && g->used != 0) {
         memcpy(p, g->out, g->used);
     }
     g->out  = p;
@@ -339,6 +339,88 @@ static cf_bool gzip_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     return ok;
 }
 
+static void gz_put(gz_run* g, unsigned long v, unsigned bytes) {
+    while (bytes-- != 0) {
+        g->out[g->used++] = (unsigned char)(v & 0xffu);
+        v >>= 8;
+    }
+}
+
+/* The input deflated after the header, with room for the trailer. */
+static cf_bool gz_deflate(gz_run* g, unsigned long* crc, cf_error* err) {
+    int rc = Z_OK;
+
+    *crc = crc32(0ul, Z_NULL, 0);
+    while (rc != Z_STREAM_END) {
+        size_t give = g->n - g->at;
+        size_t take;
+
+        if (g->room - g->used <= 8u && !grow(g, err)) {
+            return CF_FALSE;
+        }
+        take            = g->room - g->used - 8u;
+        give            = (give > GZ_CHUNK) ? GZ_CHUNK : give;
+        take            = (take > GZ_CHUNK) ? GZ_CHUNK : take;
+        g->zs.next_in   = (give != 0) ? g->in + g->at : Z_NULL;
+        g->zs.avail_in  = (uInt)give;
+        g->zs.next_out  = g->out + g->used;
+        g->zs.avail_out = (uInt)take;
+        rc = deflate(&g->zs, (give == g->n - g->at) ? Z_FINISH : Z_NO_FLUSH);
+        give -= g->zs.avail_in;
+        if (give != 0) {
+            *crc = crc32(*crc, g->in + g->at, (uInt)give);
+        }
+        g->at += give;
+        g->used += take - g->zs.avail_out;
+        if (rc != Z_OK && rc != Z_STREAM_END && rc != Z_BUF_ERROR) {
+            return gz_corrupt(err, "zlib refused to go on");
+        }
+    }
+    return CF_TRUE;
+}
+
+static cf_bool gzip_pack(const cf_packer* self, const cf_pack_options* o,
+                         const unsigned char* in, size_t n, cf_arena* ar,
+                         unsigned char** out, size_t* out_n, cf_error* err) {
+    unsigned long crc;
+    gz_run        g;
+    cf_bool       ok;
+
+    (void)self;
+    if (o->level < 1 || o->level > 9) {
+        return cf_error_set(err, CF_E_SOURCE, NULL, NULL, "a level is 1 to 9, not %d",
+                            o->level);
+    }
+    memset(&g, 0, sizeof g);
+    g.in        = in;
+    g.n         = n;
+    g.ar        = ar;
+    g.most      = GZ_SIZE_MAX;
+    g.zs.zalloc = gz_alloc;
+    g.zs.zfree  = gz_free;
+    g.zs.opaque = ar;
+    /* The first buffer: half the input is more than most texts pack to. */
+    g.room = GZ_FIRST + n / 2u;
+    g.out  = (unsigned char*)cf_arena_alloc(ar, g.room);
+    if (g.out == NULL || deflateInit2(&g.zs, o->level, Z_DEFLATED, -MAX_WBITS, 8,
+                                      Z_DEFAULT_STRATEGY) != Z_OK) {
+        return no_room(err);
+    }
+    gz_put(&g, 0x00088b1ful, 4); /* the mark, deflate, no flags */
+    gz_put(&g, 0ul, 4);          /* no time */
+    gz_put(&g, (o->level == 9) ? 2ul : (o->level == 1) ? 4ul : 0ul, 1);
+    gz_put(&g, 0xfful, 1); /* no system named */
+    ok = gz_deflate(&g, &crc, err);
+    (void)deflateEnd(&g.zs);
+    if (ok) {
+        gz_put(&g, crc, 4);
+        gz_put(&g, (unsigned long)n & 0xfffffffful, 4);
+        *out   = g.out;
+        *out_n = g.used;
+    }
+    return ok;
+}
+
 #else
 
 static cf_bool gzip_unpack(const cf_unpacker* self, const cf_unpack_options* o,
@@ -350,6 +432,20 @@ static cf_bool gzip_unpack(const cf_unpacker* self, const cf_unpack_options* o,
     (void)in;
     (void)n;
     (void)limit;
+    (void)ar;
+    (void)out;
+    (void)out_n;
+    return cf_error_set(err, CF_E_CAPABILITY, NULL, NULL,
+                        "this build has no gzip: it needs CF_WITH_ZLIB");
+}
+
+static cf_bool gzip_pack(const cf_packer* self, const cf_pack_options* o,
+                         const unsigned char* in, size_t n, cf_arena* ar,
+                         unsigned char** out, size_t* out_n, cf_error* err) {
+    (void)self;
+    (void)o;
+    (void)in;
+    (void)n;
     (void)ar;
     (void)out;
     (void)out_n;
@@ -374,6 +470,21 @@ const cf_unpacker* cf_gzip_unpacker(void) {
                                        NULL,
                                        NULL,
                                        NULL};
+
+    return &method;
+}
+
+const cf_packer* cf_gzip_packer(void) {
+    static const cf_packer method = {sizeof(cf_packer),
+                                     "gzip",
+                                     ".gz",
+                                     {sizeof(cf_pack_options), 6, 0, 0},
+                                     gzip_pack,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     NULL};
 
     return &method;
 }

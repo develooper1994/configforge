@@ -1338,6 +1338,16 @@ other bytes, `CF_COMPRESSED_NONE` refuses compressed ones. One layer is
 unpacked; a document compressed twice is refused. An overrides file is never
 compressed, and neither is a `.env` file or a variable.
 
+`cf_write_file`, `cf_write_new_file` and `cf_emit_file` pack what they write
+when the path's last extension is a method's: `cf_write_file(c,
+"app.toml.gz", NULL, &err)` writes TOML, packed. The name chooses, since
+neither method is the better one everywhere: every tool opens gzip, and zstd is
+smaller and faster where its reader knows it. For bytes of the program's own,
+an image from `cf_image_write` for one, `cf_pack` takes `cf_gzip_packer()` or
+`cf_zstd_packer()`. The output holds no name and no time, so the same bytes in
+are the same bytes out for one zlib or libzstd and one level (D-201), and the
+fingerprint and an image's digest are of what was packed.
+
 A codec of the program's own gets the bytes as they are, and may unpack them
 itself, unless a flag names the method.
 
