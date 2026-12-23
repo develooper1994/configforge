@@ -262,27 +262,33 @@ static cf_bool file_give(int fd, uid_t uid, gid_t gid) {
 #endif
 }
 
-/* The temporary given the original's owner, group and mode. A program that may
-   not give the file away keeps it as its own, and then the bits that were
-   someone else's are not passed on: the group's when the group differs, and
-   set-user-ID when the owner does. */
+/* The temporary given the original's group, mode and owner, in that order: once
+   it is another's, only CAP_FOWNER may change its mode, and a program may have
+   CAP_CHOWN without it. A program that may not give the file away keeps it as
+   its own, and then the bits that were someone else's are not passed on: the
+   group's when the group differs, and set-user-ID when the owner does. */
 static CF_NOINLINE int file_as_original(int fd, const struct stat* old) {
-    mode_t      mode = old->st_mode & 07777;
-    struct stat now;
+    const mode_t special = (mode_t)(S_ISUID | S_ISGID);
+    mode_t       mode    = old->st_mode & 07777;
+    struct stat  now;
 
     if (fstat(fd, &now) != 0) {
         return -1;
     }
-    if ((now.st_uid != old->st_uid || now.st_gid != old->st_gid) &&
-        !file_give(fd, old->st_uid, old->st_gid)) {
-        if (now.st_gid != old->st_gid && !file_give(fd, (uid_t)-1, old->st_gid)) {
-            mode &= ~(mode_t)(S_IRWXG | S_ISGID);
-        }
-        if (now.st_uid != old->st_uid) {
-            mode &= ~(mode_t)S_ISUID;
-        }
+    if (now.st_gid != old->st_gid && !file_give(fd, (uid_t)-1, old->st_gid)) {
+        mode &= ~(mode_t)(S_IRWXG | S_ISGID);
     }
-    return fchmod(fd, mode);
+    if (now.st_uid == old->st_uid) {
+        return fchmod(fd, mode);
+    }
+    if (fchmod(fd, mode & ~(mode_t)S_ISUID) != 0) {
+        return -1;
+    }
+    /* A new owner clears both bits; who may not set them again leaves them off. */
+    if (file_give(fd, old->st_uid, (gid_t)-1) && (mode & special) != 0) {
+        (void)fchmod(fd, mode);
+    }
+    return 0;
 }
 
 /* The temporary made, written, synced, given the original's mode and put in
