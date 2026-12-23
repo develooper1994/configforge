@@ -13,6 +13,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `configforge codec detect`, `check` and `dump` read compressed files, `--no-unpack` refusing them; a corpus of decompression bombs and damaged files, `tests/conformance/bombs` (Y-19).
 - `lib/compress` streams: `cf_unpack_open` and `cf_pack_open`, the bound checked as bytes flow, and `cf_unpack_chain` that makes one method of several (Y-15b, D-196, D-197).
 - `cf_gzip_packer()` and `cf_zstd_packer()` for `cf_pack`: gzip and zstd written the same on every run, with no name and no time. `cf_emit_file`, `cf_write_file` and `cf_write_new_file` pack a path that ends in `.gz` or `.zst`, and `configforge codec convert` and `format` read compressed files and write them with `--compress gzip|zstd` or by the extension of `--out` (Y-20, D-201).
+- `lock`, `wait_ms`, `write_attempts` and `read_attempts` of `cf_file_source_options`, and `cf_builder_write_wait`: a write of an overrides file takes the locker the program chose, waits as long as the program says, and is then refused as busy (`CF_E_BUSY`); a store waits the same time for another writer (Y-4, D-188).
 - `gen build --target c`: a configuration as plain typed C89, with no library to link; `--target c-baked`: as constant tables with their origins, read by `cf_baked.h` (experimental) from `configforge_baked`, a library of its own with no parser (Y-27, D-208)
 - `cf_builder_errors` (experimental): every error of a build with its place, as `cf_error`; `gen build --json` and `gen check --all` print them (Y-28, D-209)
 - `cf_builder_relation` and the schema's `dependentRequired`, `if`/`then`, `oneOf` of `required` and `x-configforge-atleast`: relations between keys (Y-30-m, D-211)
@@ -38,6 +39,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 
 ### Changed
 
+- An overrides file that changed under every attempt of a write, and a store another writer holds, are refused with `CF_E_BUSY`, not `CF_E_SOURCE` (Y-4)
 - The writers of JSON, TOML, YAML, INI, CBOR and MessagePack are files of their own (`<format>_emit.c`), and a build without `CF_WITH_EMIT` links none of them (X-19, D-150)
 - Helpers the readers wrote again are held once in `lib/text` and `lib/numeric` (X-20, D-150)
 - The TOML reader takes up to a third fewer instructions on a document of many keys: the names it has seen are hashed a word at a time

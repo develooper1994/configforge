@@ -1470,10 +1470,15 @@ static void test_another_writer(void) {
     g_between = 0;
     check(!cfi_overrides_write(s, NULL, &one, 1, "t", rewrite_always, NULL, &err),
           "(m) a file that changes every time is refused");
-    check(err.code == CF_E_SOURCE, "(m) CF_E_SOURCE");
+    check(err.code == CF_E_BUSY, "(m) CF_E_BUSY");
     has(err.message, "changed while it was written; try again", "(m) the words");
     check(g_between == 3, "(m) three attempts");
     has(slurp(path), "v3", "(m) the file holds the last rewrite");
+    cfi_file_write_how(s)->attempts = 2;
+    g_between                       = 0;
+    check(!cfi_overrides_write(s, NULL, &one, 1, "t", rewrite_always, NULL, &err) &&
+              err.code == CF_E_BUSY && g_between == 2,
+          "(m) as many attempts as the source was given");
     free(state);
     (void)remove(path);
 }

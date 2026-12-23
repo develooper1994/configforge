@@ -9,8 +9,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cf_oom.h"
 #include "cf_test.h"
+#if CF_WITH_ZLIB || CF_WITH_ZSTD
+#include "cf_oom.h"
+#endif
 
 typedef struct method {
     const cf_packer*   p;
@@ -53,11 +55,11 @@ static void test_round_trip(const method* m, const unsigned char* in) {
                   (n == 0 || memcmp(back, in, n) == 0),
               "and read back, the same bytes");
         check(cf_pack(m->p, NULL, in, sizes[i], ar, &b, &nb, &err) && na == nb &&
-                  memcmp(a, b, na) == 0,
+                  a != NULL && memcmp(a, b, na) == 0,
               "twice the same output");
         o.level = m->p->defaults.level;
         check(cf_pack(m->p, &o, in, sizes[i], ar, &b, &nb, &err) && na == nb &&
-                  memcmp(a, b, na) == 0,
+                  a != NULL && memcmp(a, b, na) == 0,
               "the default level is the one its value names");
         for (o.level = 1; o.level <= m->last && sizes[i] <= 4096u; ++o.level) {
             check(cf_pack(m->p, &o, in, sizes[i], ar, &b, &nb, &err) &&

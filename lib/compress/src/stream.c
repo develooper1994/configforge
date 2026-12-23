@@ -717,6 +717,7 @@ static void* chain_open(const cf_unpacker* self, const cf_unpack_options* o,
     return st;
 }
 
+/* cppcheck-suppress constParameterCallback */
 static long chain_read(void* state, unsigned char* buf, size_t cap, cf_error* err) {
     const chain_state* st = (const chain_state*)state;
 

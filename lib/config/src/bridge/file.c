@@ -28,6 +28,7 @@
 #include "configforge/cf_build_options.h"
 #include "configforge/cf_error.h"
 #include "configforge/cf_keyspace.h"
+#include "configforge/cf_lock.h"
 #include "configforge/cf_numeric.h"
 #include "configforge/cf_port.h"
 #include "configforge/cf_text.h"
@@ -60,6 +61,7 @@ typedef struct file_state {
     const char*            encoding;      /* the encoding it read, or NULL */
     const char*            unpacked;      /* the method that unpacked it, or NULL */
     cfi_unpackers          unpackers;     /* the program's own, borrowed */
+    cfi_write_how          writes;        /* how an overrides file is written */
     cfi_include_opts       inc; /* include and import (Y-42); none by default */
 } file_state;
 
@@ -689,6 +691,14 @@ cf_bool cf_source_file_overrides(cf_source* s) {
     return ok;
 }
 
+void cfi_source_file_attempts(const cf_source* s, unsigned attempts) {
+    file_state* st = file_state_of(s);
+
+    if (st != NULL) {
+        st->read_attempts = attempts;
+    }
+}
+
 cf_bool cfi_source_overrides_format(const cf_source* s, const char** format) {
     const file_state* st = file_state_of(s);
 
@@ -1033,16 +1043,21 @@ static int overrides_once(const cf_source* rd, const cf_codec* codec, const char
     return r;
 }
 
-/* The whole write, up to three attempts while another writer changes the
-   file between the read and the replace (D-186): a change then wins key
-   by key, not file by file. */
+/* The whole write, applied again while another writer changes the file
+   between the read and the replace (D-186): a change then wins key by key,
+   not file by file. The lock, where the program chose one, is held from the
+   first read to the last replace (D-188). */
 static cf_bool overrides_apply(const cf_source* s, const cf_keyspace* policy,
                                const cf_write_item* items, size_t count,
                                void (*between)(void* user), void* user, cf_error* err) {
-    const char*     path = cf_source_path(s);
-    const cf_codec* codec;
-    cf_source       rd;
-    int             attempt;
+    const char*          path = cf_source_path(s);
+    const cf_codec*      codec;
+    const cfi_write_how* how = cfi_file_write_how(s);
+    const cf_locker*     lock;
+    cf_lock              held = {-1, NULL};
+    cf_source            rd;
+    unsigned             left;
+    int                  r = -1;
 
     if (path == NULL) {
         return cf_error_set(err, CF_E_SOURCE, NULL, s->name,
@@ -1060,18 +1075,22 @@ static cf_bool overrides_apply(const cf_source* s, const cf_keyspace* policy,
     if (!cfi_source_overrides_format(s, NULL)) {
         rd.ref = ((const cfi_overrides_ghost*)s->ext)->defs;
     }
-    for (attempt = 0; attempt < 3; ++attempt) {
-        int r =
-            overrides_once(&rd, codec, path, policy, items, count, between, user, err);
-        if (r == 1) {
-            return CF_TRUE;
-        }
-        if (r == 0) {
-            return CF_FALSE;
-        }
+    lock = how->lock;
+    if (lock != NULL && !lock->take(lock, &held, path, how->wait_ms, err)) {
+        return CF_FALSE;
     }
-    return cf_error_set(err, CF_E_SOURCE, NULL, s->name,
-                        "'%s' changed while it was written; try again", path);
+    for (left = (how->attempts == 0u) ? 3u : how->attempts; r < 0 && left > 0u;
+         --left) {
+        r = overrides_once(&rd, codec, path, policy, items, count, between, user, err);
+    }
+    if (lock != NULL) {
+        lock->give(lock, &held);
+    }
+    if (r < 0) {
+        return cf_error_set(err, CF_E_BUSY, NULL, s->name,
+                            "'%s' changed while it was written; try again", path);
+    }
+    return (r == 1) ? CF_TRUE : CF_FALSE;
 }
 
 /* `meta` is not kept: a file has no place for who, when and why, and a
@@ -1125,6 +1144,15 @@ cf_bool cfi_source_is_overrides_write(const cf_source* s) {
 }
 
 #endif /* CF_WITH_WRITEBACK */
+
+cfi_write_how* cfi_file_write_how(const cf_source* s) {
+    file_state* st = file_state_of(s);
+
+    if (!cfi_source_is_overrides_write(s)) {
+        return NULL;
+    }
+    return (st != NULL) ? &st->writes : &((cfi_overrides_ghost*)s->ext)->how;
+}
 
 cf_bool cf_source_file(cf_source* s, const char* name, int rank, const char* path,
                        const char* format, unsigned flags, void* state,

@@ -45,6 +45,7 @@
 #include "configforge/cf_report.h"
 #include "configforge/cf_live.h"
 #include "configforge/cf_log.h"
+#include "configforge/cf_lock.h"
 #include "configforge/cf_edit.h"
 
 #ifdef __cplusplus
@@ -260,7 +261,21 @@ typedef struct cf_include_loader {
                  lost on the first write; `meta` is not kept. The format must
                  be one that is written, and the encoding UTF-8; anything else
                  is CF_E_CAPABILITY at cf_builder_create. CF_FALSE by
-                 default. */
+                 default.
+     lock:       (2.3) what a write of the file takes before it reads the file
+                 and gives back after it: cf_lock_sidecar(), or a locker of the
+                 program's own, which outlives the configuration (cf_lock.h).
+                 It is advisory: a writer that does not take it is not
+                 stopped. NULL, the default, takes nothing.
+     wait_ms:    (2.3) how long a write waits for that lock, in milliseconds,
+                 before it is refused with CF_E_BUSY. 0, the default, is not
+                 set: cf_builder_write_wait's, else the locker's own
+                 suggestion, else no wait.
+     write_attempts: (2.3) how many times in all a write applies its change to
+                 a file that another writer keeps changing, before CF_E_BUSY;
+                 0, the default, is 3.
+     read_attempts: (2.3) how many reads in all are made of a file that changes
+                 while it is read; 0, the default, is 3. */
 typedef struct cf_file_source_options {
     size_t                   size;
     const char*              format;
@@ -271,6 +286,10 @@ typedef struct cf_file_source_options {
     const cf_include_loader* loader;
     size_t                   expr_max_ops;
     cf_bool                  writable;
+    const cf_locker*         lock;
+    unsigned long            wait_ms;
+    unsigned                 write_attempts;
+    unsigned                 read_attempts;
 } cf_file_source_options;
 
 /* The legacy function symbol initializes only the original 2.1 fields.
@@ -483,6 +502,12 @@ CF_API cf_bool cf_builder_store(cf_builder* b, const char* name, int rank,
    Guarantee: basic. the builder stays valid and holds its first failure;
    cf_builder_create reports it (nowhere to hold it for a NULL builder). */
 CF_API cf_bool cf_builder_writable(cf_builder* b, const char* source_name);
+
+/* How long a write waits for another writer of the same file or store, in
+   milliseconds, before it is refused with CF_E_BUSY: for a store, and for an
+   overrides file with a `lock` whose own `wait_ms` is 0. 0, the default: not set.
+   Guarantee: strong. CF_FALSE for a NULL builder, which is all that fails. */
+CF_API cf_bool cf_builder_write_wait(cf_builder* b, unsigned long wait_ms);
 
 /* Register a source the caller built itself. The source object is
    copied, so the caller's may be on the stack; any state it points at

@@ -73,6 +73,7 @@ cf_builder_track_reads
 cf_builder_unknown
 cf_builder_unpacker
 cf_builder_writable
+cf_builder_write_wait
 cf_changed
 cf_cli_args
 cf_cli_expand

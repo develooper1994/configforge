@@ -24,6 +24,7 @@ set(CF_UNIT_TESTS
     test_expr
     test_writefile
     test_lock
+    test_busy
     test_fork
     test_stable
     test_report
@@ -171,6 +172,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
 endif()
 
 cf_unit_tests(${CF_UNIT_TESTS})
+
+# test_busy holds a store as another writer does, with a connection of its own.
+if(CF_WITH_SQLITE)
+  target_include_directories(test_busy PRIVATE ${CF_SQLITE_INCLUDE_DIR})
+  target_link_libraries(test_busy PRIVATE ${CF_SQLITE_LIBRARY})
+endif()
 target_compile_definitions(test_appfiles
                            PRIVATE CF_APPFILES_DIR="${cf_appfiles}")
 target_compile_definitions(test_app_profile

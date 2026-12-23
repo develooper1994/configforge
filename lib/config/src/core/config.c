@@ -92,6 +92,9 @@ struct cf_builder {
     const char* writable[CF_BUILDER_SOURCES];
     size_t      nwritable;
 
+    /* cf_builder_write_wait's: for the sources that set none. */
+    unsigned long write_wait_ms;
+
     /* Where what is worth a log line goes (cf_log.h); NULL for nowhere. */
     cf_log_fn    log;
     void*        log_user;
@@ -854,8 +857,17 @@ static cf_bool builder_file(cf_builder* b, const char* name, int rank, const cha
     cf_source_file_codecs(s, list, b->ncodecs);
     cf_source_file_unpackers(s, b->unpackers, b->nunpackers);
     if (o->writable != CF_FALSE) {
+        cfi_write_how* how;
+
         (void)cf_source_file_overrides(s); /* a file source: never refused */
+        how = cfi_file_write_how(s);
+        if (how != NULL) {
+            how->lock     = o->lock;
+            how->wait_ms  = o->wait_ms;
+            how->attempts = o->write_attempts;
+        }
     }
+    cfi_source_file_attempts(s, o->read_attempts);
     ++b->nsources;
     builder_include(b, o, extensions);
     return CF_TRUE;
@@ -912,6 +924,19 @@ static cf_bool builder_options(cf_builder* b, const char* path,
     if (in->size >= offsetof(cf_file_source_options, writable) + sizeof in->writable) {
         use->writable = in->writable;
     }
+    if (in->size >= offsetof(cf_file_source_options, wait_ms)) {
+        use->lock = in->lock;
+    }
+    if (in->size >= offsetof(cf_file_source_options, write_attempts)) {
+        use->wait_ms = in->wait_ms;
+    }
+    if (in->size >= offsetof(cf_file_source_options, read_attempts)) {
+        use->write_attempts = in->write_attempts;
+    }
+    if (in->size >=
+        offsetof(cf_file_source_options, read_attempts) + sizeof in->read_attempts) {
+        use->read_attempts = in->read_attempts;
+    }
     if ((use->extensions & CF_EXT_REF) == 0) {
         (void)cf_error_set(&e, CF_E_CAPABILITY, NULL, path,
                            "extensions: references cannot be turned off yet");
@@ -928,6 +953,11 @@ static cf_bool builder_options(cf_builder* b, const char* path,
         cf_error_set(&e, CF_E_DEFINITION, NULL, path,
                      "the include loader has no size or no load function: its first "
                      "member is sizeof(cf_include_loader) (D-51)");
+    } else if (use->lock != NULL &&
+               (use->lock->take == NULL || use->lock->give == NULL)) {
+        cf_error_set(&e, CF_E_DEFINITION, NULL, path,
+                     "the lock cannot be taken and given back: a cf_locker has both "
+                     "functions");
     } else {
         return CF_TRUE;
     }
@@ -2096,6 +2126,35 @@ cf_bool cf_builder_writable(cf_builder* b, const char* source_name) {
     return CF_TRUE;
 }
 
+cf_bool cf_builder_write_wait(cf_builder* b, unsigned long wait_ms) {
+    if (b == NULL) {
+        return CF_FALSE;
+    }
+    b->write_wait_ms = wait_ms;
+    return CF_TRUE;
+}
+
+/* How `s` is written, or NULL for a source that is not an overrides file, a
+   store or a stand-in for one. */
+static cfi_write_how* config_write_how(const cf_source* s) {
+    cfi_write_how* how = cfi_file_write_how(s);
+
+    return (how != NULL) ? how : cfi_store_write_how(s);
+}
+
+/* The wait of a source that sets none: the configuration's, else what its
+   locker asks for (D-188). A derived configuration's was resolved before. */
+static void config_write_wait(const cf_source* s, unsigned long wait_ms) {
+    cfi_write_how* how = config_write_how(s);
+
+    if (how != NULL && how->wait_ms == 0) {
+        how->wait_ms = wait_ms;
+        if (wait_ms == 0 && how->lock != NULL) {
+            how->wait_ms = how->lock->suggested_wait_ms;
+        }
+    }
+}
+
 /* ------------------------------------------------------------------ *
  * Creation
  *
@@ -2463,6 +2522,7 @@ cf_config* cf_builder_create(cf_builder* b, cf_error* err) {
     for (i = 0; i < b->nsources; ++i) {
         c->sources[i] = b->sources[i];
         c->view[i]    = &c->sources[i];
+        config_write_wait(&c->sources[i], b->write_wait_ms);
     }
     c->sv.items = c->view;
     c->sv.count = b->nsources;
@@ -2845,11 +2905,12 @@ cf_config* cf_app(const char* name, int argc, char* const* argv, cf_error* err) 
 /* A ghost of `o` in `b`: everything copied into the derived arena, so
    the original may be freed first. */
 static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
-    cf_source_vtable* vt    = cf_arena_calloc(b->arena, sizeof *vt);
-    const char*       path  = cf_source_path(o);
-    void*             ghost = NULL;
-    cf_source*        s;
-    cf_bool           ready = CF_TRUE;
+    cf_source_vtable*    vt    = cf_arena_calloc(b->arena, sizeof *vt);
+    const char*          path  = cf_source_path(o);
+    const cfi_write_how* how   = config_write_how(o);
+    cfi_overrides_ghost* ghost = NULL;
+    cf_source*           s;
+    cf_bool              ready = CF_TRUE;
 
     if (vt == NULL) {
         return CF_FALSE;
@@ -2861,25 +2922,27 @@ static cf_bool derive_ghost(cf_builder* b, const cf_source* o) {
     vt->path    = config_ghost_path;
     vt->write   = o->vt->write; /* through the path, which the ghost has */
     s           = builder_slot(b);
+    /* A stand-in is written as the original is: with its lock, its wait and
+       its attempts (D-188). */
+    if (how != NULL) {
+        ghost = (cfi_overrides_ghost*)cf_arena_calloc(b->arena, sizeof *ghost);
+        if (ghost != NULL) {
+            ghost->how = *how;
+        }
+        ready = (ghost != NULL) ? CF_TRUE : CF_FALSE;
+    }
 #if CF_WITH_WRITEBACK
     /* An overrides file's stand-in keeps the format it was given, a copy:
        the path alone may not name it (D-128). */
-    if ((s != NULL) && (cfi_source_is_overrides_write(o) != CF_FALSE)) {
-        const char*          format = NULL;
-        cfi_overrides_ghost* writable;
+    if ((ghost != NULL) && (cfi_source_is_overrides_write(o) != CF_FALSE)) {
+        const char* format = NULL;
         if (!cfi_source_overrides_format(o, &format)) {
             const cfi_overrides_ghost* original = o->ext;
             format                              = original->format;
         }
-        writable = cf_arena_calloc(b->arena, sizeof *writable);
-        ghost    = writable;
-        if (writable == NULL) {
-            ready = CF_FALSE;
-        } else if (format != NULL) {
-            writable->format = cf_arena_dup(b->arena, format, strlen(format));
-            ready            = (writable->format != NULL) ? CF_TRUE : CF_FALSE;
-        } else {
-            /* No explicit format: the path selects it. */
+        if (format != NULL) {
+            ghost->format = cf_arena_dup(b->arena, format, strlen(format));
+            ready         = (ghost->format != NULL) ? CF_TRUE : CF_FALSE;
         }
     }
 #endif

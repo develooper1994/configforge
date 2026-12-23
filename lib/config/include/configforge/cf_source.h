@@ -477,8 +477,8 @@ CF_NODISCARD CF_API cf_bool cf_source_file_overrides(cf_source* s);
 /* cf_write's write of an overrides file, with `between(user)` called after
    each attempt's document is complete and before the replace (the test's,
    which changes the file there); inherit key/text limits from `policy` when given.
-   Up to three attempts while the file
-   changes under it. NULL `between`: what cf_write does. */
+   As many attempts as its options say while the
+   file changes under it. NULL `between`: what cf_write does. */
 CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source*     s,
                                                 const cf_keyspace*   policy,
                                                 const cf_write_item* items,
@@ -491,11 +491,29 @@ CF_NODISCARD CF_API cf_bool cfi_overrides_write(const cf_source*     s,
 CF_NODISCARD CF_API cf_bool cfi_source_overrides_format(const cf_source* s,
                                                         const char**     format);
 
-/* Private state for a derived overrides source. Its ref still names
-   the file; its list definitions belong to the derived configuration. */
+/* How a source is written (Y-4, D-188): what the program asked for, `wait_ms`
+   resolved by cf_builder_create. */
+typedef struct cfi_write_how {
+    const struct cf_locker* lock;     /* borrowed; NULL: none */
+    unsigned long           wait_ms;  /* for the lock, or the store's own */
+    unsigned                attempts; /* 0: 3 */
+} cfi_write_how;
+
+/* The one of an overrides file, or of a store, or of a derived
+   configuration's stand-in for either; NULL for any other source. */
+CF_NODISCARD CF_API cfi_write_how* cfi_file_write_how(const cf_source* s);
+CF_NODISCARD CF_API cfi_write_how* cfi_store_write_how(const cf_source* s);
+
+/* How many times in all the file source `s` is read while it changes. */
+CF_API void cfi_source_file_attempts(const cf_source* s, unsigned attempts);
+
+/* Private state for a derived source that is written: an overrides file's or
+   a store's. Its ref still names the file; the list definitions belong to the
+   derived configuration. */
 typedef struct cfi_overrides_ghost {
     const char*             format;
     const struct cf_defset* defs;
+    cfi_write_how           how;
 } cfi_overrides_ghost;
 
 /* Whether `s`, or a stand-in for it, writes as an overrides file does. */

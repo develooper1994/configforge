@@ -37,10 +37,11 @@
 #include <string.h>
 
 typedef struct store_state {
-    const char* path;
-    unsigned    flags;
-    cf_error    err;
-    cf_bool     failed;
+    const char*   path;
+    unsigned      flags;
+    cf_error      err;
+    cf_bool       failed;
+    cfi_write_how how;
 } store_state;
 
 #if CF_WITH_SQLITE
@@ -185,9 +186,17 @@ static const char* store_type(cf_type t) {
 }
 
 static cf_bool store_failed(sqlite3* db, const char* path, cf_error* err) {
-    cf_bool r =
-        cf_error_set(err, CF_E_SOURCE, NULL, path, "writing the store '%s': %s", path,
-                     (db != NULL) ? sqlite3_errmsg(db) : "cannot open it");
+    const int rc = (db != NULL) ? (sqlite3_errcode(db) & 0xff) : SQLITE_CANTOPEN;
+    cf_bool   r;
+
+    if (rc == SQLITE_BUSY || rc == SQLITE_LOCKED) {
+        r = cf_error_set(err, CF_E_BUSY, NULL, path,
+                         "writing the store '%s': another writer holds it; try again",
+                         path);
+    } else {
+        r = cf_error_set(err, CF_E_SOURCE, NULL, path, "writing the store '%s': %s",
+                         path, (db != NULL) ? sqlite3_errmsg(db) : "cannot open it");
+    }
     if (db != NULL) {
         sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL);
         sqlite3_close(db);
@@ -195,8 +204,10 @@ static cf_bool store_failed(sqlite3* db, const char* path, cf_error* err) {
     return r;
 }
 
-cf_bool cf_store_set(const char* path, const cf_write_item* items, size_t count,
-                     const char* meta, cf_error* err) {
+/* cf_store_set, which waits `wait_ms` for another writer. */
+static cf_bool store_set(const char* path, unsigned long wait_ms,
+                         const cf_write_item* items, size_t count, const char* meta,
+                         cf_error* err) {
     sqlite3*      db  = NULL;
     sqlite3_stmt* q   = NULL;
     sqlite3_stmt* del = NULL;
@@ -227,6 +238,8 @@ cf_bool cf_store_set(const char* path, const cf_write_item* items, size_t count,
     }
     if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) !=
             SQLITE_OK ||
+        sqlite3_busy_timeout(
+            db, (wait_ms > 2147483647ul) ? 2147483647 : (int)wait_ms) != SQLITE_OK ||
         sqlite3_exec(db, store_schema, NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(
@@ -291,6 +304,11 @@ cf_bool cf_store_set(const char* path, const cf_write_item* items, size_t count,
     return CF_TRUE;
 }
 
+cf_bool cf_store_set(const char* path, const cf_write_item* items, size_t count,
+                     const char* meta, cf_error* err) {
+    return store_set(path, 0, items, count, meta, err);
+}
+
 #else /* !CF_WITH_SQLITE */
 
 /* Present, and failing by name: a store a build cannot read is never
@@ -304,6 +322,13 @@ static cf_bool store_load(const cf_source* s, cf_keyspace* ks) {
                         "'%s' is a SQLite store, and this build was compiled without "
                         "CF_WITH_SQLITE",
                         st->path);
+}
+
+static cf_bool store_set(const char* path, unsigned long wait_ms,
+                         const cf_write_item* items, size_t count, const char* meta,
+                         cf_error* err) {
+    (void)wait_ms;
+    return cf_store_set(path, items, count, meta, err);
 }
 
 cf_bool cf_store_set(const char* path, const cf_write_item* items, size_t count,
@@ -331,7 +356,10 @@ static const char* store_path(const cf_source* s) {
    of the state - writes to the same one. */
 static cf_bool store_write(const cf_source* s, const cf_write_item* items, size_t count,
                            const char* meta, cf_error* err) {
-    return cf_store_set(cf_source_path(s), items, count, meta, err);
+    const cfi_write_how* how = cfi_store_write_how(s);
+
+    return store_set(cf_source_path(s), (how != NULL) ? how->wait_ms : 0ul, items,
+                     count, meta, err);
 }
 
 static const cf_source_vtable cf_store_vt = {sizeof(cf_source_vtable),
@@ -341,6 +369,14 @@ static const cf_source_vtable cf_store_vt = {sizeof(cf_source_vtable),
                                              store_path,
                                              store_write,
                                              NULL};
+
+cfi_write_how* cfi_store_write_how(const cf_source* s) {
+    if (s == NULL || s->vt == NULL || s->ext == NULL || s->vt->write != store_write) {
+        return NULL;
+    }
+    return (s->vt == &cf_store_vt) ? &((store_state*)s->ext)->how
+                                   : &((cfi_overrides_ghost*)s->ext)->how;
+}
 
 size_t cf_source_store_state_size(void) {
     return sizeof(store_state);

@@ -2600,7 +2600,31 @@ build keeps the running snapshot and tries at the next change, and
 `settle` waits for a burst of writes to end before reading.
 
 The store (SQLite) keeps its own locks: two writers do not corrupt it,
-and a second one that finds it locked is refused at once.
+and a second one that finds it locked is refused at once, `CF_E_BUSY`.
+
+**When the program asks.** Two programs that write one overrides file lose
+no key to each other: a write that finds the file changed is applied again
+to what is there now. To take turns instead, give the file a lock, and say
+how long a write may wait for it:
+
+```c
+cf_file_source_options o;
+
+cf_file_source_options_init(&o);
+o.flags    = CF_OPTIONAL;
+o.writable = CF_TRUE;
+o.lock     = cf_lock_sidecar(); /* cf_lock.h */
+cf_builder_file_with(b, "user", CF_RANK_USER_FILE, "user.toml", &o);
+cf_builder_writable(b, "user");
+cf_builder_write_wait(b, 2000); /* milliseconds, for a store as well */
+```
+
+A write that still finds the lock or the store held after that is
+`CF_E_BUSY` and has changed nothing: say that another program is saving, or
+try later. `o.wait_ms` is one file's own wait. The lock is advisory, so a
+writer that does not take it, an editor for one, is not stopped; its file
+(`.user.toml.cf-lock`) is kept, not removed. A program may fill in a
+`cf_locker` of its own, which must outlive the configuration.
 
 ## 15. Threads and processes
 

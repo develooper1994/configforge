@@ -201,7 +201,8 @@ gets reopened every six months.
 | [D-184](decisions/D-184.md) | One default digest for each job, named by its prefix | — | Built: M-32. |
 | [D-185](decisions/D-185.md) | The program's own digest is a streaming triple with a name | — | Built: M-33. |
 | [D-186](decisions/D-186.md) | A write checks that the file is still what it was read from | — | Built: Y-2 (the check; `overrides_write` uses it in F-2a). |
-| [D-187](decisions/D-187.md) | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers; Y-4 chooses one by `cf_file_source_options.lock`). |
+| [D-187](decisions/D-187.md) | A write may take a lock that plugs in: none by default, a kernel lock on a kept file when the program chooses it | — | Built: Y-3 (the lockers), Y-4 (`cf_file_source_options.lock`). |
+| [D-188](decisions/D-188.md) | A write waits as long as the program says, and is then refused as busy | — | Built: Y-4. |
 | [D-189](decisions/D-189.md) | Windows readers that share delete access: measured, a rename over one still fails | — | **Decided** |
 | [D-190](decisions/D-190.md) | Every descriptor the library keeps is close-on-exec | — | **Decided** |
 | [D-191](decisions/D-191.md) | A second driver of a cf_live is refused | — | **Decided** |

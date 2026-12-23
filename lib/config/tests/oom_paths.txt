@@ -39,6 +39,7 @@ cf_report_key_write|-|renders into the caller's buffer, and has no allocator arg
 cf_report_write|-|renders into the caller's buffer, and has no allocator argument
 cf_schema_write|-|renders into the caller's buffer, and has no allocator argument
 cf_sink_write|-|writes into the caller's buffer through a cf_sink: allocates nothing
+cf_builder_write_wait|-|keeps a number in the builder
 cf_source_load|-|every source is loaded by cf_builder_create, whose cases sweep the document, file, directory and .env sources
 cf_watcher_open|test_oom_paths.c:test_watcher_open
 cf_write|test_oom.c:test_list_write_sweep
