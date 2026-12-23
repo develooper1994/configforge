@@ -31,6 +31,7 @@ typedef struct cf_baked_entry {
     cf_i64        i;      /* the integer; the boolean as 0 or 1 */
     const char*   s;      /* a text, or any other value as explain shows it */
     size_t        n;      /* the text's bytes, which may hold a NUL */
+    cf_bool       secret; /* explain does not show the value */
     const char*   source; /* the source that won: "user-file" */
     const char*   origin; /* and the place in it: "site.toml:2:8", or NULL */
 #if CF_WITH_REAL
@@ -39,11 +40,11 @@ typedef struct cf_baked_entry {
 } cf_baked_entry;
 
 #if CF_WITH_REAL
-#define CF_BAKED_ENTRY(key, kind, i, f, s, n, source, origin)                          \
-    {(key), (kind), (i), (s), (n), (source), (origin), (f)}
+#define CF_BAKED_ENTRY(key, kind, i, f, s, n, secret, source, origin)                  \
+    {(key), (kind), (i), (s), (n), (secret), (source), (origin), (f)}
 #else
-#define CF_BAKED_ENTRY(key, kind, i, f, s, n, source, origin)                          \
-    {(key), (kind), (i), (s), (n), (source), (origin)}
+#define CF_BAKED_ENTRY(key, kind, i, f, s, n, secret, source, origin)                  \
+    {(key), (kind), (i), (s), (n), (secret), (source), (origin)}
 #endif
 
 #define CF_BAKED_VERSION 1u
@@ -82,7 +83,8 @@ CF_EXPERIMENTAL(2, 2) cf_bool cf_baked_get_text(const cf_baked* b, const char* k
                                                 const char** out);
 
 /* Where the key's value came from, the two lines cf_explain has for the
-   source that won, ending "(baked at build time)". Measure-or-write: the
+   source that won, ending "(baked at build time)"; a sensitive key's value
+   is "<sensitive>" there, as in cf_explain. Measure-or-write: the
    length is returned, and what fits is written with a NUL; 0 for no key.
    Guarantee: nothrow. */
 CF_EXPERIMENTAL(2, 2) size_t cf_baked_explain(const cf_baked* b, const char* key,

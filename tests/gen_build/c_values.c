@@ -22,6 +22,7 @@ int main(void) {
     TEXT("log-level", log_level);
     TEXT("long", long_);
     REAL("ratio", ratio);
+    TEXT("secret", secret);
     INT("server.low", server.low);
     INT("server.none.count", server.none_count);
     for (i = 0; i < APP_CONFIG.server.ports_count; ++i) {
@@ -47,6 +48,7 @@ static const char* const keys[] = {"class",
                                    "log-level",
                                    "long",
                                    "ratio",
+                                   "secret",
                                    "server.low",
                                    "server.none.count",
                                    "server.ports.0",
@@ -122,6 +124,7 @@ int main(int argc, char** argv) {
     cf_config*  c;
     size_t      i;
 
+    cf_builder_text(b, "secret", NULL, CF_SENSITIVE);
     cf_builder_file(b, "user-file", CF_RANK_USER_FILE, argv[1], NULL, 0);
     c = cf_builder_create(b, &err);
     if (c == NULL) {

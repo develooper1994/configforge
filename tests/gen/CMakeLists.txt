@@ -397,7 +397,8 @@ if(CF_WITH_EMIT AND CF_WITH_TOML)
         OUTPUT ${c_made}
         COMMAND
           configforge_gen build --schema c.schema.json --source
-          c.toml=user-file --target ${target} --out ${c_dir}/${c_out}
+          c.toml=user-file --include secrets --target ${target} --out
+          ${c_dir}/${c_out}
         WORKING_DIRECTORY ${c_in}
         DEPENDS configforge_gen ${c_in}/c.schema.json ${c_in}/c.toml
         VERBATIM)

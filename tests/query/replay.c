@@ -206,7 +206,7 @@ static int bind_relation(sqlite3* db, const q_view* v, long rel, size_t i, q_bud
         }
         if (k == *nschemas) {
             schemas[(*nschemas)++] = dup_text(schema);
-            if (strcmp(schema, "temp") != 0) {
+            if (strcmp(schema, "temp") != 0 && strcmp(schema, "main") != 0) {
                 (void)cf_fmt(sql, sizeof sql, "ATTACH ':memory:' AS \"%s\"", schema);
                 if (run(db, sql) != 0) {
                     return 1;

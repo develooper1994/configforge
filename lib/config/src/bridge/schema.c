@@ -699,6 +699,10 @@ static cf_bool sw_leaf(const swalk* w, const snode* s, const char* key,
     if (!cf_define(w->ds, &d, w->err)) {
         /* The definition's own refusal, with the schema's place first. */
         char why[CF_MESSAGE_MAX];
+
+        if (w->err == NULL) {
+            return CF_FALSE;
+        }
         cf_fmt(why, sizeof why, "%s", w->err->message);
         return sw_fail(w, s, why, NULL, 0);
     }
@@ -888,7 +892,7 @@ static cf_bool sw_relate(const swalk* w, const snode* at, cf_relation kind,
     if (!cfi_defset_relation(w->ds, kind, key, others, n, value, w->err)) {
         char why[CF_MESSAGE_MAX];
 
-        if (w->err->code == CF_E_MEMORY) {
+        if ((w->err == NULL) || (w->err->code == CF_E_MEMORY)) {
             return CF_FALSE;
         }
         (void)cf_fmt(why, sizeof why, "%s", w->err->message);

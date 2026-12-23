@@ -4,6 +4,8 @@
  * relation cannot be; and the schema written back.
  */
 
+#include <configforge/cf_alloc.h>
+#include <configforge/cf_define.h>
 #include <configforge/configforge.h>
 
 #include <stdio.h>
@@ -374,6 +376,17 @@ static void test_schema_refused(void) {
             printf("  %s: code %d: %s\n", cases[i].what, (int)err.code, err.message);
         }
         cf_config_free(c);
+    }
+    /* With nowhere to say why, each is refused all the same. */
+    for (i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        cf_arena* ar = cf_arena_new(NULL, 0);
+        cf_defset ds;
+
+        check(cf_defset_init(&ds, ar, 8) &&
+                  !cf_defset_schema(&ds, cases[i].text, strlen(cases[i].text), "s.json",
+                                    NULL),
+              cases[i].what);
+        cf_arena_free(ar);
     }
 }
 

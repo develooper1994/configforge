@@ -34,6 +34,11 @@ int gen_check(int argc, char** argv);
 cf_builder* gen_builder(const char* schema, cf_arena* arena, const char** title,
                         cf_unknown_policy unknown, cf_error* err);
 
+/* Whether a key's value is one a report or an explanation does not show:
+   the contract says it, or, where the contract has no such key, its name
+   does (build.c). */
+cf_bool gen_is_secret(const cf_config* c, const cf_entry* e);
+
 /* Files made one configuration by rank under a contract, and that written
    as an image, a report or a file (build.c, D-205). argv is what follows
    `build`. */

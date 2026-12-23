@@ -1647,4 +1647,11 @@ cf_bool cf_doc_emit_where(const cf_keyspace* ks, const cf_doc_sink* out,
                         "this build was compiled without CF_WITH_EMIT");
 }
 
+cf_bool cfi_ks_is_array(const cf_keyspace* ks, const char* group, size_t glen) {
+    (void)ks;
+    (void)group;
+    (void)glen;
+    return CF_FALSE; /* nothing here writes an array */
+}
+
 #endif /* CF_WITH_EMIT */

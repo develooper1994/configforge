@@ -318,6 +318,9 @@ static void schema_refused(const char* text, const char* needle, const char* wha
           what);
     has(err.message, needle, what);
     has(err.message, "s.json", "and the refusal names the schema");
+    check(cf_defset_init(&ds, ar, 8) &&
+              !cf_defset_schema(&ds, text, strlen(text), "s.json", NULL),
+          "refused with nowhere to say why");
     cf_arena_free(ar);
 }
 

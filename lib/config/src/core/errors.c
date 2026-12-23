@@ -8,7 +8,12 @@
  */
 
 #include "configforge/cf_define.h"
+#include "configforge/cf_error.h"
+#include "configforge/cf_keyspace.h"
 #include "configforge/cf_log.h"
+#include "configforge/cf_port.h"
+
+#include <stddef.h>
 
 void cfi_entry_fail(cf_entry* e) {
     cf_candidate* c;

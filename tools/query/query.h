@@ -176,8 +176,10 @@ typedef struct q_relation {
     size_t      at; /* the table's name, or source()'s argument */
     /* Bound. */
     const q_table* table;
-    const char*    exposed; /* the name its columns are written under */
-    const char*    lowered; /* source(): the relation it is exported as */
+    const char*    exposed;    /* the name its columns are read under */
+    const char*    written;    /* the same, or one of its own when two have it */
+    const char*    lowered;    /* source(): the relation it is exported as */
+    int            main_named; /* in "main", and another schema's table has its name */
 } q_relation;
 
 typedef struct q_item {

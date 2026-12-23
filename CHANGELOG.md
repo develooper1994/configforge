@@ -45,7 +45,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_defs_apply` with no error to write to no longer reads one after a reference that names nothing
 - A schema's `if` refuses a `const` or an `enum` value of another JSON type than the key's: `"1"` was taken for the integer 1
 - `gen build --target c` tells a table with a `count` and index members from a list as every writer does, and refuses a list with a null, which it had shortened; its manifest names the header and the source, each with its own SHA-256; with `--json` the list has the reason a target could not be written
-- `configforge query`: an aggregate only in `HAVING` or `ORDER BY`, without a `GROUP BY`, makes one group; a document's bytes and its reader's memory are given back once `source()` has its rows
+- `configforge query`: an aggregate only in `HAVING` or `ORDER BY`, without a `GROUP BY`, makes one group; a document's bytes and its reader's memory are given back once `source()` has its rows; two tables of one name in two schemas need no alias, and the export keeps them apart
 - A range with one end shows that end alone, `..65535` or `3..`, in a refusal, the help, the man page and the hover text; the other was the smallest or largest number there is (#341)
 - `cf_dom_write` to TOML writes the tables of one name as one wherever they are, and refuses a value whose name came before; it wrote both, which no TOML reader takes (#340)
 - `cf_explain` and `cf_diff_text` show a text longer than a key may be whole; they showed it as `""`

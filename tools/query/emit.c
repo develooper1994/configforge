@@ -48,7 +48,7 @@ static void expr(cf_sink* out, const q_plan* p, const q_expr* e) {
 
     switch (e->kind) {
     case QX_COLUMN:
-        name(out, p->rel[e->rel].exposed);
+        name(out, p->rel[e->rel].written);
         cf_sink_putc(out, '.');
         name(out, p->rel[e->rel].table->column[e->col]);
         break;
@@ -131,15 +131,17 @@ static void table_ref(cf_sink* out, const q_relation* r, q_dialect d) {
     } else if (r->locator != NULL) {
         name(out, r->lowered);
     } else {
-        /* The default namespace has no name in the standard. */
-        if (d == Q_SQL_COORDINATOR || strcmp(r->table->schema, "main") != 0) {
+        /* The default namespace has no name in the standard, and is named
+           only where the bare name could be another schema's table. */
+        if (d == Q_SQL_COORDINATOR || r->main_named ||
+            strcmp(r->table->schema, "main") != 0) {
             name(out, r->table->schema);
             cf_sink_putc(out, '.');
         }
         name(out, r->table->name);
     }
     cf_sink_puts(out, " AS ");
-    name(out, r->exposed);
+    name(out, r->written);
 }
 
 static void sort_keys(cf_sink* out, const q_plan* p, q_dialect d) {
@@ -273,7 +275,9 @@ static void relation(cf_sink* out, const q_relation* r) {
     member(out, "name", (r->locator != NULL) ? r->lowered : t->name);
     cf_sink_puts(out, ", ");
     member(out, "schema",
-           (r->locator == NULL && strcmp(t->schema, "main") != 0) ? t->schema : NULL);
+           (r->locator == NULL && (r->main_named || strcmp(t->schema, "main") != 0))
+               ? t->schema
+               : NULL);
     cf_sink_puts(out, ", ");
     member(out, "adapter", t->adapter);
     cf_sink_puts(out, ", ");
