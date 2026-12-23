@@ -1869,7 +1869,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: Y-43
 * **size**: small
 * **version**: 2.3.0
-* **status**: open
+* **status**: done (9b96ae90)
 * **decided**:
   * **What is compared**: the pilot's statement over the fixtures of Y-43 scaled to 1,000, 10,000 and 100,000 services (a generator `scripts/bench/query_fixtures.py` writes the YAML, TOML, CBOR and SQLite files into the work directory), run (a) natively by `configforge query`, and (b) by a staged-import baseline: each document converted to a CSV file by `configforge codec convert` and imported with the `sqlite3` shell's `.import`, then the same statement run by `sqlite3` over the two tables. Both must return the rows that `query.pilot` accepts, compared before any figure is kept; a run whose result differs is a failure, not a figure.
   * **What is recorded** for each size and each pipeline: elapsed time (median of five runs, from `scripts/bench/` conventions: look in `scripts/bench/` for the harness the other benchmarks use and reuse its timing helper), peak resident memory by phase (decode of the document, staging into the relation, the SQL operators: the tool prints them on standard error with `--stats`, which this card adds; the baseline's phases are the conversion, the import and the query, each measured with `/usr/bin/time -v`), and bytes read from each source and written to the staging area. The output is one table in `docs/research/query-cost.md` (new) and the raw numbers in `scripts/bench/query_cost.json`, both made by `python scripts/bench/query_cost.py`, which refuses to write a figure when the results differ.

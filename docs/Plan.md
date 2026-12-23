@@ -486,7 +486,7 @@ of a card's CI.
 | 191 | [Y-43](plan/Y-asked.md#y-43) `configforge query`, the pilot: native YAML, TOML and CBOR documents each joined to a SQLite table (D-246) | 2.2.0 | medium | nothing | done (9d5db192e469d76e4360b6c593a29d37af22771a) |
 | 192 | [Y-44](plan/Y-asked.md#y-44) `configforge query`, portable replay: `--emit-sql standard`, the binding manifest, `source()` and the edge tests (D-246) | 2.2.0 | medium | [Y-43](plan/Y-asked.md#y-43) | done (04d05275) |
 | 193 | [Y-45](plan/Y-asked.md#y-45) `configforge query`, remote proof: a PostgreSQL provider, pushdown on and off, failures as errors (D-246) | 2.3.0 | medium | [Y-43](plan/Y-asked.md#y-43) | done (6117ab02) |
-| 194 | [Y-46](plan/Y-asked.md#y-46) `configforge query`, the cost: the native pipeline against a staged-import baseline (D-246) | 2.3.0 | small | [Y-43](plan/Y-asked.md#y-43) | open |
+| 194 | [Y-46](plan/Y-asked.md#y-46) `configforge query`, the cost: the native pipeline against a staged-import baseline (D-246) | 2.3.0 | small | [Y-43](plan/Y-asked.md#y-43) | done (9b96ae90) |
 | 195 | [L-11](plan/L-tools.md#l-11) Mutation testing with Mull: the score of every component beside coverage, held above a floor | 2.1.0 | medium | nothing | done (1cad282) |
 | 196 | [L-11b](plan/L-tools.md#l-11b) The long mutation runs: the tests too long for a shard, in the background, in pieces, and the mutants of a change on its PR | 2.2.0 | medium | [L-11](plan/L-tools.md#l-11) | done (7440d95b6bab7d5f553ee15c551e62b5af5622ae) |
 | 197 | [L-12a](plan/L-tools-2.md#l-12a) The public headers with no record at all | 2.1.0 | large | nothing | done (ac2ac71) |
