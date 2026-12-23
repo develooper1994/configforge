@@ -409,7 +409,7 @@ of a card's CI.
 | 114 | [F-3a](plan/F-files.md#f-3a) Wave 6, the core: a change spliced into a document and checked by reading it back | 2.4.0 | large | nothing | done (2137d2c9) |
 | 115 | [F-3b](plan/F-files.md#f-3b) Wave 6, JSON and JSON5: a value changed, a member added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | done (e86ad517) |
 | 116 | [F-3c](plan/F-files.md#f-3c) Wave 6, INI and .properties: a value changed, a line added or removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | done (b28e8331) |
-| 117 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | open |
+| 117 | [F-3d](plan/F-files.md#f-3d) Wave 6, TOML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | done (03c96b05) |
 | 118 | [F-3e](plan/F-files.md#f-3e) Wave 6, TOML: a key added | 2.4.0 | medium | [F-3d](plan/F-files.md#f-3d) | waits: [F-3d](plan/F-files.md#f-3d) |
 | 119 | [F-3f](plan/F-files.md#f-3f) Wave 6, YAML: a value changed, a key removed | 2.4.0 | medium | [F-3a](plan/F-files.md#f-3a) | open |
 | 120 | [F-3g](plan/F-files.md#f-3g) Wave 6, YAML: a key added | 2.4.0 | medium | [F-3f](plan/F-files.md#f-3f) | waits: [F-3f](plan/F-files.md#f-3f) |

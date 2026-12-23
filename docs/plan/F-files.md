@@ -285,7 +285,7 @@ written, F-3h), D-132 (`doctor graph`, F-4b).
 * **needs**: F-3a
 * **size**: medium
 * **version**: 2.4.0
-* **status**: open
+* **status**: done (03c96b05)
 * **decided**:
   * `lib/serialize/src/toml_edit.c` (new), registered for `toml`; its token lexer covers basic and literal strings (and their `"""`/`'''` forms, which span lines), integers (`_`, hex, octal, binary), floats, booleans, dates and times, inline tables and arrays (balanced), and a comment. The reader's `toml_scan` (`toml.c:115-142`) is static and is not reused.
   * **Set existing**: `at` to the token's end, replaced by `cfi_toml_put_value` (from `toml_enc_scalar`, `toml.c:1641`): a text is written as a basic string (a literal one when the old token was a literal and the text allows it), an integer and a bool as themselves, a real by the encoder's form. Dates and times are text typed by the contract (D-62): a text that reads as one is written as a string, which reads back as the same text. `null` is refused (`CF_REFUSES_NULL`). A member of an inline table or an array is replaced the same way.
