@@ -87,6 +87,8 @@ static int usage(void) {
         "  configforge codec recode <file> --check\n",
         "                                 whether the file is UTF-8, and if not what\n",
         "                                 it may be\n",
+        "  configforge codec train <file>... --out <file> [--size <bytes>]\n",
+        "                                 a zstd dictionary from files of one kind\n",
         "  configforge codec --version\n",
         "\n",
         "Exit codes: 0 done (check: every file is well formed), 1 a file is\n",
@@ -136,6 +138,9 @@ static int codec_command(int argc, char** argv) {
     }
     if (argc >= 2 && strcmp(argv[1], "uncomment") == 0) {
         return codec_uncomment(argc - 2, argv + 2);
+    }
+    if (argc >= 2 && strcmp(argv[1], "train") == 0) {
+        return codec_train(argc - 2, argv + 2);
     }
     if (argc >= 2 && strcmp(argv[1], "recode") == 0) {
         return codec_recode(argc - 2, argv + 2);

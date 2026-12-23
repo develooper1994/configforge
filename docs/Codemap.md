@@ -3355,11 +3355,11 @@
 `tools/args.h`
 `tools/codec/codec.c`
 - codec_report 36-44
-- usage 46-100
-- codec_command 102-148
-- tool_main 150-152
+- usage 46-102
+- codec_command 104-153
+- tool_main 155-157
 `tools/codec/codec.h`
-- enum codec_packing 60-64
+- enum codec_packing 63-67
 `tools/codec/codec_output.h`
 - codec_write_bytes 17-35
 `tools/codec/convert.c`
@@ -3500,6 +3500,16 @@
 - rc_check 100-123
 - rc_recode 126-152
 - codec_recode 154-228
+`tools/codec/train.c`
+- struct tr_set 29-35
+- tr_usage 37-40
+- tr_no_room 42-45
+- tr_size 48-59
+- tr_add 62-97
+- tr_worth 101-126
+- tr_make 128-160
+- codec_train 162-210
+- codec_train 214-219
 `tools/configforge/front.h`
 `tools/configforge/main.c`
 - help 32-51

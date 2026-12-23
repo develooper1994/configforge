@@ -17,6 +17,7 @@ nothing: the C interface is not frozen, and a minor bump may change it.
 - `cf_docedit.h`: a program changes a document in its own bytes, `cf_docedit_bytes` in memory and `cf_docedit_open` ... `cf_docedit_commit` a file, with every comment and line around the change kept, or the comments cut on request (F-3j, D-226)
 - `CF_WITH_DOCEDIT` (on; off where `CF_WITH_EMIT` or `CF_WITH_DOM` is): the editing of documents left out of the build (L-34)
 - `CF_WITH_SCHEMA`, `CF_WITH_INCLUDE` and `CF_WITH_LIVE` (all on): the schema reader, the include and expression layer and the reloading left out of the build; a call into one that is out fails by the option's name (L-34)
+- `configforge codec train`: a zstd dictionary from files of one kind, and what it is worth on them (Y-49)
 - `configforge codec uncomment`: a document without its comments and otherwise byte for byte (F-3j)
 
 ### Changed

@@ -23,7 +23,7 @@ set_source_files_properties(edit.c PROPERTIES COMPILE_DEFINITIONS CF_INTERNAL_AP
 # the program carries lib/compress itself, in a static library of its own: its
 # functions are then no imports of a DLL (CF_LINKS_STATIC).
 set(codec_compress ${CMAKE_CURRENT_LIST_DIR}/../../lib/compress)
-add_library(configforge_codec_packed STATIC packed.c)
+add_library(configforge_codec_packed STATIC packed.c train.c)
 target_link_libraries(configforge_codec_packed PUBLIC configforge_serialize)
 target_compile_definitions(configforge_codec_packed PRIVATE CF_LINKS_STATIC=1)
 target_include_directories(configforge_codec_packed

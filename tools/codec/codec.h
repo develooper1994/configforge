@@ -43,6 +43,9 @@ int codec_unset(int argc, char** argv);
 /* Its comments cut out and nothing else (F-3j). */
 int codec_uncomment(int argc, char** argv);
 
+/* A zstd dictionary made from files of one kind (train.c, Y-49). */
+int codec_train(int argc, char** argv);
+
 /* The built-in codec called `name`: 0 with *out set, else 2 with the
    reason on stderr (no such format, or one this build left out). */
 int codec_named(const char* name, const cf_codec** out);

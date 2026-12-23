@@ -1381,8 +1381,11 @@ cf_builder_unpacker(b, &small);
 ```
 
 Many small files of one kind are compressed best with a zstd dictionary
-made from them (`zstd --train`, then `zstd -D`). To read them, a copy of the
-built-in method points to its bytes:
+made from them: `configforge codec train conf/*.toml --out conf.dict` (or
+`zstd --train`), then `zstd -D conf.dict`. zstd advises samples of about a
+hundred times the dictionary's size. Any file is a dictionary, too: one
+document, or better the version of the file the reader already has, needs no
+training. To read them, a copy of the built-in method points to its bytes:
 
 ```c
 static cf_unpacker        mine;

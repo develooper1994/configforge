@@ -119,7 +119,7 @@ if(COMPRESS AND JSON AND EMIT)
   ed(0 "" "-" format a.json --out a.json.gz)
   ed(0 "" "^$" set a.json.gz d packed)
   ed(0 "packed\n" "^$" get a.json.gz d)
-  ed(0 "" "-" detect a.json.gz)
+  ed(0 "gzip, then json (extension)\n" "-" detect a.json.gz)
 endif()
 
 # The comments cut, and a format that has none left as it is.

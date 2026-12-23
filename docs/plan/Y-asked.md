@@ -991,18 +991,20 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-23-m, Y-19, Y-17
 * **size**: small
 * **version**: 2.4.0
-* **status**: parked: steps are written when the card opens
+* **status**: open
 * **decided**:
   * Only under `CF_WITH_ZSTD` (the command uses libzstd's `ZDICT_trainFromBuffer`, declared in `zdict.h`): a build without it answers `codec: train needs CF_WITH_ZSTD` and exits 2. `tools/codec/CMakeLists.txt` says today that the tool is linked to `configforge_serialize` alone, "the proof that the serialization library is enough"; Y-19 already puts the compress layer under it, so the command is behind the option and the proof is kept for the default build.
   * Says plainly when the samples are too few or too small: the message names the number of files read, their total size and what the library asked for; the dictionary is not written. Y-48's table (section 8.6 of the research) shows what the repository's own files give; the card quotes its figure for "too few".
   * The Guide sentence goes in the "Compressed input" subsection, with Y-23-m's paragraph. The fixture of Y-23-m (twenty files) is described there as a test of the mechanism, not of the gain.
-  * **TO DECIDE (maintainer)**: the dictionary's default size (libzstd's own default is 112,640 bytes; Y-48 trains with 4,096), the name of the command (`train`), and whether the files are read as bytes (any file) or only files a codec detects.
+  * **Decided 2026-12-23** (the maintainer asked for no questions): the command is `train`; the dictionary is 4,096 bytes unless `--size` says 256 to 1,048,576, what Y-48 measured and what fits a collection of configuration files; every file is read as its bytes.
+  * **It takes files, not a directory**: the shell lists them, and the program stays linked to the serialization library alone, which lists no directory.
+  * It says what the dictionary is worth on the files it was made from: their size at `zstd -19` with it and without.
 * **files**: known so far: `tools/codec/codec.c`, a new `tools/codec/train.c`, `tools/codec/CMakeLists.txt`, `tests/codec/` (the codec tool's tests), `docs/Tools.md` (the codec page), `docs/Guide.md`, `CHANGELOG.md`.
-* **steps**: written when the card opens.
-* **accept**: written when the card opens.
-* **stop if**: written when the card opens.
+* **steps**: `tests/codec/train.cmake` first, then `tools/codec/train.c`.
+* **accept**: the standard ACCEPT; the same files give the same dictionary; too few files write nothing and exit 1.
+* **stop if**: libzstd does not promise the function in its shared library (it does).
 * **docs**: `docs/Tools.md`, `docs/Guide.md`, `CHANGELOG.md` under the "## <version> — unreleased" section that is open when the card lands (gate.version allows only the coming release's; on 2026-12-11 the maintainer let a finished card go into the coming release).
-* **notes**: empty.
+* **notes**: the repository's 26 TOML files (10,375 bytes) go from 5,630 to 2,824 bytes with a dictionary of 4,096.
 
 <a id="y-50-m"></a>
 ## Y-50-m - OpenZL as an optional backend, `CF_WITH_OPENZL` (parked)

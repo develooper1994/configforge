@@ -326,6 +326,8 @@ configforge codec recode <file> --from <encoding> [--out <file>]
                                the file's bytes in UTF-8, nothing else changed
 configforge codec recode <file> --check
                                whether the file is UTF-8, and if not what it may be
+configforge codec train <file>... --out <file> [--size <bytes>]
+                               a zstd dictionary from files of one kind
 configforge codec --version
 ```
 
