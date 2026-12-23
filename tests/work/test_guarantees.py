@@ -92,7 +92,7 @@ def make_tree(root, decls, calls, notsignal="", with_ci=True):
     for n in "1234":
         put(root, f"tests/test_p{n}.c", "")
     if with_ci:
-        put(root, CI_DIR + "/demo.c.ci", vcg("demo.c", calls))
+        put(root, CI_DIR + "/CMakeFiles/demo.c.ci", vcg("demo.c", calls))
     return at
 
 
@@ -242,7 +242,7 @@ def main():
             [("cf_one", ["Guarantee: strong.", "Alloc: none."])],
             {"cf_one": ["pick"], "pick": ["memcpy"]},
         )
-        put(root, CI_DIR + "/other.c.ci", vcg("other.c", {"pick": ["malloc"]}))
+        put(root, CI_DIR + "/CMakeFiles/other.c.ci", vcg("other.c", {"pick": ["malloc"]}))
         code, lines = run(script, root, "--callgraph", str(root / CI_DIR))
         assert code == 0, lines
 

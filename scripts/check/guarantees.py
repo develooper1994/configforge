@@ -376,14 +376,15 @@ def nonlocal_faults(root):
 
 
 def load_callgraph(directory):
-    """The call data of GCC's -fcallgraph-info, every *.ci under `directory`:
+    """The call data of GCC's -fcallgraph-info, every *.ci of `directory`'s own
+    targets (its CMakeFiles; the trees a test makes elsewhere are not it):
     (graph, defined), or None when there is none. `graph` maps a node to the
     nodes it calls, `defined` a function's name to the nodes of that name
     that a file defines. A node is (file, name) for a function the file
     defines, so that two static functions of one name stay two; a call to a
     name this file does not define goes to every file that does, and to
     (None, name) when none does (libc, the compiler's helpers)."""
-    files = sorted(glob.glob(os.path.join(directory, "**", "*.ci"), recursive=True))
+    files = sorted(glob.glob(os.path.join(directory, "CMakeFiles", "**", "*.ci"), recursive=True))
     if not files:
         return None
     units = []
