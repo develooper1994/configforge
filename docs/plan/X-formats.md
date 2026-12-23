@@ -584,7 +584,7 @@ Common to the codec cards (so a card need not say it again):
 * **needs**: X-19 (the files are in their final places; `docs/plan/A-architecture.md:588-` D-102's callers)
 * **size**: large (a commit per row; the rows are counted when X-18 lands, and a card of more than ~8 rows is split into X-20a and X-20b by the worker before it starts)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**: **The rows are the table's.** The card does not choose them: it takes every row of `docs/Layout.md` whose last column says `move` at the time the card opens, and no row that says `keep` or `shared`. Each move is:
   * the repeated function is replaced by its `lib/text` or `lib/numeric` twin named in the row (`lib/text/include/configforge/cf_text.h`, `lib/numeric/include/configforge/cf_numeric.h`); a twin that does not exist but whose absence the row calls the only difference is **added** to `lib/text` with its own unit test in `lib/text/tests/test_text.c` first (the twin is then also what X-17's and P-3's scans call: it takes `(const char* p, const char* end)` and returns the length it consumed, as `cf_text_utf8_decode`, `cf_text.h:131`, does, so it is a drop-in for a scan loop);
   * the readers' own tests are the oracle: `ctest --preset default` before and after, the conformance suites (`python3 scripts/check/conformance.py <suites-dir> --floor tests/conformance/floor.txt`) and the fuzzers for 60 seconds (`-DEXTRA="conformance;fuzz"` of `scripts/verify.cmake`) must be unchanged;

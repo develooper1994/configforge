@@ -167,7 +167,7 @@ section at its end).
 * **needs**: L-14a (the flags and the way accepted alarms are written)
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **The harness** `tests/eva/eva_numeric_print.c`: `char buf[40]` (a double prints in at most 25 bytes: the longest shortest form is `-1.7976931348623157e+308`, 24 bytes; 40 leaves room to see a write past 25), `cap = (size_t)Frama_C_interval(0, 40)`, `double v` from `Frama_C_double_interval(-1.7976931348623157e+308, 1.7976931348623157e+308)` (finite values only: NaN and infinity return 0, `cf_numeric.h:56-57`, and are two more calls, `cf_f64_to_text(1.0 / zero, buf, cap)` and `cf_f64_to_text(zero / zero, buf, cap)`, with `volatile double zero = 0.0;` declared in `main`), then `n = cf_f64_to_text(v, buf, cap)` and a check `if (n > cap) Frama_C_show_each_bad(n);` (EVA prints a `Frama_C_show_each_bad` line in its log for every state that reaches it: the harness's own assertion, and the card's test of the property "never writes more than `cap`" is that the log has no such line).
   * **Flags**: the first trial `-eva-slevel-function=cf_gen_digits:500,cf_f64_to_text:100 -eva-split-limit 200`, the second as in L-14a; `set(harnesses ... numeric_print)`, `src_numeric_print` as `src_numeric_float`.
@@ -703,7 +703,7 @@ section at its end).
 * **id**: L-31
 * **size**: small
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (0470a21c)
 * **target**: Experimental until the public API review
 * **goal**: expose `cf_inspect_file` and `cf_check_file` without starting a
   process or constructing a configuration tree.
@@ -721,7 +721,7 @@ section at its end).
 * **id**: L-32
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **needs**: L-31 and [F-8](F-files.md#f-8)
 * **goal**: a C caller can use each library-relevant CLI operation without
   spawning an executable. Do not expose `argc`/`argv` plumbing as a C API.

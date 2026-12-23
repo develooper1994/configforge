@@ -1135,7 +1135,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24, Y-26
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **The plain target `--target c`** (the default of the two). `--out app_config.h` names the header and the source is its sibling `.c`; `--name <prefix>` (default `app`, checked as a C identifier, exit 2 otherwise). The header holds, in C89, `struct <prefix>_config { ... };` with one member per key of the resolved configuration, a nested struct for each dotted table (`server.port` is `cfg.server.port`), and `extern const struct <prefix>_config <PREFIX>_CONFIG;`; the `.c` holds the initialiser. Member types: bool `int`; int `<prefix>_int` (a typedef in the header: `long`, and with `--int64` `long long`, the pair then being C99; a value outside `long` without `--int64` is refused by `gen build`: `key X needs 64 bits: pass --int64`); real `double`; text `const char*`; a list `const T name[N]; unsigned name_count;`. A key left open (Y-25) or absent is not a member: a program reads it through layer 0. Provenance is a comment above each member (`/* from device.toml:12 */`); there is no run-time `explain`. No function is generated and no library is linked. `CF_SENSITIVE` keys are withheld (Y-26's rule; `--include secrets` writes them). Deterministic: no date, members in the contract's order. **Rejected**: one target only (the baked tables read the data again at run time: kept as `c-baked` for `explain` and run-time overrides); a macro per key.
   * **The baked target**: `--target c-baked` in `gen_build` (Y-24's target list gains `c`; the unknown-target message lists it). The output is one C89 file: a header comment with the schema's name, the sources and their digests, `static const cf_baked_entry <name>_entries[]` sorted by key (for binary search by the reader), and `const cf_baked <name> = { sizeof(cf_baked), 1, <count>, <name>_entries, <name>_strings }`; `--name <name>` (default `baked_config`) is the C identifier prefix, checked as a C identifier (exit 2 otherwise).
@@ -1192,7 +1192,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24, K-9c (the `cf_error` model of D-223)
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **Decided C (a public diagnostics interface): (1)**, as D-223 shapes it (one error model, K-correctness.md). Every diagnostic is a `cf_error` (D-223 points 2 and 3: its code, its place, its reason text, a chain), so this card defines no struct of its own, only the option of D-223 point 4. **Rejected**: (2) a walk inside the tool over every key as `CF_INVALID_FALLBACK` (it misses errors that are not a candidate's and holds a second reading of what is an error); a `cf_diag` struct beside `cf_error` (a second error model).
   * **The names** (experimental tier, `lib/config/include/configforge/cf_error.h` beside the model, or `cf_diag.h` if K-9c has already filled that header: the worker chooses by what is there and writes it under notes; `size` first, D-51, D-220):
@@ -1272,7 +1272,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **Decided D (rules across keys): (2), a fixed declarative set in the contract**, the research's recommendation, decided once for this card and the analysis tool's question 2 (Y-39-m): this card holds the relations, Y-39-m adds `pattern` on the same call. Recipes for OPA and CUE (Y-36, Y-31) stay for what the set cannot say. **Rejected:** (1) recipes only (a compiler that cannot check "if `tls.enabled` then `tls.cert`" proves less than the program does at start-up); (3) an expression language (a language of our own: CUE, Pkl, Jsonnet and Dhall exist).
   * **The set**: JSON Schema's `dependentRequired` and `if`/`then` over `const` and `enum` tests (not over patterns), at the object level of the schema (`lib/config/src/bridge/schema.c`, the walker that reads `required`, near line 700; today these keywords are refused by name, so no schema that loads now changes meaning), plus `x-configforge-atleast: {"key": "pool.max", "other": "pool.min"}` for "at least another key" (JSON Schema has no relation between two values; the `x-` prefix keeps the schema valid for every other validator, which ignore it). `oneOf` of `required` lists (`"oneOf": [{"required": ["a"]}, {"required": ["b"]}]`) for "exactly one of these keys is given"; any other `oneOf` stays refused.
@@ -1305,7 +1305,7 @@ answer under "Organiser's answers"). Both are copied into
 * **needs**: Y-24
 * **size**: small (documentation)
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **Where**: `docs/Guide.md`, a new section after Y-36's subsection; examples in `examples/frontends/` (new): `app.cue`, `app.pkl`, `app.jsonnet`, `app.dhall`, `app.ncl`, `app.k`, each defining the same three keys (`server.port`, `log.level`, `db.host`) and each with the export command in a comment line: `cue export app.cue`, `pkl eval -f json app.pkl`, `jsonnet app.jsonnet`, `dhall-to-json --file app.dhall`, `nickel export app.ncl`, `kcl run app.k --format json`. Each command's flags are checked against the tool's own `--help` where installed; where not, the Guide says `as the tool's documentation says` and links its page (source numbers in research section 7).
   * **Test**: `ctest -R frontends`: for each tool on the PATH, run its export into `fe_<tool>.json`, then `gen build --schema S --source fe_<tool>.json=user-file --target toml` and compare with one golden; the rest print `skipped: <tool> not found` and pass.
@@ -1801,7 +1801,7 @@ The Python and Rust bindings get no card now; they follow Y-44.
 * **needs**: Y-43
 * **size**: medium
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **Where**: the same program and tests as Y-43: `tools/query/emit.c` (new, the lowering and the manifest), `tools/query/source_fn.c` (new, `source()`), `tools/query/subset.c` (new, the parser and binder of the portable subset), `tests/query/replay.cmake` (new), `tests/query/data/` (new fixtures). Built under `CF_WITH_SQLITE` as in Y-43, with nothing new in the library.
   * **The portable subset** is written in `docs/Tools.md` and held by `subset.c`: `SELECT` with projection and aliases, `FROM schema.table` and `JOIN` (inner, left), `WHERE` predicates (comparison, `AND`, `OR`, `NOT`, `IS NULL`, `IS NOT NULL`, `IN` over a list, `BETWEEN`, `LIKE`), `GROUP BY`, `HAVING`, `ORDER BY`, and the aggregates `count`, `sum`, `min`, `max`, `avg`; row limiting is `FETCH FIRST n ROWS ONLY`, the portable spelling, accepted and exported only where its semantics match (an `ORDER BY` precedes it, `n` a non-negative integer literal). SQLite's `LIMIT n` is accepted as input convenience and parses to the same plan node; replaying a plan on SQLite is a separate, explicit SQLite translation (`FETCH FIRST n ROWS ONLY` to `LIMIT n`), not part of the standard export. **The grammar is ours to enforce, not SQLite's:** `subset.c` is a parser and binder for exactly the declared subset; it reads the SQL text, produces the plan (relations, columns, expressions, predicates, ordering, the row limit) and rejects, with exit 2 and a pointer to the offending token, anything outside it (a window function, a `WITH RECURSIVE`, a SQLite-only function, a construct it does not know). Only the plan, regenerated as SQL, is prepared on the coordinator, so the coordinator never sees text the subset did not accept. The SQLite authorizer stays a second guard only: it is called at prepare time and gives no portable syntax tree and no function-argument values (https://sqlite.org/c3ref/set_authorizer.html), so it is not the grammar and not the place for locator policy.

@@ -249,7 +249,7 @@ choices these cards left open were decided on 2026-11-27; D-138
 * **needs**: K-3a (the pattern and the Safety.md row)
 * **size**: large
 * **version**: 2.2.0
-* **status**: open
+* **status**: done (04d05275)
 * **decided**:
   * **The entry** is the public codec: `cf_codec_ini.decode(&blob, &sink, &err)` (`ini_decode`, `lib/serialize/src/ini.c:300-525`, is static). The harness defines a `cf_doc_sink` (`lib/serialize/include/configforge/cf_serialize.h:126-150`) whose callbacks are its own: `begin_table` and `begin_array` read the first and last byte of `name` when it is not NULL (CBMC's pointer check then fails a name that does not lie in the blob's bytes or the reader's own `char[CF_KEY_MAX]` buffers) and return a nondeterministic bool; `scalar` does the same for `name` and for `v->u.t.p` with `v->u.t.n` bytes when `v->type == CF_TYPE_TEXT`; `end` returns a nondeterministic bool. The optional `reserve_text` and `reserve_work` members are left out: `sink.size = offsetof(cf_doc_sink, reserve_text)` (as `lib/serialize/src/cbor.c:934`).
   * **The sources**: `lib/serialize/src/ini.c lib/serialize/src/blob.c lib/text/src/space.c lib/text/src/track.c lib/text/src/fail.c lib/text/src/utf8.c lib/base/src/error.c lib/base/src/key.c lib/base/src/value.c lib/port/src/port.c lib/numeric/src/numeric.c`, extended only by what the link names missing, and nothing outside `lib/`. `CF_WITH_INI` is on by default; the harness defines nothing else.
