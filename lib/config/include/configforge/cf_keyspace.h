@@ -527,8 +527,8 @@ CF_NODISCARD cf_bool cfi_near(const void* table, size_t n, cfi_near_cmp cmp,
                               size_t* found);
 
 /* cf_ks_find by that. */
-CF_API const cf_entry* cfi_ks_near(const cf_keyspace* ks, const char* key, size_t keylen,
-                            size_t* walk);
+CF_API const cf_entry* cfi_ks_near(const cf_keyspace* ks, const char* key,
+                                   size_t keylen, size_t* walk);
 #endif /* CF_INTERNAL_API */
 
 /* Index of the first key that is not less than `key`, which is where a
